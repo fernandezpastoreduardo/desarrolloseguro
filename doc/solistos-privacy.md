@@ -64,10 +64,12 @@ generaron. Los informes nuevos usan `privacy-v2`: muestran la cobertura de sus
 cinco criterios y no publican nota si alguno requerido sigue sin resultado.
 La evidencia de cookies diferencia primera visita, aceptación y rechazo,
 incluyendo la carga previa, el estado posterior al clic y la recarga cuando se
-capturó. Cada fase muestra el total observado y las coincidencias catalogadas;
-puede listar hasta tres ejemplos por fase. La clasificación de mapas de calor
-incluye reglas con fuente oficial, sin inferir venta de datos por la mera
-presencia de un proveedor.
+capturó. Cada fase muestra el total observado, hasta 15 nombres y dominios de
+cookies, las coincidencias catalogadas y cuántas muestras se omitieron. Las
+cookies sin coincidencia se muestran como no clasificadas; el informe no deduce
+por ello que sean técnicas o infractoras. No se guardan sus valores. La
+clasificación de mapas de calor incluye reglas con fuente oficial, sin inferir
+venta de datos por la mera presencia de un proveedor.
 
 La política histórica `privacy-v1` era:
 

@@ -65,6 +65,31 @@ frameworks ni dependencias para realizar la separación.
    y módulos Legalidad/Privacidad/Seguridad/Rendimiento, más componentes compartidos.
    El ensamblador compone categorías; no reevalúa consentimiento ni puntuación.
 
+El análisis de cookies se divide en módulos independientes, sin un evaluador
+central que mezcle sus responsabilidades:
+
+1. **Detección de consentimiento y acceso a privacidad**: registra si aparece un
+   mecanismo de consentimiento; si no aparece, comprueba por separado el enlace a
+   la política de privacidad en el aviso informativo; y conserva el inventario
+   observado antes de cualquier elección. La ausencia de consentimiento solo se
+   trata como no aplicable cuando la evidencia también demuestra que no hay
+   almacenamiento o acceso no esencial.
+2. **Contraste de declaraciones e inventarios**: extrae las cookies y tecnologías
+   declaradas y las compara con los inventarios observados por fase (primera
+   entrada, rechazo y aceptación). Expone coincidencias, ausencias y elementos
+   sin correspondencia; no decide por sí mismo si una cookie es técnica ni si
+   existe un incumplimiento legal.
+3. **Evaluación de la categoría técnica**: contrasta la finalidad declarada y el
+   comportamiento observado de cada elemento que el sitio presenta como técnico
+   con los criterios jurídicos aplicables. Produce evidencia y conclusión propias;
+   no modifica los resultados de detección o de inventario.
+
+Cada módulo tiene contrato, diagnóstico y pruebas independientes. Un ensamblador
+solo presenta juntos sus resultados y procedencias; si una fase falla, conserva
+los resultados válidos de las otras fases y señala qué módulo no terminó. No se
+deduce que el enlace a privacidad, la etiqueta «técnica» del CMP o una coincidencia
+de catálogo demuestren por sí solos el cumplimiento.
+
 Cada aspecto debe conservar cobertura, evidencia, conclusión y diagnóstico técnico.
 La ejecución distingue pendiente, ejecutando y terminada; terminar no implica
 haber adquirido todos los datos. El contrato final de estados se aprueba en P3.
@@ -100,6 +125,19 @@ Sonar actual o bloqueo técnico explícito; ninguna cifra histórica presentada 
 - El test de retry debe pulsar, comprobar nueva solicitud, admisión y resultado sin
   recargar. Cubrir teclado, foco y estilo en móvil/escritorio y claro/oscuro.
 - Inyectar errores en adquisición, IPC, evaluación, SQL, lectura y presentación.
+- Si una ejecución ya terminó las comprobaciones pero falla al validar o persistir
+  el informe, el worker debe registrar el fallo en el job y aplicar el máximo de
+  reintentos configurado; no puede dejarlo en `running` hasta que venza la lease.
+  El informe solo aparece después de persistirse completo. El progreso de cada
+  reintento debe corresponder al intento actual y el usuario debe recibir el estado
+  terminal si se agotan los reintentos.
+- Cada captura de cookies debe conservar y presentar hasta 15 pares de nombre y
+  dominio observados, aunque no coincidan con el catálogo; debe mostrar el total,
+  las coincidencias conocidas, las muestras omitidas y las fuentes aplicadas.
+  Nunca se guardan valores de cookies. Una cookie sin regla coincide como
+  «sin clasificar» y no se califica por ello como técnica o infracción. Se mantienen
+  las capturas separadas de primera visita, rechazo y aceptación; los cambios de
+  visualización no alteran la rúbrica legal.
 
 Diseño de laboratorio recomendado: proyecto Docker desechable con DB/volumen,
 certificado CA y hostname sintético únicos; fixture HTTPS solo en una red interna
@@ -245,6 +283,23 @@ el recorrido no depende de nombres ni resultados esperados de clientes conocidos
   de arranque del broker definidos en el contrato TypeScript; comprobar persistencia
   en el test Postgres y en LAB-04. Un diagnóstico rechazado por SQL no puede dejar
   el job en ejecución ni ocultar el error terminal al usuario.
+- En la prueba de IKEA `/es/es/` el usuario observó progreso que completaba y
+  volvía a spinners sin informe ni error. El código sí permitía dejar `running`
+  un job si la validación o persistencia fallaba tras ejecutar el auditor; una
+  lease recuperada reiniciaba el progreso a pendiente. Se añadió terminación/retry
+  acotado en esa frontera. Los logs disponibles en producción no contienen un
+  error correlacionable con ese job, así que la causa específica de esa ejecución
+  sigue sin confirmarse.
+- El informe cacheado de `mediamarkt.es/es/` (28-11-2026) registra 2 cookies
+  iniciales y 0 coincidencias del catálogo, pero guardó una lista de cookies vacía;
+  el resumen agregado tenía cinco nombres. Las fases de aceptar y rechazar no
+  tenían capturas publicadas y no había entradas de catálogo/proveedor. El
+  detector de primera entrada de Chromium encontró el consentimiento, mientras
+  una comprobación pasiva del HTML no lo encontró; no son la misma observación.
+  La serialización anterior ocultaba los nombres sin regla coincidente. Se
+  conserva ahora evidencia acotada por fase (nombre/dominio, sin valores) y se
+  presenta como no clasificada; no basta el texto «siempre activa» del CMP para
+  calificar una cookie como técnica o como incumplimiento.
 
 ### P2. Correcciones del recorrido y preservación de evidencia
 
@@ -495,3 +550,15 @@ verificada ante fallo.
   incompletos y estados desconocidos siguen en el informe, nunca se convierten en ese
   error. La recuperación general de leases/jobs huérfanos sigue siendo trabajo
   diferido; el workflow remoto y la inspección de imágenes bloquean la promoción.
+- Revalidación del árbol actual el 28-11-2026: `pnpm ci:verify quality` pasó al
+  habilitar loopback para las pruebas HTTP; `pnpm ci:verify postgres` pasó con
+  PostgreSQL efímero (200 pruebas de persistencia y 1 de worker); LAB-04 pasó con
+  UI, API, worker, runtime, PostgreSQL, fases de cookies y perfiles de rendimiento;
+  Lighthouse obtuvo 100 en Rendimiento, Accesibilidad y Buenas prácticas en ambos
+  perfiles (SEO 60 informativo); SonarQube local quedó en Quality Gate `PASSED`.
+  `pnpm ci:verify audit` no terminó porque este entorno no resolvió DNS para
+  `registry.npmjs.org`. La solicitud de repetirla con acceso externo fue rechazada
+  por revisión automática porque transmitiría el árbol de dependencias; no se intentó
+  eludir ese rechazo. Por tanto, no hubo push ni deploy. La resolución DNS de
+  `desarrolloseguro.org` y el host del navegador tampoco estuvieron disponibles para
+  comprobar una ejecución nueva de IKEA o MediaMarkt.
