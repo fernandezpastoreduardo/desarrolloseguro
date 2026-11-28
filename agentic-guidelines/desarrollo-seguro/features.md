@@ -357,7 +357,10 @@ El contrato SQL de persistencia debe producir el mismo resumen que el saneador
 de core para ambos perfiles, incluidos códigos de navegador y mediciones
 requeridas ausentes; una discrepancia rechaza la transacción completa. La
 aceptación requiere una prueba PostgreSQL que persista el informe y compruebe
-que el resumen y los diagnósticos llegan al informe público sin truncarse.
+que el resumen y los diagnósticos llegan al informe público sin truncarse. El
+helper SQL no se expone a `PUBLIC`; la migración concede `EXECUTE` a `ds_worker`
+solo cuando ese rol está provisionado, de modo que también pueda aplicarse en
+bases de integración que no crean roles de producción.
 
 ## F4. Almacenamiento y operación
 

@@ -108,6 +108,38 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(definition).not.toContain("scan_check_payload_not_allowlisted");
   });
 
+  it("keeps the performance summary helper private and grants it to a provisioned worker", async () => {
+    const result = await pool.query<{
+      public_execute: boolean;
+      worker_exists: boolean;
+      worker_execute: boolean;
+    }>(
+      `SELECT
+         EXISTS (
+           SELECT 1
+           FROM aclexplode(COALESCE(helper.proacl, acldefault('f', helper.proowner))) AS privilege
+           WHERE privilege.grantee = 0 AND privilege.privilege_type = 'EXECUTE'
+         ) AS public_execute,
+         EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ds_worker') AS worker_exists,
+         CASE
+           WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ds_worker')
+             THEN has_function_privilege(
+               'ds_worker',
+               'public.ds_domain_v5_performance_profile_summary(jsonb,text)',
+               'EXECUTE'
+             )
+           ELSE false
+         END AS worker_execute
+       FROM pg_proc AS helper
+       WHERE helper.oid = 'public.ds_domain_v5_performance_profile_summary(jsonb,text)'::regprocedure`,
+    );
+
+    expect(result.rows[0]?.public_execute).toBe(false);
+    if (result.rows[0]?.worker_exists) {
+      expect(result.rows[0]?.worker_execute).toBe(true);
+    }
+  });
+
   it("keeps Chromium privacy summary rules enabled for domain-v5", async () => {
     const result = await pool.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure) AS definition",

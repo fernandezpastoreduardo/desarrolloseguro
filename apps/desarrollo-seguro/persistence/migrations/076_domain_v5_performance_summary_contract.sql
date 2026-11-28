@@ -64,7 +64,13 @@ AS $function$
 $function$;
 
 REVOKE ALL ON FUNCTION public.ds_domain_v5_performance_profile_summary(jsonb, text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION public.ds_domain_v5_performance_profile_summary(jsonb, text) TO ds_migrator;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ds_worker') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.ds_domain_v5_performance_profile_summary(jsonb, text) TO ds_worker';
+  END IF;
+END;
+$$;
 
 DO $$
 DECLARE
