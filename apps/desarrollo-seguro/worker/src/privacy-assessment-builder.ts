@@ -143,9 +143,8 @@ function summarizeCookieSnapshot(
   const corroboratingHosts = [...new Set(flow.phaseEvidence.networkRequests
     .filter(({ phaseAtStart }) => phaseAtStart === phaseByName[phase])
     .map(({ hostname }) => hostname))];
-  const allMatchedCookies = snapshot.cookies.flatMap((cookie) => {
+  const cookieEvidence = snapshot.cookies.map((cookie) => {
     const matches = matchCookie(cookie.name, cookie.domain, corroboratingHosts);
-    if (matches.length === 0) return [];
     const ruleIds = matches.map((match) => match.ruleId).slice(0, 3);
     for (const match of matches) {
       if (!catalog.has(match.ruleId) && catalog.size < 20) {
@@ -162,14 +161,14 @@ function summarizeCookieSnapshot(
         });
       }
     }
-    return [{ name: cookie.name, domain: cookie.domain, secure: cookie.secure, httpOnly: cookie.httpOnly, ruleIds }];
+    return { name: cookie.name, domain: cookie.domain, secure: cookie.secure, httpOnly: cookie.httpOnly, ruleIds };
   });
   return {
     capturedAtMs: snapshot.capturedAtMs,
     complete,
     cookieCount: complete ? snapshot.cookies.length : null,
-    matchedCookieCount: allMatchedCookies.length,
-    cookies: allMatchedCookies.slice(0, 3),
+    matchedCookieCount: cookieEvidence.filter(({ ruleIds }) => ruleIds.length > 0).length,
+    cookies: cookieEvidence.slice(0, 15),
   };
 }
 

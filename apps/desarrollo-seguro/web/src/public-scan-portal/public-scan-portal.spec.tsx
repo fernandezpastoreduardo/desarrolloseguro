@@ -174,6 +174,55 @@ describe("PublicScanPortal", () => {
     expect(screen.getAllByRole("link", { name: "Fuente oficial" }).length).toBeGreaterThan(0);
   });
 
+  it("shows unmatched cookie names without classifying them as technical or infringing", async () => {
+    const unknownSnapshot = {
+      capturedAtMs: 100,
+      complete: true,
+      cookieCount: 2,
+      matchedCookieCount: 0,
+      cookies: [
+        { name: "session_marker", domain: "mediamarkt.es", secure: true, httpOnly: true, ruleIds: [] },
+        { name: "consent_state", domain: "mediamarkt.es", secure: true, httpOnly: false, ruleIds: [] },
+      ],
+    };
+    const privacyAssessment = assessPrivacy({
+      criteria: PRIVACY_CRITERIA.map(({ id }) => ({ id, status: "unknown", findings: [] })),
+      evidence: {
+        cookieNames: ["session_marker", "consent_state"],
+        providers: [],
+        domains: ["mediamarkt.es"],
+        cookieAudit: {
+          catalog: [],
+          initial: unknownSnapshot,
+          accept: { status: "unknown", beforeChoice: unknownSnapshot, afterChoice: null, afterReload: null },
+          reject: { status: "unknown", beforeChoice: unknownSnapshot, afterChoice: null, afterReload: null },
+        },
+      },
+    });
+    const report = {
+      ...SCORED_PUBLIC_REPORT,
+      globalAssessment: {
+        ...SCORED_PUBLIC_REPORT.globalAssessment,
+        status: "review",
+        score: null,
+        privacyCoverage: { assessedCriteria: 0, unknownCriteria: 5, notApplicableCriteria: 0, totalCriteria: 5 },
+      },
+      privacyAssessment,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(report)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("heading", { name: "Cookies antes y después de elegir" })).toBeVisible();
+    expect(screen.getAllByText(/2 cookies observadas; 0 coincidencias de catálogo/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("session_marker").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("consent_state").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sin coincidencia en el catálogo consultado; finalidad no clasificada\./u).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/cookies técnicas/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/incumplimiento legal/u)).not.toBeInTheDocument();
+  });
+
   it("keeps both profile scores and transfer evidence above 1 MB in the public report", async () => {
     const performanceEvidence = {
       inspected: true,

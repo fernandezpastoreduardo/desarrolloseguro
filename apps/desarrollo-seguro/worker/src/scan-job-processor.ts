@@ -207,18 +207,20 @@ export class ScanJobProcessor {
         throw error;
       }
     }
-    setStage("validate_result");
-    const observations = sanitizeScanObservations(
-      claimed.hostname,
-      claimed.profileVersion,
-      result.scope,
-      result.checks,
-    );
-    if (evaluateVerdict(observations.checks) !== result.verdict) {
-      throw new Error("scan_verdict_does_not_match_checks");
-    }
-
+    let resultStage: "validate_result" | "persist_success" = "validate_result";
     try {
+      setStage(resultStage);
+      const observations = sanitizeScanObservations(
+        claimed.hostname,
+        claimed.profileVersion,
+        result.scope,
+        result.checks,
+      );
+      if (evaluateVerdict(observations.checks) !== result.verdict) {
+        throw new Error("scan_verdict_does_not_match_checks");
+      }
+
+      resultStage = "persist_success";
       setStage("persist_success");
       const persistedResult = { ...result };
       delete persistedResult.publicPolicyDiscoveredDocuments;
@@ -235,7 +237,24 @@ export class ScanJobProcessor {
       if (error instanceof ScanLeaseLostError) {
         return "lease_lost";
       }
-      throw error;
+      const failureCode = getFailureCode(error);
+      const failureDiagnostic = getPostExecutionFailureDiagnostic(error, resultStage);
+      try {
+        setStage("persist_failure");
+        const outcome = await this.store.failScan(
+          claimed.id,
+          claimed.leaseToken,
+          failureCode,
+          MAX_EXECUTOR_ATTEMPTS,
+          failureDiagnostic,
+        );
+        this.emitError(error, resultStage, startedAt);
+        this.emitFailure(failureCode, failureDiagnostic, outcome, startedAt);
+        return outcome;
+      } catch (failureError) {
+        if (failureError instanceof ScanLeaseLostError) return "lease_lost";
+        throw failureError;
+      }
     }
   }
 
@@ -372,4 +391,18 @@ function getFailureDiagnostic(error: unknown): ScanFailureDiagnostic {
     if (diagnostic) return diagnostic;
   }
   return { stage: "executor", code: "executor_application_failed" };
+}
+
+function getPostExecutionFailureDiagnostic(
+  error: unknown,
+  stage: "validate_result" | "persist_success",
+): ScanFailureDiagnostic {
+  if (error instanceof Error && "scanFailureDiagnostic" in error) {
+    const diagnostic = parseScanFailureDiagnostic(error.scanFailureDiagnostic);
+    if (diagnostic) return diagnostic;
+  }
+  return {
+    stage: stage === "validate_result" ? "response_validation" : "result_assembly",
+    code: "executor_application_failed",
+  };
 }

@@ -1922,14 +1922,17 @@ function PrivacyCookieAuditSection({ audit }: { audit: NonNullable<PrivacyAssess
       <h5>{label}</h5>
       <p>{snapshot === null
         ? "Sin resultado: el auditor no capturó esta etapa."
-        : snapshot.complete
-          ? `${snapshot.cookieCount} ${snapshot.cookieCount === 1 ? "cookie" : "cookies"} observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo${snapshot.matchedCookieCount > snapshot.cookies.length ? ` (se muestran ${snapshot.cookies.length})` : ""}`
+        : snapshot.complete && snapshot.cookieCount !== null
+          ? `${snapshot.cookieCount} ${snapshot.cookieCount === 1 ? "cookie" : "cookies"} observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo${snapshot.cookieCount > snapshot.cookies.length ? ` (se muestran ${snapshot.cookies.length} de ${snapshot.cookieCount})` : ""}`
           : "Inventario incompleto; el recuento total no está disponible."}</p>
       {snapshot?.cookies.length ? (
         <ul>
           {snapshot.cookies.map((cookie) => (
             <li key={`${cookie.name}-${cookie.domain}`}>
               <strong>{cookie.name}</strong> · {cookie.domain}
+              {cookie.ruleIds.length === 0 && (
+                <span className="ds-portal__cookie-match">Sin coincidencia en el catálogo consultado; finalidad no clasificada.</span>
+              )}
               {cookie.ruleIds.map((ruleId) => {
                 const entry = catalog.get(ruleId);
                 if (!entry) return null;

@@ -62,6 +62,40 @@ describe("assessPrivacyObservation", () => {
     });
   });
 
+  it("retains observed cookie names and domains when no catalog rule matches", () => {
+    const cookies = [
+      { name: "session_marker", domain: ".sample.example.net", secure: true, httpOnly: true },
+      { name: "consent_state", domain: ".sample.example.net", secure: true, httpOnly: false },
+    ];
+    const initial = flow({
+      phaseEvidence: {
+        ...flow().phaseEvidence,
+        beforeChoice: {
+          capturedAtMs: 20,
+          cookies,
+          storageKeys: [],
+          cookieReadComplete: true,
+          storageReadComplete: true,
+        },
+      },
+    });
+
+    const result = assessPrivacyObservation(observation({ hostname: "sample.example.net", initial }));
+
+    expect(result.evidence.cookieAudit).toMatchObject({
+      initial: {
+        complete: true,
+        cookieCount: 2,
+        matchedCookieCount: 0,
+        cookies: [
+          { name: "session_marker", domain: ".sample.example.net", ruleIds: [] },
+          { name: "consent_state", domain: ".sample.example.net", ruleIds: [] },
+        ],
+      },
+      catalog: [],
+    });
+  });
+
   it("publishes browser counts and separates blocked tracking attempts from received responses", () => {
     const blocked = {
       phaseAtStart: "before_choice" as const, responsePhase: null, responseAtMs: null, phaseAtCompletion: null,

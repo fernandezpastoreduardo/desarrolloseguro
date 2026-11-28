@@ -343,10 +343,15 @@ describe("ScanJobProcessor", () => {
     };
     const processor = new ScanJobProcessor(store, executor);
 
-    await expect(processor.processNext()).rejects.toThrow(
-      "scan_scope_not_allowlisted",
-    );
+    await expect(processor.processNext()).resolves.toBe("retrying");
     expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "response_validation", code: "executor_application_failed" },
+    );
   });
 
   it("does not persist controls-v2 results with incomplete route coverage", async () => {
@@ -355,10 +360,15 @@ describe("ScanJobProcessor", () => {
     const executor = { execute: vi.fn().mockResolvedValue(RESULT) };
     const processor = new ScanJobProcessor(store, executor);
 
-    await expect(processor.processNext()).rejects.toThrow(
-      "scan_check_coverage_incomplete",
-    );
+    await expect(processor.processNext()).resolves.toBe("retrying");
     expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).toHaveBeenCalledWith(
+      v2Job.id,
+      v2Job.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "response_validation", code: "executor_application_failed" },
+    );
   });
 
   it("persists the complete controls-v2 check matrix", async () => {
@@ -502,20 +512,25 @@ describe("ScanJobProcessor", () => {
     expect(executor.execute).not.toHaveBeenCalled();
   });
 
-  it("does not persist a verdict that contradicts the required checks", async () => {
+  it("retries and does not persist a verdict that contradicts the required checks", async () => {
     const store = makeStore(JOB);
     const executor = {
       execute: vi.fn().mockResolvedValue({ ...RESULT, verdict: "pass" }),
     };
     const processor = new ScanJobProcessor(store, executor);
 
-    await expect(processor.processNext()).rejects.toThrow(
-      "scan_verdict_does_not_match_checks",
-    );
+    await expect(processor.processNext()).resolves.toBe("retrying");
     expect(store.completeScan).not.toHaveBeenCalled();
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "response_validation", code: "executor_application_failed" },
+    );
   });
 
-  it("emits a safe category when persistence rejects a completed result", async () => {
+  it("retries a completed result rejected by persistence and emits safe diagnostics", async () => {
     const store = makeStore(JOB);
     vi.mocked(store.completeScan).mockRejectedValue(
       new Error("scan_profile_controls_incomplete"),
@@ -529,15 +544,39 @@ describe("ScanJobProcessor", () => {
       telemetry,
     );
 
-    await expect(processor.processNext()).rejects.toThrow(
-      "scan_profile_controls_incomplete",
+    await expect(processor.processNext()).resolves.toBe("retrying");
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      { stage: "result_assembly", code: "executor_application_failed" },
     );
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({
       type: "scan_job_error",
       code: "scan_profile_controls_incomplete",
       stage: "persist_success",
     }));
+    expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({
+      type: "scan_job_failure",
+      outcome: "retrying",
+      failureCode: "executor_failed",
+      failureDiagnostic: { stage: "result_assembly", code: "executor_application_failed" },
+    }));
     expect(JSON.stringify(telemetry.mock.calls)).not.toContain("private");
+  });
+
+  it("terminates a completed result rejected by persistence when retries are exhausted", async () => {
+    const store = makeStore(JOB);
+    vi.mocked(store.completeScan).mockRejectedValue(new Error("scan_run_insert_failed"));
+    vi.mocked(store.failScan).mockResolvedValue("failed");
+    const processor = new ScanJobProcessor(store, {
+      execute: vi.fn().mockResolvedValue(RESULT),
+    });
+
+    await expect(processor.processNext()).resolves.toBe("failed");
+    expect(store.failScan).toHaveBeenCalledOnce();
+    expect(store.completeScan).toHaveBeenCalledOnce();
   });
 
   it("drops results from a worker whose lease has been replaced", async () => {

@@ -318,10 +318,10 @@ function isPrivacyCookieSnapshot(value: unknown): value is PrivacyCookieSnapshot
   if (!isRecord(value) || !(value.capturedAtMs === null || typeof value.capturedAtMs === "number" &&
       Number.isSafeInteger(value.capturedAtMs) && value.capturedAtMs >= 0) ||
       typeof value.complete !== "boolean" || !(value.cookieCount === null || isBoundedCookieCount(value.cookieCount)) ||
-      !isBoundedCookieCount(value.matchedCookieCount) || !Array.isArray(value.cookies) || value.cookies.length > 3 ||
+      !isBoundedCookieCount(value.matchedCookieCount) || !Array.isArray(value.cookies) || value.cookies.length > 15 ||
       !value.cookies.every(isPrivacyCookieEvidenceItem)) return false;
   if (value.complete !== (value.cookieCount !== null) ||
-      value.cookieCount !== null && value.matchedCookieCount > value.cookieCount) return false;
+      value.cookieCount !== null && (value.matchedCookieCount > value.cookieCount || value.cookies.length > value.cookieCount)) return false;
   return new Set(value.cookies.map((cookie) => `${cookie.name}\0${cookie.domain}`)).size === value.cookies.length;
 }
 
