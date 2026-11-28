@@ -36,6 +36,13 @@ puertos, rutas y límites del scanner; no sigue destinos ajenos ni combina los
 informes de ambos hostnames. Esta regla se aplica a informes nuevos desde
 `domain-v4-network-adapter-5`.
 
+La persistencia valida el mismo par exacto para cualquier dominio: el hostname
+auditado y su único alias `www.`. Un error anterior limitaba esos campos de
+evidencia a Grumphya; desde la migración `075_generic_www_redirect_evidence`,
+un redirect permitido de otro sitio ya no bloquea la publicación del informe.
+La base también comprueba el sentido de la redirección y que solo `301` o `308`
+se publiquen como hostname canónico.
+
 Los informes `domain-v4-network-adapter-6` incorporan a Ética y Privacidad la
 instantánea inicial de cookies y el registro de solicitudes iniciado por
 Chromium, además de las referencias visibles en HTML y las cabeceras. Las
