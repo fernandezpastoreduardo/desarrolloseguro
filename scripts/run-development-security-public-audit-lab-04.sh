@@ -116,6 +116,10 @@ cleanup() {
         docker inspect --format 'container_state={{.State.Status}}' "$FIXTURE_CONTAINER" >&2 || true
         docker logs --tail 40 "$FIXTURE_CONTAINER" >&2 || true
       fi
+      if [[ -f $UI_LOG ]]; then
+        printf 'LAB-04 scoped browser runner output:\n' >&2
+        tail -n 120 "$UI_LOG" >&2 || true
+      fi
       printf 'LAB-04 scoped failure logs (API, worker, runtime coordinator):\n' >&2
       compose logs --no-color --tail 120 \
         development-security-api development-security-worker development-security-runtime-coordinator >&2 || true
@@ -495,7 +499,7 @@ await page.getByRole('button', { name: 'Volver a solicitar análisis' }).click()
 const retryAdmissionResponse = await retryAdmissionResponsePromise;
 const retryAdmission = await retryAdmissionResponse.json();
 if (!['queued', 'running'].includes(retryAdmission?.state) || typeof retryAdmission?.jobId !== 'string') {
-  throw new Error(`lab_retry_job_id_missing:${JSON.stringify({ state: retryAdmission?.state, jobId: retryAdmission?.jobId ?? null })}`);
+  throw new Error(`lab_retry_job_id_missing:${JSON.stringify({ admission: retryAdmission, admissionResponses, errors })}`);
 }
 const retryJobId = retryAdmission.jobId;
 let retryStatus = null;

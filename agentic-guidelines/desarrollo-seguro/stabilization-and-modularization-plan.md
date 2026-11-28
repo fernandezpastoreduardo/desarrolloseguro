@@ -516,6 +516,11 @@ verificada ante fallo.
 - El laboratorio ha probado carga completa en Privacidad y Rendimiento. Los tests
   unitarios y PostgreSQL cubren carga parcial y los diagnósticos permitidos; las
   comprobaciones con dominios ajenos son contraste adicional, no el único gate.
+- El primer run del PR #95 (`46180282658`) falló en LAB-04 y el `trap` borraba el
+  log capturado del navegador antes de publicarlo. LAB-04 ahora conserva hasta 120
+  líneas de ese runner y adjunta la respuesta completa de admisión al diagnóstico.
+  La reproducción con imágenes recién construidas del checkout pasó localmente;
+  el gate de Actions debe volver a confirmar el recorrido en Linux.
 - No se instalaron dependencias; los adaptadores son de prueba y no forman parte de
   los entrypoints de producto.
 
