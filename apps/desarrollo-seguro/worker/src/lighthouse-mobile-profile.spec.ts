@@ -109,6 +109,7 @@ describe("observeLighthouseMobileProfile", () => {
     const runLighthouse = vi.fn(async () => ({
       lhr: { categories: { performance: { score: 0.9 } }, audits: { "first-contentful-paint": { numericValue: 900 } } },
     }));
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const result = await observeLighthouseMobileProfile({
       targetUrl: "https://example.com/",
       proxyUrl: "http://privacy-egress:3128",
@@ -121,6 +122,20 @@ describe("observeLighthouseMobileProfile", () => {
     });
     expect(result).toMatchObject({ profile: "mobile", status: "unknown", score: null });
     expect(result.diagnostic?.missingMetrics).toContain("tbtMs");
+    const log = JSON.parse(String(stderrWrite.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(log).toMatchObject({
+      type: "lighthouse_mobile_result_incomplete",
+      missingMetrics: expect.arrayContaining(["tbtMs"]),
+      resultShape: {
+        performanceCategoryPresent: true,
+        performanceScorePresent: true,
+        auditsObjectPresent: true,
+        requiredAuditsPresent: ["first-contentful-paint"],
+        runtimeErrorPresent: false,
+      },
+    });
+    expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("example.com");
+    stderrWrite.mockRestore();
   });
 
   it("logs only a normalized phase and error class when Lighthouse throws", async () => {

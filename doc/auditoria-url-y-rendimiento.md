@@ -103,3 +103,9 @@ La prueba incluye recursos HTTPS de terceros que la página cargue mediante
 GET/HEAD. El proxy valida los destinos, fija DNS a IPv4 pública y limita
 solicitudes, bytes y duración. No envía formularios ni realiza acciones de
 escritura.
+
+Cuando falten métricas, el log operativo identifica el perfil, las métricas
+ausentes y, si el navegador lanza una excepción, la fase y su clase normalizada.
+No registra URL, contenido de la página ni mensajes crudos de excepción. El
+informe público mantiene el resultado como «sin resultado» hasta disponer de
+mediciones completas.

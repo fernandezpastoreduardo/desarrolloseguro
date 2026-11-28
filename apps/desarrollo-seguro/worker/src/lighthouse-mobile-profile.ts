@@ -97,7 +97,15 @@ export async function observeLighthouseMobileProfile(
     }
     if (!result?.lhr) return incompleteProfile({ code: "required_measurement_missing" });
     stage = "read_result";
-    return extractMobileProfile(result.lhr as unknown as LighthouseResultShape);
+    const profile = extractMobileProfile(result.lhr as unknown as LighthouseResultShape);
+    if (profile.status === "unknown") {
+      process.stderr.write(`${JSON.stringify({
+        type: "lighthouse_mobile_result_incomplete",
+        missingMetrics: profile.diagnostic?.missingMetrics ?? [],
+        resultShape: inspectLighthouseResult(result.lhr as unknown as LighthouseResultShape),
+      })}\n`);
+    }
+    return profile;
   } catch (error) {
     const runtimeFailure = { stage, errorClass: classifyError(error) } satisfies LighthouseRuntimeFailure;
     process.stderr.write(`${JSON.stringify({
@@ -185,6 +193,33 @@ function numericValue(audit: LighthouseAuditResult | undefined, round = true): n
 function metricNumber(audit: LighthouseAuditResult & { details?: { items?: Array<Record<string, unknown>> } } | undefined, key: string): number | null {
   const value = audit?.details?.items?.[0]?.[key];
   return typeof value === "number" && Number.isFinite(value) && value >= 0 ? Math.round(value) : null;
+}
+
+function inspectLighthouseResult(result: LighthouseResultShape): {
+  performanceCategoryPresent: boolean;
+  performanceScorePresent: boolean;
+  auditsObjectPresent: boolean;
+  requiredAuditsPresent: readonly string[];
+  runtimeErrorPresent: boolean;
+} {
+  const requiredAudits = [
+    "first-contentful-paint",
+    "speed-index",
+    "largest-contentful-paint",
+    "cumulative-layout-shift",
+    "total-blocking-time",
+    "total-byte-weight",
+    "metrics",
+  ] as const;
+  const audits = result.audits;
+  const performanceCategory = result.categories?.performance;
+  return {
+    performanceCategoryPresent: performanceCategory !== undefined,
+    performanceScorePresent: typeof performanceCategory?.score === "number",
+    auditsObjectPresent: audits !== undefined,
+    requiredAuditsPresent: audits ? requiredAudits.filter((key) => Object.hasOwn(audits, key)) : [],
+    runtimeErrorPresent: Object.hasOwn(result, "runtimeError"),
+  };
 }
 
 function incompleteProfile(

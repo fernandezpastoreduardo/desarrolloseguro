@@ -58,6 +58,33 @@ describe("observePagePerformance", () => {
     expect(result.profiles[1]).toMatchObject({ profile: "desktop", status: "unknown", lcpMs: null, score: null });
   });
 
+  it("logs the desktop failure stage and normalized class without exception text", async () => {
+    const fixture = makeBrowserFixture({
+      navigationError: Object.assign(new Error("navigation failed at https://example.com/?token=private"), { name: "TargetClosedError" }),
+    });
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const result = await observePagePerformance({
+        targetUrl: TARGET_URL,
+        hostname: "example.com",
+        proxyUrl: "http://privacy-egress:3128",
+        launchBrowser: vi.fn(async () => fixture.browser as never) as never,
+        observeMobileProfile: vi.fn(async () => completeMobileProfile()),
+      });
+
+      expect(result.profiles[1]).toMatchObject({ profile: "desktop", status: "unknown", diagnostic: { code: "browser_observation_error" } });
+      expect(stderrWrite).toHaveBeenCalledWith(`${JSON.stringify({
+        type: "performance_desktop_runtime_error",
+        stage: "navigate",
+        errorClass: "target_closed",
+      })}\n`);
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("example.com");
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("private");
+    } finally {
+      stderrWrite.mockRestore();
+    }
+  });
+
   it("blocks writes through the request gate and marks the profile unknown on budget exhaustion", async () => {
     const fixture = makeBrowserFixture();
     const observeMobileProfile = vi.fn(async ({ requestGate }: { requestGate: PrivacyBrowserRequestGate }) => {
@@ -121,7 +148,7 @@ function incompleteMobileProfile() {
   };
 }
 
-function makeBrowserFixture(options: { desktopMetrics?: Record<string, number | null> } = {}) {
+function makeBrowserFixture(options: { desktopMetrics?: Record<string, number | null>; navigationError?: Error } = {}) {
   const contexts: Array<{ options: Record<string, unknown> }> = [];
   const cdpCommands: Array<[string, Record<string, unknown>?]> = [];
   let profileCount = 0;
@@ -150,6 +177,7 @@ function makeBrowserFixture(options: { desktopMetrics?: Record<string, number | 
         })),
         addInitScript: vi.fn(async () => undefined),
         goto: vi.fn(async () => {
+          if (options.navigationError) throw options.navigationError;
           finishedHandler?.({ encodedDataLength: 12_345 });
         }),
         waitForLoadState: vi.fn(async () => undefined),
