@@ -561,6 +561,32 @@ describePostgres.sequential("PostgresScanStore", () => {
       });
     };
     const canonicalReportId = await completeDomainReport("grumphya.com", makeEligibleDomainV3Checks());
+    const genericHostname = "synthetic.example.net";
+    const genericAliasChecks = makeEligibleDomainV3Checks().map((check) =>
+      check.controlId === "DS-HTTP-01" && check.method === "GET"
+        ? {
+            ...check,
+            evidence: {
+              ...check.evidence,
+              requestedHostname: genericHostname,
+              finalHostname: `www.${genericHostname}`,
+              canonicalHostname: `www.${genericHostname}`,
+              redirectStatusCode: 308,
+              redirectFromHostname: genericHostname,
+              redirectToHostname: `www.${genericHostname}`,
+            },
+          }
+        : check,
+    );
+    const genericAliasReportId = await completeDomainReport(genericHostname, genericAliasChecks);
+    const genericAliasReport = await store.readPublicReport(genericAliasReportId);
+    expect(genericAliasReport?.checks.find(({ controlId }) => controlId === "DS-HTTP-01")?.evidence).toMatchObject({
+      requestedHostname: genericHostname,
+      finalHostname: `www.${genericHostname}`,
+      redirectToHostname: `www.${genericHostname}`,
+      redirectStatusCode: 308,
+    });
+
     const aliasChecks = makeEligibleDomainV3Checks().map((check) =>
       check.controlId === "DS-HTTP-01" && check.method === "GET"
         ? {
