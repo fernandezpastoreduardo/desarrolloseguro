@@ -92,10 +92,12 @@ solicitada hasta terminar el trabajo, pero el informe almacena la ruta y query
 como scope y no conserva el fragmento.
 
 La persistencia también valida los resúmenes públicos de observación Chromium
-para cookies y rastreadores en `domain-v5`. El contrato SQL debe coincidir con
-los textos generados por el saneador; una discrepancia rechaza el informe aunque
-la medición haya terminado correctamente. La integración PostgreSQL cubre
-informes v5 con observaciones completas en ambos controles.
+para cookies y rastreadores, y los diagnósticos de perfiles incompletos de
+rendimiento en `domain-v5`. El contrato SQL debe coincidir con los textos
+generados por el saneador, incluidos los nombres de métricas ausentes y la causa
+acotada por perfil; una discrepancia rechaza el informe aunque la medición haya
+terminado. La integración PostgreSQL cubre observaciones completas de cookies
+y rastreadores y el informe final con métricas de rendimiento parciales.
 
 La prueba incluye recursos HTTPS de terceros que la página cargue mediante
 GET/HEAD. El proxy valida los destinos, fija DNS a IPv4 pública y limita

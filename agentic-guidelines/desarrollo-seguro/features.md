@@ -351,6 +351,17 @@ El worker y el coordinador están en Compose; el coordinador crea un executor de
 
 **Criterios:** cualquier fallo de cobertura, transporte o política deja el control como `unknown`/no evaluable; no se convierte en aprobado. El modelo de amenazas y los límites de confianza están en [scanner-safety.md](scanner-safety.md); el executor permanece apagado hasta demostrar allí los gates de red, aislamiento y evidencia.
 
+Para `DS-QUAL-02`, los diagnósticos públicos de perfiles incompletos se
+construyen únicamente con códigos allowlisted y la máscara de métricas ausentes.
+El contrato SQL de persistencia debe producir el mismo resumen que el saneador
+de core para ambos perfiles, incluidos códigos de navegador y mediciones
+requeridas ausentes; una discrepancia rechaza la transacción completa. La
+aceptación requiere una prueba PostgreSQL que persista el informe y compruebe
+que el resumen y los diagnósticos llegan al informe público sin truncarse. El
+helper SQL no se expone a `PUBLIC`; la migración concede `EXECUTE` a `ds_worker`
+solo cuando ese rol está provisionado, de modo que también pueda aplicarse en
+bases de integración que no crean roles de producción.
+
 ## F4. Almacenamiento y operación
 
 API, web, PostgreSQL, worker y coordinador se ejecutan en contenedores de Desarrollo Seguro con redes, volumen y secretos propios. El proxy público reenvía el dominio a la red de entrada exclusiva; API y PostgreSQL no publican puertos del host.

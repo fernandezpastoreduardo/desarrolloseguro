@@ -108,6 +108,38 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(definition).not.toContain("scan_check_payload_not_allowlisted");
   });
 
+  it("keeps the performance summary helper private and grants it to a provisioned worker", async () => {
+    const result = await pool.query<{
+      public_execute: boolean;
+      worker_exists: boolean;
+      worker_execute: boolean;
+    }>(
+      `SELECT
+         EXISTS (
+           SELECT 1
+           FROM aclexplode(COALESCE(helper.proacl, acldefault('f', helper.proowner))) AS privilege
+           WHERE privilege.grantee = 0 AND privilege.privilege_type = 'EXECUTE'
+         ) AS public_execute,
+         EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ds_worker') AS worker_exists,
+         CASE
+           WHEN EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'ds_worker')
+             THEN has_function_privilege(
+               'ds_worker',
+               'public.ds_domain_v5_performance_profile_summary(jsonb,text)',
+               'EXECUTE'
+             )
+           ELSE false
+         END AS worker_execute
+       FROM pg_proc AS helper
+       WHERE helper.oid = 'public.ds_domain_v5_performance_profile_summary(jsonb,text)'::regprocedure`,
+    );
+
+    expect(result.rows[0]?.public_execute).toBe(false);
+    if (result.rows[0]?.worker_exists) {
+      expect(result.rows[0]?.worker_execute).toBe(true);
+    }
+  });
+
   it("keeps Chromium privacy summary rules enabled for domain-v5", async () => {
     const result = await pool.query<{ definition: string }>(
       "SELECT pg_get_functiondef('public.ds_validate_check_result_before_insert()'::regprocedure) AS definition",
@@ -1744,6 +1776,112 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.limitation)
       .toBe(limitation);
     expect(completedJob.rows[0]?.target_url).toBeNull();
+  });
+
+  it("persists incomplete domain-v5 performance diagnostics with the summary produced by core", async () => {
+    const job = await queueAndClaim("domain-v5");
+    const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
+    const diagnosticSummary = "Medición incompleta: Móvil: faltan LCP, puntuación; Escritorio: falló la observación del navegador.";
+    const performanceEvidence = {
+      inspected: true,
+      responseTimeMs: 800,
+      responseBytes: 40_000,
+      mobileFcpMs: 800,
+      mobileSpeedIndexMs: 900,
+      mobileScoreModelVersion: "lighthouse-13.6.0",
+      mobileClsMilli: 40,
+      mobileTbtMs: 45,
+      mobileTtfbMs: 100,
+      mobileTransferBytes: 12_000,
+      mobileDiagnosticCode: "required_measurement_missing",
+      mobileMissingMetricsMask: (1 << 2) | (1 << 7),
+      desktopFcpMs: 500,
+      desktopLcpMs: 900,
+      desktopClsMilli: 10,
+      desktopTbtMs: 20,
+      desktopTtfbMs: 70,
+      desktopTransferBytes: 20_000,
+      desktopScore: 98,
+      desktopDiagnosticCode: "browser_observation_error",
+      desktopMissingMetricsMask: 0,
+    };
+    const checks: ScanCheck[] = [
+      ...makeEligibleDomainV3Checks().map((check) => {
+        const base = { ...check, limitation };
+        if (check.controlId === "DS-QUAL-02") {
+          return {
+            ...base,
+            status: "unknown" as const,
+            summary: diagnosticSummary,
+            evidence: performanceEvidence,
+          };
+        }
+        if (check.controlId === "DS-PRIV-05") {
+          return {
+            ...base,
+            summary: "Antes de elegir, Chromium observó 0 cookies; 0 coincidían con cookies conocidas del catálogo y 0 carecían del atributo Secure.",
+            evidence: {
+              ...check.evidence,
+              browserObservationComplete: true,
+              browserCookieCount: 0,
+              browserInsecureCookieCount: 0,
+              browserCatalogMatchCount: 0,
+            },
+          };
+        }
+        if (check.controlId === "DS-PRIV-06") {
+          return {
+            ...base,
+            summary: "Antes de elegir, Chromium inició 0 solicitudes a terceros, incluidas 0 a rastreadores conocidos; se bloquearon 0 intentos y 0 solicitudes recibieron respuesta.",
+            evidence: {
+              ...check.evidence,
+              browserObservationComplete: true,
+              browserThirdPartyRequestCount: 0,
+              browserKnownTrackingRequestCount: 0,
+              browserBlockedTrackingRequestCount: 0,
+              browserTrackingResponseCount: 0,
+            },
+          };
+        }
+        return base;
+      }),
+      {
+        ...CHECK,
+        controlId: "DS-PRIV-04",
+        method: "GET",
+        status: "pass",
+        limitation,
+        summary: "Comprobación DS-PRIV-04: pass.",
+        evidence: {
+          inspected: true,
+          privacyPolicyLinksFound: 1,
+          policyLinksFound: 1,
+          sitePrivacyPolicyFetched: true,
+          policyPagesFetched: 1,
+          policyPagesMissing: 0,
+          policyPagesDenied: 0,
+          policyRecipientsMentioned: true,
+          policyPurposesMentioned: true,
+          policyTextBlocked: false,
+          policyProbeFailed: false,
+          policyLanguageCatalogVersion: "public-policy-language-eea-v1",
+        },
+      },
+    ];
+    const reportId = await completeDirectly(job, ["/"], checks, "inconclusive");
+    const report = await store.readPublicReport(reportId);
+    const performance = report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+
+    expect(performance).toMatchObject({
+      status: "unknown",
+      summary: diagnosticSummary,
+      evidence: {
+        mobileDiagnosticCode: "required_measurement_missing",
+        mobileMissingMetricsMask: 132,
+        desktopDiagnosticCode: "browser_observation_error",
+        desktopMissingMetricsMask: 0,
+      },
+    });
   });
 
   it("persists and publicly projects browser cookie and request evidence for domain-v4", async () => {
