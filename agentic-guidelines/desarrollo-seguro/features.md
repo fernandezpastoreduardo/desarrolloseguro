@@ -362,6 +362,16 @@ helper SQL no se expone a `PUBLIC`; la migración concede `EXECUTE` a `ds_worker
 solo cuando ese rol está provisionado, de modo que también pueda aplicarse en
 bases de integración que no crean roles de producción.
 
+**Diagnóstico del runtime de rendimiento:** cuando móvil devuelve un informe
+Lighthouse sin métricas requeridas o escritorio falla durante la observación,
+el executor registra en JSON Lines la fase y la clase de error normalizada. Para
+Lighthouse también registra solo indicadores de forma del resultado (presencia
+de categoría/auditorías y métricas requeridas), nunca URL, contenido, cabeceras,
+mensaje crudo de excepción ni datos de la página. El resultado sigue como
+`unknown` hasta que haya evidencia completa. La comprobación de aceptación debe
+reproducir el caso en el laboratorio y recorrer el informe persistido hasta su
+respuesta pública.
+
 ## F4. Almacenamiento y operación
 
 API, web, PostgreSQL, worker y coordinador se ejecutan en contenedores de Desarrollo Seguro con redes, volumen y secretos propios. El proxy público reenvía el dominio a la red de entrada exclusiva; API y PostgreSQL no publican puertos del host.
