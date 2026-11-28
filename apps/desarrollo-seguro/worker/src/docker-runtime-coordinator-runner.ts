@@ -16,6 +16,7 @@ import { mergePrivacyBrowserChecks } from "./privacy-public-browser-evidence.js"
 import { buildLegalCookieFindings } from "./privacy-legal-cookie-findings.js";
 import { assessFirstEntryPolicyAccessObservation } from "./privacy-first-entry-policy-access.js";
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
+import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import {
   createJsonLineRuntimeDiagnostic,
@@ -551,7 +552,7 @@ export function createDockerRuntimeSessionFactory(
           await runDocker(dockerBinary, ["network", "connect", "--alias", "privacy-egress", privacyNetworkName, privacyProxyName], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
           await waitForPrivacyProxy(dockerBinary, dockerSocketPath, privacyProxyName, privacySignal);
           privacyBrowserMayExist = true;
-          const output = await runDocker(dockerBinary, ["run", "--interactive", "--name", privacyBrowserName, ...restrictedPrivacyBrowserArguments(privacyNetworkName), options.privacyBrowserImage], `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress);
+          const output = await runDocker(dockerBinary, ["run", "--interactive", "--name", privacyBrowserName, ...restrictedPrivacyBrowserArguments(privacyNetworkName), options.privacyBrowserImage], `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
           try {
             let observation = parsePrivacyBrowserObservation(JSON.parse(output.trim()) as unknown, privacyRequest);
             for (const profile of observation.performance?.profiles ?? []) {
@@ -870,6 +871,7 @@ async function runDocker(
   dockerSocketPath = "/var/run/docker.sock",
   acceptNonZeroStderr?: RegExp,
   onProgress?: (event: PublicAuditProgressEvent) => void,
+  onRuntimeDiagnostic?: (event: PerformanceRuntimeDiagnostic) => void,
 ): Promise<string> {
   if (signal?.aborted) throw new Error("request_aborted");
   return new Promise((resolve, reject) => {
@@ -930,6 +932,12 @@ async function runDocker(
     child.once("error", () => finish(new Error("docker_runtime_unavailable")));
     child.once("close", (code) => {
       if (pendingStdout.length > 0) chunks.push(Buffer.from(pendingStdout));
+      if (onRuntimeDiagnostic && errorChunks.length > 0) {
+        const stderr = Buffer.concat(errorChunks).toString("utf8");
+        for (const event of parsePerformanceRuntimeDiagnostics(stderr)) {
+          try { onRuntimeDiagnostic(event); } catch { /* Diagnostics must not change runtime behavior. */ }
+        }
+      }
       if (code !== 0 && !allowNonZeroExit) {
         const errorOutput = Buffer.concat(errorChunks).toString("utf8").trim();
         if (acceptNonZeroStderr?.test(errorOutput)) {
@@ -949,6 +957,10 @@ async function runDocker(
     }
     child.stdin?.end(input);
   });
+}
+
+function writeSafePerformanceRuntimeDiagnostic(event: PerformanceRuntimeDiagnostic): void {
+  process.stderr.write(`${JSON.stringify(event)}\n`);
 }
 
 function writeLabDockerFailureDiagnostic(command: string | undefined, output: string): void {

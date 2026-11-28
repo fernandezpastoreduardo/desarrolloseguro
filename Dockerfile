@@ -14,6 +14,9 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 FROM pnpm-base AS development
 
+# Match CI's system-level test prerequisites inside the local Linux lab image.
+RUN apk add --no-cache bash openssl
+
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/desarrollo-seguro/api/package.json apps/desarrollo-seguro/api/package.json
 COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/package.json

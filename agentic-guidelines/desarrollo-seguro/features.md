@@ -378,6 +378,39 @@ API, web, PostgreSQL, worker y coordinador se ejecutan en contenedores de Desarr
 
 **Criterios:** la base no comparte tablas, volúmenes o credenciales con otros sistemas; detener o actualizar este stack no ejecuta cambios en otros proyectos; backup y restauración se prueban sobre una instancia aislada.
 
+## F8. Diagnóstico operativo del navegador y laboratorio integrado
+
+Los diagnósticos internos que genera Chromium para Rendimiento deben llegar al
+log del coordinador incluso cuando el proceso Docker finaliza correctamente.
+Solo se reenvían eventos JSON con esquema allowlisted: etapa, clase de error,
+lista de métricas ausentes y presencia de campos estructurales Lighthouse. No se
+reenvían mensajes crudos, URL, contenido, cookies, cabeceras ni cuerpos.
+
+LAB-04 debe conservar su recorrido íntegro de UI a persistencia y limpiar solo
+los recursos etiquetados con el identificador de esa ejecución. Su asignación
+de subredes debe funcionar aunque Docker haya agotado los pools dinámicos
+predeterminados: selecciona bloques RFC1918 temporales no solapados con las
+redes existentes, verifica la asignación antes de arrancar servicios y falla antes de
+crear recursos si no encuentra bloques seguros. No reutiliza ni elimina redes
+de otros proyectos.
+
+**Criterios:**
+
+1. Una simulación de stderr del contenedor browser con registros permitidos
+   produce los mismos eventos seguros en los logs del coordinador al salir con
+   código cero; líneas ajenas o campos inesperados se descartan.
+2. El recorrido de error de Chromium devuelve la etapa y clase normalizada en
+   los logs, sin cambiar el estado público `unknown` ni alterar los datos del
+   informe.
+3. LAB-04 puede completar el recorrido en un Docker con sus pools dinámicos
+   agotados, usando redes aisladas y libres, y su limpieza no toca contenedores,
+   redes ni volúmenes ajenos a su `RUN_ID`.
+4. Si no hay bloques disjuntos disponibles, la prueba falla antes de arrancar
+   Compose y explica la etapa sin mostrar datos sensibles.
+5. La imagen local de desarrollo contiene Bash y OpenSSL, herramientas de
+   sistema que requieren los scripts y tests de CI, de modo que los gates
+   puedan ejecutarse sin acceder a repositorios de paquetes durante las pruebas.
+
 ## Perfil reducido `transport-v1`
 
 La migración 007 registra un perfil nuevo e inmutable, con alcance solo `/` y cobertura exacta de cinco comprobaciones: DNS, TLS, HTTP HEAD, HTTP GET y cabeceras HTTPS. Excluye privacidad y calidad porque aún no hay observadores para esos controles. Core, persistencia, API y portal reconocen la versión; el ensamblador fixture-only valida cobertura y veredicto. El executor de red convierte las señales en los cinco controles y puede ejecutarse en proceso hijo sin recibir lease ni entorno del coordinador; el recorrido hasta un informe público se probó contra PostgreSQL aislado con una respuesta fixture.

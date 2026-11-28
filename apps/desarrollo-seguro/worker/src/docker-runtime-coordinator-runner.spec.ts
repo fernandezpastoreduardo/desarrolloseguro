@@ -36,6 +36,7 @@ const dockerBehavior = {
   spawnErrorOnPrivacyBrowser: false,
   privacyProxyStopped: false,
   privacyBrowserOutput: undefined as string | undefined,
+  privacyBrowserStderr: undefined as string | undefined,
 };
 
 beforeEach(() => {
@@ -57,6 +58,7 @@ beforeEach(() => {
     spawnErrorOnPrivacyBrowser: false,
     privacyProxyStopped: false,
     privacyBrowserOutput: undefined,
+    privacyBrowserStderr: undefined,
   });
   spawnMock.mockReset();
   spawnMock.mockImplementation((_binary: string, args: string[]) => {
@@ -84,7 +86,7 @@ beforeEach(() => {
         })}\n`;
         queueMicrotask(() => child.finish(dockerBehavior.executorExitCode, output));
       }
-      if (isPrivacyBrowser) queueMicrotask(() => child.finish(0, dockerBehavior.privacyBrowserOutput ?? `${JSON.stringify(makePrivacyObservation())}\n`));
+      if (isPrivacyBrowser) queueMicrotask(() => child.finish(0, dockerBehavior.privacyBrowserOutput ?? `${JSON.stringify(makePrivacyObservation())}\n`, null, dockerBehavior.privacyBrowserStderr ?? ""));
     });
     child.stdin.on("data", (chunk) => {
       requestText += chunk.toString("utf8");
@@ -170,6 +172,32 @@ describe("createLabPrivacyObservationDiagnostic", () => {
 });
 
 describe("createDockerRuntimeCoordinatorRunner", () => {
+  it("forwards only allowlisted performance diagnostics from successful browser stderr", async () => {
+    dockerBehavior.privacyBrowserStderr = [
+      JSON.stringify({ type: "performance_desktop_runtime_error", stage: "navigate", errorClass: "target_closed" }),
+      JSON.stringify({ type: "performance_desktop_runtime_error", stage: "navigate", errorClass: "target_closed", message: "https://private.example/?token=x" }),
+    ].join("\n");
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const factory = createDockerRuntimeSessionFactory({
+        executorImage: "executor:local", brokerImage: "broker:local",
+        privacyBrowserImage: "privacy-browser:local", privacyEgressImage: "privacy-egress:local",
+        brokerNetwork: "development-security-egress",
+      });
+      const session = await factory.create(REQUEST, new AbortController().signal);
+      await session.observePrivacy!(REQUEST, new AbortController().signal);
+      await session.close();
+
+      expect(stderrWrite).toHaveBeenCalledWith(`${JSON.stringify({
+        type: "performance_desktop_runtime_error", stage: "navigate", errorClass: "target_closed",
+      })}\n`);
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("private.example");
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("token");
+    } finally {
+      stderrWrite.mockRestore();
+    }
+  });
+
   it.each(["service_comparison", "first_entry_policy_access"] as const)(
     "retains the bounded failing phase for %s",
     (stage) => {

@@ -31,6 +31,7 @@ readonly ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 readonly SHIM_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-docker-cli.mjs"
 readonly FIXTURE_ENTRYPOINT="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/fixture-container.mjs"
 readonly FIXTURE_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/https-fixture.mjs"
+readonly SUBNET_ALLOCATOR="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/allocate-lab-subnets.mjs"
 readonly WORKER_DIR="/workspace/apps/desarrollo-seguro/worker/scripts/public-audit-lab"
 readonly OVERRIDE_FILE="${TEMP_ROOT}/compose.override.yaml"
 readonly COMPOSE_CONFIG="${TEMP_ROOT}/compose.rendered.json"
@@ -155,6 +156,12 @@ trap cleanup EXIT INT TERM
 [[ -f $SHIM_SOURCE && -f $FIXTURE_ENTRYPOINT && -f $FIXTURE_SOURCE ]] || { printf 'Laboratory sources are missing.\n' >&2; exit 1; }
 docker info >/dev/null
 assert_absent || { printf 'Unique project preflight collided with existing Docker resources; aborting.\n' >&2; exit 1; }
+docker network ls -q | xargs docker network inspect > "$TEMP_ROOT/network-inventory.json"
+readonly LAB_SUBNETS="$(node "$SUBNET_ALLOCATOR" "$RUN_ID" < "$TEMP_ROOT/network-inventory.json")"
+readonly LAB_SUBNET_BACKEND="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).backend)' "$LAB_SUBNETS")"
+readonly LAB_SUBNET_EGRESS="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).egress)' "$LAB_SUBNETS")"
+readonly LAB_SUBNET_INGRESS="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).ingress)' "$LAB_SUBNETS")"
+readonly LAB_SUBNET_EDGE="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).edge)' "$LAB_SUBNETS")"
 for lab_image in \
   "desarrolloseguro-public-audit-lab-broker:${RUN_ID}" \
   "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}" \
@@ -222,15 +229,16 @@ chmod 0444 "$TEMP_ROOT/secrets/development_security_database_tls.crt" "$TEMP_ROO
 
 pnpm lab:build-images -- "$RUN_ID" "$FIXTURE_CERT" "$BROKER_BASE_IMAGE" "$PRIVACY_EGRESS_BASE_IMAGE" "$PRIVACY_BROWSER_BASE_IMAGE"
 
-# Let Docker allocate the isolated edge subnet, then trust exactly that CIDR in
-# the test API. This avoids fixed-subnet collisions without broadening proxy trust.
+# Allocate disjoint laboratory-only subnets, then trust exactly the edge CIDR in
+# the test API. This works even when Docker's default address pools are full.
 docker network create --internal \
+  --subnet "$LAB_SUBNET_EDGE" \
   --label "${LABEL_KEY}=${RUN_ID}" \
   --label "com.docker.compose.project=${PROJECT}" \
   --label com.docker.compose.network=development-security-edge \
   "${PROJECT}-edge" >/dev/null
 export DS_LAB_EDGE_SUBNET="$(docker network inspect --format '{{(index .IPAM.Config 0).Subnet}}' "${PROJECT}-edge")"
-[[ $DS_LAB_EDGE_SUBNET =~ ^[0-9.]+/[0-9]+$ ]] || { printf 'Docker did not allocate an edge subnet.\n' >&2; exit 1; }
+[[ $DS_LAB_EDGE_SUBNET == "$LAB_SUBNET_EDGE" ]] || { printf 'LAB-04 edge subnet allocation mismatch.\n' >&2; exit 1; }
 [[ "$(docker network inspect --format '{{.Internal}} {{index .Labels "com.desarrolloseguro.public-audit-lab.run"}}' "${PROJECT}-edge")" == "true ${RUN_ID}" ]] || {
   printf 'Refusing to use an edge network outside this isolated run.\n' >&2
   exit 1
@@ -271,6 +279,9 @@ networks:
     name: "${PROJECT}-backend"
     external: false
     internal: true
+    ipam:
+      config:
+        - subnet: "${LAB_SUBNET_BACKEND}"
   development-security-edge:
     name: "${PROJECT}-edge"
     external: true
@@ -278,10 +289,16 @@ networks:
     name: "${PROJECT}-ingress"
     external: false
     internal: true
+    ipam:
+      config:
+        - subnet: "${LAB_SUBNET_INGRESS}"
   development-security-analysis-egress:
     name: "${PROJECT}-egress"
     external: false
     internal: true
+    ipam:
+      config:
+        - subnet: "${LAB_SUBNET_EGRESS}"
 volumes:
   development-security-postgres:
     name: "${PROJECT}-postgres"
