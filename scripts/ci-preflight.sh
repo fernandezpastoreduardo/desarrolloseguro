@@ -11,3 +11,4 @@ node scripts/test-development-security-tls.mjs
 node scripts/test-sonarqube-local-policy.mjs
 node --test scripts/run-sonarqube-local.spec.mjs
 node --test scripts/lighthouse-lab.spec.mjs
+node --test scripts/lighthouse-static-server.spec.mjs

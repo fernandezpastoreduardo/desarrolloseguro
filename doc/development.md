@@ -30,6 +30,10 @@ pnpm build
 
 Para ejecutar los gates de CI en Linux aislado, construye `Dockerfile` con el objetivo `development`. Esa imagen incluye Bash y OpenSSL, requeridos por los scripts de comprobación y las pruebas de TLS; los tests no necesitan acceso de red para descargar herramientas.
 
+El portal mantiene el contrato JSON público y sus validadores en `apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-contract.ts`. Se prueban sin React ni DOM; las pruebas del portal y LAB-04 comprueban además que las respuestas válidas sigan llegando hasta el informe visible.
+
+El gate Lighthouse reproducible se ejecuta con `docker build --target development-security-lighthouse -t desarrolloseguro-lighthouse:local .` y `docker run --rm --network none desarrolloseguro-lighthouse:local`. Sirve `/app/` por HTTPS local con un certificado efímero. Chromium solo omite el error de confianza para la huella de ese certificado; las comprobaciones HTTPS siguen activas y cualquier solicitud de página a otro origen bloquea el gate.
+
 Los errores del observador de Rendimiento dentro del contenedor Chromium se escriben como JSON Lines en `stderr`. LAB-04 y el coordinador reenvían únicamente registros con campos allowlisted (perfil, etapa, clase de error, métricas ausentes y forma del resultado Lighthouse); los mensajes crudos de error y datos de la página se descartan.
 
 Las auditorías `domain-v5` conservan la ruta y la query elegidas, sin fragmento. El worker y el coordinador validan el resultado contra esa misma ruta exacta; un resultado de otra ruta se rechaza. El POST de análisis devuelve el UUID del job y el navegador lo conserva en memoria mientras consulta su estado. El polling usa solo `hostname + jobId`; los informes se leen por `ds_scan_runs.job_id`, sin asociar fallos ni resultados de otra ruta. El identificador no contiene la URL ni la huella de esta.

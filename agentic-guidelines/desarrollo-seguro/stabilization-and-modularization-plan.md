@@ -381,6 +381,50 @@ Los cambios semánticos de evaluación se presentan al usuario antes de implemen
 Salida: cambios de una categoría no requieren editar otras; todo borrado tiene
 evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados.
 
+#### Ejecución autorizada: extracción del contrato del portal (29-11-2026)
+
+- Se separaron DTOs, constantes y validadores JSON del portal en
+  `web/src/public-scan-portal/public-scan-contract.ts`; la UI los consume desde
+  ese módulo. No se modificaron criterios ni resultados.
+- La comparación con la versión previa confirmó que constantes, DTOs y cuerpos de
+  validación son idénticos tras retirar los modificadores `export`.
+- El contrato tiene pruebas independientes en entorno Node; los fixtures del
+  informe se comparten con las pruebas del portal.
+- Verificación local registrada: contrato 6/6, portal 54/54, suite web 65/65,
+  comprobaciones de páginas y sello, typecheck, lint, build, LAB-04 integral y
+  Quality Gate de Sonar aprobados.
+- La primera Lighthouse ejecutada contra la imagen web disponible puntuó 100 en
+  Rendimiento y Accesibilidad, pero 78 en Buenas prácticas porque el laboratorio
+  anterior servía HTTP y fallaban `is-on-https` y `redirects-http`. El laboratorio
+  ahora sirve el bundle de producción por HTTPS local con un certificado efímero
+  con SAN; Chromium ignora solo el error de confianza de la huella SPKI de ese
+  certificado y conserva activas las comprobaciones HTTPS. Sus pruebas unitarias
+  de Lighthouse y del servidor estático pasan 10/10.
+- `quality:check` completo pasó (lint, tipos, tests y build); Quality Gate de Sonar
+  pasó. El análisis mantiene los avisos de baseline: 12 rutas LCOV no resueltas,
+  ausencia de SCM en el contexto Docker y Node 26 no LTS para el escáner.
+- El target `development-security-lighthouse` usa la imagen Playwright ya fijada
+  por el proyecto y copia el bundle producido en Alpine; así Chromium no necesita
+  reconstruir dependencias nativas con otra libc. Lighthouse completa móvil y
+  escritorio con 100 en Rendimiento, Accesibilidad y Buenas prácticas (SEO 60,
+  informativo). La red del contenedor es `none` y el informe no muestra solicitudes
+  a orígenes externos.
+- El preflight local completo, `quality:check`, `ci:verify quality` y SonarQube
+  pasan en este árbol. `ci:verify quality` incluye la compilación y ejecución
+  real del sandbox Docker: lifecycle del coordinador, rechazo de observaciones
+  vacías, contenedor executor sin red/ruta por defecto/capacidades/socket Docker,
+  broker por socket privado y limpieza de sus recursos. Sonar devolvió
+  `QUALITY GATE STATUS: PASSED`.
+- La primera ejecución del gate dentro de un contenedor sin Docker CLI/socket
+  terminó en `docker_required`. Se preparó el host con la versión de pnpm fijada
+  por el repositorio y dependencias recuperadas de caché local; no hubo descargas.
+  La repetición completa desde el host con Docker Desktop terminó con código 0.
+- `ci:verify postgres` pasó contra la imagen PostgreSQL 19 de CI en un contenedor
+  efímero publicado solo en loopback; persistencia 202/202 y worker 1/1. El
+  contenedor se eliminó al terminar. `ci:verify audit` también pasó; pnpm no
+  encontró vulnerabilidades.
+- No se ha hecho push, CI remoto ni deploy.
+
 ### P5. Clientes configurables y autoauditoría real
 
 - Diseñar registro de cliente/capacidades: dominio y alias autorizados, endpoints,
@@ -583,10 +627,7 @@ verificada ante fallo.
   contenido. Esta entrada separa el estado del CI, el deploy y las comprobaciones
   posteriores; no afirma que el origen del antiguo error `No such container` haya
   quedado identificado.
-- Se intentó repetir SonarQube local contra el servidor `26.10.0.133078` desde el
-  contenedor Alpine arm64. El servidor respondió `UP` y las pruebas de cobertura
-  terminaron, pero `@sonar/scan` no pudo iniciar porque no ofrece JRE para
-  `alpine arm64` (`No JREs available for your platform alpine arm64`). Por tanto,
-  este intento no produce un resultado Sonar actual; el Quality Gate aprobado el
-  28-11-2026 sigue siendo histórico. Resolver la compatibilidad del runner debe
-  planificarse como tarea de laboratorio antes de usarlo como gate recurrente.
+- El intento Sonar anterior usó un nombre DNS incorrecto y falló antes de conectar;
+  el runner se repitió con el alias interno correcto. La cobertura y el análisis
+  terminaron, y el servidor devolvió `QUALITY GATE STATUS: PASSED` para el árbol
+  actual. El resultado se distingue del Quality Gate histórico del día anterior.

@@ -37,6 +37,21 @@ FROM development AS development-security-build
 RUN pnpm --filter @desarrolloseguro/api build \
   && pnpm --filter @desarrolloseguro/web build
 
+FROM mcr.microsoft.com/playwright:v1.65.0-noble AS development-security-lighthouse
+
+WORKDIR /workspace
+
+COPY --from=development-security-build --chown=pwuser:pwuser /workspace /workspace
+COPY --from=pnpm-base /usr/local/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm
+COPY --from=pnpm-base /usr/local/bin/pnpm /usr/local/bin/pnpm
+
+ENV CI=true \
+    LIGHTHOUSE_USE_PREBUILT_DIST=true
+
+USER pwuser
+
+CMD ["pnpm", "test:lighthouse"]
+
 FROM development AS development-security-executor-build
 
 RUN pnpm --filter @desarrolloseguro/worker build
