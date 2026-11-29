@@ -4,6 +4,8 @@ import { type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { type PublicAuditAspect, type PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
 import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
+import { CategoryScoreRing, getScoreBand } from "./category-score-ring.js";
+import { useRevealOnView } from "./use-reveal-on-view.js";
 import { startPublicScanPolling } from "./public-scan-polling-controller.js";
 import { createPublicScanRequestController } from "./public-scan-request-controller.js";
 import { LegalCookieFindingsSection } from "./legal-cookie-findings-section.js";
@@ -893,6 +895,16 @@ function ReportSummary({
               ]
               : [];
             const privacyScoreApplies = category.id === "privacy" && report.privacyAssessment !== null && report.privacyAssessment !== undefined;
+            const criterionScore = getCategoryScore(criteria);
+            const categoryScore = performanceScoreApplies
+              ? performanceScore
+              : privacyScoreApplies ? report.privacyAssessment!.score : criterionScore.score;
+            const categoryAssessedCriteria = privacyScoreApplies
+              ? report.privacyAssessment!.assessedCriteria
+              : performanceScoreApplies ? (performanceScore === null ? 0 : 1) : criterionScore.assessedCriteria;
+            const categoryTotalCriteria = privacyScoreApplies
+              ? report.privacyAssessment!.totalCriteria
+              : performanceScoreApplies ? 1 : criterionScore.totalCriteria;
             const categoryScoreLabel = privacyScoreApplies
               ? getPrivacyAssessmentScoreLabel(report.privacyAssessment!)
               : performanceScoreApplies
@@ -913,13 +925,9 @@ function ReportSummary({
                   </div>
                   <CategoryScoreRing
                     label={category.label}
-                    criteria={criteria}
-                    scoreOverride={performanceScoreApplies
-                      ? performanceScore
-                      : privacyScoreApplies ? report.privacyAssessment!.score : undefined}
-                    coverageOverride={privacyScoreApplies
-                      ? { assessedCriteria: report.privacyAssessment!.assessedCriteria, totalCriteria: report.privacyAssessment!.totalCriteria }
-                      : undefined}
+                    score={categoryScore}
+                    assessedCriteria={categoryAssessedCriteria}
+                    totalCriteria={categoryTotalCriteria}
                   />
                 </div>
                 {performanceScoreApplies && (
@@ -1182,34 +1190,6 @@ type CategoryScore = {
 
 type ReportCategory = (typeof REPORT_CATEGORIES)[number];
 
-function useRevealOnView<T extends HTMLElement>() {
-  const ref = useRef<T | null>(null);
-  const [isVisible, setIsVisible] = useState(false);
-
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-
-    if (typeof IntersectionObserver === "undefined") {
-      setIsVisible(true);
-      return;
-    }
-
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry?.isIntersecting) return;
-        setIsVisible(true);
-        observer.disconnect();
-      },
-      { threshold: 0.25 },
-    );
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
-
-  return { ref, isVisible };
-}
-
 function GlobalScoreRing({ score, status }: { score: number | null; status: PublicReport["globalAssessment"]["status"] }) {
   const { ref, isVisible } = useRevealOnView<HTMLElement>();
   const value = score ?? 0;
@@ -1362,67 +1342,6 @@ function BetaEvaluationChart({
         <p>{detail}</p>
       </div>
     </article>
-  );
-}
-
-function CategoryScoreRing({
-  label,
-  criteria,
-  scoreOverride,
-  coverageOverride,
-}: {
-  label: string;
-  criteria: PublicEthicsCriterion[];
-  scoreOverride?: number | null;
-  coverageOverride?: { assessedCriteria: number; totalCriteria: number };
-}) {
-  const { ref, isVisible } = useRevealOnView<HTMLDivElement>();
-  const categoryScore = getCategoryScore(criteria);
-  const score = scoreOverride === undefined ? categoryScore.score : scoreOverride;
-  const assessedCriteria = coverageOverride?.assessedCriteria ??
-    (scoreOverride === undefined ? categoryScore.assessedCriteria : score === null ? 0 : 1);
-  const totalCriteria = coverageOverride?.totalCriteria ??
-    (scoreOverride === undefined ? categoryScore.totalCriteria : 1);
-  const value = score ?? 0;
-  const radius = 30;
-  const circumference = 2 * Math.PI * radius;
-  const accessibleLabel = score === null
-    ? `${label}: sin puntuación; ${assessedCriteria} de ${totalCriteria} aspectos evaluados`
-    : `${label}: ${score} de 100 puntos; ${assessedCriteria} de ${totalCriteria} aspectos evaluados`;
-
-  return (
-    <div
-      ref={ref}
-      className="ds-portal__category-score-ring"
-      data-visible={isVisible}
-      data-score-state={score === null ? "unknown" : "scored"}
-      data-score-band={getScoreBand(score)}
-      aria-label={accessibleLabel}
-    >
-      <svg
-        className="ds-portal__category-score-ring-svg"
-        viewBox="0 0 84 84"
-        role="img"
-        aria-label={accessibleLabel}
-        focusable="false"
-      >
-        <circle className="ds-portal__category-score-ring-track" cx="42" cy="42" r={radius} />
-        <circle
-          className="ds-portal__category-score-ring-progress"
-          cx="42"
-          cy="42"
-          r={radius}
-          strokeDasharray={circumference}
-          strokeDashoffset={isVisible ? circumference * (1 - value / 100) : circumference}
-        />
-        <text className="ds-portal__category-score-ring-value" x="42" y="40" textAnchor="middle">
-          {score === null ? "—" : score}
-        </text>
-        <text className="ds-portal__category-score-ring-unit" x="42" y="53" textAnchor="middle">
-          /100
-        </text>
-      </svg>
-    </div>
   );
 }
 
@@ -1634,13 +1553,6 @@ function getCheckStatusLabel(status: string): string {
   if (status === "fail") return "Problema detectado";
   if (status === "not_applicable") return "No evaluado";
   return "Sin datos";
-}
-
-function getScoreBand(score: number | null): "excellent" | "good" | "low" | "unknown" {
-  if (score === null) return "unknown";
-  if (score >= 90) return "excellent";
-  if (score >= 75) return "good";
-  return "low";
 }
 
 function getCategoryScore(criteria: Array<{ status: string; weight: number }>): CategoryScore {

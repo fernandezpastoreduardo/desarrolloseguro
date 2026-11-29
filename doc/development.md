@@ -78,6 +78,8 @@ El historial público de informes se representa en `web/src/public-scan-portal/p
 
 El bloque fallback de transparencia de políticas se representa en `web/src/public-scan-portal/public-policy-transparency-section.tsx`. Presenta el resumen ya evaluado para los ocho motivos posibles y solo se muestra cuando no hay una comparación detallada de servicios externos. No cambia la prioridad, la evaluación ni los datos del informe.
 
+El anillo de puntuación por categoría se presenta en `web/src/public-scan-portal/category-score-ring.tsx`. Recibe la nota, cobertura y banda ya calculadas por el portal; mantiene las etiquetas accesibles y los atributos que usan los estilos. `use-reveal-on-view.ts` comparte y prueba la animación al entrar en pantalla. Estos componentes no evalúan criterios ni modifican puntuaciones.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,

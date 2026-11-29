@@ -1,6 +1,7 @@
 # Plan propuesto de estabilización y modularización
 
-Fecha: 27-11-2026. Base inspeccionada: `2e1555929b77af0eb160027cc0a609b2b8d727f0`.
+Fecha de actualización: 30-11-2026. Base inspeccionada originalmente:
+`2e1555929b77af0eb160027cc0a609b2b8d727f0`.
 Estado: P0 y P1 completadas y verificadas en `main` y producción; las correcciones
 concretas de P2 autorizadas también están integradas y desplegadas. No se cambiaron
 criterios de informe. P3/P5, la modularización amplia P4 y el cierre de deuda P6
@@ -860,3 +861,27 @@ verificada ante fallo.
   con Quality Gate `PASSED` (423 archivos, seis lenguajes; 331/331 archivos
   TypeScript analizados). Tras actualizar este registro, Sonar se repetirá sobre
   el SHA final antes del push. No se hace deploy durante P4.
+
+#### Cierre del corte P4 · fallback de transparencia de políticas · 30-11-2026
+
+- PR #113 se integró en `main` como `dd3f2e3ab06dbc90310df14aa21b2c08c85d7667`.
+  La ejecución posterior de `main` #46321139657 pasó calidad, Playwright con
+  Lighthouse, PostgreSQL, auditoría de dependencias y construcción/análisis de
+  imágenes. El deploy quedó omitido según la regla de P4.
+
+### Siguiente corte P4 · indicador de puntuación por categoría · 30-11-2026
+
+- El contrato está en [`category-score-ring-presenter.md`](category-score-ring-presenter.md).
+- El presentador recibe valores ya calculados. El ensamblador del informe conserva
+  el cálculo de puntuación y cobertura; no se cambian umbrales, atributos,
+  accesibilidad ni criterios. `useRevealOnView` pasa a un hook compartido probado
+  por separado, sin alterar su umbral o ciclo de vida.
+- Verificación local completa: componente/hook 10/10; portal 54/54; calidad del
+  monorepo 1.555/1.555, lint, tipos, build y sandbox; E2E 7/7; PostgreSQL
+  persistencia 203/203 y worker 1/1; auditoría de dependencias sin vulnerabilidades;
+  Lighthouse móvil/escritorio 100 en Rendimiento, Accesibilidad y Buenas prácticas
+  (SEO 60 informativo); LAB-01 y LAB-04 pasaron con artefactos del mismo SHA.
+- Sonar local analizó 427 archivos (335/335 TypeScript fuente), leyó el blame del
+  commit y terminó con Quality Gate `PASSED`. SHA
+  `006127f2ff36b890f591e8cbc35de61b8671f7d2`.
+- PR, CI remoto e integración en `main` pendientes. No se hace deploy durante P4.
