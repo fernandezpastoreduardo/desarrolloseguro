@@ -754,3 +754,20 @@ verificada ante fallo.
 - No se cambiaron manifiestos ni lockfile. La auditoría de dependencias de la PR y los
   demás gates remotos deben finalizar antes de integrar. No se hará deploy durante
   esta fase de estabilización.
+- La PR #108 terminó CI #733 con auditoría de dependencias, calidad, PostgreSQL,
+  Playwright/Lighthouse y construcción/smoke/Trivy de imágenes en verde. El deploy
+  quedó omitido según el plan. Integración squash en `main`: `cce430e`.
+
+### Siguiente corte P4 · presentador del acceso inicial a información legal · 29-11-2026
+
+- Se extrajo `FirstEntryPolicyAccessSection` de `public-scan-portal.tsx` a un módulo
+  independiente. Conserva sus textos, estados, ubicación y acceso al enlace, y la
+  evidencia de visita al documento; no decide reglas ni modifica evaluación.
+- Contrato: [`first-entry-policy-access-presenter.md`](first-entry-policy-access-presenter.md).
+  Pruebas propias cubren consentimiento sin enlace, aviso de privacidad sin
+  consentimiento y evidencia técnica incompleta, incluidos inventarios de la visita
+  al documento sin valores de cookies.
+- Verificación parcial actual: módulo 3/3 e integración del portal 54/54. Falta
+  ejecutar la puerta local completa, Sonar y los gates remotos antes de integrar.
+- No se cambian criterios, conclusiones, textos, estilos, API, persistencia ni
+  dependencias. No se hará deploy durante esta fase de estabilización.
