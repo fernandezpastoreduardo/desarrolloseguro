@@ -7,16 +7,12 @@ import { type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { type PublicAuditAspect, type PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import { PUBLIC_SERVICE_PROVIDER_INFO } from "@desarrolloseguro/core/public-service-catalog";
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
+import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
+import { startPublicScanPolling } from "./public-scan-polling-controller.js";
 import {
-  ACCEPT_JSON_HEADER,
   ANALYSIS_REQUEST_STATES,
   PUBLIC_HISTORY_LIMIT,
-  isAnalysisRequest,
-  isDomainStatus,
-  isPublicReport,
-  isPublicReportHistory,
   isUuid,
-  readPublicJson,
   type CheckStatus,
   type DomainStatus,
   type InternalAuditCriterionId,
@@ -35,7 +31,6 @@ import {
 } from "./public-scan-contract.js";
 import "./public-scan-portal.scss";
 
-const API_ROOT = "/api/desarrollo-seguro/v1";
 const CLIENT_CERTIFICATION_HOSTNAMES = new Set(["grumphya.com", "desarrolloseguro.org"]);
 const DOMAIN_INPUT_ID = "public-scan-domain";
 const DOMAIN_ERROR_ID = "ds-portal-domain-error";
@@ -43,8 +38,6 @@ const SEARCH_BUTTON_TEXT = "Consultar informe";
 const EMPTY_REPORT_TITLE = "Aún no hay un informe";
 const GENERIC_ERROR =
   "No se ha podido consultar el informe. Inténtalo de nuevo más tarde.";
-const RATE_LIMIT_MESSAGE =
-  "Has hecho varias consultas seguidas. Espera un minuto y vuelve a intentarlo.";
 const INVALID_DOMAIN_MESSAGE =
   "Escribe una dirección HTTPS pública válida, por ejemplo cualquierdominio.com.";
 const NO_REPORT_MESSAGE =
@@ -68,8 +61,6 @@ const ANALYSIS_REQUEST_MESSAGES: Record<string, string> = {
   failed: "El análisis terminó sin generar un informe. Puedes volver a intentarlo.",
 };
 
-const RETRY_AFTER_HEADER = "Retry-After";
-const MAX_RETRY_AFTER_SECONDS = 3_600;
 const ANALYSIS_STATUS_POLL_INTERVAL_MS = 5_000;
 const MAX_ANALYSIS_STATUS_POLLS = 180;
 
@@ -185,9 +176,9 @@ export function PublicScanPortal() {
   const [authorizationConfirmed, setAuthorizationConfirmed] = useState(false);
   const [analysisRequestState, setAnalysisRequestState] =
     useState<AnalysisRequestState | null>(null);
-  const analysisStatusPollCount = useRef(0);
   const reportBeforeAnalysisId = useRef<string | null>(null);
   const analysisRequestInFlight = useRef<{ hostname: string; targetUrl: string } | null>(null);
+  const analysisStatusPollCount = useRef(0);
   const activeTarget = useRef<{ hostname: string; targetUrl: string } | null>(null);
   const analysisJob = useRef<{ hostname: string; targetUrl: string; jobId: string } | null>(null);
   const retryAuthorization = useRef<{ hostname: string; targetUrl: string } | null>(null);
@@ -223,32 +214,23 @@ export function PublicScanPortal() {
       return;
     }
 
-    const controller = new AbortController();
-    let pollTimer: number | undefined;
-
-    const pollStatus = async () => {
-      analysisStatusPollCount.current += 1;
-      try {
-        const query = new URLSearchParams({ jobId: currentJob.jobId });
-        const response = await fetch(
-          `${API_ROOT}/domains/${encodeURIComponent(pollingHostname)}/status?${query}`,
-          {
-            method: "GET",
-            headers: { Accept: ACCEPT_JSON_HEADER },
-            credentials: "omit",
-            cache: "no-store",
-            signal: controller.signal,
-          },
-        );
-        if (!response.ok) throw new Error("invalid_status_response");
-        const payload: unknown = await readPublicJson(response);
-        if (!isDomainStatus(payload)) throw new Error("invalid_status_response");
+    return startPublicScanPolling({
+      intervalMs: ANALYSIS_STATUS_POLL_INTERVAL_MS,
+      maxPolls: MAX_ANALYSIS_STATUS_POLLS,
+      initialPollCount: analysisStatusPollCount.current,
+      onPollCount: (count) => { analysisStatusPollCount.current = count; },
+      readStatus: (signal) => publicScanApi.loadStatusForJob(
+        pollingHostname,
+        currentJob.jobId,
+        signal,
+      ),
+      onStatus: (payload) => {
         const latestJob = analysisJob.current;
         if (
           latestJob?.jobId !== currentJob.jobId ||
           latestJob.hostname !== pollingHostname ||
           latestJob.targetUrl !== currentJob.targetUrl
-        ) return;
+        ) return false;
 
         if (payload.state === "failed") {
           setStatus(payload);
@@ -259,7 +241,7 @@ export function PublicScanPortal() {
           );
           analysisJob.current = null;
           setAnalysisRequestState("failed");
-          return;
+          return false;
         }
 
         setStatus(payload);
@@ -275,7 +257,7 @@ export function PublicScanPortal() {
           void loadHistory(payload.hostname);
           analysisJob.current = null;
           setAnalysisRequestState(null);
-          return;
+          return false;
         }
         if (payload.state === "unavailable") {
           announceScanPhase(
@@ -284,7 +266,7 @@ export function PublicScanPortal() {
           );
           analysisJob.current = null;
           setAnalysisRequestState("unavailable");
-          return;
+          return false;
         }
         if (payload.state === "updating") {
           announceScanPhase(
@@ -298,37 +280,19 @@ export function PublicScanPortal() {
         ) {
           analysisJob.current = null;
           setAnalysisRequestState("admission_lost");
-          return;
+          return false;
         }
-
-        if (analysisStatusPollCount.current >= MAX_ANALYSIS_STATUS_POLLS) {
-          setAnalysisRequestState("poll_timeout");
-          return;
-        }
-        pollTimer = window.setTimeout(
-          () => void pollStatus(),
-          ANALYSIS_STATUS_POLL_INTERVAL_MS,
+        return true;
+      },
+      onLimit: () => setAnalysisRequestState("poll_timeout"),
+      onError: () => {
+        announceScanPhase(
+          "failed",
+          "No se pudo actualizar el estado del análisis.",
         );
-      } catch {
-        if (!controller.signal.aborted) {
-          announceScanPhase(
-            "failed",
-            "No se pudo actualizar el estado del análisis.",
-          );
-          setAnalysisRequestState("poll_error");
-        }
-      }
-    };
-
-    pollTimer = window.setTimeout(
-      () => void pollStatus(),
-      ANALYSIS_STATUS_POLL_INTERVAL_MS,
-    );
-
-    return () => {
-      controller.abort();
-      if (pollTimer !== undefined) window.clearTimeout(pollTimer);
-    };
+        setAnalysisRequestState("poll_error");
+      },
+    });
   }, [analysisRequestState, auditTargetUrl, status?.hostname]);
 
   async function loadReport(id: string) {
@@ -341,28 +305,8 @@ export function PublicScanPortal() {
     scanAnnouncement.current = null;
     setStatus(null);
     setHistory([]);
-    let publicError = GENERIC_ERROR;
     try {
-      const response = await fetch(
-        `${API_ROOT}/reports/${encodeURIComponent(id)}`,
-        {
-          method: "GET",
-          headers: { Accept: ACCEPT_JSON_HEADER },
-          credentials: "omit",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        publicError = getReadErrorMessage(response);
-        throw new Error("invalid_report_response");
-      }
-      const payload: unknown = await readPublicJson(response);
-      if (
-        !isPublicReport(payload) ||
-        payload.id.toLowerCase() !== id.toLowerCase()
-      ) {
-        throw new Error("invalid_report_response");
-      }
+      const payload = await publicScanApi.loadReport(id);
       setReport(payload);
       const reportTargetUrl = getReportTargetUrl(payload);
       setDomain(reportTargetUrl);
@@ -370,10 +314,10 @@ export function PublicScanPortal() {
       if (payload.profileVersion === "domain-v5") setHistory([]);
       else await loadHistory(payload.hostname);
       setState("ready");
-    } catch {
+    } catch (error) {
       setReport(null);
       setState("error");
-      setMessage(publicError);
+      setMessage(getPublicScanReadErrorMessage(error, GENERIC_ERROR));
     }
   }
 
@@ -416,23 +360,8 @@ export function PublicScanPortal() {
     scanAnnouncement.current = null;
     setReport(null);
     setHistory([]);
-    let publicError = GENERIC_ERROR;
     try {
-      const response = await fetch(
-        `${API_ROOT}/domains/${encodeURIComponent(hostname)}/status?${new URLSearchParams({ targetUrl })}`,
-        {
-          method: "GET",
-          headers: { Accept: ACCEPT_JSON_HEADER },
-          credentials: "omit",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) {
-        publicError = getReadErrorMessage(response);
-        throw new Error("invalid_status_response");
-      }
-      const payload: unknown = await readPublicJson(response);
-      if (!isDomainStatus(payload)) throw new Error("invalid_status_response");
+      const payload = await publicScanApi.loadStatusForTarget(hostname, targetUrl);
       if (
         activeTarget.current?.hostname !== hostname ||
         activeTarget.current.targetUrl !== targetUrl
@@ -455,7 +384,7 @@ export function PublicScanPortal() {
         });
       }
       setState("ready");
-    } catch {
+    } catch (error) {
       if (
         activeTarget.current?.hostname !== targetKey.hostname ||
         activeTarget.current.targetUrl !== targetKey.targetUrl
@@ -463,7 +392,7 @@ export function PublicScanPortal() {
       setStatus(null);
       setReport(null);
       setState("error");
-      setMessage(publicError);
+      setMessage(getPublicScanReadErrorMessage(error, GENERIC_ERROR));
     }
   }
 
@@ -474,18 +403,7 @@ export function PublicScanPortal() {
 
   async function loadHistory(hostname: string): Promise<void> {
     try {
-      const response = await fetch(
-        `${API_ROOT}/domains/${encodeURIComponent(hostname)}/history`,
-        {
-          method: "GET",
-          headers: { Accept: ACCEPT_JSON_HEADER },
-          credentials: "omit",
-          cache: "no-store",
-        },
-      );
-      if (!response.ok) throw new Error("invalid_history_response");
-      const payload: unknown = await readPublicJson(response);
-      if (!isPublicReportHistory(payload)) throw new Error("invalid_history_response");
+      const payload = await publicScanApi.loadHistory(hostname);
       setHistory(payload.slice(0, PUBLIC_HISTORY_LIMIT));
     } catch {
       setHistory([]);
@@ -522,28 +440,10 @@ export function PublicScanPortal() {
     analysisRequestInFlight.current = requestKey;
     setAnalysisRequestState("loading");
     try {
-      const response = await fetch(
-        `${API_ROOT}/domains/${encodeURIComponent(requestStatus.hostname)}/analysis-requests`,
-        {
-          method: "POST",
-          headers: {
-            Accept: ACCEPT_JSON_HEADER,
-            "Content-Type": "application/json",
-          },
-          credentials: "omit",
-          cache: "no-store",
-          body: JSON.stringify({ authorized: true, targetUrl: requestTargetUrl }),
-        },
+      const payload = await publicScanApi.requestAnalysis(
+        requestStatus.hostname,
+        requestTargetUrl,
       );
-      if (!response.ok) throw new Error("invalid_analysis_request_response");
-      const payload: unknown = await readPublicJson(response);
-      if (
-        !isAnalysisRequest(payload) ||
-        payload.hostname !== requestStatus.hostname ||
-        payload.targetUrl !== undefined && payload.targetUrl !== requestTargetUrl
-      ) {
-        throw new Error("invalid_analysis_request_response");
-      }
       if (
         activeTarget.current?.hostname !== requestKey.hostname ||
         activeTarget.current.targetUrl !== requestKey.targetUrl
@@ -2989,18 +2889,4 @@ function getScanFailureMessage(code: ScanFailureCode | null): string {
 function getAnalysisRequestMessage(state: AnalysisRequestState): string {
   if (state === "loading") return "Estamos registrando la solicitud. Puede tardar unos segundos.";
   return ANALYSIS_REQUEST_MESSAGES[state] ?? GENERIC_ERROR;
-}
-
-function getReadErrorMessage(response: Response): string {
-  if (response.status !== 429) return GENERIC_ERROR;
-  const retryAfter = Number(response.headers.get(RETRY_AFTER_HEADER));
-  if (
-    !Number.isSafeInteger(retryAfter) ||
-    retryAfter < 1 ||
-    retryAfter > MAX_RETRY_AFTER_SECONDS
-  ) {
-    return RATE_LIMIT_MESSAGE;
-  }
-  const unit = retryAfter === 1 ? "segundo" : "segundos";
-  return `Has hecho varias consultas seguidas. Espera ${retryAfter} ${unit} y vuelve a intentarlo.`;
 }
