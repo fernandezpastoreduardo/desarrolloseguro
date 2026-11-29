@@ -381,6 +381,42 @@ Los cambios semánticos de evaluación se presentan al usuario antes de implemen
 Salida: cambios de una categoría no requieren editar otras; todo borrado tiene
 evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados.
 
+#### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
+
+- Se creó `web/src/public-scan-portal/public-scan-api.ts` como frontera sin React
+  para las lecturas de informe/estado/historial, polling por `jobId` y alta de
+  análisis.
+- `public-scan-polling-controller.ts` asume intervalo, cancelación y límite de
+  lecturas; `public-scan-portal.tsx` conserva la navegación, la autorización, la
+  identidad del trabajo y las decisiones de presentación de estados.
+- El cliente usa el contrato JSON común, mantiene exactamente rutas, query,
+  headers, `credentials: omit`, `cache: no-store`, body y `AbortSignal`; sus errores
+  no incluyen contenido del servidor. Las respuestas 429 conservan el límite y el
+  mensaje `Retry-After` previo.
+- El polling mantiene el intervalo de 5 segundos y el máximo acumulado de 180
+  lecturas por trabajo, incluso cuando la UI vuelve a crear el efecto al cambiar
+  de estado. El contrato está en
+  `agentic-guidelines/desarrollo-seguro/public-scan-polling-controller.md`.
+- No cambian criterios, conclusiones legales, puntuaciones, estados ni textos de
+  producto. La especificación está en
+  `agentic-guidelines/desarrollo-seguro/public-scan-api-client.md`.
+- Verificación local completa: quality/lint/tipos/build y las suites Core 518/518,
+  persistencia 162/162 unitarias, web 83/83, API 133/133 y worker 608/608;
+  Playwright 7/7; `ci:verify quality`; PostgreSQL
+  persistencia 203/203 y worker 1/1 sobre PostgreSQL 19 efímero; LAB-01 y LAB-04
+  completos; Lighthouse móvil/escritorio 100 en Rendimiento, Accesibilidad y
+  Buenas prácticas; `ci:verify audit` sin vulnerabilidades; Sonar Quality Gate
+  PASSED. El módulo del polling cuenta con seis pruebas propias y sus pruebas de
+  integración del portal pasaron en la suite completa.
+- Las pruebas E2E y LAB-04 recorrieron solicitud, progreso, reintento sin recarga,
+  estados por fase y publicación/persistencia del informe. LAB-04 usó la imagen web
+  final `p4-20261129b` y los demás artefactos `p4-20261129`; LAB-01/LAB-04 limpiaron
+  los recursos
+  efímeros propios y no tocaron otros stacks.
+- Esta salida cierra la extracción del transporte HTTP y la temporización del
+  polling, no P4 completo. El controlador de ciclo de informe, presentadores por
+  categoría, persistencia/orquestación y limpieza demostrada siguen pendientes.
+
 #### Ejecución autorizada: extracción del contrato del portal (29-11-2026)
 
 - Se separaron DTOs, constantes y validadores JSON del portal en
