@@ -696,7 +696,7 @@ verificada ante fallo.
   SonarQube Quality Gate `PASSED`; Lighthouse con 100 en Rendimiento,
   Accesibilidad y Buenas prácticas, móvil y escritorio (SEO 60 informativo).
 - La PR #105 se integró en `main` mediante squash como `9ab872e16567e00b55796d4b4705e2faa04e5bfd`. Sus gates de PR (#726) pasaron; el CI posterior de `main` (#727) falló en LAB-04 antes de registrar el primer job sintético y mientras la web seguía `health: starting`. No se desplegó.
-- LAB-04 se reprodujo localmente con las mismas imágenes y completó el recorrido. La diferencia confirma una carrera de disponibilidad pendiente de resolver, no una razón para relajar el gate. La especificación de la barrera de readiness está en [`lab04-web-readiness.md`](lab04-web-readiness.md); este cambio se mantiene bloqueado hasta que pasen el CI de rama y el de `main`.
+- LAB-04 se reprodujo localmente con las mismas imágenes y completó el recorrido. La diferencia confirmó una carrera de disponibilidad, no una razón para relajar el gate. La especificación y su resolución constan en [`lab04-web-readiness.md`](lab04-web-readiness.md) y en el registro de ejecución siguiente.
 
 ### Corrección de readiness de LAB-04 · 29-11-2026
 
@@ -710,8 +710,11 @@ verificada ante fallo.
   `ci:verify quality`, auditoría de dependencias, PostgreSQL aislado (203 + 1),
   Playwright (7/7), Lighthouse (100 en Rendimiento/Accesibilidad/Buenas prácticas
   en móvil y escritorio) y SonarQube `PASSED` también pasan localmente.
-- CI de la rama de corrección y su repetición en `main` siguen pendientes; no se
-  autoriza deploy hasta que ambas finalicen verdes.
+- La PR #106 se integró en `main` como `5a8ad45943d6d1baff58f1476ea7a5552dc2c4dd`;
+  los gates del PR pasaron en CI #46299731414 y el CI de `main` #46300333765 también
+  terminó verde. El workflow manual #46301128889 desplegó DesarrolloSeguro y pasó
+  las comprobaciones post-deploy de salud, redirect canónico, scan de Grumphya y
+  autoauditoría de DesarrolloSeguro. No se modificó Grumphya.
 
 ### Siguiente corte P4 · presentador de hallazgos legales de cookies · 29-11-2026
 
@@ -771,3 +774,38 @@ verificada ante fallo.
   ejecutar la puerta local completa, Sonar y los gates remotos antes de integrar.
 - No se cambian criterios, conclusiones, textos, estilos, API, persistencia ni
   dependencias. No se hará deploy durante esta fase de estabilización.
+- La PR #109 terminó CI #735 con auditoría, calidad, PostgreSQL,
+  Playwright/Lighthouse y construcción/smoke/Trivy de imágenes en verde. El deploy
+  quedó omitido. Integración squash en `main`: `554cdb5`.
+
+### Siguiente corte P4 · presentador de comparación de servicios externos · 29-11-2026
+
+- Se definió extraer `PublicServiceComparisonSection` con sus textos auxiliares a
+  un presentador autónomo. Representará observaciones, declaraciones, documentos
+  del proveedor, dominios sin atribución y contradicciones legales ya evaluadas.
+- Contrato: [`public-service-comparison-presenter.md`](public-service-comparison-presenter.md).
+- No altera el catálogo, adquisición, conclusiones jurídicas, sanciones,
+  puntuación, API, persistencia, enlaces, clases ni textos.
+- La definición de tests cubrirá estados del resumen, atribución de servicios,
+  documentación no comparable/no localizada/no disponible, evidencia de una
+  infracción acreditada y modo incrustado. Falta implementación y ejecución de
+  todas las puertas locales, Sonar y CI remoto.
+
+#### Ejecución iniciada: presentador de comparación de servicios externos
+
+- La PR #109 terminó CI #735 con auditoría, calidad, PostgreSQL,
+  Playwright/Lighthouse y construcción/smoke/Trivy de imágenes en verde. El deploy
+  quedó omitido. Integración squash en `main`: `554cdb5`.
+- Implementación actual: módulo independiente más pruebas directas de observaciones
+  desconocidas, dominios sin atribuir, contradicciones legales, fuentes y sanción,
+  estados documentales y modo incrustado.
+- La revisión independiente detectó dos estados del resumen sin cobertura directa;
+  se añadieron pruebas para política pública no localizada y el resumen aprobado
+  predeterminado. El módulo queda con cinco pruebas directas.
+- Verificación local: `ci:verify quality` completo, Playwright 7/7, PostgreSQL
+  aislado (203 pruebas de persistencia y 1 de worker), Lighthouse 100 en Rendimiento,
+  Accesibilidad y Buenas prácticas en móvil y escritorio (SEO 60 informativo), y
+  auditoría de dependencias sin vulnerabilidades. Una primera ejecución de quality
+  falló solo porque el sandbox denegó `localhost` (`EPERM`); repetida con acceso
+  autorizado al laboratorio terminó correctamente. Cobertura completa terminó con
+  69,72 % de líneas agregadas del monorepo; Sonar local y CI remoto siguen pendientes.
