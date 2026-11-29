@@ -695,6 +695,20 @@ verificada ante fallo.
   persistencia y 1 de worker); LAB-04 con imagen construida del árbol actual;
   SonarQube Quality Gate `PASSED`; Lighthouse con 100 en Rendimiento,
   Accesibilidad y Buenas prácticas, móvil y escritorio (SEO 60 informativo).
-- Este corte aún no está integrado ni desplegado. El siguiente gate es CI remoto
-  tras revisión del diff; el deploy autorizado solo se solicita si CI termina
-  verde.
+- La PR #105 se integró en `main` mediante squash como `9ab872e16567e00b55796d4b4705e2faa04e5bfd`. Sus gates de PR (#726) pasaron; el CI posterior de `main` (#727) falló en LAB-04 antes de registrar el primer job sintético y mientras la web seguía `health: starting`. No se desplegó.
+- LAB-04 se reprodujo localmente con las mismas imágenes y completó el recorrido. La diferencia confirma una carrera de disponibilidad pendiente de resolver, no una razón para relajar el gate. La especificación de la barrera de readiness está en [`lab04-web-readiness.md`](lab04-web-readiness.md); este cambio se mantiene bloqueado hasta que pasen el CI de rama y el de `main`.
+
+### Corrección de readiness de LAB-04 · 29-11-2026
+
+- `docker compose up --detach` retornaba con la UI en `health: starting`; Chromium
+  podía navegar antes de que el servidor web estuviera listo. LAB-04 ahora espera
+  el healthcheck de `development-security-web` (máximo 60 s) antes de iniciar
+  Chromium. Ante fallo, los diagnósticos añaden estado/código/OOM del contenedor,
+  o indican que no llegó a crearse, sin incluir URL ni contenido.
+- Contrato del runner: 8/8. LAB-04 con imágenes locales: recorrido completo,
+  reintento, informe persistido, las tres fases de cookies y rendimiento aprobado.
+  `ci:verify quality`, auditoría de dependencias, PostgreSQL aislado (203 + 1),
+  Playwright (7/7), Lighthouse (100 en Rendimiento/Accesibilidad/Buenas prácticas
+  en móvil y escritorio) y SonarQube `PASSED` también pasan localmente.
+- CI de la rama de corrección y su repetición en `main` siguen pendientes; no se
+  autoriza deploy hasta que ambas finalicen verdes.

@@ -120,6 +120,12 @@ cleanup() {
       if [[ -f $UI_LOG ]]; then
         printf 'LAB-04 scoped browser runner output:\n' >&2
         tail -n 120 "$UI_LOG" >&2 || true
+        if docker inspect "$UI_CONTAINER" >/dev/null 2>&1; then
+          printf 'LAB-04 scoped browser runner state (status, exit code, OOM):\n' >&2
+          docker inspect --format '{{.State.Status}} {{.State.ExitCode}} {{.State.OOMKilled}}' "$UI_CONTAINER" >&2 || true
+        else
+          printf 'LAB-04 scoped browser runner state: container_not_created_or_removed\n' >&2
+        fi
       fi
       printf 'LAB-04 scoped failure logs (API, worker, runtime coordinator):\n' >&2
       compose logs --no-color --tail 120 \
@@ -351,6 +357,7 @@ compose up --detach --no-build \
   development-security-api development-security-runtime-coordinator \
   development-security-processor-auditor development-security-worker \
   development-security-web
+compose up --detach --no-build --wait --wait-timeout 60 development-security-web
 compose ps --all
 
 docker run --detach --name "$FIXTURE_CONTAINER" \
