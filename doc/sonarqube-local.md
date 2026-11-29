@@ -34,6 +34,24 @@ Ejecuta el análisis. El comando genera informes LCOV de Vitest, lee el token de
 pnpm quality:sonar
 ```
 
+El target `development` incluye Java 21 headless para que el scanner funcione en
+Alpine arm64, donde `@sonar/scan` no puede provisionar su propio JRE. Si ya existía
+una imagen de desarrollo anterior, reconstrúyela antes de analizar:
+
+```sh
+docker build --target development -t desarrolloseguro-dev:local .
+```
+
+Ejecuta `pnpm quality:sonar` desde el contenedor de desarrollo reconstruido. En
+Alpine, el runner comprueba Java 21 y pasa `sonar.scanner.skipJreProvisioning=true`
+para usar ese runtime. Si el contenedor no comparte red con Sonar, configura
+`SONAR_HOST_URL` con la dirección local del servidor accesible desde él. La
+configuración por defecto `127.0.0.1:9000` sirve cuando el scanner corre directamente
+en el host con Java 21 disponible.
+
+Java se instala solo en el entorno de desarrollo; las imágenes finales de producción
+no lo incluyen.
+
 Repite el escaneo cuando quieras comparar la calidad del código. SonarQube Community Build local ofrece análisis de la rama principal; el workflow remoto mantiene sus puertas de lint, tipos, pruebas, build, integración y auditoría, sin intentar conectarse a la instancia local.
 
 ## Parada y datos
