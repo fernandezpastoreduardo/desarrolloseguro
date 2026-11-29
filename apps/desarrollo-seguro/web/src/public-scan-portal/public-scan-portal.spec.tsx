@@ -3,15 +3,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessPrivacy, parsePublicServiceComparison, PRIVACY_CRITERIA, projectPublicEvidence } from "@desarrolloseguro/core";
 import { PublicScanPortal } from "../index.js";
+import { PUBLIC_REPORT, REPORT_ID, REPORT_SUMMARY } from "./public-scan-portal.fixtures.js";
 
 const DOMAIN_INPUT_NAME = "URL HTTPS que quieres auditar";
 const SEARCH_BUTTON_NAME = "Consultar informe";
 const STATUS_ENDPOINT = "/api/desarrollo-seguro/v1/domains/example.com/status?targetUrl=https%3A%2F%2Fexample.com%2F";
 const ANALYSIS_REQUEST_ENDPOINT =
   "/api/desarrollo-seguro/v1/domains/example.com/analysis-requests";
-const REPORT_SUMMARY = "La cabecera de seguridad está presente.";
 const RATE_LIMIT_MESSAGE = "Espera un minuto y vuelve a intentarlo.";
-const REPORT_ID = "123e4567-e89b-42d3-a456-426614174000";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174123";
 
 function queuedAnalysisResponse(
@@ -21,63 +20,6 @@ function queuedAnalysisResponse(
   return Response.json({ hostname, targetUrl, state: "queued", jobId: JOB_ID }, { status: 202 });
 }
 
-const PUBLIC_REPORT = {
-  id: REPORT_ID,
-  hostname: "example.com",
-  profileVersion: "controls-v3",
-  scannerVersion: "scanner-v1",
-  vantage: "same_vps",
-  trigger: "requested",
-  startedAt: "2026-11-03T07:00:00.000Z",
-  completedAt: "2026-11-03T07:01:00.000Z",
-  expiresAt: "2026-11-03T08:01:00.000Z",
-  verdict: "inconclusive",
-  globalAssessment: {
-    policyVersion: "mvp-global-v2",
-    status: "not_available",
-    score: null,
-    legalViolationAccredited: false,
-    weights: { ethics: 50, privacy: 50 },
-    ethicsCoverage: { assessedCriteria: 1, totalCriteria: 8 },
-    privacyCoverage: null,
-  },
-  ethicsAssessment: {
-    policyVersion: "domain-ethics-v3",
-    score: 100,
-    assessedCriteria: 1,
-    totalCriteria: 8,
-    maturity: "preliminary",
-    criteria: [
-      { id: "dns-integrity", label: "Resolución DNS", status: "pass", weight: 10 },
-      { id: "transport-security", label: "Seguridad del transporte TLS", status: "unknown", weight: 25 },
-      { id: "http-availability", label: "Respuesta HTTP", status: "unknown", weight: 15 },
-      { id: "security-headers", label: "Cabeceras de seguridad", status: "unknown", weight: 20 },
-      { id: "third-party-data-use", label: "Transparencia sobre servicios externos", status: "unknown", weight: 10 },
-      { id: "initial-cookie-risk", label: "Cookies conocidas en la respuesta inicial", status: "unknown", weight: 10 },
-      { id: "tracking", label: "Rastreadores y mapas de calor", status: "unknown", weight: 5 },
-      { id: "performance", label: "Rendimiento", status: "unknown", weight: 5 },
-    ],
-    reasons: ["El auditor no pudo terminar la revisión de la información pública sobre servicios externos."],
-    interpretation: "Indicador provisional de DNS, TLS, HTTP, cabeceras y cookies conocidas en la respuesta inicial. No evalúa el consentimiento real, las prácticas de datos de terceros, los rastreadores dinámicos ni el rendimiento; no es una certificación.",
-  },
-  processorTransparencyAssessment: null,
-  publicPolicyTransparencyAssessment: null,
-  scope: ["/"],
-  checks: [
-    {
-      controlId: "DS-HDR-01",
-      status: "pass",
-      required: true,
-      severity: "high",
-      observedAt: "2026-11-03T07:01:00.000Z",
-      targetPath: "/",
-      method: "GET",
-      summary: REPORT_SUMMARY,
-      limitation: "Solo se observó la portada.",
-      evidence: { hsts: true, nosniff: true, csp: false },
-    },
-  ],
-};
 const SCORED_PUBLIC_REPORT = {
   ...PUBLIC_REPORT,
   globalAssessment: {
