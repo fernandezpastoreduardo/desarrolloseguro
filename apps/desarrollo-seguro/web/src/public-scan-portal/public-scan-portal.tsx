@@ -11,6 +11,8 @@ import { PrivacyCookieAuditSection } from "./privacy-cookie-audit-section.js";
 import { FirstEntryPolicyAccessSection } from "./first-entry-policy-access-section.js";
 import { PublicServiceComparisonSection } from "./public-service-comparison-section.js";
 import { ProcessorTransparencySection } from "./processor-transparency-section.js";
+import { PublicReportHistorySection, getHistoryVerdictLabel } from "./public-report-history-section.js";
+import { formatPublicDate } from "./public-date-format.js";
 import {
   ANALYSIS_REQUEST_STATES,
   PUBLIC_HISTORY_LIMIT,
@@ -25,7 +27,6 @@ import {
   type PublicReport,
   type PublicReportHistoryEntry,
   type ScanFailureCode,
-  type ScanVerdict,
 } from "./public-scan-contract.js";
 import "./public-scan-portal.scss";
 
@@ -152,11 +153,6 @@ const STATE_LABELS: Record<string, string> = {
   not_scanned: "Sin informe",
   unavailable: "Dominio no disponible",
   failed: "El último análisis falló",
-};
-const VERDICT_LABELS: Record<string, string> = {
-  pass: "Controles observados aprobados",
-  fail: "Hay controles observados que no se cumplen",
-  inconclusive: "En revisión · el análisis no pudo completar todas las comprobaciones",
 };
 
 export function PublicScanPortal() {
@@ -1065,17 +1061,17 @@ function ReportSummary({
       <div className="ds-portal__verdict" data-verdict={report.verdict}>
         <span>{isCurrent ? "Vigente" : "Histórico"}</span>
         <strong>
-          {VERDICT_LABELS[report.verdict] ?? "En revisión"}
+          {getHistoryVerdictLabel(report.verdict)}
         </strong>
       </div>
       <dl className="ds-portal__metadata">
         <div>
           <dt>Última observación</dt>
-          <dd>{formatDate(report.completedAt)}</dd>
+          <dd>{formatPublicDate(report.completedAt)}</dd>
         </div>
         <div>
           <dt>Válido hasta</dt>
-          <dd>{formatDate(report.expiresAt)}</dd>
+          <dd>{formatPublicDate(report.expiresAt)}</dd>
         </div>
         <div>
           <dt>Fuente</dt>
@@ -1086,7 +1082,7 @@ function ReportSummary({
           <dd>{report.profileVersion}</dd>
         </div>
       </dl>
-      <ReportHistory history={history} currentReportId={report.id} />
+      <PublicReportHistorySection history={history} currentReportId={report.id} />
       <h3>Alcance observado</h3>
       <ul className="ds-portal__scope">
         {report.scope.map((scopeItem) => (
@@ -1155,7 +1151,7 @@ function InternalAuditSummary({
           : review
             ? "En revisión · todavía no hay un resultado vigente para mostrar."
             : summary?.observedAt
-              ? `Revisión completada el ${formatDate(summary.observedAt)}.`
+              ? `Revisión completada el ${formatPublicDate(summary.observedAt)}.`
               : "Revisión completada; la fecha no está disponible."}
       </p>
       <div className="ds-portal__internal-audit-groups">
@@ -1174,44 +1170,6 @@ function InternalAuditSummary({
           </section>
         ))}
       </div>
-    </section>
-  );
-}
-
-function ReportHistory({
-  history,
-  currentReportId,
-}: {
-  history: PublicReportHistoryEntry[];
-  currentReportId: string;
-}) {
-  if (history.length === 0) return null;
-  return (
-    <section className="ds-portal__history" aria-labelledby="report-history-heading">
-      <div className="ds-portal__history-heading">
-        <div>
-          <p className="ds-portal__eyebrow">Trazabilidad pública</p>
-          <h3 id="report-history-heading">Historial de observaciones</h3>
-        </div>
-        <span>{history.length} informe{history.length === 1 ? "" : "s"}</span>
-      </div>
-      <p className="ds-portal__disclaimer">
-        Las puntuaciones solo son comparables cuando comparten el mismo perfil de controles.
-        Cada ficha conserva su fecha y alcance originales.
-      </p>
-      <ol className="ds-portal__history-list">
-        {history.map((entry) => (
-          <li key={entry.id} data-current={entry.id === currentReportId}>
-            <a href={`?report=${encodeURIComponent(entry.id)}`}>
-              <span>{formatDate(entry.completedAt)}</span>
-              <strong>{getHistoryGlobalScoreLabel(entry.globalAssessment)}</strong>
-              <small>
-                {entry.profileVersion} · Ética {entry.score === null ? "sin nota" : `${entry.score}/100`} · {getHistoryVerdictLabel(entry.verdict)}
-              </small>
-            </a>
-          </li>
-        ))}
-      </ol>
     </section>
   );
 }
@@ -1623,7 +1581,7 @@ function CertificationStatus({ certification, hostname }: {
       <h3 id="certification-heading">{labels[certification.state]}</h3>
       <p>{explanations[certification.state]}</p>
       <p className="ds-portal__certification-meta">
-        Última evaluación: {formatDate(certification.lastCheckedAt)}
+        Última evaluación: {formatPublicDate(certification.lastCheckedAt)}
         {certification.score === null ? " · puntuación pendiente" : ` · ${certification.score}/100`}
       </p>
     </section>
@@ -1672,16 +1630,6 @@ function AspectProgress({ progress }: { progress?: PublicAuditProgress }) {
   </ul>;
 }
 
-
-function formatDate(value: string): string {
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return "Fecha no disponible";
-  return new Intl.DateTimeFormat("es-ES", {
-    dateStyle: "medium",
-    timeStyle: "short",
-    timeZone: "Europe/Madrid",
-  }).format(date);
-}
 
 function getCheckStatusLabel(status: string): string {
   if (status === "pass") return "Correcto";
@@ -2185,15 +2133,6 @@ function getControlLabel(controlId: string): string {
     "DS-QUAL-02": "Tiempo y tamaño de respuesta",
   };
   return labels[controlId] ?? controlId;
-}
-
-function getHistoryVerdictLabel(verdict: ScanVerdict): string {
-  return VERDICT_LABELS[verdict] ?? "En revisión";
-}
-
-function getHistoryGlobalScoreLabel(assessment: PublicReportHistoryEntry["globalAssessment"]): string {
-  if (assessment.status === "scored") return `Global ${assessment.score}/100`;
-  return assessment.status === "review" ? "En revisión" : "Sin nota global";
 }
 
 function formatEvidenceValue(value: string | number | boolean, key: string): string {
