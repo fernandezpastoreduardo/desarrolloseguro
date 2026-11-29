@@ -76,6 +76,8 @@ La transparencia de los procesadores backend se representa en `web/src/public-sc
 
 El historial público de informes se representa en `web/src/public-scan-portal/public-report-history-section.tsx`. Recibe el historial cargado, conserva el orden de la API y enlaza cada identificador a su informe. `public-date-format.ts` comparte el formato de fecha en español y zona de Madrid con el resto del portal. Las pruebas cubren estados, etiquetas, enlaces y fechas sin cambiar la persistencia ni los informes.
 
+El bloque fallback de transparencia de políticas se representa en `web/src/public-scan-portal/public-policy-transparency-section.tsx`. Presenta el resumen ya evaluado para los ocho motivos posibles y solo se muestra cuando no hay una comparación detallada de servicios externos. No cambia la prioridad, la evaluación ni los datos del informe.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,
