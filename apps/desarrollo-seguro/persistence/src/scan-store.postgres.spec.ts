@@ -1,5 +1,6 @@
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
   assessDevelopmentSecurityProcessorRegistry,
@@ -17,6 +18,22 @@ import {
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import { isSafePostgresTestTarget } from "./postgres-test-safety.js";
 import { PostgresProviderCatalogStore } from "./provider-catalog-store.js";
+
+const DOMAIN_V5_PERFORMANCE_CONTRACT = JSON.parse(readFileSync(
+  new URL("../../test-fixtures/domain-v5-performance-contract.json", import.meta.url),
+  "utf8",
+)) as {
+  targetPath: string;
+  complete: { submittedStatus: string; evidence: Record<string, number | string | boolean>; expectedStatus: string };
+  partial: {
+    submittedStatus: string;
+    evidence: Record<string, number | string | boolean>;
+    expectedStatus: string;
+    expectedAbsent: string[];
+    expectedPresent: string[];
+  };
+  invalid: Array<{ id: string; evidence: Record<string, number | string> }>;
+};
 
 const TEST_DATABASE_URL = process.env.DS_TEST_DATABASE_URL;
 const TEST_POSTGRES_ISOLATED = process.env.DS_TEST_POSTGRES_ISOLATED;
@@ -1647,8 +1664,8 @@ describePostgres.sequential("PostgresScanStore", () => {
   });
 
   it("persists exact domain-v5 reports with all mobile and desktop performance metrics", async () => {
-    const targetUrl = "https://sample.example.net/careers?campaign=summer";
-    const targetPath = "/careers?campaign=summer";
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const targetUrl = `https://${TEST_HOSTNAME}${targetPath}`;
     const admission = await store.requestOnDemandScan(TEST_HOSTNAME, targetUrl);
     expect(admission.kind).toBe("queued");
     const job = await store.claimNextScan(new Date(), TEST_LEASE_MS);
@@ -1659,22 +1676,7 @@ describePostgres.sequential("PostgresScanStore", () => {
       inspected: true,
       responseTimeMs: 800,
       responseBytes: 40_000,
-      mobileFcpMs: 800,
-      mobileSpeedIndexMs: 900,
-      mobileScoreModelVersion: "lighthouse-13.6.0",
-      mobileLcpMs: 1_200,
-      mobileClsMilli: 40,
-      mobileTbtMs: 45,
-      mobileTtfbMs: 100,
-      mobileTransferBytes: 12_000,
-      mobileScore: 94,
-      desktopFcpMs: 500,
-      desktopLcpMs: 900,
-      desktopClsMilli: 10,
-      desktopTbtMs: 20,
-      desktopTtfbMs: 70,
-      desktopTransferBytes: 20_000,
-      desktopScore: 98,
+      ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
     };
     const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
     const checks: ScanCheck[] = [
@@ -1765,8 +1767,9 @@ describePostgres.sequential("PostgresScanStore", () => {
       scope: [targetPath],
       verdict: "pass",
     });
-    expect(report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02")?.evidence)
-      .toMatchObject(performanceEvidence);
+    const performance = report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+    expect(performance?.status).toBe(DOMAIN_V5_PERFORMANCE_CONTRACT.complete.expectedStatus);
+    expect(performance?.evidence).toMatchObject(performanceEvidence);
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-05")?.summary)
       .toContain("Chromium observó 0 cookies");
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.summary)
@@ -1779,31 +1782,22 @@ describePostgres.sequential("PostgresScanStore", () => {
   });
 
   it("persists incomplete domain-v5 performance diagnostics with the summary produced by core", async () => {
-    const job = await queueAndClaim("domain-v5");
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const admission = await store.requestOnDemandScan(
+      TEST_HOSTNAME,
+      `https://${TEST_HOSTNAME}${targetPath}`,
+    );
+    expect(admission.kind).toBe("queued");
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_claimed_domain_v5_scan");
+    expect(job.targetUrl).toBe(`https://${TEST_HOSTNAME}${targetPath}`);
     const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
-    const diagnosticSummary = "Medición incompleta: Móvil: faltan LCP, puntuación; Escritorio: falló la observación del navegador.";
+    const diagnosticSummary = "Medición incompleta: Móvil: faltan LCP.";
     const performanceEvidence = {
       inspected: true,
       responseTimeMs: 800,
       responseBytes: 40_000,
-      mobileFcpMs: 800,
-      mobileSpeedIndexMs: 900,
-      mobileScoreModelVersion: "lighthouse-13.6.0",
-      mobileClsMilli: 40,
-      mobileTbtMs: 45,
-      mobileTtfbMs: 100,
-      mobileTransferBytes: 12_000,
-      mobileDiagnosticCode: "required_measurement_missing",
-      mobileMissingMetricsMask: (1 << 2) | (1 << 7),
-      desktopFcpMs: 500,
-      desktopLcpMs: 900,
-      desktopClsMilli: 10,
-      desktopTbtMs: 20,
-      desktopTtfbMs: 70,
-      desktopTransferBytes: 20_000,
-      desktopScore: 98,
-      desktopDiagnosticCode: "browser_observation_error",
-      desktopMissingMetricsMask: 0,
+      ...DOMAIN_V5_PERFORMANCE_CONTRACT.partial.evidence,
     };
     const checks: ScanCheck[] = [
       ...makeEligibleDomainV3Checks().map((check) => {
@@ -1868,20 +1862,80 @@ describePostgres.sequential("PostgresScanStore", () => {
         },
       },
     ];
-    const reportId = await completeDirectly(job, ["/"], checks, "inconclusive");
+    const reportId = await completeDirectly(job, [targetPath], checks.map((check) => ({
+      ...check,
+      targetPath,
+    })), "inconclusive");
     const report = await store.readPublicReport(reportId);
     const performance = report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
 
     expect(performance).toMatchObject({
-      status: "unknown",
+      status: DOMAIN_V5_PERFORMANCE_CONTRACT.partial.expectedStatus,
       summary: diagnosticSummary,
-      evidence: {
-        mobileDiagnosticCode: "required_measurement_missing",
-        mobileMissingMetricsMask: 132,
-        desktopDiagnosticCode: "browser_observation_error",
-        desktopMissingMetricsMask: 0,
-      },
+      evidence: DOMAIN_V5_PERFORMANCE_CONTRACT.partial.evidence,
     });
+    for (const field of DOMAIN_V5_PERFORMANCE_CONTRACT.partial.expectedPresent) {
+      expect(performance?.evidence).toHaveProperty(field);
+    }
+    for (const field of DOMAIN_V5_PERFORMANCE_CONTRACT.partial.expectedAbsent) {
+      expect(performance?.evidence).not.toHaveProperty(field);
+    }
+  });
+
+  it("rejects every invalid value in the shared domain-v5 performance contract corpus", async () => {
+    const job = await queueAndClaim("domain-v5");
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
+    for (const invalidCase of DOMAIN_V5_PERFORMANCE_CONTRACT.invalid) {
+      const checks: ScanCheck[] = [
+        ...makeEligibleDomainV3Checks().map((check) => {
+          const base = { ...check, targetPath, limitation };
+          if (check.controlId === "DS-QUAL-02") {
+            return {
+              ...base,
+              status: DOMAIN_V5_PERFORMANCE_CONTRACT.complete.submittedStatus as ScanCheck["status"],
+              summary: "Comprobación DS-QUAL-02: pass.",
+              evidence: {
+                ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+                ...invalidCase.evidence,
+              },
+            };
+          }
+          return base;
+        }),
+        {
+          ...CHECK,
+          controlId: "DS-PRIV-04",
+          targetPath,
+          method: "GET",
+          status: "pass",
+          summary: "Comprobación DS-PRIV-04: pass.",
+          limitation,
+          evidence: {
+            inspected: true,
+            privacyPolicyLinksFound: 1,
+            policyLinksFound: 1,
+            sitePrivacyPolicyFetched: true,
+            policyPagesFetched: 1,
+            policyPagesMissing: 0,
+            policyPagesDenied: 0,
+            policyRecipientsMentioned: true,
+            policyPurposesMentioned: true,
+            policyTextBlocked: false,
+            policyProbeFailed: false,
+            policyLanguageCatalogVersion: "public-policy-language-eea-v1",
+          },
+        },
+      ];
+
+      await expect(completeDirectly(job, [targetPath], checks, "pass"), invalidCase.id).rejects.toThrow();
+    }
+
+    const state = await pool.query<{ state: string }>(
+      "SELECT state FROM ds_scan_jobs WHERE id = $1",
+      [job.id],
+    );
+    expect(state.rows[0]?.state).toBe("running");
   });
 
   it("persists and publicly projects browser cookie and request evidence for domain-v4", async () => {

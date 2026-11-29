@@ -1,0 +1,86 @@
+{
+  "contractVersion": 1,
+  "profileVersion": "domain-v5",
+  "controlId": "DS-QUAL-02",
+  "targetPath": "/trabajo/oferta?source=contract-fixture",
+  "complete": {
+    "submittedStatus": "pass",
+    "evidence": {
+      "inspected": true,
+      "responseTimeMs": 800,
+      "responseBytes": 40000,
+      "mobileFcpMs": 1100,
+      "mobileSpeedIndexMs": 1250,
+      "mobileScoreModelVersion": "lighthouse-13.6.0",
+      "mobileLcpMs": 1800,
+      "mobileClsMilli": 40,
+      "mobileTbtMs": 100,
+      "mobileTtfbMs": 350,
+      "mobileTransferBytes": 1200000,
+      "mobileScore": 85,
+      "desktopFcpMs": 500,
+      "desktopLcpMs": 900,
+      "desktopClsMilli": 10,
+      "desktopTbtMs": 25,
+      "desktopTtfbMs": 180,
+      "desktopTransferBytes": 2100000,
+      "desktopScore": 98
+    },
+    "expectedStatus": "pass"
+  },
+  "partial": {
+    "submittedStatus": "pass",
+    "evidence": {
+      "inspected": true,
+      "responseTimeMs": 800,
+      "responseBytes": 40000,
+      "mobileFcpMs": 1100,
+      "mobileSpeedIndexMs": 1250,
+      "mobileScoreModelVersion": "lighthouse-13.6.0",
+      "mobileClsMilli": 40,
+      "mobileTbtMs": 100,
+      "mobileTtfbMs": 350,
+      "mobileTransferBytes": 1200000,
+      "mobileDiagnosticCode": "required_measurement_missing",
+      "mobileMissingMetricsMask": 4,
+      "mobileScore": 85,
+      "desktopFcpMs": 500,
+      "desktopLcpMs": 900,
+      "desktopClsMilli": 10,
+      "desktopTbtMs": 25,
+      "desktopTtfbMs": 180,
+      "desktopTransferBytes": 2100000,
+      "desktopScore": 98
+    },
+    "expectedStatus": "unknown",
+    "expectedAbsent": ["mobileLcpMs"],
+    "expectedPresent": [
+      "mobileFcpMs",
+      "mobileDiagnosticCode",
+      "desktopLcpMs",
+      "desktopScore"
+    ]
+  },
+  "invalid": [
+    {
+      "id": "negative_mobile_time",
+      "evidence": { "mobileFcpMs": -1 }
+    },
+    {
+      "id": "fractional_desktop_time",
+      "evidence": { "desktopTbtMs": 1.5 }
+    },
+    {
+      "id": "mobile_transfer_over_limit",
+      "evidence": { "mobileTransferBytes": 67108865 }
+    },
+    {
+      "id": "desktop_score_over_limit",
+      "evidence": { "desktopScore": 101 }
+    },
+    {
+      "id": "invalid_diagnostic_code",
+      "evidence": { "mobileDiagnosticCode": "unknown_error" }
+    }
+  ]
+}

@@ -147,3 +147,22 @@ cuando cada perfil supera 1 MB, hasta el límite de 64 MiB que admite la ingesta
 esa proyección descartaba esas cifras y la interfaz podía ocultar puntuaciones ya
 calculadas. La regresión se verificó en la proyección y en el informe de navegador;
 no se cambiaron la rúbrica ni las notas.
+
+### Contrato de Rendimiento domain-v5 · 29-11-2026
+
+P3 añade un corpus compartido para la medición completa, parcial e inválida de
+`DS-QUAL-02`, consumido por las pruebas de ingesta Core y persistencia PostgreSQL.
+Incluye una ruta con query y transferencias mayores de 1 MB; las pruebas comprueban
+que la respuesta pública conserve métricas y diagnóstico parcial sin cambiar estado,
+puntuación ni rúbrica. La especificación está en
+[`domain-v5-performance-contract-parity.md`](../agentic-guidelines/desarrollo-seguro/domain-v5-performance-contract-parity.md).
+
+En el árbol de trabajo pasaron `ci:verify quality` (518 pruebas Core, 162 de
+persistencia sin PostgreSQL, 65 de navegador, 133 de API y 608 de worker), los 7 E2E,
+`ci:verify postgres` (203 de persistencia y 1 de worker), Lighthouse (100 en
+Rendimiento, Accesibilidad y Buenas prácticas en móvil y escritorio), LAB-04 integral
+y el Quality Gate de SonarQube local. Sonar notificó 12 rutas LCOV sin resolver,
+aviso ya conocido; el análisis terminó con Quality Gate aprobado. `ci:verify audit`
+pasó en la ejecución local mostrada por el desarrollador (ambas auditorías indicaron
+que no había vulnerabilidades conocidas). El lockfile y los manifiestos de dependencias
+no cambiaron al sincronizar la rama con `main`.

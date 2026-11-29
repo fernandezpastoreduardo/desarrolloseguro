@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { sanitizeScanObservations } from "./scan-ingestion-policy.js";
+
+const DOMAIN_V5_PERFORMANCE_CONTRACT = JSON.parse(readFileSync(
+  new URL("../../test-fixtures/domain-v5-performance-contract.json", import.meta.url),
+  "utf8",
+)) as {
+  targetPath: string;
+  complete: { submittedStatus: string; evidence: Record<string, number | string | boolean>; expectedStatus: string };
+  partial: {
+    submittedStatus: string;
+    evidence: Record<string, number | string | boolean>;
+    expectedStatus: string;
+    expectedAbsent: string[];
+    expectedPresent: string[];
+  };
+  invalid: Array<{ id: string; evidence: Record<string, number | string> }>;
+};
 
 const ALLOWED_PATHS = ["/", "/precios", "/informe"];
 const MONITORED_HOSTNAME = "example.com";
@@ -54,6 +71,43 @@ describe("sanitizeScanObservations", () => {
 
     expect(performance?.status).toBe("pass");
     expect(performance?.evidence).toEqual(evidence);
+  });
+
+  it("validates the shared domain-v5 performance contract corpus", () => {
+    const { targetPath, complete, partial, invalid } = DOMAIN_V5_PERFORMANCE_CONTRACT;
+    const completeResult = sanitizeScanObservations(
+      MONITORED_HOSTNAME,
+      "domain-v5",
+      [targetPath],
+      makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+        ? { ...check, targetPath, status: complete.submittedStatus, evidence: complete.evidence }
+        : { ...check, targetPath }),
+    );
+    const completeCheck = completeResult.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+    expect(completeCheck?.status).toBe(complete.expectedStatus);
+    expect(completeCheck?.evidence).toEqual(complete.evidence);
+
+    const partialResult = sanitizeScanObservations(
+      MONITORED_HOSTNAME,
+      "domain-v5",
+      [targetPath],
+      makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+        ? { ...check, targetPath, status: partial.submittedStatus, evidence: partial.evidence }
+        : { ...check, targetPath }),
+    );
+    const partialCheck = partialResult.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+    expect(partialCheck?.status).toBe(partial.expectedStatus);
+    for (const field of partial.expectedPresent) expect(partialCheck?.evidence).toHaveProperty(field);
+    for (const field of partial.expectedAbsent) expect(partialCheck?.evidence).not.toHaveProperty(field);
+
+    for (const invalidCase of invalid) {
+      const evidence = { ...complete.evidence, ...invalidCase.evidence };
+      const checks = makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+        ? { ...check, targetPath, status: complete.submittedStatus, evidence }
+        : { ...check, targetPath });
+      expect(() => sanitizeScanObservations(MONITORED_HOSTNAME, "domain-v5", [targetPath], checks), invalidCase.id)
+        .toThrow("scan_evidence_invalid");
+    }
   });
 
   it("keeps domain-v5 performance unknown when any required metric is absent", () => {
