@@ -461,6 +461,18 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   encontró vulnerabilidades.
 - No se ha hecho push, CI remoto ni deploy.
 
+#### Siguiente corte P4 · controlador de solicitud y reintento
+
+Tras separar el contrato, el cliente HTTP y el temporizador de polling, el siguiente
+corte extrae del portal la admisión en memoria, la autorización automática limitada
+a la URL exacta, la deduplicación y el resultado asíncrono del POST. React conserva
+mensajes, estados visibles, navegación y presentación del resultado. La especificación
+de alcance y criterios de aceptación está en
+`agentic-guidelines/desarrollo-seguro/public-scan-request-controller.md`.
+La extracción no puede cambiar autorización, payload HTTP, textos ni estados.
+La validación debe mantener la prueba de reintento desde el click hasta el informe
+visible, además de probar el módulo sin React.
+
 ### P5. Clientes configurables y autoauditoría real
 
 - Diseñar registro de cliente/capacidades: dominio y alias autorizados, endpoints,
@@ -667,3 +679,22 @@ verificada ante fallo.
   el runner se repitió con el alias interno correcto. La cobertura y el análisis
   terminaron, y el servidor devolvió `QUALITY GATE STATUS: PASSED` para el árbol
   actual. El resultado se distingue del Quality Gate histórico del día anterior.
+
+### Siguiente corte P4 · controlador de solicitud y reintento · 29-11-2026
+
+- Se extrajo de `public-scan-portal.tsx` la coordinación de autorización temporal,
+  deduplicación y envío/reintento a
+  `public-scan-request-controller.ts`. React mantiene la presentación, anuncios,
+  estados y navegación. No cambian el contrato HTTP, el informe ni sus criterios.
+- La especificación vigente es
+  [`public-scan-request-controller.md`](public-scan-request-controller.md);
+  las pruebas cubren guardas, deduplicación, reintento limitado a la URL exacta,
+  liberación tras error y descarte de respuestas obsoletas.
+- Validación local completa: pruebas enfocadas y suite web; E2E 7/7; `ci:verify
+  quality`; auditoría de dependencias; PostgreSQL aislado (203 pruebas de
+  persistencia y 1 de worker); LAB-04 con imagen construida del árbol actual;
+  SonarQube Quality Gate `PASSED`; Lighthouse con 100 en Rendimiento,
+  Accesibilidad y Buenas prácticas, móvil y escritorio (SEO 60 informativo).
+- Este corte aún no está integrado ni desplegado. El siguiente gate es CI remoto
+  tras revisión del diff; el deploy autorizado solo se solicita si CI termina
+  verde.

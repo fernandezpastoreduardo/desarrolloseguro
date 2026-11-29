@@ -9,6 +9,7 @@ import { PUBLIC_SERVICE_PROVIDER_INFO } from "@desarrolloseguro/core/public-serv
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
 import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
 import { startPublicScanPolling } from "./public-scan-polling-controller.js";
+import { createPublicScanRequestController } from "./public-scan-request-controller.js";
 import {
   ANALYSIS_REQUEST_STATES,
   PUBLIC_HISTORY_LIMIT,
@@ -177,11 +178,12 @@ export function PublicScanPortal() {
   const [analysisRequestState, setAnalysisRequestState] =
     useState<AnalysisRequestState | null>(null);
   const reportBeforeAnalysisId = useRef<string | null>(null);
-  const analysisRequestInFlight = useRef<{ hostname: string; targetUrl: string } | null>(null);
+  const analysisRequestController = useRef(createPublicScanRequestController(
+    (hostname, targetUrl) => publicScanApi.requestAnalysis(hostname, targetUrl),
+  ));
   const analysisStatusPollCount = useRef(0);
   const activeTarget = useRef<{ hostname: string; targetUrl: string } | null>(null);
   const analysisJob = useRef<{ hostname: string; targetUrl: string; jobId: string } | null>(null);
-  const retryAuthorization = useRef<{ hostname: string; targetUrl: string } | null>(null);
   const domainInputRef = useRef<HTMLInputElement>(null);
   const scanAnnouncement = useRef<"queued" | "running" | "complete" | "failed" | null>(null);
   const [scanAnnouncementText, setScanAnnouncementText] = useState("");
@@ -352,7 +354,7 @@ export function PublicScanPortal() {
     setDomainInputInvalid(false);
     setAuthorizationConfirmed(false);
     analysisJob.current = null;
-    retryAuthorization.current = null;
+    analysisRequestController.current.clearAutomaticRetryAuthorization();
     setAnalysisRequestState(null);
     setState("loading");
     setMessage("");
@@ -414,71 +416,54 @@ export function PublicScanPortal() {
     statusOverride?: DomainStatus;
     targetUrlOverride?: string;
     automaticallyAuthorized?: boolean;
+    retry?: boolean;
   } = {}) {
     const requestStatus = options.statusOverride ?? status;
     const requestTargetUrl = options.targetUrlOverride ?? auditTargetUrl;
     const automaticallyAuthorized = options.automaticallyAuthorized ?? false;
-    if (
-      !requestStatus ||
-      !requestTargetUrl ||
-      (!authorizationConfirmed && !automaticallyAuthorized) ||
-      (state === "loading" && !automaticallyAuthorized) ||
-      analysisRequestInFlight.current?.hostname === requestStatus.hostname &&
-      analysisRequestInFlight.current?.targetUrl === requestTargetUrl
-    ) return;
-    if (automaticallyAuthorized) {
-      retryAuthorization.current = {
-        hostname: requestStatus.hostname,
-        targetUrl: requestTargetUrl,
-      };
-    }
-    analysisStatusPollCount.current = 0;
-    setScanAnnouncementText("");
-    scanAnnouncement.current = null;
-    reportBeforeAnalysisId.current = requestStatus.lastReport?.id ?? null;
-    const requestKey = { hostname: requestStatus.hostname, targetUrl: requestTargetUrl };
-    analysisRequestInFlight.current = requestKey;
-    setAnalysisRequestState("loading");
-    try {
-      const payload = await publicScanApi.requestAnalysis(
-        requestStatus.hostname,
-        requestTargetUrl,
-      );
-      if (
-        activeTarget.current?.hostname !== requestKey.hostname ||
-        activeTarget.current.targetUrl !== requestKey.targetUrl
-      ) return;
-      analysisJob.current = payload.state === "queued" || payload.state === "running"
-        ? { hostname: requestStatus.hostname, targetUrl: requestTargetUrl, jobId: payload.jobId }
-        : null;
-      announceScanPhase(
-        "queued",
-        "Tu solicitud está en cola. Te avisaremos cuando empiece la comprobación.",
-      );
-      setAnalysisRequestState(payload.state);
-    } catch {
-      if (
-        activeTarget.current?.hostname !== requestKey.hostname ||
-        activeTarget.current.targetUrl !== requestKey.targetUrl
-      ) return;
+    if (!requestStatus || !requestTargetUrl) return;
+    const context = {
+      status: requestStatus,
+      targetUrl: requestTargetUrl,
+      authorizationConfirmed,
+      portalState: state,
+    };
+    const callbacks = {
+      isTargetCurrent: (hostname: string, targetUrl: string) =>
+        activeTarget.current?.hostname === hostname && activeTarget.current.targetUrl === targetUrl,
+      onStarted: (startedStatus: DomainStatus) => {
+        analysisStatusPollCount.current = 0;
+        setScanAnnouncementText("");
+        scanAnnouncement.current = null;
+        reportBeforeAnalysisId.current = startedStatus.lastReport?.id ?? null;
+        setAnalysisRequestState("loading");
+      },
+    };
+    const outcome = options.retry
+      ? await analysisRequestController.current.retry(context, callbacks)
+      : await analysisRequestController.current.request(context, callbacks, { automaticallyAuthorized });
+    if (outcome.kind === "ignored" || outcome.kind === "stale") return;
+    if (outcome.kind === "failed") {
       announceScanPhase(
         "failed",
         "No se pudo registrar la solicitud de análisis.",
       );
       setAnalysisRequestState("error");
-    } finally {
-      if (analysisRequestInFlight.current === requestKey) {
-        analysisRequestInFlight.current = null;
-      }
+      return;
     }
+    const payload = outcome.response;
+    analysisJob.current = payload.state === "queued" || payload.state === "running"
+      ? { hostname: requestStatus.hostname, targetUrl: requestTargetUrl, jobId: payload.jobId }
+      : null;
+    announceScanPhase(
+      "queued",
+      "Tu solicitud está en cola. Te avisaremos cuando empiece la comprobación.",
+    );
+    setAnalysisRequestState(payload.state);
   }
 
   function retryAnalysis(): void {
-    const previousRetryAuthorization = retryAuthorization.current;
-    const retryAuthorizationMatchesTarget =
-      previousRetryAuthorization?.hostname === status?.hostname &&
-      previousRetryAuthorization?.targetUrl === auditTargetUrl;
-    void requestAnalysis({ automaticallyAuthorized: retryAuthorizationMatchesTarget });
+    void requestAnalysis({ retry: true });
   }
 
   return (
