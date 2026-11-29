@@ -1,9 +1,10 @@
 # Plan propuesto de estabilización y modularización
 
 Fecha: 27-11-2026. Base inspeccionada: `2e1555929b77af0eb160027cc0a609b2b8d727f0`.
-Estado: aprobada para ejecutar P0 y P1. P0 completada; P1 en curso. Se adelantaron
-correcciones verificables de P2 autorizadas por el objetivo de estabilización. No se
-cambiaron criterios de informe ni se desplegó.
+Estado: P0 y P1 completadas y verificadas en `main` y producción; las correcciones
+concretas de P2 autorizadas también están integradas y desplegadas. No se cambiaron
+criterios de informe. P3/P5, la modularización amplia P4 y el cierre de deuda P6
+mantienen sus límites y decisiones pendientes: este estado no los autoriza.
 
 ## Objetivo y límites
 
@@ -567,3 +568,25 @@ verificada ante fallo.
   eludir ese rechazo. Por tanto, no hubo push ni deploy. La resolución DNS de
   `desarrolloseguro.org` y el host del navegador tampoco estuvieron disponibles para
   comprobar una ejecución nueva de IKEA o MediaMarkt.
+
+### Verificación de integración y despliegue · 29-11-2026
+
+- PR #99 quedó integrado en `main` mediante squash, commit
+  `095d6d5c2f3608b9e1d5eeece6cc5839bd3919ca`. El CI del PR (`46201249131`) y el
+  CI de `main` (`46201760505`) finalizaron correctamente.
+- El deploy autorizado (`46202164159`) terminó correctamente. Las comprobaciones
+  post-deploy pasaron: health, redirección canónica `www`, smoke de solo lectura
+  contra Grumphya y comprobaciones del informe del propio DesarrolloSeguro. No se
+  modificó ni desplegó Grumphya.
+- La revisión del worktree confirmó que su árbol coincide con `origin/main`; el
+  SHA local `531c7f5131ce546b1429825b9fa43d69dcf77b13` difiere por el squash, no por
+  contenido. Esta entrada separa el estado del CI, el deploy y las comprobaciones
+  posteriores; no afirma que el origen del antiguo error `No such container` haya
+  quedado identificado.
+- Se intentó repetir SonarQube local contra el servidor `26.10.0.133078` desde el
+  contenedor Alpine arm64. El servidor respondió `UP` y las pruebas de cobertura
+  terminaron, pero `@sonar/scan` no pudo iniciar porque no ofrece JRE para
+  `alpine arm64` (`No JREs available for your platform alpine arm64`). Por tanto,
+  este intento no produce un resultado Sonar actual; el Quality Gate aprobado el
+  28-11-2026 sigue siendo histórico. Resolver la compatibilidad del runner debe
+  planificarse como tarea de laboratorio antes de usarlo como gate recurrente.
