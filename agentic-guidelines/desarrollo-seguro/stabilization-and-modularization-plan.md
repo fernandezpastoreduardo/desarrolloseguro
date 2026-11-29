@@ -836,6 +836,27 @@ verificada ante fallo.
   persistencia del informe con imágenes de este árbol. Lighthouse móvil y escritorio:
   100 en Rendimiento, Accesibilidad y Buenas prácticas (SEO 60 informativo).
 - Sonar local analizó 420 archivos de seis lenguajes con LCOV del mismo SHA y pasó
-  Quality Gate; mantiene el aviso de Node 26 no LTS. El corte local está completo;
-  quedan PR, sus gates remotos, integración y CI posterior de `main`. No se hace
-  deploy durante esta fase.
+  Quality Gate; mantiene el aviso de Node 26 no LTS. PR #112 pasó sus cinco gates
+  (calidad, Playwright/Lighthouse, PostgreSQL, auditoría y build/smoke de imagen);
+  se integró en `main` como `73e34e2653e3119e1ecfb2c4183a038b78ea32b5`. La CI posterior
+  #46317762823 pasó todos sus gates; deploy omitido. No se hace deploy durante P4.
+
+### Siguiente corte P4 · fallback de transparencia de políticas · 29-11-2026
+
+- Contrato en [`public-policy-transparency-presenter.md`](public-policy-transparency-presenter.md).
+- Extrae el bloque que aparece cuando hay evaluación de política pública, pero no
+  comparación detallada de servicios. Conserva los ocho textos exactos, encabezado,
+  nota, clase, ubicación y prioridad de la comparación.
+- Mantiene el helper disponible para el detalle de la categoría y no cambia datos,
+  evaluación ni puntuaciones.
+- Verificación local: presentador (9/9), portal (54/54 enfocados; 124/124 suite web),
+  lint/tipos/build y `ci:verify quality` pasan; monorepo 1.545/1.545 pruebas,
+  Playwright 7/7, PostgreSQL aislado 203/203 + 1/1, LAB-04 recorrió solicitud,
+  retry, cookies, rendimiento y persistencia, Lighthouse móvil/escritorio 100 en
+  Rendimiento, Accesibilidad y Buenas prácticas (SEO 60 informativo). Audit de
+  dependencias sin vulnerabilidades conocidas.
+- Sonar del SHA de este corte, PR, gates remotos, integración y CI posterior de
+  `main` pendientes. El primer análisis Sonar sobre el código funcional terminó
+  con Quality Gate `PASSED` (423 archivos, seis lenguajes; 331/331 archivos
+  TypeScript analizados). Tras actualizar este registro, Sonar se repetirá sobre
+  el SHA final antes del push. No se hace deploy durante P4.

@@ -12,6 +12,10 @@ import { FirstEntryPolicyAccessSection } from "./first-entry-policy-access-secti
 import { PublicServiceComparisonSection } from "./public-service-comparison-section.js";
 import { ProcessorTransparencySection } from "./processor-transparency-section.js";
 import { PublicReportHistorySection, getHistoryVerdictLabel } from "./public-report-history-section.js";
+import {
+  getPublicPolicyTransparencySummary,
+  PublicPolicyTransparencySection,
+} from "./public-policy-transparency-section.js";
 import { formatPublicDate } from "./public-date-format.js";
 import {
   ANALYSIS_REQUEST_STATES,
@@ -1024,13 +1028,7 @@ function ReportSummary({
           <FirstEntryPolicyAccessSection access={report.firstEntryPolicyAccess} />
         )}
         {report.publicPolicyTransparencyAssessment && !report.publicServiceComparison && (
-          <section className="ds-portal__public-policy" aria-labelledby="public-policy-transparency-heading">
-            <h3 id="public-policy-transparency-heading">Servicios externos detectados</h3>
-            <p>{getPublicPolicyTransparencySummary(report.publicPolicyTransparencyAssessment)}</p>
-            <p className="ds-portal__public-policy-note">
-              Esta parte compara los servicios visibles desde fuera con los que el sitio explica en su información pública. Las declaraciones de cada proveedor se enlazan como fuente.
-            </p>
-          </section>
+          <PublicPolicyTransparencySection assessment={report.publicPolicyTransparencyAssessment} />
         )}
       </section>
       {report.hostname === "grumphya.com" && (
@@ -2068,29 +2066,6 @@ function getCriterionControlIds(criterionId: string): readonly string[] {
     performance: ["DS-QUAL-02"],
   };
   return controlIds[criterionId] ?? [];
-}
-
-function getPublicPolicyTransparencySummary(
-  assessment: PublicPolicyTransparencyAssessment,
-): string {
-  switch (assessment.reasonCode) {
-    case "disclosure_found":
-      return "La información pública del sitio identifica servicios externos y explica para qué se usan.";
-    case "policy_link_missing":
-      return "No encontramos información pública que explique qué servicios externos usa el sitio. Por eso no se puede saber qué entidades pueden recibir datos.";
-    case "policy_content_missing":
-      return "El sitio enlaza información sobre sus servicios, pero su contenido no se pudo consultar.";
-    case "policy_page_unavailable":
-      return "La información pública enlazada no estaba disponible. Así, las personas no pueden revisar qué servicios se usan.";
-    case "service_purpose_missing":
-      return "La información pública no explica con claridad qué servicios externos se usan ni para qué.";
-    case "access_denied":
-      return "No fue posible consultar la información pública sobre los servicios externos.";
-    case "auditor_error":
-      return "La comprobación terminó sin resultado por un error técnico del auditor.";
-    case "budget_exhausted":
-      return "La comprobación terminó incompleta al alcanzar el límite del auditor.";
-  }
 }
 
 function formatByteCount(value: number): string {

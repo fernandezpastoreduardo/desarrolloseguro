@@ -108,6 +108,7 @@ describe("PublicScanPortal", () => {
     render(<PublicScanPortal />);
 
     expect(await screen.findByRole("heading", { name: "Cookies antes y después de elegir" })).toBeVisible();
+    expect(document.getElementById("public-policy-transparency-heading")).toBeNull();
     expect(screen.getAllByText(/Sin puntuación · 1 de 5 criterios evaluados · 4 sin resultado/u)).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Aceptación · perfil limpio" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Rechazo · perfil limpio" })).toBeVisible();
@@ -789,6 +790,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Servicios externos detectados" })).toBeVisible();
     await user.click(screen.getAllByRole("button", { name: "Ver detalle" })[0]);
     expect(screen.getAllByText("Transparencia con los servicios externos usados por la página").length).toBeGreaterThan(0);
     expect(screen.getByText(/la información pública del sitio explica servicios externos y para qué se usan/i)).toBeVisible();
@@ -847,6 +849,8 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Servicios externos detectados" })).toBeVisible();
+    expect(document.getElementById("public-policy-transparency-heading")).toBeNull();
   });
 
   it("explains observed, undeclared and declaration-only services with public sources", async () => {
