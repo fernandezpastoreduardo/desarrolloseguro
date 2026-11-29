@@ -808,4 +808,7 @@ verificada ante fallo.
   auditoría de dependencias sin vulnerabilidades. Una primera ejecución de quality
   falló solo porque el sandbox denegó `localhost` (`EPERM`); repetida con acceso
   autorizado al laboratorio terminó correctamente. Cobertura completa terminó con
-  69,72 % de líneas agregadas del monorepo; Sonar local y CI remoto siguen pendientes.
+  69,72 % de líneas agregadas del monorepo. Sonar local sobre el commit `5ea3e0c`
+  terminó con Quality Gate `PASSED`; mantiene los avisos ya conocidos de 12 rutas
+  LCOV no resueltas y Node 26 no LTS para el escáner. CI remoto y la integración de
+  este corte siguen pendientes. Este análisis no cierra la auditoría de deuda P6.
