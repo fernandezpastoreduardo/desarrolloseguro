@@ -712,3 +712,24 @@ verificada ante fallo.
   en móvil y escritorio) y SonarQube `PASSED` también pasan localmente.
 - CI de la rama de corrección y su repetición en `main` siguen pendientes; no se
   autoriza deploy hasta que ambas finalicen verdes.
+
+### Siguiente corte P4 · presentador de hallazgos legales de cookies · 29-11-2026
+
+- Se separó la representación de `LegalCookieFinding[]` de
+  `public-scan-portal.tsx` en `legal-cookie-findings-section.tsx`. La vista recibe
+  los hallazgos ya evaluados y conserva el texto, fuentes, hechos, clases y marcado;
+  no altera reglas jurídicas, evidencia, puntuación ni el contrato del informe.
+- Contrato y alcance: [`legal-cookie-findings-presenter.md`](legal-cookie-findings-presenter.md).
+  Pruebas independientes cubren preceptos y enlaces oficiales, autoridad, máximo,
+  fases observadas, y atribución corroborada frente a solicitudes bloqueadas.
+- Validación local registrada: pruebas enfocadas e integración del portal (56/56),
+  suite web (93/93), TypeScript, lint, `ci:verify quality`, PostgreSQL aislado
+  (203 pruebas de persistencia y 1 de worker), Playwright (7/7), LAB-01, LAB-04,
+  smoke de API de producción, Chromium aislado y Lighthouse (100 en Rendimiento,
+  Accesibilidad y Buenas prácticas en móvil y escritorio; SEO 60 informativo).
+  SonarQube local devolvió Quality Gate `OK`, cobertura nueva sobre el umbral del
+  80 %, duplicación bajo el umbral del 3 % y cero nuevas violaciones.
+- `ci:verify audit` no pudo consultar `registry.npmjs.org` por un fallo DNS local.
+  Este corte no modifica manifiestos ni lockfile; el job de auditoría de dependencias
+  del workflow de `main` sobre la base exacta `5a8ad45` terminó correctamente. La
+  auditoría remota de la rama sigue siendo gate obligatorio antes de integrar.
