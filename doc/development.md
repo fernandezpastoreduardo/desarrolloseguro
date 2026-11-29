@@ -68,6 +68,8 @@ La representación de esos hallazgos está aislada en `web/src/public-scan-porta
 
 El inventario de cookies por primera visita, rechazo y aceptación está aislado en `web/src/public-scan-portal/privacy-cookie-audit-section.tsx`. Sus pruebas verifican recuentos, cookies catalogadas y sin clasificar, fuentes oficiales, etapas sin captura, inventarios incompletos y listados truncados. El componente solo presenta la evidencia recibida; no evalúa cookies ni cambia estados.
 
+El acceso inicial a información legal se presenta en `web/src/public-scan-portal/first-entry-policy-access-section.tsx`. Recibe el estado ya evaluado y representa el aviso de consentimiento, el enlace y la visita al documento, con inventarios y almacenamiento observados. No aplica reglas jurídicas ni modifica la evaluación.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,
