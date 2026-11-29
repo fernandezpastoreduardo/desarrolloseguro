@@ -80,6 +80,12 @@ El bloque fallback de transparencia de políticas se representa en `web/src/publ
 
 El anillo de puntuación por categoría se presenta en `web/src/public-scan-portal/category-score-ring.tsx`. Recibe la nota, cobertura y banda ya calculadas por el portal; mantiene las etiquetas accesibles y los atributos que usan los estilos. `use-reveal-on-view.ts` comparte y prueba la animación al entrar en pantalla. Estos componentes no evalúan criterios ni modifican puntuaciones.
 
+LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
+del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
+polling y presentación del informe. Los fallos usan códigos normalizados y no
+incluyen URL, query, hostname, contenido de página ni del informe. El resumen de
+la base de datos omite también la URL de destino.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,

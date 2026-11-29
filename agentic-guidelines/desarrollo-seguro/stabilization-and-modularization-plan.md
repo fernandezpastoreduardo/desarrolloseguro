@@ -885,3 +885,22 @@ verificada ante fallo.
   commit y terminó con Quality Gate `PASSED`. SHA
   `006127f2ff36b890f591e8cbc35de61b8671f7d2`.
 - PR, CI remoto e integración en `main` pendientes. No se hace deploy durante P4.
+
+### Trazas por etapa del runner Chromium de LAB-04 - 30-11-2026
+
+- El PR #114 pasó calidad, auditoría, pruebas de navegador, PostgreSQL y los
+  análisis de Sonar en el SHA `c4de1622347312bf7f1b56df0934f2ad5e55f114`, pero
+  su CI de rama falló en LAB-04 al intentar leer un contenedor UI que ya no
+  existía. El log del runner estaba vacío; ese run no permite afirmar la causa.
+- Se incorporan marcadores estructurados para inicio y final de Chromium,
+  navegación, validación SSRF, solicitud inicial, reintento, polling y presentación
+  del informe. Las fallas registran solo una etapa y un código normalizado; se
+  eliminó el volcado de URL y texto visible de la página en los diagnósticos.
+- LAB-04 se reconstruyó y se ejecutó localmente desde el árbol de trabajo: pasó
+  solicitud inicial, retry HTTP 202, job `fresh`, persistencia, presentación,
+  fases de cookies y perfiles de rendimiento. El contrato del runner pasa 9/9.
+- `pnpm ci:verify quality` pasa con permisos de loopback; la primera ejecución
+  dentro del sandbox falló solo porque el sandbox rechazó el bind HTTP con
+  `EPERM`. `pnpm ci:verify audit` pasa con conectividad habilitada (sin
+  vulnerabilidades conocidas). Repetición de CI del PR y origen del fallo remoto
+  siguen pendientes; no se autoriza deploy durante P4.

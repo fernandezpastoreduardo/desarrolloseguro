@@ -136,7 +136,7 @@ cleanup() {
         docker exec \
           "$database_container" \
           psql --username ds_bootstrap --dbname "$POSTGRES_DB" --no-psqlrc --tuples-only --no-align \
-          --command "SELECT json_build_object('state', state, 'public_error_code', public_error_code, 'failure_diagnostic', failure_diagnostic, 'target_url', target_url)::text FROM public.ds_scan_jobs WHERE hostname = '${HOSTNAME}' ORDER BY queued_at;" >&2 || true
+          --command "SELECT json_build_object('state', state, 'public_error_code', public_error_code, 'failure_diagnostic', failure_diagnostic)::text FROM public.ds_scan_jobs WHERE hostname = '${HOSTNAME}' ORDER BY queued_at;" >&2 || true
       fi
     fi
     if [[ -f $OVERRIDE_FILE ]]; then
@@ -482,7 +482,25 @@ import { chromium } from 'playwright';
 const runId = process.env.DS_LAB_RUN_ID;
 const hostname = `scan-${runId}.example.net`;
 const targetUrl = `https://${hostname}/consent?lab=${runId}`;
-const browser = await chromium.launch({ headless: true, args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--disable-dev-shm-usage'] });
+const stage = (name, phase, details = {}) => {
+  const fields = Object.entries(details).map(([key, value]) => `${key}=${value}`).join(' ');
+  process.stdout.write(`LAB-04_STAGE stage=${name} phase=${phase}${fields ? ` ${fields}` : ''}\n`);
+};
+const safeCode = (error) => typeof error?.code === 'string' && /^[A-Z0-9_]+$/.test(error.code)
+  ? error.code
+  : 'UNKNOWN';
+const runStage = async (name, operation) => {
+  stage(name, 'started');
+  try {
+    const value = await operation();
+    stage(name, 'completed');
+    return value;
+  } catch (error) {
+    stage(name, 'failed', { code: safeCode(error) });
+    throw error;
+  }
+};
+const browser = await runStage('browser_launch', () => chromium.launch({ headless: true, args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--disable-dev-shm-usage'] }));
 const page = await browser.newPage();
 const errors = [];
 const admissionResponses = [];
@@ -494,10 +512,10 @@ page.on('response', (response) => {
   admissionResponses.push(admission);
   void response.text().then((body) => { admission.body = body.slice(0, 1_000); }).catch(() => undefined);
 });
-await page.goto('http://development-security-web:8080/app/', { waitUntil: 'domcontentloaded' });
+await runStage('ui_navigation', () => page.goto('http://development-security-web:8080/app/', { waitUntil: 'domcontentloaded' }));
 const notice = page.getByRole('dialog', { name: 'Aviso informativo sobre cookies' });
 if (await notice.count()) await notice.getByRole('button', { name: 'Entendido' }).click();
-const ssrfResponses = await page.evaluate(async ({ hostname, runId }) => {
+const ssrfResponses = await runStage('ssrf_preflight', () => page.evaluate(async ({ hostname, runId }) => {
   const requests = [
     [`/api/desarrollo-seguro/v1/domains/127.0.0.1/analysis-requests`, { authorized: true, targetUrl: 'https://127.0.0.1/' }],
     [`/api/desarrollo-seguro/v1/domains/${encodeURIComponent(hostname)}/analysis-requests`, { authorized: true, targetUrl: `https://scan-${runId}.example.net.evil.invalid/` }],
@@ -506,27 +524,30 @@ const ssrfResponses = await page.evaluate(async ({ hostname, runId }) => {
     const response = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     return response.status;
   }));
-}, { hostname, runId });
+}, { hostname, runId }));
 if (ssrfResponses.some((status) => status !== 400)) throw new Error('lab_ssrf_input_not_rejected');
 await page.getByRole('textbox', { name: 'URL HTTPS que quieres auditar' }).fill(targetUrl);
-await page.getByRole('button', { name: 'Consultar informe' }).click();
+await runStage('first_analysis_request', () => page.getByRole('button', { name: 'Consultar informe' }).click());
 // The first attempt is intentionally denied at the internal egress DNS alias.
-await page.getByRole('button', { name: 'Volver a solicitar análisis' }).waitFor({ timeout: 180_000 });
-process.stdout.write(`LAB-04 first attempt failed as expected for ${hostname}\n`);
+await runStage('expected_first_failure', () => page.getByRole('button', { name: 'Volver a solicitar análisis' }).waitFor({ timeout: 180_000 }));
+process.stdout.write('LAB-04 first attempt failed as expected for the isolated fixture\n');
 process.stdout.write('LAB-04_RETRY_READY\n');
 await new Promise((resolve) => process.stdin.once('data', resolve));
 const retryAdmissionResponsePromise = page.waitForResponse(
   (response) => new URL(response.url()).pathname.endsWith('/analysis-requests'),
   { timeout: 30_000 },
 );
+stage('retry_admission', 'started');
 await page.getByRole('button', { name: 'Volver a solicitar análisis' }).click();
 const retryAdmissionResponse = await retryAdmissionResponsePromise;
 const retryAdmission = await retryAdmissionResponse.json();
+stage('retry_admission', 'completed', { httpStatus: retryAdmissionResponse.status() });
 if (!['queued', 'running'].includes(retryAdmission?.state) || typeof retryAdmission?.jobId !== 'string') {
   throw new Error(`lab_retry_job_id_missing:${JSON.stringify({ admission: retryAdmission, admissionResponses, errors })}`);
 }
 const retryJobId = retryAdmission.jobId;
 let retryStatus = null;
+stage('job_polling', 'started');
 try {
   const completionDeadline = Date.now() + 180_000;
   while (!(retryStatus?.state === 'fresh' && retryStatus.lastReport)) {
@@ -547,15 +568,13 @@ try {
     await page.waitForTimeout(waitMs);
   }
   await page.locator('.ds-portal__result h2').filter({ hasText: 'Informe vigente' }).waitFor({ timeout: 30_000 });
+  stage('job_polling', 'completed', { state: 'fresh' });
 } catch (error) {
-  const diagnostic = await page.evaluate(async ({ hostname, targetUrl, jobId }) => {
-    const query = new URLSearchParams({ targetUrl, jobId });
-    const response = await fetch(`/api/desarrollo-seguro/v1/domains/${encodeURIComponent(hostname)}/status?${query}`);
-    return response.ok ? response.json() : { diagnosticStatus: response.status };
-  }, { hostname, targetUrl, jobId: retryJobId });
-  process.stderr.write(`LAB-04 retry did not finish: ${JSON.stringify({ visibleText: (await page.locator('body').innerText()).slice(-4000), status: diagnostic, admissionResponses, errors })}\n`);
+  stage('job_polling', 'failed', { code: safeCode(error) });
+  process.stderr.write(`LAB-04 retry did not finish: ${JSON.stringify({ admissionStatuses: admissionResponses.map(({ status }) => status), browserErrorCount: errors.length })}\n`);
   throw error;
 }
+stage('report_rendered', 'started');
 const status = await page.evaluate(async ({ hostname, targetUrl, jobId }) => {
   const query = new URLSearchParams({ targetUrl, jobId });
   const response = await fetch(`/api/desarrollo-seguro/v1/domains/${encodeURIComponent(hostname)}/status?${query}`);
@@ -564,6 +583,7 @@ const status = await page.evaluate(async ({ hostname, targetUrl, jobId }) => {
 }, { hostname, targetUrl, jobId: retryJobId });
 const report = status.lastReport;
 if (status.state !== 'fresh' || !report || report.hostname !== hostname) throw new Error('lab_report_not_fresh');
+stage('report_rendered', 'completed', { state: 'fresh' });
 const cookieAudit = report.privacyAssessment?.evidence?.cookieAudit;
 if (!cookieAudit?.initial || !cookieAudit?.accept || !cookieAudit?.reject) {
   const assessment = report.privacyAssessment;
@@ -604,6 +624,7 @@ for (const profile of ['mobile', 'desktop']) {
   }
 }
 if (errors.length) throw new Error(`lab_browser_page_error:${errors.join('|').slice(0, 500)}`);
+stage('runner_complete', 'completed');
 process.stdout.write('LAB-04 real UI retry, cookie phases, performance profiles and report passed\n');
 await browser.close();
 NODE
@@ -621,6 +642,7 @@ wait_for_log() {
   printf 'Timed out waiting for laboratory UI stage: %s\n' "$needle" >&2
   return 1
 }
+printf 'LAB-04_STAGE stage=browser_container phase=starting\n'
 mkfifo -m 600 "$UI_STDIN"
 docker run --interactive --name "$UI_CONTAINER" \
   --label "${LABEL_KEY}=${RUN_ID}" \
@@ -634,7 +656,9 @@ docker run --interactive --name "$UI_CONTAINER" \
   "$WORKER_DIR/ui-runner.mjs" <"$UI_STDIN" >"$UI_LOG" 2>&1 &
 readonly UI_DOCKER_PID=$!
 exec 9>"$UI_STDIN"
+printf 'LAB-04_STAGE stage=browser_container phase=awaiting_runner\n'
 wait_for_log LAB-04_RETRY_READY 240 >/dev/null
+printf 'LAB-04_STAGE stage=browser_container phase=retry_ready\n'
 # The first job used an intentionally nonexistent network and failed at broker
 # startup. Recreate only the run-scoped runtime coordinator with its valid,
 # existing internal egress network before the user-triggered retry.
