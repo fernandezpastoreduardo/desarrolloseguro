@@ -70,6 +70,8 @@ El inventario de cookies por primera visita, rechazo y aceptación está aislado
 
 El acceso inicial a información legal se presenta en `web/src/public-scan-portal/first-entry-policy-access-section.tsx`. Recibe el estado ya evaluado y representa el aviso de consentimiento, el enlace y la visita al documento, con inventarios y almacenamiento observados. No aplica reglas jurídicas ni modifica la evaluación.
 
+La comparación de servicios externos se representa en `web/src/public-scan-portal/public-service-comparison-section.tsx`. Presenta servicios observados y declarados, documentación oficial, dominios no atribuidos y contradicciones legales ya evaluadas. No clasifica proveedores ni determina si existe un incumplimiento.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,
