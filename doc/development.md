@@ -72,6 +72,8 @@ El acceso inicial a información legal se presenta en `web/src/public-scan-porta
 
 La comparación de servicios externos se representa en `web/src/public-scan-portal/public-service-comparison-section.tsx`. Presenta servicios observados y declarados, documentación oficial, dominios no atribuidos y contradicciones legales ya evaluadas. No clasifica proveedores ni determina si existe un incumplimiento.
 
+La transparencia de los procesadores backend se representa en `web/src/public-scan-portal/processor-transparency-section.tsx`. Agrupa productos por proveedor y presenta las declaraciones, propósitos, enlaces de privacidad, comparaciones y dominios observados sin atribución que recibe del informe. No adquiere inventarios ni evalúa cumplimiento. Las pruebas directas cubren inventario vacío, declaraciones incompletas, agrupación y comparación incrustada; la suite del portal comprueba su ubicación y visibilidad.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,

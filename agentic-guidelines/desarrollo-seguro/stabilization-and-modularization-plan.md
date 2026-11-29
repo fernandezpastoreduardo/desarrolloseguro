@@ -791,11 +791,8 @@ verificada ante fallo.
   infracción acreditada y modo incrustado. Falta implementación y ejecución de
   todas las puertas locales, Sonar y CI remoto.
 
-#### Ejecución iniciada: presentador de comparación de servicios externos
+#### Ejecución completada: presentador de comparación de servicios externos
 
-- La PR #109 terminó CI #735 con auditoría, calidad, PostgreSQL,
-  Playwright/Lighthouse y construcción/smoke/Trivy de imágenes en verde. El deploy
-  quedó omitido. Integración squash en `main`: `554cdb5`.
 - Implementación actual: módulo independiente más pruebas directas de observaciones
   desconocidas, dominios sin atribuir, contradicciones legales, fuentes y sanción,
   estados documentales y modo incrustado.
@@ -810,5 +807,23 @@ verificada ante fallo.
   autorizado al laboratorio terminó correctamente. Cobertura completa terminó con
   69,72 % de líneas agregadas del monorepo. Sonar local sobre el commit `5ea3e0c`
   terminó con Quality Gate `PASSED`; mantiene los avisos ya conocidos de 12 rutas
-  LCOV no resueltas y Node 26 no LTS para el escáner. CI remoto y la integración de
-  este corte siguen pendientes. Este análisis no cierra la auditoría de deuda P6.
+  LCOV no resueltas y Node 26 no LTS para el escáner. La PR #110 pasó todos sus
+  gates (calidad, PostgreSQL, Playwright, auditoría e imágenes); el deploy quedó
+  omitido. Se integró como `f3e34adfb8aef803939a48246a631bbed45a0d2f` y el CI
+  posterior de `main` #46312874960 pasó. Este análisis no cierra la auditoría P6.
+
+### Siguiente corte P4 · transparencia de procesadores · 29-11-2026
+
+- La especificación es
+  [`processor-transparency-presenter.md`](processor-transparency-presenter.md).
+  Se extrae la presentación y agrupación de proveedores/productos conservando las
+  declaraciones, propósitos, políticas y comparación ya recibidas.
+- La prueba directa encontró claves React duplicadas para productos del mismo
+  proveedor; se usan claves internas únicas por fila. No cambian textos ni resultados.
+- Verificación local: módulo 7/7 y portal 54/54; `ci:verify quality`; Playwright
+  7/7; PostgreSQL aislado 203/203 de persistencia y 1/1 de worker; auditoría de
+  dependencias limpia; Lighthouse móvil/escritorio 100 en Rendimiento, Accesibilidad
+  y Buenas prácticas (SEO 60 informativo). Cobertura agregada del monorepo: 69,72 %.
+  Sonar local terminó con Quality Gate `PASSED`; conserva los avisos
+  conocidos de 12 rutas LCOV no resueltas y Node 26 no LTS. PR y CI remoto pendientes;
+  este resultado no cierra la auditoría de deuda de P6.
