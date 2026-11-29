@@ -78,6 +78,16 @@ test("LAB-04 preflights fixture HTTPS on the isolated egress network before brow
   assert.doesNotMatch(probe, /console\.(?:log|error).*?(?:cookie|body|hostname)/iu);
 });
 
+test("LAB-04 waits for web health before Chromium and records only safe runner state", () => {
+  const webHealth = runner.indexOf("compose up --detach --no-build --wait --wait-timeout 60 development-security-web");
+  const browser = runner.indexOf('"$WORKER_DIR/ui-runner.mjs" <"$UI_STDIN"');
+  assert.ok(webHealth > 0 && webHealth < browser);
+  assert.match(runner, /docker inspect --format '\{\{\.State\.Status\}\} \{\{\.State\.ExitCode\}\} \{\{\.State\.OOMKilled\}\}' "\$UI_CONTAINER"/u);
+  assert.match(runner, /browser runner state: container_not_created_or_removed/u);
+  const runnerDiagnostics = runner.slice(runner.indexOf("LAB-04 scoped browser runner output:"), runner.indexOf("LAB-04 scoped failure logs"));
+  assert.doesNotMatch(runnerDiagnostics, /targetUrl|cookie|headers|body|hostname/iu);
+});
+
 test("LAB-04 fixture startup diagnostics expose only an allowlisted stage and error code", () => {
   assert.match(fixtureContainer, /event: "public_audit_lab_fixture_start_failed"/u);
   assert.match(fixtureContainer, /const knownCodes = new Set\(\["EACCES"/u);
