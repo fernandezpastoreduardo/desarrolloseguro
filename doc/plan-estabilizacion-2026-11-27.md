@@ -1,12 +1,12 @@
 # Propuesta de estabilización del proyecto
 
-Actualizado el 28 de noviembre de 2026. P0 y P1, y los fixes de bugs P2 acordados,
-están completados localmente. LAB-01 y LAB-04 pasaron con imágenes construidas del
-árbol actual. La recuperación general de jobs/leases huérfanos queda diferida.
+Actualizado el 29 de noviembre de 2026. P0 y P1, y los fixes de bugs P2 acordados,
+están integrados en `main` y el deploy autorizado pasó sus comprobaciones post-deploy.
+LAB-01 y LAB-04 pasaron localmente y en CI con artefactos del mismo SHA. La
+recuperación general de jobs/leases huérfanos queda diferida.
 Estado e informe se correlacionan por UUID de job, sin guardar URL o hash en la fila
 del job tras finalizar; los informes persisten la ruta y query auditadas conforme al
-alcance aprobado. Falta verificar el commit en CI remoto antes de decidir si procede
-el despliegue.
+alcance aprobado.
 
 La revisión encontró causas verificables para varios defectos: el reintento puede
 salir sin enviar una solicitud; fallos tardíos pueden borrar evidencia de cookies;
@@ -23,8 +23,8 @@ pero estas no ejercían todos los comportamientos que el producto promete.
 | Paquete | Resultado que debe entregar |
 | --- | --- |
 | P0 · Baseline | Completada: gates, hooks, cobertura, Sonar local y laboratorio definidos |
-| P1 · Laboratorio real | Completada localmente: LAB-01 y LAB-04 pasaron con artefactos recién construidos de este árbol; falta el resultado del workflow remoto para cerrar la entrega |
-| P2 · Recuperación | Fixes acordados completados: retry, progreso, evidencia/métricas parciales y error ligado al job. La recuperación general de jobs/leases huérfanos queda diferida |
+| P1 · Laboratorio real | Integrada en `main`; LAB-01 y LAB-04 pasaron localmente y en CI con artefactos del mismo SHA; deploy y comprobaciones post-deploy aprobados |
+| P2 · Recuperación | Fixes acordados integrados y desplegados: retry, progreso, evidencia/métricas parciales y error ligado al job. La recuperación general de jobs/leases huérfanos queda diferida |
 | P3 · Contratos | Esquemas canónicos y políticas fuera de React; validación de escritura/lectura y compatibilidad |
 | P4 · Módulos y limpieza | Categorías independientes, repositorios pequeños y retirada demostrada de código/tests sustituidos |
 | P5 · Clientes | Alta por identidad y capacidades; DesarrolloSeguro auditado con el mismo contrato que otros clientes |
