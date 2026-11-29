@@ -64,6 +64,8 @@ El worker calcula `legalCookieFindings` fuera de `privacyAssessment`. La primera
 
 La matriz y el criterio de atribución están en [Auditoría jurídica de cookies](../agentic-guidelines/desarrollo-seguro/legal-cookie-audit.md). El campo se conserva en una tabla inmutable propia y se entrega como dato independiente en la respuesta del informe. No cambia puntuaciones, la respuesta de informes ya guardados, ni la presentación visual actual. Un resultado vacío significa que este slice no halló una cookie que cumpla sus reglas observacionales; no afirma cumplimiento general.
 
+La representación de esos hallazgos está aislada en `web/src/public-scan-portal/legal-cookie-findings-section.tsx`. El componente recibe hallazgos ya evaluados y muestra sus hechos, preceptos, autoridad, máximo legal y fuentes oficiales; no decide si una cookie incumple ni calcula resultados. Su prueba independiente y la suite del portal verifican tanto la presentación aislada como su integración en el informe.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,
