@@ -733,3 +733,24 @@ verificada ante fallo.
   Este corte no modifica manifiestos ni lockfile; el job de auditoría de dependencias
   del workflow de `main` sobre la base exacta `5a8ad45` terminó correctamente. La
   auditoría remota de la rama sigue siendo gate obligatorio antes de integrar.
+
+### Siguiente corte P4 · presentador del inventario de cookies por fases · 29-11-2026
+
+- Se extrajo `PrivacyCookieAuditSection` de `public-scan-portal.tsx` a un módulo
+  independiente. La representación de primera visita, rechazo y aceptación mantiene
+  el orden, texto, recuentos, fuentes y marcado; no altera criterios, reglas,
+  catálogo, API, persistencia ni estilos.
+- Contrato: [`privacy-cookie-audit-presenter.md`](privacy-cookie-audit-presenter.md).
+  Las pruebas propias cubren los tres flujos, coincidencias y cookies sin clasificar,
+  fuentes oficiales, fases no capturadas, inventarios incompletos y listados
+  truncados. Sonar registra cobertura de líneas del 100 % para los dos presentadores
+  de cookies.
+- Verificación local: módulo 2/2; portal integrado 54/54; suite web 95/95;
+  `ci:verify quality` completa; Playwright 7/7; Lighthouse móvil y escritorio 100 en
+  Rendimiento, Accesibilidad y Buenas prácticas (SEO 60 informativo); Sonar Quality
+  Gate `OK`, cobertura nueva sobre 80 %, duplicación bajo 3 % y cero nuevas
+  violaciones. La primera repetición de la puerta local necesitó loopback permitido
+  para las pruebas HTTP del API (`EPERM` dentro del sandbox); con ese permiso pasó.
+- No se cambiaron manifiestos ni lockfile. La auditoría de dependencias de la PR y los
+  demás gates remotos deben finalizar antes de integrar. No se hará deploy durante
+  esta fase de estabilización.
