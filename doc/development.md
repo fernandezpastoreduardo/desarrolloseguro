@@ -74,6 +74,8 @@ La comparación de servicios externos se representa en `web/src/public-scan-port
 
 La transparencia de los procesadores backend se representa en `web/src/public-scan-portal/processor-transparency-section.tsx`. Agrupa productos por proveedor y presenta las declaraciones, propósitos, enlaces de privacidad, comparaciones y dominios observados sin atribución que recibe del informe. No adquiere inventarios ni evalúa cumplimiento. Las pruebas directas cubren inventario vacío, declaraciones incompletas, agrupación y comparación incrustada; la suite del portal comprueba su ubicación y visibilidad.
 
+El historial público de informes se representa en `web/src/public-scan-portal/public-report-history-section.tsx`. Recibe el historial cargado, conserva el orden de la API y enlaza cada identificador a su informe. `public-date-format.ts` comparte el formato de fecha en español y zona de Madrid con el resto del portal. Las pruebas cubren estados, etiquetas, enlaces y fechas sin cambiar la persistencia ni los informes.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,

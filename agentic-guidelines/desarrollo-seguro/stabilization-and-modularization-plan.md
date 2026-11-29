@@ -461,17 +461,10 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   encontró vulnerabilidades.
 - No se ha hecho push, CI remoto ni deploy.
 
-#### Siguiente corte P4 · controlador de solicitud y reintento
+#### Ejecución completada: controlador de solicitud y reintento
 
-Tras separar el contrato, el cliente HTTP y el temporizador de polling, el siguiente
-corte extrae del portal la admisión en memoria, la autorización automática limitada
-a la URL exacta, la deduplicación y el resultado asíncrono del POST. React conserva
-mensajes, estados visibles, navegación y presentación del resultado. La especificación
-de alcance y criterios de aceptación está en
-`agentic-guidelines/desarrollo-seguro/public-scan-request-controller.md`.
-La extracción no puede cambiar autorización, payload HTTP, textos ni estados.
-La validación debe mantener la prueba de reintento desde el click hasta el informe
-visible, además de probar el módulo sin React.
+Este corte ya quedó integrado y verificado; sus resultados y la corrección de
+readiness que le siguió están registrados más abajo. No vuelve a estar pendiente.
 
 ### P5. Clientes configurables y autoauditoría real
 
@@ -824,6 +817,25 @@ verificada ante fallo.
   7/7; PostgreSQL aislado 203/203 de persistencia y 1/1 de worker; auditoría de
   dependencias limpia; Lighthouse móvil/escritorio 100 en Rendimiento, Accesibilidad
   y Buenas prácticas (SEO 60 informativo). Cobertura agregada del monorepo: 69,72 %.
-  Sonar local terminó con Quality Gate `PASSED`; conserva los avisos
-  conocidos de 12 rutas LCOV no resueltas y Node 26 no LTS. PR y CI remoto pendientes;
-  este resultado no cierra la auditoría de deuda de P6.
+  Sonar local terminó con Quality Gate `PASSED`; conserva el aviso conocido de
+  Node 26 no LTS. PR #111 pasó calidad, Playwright, PostgreSQL, auditoría e imágenes,
+  y se integró como `fac3757293974a970d5597a3d4ce4200283b86f4`. La CI posterior de
+  `main` #46314456130 pasó; este resultado no cierra la auditoría de deuda de P6.
+
+### Ejecución P4 · historial público de informes · 29-11-2026
+
+- Se extrajo `PublicReportHistorySection` del portal a un módulo propio; el formato
+  común de fechas quedó en `public-date-format.ts`.
+- Mantiene orden y contenido, el marcador del informe actual, el enlace con ID
+  codificado, las etiquetas, la zona horaria de Madrid y el texto alternativo para
+  fechas inválidas. No modifica consulta, API, persistencia, contratos ni criterios.
+- Pruebas directas del presentador y formateador, junto con la suite integrada del
+  portal: 59/59. `ci:verify quality`, Playwright 7/7, auditoría de dependencias,
+  PostgreSQL aislado (persistencia 203/203 y worker 1/1), smoke de API y LAB-01
+  pasaron. LAB-04 recorrió retry, fases de cookies, perfiles de rendimiento y
+  persistencia del informe con imágenes de este árbol. Lighthouse móvil y escritorio:
+  100 en Rendimiento, Accesibilidad y Buenas prácticas (SEO 60 informativo).
+- Sonar local analizó 420 archivos de seis lenguajes con LCOV del mismo SHA y pasó
+  Quality Gate; mantiene el aviso de Node 26 no LTS. El corte local está completo;
+  quedan PR, sus gates remotos, integración y CI posterior de `main`. No se hace
+  deploy durante esta fase.
