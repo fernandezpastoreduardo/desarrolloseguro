@@ -10,6 +10,7 @@ import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.
 import { startPublicScanPolling } from "./public-scan-polling-controller.js";
 import { createPublicScanRequestController } from "./public-scan-request-controller.js";
 import { LegalCookieFindingsSection } from "./legal-cookie-findings-section.js";
+import { PrivacyCookieAuditSection } from "./privacy-cookie-audit-section.js";
 import {
   ANALYSIS_REQUEST_STATES,
   PUBLIC_HISTORY_LIMIT,
@@ -1557,79 +1558,6 @@ function FirstEntryPolicyAccessSection({ access }: { access: FirstEntryPolicyAcc
       )}
     </section>
   );
-}
-
-function PrivacyCookieAuditSection({ audit }: { audit: NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]> }) {
-  const catalog = new Map(audit.catalog.map((entry) => [entry.ruleId, entry]));
-  const renderSnapshot = (label: string, snapshot: NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]>["initial"]) => (
-    <article className="ds-portal__cookie-stage" key={label}>
-      <h5>{label}</h5>
-      <p>{snapshot === null
-        ? "Sin resultado: el auditor no capturó esta etapa."
-        : snapshot.complete && snapshot.cookieCount !== null
-          ? `${snapshot.cookieCount} ${snapshot.cookieCount === 1 ? "cookie" : "cookies"} observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo${snapshot.cookieCount > snapshot.cookies.length ? ` (se muestran ${snapshot.cookies.length} de ${snapshot.cookieCount})` : ""}`
-          : "Inventario incompleto; el recuento total no está disponible."}</p>
-      {snapshot?.cookies.length ? (
-        <ul>
-          {snapshot.cookies.map((cookie) => (
-            <li key={`${cookie.name}-${cookie.domain}`}>
-              <strong>{cookie.name}</strong> · {cookie.domain}
-              {cookie.ruleIds.length === 0 && (
-                <span className="ds-portal__cookie-match">Sin coincidencia en el catálogo consultado; finalidad no clasificada.</span>
-              )}
-              {cookie.ruleIds.map((ruleId) => {
-                const entry = catalog.get(ruleId);
-                if (!entry) return null;
-                return (
-                  <span className="ds-portal__cookie-match" key={ruleId}>
-                    {entry.classification === "confirmed" ? entry.provider : "Proveedor sin confirmar"} · {getCookieCategoryLabel(entry.category)} · {entry.purpose}
-                    {" "}<a href={entry.sourceUrl} target="_blank" rel="noopener noreferrer">Fuente oficial</a>
-                  </span>
-                );
-              })}
-            </li>
-          ))}
-        </ul>
-      ) : snapshot?.complete ? <p>No se identificaron coincidencias de catálogo en esta etapa.</p> : null}
-    </article>
-  );
-
-  const flows = [
-    { heading: "Primera visita", snapshots: [renderSnapshot("Antes de elegir", audit.initial)] },
-    { heading: "Rechazo · perfil limpio", snapshots: [
-      renderSnapshot("Antes del rechazo", audit.reject.beforeChoice),
-      renderSnapshot("Después de rechazar", audit.reject.afterChoice),
-      renderSnapshot("Después de recargar", audit.reject.afterReload),
-    ] },
-    { heading: "Aceptación · perfil limpio", snapshots: [
-      renderSnapshot("Antes de aceptar", audit.accept.beforeChoice),
-      renderSnapshot("Después de aceptar", audit.accept.afterChoice),
-      renderSnapshot("Después de recargar", audit.accept.afterReload),
-    ] },
-  ];
-
-  return (
-    <section className="ds-portal__cookie-audit" aria-labelledby="cookie-audit-heading">
-      <h4 id="cookie-audit-heading">Cookies antes y después de elegir</h4>
-      <p>Los flujos de aceptar y rechazar usan visitas independientes con almacenamiento limpio. Se muestran cantidades por etapa; las cookies catalogadas aparecen con su proveedor, finalidad y fuente.</p>
-      <div className="ds-portal__cookie-flows">
-        {flows.map(({ heading, snapshots }) => (
-          <section className="ds-portal__cookie-flow" key={heading}>
-            <h5>{heading}</h5>
-            <div>{snapshots}</div>
-          </section>
-        ))}
-      </div>
-    </section>
-  );
-}
-
-function getCookieCategoryLabel(category: string): string {
-  const labels: Record<string, string> = {
-    analytics: "Analítica", advertising: "Publicidad", social: "Redes sociales", consent: "Consentimiento",
-    heatmap: "Mapa de calor", other: "Otros servicios",
-  };
-  return labels[category] ?? "Servicio catalogado";
 }
 
 function getLegalEvidenceElementLabel(element: string): string {

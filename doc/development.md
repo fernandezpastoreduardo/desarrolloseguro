@@ -66,6 +66,8 @@ La matriz y el criterio de atribución están en [Auditoría jurídica de cookie
 
 La representación de esos hallazgos está aislada en `web/src/public-scan-portal/legal-cookie-findings-section.tsx`. El componente recibe hallazgos ya evaluados y muestra sus hechos, preceptos, autoridad, máximo legal y fuentes oficiales; no decide si una cookie incumple ni calcula resultados. Su prueba independiente y la suite del portal verifican tanto la presentación aislada como su integración en el informe.
 
+El inventario de cookies por primera visita, rechazo y aceptación está aislado en `web/src/public-scan-portal/privacy-cookie-audit-section.tsx`. Sus pruebas verifican recuentos, cookies catalogadas y sin clasificar, fuentes oficiales, etapas sin captura, inventarios incompletos y listados truncados. El componente solo presenta la evidencia recibida; no evalúa cookies ni cambia estados.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,
