@@ -17,6 +17,7 @@ import type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan
 import { PostgresScanJobLeaseStore } from "./scan-job-lease-store.js";
 import { PostgresScanAdmissionStore } from "./scan-admission-store.js";
 import { PostgresScanReportWriter } from "./scan-report-writer.js";
+import { PostgresPublicScanJobReader } from "./public-scan-job-reader.js";
 import type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export { ScanLeaseLostError } from "./scan-job-lease-store.js";
@@ -25,7 +26,6 @@ import { publicBetaCertificationColumns, type PublicBetaCertification } from "./
 import {
   PUBLIC_SCAN_SEVERITIES,
   parseEnrollment,
-  parseOneOf,
   parseProfileVersion,
   parsePublicScanFailure,
   parsePublicScanReport,
@@ -195,6 +195,7 @@ export class PostgresScanStore implements ScanJobStore {
   private readonly jobLeases: PostgresScanJobLeaseStore;
   private readonly admissions: PostgresScanAdmissionStore;
   private readonly reportWriter: PostgresScanReportWriter;
+  private readonly publicScanJobs: PostgresPublicScanJobReader;
 
   constructor(private readonly pool: Pool) {
     this.publicReports = new PostgresPublicScanReportReader(pool, parsePublicScanReport);
@@ -202,6 +203,7 @@ export class PostgresScanStore implements ScanJobStore {
     this.jobLeases = new PostgresScanJobLeaseStore(pool);
     this.admissions = new PostgresScanAdmissionStore(pool);
     this.reportWriter = new PostgresScanReportWriter(pool);
+    this.publicScanJobs = new PostgresPublicScanJobReader(pool);
   }
 
   async healthCheck(): Promise<boolean> {
@@ -327,35 +329,7 @@ export class PostgresScanStore implements ScanJobStore {
   }
 
   async readPublicScanJobSnapshot(hostname: string, jobId: string): Promise<PublicScanJobSnapshot | null> {
-    const result = await this.pool.query<Record<string, unknown>>(
-      `SELECT jobs.id AS job_id, jobs.state, jobs.progress_json,
-         jobs.public_error_code AS last_failure_code,
-         jobs.failure_diagnostic AS last_failure_diagnostic,
-         jobs.finished_at AS last_failure_at,
-         reports.id AS report_id
-       FROM public.ds_scan_jobs AS jobs
-       INNER JOIN public.ds_domains AS domains ON domains.hostname = jobs.hostname
-         AND domains.opted_out_at IS NULL
-       LEFT JOIN public.ds_scan_runs AS reports ON reports.job_id = jobs.id
-         AND reports.hostname = jobs.hostname
-         AND reports.profile_version = jobs.profile_version
-       WHERE jobs.id = $1::uuid AND jobs.hostname = $2
-         AND jobs.profile_version = 'domain-v5' AND jobs.trigger = 'requested'
-       LIMIT 1`,
-      [jobId, hostname],
-    );
-    const row = result.rows[0];
-    if (!row) return null;
-    const state = parseOneOf(row.state, ["queued", "running", "completed", "failed"] as const);
-    const lastFailure = state === "failed" ? parsePublicScanFailure(row) : null;
-    if (state === "failed" && !lastFailure) throw new Error("public_scan_job_failure_missing");
-    return {
-      jobId: requireString(row.job_id),
-      state,
-      progress: parsePublicAuditProgress(row.progress_json),
-      reportId: row.report_id ? requireString(row.report_id) : null,
-      lastFailure: lastFailure ?? null,
-    };
+    return this.publicScanJobs.read(hostname, jobId);
   }
 
   async readPublicReport(reportId: string): Promise<PublicScanReport | null> {

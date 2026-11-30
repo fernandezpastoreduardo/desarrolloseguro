@@ -40,6 +40,8 @@ El contrato de Rendimiento `DS-QUAL-02` para `domain-v5` comparte un corpus neut
 
 La lectura de informes públicos por ID y del historial está encapsulada en `apps/desarrollo-seguro/persistence/src/public-scan-report-reader.ts`. El `PostgresScanStore` sigue siendo responsable de los trabajos y delega estas consultas al lector; el mapeo y la validación de cada fila permanecen en el parser existente. Las pruebas de consulta son independientes y la suite PostgreSQL verifica los resultados reales.
 
+La lectura del estado público de un trabajo solicitado vive en `persistence/src/public-scan-job-reader.ts`. Este adaptador conserva la consulta elegible (`domain-v5`, `requested`), la asociación con el informe y la exclusión de dominios dados de baja. La fachada delega la lectura; pruebas directas verifican SQL, mapeo y errores, y la suite PostgreSQL cubre el resultado completado y la baja del dominio.
+
 El gate Lighthouse reproducible se ejecuta con `docker build --target development-security-lighthouse -t desarrolloseguro-lighthouse:local .` y `docker run --rm --network none desarrolloseguro-lighthouse:local`. Sirve `/app/` por HTTPS local con un certificado efímero. Chromium solo omite el error de confianza para la huella de ese certificado; las comprobaciones HTTPS siguen activas y cualquier solicitud de página a otro origen bloquea el gate.
 
 Los errores del observador de Rendimiento dentro del contenedor Chromium se escriben como JSON Lines en `stderr`. LAB-04 y el coordinador reenvían únicamente registros con campos allowlisted (perfil, etapa, clase de error, métricas ausentes y forma del resultado Lighthouse); los mensajes crudos de error y datos de la página se descartan.
