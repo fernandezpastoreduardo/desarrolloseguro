@@ -1,16 +1,6 @@
 import type { Pool } from "pg";
 import {
   PostgresPublicScanReportReader,
-  PUBLIC_CHECKS_LATERAL,
-  PUBLIC_FIRST_ENTRY_POLICY_ACCESS_LATERAL,
-  PUBLIC_INTERNAL_AUDIT_LATERAL,
-  PUBLIC_LEGAL_COOKIE_FINDINGS_LATERAL,
-  PUBLIC_POLICY_TRANSPARENCY_LATERAL,
-  PUBLIC_PRIVACY_LATERAL,
-  PUBLIC_PROCESSOR_TRANSPARENCY_LATERAL,
-  PUBLIC_PROVIDER_CATALOG_VERSION_LATERAL,
-  PUBLIC_REPORT_COLUMNS,
-  PUBLIC_SERVICE_COMPARISON_LATERAL,
 } from "./public-scan-report-reader.js";
 import { PostgresReportBadgeStore, type ReportBadgeRecord, type ReportBadgeVerification } from "./report-badge-store.js";
 import type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan-job-lease-contract.js";
@@ -18,18 +8,15 @@ import { PostgresScanJobLeaseStore } from "./scan-job-lease-store.js";
 import { PostgresScanAdmissionStore } from "./scan-admission-store.js";
 import { PostgresScanReportWriter } from "./scan-report-writer.js";
 import { PostgresPublicScanJobReader } from "./public-scan-job-reader.js";
+import { PostgresPublicScanDomainReader } from "./public-scan-domain-reader.js";
 import type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export { ScanLeaseLostError } from "./scan-job-lease-store.js";
 export type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan-job-lease-contract.js";
-import { publicBetaCertificationColumns, type PublicBetaCertification } from "./public-beta-certification-reader.js";
+import type { PublicBetaCertification } from "./public-beta-certification-reader.js";
 import {
   PUBLIC_SCAN_SEVERITIES,
-  parseEnrollment,
-  parseProfileVersion,
-  parsePublicScanFailure,
   parsePublicScanReport,
-  requireString,
 } from "./public-scan-row-parser.js";
 export type { PublicBetaCertification } from "./public-beta-certification-reader.js";
 export type { ReportBadgeRecord, ReportBadgeVerification } from "./report-badge-store.js";
@@ -42,7 +29,6 @@ import {
   type PublicPolicyTransparencyAssessment,
   type PublicServiceComparison,
   parseScanTargetUrl,
-  parsePublicAuditProgress,
   type PublicAuditProgress,
   type FirstEntryPolicyAccess,
   type PublicServiceDeclarationEvidence,
@@ -196,6 +182,7 @@ export class PostgresScanStore implements ScanJobStore {
   private readonly admissions: PostgresScanAdmissionStore;
   private readonly reportWriter: PostgresScanReportWriter;
   private readonly publicScanJobs: PostgresPublicScanJobReader;
+  private readonly publicScanDomains: PostgresPublicScanDomainReader;
 
   constructor(private readonly pool: Pool) {
     this.publicReports = new PostgresPublicScanReportReader(pool, parsePublicScanReport);
@@ -204,6 +191,7 @@ export class PostgresScanStore implements ScanJobStore {
     this.admissions = new PostgresScanAdmissionStore(pool);
     this.reportWriter = new PostgresScanReportWriter(pool);
     this.publicScanJobs = new PostgresPublicScanJobReader(pool);
+    this.publicScanDomains = new PostgresPublicScanDomainReader(pool, parsePublicScanReport);
   }
 
   async healthCheck(): Promise<boolean> {
@@ -244,72 +232,13 @@ export class PostgresScanStore implements ScanJobStore {
     if (parsedTarget && parsedTarget.hostname !== hostname) throw new Error("invalid_scan_target_url");
     const normalizedTargetUrl = parsedTarget?.targetUrl ?? null;
     const targetPath = parsedTarget?.targetPath ?? null;
-    const result = await this.pool.query<Record<string, unknown>>(
-      `SELECT domains.hostname, domains.enrollment,
-         CASE WHEN $2::text IS NULL THEN domains.profile_version ELSE 'domain-v5' END AS profile_version,
-         domains.opted_out_at, active_job.id AS active_job_id,
-         active_job.progress_json AS active_progress,
-         failed_job.public_error_code AS last_failure_code,
-         failed_job.failure_diagnostic AS last_failure_diagnostic,
-         failed_job.finished_at AS last_failure_at,
-       ${PUBLIC_REPORT_COLUMNS}, check_rows.checks
-       FROM public.ds_domains AS domains
-       LEFT JOIN LATERAL (
-         SELECT id, progress_json FROM public.ds_scan_jobs
-         WHERE hostname = domains.hostname
-           AND profile_version = CASE WHEN $2::text IS NULL
-             THEN domains.profile_version ELSE 'domain-v5' END
-           AND state IN ('queued', 'running')
-           AND ($3::text IS NULL OR target_url = $3)
-         ORDER BY queued_at ASC LIMIT 1
-       ) AS active_job ON true
-       LEFT JOIN LATERAL (
-         SELECT public_error_code, failure_diagnostic, finished_at FROM public.ds_scan_jobs
-         WHERE hostname = domains.hostname
-           AND profile_version = CASE WHEN $2::text IS NULL
-             THEN domains.profile_version ELSE 'domain-v5' END
-           AND state = 'failed'
-           AND $3::text IS NULL
-           AND (profile_version <> 'domain-v5' OR trigger = 'scheduled')
-         ORDER BY finished_at DESC NULLS LAST, queued_at DESC LIMIT 1
-       ) AS failed_job ON true
-       LEFT JOIN LATERAL (
-         SELECT id, hostname, profile_version, scanner_version, vantage,
-           trigger, started_at, completed_at, expires_at, verdict, scope_json,
-           ${publicBetaCertificationColumns("ds_scan_runs")}
-         FROM public.ds_scan_runs
-         WHERE hostname = domains.hostname
-           AND profile_version = CASE WHEN $2::text IS NULL
-             THEN domains.profile_version ELSE 'domain-v5' END
-           AND ($2::text IS NULL OR scope_json @> jsonb_build_array($2::text))
-         ORDER BY completed_at DESC LIMIT 1
-       ) AS reports ON true
-       ${PUBLIC_CHECKS_LATERAL}
-       ${PUBLIC_PRIVACY_LATERAL}
-       ${PUBLIC_PROCESSOR_TRANSPARENCY_LATERAL}
-       ${PUBLIC_POLICY_TRANSPARENCY_LATERAL}
-       ${PUBLIC_SERVICE_COMPARISON_LATERAL}
-       ${PUBLIC_LEGAL_COOKIE_FINDINGS_LATERAL}
-       ${PUBLIC_PROVIDER_CATALOG_VERSION_LATERAL}
-       ${PUBLIC_FIRST_ENTRY_POLICY_ACCESS_LATERAL}
-       ${PUBLIC_INTERNAL_AUDIT_LATERAL}
-       WHERE domains.hostname = $1`,
-      [hostname, targetPath, normalizedTargetUrl],
+    const snapshot = await this.publicScanDomains.read(
+      hostname,
+      targetPath,
+      normalizedTargetUrl,
     );
-    const row = result.rows[0];
-    if (!row) return null;
-
-    const report = row.report_id ? parsePublicScanReport(row) : null;
-    const snapshot: PublicDomainSnapshot = {
-      hostname: requireString(row.hostname),
-      enrollment: parseEnrollment(row.enrollment),
-      profileVersion: parseProfileVersion(row.profile_version),
-      optedOut: row.opted_out_at !== null,
-      activeJobId: row.active_job_id ? requireString(row.active_job_id) : null,
-      activeProgress: parsePublicAuditProgress(row.active_progress),
-      lastReport: report,
-      lastFailure: parsePublicScanFailure(row),
-    };
+    if (!snapshot) return null;
+    const report = snapshot.lastReport;
     if (!resolveAlias || targetUrl !== undefined || !report) return snapshot;
     const redirect = readGrumphyaRedirect(report, hostname);
     if (!redirect) return snapshot;

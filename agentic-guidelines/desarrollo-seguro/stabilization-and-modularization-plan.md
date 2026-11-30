@@ -1305,4 +1305,16 @@ verificada ante fallo.
 - Pruebas del módulo y fachada, suite de persistencia, PostgreSQL 19, `quality:check`, `sandbox:check`, E2E, Lighthouse, LAB-01 y LAB-04 pasaron según la ejecución local de este corte. SonarQube Community Quality Gate pasó con 372 fuentes analizadas.
 - Trivy 0.76.2 pasó el resumen del gate en las ocho imágenes de aplicación y PostgreSQL 19, exportadas como archivos temporales y analizadas sin montar el socket Docker. El informe diagnóstico sin `--ignore-unfixed` de PostgreSQL encontró 72 vulnerabilidades altas/críticas sin arreglo disponible; el informe usado por el gate no tiene hallazgos bloqueantes.
 - `pnpm ci:verify audit` pasó tras contar con autorización para enviar los metadatos de dependencias a npm: ambas auditorías informaron «No known vulnerabilities found».
-- No se modifican reglas de informe, criterios, puntuaciones ni despliegue. CI y deploy aún no se han ejecutado para este corte.
+- PR #128 se integró en `main` como `bca801754bd35cbff8b0c54a6380b8e6380d6f27`; el CI posterior #777 pasó en los seis jobs. El deploy quedó omitido durante P4.
+- No se modifican reglas de informe, criterios, puntuaciones ni despliegue.
+
+### Ejecución P4 · lector público de estado de dominio · 30-11-2026
+
+- Contrato definido antes del cambio en [`public-scan-domain-reader.md`](public-scan-domain-reader.md).
+- `PostgresPublicScanDomainReader` encapsula la consulta y el mapeo del estado base; `PostgresScanStore` conserva la validación de URL, la API pública y la resolución de alias. Reutiliza las columnas y joins laterales públicos existentes, incluido el resumen de auditoría interna. No altera SQL semántico, respuestas, contratos ni reglas de informe.
+- `pnpm ci:verify quality`, `pnpm quality:check`, `pnpm sandbox:check` y `pnpm test:coverage` pasaron. La cobertura recorrió los cinco paquetes: 1.663 pruebas aprobadas y una prueba de Worker omitida. `pnpm test:e2e` pasó 7/7; Lighthouse local puntuó 100 en Rendimiento, Accesibilidad y Buenas prácticas en escritorio y móvil (SEO 60 informativo).
+- `pnpm ci:verify postgres` pasó en PostgreSQL 19 efímero y limpio: persistencia 204/204 y Worker 1/1, incluida la prueba de aprovisionamiento que crea y elimina su base y roles de prueba. `scan-store.postgres.spec.ts` aporta 172/172 casos específicos. El ensayo de actualización PostgreSQL 17→19 pasó con `pgvector` 0.8.7 y conservó el volumen fuente.
+- El smoke de API, LAB-01 y LAB-04 pasaron con imágenes únicas construidas desde este árbol. LAB-04 completó reintento, solicitud, navegación real, auditoría de cookies por fases, ambos perfiles de rendimiento, persistencia y presentación del informe; limpió los recursos etiquetados propios.
+- `pnpm ci:verify audit` pasó. Trivy 0.76.2 analizó las ocho imágenes de aplicación y PostgreSQL 19; el resumen del gate no detectó hallazgos HIGH/CRITICAL bloqueantes. El informe diagnóstico PostgreSQL sin `--ignore-unfixed` encontró 72 vulnerabilidades HIGH/CRITICAL, todas sin arreglo disponible (71 HIGH y 1 CRITICAL); el informe de gate con la política CI pasó.
+- SonarQube Community local pasó Quality Gate con 467 archivos indexados (374 fuentes TypeScript), LCOV de los cinco paquetes y el contenedor Java 21. Se desactivó la lectura SCM porque el escáner no podía resolver la ruta `.git` del worktree macOS; Sonar informó además 12 rutas LCOV no resueltas bajo artefactos de Lighthouse.
+- Las verificaciones locales están completas. Aún no se ha hecho push, no se han ejecutado CI de rama ni de `main`, y no se hará deploy durante P4.
