@@ -121,4 +121,6 @@ desactivan cuando el navegador solicita movimiento reducido.
 
 La finalización de informes PostgreSQL está aislada en `persistence/src/scan-report-writer.ts`. El adaptador valida y sanea el resultado, y llama a la misma función atómica de base de datos; conserva los campos, el orden y la serialización, y traduce la pérdida de lease al mismo error que consume el Worker. `PostgresScanStore.completeScan` conserva su firma y delega en el escritor. Las pruebas directas verifican la llamada SQL y sus parámetros, los rechazos previos a escritura, el identificador generado y el error de lease; las pruebas PostgreSQL siguen verificando la persistencia integrada de informe y evidencias.
 
+El mapeo y la validación de filas públicas PostgreSQL están aislados en `persistence/src/public-scan-row-parser.ts`. Este módulo puro conserva la forma del informe, los valores opcionales, el filtrado de evidencia pública, los diagnósticos y la restricción del resumen interno a Grumphya. `scan-store.ts` conserva las consultas SQL y la resolución de alias. Las pruebas directas del parser, las de fachada y la suite PostgreSQL verifican que informes y estados de dominio y trabajo mantienen sus resultados.
+
 La configuración del proyecto fija Node/pnpm en `package.json`, `.nvmrc` y `pnpm-lock.yaml`. CI usa las mismas versiones.
