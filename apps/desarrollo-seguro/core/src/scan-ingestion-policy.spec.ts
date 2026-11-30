@@ -179,6 +179,8 @@ describe("sanitizeScanObservations", () => {
     ["absolute URL", "https://example.com/oferta?x=1"],
     ["authority reference", "//other.example/oferta"],
     ["literal fragment", "/oferta?x=1#detalle"],
+    ["backslash", "/trabajo\\oferta"],
+    ["ASCII control character", "/job\u007f"],
     ["oversized path", `/${"a".repeat(2_048)}`],
   ])("rejects domain-v5 scope with %s", (_description, targetPath) => {
     expect(() =>

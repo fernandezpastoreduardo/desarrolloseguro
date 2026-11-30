@@ -2,6 +2,7 @@ import { normalizeHostname } from "./scan-policy.js";
 import { TLS_PROBE_ERROR_CODES } from "./public-evidence.js";
 import { getPerformanceDiagnosticSummaries } from "./scan-performance-diagnostics.js";
 import { validateHostnameRedirectEvidence } from "./scan-hostname-redirect-evidence.js";
+import { sanitizeDomainV5Scope } from "./domain-v5-scope-policy.js";
 
 const PROFILE_VERSION_V1 = "controls-v1";
 const PROFILE_VERSION_V2 = "controls-v2";
@@ -23,7 +24,6 @@ type ProfileVersion =
   | typeof PROFILE_VERSION_DOMAIN_V4
   | typeof PROFILE_VERSION_DOMAIN_V5;
 const MAX_SCOPE_PATHS = 3;
-const MAX_DOMAIN_V5_TARGET_PATH_LENGTH = 2_048;
 const MAX_CHECKS = 32;
 const MAX_EVIDENCE_COUNT = 100_000;
 const ALLOWED_SCOPE_PATHS = ["/", "/precios", "/informe"] as const;
@@ -359,34 +359,6 @@ function assertCompleteCoverage(
   ) {
     throw new Error("scan_check_coverage_incomplete");
   }
-}
-
-function sanitizeDomainV5Scope(scope: unknown): readonly string[] {
-  if (
-    !Array.isArray(scope) ||
-    scope.length !== 1 ||
-    typeof scope[0] !== "string" ||
-    !isSafeDomainV5TargetPath(scope[0])
-  ) {
-    throw new Error("scan_scope_not_allowlisted");
-  }
-  return [scope[0]];
-}
-
-function isSafeDomainV5TargetPath(value: string): boolean {
-  return value.length <= MAX_DOMAIN_V5_TARGET_PATH_LENGTH &&
-    value.startsWith("/") &&
-    !value.startsWith("//") &&
-    !value.includes("#") &&
-    !value.includes("\\") &&
-    !hasAsciiControlCharacter(value);
-}
-
-function hasAsciiControlCharacter(value: string): boolean {
-  return Array.from(value).some((character) => {
-    const codePoint = character.codePointAt(0) ?? 0;
-    return codePoint <= 0x1f || codePoint === 0x7f;
-  });
 }
 
 function coverageKey(controlId: string, targetPath: string, method: string) {

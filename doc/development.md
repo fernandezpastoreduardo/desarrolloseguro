@@ -181,3 +181,11 @@ explicaciones y resultados legibles de criterios, y
 `report-evidence-format.ts` centraliza etiquetas y formato de valores técnicos.
 Las suites propias y las suites integradas conservan los mismos fallbacks y
 textos visibles.
+
+El lote P4 de parsers y políticas separa en Core la validación del scope exacto
+`domain-v5` (`domain-v5-scope-policy.ts`), en API el parseo de cuerpos y token
+Bearer del sello (`report-badge-request-policy.ts`), y en Persistencia la
+interpretación de la fila de admisión (`scan-admission-result-parser.ts`). Las
+fachadas conservan respectivamente la ingestión, los endpoints y las consultas
+SQL/transacciones; cada parser tiene pruebas directas y las suites de cada capa
+verifican su integración.

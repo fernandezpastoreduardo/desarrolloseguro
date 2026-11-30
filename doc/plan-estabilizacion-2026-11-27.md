@@ -263,5 +263,24 @@ Pasaron Worker (70/70 pruebas directas e integradas), Web (212/212), lint y
 typecheck; `ci:verify quality`, PostgreSQL (209/209 + 2/2), auditoría de
 dependencias, Playwright 7/7, Lighthouse 100/100 en categorías bloqueantes en
 móvil y escritorio, Sonar Quality Gate (427 fuentes TS), LAB-01, LAB-04, Trivy
-en imágenes finales y PostgreSQL 17→19. CI de este lote queda pendiente; no hubo
-deploy.
+en imágenes finales y PostgreSQL 17→19. CI #797 pasó los cinco gates obligatorios;
+deploy quedó omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de scope y parsers de adaptadores
+
+Se aislaron tres transformaciones puras: validación del scope `domain-v5` en
+Core, parseo de solicitudes del sello en API y conversión del resultado SQL de
+admisión en Persistencia. Se conservaron límites, errores, filtrado de campos,
+semántica del prefijo Bearer, SQL, transacciones y contratos. La especificación
+está en
+[`p4-domain-scope-and-adapter-parsers-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-domain-scope-and-adapter-parsers-batch.md).
+
+Pasaron Core 138/138, API 193/193 y Persistencia 293/293 pruebas no PostgreSQL
+(204 omitidas por configuración). Pasaron `quality:check`, `ci:verify postgres`
+(Persistencia 209/209 y Worker 2/2), `ci:verify audit`, Playwright 7/7,
+Lighthouse 100/100 en Rendimiento, Accesibilidad y Buenas prácticas para móvil
+y escritorio, Sonar Quality Gate (432 fuentes TypeScript), LAB-01 y LAB-04. Las
+ocho imágenes finales y PostgreSQL 19 pasaron Trivy sin avisos HIGH/CRITICAL;
+el ensayo PostgreSQL 17→19 preservó el volumen fuente, sus 2 filas y 5 roles.
+Los gates locales están cerrados; CI de este lote se ejecutará tras registrar y
+subir el commit. Deploy queda omitido durante P4.
