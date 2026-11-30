@@ -986,7 +986,28 @@ verificada ante fallo.
 - Sonar local analizó el commit de código `cc2177af65044c3a25965a843b220c2f458de7ca`
   con LCOV del mismo árbol: 432 archivos indexados, 341 TypeScript analizados y
   `QUALITY GATE STATUS: PASSED`. Conserva los avisos conocidos de 12 rutas LCOV
-  no resueltas y Node 26 no LTS; ninguno bloquea el gate. La CI del PR queda
-  pendiente antes de merge. El CI del SHA integrado anterior
-  `7fdee85431bae1fc291a8d8acb8109fb6cfe63ec` pasó (#752); no se hace deploy
+  no resueltas y Node 26 no LTS; ninguno bloquea el gate. El PR #117 se integró
+  tras pasar todos los gates; el CI de `main` (#754, SHA
+  `cb3c05bbeb64cf4e65fcb2ee3d798c8f54fedada`) también pasó. No se hace deploy
   durante P4.
+
+### Ejecución P4 · gráficos de estados de evaluación beta · 30-11-2026
+
+- Contrato previo: [`beta-evaluation-presenter.md`](beta-evaluation-presenter.md).
+- Se extrajo la representación de los cuatro estados a
+  `web/src/public-scan-portal/beta-evaluation-charts.tsx`. El portal conserva
+  los conteos y estados; no se cambió su semántica ni la de «No aplica».
+- Pruebas directas y del portal: 56/56; Web 145/145. `pnpm ci:verify quality`
+  pasó con loopback autorizado: Core 518/518, Persistencia 162/162 unitarias
+  (198 PostgreSQL), API 133/133, Worker 608/608 (1 omitida), lint, tipos, build,
+  sandbox y contratos LAB.
+- `pnpm ci:verify audit` sin vulnerabilidades conocidas; Playwright 7/7.
+  Lighthouse móvil y escritorio: Rendimiento, Accesibilidad y Buenas prácticas
+  100/100; SEO 60 informativo. PostgreSQL aislado, LAB-01, LAB-04 y Sonar
+  completados: persistencia 203/203 y worker 1/1; LAB-01 pasó provisión,
+  migraciones y health check; LAB-04 recorrió retry, `fresh`, informe persistido
+  y visible, cookies por fase y perfiles de rendimiento, con limpieza de recursos.
+  Sonar analizó el commit `5c597a0423aaae3aa7d642ae6cd3a07f1f46db85` con LCOV
+  generado en el mismo árbol y dio `QUALITY GATE STATUS: PASSED`; mantiene las
+  advertencias existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Ya
+  puede pasar a revisión de diff y CI. No se hace deploy durante P4.
