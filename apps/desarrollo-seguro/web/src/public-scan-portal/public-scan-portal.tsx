@@ -42,6 +42,7 @@ import {
   formatEvidenceValue,
   getEvidenceLabel,
 } from "./report-evidence-format.js";
+import { getEmptyStateMessage, getScanFailureMessage } from "./scan-state-copy.js";
 import {
   getPublicPolicyTransparencySummary,
   PublicPolicyTransparencySection,
@@ -56,7 +57,6 @@ import {
   type PublicPolicyTransparencyAssessment,
   type PublicReport,
   type PublicReportHistoryEntry,
-  type ScanFailureCode,
 } from "./public-scan-contract.js";
 import "./public-scan-portal.scss";
 
@@ -66,10 +66,6 @@ const GENERIC_ERROR =
   "No se ha podido consultar el informe. Inténtalo de nuevo más tarde.";
 const INVALID_DOMAIN_MESSAGE =
   "Escribe una dirección HTTPS pública válida, por ejemplo cualquierdominio.com.";
-const NO_REPORT_MESSAGE =
-  "Todavía no hay un informe completo guardado para esta dirección.";
-const UNAVAILABLE_DOMAIN_MESSAGE =
-  "Esta dirección no está disponible para consulta pública.";
 const ANALYSIS_STATUS_POLL_INTERVAL_MS = 5_000;
 const MAX_ANALYSIS_STATUS_POLLS = 180;
 
@@ -1265,32 +1261,4 @@ function describeCookieSnapshot(
   const examples = snapshot.cookies.map(({ name, domain }) => `${name} (${domain})`);
   const exampleText = examples.length > 0 ? ` Muestras: ${examples.join(", ")}.` : " No se encontraron cookies catalogadas.";
   return `${label}: ${snapshot.cookieCount} cookies observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo.${exampleText}`;
-}
-
-function getEmptyStateMessage(state: string): string {
-  if (state === "updating") return "El informe aparecerá aquí cuando termine la comprobación.";
-  if (state === "unavailable") return UNAVAILABLE_DOMAIN_MESSAGE;
-  if (state === "failed") {
-    return "El último análisis terminó sin generar un informe.";
-  }
-  return NO_REPORT_MESSAGE;
-}
-
-function getScanFailureMessage(code: ScanFailureCode | null): string {
-  if (code === "coordinator_unavailable") {
-    return "El servicio de análisis no está disponible ahora.";
-  }
-  if (code === "coordinator_socket_untrusted" || code === "runtime_volume_failed") {
-    return "No se pudo preparar el entorno aislado de análisis.";
-  }
-  if (code === "broker_failed") {
-    return "No se pudo iniciar la comprobación del dominio.";
-  }
-  if (code === "egress_failed") {
-    return "No se pudo completar la conexión pública con el dominio.";
-  }
-  if (code === "transport_failed") {
-    return "El dominio no respondió por el transporte esperado.";
-  }
-  return "El análisis terminó con un error. Puedes intentarlo de nuevo.";
 }

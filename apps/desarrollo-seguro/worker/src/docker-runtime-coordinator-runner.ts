@@ -18,6 +18,7 @@ import { assessFirstEntryPolicyAccessObservation } from "./privacy-first-entry-p
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
+import { isBrowserProgressMessage } from "./browser-progress-message.js";
 import {
   createJsonLineRuntimeDiagnostic,
   readScanFailureDiagnostic,
@@ -943,19 +944,6 @@ function writeLabPrivacyObservationDiagnostic(
 ): void {
   if (!process.env.DS_LAB_RUN_ID) return;
   process.stderr.write(`${JSON.stringify(createLabPrivacyObservationDiagnostic(observation, proxyStats))}\n`);
-}
-
-function isBrowserProgressMessage(value: unknown): value is {
-  progressEvent: PublicAuditProgressEvent;
-} {
-  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
-  const message = value as Record<string, unknown>;
-  if (message.protocolVersion !== 1 || typeof message.requestId !== "string") return false;
-  const event = message.progressEvent;
-  if (typeof event !== "object" || event === null || Array.isArray(event)) return false;
-  const candidate = event as Record<string, unknown>;
-  return ["ethics", "privacy", "security", "performance"].includes(String(candidate.aspect)) &&
-    (candidate.state === "running" || candidate.state === "complete");
 }
 
 async function removeContainer(

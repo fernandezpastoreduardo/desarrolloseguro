@@ -282,5 +282,24 @@ Lighthouse 100/100 en Rendimiento, Accesibilidad y Buenas prácticas para móvil
 y escritorio, Sonar Quality Gate (432 fuentes TypeScript), LAB-01 y LAB-04. Las
 ocho imágenes finales y PostgreSQL 19 pasaron Trivy sin avisos HIGH/CRITICAL;
 el ensayo PostgreSQL 17→19 preservó el volumen fuente, sus 2 filas y 5 roles.
-Los gates locales están cerrados; CI de este lote se ejecutará tras registrar y
-subir el commit. Deploy queda omitido durante P4.
+Los gates locales están cerrados. CI #798 pasó los cinco gates obligatorios y
+omitió Deploy conforme a P4.
+
+## 30 de noviembre de 2026 · Lote P4 de estado y progreso
+
+Se extrajeron tres transformaciones: precedencia del estado público en API,
+validación del mensaje de progreso de Chromium en Worker y mensajes de estado y
+fallo del portal Web. Se conservaron todos los estados, el orden de precedencia,
+la expiración estricta, la forma del protocolo, códigos y textos. La
+especificación previa está en
+[`p4-public-state-and-progress-parsers-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-public-state-and-progress-parsers-batch.md).
+
+Pasaron API 199/199, Worker 726 (2 omitidas) y Web 226/226, con lint y
+typecheck por paquete; `ci:verify quality`, PostgreSQL (Persistencia 209/209,
+Worker 2/2), `ci:verify audit`, Playwright 7/7, LAB-01 y LAB-04 completo.
+Lighthouse móvil 100/100/100 y escritorio 99/100/100 en Rendimiento,
+Accesibilidad y Buenas prácticas; SEO 60 informativo y sin solicitudes externas
+detectadas. Sonar Quality Gate pasó con 438 fuentes TypeScript. Las nueve
+imágenes finales pasaron Trivy sin H/C bloqueantes y PostgreSQL 17→19 preservó el
+volumen origen, 2 filas y 5 roles. Los gates locales terminaron; CI se ejecutará
+después de subir este lote. Deploy omitido durante P4.

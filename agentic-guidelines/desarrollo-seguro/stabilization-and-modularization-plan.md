@@ -382,6 +382,33 @@ Los cambios semánticos de evaluación se presentan al usuario antes de implemen
 Salida: cambios de una categoría no requieren editar otras; todo borrado tiene
 evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados.
 
+#### Seguimiento de salida P4 · 30-11-2026
+
+- **Portal y presentadores: mayormente hecho.** HTTP/polling, DTOs, formularios,
+  progreso, criterios, informes y secciones principales tienen fronteras y tests
+  propios. El portal sigue siendo ensamblador grande; su lógica restante se
+  revisará por responsabilidad y no por un umbral de líneas.
+- **Persistencia: mayormente hecho.** `PostgresScanStore` delega informes,
+  admisión, leases, certificación, readers, filas públicas y resolución de alias.
+  Se revisará el límite final de cada façade y de catálogo/provisioning.
+- **Adquisición, orquestación y evaluación: parcial.** Hay contratos y módulos por
+  etapa, pero `docker-runtime-coordinator-runner.ts`,
+  `privacy-browser-observer.ts`, `public-policy-crawler.ts` y
+  `scan-ingestion-policy.ts` siguen requiriendo un inventario por responsabilidades
+  antes de fijar sus siguientes cortes.
+- **Inventario y limpieza: pendiente.** Falta completar consumers/imports/exports,
+  scripts, entrypoints, assets/rutas/HTML y lectores históricos; clasificar tests
+  por comportamiento y riesgo; y borrar código, fixtures o documentación solo
+  si hay evidencia de sustitución. `worker/src/data/public-policy-language-catalog.ts`
+  sigue bajo revisión y no se elimina hasta definir su consumidor previsto.
+- **Cierre integrado: parcial.** Los lotes pasan sus suites, gates de laboratorio
+  y CI; falta cerrar la lista completa de modularización/limpieza en el SHA final.
+  No se hace deploy durante P4.
+
+Estimación cualitativa actual: alrededor del 65 % completado. No es una métrica
+de LOC ni de commits; refleja estos cinco frentes y se actualizará conforme se
+cierre el inventario pendiente.
+
 #### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
 
 - Se creó `web/src/public-scan-portal/public-scan-api.ts` como frontera sin React

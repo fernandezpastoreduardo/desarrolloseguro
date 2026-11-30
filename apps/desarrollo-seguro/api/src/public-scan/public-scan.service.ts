@@ -49,15 +49,15 @@ import {
   normalizeRequestHostname,
   normalizeTargetUrl,
 } from "./public-scan-request-policy.js";
+import { getPublicState } from "./public-domain-state.js";
+import type { PublicDomainState } from "./public-domain-state.js";
+export type { PublicDomainState } from "./public-domain-state.js";
 
 const PUBLIC_STORAGE_ERROR = "development_security_unavailable";
 const PUBLIC_SCAN_READ_FAILED = "PUBLIC_SCAN_READ_FAILED";
 const PUBLIC_SCAN_ADMISSION_FAILED = "PUBLIC_SCAN_ADMISSION_FAILED";
 const ANALYSIS_AUTHORIZATION_REQUIRED = "analysis_authorization_required";
 const PUBLIC_HISTORY_LIMIT = 12;
-
-export type PublicDomainState =
-  "fresh" | "updating" | "stale" | "failed" | "not_scanned" | "unavailable";
 
 export type PublicInternalAuditDiagnostic = InternalAuditDiagnostic & {
   policyVersion: "internal-audit-diagnostic-v1";
@@ -341,22 +341,6 @@ export class PublicScanService {
       throw new ServiceUnavailableException(PUBLIC_STORAGE_ERROR);
     }
   }
-}
-
-function getPublicState(
-  optedOut: boolean,
-  isUpdating: boolean,
-  report: PublicScanReport | null,
-  lastFailure: PublicDomainSnapshot["lastFailure"],
-  now: Date,
-): PublicDomainState {
-  if (optedOut) return "unavailable";
-  if (isUpdating) return "updating";
-  if (lastFailure && (!report || lastFailure.failedAt > report.completedAt)) {
-    return "failed";
-  }
-  if (!report) return "not_scanned";
-  return report.expiresAt.getTime() > now.getTime() ? "fresh" : "stale";
 }
 
 function toPublicReport(

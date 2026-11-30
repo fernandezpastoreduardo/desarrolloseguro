@@ -189,3 +189,9 @@ interpretación de la fila de admisión (`scan-admission-result-parser.ts`). Las
 fachadas conservan respectivamente la ingestión, los endpoints y las consultas
 SQL/transacciones; cada parser tiene pruebas directas y las suites de cada capa
 verifican su integración.
+
+El siguiente lote separa tres reglas puras: `public-domain-state.ts` determina
+el estado público con la precedencia existente; `browser-progress-message.ts`
+valida la forma actual del mensaje de progreso de Chromium; y `scan-state-copy.ts`
+presenta los mismos textos de estado y fallo. Sus fachadas conservan las
+respuestas, el protocolo y la interfaz.
