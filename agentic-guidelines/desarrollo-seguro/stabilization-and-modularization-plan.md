@@ -914,8 +914,9 @@ verificada ante fallo.
   `27bf118831e6602b82e7c5237a61e696c8ce873f` y terminó `Quality Gate: PASSED`.
   Reportó 12 rutas LCOV sin resolver en los archivos de cobertura existentes y
   recomendó Node LTS para el analizador; no afectó al gate.
-- CI remoto e integración en `main` pendientes antes del push/merge. No se hace
-  deploy durante P4.
+- PR #115 pasó CI e integró el corte en `main` como
+  `3c7d5795e0a168b008ff798e9672517d64f9828c`; la CI posterior de `main` #750
+  pasó todos los gates. Deploy omitido durante P4.
 
 ### Siguiente corte P4 · presentador de valoración global · 30-11-2026
 
@@ -933,8 +934,9 @@ verificada ante fallo.
 - Cobertura LCOV completa generada. Sonar local analizó 431 archivos (339
   TypeScript), leyó el blame del SHA `86d86f3c131734a319da372ad8cfc75152df63ac`
   y terminó `Quality Gate: PASSED`.
-- CI remoto e integración en `main` pendientes antes del push/merge. No se hace
-  deploy durante P4.
+- PR #116 pasó todos los gates y se integró en `main` como
+  `7fdee85431bae1fc291a8d8acb8109fb6cfe63ec`; la CI posterior de `main` #752
+  también pasó. Deploy omitido durante P4.
 
 ### Trazas por etapa del runner Chromium de LAB-04 - 30-11-2026
 
@@ -962,3 +964,25 @@ verificada ante fallo.
   (#46326896754) también terminó con todos los gates verdes y deploy omitido.
 - El origen exacto del fallo anterior de LAB-04 no se ha determinado; la nueva
   instrumentación sí permite distinguir etapas en la próxima reproducción.
+
+### Ejecución P4 · presentador de progreso del análisis · 30-11-2026
+
+- Contrato previo: [`scan-progress-presenter.md`](scan-progress-presenter.md).
+- Se extrajo `ScanProgress` a un componente independiente. El portal conserva la
+  selección de fase; no se alteraron polling, estados, textos ni CSS. El componente
+  no publica porcentaje porque el flujo no tiene una medida cuantitativa.
+- Pruebas directas de las tres fases y pruebas del portal: 57/57; suite Web
+  completa 143/143. `pnpm ci:verify quality` pasó con loopback autorizado: Core
+  518/518, Persistencia 162/162 unitarias (198 PostgreSQL), Web 143/143, API
+  133/133 y Worker 608/608 (1 omitida), lint, tipos, build y sandbox.
+- Playwright 7/7; `pnpm ci:verify audit` sin vulnerabilidades conocidas;
+  PostgreSQL aislado PostgreSQL 19: persistencia 203/203 y worker 1/1. Lighthouse
+  móvil y escritorio: Rendimiento, Accesibilidad y Buenas prácticas 100/100; SEO
+  60 informativo.
+- LAB-01 pasó migraciones y health check de API. LAB-04 recorrió solicitud,
+  primer fallo esperado, retry HTTP 202, job `fresh`, informe persistido y visible,
+  evidencia de cookies por fase y ambos perfiles de rendimiento; cleanup confirmó
+  retirada de los recursos efímeros.
+- Sonar local y CI de rama pendientes sobre el SHA final antes de merge. El CI del
+  SHA integrado anterior `7fdee85431bae1fc291a8d8acb8109fb6cfe63ec` pasó (#752);
+  no se hace deploy durante P4.
