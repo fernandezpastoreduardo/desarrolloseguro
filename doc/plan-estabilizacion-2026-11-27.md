@@ -248,5 +248,20 @@ typecheck de las tres capas pasaron. También pasaron `ci:verify quality`,
 `ci:verify postgres` (Persistencia 209/209, Worker 2/2), `ci:verify audit`,
 Playwright 7/7, Lighthouse 100/100 en las categorías bloqueantes en móvil y
 escritorio, Sonar Quality Gate (421 fuentes TS), LAB-01, LAB-04, Trivy en las
-imágenes finales y PostgreSQL 17→19. Falta CI del commit de este lote; no hubo
+imágenes finales y PostgreSQL 17→19. CI #796 pasó los cinco gates obligatorios;
+deploy quedó omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de runtime y presentación de informe
+
+Se aislaron la clasificación/redacción de fallos Docker en Worker, la copia y
+etiquetas de criterios, y las etiquetas/formateo de evidencias del portal. El
+runner conserva la orquestación y el portal conserva estados y presentación.
+La spec está en
+[`p4-runtime-and-report-copy-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-runtime-and-report-copy-batch.md).
+
+Pasaron Worker (70/70 pruebas directas e integradas), Web (212/212), lint y
+typecheck; `ci:verify quality`, PostgreSQL (209/209 + 2/2), auditoría de
+dependencias, Playwright 7/7, Lighthouse 100/100 en categorías bloqueantes en
+móvil y escritorio, Sonar Quality Gate (427 fuentes TS), LAB-01, LAB-04, Trivy
+en imágenes finales y PostgreSQL 17→19. CI de este lote queda pendiente; no hubo
 deploy.

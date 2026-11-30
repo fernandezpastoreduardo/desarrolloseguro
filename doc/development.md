@@ -173,3 +173,11 @@ Persistencia, `provisioning-sql-helpers.ts` comparte el escape de identificadore
 y literales SQL y la validación del nombre de base; los provisioners conservan
 el SQL y las transacciones. Cada módulo tiene pruebas directas y las suites
 existentes comprueban su integración.
+
+En Worker, `runtime-docker-diagnostics.ts` concentra la clasificación y
+redacción segura de diagnósticos Docker; el runner decide cuándo ejecutarlos y
+registrarlos. En Web, `report-criterion-copy.ts` concentra las etiquetas,
+explicaciones y resultados legibles de criterios, y
+`report-evidence-format.ts` centraliza etiquetas y formato de valores técnicos.
+Las suites propias y las suites integradas conservan los mismos fallbacks y
+textos visibles.

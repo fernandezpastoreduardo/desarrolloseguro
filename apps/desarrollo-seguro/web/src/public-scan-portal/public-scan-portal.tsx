@@ -29,6 +29,20 @@ import {
   getPerformanceScoreLabel,
 } from "./performance-report-summary.js";
 import {
+  CRITERION_EXPLANATIONS,
+  getCheckStatusLabel,
+  getControlLabel,
+  getCriterionControlIds,
+  getCriterionDisplayLabel,
+  getCriterionOutcome,
+  getCriterionPriority,
+} from "./report-criterion-copy.js";
+import {
+  formatByteCount,
+  formatEvidenceValue,
+  getEvidenceLabel,
+} from "./report-evidence-format.js";
+import {
   getPublicPolicyTransparencySummary,
   PublicPolicyTransparencySection,
 } from "./public-policy-transparency-section.js";
@@ -65,68 +79,6 @@ const REPORT_CATEGORIES = [
   { id: "security", label: "Seguridad", description: "Comprueba si el sitio se encuentra, si la conexión protege la información y si el navegador recibe barreras frente a algunos ataques.", criteria: ["dns-integrity", "transport-security", "http-availability", "security-headers"], controls: ["DS-DNS-01", "DS-TLS-01", "DS-TLS-02", "DS-HTTP-01", "DS-HDR-01"] },
   { id: "performance", label: "Rendimiento", description: "Mide esta página con Lighthouse en móvil simulado y con una prueba propia en escritorio.", criteria: ["performance"], controls: ["DS-QUAL-02"] },
 ] as const;
-const CRITERION_EXPLANATIONS: Record<string, string> = {
-  "dns-integrity": "Comprobamos si el sitio tiene una dirección pública en Internet. Esto no confirma quién es su titular.",
-  "transport-security": "Revisamos si la conexión cifra la información y si el certificado identifica este sitio.",
-  "http-availability": "Comprobamos si la página principal responde y si termina en una conexión cifrada.",
-  "security-headers": "Revisamos instrucciones que ayudan al navegador a proteger a quienes visitan el sitio.",
-  "third-party-data-use": "Buscamos información pública sobre qué servicios externos participan y qué explican sobre el uso de datos.",
-  "external-service-transparency": "Comparamos los servicios externos que se observaron con los que el sitio identifica y la finalidad que declara para cada uno.",
-  "backend-processor-transparency": "Comparamos los servicios que el titular declara con su lista interna de sistemas activos. No podemos comprobar aquí si cada proveedor cumple lo declarado.",
-  "initial-cookie-risk": "Revisamos los datos que la página guarda en el navegador al abrirla. Esta comprobación no cubre lo que ocurre después.",
-  "preference-before-tracking": "Comparamos las cookies y solicitudes observadas durante la primera visita, antes de elegir una opción.",
-  "contextual-excess": "Comparamos las cookies y el almacenamiento observados después de aceptar con el catálogo de servicios y finalidades.",
-  "choice-parity": "Comprobamos si las opciones para aceptar y rechazar se presentan con una visibilidad y un esfuerzo equivalentes.",
-  "rejection-persistence": "Comprobamos qué cookies y solicitudes permanecen después de rechazar y recargar la página.",
-  "vendor-controls": "Comprobamos si los controles individuales de proveedores detienen su actividad después de desactivarlos.",
-  tracking: "Buscamos en el contenido inicial referencias a herramientas de seguimiento conocidas. Esto no confirma que se conecten o se ejecuten.",
-  performance: "Medimos esta página con Lighthouse en móvil simulado y con una prueba propia en escritorio.",
-};
-const CRITERION_FAIL_MEANINGS: Record<string, string> = {
-  "dns-integrity": "No pudimos encontrar la dirección pública del sitio.",
-  "transport-security": "La conexión o su certificado no superó una de las comprobaciones de protección.",
-  "http-availability": "La página principal no respondió como se esperaba o no terminó en una conexión cifrada.",
-  "security-headers": "Falta al menos una indicación que ayuda al navegador a proteger la visita.",
-  "third-party-data-use": "Falta información pública necesaria sobre los servicios externos o el acceso a esa información fue denegado.",
-  "external-service-transparency": "Se observó un servicio externo que no aparece explicado junto con su finalidad en la información pública.",
-  "initial-cookie-risk": "El navegador encontró cookies cuyos nombres coinciden con reglas del catálogo local y una solicitud del mismo flujo.",
-  "preference-before-tracking": "El navegador observó actividad no esencial catalogada antes de que se eligiera una opción.",
-  "contextual-excess": "La comparación encontró cookies o almacenamiento catalogados que superan los límites de exceso definidos.",
-  "choice-parity": "Las opciones para aceptar y rechazar no tuvieron visibilidad o esfuerzo equivalentes.",
-  "rejection-persistence": "El navegador observó actividad catalogada después de rechazar o detectó que el rechazo no persistió tras recargar.",
-  "vendor-controls": "Se observó actividad catalogada después de desactivar un control de proveedor.",
-  tracking: "El navegador inició solicitudes a servicios de seguimiento conocidos; las solicitudes bloqueadas no acreditan transmisión de datos.",
-  performance: "La primera respuesta tardó más de lo esperado en esta medición puntual.",
-};
-const EVIDENCE_LABELS: Record<string, string> = {
-  addressClass: "Tipo de dirección", aRecordCount: "Direcciones IPv4 encontradas", aaaaRecordCount: "Direcciones IPv6 encontradas",
-  protocol: "Protocolo TLS negociado", certificateValid: "Certificado válido", hostnameMatches: "Certificado para este dominio",
-  tls10Accepted: "TLS 1.0 aceptado", tls11Accepted: "TLS 1.1 aceptado", tls12Accepted: "TLS 1.2 aceptado", tls13Accepted: "TLS 1.3 aceptado",
-  tls10ProbeError: "Resultado de la prueba TLS 1.0", tls11ProbeError: "Resultado de la prueba TLS 1.1", tls12ProbeError: "Resultado de la prueba TLS 1.2", tls13ProbeError: "Resultado de la prueba TLS 1.3",
-  statusCode: "Código de respuesta HTTP", redirectedToHttps: "Redirige a conexión segura", finalScheme: "Conexión final",
-  hsts: "Fuerza conexiones seguras futuras (HSTS)", nosniff: "Evita interpretar archivos con un tipo distinto",
-  frameProtection: "Protección frente a inserción en marcos", referrerPolicy: "Limita información enviada al salir del sitio",
-  csp: "Política que restringe contenido cargado (CSP)", inspected: "Respuesta inspeccionada", cookieCount: "Cookies en la primera respuesta",
-  insecureCookieCount: "Cookies sin atributo Secure", catalogMatchCount: "Coincidencias con cookies conocidas", consentPromptDetected: "Aviso de consentimiento detectado",
-  thirdPartyResourceReferences: "Referencias a recursos de terceros en el HTML", knownTrackingResourceReferences: "Referencias a rastreadores conocidos",
-  browserObservationComplete: "Observación del navegador completa", browserCookieCount: "Cookies visibles en Chromium antes de elegir",
-  browserInsecureCookieCount: "Cookies observadas sin atributo Secure", browserCatalogMatchCount: "Cookies que coinciden con el catálogo local",
-  browserThirdPartyRequestCount: "Solicitudes a terceros iniciadas antes de elegir",
-  browserKnownTrackingRequestCount: "Solicitudes a rastreadores conocidos",
-  browserBlockedTrackingRequestCount: "Intentos a rastreadores bloqueados por el auditor",
-  browserTrackingResponseCount: "Solicitudes a rastreadores con respuesta recibida",
-  policyLanguageCatalogVersion: "Catálogo local de información pública",
-  responseTimeMs: "Tiempo de respuesta inicial", responseBytes: "Tamaño recibido de la página",
-  mobileFcpMs: "Móvil · FCP", mobileSpeedIndexMs: "Móvil · Speed Index", mobileLcpMs: "Móvil · LCP", mobileClsMilli: "Móvil · CLS",
-  mobileScoreModelVersion: "Móvil · modelo de puntuación",
-  mobileTbtMs: "Móvil · TBT", mobileTtfbMs: "Móvil · TTFB", mobileTransferBytes: "Móvil · Datos transferidos",
-  mobileScore: "Móvil · puntuación", desktopFcpMs: "Escritorio · FCP", desktopLcpMs: "Escritorio · LCP",
-  desktopClsMilli: "Escritorio · CLS", desktopTbtMs: "Escritorio · TBT", desktopTtfbMs: "Escritorio · TTFB",
-  desktopTransferBytes: "Escritorio · Datos transferidos", desktopScore: "Escritorio · puntuación",
-  mobileDiagnosticCode: "Móvil · causa de medición incompleta", mobileMissingMetricsMask: "Móvil · métricas ausentes",
-  desktopDiagnosticCode: "Escritorio · causa de medición incompleta", desktopMissingMetricsMask: "Escritorio · métricas ausentes",
-};
-
 type PortalState = "idle" | "loading" | "ready" | "error";
 
 const STATE_LABELS: Record<string, string> = {
@@ -968,7 +920,7 @@ function CategoryDetailsModal({
                     {Object.keys(check.evidence).length > 0 && (
                       <dl className="ds-portal__evidence">
                         {Object.entries(check.evidence).map(([key, value]) => (
-                          <div key={key}><dt>{EVIDENCE_LABELS[key] ?? key}</dt><dd>{formatEvidenceValue(value, key)}</dd></div>
+                          <div key={key}><dt>{getEvidenceLabel(key)}</dt><dd>{formatEvidenceValue(value, key)}</dd></div>
                         ))}
                       </dl>
                     )}
@@ -1010,13 +962,6 @@ function getTargetUrlFromLocation(): string | null {
 }
 
 
-
-function getCheckStatusLabel(status: string): string {
-  if (status === "pass") return "Correcto";
-  if (status === "fail") return "Problema detectado";
-  if (status === "not_applicable") return "No evaluado";
-  return "Sin datos";
-}
 
 function getCategoryScore(criteria: Array<{ status: string; weight: number }>): CategoryScore {
   const assessed = criteria.filter((criterion) => criterion.status !== "unknown");
@@ -1087,13 +1032,6 @@ function toPublicCriterion(criterion: PrivacyAssessment["criteria"][number]): Pu
   return { id: criterion.id, label: criterion.label, weight: criterion.weight, status };
 }
 
-function getCriterionPriority(status: CheckStatus): number {
-  if (status === "fail") return 0;
-  if (status === "unknown") return 1;
-  if (status === "pass") return 2;
-  return 3;
-}
-
 function getReportTakeaway(report: PublicReport, state: string): string {
   const criteria = report.ethicsAssessment.criteria;
   const assessed = criteria.filter((criterion) => criterion.status !== "unknown");
@@ -1131,28 +1069,6 @@ function getReportTakeaway(report: PublicReport, state: string): string {
       : "El informe terminó con comprobaciones sin completar.";
   }
   return "No se detectaron incumplimientos en los criterios de Ética comprobados. Esto no descarta problemas fuera de su alcance.";
-}
-
-function getCriterionOutcome(criterionId: string, status: string): string {
-  if (status === "unknown") return "No se pudo completar esta comprobación. El resultado queda desconocido y no se atribuye al sitio.";
-  if (status === "fail") return CRITERION_FAIL_MEANINGS[criterionId] ?? "La comprobación detectó un incumplimiento del criterio.";
-  const outcomes: Record<string, string> = {
-    "dns-integrity": "El sitio respondió con direcciones públicas durante esta comprobación; esto no confirma quién lo controla.",
-    "transport-security": "La conexión superó las comprobaciones de TLS incluidas en este informe.",
-    "http-availability": "La portada respondió según lo esperado y usó una conexión segura en esta comprobación.",
-    "security-headers": "Las protecciones comprobadas estaban presentes en la respuesta observada.",
-    "third-party-data-use": "No se ha podido confirmar el uso que terceros hacen de los datos.",
-    "external-service-transparency": "Comparamos las conexiones observadas con la información que publica el sitio sobre sus proveedores y para qué los utiliza.",
-    "initial-cookie-risk": "No se encontraron cookies coincidentes con el catálogo local en la observación del navegador.",
-    "preference-before-tracking": "No se encontraron indicios catalogados de actividad no esencial antes de elegir.",
-    "contextual-excess": "No se encontraron indicios catalogados de exceso en las cookies observadas después de aceptar.",
-    "choice-parity": "Las opciones de aceptar y rechazar presentaron visibilidad y esfuerzo equivalentes.",
-    "rejection-persistence": "No se observó persistencia de actividad catalogada después de rechazar y recargar.",
-    "vendor-controls": "No se observó actividad catalogada tras desactivar los controles de proveedores comprobados.",
-    tracking: "No se observaron solicitudes iniciadas a rastreadores conocidos durante la visita inicial.",
-    performance: "La respuesta inicial quedó dentro del umbral orientativo de esta comprobación; no representa la experiencia completa.",
-  };
-  return outcomes[criterionId] ?? "No se detectó un incumplimiento en este criterio durante la comprobación.";
 }
 
 function getCriterionEvidenceSummary(
@@ -1349,106 +1265,6 @@ function describeCookieSnapshot(
   const examples = snapshot.cookies.map(({ name, domain }) => `${name} (${domain})`);
   const exampleText = examples.length > 0 ? ` Muestras: ${examples.join(", ")}.` : " No se encontraron cookies catalogadas.";
   return `${label}: ${snapshot.cookieCount} cookies observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo.${exampleText}`;
-}
-
-function getCriterionControlIds(criterionId: string): readonly string[] {
-  const controlIds: Record<string, readonly string[]> = {
-    "dns-integrity": ["DS-DNS-01"],
-    "transport-security": ["DS-TLS-01", "DS-TLS-02"],
-    "http-availability": ["DS-HTTP-01"],
-    "security-headers": ["DS-HDR-01"],
-    "third-party-data-use": ["DS-PRIV-04"],
-    "external-service-transparency": [],
-    "backend-processor-transparency": [],
-    "initial-cookie-risk": ["DS-PRIV-05"],
-    tracking: ["DS-PRIV-06"],
-    performance: ["DS-QUAL-02"],
-  };
-  return controlIds[criterionId] ?? [];
-}
-
-function formatByteCount(value: number): string {
-  if (value < 1_000) return `${value} bytes`;
-  return `${(value / 1_000).toFixed(1)} kB`;
-}
-
-function getCriterionDisplayLabel(criterionId: string, fallback: string, status?: string): string {
-  if (status === "pass" && criterionId === "initial-cookie-risk") {
-    return "Sin cookies no esenciales instaladas antes de que el usuario las consienta o las rechace.";
-  }
-  if (status === "pass" && criterionId === "tracking") {
-    return "Sin rastreadores conocidos en la página";
-  }
-  const labels: Record<string, string> = {
-    "dns-integrity": "El dominio tiene una dirección pública en Internet",
-    "transport-security": "La web protege los datos que envía el usuario",
-    "http-availability": "La web devuelve el contenido de forma segura",
-    "security-headers": "La web cuenta con protección ante ataques desde el navegador",
-    "third-party-data-use": "Uso de datos por servicios externos",
-    "external-service-transparency": "Transparencia con los servicios externos usados por la página",
-    "backend-processor-transparency": "Servicios externos declarados por el titular",
-    "initial-cookie-risk": "Cookies potencialmente no esenciales",
-    tracking: "Rastreadores conocidos en la página",
-    performance: "Rapidez de la respuesta inicial",
-  };
-  return labels[criterionId] ?? fallback;
-}
-
-function getControlLabel(controlId: string): string {
-  const labels: Record<string, string> = {
-    "DS-DNS-01": "Resolución del dominio",
-    "DS-TLS-01": "Certificado de conexión segura",
-    "DS-TLS-02": "Versiones de conexión segura",
-    "DS-HTTP-01": "Respuesta de la página",
-    "DS-HDR-01": "Protecciones del navegador",
-    "DS-PRIV-04": "Información pública sobre servicios externos",
-    "DS-PRIV-05": "Cookies de la primera respuesta",
-    "DS-PRIV-06": "Referencias a rastreadores conocidos",
-    "DS-QUAL-02": "Tiempo y tamaño de respuesta",
-  };
-  return labels[controlId] ?? controlId;
-}
-
-function formatEvidenceValue(value: string | number | boolean, key: string): string {
-  if (typeof value === "boolean") return value ? "Sí" : "No";
-  if (typeof value === "number") {
-    if (key === "responseTimeMs") return `${value} ms`;
-    if (key === "responseBytes") return `${new Intl.NumberFormat("es-ES").format(value)} bytes`;
-    if (["mobileFcpMs", "mobileSpeedIndexMs", "mobileLcpMs", "mobileTbtMs", "mobileTtfbMs", "desktopFcpMs", "desktopLcpMs", "desktopTbtMs", "desktopTtfbMs"].includes(key)) return `${value} ms`;
-    if (key === "mobileClsMilli" || key === "desktopClsMilli") return new Intl.NumberFormat("es-ES", { minimumFractionDigits: 3, maximumFractionDigits: 3 }).format(value / 1_000);
-    if (key === "mobileTransferBytes" || key === "desktopTransferBytes") return `${new Intl.NumberFormat("es-ES").format(value)} bytes (${formatByteCount(value)})`;
-    if (key === "mobileScore" || key === "desktopScore") return `${value}/100`;
-    if (key.endsWith("MissingMetricsMask")) {
-      const metricLabels = ["FCP", "Speed Index", "LCP", "CLS", "TBT", "TTFB", "datos transferidos", "puntuación"];
-      const missing = metricLabels.filter((_, index) => (value & (1 << index)) !== 0);
-      return missing.length ? missing.join(", ") : "ninguna";
-    }
-    if (key.endsWith("DiagnosticCode")) {
-      const labels: Record<number | string, string> = {
-        observation_budget_exhausted: "presupuesto de observación agotado",
-        observation_stopped_early: "observación detenida antes de tiempo",
-        request_budget_exceeded: "límite de solicitudes alcanzado",
-        required_measurement_missing: "faltan mediciones obligatorias",
-        browser_timeout: "tiempo de espera de Chromium agotado",
-        browser_observation_error: "error de observación de Chromium",
-      };
-      return labels[value] ?? value;
-    }
-    return String(value);
-  }
-  const labels: Record<string, string> = {
-    public: "Pública", private: "Privada", reserved: "Reservada", unresolved: "Sin resolver",
-    "TLSv1.2": "TLS 1.2", "TLSv1.3": "TLS 1.3", http: "HTTP", https: "HTTPS",
-    dns_resolution_failed: "No se pudo resolver el dominio", connection_failed: "No se pudo completar la conexión",
-    broker_failed: "El servicio de medición no respondió", request_aborted: "Prueba interrumpida",
-    request_timeout: "Tiempo de espera agotado", response_size_limit_exceeded: "Respuesta mayor al límite permitido",
-    https_request_failed: "Falló la solicitud HTTPS", http_request_failed: "Falló la solicitud de prueba",
-    invalid_http_response: "Respuesta no válida", redirect_limit_exceeded: "Demasiadas redirecciones",
-    redirect_origin_not_allowlisted: "Redirección fuera del dominio permitido", redirect_path_not_allowlisted: "Redirección fuera de la ruta permitida",
-    tls_certificate_invalid: "Certificado no válido", tls_handshake_failed: "El servidor rechazó el cifrado",
-    transport_failed: "Error de transporte",
-  };
-  return labels[value] ?? value;
 }
 
 function getEmptyStateMessage(state: string): string {
