@@ -1105,7 +1105,8 @@ verificada ante fallo.
   PASSED`. El host no tiene Java, por lo que se ejecutó en el contenedor local
   Java 21. Siguen las advertencias conocidas de SCM ausente y 12 rutas LCOV
   auxiliares no resueltas; el Quality Gate pasó.
-- Pendiente commit, push, PR y CI remoto; deploy omitido durante P4.
+- PR #121 se fusionó en `main` como `24b1d3a3a7f05809fb83a6043078b1e3692993bb`;
+  su CI de `main` #46347011495 pasó y el deploy quedó omitido durante P4.
 
 ### Ejecución P4 · almacén PostgreSQL de sellos · 30-11-2026
 
@@ -1132,5 +1133,31 @@ verificada ante fallo.
   `QUALITY GATE STATUS: PASSED`. Se analizaron 451 ficheros indexados/358 fuentes
   TypeScript y otros lenguajes tras filtrar tests; siguen las advertencias
   conocidas de SCM ausente y 12 rutas auxiliares LCOV no resueltas.
-- `doc/development.md` documenta la nueva frontera de persistencia. Pendientes
-  commit, push, PR y CI remoto; deploy omitido durante P4.
+- `doc/development.md` documenta la nueva frontera de persistencia. PR #122 se
+  fusionó en `main` como `f63cd4b3079e7909ce44003c6eed2cff6883fc95`. Su CI de
+  `main` #46351073830 pasó los gates; Deploy quedó omitido conforme a P4.
+
+### Ejecución P4 · lector de certificación pública · 30-11-2026
+
+- Especificación previa: [`public-beta-certification-reader.md`](public-beta-certification-reader.md).
+- La proyección SQL de cinco campos `beta-0.1`, su tipo y su validación de fila
+  pasan a `public-beta-certification-reader.ts`. Las consultas de informe por ID,
+  historial y vista de dominio conservan alias, expresiones, parámetros y
+  comportamiento. No se alteraron elegibilidad, ciclo de vida, SQL de escritura,
+  migraciones, puntuaciones ni estados.
+- Once pruebas directas del lector más las del lector de informes: 19/19.
+  `pnpm ci:verify quality` pasó con loopback; suites principales: Core 518/518,
+  persistencia 190 pasaron y 198 PostgreSQL se omitieron en la suite unitaria,
+  Web 155/155, API 133/133 y Worker 608/608. PostgreSQL 19
+  aislado: persistencia 203/203 y Worker 1/1. Playwright 7/7.
+- Lighthouse móvil y escritorio: 100 en Rendimiento, Accesibilidad y Buenas
+  prácticas; SEO 60 informativo. LAB-01 y LAB-04 pasaron sobre imágenes de
+  producción construidas desde este árbol; LAB-04 completó retry, trabajo fresco,
+  informe persistido y visible, fases de cookies, perfiles de rendimiento y
+  limpieza. Trivy 0.76.2 no encontró vulnerabilidades altas o críticas según el
+  gate vigente; también pasó la prueba de upgrade PostgreSQL 17 a 19. Auditoría
+  de dependencias sin vulnerabilidades conocidas.
+- Cobertura de los cinco paquetes y SonarQube Community local: Quality Gate
+  `PASSED`, ejecutado desde el target Java 21 en la red local de SonarQube. Se
+  mantiene el aviso existente de SCM no detectado en el contenedor. Deploy
+  omitido durante P4. Pendientes commit, push, PR y CI remoto.

@@ -1,5 +1,6 @@
 import type { Pool } from "pg";
 import type { PublicScanReport } from "./scan-store.js";
+import { publicBetaCertificationColumns } from "./public-beta-certification-reader.js";
 
 const MAX_PUBLIC_HISTORY_LIMIT = 12;
 
@@ -23,16 +24,7 @@ export const PUBLIC_REPORT_COLUMNS = `
   public_policy_row.assessment_json AS report_public_policy_transparency,
   service_comparison_row.comparison_json AS report_public_service_comparison,
   legal_cookie_row.findings_json AS report_legal_cookie_findings,
-  (SELECT c.state FROM public.ds_beta_certifications AS c
-   WHERE c.hostname = reports.hostname AND c.policy_version = 'beta-0.1') AS certification_state,
-  (SELECT c.latest_assessment_status FROM public.ds_beta_certifications AS c
-   WHERE c.hostname = reports.hostname AND c.policy_version = 'beta-0.1') AS certification_assessment_status,
-  (SELECT c.latest_assessment FROM public.ds_beta_certifications AS c
-   WHERE c.hostname = reports.hostname AND c.policy_version = 'beta-0.1') AS certification_assessment,
-  (SELECT c.last_checked_at FROM public.ds_beta_certifications AS c
-   WHERE c.hostname = reports.hostname AND c.policy_version = 'beta-0.1') AS certification_last_checked_at,
-  (SELECT c.certified_report_id FROM public.ds_beta_certifications AS c
-   WHERE c.hostname = reports.hostname AND c.policy_version = 'beta-0.1') AS certification_report_id`;
+  ${publicBetaCertificationColumns("reports")}`;
 
 export const PUBLIC_CHECKS_LATERAL = `LEFT JOIN LATERAL (
   SELECT jsonb_agg(jsonb_build_object(

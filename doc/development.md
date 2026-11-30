@@ -96,6 +96,8 @@ Las tarjetas de Legalidad, Privacidad, Seguridad y Rendimiento se presentan en `
 
 El almacén de sellos verificables está aislado en `persistence/src/report-badge-store.ts`. Gestiona las consultas PostgreSQL para emitir, verificar, revocar y resolver alias; `PostgresScanStore` conserva sus métodos públicos y delega en él. Las pruebas unitarias del adaptador comprueban consultas, parámetros y estados; las pruebas PostgreSQL del almacén verifican el recorrido con la base de datos aislada. Esta extracción conserva las reglas y respuestas existentes.
 
+La proyección y validación de la certificación pública están en `persistence/src/public-beta-certification-reader.ts`. Comparte los cinco campos `beta-0.1` entre las consultas de dominio e informe y valida sus filas antes de exponerlas; no decide elegibilidad ni cambia el ciclo de vida. Sus pruebas directas cubren proyección, ausencia, filas válidas e inválidas; la suite PostgreSQL conserva la comprobación integrada del ciclo de certificación.
+
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
 del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
 polling y presentación del informe. Los fallos usan códigos normalizados y no
