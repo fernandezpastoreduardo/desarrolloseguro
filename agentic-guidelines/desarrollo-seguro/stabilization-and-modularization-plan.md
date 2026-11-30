@@ -1017,10 +1017,23 @@ verificada ante fallo.
   del job pasaron. No se cambió código para ocultar ese fallo transitorio.
   No se hace deploy durante P4.
 
-### Siguiente corte P4 · encabezado de evaluación del informe · 30-11-2026
+### Ejecución P4 · encabezado de evaluación del informe · 30-11-2026
 
 - Especificación previa: [`report-evaluation-header.md`](report-evaluation-header.md).
 - Extraer solamente la presentación del resultado global, el resumen de Ética y
   los niveles beta. El portal conserva notas, conteos, conclusión y decisiones;
   no se cambia la semántica del informe.
+- Pruebas directas y del portal: 56/56; Web 147/147. `pnpm ci:verify quality`
+  pasó con loopback: Core 518/518, Persistencia 162/162 unitarias (198 PostgreSQL),
+  API 133/133, Worker 608/608 (1 omitida), lint, tipos, build y sandbox.
+- `pnpm ci:verify audit` no encontró vulnerabilidades. Playwright 7/7; Lighthouse
+  móvil y escritorio: Rendimiento, Accesibilidad y Buenas prácticas 100/100; SEO
+  60 informativo. PostgreSQL 19 aislado: persistencia 203/203 y worker 1/1.
+  LAB-01 pasó provisión, migraciones y health check; LAB-04 completó desde la UI
+  solicitud, retry, informe persistido y visible, cookies por fase, rendimiento y
+  limpieza de recursos.
+- Sonar analizó el commit `3b2b7d962908687af2228ed3881142216bb1b28f` con cobertura
+  LCOV del mismo árbol: `QUALITY GATE STATUS: PASSED`; permanecen las advertencias
+  existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Listo para push y CI
+  del PR; deploy omitido durante P4.
 - Deploy omitido durante P4.
