@@ -43,3 +43,21 @@ estaban saludables. El sello vigente enlazó al mismo identificador y la página
 internos completados. La ficha anterior del historial (`af7bfd28-0b23-4892-a45f-1038fe8f94b0`)
 también mostraba la revisión interna completa. No se reprodujo el estado global
 «En revisión» ni se modificaron criterios, datos o servicios de Grumphya.
+
+## 30 de noviembre de 2026 · resolución pública de dominios
+
+La lectura pública del store delega ahora en `PublicScanDomainResolver`, que
+compone el lector PostgreSQL con la resolución existente de alias. Las pruebas
+unitarias verifican las URLs exactas, bypasses, evidencia vigente, cadenas,
+destino ausente y errores. La suite PostgreSQL conserva los casos integrados de
+alias sintético y Grumphya.
+
+`pnpm ci:verify quality` pasó con 1.674 tests de los cinco paquetes y
+`pnpm ci:verify audit` no encontró vulnerabilidades conocidas. El gate
+`pnpm ci:verify postgres` pasó: persistencia 204/204 y Worker 1/1 en PostgreSQL 19
+efímero. Playwright pasó 7/7; LAB-04 recorrió el flujo real aislado hasta el
+informe persistido y mostrado. Lighthouse dio 100 en Rendimiento, Accesibilidad y
+Buenas prácticas en móvil y escritorio, con SEO 60 informativo. SonarQube
+Community devolvió Quality Gate `PASSED` con 468 archivos; avisó de 67 rutas LCOV
+no resueltas que incluyen artefactos `dist`, y de dependencias simbólicas que el
+contenedor del scanner no pudo seguir. No hubo cambios semánticos ni deploy.

@@ -9,6 +9,7 @@ import { PostgresScanAdmissionStore } from "./scan-admission-store.js";
 import { PostgresScanReportWriter } from "./scan-report-writer.js";
 import { PostgresPublicScanJobReader } from "./public-scan-job-reader.js";
 import { PostgresPublicScanDomainReader } from "./public-scan-domain-reader.js";
+import { PublicScanDomainResolver } from "./public-scan-domain-resolution.js";
 import type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export { ScanLeaseLostError } from "./scan-job-lease-store.js";
@@ -28,7 +29,6 @@ import {
   type ProcessorTransparencyAssessment,
   type PublicPolicyTransparencyAssessment,
   type PublicServiceComparison,
-  parseScanTargetUrl,
   type PublicAuditProgress,
   type FirstEntryPolicyAccess,
   type PublicServiceDeclarationEvidence,
@@ -183,6 +183,7 @@ export class PostgresScanStore implements ScanJobStore {
   private readonly reportWriter: PostgresScanReportWriter;
   private readonly publicScanJobs: PostgresPublicScanJobReader;
   private readonly publicScanDomains: PostgresPublicScanDomainReader;
+  private readonly publicScanDomainResolver: PublicScanDomainResolver;
 
   constructor(private readonly pool: Pool) {
     this.publicReports = new PostgresPublicScanReportReader(pool, parsePublicScanReport);
@@ -192,6 +193,9 @@ export class PostgresScanStore implements ScanJobStore {
     this.reportWriter = new PostgresScanReportWriter(pool);
     this.publicScanJobs = new PostgresPublicScanJobReader(pool);
     this.publicScanDomains = new PostgresPublicScanDomainReader(pool, parsePublicScanReport);
+    this.publicScanDomainResolver = new PublicScanDomainResolver((hostname, targetPath, targetUrl) =>
+      this.publicScanDomains.read(hostname, targetPath, targetUrl),
+    );
   }
 
   async healthCheck(): Promise<boolean> {
@@ -228,33 +232,7 @@ export class PostgresScanStore implements ScanJobStore {
     targetUrl?: string,
     resolveAlias = true,
   ): Promise<PublicDomainSnapshot | null> {
-    const parsedTarget = targetUrl === undefined ? null : parseScanTargetUrl(targetUrl);
-    if (parsedTarget && parsedTarget.hostname !== hostname) throw new Error("invalid_scan_target_url");
-    const normalizedTargetUrl = parsedTarget?.targetUrl ?? null;
-    const targetPath = parsedTarget?.targetPath ?? null;
-    const snapshot = await this.publicScanDomains.read(
-      hostname,
-      targetPath,
-      normalizedTargetUrl,
-    );
-    if (!snapshot) return null;
-    const report = snapshot.lastReport;
-    if (!resolveAlias || targetUrl !== undefined || !report) return snapshot;
-    const redirect = readGrumphyaRedirect(report, hostname);
-    if (!redirect) return snapshot;
-    const canonicalSnapshot = await this.readPublicDomainSnapshot(redirect.canonicalHostname);
-    if (canonicalSnapshot) {
-      return {
-        ...canonicalSnapshot,
-        hostname,
-        hostnameResolution: redirect,
-      };
-    }
-    return {
-      ...snapshot,
-      lastReport: null,
-      hostnameResolution: redirect,
-    };
+    return this.publicScanDomainResolver.read(hostname, targetUrl, resolveAlias);
   }
 
   async readPublicScanJobSnapshot(hostname: string, jobId: string): Promise<PublicScanJobSnapshot | null> {
@@ -329,39 +307,4 @@ export class PostgresScanStore implements ScanJobStore {
   async completeScan(input: ScanRunInput): Promise<string> {
     return this.reportWriter.completeScan(input);
   }
-}
-
-function readGrumphyaRedirect(
-  report: PublicScanReport,
-  requestedHostname: string,
-): NonNullable<PublicDomainSnapshot["hostnameResolution"]> | null {
-  if (report.expiresAt.getTime() <= Date.now()) return null;
-  const check = report.checks.find((item) =>
-    item.controlId === "DS-HTTP-01" && item.method === "GET",
-  );
-  const evidence = check?.evidence;
-  if (
-    !evidence ||
-    evidence.requestedHostname !== requestedHostname ||
-    evidence.canonicalHostname !== evidence.finalHostname ||
-    evidence.redirectFromHostname !== requestedHostname ||
-    evidence.redirectToHostname !== evidence.canonicalHostname ||
-    (evidence.redirectStatusCode !== 301 && evidence.redirectStatusCode !== 308) ||
-    typeof evidence.finalHostname !== "string" ||
-    typeof evidence.redirectFromHostname !== "string" ||
-    typeof evidence.redirectToHostname !== "string" ||
-    typeof evidence.canonicalHostname !== "string" ||
-    typeof evidence.statusCode !== "number" ||
-    evidence.statusCode < 100 || evidence.statusCode > 599 ||
-    evidence.finalHostname === requestedHostname
-  ) return null;
-  return {
-    observedReportId: report.id,
-    requestedHostname,
-    canonicalHostname: evidence.canonicalHostname,
-    statusCode: evidence.redirectStatusCode,
-    responseStatusCode: evidence.statusCode as number,
-    fromHostname: evidence.redirectFromHostname,
-    toHostname: evidence.redirectToHostname,
-  };
 }
