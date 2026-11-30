@@ -1360,5 +1360,37 @@ verificada ante fallo.
   auditoría interna de producción de Grumphya se consultó en modo solo lectura:
   informe vigente `1904f09d-1778-481e-901b-a05f9cc36306`, estado `complete`,
   14/14 criterios `pass`. No hubo cambios en producción.
-- El corte queda validado localmente. Pendiente push/CI e integración a `main`;
-  el deploy permanece omitido durante P4.
+- PR #131 se integró en `main` como
+  `0bf55beb8fa9c2a7af7075dc2bf7b5bece83f185`. El CI posterior #783 pasó los
+  cinco gates y omitió Deploy conforme a P4.
+- No hubo cambios en producción ni en criterios o reglas del informe.
+
+### Ejecución P4 · transporte Unix del auditor de processor · 30-11-2026
+
+- Contrato previo: [`processor-auditor-transport.md`](processor-auditor-transport.md).
+- `ProcessorAuditorTransport` separa la validación y uso del socket Unix, framing,
+  límites, UUID, timeout y cancelación. `ProcessorAuditorClient` conserva las dos
+  operaciones, validadores de envelope/esquema y fallbacks. No cambian protocolo,
+  auditorías, estados, criterios, logs, configuración ni presentación.
+- Revisiones independientes no encontraron regresiones. Ajustaron el contrato
+  para fijar quién establece los timeouts y separar explícitamente la evidencia
+  del socket real de LAB-04. Los diagnósticos técnicos colapsados a `null` siguen
+  intactos y no se convierten en conclusiones del dominio.
+- Pruebas directas finales de transporte, cliente y socket: 15/15; lint y
+  typecheck de Worker pasaron. Antes del ajuste menor del fixture, pasaron
+  `ci:verify quality` y cobertura completa de los cinco paquetes. PostgreSQL 19
+  limpio: Persistencia 204/204 y Worker 1/1. E2E 7/7, Lighthouse local 100 en
+  Rendimiento, Accesibilidad y Buenas prácticas en ambos perfiles (SEO 60
+  informativo), Chromium aislado, LAB-01 y LAB-04 completo.
+- SonarQube Community local pasó Quality Gate con 374 fuentes TypeScript
+  analizadas; se escaneó una copia temporal con repositorio Git autónomo para
+  evitar el puntero externo del worktree. Trivy 0.76.2 pasó en ocho imágenes de
+  aplicación y PostgreSQL con cero hallazgos bloqueantes HIGH/CRITICAL. El
+  informe diagnóstico de PostgreSQL registró 71 HIGH y 1 CRITICAL, todos sin
+  arreglo publicado. `ci:verify audit` pasó sin vulnerabilidades conocidas.
+- Playwright se ejecutó en un puerto temporal porque el 4173 está ocupado por la
+  vista previa activa de `feat/uxui`; no se detuvo. LAB-04 y PostgreSQL retiraron
+  solo recursos efímeros propios. No se modificaron datos ni servicios de
+  producción.
+- Pendiente push/CI de este corte e integración de `main`; deploy omitido durante
+  P4.

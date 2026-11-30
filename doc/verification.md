@@ -83,3 +83,27 @@ PostgreSQL 19 con el resumen bloqueante sin hallazgos altos/críticos; el inform
 diagnóstico completo de PostgreSQL se conservó solo durante la ejecución local.
 La prueba de actualización PostgreSQL 17→19 también pasó, con el volumen fuente
 sin cambios. El deploy permaneció omitido durante P4.
+
+## 30 de noviembre de 2026 · transporte local del auditor de processor
+
+La comunicación Unix-socket se extrajo a
+`worker/src/processor-auditor-transport.ts`; el cliente mantiene validación de
+respuesta y fallbacks. Los tests directos del transporte, cliente y servidor
+Unix pasaron 15/15, junto con lint y typecheck del Worker. El gate local de
+calidad y cobertura completa habían pasado antes de un ajuste posterior al
+fixture; se repitieron los tests afectados, lint y tipos.
+
+PostgreSQL 19 limpio pasó Persistencia 204/204 y Worker 1/1. E2E pasó 7/7;
+Playwright usó un puerto temporal porque `127.0.0.1:4173` pertenece a la vista
+previa activa de `feat/uxui`, que se dejó intacta. Lighthouse puntuó 100 en
+Rendimiento, Accesibilidad y Buenas prácticas en móvil y escritorio (SEO 60
+informativo). LAB-01 pasó y LAB-04 recorrió la solicitud, reintento, navegador,
+inventarios por fase, mediciones de rendimiento, persistencia y presentación del
+informe público. LAB-04 es regresión del flujo público; no acredita por sí solo
+la persistencia de la auditoría interna certificada.
+
+SonarQube Community local pasó Quality Gate con 374 fuentes analizadas. Trivy
+0.76.2 pasó en ocho imágenes de aplicación y PostgreSQL bajo el gate que ignora
+avisos sin arreglo; el informe diagnóstico completo de PostgreSQL mostró 71
+HIGH y 1 CRITICAL, todos sin arreglo disponible. `pnpm ci:verify audit` no halló
+vulnerabilidades conocidas. CI de este corte aún pendiente; no hubo deploy.
