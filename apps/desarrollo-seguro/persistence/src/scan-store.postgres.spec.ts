@@ -1494,6 +1494,72 @@ describePostgres.sequential("PostgresScanStore", () => {
     ).resolves.toMatchObject({ optedOut: true });
   });
 
+  it("reads a completed public request with its linked report and hides it after opt-out", async () => {
+    const requested = await store.requestOnDemandScan(TEST_HOSTNAME, "https://sample.example.net/");
+    expect(requested.kind).toBe("queued");
+    if (requested.kind !== "queued") throw new Error("expected_public_request_job");
+    const reportId = randomUUID();
+    const client = await pool.connect();
+    try {
+      await client.query("BEGIN");
+      await client.query("SET LOCAL session_replication_role = replica");
+      await client.query(
+        "UPDATE ds_scan_jobs SET state = 'completed', finished_at = clock_timestamp() WHERE id = $1",
+        [requested.jobId],
+      );
+      await client.query(
+        `WITH timing AS (SELECT clock_timestamp() AS completed_at)
+         INSERT INTO ds_scan_runs(id, job_id, hostname, profile_version, scanner_version, vantage,
+          trigger, started_at, completed_at, expires_at, verdict, scope_json)
+         SELECT $1, $2, $3, 'domain-v5', 'test', 'same_vps', 'requested',
+          timing.completed_at - interval '1 second', timing.completed_at,
+          timing.completed_at + interval '60 minutes', 'inconclusive', jsonb_build_array('/')
+         FROM timing`,
+        [reportId, requested.jobId, TEST_HOSTNAME],
+      );
+      await client.query("COMMIT");
+    } catch (error) {
+      await client.query("ROLLBACK");
+      throw error;
+    } finally {
+      client.release();
+    }
+
+    const seeded = await pool.query<{
+      job_state: string;
+      job_profile: string;
+      job_trigger: string;
+      opted_out_at: Date | null;
+      report_id: string | null;
+    }>(
+      `SELECT jobs.state AS job_state, jobs.profile_version AS job_profile,
+         jobs.trigger AS job_trigger, domains.opted_out_at, reports.id AS report_id
+       FROM ds_scan_jobs AS jobs
+       INNER JOIN ds_domains AS domains ON domains.hostname = jobs.hostname
+       LEFT JOIN ds_scan_runs AS reports ON reports.job_id = jobs.id
+       WHERE jobs.id = $1`,
+      [requested.jobId],
+    );
+    expect(seeded.rows[0]).toMatchObject({
+      job_state: "completed",
+      job_profile: "domain-v5",
+      job_trigger: "requested",
+      opted_out_at: null,
+      report_id: reportId,
+    });
+    await expect(store.readPublicScanJobSnapshot(TEST_HOSTNAME, requested.jobId)).resolves.toMatchObject({
+      jobId: requested.jobId,
+      state: "completed",
+      reportId,
+      lastFailure: null,
+    });
+    await pool.query(
+      "UPDATE ds_domains SET opted_out_at = clock_timestamp() WHERE hostname = $1",
+      [TEST_HOSTNAME],
+    );
+    await expect(store.readPublicScanJobSnapshot(TEST_HOSTNAME, requested.jobId)).resolves.toBeNull();
+  });
+
   it("does not reuse a fresh report when the profile version changes", async () => {
     const job = await queueAndClaim();
     const reportId = await complete(job);

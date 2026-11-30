@@ -1294,12 +1294,15 @@ verificada ante fallo.
 - LAB-01 y LAB-04 pasaron con imágenes reconstruidas desde este árbol: migraciones,
   salud de API y flujo UI/API/worker/runtime/Chromium hasta persistir y presentar
   el informe. Los recursos efímeros propios se limpiaron; no se tocaron otros
-  stacks. No se hizo push ni deploy todavía. CI remoto y su integración quedan
-  pendientes, como gates finales; deploy omitido durante P4.
+  stacks. PR #127 se integró en `main` como `be9375e957d6dc215486687e96f220471f4271a9`;
+  CI del PR #46378177611 y CI posterior de `main` #46378828709 pasaron. Deploy
+  omitido durante P4.
 
-#### Siguiente corte P4
+### Ejecución P4 · lector público de estado de trabajo · 30-11-2026
 
-Revisar las responsabilidades restantes de `PostgresScanStore` y elegir una
-frontera pequeña que tenga contrato observable y pruebas directas/integradas.
-Documentar antes su alcance en `agentic-guidelines/`; no mover políticas de
-hostname ni semántica del informe.
+- Contrato definido antes del cambio en [`public-scan-job-reader.md`](public-scan-job-reader.md).
+- `PostgresPublicScanJobReader` encapsula consulta y mapeo del estado del trabajo; `PostgresScanStore` conserva su API y delega. Se mantienen SQL, parámetros, filtro `domain-v5/requested`, exclusión de dominios dados de baja, asociación del informe, diagnósticos y respuesta.
+- Pruebas del módulo y fachada, suite de persistencia, PostgreSQL 19, `quality:check`, `sandbox:check`, E2E, Lighthouse, LAB-01 y LAB-04 pasaron según la ejecución local de este corte. SonarQube Community Quality Gate pasó con 372 fuentes analizadas.
+- Trivy 0.76.2 pasó el resumen del gate en las ocho imágenes de aplicación y PostgreSQL 19, exportadas como archivos temporales y analizadas sin montar el socket Docker. El informe diagnóstico sin `--ignore-unfixed` de PostgreSQL encontró 72 vulnerabilidades altas/críticas sin arreglo disponible; el informe usado por el gate no tiene hallazgos bloqueantes.
+- `pnpm ci:verify audit` pasó tras contar con autorización para enviar los metadatos de dependencias a npm: ambas auditorías informaron «No known vulnerabilities found».
+- No se modifican reglas de informe, criterios, puntuaciones ni despliegue. CI y deploy aún no se han ejecutado para este corte.
