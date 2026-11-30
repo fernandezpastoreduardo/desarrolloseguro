@@ -1106,3 +1106,31 @@ verificada ante fallo.
   Java 21. Siguen las advertencias conocidas de SCM ausente y 12 rutas LCOV
   auxiliares no resueltas; el Quality Gate pasó.
 - Pendiente commit, push, PR y CI remoto; deploy omitido durante P4.
+
+### Ejecución P4 · almacén PostgreSQL de sellos · 30-11-2026
+
+- Especificación previa: [`report-badge-store.md`](report-badge-store.md).
+- `PostgresReportBadgeStore` encapsula emisión, resolución de alias, verificación
+  y revocación. `PostgresScanStore` conserva sus firmas públicas y delega. SQL,
+  parámetros, perfiles admitidos, filtros, precedencia de estados y resultados
+  se mantienen sin cambios; no se tocaron certificación, tokens ni migraciones.
+- Nueve pruebas unitarias directas cubren consultas y estados. Persistencia
+  unitaria completa: 179/179. PostgreSQL 19 aislado, efímero y ligado a loopback:
+  persistencia 203/203 y worker 1/1; el contenedor se retiró al terminar.
+- `pnpm ci:verify quality` pasó con código de salida 0; auditoría: sin
+  vulnerabilidades conocidas. Playwright 7/7; Lighthouse móvil y escritorio:
+  Rendimiento, Accesibilidad y Buenas prácticas 100/100; SEO 60 informativo.
+  El smoke de API y LAB-01 también pasaron. LAB-04 pasó con imágenes locales
+  nuevas: fallo inicial esperado, retry 202, job fresco, informe persistido y
+  renderizado, fases de cookies, dos perfiles de rendimiento y limpieza de
+  recursos.
+- Trivy 0.76.2, aplicado a las ocho imágenes y PostgreSQL 19 finales
+  reconstruidos con `--pull`, no encontró vulnerabilidades altas o críticas.
+  La primera pasada usó una base Nginx cacheada y detectó CVE ya corregidos en
+  la nueva imagen; la repetición final con `--pull` pasó en todas las imágenes.
+- Cobertura LCOV de los cinco paquetes generada. Sonar local terminó
+  `QUALITY GATE STATUS: PASSED`. Se analizaron 451 ficheros indexados/358 fuentes
+  TypeScript y otros lenguajes tras filtrar tests; siguen las advertencias
+  conocidas de SCM ausente y 12 rutas auxiliares LCOV no resueltas.
+- `doc/development.md` documenta la nueva frontera de persistencia. Pendientes
+  commit, push, PR y CI remoto; deploy omitido durante P4.
