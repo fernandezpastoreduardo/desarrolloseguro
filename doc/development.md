@@ -154,3 +154,12 @@ En Persistencia, `provider-catalog-snapshot.ts` contiene canonicalización,
 checksum, parseo y validación de snapshots del catálogo de proveedores.
 `provider-catalog-store.ts` mantiene las consultas, transacciones y decisiones
 de refresco y reexporta sus tipos públicos.
+
+El lote P4 de diagnósticos de rendimiento separa tres transformaciones puras:
+`core/src/scan-performance-diagnostics.ts` resume diagnósticos seguros por
+perfil; `worker/src/privacy-observation-status.ts` determina si la captura de
+privacidad está completa; y
+`web/src/public-scan-portal/performance-report-summary.ts` calcula y presenta
+las métricas recibidas. Sus pruebas específicas conservan la evidencia, estados,
+puntuación y presentación existentes; estos módulos no cambian la política ni
+las mediciones.

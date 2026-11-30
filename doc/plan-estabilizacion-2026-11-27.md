@@ -211,5 +211,25 @@ Node 26 y metadatos SCM ausentes en el contenedor.
 El E2E inicial en un puerto temporal descubrió que la prueba de privacidad
 consideraba externo cualquier puerto distinto de 4173. Se cambió a comparar el
 origen real de la página y se repitió la suite completa en un puerto aislado:
-7/7. No se alteró el comportamiento del producto. El push y CI remoto de este
-lote quedan pendientes; deploy continúa omitido durante P4.
+7/7. No se alteró el comportamiento del producto. El lote se subió en `254fb4e`;
+CI #790 pasó los cinco jobs. Deploy quedó omitido conforme a P4 y no hubo cambios
+en producción.
+
+## 30 de noviembre de 2026 · Lote P4 de diagnósticos de rendimiento
+
+Se extrajeron tres transformaciones puras en Core, Worker y Web: proyección de
+diagnósticos seguros por perfil, resolución de completitud de la observación de
+privacidad y resumen/formato de métricas de rendimiento. Las políticas,
+mediciones, puntuaciones, estados y presentación del informe se conservaron. La
+especificación del lote está en
+[`p4-performance-diagnostics-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-performance-diagnostics-batch.md).
+
+Pruebas modulares: Core 130/130, Worker 22/22 y Web 59/59. Pasaron `ci:verify
+quality`, `ci:verify postgres` (Persistencia 209/209, Worker 2/2), `ci:verify
+audit`, Playwright 7/7, Lighthouse 100/100 en Rendimiento, Accesibilidad y
+Buenas prácticas en ambos perfiles, LAB-01, LAB-04, Trivy en las ocho imágenes
+de aplicación y PostgreSQL sin hallazgos HIGH/CRITICAL bloqueantes, y el
+rehearsal PostgreSQL 17→19. Sonar pasó el Quality Gate sobre 414 archivos
+TypeScript; dejó avisos no bloqueantes de 13 rutas LCOV, Node 26 y metadatos Git
+ausentes en la copia de análisis. El CI de este lote queda pendiente; no se hizo
+deploy.

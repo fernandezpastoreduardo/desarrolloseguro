@@ -7,6 +7,8 @@ import {
   type PrivacyRequestEvidence,
 } from "./privacy-request-timeline.js";
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
+import { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
+export { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
 import {
   inspectFirstEntryPolicyLinks,
   verifyFirstEntryPolicyDocument,
@@ -323,25 +325,6 @@ export async function observePrivacyBehavior(
   } finally {
     await browser?.close().catch(() => undefined);
   }
-}
-
-export function resolvePrivacyObservationStatus(input: {
-  flows: readonly Pick<PrivacyBrowserFlowObservation, "status">[];
-  requestCount: number;
-  budgetExceeded: boolean;
-  overflow: boolean;
-  vendorControlsComplete?: boolean;
-  policyLinkVisitComplete?: boolean;
-}): PrivacyBrowserObservation["status"] {
-  if (!Number.isSafeInteger(input.requestCount) || input.requestCount < 0) return "unknown";
-  const flowsComplete = input.flows.length === 3 && input.flows.every(({ status }) =>
-    status === "evaluated" || status === "not_applicable",
-  );
-  if (
-    flowsComplete && !input.budgetExceeded && !input.overflow &&
-    input.vendorControlsComplete !== false && input.policyLinkVisitComplete !== false
-  ) return "complete";
-  return input.requestCount > 0 ? "partial" : "unknown";
 }
 
 async function isolateObservationPhase<T>(
