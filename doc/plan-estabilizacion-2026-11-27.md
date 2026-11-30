@@ -184,5 +184,32 @@ PostgreSQL contiene 72 hallazgos sin arreglo (71 HIGH y 1 CRITICAL, 21 CVE). El
 SonarQube Community pasó el Quality Gate sobre 402 fuentes TypeScript. Persisten
 avisos no bloqueantes: la imagen no contiene metadatos SCM, Node 26 no está entre
 las versiones recomendadas por el scanner y la cobertura LCOV puede repetir las
-12 rutas no resueltas ya registradas. CI remoto queda pendiente de registrar; no
-se ha hecho deploy durante P4.
+12 rutas no resueltas ya registradas. CI #789 pasó quality, PostgreSQL,
+Playwright/Lighthouse, construcción de imágenes, ambos laboratorios y Trivy; el
+job de deploy quedó omitido en el PR. No hubo cambios en producción.
+
+## 30 de noviembre de 2026 · Lote P4 de datos de Worker y catálogo
+
+Se separaron el mapeo de fallos allowlisted del processor, la lectura de
+evidencias documentales de proveedores de su evaluación jurídica, y el parseo,
+canonicalización y checksum del snapshot del catálogo de Persistencia. Los
+orquestadores, evaluación, consultas, transacciones y contratos públicos se
+mantienen en sus fachadas. El alcance está especificado en
+[`p4-backend-data-adapters-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-backend-data-adapters-batch.md).
+
+Las pruebas específicas pasaron: Worker 66/66, evidencia documental 12/12 y
+snapshot/store 21/21; también lint y typecheck de Worker y Persistencia. Pasaron
+`ci:verify quality` y `ci:verify postgres` (Persistencia 209/209 y Worker 2/2),
+`ci:verify audit`, PostgreSQL 17→19 sin alterar el volumen fuente, LAB-01,
+LAB-04 y Playwright 7/7. Lighthouse obtuvo 100 en Rendimiento, Accesibilidad y
+Buenas prácticas en móvil y escritorio; SEO 60 sigue informativo. Sonar pasó el
+Quality Gate y Trivy pasó en las ocho imágenes de aplicación y PostgreSQL: cero
+HIGH/CRITICAL con fix; el informe bruto de PostgreSQL mantiene 72 sin fix (71
+HIGH y 1 CRITICAL). Sonar conserva los avisos no bloqueantes de 12 rutas LCOV,
+Node 26 y metadatos SCM ausentes en el contenedor.
+
+El E2E inicial en un puerto temporal descubrió que la prueba de privacidad
+consideraba externo cualquier puerto distinto de 4173. Se cambió a comparar el
+origen real de la página y se repitió la suite completa en un puerto aislado:
+7/7. No se alteró el comportamiento del producto. El push y CI remoto de este
+lote quedan pendientes; deploy continúa omitido durante P4.

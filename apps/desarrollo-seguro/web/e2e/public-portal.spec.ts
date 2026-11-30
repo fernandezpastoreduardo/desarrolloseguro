@@ -39,11 +39,9 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
 test("renders the public portal and allows changing its theme", async ({
   page,
 }) => {
-  const externalRequests: string[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1:4173/")) {
-      externalRequests.push(request.url());
-    }
+    requests.push(request.url());
   });
 
   await page.goto("/");
@@ -108,18 +106,17 @@ test("renders the public portal and allows changing its theme", async ({
   );
   await page.getByRole("button", { name: "Tema claro" }).click();
   await expect(portal).toHaveAttribute("data-theme", "light");
-  expect(externalRequests).toEqual([]);
+  const portalOrigin = new URL(page.url()).origin;
+  expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
 
 test("automatically requests an analysis for the exact HTTPS URL when no report exists", async ({
   page,
 }) => {
   const targetUrl = "https://demo.example.org/careers?role=pm";
-  const externalRequests: string[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1:4173/")) {
-      externalRequests.push(request.url());
-    }
+    requests.push(request.url());
   });
   await page.route("**/domains/demo.example.org/status*", async (route) =>
     route.fulfill({
@@ -154,7 +151,8 @@ test("automatically requests an analysis for the exact HTTPS URL when no report 
     .toHaveAttribute("data-phase", "queued");
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("aria-valuetext", /La solicitud está en cola/i);
-  expect(externalRequests).toEqual([]);
+  const portalOrigin = new URL(page.url()).origin;
+  expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
 
 test(

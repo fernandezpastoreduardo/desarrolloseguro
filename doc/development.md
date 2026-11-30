@@ -143,3 +143,14 @@ presenta autorización, estado y reintento recibidos; `aspect-progress.tsx`
 representa las fases de progreso recibidas. Sus pruebas directas cubren estados,
 etiquetas y accesibilidad; `public-scan-portal.tsx` conserva las decisiones y la
 orquestación.
+
+En el Worker, `scan-job-failure-diagnostics.ts` valida y presenta los códigos
+categóricos allowlisted de fallos; el processor mantiene la orquestación y las
+transiciones. `provider-documentation-evidence-reader.ts` lee y proyecta hechos,
+receipts y documentos oficiales del catálogo; la comparación y evaluación jurídica
+permanecen en `provider-documentation-assessment.ts`.
+
+En Persistencia, `provider-catalog-snapshot.ts` contiene canonicalización,
+checksum, parseo y validación de snapshots del catálogo de proveedores.
+`provider-catalog-store.ts` mantiene las consultas, transacciones y decisiones
+de refresco y reexporta sus tipos públicos.
