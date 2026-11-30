@@ -869,7 +869,7 @@ verificada ante fallo.
   Lighthouse, PostgreSQL, auditoría de dependencias y construcción/análisis de
   imágenes. El deploy quedó omitido según la regla de P4.
 
-### Siguiente corte P4 · indicador de puntuación por categoría · 30-11-2026
+#### Ejecución completada P4 · indicador de puntuación por categoría · 30-11-2026
 
 - El contrato está en [`category-score-ring-presenter.md`](category-score-ring-presenter.md).
 - El presentador recibe valores ya calculados. El ensamblador del informe conserva
@@ -884,7 +884,39 @@ verificada ante fallo.
 - Sonar local analizó 427 archivos (335/335 TypeScript fuente), leyó el blame del
   commit y terminó con Quality Gate `PASSED`. SHA
   `006127f2ff36b890f591e8cbc35de61b8671f7d2`.
-- PR, CI remoto e integración en `main` pendientes. No se hace deploy durante P4.
+- PR #114 se integró como `64296227651af45311cd35189b445e1a6b0af48b`.
+  CI del PR y CI posterior de `main` (#46326896754) pasaron auditoría, calidad,
+  navegador/Lighthouse, PostgreSQL, laboratorio y escaneo de imágenes. Deploy
+  omitido durante P4.
+
+#### Ejecución P4 · contenedor del diálogo de detalle · 30-11-2026
+
+- Desde el SHA integrado `64296227651af45311cd35189b445e1a6b0af48b` se separó
+  el comportamiento accesible común del diálogo (foco, Escape, clic en fondo,
+  scroll y restauración al cerrar) en `category-details-dialog.tsx`.
+- El portal conserva los textos, estados, criterios, evidencias y resultados
+  renderizados dentro del detalle. El módulo no importa reglas de auditoría ni
+  contratos legales.
+- Contrato previo: `agentic-guidelines/desarrollo-seguro/category-details-dialog.md`.
+- Prueba aislada 2/2 y suite de portal 54/54 pasaron localmente después de
+  compilar Core. `pnpm ci:verify quality` pasó: Core 518/518, Persistencia
+  162/162 (198 omitidas por requerir PostgreSQL), Web 136/136, API 133/133 y
+  Worker 608/608 (1 omitida); lint, tipos, build y sandbox también pasaron.
+- E2E 7/7; Lighthouse móvil y escritorio: Rendimiento, Accesibilidad y Buenas
+  prácticas 100/100; SEO 60 informativo. Auditoría de dependencias sin
+  vulnerabilidades conocidas. PostgreSQL aislado: Persistencia 203/203 y Worker
+  1/1.
+- LAB-01 pasó migraciones y health check de API. LAB-04 pasó solicitud, fallo
+  esperado, retry HTTP 202, informe persistido y renderizado, evidencia de cookies
+  por fase y ambos perfiles de rendimiento. Cleanup confirmó la retirada de los
+  recursos efímeros de la corrida.
+- Sonar local analizó 429 archivos (337 TypeScript), leyó el blame del SHA
+  `27bf118831e6602b82e7c5237a61e696c8ce873f` y terminó `Quality Gate: PASSED`.
+  Reportó 12 rutas LCOV sin resolver en los archivos de cobertura existentes y
+  recomendó Node LTS para el analizador; no afectó al gate.
+- CI remoto e integración en `main` pendientes antes del push/merge. No se hace
+  deploy durante P4.
+- No se hace deploy durante P4.
 
 ### Trazas por etapa del runner Chromium de LAB-04 - 30-11-2026
 
@@ -904,3 +936,11 @@ verificada ante fallo.
   `EPERM`. `pnpm ci:verify audit` pasa con conectividad habilitada (sin
   vulnerabilidades conocidas). Repetición de CI del PR y origen del fallo remoto
   siguen pendientes; no se autoriza deploy durante P4.
+
+#### Cierre de las trazas LAB-04 · 30-11-2026
+
+- El PR #114 pasó CI completo y se integró en `main` como
+  `64296227651af45311cd35189b445e1a6b0af48b`. El CI posterior de `main`
+  (#46326896754) también terminó con todos los gates verdes y deploy omitido.
+- El origen exacto del fallo anterior de LAB-04 no se ha determinado; la nueva
+  instrumentación sí permite distinguir etapas en la próxima reproducción.
