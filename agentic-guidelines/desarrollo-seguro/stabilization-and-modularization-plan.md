@@ -983,6 +983,10 @@ verificada ante fallo.
   primer fallo esperado, retry HTTP 202, job `fresh`, informe persistido y visible,
   evidencia de cookies por fase y ambos perfiles de rendimiento; cleanup confirmó
   retirada de los recursos efímeros.
-- Sonar local y CI de rama pendientes sobre el SHA final antes de merge. El CI del
-  SHA integrado anterior `7fdee85431bae1fc291a8d8acb8109fb6cfe63ec` pasó (#752);
-  no se hace deploy durante P4.
+- Sonar local analizó el commit de código `cc2177af65044c3a25965a843b220c2f458de7ca`
+  con LCOV del mismo árbol: 432 archivos indexados, 341 TypeScript analizados y
+  `QUALITY GATE STATUS: PASSED`. Conserva los avisos conocidos de 12 rutas LCOV
+  no resueltas y Node 26 no LTS; ninguno bloquea el gate. La CI del PR queda
+  pendiente antes de merge. El CI del SHA integrado anterior
+  `7fdee85431bae1fc291a8d8acb8109fb6cfe63ec` pasó (#752); no se hace deploy
+  durante P4.
