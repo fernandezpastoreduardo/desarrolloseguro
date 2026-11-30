@@ -32,3 +32,14 @@ Ese mismo día, un proceso efímero del scheduler contra un nombre de servicio
 sin PostgreSQL disponible emitió una única notificación JSONL categórica
 `certification_audit_cycle_failed`, sin datos de conexión. La prueba verifica
 el canal de runtime; no sustituye una incidencia observada en el VPS.
+
+## 30 de noviembre de 2026 · auditoría interna publicada de Grumphya
+
+La API de producción devolvió `fresh` para el informe vigente
+`8abe7852-0a6b-40e2-bbf0-6dcd008b0a48`, con la auditoría interna `complete` y
+14 de 14 criterios en `pass`; el auditor estaba habilitado y los servicios
+estaban saludables. El sello vigente enlazó al mismo identificador y la página
+`/app/?report=8abe7852-0a6b-40e2-bbf0-6dcd008b0a48` mostró los 14 controles
+internos completados. La ficha anterior del historial (`af7bfd28-0b23-4892-a45f-1038fe8f94b0`)
+también mostraba la revisión interna completa. No se reprodujo el estado global
+«En revisión» ni se modificaron criterios, datos o servicios de Grumphya.
