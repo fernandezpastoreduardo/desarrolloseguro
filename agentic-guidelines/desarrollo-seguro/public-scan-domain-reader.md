@@ -4,7 +4,8 @@
 
 Separar la consulta PostgreSQL y la conversión de filas del estado público de un
 dominio. El corte facilita probar la lectura de informes, trabajos y fallos sin
-mezclarla con la resolución de alias, que seguirá en la fachada del store.
+mezclarla con la resolución de alias, que se especifica por separado en
+[`public-scan-domain-resolution.md`](public-scan-domain-resolution.md).
 
 Esta es una refactorización interna. No cambia contratos HTTP, informes, criterios,
 estados, puntuaciones, vigencia, admisión ni política de dominios.
@@ -18,10 +19,10 @@ estados, puntuaciones, vigencia, admisión ni política de dominios.
 - `read(hostname, targetPath, targetUrl)` devuelve
   `Promise<PublicDomainSnapshot | null>` y solo ejecuta la consulta de un hostname.
 - `PostgresScanStore.readPublicDomainSnapshot(hostname, targetUrl?, resolveAlias?)`
-  conserva su firma pública, valida y normaliza la URL como hasta ahora, y delega
-  la lectura base al nuevo módulo.
-- La detección de redirección canónica y su lectura recursiva siguen en
-  `PostgresScanStore`; el lector no resuelve alias ni contiene reglas por cliente.
+  conserva su firma pública y delega la resolución a
+  `PublicScanDomainResolver`, que a su vez usa el nuevo módulo para leer cada
+  snapshot base.
+- El lector no resuelve alias ni contiene reglas por cliente.
 
 ## Comportamiento que debe conservarse
 

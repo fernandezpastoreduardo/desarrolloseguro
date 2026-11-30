@@ -104,6 +104,8 @@ La proyección y validación de la certificación pública están en `persistenc
 
 El ciclo de leases de los trabajos PostgreSQL está aislado en `persistence/src/scan-job-lease-store.ts`: progreso, claim, recuperación de leases vencidos, renovación y fallo/reintento. Los tipos compartidos viven en `scan-job-lease-contract.ts` y se reexportan desde `scan-store.ts`, conservando el API público sin dependencia circular entre fachada y adaptador. `PostgresScanStore` delega esas operaciones. La admisión PostgreSQL vive en `scan-admission-store.ts` e incluye alta de dominio, admisión de trabajos nuevos, solicitudes bajo demanda y URLs exactas; `scan-admission-contract.ts` conserva los tipos públicos reexportados. Estos adaptadores mantienen SQL, parámetros, validaciones y resultados existentes. Las pruebas propias cubren consultas, parámetros y diagnósticos; la suite PostgreSQL verifica los ciclos reales.
 
+La composición de estado público de dominios y alias está en `persistence/src/public-scan-domain-resolution.ts`. `PostgresScanStore` mantiene su API y delega en `PublicScanDomainResolver`; este recibe una lectura base inyectada y conserva la validación de URL, los alias verificados por evidencia HTTP vigente, las cadenas de redirección y el comportamiento ante destinos ausentes. No consulta PostgreSQL ni introduce reglas de clientes. Sus pruebas unitarias cubren el contrato y las pruebas PostgreSQL conservan los casos de alias sintético y Grumphya.
+
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
 del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
 polling y presentación del informe. Los fallos usan códigos normalizados y no
