@@ -88,6 +88,25 @@ test("LAB-04 waits for web health before Chromium and records only safe runner s
   assert.doesNotMatch(runnerDiagnostics, /targetUrl|cookie|headers|body|hostname/iu);
 });
 
+test("LAB-04 traces browser stages without logging URL or report content", () => {
+  const stages = [
+    "browser_launch", "ui_navigation", "ssrf_preflight", "first_analysis_request",
+    "expected_first_failure", "retry_admission", "job_polling", "report_rendered", "runner_complete",
+  ];
+  let previous = -1;
+  for (const stage of stages) {
+    const position = runner.indexOf(`'${stage}'`);
+    assert.ok(position > previous, `expected ${stage} after the prior runner stage`);
+    previous = position;
+  }
+  assert.match(runner, /const safeCode = /u);
+  assert.match(runner, /: 'UNKNOWN';/u);
+  assert.match(runner, /phase=\$\{phase\}/u);
+  assert.ok(runner.indexOf("stage=browser_container phase=starting") < runner.indexOf("wait_for_log LAB-04_RETRY_READY"));
+  assert.doesNotMatch(runner, /json_build_object\([^\n]*'target_url',\s*target_url/u);
+  assert.doesNotMatch(runner, /visibleText:\s*\(/u);
+});
+
 test("LAB-04 fixture startup diagnostics expose only an allowlisted stage and error code", () => {
   assert.match(fixtureContainer, /event: "public_audit_lab_fixture_start_failed"/u);
   assert.match(fixtureContainer, /const knownCodes = new Set\(\["EACCES"/u);
