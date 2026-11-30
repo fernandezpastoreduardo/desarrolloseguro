@@ -136,3 +136,10 @@ La finalización de informes PostgreSQL está aislada en `persistence/src/scan-r
 El mapeo y la validación de filas públicas PostgreSQL están aislados en `persistence/src/public-scan-row-parser.ts`. Este módulo puro conserva la forma del informe, los valores opcionales, el filtrado de evidencia pública, los diagnósticos y la restricción del resumen interno a Grumphya. `scan-store.ts` conserva las consultas SQL y la resolución de alias. Las pruebas directas del parser, las de fachada y la suite PostgreSQL verifican que informes y estados de dominio y trabajo mantienen sus resultados.
 
 La configuración del proyecto fija Node/pnpm en `package.json`, `.nvmrc` y `pnpm-lock.yaml`. CI usa las mismas versiones.
+
+El portal extrae tres presentadores de interacción: `domain-search-form.tsx`
+representa la búsqueda y delega valor y envío al portal; `analysis-request-panel.tsx`
+presenta autorización, estado y reintento recibidos; `aspect-progress.tsx`
+representa las fases de progreso recibidas. Sus pruebas directas cubren estados,
+etiquetas y accesibilidad; `public-scan-portal.tsx` conserva las decisiones y la
+orquestación.

@@ -166,3 +166,23 @@ aviso ya conocido; el análisis terminó con Quality Gate aprobado. `ci:verify a
 pasó en la ejecución local mostrada por el desarrollador (ambas auditorías indicaron
 que no había vulnerabilidades conocidas). El lockfile y los manifiestos de dependencias
 no cambiaron al sincronizar la rama con `main`.
+
+## 30 de noviembre de 2026 · Lote P4 de presentadores del portal
+
+Se extrajeron `DomainSearchForm`, `AnalysisRequestPanel` y `AspectProgress` a
+módulos separados. El portal conserva normalización, solicitudes, autorización,
+decisiones de reintento y orquestación del progreso. La especificación del lote
+está en [`portal-interaction-presenters-batch.md`](../agentic-guidelines/desarrollo-seguro/portal-interaction-presenters-batch.md).
+Las pruebas directas de los tres componentes y la suite de integración del portal
+pasaron 74/74; lint, typecheck, `ci:verify quality`, `ci:verify audit`, PostgreSQL
+aislado, LAB-01, LAB-04, Playwright 7/7 y Lighthouse también pasaron. Lighthouse
+obtuvo 100 en Rendimiento, Accesibilidad y Buenas prácticas en móvil y escritorio;
+SEO 60 es informativo. La prueba PostgreSQL 17→19 pasó con dos filas y cinco roles,
+sin alterar el volumen fuente. Trivy 0.76.2 pasó en las ocho imágenes de aplicación
+y PostgreSQL 19: cero HIGH/CRITICAL con arreglo disponible. El informe bruto de
+PostgreSQL contiene 72 hallazgos sin arreglo (71 HIGH y 1 CRITICAL, 21 CVE). El
+SonarQube Community pasó el Quality Gate sobre 402 fuentes TypeScript. Persisten
+avisos no bloqueantes: la imagen no contiene metadatos SCM, Node 26 no está entre
+las versiones recomendadas por el scanner y la cobertura LCOV puede repetir las
+12 rutas no resueltas ya registradas. CI remoto queda pendiente de registrar; no
+se ha hecho deploy durante P4.

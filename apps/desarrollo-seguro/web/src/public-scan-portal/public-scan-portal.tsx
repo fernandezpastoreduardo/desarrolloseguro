@@ -19,12 +19,14 @@ import { CategoryDetailsDialog } from "./category-details-dialog.js";
 import { PrivacyReportSummary } from "./privacy-report-summary.js";
 import { ReportCertificationStatus } from "./report-certification-status.js";
 import { ReportReadingNotes } from "./report-reading-notes.js";
+import { AnalysisRequestPanel, type AnalysisRequestState } from "./analysis-request-panel.js";
+import { AspectProgress } from "./aspect-progress.js";
+import { DOMAIN_ERROR_ID, DomainSearchForm } from "./domain-search-form.js";
 import {
   getPublicPolicyTransparencySummary,
   PublicPolicyTransparencySection,
 } from "./public-policy-transparency-section.js";
 import {
-  ANALYSIS_REQUEST_STATES,
   PUBLIC_HISTORY_LIMIT,
   isUuid,
   type CheckStatus,
@@ -39,9 +41,6 @@ import {
 import "./public-scan-portal.scss";
 
 const CLIENT_CERTIFICATION_HOSTNAMES = new Set(["grumphya.com", "desarrolloseguro.org"]);
-const DOMAIN_INPUT_ID = "public-scan-domain";
-const DOMAIN_ERROR_ID = "ds-portal-domain-error";
-const SEARCH_BUTTON_TEXT = "Consultar informe";
 const EMPTY_REPORT_TITLE = "Aún no hay un informe";
 const GENERIC_ERROR =
   "No se ha podido consultar el informe. Inténtalo de nuevo más tarde.";
@@ -51,23 +50,6 @@ const NO_REPORT_MESSAGE =
   "Todavía no hay un informe completo guardado para esta dirección.";
 const UNAVAILABLE_DOMAIN_MESSAGE =
   "Esta dirección no está disponible para consulta pública.";
-const ANALYSIS_REQUEST_MESSAGES: Record<string, string> = {
-  queued: "La solicitud está en cola. El análisis empezará cuando haya un turno disponible.",
-  running: "Estamos comprobando la dirección. Puede tardar unos minutos; te avisaremos cuando el informe esté listo.",
-  cached: "Ya hay un informe reciente disponible. Vuelve a consultar esta dirección.",
-  rate_limited: "La solicitud está limitada temporalmente. Inténtalo más tarde.",
-  capacity_reached: "La cola de análisis está completa. Inténtalo más tarde.",
-  unavailable: "Esta dirección no está disponible para análisis.",
-  error: "No se ha podido registrar la solicitud. Inténtalo más tarde.",
-  poll_error:
-    "No se pudo actualizar el estado automáticamente. Consulta esta dirección de nuevo dentro de un momento.",
-  poll_timeout:
-    "Todavía no hay un informe nuevo. Consulta esta dirección de nuevo dentro de un momento.",
-  admission_lost:
-    "La solicitud se aceptó, pero el estado no muestra ningún trabajo activo ni un informe nuevo. No se puede confirmar el análisis; puedes volver a solicitarlo.",
-  failed: "El análisis terminó sin generar un informe. Puedes volver a intentarlo.",
-};
-
 const ANALYSIS_STATUS_POLL_INTERVAL_MS = 5_000;
 const MAX_ANALYSIS_STATUS_POLLS = 180;
 
@@ -140,14 +122,6 @@ const EVIDENCE_LABELS: Record<string, string> = {
 };
 
 type PortalState = "idle" | "loading" | "ready" | "error";
-type AnalysisRequestState =
-  | (typeof ANALYSIS_REQUEST_STATES)[number]
-  | "loading"
-  | "error"
-  | "failed"
-  | "poll_error"
-  | "poll_timeout"
-  | "admission_lost";
 
 const STATE_LABELS: Record<string, string> = {
   fresh: "Informe vigente",
@@ -506,32 +480,14 @@ export function PublicScanPortal() {
             pendiente.
           </p>
         </div>
-        <form className="ds-portal__search" onSubmit={submitDomain} noValidate>
-          <label htmlFor={DOMAIN_INPUT_ID}>URL HTTPS que quieres auditar</label>
-          <div className="ds-portal__search-row">
-            <input
-              id={DOMAIN_INPUT_ID}
-              ref={domainInputRef}
-              type="text"
-              inputMode="url"
-              autoComplete="url"
-              placeholder="cualquierdominio.com"
-              value={domain}
-              onChange={(event) => setDomain(event.currentTarget.value)}
-              aria-describedby="ds-portal-help"
-              aria-errormessage={domainInputInvalid ? DOMAIN_ERROR_ID : undefined}
-              aria-invalid={domainInputInvalid}
-            />
-            <button type="submit" disabled={state === "loading"}>
-              {state === "loading" && <span className="ds-portal__spinner" aria-hidden="true" />}
-              {state === "loading" ? "Consultando el informe…" : SEARCH_BUTTON_TEXT}
-            </button>
-          </div>
-          <span id="ds-portal-help" className="ds-portal__help">
-            Si ya hay un informe, lo verás aquí. Si todavía no existe, iniciaremos
-            la revisión de esta dirección y los recursos que permita el perfil.
-          </span>
-        </form>
+        <DomainSearchForm
+          domain={domain}
+          loading={state === "loading"}
+          invalid={domainInputInvalid}
+          inputRef={domainInputRef}
+          onDomainChange={setDomain}
+          onSubmit={submitDomain}
+        />
         <div className="ds-portal__hero-footnote" aria-hidden="true">
           <span>01</span>
           <span>Consulta o inicia el informe de una dirección</span>
@@ -590,6 +546,7 @@ export function PublicScanPortal() {
           {analysisRequestState !== "loading" && analysisRequestState !== "queued" && analysisRequestState !== "running" && (
             <AnalysisRequestPanel
               authorizationConfirmed={authorizationConfirmed}
+              genericErrorMessage={GENERIC_ERROR}
               onAuthorizationChange={setAuthorizationConfirmed}
               requestState={analysisRequestState}
               onRequest={retryAnalysis}
@@ -639,6 +596,7 @@ function DomainResult({
             </p>
             <AnalysisRequestPanel
               authorizationConfirmed={authorizationConfirmed}
+              genericErrorMessage={GENERIC_ERROR}
               onAuthorizationChange={onAuthorizationChange}
               requestState={analysisRequestState}
               onRequest={onRequestAnalysis}
@@ -678,6 +636,7 @@ function DomainResult({
           </p>
           <AnalysisRequestPanel
             authorizationConfirmed={authorizationConfirmed}
+            genericErrorMessage={GENERIC_ERROR}
             onAuthorizationChange={onAuthorizationChange}
             requestState={analysisRequestState}
             onRequest={onRequestAnalysis}
@@ -693,6 +652,7 @@ function DomainResult({
           </p>
           <AnalysisRequestPanel
             authorizationConfirmed={authorizationConfirmed}
+            genericErrorMessage={GENERIC_ERROR}
             onAuthorizationChange={onAuthorizationChange}
             requestState={analysisRequestState}
             onRequest={onRequestAnalysis}
@@ -702,71 +662,6 @@ function DomainResult({
       <ReportSummary report={report} state={status.state} history={history} auditProgress={status.auditProgress} />
     </section>
   );
-}
-
-function AnalysisRequestPanel({
-  authorizationConfirmed,
-  onAuthorizationChange,
-  requestState,
-  onRequest,
-}: {
-  authorizationConfirmed: boolean;
-  onAuthorizationChange: (confirmed: boolean) => void;
-  requestState: AnalysisRequestState | null;
-  onRequest: () => void;
-}) {
-  if (requestState !== null) {
-    if (["loading", "queued", "running"].includes(requestState)) return null;
-    if (isRetryableAnalysisRequestState(requestState)) {
-      return (
-        <div className="ds-portal__analysis-status">
-          <p className="ds-portal__failure" role="alert">
-            {getAnalysisRequestMessage(requestState)}
-          </p>
-          <button className="ds-portal__analysis-retry" type="button" onClick={onRequest}>
-            Volver a solicitar análisis
-          </button>
-        </div>
-      );
-    }
-    return (
-      <p className="ds-portal__analysis-status" role="status">
-        {getAnalysisRequestMessage(requestState)}
-      </p>
-    );
-  }
-
-  return (
-    <div className="ds-portal__analysis-request">
-      <label>
-        <input
-          type="checkbox"
-          checked={authorizationConfirmed}
-          onChange={(event) => onAuthorizationChange(event.currentTarget.checked)}
-        />
-        Confirmo que tengo autorización para solicitar este análisis.
-      </label>
-      <button
-        type="button"
-        disabled={!authorizationConfirmed}
-        onClick={onRequest}
-      >
-        Solicitar análisis
-      </button>
-    </div>
-  );
-}
-
-function isRetryableAnalysisRequestState(
-  requestState: AnalysisRequestState,
-): boolean {
-  return [
-    "error",
-    "poll_error",
-    "poll_timeout",
-    "admission_lost",
-    "failed",
-  ].includes(requestState);
 }
 
 function ReportResult({ report, history }: { report: PublicReport; history: PublicReportHistoryEntry[] }) {
@@ -1108,21 +1003,6 @@ function getTargetUrlFromLocation(): string | null {
   return new URLSearchParams(window.location.search).get("url");
 }
 
-
-function AspectProgress({ progress }: { progress?: PublicAuditProgress }) {
-  const labels: Array<[PublicAuditAspect, string]> = [
-    ["ethics", "Ética"], ["privacy", "Privacidad"], ["security", "Seguridad"], ["performance", "Rendimiento"],
-  ];
-  return <ul className="ds-portal__aspect-progress-list" aria-label="Progreso de las comprobaciones">
-    {labels.map(([aspect, label]) => {
-      const state = progress?.aspects[aspect] ?? "pending";
-      return <li key={aspect} data-state={state} aria-busy={state !== "complete"}>
-        {state !== "complete" && <span className="ds-portal__spinner" aria-hidden="true" />}
-        <span>{label}: {state === "complete" ? "comprobado" : state === "running" ? "en curso" : "pendiente"}</span>
-      </li>;
-    })}
-  </ul>;
-}
 
 
 function getCheckStatusLabel(status: string): string {
@@ -1667,9 +1547,4 @@ function getScanFailureMessage(code: ScanFailureCode | null): string {
     return "El dominio no respondió por el transporte esperado.";
   }
   return "El análisis terminó con un error. Puedes intentarlo de nuevo.";
-}
-
-function getAnalysisRequestMessage(state: AnalysisRequestState): string {
-  if (state === "loading") return "Estamos registrando la solicitud. Puede tardar unos segundos.";
-  return ANALYSIS_REQUEST_MESSAGES[state] ?? GENERIC_ERROR;
 }
