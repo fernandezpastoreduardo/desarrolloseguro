@@ -623,6 +623,95 @@ describe("PublicScanService", () => {
     });
   });
 
+  it.each(["running", "review"] as const)(
+    "returns Grumphya's categorical internal-audit diagnostic while its summary is %s",
+    async (state) => {
+      const diagnostic = {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 3, totalOperations: 7 },
+        reasonCode: "internal_audit_resource_unavailable",
+        failedOperation: "privacy_observation",
+      } as const;
+      const report = makeReport({
+        hostname: "grumphya.com",
+        internalAuditDiagnostic: diagnostic,
+        ...(state === "review" ? { expiresAt: new Date(0) } : {}),
+      });
+      const service = new PublicScanService({
+        scanStore: {
+          readPublicReport: vi.fn().mockResolvedValue(report),
+          readPublicDomainSnapshot: vi.fn().mockResolvedValue({
+            hostname: "grumphya.com",
+            enrollment: "monitored",
+            profileVersion: "domain-v3",
+            optedOut: false,
+            activeJobId: state === "running" ? REPORT_ID : null,
+            lastReport: report,
+            lastFailure: null,
+          }),
+        },
+      });
+
+      const result = await service.getReport(REPORT_ID);
+
+      expect(result.internalAuditState).toBe(state);
+      expect(result.internalAuditDiagnostic).toEqual(diagnostic);
+      expect(result.internalAuditSummary).toMatchObject({
+        status: "review",
+        criteria: Array.from({ length: 14 }, () => expect.objectContaining({ status: "unknown" })),
+      });
+    },
+  );
+
+  it("omits an internal-audit diagnostic attached to a report for another hostname", async () => {
+    const report = makeReport({
+      internalAuditDiagnostic: {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 3, totalOperations: 7 },
+        reasonCode: "internal_audit_resource_unavailable",
+      },
+    });
+    const service = new PublicScanService({
+      scanStore: {
+        readPublicReport: vi.fn().mockResolvedValue(report),
+        readPublicDomainSnapshot: vi.fn().mockResolvedValue(null),
+      },
+    });
+
+    await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
+      hostname: "example.com",
+      internalAuditDiagnostic: null,
+    });
+  });
+
+  it("does not expose an internal-audit diagnostic with an unknown code", async () => {
+    const report = makeReport({
+      hostname: "grumphya.com",
+      internalAuditDiagnostic: {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 3, totalOperations: 7 },
+        reasonCode: "raw provider error text",
+      },
+    });
+    const service = new PublicScanService({
+      scanStore: {
+        readPublicReport: vi.fn().mockResolvedValue(report),
+        readPublicDomainSnapshot: vi.fn().mockResolvedValue(null),
+      },
+    });
+
+    await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
+      hostname: "grumphya.com",
+      internalAuditDiagnostic: null,
+    });
+  });
+
   it("adds a Beta assessment using only the supported public controls", async () => {
     const report = makeReport({
       checks: [
@@ -1102,6 +1191,7 @@ describe("PublicScanService", () => {
         "betaCertification",
         "internalAuditState",
         "internalAuditSummary",
+        "internalAuditDiagnostic",
         "certification",
         "scope",
         "checks",

@@ -966,6 +966,7 @@ function ReportSummary({
       {report.hostname === "grumphya.com" && (
         <InternalAuditSummary
           summary={report.internalAuditSummary ?? null}
+          diagnostic={report.internalAuditDiagnostic ?? null}
           state={report.internalAuditState ?? (state === "updating"
             ? "running"
             : report.internalAuditSummary?.status === "complete" ? "complete" : "review")}

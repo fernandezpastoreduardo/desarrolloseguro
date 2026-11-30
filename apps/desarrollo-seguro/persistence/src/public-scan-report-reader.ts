@@ -19,6 +19,7 @@ export const PUBLIC_REPORT_COLUMNS = `
   first_entry_policy_row.assessment_json AS report_first_entry_policy_access,
   catalog_version_row.catalog_version AS report_provider_catalog_version,
   internal_audit_row.summary_json AS report_internal_audit_summary,
+  internal_audit_row.diagnostic_json AS report_internal_audit_diagnostic,
   privacy_row.assessment_json AS report_privacy_assessment,
   processor_row.assessment_json AS report_processor_transparency,
   public_policy_row.assessment_json AS report_public_policy_transparency,
@@ -71,9 +72,11 @@ export const PUBLIC_FIRST_ENTRY_POLICY_ACCESS_LATERAL = `LEFT JOIN LATERAL (
   SELECT assessment_json FROM public.ds_scan_first_entry_policy_access WHERE run_id = reports.id
 ) AS first_entry_policy_row ON true`;
 export const PUBLIC_INTERNAL_AUDIT_LATERAL = `LEFT JOIN LATERAL (
-  SELECT summary_json
-  FROM public.ds_scan_internal_audit_public_summaries
-  WHERE run_id = reports.id
+  SELECT summary_row.summary_json, diagnostic_row.diagnostic_json
+  FROM public.ds_scan_internal_audit_public_summaries AS summary_row
+  LEFT JOIN public.ds_scan_internal_audit_diagnostics AS diagnostic_row
+    ON diagnostic_row.run_id = summary_row.run_id
+  WHERE summary_row.run_id = reports.id
 ) AS internal_audit_row ON true`;
 
 const PUBLIC_REPORT_FROM = `

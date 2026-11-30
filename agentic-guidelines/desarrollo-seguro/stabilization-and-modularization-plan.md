@@ -1392,5 +1392,64 @@ verificada ante fallo.
   vista previa activa de `feat/uxui`; no se detuvo. LAB-04 y PostgreSQL retiraron
   solo recursos efímeros propios. No se modificaron datos ni servicios de
   producción.
-- PR #132 se abrió contra `main`; CI #784 pasó los cinco gates y omitió Deploy.
-  Pendiente integración en `main` y su CI posterior; deploy omitido durante P4.
+- PR #132 se abrió contra `main`; CI #784 y la repetición #785 pasaron los cinco
+  gates y omitieron Deploy. Se integró por squash como
+  `90ce1e477f4195a358001615f98503cf7bedd0b0`; el CI posterior de `main` #786
+  también pasó los cinco gates y omitió Deploy. Sin cambios en producción.
+
+### Ejecución P4 · diagnóstico del auditor interno en `/app` · 30-11-2026
+
+- El runner ya produce `completedOperations` y `reasonCode`, pero el servidor
+  convierte un resultado fallido en un resumen `review`; el cliente también
+  reduce socket, timeout, cancelación y protocolo inválido a `null`. El worker no
+  puede distinguir estas causas porque recibe solo `InternalAuditPublicSummary`.
+- El contrato previo está en
+  [`processor-auditor-diagnostics.md`](processor-auditor-diagnostics.md). Por
+  decisión del desarrollador, los códigos y contadores allowlistados aparecerán
+  en el resumen existente de `/app` del informe de Grumphya, cuya consulta es
+  pública. Se separan del resumen de criterios y no modifican sus estados ni
+  reglas.
+- La feature quedó especificada en
+  [`processor-auditor-diagnostics.md`](processor-auditor-diagnostics.md).
+  Runner, protocolo v2, transporte, worker, persistencia inmutable y lector
+  público conservan un diagnóstico acotado y separado de los 14 criterios.
+  `ds_read` consulta el campo y `ds_worker` solo lo persiste mediante la función
+  de completion; el test de privilegios acredita ambas barreras.
+- El servicio API solo lo proyecta para Grumphya, incluso cuando el resumen
+  queda en `review`. `/app` traduce códigos cerrados a texto público, no muestra
+  códigos crudos ni detalles privados y no modifica las evaluaciones legales,
+  sus notas ni la certificación.
+- Se añadió una prueba integrada con respuestas firmadas que recorre runner,
+  socket Unix real, cliente, executor, processor, PostgreSQL y lectura pública;
+  compara sin cambios los 14 criterios persistidos y servidos. LAB-04 sigue
+  siendo una regresión distinta porque desactiva el auditor interno.
+- Lectura de producción del 30-11-2026, sin solicitar análisis: el scope general
+  está `fresh` con informe de las 14:45 y 14/14 `pass`; la URL exacta
+  `https://grumphya.com/` tiene un informe anterior vencido (08:24) con estado
+  `review` y 14/14 `unknown`. En 12 horas no aparecen eventos de diagnóstico del
+  auditor en logs de Worker ni del subauditor; ambos contenedores están activos y
+  no registran reinicios. Esto confirma diferencia por scope y falta de causa
+  diagnóstica para el informe anterior, no explica por sí solo aquella ejecución.
+- Validación local final: Core 549/549; Persistencia 265/265 unitarios y
+  209/209 PostgreSQL; Worker 632/632 (2 omitidos) y 2/2 PostgreSQL integrados;
+  API 137/137; Web 165/165. `pnpm quality:check` pasó dentro del contenedor Linux
+  de desarrollo: lint, typecheck, todas las suites unitarias y builds. Pasaron
+  Playwright 7/7, contratos LAB 17/17, registro de migraciones (78), preflight
+  y `sandbox:check`. Lighthouse obtuvo 100 en Rendimiento, Accesibilidad y
+  Buenas prácticas en móvil y escritorio; SEO 60 informativo. Playwright usó
+  un puerto alternativo porque 4173 pertenece a un preview activo; no se tocó.
+- El build Web descubrió y resolvió una importación del parser desde el barrel
+  de Core que incorporaba módulos de Node al bundle del navegador. El parser
+  ahora tiene una exportación dedicada y no arrastra runtime de servidor.
+- SonarQube Community local pasó el Quality Gate con cobertura LCOV; detectó dos
+  reglas de ordenación sin comparador locale explícito, corregidas antes de la
+  pasada final. Trivy 0.76.2 pasó las ocho imágenes de aplicación y la imagen
+  PostgreSQL en el gate de vulnerabilidades con arreglo disponible. El informe
+  bruto de PostgreSQL conserva 71 HIGH y 1 CRITICAL, los 72 sin arreglo
+  publicado.
+- LAB-01 y LAB-04 pasaron de nuevo con las imágenes finales. LAB-04 recorrió el
+  primer fallo sintético, reintento, informe persistido y presentación web. El
+  laboratorio y `sandbox:check` retiraron únicamente sus recursos efímeros
+  etiquetados; los contenedores activos previos quedaron intactos.
+- No se ejecutaron CI ni deploy todavía. P4 no autoriza cambios en producción;
+  el siguiente gate es push/CI tras confirmar la revisión local de cambios.

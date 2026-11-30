@@ -327,6 +327,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_provider_catalog_active TO ds_worker;
     GRANT SELECT (run_id, summary_json, created_at)
       ON public.ds_scan_internal_audit_public_summaries TO ds_read;
+    GRANT SELECT (run_id, diagnostic_json, created_at)
+      ON public.ds_scan_internal_audit_diagnostics TO ds_read;
 
     GRANT SELECT (hostname, policy_version, state, latest_report_id,
       certified_report_id, latest_assessment_status, latest_assessment,
@@ -371,7 +373,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_add_provider_catalog_discovery_evidence_version(text, text, jsonb, jsonb, jsonb, jsonb),
       public.ds_complete_scan_with_provider_catalog(
         uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
-        jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb
+        jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb, jsonb
       ) TO ds_worker;
     REVOKE EXECUTE ON FUNCTION public.ds_complete_scan_with_provider_catalog(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,

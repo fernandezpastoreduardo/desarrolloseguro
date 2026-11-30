@@ -12,7 +12,9 @@ import {
   assessDomainEthicsV4,
   assessGlobalScore,
   assessBetaCertification,
+  parseInternalAuditDiagnostic,
   toInternalAuditPublicSummary,
+  type InternalAuditDiagnostic,
   type InternalAuditPublicSummary,
   normalizeHostname,
   parseScanTargetUrl,
@@ -52,6 +54,10 @@ const PUBLIC_HISTORY_LIMIT = 12;
 export type PublicDomainState =
   "fresh" | "updating" | "stale" | "failed" | "not_scanned" | "unavailable";
 
+export type PublicInternalAuditDiagnostic = InternalAuditDiagnostic & {
+  policyVersion: "internal-audit-diagnostic-v1";
+};
+
 export type PublicReport = {
   id: string;
   hostname: string;
@@ -75,6 +81,7 @@ export type PublicReport = {
   betaCertification: ReturnType<typeof assessBetaCertification>;
   certification: PublicBetaCertificationResponse | null;
   internalAuditSummary: InternalAuditPublicSummary | null;
+  internalAuditDiagnostic: PublicInternalAuditDiagnostic | null;
   internalAuditState?: "running" | "review" | "complete" | null;
   scope: string[];
   checks: Array<{
@@ -443,6 +450,9 @@ function toPublicReport(
     betaCertification: assessBetaCertification(toBetaObservations(report.checks)),
     certification: toPublicCertification(report.certification),
     internalAuditState: resolvedInternalAuditState,
+    internalAuditDiagnostic: report.hostname === "grumphya.com"
+      ? toPublicInternalAuditDiagnostic(report.internalAuditDiagnostic)
+      : null,
     internalAuditSummary: report.hostname === "grumphya.com"
       ? resolvedInternalAuditState !== "complete" || !report.internalAuditSummary
         ? toInternalAuditPublicSummary(null)
@@ -462,6 +472,13 @@ function toPublicReport(
       evidence: projectPublicEvidence(check.controlId, check.evidence),
     })),
   };
+}
+
+function toPublicInternalAuditDiagnostic(input: unknown): PublicInternalAuditDiagnostic | null {
+  if (!isRecord(input) || input.policyVersion !== "internal-audit-diagnostic-v1") return null;
+  const { policyVersion, ...diagnostic } = input;
+  const parsed = parseInternalAuditDiagnostic(diagnostic);
+  return parsed ? { policyVersion, ...parsed } : null;
 }
 
 function toPublicHistoryEntry(report: PublicScanReport): PublicReportHistoryEntry {

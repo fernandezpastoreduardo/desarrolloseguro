@@ -3,6 +3,7 @@ import { parseLegalCookieFindings, type LegalCookieFinding } from "@desarrollose
 import { parsePublicServiceComparison } from "@desarrolloseguro/core/public-service-comparison";
 import { parsePrivacyAssessment, type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { parsePublicAuditProgress, type PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
+import { parseInternalAuditDiagnostic, type InternalAuditDiagnostic as CoreInternalAuditDiagnostic } from "@desarrolloseguro/core/internal-audit-diagnostic";
 
 export const ANALYSIS_REQUEST_STATES = [
   "queued",
@@ -195,6 +196,9 @@ export type InternalAuditPublicSummary = {
   observedAt: string | null;
   criteria: Array<{ id: InternalAuditCriterionId; status: CheckStatus }>;
 };
+export type InternalAuditDiagnostic = CoreInternalAuditDiagnostic & {
+  policyVersion: "internal-audit-diagnostic-v1";
+};
 export type PublicReport = {
   id: string;
   hostname: string;
@@ -243,6 +247,7 @@ export type PublicReport = {
   providerCatalogVersion?: string | null;
   firstEntryPolicyAccess?: FirstEntryPolicyAccess | null;
   internalAuditSummary?: InternalAuditPublicSummary | null;
+  internalAuditDiagnostic?: InternalAuditDiagnostic | null;
   internalAuditState?: "running" | "review" | "complete" | null;
   certification: {
     policyVersion: "beta-0.1";
@@ -348,9 +353,11 @@ export function isPublicReport(value: unknown): value is PublicReport {
     !(value.providerCatalogVersion === undefined || value.providerCatalogVersion === null || typeof value.providerCatalogVersion === "string" && /^[a-f0-9]{64}$/u.test(value.providerCatalogVersion)) ||
     !isFirstEntryPolicyAccess(value.firstEntryPolicyAccess) ||
     !isInternalAuditPublicSummary(value.internalAuditSummary) ||
+    !isInternalAuditDiagnostic(value.internalAuditDiagnostic) ||
     value.internalAuditState !== undefined && value.internalAuditState !== null &&
       !isOneOf(value.internalAuditState, ["running", "review", "complete"] as const) ||
     value.internalAuditSummary != null && value.hostname !== "grumphya.com" ||
+    value.internalAuditDiagnostic != null && value.hostname !== "grumphya.com" ||
     !isGlobalAssessment(value.globalAssessment) ||
     !isPublicCertification(value.certification) ||
     !Array.isArray(value.checks) ||
@@ -431,6 +438,14 @@ function isInternalAuditPublicSummary(value: unknown): value is InternalAuditPub
   return value.status === "complete"
     ? value.observedAt !== null && criteria.every((item) => isRecord(item) && item.status !== "unknown")
     : criteria.every((item) => isRecord(item) && item.status === "unknown");
+}
+
+function isInternalAuditDiagnostic(value: unknown): value is InternalAuditDiagnostic | null | undefined {
+  if (value === undefined || value === null) return true;
+  if (!isRecord(value) || value.policyVersion !== "internal-audit-diagnostic-v1") return false;
+  const diagnostic = { ...value };
+  delete diagnostic.policyVersion;
+  return parseInternalAuditDiagnostic(diagnostic) !== null;
 }
 
 function isPrivacyAssessment(value: unknown): value is PrivacyAssessment | null | undefined {

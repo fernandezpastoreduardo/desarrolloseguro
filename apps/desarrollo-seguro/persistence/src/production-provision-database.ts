@@ -498,6 +498,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_provider_catalog_active TO ${WORKER_ROLE};
     GRANT SELECT (run_id, summary_json)
       ON public.ds_scan_internal_audit_public_summaries TO ${READ_ROLE};
+    GRANT SELECT (run_id, diagnostic_json)
+      ON public.ds_scan_internal_audit_diagnostics TO ${READ_ROLE};
 
     GRANT SELECT (hostname, policy_version, state, latest_report_id,
       certified_report_id, latest_assessment_status, latest_assessment,
@@ -533,7 +535,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     ) FROM ${WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_complete_scan_with_provider_catalog(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
-      jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb
+      jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb, jsonb
     ), public.ds_begin_provider_catalog_refresh(date),
       public.ds_activate_provider_catalog_version(text, jsonb, jsonb, jsonb, date),
       public.ds_seed_provider_catalog_version(text, jsonb, jsonb, jsonb),

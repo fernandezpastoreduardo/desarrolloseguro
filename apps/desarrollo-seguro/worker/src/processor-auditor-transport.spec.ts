@@ -35,6 +35,24 @@ describe("ProcessorAuditorTransport", () => {
     expect(result).toEqual({ protocolVersion: 1, requestId: requestReceived?.requestId, result: "ok" });
   });
 
+  it("preserves a typed successful transport outcome for operational diagnostics", async () => {
+    const socketPath = await listen((socket, request) => {
+      socket.end(`${JSON.stringify({ protocolVersion: 2, requestId: request.requestId, outcome: "failed" })}\n`);
+    });
+    const result = await transport(socketPath).requestWithDiagnostics(
+      "read_internal_audit_public_summary",
+      120_000,
+    );
+
+    expect(result).toMatchObject({ kind: "response", requestId: expect.stringMatching(/^[0-9a-f-]{36}$/iu) });
+  });
+
+  it("categorizes an unavailable socket without exposing the system error", async () => {
+    const client = transport(join(tmpdir(), `missing-${Date.now()}.sock`));
+    await expect(client.requestWithDiagnostics("read_internal_audit_public_summary", 120_000))
+      .resolves.toMatchObject({ kind: "failure", code: "socket_unavailable" });
+  });
+
   it("rejects a response with another request id", async () => {
     const socketPath = await listen((socket) => {
       socket.end(`${JSON.stringify({ protocolVersion: 1, requestId: "00000000-0000-0000-0000-000000000000" })}\n`);
@@ -82,6 +100,40 @@ describe("ProcessorAuditorTransport", () => {
       socket.write(`${JSON.stringify({ requestId: request.requestId })}\n`);
     });
     await expect(transport(socketPath).request("read_processor_transparency", 10)).resolves.toBeNull();
+  });
+
+  it("preserves timeout and cancellation as transport categories", async () => {
+    const socketPath = await listen((socket, request) => {
+      socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId })}\n`);
+    });
+    await expect(transport(socketPath).requestWithDiagnostics("read_processor_transparency", 20))
+      .resolves.toMatchObject({ kind: "failure", code: "timeout" });
+    await closeServer();
+
+    let requestWasReceived: (() => void) | undefined;
+    const received = new Promise<void>((resolve) => { requestWasReceived = resolve; });
+    const cancellationSocket = await listen(() => requestWasReceived?.());
+    const controller = new AbortController();
+    const pending = transport(cancellationSocket).requestWithDiagnostics(
+      "read_processor_transparency",
+      1_000,
+      controller.signal,
+    );
+    await received;
+    controller.abort();
+    await expect(pending).resolves.toMatchObject({ kind: "failure", code: "cancelled" });
+  });
+
+  it("categorizes malformed and mismatched responses as response_invalid", async () => {
+    for (const responder of [
+      (socket: Socket) => socket.end("{bad json}\n"),
+      (socket: Socket) => socket.end(`${JSON.stringify({ protocolVersion: 1, requestId: "00000000-0000-0000-0000-000000000000" })}\n`),
+    ]) {
+      const socketPath = await listen((socket) => responder(socket));
+      await expect(transport(socketPath).requestWithDiagnostics("read_processor_transparency", 1_000))
+        .resolves.toMatchObject({ kind: "failure", code: "response_invalid" });
+      await closeServer();
+    }
   });
 
   it("cancels an in-flight request when its signal aborts", async () => {

@@ -209,6 +209,9 @@ describePostgres.sequential(
         reader_can_select_public_evidence: boolean;
         reader_can_select_public_policy: boolean;
         reader_can_select_scan_progress: boolean;
+        reader_can_select_internal_audit_diagnostic: boolean;
+        worker_can_execute_internal_audit_completion: boolean;
+        worker_can_insert_internal_audit_diagnostic: boolean;
         reader_can_insert: boolean;
       }>(
         `SELECT
@@ -282,6 +285,9 @@ describePostgres.sequential(
          has_column_privilege('ds_read', 'public.ds_scan_privacy_assessments', 'assessment_json', 'SELECT') AS reader_can_select_privacy_assessments,
          has_column_privilege('ds_read', 'public.ds_scan_public_policy_transparency', 'assessment_json', 'SELECT') AS reader_can_select_public_policy,
          has_column_privilege('ds_read', 'public.ds_scan_jobs', 'progress_json', 'SELECT') AS reader_can_select_scan_progress,
+         has_column_privilege('ds_read', 'public.ds_scan_internal_audit_diagnostics', 'diagnostic_json', 'SELECT') AS reader_can_select_internal_audit_diagnostic,
+         has_function_privilege('ds_worker', 'public.ds_complete_scan_with_provider_catalog(uuid,uuid,timestamp with time zone,text,timestamp with time zone,text,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,text,jsonb,jsonb)', 'EXECUTE') AS worker_can_execute_internal_audit_completion,
+         has_table_privilege('ds_worker', 'public.ds_scan_internal_audit_diagnostics', 'INSERT') AS worker_can_insert_internal_audit_diagnostic,
          has_table_privilege('ds_worker', 'public.ds_scan_public_policy_transparency', 'SELECT') AS worker_can_select_public_policy,
          has_table_privilege('ds_worker', 'public.ds_scan_privacy_assessments', 'SELECT') AS worker_can_select_privacy_assessments,
          has_table_privilege('ds_read', 'ds_scan_runs', 'INSERT') AS reader_can_insert`,
@@ -337,6 +343,9 @@ describePostgres.sequential(
         reader_can_select_privacy_assessments: true,
         reader_can_select_public_policy: true,
         reader_can_select_scan_progress: true,
+        reader_can_select_internal_audit_diagnostic: true,
+        worker_can_execute_internal_audit_completion: true,
+        worker_can_insert_internal_audit_diagnostic: false,
         worker_can_select_public_policy: false,
         worker_can_select_privacy_assessments: false,
         reader_can_insert: false,

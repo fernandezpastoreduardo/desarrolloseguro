@@ -28,6 +28,10 @@
       "types": "./dist/scan-target-url.d.ts",
       "import": "./dist/scan-target-url.js"
     },
+    "./internal-audit-diagnostic": {
+      "types": "./dist/internal-audit-diagnostic.d.ts",
+      "import": "./dist/internal-audit-diagnostic.js"
+    },
     "./legal-cookie-findings": {
       "types": "./dist/legal-cookie-findings.d.ts",
       "import": "./dist/legal-cookie-findings.js"
