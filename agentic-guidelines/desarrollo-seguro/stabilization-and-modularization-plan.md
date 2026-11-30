@@ -1329,3 +1329,36 @@ verificada ante fallo.
 - SonarQube Community Quality Gate pasó con 468 archivos indexados y 374 fuentes TypeScript. Se desactivó la lectura SCM por la ruta del worktree. Sonar avisó de 67 rutas LCOV no resueltas —la primera `dist/catalog-aware-scan-executor.js`— y de `node_modules` simbólicos fuera del montaje; ambos avisos se conservarán para una limpieza de cobertura separada, aunque el gate pasó.
 - El inventario delegado no justificó eliminar tests. Señaló `worker/src/data/public-policy-language-catalog.ts` sin consumidores identificados; no se borra hasta definir si el catálogo debe consumirse por diseño.
 - El cambio está listo localmente. Falta push, CI de rama e integración de `main`; deploy omitido durante P4.
+
+### Ejecución P4 · presentador del resumen de auditoría interna · 30-11-2026
+
+- El contrato del módulo y su alcance constan en
+  [`internal-audit-summary-presenter.md`](internal-audit-summary-presenter.md)
+  antes de la extracción. `InternalAuditSummary` y sus textos/grupos salen de
+  `public-scan-portal.tsx` a un componente aislado. Se conservan estados,
+  contenido, fecha, accesibilidad, clases, integración y límite a Grumphya; no
+  se cambia la evaluación ni el comportamiento de auditoría.
+- Revisión independiente confirmó equivalencia literal. Una observación llevó
+  a precisar en la especificación que durante `running` se conservan los estados
+  del resumen recibido, como hacía el componente original; los estados
+  desconocidos se presentan como pendientes. Se añadió prueba para ambos casos.
+- Pruebas directas del presentador y portal: 59/59. Cobertura completa: Core
+  518/518; Persistencia 260 aprobadas y 199 omitidas por requerir PostgreSQL;
+  Web 160/160; API 133/133; Worker 608 aprobadas y 1 omitida. PostgreSQL 19
+  efímero: Persistencia 204/204 y Worker 1/1. `ci:verify quality`, auditoría de
+  dependencias y sandbox pasaron localmente; Playwright 7/7 y Lighthouse 100 en
+  Rendimiento, Accesibilidad y Buenas prácticas en escritorio y móvil (SEO 60
+  informativo).
+- LAB-01 y LAB-04 pasaron con imágenes construidas desde este árbol. LAB-04
+  completó reintento, UI, API, worker, runtime, Chromium, fases de cookies,
+  perfiles móvil/escritorio, persistencia y presentación. SonarQube Community
+  local pasó Quality Gate con 462 archivos indexados y cobertura LCOV; avisó de
+  12 rutas no resueltas de artefactos Lighthouse y de Node 26 no LTS. La
+  auditoría Trivy 0.76.2 pasó en las ocho imágenes y PostgreSQL 19; el resumen
+  del gate no halló vulnerabilidades altas/críticas. La prueba de actualización
+  PostgreSQL 17→19 pasó y conservó el volumen fuente. La
+  auditoría interna de producción de Grumphya se consultó en modo solo lectura:
+  informe vigente `1904f09d-1778-481e-901b-a05f9cc36306`, estado `complete`,
+  14/14 criterios `pass`. No hubo cambios en producción.
+- El corte queda validado localmente. Pendiente push/CI e integración a `main`;
+  el deploy permanece omitido durante P4.

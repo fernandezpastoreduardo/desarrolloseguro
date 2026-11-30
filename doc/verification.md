@@ -36,13 +36,12 @@ el canal de runtime; no sustituye una incidencia observada en el VPS.
 ## 30 de noviembre de 2026 · auditoría interna publicada de Grumphya
 
 La API de producción devolvió `fresh` para el informe vigente
-`8abe7852-0a6b-40e2-bbf0-6dcd008b0a48`, con la auditoría interna `complete` y
+`1904f09d-1778-481e-901b-a05f9cc36306`, con la auditoría interna `complete` y
 14 de 14 criterios en `pass`; el auditor estaba habilitado y los servicios
-estaban saludables. El sello vigente enlazó al mismo identificador y la página
-`/app/?report=8abe7852-0a6b-40e2-bbf0-6dcd008b0a48` mostró los 14 controles
-internos completados. La ficha anterior del historial (`af7bfd28-0b23-4892-a45f-1038fe8f94b0`)
-también mostraba la revisión interna completa. No se reprodujo el estado global
-«En revisión» ni se modificaron criterios, datos o servicios de Grumphya.
+estaban saludables. La lectura fue de solo consulta. La comprobación anterior
+(`8abe7852-0a6b-40e2-bbf0-6dcd008b0a48`) también estaba completa. No se reprodujo
+el estado global «En revisión» ni se modificaron criterios, datos o servicios
+de Grumphya.
 
 ## 30 de noviembre de 2026 · resolución pública de dominios
 
@@ -61,3 +60,26 @@ Buenas prácticas en móvil y escritorio, con SEO 60 informativo. SonarQube
 Community devolvió Quality Gate `PASSED` con 468 archivos; avisó de 67 rutas LCOV
 no resueltas que incluyen artefactos `dist`, y de dependencias simbólicas que el
 contenedor del scanner no pudo seguir. No hubo cambios semánticos ni deploy.
+
+## 30 de noviembre de 2026 · presentador de auditoría interna
+
+Se extrajo el resumen de los 14 controles internos de
+`public-scan-portal.tsx` a `internal-audit-summary.tsx`. La extracción conserva
+la presentación, textos, grupos, estados, formato de fecha, accesibilidad y la
+regla que limita la sección a Grumphya; no cambia ejecución, evaluación,
+puntuaciones ni datos.
+
+Las pruebas directas del presentador y del portal pasaron 59/59. La cobertura
+completa recorrió Core 518/518, Persistencia 260 aprobadas (199 omitidas por
+requerir PostgreSQL), Web 160/160, API 133/133 y Worker 608 aprobadas (1 omitida).
+PostgreSQL 19 aislado pasó Persistencia 204/204 y Worker 1/1. Playwright pasó
+7/7; Lighthouse móvil y escritorio obtuvo 100 en Rendimiento, Accesibilidad y
+Buenas prácticas (SEO 60 informativo). LAB-01 pasó y LAB-04 completó el flujo
+de UI a informe persistido, incluidas cookies por fases y ambos perfiles de
+rendimiento. SonarQube Community local pasó su Quality Gate con 462 archivos
+indexados; registró 12 rutas LCOV sin resolver bajo artefactos Lighthouse y la
+advertencia de que Node 26 no es LTS. Trivy 0.76.2 pasó las ocho imágenes y
+PostgreSQL 19 con el resumen bloqueante sin hallazgos altos/críticos; el informe
+diagnóstico completo de PostgreSQL se conservó solo durante la ejecución local.
+La prueba de actualización PostgreSQL 17→19 también pasó, con el volumen fuente
+sin cambios. El deploy permaneció omitido durante P4.
