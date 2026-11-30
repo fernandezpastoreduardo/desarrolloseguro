@@ -1037,3 +1037,24 @@ verificada ante fallo.
   existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Listo para push y CI
   del PR; deploy omitido durante P4.
 - Deploy omitido durante P4.
+
+#### Corrección del arranque de LAB-04 · 30-11-2026
+
+- El CI de PR #119 reprodujo el fallo: el runner consultaba `.State.Running` y
+  confundía el estado transitorio `created` de Docker con un contenedor muerto.
+  La reproducción local confirmó el recorrido completo, por lo que se conserva
+  el fallo como problema del gate y se corrige su detección.
+- `lab-04-container-state.sh` distingue estados transitorios de `exited`, `dead`
+  y `removing`. `wait_for_log` sigue esperando ante `created`/`running`; falla
+  ante salida terminal o si Docker no creó el contenedor y el proceso `docker run`
+  terminó. Los contratos prueban estas categorías directamente.
+- Verificación local posterior al cambio: `pnpm ci:verify quality` pasó con
+  loopback (Core 518/518, Persistencia 162/162 unitarias, Web 147/147, API
+  133/133, Worker 608/608 más 17/17 contratos, lint, tipos, build y sandbox).
+  LAB-04 completó dos ejecuciones consecutivas, incluido arranque del runner,
+  retry, informe persistido y visible, cookies por fase, métricas de rendimiento
+  y limpieza de recursos. La primera ejecución sin permisos elevados falló por
+  `EPERM` al abrir loopback; no se contó como fallo del producto y `pnpm
+  ci:verify quality` se repitió con permisos adecuados.
+- Pendiente: commit y push del fix a PR #119, monitorizar CI verde y fusionar.
+  Deploy omitido durante P4.

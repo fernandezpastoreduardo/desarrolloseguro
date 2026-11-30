@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { URL } from "node:url";
 
 const RUNNER_PATH = new URL("../../../../../scripts/run-development-security-public-audit-lab-04.sh", import.meta.url);
+const CONTAINER_STATE_PATH = new URL("../../../../../scripts/lab-04-container-state.sh", import.meta.url);
 const PRIVACY_PROXY_PATH = new URL("./lab-privacy-egress-entrypoint.mjs", import.meta.url);
 const FIXTURE_CONTAINER_PATH = new URL("./fixture-container.mjs", import.meta.url);
 const runner = await readFile(RUNNER_PATH, "utf8");
@@ -84,8 +86,23 @@ test("LAB-04 waits for web health before Chromium and records only safe runner s
   assert.ok(webHealth > 0 && webHealth < browser);
   assert.match(runner, /docker inspect --format '\{\{\.State\.Status\}\} \{\{\.State\.ExitCode\}\} \{\{\.State\.OOMKilled\}\}' "\$UI_CONTAINER"/u);
   assert.match(runner, /browser runner state: container_not_created_or_removed/u);
+  assert.match(runner, /docker inspect --format '\{\{\.State\.Status\}\}' "\$UI_CONTAINER"/u);
+  assert.match(runner, /lab_container_status_is_terminal "\$state"/u);
+  assert.doesNotMatch(runner, /\.State\.Running/u);
   const runnerDiagnostics = runner.slice(runner.indexOf("LAB-04 scoped browser runner output:"), runner.indexOf("LAB-04 scoped failure logs"));
   assert.doesNotMatch(runnerDiagnostics, /targetUrl|cookie|headers|body|hostname/iu);
+});
+
+test("LAB-04 container startup states stay pending until a terminal exit", async () => {
+  const script = `source "$1"
+for status in created running restarting paused; do
+  lab_container_status_is_terminal "$status" && exit 1
+done
+for status in exited dead; do
+  lab_container_status_is_terminal "$status" || exit 1
+done`;
+  const result = spawnSync("bash", ["-c", script, "bash", CONTAINER_STATE_PATH.pathname], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
 });
 
 test("LAB-04 traces browser stages without logging URL or report content", () => {

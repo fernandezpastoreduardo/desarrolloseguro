@@ -96,6 +96,11 @@ polling y presentación del informe. Los fallos usan códigos normalizados y no
 incluyen URL, query, hostname, contenido de página ni del informe. El resumen de
 la base de datos omite también la URL de destino.
 
+La espera del contenedor del navegador distingue `created` y otros estados
+transitorios de una salida terminal. Así no se confunde la carrera entre la
+creación y el arranque de Docker con un fallo real; si `docker run` finaliza antes
+de emitir la señal esperada, LAB-04 conserva el diagnóstico y falla.
+
 ## Identidad visual pública
 
 Las páginas informativas y el portal `/app/` comparten el logotipo SVG local,

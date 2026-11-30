@@ -28,6 +28,7 @@ readonly UI_STDIN="${TEMP_ROOT}/ui-stdin"
 readonly UI_LOG="${TEMP_ROOT}/ui.log"
 readonly RUNTIME_EGRESS_OVERRIDE_FILE="${TEMP_ROOT}/runtime-egress.override.yaml"
 readonly ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+source "${ROOT}/scripts/lab-04-container-state.sh"
 readonly SHIM_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-docker-cli.mjs"
 readonly FIXTURE_ENTRYPOINT="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/fixture-container.mjs"
 readonly FIXTURE_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/https-fixture.mjs"
@@ -630,12 +631,18 @@ await browser.close();
 NODE
 
 wait_for_log() {
-  local needle=$1 timeout=$2 start=$SECONDS logs
+  local needle=$1 timeout=$2 start=$SECONDS logs state
   while (( SECONDS - start < timeout )); do
     logs="$(docker logs "$UI_CONTAINER" 2>&1 || true)"
     if [[ $logs == *"$needle"* ]]; then printf '%s\n' "$logs"; return 0; fi
-    if [[ "$(docker inspect --format '{{.State.Running}}' "$UI_CONTAINER" 2>/dev/null || true)" == false ]]; then
+    state="$(docker inspect --format '{{.State.Status}}' "$UI_CONTAINER" 2>/dev/null || true)"
+    if [[ -n $state ]] && lab_container_status_is_terminal "$state"; then
       printf '%s\n' "$logs" >&2; return 1
+    fi
+    if [[ -z $state ]] && ! kill -0 "$UI_DOCKER_PID" 2>/dev/null; then
+      printf '%s\n' "$logs" >&2
+      printf 'LAB-04 browser runner exited before reporting stage: %s\n' "$needle" >&2
+      return 1
     fi
     sleep 1
   done
