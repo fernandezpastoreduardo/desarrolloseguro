@@ -15,6 +15,9 @@ import {
 import { PostgresReportBadgeStore, type ReportBadgeRecord, type ReportBadgeVerification } from "./report-badge-store.js";
 import type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan-job-lease-contract.js";
 import { PostgresScanJobLeaseStore, ScanLeaseLostError } from "./scan-job-lease-store.js";
+import { PostgresScanAdmissionStore } from "./scan-admission-store.js";
+import type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
+export type { EnsureScanInput, EnsureScanResult, ScanEnrollment } from "./scan-admission-contract.js";
 export { ScanLeaseLostError } from "./scan-job-lease-store.js";
 export type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan-job-lease-contract.js";
 import {
@@ -74,7 +77,6 @@ const TRIGGERS = ["scheduled", "requested"] as const;
 const VERDICTS = ["pass", "fail", "inconclusive"] as const;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 const INVALID_PUBLIC_REPORT_ROW = "invalid_public_report_row";
-export type ScanEnrollment = "monitored" | "on_demand";
 export type ScanJobState = "queued" | "running" | "completed" | "failed";
 export type ScanVerdict = "pass" | "fail" | "inconclusive";
 export type CheckStatus = "pass" | "fail" | "unknown" | "not_applicable";
@@ -146,17 +148,6 @@ export type PublicScanJobSnapshot = {
   lastFailure: { code: ScanFailureCode; failedAt: Date; diagnostic?: ScanFailureDiagnostic | null } | null;
 };
 
-export type EnsureScanInput = {
-  hostname: string;
-  profileVersion: string;
-  trigger: ScanTrigger;
-};
-
-export type EnsureScanResult =
-  | { kind: "cached"; reportId: string }
-  | { kind: "queued" | "running"; jobId: string }
-  | { kind: "rate_limited" | "capacity_reached" | "unavailable" };
-
 export type ScanCheck = {
   controlId: string;
   status: CheckStatus;
@@ -227,11 +218,13 @@ export class PostgresScanStore implements ScanJobStore {
   private readonly publicReports: PostgresPublicScanReportReader;
   private readonly reportBadges: PostgresReportBadgeStore;
   private readonly jobLeases: PostgresScanJobLeaseStore;
+  private readonly admissions: PostgresScanAdmissionStore;
 
   constructor(private readonly pool: Pool) {
     this.publicReports = new PostgresPublicScanReportReader(pool, parsePublicScanReport);
     this.reportBadges = new PostgresReportBadgeStore(pool);
     this.jobLeases = new PostgresScanJobLeaseStore(pool);
+    this.admissions = new PostgresScanAdmissionStore(pool);
   }
 
   async healthCheck(): Promise<boolean> {
@@ -408,42 +401,19 @@ export class PostgresScanStore implements ScanJobStore {
     enrollment: ScanEnrollment,
     profileVersion: string,
   ): Promise<void> {
-    await this.pool.query(
-      `INSERT INTO ds_domains(hostname, enrollment, profile_version)
-       VALUES($1, $2, $3)
-       ON CONFLICT(hostname) DO NOTHING`,
-      [hostname, enrollment, profileVersion],
-    );
+    return this.admissions.ensureDomain(hostname, enrollment, profileVersion);
   }
 
   async ensureFreshScan(input: EnsureScanInput): Promise<EnsureScanResult> {
-    const result = await this.pool.query<{
-      outcome: string;
-      entity_id: string | null;
-    }>(
-      "SELECT outcome, entity_id FROM ds_ensure_fresh_scan($1, $2, $3)",
-      [input.hostname, input.profileVersion, input.trigger],
-    );
-    return parseScanAdmission(result.rows[0]);
+    return this.admissions.ensureFreshScan(input);
   }
 
   async requestOnDemandScan(hostname: string, targetUrl?: string): Promise<EnsureScanResult> {
-    if (targetUrl !== undefined) return this.requestOnDemandTargetScan(hostname, targetUrl);
-    const result = await this.pool.query<{
-      outcome: string;
-      entity_id: string | null;
-    }>("SELECT outcome, entity_id FROM ds_request_on_demand_scan($1)", [hostname]);
-    return parseScanAdmission(result.rows[0]);
+    return this.admissions.requestOnDemandScan(hostname, targetUrl);
   }
 
   async requestOnDemandTargetScan(hostname: string, targetUrl: string): Promise<EnsureScanResult> {
-    const parsedTarget = parseScanTargetUrl(targetUrl);
-    if (parsedTarget.hostname !== hostname) throw new Error("invalid_scan_target_url");
-    const result = await this.pool.query<{
-      outcome: string;
-      entity_id: string | null;
-    }>("SELECT outcome, entity_id FROM ds_request_on_demand_target_scan($1, $2)", [hostname, parsedTarget.targetUrl]);
-    return parseScanAdmission(result.rows[0]);
+    return this.admissions.requestOnDemandTargetScan(hostname, targetUrl);
   }
 
   async claimNextScan(
@@ -570,30 +540,6 @@ export class PostgresScanStore implements ScanJobStore {
       throw error;
     }
   }
-}
-
-function parseScanAdmission(admission: {
-  outcome: string;
-  entity_id: string | null;
-} | undefined): EnsureScanResult {
-  if (!admission) throw new Error("scan_admission_result_missing");
-  if (admission.outcome === "cached" && admission.entity_id) {
-    return { kind: "cached", reportId: admission.entity_id };
-  }
-  if (
-    (admission.outcome === "queued" || admission.outcome === "running") &&
-    admission.entity_id
-  ) {
-    return { kind: admission.outcome, jobId: admission.entity_id };
-  }
-  if (
-    admission.outcome === "rate_limited" ||
-    admission.outcome === "capacity_reached" ||
-    admission.outcome === "unavailable"
-  ) {
-    return { kind: admission.outcome };
-  }
-  throw new Error("invalid_scan_admission_result");
 }
 
 function parsePublicScanReport(row: Record<string, unknown>): PublicScanReport {

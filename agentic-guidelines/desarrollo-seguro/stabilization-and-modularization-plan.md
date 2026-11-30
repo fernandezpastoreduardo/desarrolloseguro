@@ -1193,4 +1193,51 @@ verificada ante fallo.
   PostgreSQL 19, LAB-01 y LAB-04 pasaron. Trivy 0.76.2 sobre las ocho imágenes
   finales quedó limpio. E2E 7/7, Lighthouse y Sonar se ejecutaron antes de la
   extracción final de tipos; esta no modifica lógica de runtime ni cliente.
-- Pendientes commit, push, PR y CI remoto; Deploy sigue omitido durante P4.
+- PR #124 quedó integrado mediante squash como
+  `9ead38d37f43aff1b8160d8679b1220b80c3d89d`. El workflow remoto
+  `46358327319` pasó calidad, navegador, auditoría de dependencias, PostgreSQL e
+  imágenes; Deploy quedó omitido. No hubo deploy durante P4.
+
+### Siguiente corte P4 · almacén de admisión PostgreSQL · 30-11-2026
+
+- Alcance definido antes de implementar en [`scan-admission-store.md`](scan-admission-store.md).
+- Extraer `ensureDomain`, `ensureFreshScan`, `requestOnDemandScan` y
+  `requestOnDemandTargetScan` de `PostgresScanStore` a un adaptador pequeño.
+- Se mantienen las funciones SQL, parámetros, respuestas, validación de URL y
+  políticas de admisión. No se cambian esquemas ni criterios de evaluación.
+- Se requieren pruebas directas del adaptador y PostgreSQL integrado; ejecutar
+  todos los gates locales antes de CI. Deploy omitido durante P4.
+
+### Ejecución P4 · almacén de admisión PostgreSQL · 30-11-2026
+
+- `PostgresScanAdmissionStore` encapsula alta de dominio, admisión de análisis
+  vigente, solicitud bajo demanda por hostname y solicitud por URL exacta. La
+  fachada conserva las firmas, SQL, parámetros, validación de ruta/query y
+  respuesta pública anteriores; no se modifican funciones SQL, límites,
+  políticas ni resultados del informe.
+- `scan-admission-contract.ts` conserva los tipos públicos exportados desde
+  `scan-store.ts`. Las pruebas directas del módulo y fachada pasan 82/82; la
+  suite unitaria completa de persistencia pasa 218 y omite 198 casos sujetos a
+  configuración.
+- Integración PostgreSQL 19 efímera: persistencia 203/203 y Worker 1/1. `quality:check`
+  pasó; Playwright 7/7; `ci:verify quality` pasó incluyendo sandbox; Lighthouse
+  local móvil/escritorio 100 en Rendimiento, Accesibilidad y Buenas prácticas
+  (SEO 60 informativo). LAB-01 y LAB-04 pasaron con imágenes de producción
+  construidas desde este árbol; el ensayo PostgreSQL 17→19 preservó el volumen
+  fuente. Trivy 0.76.2 pasó: sin vulnerabilidades altas/críticas en las ocho
+  imágenes y la imagen PostgreSQL.
+- SonarQube local Quality Gate `PASSED` usando el contenedor Java 21 y los cinco
+  informes LCOV montados en solo lectura. La primera ejecución no encontró LCOV
+  porque Docker los excluye del contexto; la repetición incluyó los informes y
+  pasó. Sigue el aviso de SCM no detectado en este contenedor.
+- `ci:verify audit` no pudo consultar el endpoint de npm por DNS en el host. No
+  cambió `pnpm-lock.yaml` ni manifiestos; el commit inmediatamente anterior
+  (`d5a52ac`, PR #124) ya tenía el gate remoto de auditoría verde. El gate remoto
+  de esta PR debe volver a confirmarlo. Deploy omitido durante P4.
+
+#### Siguiente corte P4
+
+Separar la escritura/terminación del informe PostgreSQL de admisión, leases y
+lectura. El corte debe conservar el payload, transacción, validaciones, error de
+lease y persistencia de evidencia exactamente como están; no mover ni reescribir
+políticas por hostname ni evaluación jurídica.
