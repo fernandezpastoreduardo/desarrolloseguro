@@ -80,6 +80,8 @@ El bloque fallback de transparencia de políticas se representa en `web/src/publ
 
 El anillo de puntuación por categoría se presenta en `web/src/public-scan-portal/category-score-ring.tsx`. Recibe la nota, cobertura y banda ya calculadas por el portal; mantiene las etiquetas accesibles y los atributos que usan los estilos. `use-reveal-on-view.ts` comparte y prueba la animación al entrar en pantalla. Estos componentes no evalúan criterios ni modifican puntuaciones.
 
+La rueda de valoración global se presenta en `web/src/public-scan-portal/global-score-ring.tsx`. Recibe la nota y el estado global ya calculados, y representa su SVG, su etiqueta accesible y su banda visual. No determina la nota ni altera los estados `scored`, `review` o `not_available`.
+
 El contenedor accesible del detalle de cada categoría está en `web/src/public-scan-portal/category-details-dialog.tsx`. Gestiona el foco, Escape, el clic en el fondo y el bloqueo/restauración del scroll; el portal conserva dentro los criterios, textos y evidencias del informe. La prueba independiente cubre ese comportamiento y la suite del portal verifica la integración.
 
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
