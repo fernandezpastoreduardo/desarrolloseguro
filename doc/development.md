@@ -119,4 +119,6 @@ terceros. El portal mantiene su modo oscuro y sus estados de análisis, pero su
 encabezado enlaza con la misma navegación pública. Las transiciones se
 desactivan cuando el navegador solicita movimiento reducido.
 
+La finalización de informes PostgreSQL está aislada en `persistence/src/scan-report-writer.ts`. El adaptador valida y sanea el resultado, y llama a la misma función atómica de base de datos; conserva los campos, el orden y la serialización, y traduce la pérdida de lease al mismo error que consume el Worker. `PostgresScanStore.completeScan` conserva su firma y delega en el escritor. Las pruebas directas verifican la llamada SQL y sus parámetros, los rechazos previos a escritura, el identificador generado y el error de lease; las pruebas PostgreSQL siguen verificando la persistencia integrada de informe y evidencias.
+
 La configuración del proyecto fija Node/pnpm en `package.json`, `.nvmrc` y `pnpm-lock.yaml`. CI usa las mismas versiones.
