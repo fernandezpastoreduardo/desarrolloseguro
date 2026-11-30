@@ -94,6 +94,8 @@ El encabezado de valoración se compone en `web/src/public-scan-portal/report-ev
 
 Las tarjetas de Legalidad, Privacidad, Seguridad y Rendimiento se presentan en `web/src/public-scan-portal/report-category-card.tsx`. El portal prepara y entrega las etiquetas, notas, progreso, evidencias, perfiles de rendimiento y hallazgos legales; la tarjeta representa esos datos y mantiene sus estados accesibles y el botón de detalle. Sus pruebas directas y la suite del portal verifican la tarjeta y su integración. No evalúa criterios ni recalcula puntuaciones.
 
+El almacén de sellos verificables está aislado en `persistence/src/report-badge-store.ts`. Gestiona las consultas PostgreSQL para emitir, verificar, revocar y resolver alias; `PostgresScanStore` conserva sus métodos públicos y delega en él. Las pruebas unitarias del adaptador comprueban consultas, parámetros y estados; las pruebas PostgreSQL del almacén verifican el recorrido con la base de datos aislada. Esta extracción conserva las reglas y respuestas existentes.
+
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
 del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
 polling y presentación del informe. Los fallos usan códigos normalizados y no
