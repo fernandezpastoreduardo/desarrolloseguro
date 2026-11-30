@@ -1079,7 +1079,30 @@ verificada ante fallo.
   copia temporal porque el host no tiene Java; no se modificó configuración de
   producción ni se añadió dependencia.
 - `doc/development.md` describe el límite y la forma de verificar la tarjeta.
-- Este corte aún no se ha subido ni desplegado. P4 sigue sin permitir deploy.
-- El SHA fusionado `cf3e2e4ad3bd50d99675882715a68fe550e358ce` pasó calidad,
-  dependencia, PostgreSQL, navegador/Lighthouse, laboratorio integrado y escaneo
-  de imágenes en `main`; Deploy quedó omitido.
+- PR #120 pasó calidad, dependencia, PostgreSQL, navegador/Lighthouse, laboratorio
+  integrado y escaneo de imágenes; se fusionó en `main` como
+  `050f20138e4fc6f6ffbae7e0d008199cf8bdeb9e`. El CI de `main` #46344164444
+  pasó los cinco gates; Deploy quedó omitido conforme a P4.
+
+### Ejecución P4 · lector PostgreSQL de informes públicos · 30-11-2026
+
+- Especificación previa: [`public-report-read-repository.md`](public-report-read-repository.md).
+- `PostgresPublicScanReportReader` encapsula la lectura por ID y el historial;
+  `PostgresScanStore` conserva trabajos y delega. El parser existente sigue
+  transformando y validando las filas. Los fragmentos SQL compartidos siguen
+  utilizándose en la lectura de la vista de dominio.
+- Sin cambios de parámetros, columnas, joins, filtros, orden, límite máximo,
+  mapeo, esquema, contrato o resultado.
+- Pruebas directas del lector y del almacén: 78/78; typecheck y lint pasan.
+  `pnpm ci:verify quality` pasó: Core 518/518, persistencia 170/170 unitarias,
+  Web 155/155, API 133/133 y Worker 608/608 más 17/17 contratos; build,
+  sandbox, políticas y tipos también pasan.
+- PostgreSQL 19 aislado pasó: persistencia 203/203 y worker 1/1. Auditoría npm
+  sin vulnerabilidades conocidas. E2E 7/7, Lighthouse móvil/escritorio con 100
+  en Rendimiento, Accesibilidad y Buenas prácticas (SEO 60 informativo), y LAB-04
+  completo con informe persistido y renderizado.
+- Cobertura LCOV completa generada; Sonar local terminó `QUALITY GATE STATUS:
+  PASSED`. El host no tiene Java, por lo que se ejecutó en el contenedor local
+  Java 21. Siguen las advertencias conocidas de SCM ausente y 12 rutas LCOV
+  auxiliares no resueltas; el Quality Gate pasó.
+- Pendiente commit, push, PR y CI remoto; deploy omitido durante P4.
