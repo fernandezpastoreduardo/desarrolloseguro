@@ -1009,5 +1009,18 @@ verificada ante fallo.
   y visible, cookies por fase y perfiles de rendimiento, con limpieza de recursos.
   Sonar analizó el commit `5c597a0423aaae3aa7d642ae6cd3a07f1f46db85` con LCOV
   generado en el mismo árbol y dio `QUALITY GATE STATUS: PASSED`; mantiene las
-  advertencias existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Ya
-  puede pasar a revisión de diff y CI. No se hace deploy durante P4.
+  advertencias existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. El PR
+  #118 se integró como `e9eb3d6e0881b6bf71cc9fd464e35d6025c8d41b`; su CI (#755)
+  pasó todos los gates con deploy omitido. El CI de `main` (#756) también pasó y
+  omitió deploy. Un primer LAB-04 de `main` falló antes de crear el runner del
+  navegador (`No such container`); la reproducción local y la repetición aislada
+  del job pasaron. No se cambió código para ocultar ese fallo transitorio.
+  No se hace deploy durante P4.
+
+### Siguiente corte P4 · encabezado de evaluación del informe · 30-11-2026
+
+- Especificación previa: [`report-evaluation-header.md`](report-evaluation-header.md).
+- Extraer solamente la presentación del resultado global, el resumen de Ética y
+  los niveles beta. El portal conserva notas, conteos, conclusión y decisiones;
+  no se cambia la semántica del informe.
+- Deploy omitido durante P4.

@@ -88,6 +88,8 @@ El contenedor accesible del detalle de cada categoría está en `web/src/public-
 
 Los gráficos que resumen los cuatro estados de evaluación se presentan en `web/src/public-scan-portal/beta-evaluation-charts.tsx`. Reciben los recuentos del portal y calculan solo la representación proporcional; no deciden estados ni cambian el significado de «No aplica». La prueba independiente comprueba los gráficos y sus etiquetas accesibles, y la suite del portal valida su integración.
 
+El encabezado de valoración se compone en `web/src/public-scan-portal/report-evaluation-header.tsx`: recibe la nota global, el resumen calculado de Ética, el texto de resultado y los criterios ya evaluados. Solo presenta esos datos junto con los componentes del anillo y los gráficos beta; sus pruebas independientes y la suite del portal verifican las salidas visibles.
+
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
 del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
 polling y presentación del informe. Los fallos usan códigos normalizados y no
