@@ -1265,12 +1265,41 @@ verificada ante fallo.
 - PR #125 (`refactor: isolate PostgreSQL scan admission`) pasó todos sus jobs y
   se integró en `main` como `52736ce594c4d13e77613c2adb23e12af8933c5c`. El CI de
   `main` de ese SHA también pasó; deploy omitido durante P4. Este corte del
-  escritor se mantiene local hasta completar su propia revisión y gates remotos.
+  escritor también pasó todos los jobs de PR y se integró en `main` como
+  `a07677e883d8ad942865ac2e10bca328a5e2ac3d` (PR #126). El CI postintegración
+  de `main` pasó; deploy omitido durante P4.
+
+### Ejecución P4 · parser de filas públicas PostgreSQL · 30-11-2026
+
+- Alcance definido en [`public-scan-row-parser.md`](public-scan-row-parser.md)
+  antes de editar código.
+- Separar el mapeo y validación de filas públicas del SQL de lectura: informe,
+  estado de dominio y estado de trabajo. Mantener los mismos tipos, errores,
+  sanitización de evidencia, valores opcionales y lectura de alias.
+- No cambian SQL, contratos públicos, criterios, puntuaciones ni comportamiento
+  del informe. Las lecturas de informe, dominio y trabajo delegan el mapeo a este
+  módulo puro; el SQL y la resolución de alias siguen en la fachada.
+- Pruebas directas y fachada: 82/82. Suite de persistencia: 234 pasaron y 198
+  PostgreSQL se omitieron en esa ejecución sin base de datos; suite integrada con
+  PostgreSQL 19: 203/203. Se probaron saneamiento de evidencia, equivalencia de
+  errores y acceso restringido al resumen interno de Grumphya.
+- `pnpm quality:check` pasó lint, tipos, 1.648 pruebas, compilaciones y laboratorio
+  Docker. `pnpm test:e2e` pasó 7/7. Lighthouse en laboratorio dio 100 en
+  Rendimiento, Accesibilidad y Buenas prácticas en escritorio y móvil; SEO 60
+  informativo. `pnpm ci:verify audit` no detectó vulnerabilidades conocidas.
+- SonarQube Community local pasó el Quality Gate (463 ficheros indexados). Quedan
+  sus avisos conocidos de 12 rutas LCOV sin resolver, SCM no detectado en la copia
+  temporal y Node 26 no LTS. Trivy 0.76.2 pasó las imágenes locales de los ocho
+  componentes y PostgreSQL 19 sin hallazgos HIGH/CRITICAL según el gate.
+- LAB-01 y LAB-04 pasaron con imágenes reconstruidas desde este árbol: migraciones,
+  salud de API y flujo UI/API/worker/runtime/Chromium hasta persistir y presentar
+  el informe. Los recursos efímeros propios se limpiaron; no se tocaron otros
+  stacks. No se hizo push ni deploy todavía. CI remoto y su integración quedan
+  pendientes, como gates finales; deploy omitido durante P4.
 
 #### Siguiente corte P4
 
-Revisar las responsabilidades que conserva `PostgresScanStore` después de las
-extracciones de lectura pública, admisión, leases, certificación, sellos y
-finalización. Elegir el siguiente límite por su contrato observable y pruebas
-existentes; documentar alcance y exclusiones en `agentic-guidelines/` antes de
-editar código. No mover políticas de hostname ni semántica del informe.
+Revisar las responsabilidades restantes de `PostgresScanStore` y elegir una
+frontera pequeña que tenga contrato observable y pruebas directas/integradas.
+Documentar antes su alcance en `agentic-guidelines/`; no mover políticas de
+hostname ni semántica del informe.
