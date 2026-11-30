@@ -13,6 +13,7 @@ import { PrivacyCookieAuditSection } from "./privacy-cookie-audit-section.js";
 import { FirstEntryPolicyAccessSection } from "./first-entry-policy-access-section.js";
 import { PublicServiceComparisonSection } from "./public-service-comparison-section.js";
 import { ProcessorTransparencySection } from "./processor-transparency-section.js";
+import { CategoryDetailsDialog } from "./category-details-dialog.js";
 import { PublicReportHistorySection, getHistoryVerdictLabel } from "./public-report-history-section.js";
 import {
   getPublicPolicyTransparencySummary,
@@ -1364,58 +1365,13 @@ function CategoryDetailsModal({
   detailsId: string;
   onClose: () => void;
 }) {
-  const closeButtonRef = useRef<HTMLButtonElement>(null);
-
-  useEffect(() => {
-    const previousFocus = document.activeElement instanceof HTMLElement
-      ? document.activeElement
-      : null;
-    const previousOverflow = document.body.style.overflow;
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-
-    document.body.style.overflow = "hidden";
-    document.addEventListener("keydown", handleKeyDown);
-    closeButtonRef.current?.focus();
-
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      document.removeEventListener("keydown", handleKeyDown);
-      previousFocus?.focus();
-    };
-  }, [onClose]);
-
   return (
-    <div
-      className="ds-portal__category-modal-backdrop"
-      role="presentation"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
+    <CategoryDetailsDialog
+      detailsId={detailsId}
+      title={category.label}
+      onClose={onClose}
     >
-      <div
-        className="ds-portal__category-modal"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby={`${detailsId}-heading`}
-      >
-        <header className="ds-portal__category-modal-heading">
-          <div>
-            <p className="ds-portal__eyebrow">Detalle de la evaluación</p>
-            <h3 id={`${detailsId}-heading`}>{category.label}</h3>
-          </div>
-          <button
-            ref={closeButtonRef}
-            className="ds-portal__category-modal-close"
-            type="button"
-            onClick={onClose}
-          >
-            <span>Cerrar detalle</span>
-            <span aria-hidden="true">×</span>
-          </button>
-        </header>
-        <div className="ds-portal__category-details" id={detailsId}>
+      <>
           <p>{category.id === "performance" && profileVersion !== "domain-v5"
             ? "Mide cuánto tarda y cuánto ocupa la respuesta inicial. Es una medición puntual: otras páginas, dispositivos y conexiones pueden dar resultados distintos."
             : category.description}</p>
@@ -1471,9 +1427,8 @@ function CategoryDetailsModal({
               </ul>
             </details>
           )}
-        </div>
-      </div>
-    </div>
+      </>
+    </CategoryDetailsDialog>
   );
 }
 
