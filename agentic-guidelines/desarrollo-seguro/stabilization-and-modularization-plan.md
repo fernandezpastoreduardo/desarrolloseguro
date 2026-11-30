@@ -1160,4 +1160,37 @@ verificada ante fallo.
 - Cobertura de los cinco paquetes y SonarQube Community local: Quality Gate
   `PASSED`, ejecutado desde el target Java 21 en la red local de SonarQube. Se
   mantiene el aviso existente de SCM no detectado en el contenedor. Deploy
-  omitido durante P4. Pendientes commit, push, PR y CI remoto.
+  omitido durante P4. PR #123 se integró en `main` como
+  `466bba68ef10d3839843b5cf298a756c55acde20`; el CI de `main` #46354725565
+  pasó y Deploy quedó omitido.
+
+### Ejecución P4 · almacén PostgreSQL de leases de trabajos · 30-11-2026
+
+- Especificación previa: [`scan-job-lease-store.md`](scan-job-lease-store.md).
+- `PostgresScanJobLeaseStore` encapsula progreso, claim, recuperación de leases,
+  renovación y fallo/reintento. `scan-job-lease-contract.ts` define los tipos
+  compartidos sin dependencia circular. `PostgresScanStore` conserva las firmas y delega;
+  no se cambiaron SQL, parámetros, validaciones, resultados, admisión, finalización,
+  esquema ni semántica de retry.
+- Las pruebas directas cubren las cinco operaciones y errores. Lint y typecheck
+  de persistencia pasan. Calidad integral local pasó: Core 518/518, persistencia
+  206 tests aprobados y 198 omitidos por configuración, Web 155/155, API 133/133,
+  Worker 608 aprobados y 1 omitido; `ci:verify quality` terminó correctamente.
+- `ci:verify postgres` contra PostgreSQL 19 efímero pasó: persistencia 203/203 y
+  worker 1/1. El contenedor de test se eliminó al cerrar la ejecución.
+- Playwright 7/7; Lighthouse móvil y escritorio 100 en Rendimiento, Accesibilidad
+  y Buenas prácticas (SEO 60 informativo); `ci:verify audit` sin vulnerabilidades.
+- LAB-01 pasó. LAB-04 recorrió con artefactos productivos locales el primer fallo
+  esperado, nueva admisión, job `fresh`, informe persistido y visible, fases de
+  cookies y perfiles de rendimiento. Se repitió tras actualizar la imagen local
+  Nginx para que Trivy y LAB-04 usaran la misma web. Trivy 0.76.2 no halló
+  vulnerabilidades altas/críticas en las ocho imágenes; el ensayo PostgreSQL
+  17→19 pasó sin alterar el volumen fuente.
+- SonarQube Community local: Quality Gate `PASSED`. Sigue avisando de SCM no
+  detectado, 12 rutas LCOV no resueltas y Node 26 no LTS; esas advertencias no se
+  han suprimido ni se consideran cerradas por este corte.
+- Verificación final repetida después de extraer los contratos: `ci:verify quality`,
+  PostgreSQL 19, LAB-01 y LAB-04 pasaron. Trivy 0.76.2 sobre las ocho imágenes
+  finales quedó limpio. E2E 7/7, Lighthouse y Sonar se ejecutaron antes de la
+  extracción final de tipos; esta no modifica lógica de runtime ni cliente.
+- Pendientes commit, push, PR y CI remoto; Deploy sigue omitido durante P4.
