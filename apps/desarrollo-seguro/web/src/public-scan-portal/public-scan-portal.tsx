@@ -5,9 +5,8 @@ import { type PublicAuditAspect, type PublicAuditProgress } from "@desarrolloseg
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
 import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
 import { CategoryScoreRing } from "./category-score-ring.js";
-import { GlobalScoreRing } from "./global-score-ring.js";
 import { ScanProgress, type ScanProgressPhase } from "./scan-progress.js";
-import { BetaEvaluationCharts } from "./beta-evaluation-charts.js";
+import { ReportEvaluationHeader } from "./report-evaluation-header.js";
 import { startPublicScanPolling } from "./public-scan-polling-controller.js";
 import { createPublicScanRequestController } from "./public-scan-request-controller.js";
 import { LegalCookieFindingsSection } from "./legal-cookie-findings-section.js";
@@ -816,31 +815,22 @@ function ReportSummary({
 }) {
   const isCurrent = state === "fresh";
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
-  const ethicsStatusCounts = {
-    pass: report.ethicsAssessment.criteria.filter(({ status }) => status === "pass").length,
-    fail: report.ethicsAssessment.criteria.filter(({ status }) => status === "fail").length,
-    unknown: report.ethicsAssessment.criteria.filter(({ status }) => status === "unknown").length,
-  };
-
   return (
     <>
       <CertificationStatus certification={report.certification} hostname={report.hostname} />
       <section className="ds-portal__ethics" aria-labelledby="ethics-summary-heading">
-        <div className="ds-portal__score-lead">
-          <GlobalScoreRing score={report.globalAssessment.score} status={report.globalAssessment.status} />
-          <div className="ds-portal__score-copy">
-            <p className="ds-portal__eyebrow">Resultado de la evaluación</p>
-            <h3 id="ethics-summary-heading">Qué significa esta valoración</h3>
-            <p className="ds-portal__report-takeaway">{getReportTakeaway(report, state)}</p>
-          </div>
-        </div>
-        <p className="ds-portal__ethics-score">
-          <strong>Ética</strong><br />
-          {report.ethicsAssessment.score === null
-            ? `En revisión · ${ethicsStatusCounts.pass} superadas · ${ethicsStatusCounts.fail} incumplimientos detectados · ${ethicsStatusCounts.unknown} sin resultado`
-            : `${report.ethicsAssessment.score}/100 · ${ethicsStatusCounts.pass} superadas · ${ethicsStatusCounts.fail} incumplimientos detectados · ${ethicsStatusCounts.unknown} sin resultado`}
-        </p>
-        <BetaEvaluationCharts criteria={report.ethicsAssessment.criteria} />
+        <ReportEvaluationHeader
+          globalScore={report.globalAssessment.score}
+          globalStatus={report.globalAssessment.status}
+          takeaway={getReportTakeaway(report, state)}
+          ethicsScore={report.ethicsAssessment.score}
+          ethicsStatusCounts={{
+            pass: report.ethicsAssessment.criteria.filter(({ status }) => status === "pass").length,
+            fail: report.ethicsAssessment.criteria.filter(({ status }) => status === "fail").length,
+            unknown: report.ethicsAssessment.criteria.filter(({ status }) => status === "unknown").length,
+          }}
+          ethicsCriteria={report.ethicsAssessment.criteria}
+        />
         <div className="ds-portal__report-categories">
           {REPORT_CATEGORIES.map((category) => {
             const aspectProgress = state === "updating" ? auditProgress?.aspects[category.id as PublicAuditAspect] ?? "pending" : null;

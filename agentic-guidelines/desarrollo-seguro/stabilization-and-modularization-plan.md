@@ -1009,5 +1009,52 @@ verificada ante fallo.
   y visible, cookies por fase y perfiles de rendimiento, con limpieza de recursos.
   Sonar analizó el commit `5c597a0423aaae3aa7d642ae6cd3a07f1f46db85` con LCOV
   generado en el mismo árbol y dio `QUALITY GATE STATUS: PASSED`; mantiene las
-  advertencias existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Ya
-  puede pasar a revisión de diff y CI. No se hace deploy durante P4.
+  advertencias existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. El PR
+  #118 se integró como `e9eb3d6e0881b6bf71cc9fd464e35d6025c8d41b`; su CI (#755)
+  pasó todos los gates con deploy omitido. El CI de `main` (#756) también pasó y
+  omitió deploy. Un primer LAB-04 de `main` falló antes de crear el runner del
+  navegador (`No such container`); la reproducción local y la repetición aislada
+  del job pasaron. No se cambió código para ocultar ese fallo transitorio.
+  No se hace deploy durante P4.
+
+### Ejecución P4 · encabezado de evaluación del informe · 30-11-2026
+
+- Especificación previa: [`report-evaluation-header.md`](report-evaluation-header.md).
+- Extraer solamente la presentación del resultado global, el resumen de Ética y
+  los niveles beta. El portal conserva notas, conteos, conclusión y decisiones;
+  no se cambia la semántica del informe.
+- Pruebas directas y del portal: 56/56; Web 147/147. `pnpm ci:verify quality`
+  pasó con loopback: Core 518/518, Persistencia 162/162 unitarias (198 PostgreSQL),
+  API 133/133, Worker 608/608 (1 omitida), lint, tipos, build y sandbox.
+- `pnpm ci:verify audit` no encontró vulnerabilidades. Playwright 7/7; Lighthouse
+  móvil y escritorio: Rendimiento, Accesibilidad y Buenas prácticas 100/100; SEO
+  60 informativo. PostgreSQL 19 aislado: persistencia 203/203 y worker 1/1.
+  LAB-01 pasó provisión, migraciones y health check; LAB-04 completó desde la UI
+  solicitud, retry, informe persistido y visible, cookies por fase, rendimiento y
+  limpieza de recursos.
+- Sonar analizó el commit `3b2b7d962908687af2228ed3881142216bb1b28f` con cobertura
+  LCOV del mismo árbol: `QUALITY GATE STATUS: PASSED`; permanecen las advertencias
+  existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Listo para push y CI
+  del PR; deploy omitido durante P4.
+- Deploy omitido durante P4.
+
+#### Corrección del arranque de LAB-04 · 30-11-2026
+
+- El CI de PR #119 reprodujo el fallo: el runner consultaba `.State.Running` y
+  confundía el estado transitorio `created` de Docker con un contenedor muerto.
+  La reproducción local confirmó el recorrido completo, por lo que se conserva
+  el fallo como problema del gate y se corrige su detección.
+- `lab-04-container-state.sh` distingue estados transitorios de `exited`, `dead`
+  y `removing`. `wait_for_log` sigue esperando ante `created`/`running`; falla
+  ante salida terminal o si Docker no creó el contenedor y el proceso `docker run`
+  terminó. Los contratos prueban estas categorías directamente.
+- Verificación local posterior al cambio: `pnpm ci:verify quality` pasó con
+  loopback (Core 518/518, Persistencia 162/162 unitarias, Web 147/147, API
+  133/133, Worker 608/608 más 17/17 contratos, lint, tipos, build y sandbox).
+  LAB-04 completó dos ejecuciones consecutivas, incluido arranque del runner,
+  retry, informe persistido y visible, cookies por fase, métricas de rendimiento
+  y limpieza de recursos. La primera ejecución sin permisos elevados falló por
+  `EPERM` al abrir loopback; no se contó como fallo del producto y `pnpm
+  ci:verify quality` se repitió con permisos adecuados.
+- Pendiente: commit y push del fix a PR #119, monitorizar CI verde y fusionar.
+  Deploy omitido durante P4.
