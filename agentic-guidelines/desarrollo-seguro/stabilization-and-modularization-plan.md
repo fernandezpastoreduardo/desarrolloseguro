@@ -916,7 +916,25 @@ verificada ante fallo.
   recomendó Node LTS para el analizador; no afectó al gate.
 - CI remoto e integración en `main` pendientes antes del push/merge. No se hace
   deploy durante P4.
-- No se hace deploy durante P4.
+
+### Siguiente corte P4 · presentador de valoración global · 30-11-2026
+
+- Contrato previo: `agentic-guidelines/desarrollo-seguro/global-score-ring-presenter.md`.
+- `GlobalScoreRing` se trasladó a `global-score-ring.tsx`; mantiene intactos el
+  SVG, clases, banda, animación, estados y etiquetas. Recibe únicamente la nota y
+  el estado global existentes. El portal conserva las reglas y el cálculo.
+- Prueba aislada 4/4 y suite portal 54/54 pasan tras compilar Core.
+- `pnpm ci:verify quality` pasó: Core 518/518, Persistencia 162/162 (198
+  omitidas por requerir PostgreSQL), Web 140/140, API 133/133 y Worker 608/608
+  (1 omitida); lint, tipos, build y sandbox también pasaron.
+- E2E 7/7; Lighthouse móvil y escritorio: Rendimiento, Accesibilidad y Buenas
+  prácticas 100/100; SEO 60 informativo. Auditoría de dependencias sin
+  vulnerabilidades conocidas.
+- Cobertura LCOV completa generada. Sonar local analizó 431 archivos (339
+  TypeScript), leyó el blame del SHA `86d86f3c131734a319da372ad8cfc75152df63ac`
+  y terminó `Quality Gate: PASSED`.
+- CI remoto e integración en `main` pendientes antes del push/merge. No se hace
+  deploy durante P4.
 
 ### Trazas por etapa del runner Chromium de LAB-04 - 30-11-2026
 
