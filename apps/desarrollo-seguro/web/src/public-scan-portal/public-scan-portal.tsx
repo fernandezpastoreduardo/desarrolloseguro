@@ -4,7 +4,7 @@ import { type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { type PublicAuditAspect, type PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
 import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
-import { CategoryScoreRing } from "./category-score-ring.js";
+import { ReportCategoryCard } from "./report-category-card.js";
 import { ScanProgress, type ScanProgressPhase } from "./scan-progress.js";
 import { ReportEvaluationHeader } from "./report-evaluation-header.js";
 import { startPublicScanPolling } from "./public-scan-polling-controller.js";
@@ -871,79 +871,44 @@ function ReportSummary({
                 ? getPerformanceScoreLabel(performanceScore)
                 : getCategoryScoreLabel(criteria);
             const isExpanded = activeCategoryId === category.id;
+            const cardEvidenceRows = !performanceScoreApplies
+              ? visibleCriteria.map((criterion) => ({
+                id: criterion.id,
+                status: category.id === "privacy" && report.privacyAssessment
+                  ? getPrivacyCriterionVisualStatus(criterion.status, report.privacyAssessment)
+                  : criterion.status,
+                statusLabel: aspectProgress && aspectProgress !== "complete"
+                  ? aspectProgress === "running" ? "En curso" : "Pendiente"
+                  : category.id === "privacy" && report.privacyAssessment
+                    ? getPrivacyCriterionStatusLabel(criterion.status, report.privacyAssessment)
+                    : getCheckStatusLabel(criterion.status),
+                label: getCriterionDisplayLabel(criterion.id, criterion.label, criterion.status),
+              }))
+              : [];
             return (
-              <section
-                className="ds-portal__report-category"
+              <ReportCategoryCard
                 key={category.id}
-                data-expanded={isExpanded}
-                data-dialog-open={isExpanded}
-              >
-                <div className="ds-portal__category-heading">
-                  <div>
-                    <h4>{"cardTitle" in category ? category.cardTitle : category.label}</h4>
-                    <strong>{categoryScoreLabel}</strong>
-                  </div>
-                  <CategoryScoreRing
-                    label={category.label}
-                    score={categoryScore}
-                    assessedCriteria={categoryAssessedCriteria}
-                    totalCriteria={categoryTotalCriteria}
-                  />
-                </div>
-                {performanceScoreApplies && (
-                  <ul className="ds-portal__category-evidence" aria-label="Perfiles de rendimiento">
-                    {performanceProfileScores.map(({ label, score }) => (
-                      <li key={label} aria-busy={aspectProgress && aspectProgress !== "complete" ? "true" : undefined}>
-                        <strong>{label}</strong>
-                        <span>
-                          {score === null ? "Sin puntuación" : `${score}/100`}
-                          {aspectProgress && aspectProgress !== "complete" && <><span className="ds-portal__spinner" aria-hidden="true" /> {aspectProgress === "running" ? "En curso" : "Pendiente"}</>}
-                        </span>
-                        <small className="ds-portal__performance-summary">
-                          {getPerformanceProfileEvidenceSummary(report.checks, label === "Móvil" ? "mobile" : "desktop")}
-                        </small>
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {!performanceScoreApplies && criteria.length > 0 && (
-                  <ul className="ds-portal__category-evidence" aria-label={`Resultados destacados de ${category.label}`}>
-                    {visibleCriteria.map((criterion) => (
-                      <li key={criterion.id} data-status={category.id === "privacy" && report.privacyAssessment
-                        ? getPrivacyCriterionVisualStatus(criterion.status, report.privacyAssessment)
-                        : criterion.status} aria-busy={aspectProgress && aspectProgress !== "complete" ? "true" : undefined}>
-                        <strong>{aspectProgress && aspectProgress !== "complete"
-                          ? <><span className="ds-portal__spinner" aria-hidden="true" />{aspectProgress === "running" ? "En curso" : "Pendiente"}</>
-                          : category.id === "privacy" && report.privacyAssessment
-                            ? getPrivacyCriterionStatusLabel(criterion.status, report.privacyAssessment)
-                            : getCheckStatusLabel(criterion.status)}</strong>
-                        <span>{getCriterionDisplayLabel(criterion.id, criterion.label, criterion.status)}</span>
-                      </li>
-                      ))}
-                  </ul>
-                )}
-                {category.id === "ethics" && (report.legalCookieFindings?.length ?? 0) > 0 && (
-                  <div className="ds-portal__category-legal-findings">
-                    <strong>{report.legalCookieFindings!.length} incumplimientos legales acreditados</strong>
-                    <ul>
-                      {report.legalCookieFindings!.map((finding) => <li key={finding.ruleId}>{finding.title}</li>)}
-                    </ul>
-                  </div>
-                )}
-                <button
-                  className="ds-portal__category-more"
-                  type="button"
-                  aria-expanded={isExpanded}
-                  aria-haspopup="dialog"
-                  data-category-id={category.id}
-                  onClick={() => setActiveCategoryId(category.id)}
-                >
-                  <span>Ver detalle</span>
-                  <span className="ds-portal__category-more-icon" aria-hidden="true">
-                    +
-                  </span>
-                </button>
-              </section>
+                categoryId={category.id}
+                title={"cardTitle" in category ? category.cardTitle : category.label}
+                label={category.label}
+                score={categoryScore}
+                scoreLabel={categoryScoreLabel}
+                assessedCriteria={categoryAssessedCriteria}
+                totalCriteria={categoryTotalCriteria}
+                progress={aspectProgress}
+                evidenceLabel={`Resultados destacados de ${category.label}`}
+                evidenceRows={criteria.length > 0 ? cardEvidenceRows : []}
+                performanceProfiles={performanceProfileScores.map(({ label, score }) => ({
+                  label,
+                  score,
+                  evidenceSummary: getPerformanceProfileEvidenceSummary(report.checks, label === "Móvil" ? "mobile" : "desktop"),
+                }))}
+                legalFindings={category.id === "ethics"
+                  ? (report.legalCookieFindings ?? []).map((finding) => ({ id: finding.ruleId, title: finding.title }))
+                  : []}
+                isExpanded={isExpanded}
+                onOpen={() => setActiveCategoryId(category.id)}
+              />
             );
           })}
         </div>
