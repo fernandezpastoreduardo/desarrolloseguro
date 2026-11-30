@@ -106,4 +106,5 @@ SonarQube Community local pasó Quality Gate con 374 fuentes analizadas. Trivy
 0.76.2 pasó en ocho imágenes de aplicación y PostgreSQL bajo el gate que ignora
 avisos sin arreglo; el informe diagnóstico completo de PostgreSQL mostró 71
 HIGH y 1 CRITICAL, todos sin arreglo disponible. `pnpm ci:verify audit` no halló
-vulnerabilidades conocidas. CI de este corte aún pendiente; no hubo deploy.
+vulnerabilidades conocidas. PR #132 y CI #784 pasaron los cinco gates; Deploy
+quedó omitido. No hubo cambios en producción.

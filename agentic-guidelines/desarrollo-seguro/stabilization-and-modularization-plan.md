@@ -1377,8 +1377,8 @@ verificada ante fallo.
   del socket real de LAB-04. Los diagnósticos técnicos colapsados a `null` siguen
   intactos y no se convierten en conclusiones del dominio.
 - Pruebas directas finales de transporte, cliente y socket: 15/15; lint y
-  typecheck de Worker pasaron. Antes del ajuste menor del fixture, pasaron
-  `ci:verify quality` y cobertura completa de los cinco paquetes. PostgreSQL 19
+  typecheck de Worker pasaron. En el SHA final pasaron `ci:verify quality` y
+  cobertura completa de los cinco paquetes. PostgreSQL 19
   limpio: Persistencia 204/204 y Worker 1/1. E2E 7/7, Lighthouse local 100 en
   Rendimiento, Accesibilidad y Buenas prácticas en ambos perfiles (SEO 60
   informativo), Chromium aislado, LAB-01 y LAB-04 completo.
@@ -1392,5 +1392,5 @@ verificada ante fallo.
   vista previa activa de `feat/uxui`; no se detuvo. LAB-04 y PostgreSQL retiraron
   solo recursos efímeros propios. No se modificaron datos ni servicios de
   producción.
-- Pendiente push/CI de este corte e integración de `main`; deploy omitido durante
-  P4.
+- PR #132 se abrió contra `main`; CI #784 pasó los cinco gates y omitió Deploy.
+  Pendiente integración en `main` y su CI posterior; deploy omitido durante P4.
