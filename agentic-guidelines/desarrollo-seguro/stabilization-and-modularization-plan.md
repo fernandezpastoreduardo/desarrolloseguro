@@ -1235,9 +1235,42 @@ verificada ante fallo.
   (`d5a52ac`, PR #124) ya tenía el gate remoto de auditoría verde. El gate remoto
   de esta PR debe volver a confirmarlo. Deploy omitido durante P4.
 
+### Ejecución P4 · escritor PostgreSQL de informes · 30-11-2026
+
+- `PostgresScanReportWriter` contiene la validación, saneamiento y llamada de
+  finalización antes concentradas en `PostgresScanStore.completeScan`. La fachada
+  conserva su firma y delega al adaptador; se mantiene la misma función SQL,
+  transacción, payload, orden y serialización de parámetros, ID de salida y
+  traducción de `scan_lease_lost` a `ScanLeaseLostError`.
+- No cambian migraciones, políticas por hostname, admisión, evaluación jurídica,
+  métricas, JSON público ni puntuaciones. El alcance está definido en
+  [`scan-report-writer.md`](scan-report-writer.md).
+- Pruebas directas del escritor: 4/4; suite de persistencia: 222 aprobadas y 198
+  omitidas por configuración. PostgreSQL 19 efímero: persistencia 203/203 y
+  Worker 1/1. `quality:check`, `ci:verify quality`, `ci:verify audit` y cobertura
+  completa pasaron; Playwright 7/7; Lighthouse móvil y escritorio 100 en
+  Rendimiento, Accesibilidad y Buenas prácticas (SEO 60, informativo).
+- LAB-01 y LAB-04 pasaron desde imágenes construidas desde este árbol, incluido
+  el reintento real y la persistencia/presentación del informe. El ensayo de
+  actualización PostgreSQL 17→19 preservó el volumen fuente.
+- SonarQube local Quality Gate `PASSED` con LCOV de los cinco paquetes, mediante
+  la imagen Java 21 y una copia de fuentes sin metadatos Git; el SCM quedó
+  desactivado para esa ejecución y se informó el aviso de versión Node 26.
+- Trivy 0.76.2: las ocho imágenes de producción y la imagen PostgreSQL pasaron
+  el resumen bloqueante de vulnerabilidades altas/críticas. El informe sin
+  filtrar de PostgreSQL registró 72 hallazgos altos/críticos sin arreglo
+  disponible; el escaneo adicional con `--ignore-unfixed`, que usa el gate,
+  pasó. No se montó el socket Docker en el escáner: se analizaron archivos de
+  imagen exportados en solo lectura.
+- PR #125 (`refactor: isolate PostgreSQL scan admission`) pasó todos sus jobs y
+  se integró en `main` como `52736ce594c4d13e77613c2adb23e12af8933c5c`. El CI de
+  `main` de ese SHA también pasó; deploy omitido durante P4. Este corte del
+  escritor se mantiene local hasta completar su propia revisión y gates remotos.
+
 #### Siguiente corte P4
 
-Separar la escritura/terminación del informe PostgreSQL de admisión, leases y
-lectura. El corte debe conservar el payload, transacción, validaciones, error de
-lease y persistencia de evidencia exactamente como están; no mover ni reescribir
-políticas por hostname ni evaluación jurídica.
+Revisar las responsabilidades que conserva `PostgresScanStore` después de las
+extracciones de lectura pública, admisión, leases, certificación, sellos y
+finalización. Elegir el siguiente límite por su contrato observable y pruebas
+existentes; documentar alcance y exclusiones en `agentic-guidelines/` antes de
+editar código. No mover políticas de hostname ni semántica del informe.
