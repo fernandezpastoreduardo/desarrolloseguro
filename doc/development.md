@@ -163,3 +163,13 @@ privacidad está completa; y
 las métricas recibidas. Sus pruebas específicas conservan la evidencia, estados,
 puntuación y presentación existentes; estos módulos no cambian la política ni
 las mediciones.
+
+En Core, `scan-hostname-redirect-evidence.ts` valida la identidad de redirects
+entre el hostname auditado y su alias `www`; la política de ingestión conserva
+la orquestación y su contrato. En API, `public-scan-request-policy.ts` contiene
+las normalizaciones de URL/hostname/job ID y la comprobación estricta de
+autorización; el servicio sigue manejando los endpoints y la admisión. En
+Persistencia, `provisioning-sql-helpers.ts` comparte el escape de identificadores
+y literales SQL y la validación del nombre de base; los provisioners conservan
+el SQL y las transacciones. Cada módulo tiene pruebas directas y las suites
+existentes comprueban su integración.

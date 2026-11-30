@@ -5,9 +5,13 @@ import {
   assertSafePostgresTestTarget,
   SAFE_POSTGRES_TEST_DATABASE_PREFIX,
 } from "./postgres-test-safety.js";
+import {
+  isSafeDatabaseName,
+  quoteIdentifier,
+  quoteLiteral,
+} from "./provisioning-sql-helpers.js";
 
 const DEFAULT_DATABASE_NAME = `${SAFE_POSTGRES_TEST_DATABASE_PREFIX}local`;
-const DATABASE_NAME_PATTERN = /^[a-z][a-z0-9_]{0,62}$/u;
 const MANAGED_ROLE_COMMENT = "development_security: managed role v1";
 const REQUIRED_SETTINGS = [
   "DS_PROVISION_ADMIN_URL",
@@ -101,7 +105,7 @@ export function assertSafeProvisioningTarget(
   ) {
     throw new Error(INVALID_SETTINGS);
   }
-  if (!DATABASE_NAME_PATTERN.test(databaseName)) {
+  if (!isSafeDatabaseName(databaseName)) {
     throw new Error("development_security_database_name_invalid");
   }
   if (!databaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX)) {
@@ -115,7 +119,7 @@ export function assertSafeProvisioningTarget(
     parsedAdminUrl.pathname.slice(1),
   );
   if (
-    !DATABASE_NAME_PATTERN.test(adminDatabaseName) ||
+    !isSafeDatabaseName(adminDatabaseName) ||
     !adminDatabaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX) ||
     parsedAdminUrl.pathname !== `/${adminDatabaseName}`
   ) {
@@ -397,14 +401,6 @@ function buildConnectionUrl(
   databaseUrl.username = username;
   databaseUrl.password = password;
   return databaseUrl.toString();
-}
-
-function quoteIdentifier(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
-}
-
-function quoteLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
 }
 
 if (

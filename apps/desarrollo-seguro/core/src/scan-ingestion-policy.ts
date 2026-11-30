@@ -1,6 +1,7 @@
 import { normalizeHostname } from "./scan-policy.js";
 import { TLS_PROBE_ERROR_CODES } from "./public-evidence.js";
 import { getPerformanceDiagnosticSummaries } from "./scan-performance-diagnostics.js";
+import { validateHostnameRedirectEvidence } from "./scan-hostname-redirect-evidence.js";
 
 const PROFILE_VERSION_V1 = "controls-v1";
 const PROFILE_VERSION_V2 = "controls-v2";
@@ -934,47 +935,6 @@ function isSafeHostname(value: unknown): value is string {
     return false;
   }
 }
-
-function validateHostnameRedirectEvidence(
-  scanHostname: string,
-  evidence: Record<string, SafeEvidenceValue>,
-): void {
-  const hasRedirectIdentity = [
-    "requestedHostname", "finalHostname", "redirectStatusCode",
-    "redirectFromHostname", "redirectToHostname", "canonicalHostname",
-  ].some((key) => Object.hasOwn(evidence, key));
-  if (!hasRedirectIdentity) return;
-  const requestedHostname = evidence.requestedHostname;
-  const finalHostname = evidence.finalHostname;
-  const redirectFromHostname = evidence.redirectFromHostname;
-  const redirectToHostname = evidence.redirectToHostname;
-  const wwwAlias = scanHostname.startsWith("www.")
-    ? scanHostname.slice("www.".length)
-    : `www.${scanHostname}`;
-  const allowedHostnames = new Set([scanHostname, wwwAlias]);
-  if (
-    requestedHostname !== scanHostname ||
-    typeof finalHostname !== "string" || !allowedHostnames.has(finalHostname) ||
-    typeof redirectFromHostname !== "string" || !allowedHostnames.has(redirectFromHostname) ||
-    typeof redirectToHostname !== "string" || !allowedHostnames.has(redirectToHostname) ||
-    redirectFromHostname !== requestedHostname ||
-    redirectToHostname !== finalHostname ||
-    redirectFromHostname === redirectToHostname ||
-    !isExactWwwAliasPair(redirectFromHostname, redirectToHostname) ||
-    typeof evidence.redirectStatusCode !== "number" ||
-    ![301, 302, 303, 307, 308].includes(evidence.redirectStatusCode)
-  ) throw new Error("scan_evidence_invalid");
-  const isPermanent = evidence.redirectStatusCode === 301 || evidence.redirectStatusCode === 308;
-  if (
-    (isPermanent && evidence.canonicalHostname !== evidence.finalHostname) ||
-    (!isPermanent && evidence.canonicalHostname !== undefined)
-  ) throw new Error("scan_evidence_invalid");
-}
-
-function isExactWwwAliasPair(left: string, right: string): boolean {
-  return left !== right && (left === `www.${right}` || right === `www.${left}`);
-}
-
 
 function pathsFor(
   methods: readonly string[],

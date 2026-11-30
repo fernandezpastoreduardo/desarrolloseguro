@@ -5,6 +5,11 @@ import { checkServerIdentity } from "node:tls";
 import { Pool, type PoolConfig } from "pg";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import { assertSafePostgresTestTarget } from "./postgres-test-safety.js";
+import {
+  isSafeDatabaseName,
+  quoteIdentifier,
+  quoteLiteral,
+} from "./provisioning-sql-helpers.js";
 
 const BOOTSTRAP_ENABLED_VALUE = "1";
 const PRODUCTION_DATABASE_NAME = "desarrollo_seguro";
@@ -575,18 +580,6 @@ function buildConnectionUrl(
   databaseUrl.username = username;
   databaseUrl.password = password;
   return databaseUrl.toString();
-}
-
-function quoteIdentifier(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
-}
-
-function quoteLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
-}
-
-function isSafeDatabaseName(value: string): boolean {
-  return /^[a-z][a-z0-9_]{0,62}$/u.test(value);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

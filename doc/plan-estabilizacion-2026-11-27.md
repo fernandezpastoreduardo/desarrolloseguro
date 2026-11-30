@@ -231,5 +231,22 @@ Buenas prácticas en ambos perfiles, LAB-01, LAB-04, Trivy en las ocho imágenes
 de aplicación y PostgreSQL sin hallazgos HIGH/CRITICAL bloqueantes, y el
 rehearsal PostgreSQL 17→19. Sonar pasó el Quality Gate sobre 414 archivos
 TypeScript; dejó avisos no bloqueantes de 13 rutas LCOV, Node 26 y metadatos Git
-ausentes en la copia de análisis. El CI de este lote queda pendiente; no se hizo
+ausentes en la copia de análisis. CI #795 pasó los cinco gates obligatorios y
+el deploy quedó omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de políticas API y provisioning
+
+Se aislaron tres responsabilidades: validación de evidencia de redirects `www`
+en Core; normalización y autorización de solicitudes públicas en API; y escape
+SQL/validación de nombres de base compartidos por los provisioners de
+Persistencia. Se conservan las respuestas HTTP, allowlists, orden y plantillas
+SQL existentes. La definición está en
+[`p4-api-persistence-policies-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-api-persistence-policies-batch.md).
+
+Pruebas específicas: Core 132/132, API 163/163 y Persistencia 276 tests; lint y
+typecheck de las tres capas pasaron. También pasaron `ci:verify quality`,
+`ci:verify postgres` (Persistencia 209/209, Worker 2/2), `ci:verify audit`,
+Playwright 7/7, Lighthouse 100/100 en las categorías bloqueantes en móvil y
+escritorio, Sonar Quality Gate (421 fuentes TS), LAB-01, LAB-04, Trivy en las
+imágenes finales y PostgreSQL 17→19. Falta CI del commit de este lote; no hubo
 deploy.
