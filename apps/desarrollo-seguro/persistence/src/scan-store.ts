@@ -13,6 +13,12 @@ import {
   PUBLIC_SERVICE_COMPARISON_LATERAL,
 } from "./public-scan-report-reader.js";
 import { PostgresReportBadgeStore, type ReportBadgeRecord, type ReportBadgeVerification } from "./report-badge-store.js";
+import {
+  parsePublicBetaCertification,
+  publicBetaCertificationColumns,
+  type PublicBetaCertification,
+} from "./public-beta-certification-reader.js";
+export type { PublicBetaCertification } from "./public-beta-certification-reader.js";
 export type { ReportBadgeRecord, ReportBadgeVerification } from "./report-badge-store.js";
 import {
   SCAN_FAILURE_CODES,
@@ -110,15 +116,6 @@ export type PublicScanReport = {
   firstEntryPolicyAccess?: FirstEntryPolicyAccess | null;
   legalCookieFindings?: LegalCookieFinding[];
   internalAuditSummary?: InternalAuditPublicSummary | null;
-};
-
-export type PublicBetaCertification = {
-  policyVersion: "beta-0.1";
-  state: "pending" | "active" | "suspended";
-  latestAssessmentStatus: "eligible" | "pending" | "blocked";
-  score: number | null;
-  lastCheckedAt: Date;
-  certifiedReportId: string | null;
 };
 
 export type PublicDomainSnapshot = {
@@ -327,16 +324,7 @@ export class PostgresScanStore implements ScanJobStore {
        LEFT JOIN LATERAL (
          SELECT id, hostname, profile_version, scanner_version, vantage,
            trigger, started_at, completed_at, expires_at, verdict, scope_json,
-           (SELECT c.state FROM public.ds_beta_certifications AS c
-            WHERE c.hostname = ds_scan_runs.hostname AND c.policy_version = 'beta-0.1') AS certification_state,
-           (SELECT c.latest_assessment_status FROM public.ds_beta_certifications AS c
-            WHERE c.hostname = ds_scan_runs.hostname AND c.policy_version = 'beta-0.1') AS certification_assessment_status,
-           (SELECT c.latest_assessment FROM public.ds_beta_certifications AS c
-            WHERE c.hostname = ds_scan_runs.hostname AND c.policy_version = 'beta-0.1') AS certification_assessment,
-           (SELECT c.last_checked_at FROM public.ds_beta_certifications AS c
-            WHERE c.hostname = ds_scan_runs.hostname AND c.policy_version = 'beta-0.1') AS certification_last_checked_at,
-           (SELECT c.certified_report_id FROM public.ds_beta_certifications AS c
-            WHERE c.hostname = ds_scan_runs.hostname AND c.policy_version = 'beta-0.1') AS certification_report_id
+           ${publicBetaCertificationColumns("ds_scan_runs")}
          FROM public.ds_scan_runs
          WHERE hostname = domains.hostname
            AND profile_version = CASE WHEN $2::text IS NULL
@@ -816,37 +804,6 @@ function readGrumphyaRedirect(
     responseStatusCode: evidence.statusCode as number,
     fromHostname: evidence.redirectFromHostname,
     toHostname: evidence.redirectToHostname,
-  };
-}
-
-function parsePublicBetaCertification(
-  row: Record<string, unknown>,
-): PublicBetaCertification | null {
-  if (row.certification_state === null || row.certification_state === undefined) {
-    return null;
-  }
-  if (
-    !["pending", "active", "suspended"].includes(String(row.certification_state)) ||
-    !["eligible", "pending", "blocked"].includes(String(row.certification_assessment_status)) ||
-    !(row.certification_last_checked_at instanceof Date)
-  ) {
-    throw new Error(INVALID_PUBLIC_REPORT_ROW);
-  }
-  const assessment = row.certification_assessment;
-  if (!isPlainRecord(assessment)) throw new Error(INVALID_PUBLIC_REPORT_ROW);
-  const rawScore = assessment.score;
-  if (rawScore !== null && typeof rawScore !== "number") {
-    throw new Error(INVALID_PUBLIC_REPORT_ROW);
-  }
-  return {
-    policyVersion: "beta-0.1",
-    state: row.certification_state as PublicBetaCertification["state"],
-    latestAssessmentStatus:
-      row.certification_assessment_status as PublicBetaCertification["latestAssessmentStatus"],
-    score: rawScore,
-    lastCheckedAt: row.certification_last_checked_at,
-    certifiedReportId:
-      typeof row.certification_report_id === "string" ? row.certification_report_id : null,
   };
 }
 
