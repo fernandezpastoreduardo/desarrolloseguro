@@ -98,6 +98,8 @@ El almacén de sellos verificables está aislado en `persistence/src/report-badg
 
 La proyección y validación de la certificación pública están en `persistence/src/public-beta-certification-reader.ts`. Comparte los cinco campos `beta-0.1` entre las consultas de dominio e informe y valida sus filas antes de exponerlas; no decide elegibilidad ni cambia el ciclo de vida. Sus pruebas directas cubren proyección, ausencia, filas válidas e inválidas; la suite PostgreSQL conserva la comprobación integrada del ciclo de certificación.
 
+El ciclo de leases de los trabajos PostgreSQL está aislado en `persistence/src/scan-job-lease-store.ts`: progreso, claim, recuperación de leases vencidos, renovación y fallo/reintento. Los tipos compartidos viven en `scan-job-lease-contract.ts` y se reexportan desde `scan-store.ts`, conservando el API público sin dependencia circular entre fachada y adaptador. `PostgresScanStore` delega esas operaciones; la admisión y la finalización del informe siguen en el almacén principal. Las pruebas del módulo cubren consultas, parámetros, validación, diagnóstico y la identidad de `ScanLeaseLostError`; la suite PostgreSQL verifica claim, expiración, renovación, fallo y reintento con una base efímera.
+
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
 del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
 polling y presentación del informe. Los fallos usan códigos normalizados y no

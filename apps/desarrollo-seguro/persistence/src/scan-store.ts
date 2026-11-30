@@ -13,6 +13,10 @@ import {
   PUBLIC_SERVICE_COMPARISON_LATERAL,
 } from "./public-scan-report-reader.js";
 import { PostgresReportBadgeStore, type ReportBadgeRecord, type ReportBadgeVerification } from "./report-badge-store.js";
+import type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan-job-lease-contract.js";
+import { PostgresScanJobLeaseStore, ScanLeaseLostError } from "./scan-job-lease-store.js";
+export { ScanLeaseLostError } from "./scan-job-lease-store.js";
+export type { ClaimedScanJob, ScanFailureDisposition, ScanTrigger } from "./scan-job-lease-contract.js";
 import {
   parsePublicBetaCertification,
   publicBetaCertificationColumns,
@@ -53,8 +57,6 @@ import type { ScanFailureCode } from "@desarrolloseguro/core";
 export { SCAN_FAILURE_CODES };
 export type { ScanFailureCode };
 
-const MAX_LEASE_DURATION_MS = 5 * 60 * 1000;
-const MAX_SCAN_ATTEMPTS = 10;
 const PROFILE_VERSIONS = [
   "controls-v1",
   "controls-v2",
@@ -72,10 +74,8 @@ const TRIGGERS = ["scheduled", "requested"] as const;
 const VERDICTS = ["pass", "fail", "inconclusive"] as const;
 const SEVERITIES = ["critical", "high", "medium", "low", "info"] as const;
 const INVALID_PUBLIC_REPORT_ROW = "invalid_public_report_row";
-export type ScanTrigger = "scheduled" | "requested";
 export type ScanEnrollment = "monitored" | "on_demand";
 export type ScanJobState = "queued" | "running" | "completed" | "failed";
-export type ScanFailureDisposition = "retrying" | "failed";
 export type ScanVerdict = "pass" | "fail" | "inconclusive";
 export type CheckStatus = "pass" | "fail" | "unknown" | "not_applicable";
 export type PublicScanStatus = CheckStatus;
@@ -157,17 +157,6 @@ export type EnsureScanResult =
   | { kind: "queued" | "running"; jobId: string }
   | { kind: "rate_limited" | "capacity_reached" | "unavailable" };
 
-export type ClaimedScanJob = {
-  id: string;
-  hostname: string;
-  profileVersion: string;
-  trigger: ScanTrigger;
-  attempts: number;
-  leaseToken: string;
-  leaseUntil: Date;
-  targetUrl: string | null;
-};
-
 export type ScanCheck = {
   controlId: string;
   status: CheckStatus;
@@ -234,20 +223,15 @@ export interface ScanJobStore {
   completeScan(input: ScanRunInput): Promise<string>;
 }
 
-export class ScanLeaseLostError extends Error {
-  constructor() {
-    super("scan_lease_lost");
-    this.name = "ScanLeaseLostError";
-  }
-}
-
 export class PostgresScanStore implements ScanJobStore {
   private readonly publicReports: PostgresPublicScanReportReader;
   private readonly reportBadges: PostgresReportBadgeStore;
+  private readonly jobLeases: PostgresScanJobLeaseStore;
 
   constructor(private readonly pool: Pool) {
     this.publicReports = new PostgresPublicScanReportReader(pool, parsePublicScanReport);
     this.reportBadges = new PostgresReportBadgeStore(pool);
+    this.jobLeases = new PostgresScanJobLeaseStore(pool);
   }
 
   async healthCheck(): Promise<boolean> {
@@ -260,11 +244,7 @@ export class PostgresScanStore implements ScanJobStore {
   }
 
   async updateScanProgress(jobId: string, leaseToken: string, progress: PublicAuditProgress): Promise<boolean> {
-    const result = await this.pool.query<{ ds_update_scan_progress: boolean }>(
-      "SELECT public.ds_update_scan_progress($1, $2, $3::jsonb)",
-      [jobId, leaseToken, JSON.stringify(progress)],
-    );
-    return result.rows[0]?.ds_update_scan_progress ?? false;
+    return this.jobLeases.updateScanProgress(jobId, leaseToken, progress);
   }
 
   async issueReportBadge(record: ReportBadgeRecord): Promise<boolean> {
@@ -467,71 +447,23 @@ export class PostgresScanStore implements ScanJobStore {
   }
 
   async claimNextScan(
-    _now: Date,
+    now: Date,
     leaseDurationMs: number,
   ): Promise<ClaimedScanJob | null> {
-    if (
-      !Number.isSafeInteger(leaseDurationMs) ||
-      leaseDurationMs < 1 ||
-      leaseDurationMs > MAX_LEASE_DURATION_MS
-    ) {
-      throw new Error("invalid_scan_lease_duration");
-    }
-
-    const result = await this.pool.query<{
-      id: string;
-      hostname: string;
-      profile_version: string;
-      trigger: ScanTrigger;
-      attempts: number;
-      lease_token: string;
-      lease_until: Date;
-      target_url: string | null;
-    }>("SELECT * FROM ds_claim_next_scan($1)", [leaseDurationMs]);
-    const job = result.rows[0];
-    if (!job) return null;
-
-    return {
-      id: job.id,
-      hostname: job.hostname,
-      profileVersion: job.profile_version,
-      trigger: job.trigger,
-      attempts: job.attempts,
-      leaseToken: job.lease_token,
-      leaseUntil: job.lease_until,
-      targetUrl: job.target_url,
-    };
+    return this.jobLeases.claimNextScan(now, leaseDurationMs);
   }
 
-  async recoverExpiredLeases(_now: Date, maxAttempts: number): Promise<number> {
-    if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1) {
-      throw new Error("invalid_scan_max_attempts");
-    }
-
-    const result = await this.pool.query<{
-      ds_recover_expired_scan_leases: number;
-    }>("SELECT ds_recover_expired_scan_leases($1)", [maxAttempts]);
-    return result.rows[0]?.ds_recover_expired_scan_leases ?? 0;
+  async recoverExpiredLeases(now: Date, maxAttempts: number): Promise<number> {
+    return this.jobLeases.recoverExpiredLeases(now, maxAttempts);
   }
 
   async renewScanLease(
     jobId: string,
     leaseToken: string,
-    _now: Date,
+    now: Date,
     leaseDurationMs: number,
   ): Promise<boolean> {
-    if (
-      !Number.isSafeInteger(leaseDurationMs) ||
-      leaseDurationMs < 1 ||
-      leaseDurationMs > MAX_LEASE_DURATION_MS
-    ) {
-      throw new Error("invalid_scan_lease_duration");
-    }
-    const result = await this.pool.query<{ ds_renew_scan_lease: boolean }>(
-      "SELECT ds_renew_scan_lease($1, $2, $3)",
-      [jobId, leaseToken, leaseDurationMs],
-    );
-    return result.rows[0]?.ds_renew_scan_lease ?? false;
+    return this.jobLeases.renewScanLease(jobId, leaseToken, now, leaseDurationMs);
   }
 
   async failScan(
@@ -541,30 +473,7 @@ export class PostgresScanStore implements ScanJobStore {
     maxAttempts: number,
     diagnostic: ScanFailureDiagnostic | null = null,
   ): Promise<ScanFailureDisposition> {
-    if (!SCAN_FAILURE_CODES.includes(failureCode)) {
-      throw new Error("invalid_scan_failure_code");
-    }
-    if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > MAX_SCAN_ATTEMPTS) {
-      throw new Error("invalid_scan_max_attempts");
-    }
-    let result: { rows: Array<{ ds_fail_scan: string }> };
-    const safeDiagnostic = diagnostic == null ? null : parseScanFailureDiagnostic(diagnostic);
-    try {
-      result = await this.pool.query<{ ds_fail_scan: string }>(
-        "SELECT ds_fail_scan($1, $2, $3, $4, $5::jsonb)",
-        [jobId, leaseToken, failureCode, maxAttempts, safeDiagnostic ? JSON.stringify(safeDiagnostic) : null],
-      );
-    } catch (error) {
-      if (error instanceof Error && error.message.includes("scan_lease_lost")) {
-        throw new ScanLeaseLostError();
-      }
-      throw error;
-    }
-    const disposition = result.rows[0]?.ds_fail_scan;
-    if (disposition !== "retrying" && disposition !== "failed") {
-      throw new Error("invalid_scan_failure_disposition");
-    }
-    return disposition;
+    return this.jobLeases.failScan(jobId, leaseToken, failureCode, maxAttempts, diagnostic);
   }
 
   async completeScan(input: ScanRunInput): Promise<string> {
