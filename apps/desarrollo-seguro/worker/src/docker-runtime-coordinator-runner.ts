@@ -19,6 +19,7 @@ import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { isBrowserProgressMessage } from "./browser-progress-message.js";
+import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
 import {
   createJsonLineRuntimeDiagnostic,
   readScanFailureDiagnostic,
@@ -46,8 +47,6 @@ const DOCKER_COMMAND_TIMEOUT_MS = 10_000;
 const DOCKER_CLEANUP_COMMAND_TIMEOUT_MS = 3_000;
 const DOCKER_CLEANUP_ATTEMPTS = 3;
 const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
-const LEGACY_EXECUTOR_COMMAND_TIMEOUT_MS = 38_000;
-const DOMAIN_V3_EXECUTOR_COMMAND_TIMEOUT_MS = 158_000;
 const PRIVACY_BROWSER_COMMAND_TIMEOUT_MS = 245_000;
 const BROKER_STOP_TIMEOUT_MS = 3_000;
 const MAX_DOCKER_COMMAND_OUTPUT_BYTES = 256 * 1024;
@@ -611,12 +610,6 @@ export function createDockerRuntimeSessionFactory(
       };
     },
   };
-}
-
-function getExecutorCommandTimeoutMs(profileVersion: string): number {
-  return profileVersion === "domain-v3"
-    ? DOMAIN_V3_EXECUTOR_COMMAND_TIMEOUT_MS
-    : LEGACY_EXECUTOR_COMMAND_TIMEOUT_MS;
 }
 
 async function initializeBrokerVolume(

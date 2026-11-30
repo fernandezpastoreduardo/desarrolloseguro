@@ -405,9 +405,13 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   y CI; falta cerrar la lista completa de modularización/limpieza en el SHA final.
   No se hace deploy durante P4.
 
-Estimación cualitativa actual: alrededor del 65 % completado. No es una métrica
+Estimación cualitativa anterior: alrededor del 65 % completado. No es una métrica
 de LOC ni de commits; refleja estos cinco frentes y se actualizará conforme se
 cierre el inventario pendiente.
+
+Tras el lote local de etiquetas TLS, timeout de executor y normalización de input,
+la estimación cualitativa sube a alrededor del 70 %. El lote está pendiente de CI;
+siguen abiertos los cortes de adquisición/ensamblado y el inventario de limpieza.
 
 #### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
 
@@ -1512,3 +1516,26 @@ verificada ante fallo.
   la vista activa de otros proyectos no se detuvo. El cambio está listo para
   push y CI en el PR #133; después se actualizará este registro con el resultado
   remoto. No se hará deploy durante P4.
+
+### Ejecución P4 · etiquetas TLS, timeout y URL de entrada · 30-11-2026
+
+- Contrato previo: [`p4-diagnostics-and-url-input-batch.md`](p4-diagnostics-and-url-input-batch.md).
+  Core extrae el mapeo cerrado de errores TLS; Worker extrae la política de timeout
+  del comando executor; Web extrae la adición literal del esquema HTTPS por defecto.
+  Se mantienen etiquetas, fallback, 158000/38000 ms, regex, cadena y URL final.
+- Las pruebas directas de Core (15 etiquetas y fallback), Worker (perfiles y
+  fallback) y Web (input vacío, whitespace, esquemas, host/ruta/query; incluido
+  `HTTPS://` en mayúsculas) pasaron. Suites: Core 605/605, Web 238/238 y Worker
+  729 aprobadas con 2 omitidas; lint y typecheck por paquete pasaron.
+- `ci:verify quality`, PostgreSQL (Persistencia 209/209, Worker 2/2),
+  `ci:verify audit`, Playwright 7/7, LAB-01 y LAB-04 serial pasaron localmente.
+  Lighthouse móvil 100/100/100 y escritorio 99/100/100; SEO 60 informativo y sin
+  solicitudes externas detectadas. Sonar Community Quality Gate pasó con 444
+  fuentes TypeScript.
+- Las nueve imágenes finales `linux/amd64` pasaron smoke de API, runtime y
+  Chromium sin red. Trivy 0.76.2 no encontró H/C bloqueantes en las nueve tags.
+  El ensayo PostgreSQL 17→19 preservó 2/2 filas, 5/5 roles y el volumen fuente.
+  Se retiraron las diez tags temporales y recursos del ensayo; los contenedores de
+  laboratorio preexistentes quedaron intactos.
+- Gates locales cerrados. Falta commit, push y CI de rama; deploy omitido durante
+  P4.

@@ -43,6 +43,7 @@ import {
   getEvidenceLabel,
 } from "./report-evidence-format.js";
 import { getEmptyStateMessage, getScanFailureMessage } from "./scan-state-copy.js";
+import { addDefaultHttpsScheme } from "./target-url-input.js";
 import {
   getPublicPolicyTransparencySummary,
   PublicPolicyTransparencySection,
@@ -929,14 +930,6 @@ function CategoryDetailsModal({
       </>
     </CategoryDetailsDialog>
   );
-}
-
-function addDefaultHttpsScheme(input: string): string {
-  if (input.trim() === "") return input;
-  if (/^[a-z][a-z\d+.-]*:\/\//iu.test(input) || /^https?:/iu.test(input)) {
-    return input;
-  }
-  return `https://${input}`;
 }
 
 function getReportTargetUrl(report: PublicReport): string {

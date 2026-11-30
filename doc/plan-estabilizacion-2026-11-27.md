@@ -303,3 +303,15 @@ detectadas. Sonar Quality Gate pasó con 438 fuentes TypeScript. Las nueve
 imágenes finales pasaron Trivy sin H/C bloqueantes y PostgreSQL 17→19 preservó el
 volumen origen, 2 filas y 5 roles. Los gates locales terminaron; CI se ejecutará
 después de subir este lote. Deploy omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de diagnósticos e input
+
+Se separan las etiquetas de diagnóstico TLS en Core, la política de timeout del
+executor en Worker y la adición de HTTPS por defecto al input en Web. Las
+pruebas locales de paquete y recorrido integrado preservan fallbacks, límites y
+URL resultante. Pasaron Core 605/605, Web 238/238 y Worker 729 (2 omitidas),
+`ci:verify quality`, PostgreSQL 209/209 + 2/2, auditoría, Playwright 7/7,
+LAB-01/LAB-04 y Lighthouse móvil/escritorio. Sonar Quality Gate pasó con 444
+fuentes TypeScript; Trivy no encontró H/C bloqueantes en las nueve imágenes
+`amd64`. PostgreSQL 17→19 preservó 2 filas, 5 roles y el volumen fuente. El lote
+está pendiente de commit, push y CI; Deploy omitido durante P4.

@@ -182,6 +182,13 @@ explicaciones y resultados legibles de criterios, y
 Las suites propias y las suites integradas conservan los mismos fallbacks y
 textos visibles.
 
+El lote P4 de diagnósticos e input extrae en Core las etiquetas seguras de errores
+TLS (`scan-tls-diagnostic-copy.ts`), en Worker los timeouts del comando executor
+(`executor-timeout-policy.ts`) y en Web la adición del esquema HTTPS por defecto
+(`target-url-input.ts`). Las fachadas conservan los mismos textos, límites y URL
+resultante; cada módulo tiene pruebas directas y las suites de paquete verifican
+la integración.
+
 El lote P4 de parsers y políticas separa en Core la validación del scope exacto
 `domain-v5` (`domain-v5-scope-policy.ts`), en API el parseo de cuerpos y token
 Bearer del sello (`report-badge-request-policy.ts`), y en Persistencia la
