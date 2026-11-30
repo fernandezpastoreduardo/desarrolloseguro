@@ -8,7 +8,13 @@ import {
 } from "./privacy-request-timeline.js";
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
 import { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
+import {
+  limitPhaseSnapshot,
+  MAX_PHASE_SNAPSHOT_NAMES,
+  type PrivacyBrowserStateSnapshot,
+} from "./privacy-phase-snapshot-policy.js";
 export { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
+export type { PrivacyBrowserStateSnapshot } from "./privacy-phase-snapshot-policy.js";
 import {
   inspectFirstEntryPolicyLinks,
   verifyFirstEntryPolicyDocument,
@@ -32,7 +38,6 @@ const CONSENT_DETECTION_TIMEOUT_MS = 5_000;
 const CONSENT_DETECTION_POLL_MS = 250;
 const ACTION_TIMEOUT_MS = 5_000;
 const MAX_RECORDED_NAMES = 200;
-const MAX_PHASE_SNAPSHOT_NAMES = 50;
 const MAX_RECORDED_HOSTS = 200;
 const MAX_PROVIDER_CONTEXTS = Math.min(PRIVACY_BROWSER_BUDGET.individualProviders, PRIVACY_BROWSER_BUDGET.contexts - 4);
 const NONESSENTIAL_TRACKING_CATEGORIES = new Set(["analytics", "advertising", "social", "heatmap"]);
@@ -85,18 +90,6 @@ export type PrivacyRejectionChoiceEvidence = {
   visibleToggleCount: number;
   unmatchedToggleCount: number;
   providers: Array<{ provider: string; state: "enabled" | "disabled" | "unknown" }>;
-};
-
-export type PrivacyBrowserStateSnapshot = {
-  capturedAtMs: number;
-  cookies: Array<{ name: string; domain: string; secure: boolean; httpOnly: boolean }>;
-  storageKeys: Array<{
-    name: string;
-    domain: string;
-    kind: "local" | "session" | "indexeddb" | "cache" | "window-name";
-  }>;
-  cookieReadComplete: boolean;
-  storageReadComplete: boolean;
 };
 
 export type PrivacyBrowserObservation = {
@@ -950,16 +943,6 @@ async function captureFlow(
     cookiesAfterChoice,
     storageKeysAfterChoice,
     phaseEvidence,
-  };
-}
-
-function limitPhaseSnapshot(snapshot: PrivacyBrowserStateSnapshot): PrivacyBrowserStateSnapshot {
-  return {
-    ...snapshot,
-    cookies: snapshot.cookies.slice(0, MAX_PHASE_SNAPSHOT_NAMES),
-    storageKeys: snapshot.storageKeys.slice(0, MAX_PHASE_SNAPSHOT_NAMES),
-    cookieReadComplete: snapshot.cookieReadComplete && snapshot.cookies.length <= MAX_PHASE_SNAPSHOT_NAMES,
-    storageReadComplete: snapshot.storageReadComplete && snapshot.storageKeys.length <= MAX_PHASE_SNAPSHOT_NAMES,
   };
 }
 

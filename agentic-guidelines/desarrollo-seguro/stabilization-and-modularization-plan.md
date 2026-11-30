@@ -405,13 +405,12 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   y CI; falta cerrar la lista completa de modularización/limpieza en el SHA final.
   No se hace deploy durante P4.
 
-Estimación cualitativa anterior: alrededor del 65 % completado. No es una métrica
-de LOC ni de commits; refleja estos cinco frentes y se actualizará conforme se
-cierre el inventario pendiente.
-
-Tras el lote local de etiquetas TLS, timeout de executor y normalización de input,
-la estimación cualitativa sube a alrededor del 70 %. El lote está pendiente de CI;
-siguen abiertos los cortes de adquisición/ensamblado y el inventario de limpieza.
+Estimación cualitativa de avance: **aproximadamente 55–60 % completado**. No es
+una métrica de LOC ni de commits: los presentadores del portal y la mayor parte
+de la persistencia están separados; la adquisición/orquestación continúa parcial;
+el inventario de limpieza demostrada continúa pendiente, y el cierre integrado
+requiere completar los demás cortes con CI verde. Batch 10 aún no se cuenta como
+cerrado hasta que su CI de rama pase.
 
 #### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
 
@@ -1537,5 +1536,5 @@ verificada ante fallo.
   El ensayo PostgreSQL 17→19 preservó 2/2 filas, 5/5 roles y el volumen fuente.
   Se retiraron las diez tags temporales y recursos del ensayo; los contenedores de
   laboratorio preexistentes quedaron intactos.
-- Gates locales cerrados. Falta commit, push y CI de rama; deploy omitido durante
-  P4.
+- Gates locales cerrados. Commit `da70ba1` en PR #133; CI #800 pasó los cinco
+  gates obligatorios y omitió Deploy conforme a P4.

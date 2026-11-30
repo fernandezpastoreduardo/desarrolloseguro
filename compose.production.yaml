@@ -210,7 +210,11 @@ services:
       - development-security-runtime:/run/development-security
       - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
-      test: [CMD, node, -e, "require('node:fs').statSync('/run/development-security/runtime-coordinator.sock')"]
+      test:
+        - CMD
+        - node
+        - -e
+        - "const socket = require('node:net').createConnection('/run/development-security/runtime-coordinator.sock'); socket.once('connect', () => { socket.destroy(); process.exit(0); }); socket.once('error', () => process.exit(1)); setTimeout(() => process.exit(1), 1000).unref();"
       interval: 5s
       timeout: 3s
       retries: 12

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { assessProcessorTransparency, toInternalAuditPublicSummary } from "@desarrolloseguro/core";
 import { ProcessorAuditorScanExecutor } from "./processor-auditor-scan-executor.js";
+import { attachScanFailureDiagnostic } from "./runtime-diagnostics.js";
 
 describe("ProcessorAuditorScanExecutor internal diagnostics", () => {
   it("persists a typed transport diagnosis separately from the review summary", async () => {
@@ -60,5 +61,26 @@ describe("ProcessorAuditorScanExecutor internal diagnostics", () => {
     expect(auditor.readInternalAuditResult).not.toHaveBeenCalled();
     expect(result).not.toHaveProperty("internalAuditDiagnostic");
     expect(result).not.toHaveProperty("internalAuditSummary");
+  });
+
+  it("preserves runtime coordinator diagnoses through the processor auditor boundary", async () => {
+    const failure = attachScanFailureDiagnostic(new Error("coordinator_unavailable"), {
+      type: "runtime_diagnostic",
+      stage: "executor",
+      code: "runtime_coordinator_unavailable",
+    });
+    const scanExecutor = new ProcessorAuditorScanExecutor(
+      { execute: vi.fn().mockRejectedValue(failure) } as never,
+      { read: vi.fn(), readInternalAuditResult: vi.fn() } as never,
+      "release-revision",
+    );
+
+    await expect(scanExecutor.execute(
+      { hostname: "sample.example.net" } as never,
+      new AbortController().signal,
+    )).rejects.toMatchObject({
+      message: "coordinator_unavailable",
+      scanFailureDiagnostic: { stage: "executor", code: "runtime_coordinator_unavailable" },
+    });
   });
 });

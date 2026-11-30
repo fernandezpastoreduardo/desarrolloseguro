@@ -683,6 +683,26 @@ describe("ScanJobProcessor", () => {
     expect(JSON.stringify(vi.mocked(store.failScan).mock.calls)).not.toContain("must not persist");
   });
 
+  it("persists the categorized coordinator transport failure unchanged", async () => {
+    const store = makeStore(JOB);
+    const error = new Error("coordinator_unavailable");
+    Object.defineProperty(error, "scanFailureDiagnostic", {
+      value: { stage: "executor", code: "runtime_coordinator_unavailable" },
+    });
+    const processor = new ScanJobProcessor(store, {
+      execute: vi.fn().mockRejectedValue(error),
+    });
+
+    await expect(processor.processNext()).resolves.toBe("retrying");
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "coordinator_unavailable",
+      3,
+      { stage: "executor", code: "runtime_coordinator_unavailable" },
+    );
+  });
+
   function makeStore(job: ClaimedScanJob | null): ScanJobStore & {
     claimNextScan: ReturnType<typeof vi.fn>;
     recoverExpiredLeases: ReturnType<typeof vi.fn>;

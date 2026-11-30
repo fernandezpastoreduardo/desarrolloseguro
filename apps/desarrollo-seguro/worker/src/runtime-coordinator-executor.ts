@@ -14,7 +14,8 @@ import {
 import type { TransportV1ScanJob } from "./transport-v1-executor.js";
 import type { ScanExecutor } from "./scan-job-processor.js";
 import { RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
-import { parsePublicAuditProgressEvent, type PublicAuditProgressEvent } from "@desarrolloseguro/core";
+import { parsePublicAuditProgressEvent, parseScanFailureDiagnostic, type PublicAuditProgressEvent, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
+import { attachScanFailureDiagnostic } from "./runtime-diagnostics.js";
 
 export type RuntimeCoordinatorExecutorOptions = {
   socketPath: string;
@@ -81,7 +82,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       socket = await lstat(this.options.socketPath);
       directory = await stat(dirname(this.options.socketPath));
     } catch {
-      throw new Error("coordinator_unavailable");
+      throw failure("coordinator_unavailable", "executor", "runtime_coordinator_unavailable");
     }
     if (
       !socket.isSocket() ||
@@ -93,7 +94,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       directory.gid !== this.options.expectedSocketGid ||
       (directory.mode & 0o027) !== 0
     ) {
-      throw new Error("coordinator_socket_untrusted");
+      throw failure("coordinator_socket_untrusted", "executor", "runtime_coordinator_socket_untrusted");
     }
   }
 
@@ -112,20 +113,26 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       let pending = Buffer.alloc(0);
       let progressChain = Promise.resolve();
       let responsePayload: unknown;
-      const timer = setTimeout(() => finishWithError("coordinator_unavailable"), this.timeoutMs);
+      const timer = setTimeout(() => finishWithError(
+        "coordinator_unavailable",
+        diagnostic("executor", "runtime_coordinator_unavailable"),
+      ), this.timeoutMs);
       const onAbort = () => finishWithError("request_aborted");
       const cleanup = () => {
         clearTimeout(timer);
         signal.removeEventListener("abort", onAbort);
       };
-      const finishWithError = (code: string, failureDiagnostic?: unknown) => {
+      const finishWithError = (code: string, failureDiagnostic?: ScanFailureDiagnostic) => {
         if (settled) return;
         settled = true;
         cleanup();
         socket.destroy();
         const error = new Error(code);
         if (failureDiagnostic !== undefined) {
-          Object.defineProperty(error, "scanFailureDiagnostic", { value: failureDiagnostic });
+          attachScanFailureDiagnostic(error, {
+            type: "runtime_diagnostic",
+            ...failureDiagnostic,
+          });
         }
         reject(error);
       };
@@ -135,7 +142,7 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       socket.on("data", (chunk: Buffer) => {
         receivedBytes += chunk.byteLength;
         if (receivedBytes > MAX_EXECUTOR_RESPONSE_BYTES) {
-          finishWithError("transport_failed");
+          finishWithError("transport_failed", diagnostic("response_validation", "executor_response_invalid"));
           return;
         }
         pending = Buffer.concat([pending, chunk]);
@@ -144,20 +151,40 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
           const line = pending.subarray(0, newline).toString("utf8");
           pending = pending.subarray(newline + 1);
           progressChain = progressChain.then(async () => {
-            const payload = JSON.parse(line) as unknown;
+            let payload: unknown;
+            try {
+              payload = JSON.parse(line) as unknown;
+            } catch {
+              throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+            }
             if (isProgressMessage(payload, request.requestId)) {
               const event = parsePublicAuditProgressEvent(payload.progressEvent);
-              if (!event) throw new Error("invalid_progress_event");
-              await onProgress?.(event);
+              if (!event) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+              try {
+                await onProgress?.(event);
+              } catch {
+                throw failure("executor_failed", "scan_runtime_executor", "executor_application_failed");
+              }
             } else {
-              if (responsePayload !== undefined) throw new Error("duplicate_response");
+              if (responsePayload !== undefined) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
               responsePayload = payload;
             }
-          }).catch(() => finishWithError("transport_failed"));
+          }).catch((error: unknown) => {
+            const attached = error instanceof Error && "scanFailureDiagnostic" in error
+              ? parseScanFailureDiagnostic(error.scanFailureDiagnostic)
+              : null;
+            finishWithError(
+              error instanceof Error ? error.message : "executor_response_invalid",
+              attached ?? diagnostic("response_validation", "executor_response_invalid"),
+            );
+          });
           newline = pending.indexOf(0x0a);
         }
       });
-      socket.once("error", () => finishWithError("coordinator_unavailable"));
+      socket.once("error", () => finishWithError(
+        "coordinator_unavailable",
+        diagnostic("executor", "runtime_coordinator_unavailable"),
+      ));
       socket.once("end", async () => {
         if (settled) return;
         try {
@@ -165,17 +192,26 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
           if (settled) return;
           const finalLine = pending.toString("utf8").trim();
           if (finalLine.length > 0) {
-            const payload = JSON.parse(finalLine) as unknown;
+            let payload: unknown;
+            try {
+              payload = JSON.parse(finalLine) as unknown;
+            } catch {
+              throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+            }
             if (isProgressMessage(payload, request.requestId)) {
               const event = parsePublicAuditProgressEvent(payload.progressEvent);
-              if (!event) throw new Error("invalid_progress_event");
-              await onProgress?.(event);
+              if (!event) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
+              try {
+                await onProgress?.(event);
+              } catch {
+                throw failure("executor_failed", "scan_runtime_executor", "executor_application_failed");
+              }
             } else {
-              if (responsePayload !== undefined) throw new Error("duplicate_response");
+              if (responsePayload !== undefined) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
               responsePayload = payload;
             }
           }
-          if (responsePayload === undefined) throw new Error("missing_response");
+          if (responsePayload === undefined) throw failure("executor_response_invalid", "response_validation", "executor_response_invalid");
           const response = parseTransportV1ExecutorResponse(
             responsePayload,
             request.requestId,
@@ -194,8 +230,14 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
           settled = true;
           cleanup();
           resolve(response.result);
-        } catch {
-          finishWithError("transport_failed");
+        } catch (error: unknown) {
+          const attached = error instanceof Error && "scanFailureDiagnostic" in error
+            ? parseScanFailureDiagnostic(error.scanFailureDiagnostic)
+            : null;
+          finishWithError(
+            "transport_failed",
+            attached ?? diagnostic("response_validation", "executor_response_invalid"),
+          );
         }
       });
       if (signal.aborted) {
@@ -204,6 +246,26 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
       }
     });
   }
+}
+
+function diagnostic(
+  stage: "executor" | "response_validation" | "scan_runtime_executor",
+  code: "runtime_coordinator_unavailable" | "runtime_coordinator_socket_untrusted" | "executor_response_invalid" | "executor_application_failed",
+): ScanFailureDiagnostic {
+  return { stage, code };
+}
+
+function failure(
+  message: string,
+  stage: "executor" | "response_validation" | "scan_runtime_executor",
+  code: "runtime_coordinator_unavailable" | "runtime_coordinator_socket_untrusted" | "executor_response_invalid" | "executor_application_failed",
+): Error {
+  const error = new Error(message);
+  return attachScanFailureDiagnostic(error, {
+    type: "runtime_diagnostic",
+    stage,
+    code,
+  });
 }
 
 function isProgressMessage(value: unknown, requestId: string): value is { progressEvent: unknown } {

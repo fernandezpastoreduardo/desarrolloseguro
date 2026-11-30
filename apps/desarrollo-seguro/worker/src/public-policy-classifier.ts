@@ -3,7 +3,7 @@ import type { DefaultTreeAdapterMap } from "parse5";
 import { PUBLIC_SERVICE_PROVIDER_INFO } from "@desarrolloseguro/core";
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
 import type { PrivacyKnowledgeRule } from "./privacy-knowledge-base.js";
-import type { PublicPolicyClassification } from "./public-policy-crawler.js";
+import type { PublicPolicyClassification } from "./public-policy-classification-contract.js";
 
 export const MAX_POLICY_TEXT_BYTES = 64 * 1024;
 const MAX_BLOCKS = 2_000;
