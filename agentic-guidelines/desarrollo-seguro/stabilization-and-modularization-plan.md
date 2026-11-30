@@ -1004,4 +1004,10 @@ verificada ante fallo.
 - `pnpm ci:verify audit` sin vulnerabilidades conocidas; Playwright 7/7.
   Lighthouse móvil y escritorio: Rendimiento, Accesibilidad y Buenas prácticas
   100/100; SEO 60 informativo. PostgreSQL aislado, LAB-01, LAB-04 y Sonar
-  pendientes antes de push. No se hace deploy durante P4.
+  completados: persistencia 203/203 y worker 1/1; LAB-01 pasó provisión,
+  migraciones y health check; LAB-04 recorrió retry, `fresh`, informe persistido
+  y visible, cookies por fase y perfiles de rendimiento, con limpieza de recursos.
+  Sonar analizó el commit `5c597a0423aaae3aa7d642ae6cd3a07f1f46db85` con LCOV
+  generado en el mismo árbol y dio `QUALITY GATE STATUS: PASSED`; mantiene las
+  advertencias existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Ya
+  puede pasar a revisión de diff y CI. No se hace deploy durante P4.
