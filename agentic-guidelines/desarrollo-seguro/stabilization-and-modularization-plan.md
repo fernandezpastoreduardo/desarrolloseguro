@@ -1036,7 +1036,9 @@ verificada ante fallo.
   LCOV del mismo árbol: `QUALITY GATE STATUS: PASSED`; permanecen las advertencias
   existentes de 12 rutas LCOV no resueltas y Node 26 no LTS. Listo para push y CI
   del PR; deploy omitido durante P4.
-- Deploy omitido durante P4.
+- PR #119 se fusionó como `cf3e2e4ad3bd50d99675882715a68fe550e358ce`. El CI del
+  PR y el CI de `main` pasaron todos los jobs, incluido LAB-04 y Trivy. El job
+  Deploy quedó omitido; no se desplegó durante P4.
 
 #### Corrección del arranque de LAB-04 · 30-11-2026
 
@@ -1056,5 +1058,28 @@ verificada ante fallo.
   y limpieza de recursos. La primera ejecución sin permisos elevados falló por
   `EPERM` al abrir loopback; no se contó como fallo del producto y `pnpm
   ci:verify quality` se repitió con permisos adecuados.
-- Pendiente: commit y push del fix a PR #119, monitorizar CI verde y fusionar.
-  Deploy omitido durante P4.
+- Commit `656e494040035ed85dbae671be18e9e887016b08` se subió al PR #119. Todos
+  los jobs de CI del PR pasaron: calidad, PostgreSQL, dependencia, Playwright,
+  Lighthouse, imágenes, LAB-04 y Trivy. El deploy quedó omitido. CI de `main`
+  sigue pendiente al abrir el siguiente corte.
+
+### Ejecución P4 · tarjeta de evaluación por categoría · 30-11-2026
+
+- Especificación previa: [`report-category-card.md`](report-category-card.md).
+- Extraído `report-category-card.tsx` como componente de presentación compartido.
+  El portal prepara la información y conserva las decisiones, etiquetas,
+  puntuaciones y semántica del informe. La tarjeta solo presenta el modelo.
+- Añadidas 8 pruebas unitarias directas; la suite directa más la del portal
+  pasan 64/64. `pnpm ci:verify quality` pasó; `pnpm test:e2e` pasó 7/7;
+  Lighthouse pasó con Rendimiento, Accesibilidad y Buenas prácticas en 100 para
+  móvil y escritorio. SEO informativo: 60. Las nueve imágenes de producción se
+  construyeron y LAB-04 pasó el recorrido completo con ellas.
+- `pnpm test:coverage` regeneró LCOV de los cinco paquetes; Sonar local recibió
+  esas coberturas y devolvió Quality Gate `PASSED`. El análisis se ejecutó en
+  copia temporal porque el host no tiene Java; no se modificó configuración de
+  producción ni se añadió dependencia.
+- `doc/development.md` describe el límite y la forma de verificar la tarjeta.
+- Este corte aún no se ha subido ni desplegado. P4 sigue sin permitir deploy.
+- El SHA fusionado `cf3e2e4ad3bd50d99675882715a68fe550e358ce` pasó calidad,
+  dependencia, PostgreSQL, navegador/Lighthouse, laboratorio integrado y escaneo
+  de imágenes en `main`; Deploy quedó omitido.

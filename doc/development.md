@@ -90,6 +90,8 @@ Los gráficos que resumen los cuatro estados de evaluación se presentan en `web
 
 El encabezado de valoración se compone en `web/src/public-scan-portal/report-evaluation-header.tsx`: recibe la nota global, el resumen calculado de Ética, el texto de resultado y los criterios ya evaluados. Solo presenta esos datos junto con los componentes del anillo y los gráficos beta; sus pruebas independientes y la suite del portal verifican las salidas visibles.
 
+Las tarjetas de Legalidad, Privacidad, Seguridad y Rendimiento se presentan en `web/src/public-scan-portal/report-category-card.tsx`. El portal prepara y entrega las etiquetas, notas, progreso, evidencias, perfiles de rendimiento y hallazgos legales; la tarjeta representa esos datos y mantiene sus estados accesibles y el botón de detalle. Sus pruebas directas y la suite del portal verifican la tarjeta y su integración. No evalúa criterios ni recalcula puntuaciones.
+
 LAB-04 registra marcadores `LAB-04_STAGE` por etapa de creación del contenedor y
 del runner de navegador para distinguir arranque de Chromium, navegación, preflight SSRF, admisión de retry,
 polling y presentación del informe. Los fallos usan códigos normalizados y no
