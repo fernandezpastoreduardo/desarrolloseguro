@@ -1451,5 +1451,37 @@ verificada ante fallo.
   primer fallo sintético, reintento, informe persistido y presentación web. El
   laboratorio y `sandbox:check` retiraron únicamente sus recursos efímeros
   etiquetados; los contenedores activos previos quedaron intactos.
-- No se ejecutaron CI ni deploy todavía. P4 no autoriza cambios en producción;
-  el siguiente gate es push/CI tras confirmar la revisión local de cambios.
+- El commit `faadd674d013597c1417ac66ffd7161de21b957f` está en el PR #133. El CI
+  #787 pasó todos sus jobs (calidad, PostgreSQL, auditoría, Playwright/Lighthouse y
+  build/smokes/LAB/Trivy); el deploy quedó omitido. El PR sigue abierto y no se ha
+  integrado ni desplegado. P4 no autoriza cambios en producción.
+
+### Ejecución P4 · tres presentadores del resumen público · 30-11-2026
+
+- Contrato previo: [`report-summary-presenter-batch.md`](report-summary-presenter-batch.md).
+  Se extrajeron la presentación de certificación, el resumen de privacidad y las
+  notas de lectura del informe en tres componentes con pruebas independientes.
+  El portal conserva las reglas de elegibilidad, evaluación, puntuación y
+  composición; no cambian datos, estados, textos, contratos ni estilos.
+- La revisión independiente no encontró regresiones de comportamiento. `ci:verify
+  quality` pasó desde el árbol final: Core 549/549, Persistencia 265 aprobadas y
+  204 omitidas por requerir PostgreSQL, Web 177/177, API 137/137, Worker 632
+  aprobadas y 2 omitidas; lint, typecheck, builds, preflight y sandbox también
+  pasaron. PostgreSQL 19 aislado: Persistencia 209/209 y Worker 2/2.
+- Playwright 7/7; LAB-01 y LAB-04 completos con imágenes nuevas, incluyendo
+  reintento, evidencia por fase, métricas de ambos perfiles, persistencia y
+  presentación del informe. Smoke API, Chromium sin red y runtime Docker pasaron.
+  Lighthouse móvil y escritorio: 100 en Rendimiento, Accesibilidad y Buenas
+  prácticas; SEO 60 informativo por `noindex`.
+- SonarQube Community pasó Quality Gate. Registró 12 rutas LCOV no resueltas,
+  ausencia de metadatos SCM en la imagen de análisis y aviso por ejecutar Node 26
+  fuera de sus versiones recomendadas; se mantienen como deuda diagnóstica, no
+  como hallazgos del cambio. Trivy 0.76.2 y `ci:verify audit` pasaron: ninguna
+  vulnerabilidad HIGH/CRITICAL con arreglo disponible. El informe bruto de
+  PostgreSQL conserva 72 HIGH/CRITICAL sin arreglo; el gate correspondiente a
+  arreglos disponibles quedó limpio. La actualización sintética PostgreSQL
+  17→19 pasó y preservó su volumen fuente.
+- Las pruebas y laboratorios usaron recursos efímeros aislados y fueron retirados;
+  la vista activa de otros proyectos no se detuvo. El cambio está listo para
+  push y CI en el PR #133; después se actualizará este registro con el resultado
+  remoto. No se hará deploy durante P4.

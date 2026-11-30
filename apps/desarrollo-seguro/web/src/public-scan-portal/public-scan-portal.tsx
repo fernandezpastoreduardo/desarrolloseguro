@@ -16,12 +16,13 @@ import { PublicServiceComparisonSection } from "./public-service-comparison-sect
 import { ProcessorTransparencySection } from "./processor-transparency-section.js";
 import { InternalAuditSummary } from "./internal-audit-summary.js";
 import { CategoryDetailsDialog } from "./category-details-dialog.js";
-import { PublicReportHistorySection, getHistoryVerdictLabel } from "./public-report-history-section.js";
+import { PrivacyReportSummary } from "./privacy-report-summary.js";
+import { ReportCertificationStatus } from "./report-certification-status.js";
+import { ReportReadingNotes } from "./report-reading-notes.js";
 import {
   getPublicPolicyTransparencySummary,
   PublicPolicyTransparencySection,
 } from "./public-policy-transparency-section.js";
-import { formatPublicDate } from "./public-date-format.js";
 import {
   ANALYSIS_REQUEST_STATES,
   PUBLIC_HISTORY_LIMIT,
@@ -808,15 +809,17 @@ function ReportSummary({
   auditProgress,
 }: {
   report: PublicReport;
-  state: string;
+  state: DomainStatus["state"] | "historical";
   history: PublicReportHistoryEntry[];
   auditProgress?: PublicAuditProgress;
 }) {
-  const isCurrent = state === "fresh";
   const [activeCategoryId, setActiveCategoryId] = useState<string | null>(null);
   return (
     <>
-      <CertificationStatus certification={report.certification} hostname={report.hostname} />
+      <ReportCertificationStatus
+        certification={report.certification}
+        visible={CLIENT_CERTIFICATION_HOSTNAMES.has(report.hostname)}
+      />
       <section className="ds-portal__ethics" aria-labelledby="ethics-summary-heading">
         <ReportEvaluationHeader
           globalScore={report.globalAssessment.score}
@@ -973,65 +976,12 @@ function ReportSummary({
         />
       )}
       {report.privacyAssessment && (
-        <section className="ds-portal__privacy" aria-labelledby="privacy-summary-heading">
-          <p className="ds-portal__eyebrow">Nota independiente</p>
-          <h3 id="privacy-summary-heading">Privacidad</h3>
-          <p>
-            {getPrivacyAssessmentScoreLabel(report.privacyAssessment)}
-          </p>
-          <dl className="ds-portal__privacy-evidence">
-            <div><dt>Cookies observadas</dt><dd>{report.privacyAssessment.evidence.cookieNames.join(", ") || "Ninguna detectada"}</dd></div>
-            <div><dt>Proveedores identificados</dt><dd>{report.privacyAssessment.evidence.providers.join(", ") || "Ninguno identificado"}</dd></div>
-            <div><dt>Dominios de terceros</dt><dd>{report.privacyAssessment.evidence.domains.join(", ") || "Ninguno observado"}</dd></div>
-          </dl>
-          {report.privacyAssessment.evidence.cookieAudit && (
-            <PrivacyCookieAuditSection audit={report.privacyAssessment.evidence.cookieAudit} />
-          )}
-        </section>
+        <PrivacyReportSummary
+          assessment={report.privacyAssessment}
+          scoreLabel={getPrivacyAssessmentScoreLabel(report.privacyAssessment)}
+        />
       )}
-      <div className="ds-portal__verdict" data-verdict={report.verdict}>
-        <span>{isCurrent ? "Vigente" : "Histórico"}</span>
-        <strong>
-          {getHistoryVerdictLabel(report.verdict)}
-        </strong>
-      </div>
-      <dl className="ds-portal__metadata">
-        <div>
-          <dt>Última observación</dt>
-          <dd>{formatPublicDate(report.completedAt)}</dd>
-        </div>
-        <div>
-          <dt>Válido hasta</dt>
-          <dd>{formatPublicDate(report.expiresAt)}</dd>
-        </div>
-        <div>
-          <dt>Fuente</dt>
-          <dd>Origen indicado en el registro</dd>
-        </div>
-        <div>
-          <dt>Perfil</dt>
-          <dd>{report.profileVersion}</dd>
-        </div>
-      </dl>
-      <PublicReportHistorySection history={history} currentReportId={report.id} />
-      <h3>Alcance observado</h3>
-      <ul className="ds-portal__scope">
-        {report.scope.map((scopeItem) => (
-          <li key={scopeItem}>{scopeItem}</li>
-        ))}
-      </ul>
-      <p className="ds-portal__disclaimer">
-        Un resultado vigente describe solo las rutas y señales incluidas en este
-        informe. No acredita la seguridad completa del sitio.
-      </p>
-      <section className="ds-portal__report-method" aria-labelledby="report-method-heading">
-        <p className="ds-portal__eyebrow">Notas de lectura</p>
-        <h3 id="report-method-heading">Cómo se calcula esta nota</h3>
-        <p className="ds-portal__score-method">
-          La nota global combina por igual Ética y Privacidad. Las categorías describen aspectos distintos que pueden afectar a las personas; no son una opinión moral. Ética valora lo que el sitio explica sobre sus prácticas y los indicios públicos observados. Si falta información que debería ser pública, se señala como falta de transparencia. Si falla una comprobación técnica del auditor, el resultado queda en revisión. Una nota alta no garantiza que nunca vaya a ocurrir un problema.
-        </p>
-        <p>{report.ethicsAssessment.interpretation}</p>
-      </section>
+      <ReportReadingNotes report={report} state={state} history={history} />
     </>
   );
 }
@@ -1129,34 +1079,6 @@ function CategoryDetailsModal({
           )}
       </>
     </CategoryDetailsDialog>
-  );
-}
-
-function CertificationStatus({ certification, hostname }: {
-  certification: PublicReport["certification"];
-  hostname: string;
-}) {
-  if (!certification || !CLIENT_CERTIFICATION_HOSTNAMES.has(hostname)) return null;
-  const labels = {
-    pending: "En revisión",
-    active: "Certificación beta activa",
-    suspended: "Certificación suspendida",
-  } as const;
-  const explanations = {
-    pending: "Todavía no hay evidencia suficiente para emitir el sello.",
-    active: "El último informe elegible mantiene el sello verificable.",
-    suspended: "El sello permanece oculto hasta obtener una evaluación elegible.",
-  } as const;
-  return (
-    <section className="ds-portal__certification" data-state={certification.state} aria-labelledby="certification-heading">
-      <p className="ds-portal__eyebrow">Certificación beta · {certification.policyVersion}</p>
-      <h3 id="certification-heading">{labels[certification.state]}</h3>
-      <p>{explanations[certification.state]}</p>
-      <p className="ds-portal__certification-meta">
-        Última evaluación: {formatPublicDate(certification.lastCheckedAt)}
-        {certification.score === null ? " · puntuación pendiente" : ` · ${certification.score}/100`}
-      </p>
-    </section>
   );
 }
 
