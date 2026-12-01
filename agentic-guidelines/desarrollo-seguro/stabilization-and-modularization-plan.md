@@ -1817,8 +1817,11 @@ verificada ante fallo.
   informe diagnóstico sin `--ignore-unfixed` conserva 72 hallazgos HIGH/CRITICAL
   sin arreglo en Debian (71 HIGH y 1 CRITICAL). El ensayo de restauración
   PostgreSQL 17→19 pasó y mantuvo intacto el volumen fuente.
-- Antes de publicar el commit se completaron las puertas locales; push y CI del
-  PR #139 quedan pendientes. No se hará merge ni deploy durante P4.
+- Las puertas locales pasaron antes del push. El commit `7ad84d8` se publicó en
+  `refactor/p4-runtime-failure-cleanup`; CI #46629849679 del PR #139 pasó sus
+  cinco jobs (quality, PostgreSQL, auditoría de dependencias, imágenes/LAB/
+  Trivy y Playwright/Lighthouse). El job de deploy quedó omitido por ser un PR.
+  No se hará merge ni deploy durante P4.
 
 #### Continuación P4 · limpieza del catálogo de frases (01-12-2026)
 
