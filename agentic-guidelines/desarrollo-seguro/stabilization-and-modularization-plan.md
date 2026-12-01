@@ -405,12 +405,13 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   y CI; falta cerrar la lista completa de modularización/limpieza en el SHA final.
   No se hace deploy durante P4.
 
-Estimación cualitativa de avance: **aproximadamente 70 % completado**. No es
+Estimación cualitativa de avance: **aproximadamente 72 % completado**. No es
 una métrica de LOC ni de commits: los presentadores del portal y la mayor parte
 de la persistencia están separados; la adquisición/orquestación continúa parcial;
 el inventario de limpieza demostrada continúa pendiente, y el cierre integrado
-requiere completar los demás cortes con CI verde. El último corte cerrado es la
-proyección de resultados de privacidad, integrada en CI #805.
+requiere completar los demás cortes con CI verde. Los últimos cortes cerrados
+son la proyección de resultados de privacidad (CI #805) y la ingesta de
+respuestas runtime y métricas DS-QUAL-02 (CI #46562090685).
 
 #### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
 
@@ -1636,3 +1637,27 @@ verificada ante fallo.
   auditoría de dependencias y construcción/escaneo de imágenes con LAB-04; el
   deploy quedó omitido durante P4. No se cambió puntuación, estado legal,
   navegación ni payloads.
+
+### Ejecución P4 · adaptador de respuestas runtime y política de ingesta de rendimiento · 01-12-2026
+
+- Contrato previo: [`p4-runtime-performance-ingestion-batch.md`](p4-runtime-performance-ingestion-batch.md).
+  Se extrajeron el adaptador de respuestas y errores del ejecutor Docker y la
+  política de allowlist/sanitización de métricas DS-QUAL-02. El coordinador
+  conserva la ejecución y las decisiones de ingestión mantienen la precedencia,
+  estados y validaciones existentes.
+- Las suites del adaptador y runner pasaron (65 pruebas), junto con suites
+  focalizadas de Core. `ci:verify quality` pasó localmente: Core 625/625, Web
+  239/239, API 199/199, Worker 833/833; Persistencia 293 pasaron y 204 se
+  omitieron por necesitar PostgreSQL. PostgreSQL aislado pasó con Persistencia
+  209/209 y Worker 2/2. Playwright 7/7, LAB-04 integrado, Lighthouse móvil y
+  escritorio (Rendimiento, Accesibilidad y Buenas prácticas 100) y ensayo de
+  actualización/restauración PostgreSQL 17→19 pasaron.
+- SonarQube Community aprobó el Quality Gate sobre 474 archivos; por una
+  limitación de montaje de Docker Desktop, el escaneo local se ejecutó con SCM
+  desactivado. Trivy 0.76.2 y el resumidor pasaron: ocho imágenes de aplicación
+  y PostgreSQL 19 no tienen HIGH/CRITICAL bloqueantes según el filtro de CI. El
+  informe bruto PostgreSQL conserva 72 hallazgos sin arreglo disponible.
+- Commit `cc3bf6b` subido al PR #133. CI #46562090685 pasó los cinco gates:
+  calidad, Playwright/Lighthouse, PostgreSQL, auditoría de dependencias y
+  construcción/escaneo de imágenes con LAB-04. Deploy omitido durante P4. No se
+  cambiaron puntuación, resultado legal, perfil de medición ni payloads públicos.
