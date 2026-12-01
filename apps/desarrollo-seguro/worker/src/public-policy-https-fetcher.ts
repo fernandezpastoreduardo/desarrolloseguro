@@ -3,14 +3,16 @@ import type { ClientRequest, IncomingMessage } from "node:http";
 import type { RequestOptions } from "node:https";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { HttpsRequestFactory } from "./pinned-https-transport.js";
-import {
-  createPublicPolicyPinnedLookup,
-  PUBLIC_POLICY_CRAWL_LIMITS,
-  type PublicPolicyDocumentRequest,
-  type PublicPolicyDocumentResponse,
-  type PublicPolicyFetchDocument,
-  type PublicPolicyFetchFailureCode,
-} from "./public-policy-crawler.js";
+import type {
+  PublicPolicyDocumentRequest,
+  PublicPolicyFetchDocument,
+} from "./public-policy-document-fetch-contract.js";
+import { PUBLIC_POLICY_CRAWL_LIMITS } from "./public-policy-crawl-budget.js";
+import type {
+  PublicPolicyDocumentResponse,
+  PublicPolicyFetchFailureCode,
+} from "./public-policy-response-policy.js";
+import { createPublicPolicyPinnedLookup } from "./public-policy-pinned-lookup.js";
 import type { PublicDnsResolver } from "./pinned-dns-lookup.js";
 import { safeTransportErrorCode } from "./pinned-transport-error.js";
 

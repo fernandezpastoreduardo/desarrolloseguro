@@ -1,16 +1,10 @@
 import { createHash } from "node:crypto";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { ProviderStatement } from "@desarrolloseguro/core";
-import type { LookupFunction } from "node:net";
 import {
   extractPublicPolicyLinks,
   type PublicPolicyLink,
 } from "./public-policy-link-extractor.js";
-import {
-  createEgressAuthorizedLookup,
-  createEgressDestinationAuthorizer,
-} from "./egress-destination-policy.js";
-import type { PublicDnsResolver } from "./pinned-dns-lookup.js";
 import type { PublicPolicyDiscoveredDocument } from "./public-policy-document-boundary.js";
 import {
   isSafeDiscoveredLink,
@@ -54,6 +48,7 @@ import type { PublicPolicyClassification } from "./public-policy-classification-
 export type { PublicPolicyClassification } from "./public-policy-classification-contract.js";
 export { PUBLIC_POLICY_CRAWL_LIMITS } from "./public-policy-crawl-budget.js";
 export type { PublicPolicyFetchFailureCode, PublicPolicyDocumentResponse } from "./public-policy-response-policy.js";
+export { createPublicPolicyPinnedLookup } from "./public-policy-pinned-lookup.js";
 const MAX_DISCOVERED_DOCUMENT_LINKS = 40;
 
 export type PublicPolicyEvidence = {
@@ -115,19 +110,6 @@ export type CollectPublicPolicyEvidenceInput = {
   now?: () => number;
   captureAt?: () => Date;
 };
-
-/** A lookup pinned to one discovered HTTPS policy host and its public DNS answers. */
-export function createPublicPolicyPinnedLookup(
-  hostnameInput: unknown,
-  resolver?: PublicDnsResolver,
-): LookupFunction {
-  const hostname = normalizeHostname(hostnameInput);
-  return createEgressAuthorizedLookup(
-    hostname,
-    443,
-    createEgressDestinationAuthorizer(hostname, resolver),
-  );
-}
 
 /**
  * Follows only policy links visible in the initial document. Raw HTML and link

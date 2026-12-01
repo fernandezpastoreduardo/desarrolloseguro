@@ -195,6 +195,10 @@ explicaciones y resultados legibles de criterios, y
 Las suites propias y las suites integradas conservan los mismos fallbacks y
 textos visibles.
 
+El build de producción del Worker usa `worker/tsconfig.build.json` para emitir
+solo módulos de runtime; especificaciones y fixtures permanecen en el árbol de
+fuentes para las pruebas y no se copian a `dist`.
+
 El coordinador Docker conserva la orquestación de cada sesión en
 `worker/src/docker-runtime-coordinator-runner.ts`. Los argv endurecidos de
 executor, broker, navegador y CLI están en
