@@ -27,21 +27,24 @@ import {
   type FirstEntryPolicyLinkDiscovery,
 } from "./privacy-first-entry-policy-link.js";
 import {
+  discoverVendorControls,
+  MAX_PROVIDER_CONTEXTS,
+  runVendorControlCheck,
+  type PrivacyVendorControlCheck,
+} from "./privacy-vendor-controls-observer.js";
+export type { PrivacyVendorControlCheck } from "./privacy-vendor-controls-observer.js";
+import {
   applyPolicyLinkDocumentAccess,
   resolveVendorControlCoverage,
   selectFirstEntryPolicyLink,
   unknownVendorControlCheck,
-  type PrivacyVendorControlDiscovery,
 } from "./privacy-observation-result-policy.js";
 import {
-  areVendorTogglesOff,
   clickConsentControl,
   findConsentControl,
   inspectConsentControls,
   inspectVendorToggles,
-  turnVendorTogglesOff,
   type ConsentControl,
-  type VendorToggle,
   type VendorToggleInspection,
 } from "./privacy-consent-controls.js";
 
@@ -52,7 +55,6 @@ const CONSENT_DETECTION_POLL_MS = 250;
 const ACTION_TIMEOUT_MS = 5_000;
 const MAX_RECORDED_NAMES = 200;
 const MAX_RECORDED_HOSTS = 200;
-const MAX_PROVIDER_CONTEXTS = Math.min(PRIVACY_BROWSER_BUDGET.individualProviders, PRIVACY_BROWSER_BUDGET.contexts - 4);
 const NONESSENTIAL_TRACKING_CATEGORIES = new Set(["analytics", "advertising", "social", "heatmap"]);
 
 export type PrivacyBrowserInput = {
@@ -124,19 +126,6 @@ export type PrivacyBrowserObservation = {
   thirdPartyRequestHosts: string[];
   receivedBytes: number | null;
   performance?: PerformanceBrowserEvidence;
-};
-
-export type PrivacyVendorControlCheck = {
-  provider: string;
-  status: "evaluated" | "unknown";
-  declaredLegitimateInterest: boolean | null;
-  toggleCount: number;
-  actionsToDisable: number | null;
-  disabled: boolean | null;
-  persistedDisabled: boolean | null;
-  signalHostsAfterDisable: string[];
-  completedHostsAfterDisable: string[];
-  cookiesAfterDisable: Array<{ name: string; domain: string }>;
 };
 
 type RequestLedger = {
@@ -259,7 +248,15 @@ export async function observePrivacyBehavior(
       UNKNOWN_FLOW,
     );
     const discovery = await isolateObservationPhase(
-      () => discoverVendorControls(browser!, targetUrl, initial, gate, ledger, signal),
+      () => discoverVendorControls({
+        browser: browser!,
+        targetUrl,
+        consentPromptDetected: initial.consentPromptDetected,
+        gate,
+        ledger,
+        signal,
+        runtime: { installRequestGate, captureCookies, safeHostname },
+      }),
       { status: "unknown", visibleCount: 0, candidates: [] },
     );
     const vendorControls: PrivacyVendorControlCheck[] = [];
@@ -267,7 +264,15 @@ export async function observePrivacyBehavior(
       for (const candidate of discovery.candidates.slice(0, MAX_PROVIDER_CONTEXTS)) {
         if (signal.aborted || gate.hasExceededBudget()) break;
         vendorControls.push(await isolateObservationPhase(
-          () => runVendorControlCheck(browser!, targetUrl, candidate, gate, ledger, signal),
+          () => runVendorControlCheck({
+            browser: browser!,
+            targetUrl,
+            candidate,
+            gate,
+            ledger,
+            signal,
+            runtime: { installRequestGate, captureCookies, safeHostname },
+          }),
           unknownVendorControlCheck(candidate),
         ));
       }
@@ -646,185 +651,6 @@ async function capturePersistedChoiceState(
     unmatchedToggleCount: inspection.unmatchedCount,
     providers: providerStates,
   };
-}
-
-async function discoverVendorControls(
-  browser: Browser,
-  targetUrl: string,
-  initial: PrivacyBrowserFlowObservation,
-  gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
-  signal: AbortSignal,
-): Promise<PrivacyVendorControlDiscovery> {
-  if (initial.consentPromptDetected === false) return { status: "not_applicable", visibleCount: 0, candidates: [] };
-  if (initial.consentPromptDetected !== true || signal.aborted || gate.hasExceededBudget()) {
-    return { status: "unknown", visibleCount: 0, candidates: [] };
-  }
-  const context = await browser.newContext({
-    acceptDownloads: false,
-    colorScheme: "light",
-    javaScriptEnabled: true,
-    locale: "es-ES",
-    serviceWorkers: "block",
-    timezoneId: "Europe/Madrid",
-    viewport: { width: 1365, height: 768 },
-  });
-  try {
-    await installRequestGate(context, gate, ledger);
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    try {
-      await page.goto(targetUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      let controls = await inspectConsentControls(page);
-      const manage = findConsentControl(controls, "manage");
-      const openedSettings = manage ? await clickConsentControl(page, manage) : false;
-      if (openedSettings) {
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        controls = await inspectConsentControls(page);
-      }
-      const providers = [...new Set(PRIVACY_KNOWLEDGE_RULES.map(({ provider }) => provider))];
-      const inspection = await inspectVendorToggles(page, providers);
-      if (inspection.visibleCount === 0) return { status: "unknown", visibleCount: 0, candidates: [] };
-      const capped = inspection.toggles.slice(0, PRIVACY_BROWSER_BUDGET.individualProviders);
-      const status = !openedSettings && inspection.visibleCount === 0
-        ? "unknown"
-        : inspection.unmatchedCount > 0 || capped.length !== inspection.toggles.length
-          ? "partial"
-          : "complete";
-      return { status, visibleCount: inspection.visibleCount, candidates: capped };
-    } catch {
-      return { status: "unknown", visibleCount: 0, candidates: [] };
-    }
-  } finally {
-    await context.close().catch(() => undefined);
-  }
-}
-
-async function runVendorControlCheck(
-  browser: Browser,
-  targetUrl: string,
-  candidate: VendorToggle,
-  gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
-  signal: AbortSignal,
-): Promise<PrivacyVendorControlCheck> {
-  const unknown: PrivacyVendorControlCheck = {
-    provider: candidate.provider,
-    status: "unknown",
-    declaredLegitimateInterest: candidate.declaredLegitimateInterest,
-    toggleCount: candidate.count,
-    actionsToDisable: null,
-    disabled: null,
-    persistedDisabled: null,
-    signalHostsAfterDisable: [],
-    completedHostsAfterDisable: [],
-    cookiesAfterDisable: [],
-  };
-  if (signal.aborted || gate.hasExceededBudget()) return unknown;
-  const context = await browser.newContext({
-    acceptDownloads: false,
-    colorScheme: "light",
-    javaScriptEnabled: true,
-    locale: "es-ES",
-    serviceWorkers: "block",
-    timezoneId: "Europe/Madrid",
-    viewport: { width: 1365, height: 768 },
-  });
-  let flowHosts: Set<string>;
-  const completedHosts = new Set<string>();
-  try {
-    flowHosts = await installRequestGate(context, gate, ledger);
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    page.on("requestfinished", (request) => {
-      const requestHostname = safeHostname(request.url());
-      if (requestHostname) completedHosts.add(requestHostname);
-    });
-    try {
-      await page.goto(targetUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      let controls = await inspectConsentControls(page);
-      const accept = findConsentControl(controls, "accept");
-      if (accept) {
-        gate.armPreferenceWrite();
-        if (!await clickConsentControl(page, accept)) return unknown;
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        controls = await inspectConsentControls(page);
-      }
-      let toggles = await inspectVendorToggles(page, [candidate.provider]);
-      if (toggles.toggles.length === 0) {
-        const manage = findConsentControl(controls, "manage");
-        if (!manage || !await clickConsentControl(page, manage)) return unknown;
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        controls = await inspectConsentControls(page);
-        toggles = await inspectVendorToggles(page, [candidate.provider]);
-      }
-      const toggle = toggles.toggles.find(({ provider }) => provider === candidate.provider);
-      if (!toggle || toggles.unmatchedCount > 0) return unknown;
-      const baselineCookies = await captureCookies(context);
-      if (!baselineCookies.complete) return unknown;
-      const baselineCookieKeys = new Set(baselineCookies.items.map(({ name, domain }) => `${name}\u0000${domain}`));
-      const baselineSignalHosts = new Set(flowHosts);
-      const baselineCompletedHosts = new Set(completedHosts);
-      const disabled = await turnVendorTogglesOff(page, toggle, () => gate.armPreferenceWrite());
-      if (!disabled.disabled) return { ...unknown, actionsToDisable: disabled.actions, disabled: false };
-      const save = findConsentControl(await inspectConsentControls(page), "save");
-      if (save) {
-        gate.armPreferenceWrite();
-        if (!await clickConsentControl(page, save)) return { ...unknown, actionsToDisable: disabled.actions, disabled: false };
-      }
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      try {
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        const afterReloadControls = await inspectConsentControls(page);
-        const manageAfterReload = findConsentControl(afterReloadControls, "manage");
-        if (manageAfterReload && await clickConsentControl(page, manageAfterReload)) {
-          await page.waitForTimeout(CONSENT_SETTLE_MS);
-        }
-        const persistedCandidate = (await inspectVendorToggles(page, [candidate.provider])).toggles
-          .find(({ provider }) => provider === candidate.provider);
-        const persistedDisabled = persistedCandidate ? await areVendorTogglesOff(page, persistedCandidate) : null;
-        const cookies = await captureCookies(context);
-        if (!cookies.complete || persistedDisabled !== true) {
-          return {
-            ...unknown,
-            actionsToDisable: disabled.actions + Number(Boolean(save)),
-            disabled: true,
-            persistedDisabled,
-            signalHostsAfterDisable: [...flowHosts].filter((item) => !baselineSignalHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-            completedHostsAfterDisable: [...completedHosts].filter((item) => !baselineCompletedHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-            cookiesAfterDisable: cookies.items
-              .filter(({ name, domain }) => !baselineCookieKeys.has(`${name}\u0000${domain}`))
-              .map(({ name, domain }) => ({ name, domain })).slice(0, MAX_RECORDED_NAMES),
-          };
-        }
-        return {
-          provider: candidate.provider,
-          status: "evaluated",
-          declaredLegitimateInterest: candidate.declaredLegitimateInterest,
-          toggleCount: toggle.count,
-          actionsToDisable: disabled.actions + Number(Boolean(save)),
-          disabled: true,
-          persistedDisabled: true,
-          signalHostsAfterDisable: [...flowHosts].filter((item) => !baselineSignalHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-          completedHostsAfterDisable: [...completedHosts].filter((item) => !baselineCompletedHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-          cookiesAfterDisable: cookies.items
-            .filter(({ name, domain }) => !baselineCookieKeys.has(`${name}\u0000${domain}`))
-            .map(({ name, domain }) => ({ name, domain })).slice(0, MAX_RECORDED_NAMES),
-        };
-      } catch {
-        return { ...unknown, actionsToDisable: disabled.actions + Number(Boolean(save)), disabled: true, persistedDisabled: null };
-      }
-    } catch {
-      return unknown;
-    }
-  } finally {
-    await context.close().catch(() => undefined);
-  }
 }
 
 async function installRequestGate(

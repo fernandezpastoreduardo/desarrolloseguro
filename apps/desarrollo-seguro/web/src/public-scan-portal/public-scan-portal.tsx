@@ -17,6 +17,13 @@ import { ProcessorTransparencySection } from "./processor-transparency-section.j
 import { InternalAuditSummary } from "./internal-audit-summary.js";
 import { CategoryDetailsDialog } from "./category-details-dialog.js";
 import { PrivacyReportSummary } from "./privacy-report-summary.js";
+import {
+  getPrivacyAssessmentScoreLabel,
+  getPrivacyCriterionEvidenceSummary,
+  getPrivacyCriterionStatusLabel,
+  getPrivacyCriterionVisualStatus,
+  isConsentNotRequired,
+} from "./privacy-criterion-presenter.js";
 import { ReportCertificationStatus } from "./report-certification-status.js";
 import { ReportReadingNotes } from "./report-reading-notes.js";
 import { AnalysisRequestPanel, type AnalysisRequestState } from "./analysis-request-panel.js";
@@ -978,42 +985,6 @@ function getCategoryScoreLabel(criteria: Array<{ status: string; weight: number 
   return `${categoryScore.score}/100 · ${coverage}`;
 }
 
-function isConsentNotRequired(assessment: PrivacyAssessment): boolean {
-  if (assessment.policyVersion === "privacy-v1") return false;
-  const audit = assessment.evidence.cookieAudit;
-  const initialCriterion = assessment.criteria.find(({ id }) => id === "preference-before-tracking");
-  return audit?.initial?.complete === true && audit.initial.cookieCount === 0 &&
-    audit.accept.status === "not_applicable" && audit.reject.status === "not_applicable" &&
-    initialCriterion?.status === "evaluated" && initialCriterion.confirmedFindings === 0 && initialCriterion.unknownFindings === 0;
-}
-
-function getPrivacyCriterionStatusLabel(status: string, assessment: PrivacyAssessment): string {
-  if (status === "not_applicable") {
-    if (assessment.policyVersion === "privacy-v1") return getCheckStatusLabel(status);
-    return isConsentNotRequired(assessment)
-      ? "Seguro · sin cookies no técnicas"
-      : "Sin flujo de consentimiento";
-  }
-  return getCheckStatusLabel(status);
-}
-
-function getPrivacyCriterionVisualStatus(status: string, assessment: PrivacyAssessment): string {
-  return status === "not_applicable" && isConsentNotRequired(assessment) ? "pass" : status;
-}
-
-function getPrivacyAssessmentScoreLabel(assessment: PrivacyAssessment): string {
-  const coverage = `${assessment.assessedCriteria} de ${assessment.totalCriteria} criterios evaluados`;
-  const consentCoverage = assessment.policyVersion === "privacy-v1"
-    ? `${assessment.notApplicableCriteria} no aplican`
-    : isConsentNotRequired(assessment)
-    ? "no se requiere consentimiento · sin cookies no técnicas"
-    : `${assessment.notApplicableCriteria} sin flujo de consentimiento`;
-  const pending = `${assessment.unknownCriteria} sin resultado · ${consentCoverage}`;
-  if (assessment.score === null) return `Sin puntuación · ${coverage} · ${pending}`;
-  const provisional = assessment.policyVersion === "privacy-v1" && assessment.unknownCriteria > 0;
-  return `${assessment.score}/100${provisional ? " provisional" : ""} · ${coverage} · ${pending}`;
-}
-
 function toPublicCriterion(criterion: PrivacyAssessment["criteria"][number]): PublicEthicsCriterion {
   const status: CheckStatus = criterion.status === "evaluated"
     ? criterion.confirmedFindings > 0 ? "fail" : criterion.unknownFindings > 0 ? "unknown" : "pass"
@@ -1192,66 +1163,4 @@ function getCriterionEvidenceSummary(
       break;
   }
   return "El análisis no obtuvo un dato verificable para este aspecto.";
-}
-
-function getPrivacyCriterionEvidenceSummary(
-  criterionId: string,
-  assessment: NonNullable<PublicReport["privacyAssessment"]>,
-): string | null {
-  const audit = assessment.evidence.cookieAudit;
-  const criterion = assessment.criteria.find((item) => item.id === criterionId);
-  if (criterionId === "preference-before-tracking") {
-    return audit?.initial
-      ? describeCookieSnapshot("Primera visita, antes de elegir", audit.initial)
-      : "No se capturó un inventario verificable de la primera visita.";
-  }
-  if (criterionId === "contextual-excess") {
-    if (isConsentNotRequired(assessment)) {
-      return "Inventario inicial completo: 0 cookies observadas y sin indicios catalogados de almacenamiento no técnico. No se requiere consentimiento.";
-    }
-    return audit
-      ? describeCookieFlow("Aceptación", audit.accept)
-      : "El informe no contiene capturas de cookies después de aceptar.";
-  }
-  if (["choice-parity", "rejection-persistence", "vendor-controls"].includes(criterionId) &&
-      criterion?.status === "not_applicable" && isConsentNotRequired(assessment)) {
-    return "No se necesitan controles de aceptación o rechazo: el inventario inicial completo no encontró cookies no técnicas.";
-  }
-  if (criterionId === "rejection-persistence") {
-    return audit
-      ? describeCookieFlow("Rechazo", audit.reject)
-      : "El informe no contiene capturas de cookies después de rechazar.";
-  }
-  if (criterionId === "choice-parity" && criterion) {
-    return criterion.status === "unknown"
-      ? "No se publicó evidencia suficiente para comparar la visibilidad y las acciones de aceptar y rechazar."
-      : `Criterio evaluado: ${criterion.confirmedFindings} hallazgos confirmados y ${criterion.unknownFindings} observaciones sin confirmar sobre las opciones de consentimiento.`;
-  }
-  if (criterionId === "vendor-controls" && criterion) {
-    const providers = assessment.evidence.providers;
-    return criterion.status === "unknown"
-      ? `No se publicó evidencia suficiente sobre controles individuales de proveedores${providers.length ? `; proveedores identificados en la visita: ${providers.join(", ")}` : ""}.`
-      : `Controles de proveedores evaluados: ${criterion.confirmedFindings} hallazgos confirmados y ${criterion.unknownFindings} observaciones sin confirmar.`;
-  }
-  return null;
-}
-
-function describeCookieFlow(
-  label: string,
-  flow: NonNullable<NonNullable<PublicReport["privacyAssessment"]>["evidence"]["cookieAudit"]>["accept"],
-): string {
-  const statusLabel = flow.status === "evaluated" ? "capturas completadas"
-    : flow.status === "not_applicable" ? "no aplica" : "sin resultado";
-  return `${label}: ${statusLabel}. ${describeCookieSnapshot("antes de elegir", flow.beforeChoice)} ${describeCookieSnapshot("después de elegir", flow.afterChoice)} ${describeCookieSnapshot("después de recargar", flow.afterReload)}`;
-}
-
-function describeCookieSnapshot(
-  label: string,
-  snapshot: NonNullable<NonNullable<PublicReport["privacyAssessment"]>["evidence"]["cookieAudit"]>["initial"],
-): string {
-  if (!snapshot) return `${label}: sin captura.`;
-  if (!snapshot.complete || snapshot.cookieCount === null) return `${label}: inventario incompleto.`;
-  const examples = snapshot.cookies.map(({ name, domain }) => `${name} (${domain})`);
-  const exampleText = examples.length > 0 ? ` Muestras: ${examples.join(", ")}.` : " No se encontraron cookies catalogadas.";
-  return `${label}: ${snapshot.cookieCount} cookies observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo.${exampleText}`;
 }

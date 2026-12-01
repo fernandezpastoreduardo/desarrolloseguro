@@ -1681,6 +1681,28 @@ verificada ante fallo.
   Accesibilidad y Buenas prácticas; SEO 60 informativo. SonarQube Community
   pasó Quality Gate sobre 587 archivos con LCOV; mantiene 16 rutas de artefactos
   `dist` sin resolver y la advertencia ya conocida de Node 26.
-- CI #808 pasó los cinco gates obligatorios en el cambio base de este lote; el
-  job de Deploy quedó omitido. Este lote requiere su propio push y CI para validar
-  las imágenes actualizadas. No se ha desplegado.
+- CI #808 pasó los cinco gates en el cambio base. El commit `b24a4fa` pasó CI #809
+  en los cinco gates obligatorios, incluida construcción/escaneo y LAB-04; Deploy
+  quedó omitido. No se desplegó.
+
+### Lote P4 · presentador de Privacidad y controles de proveedores · 01-12-2026
+
+- Contrato: [`p4-privacy-presenter-and-vendor-controls-batch.md`](p4-privacy-presenter-and-vendor-controls-batch.md).
+- `privacy-criterion-presenter.ts` extrae del portal las etiquetas, los estados
+  visuales y los resúmenes de evidencia de Privacidad. Conserva textos,
+  precedencias y `assessment.score`; no recalcula resultados ni puntuaciones.
+  `privacy-vendor-controls-observer.ts` contiene la interacción Chromium con los
+  controles por proveedor; `privacy-browser-observer.ts` mantiene la secuencia,
+  los límites y la composición de observaciones.
+- Pruebas modulares: Web presentador y portal 59/59; controles de proveedor 8/8,
+  incluidos persistencia fallida e inventario incompleto posterior a recarga.
+  La revisión independiente no detectó regresiones semánticas. `git diff --check`
+  y las comprobaciones Web/Worker de lint y tipos pasaron.
+- Validación local integral: `ci:verify quality` pasó (incluido sandbox); la
+  cobertura completa pasó; PostgreSQL 19 aislado pasó Persistencia 210/210 y
+  Worker 2/2; auditoría de dependencias, Playwright 7/7, LAB-01, LAB-04 y
+  Lighthouse móvil/escritorio pasaron. Rendimiento, Accesibilidad y Buenas
+  prácticas obtuvieron 100; SEO 60 es informativo. SonarQube Community pasó el
+  Quality Gate; mantiene 17 rutas LCOV `dist` sin resolver y la advertencia
+  conocida de Node 26.
+- Pendientes del lote: commit, push y CI de rama. No se ha desplegado.

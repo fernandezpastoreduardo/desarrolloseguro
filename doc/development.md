@@ -239,6 +239,16 @@ y `privacy-performance-check-projection.ts` prepara las métricas de rendimiento
 Estas fronteras preservan los checks y la evidencia ya publicados, sin cambiar
 la navegación ni los criterios.
 
+La presentación de criterios de Privacidad se concentra en el módulo puro
+`web/src/public-scan-portal/privacy-criterion-presenter.ts`: adapta estados y
+evidencias ya evaluados a las etiquetas visibles y conserva la puntuación
+recibida, sin recalcularla. En Worker,
+`privacy-vendor-controls-observer.ts` inspecciona y desactiva controles
+individuales de proveedores en Chromium; la fachada
+`privacy-browser-observer.ts` mantiene la secuencia general, el presupuesto, los
+permisos de navegación y la composición de la evidencia. Ambos módulos tienen
+pruebas independientes y sus fachadas se cubren en las suites integradas.
+
 El lote P4 runtime/rendimiento separa la adaptación de respuestas no confiables
 en `runtime-executor-response-adapter.ts` y las reglas de sanitización y estado
 de `DS-QUAL-02` domain-v5 en `domain-v5-performance-ingestion-policy.ts`.
