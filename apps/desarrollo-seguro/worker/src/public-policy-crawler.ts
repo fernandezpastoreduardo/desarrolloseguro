@@ -13,9 +13,23 @@ import {
 import type { PublicDnsResolver } from "./pinned-dns-lookup.js";
 import type { PublicPolicyDiscoveredDocument } from "./public-policy-document-boundary.js";
 import {
-  classifyProviderDocumentHtml,
-  MAX_POLICY_TEXT_BYTES,
-} from "./public-policy-classifier.js";
+  hasExceededPublicPolicyCrawlBudget,
+  hasReachedPublicPolicyPageLimit,
+  isPublicPolicyCrawlAdmissionExhausted,
+  getPublicPolicyFetchTimeoutMs,
+  normalizePublicPolicyCrawlBudget,
+  PUBLIC_POLICY_CRAWL_LIMITS,
+  type PublicPolicyCrawlBudget,
+} from "./public-policy-crawl-budget.js";
+import {
+  classifyPublicPolicyExplicitDocumentReceipt,
+  classifyPublicPolicySiteResponse,
+  isAccessDeniedPublicPolicyStatus,
+  isUnavailablePublicPolicyStatus,
+  isValidPublicPolicyDocumentResponse,
+  type PublicPolicyDocumentResponse,
+} from "./public-policy-response-policy.js";
+import { resolvePublicPolicyOutcome } from "./public-policy-outcome-policy.js";
 import {
   MAX_CLASSIFIED_IDS,
   mergeClassification,
@@ -26,53 +40,9 @@ import {
 } from "./public-policy-evidence-assembler.js";
 import type { PublicPolicyClassification } from "./public-policy-classification-contract.js";
 export type { PublicPolicyClassification } from "./public-policy-classification-contract.js";
-
-export const PUBLIC_POLICY_CRAWL_LIMITS = Object.freeze({
-  durationMs: 120_000,
-  requests: 300,
-  bytes: 20 * 1024 * 1024,
-  pages: 30,
-  documentBytes: 1_024 * 1024,
-  redirectsPerDocument: 3,
-});
-
-const SAFE_FAILURE_CODES = new Set<PublicPolicyFetchFailureCode>([
-  "auditor_error",
-  "budget_exhausted",
-  "cross_host_redirect",
-  "dns_failure",
-  "egress_denied",
-  "redirect_limit_exceeded",
-  "request_timeout",
-  "response_too_large",
-  "tls_failure",
-  "unsupported_content_type",
-]);
-const ACCESS_DENIED_STATUSES = new Set([401, 403, 429, 451]);
-const UNAVAILABLE_STATUSES = new Set([404, 410]);
+export { PUBLIC_POLICY_CRAWL_LIMITS } from "./public-policy-crawl-budget.js";
+export type { PublicPolicyFetchFailureCode, PublicPolicyDocumentResponse } from "./public-policy-response-policy.js";
 const MAX_DISCOVERED_DOCUMENT_LINKS = 40;
-
-export type PublicPolicyFetchFailureCode =
-  | "auditor_error"
-  | "budget_exhausted"
-  | "cross_host_redirect"
-  | "dns_failure"
-  | "egress_denied"
-  | "redirect_limit_exceeded"
-  | "request_timeout"
-  | "response_too_large"
-  | "tls_failure"
-  | "unsupported_content_type";
-
-export type PublicPolicyDocumentResponse = {
-  statusCode?: number;
-  contentType: string;
-  html: string;
-  requestsCount: number;
-  bytesCount: number;
-  redirectCount: number;
-  failureCode?: PublicPolicyFetchFailureCode;
-};
 
 export type PublicPolicyDocumentRequest = {
   method: "GET";
@@ -177,12 +147,12 @@ export async function collectPublicPolicyEvidence(
       typeof input.initialPageInspectable !== "boolean") {
     return withInitialPage(empty, input, "unknown", "auditor_error");
   }
-  if (ACCESS_DENIED_STATUSES.has(input.initialStatusCode)) {
+  if (isAccessDeniedPublicPolicyStatus(input.initialStatusCode)) {
     const denied = withInitialPage(empty, input, "fail", "access_denied");
     denied.accessDeniedPages = 1;
     return denied;
   }
-  if (UNAVAILABLE_STATUSES.has(input.initialStatusCode) || input.initialStatusCode >= 500) {
+  if (isUnavailablePublicPolicyStatus(input.initialStatusCode) || input.initialStatusCode >= 500) {
     const unavailable = withInitialPage(empty, input, "fail", "policy_page_unavailable");
     unavailable.unavailablePages = 1;
     return unavailable;
@@ -232,9 +202,9 @@ export async function collectPublicPolicyEvidence(
     return withInitialPage(evidence, input, "fail", "no_policy_links");
   }
 
-  let budget: ReturnType<typeof getRemainingBudget>;
+  let budget: PublicPolicyCrawlBudget;
   try {
-    budget = getRemainingBudget(input.budget);
+    budget = normalizePublicPolicyCrawlBudget(input.budget);
   } catch {
     return withInitialPage(evidence, input, "unknown", "auditor_error");
   }
@@ -263,16 +233,16 @@ export async function collectPublicPolicyEvidence(
       hadBudgetExhaustion ||= !input.signal.aborted;
       break;
     }
-    if (
-      fetchAttempts >= Math.min(PUBLIC_POLICY_CRAWL_LIMITS.pages, budget.pages) ||
-      evidence.requestsCount >= Math.min(PUBLIC_POLICY_CRAWL_LIMITS.requests, budget.requests) ||
-      evidence.bytesCount >= Math.min(PUBLIC_POLICY_CRAWL_LIMITS.bytes, budget.bytes)
-    ) {
+    if (isPublicPolicyCrawlAdmissionExhausted({
+      fetchAttempts,
+      requestsCount: evidence.requestsCount,
+      bytesCount: evidence.bytesCount,
+      budget,
+    })) {
       hadBudgetExhaustion = true;
       break;
     }
-    const elapsedMs = Math.max(0, now() - startedAt);
-    const timeoutMs = Math.min(budget.durationMs, PUBLIC_POLICY_CRAWL_LIMITS.durationMs) - elapsedMs;
+    const timeoutMs = getPublicPolicyFetchTimeoutMs({ startedAtMs: startedAt, currentAtMs: now(), budget });
     if (timeoutMs <= 0) {
       hadBudgetExhaustion = true;
       break;
@@ -298,13 +268,13 @@ export async function collectPublicPolicyEvidence(
     }
     clearTimeout(timeout);
 
-    if (now() - startedAt >= Math.min(budget.durationMs, PUBLIC_POLICY_CRAWL_LIMITS.durationMs)) {
+    if (getPublicPolicyFetchTimeoutMs({ startedAtMs: startedAt, currentAtMs: now(), budget }) <= 0) {
       targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: "budget_exhausted" });
       hadBudgetExhaustion = true;
       break;
     }
 
-    if (!isValidResponse(response)) {
+    if (!isValidPublicPolicyDocumentResponse(response)) {
       targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: "auditor_error" });
       hadAuditorError = true;
       break;
@@ -312,72 +282,34 @@ export async function collectPublicPolicyEvidence(
     evidence.requestsCount += response.requestsCount;
     evidence.bytesCount += response.bytesCount;
     evidence.pagesInspected += 1;
-    if (
-      evidence.requestsCount > PUBLIC_POLICY_CRAWL_LIMITS.requests ||
-      evidence.bytesCount > PUBLIC_POLICY_CRAWL_LIMITS.bytes ||
-      evidence.pagesInspected > PUBLIC_POLICY_CRAWL_LIMITS.pages ||
-      evidence.requestsCount > budget.requests ||
-      evidence.bytesCount > budget.bytes
-    ) {
+    if (hasExceededPublicPolicyCrawlBudget({
+      requestsCount: evidence.requestsCount,
+      bytesCount: evidence.bytesCount,
+      pagesInspected: evidence.pagesInspected,
+    }, budget)) {
       targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: "budget_exhausted" });
       hadBudgetExhaustion = true;
       break;
     }
-    if (response.bytesCount > PUBLIC_POLICY_CRAWL_LIMITS.documentBytes) {
-      targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: "response_too_large" });
-      hadAuditorError = true;
-      break;
-    }
-    if (response.redirectCount > PUBLIC_POLICY_CRAWL_LIMITS.redirectsPerDocument) {
-      targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: "redirect_limit_exceeded" });
-      hadBudgetExhaustion = true;
-      break;
-    }
-    if (response.failureCode) {
-      targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: response.failureCode });
-      if (
-        response.failureCode === "budget_exhausted" ||
-        response.failureCode === "response_too_large" ||
-        response.failureCode === "redirect_limit_exceeded" ||
-        response.failureCode === "request_timeout" && controller.signal.aborted && !input.signal.aborted
-      ) hadBudgetExhaustion = true;
+    const responseDecision = classifyPublicPolicySiteResponse(response, {
+      timedOutByCrawler: controller.signal.aborted && !input.signal.aborted,
+    });
+    if (responseDecision.kind === "failure") {
+      targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: responseDecision.failureCode });
+      if (responseDecision.budgetExhausted) hadBudgetExhaustion = true;
       else hadAuditorError = true;
+      if (responseDecision.stopCrawl) break;
       continue;
     }
-    const statusCode = response.statusCode;
-    if (statusCode === undefined) {
-      targetReceipts.set(publicUrl(link), { fetchStatus: "failed", sha256: null, failureCode: "auditor_error" });
-      hadAuditorError = true;
-      continue;
-    }
-    if (ACCESS_DENIED_STATUSES.has(statusCode)) {
+    if (responseDecision.kind === "access_denied") {
       targetReceipts.set(publicUrl(link), { fetchStatus: "unavailable", sha256: null });
       denied += 1;
       continue;
     }
-    if (UNAVAILABLE_STATUSES.has(statusCode)) {
+    if (responseDecision.kind === "unavailable") {
       targetReceipts.set(publicUrl(link), { fetchStatus: "unavailable", sha256: null });
       unavailable += 1;
       evidence.unavailablePages = unavailable;
-      continue;
-    }
-    if (statusCode < 200 || statusCode >= 300) {
-      targetReceipts.set(publicUrl(link), { fetchStatus: "unavailable", sha256: null });
-      unavailable += 1;
-      evidence.unavailablePages = unavailable;
-      continue;
-    }
-    if (
-      response.contentType.split(";", 1)[0]?.trim().toLowerCase() !== "text/html" ||
-      Buffer.byteLength(response.html, "utf8") > PUBLIC_POLICY_CRAWL_LIMITS.documentBytes
-    ) {
-      targetReceipts.set(publicUrl(link), {
-        fetchStatus: "failed", sha256: null,
-        failureCode: response.contentType.split(";", 1)[0]?.trim().toLowerCase() !== "text/html"
-          ? "unsupported_content_type"
-          : "response_too_large",
-      });
-      hadAuditorError = true;
       continue;
     }
 
@@ -410,11 +342,13 @@ export async function collectPublicPolicyEvidence(
 
   for (const document of discoveredDocuments) {
     if (targetReceipts.has(document.href)) continue;
-    if (signal.aborted || fetchAttempts >= Math.min(PUBLIC_POLICY_CRAWL_LIMITS.pages, budget.pages) ||
-        evidence.requestsCount >= Math.min(PUBLIC_POLICY_CRAWL_LIMITS.requests, budget.requests) ||
-        evidence.bytesCount >= Math.min(PUBLIC_POLICY_CRAWL_LIMITS.bytes, budget.bytes)) break;
-    const elapsedMs = Math.max(0, now() - startedAt);
-    const timeoutMs = Math.min(budget.durationMs, PUBLIC_POLICY_CRAWL_LIMITS.durationMs) - elapsedMs;
+    if (signal.aborted || isPublicPolicyCrawlAdmissionExhausted({
+      fetchAttempts,
+      requestsCount: evidence.requestsCount,
+      bytesCount: evidence.bytesCount,
+      budget,
+    })) break;
+    const timeoutMs = getPublicPolicyFetchTimeoutMs({ startedAtMs: startedAt, currentAtMs: now(), budget });
     if (timeoutMs <= 0) break;
     const url = new URL(document.href);
     fetchAttempts += 1;
@@ -429,8 +363,10 @@ export async function collectPublicPolicyEvidence(
     evidence.requestsCount += outcome.requestsCount;
     evidence.bytesCount += outcome.bytesCount;
     targetReceipts.set(document.href, outcome.receipt);
-    if (evidence.requestsCount > PUBLIC_POLICY_CRAWL_LIMITS.requests || evidence.requestsCount > budget.requests ||
-        evidence.bytesCount > PUBLIC_POLICY_CRAWL_LIMITS.bytes || evidence.bytesCount > budget.bytes) break;
+    if (hasExceededPublicPolicyCrawlBudget({
+      requestsCount: evidence.requestsCount,
+      bytesCount: evidence.bytesCount,
+    }, budget)) break;
   }
 
   evidence.accessDeniedPages = denied;
@@ -455,23 +391,21 @@ export async function collectPublicPolicyEvidence(
   })).sort((left, right) => compareIdentifiers(left.providerId, right.providerId)).slice(0, MAX_CLASSIFIED_IDS);
   evidence.purposes = [...purposes].sort(compareIdentifiers);
   evidence.categories = [...categories].sort(compareIdentifiers);
-  if (links.length >= PUBLIC_POLICY_CRAWL_LIMITS.pages &&
-      evidence.pagesInspected >= PUBLIC_POLICY_CRAWL_LIMITS.pages) {
+  if (hasReachedPublicPolicyPageLimit(links.length, evidence.pagesInspected)) {
     hadBudgetExhaustion = true;
   }
 
-  if (denied > 0) return withInitialPage(evidence, input, "fail", "access_denied");
-  if (unavailable > 0) return withInitialPage(evidence, input, "fail", "policy_page_unavailable");
-  if (hadBudgetExhaustion) return withInitialPage(evidence, input, "unknown", "budget_exhausted");
-  if (hadAuditorError || signal.aborted) return withInitialPage(evidence, input, "unknown", "auditor_error");
-  if (
-    providers.size > 0 &&
-    providersWithPurpose.size === providers.size &&
-    purposes.size > 0
-  ) {
-    return withInitialPage(evidence, input, "pass", "disclosure_found");
-  }
-  return withInitialPage(evidence, input, "fail", "disclosure_missing");
+  const outcome = resolvePublicPolicyOutcome({
+    accessDeniedPages: denied,
+    unavailablePages: unavailable,
+    budgetExhausted: hadBudgetExhaustion,
+    auditorError: hadAuditorError,
+    callerAborted: signal.aborted,
+    providersCount: providers.size,
+    providersWithPurposeCount: providersWithPurpose.size,
+    purposesCount: purposes.size,
+  });
+  return withInitialPage(evidence, input, outcome.status, outcome.reasonCode);
 }
 
 function isSafeDiscoveredLink(link: unknown): link is PublicPolicyLink {
@@ -509,57 +443,6 @@ function containsUnsafePathCharacter(path: string): boolean {
     return character === "?" || character === "#" || character === "\\" ||
       codePoint <= 0x1f || codePoint === 0x7f;
   });
-}
-
-function getRemainingBudget(input: CollectPublicPolicyEvidenceInput["budget"]): {
-  durationMs: number;
-  requests: number;
-  bytes: number;
-  pages: number;
-} {
-  if (input === undefined) {
-    return {
-      durationMs: PUBLIC_POLICY_CRAWL_LIMITS.durationMs,
-      requests: PUBLIC_POLICY_CRAWL_LIMITS.requests,
-      bytes: PUBLIC_POLICY_CRAWL_LIMITS.bytes,
-      pages: PUBLIC_POLICY_CRAWL_LIMITS.pages,
-    };
-  }
-  if (
-    !Number.isSafeInteger(input.durationMs) || input.durationMs < 0 ||
-    !Number.isSafeInteger(input.requests) || input.requests < 0 ||
-    !Number.isSafeInteger(input.bytes) || input.bytes < 0
-  ) throw new Error("public_policy_budget_invalid");
-  return {
-    durationMs: Math.min(input.durationMs, PUBLIC_POLICY_CRAWL_LIMITS.durationMs),
-    requests: Math.min(input.requests, PUBLIC_POLICY_CRAWL_LIMITS.requests),
-    bytes: Math.min(input.bytes, PUBLIC_POLICY_CRAWL_LIMITS.bytes),
-    pages: PUBLIC_POLICY_CRAWL_LIMITS.pages,
-  };
-}
-
-function isValidResponse(input: unknown): input is PublicPolicyDocumentResponse {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
-  const candidate = input as Record<string, unknown>;
-  const allowedKeys = new Set([
-    "statusCode", "contentType", "html", "requestsCount", "bytesCount", "redirectCount", "failureCode",
-  ]);
-  if (Object.keys(candidate).some((key) => !allowedKeys.has(key))) return false;
-  const validStatusCode = Number.isSafeInteger(candidate.statusCode) &&
-    (candidate.statusCode as number) >= 100 && (candidate.statusCode as number) <= 599;
-  const validFailureCode = typeof candidate.failureCode === "string" &&
-    SAFE_FAILURE_CODES.has(candidate.failureCode as PublicPolicyFetchFailureCode);
-  return (validStatusCode || candidate.statusCode === undefined && validFailureCode) &&
-    typeof candidate.contentType === "string" && candidate.contentType.length <= 128 &&
-    typeof candidate.html === "string" &&
-    isBoundedCount(candidate.requestsCount, PUBLIC_POLICY_CRAWL_LIMITS.requests) &&
-    isBoundedCount(candidate.bytesCount, PUBLIC_POLICY_CRAWL_LIMITS.bytes) &&
-    isBoundedCount(candidate.redirectCount, PUBLIC_POLICY_CRAWL_LIMITS.redirectsPerDocument + 1) &&
-    (candidate.failureCode === undefined || validFailureCode);
-}
-
-function isBoundedCount(value: unknown, maximum: number): value is number {
-  return Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= maximum;
 }
 
 function createEvidence(linksFound: number): PublicPolicyEvidence {
@@ -616,11 +499,7 @@ async function fetchExplicitDocumentReceipt(input: {
   documentRole: PublicPolicyLink["documentRole"];
   signal: AbortSignal;
   timeoutMs: number;
-}): Promise<{
-  receipt: Pick<PublicPolicyDiscoveredDocument, "fetchStatus" | "sha256" | "failureCode" | "documentedFacts">;
-  requestsCount: number;
-  bytesCount: number;
-}> {
+}): Promise<ReturnType<typeof classifyPublicPolicyExplicitDocumentReceipt>> {
   const requestController = new AbortController();
   const requestSignal = AbortSignal.any([input.signal, requestController.signal]);
   let timedOut = false;
@@ -646,58 +525,7 @@ async function fetchExplicitDocumentReceipt(input: {
     };
   }
   clearTimeout(timer);
-
-  if (!isValidResponse(response)) {
-    return { receipt: { fetchStatus: "failed", sha256: null, failureCode: "auditor_error" }, requestsCount: 0, bytesCount: 0 };
-  }
-  const counts = { requestsCount: response.requestsCount, bytesCount: response.bytesCount };
-  if (response.failureCode) {
-    return {
-      receipt: { fetchStatus: "failed", sha256: null, failureCode: response.failureCode },
-      ...counts,
-    };
-  }
-  if (response.statusCode === undefined) {
-    return { receipt: { fetchStatus: "failed", sha256: null, failureCode: "auditor_error" }, ...counts };
-  }
-  if (response.redirectCount > PUBLIC_POLICY_CRAWL_LIMITS.redirectsPerDocument) {
-    return { receipt: { fetchStatus: "failed", sha256: null, failureCode: "redirect_limit_exceeded" }, ...counts };
-  }
-  if (response.statusCode < 200 || response.statusCode >= 300) {
-    return { receipt: { fetchStatus: "unavailable", sha256: null }, ...counts };
-  }
-  if (response.contentType.split(";", 1)[0]?.trim().toLowerCase() !== "text/html") {
-    return { receipt: { fetchStatus: "failed", sha256: null, failureCode: "unsupported_content_type" }, ...counts };
-  }
-  if (response.bytesCount > PUBLIC_POLICY_CRAWL_LIMITS.documentBytes ||
-      Buffer.byteLength(response.html, "utf8") > PUBLIC_POLICY_CRAWL_LIMITS.documentBytes) {
-    return { receipt: { fetchStatus: "failed", sha256: null, failureCode: "response_too_large" }, ...counts };
-  }
-  let documentedFacts: ReturnType<typeof classifyProviderDocumentHtml> = [];
-  if (input.documentRole === "provider_document") {
-    if (Buffer.byteLength(response.html, "utf8") > MAX_POLICY_TEXT_BYTES) {
-      return {
-        receipt: { fetchStatus: "failed", sha256: null, failureCode: "response_too_large" },
-        ...counts,
-      };
-    }
-    try {
-      documentedFacts = classifyProviderDocumentHtml(response.html);
-    } catch {
-      return {
-        receipt: { fetchStatus: "failed", sha256: null, failureCode: "auditor_error" },
-        ...counts,
-      };
-    }
-  }
-  return {
-    receipt: {
-      fetchStatus: "fetched",
-      sha256: createHash("sha256").update(response.html, "utf8").digest("hex"),
-      ...(documentedFacts.length > 0 ? { documentedFacts } : {}),
-    },
-    ...counts,
-  };
+  return classifyPublicPolicyExplicitDocumentReceipt(response, input.documentRole);
 }
 
 function withReason(

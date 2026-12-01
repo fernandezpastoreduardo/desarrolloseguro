@@ -209,3 +209,10 @@ normalización y coincidencia de evidencias; `privacy-evidence-projection.ts`
 construye las proyecciones públicas de evidencia y fases de cookies; y
 `privacy-observed-services.ts` proyecta los servicios observados. Estas
 extracciones conservan los estados, reglas, puntuaciones y payloads existentes.
+
+El crawler de documentos públicos mantiene `collectPublicPolicyEvidence` como
+orquestador. `public-policy-response-policy.ts` decide cómo interpretar
+respuestas y recibos según el tipo de documento; `public-policy-crawl-budget.ts`
+aplica los límites de tiempo, páginas, solicitudes y bytes; y
+`public-policy-outcome-policy.ts` conserva la precedencia del resultado global.
+Las tres políticas tienen pruebas directas y mantienen los resultados previos.

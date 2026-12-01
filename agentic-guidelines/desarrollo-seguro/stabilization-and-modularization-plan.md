@@ -1586,3 +1586,24 @@ verificada ante fallo.
 - Commit `362ec9d` subido al PR #133. CI #802 terminó verde en los cinco gates:
   calidad, Playwright/Lighthouse, PostgreSQL, auditoría de dependencias y
   construcción/escaneo de imágenes con LAB-04. Deploy omitido durante P4.
+
+### Ejecución P4 · políticas del crawler de documentos públicos · 01-12-2026
+
+- Contrato previo: [`p4-public-policy-crawler-policies-batch.md`](p4-public-policy-crawler-policies-batch.md).
+  Se extrajeron políticas independientes para validación/clasificación de
+  respuestas, presupuestos de recorrido y precedencia del resultado. El crawler
+  conserva la navegación, acumulación de evidencias y orquestación; permanecen
+  distintas las rutas de política del sitio y recibos explícitos de proveedores.
+- La revisión independiente comparó el comportamiento previo y no encontró
+  cambios semánticos: límites inclusivos/exclusivos, abortos, contadores y
+  precedencia global se conservan. Las diez suites focalizadas pasaron (120
+  pruebas); ESLint, typecheck y `git diff --check` pasaron.
+- En el árbol final también pasaron `ci:verify quality` (Core 605/605,
+  Persistencia 293 aprobadas y 204 omitidas por requerir PostgreSQL, Web 239/239,
+  API 199/199 y Worker 792 aprobadas y 2 omitidas), PostgreSQL aislado
+  (Persistencia 209/209, Worker 2/2), `ci:verify audit`, Playwright 7/7, LAB-04
+  integrado, Lighthouse móvil/escritorio (Rendimiento, Accesibilidad y Buenas
+  prácticas 100/100) y SonarQube Community Quality Gate. Trivy no encontró
+  HIGH/CRITICAL bloqueantes. Sonar mantiene 14 rutas LCOV de artefactos `dist`
+  sin resolver y los avisos ya documentados de SCM/Node.
+- Commit y CI remoto pendientes para este lote. Deploy omitido durante P4.
