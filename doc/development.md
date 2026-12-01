@@ -202,3 +202,10 @@ el estado público con la precedencia existente; `browser-progress-message.ts`
 valida la forma actual del mensaje de progreso de Chromium; y `scan-state-copy.ts`
 presenta los mismos textos de estado y fallo. Sus fachadas conservan las
 respuestas, el protocolo y la interfaz.
+
+La evaluación de privacidad mantiene `privacy-assessment-builder.ts` como
+orquestador de criterios. `privacy-observation-matching.ts` agrupa la
+normalización y coincidencia de evidencias; `privacy-evidence-projection.ts`
+construye las proyecciones públicas de evidencia y fases de cookies; y
+`privacy-observed-services.ts` proyecta los servicios observados. Estas
+extracciones conservan los estados, reglas, puntuaciones y payloads existentes.
