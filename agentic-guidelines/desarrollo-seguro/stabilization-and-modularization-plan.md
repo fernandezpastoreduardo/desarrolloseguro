@@ -1538,3 +1538,31 @@ verificada ante fallo.
   laboratorio preexistentes quedaron intactos.
 - Gates locales cerrados. Commit `da70ba1` en PR #133; CI #800 pasó los cinco
   gates obligatorios y omitió Deploy conforme a P4.
+
+### Ejecución P4 · límites de adquisición y diagnóstico runtime · 01-12-2026
+
+- Contrato previo: [`p4-acquisition-boundaries-batch.md`](p4-acquisition-boundaries-batch.md).
+  Se extrajeron tres fronteras compatibles: política pura de snapshots por fase,
+  ensamblador puro de evidencia documental y política segura de recuperación/readiness
+  del socket del coordinador. Las fachadas conservan navegación, evaluación,
+  persistencia y contrato del informe.
+- Las trazas del coordinador registran fases correlacionadas por UUID y códigos
+  allowlisted, sin URL, hostname, payload ni errores crudos. La revisión paralela
+  encontró dos errores de diagnóstico; se corrigieron y se añadieron regresiones
+  para el callback de progreso al EOF y la respuesta demasiado grande.
+- `ci:verify quality` pasó: Core 605/605, Persistencia 293 aprobadas y 204
+  omitidas por requerir PostgreSQL, Web 239/239, API 199/199 y Worker 761
+  aprobadas y 2 omitidas; lint, tipos, build y sandbox pasaron. PostgreSQL 19
+  aislado pasó con Persistencia 209/209 y Worker 2/2; `ci:verify audit` no halló
+  vulnerabilidades conocidas.
+- Playwright 7/7 y LAB-04 completo pasaron con ocho imágenes reconstruidas: el
+  navegador repitió el análisis tras recrear el coordinador, el trabajo llegó a
+  `fresh`, y el informe persistió y se presentó. Lighthouse móvil y escritorio:
+  Rendimiento, Accesibilidad y Buenas prácticas 100/100/100; SEO 60 informativo.
+  Trivy 0.76.2 no halló HIGH/CRITICAL bloqueantes en las ocho imágenes de app ni
+  en el gate PostgreSQL.
+- SonarQube Community pasó el Quality Gate sobre el snapshot Git convencional;
+  analizó 446 archivos fuente. El reporte LCOV dejó 14 rutas de artefactos `dist`
+  sin resolver. El análisis se envió solo a la instancia local.
+- Commit local `63c1daa`; listo para push al PR #133 y CI de rama. CI remoto
+  todavía pendiente; deploy omitido durante P4.
