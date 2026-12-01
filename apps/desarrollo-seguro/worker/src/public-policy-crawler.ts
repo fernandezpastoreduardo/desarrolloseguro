@@ -1,17 +1,24 @@
 import { createHash } from "node:crypto";
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { ProviderStatement } from "@desarrolloseguro/core";
-import type { LookupFunction } from "node:net";
 import {
   extractPublicPolicyLinks,
   type PublicPolicyLink,
 } from "./public-policy-link-extractor.js";
-import {
-  createEgressAuthorizedLookup,
-  createEgressDestinationAuthorizer,
-} from "./egress-destination-policy.js";
-import type { PublicDnsResolver } from "./pinned-dns-lookup.js";
 import type { PublicPolicyDiscoveredDocument } from "./public-policy-document-boundary.js";
+import {
+  isSafeDiscoveredLink,
+} from "./public-policy-discovered-link-policy.js";
+import {
+  fetchExplicitPublicPolicyDocument,
+} from "./public-policy-explicit-document-fetcher.js";
+import type {
+  PublicPolicyFetchDocument,
+} from "./public-policy-document-fetch-contract.js";
+export type {
+  PublicPolicyDocumentRequest,
+  PublicPolicyFetchDocument,
+} from "./public-policy-document-fetch-contract.js";
 import {
   hasExceededPublicPolicyCrawlBudget,
   hasReachedPublicPolicyPageLimit,
@@ -22,7 +29,6 @@ import {
   type PublicPolicyCrawlBudget,
 } from "./public-policy-crawl-budget.js";
 import {
-  classifyPublicPolicyExplicitDocumentReceipt,
   classifyPublicPolicySiteResponse,
   isAccessDeniedPublicPolicyStatus,
   isUnavailablePublicPolicyStatus,
@@ -42,15 +48,8 @@ import type { PublicPolicyClassification } from "./public-policy-classification-
 export type { PublicPolicyClassification } from "./public-policy-classification-contract.js";
 export { PUBLIC_POLICY_CRAWL_LIMITS } from "./public-policy-crawl-budget.js";
 export type { PublicPolicyFetchFailureCode, PublicPolicyDocumentResponse } from "./public-policy-response-policy.js";
+export { createPublicPolicyPinnedLookup } from "./public-policy-pinned-lookup.js";
 const MAX_DISCOVERED_DOCUMENT_LINKS = 40;
-
-export type PublicPolicyDocumentRequest = {
-  method: "GET";
-  hostname: string;
-  path: string;
-  signal: AbortSignal;
-  timeoutMs: number;
-};
 
 export type PublicPolicyEvidence = {
   policyVersion: "public-policy-v1";
@@ -90,10 +89,6 @@ export type PublicPolicyEvidence = {
  * DNS on every socket, no cookies or credentials, no Referer, and must stop
  * rather than follow a redirect to a different hostname.
  */
-export type PublicPolicyFetchDocument = (
-  request: PublicPolicyDocumentRequest,
-) => Promise<PublicPolicyDocumentResponse>;
-
 export type ClassifyPublicPolicyHtml = (
   html: string,
 ) => PublicPolicyClassification;
@@ -115,19 +110,6 @@ export type CollectPublicPolicyEvidenceInput = {
   now?: () => number;
   captureAt?: () => Date;
 };
-
-/** A lookup pinned to one discovered HTTPS policy host and its public DNS answers. */
-export function createPublicPolicyPinnedLookup(
-  hostnameInput: unknown,
-  resolver?: PublicDnsResolver,
-): LookupFunction {
-  const hostname = normalizeHostname(hostnameInput);
-  return createEgressAuthorizedLookup(
-    hostname,
-    443,
-    createEgressDestinationAuthorizer(hostname, resolver),
-  );
-}
 
 /**
  * Follows only policy links visible in the initial document. Raw HTML and link
@@ -352,7 +334,7 @@ export async function collectPublicPolicyEvidence(
     if (timeoutMs <= 0) break;
     const url = new URL(document.href);
     fetchAttempts += 1;
-    const outcome = await fetchExplicitDocumentReceipt({
+    const outcome = await fetchExplicitPublicPolicyDocument({
       fetchDocument: input.fetchDocument,
       hostname: url.hostname,
       path: url.pathname,
@@ -408,41 +390,8 @@ export async function collectPublicPolicyEvidence(
   return withInitialPage(evidence, input, outcome.status, outcome.reasonCode);
 }
 
-function isSafeDiscoveredLink(link: unknown): link is PublicPolicyLink {
-  try {
-    if (typeof link !== "object" || link === null || Array.isArray(link) ||
-        Object.getPrototypeOf(link) !== Object.prototype ||
-        Reflect.ownKeys(link).some((key) => !["hostname", "path", "kind", "href", "anchorText", "documentRole"].includes(String(key))) ||
-        Reflect.ownKeys(link).length < 3 || Reflect.ownKeys(link).length > 6 ||
-        !Object.hasOwn(link, "hostname") || !Object.hasOwn(link, "path") ||
-        !Object.hasOwn(link, "kind")) return false;
-    const candidate = link as Record<string, unknown>;
-    const hostname = normalizeHostname(candidate.hostname);
-    return hostname === candidate.hostname &&
-      typeof candidate.path === "string" &&
-      candidate.path.startsWith("/") &&
-      candidate.path.length <= 512 &&
-      !containsUnsafePathCharacter(candidate.path) &&
-      typeof candidate.kind === "string" &&
-      ["privacy", "cookies", "terms", "legal"].includes(candidate.kind) &&
-      (candidate.documentRole === undefined || candidate.documentRole === "audited_site_policy" || candidate.documentRole === "provider_document") &&
-      (candidate.href === undefined || candidate.href === `https://${hostname}${candidate.path}`) &&
-      (candidate.anchorText === undefined || typeof candidate.anchorText === "string" && candidate.anchorText.length <= 200);
-  } catch {
-    return false;
-  }
-}
-
 function compareIdentifiers(left: string, right: string): number {
   return left.localeCompare(right, "en");
-}
-
-function containsUnsafePathCharacter(path: string): boolean {
-  return Array.from(path).some((character) => {
-    const codePoint = character.codePointAt(0) ?? 0;
-    return character === "?" || character === "#" || character === "\\" ||
-      codePoint <= 0x1f || codePoint === 0x7f;
-  });
 }
 
 function createEvidence(linksFound: number): PublicPolicyEvidence {
@@ -490,42 +439,6 @@ function addDiscoveredDocument(
     fetchStatus: "not_fetched",
     sha256: null,
   });
-}
-
-async function fetchExplicitDocumentReceipt(input: {
-  fetchDocument: PublicPolicyFetchDocument;
-  hostname: string;
-  path: string;
-  documentRole: PublicPolicyLink["documentRole"];
-  signal: AbortSignal;
-  timeoutMs: number;
-}): Promise<ReturnType<typeof classifyPublicPolicyExplicitDocumentReceipt>> {
-  const requestController = new AbortController();
-  const requestSignal = AbortSignal.any([input.signal, requestController.signal]);
-  let timedOut = false;
-  const timer = setTimeout(() => {
-    timedOut = true;
-    requestController.abort();
-  }, input.timeoutMs);
-  let response: PublicPolicyDocumentResponse;
-  try {
-    response = await input.fetchDocument({
-      method: "GET",
-      hostname: input.hostname,
-      path: input.path,
-      signal: requestSignal,
-      timeoutMs: input.timeoutMs,
-    });
-  } catch {
-    clearTimeout(timer);
-    return {
-      receipt: { fetchStatus: "failed", sha256: null, failureCode: timedOut ? "budget_exhausted" : "auditor_error" },
-      requestsCount: 0,
-      bytesCount: 0,
-    };
-  }
-  clearTimeout(timer);
-  return classifyPublicPolicyExplicitDocumentReceipt(response, input.documentRole);
 }
 
 function withReason(

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "prebuild": "pnpm --filter @desarrolloseguro/core build && pnpm --filter @desarrolloseguro/persistence build",
-    "build": "tsc -p tsconfig.json",
+    "build": "tsc -p tsconfig.build.json",
     "start": "node dist/worker-entrypoint.js",
     "audit:run": "node dist/internal-audit-entrypoint.js",
     "start:processor-auditor": "node dist/processor-auditor-entrypoint.js",

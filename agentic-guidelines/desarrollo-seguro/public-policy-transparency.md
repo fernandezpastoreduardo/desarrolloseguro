@@ -28,7 +28,7 @@ que la evidencia pública no permita observar.
   inicial son el conjunto máximo de destinos.
 - No guardar cuerpos, textos, URLs completas, consultas, fragmentos, cookies ni
   datos personales. El informe solo recibe contadores, estados y categorías de
-  información detectadas por el catálogo local versionado.
+  información detectadas por las reglas de texto del crawler.
 
 ## Límites de red y seguridad
 
@@ -56,8 +56,8 @@ que la evidencia pública no permita observar.
 
 - `pass`: la página inicial y los enlaces pertinentes se pudieron inspeccionar,
   la declaración incluye información sobre servicios externos y sus
-  propósitos/destinatarios, y las categorías se identificaron dentro del
-  catálogo local.
+  propósitos/destinatarios, y las categorías se identificaron por las reglas
+  mantenidas junto al crawler.
 - `fail`: la inspección inicial terminó correctamente y no hay enlace público a
   políticas pertinentes; la política enlazada está ausente, vacía o no informa
   sobre servicios externos y sus propósitos; o el sitio deniega explícitamente
@@ -82,16 +82,17 @@ que la evidencia pública no permita observar.
 - Un `pass` significa que hay información pública identificable, no certifica
   legalidad, calidad contractual ni las prácticas internas de proveedores.
 
-## Catálogo y evidencia
+## Reglas de detección y evidencia
 
-- Usar un catálogo local versionado y revisado con frases/categorías para
-  destinatarios, propósitos y denegaciones de acceso. Registrar fuente, URL,
-  fecha, licencia y confianza en el propio catálogo.
-- El texto de baja confianza es indicio, no `fail`; no penaliza sin una señal
-  catalogada y reproducible.
-- Persistir solo el identificador de catálogo, número de enlaces/páginas
-  pertinentes, categorías detectadas y estados agregados. No persistir el texto
-  ni las URLs descubiertas.
+- El crawler mantiene las expresiones usadas para detectar destinatarios,
+  finalidades y bloqueos junto con su implementación y pruebas. No hay un
+  catálogo de frases independiente ni se presenta una versión de catálogo como
+  evidencia de auditoría.
+- La presencia de una frase solo alimenta la detección de texto; el resultado
+  depende de la inspección completa y de las reglas de evaluación descritas
+  arriba. Un fallo del auditor sigue siendo `unknown`.
+- Persistir solo número de enlaces/páginas pertinentes, categorías detectadas y
+  estados agregados. No persistir el texto ni las URLs descubiertas.
 
 ## Diagnóstico acotado del auditor
 

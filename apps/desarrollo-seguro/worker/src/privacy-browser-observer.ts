@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
 import { normalizeHostname, parseScanTargetUrl, isThirdPartyPrivacyHost, PRIVACY_BROWSER_BUDGET, type FirstEntryPolicyLinkVisit } from "@desarrolloseguro/core";
 import type { PerformanceBrowserEvidence } from "./performance-browser-observer.js";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
@@ -6,24 +6,25 @@ import {
   PrivacyRequestTimeline,
   type PrivacyRequestEvidence,
 } from "./privacy-request-timeline.js";
-import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
 import { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
 import {
-  projectOrdinaryCookies,
-  projectPolicyLinkCookies,
-  projectStorageFrames,
-  type RawStorageFrame,
-} from "./privacy-browser-snapshot-projection.js";
-import {
   limitPhaseSnapshot,
-  MAX_PHASE_SNAPSHOT_NAMES,
   type PrivacyBrowserStateSnapshot,
 } from "./privacy-phase-snapshot-policy.js";
+import {
+  captureCookies,
+  captureStateSnapshot,
+  MAX_RECORDED_NAMES,
+} from "./privacy-browser-state-snapshot.js";
+import { safeHostname } from "./privacy-browser-hostname.js";
+import {
+  installRequestGate,
+  type PrivacyBrowserRequestLedger,
+} from "./privacy-browser-request-recorder.js";
 export { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
 export type { PrivacyBrowserStateSnapshot } from "./privacy-phase-snapshot-policy.js";
 import {
   inspectFirstEntryPolicyLinks,
-  verifyFirstEntryPolicyDocument,
   type FirstEntryPolicyLinkDiscovery,
 } from "./privacy-first-entry-policy-link.js";
 import {
@@ -39,13 +40,17 @@ import {
   selectFirstEntryPolicyLink,
   unknownVendorControlCheck,
 } from "./privacy-observation-result-policy.js";
+import { runPolicyLinkVisit, UNKNOWN_POLICY_LINK_VISIT } from "./privacy-policy-link-browser-visit.js";
+import {
+  capturePersistedChoiceState,
+  type PrivacyRejectionChoiceEvidence,
+} from "./privacy-rejection-persistence-observer.js";
+export type { PrivacyRejectionChoiceEvidence } from "./privacy-rejection-persistence-observer.js";
 import {
   clickConsentControl,
   findConsentControl,
   inspectConsentControls,
-  inspectVendorToggles,
   type ConsentControl,
-  type VendorToggleInspection,
 } from "./privacy-consent-controls.js";
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
@@ -53,9 +58,7 @@ const CONSENT_SETTLE_MS = 1_000;
 const CONSENT_DETECTION_TIMEOUT_MS = 5_000;
 const CONSENT_DETECTION_POLL_MS = 250;
 const ACTION_TIMEOUT_MS = 5_000;
-const MAX_RECORDED_NAMES = 200;
 const MAX_RECORDED_HOSTS = 200;
-const NONESSENTIAL_TRACKING_CATEGORIES = new Set(["analytics", "advertising", "social", "heatmap"]);
 
 export type PrivacyBrowserInput = {
   protocolVersion: 1;
@@ -98,14 +101,6 @@ export type PrivacyBrowserFlowObservation = {
   };
 };
 
-export type PrivacyRejectionChoiceEvidence = {
-  state: "rejected" | "not_rejected" | "unknown";
-  capturedAtMs: number;
-  preferencesVisible: boolean;
-  visibleToggleCount: number;
-  unmatchedToggleCount: number;
-  providers: Array<{ provider: string; state: "enabled" | "disabled" | "unknown" }>;
-};
 
 export type PrivacyBrowserObservation = {
   protocolVersion: 1;
@@ -126,14 +121,6 @@ export type PrivacyBrowserObservation = {
   thirdPartyRequestHosts: string[];
   receivedBytes: number | null;
   performance?: PerformanceBrowserEvidence;
-};
-
-type RequestLedger = {
-  requestCount: number;
-  blockedRequestCount: number;
-  thirdPartyRequestHosts: Set<string>;
-  signalHosts: Set<string>;
-  overflow: boolean;
 };
 
 const UNKNOWN_FLOW: PrivacyBrowserFlowObservation = {
@@ -164,15 +151,6 @@ const UNKNOWN_FLOW: PrivacyBrowserFlowObservation = {
     networkRequests: [],
     networkRequestsComplete: true,
   },
-};
-
-const UNKNOWN_POLICY_LINK_VISIT: FirstEntryPolicyLinkVisit = {
-  status: "unknown",
-  link: null,
-  documentAccess: "unknown",
-  navigationStartedAtMs: null,
-  beforeNavigation: null,
-  afterNavigation: null,
 };
 
 const EMPTY_PHASE_EVIDENCE: PrivacyBrowserFlowObservation["phaseEvidence"] = {
@@ -211,7 +189,7 @@ export async function observePrivacyBehavior(
     isThirdPartyHost: isThirdPartyPrivacyHost,
     maxRequests: PRIVACY_BROWSER_BUDGET.requests,
   });
-  const ledger: RequestLedger = {
+  const ledger: PrivacyBrowserRequestLedger = {
     requestCount: 0,
     blockedRequestCount: 0,
     thirdPartyRequestHosts: new Set(),
@@ -343,80 +321,12 @@ async function isolateObservationPhase<T>(
   }
 }
 
-async function runPolicyLinkVisit(
-  browser: Browser,
-  initial: PrivacyBrowserFlowObservation,
-  gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
-  signal?: AbortSignal,
-): Promise<FirstEntryPolicyLinkVisit> {
-  const initialLink = selectFirstEntryPolicyLink(initial.firstEntryPolicyLinks);
-  if (!initialLink) {
-    return {
-      status: initial.firstEntryPolicyLinks.status === "unknown" ? "unknown" : "not_applicable",
-      link: null,
-      documentAccess: initial.firstEntryPolicyLinks.status === "unknown" ? "unknown" : "not_checked",
-      navigationStartedAtMs: null,
-      beforeNavigation: null,
-      afterNavigation: null,
-    };
-  }
-  if (signal?.aborted || gate.hasExceededBudget()) return { ...UNKNOWN_POLICY_LINK_VISIT, link: initialLink };
-
-  const context = await browser.newContext({
-    acceptDownloads: false,
-    colorScheme: "light",
-    javaScriptEnabled: true,
-    locale: "es-ES",
-    serviceWorkers: "block",
-    timezoneId: "Europe/Madrid",
-    viewport: { width: 1365, height: 768 },
-  });
-  try {
-    const timeline = new PrivacyRequestTimeline();
-    await installRequestGate(context, gate, ledger, (request) => timeline.markBlocked(request));
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    timeline.attach(page);
-    const beforeNavigation = await capturePolicyLinkStateSnapshot(context, page, timeline.elapsed());
-    if (signal?.aborted || gate.hasExceededBudget()) {
-      return {
-        status: "unknown",
-        link: initialLink,
-        documentAccess: "unknown",
-        navigationStartedAtMs: null,
-        beforeNavigation,
-        afterNavigation: null,
-      };
-    }
-    const navigationStartedAtMs = timeline.setPhase("after_policy_link");
-    const documentAccess = await verifyFirstEntryPolicyDocument(page, initialLink);
-    await page.waitForTimeout(CONSENT_SETTLE_MS);
-    const afterNavigation = await capturePolicyLinkStateSnapshot(context, page, timeline.elapsed());
-    const complete = beforeNavigation.cookieReadComplete && beforeNavigation.storageReadComplete &&
-      afterNavigation.cookieReadComplete && afterNavigation.storageReadComplete;
-    return {
-      status: complete ? "evaluated" : "unknown",
-      link: initialLink,
-      documentAccess,
-      navigationStartedAtMs,
-      beforeNavigation,
-      afterNavigation,
-    };
-  } catch {
-    return { ...UNKNOWN_POLICY_LINK_VISIT, link: initialLink };
-  } finally {
-    await context.close().catch(() => undefined);
-  }
-}
-
 async function runFlow(
   browser: Browser,
   targetUrl: string,
   action: "initial" | "accept" | "reject",
   gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
+  ledger: PrivacyBrowserRequestLedger,
   signal?: AbortSignal,
   inspectPolicyLinks: typeof inspectFirstEntryPolicyLinks = inspectFirstEntryPolicyLinks,
 ): Promise<PrivacyBrowserFlowObservation> {
@@ -607,98 +517,12 @@ async function waitForConsentControls(
   return [];
 }
 
-async function capturePersistedChoiceState(
-  page: Page,
-  gate: PrivacyBrowserRequestGate,
-  timeline: PrivacyRequestTimeline,
-): Promise<PrivacyRejectionChoiceEvidence> {
-  gate.disarmPreferenceWrite();
-  timeline.setPhase("cmp_inspection");
-  const providers = [...new Set(PRIVACY_KNOWLEDGE_RULES
-    .filter(({ category }) => NONESSENTIAL_TRACKING_CATEGORIES.has(category))
-    .map(({ provider }) => provider))];
-  let controls = await inspectConsentControls(page);
-  let preferencesVisible = controls.some(({ kind }) => kind === "save");
-  let inspection: VendorToggleInspection = { toggles: [], visibleCount: 0, unmatchedCount: 0 };
-  if (preferencesVisible) inspection = await inspectVendorToggles(page, providers);
-  else {
-    const manage = findConsentControl(controls, "manage");
-    if (manage && await clickConsentControl(page, manage)) {
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      controls = await inspectConsentControls(page);
-      inspection = await inspectVendorToggles(page, providers);
-      preferencesVisible = controls.some(({ kind }) => kind === "save") ||
-        (inspection.visibleCount > 0 && inspection.toggles.length > 0);
-    }
-  }
-  const providerStates = inspection.toggles.map(({ provider, enabled }) => ({
-    provider,
-    state: enabled === null ? "unknown" as const : enabled ? "enabled" as const : "disabled" as const,
-  }));
-  const hasEnabledProvider = inspection.toggles.some(({ enabled }) => enabled === true);
-  const hasUnknownProvider = inspection.toggles.some(({ enabled }) => enabled === null);
-  const state = hasEnabledProvider
-    ? "not_rejected"
-    : !preferencesVisible || inspection.visibleCount === 0 || inspection.toggles.length === 0 ||
-        inspection.unmatchedCount > 0 || hasUnknownProvider
-      ? "unknown"
-      : "rejected";
-  return {
-    state,
-    capturedAtMs: timeline.elapsed(),
-    preferencesVisible,
-    visibleToggleCount: inspection.visibleCount,
-    unmatchedToggleCount: inspection.unmatchedCount,
-    providers: providerStates,
-  };
-}
-
-async function installRequestGate(
-  context: BrowserContext,
-  gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
-  markRequestBlocked?: (request: Request) => void,
-): Promise<Set<string>> {
-  const flowHosts = new Set<string>();
-  await context.route("**/*", async (route) => {
-    const request = route.request();
-    const decision = gate.inspect(request.url(), request.method());
-    ledger.requestCount = gate.getRequestCount();
-    if (decision.hostname) {
-      ledger.signalHosts.add(decision.hostname);
-      flowHosts.add(decision.hostname);
-      if (decision.thirdParty) ledger.thirdPartyRequestHosts.add(decision.hostname);
-    }
-    if (!decision.allowed) {
-      markRequestBlocked?.(request);
-      ledger.blockedRequestCount += 1;
-      if (decision.reason === "request_budget_exceeded") ledger.overflow = true;
-      await route.abort("blockedbyclient").catch(() => undefined);
-      return;
-    }
-    await route.fallback().catch(() => undefined);
-  });
-  await context.routeWebSocket("**/*", (socket) => {
-    const decision = gate.inspect(socket.url(), "WEBSOCKET");
-    ledger.requestCount = gate.getRequestCount();
-    if (decision.hostname) {
-      ledger.signalHosts.add(decision.hostname);
-      flowHosts.add(decision.hostname);
-      if (decision.thirdParty) ledger.thirdPartyRequestHosts.add(decision.hostname);
-    }
-    ledger.blockedRequestCount += 1;
-    if (decision.reason === "request_budget_exceeded") ledger.overflow = true;
-    socket.close({ code: 1008, reason: "websocket_blocked" });
-  });
-  return flowHosts;
-}
-
 async function captureFlow(
   context: BrowserContext,
   page: Page,
   base: PrivacyBrowserFlowObservation,
   timeline: PrivacyRequestTimeline,
-  ledger: RequestLedger,
+  ledger: PrivacyBrowserRequestLedger,
   flowHosts: Set<string>,
   completedHosts: Set<string>,
   finalSnapshotOverride?: PrivacyBrowserStateSnapshot,
@@ -727,116 +551,4 @@ async function captureFlow(
     storageKeysAfterChoice,
     phaseEvidence,
   };
-}
-
-async function captureStateSnapshot(
-  context: BrowserContext,
-  page: Page,
-  capturedAtMs: number,
-  maxNames = MAX_PHASE_SNAPSHOT_NAMES,
-): Promise<PrivacyBrowserStateSnapshot> {
-  const [cookies, storage] = await Promise.all([captureCookies(context, maxNames), captureStorageKeys(page, maxNames)]);
-  return {
-    capturedAtMs,
-    cookies: cookies.items,
-    storageKeys: storage.items,
-    cookieReadComplete: cookies.complete,
-    storageReadComplete: storage.complete,
-  };
-}
-
-async function capturePolicyLinkStateSnapshot(
-  context: BrowserContext,
-  page: Page,
-  capturedAtMs: number,
-): Promise<NonNullable<FirstEntryPolicyLinkVisit["afterNavigation"]>> {
-  let cookies: NonNullable<FirstEntryPolicyLinkVisit["afterNavigation"]>["cookies"] = [];
-  let cookieReadComplete: boolean;
-  try {
-    const captured = await context.cookies();
-    const projection = projectPolicyLinkCookies(captured, MAX_RECORDED_NAMES);
-    cookieReadComplete = projection.complete;
-    cookies = projection.items;
-  } catch {
-    cookieReadComplete = false;
-  }
-  const storage = await captureStorageKeys(page, MAX_RECORDED_NAMES);
-  return {
-    capturedAtMs,
-    cookies,
-    storageKeys: storage.items,
-    cookieReadComplete,
-    storageReadComplete: storage.complete,
-  };
-}
-
-async function captureCookies(
-  context: BrowserContext,
-  maxNames = MAX_RECORDED_NAMES,
-): Promise<{ items: PrivacyBrowserFlowObservation["cookiesAfterChoice"]; complete: boolean }> {
-  try {
-    return projectOrdinaryCookies(await context.cookies(), maxNames);
-  } catch {
-    return { items: [], complete: false };
-  }
-}
-
-async function captureStorageKeys(
-  page: Page,
-  maxNames = MAX_RECORDED_NAMES,
-): Promise<{ items: PrivacyBrowserFlowObservation["storageKeysAfterChoice"]; complete: boolean }> {
-  const frames: RawStorageFrame[] = [];
-  let initialComplete = true;
-  for (const frame of page.frames()) {
-    const domain = safeHostname(frame.url());
-    if (!domain) continue;
-    try {
-      const result = await frame.evaluate(async () => {
-        const entries: Array<{ name: string; kind: "local" | "session" | "indexeddb" | "cache" | "window-name" }> = [];
-        let frameComplete = true;
-        try {
-          for (let index = 0; index < localStorage.length; index += 1) {
-            const name = localStorage.key(index);
-            if (name) entries.push({ name, kind: "local" });
-          }
-          for (let index = 0; index < sessionStorage.length; index += 1) {
-            const name = sessionStorage.key(index);
-            if (name) entries.push({ name, kind: "session" });
-          }
-        } catch {
-          frameComplete = false;
-        }
-        try {
-          if (typeof indexedDB.databases !== "function") frameComplete = false;
-          else for (const database of await indexedDB.databases()) {
-            if (database.name) entries.push({ name: database.name, kind: "indexeddb" });
-          }
-        } catch {
-          frameComplete = false;
-        }
-        try {
-          if (typeof caches?.keys !== "function") frameComplete = false;
-          else for (const cacheName of await caches.keys()) entries.push({ name: cacheName, kind: "cache" });
-        } catch {
-          frameComplete = false;
-        }
-        if (window.name) entries.push({ name: "window.name", kind: "window-name" });
-        return { entries, complete: frameComplete };
-      });
-      frames.push({ domain, entries: result.entries, complete: result.complete });
-    } catch {
-      initialComplete = false;
-    }
-  }
-  return projectStorageFrames(frames, maxNames, initialComplete);
-}
-
-function safeHostname(urlInput: string): string | null {
-  try {
-    const url = new URL(urlInput);
-    if (url.protocol !== "http:" && url.protocol !== "https:") return null;
-    return normalizeHostname(url.hostname);
-  } catch {
-    return null;
-  }
 }

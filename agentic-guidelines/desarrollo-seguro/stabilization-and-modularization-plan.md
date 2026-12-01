@@ -400,18 +400,16 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   scripts, entrypoints, assets/rutas/HTML y lectores históricos; clasificar tests
   por comportamiento y riesgo; y borrar código, fixtures o documentación solo
   si hay evidencia de sustitución. `worker/src/data/public-policy-language-catalog.ts`
-  sigue bajo revisión y no se elimina hasta definir su consumidor previsto.
+  se eliminó por decisión del usuario; la instrucción anterior que exigía ese
+  catálogo también se retiró. Se conserva compatibilidad de lectura de la versión
+  antigua en informes históricos.
 - **Cierre integrado: parcial.** Los lotes pasan sus suites, gates de laboratorio
   y CI; falta cerrar la lista completa de modularización/limpieza en el SHA final.
   No se hace deploy durante P4.
 
-Estimación cualitativa de avance: **aproximadamente 72 % completado**. No es
-una métrica de LOC ni de commits: los presentadores del portal y la mayor parte
-de la persistencia están separados; la adquisición/orquestación continúa parcial;
-el inventario de limpieza demostrada continúa pendiente, y el cierre integrado
-requiere completar los demás cortes con CI verde. Los últimos cortes cerrados
-son la proyección de resultados de privacidad (CI #805) y la ingesta de
-respuestas runtime y métricas DS-QUAL-02 (CI #46562090685).
+Este seguimiento no publica un porcentaje: el plan no pondera tareas y el
+porcentaje no describe horas pendientes. El estado se determina por los cortes
+enumerados como completos y pendientes y por sus gates.
 
 #### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
 
@@ -1358,7 +1356,10 @@ verificada ante fallo.
 - `pnpm ci:verify quality` y `pnpm ci:verify audit` pasaron localmente. La suite estándar de cinco paquetes pasó 1.674 tests; `pnpm ci:verify postgres` pasó con persistencia 204/204 y Worker 1/1 sobre PostgreSQL 19 efímero. `pnpm test:e2e` pasó 7/7 y `pnpm test:lighthouse` obtuvo Rendimiento, Accesibilidad y Buenas prácticas 100 en escritorio y móvil (SEO 60 informativo).
 - LAB-04 pasó el recorrido de reintento, solicitud, navegador, cookies por fases, ambos perfiles de rendimiento, persistencia y presentación terminal usando imágenes de este árbol. Los recursos efímeros de LAB-04 y PostgreSQL se retiraron; los contenedores existentes de otros stacks no se modificaron.
 - SonarQube Community Quality Gate pasó con 468 archivos indexados y 374 fuentes TypeScript. Se desactivó la lectura SCM por la ruta del worktree. Sonar avisó de 67 rutas LCOV no resueltas —la primera `dist/catalog-aware-scan-executor.js`— y de `node_modules` simbólicos fuera del montaje; ambos avisos se conservarán para una limpieza de cobertura separada, aunque el gate pasó.
-- El inventario delegado no justificó eliminar tests. Señaló `worker/src/data/public-policy-language-catalog.ts` sin consumidores identificados; no se borra hasta definir si el catálogo debe consumirse por diseño.
+- El inventario delegado no justificó eliminar tests. Señaló
+  `worker/src/data/public-policy-language-catalog.ts` sin consumidores; el usuario
+  autorizó eliminarlo y retirar la instrucción antigua que lo exigía. La detección
+  vigente continúa junto al crawler.
 - El cambio está listo localmente. Falta push, CI de rama e integración de `main`; deploy omitido durante P4.
 
 ### Ejecución P4 · presentador del resumen de auditoría interna · 30-11-2026
@@ -1726,4 +1727,225 @@ verificada ante fallo.
   fuentes y aprobó el Quality Gate con SCM desactivado porque el worktree usa
   un puntero Git externo al contenedor. LAB-04 recorrió UI, reintento,
   persistencia, fases de cookies, perfiles de rendimiento e informe terminal.
-- Pendiente: commit y CI del lote actual. No se ha hecho push ni deploy.
+- Commit `b6322a6` integrado en `main` como `7ae3fa22f19080de70ffe63724efb20d8266125b`.
+  CI de PR #811 y CI posterior de `main` #812 pasaron los gates obligatorios;
+  Deploy quedó omitido. No hubo deploy durante P4.
+
+### Lote P4 en curso · política de fallos y limpieza de recursos runtime
+
+- Contrato previo: [`p4-runtime-failure-and-cleanup-batch.md`](p4-runtime-failure-and-cleanup-batch.md).
+  La política de mapeo y diagnóstico se separa en `runtime-failure-policy.ts`;
+  las primitivas Docker de limpieza y espera de proceso pasan a
+  `runtime-resource-cleanup.ts`. El coordinador conserva banderas, lifecycle y
+  secuencia. Se añadió una regresión para un fallo encontrado en la revisión: el
+  borrado fallido de la red privada se registraba pero su resultado `false` no
+  hacía fallar el cierre.
+- Suites del cambio y fachada: 81/81; Worker completo, 904 pasaron y 2 se
+  omitieron. Se cubren también los dos resultados terminales del broker: el
+  proceso cierra pese al fallo al borrar el contenedor, y el proceso ignora
+  SIGTERM, recibe SIGKILL y deja el cierre marcado como fallido. Lint y typecheck
+  del Worker pasaron; `git diff --check` pasó. La suite completa necesitó permiso
+  de sockets locales porque el sandbox devolvía `EPERM`.
+- Falta el gate integrado de LAB-01/LAB-04 y los gates completos del repositorio.
+  El daemon de Docker no está disponible en este equipo (`docker.sock` ausente)
+  y la instalación offline no tiene un tarball requerido por el lockfile. No se
+  ha hecho push ni deploy. Reanudar validación integrada cuando vuelva el
+  entorno local; P4 no permite deploy.
+
+### Estado de avance P4 revisado · 01-12-2026
+
+- No se publica un porcentaje de avance ni de esfuerzo restante: el plan no
+  pondera las tareas. La lista de cortes completos y pendientes es la referencia.
+- El portal y los presentadores, la mayor parte de persistencia, y varias
+  fronteras de adquisición, privacidad, crawler, rendimiento y runtime ya se
+  separaron en módulos con contratos y pruebas. Los cambios integrados hasta
+  `7ae3fa2` pasaron CI #812; deploy quedó omitido.
+- Esa estimación y el listado de avances de arriba se fijaron antes del lote
+  `e651443`; no expresan porcentaje actualizado de tareas u horas restantes. Ese
+  lote ya separó política de fallos, limpieza runtime y adaptadores de captura
+  del navegador; eliminó el catálogo de frases sin consumidor; pasó sus gates
+  locales, LAB-01/LAB-04, Sonar y CI en PR #139. Queda el inventario completo de
+  consumidores y pruebas, las eliminaciones respaldadas por evidencia y la
+  revisión de fronteras restantes del runner, observer, crawler, ingesta y
+  fachadas. El catálogo de frases y su requisito antiguo están eliminados; el
+  crawler mantiene su detección actual.
+- Revisión local adicional del lote: Core 645/645; Web 249/249; API 199/199;
+  Persistencia 300 pasaron y 205 PostgreSQL se omitieron sin una base efímera;
+  Worker 904 pasaron y 2 se omitieron. `pnpm quality:check` pasó lint, typecheck,
+  tests y builds; el verificador de contratos del laboratorio pasó 17/17. `pnpm
+  ci:verify quality` pasó esas fases y detuvo el gate del sandbox con
+  `docker_required`. El primer intento se detuvo antes por el symlink de pnpm;
+  el worktree temporal quedó ajustado con directorio de estado aislado y la
+  repetición confirmó que Docker daemon es el único fallo visible en este gate.
+- Primera pasada del inventario de pruebas en `7ae3fa2`: 229 archivos de prueba
+  identificados. Los nueve checks de `scripts/` están enlazados a quality,
+  preflight o escaneo de imágenes; las suites PostgreSQL están conectadas al job
+  dedicado. No se demostró que un test sea prescindible. Playwright solo define
+  Chrome escritorio; los casos que cambian viewport móvil no forman aún una
+  matriz E2E móvil. Este gap se registra para clasificación, no se borra ni se
+  amplía dentro del lote de limpieza runtime.
+- `internal-audit-postgres.integration.postgres.spec.ts` usa `grumphya.com` como
+  dato de fixture; no se encontró que eso condicione el producto. Las ramas de
+  producción con decisiones por ese hostname en API/registro pertenecen a la
+  revisión de identidad configurable de P5, no a una eliminación oportunista en
+  P4. `COOKIE_CATALOG` sí tiene consumidor y tests. El catálogo de frases de
+  política pública se eliminó por decisión del usuario; para informes históricos
+  se conserva la compatibilidad de lectura del campo de versión legado.
+- La limpieza demostrada y el cierre integrado continúan como trabajo pendiente;
+  no se estima su duración hasta completar el inventario de responsabilidades.
+
+#### Corte P4 completado · observadores de visita a política y rechazo
+
+- Contrato previo: [`p4-policy-link-and-rejection-observers-batch.md`](p4-policy-link-and-rejection-observers-batch.md).
+- Extraer `runPolicyLinkVisit` y `capturePersistedChoiceState` como módulos
+  pequeños, manteniendo sus contratos y condiciones; no dividir `runFlow` en
+  este lote.
+- Extraídos en `privacy-policy-link-browser-visit.ts` y
+  `privacy-rejection-persistence-observer.ts`; la fachada mantiene el orden y
+  la composición anteriores. No se modificaron criterios, evidencia pública,
+  persistencia ni estados.
+- Las pruebas directas y las suites integradas del observer/control de
+  proveedores pasan 35/35; Worker typecheck y lint pasan. En el árbol final
+  también pasaron `pnpm ci:verify quality`, PostgreSQL efímero (210/210 de
+  persistencia y 2/2 del worker), auditoría de dependencias, E2E 7/7,
+  Lighthouse (100 en Rendimiento, Accesibilidad y Buenas prácticas en móvil y
+  escritorio), coverage y LAB-01/LAB-04 hasta presentación del informe.
+- SonarQube Community aislado completó el Quality Gate. Informó 22 rutas LCOV
+  sin resolver; queda registrado como aviso no bloqueante para corregir el
+  mapeo de cobertura. Trivy 0.76.2 pasó el gate local sobre ocho imágenes de
+  aplicación y PostgreSQL 19: no hay hallazgos HIGH/CRITICAL corregibles. El
+  informe diagnóstico sin `--ignore-unfixed` conserva 72 hallazgos HIGH/CRITICAL
+  sin arreglo en Debian (71 HIGH y 1 CRITICAL). El ensayo de restauración
+  PostgreSQL 17→19 pasó y mantuvo intacto el volumen fuente.
+- Las puertas locales pasaron antes del push. El commit `7ad84d8` se publicó en
+  `refactor/p4-runtime-failure-cleanup`; CI #46629849679 del PR #139 pasó sus
+  cinco jobs (quality, PostgreSQL, auditoría de dependencias, imágenes/LAB/
+  Trivy y Playwright/Lighthouse). El job de deploy quedó omitido por ser un PR.
+  No se hará merge ni deploy durante P4.
+
+#### Lote P4 completado · contratos de perfiles y fallos de probes
+
+- Especificación previa: [`p4-transport-contracts-batch.md`](p4-transport-contracts-batch.md).
+- Extraer la lista/validación de perfiles admitidos y el contrato de fallos de
+  probes desde el ejecutor. El parser IPC y `runtime-diagnostics.ts` dependerán
+  de módulos de contrato pequeños, sin importar la implementación del ejecutor.
+- Mantener las tablas de versiones de scanner, fixtures y evaluaciones por perfil
+  separadas; este corte no modifica sus valores ni comportamiento.
+- Implementados `scan-profile-contract.ts` y
+  `transport-v1-probe-failure-contract.ts`. El ejecutor conserva las
+  reexportaciones de compatibilidad; protocolo, diagnóstico, IPC y startup
+  consumen ahora los contratos pequeños directamente. Se eliminó la validación
+  duplicada del parser sin alterar versiones de scanner, fixtures, payloads,
+  códigos ni resultados.
+- Las pruebas directas de contratos pasaron 25/25; lint y typecheck del Worker
+  pasaron. Suite completa del Worker: 941 pasaron, 2 omitidas por casos marcados
+  explícitamente. `ci:verify quality` pasó (Core 645, Persistencia 300, Web 249,
+  API 199 y Worker 941); `ci:verify postgres` pasó con PostgreSQL 19 efímero
+  (Persistencia 210/210 y Worker 2/2). Playwright pasó 7/7; Lighthouse dio 100
+  en Rendimiento, Accesibilidad y Buenas prácticas para móvil y escritorio; la
+  auditoría de dependencias no encontró vulnerabilidades. Coverage pasó.
+- Sonar local no se ejecutó en ese corte: este worktree no tenía
+  `.env.sonar.local`, token ni Java 21 en el host. El commit
+  `e8fb0325d2c1529282eaa341b86a5997247afc49` se publicó en
+  `refactor/p4-runtime-failure-cleanup`; CI #46636137455/#817 terminó verde en
+  sus cinco jobs: quality, PostgreSQL, auditoría de dependencias,
+  imágenes/LAB/Trivy y Playwright/Lighthouse. El job de deploy quedó omitido por
+  ser un PR. No hubo merge ni deploy durante P4.
+
+#### Continuación P4 · limpieza del catálogo de frases (01-12-2026)
+
+- El usuario decidió eliminar `worker/src/data/public-policy-language-catalog.ts`
+  y retirar la antigua instrucción que exigía ese catálogo independiente.
+  El crawler conserva las reglas que ya ejecutaba; no se modifican frases,
+  contadores ni el significado de `pass`/`fail`/`unknown`.
+- Los análisis nuevos ya no incluyen `policyLanguageCatalogVersion` y
+  `DS-PRIV-04` ya no exige ese campo para completar. Se mantiene la lectura del
+  campo legado en el contrato de evidencia y PostgreSQL para que los informes
+  históricos sigan siendo compatibles.
+- Se actualizaron la guía del criterio, seguridad del scanner, transparencia
+  pública y documentación de desarrollo/CI. Prueba explícita de executor confirma
+  que la transparencia completa pasa sin emitir la versión de catálogo.
+- Validación final del lote: worker/core focalizados 194/194; `pnpm quality:check`
+  pasó lint, typecheck, 2.297 tests y builds; `pnpm ci:verify quality` completó
+  preflight, contratos LAB 17/17 y validaciones de sandbox; PostgreSQL pasó con
+  210/210 pruebas de persistencia y 2/2 de Worker sobre una instancia efímera.
+  Playwright pasó 7/7; Lighthouse dio 100 en Rendimiento, Accesibilidad y Buenas
+  prácticas en móvil y escritorio (SEO 60 informativo). LAB-01 y LAB-04
+  recorrieron las imágenes de este árbol hasta persistir y presentar el informe;
+  PostgreSQL 17→19 pasó y conservó intacto el volumen fuente.
+- `pnpm ci:verify audit` pasó. Trivy 0.76.2 escaneó ocho imágenes de aplicación
+  y PostgreSQL 19 exportadas como archivos, sin montar el socket Docker. El
+  resumen con la misma política de gate que CI pasó: no hay hallazgos HIGH o
+  CRITICAL corregibles en esas imágenes. El informe diagnóstico de PostgreSQL,
+  sin `--ignore-unfixed`, conserva 72 hallazgos HIGH/CRITICAL sin arreglo en
+  Debian (71 HIGH y 1 CRITICAL); no se ocultaron ni se usaron para alterar el
+  gate autorizado.
+- En la primera comprobación de esta sección, SonarQube local quedó pendiente
+  porque el host no tenía `.env.sonar.local` ni Java 21. La comprobación se
+  completó después en un stack SonarQube Community temporal, aislado en una red
+  interna sin puerto publicado ni salida a Internet y sin tocar los stacks de
+  `main` o Grumphya. Se analizaron los cinco informes LCOV y el Quality Gate pasó.
+  Sonar señaló 20 rutas LCOV que no pudo resolver (la primera fue
+  `dist/lighthouse-mobile-profile.js`); queda registrada esa advertencia para
+  revisar el mapeo de cobertura, pero no bloqueó el gate. El escaneo Trivy se
+  ejecutó sobre tar de imágenes; el socket Docker no se expuso.
+- En esa primera comprobación no se hizo push ni CI, y Sonar seguía pendiente;
+  el estado final se registra en la sección posterior de adaptadores del
+  navegador.
+
+#### Continuación P4 · adaptadores de captura del navegador
+
+- Contrato previo: [`p4-browser-capture-adapters-batch.md`](p4-browser-capture-adapters-batch.md).
+- Extracción en curso: `privacy-browser-request-recorder.ts` instala y registra
+  solicitudes; `privacy-browser-state-snapshot.ts` captura cookies y claves de
+  almacenamiento; `privacy-browser-hostname.ts` normaliza hostnames HTTP(S). El
+  observer conserva la secuencia de fases y el ensamblado. El recorder comparte
+  su tipo de ledger con la observación de controles de proveedores.
+- Las pruebas focalizadas del recorder, snapshots, hostname, observer y controles
+  de proveedores pasan 35/35; typecheck y lint del Worker pasan. La suite Worker
+  pasó 914 tests y omitió 2. La primera ejecución sandbox de toda la suite falló
+  al abrir sockets locales (`EPERM`); la repetición autorizada con acceso local
+  pasó íntegra, incluidos sus 17 contratos LAB.
+- LAB-01 y LAB-04 pasan con imágenes reconstruidas desde este árbol: el primero
+  verificó migraciones y salud de API; el segundo completó la navegación,
+  mediciones de privacidad y rendimiento, persistencia y presentación. `pnpm
+  ci:verify quality`, `pnpm ci:verify postgres`, `pnpm ci:verify audit`, E2E,
+  Lighthouse, coverage y SonarQube local pasan. Sonar analizó cobertura LCOV y
+  dejó 20 rutas sin resolver como advertencia. La consulta Docker con elevación
+  confirmó que solo siguen activos los tres stacks preexistentes y no quedan
+  recursos efímeros de este lote. El commit `e651443` se subió en la rama
+  `refactor/p4-runtime-failure-cleanup`; PR #139 ejecutó CI y los cinco jobs
+  pasaron (auditoría de dependencias, PostgreSQL, quality gates, imágenes/LAB/
+  Trivy y Playwright/Lighthouse). El job de deploy quedó omitido por ser un PR.
+  P4 sigue abierto; no se hizo merge ni deploy.
+
+#### Lote P4 en curso · fronteras del crawler de documentos públicos
+
+- Especificación previa: [`p4-public-policy-crawler-boundaries-batch.md`](p4-public-policy-crawler-boundaries-batch.md).
+- Extraída la validación estructural de enlaces descubiertos a
+  `public-policy-discovered-link-policy.ts`, con pruebas directas de entradas
+  válidas, enlaces no canónicos, propiedades extra, prototipos y rutas inseguras.
+- El contrato de solicitud/fetch quedó en
+  `public-policy-document-fetch-contract.ts`; el crawler conserva
+  reexportaciones de compatibilidad. La captura con timeout y clasificación del
+  recibo se aisló en `public-policy-explicit-document-fetcher.ts`, con pruebas
+  directas de argumentos exactos, resultado, error acotado y timeout.
+- Las pruebas focalizadas del crawler y los dos módulos pasaron 57/57. Worker
+  lint y typecheck pasaron. `pnpm ci:verify quality` pasó (Core 645,
+  Persistencia 300, Web 249, API 199 y Worker 957 (2 omitidas explícitamente); la repetición autorizada con
+  loopback pasó tras el sandbox bloquear el servidor HTTP con `EPERM`).
+- PostgreSQL 19 efímero pasó Persistencia 210/210 y Worker 2/2; E2E 7/7;
+  Lighthouse móvil/escritorio 100 en Rendimiento, Accesibilidad y Buenas
+  prácticas; coverage pasó. LAB-01 y LAB-04 pasaron con imágenes construidas
+  desde este árbol; LAB-04 confirmó retry, evidencia de privacidad, métricas de
+  ambos perfiles, persistencia y presentación. La repetición de PostgreSQL
+  17→19 pasó y preservó intacto el volumen fuente.
+- Trivy 0.76.2 escaneó como tars las ocho imágenes de aplicación y PostgreSQL
+  19, sin montar el socket Docker: el resumen del gate no encontró hallazgos
+  HIGH/CRITICAL. SonarQube Community aislado completó el análisis y devolvió
+  `QUALITY GATE STATUS: PASSED`; el primer intento fue interrumpido al caer un
+  stack temporal y se repitió correctamente con más memoria. Ambos stacks
+  temporales y sus secretos fueron eliminados; los stacks preexistentes
+  conservaron su estado.
+- `git diff --check` pasó. El corte está pendiente de commit/push y CI del PR;
+  no se hará merge ni deploy durante P4.

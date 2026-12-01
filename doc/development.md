@@ -195,6 +195,10 @@ explicaciones y resultados legibles de criterios, y
 Las suites propias y las suites integradas conservan los mismos fallbacks y
 textos visibles.
 
+El build de producción del Worker usa `worker/tsconfig.build.json` para emitir
+solo módulos de runtime; especificaciones y fixtures permanecen en el árbol de
+fuentes para las pruebas y no se copian a `dist`.
+
 El coordinador Docker conserva la orquestación de cada sesión en
 `worker/src/docker-runtime-coordinator-runner.ts`. Los argv endurecidos de
 executor, broker, navegador y CLI están en
@@ -237,6 +241,9 @@ respuestas y recibos según el tipo de documento; `public-policy-crawl-budget.ts
 aplica los límites de tiempo, páginas, solicitudes y bytes; y
 `public-policy-outcome-policy.ts` conserva la precedencia del resultado global.
 Las tres políticas tienen pruebas directas y mantienen los resultados previos.
+Las expresiones para localizar menciones de destinatarios y finalidades forman
+parte de las reglas del crawler; no existe un catálogo de frases separado ni
+se emite una versión de catálogo en informes nuevos.
 
 La observación de privacidad mantiene navegación y captura en
 `privacy-browser-observer.ts`; `privacy-observation-result-policy.ts` decide
@@ -272,3 +279,13 @@ fachada `scan-ingestion-policy.ts` conserva el orden de validación, los código
 de error y la orquestación, incluida la precedencia de `domain-v5`. Las pruebas
 modulares cubren cada contrato; la suite de fachada y LAB-04 comprueban la
 integración y el informe final.
+
+El coordinador runtime mantiene la secuencia de ejecución y cierre en
+`worker/src/docker-runtime-coordinator-runner.ts`. `runtime-failure-policy.ts`
+asigna códigos acotados, conserva diagnósticos existentes y trata los abortos;
+`runtime-resource-cleanup.ts` encapsula los reintentos de Docker y la espera del
+cierre del proceso. Un fallo al retirar un recurso activo —incluida la red
+privada— debe llegar al resultado terminal, mientras que los recursos ya
+ausentes cuentan como limpieza completada. Las pruebas unitarias de estas reglas
+y la fachada del coordinador pasaron; la validación Docker/LAB-04 de este lote
+queda pendiente de un daemon local activo.

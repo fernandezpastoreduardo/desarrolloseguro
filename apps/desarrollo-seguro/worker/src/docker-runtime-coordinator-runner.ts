@@ -3,7 +3,6 @@ import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { isAbsolute } from "node:path";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 import { assessPrivacy, assessPublicServiceComparison, evaluateVerdict, parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
-import { SCAN_FAILURE_CODES, type ScanFailureCode } from "@desarrolloseguro/core";
 import {
   MAX_EXECUTOR_RESPONSE_BYTES,
   type TransportV1ExecutorRequest,
@@ -35,7 +34,6 @@ import {
   RUNTIME_DIAGNOSTIC_CODES,
   type RuntimeDiagnosticCode,
   type RuntimeDiagnosticEvent,
-  type RuntimeDiagnosticStage,
   type RuntimeDiagnosticWriter,
   attachScanFailureDiagnostic,
 } from "./runtime-diagnostics.js";
@@ -44,6 +42,21 @@ import {
   createLabDockerFailureDiagnostic,
   createLabPrivacyObservationDiagnostic,
 } from "./runtime-docker-diagnostics.js";
+import {
+  getRuntimeDiagnosticCode,
+  getRuntimeFailureCode,
+  getStartupDiagnosticStage,
+  withRuntimeBoundaryDiagnostic,
+  runRuntimePhase,
+} from "./runtime-failure-policy.js";
+import {
+  removeContainer,
+  removeNetwork,
+  removeVolume,
+  isBrokerCleanupComplete,
+  waitForChildClose,
+} from "./runtime-resource-cleanup.js";
+export { runRuntimePhase } from "./runtime-failure-policy.js";
 export {
   classifyBrokerStartupStderr,
   createLabDockerFailureDiagnostic,
@@ -52,9 +65,6 @@ export {
 
 const DEFAULT_BROKER_STARTUP_TIMEOUT_MS = 20_000;
 const DOCKER_COMMAND_TIMEOUT_MS = 10_000;
-const DOCKER_CLEANUP_COMMAND_TIMEOUT_MS = 3_000;
-const DOCKER_CLEANUP_ATTEMPTS = 3;
-const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
 const PRIVACY_BROWSER_COMMAND_TIMEOUT_MS = 245_000;
 const BROKER_STOP_TIMEOUT_MS = 3_000;
 const VOLUME_PREFIX = "development-security-job-";
@@ -262,67 +272,6 @@ export function createDockerRuntimeCoordinatorRunner(
   };
 }
 
-function withRuntimeFailureDiagnostic(
-  error: unknown,
-  stage: "service_comparison" | "first_entry_policy_access",
-): Error {
-  const failure = new Error(getRuntimeFailureCode(error), { cause: error });
-  return attachScanFailureDiagnostic(failure, {
-    type: "runtime_diagnostic",
-    stage,
-    code: "executor_application_failed",
-  });
-}
-
-function withRuntimeBoundaryDiagnostic(
-  error: unknown,
-  stage: "runtime_session_create" | "executor_execution" | "response_validation" | "runtime_session_cleanup",
-  fallbackCode?: ScanFailureCode,
-  diagnosticCode?: RuntimeDiagnosticCode,
-): Error {
-  if (error instanceof Error && error.message === "request_aborted") return error;
-  const failure = new Error(fallbackCode ?? getRuntimeFailureCode(error), { cause: error });
-  const existingDiagnostic = readScanFailureDiagnostic(error);
-  return attachScanFailureDiagnostic(failure, existingDiagnostic ? {
-    type: "runtime_diagnostic",
-    ...existingDiagnostic,
-  } : {
-    type: "runtime_diagnostic",
-    stage,
-    code: diagnosticCode ?? (stage === "runtime_session_cleanup" ? "runtime_cleanup_failed" : "executor_application_failed"),
-  });
-}
-
-export function runRuntimePhase<T>(
-  stage: "service_comparison" | "first_entry_policy_access",
-  operation: () => T,
-): T {
-  try {
-    return operation();
-  } catch (error) {
-    throw withRuntimeFailureDiagnostic(error, stage);
-  }
-}
-
-function getRuntimeFailureCode(error: unknown): ScanFailureCode {
-  const message = error instanceof Error ? error.message : "";
-  if (SCAN_FAILURE_CODES.includes(message as ScanFailureCode)) {
-    return message as ScanFailureCode;
-  }
-  if (isSafeBrokerStartupFailure(message)) return "broker_failed";
-  if (message === "runtime_coordinator_unavailable") return "coordinator_unavailable";
-  if (message === "runtime_coordinator_socket_untrusted") return "coordinator_socket_untrusted";
-  if (message.startsWith("runtime_volume_") || message === "runtime_cleanup_failed") {
-    return "runtime_volume_failed";
-  }
-  if (message.startsWith("runtime_broker_")) return "broker_failed";
-  if (message.includes("egress")) return "egress_failed";
-  if (message === "executor_response_invalid" || message === "executor_result_invalid") {
-    return "transport_failed";
-  }
-  return "executor_failed";
-}
-
 /** Creates a private, network-disabled Docker runtime for each job. */
 export function createDockerRuntimeSessionFactory(
   options: DockerRuntimeCoordinatorRunnerOptions,
@@ -389,17 +338,16 @@ export function createDockerRuntimeSessionFactory(
             dockerSocketPath,
             "executor_container_cleanup",
             diagnostic,
+            runDocker,
           );
           if (!removed) cleanupFailed = true;
           executorMayExist = false;
         }
         for (const [name, active] of [[privacyBrowserName, privacyBrowserMayExist], [privacyProxyName, privacyProxyMayExist]] as const) {
-          if (active && !await removeContainer(dockerBinary, name, dockerSocketPath, "executor_container_cleanup", diagnostic)) cleanupFailed = true;
+          if (active && !await removeContainer(dockerBinary, name, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
         }
         if (privacyNetworkMayExist) {
-          try {
-            await runDockerCleanup(dockerBinary, ["network", "rm", privacyNetworkName], dockerSocketPath, /not found|no such network/iu, "executor_container_cleanup", diagnostic);
-          } catch { cleanupFailed = true; }
+          if (!await removeNetwork(dockerBinary, privacyNetworkName, dockerSocketPath, diagnostic, runDocker)) cleanupFailed = true;
         }
         if (brokerProcess) {
           const removed = await removeContainer(
@@ -408,9 +356,10 @@ export function createDockerRuntimeSessionFactory(
             dockerSocketPath,
             "broker_container_cleanup",
             diagnostic,
+            runDocker,
           );
           const processClosed = await waitForChildClose(brokerProcess, BROKER_STOP_TIMEOUT_MS);
-          if (!removed && !processClosed) cleanupFailed = true;
+          if (!isBrokerCleanupComplete(removed, processClosed)) cleanupFailed = true;
           if (!processClosed) brokerProcess.kill("SIGKILL");
           brokerProcess = undefined;
         }
@@ -420,6 +369,7 @@ export function createDockerRuntimeSessionFactory(
             volumeName,
             dockerSocketPath,
             diagnostic,
+            runDocker,
           );
           if (!removed) cleanupFailed = true;
           volumeMayExist = false;
@@ -437,7 +387,7 @@ export function createDockerRuntimeSessionFactory(
           ], undefined, signal, undefined, undefined, undefined, dockerSocketPath);
           volumeMayExist = true;
         } catch (error) {
-          await removeVolume(dockerBinary, volumeName, dockerSocketPath, diagnostic);
+          await removeVolume(dockerBinary, volumeName, dockerSocketPath, diagnostic, runDocker);
           throw error;
         }
         startupFailureCode = "runtime_volume_prepare_failed";
@@ -627,116 +577,4 @@ function writeLabPrivacyObservationDiagnostic(
 ): void {
   if (!process.env.DS_LAB_RUN_ID) return;
   process.stderr.write(`${JSON.stringify(createLabPrivacyObservationDiagnostic(observation, proxyStats))}\n`);
-}
-
-async function removeContainer(
-  dockerBinary: string,
-  containerName: string,
-  dockerSocketPath: string,
-  stage: RuntimeDiagnosticStage,
-  diagnostic: RuntimeDiagnosticWriter,
-): Promise<boolean> {
-  return runDockerCleanup(
-    dockerBinary,
-    ["rm", "--force", containerName],
-    dockerSocketPath,
-    /\bno such container:/iu,
-    stage,
-    diagnostic,
-  );
-}
-
-async function removeVolume(
-  dockerBinary: string,
-  volumeName: string,
-  dockerSocketPath: string,
-  diagnostic: RuntimeDiagnosticWriter,
-): Promise<boolean> {
-  return runDockerCleanup(
-    dockerBinary,
-    ["volume", "rm", volumeName],
-    dockerSocketPath,
-    /\bno such volume\b/iu,
-    "volume_cleanup",
-    diagnostic,
-  );
-}
-
-async function runDockerCleanup(
-  dockerBinary: string,
-  args: string[],
-  dockerSocketPath: string,
-  absentResourcePattern: RegExp,
-  stage: RuntimeDiagnosticStage,
-  diagnostic: RuntimeDiagnosticWriter,
-): Promise<boolean> {
-  let lastCauseCode: RuntimeDiagnosticCode;
-  for (let attempt = 0; attempt < DOCKER_CLEANUP_ATTEMPTS; attempt += 1) {
-    try {
-      await runDocker(
-        dockerBinary,
-        args,
-        undefined,
-        undefined,
-        undefined,
-        false,
-        DOCKER_CLEANUP_COMMAND_TIMEOUT_MS,
-        dockerSocketPath,
-        absentResourcePattern,
-      );
-      return true;
-    } catch (error) {
-      lastCauseCode = getRuntimeDiagnosticCode(error);
-      if (attempt + 1 === DOCKER_CLEANUP_ATTEMPTS) {
-        diagnostic({
-          type: "runtime_diagnostic",
-          stage,
-          code: "runtime_cleanup_failed",
-          attempt: attempt + 1,
-          causeCode: lastCauseCode,
-        });
-        return false;
-      }
-      diagnostic({
-        type: "runtime_diagnostic",
-        stage,
-        code: "runtime_cleanup_retry",
-        attempt: attempt + 1,
-        causeCode: lastCauseCode,
-      });
-      await new Promise((resolve) => setTimeout(resolve, DOCKER_CLEANUP_RETRY_DELAY_MS));
-    }
-  }
-  return false;
-}
-
-function getStartupDiagnosticStage(startupFailureCode: string): RuntimeDiagnosticStage {
-  if (startupFailureCode === "runtime_volume_create_failed") return "volume_create";
-  if (startupFailureCode === "runtime_volume_prepare_failed") return "volume_prepare";
-  if (startupFailureCode === "runtime_broker_start_failed") return "broker_start";
-  return "broker_ready";
-}
-
-function getRuntimeDiagnosticCode(error: unknown): RuntimeDiagnosticCode {
-  const message = error instanceof Error ? error.message : "";
-  if (RUNTIME_DIAGNOSTIC_CODES.includes(message as RuntimeDiagnosticCode)) {
-    return message as RuntimeDiagnosticCode;
-  }
-  return "docker_runtime_command_failed";
-}
-
-function waitForChildClose(
-  child: ChildProcessWithoutNullStreams,
-  timeoutMs: number,
-): Promise<boolean> {
-  if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve(true);
-  return new Promise((resolve) => {
-    const timer = setTimeout(() => {
-      resolve(false);
-    }, timeoutMs);
-    child.once("close", () => {
-      clearTimeout(timer);
-      resolve(true);
-    });
-  });
 }

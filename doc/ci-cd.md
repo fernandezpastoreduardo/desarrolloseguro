@@ -71,5 +71,5 @@ privacidad, cookies, condiciones e información legal, incluidos los de
 proveedores enlazados por esas páginas, con DNS/IP fijados y límites por perfil.
 La ausencia de información exigible o la denegación explícita es un fallo de
 transparencia; los fallos propios de red o del auditor quedan en revisión. La
-evidencia persistida contiene solo contadores, estados y la versión del catálogo
-local. Véase [transparencia de políticas públicas](transparencia-politicas-publicas.md).
+evidencia persistida contiene solo contadores y estados agregados. Véase
+[transparencia de políticas públicas](transparencia-politicas-publicas.md).

@@ -540,7 +540,6 @@ describe("sanitizeScanObservations", () => {
       policyPurposesMentioned: true,
       policyTextBlocked: false,
       policyProbeFailed: false,
-      policyLanguageCatalogVersion: "public-policy-language-eea-v1",
     };
     const accepted = sanitizeScanObservations(MONITORED_HOSTNAME, "domain-v4", ["/"], [
       ...existingChecks,
@@ -1407,7 +1406,6 @@ function makeDomainV4Checks() {
     policyPurposesMentioned: true,
     policyTextBlocked: false,
     policyProbeFailed: false,
-    policyLanguageCatalogVersion: "public-policy-language-eea-v1",
   };
   return [
     ...makeTransportV1Checks(),

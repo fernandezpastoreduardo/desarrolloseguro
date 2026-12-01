@@ -26,6 +26,9 @@ const dockerBehavior = {
   failBrokerInitialization: false,
   failExecutorRemoval: false,
   failVolumeRemoval: false,
+  failPrivacyNetworkRemoval: false,
+  failBrokerRemoval: false,
+  brokerIgnoresTermination: false,
   executorContainerAlreadyAbsent: false,
   executorRemovalTransientFailures: 0,
   brokerExitsBeforeReady: false,
@@ -48,6 +51,9 @@ beforeEach(() => {
     failBrokerInitialization: false,
     failExecutorRemoval: false,
     failVolumeRemoval: false,
+    failPrivacyNetworkRemoval: false,
+    failBrokerRemoval: false,
+    brokerIgnoresTermination: false,
     executorContainerAlreadyAbsent: false,
     executorRemovalTransientFailures: 0,
     brokerExitsBeforeReady: false,
@@ -122,8 +128,13 @@ beforeEach(() => {
       args[0] === "rm" &&
       args[2]?.startsWith("development-security-broker-") === true
     ) {
-      activeBroker?.finish(null, "", "SIGTERM");
-      queueMicrotask(() => child.finish(0));
+      if (!dockerBehavior.brokerIgnoresTermination) activeBroker?.finish(null, "", "SIGTERM");
+      queueMicrotask(() => child.finish(
+        dockerBehavior.failBrokerRemoval ? 1 : 0,
+        "",
+        null,
+        dockerBehavior.failBrokerRemoval ? "Error response from daemon: broker is in use\n" : "",
+      ));
     } else if (args[0] === "rm" && args[2]?.startsWith("development-security-executor-") === true) {
       if (dockerBehavior.executorContainerAlreadyAbsent) {
         queueMicrotask(() => child.finish(1, "", null, "Error response from daemon: No such container: ephemeral\n"));
@@ -139,6 +150,13 @@ beforeEach(() => {
         "",
         null,
         dockerBehavior.failVolumeRemoval ? "Error response from daemon: volume is in use\n" : "",
+      ));
+    } else if (args[0] === "network" && args[1] === "rm") {
+      queueMicrotask(() => child.finish(
+        dockerBehavior.failPrivacyNetworkRemoval ? 1 : 0,
+        "",
+        null,
+      dockerBehavior.failPrivacyNetworkRemoval ? "Error response from daemon: resource is in use\n" : "",
       ));
     } else {
       queueMicrotask(() => child.finish(0));
@@ -1072,6 +1090,104 @@ describe("createDockerRuntimeSessionFactory", () => {
     await expect(runner.execute(REQUEST, new AbortController().signal)).resolves.toMatchObject({
       verdict: "inconclusive",
     });
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
+  it("cleans runtime resources in dependency order", async () => {
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+      brokerNetwork: "development-security-egress",
+    }));
+
+    await runner.execute(REQUEST, new AbortController().signal);
+
+    const cleanupCalls = dockerCalls.filter((args) =>
+      (args[0] === "rm" && args[1] === "--force") ||
+      (args[0] === "network" && args[1] === "rm") ||
+      (args[0] === "volume" && args[1] === "rm"));
+    expect(cleanupCalls.map((args) => {
+      if (args[0] === "network") return "network";
+      if (args[0] === "volume") return "volume";
+      const name = args[2] ?? "";
+      if (name.startsWith("development-security-executor-")) return "executor";
+      if (name.startsWith("development-security-privacy-browser-")) return "privacy-browser";
+      if (name.startsWith("development-security-privacy-proxy-")) return "privacy-proxy";
+      if (name.startsWith("development-security-broker-")) return "broker";
+      return name;
+    })).toEqual([
+      "executor",
+      "privacy-browser",
+      "privacy-proxy",
+      "network",
+      "broker",
+      "volume",
+    ]);
+  });
+
+  it("fails the runtime when the privacy network cannot be removed", async () => {
+    dockerBehavior.failPrivacyNetworkRemoval = true;
+    const diagnostic = vi.fn();
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+      brokerNetwork: "development-security-egress",
+      diagnostic,
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow("runtime_volume_failed");
+    expect(dockerCalls.filter((args) => args[0] === "network" && args[1] === "rm")).toHaveLength(3);
+    expect(diagnostic).toHaveBeenCalledWith({
+      type: "runtime_diagnostic",
+      stage: "executor_container_cleanup",
+      code: "runtime_cleanup_failed",
+      attempt: 3,
+      causeCode: "docker_resource_in_use",
+    });
+    expect(dockerCalls.some((args) =>
+      args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
+    )).toBe(true);
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
+  it("accepts failed broker removal when the broker process closes", async () => {
+    dockerBehavior.failBrokerRemoval = true;
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).resolves.toMatchObject(makeResult());
+
+    expect(dockerCalls.filter((args) =>
+      args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
+    )).toHaveLength(3);
+    expect(activeBroker?.signalCode).toBe("SIGTERM");
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
+  it("fails cleanup when broker removal fails and the process ignores termination", async () => {
+    dockerBehavior.failBrokerRemoval = true;
+    dockerBehavior.brokerIgnoresTermination = true;
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow("runtime_volume_failed");
+
+    expect(dockerCalls.filter((args) =>
+      args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
+    )).toHaveLength(3);
+    expect(activeBroker?.signalCode).toBe("SIGKILL");
     expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
   });
 
