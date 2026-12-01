@@ -6,7 +6,6 @@ import {
   PrivacyRequestTimeline,
   type PrivacyRequestEvidence,
 } from "./privacy-request-timeline.js";
-import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
 import { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
 import {
   limitPhaseSnapshot,
@@ -14,7 +13,6 @@ import {
 } from "./privacy-phase-snapshot-policy.js";
 import {
   captureCookies,
-  capturePolicyLinkStateSnapshot,
   captureStateSnapshot,
   MAX_RECORDED_NAMES,
 } from "./privacy-browser-state-snapshot.js";
@@ -27,7 +25,6 @@ export { resolvePrivacyObservationStatus } from "./privacy-observation-status.js
 export type { PrivacyBrowserStateSnapshot } from "./privacy-phase-snapshot-policy.js";
 import {
   inspectFirstEntryPolicyLinks,
-  verifyFirstEntryPolicyDocument,
   type FirstEntryPolicyLinkDiscovery,
 } from "./privacy-first-entry-policy-link.js";
 import {
@@ -43,13 +40,17 @@ import {
   selectFirstEntryPolicyLink,
   unknownVendorControlCheck,
 } from "./privacy-observation-result-policy.js";
+import { runPolicyLinkVisit, UNKNOWN_POLICY_LINK_VISIT } from "./privacy-policy-link-browser-visit.js";
+import {
+  capturePersistedChoiceState,
+  type PrivacyRejectionChoiceEvidence,
+} from "./privacy-rejection-persistence-observer.js";
+export type { PrivacyRejectionChoiceEvidence } from "./privacy-rejection-persistence-observer.js";
 import {
   clickConsentControl,
   findConsentControl,
   inspectConsentControls,
-  inspectVendorToggles,
   type ConsentControl,
-  type VendorToggleInspection,
 } from "./privacy-consent-controls.js";
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
@@ -58,7 +59,6 @@ const CONSENT_DETECTION_TIMEOUT_MS = 5_000;
 const CONSENT_DETECTION_POLL_MS = 250;
 const ACTION_TIMEOUT_MS = 5_000;
 const MAX_RECORDED_HOSTS = 200;
-const NONESSENTIAL_TRACKING_CATEGORIES = new Set(["analytics", "advertising", "social", "heatmap"]);
 
 export type PrivacyBrowserInput = {
   protocolVersion: 1;
@@ -101,14 +101,6 @@ export type PrivacyBrowserFlowObservation = {
   };
 };
 
-export type PrivacyRejectionChoiceEvidence = {
-  state: "rejected" | "not_rejected" | "unknown";
-  capturedAtMs: number;
-  preferencesVisible: boolean;
-  visibleToggleCount: number;
-  unmatchedToggleCount: number;
-  providers: Array<{ provider: string; state: "enabled" | "disabled" | "unknown" }>;
-};
 
 export type PrivacyBrowserObservation = {
   protocolVersion: 1;
@@ -159,15 +151,6 @@ const UNKNOWN_FLOW: PrivacyBrowserFlowObservation = {
     networkRequests: [],
     networkRequestsComplete: true,
   },
-};
-
-const UNKNOWN_POLICY_LINK_VISIT: FirstEntryPolicyLinkVisit = {
-  status: "unknown",
-  link: null,
-  documentAccess: "unknown",
-  navigationStartedAtMs: null,
-  beforeNavigation: null,
-  afterNavigation: null,
 };
 
 const EMPTY_PHASE_EVIDENCE: PrivacyBrowserFlowObservation["phaseEvidence"] = {
@@ -335,74 +318,6 @@ async function isolateObservationPhase<T>(
     return await operation();
   } catch {
     return fallback;
-  }
-}
-
-async function runPolicyLinkVisit(
-  browser: Browser,
-  initial: PrivacyBrowserFlowObservation,
-  gate: PrivacyBrowserRequestGate,
-  ledger: PrivacyBrowserRequestLedger,
-  signal?: AbortSignal,
-): Promise<FirstEntryPolicyLinkVisit> {
-  const initialLink = selectFirstEntryPolicyLink(initial.firstEntryPolicyLinks);
-  if (!initialLink) {
-    return {
-      status: initial.firstEntryPolicyLinks.status === "unknown" ? "unknown" : "not_applicable",
-      link: null,
-      documentAccess: initial.firstEntryPolicyLinks.status === "unknown" ? "unknown" : "not_checked",
-      navigationStartedAtMs: null,
-      beforeNavigation: null,
-      afterNavigation: null,
-    };
-  }
-  if (signal?.aborted || gate.hasExceededBudget()) return { ...UNKNOWN_POLICY_LINK_VISIT, link: initialLink };
-
-  const context = await browser.newContext({
-    acceptDownloads: false,
-    colorScheme: "light",
-    javaScriptEnabled: true,
-    locale: "es-ES",
-    serviceWorkers: "block",
-    timezoneId: "Europe/Madrid",
-    viewport: { width: 1365, height: 768 },
-  });
-  try {
-    const timeline = new PrivacyRequestTimeline();
-    await installRequestGate(context, gate, ledger, (request) => timeline.markBlocked(request));
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    timeline.attach(page);
-    const beforeNavigation = await capturePolicyLinkStateSnapshot(context, page, timeline.elapsed());
-    if (signal?.aborted || gate.hasExceededBudget()) {
-      return {
-        status: "unknown",
-        link: initialLink,
-        documentAccess: "unknown",
-        navigationStartedAtMs: null,
-        beforeNavigation,
-        afterNavigation: null,
-      };
-    }
-    const navigationStartedAtMs = timeline.setPhase("after_policy_link");
-    const documentAccess = await verifyFirstEntryPolicyDocument(page, initialLink);
-    await page.waitForTimeout(CONSENT_SETTLE_MS);
-    const afterNavigation = await capturePolicyLinkStateSnapshot(context, page, timeline.elapsed());
-    const complete = beforeNavigation.cookieReadComplete && beforeNavigation.storageReadComplete &&
-      afterNavigation.cookieReadComplete && afterNavigation.storageReadComplete;
-    return {
-      status: complete ? "evaluated" : "unknown",
-      link: initialLink,
-      documentAccess,
-      navigationStartedAtMs,
-      beforeNavigation,
-      afterNavigation,
-    };
-  } catch {
-    return { ...UNKNOWN_POLICY_LINK_VISIT, link: initialLink };
-  } finally {
-    await context.close().catch(() => undefined);
   }
 }
 
@@ -600,52 +515,6 @@ async function waitForConsentControls(
     await page.waitForTimeout(CONSENT_DETECTION_POLL_MS);
   }
   return [];
-}
-
-async function capturePersistedChoiceState(
-  page: Page,
-  gate: PrivacyBrowserRequestGate,
-  timeline: PrivacyRequestTimeline,
-): Promise<PrivacyRejectionChoiceEvidence> {
-  gate.disarmPreferenceWrite();
-  timeline.setPhase("cmp_inspection");
-  const providers = [...new Set(PRIVACY_KNOWLEDGE_RULES
-    .filter(({ category }) => NONESSENTIAL_TRACKING_CATEGORIES.has(category))
-    .map(({ provider }) => provider))];
-  let controls = await inspectConsentControls(page);
-  let preferencesVisible = controls.some(({ kind }) => kind === "save");
-  let inspection: VendorToggleInspection = { toggles: [], visibleCount: 0, unmatchedCount: 0 };
-  if (preferencesVisible) inspection = await inspectVendorToggles(page, providers);
-  else {
-    const manage = findConsentControl(controls, "manage");
-    if (manage && await clickConsentControl(page, manage)) {
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      controls = await inspectConsentControls(page);
-      inspection = await inspectVendorToggles(page, providers);
-      preferencesVisible = controls.some(({ kind }) => kind === "save") ||
-        (inspection.visibleCount > 0 && inspection.toggles.length > 0);
-    }
-  }
-  const providerStates = inspection.toggles.map(({ provider, enabled }) => ({
-    provider,
-    state: enabled === null ? "unknown" as const : enabled ? "enabled" as const : "disabled" as const,
-  }));
-  const hasEnabledProvider = inspection.toggles.some(({ enabled }) => enabled === true);
-  const hasUnknownProvider = inspection.toggles.some(({ enabled }) => enabled === null);
-  const state = hasEnabledProvider
-    ? "not_rejected"
-    : !preferencesVisible || inspection.visibleCount === 0 || inspection.toggles.length === 0 ||
-        inspection.unmatchedCount > 0 || hasUnknownProvider
-      ? "unknown"
-      : "rejected";
-  return {
-    state,
-    capturedAtMs: timeline.elapsed(),
-    preferencesVisible,
-    visibleToggleCount: inspection.visibleCount,
-    unmatchedToggleCount: inspection.unmatchedCount,
-    providers: providerStates,
-  };
 }
 
 async function captureFlow(

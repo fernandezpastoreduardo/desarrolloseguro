@@ -1760,14 +1760,15 @@ verificada ante fallo.
   fronteras de adquisición, privacidad, crawler, rendimiento y runtime ya se
   separaron en módulos con contratos y pruebas. Los cambios integrados hasta
   `7ae3fa2` pasaron CI #812; deploy quedó omitido.
-- Sigue pendiente terminar el lote local de política de fallos y limpieza runtime
-  (81/81 pruebas focalizadas; Worker 904 pasaron y 2 omitidas; lint y typecheck
-  pasan), cuyo LAB-01/LAB-04 y gates completos aún no se pueden ejecutar sin
-  daemon Docker. También queda el inventario completo de consumidores y pruebas,
-  las eliminaciones respaldadas por evidencia y la revisión final de fronteras
-  del runner, observer, crawler, ingesta y façades. La duda previa sobre el
-  catálogo de frases se resolvió: se elimina el archivo independiente y su
-  requisito; el crawler conserva su detección existente.
+- Esa estimación y el listado de avances de arriba se fijaron antes del lote
+  `e651443`; no expresan porcentaje actualizado de tareas u horas restantes. Ese
+  lote ya separó política de fallos, limpieza runtime y adaptadores de captura
+  del navegador; eliminó el catálogo de frases sin consumidor; pasó sus gates
+  locales, LAB-01/LAB-04, Sonar y CI en PR #139. Queda el inventario completo de
+  consumidores y pruebas, las eliminaciones respaldadas por evidencia y la
+  revisión de fronteras restantes del runner, observer, crawler, ingesta y
+  fachadas. El catálogo de frases y su requisito antiguo están eliminados; el
+  crawler mantiene su detección actual.
 - Revisión local adicional del lote: Core 645/645; Web 249/249; API 199/199;
   Persistencia 300 pasaron y 205 PostgreSQL se omitieron sin una base efímera;
   Worker 904 pasaron y 2 se omitieron. `pnpm quality:check` pasó lint, typecheck,
@@ -1792,6 +1793,32 @@ verificada ante fallo.
   se conserva la compatibilidad de lectura del campo de versión legado.
 - La parte pendiente puede consumir una fracción desproporcionada del tiempo por
   la limpieza segura y el cierre integrado; el 20 % no es una previsión temporal.
+
+#### Corte P4 · observadores de visita a política y rechazo
+
+- Contrato previo: [`p4-policy-link-and-rejection-observers-batch.md`](p4-policy-link-and-rejection-observers-batch.md).
+- Extraer `runPolicyLinkVisit` y `capturePersistedChoiceState` como módulos
+  pequeños, manteniendo sus contratos y condiciones; no dividir `runFlow` en
+  este lote.
+- Extraídos en `privacy-policy-link-browser-visit.ts` y
+  `privacy-rejection-persistence-observer.ts`; la fachada mantiene el orden y
+  la composición anteriores. No se modificaron criterios, evidencia pública,
+  persistencia ni estados.
+- Las pruebas directas y las suites integradas del observer/control de
+  proveedores pasan 35/35; Worker typecheck y lint pasan. En el árbol final
+  también pasaron `pnpm ci:verify quality`, PostgreSQL efímero (210/210 de
+  persistencia y 2/2 del worker), auditoría de dependencias, E2E 7/7,
+  Lighthouse (100 en Rendimiento, Accesibilidad y Buenas prácticas en móvil y
+  escritorio), coverage y LAB-01/LAB-04 hasta presentación del informe.
+- SonarQube Community aislado completó el Quality Gate. Informó 22 rutas LCOV
+  sin resolver; queda registrado como aviso no bloqueante para corregir el
+  mapeo de cobertura. Trivy 0.76.2 pasó el gate local sobre ocho imágenes de
+  aplicación y PostgreSQL 19: no hay hallazgos HIGH/CRITICAL corregibles. El
+  informe diagnóstico sin `--ignore-unfixed` conserva 72 hallazgos HIGH/CRITICAL
+  sin arreglo en Debian (71 HIGH y 1 CRITICAL). El ensayo de restauración
+  PostgreSQL 17→19 pasó y mantuvo intacto el volumen fuente.
+- Antes de publicar el commit se completaron las puertas locales; push y CI del
+  PR #139 quedan pendientes. No se hará merge ni deploy durante P4.
 
 #### Continuación P4 · limpieza del catálogo de frases (01-12-2026)
 
