@@ -153,7 +153,6 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
       policyPurposesMentioned: "boolean",
       policyTextBlocked: "boolean",
       policyProbeFailed: "boolean",
-      policyLanguageCatalogVersion: ["public-policy-language-eea-v1"],
       probeErrorCode: TLS_PROBE_ERROR_CODES,
     },
   },

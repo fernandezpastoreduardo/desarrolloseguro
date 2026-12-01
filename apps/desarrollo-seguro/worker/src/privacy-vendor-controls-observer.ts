@@ -2,6 +2,7 @@ import type { Browser, BrowserContext } from "playwright";
 import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
+import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
   areVendorTogglesOff,
   clickConsentControl,
@@ -36,13 +37,7 @@ export type PrivacyVendorControlCheck = {
   cookiesAfterDisable: Array<{ name: string; domain: string }>;
 };
 
-export type PrivacyVendorControlRequestLedger = {
-  requestCount: number;
-  blockedRequestCount: number;
-  thirdPartyRequestHosts: Set<string>;
-  signalHosts: Set<string>;
-  overflow: boolean;
-};
+export type PrivacyVendorControlRequestLedger = PrivacyBrowserRequestLedger;
 
 export type PrivacyVendorCookieSnapshot = {
   items: Array<{ name: string; domain: string; secure: boolean; httpOnly: boolean }>;

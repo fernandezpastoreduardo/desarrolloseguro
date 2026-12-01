@@ -220,7 +220,6 @@ const REQUIRED_EVIDENCE: Readonly<Record<string, readonly string[]>> = {
     "inspected", "privacyPolicyLinksFound", "policyLinksFound", "sitePrivacyPolicyFetched",
     "policyPagesFetched", "policyPagesMissing", "policyPagesDenied",
     "policyRecipientsMentioned", "policyPurposesMentioned", "policyTextBlocked", "policyProbeFailed",
-    "policyLanguageCatalogVersion",
   ],
   "DS-QUAL-01": ["documentStatusCode", "failedEssentialResourceCount"],
 };

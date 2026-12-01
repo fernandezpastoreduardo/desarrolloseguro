@@ -113,6 +113,17 @@ describe("TransportV1 executors", () => {
 
   it("retains normalized provider-purpose declarations from the public policy", async () => {
     const policyEvidence = {
+      inspected: true,
+      privacyPolicyLinksFound: 1,
+      policyLinksFound: 1,
+      sitePrivacyPolicyFetched: true,
+      policyPagesFetched: 1,
+      policyPagesMissing: 0,
+      policyPagesDenied: 0,
+      policyRecipientsMentioned: true,
+      policyPurposesMentioned: true,
+      policyTextBlocked: false,
+      policyProbeFailed: false,
       publicPolicyLinksFound: 1,
       publicPolicyPagesInspected: 1,
       publicPolicyUnavailablePages: 0,
@@ -197,6 +208,16 @@ describe("TransportV1 executors", () => {
       policyVersion: "public-policy-v1",
       status: "pass",
     });
+    expect(result.checks.find(({ controlId }) => controlId === "DS-PRIV-04")).toMatchObject({
+      status: "pass",
+      evidence: {
+        inspected: true,
+        policyPurposesMentioned: true,
+        policyRecipientsMentioned: true,
+      },
+    });
+    expect(result.checks.find(({ controlId }) => controlId === "DS-PRIV-04")?.evidence)
+      .not.toHaveProperty("policyLanguageCatalogVersion");
     expect(parseTransportV1ExecutorResponse({
       protocolVersion: 1,
       requestId: JOB.id,

@@ -608,12 +608,8 @@ function appendPublicPolicyCheck(
   if (typeof sourceEvidence.probeErrorCode === "string") {
     evidence.probeErrorCode = sourceEvidence.probeErrorCode;
   }
-  if (sourceEvidence.policyLanguageCatalogVersion === "public-policy-language-eea-v1") {
-    evidence.policyLanguageCatalogVersion = sourceEvidence.policyLanguageCatalogVersion;
-  }
   const complete = booleanKeys.every((key) => typeof evidence[key] === "boolean") &&
-    countKeys.every((key) => typeof evidence[key] === "number") &&
-    evidence.policyLanguageCatalogVersion === "public-policy-language-eea-v1";
+    countKeys.every((key) => typeof evidence[key] === "number");
   const inspected = evidence.inspected === true;
   const confirmedTransparencyFailure = inspected && (
     evidence.privacyPolicyLinksFound === 0 ||
