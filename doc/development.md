@@ -225,3 +225,11 @@ la selección de enlaces iniciales y la cobertura de controles de proveedor.
 y `privacy-performance-check-projection.ts` prepara las métricas de rendimiento.
 Estas fronteras preservan los checks y la evidencia ya publicados, sin cambiar
 la navegación ni los criterios.
+
+El lote P4 runtime/rendimiento separa la adaptación de respuestas no confiables
+en `runtime-executor-response-adapter.ts` y las reglas de sanitización y estado
+de `DS-QUAL-02` domain-v5 en `domain-v5-performance-ingestion-policy.ts`.
+`docker-runtime-coordinator-runner.ts` mantiene las sesiones, fases y diagnósticos;
+`scan-ingestion-policy.ts` conserva la sanitización general. Las pruebas directas
+y el recorrido integrado mantienen el scope exacto, la evidencia y los resultados
+previos del informe.

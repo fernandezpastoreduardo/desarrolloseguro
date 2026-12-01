@@ -4,6 +4,12 @@ import { getPerformanceDiagnosticSummaries } from "./scan-performance-diagnostic
 import { validateHostnameRedirectEvidence } from "./scan-hostname-redirect-evidence.js";
 import { sanitizeDomainV5Scope } from "./domain-v5-scope-policy.js";
 import { getTlsProbeErrorLabel } from "./scan-tls-diagnostic-copy.js";
+import {
+  DOMAIN_V5_PERFORMANCE_REQUIRED_EVIDENCE,
+  resolveDomainV5PerformanceStatus,
+  sanitizeDomainV5PerformanceEvidence,
+  type DomainV5PerformanceStatus,
+} from "./domain-v5-performance-ingestion-policy.js";
 
 const PROFILE_VERSION_V1 = "controls-v1";
 const PROFILE_VERSION_V2 = "controls-v2";
@@ -553,12 +559,11 @@ function deriveSafeStatus(
   submittedStatus: string,
   evidence: Record<string, SafeEvidenceValue>,
 ): SanitizedScanCheck["status"] {
-  if (
-    profileVersion === PROFILE_VERSION_DOMAIN_V5 &&
-    controlId === "DS-QUAL-02" &&
-    !getRequiredEvidence(profileVersion, controlId)?.every((key) => key in evidence)
-  ) {
-    return "unknown";
+  if (profileVersion === PROFILE_VERSION_DOMAIN_V5 && controlId === "DS-QUAL-02") {
+    return resolveDomainV5PerformanceStatus(
+      submittedStatus as DomainV5PerformanceStatus,
+      evidence,
+    );
   }
   if (
     (profileVersion === PROFILE_VERSION_V2 ||
@@ -676,7 +681,7 @@ function getRequiredEvidence(
   controlId: string,
 ): readonly string[] | undefined {
   if (profileVersion === PROFILE_VERSION_DOMAIN_V5 && controlId === "DS-QUAL-02") {
-    return DOMAIN_V5_PERFORMANCE_EVIDENCE;
+    return DOMAIN_V5_PERFORMANCE_REQUIRED_EVIDENCE;
   }
   const controlEvidence = REQUIRED_EVIDENCE[controlId];
   if (
@@ -700,12 +705,6 @@ function getRequiredEvidence(
   }
   return controlEvidence;
 }
-
-const DOMAIN_V5_PERFORMANCE_EVIDENCE = [
-  "mobileFcpMs", "mobileSpeedIndexMs", "mobileScoreModelVersion", "mobileLcpMs", "mobileClsMilli", "mobileTbtMs", "mobileTtfbMs",
-  "mobileTransferBytes", "mobileScore", "desktopFcpMs", "desktopLcpMs", "desktopClsMilli",
-  "desktopTbtMs", "desktopTtfbMs", "desktopTransferBytes", "desktopScore",
-] as const;
 
 type EvidencePredicate = (
   evidence: Record<string, SafeEvidenceValue>,
@@ -809,6 +808,9 @@ function sanitizeEvidence(
   profileVersion: ProfileVersion,
   evidence: unknown,
 ): Record<string, SafeEvidenceValue> {
+  if (profileVersion === PROFILE_VERSION_DOMAIN_V5 && controlId === "DS-QUAL-02") {
+    return sanitizeDomainV5PerformanceEvidence(evidence);
+  }
   if (!isPlainRecord(evidence)) throw new Error("scan_evidence_invalid");
 
   const sanitized: Record<string, SafeEvidenceValue> = {};

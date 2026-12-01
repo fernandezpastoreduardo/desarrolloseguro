@@ -77,19 +77,23 @@ unidades actuales:
   `mobileMissingMetricsMask`, `desktopDiagnosticCode` y
   `desktopMissingMetricsMask`.
 
-El conjunto requerido para considerar completa la medición permanece el actual:
-respuesta HTTP y todas las métricas de los dos perfiles; no incluye los campos
-de diagnóstico. Se preservan los tipos, rangos, versiones de modelo y listas
-allowlisted vigentes en la entrada `DS-QUAL-02` de `CONTROLS` y en
-`DOMAIN_V5_PERFORMANCE_EVIDENCE`. Campos desconocidos se descartan; los campos
-reconocidos con valor inválido siguen provocando `scan_evidence_invalid`.
-Valores parciales válidos y diagnósticos permitidos permanecen en la evidencia
-sanitizada aunque falten otras métricas.
+El conjunto requerido para el estado seguro de `domain-v5` permanece el actual:
+los 16 campos de métricas móvil/escritorio de
+`DOMAIN_V5_PERFORMANCE_EVIDENCE`. `inspected`, `responseTimeMs` y `responseBytes`
+están permitidos por el control, pero no forman parte hoy de ese predicado de
+completitud; esta extracción conserva ese comportamiento exactamente y no añade
+requisitos. Los campos de diagnóstico también quedan fuera de completitud. Se
+preservan los tipos, rangos, versiones de modelo y listas allowlisted vigentes.
+Campos desconocidos se descartan; los campos reconocidos con valor inválido
+siguen provocando `scan_evidence_invalid`. Valores parciales válidos y
+diagnósticos permitidos permanecen en la evidencia sanitizada aunque falten
+otras métricas.
 
 ## Estados y reglas que se conservan
 
-- Si falta cualquier campo requerido de `DOMAIN_V5_PERFORMANCE_EVIDENCE`, el
-  estado seguro es `unknown`, aunque el estado enviado fuera `pass` o `fail`.
+- Si falta cualquier campo de los 16 perfiles en
+  `DOMAIN_V5_PERFORMANCE_EVIDENCE`, el estado seguro es `unknown`, aunque el
+  estado enviado fuera `pass` o `fail`.
 - Con evidencia completa, `not_applicable` sigue convirtiéndose en `unknown`;
   un estado enviado distinto de `pass` conserva su estado actual; `pass` solo se
   conserva cuando el conjunto requerido está completo.
@@ -130,7 +134,8 @@ sanitizada aunque falten otras métricas.
   validación de límites; rechazo de campo conocido inválido; descarte de campo
   desconocido; preservación de métricas parciales y diagnósticos; y tabla de
   estados `pass`/`fail`/`unknown`/`not_applicable` con cobertura completa e
-  incompleta.
+  incompleta. Afirmar que los campos HTTP continúan permitidos, pero fuera del
+  predicado actual de completitud.
 - Afirmar equivalencia exacta del objeto sanitizado completo para los casos
   completos y parciales del corpus, incluidos `summary`, `limitation`, campos de
   evidencia presentes y ausentes y `status`.

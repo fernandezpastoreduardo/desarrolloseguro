@@ -6,9 +6,9 @@ import { assessPrivacy, assessPublicServiceComparison, evaluateVerdict, parseSca
 import { SCAN_FAILURE_CODES, type ScanFailureCode } from "@desarrolloseguro/core";
 import {
   MAX_EXECUTOR_RESPONSE_BYTES,
-  parseTransportV1ExecutorResponse,
   type TransportV1ExecutorRequest,
 } from "./transport-v1-executor-protocol.js";
+import { adaptRuntimeExecutorResponse } from "./runtime-executor-response-adapter.js";
 import type { RuntimeCoordinatorRunner } from "./runtime-coordinator-server.js";
 import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
 import { assessPrivacyObservation, getObservedPublicServices } from "./privacy-assessment-builder.js";
@@ -155,18 +155,13 @@ export function createDockerRuntimeCoordinatorRunner(
         } catch (error) {
           throw withRuntimeBoundaryDiagnostic(error, "executor_execution");
         }
-        let response: ReturnType<typeof parseTransportV1ExecutorResponse>;
+        let response: ReturnType<typeof adaptRuntimeExecutorResponse>;
         try {
-          response = parseTransportV1ExecutorResponse(
-            responseInput,
-            request.requestId,
-            request.profileVersion,
-            request.targetUrl ? parseScanTargetUrl(request.targetUrl).targetPath : "/",
-          );
+          response = adaptRuntimeExecutorResponse(responseInput, request);
         } catch (error) {
           throw withRuntimeBoundaryDiagnostic(error, "response_validation", undefined, "executor_response_invalid");
         }
-        if ("errorCode" in response) {
+        if (response.kind === "failure") {
           if (response.failureDiagnostic) {
             executorDiagnostic = {
               type: "runtime_diagnostic",
@@ -182,11 +177,7 @@ export function createDockerRuntimeCoordinatorRunner(
             };
             diagnostic(executorDiagnostic);
           }
-          throw new Error(
-            response.errorCode === "request_invalid"
-              ? "transport_failed"
-              : response.errorCode,
-          );
+          throw new Error(response.failureCode);
         }
         const executorResult = response.result;
         onProgress?.({ aspect: "security", state: "complete" });
