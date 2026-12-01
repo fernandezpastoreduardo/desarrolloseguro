@@ -216,3 +216,12 @@ respuestas y recibos según el tipo de documento; `public-policy-crawl-budget.ts
 aplica los límites de tiempo, páginas, solicitudes y bytes; y
 `public-policy-outcome-policy.ts` conserva la precedencia del resultado global.
 Las tres políticas tienen pruebas directas y mantienen los resultados previos.
+
+La observación de privacidad mantiene navegación y captura en
+`privacy-browser-observer.ts`; `privacy-observation-result-policy.ts` decide
+la selección de enlaces iniciales y la cobertura de controles de proveedor.
+`privacy-public-browser-evidence.ts` compone proyecciones independientes:
+`privacy-check-projection.ts` prepara los controles de cookies y rastreadores,
+y `privacy-performance-check-projection.ts` prepara las métricas de rendimiento.
+Estas fronteras preservan los checks y la evidencia ya publicados, sin cambiar
+la navegación ni los criterios.

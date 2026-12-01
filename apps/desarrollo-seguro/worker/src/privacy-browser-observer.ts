@@ -21,6 +21,13 @@ import {
   type FirstEntryPolicyLinkDiscovery,
 } from "./privacy-first-entry-policy-link.js";
 import {
+  applyPolicyLinkDocumentAccess,
+  resolveVendorControlCoverage,
+  selectFirstEntryPolicyLink,
+  unknownVendorControlCheck,
+  type PrivacyVendorControlDiscovery,
+} from "./privacy-observation-result-policy.js";
+import {
   areVendorTogglesOff,
   clickConsentControl,
   findConsentControl,
@@ -132,12 +139,6 @@ type RequestLedger = {
   thirdPartyRequestHosts: Set<string>;
   signalHosts: Set<string>;
   overflow: boolean;
-};
-
-type VendorControlDiscovery = {
-  status: PrivacyBrowserObservation["vendorControlCoverage"];
-  visibleCount: number;
-  candidates: VendorToggle[];
 };
 
 const UNKNOWN_FLOW: PrivacyBrowserFlowObservation = {
@@ -331,21 +332,6 @@ async function isolateObservationPhase<T>(
   }
 }
 
-function unknownVendorControlCheck(candidate: VendorToggle): PrivacyVendorControlCheck {
-  return {
-    provider: candidate.provider,
-    status: "unknown",
-    declaredLegitimateInterest: candidate.declaredLegitimateInterest,
-    toggleCount: candidate.count,
-    actionsToDisable: null,
-    disabled: null,
-    persistedDisabled: null,
-    signalHostsAfterDisable: [],
-    completedHostsAfterDisable: [],
-    cookiesAfterDisable: [],
-  };
-}
-
 async function runPolicyLinkVisit(
   browser: Browser,
   initial: PrivacyBrowserFlowObservation,
@@ -412,30 +398,6 @@ async function runPolicyLinkVisit(
   } finally {
     await context.close().catch(() => undefined);
   }
-}
-
-function selectFirstEntryPolicyLink(discovery: FirstEntryPolicyLinkDiscovery) {
-  if (discovery.consentComponentDetected === true) return discovery.consentComponentLink;
-  return discovery.informationNoticeLink ?? discovery.footerLink;
-}
-
-function applyPolicyLinkDocumentAccess(
-  initial: PrivacyBrowserFlowObservation,
-  visit: FirstEntryPolicyLinkVisit,
-): PrivacyBrowserFlowObservation {
-  const links = initial.firstEntryPolicyLinks;
-  const access = visit.documentAccess;
-  return {
-    ...initial,
-    firstEntryPolicyLinks: {
-      ...links,
-      ...(links.consentComponentDetected === true
-        ? { consentComponentDocumentAccess: access }
-        : links.informationNoticeLink
-          ? { informationNoticeDocumentAccess: access }
-          : { footerLinkDocumentAccess: access }),
-    },
-  };
 }
 
 async function runFlow(
@@ -687,7 +649,7 @@ async function discoverVendorControls(
   gate: PrivacyBrowserRequestGate,
   ledger: RequestLedger,
   signal: AbortSignal,
-): Promise<VendorControlDiscovery> {
+): Promise<PrivacyVendorControlDiscovery> {
   if (initial.consentPromptDetected === false) return { status: "not_applicable", visibleCount: 0, candidates: [] };
   if (initial.consentPromptDetected !== true || signal.aborted || gate.hasExceededBudget()) {
     return { status: "unknown", visibleCount: 0, candidates: [] };
@@ -857,17 +819,6 @@ async function runVendorControlCheck(
   } finally {
     await context.close().catch(() => undefined);
   }
-}
-
-function resolveVendorControlCoverage(
-  discovery: VendorControlDiscovery,
-  checks: readonly PrivacyVendorControlCheck[],
-): PrivacyBrowserObservation["vendorControlCoverage"] {
-  if (discovery.status === "not_applicable") return "not_applicable";
-  if (discovery.status === "unknown") return "unknown";
-  if (discovery.status === "partial" || checks.length !== discovery.candidates.length ||
-      checks.some(({ status }) => status !== "evaluated")) return "partial";
-  return "complete";
 }
 
 async function installRequestGate(

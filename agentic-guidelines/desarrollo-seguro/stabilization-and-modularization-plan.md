@@ -405,12 +405,13 @@ evidencia de uso y sustitución; contratos y recorridos mantienen sus resultados
   y CI; falta cerrar la lista completa de modularización/limpieza en el SHA final.
   No se hace deploy durante P4.
 
-Estimación cualitativa de avance: **aproximadamente 55–60 % completado**. No es
+Estimación cualitativa de avance: **aproximadamente 65 % completado**. No es
 una métrica de LOC ni de commits: los presentadores del portal y la mayor parte
 de la persistencia están separados; la adquisición/orquestación continúa parcial;
 el inventario de limpieza demostrada continúa pendiente, y el cierre integrado
-requiere completar los demás cortes con CI verde. Batch 10 aún no se cuenta como
-cerrado hasta que su CI de rama pase.
+requiere completar los demás cortes con CI verde. El último corte cerrado es el
+crawler de documentos públicos, integrado en CI #804. La proyección de resultados
+de privacidad está verificada localmente y pendiente de su CI.
 
 #### Ejecución autorizada: cliente HTTP y controlador de polling (29-11-2026)
 
@@ -1606,4 +1607,32 @@ verificada ante fallo.
   prácticas 100/100) y SonarQube Community Quality Gate. Trivy no encontró
   HIGH/CRITICAL bloqueantes. Sonar mantiene 14 rutas LCOV de artefactos `dist`
   sin resolver y los avisos ya documentados de SCM/Node.
-- Commit y CI remoto pendientes para este lote. Deploy omitido durante P4.
+- Commit `9a3dbd5` subido al PR #133. CI #804 pasó los cinco gates obligatorios:
+  calidad, Playwright/Lighthouse, PostgreSQL, auditoría de dependencias y
+  construcción/escaneo de imágenes con LAB-04. Deploy omitido durante P4.
+
+### Ejecución P4 · proyección de resultados de privacidad · 01-12-2026
+
+- Contrato previo: [`p4-privacy-result-projection-batch.md`](p4-privacy-result-projection-batch.md).
+  Se extrajeron tres decisiones puras: resultado y cobertura de observación de
+  privacidad, proyección de controles DS-PRIV-05/06, y proyección de métricas
+  DS-QUAL-02. El observer mantiene navegación y captura; la fachada de evidencia
+  compone los proyectores.
+- Las ocho suites focalizadas pasaron (119 pruebas); `ci:verify quality` pasó
+  (Core 605/605, Persistencia 293 aprobadas y 204 omitidas por requerir PostgreSQL,
+  Web 239/239, API 199/199 y Worker 817 aprobadas y 2 omitidas). PostgreSQL
+  aislado pasó con Persistencia 209/209 y Worker 2/2; Playwright pasó 7/7; LAB-04
+  recorrió retry, fases de cookies, perfiles de rendimiento y persistencia hasta
+  presentar el informe; Lighthouse móvil y escritorio dio 100 en Rendimiento,
+  Accesibilidad y Buenas prácticas, con SEO 60 informativo.
+- SonarQube Community Quality Gate pasó analizando 555 archivos. Quedaron avisos
+  de rutas LCOV de artefactos `dist` sin resolver y falta de blame para archivos
+  aún sin commit. Trivy 0.76.2 y el resumidor de CI no encontraron
+  HIGH/CRITICAL bloqueantes en las ocho imágenes de aplicación y PostgreSQL;
+  el ensayo PostgreSQL 17→19 pasó y preservó el volumen fuente. El análisis
+  local de dependencias no se ejecutó: auto-review bloqueó la solicitud de
+  red a npmjs por enviar el árbol de dependencias; CI ejecutará ese gate.
+- `git diff --check` pasó. La validación local restante incluye el gate de
+  dependencias, bloqueado por auto-review; no se cambia puntuación, estado legal,
+  navegación ni payloads. Commit, push y CI de este lote quedan pendientes; no
+  se hará deploy durante P4.
