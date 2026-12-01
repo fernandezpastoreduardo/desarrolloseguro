@@ -1566,3 +1566,23 @@ verificada ante fallo.
   sin resolver. El análisis se envió solo a la instancia local.
 - Commit local `63c1daa`; listo para push al PR #133 y CI de rama. CI remoto
   todavía pendiente; deploy omitido durante P4.
+
+### Ejecución P4 · proyecciones de observación de privacidad · 01-12-2026
+
+- Contrato previo: [`p4-privacy-observation-projections-batch.md`](p4-privacy-observation-projections-batch.md).
+  Se extrajeron tres responsabilidades puras: coincidencia/normalización de
+  observaciones, proyección pública de evidencia y cookies por fase, y proyección
+  de servicios observados. `privacy-assessment-builder.ts` conserva la evaluación
+  de criterios y la orquestación.
+- Las pruebas verifican los límites de ocho dominios y veinte cookies, así como
+  referencias omitidas, snapshots por fase y serialización segura. Las salidas
+  mantienen exactamente los estados, reglas, puntuaciones y payloads previos.
+- Verificación local: seis suites focalizadas, 99 pruebas; `ci:verify quality`,
+  PostgreSQL aislado (Persistencia 209/209, Worker 2/2), auditoría de dependencias,
+  Playwright 7/7, LAB-04 completo, Lighthouse móvil/escritorio (100 en
+  Rendimiento, Accesibilidad y Buenas prácticas) y SonarQube Community Quality
+  Gate `PASSED`. Trivy y el ensayo de actualización PostgreSQL 17→19 también
+  pasaron localmente. `git diff --check` pasó.
+- Commit `362ec9d` subido al PR #133. CI #802 terminó verde en los cinco gates:
+  calidad, Playwright/Lighthouse, PostgreSQL, auditoría de dependencias y
+  construcción/escaneo de imágenes con LAB-04. Deploy omitido durante P4.
