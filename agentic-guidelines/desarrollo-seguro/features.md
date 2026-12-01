@@ -188,11 +188,14 @@ comparte ni se consume antes de iniciar el perfil móvil o escritorio. El
 timeout del contenedor y el del coordinador cubren ambas ventanas más el
 escaneo base, el inicio y la limpieza del runtime; un perfil no debe quedar
 incompleto solo porque la observación anterior usó su propio presupuesto.
-El estado final de `DS-QUAL-02` se calcula después de combinar la evidencia
-HTTP inicial con las métricas de Chromium requeridas. El estado provisional
-`unknown` por ausencia temporal de métricas no puede sobrevivir si ambos
-perfiles se completaron; una respuesta lenta sigue siendo `fail`, y la falta
-de cualquier dato requerido sigue siendo `unknown`.
+La respuesta HTTP inicial y las métricas Chromium son observaciones
+independientes. El estado final de `DS-QUAL-02` se calcula con las métricas
+requeridas de ambos perfiles: un error de transporte o límite de tamaño en la
+respuesta inicial no invalida perfiles completos ni sus puntuaciones. Si el
+tiempo HTTP se midió y supera 2.500 ms, el control conserva `fail`; si falta
+cualquier dato requerido de un perfil, queda `unknown`. El informe conserva y
+explica por separado el error de la sonda HTTP. Véase
+[`independent-performance-measurements.md`](independent-performance-measurements.md).
 
 Un timeout al esperar `networkidle` no descarta por sí solo las métricas que
 Chromium ya haya medido: se mantiene el límite de observación y se evalúan los

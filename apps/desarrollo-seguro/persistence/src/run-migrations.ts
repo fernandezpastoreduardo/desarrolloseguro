@@ -184,6 +184,8 @@ const MIGRATIONS = [
   { version: "076_domain_v5_performance_summary_contract", file: "076_domain_v5_performance_summary_contract.sql" },
   { version: "077_internal_audit_diagnostics", file: "077_internal_audit_diagnostics.sql" },
   { version: "078_probe_error_summary_precedence", file: "078_probe_error_summary_precedence.sql" },
+  { version: "079_domain_v5_performance_probe_error", file: "079_domain_v5_performance_probe_error.sql" },
+  { version: "080_domain_v5_performance_pass_evidence", file: "080_domain_v5_performance_pass_evidence.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

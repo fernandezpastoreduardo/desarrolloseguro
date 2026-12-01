@@ -1945,7 +1945,7 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(JSON.stringify(report)).not.toContain("token=private");
   });
 
-  it("persists exact domain-v5 reports with all mobile and desktop performance metrics", async () => {
+  it("persists complete browser performance metrics when the independent HTTP probe exceeds its size limit", async () => {
     const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
     const targetUrl = `https://${TEST_HOSTNAME}${targetPath}`;
     const admission = await store.requestOnDemandScan(TEST_HOSTNAME, targetUrl);
@@ -1955,10 +1955,9 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(job.profileVersion).toBe("domain-v5");
 
     const performanceEvidence = {
-      inspected: true,
-      responseTimeMs: 800,
-      responseBytes: 40_000,
       ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+      inspected: false,
+      probeErrorCode: "response_size_limit_exceeded",
     };
     const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
     const checks: ScanCheck[] = [
@@ -2052,6 +2051,10 @@ describePostgres.sequential("PostgresScanStore", () => {
     const performance = report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
     expect(performance?.status).toBe(DOMAIN_V5_PERFORMANCE_CONTRACT.complete.expectedStatus);
     expect(performance?.evidence).toMatchObject(performanceEvidence);
+    expect(performance?.evidence).toMatchObject({
+      inspected: false,
+      probeErrorCode: "response_size_limit_exceeded",
+    });
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-05")?.summary)
       .toContain("Chromium observó 0 cookies");
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.summary)

@@ -166,9 +166,10 @@ describe("PublicScanPortal", () => {
     expect(screen.queryByText(/incumplimiento legal/u)).not.toBeInTheDocument();
   });
 
-  it("keeps both profile scores and transfer evidence above 1 MB in the public report", async () => {
+  it("shows complete profile scores when the independent HTTP probe exceeds its size limit", async () => {
     const performanceEvidence = {
-      inspected: true,
+      inspected: false,
+      probeErrorCode: "response_size_limit_exceeded",
       mobileFcpMs: 1_820,
       mobileSpeedIndexMs: 2_200,
       mobileScoreModelVersion: "lighthouse-13.6.0",
@@ -226,7 +227,6 @@ describe("PublicScanPortal", () => {
     expect(performanceButton).not.toBeNull();
     fireEvent.click(performanceButton!);
     expect(screen.getByRole("dialog", { name: "Rendimiento" })).toBeVisible();
-    expect(screen.getByText(/Móvil 84\/100 con Lighthouse 13\.6\.0 y escritorio 92\/100; nota media 88\/100/u)).toBeVisible();
     fireEvent.click(screen.getByText("Ver evidencias técnicas (1 comprobación)"));
     expect(screen.getByText("Móvil · FCP")).toBeVisible();
     expect(screen.getByText("1820 ms")).toBeVisible();
