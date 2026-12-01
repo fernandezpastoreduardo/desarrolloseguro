@@ -2164,6 +2164,68 @@ describePostgres.sequential("PostgresScanStore", () => {
     }
   });
 
+  it("persists a domain-v5 performance transport failure when profile diagnostics are also present", async () => {
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const admission = await store.requestOnDemandScan(
+      TEST_HOSTNAME,
+      `https://${TEST_HOSTNAME}${targetPath}`,
+    );
+    expect(admission.kind).toBe("queued");
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_claimed_domain_v5_transport_scan");
+    const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
+    const probeErrorSummary = "El lector no pudo completar esta comprobación: se agotó el tiempo de espera.";
+    const checks: ScanCheck[] = [
+      ...makeEligibleDomainV3Checks().map((check) => {
+        const base = { ...check, targetPath, limitation };
+        if (check.controlId === "DS-QUAL-02") {
+          return {
+            ...base,
+            status: "unknown" as const,
+            summary: probeErrorSummary,
+            evidence: {
+              inspected: true,
+              responseTimeMs: 800,
+              responseBytes: 40_000,
+              ...DOMAIN_V5_PERFORMANCE_CONTRACT.partial.evidence,
+              probeErrorCode: "request_timeout",
+            },
+          };
+        }
+        return base;
+      }),
+      {
+        ...CHECK,
+        controlId: "DS-PRIV-04",
+        method: "GET",
+        targetPath,
+        status: "pass",
+        limitation,
+        summary: "Comprobación DS-PRIV-04: pass.",
+        evidence: {
+          inspected: true,
+          privacyPolicyLinksFound: 1,
+          policyLinksFound: 1,
+          sitePrivacyPolicyFetched: true,
+          policyPagesFetched: 1,
+          policyPagesMissing: 0,
+          policyPagesDenied: 0,
+          policyRecipientsMentioned: true,
+          policyPurposesMentioned: true,
+          policyTextBlocked: false,
+          policyProbeFailed: false,
+          policyLanguageCatalogVersion: "public-policy-language-eea-v1",
+        },
+      },
+    ];
+
+    const reportId = await completeDirectly(job, [targetPath], checks, "inconclusive");
+    const report = await store.readPublicReport(reportId);
+    expect(report?.verdict).toBe("inconclusive");
+    expect(report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02"))
+      .toMatchObject({ status: "unknown", summary: probeErrorSummary });
+  });
+
   it("rejects every invalid value in the shared domain-v5 performance contract corpus", async () => {
     const job = await queueAndClaim("domain-v5");
     const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;

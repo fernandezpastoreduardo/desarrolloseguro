@@ -1,5 +1,11 @@
 # Verificación y límites
 
+En auditorías públicas, un `probeErrorCode` con estado `unknown` tiene
+prioridad sobre diagnósticos específicos de un control. Core y el trigger de
+PostgreSQL generan el mismo resumen; así un error de transporte no invalida el
+guardado del informe completo. La prueba PostgreSQL cubre el caso domain-v5 de
+Rendimiento cuando coinciden el diagnóstico del perfil y el error de transporte.
+
 Las comprobaciones principales son `pnpm lint`, `pnpm typecheck`, `pnpm test`, `pnpm build` y `pnpm test:postgres`. La puerta `pnpm ci:verify postgres` exige además el opt-in explícito `DS_TEST_POSTGRES_ISOLATED=1`, una URL PostgreSQL de loopback y un nombre de base de datos de pruebas; evita que una ejecución sin el contenedor aislado pase silenciosamente con los tests PostgreSQL omitidos. CI ejecuta estas puertas y un smoke de la imagen dentro de un entorno efímero.
 
 Los tests PostgreSQL validan el esquema y operaciones contra un cluster aislado; no son una prueba de despliegue. Las políticas de Compose y TLS validan configuración y material sintético, no certificados de producción, conectividad pública, firewall, carga ni recuperación de copias.

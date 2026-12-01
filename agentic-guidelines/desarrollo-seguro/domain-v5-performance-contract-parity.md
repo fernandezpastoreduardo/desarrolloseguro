@@ -17,6 +17,10 @@ la rúbrica, las puntuaciones ni la conclusión del control.
   límites de bytes, y compatibilidad del estado del informe.
 - Mantener la semántica actual: resultados incompletos permanecen sin resultado
   cuando faltan datos requeridos; no se inventan métricas ni puntuaciones.
+- Mantener idéntica la prioridad de los resúmenes entre Core y el trigger de
+  PostgreSQL cuando una comprobación `unknown` trae un `probeErrorCode` junto a
+  evidencia específica del control. El mensaje de error de transporte prevalece
+  en ambas fronteras, sin impedir la persistencia del resto del informe.
 
 ## Fuera de alcance
 
@@ -45,6 +49,9 @@ la rúbrica, las puntuaciones ni la conclusión del control.
    artefactos productivos. Las pruebas de este corpus no lo sustituyen.
 7. Se documentan la suite y el contrato para personas. Ningún cambio altera los
    criterios o resultados jurídicos del informe.
+8. La integración PostgreSQL guarda y vuelve a leer un informe domain-v5 cuando
+   `DS-QUAL-02` contiene simultáneamente un diagnóstico de perfil y un
+   `probeErrorCode`; el resumen público coincide exactamente con Core.
 
 ## Revisión de cierre
 
