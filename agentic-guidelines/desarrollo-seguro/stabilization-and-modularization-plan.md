@@ -1661,3 +1661,26 @@ verificada ante fallo.
   calidad, Playwright/Lighthouse, PostgreSQL, auditoría de dependencias y
   construcción/escaneo de imágenes con LAB-04. Deploy omitido durante P4. No se
   cambiaron puntuación, resultado legal, perfil de medición ni payloads públicos.
+
+### Lote P4 · proyección del inventario de navegador y adaptador de proceso Docker · 01-12-2026
+
+- Contrato previo: [`p4-worker-boundaries-batch.md`](p4-worker-boundaries-batch.md).
+  `privacy-browser-observer.ts` conserva navegación y llamadas Playwright; la
+  normalización, filtrado, límites y completitud de snapshots pasan a un módulo
+  puro. `docker-runtime-coordinator-runner.ts` conserva selección y orquestación;
+  `docker-process-adapter.ts` concentra spawn, stdin, señales, timeout, límites,
+  eventos JSONL y diagnósticos seguros.
+- Las pruebas directas y las suites de fachada pasaron: 81/81 pruebas; lint y
+  typecheck del Worker pasaron. `ci:verify quality` recorrió todas las suites,
+  lint, tipos, build y sandbox; la primera ejecución sin elevación encontró el
+  bloqueo del sandbox al escuchar en 127.0.0.1, y la repetición autorizada pasó.
+  PostgreSQL 19 aislado pasó Persistencia 210/210 y Worker 2/2; auditoría local
+  de dependencias pasó.
+- Playwright 7/7 y LAB-04 integrado pasaron. LAB-01 confirmó migraciones y
+  arranque de API. Lighthouse móvil y escritorio obtuvo 100 en Rendimiento,
+  Accesibilidad y Buenas prácticas; SEO 60 informativo. SonarQube Community
+  pasó Quality Gate sobre 587 archivos con LCOV; mantiene 16 rutas de artefactos
+  `dist` sin resolver y la advertencia ya conocida de Node 26.
+- CI #808 pasó los cinco gates obligatorios en el cambio base de este lote; el
+  job de Deploy quedó omitido. Este lote requiere su propio push y CI para validar
+  las imágenes actualizadas. No se ha desplegado.

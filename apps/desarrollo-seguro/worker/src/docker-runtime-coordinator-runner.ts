@@ -16,10 +16,10 @@ import { mergePrivacyBrowserChecks } from "./privacy-public-browser-evidence.js"
 import { buildLegalCookieFindings } from "./privacy-legal-cookie-findings.js";
 import { assessFirstEntryPolicyAccessObservation } from "./privacy-first-entry-policy-access.js";
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
-import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
+import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
-import { isBrowserProgressMessage } from "./browser-progress-message.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
+import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess } from "./docker-process-adapter.js";
 import {
   createJsonLineRuntimeDiagnostic,
   readScanFailureDiagnostic,
@@ -49,8 +49,6 @@ const DOCKER_CLEANUP_ATTEMPTS = 3;
 const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
 const PRIVACY_BROWSER_COMMAND_TIMEOUT_MS = 245_000;
 const BROKER_STOP_TIMEOUT_MS = 3_000;
-const MAX_DOCKER_COMMAND_OUTPUT_BYTES = 256 * 1024;
-const MAX_DOCKER_ERROR_OUTPUT_BYTES = 4 * 1024;
 const MAX_BROKER_STARTUP_OUTPUT_BYTES = 4 * 1024;
 const MAX_BROKER_STARTUP_ERROR_BYTES = 4 * 1024;
 const EGRESS_SOCKET_DIRECTORY = "/run/development-security-egress";
@@ -827,89 +825,20 @@ async function runDocker(
   onProgress?: (event: PublicAuditProgressEvent) => void,
   onRuntimeDiagnostic?: (event: PerformanceRuntimeDiagnostic) => void,
 ): Promise<string> {
-  if (signal?.aborted) throw new Error("request_aborted");
-  return new Promise((resolve, reject) => {
-    const child = spawn(dockerBinary, dockerCommandArguments(dockerSocketPath, args), {
-      stdio: ["pipe", "pipe", "pipe"],
-    });
-    const chunks: Buffer[] = [];
-    const errorChunks: Buffer[] = [];
-    let receivedBytes = 0;
-    let receivedErrorBytes = 0;
-    let pendingStdout = "";
-    let settled = false;
-    const timeout = setTimeout(() => {
-      child.kill("SIGTERM");
-      finish(new Error("docker_command_timeout"));
-    }, timeoutMs);
-    const onAbort = () => {
-      child.kill("SIGTERM");
-      finish(new Error("request_aborted"));
-    };
-    const finish = (error?: Error, output = "") => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timeout);
-      signal?.removeEventListener("abort", onAbort);
-      if (error) reject(error);
-      else resolve(output);
-    };
-    child.stdout?.on("data", (chunk: Buffer) => {
-      receivedBytes += chunk.byteLength;
-      if (receivedBytes > maxOutputBytes) {
-        child.kill("SIGTERM");
-        finish(new Error("docker_command_output_too_large"));
-        return;
-      }
-      if (!onProgress) {
-        chunks.push(Buffer.from(chunk));
-        return;
-      }
-      pendingStdout += chunk.toString("utf8");
-      let newline = pendingStdout.indexOf("\n");
-      while (newline >= 0) {
-        const line = pendingStdout.slice(0, newline);
-        pendingStdout = pendingStdout.slice(newline + 1);
-        let payload: unknown;
-        try { payload = JSON.parse(line) as unknown; } catch { chunks.push(Buffer.from(`${line}\n`)); newline = pendingStdout.indexOf("\n"); continue; }
-        if (isBrowserProgressMessage(payload)) onProgress(payload.progressEvent);
-        else chunks.push(Buffer.from(`${line}\n`));
-        newline = pendingStdout.indexOf("\n");
-      }
-    });
-    child.stderr?.on("data", (chunk: Buffer) => {
-      receivedErrorBytes += chunk.byteLength;
-      if (receivedErrorBytes <= MAX_DOCKER_ERROR_OUTPUT_BYTES) {
-        errorChunks.push(Buffer.from(chunk));
-      }
-    });
-    child.once("error", () => finish(new Error("docker_runtime_unavailable")));
-    child.once("close", (code) => {
-      if (pendingStdout.length > 0) chunks.push(Buffer.from(pendingStdout));
-      if (onRuntimeDiagnostic && errorChunks.length > 0) {
-        const stderr = Buffer.concat(errorChunks).toString("utf8");
-        for (const event of parsePerformanceRuntimeDiagnostics(stderr)) {
-          try { onRuntimeDiagnostic(event); } catch { /* Diagnostics must not change runtime behavior. */ }
-        }
-      }
-      if (code !== 0 && !allowNonZeroExit) {
-        const errorOutput = Buffer.concat(errorChunks).toString("utf8").trim();
-        if (acceptNonZeroStderr?.test(errorOutput)) {
-          finish(undefined, Buffer.concat(chunks).toString("utf8"));
-          return;
-        }
-        writeLabDockerFailureDiagnostic(args[0], errorOutput);
-        finish(new Error(classifyDockerCommandFailure(errorOutput)));
-        return;
-      }
-      finish(undefined, Buffer.concat(chunks).toString("utf8"));
-    });
-    signal?.addEventListener("abort", onAbort, { once: true });
-    if (signal?.aborted) {
-      onAbort();
-      return;
-    }
-    child.stdin?.end(input);
+  return runDockerProcess({
+    dockerBinary,
+    dockerSocketPath,
+    args,
+    input,
+    signal,
+    maxOutputBytes,
+    allowNonZeroExit,
+    timeoutMs,
+    acceptNonZeroStderr,
+    onProgress,
+    onRuntimeDiagnostic,
+    classifyFailure: classifyDockerCommandFailure,
+    onCommandFailure: writeLabDockerFailureDiagnostic,
   });
 }
 

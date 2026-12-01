@@ -9,6 +9,12 @@ import {
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
 import { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
 import {
+  projectOrdinaryCookies,
+  projectPolicyLinkCookies,
+  projectStorageFrames,
+  type RawStorageFrame,
+} from "./privacy-browser-snapshot-projection.js";
+import {
   limitPhaseSnapshot,
   MAX_PHASE_SNAPSHOT_NAMES,
   type PrivacyBrowserStateSnapshot,
@@ -922,17 +928,9 @@ async function capturePolicyLinkStateSnapshot(
   let cookieReadComplete: boolean;
   try {
     const captured = await context.cookies();
-    cookieReadComplete = captured.length <= MAX_RECORDED_NAMES;
-    cookies = captured.slice(0, MAX_RECORDED_NAMES).map((cookie) => ({
-      name: safeName(cookie.name),
-      domain: safeName(cookie.domain.replace(/^\.+/u, "").toLowerCase()),
-      secure: cookie.secure,
-      httpOnly: cookie.httpOnly,
-      sameSite: cookie.sameSite === "Strict" || cookie.sameSite === "Lax" || cookie.sameSite === "None"
-        ? cookie.sameSite
-        : "unspecified" as const,
-      expiresAtUnixSeconds: Number.isSafeInteger(cookie.expires) && cookie.expires > 0 ? cookie.expires : null,
-    })).filter(({ name, domain }) => name !== "" && domain !== "");
+    const projection = projectPolicyLinkCookies(captured, MAX_RECORDED_NAMES);
+    cookieReadComplete = projection.complete;
+    cookies = projection.items;
   } catch {
     cookieReadComplete = false;
   }
@@ -951,14 +949,7 @@ async function captureCookies(
   maxNames = MAX_RECORDED_NAMES,
 ): Promise<{ items: PrivacyBrowserFlowObservation["cookiesAfterChoice"]; complete: boolean }> {
   try {
-    const cookies = await context.cookies();
-    const complete = cookies.length <= maxNames;
-    return { items: cookies.slice(0, maxNames).map(({ name, domain, secure, httpOnly }) => ({
-      name: safeName(name),
-      domain: safeName(domain.replace(/^\./u, "").toLowerCase()),
-      secure,
-      httpOnly,
-    })).filter(({ name, domain }) => name !== "" && domain !== ""), complete };
+    return projectOrdinaryCookies(await context.cookies(), maxNames);
   } catch {
     return { items: [], complete: false };
   }
@@ -968,8 +959,8 @@ async function captureStorageKeys(
   page: Page,
   maxNames = MAX_RECORDED_NAMES,
 ): Promise<{ items: PrivacyBrowserFlowObservation["storageKeysAfterChoice"]; complete: boolean }> {
-  const items: PrivacyBrowserFlowObservation["storageKeysAfterChoice"] = [];
-  let complete = true;
+  const frames: RawStorageFrame[] = [];
+  let initialComplete = true;
   for (const frame of page.frames()) {
     const domain = safeHostname(frame.url());
     if (!domain) continue;
@@ -1006,15 +997,12 @@ async function captureStorageKeys(
         if (window.name) entries.push({ name: "window.name", kind: "window-name" });
         return { entries, complete: frameComplete };
       });
-      complete &&= result.complete;
-      items.push(...result.entries.map(({ name, kind }) => ({ name: safeName(name), domain, kind }))
-        .filter(({ name }) => name !== ""));
+      frames.push({ domain, entries: result.entries, complete: result.complete });
     } catch {
-      complete = false;
+      initialComplete = false;
     }
   }
-  if (items.length > maxNames) complete = false;
-  return { items: items.slice(0, maxNames), complete };
+  return projectStorageFrames(frames, maxNames, initialComplete);
 }
 
 function safeHostname(urlInput: string): string | null {
@@ -1025,8 +1013,4 @@ function safeHostname(urlInput: string): string | null {
   } catch {
     return null;
   }
-}
-
-function safeName(value: string): string {
-  return value.length <= 100 && /^[\p{L}\p{N}_.:@+-]+$/u.test(value) ? value : "";
 }
