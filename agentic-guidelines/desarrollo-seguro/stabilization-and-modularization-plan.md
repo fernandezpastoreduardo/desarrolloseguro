@@ -1830,10 +1830,9 @@ verificada ante fallo.
   `dist/lighthouse-mobile-profile.js`); queda registrada esa advertencia para
   revisar el mapeo de cobertura, pero no bloqueó el gate. El escaneo Trivy se
   ejecutó sobre tar de imágenes; el socket Docker no se expuso.
-- Se confirmó que solo siguen activos los tres stacks preexistentes (LAB público
-  de maintenance-beta y Sonar de `main` y Grumphya); no quedan contenedores,
-  redes ni volúmenes efímeros de este lote. `git diff --check` pasó. No se hizo
-  push, no se inició CI y no hubo deploy: el gate local de Sonar sigue pendiente.
+- En esa primera comprobación no se hizo push ni CI, y Sonar seguía pendiente;
+  el estado final se registra en la sección posterior de adaptadores del
+  navegador.
 
 #### Continuación P4 · adaptadores de captura del navegador
 
@@ -1853,6 +1852,10 @@ verificada ante fallo.
   mediciones de privacidad y rendimiento, persistencia y presentación. `pnpm
   ci:verify quality`, `pnpm ci:verify postgres`, `pnpm ci:verify audit`, E2E,
   Lighthouse, coverage y SonarQube local pasan. Sonar analizó cobertura LCOV y
-  dejó 20 rutas sin resolver como advertencia. Docker no permitió consultar el
-  inventario desde esta sesión sin elevación; antes de cerrar hay que confirmar
-  que no quedan recursos efímeros. No hay push ni deploy todavía.
+  dejó 20 rutas sin resolver como advertencia. La consulta Docker con elevación
+  confirmó que solo siguen activos los tres stacks preexistentes y no quedan
+  recursos efímeros de este lote. El commit `e651443` se subió en la rama
+  `refactor/p4-runtime-failure-cleanup`; PR #139 ejecutó CI y los cinco jobs
+  pasaron (auditoría de dependencias, PostgreSQL, quality gates, imágenes/LAB/
+  Trivy y Playwright/Lighthouse). El job de deploy quedó omitido por ser un PR.
+  P4 sigue abierto; no se hizo merge ni deploy.
