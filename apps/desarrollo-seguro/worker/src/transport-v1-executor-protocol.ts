@@ -1,6 +1,7 @@
 import { normalizeHostname, parseScanTargetUrl, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
-import { isNetworkProbeFailureList, type NetworkProbeFailure, type ScanProfileVersion } from "./transport-v1-executor.js";
+import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
+import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
 import { getTransportBudget } from "./transport-budget.js";
 import { parsePublicPolicyDiscoveredDocuments, type ScanExecutorResult } from "./public-policy-document-boundary.js";
 
@@ -231,10 +232,6 @@ function parseExecutorResult(
     result.firstEntryPolicyAccess = access;
   }
   return result;
-}
-
-function isScanProfileVersion(value: unknown): value is ScanProfileVersion {
-  return value === "transport-v1" || value === "domain-v1" || value === "domain-v2" || value === "domain-v3" || value === "domain-v4" || value === "domain-v5";
 }
 
 function getScannerVersion(profileVersion: ScanProfileVersion): string {

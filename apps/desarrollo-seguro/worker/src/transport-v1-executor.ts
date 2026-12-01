@@ -11,11 +11,32 @@ import type { ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ClaimedScanJob, ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
 import { createTransportV1EgressBroker } from "./transport-v1-egress-broker.js";
 import { safeTransportErrorCode, type PinnedTransportErrorCode } from "./pinned-transport-error.js";
+import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
+import {
+  NetworkObservationUnavailableError,
+  type NetworkProbeFailureCode,
+  NETWORK_PROBE_OPERATIONS,
+} from "./transport-v1-probe-failure-contract.js";
 import {
   parsePublicPolicyDiscoveredDocumentsJson,
   type PublicPolicyDiscoveredDocument,
   type ScanExecutorResult,
 } from "./public-policy-document-boundary.js";
+
+export {
+  isScanProfileVersion,
+  SUPPORTED_SCAN_PROFILE_VERSIONS,
+  type ScanProfileVersion,
+} from "./scan-profile-contract.js";
+export {
+  isNetworkProbeFailureList,
+  NETWORK_PROBE_FAILURE_CODES,
+  NETWORK_PROBE_OPERATIONS,
+  NetworkObservationUnavailableError,
+  type NetworkProbeFailure,
+  type NetworkProbeFailureCode,
+  type NetworkProbeOperation,
+} from "./transport-v1-probe-failure-contract.js";
 
 const TRANSPORT_PROFILE_VERSION = "transport-v1";
 const DOMAIN_PROFILE_VERSION = "domain-v1";
@@ -52,59 +73,10 @@ export type TransportV1ProbeResult = {
   errorCode?: PinnedTransportErrorCode;
 };
 
-export type NetworkProbeOperation = "dns" | "tls" | "http-head" | "http-get" | "headers";
-export type NetworkProbeFailureCode = PinnedTransportErrorCode | "probe_unavailable" | "empty_evidence";
-export type NetworkProbeFailure = { operation: NetworkProbeOperation; code: NetworkProbeFailureCode };
-
-export const NETWORK_PROBE_OPERATIONS: readonly NetworkProbeOperation[] = ["dns", "tls", "http-head", "http-get", "headers"];
-export const NETWORK_PROBE_FAILURE_CODES: readonly NetworkProbeFailureCode[] = [
-  "dns_resolution_failed", "connection_failed", "broker_failed", "request_aborted",
-  "request_timeout", "response_size_limit_exceeded", "https_request_failed", "http_request_failed",
-  "invalid_http_response", "redirect_limit_exceeded", "redirect_origin_not_allowlisted",
-  "redirect_path_not_allowlisted", "tls_certificate_invalid", "tls_handshake_failed",
-  "transport_failed", "probe_unavailable", "empty_evidence",
-];
-
-export function isNetworkProbeFailureList(value: unknown): value is NetworkProbeFailure[] {
-  if (!Array.isArray(value) || value.length === 0 || value.length > NETWORK_PROBE_OPERATIONS.length) {
-    return false;
-  }
-  const seenOperations = new Set<string>();
-  return value.every((item) => {
-    if (
-      item === null || typeof item !== "object" || Array.isArray(item) ||
-      !isNetworkProbeOperation(item.operation) ||
-      !isNetworkProbeFailureCode(item.code) ||
-      seenOperations.has(item.operation)
-    ) {
-      return false;
-    }
-    seenOperations.add(item.operation);
-    return true;
-  });
-}
-
-function isNetworkProbeOperation(value: unknown): value is NetworkProbeOperation {
-  return typeof value === "string" && NETWORK_PROBE_OPERATIONS.includes(value as NetworkProbeOperation);
-}
-
-function isNetworkProbeFailureCode(value: unknown): value is NetworkProbeFailureCode {
-  return typeof value === "string" && NETWORK_PROBE_FAILURE_CODES.includes(value as NetworkProbeFailureCode);
-}
-
-export class NetworkObservationUnavailableError extends Error {
-  constructor(readonly probeFailures: NetworkProbeFailure[]) {
-    super("network_observation_unavailable");
-    this.name = "NetworkObservationUnavailableError";
-  }
-}
-
 export type TransportV1ScanJob = Pick<
   ClaimedScanJob,
   "hostname" | "profileVersion" | "targetUrl"
 >;
-
-export type ScanProfileVersion = typeof TRANSPORT_PROFILE_VERSION | typeof DOMAIN_PROFILE_VERSION | typeof DOMAIN_PROFILE_VERSION_V2 | typeof DOMAIN_PROFILE_VERSION_V3 | typeof DOMAIN_PROFILE_VERSION_V4 | "domain-v5";
 
 /**
  * Observation boundary for the reduced profile. Implementations must return
@@ -146,7 +118,7 @@ export class TransportV1FixtureExecutor {
     job: TransportV1ScanJob,
     signal: AbortSignal,
   ): Promise<Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">> {
-    if (!isSupportedProfile(job.profileVersion)) {
+    if (!isScanProfileVersion(job.profileVersion)) {
       throw new Error("unsupported_scan_profile");
     }
     const startedAt = this.now();
@@ -217,7 +189,7 @@ export class TransportV1NetworkExecutor {
     job: TransportV1ScanJob,
     signal: AbortSignal,
   ): Promise<ScanExecutorResult> {
-    if (!isSupportedProfile(job.profileVersion)) {
+    if (!isScanProfileVersion(job.profileVersion)) {
       throw new Error("unsupported_scan_profile");
     }
     const profileVersion = job.profileVersion;
@@ -470,10 +442,6 @@ function getScannerVersion(profileVersion: ScanProfileVersion): string {
   return profileVersion === DOMAIN_PROFILE_VERSION
     ? DOMAIN_SCANNER_VERSION
     : NETWORK_SCANNER_VERSION;
-}
-
-function isSupportedProfile(value: string): value is ScanProfileVersion {
-  return value === TRANSPORT_PROFILE_VERSION || value === DOMAIN_PROFILE_VERSION || value === DOMAIN_PROFILE_VERSION_V2 || value === DOMAIN_PROFILE_VERSION_V3 || value === DOMAIN_PROFILE_VERSION_V4 || value === "domain-v5";
 }
 
 function getFixtureScannerVersion(profileVersion: ScanProfileVersion): string {

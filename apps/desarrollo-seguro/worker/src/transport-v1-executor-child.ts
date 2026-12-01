@@ -3,10 +3,8 @@ import {
   parseTransportV1ExecutorRequest,
 } from "./transport-v1-executor-protocol.js";
 import { createUnixSocketObservationSource } from "./transport-v1-egress-ipc.js";
-import {
-  NetworkObservationUnavailableError,
-  TransportV1NetworkExecutor,
-} from "./transport-v1-executor.js";
+import { NetworkObservationUnavailableError } from "./transport-v1-probe-failure-contract.js";
+import { TransportV1NetworkExecutor } from "./transport-v1-executor.js";
 import { parseScanFailureDiagnostic, parseScanTargetUrl } from "@desarrolloseguro/core";
 
 const EGRESS_BROKER_SOCKET = "/run/development-security-egress/broker.sock";
