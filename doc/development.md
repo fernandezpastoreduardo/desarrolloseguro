@@ -233,3 +233,11 @@ de `DS-QUAL-02` domain-v5 en `domain-v5-performance-ingestion-policy.ts`.
 `scan-ingestion-policy.ts` conserva la sanitización general. Las pruebas directas
 y el recorrido integrado mantienen el scope exacto, la evidencia y los resultados
 previos del informe.
+
+El contrato de ingesta de Core se divide en `scan-profile-contract-policy.ts`
+(perfiles, allowlists y cobertura), `scan-evidence-sanitizer.ts` (campos y valores
+seguros) y `scan-check-result-policy.ts` (estado, resumen y limitación). La
+fachada `scan-ingestion-policy.ts` conserva el orden de validación, los códigos
+de error y la orquestación, incluida la precedencia de `domain-v5`. Las pruebas
+modulares cubren cada contrato; la suite de fachada y LAB-04 comprueban la
+integración y el informe final.

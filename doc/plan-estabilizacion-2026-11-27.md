@@ -315,3 +315,21 @@ LAB-01/LAB-04 y Lighthouse móvil/escritorio. Sonar Quality Gate pasó con 444
 fuentes TypeScript; Trivy no encontró H/C bloqueantes en las nueve imágenes
 `amd64`. PostgreSQL 17→19 preservó 2 filas, 5 roles y el volumen fuente. El lote
 está pendiente de commit, push y CI; Deploy omitido durante P4.
+
+## 1 de diciembre de 2026 · Lote P4 de políticas de ingesta
+
+Se separaron en Core el contrato de perfiles y cobertura, el saneamiento de
+evidencias y la proyección de estado/resumen/limitación. La fachada conserva el
+orden exacto de validación y los errores previos; no cambian los perfiles, las
+reglas de evaluación, puntuaciones, estados ni payloads. La especificación está
+en [`p4-scan-ingestion-policy-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-scan-ingestion-policy-batch.md).
+
+Pasaron Core 178/178 pruebas específicas, Worker 41/41, `ci:verify quality`,
+PostgreSQL 209/209 + 2/2, Playwright 7/7 y LAB-04 completo hasta persistir y
+mostrar el informe. Lighthouse terminó en 100/100 para Rendimiento, Accesibilidad
+y Buenas prácticas en móvil y escritorio (SEO 60 informativo). Una ejecución
+intermedia dio 92 móvil; dos ejecuciones consecutivas posteriores dieron 100.
+SonarQube Quality Gate pasó con cobertura; Trivy 0.76.2 no encontró H/C
+bloqueantes en las nueve imágenes y PostgreSQL 17→19 preservó 2 filas, 5 roles y
+el volumen fuente. CI se ejecutará tras un único push cuando quede cerrado este
+lote. Deploy omitido durante P4.
