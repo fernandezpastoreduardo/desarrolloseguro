@@ -6,6 +6,8 @@ El bloque no presenta la puntuación interna, los pesos ni métricas o detalles 
 
 El worker solicita la revisión en cada informe periódico o bajo demanda. Un auditor aislado conserva las credenciales, lee únicamente recursos autenticados permitidos y entrega al worker una proyección limitada a identificadores, estados y fecha. No tiene acceso a PostgreSQL. El informe guarda esa proyección como parte inmutable del resultado.
 
+Junto a los 14 criterios, la ficha muestra un diagnóstico técnico de esa ejecución: si terminó, cuántas operaciones completó, o el motivo categórico allowlisted por el que se interrumpió. Si falló el transporte y no se conoce el recuento configurado, se indica como desconocido. Este diagnóstico se almacena separado de los criterios, y no altera sus estados, las puntuaciones ni la certificación. Solo se incluye en informes de Grumphya; su ficha es pública y por ello también lo es este diagnóstico. Los mensajes se traducen desde códigos cerrados y no muestran errores crudos, URLs ni contenido de la auditoría.
+
 Los estados significan:
 
 - **Correcto:** la comprobación observada no encontró un problema dentro de su alcance.

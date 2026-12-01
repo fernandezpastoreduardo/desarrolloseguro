@@ -106,5 +106,30 @@ SonarQube Community local pasó Quality Gate con 374 fuentes analizadas. Trivy
 0.76.2 pasó en ocho imágenes de aplicación y PostgreSQL bajo el gate que ignora
 avisos sin arreglo; el informe diagnóstico completo de PostgreSQL mostró 71
 HIGH y 1 CRITICAL, todos sin arreglo disponible. `pnpm ci:verify audit` no halló
-vulnerabilidades conocidas. PR #132 y CI #784 pasaron los cinco gates; Deploy
-quedó omitido. No hubo cambios en producción.
+vulnerabilidades conocidas. PR #132 pasó CI #784/#785 y se integró por squash
+como `90ce1e4`; el CI posterior de `main` #786 pasó los cinco gates. Deploy se
+omitió en las tres ejecuciones. No hubo cambios en producción.
+
+## 30 de noviembre de 2026 · diagnóstico público del auditor interno
+
+Se añadió un diagnóstico de ejecución separado de la auditoría legal: resultado
+completo, etapa y operaciones realizadas o código categórico de fallo. Worker y
+transporte conservan el origen del fallo; PostgreSQL lo valida, guarda inmutable
+y permite leerlo con el rol de informes. La API y `/app` lo muestran solo para
+Grumphya. La prueba integrada recorre el runner, socket Unix, worker, PostgreSQL
+y lectura pública, y confirma que los 14 criterios no cambian.
+
+Validación local final: Core 549/549; Persistencia 265/265 unitarios y 209/209
+PostgreSQL; Worker 632/632 (2 omitidos) y 2/2 PostgreSQL integrados; API 137/137;
+Web 165/165. `pnpm quality:check` pasó en el contenedor Linux de desarrollo
+(lint, typecheck, suites unitarias y build). Pasaron Playwright 7/7, LAB-01,
+LAB-04, contratos LAB 17/17, migraciones (78), preflight y `sandbox:check`.
+Lighthouse obtuvo 100 en Rendimiento, Accesibilidad y Buenas prácticas tanto en
+móvil como en escritorio; SEO 60 informativo. El preview activo de 4173 quedó
+intacto; Playwright usó un puerto temporal.
+
+SonarQube Community local pasó Quality Gate con cobertura LCOV tras corregir dos
+issues de ordenación. Trivy 0.76.2 pasó el gate de ocho imágenes y PostgreSQL:
+no hubo HIGH/CRITICAL con arreglo disponible. El informe bruto de PostgreSQL
+contiene 71 HIGH y 1 CRITICAL, todos sin arreglo publicado. CI y deploy aún no
+se han ejecutado; no hubo cambios en producción.

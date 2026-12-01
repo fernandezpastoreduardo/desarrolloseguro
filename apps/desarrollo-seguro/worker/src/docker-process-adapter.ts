@@ -1,0 +1,120 @@
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
+import { isBrowserProgressMessage } from "./browser-progress-message.js";
+import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
+import { dockerCommandArguments } from "./runtime-container-arguments.js";
+
+export const MAX_DOCKER_COMMAND_OUTPUT_BYTES = 256 * 1024;
+export const MAX_DOCKER_ERROR_OUTPUT_BYTES = 4 * 1024;
+
+export type DockerProcessAdapterOptions = {
+  dockerBinary: string;
+  dockerSocketPath: string;
+  spawnProcess?: DockerSpawn;
+  args: string[];
+  input?: string;
+  signal?: AbortSignal;
+  maxOutputBytes?: number;
+  allowNonZeroExit?: boolean;
+  timeoutMs: number;
+  acceptNonZeroStderr?: RegExp;
+  onProgress?: (event: PublicAuditProgressEvent) => void;
+  onRuntimeDiagnostic?: (event: PerformanceRuntimeDiagnostic) => void;
+  classifyFailure: (stderr: string) => string;
+  onCommandFailure?: (command: string | undefined, stderr: string) => void;
+};
+
+type DockerSpawn = (command: string, args: string[], options: { stdio: ["pipe", "pipe", "pipe"] }) => ChildProcessWithoutNullStreams;
+
+/** Executes one Docker CLI command; orchestration and cleanup remain with the coordinator. */
+export async function runDockerProcess(options: DockerProcessAdapterOptions): Promise<string> {
+  const {
+    dockerBinary, dockerSocketPath, args, input, signal,
+    maxOutputBytes = MAX_DOCKER_COMMAND_OUTPUT_BYTES,
+    allowNonZeroExit = false, timeoutMs, acceptNonZeroStderr,
+    onProgress, onRuntimeDiagnostic, classifyFailure, onCommandFailure,
+    spawnProcess = spawn,
+  } = options;
+  if (signal?.aborted) throw new Error("request_aborted");
+  return new Promise((resolve, reject) => {
+    const child = spawnProcess(dockerBinary, dockerCommandArguments(dockerSocketPath, args), {
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const chunks: Buffer[] = [];
+    const errorChunks: Buffer[] = [];
+    let receivedBytes = 0;
+    let receivedErrorBytes = 0;
+    let pendingStdout = "";
+    let settled = false;
+    const timeout = setTimeout(() => {
+      child.kill("SIGTERM");
+      finish(new Error("docker_command_timeout"));
+    }, timeoutMs);
+    const onAbort = () => {
+      child.kill("SIGTERM");
+      finish(new Error("request_aborted"));
+    };
+    const finish = (error?: Error, output = "") => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timeout);
+      signal?.removeEventListener("abort", onAbort);
+      if (error) reject(error);
+      else resolve(output);
+    };
+    child.stdout?.on("data", (chunk: Buffer) => {
+      receivedBytes += chunk.byteLength;
+      if (receivedBytes > maxOutputBytes) {
+        child.kill("SIGTERM");
+        finish(new Error("docker_command_output_too_large"));
+        return;
+      }
+      if (!onProgress) {
+        chunks.push(Buffer.from(chunk));
+        return;
+      }
+      pendingStdout += chunk.toString("utf8");
+      let newline = pendingStdout.indexOf("\n");
+      while (newline >= 0) {
+        const line = pendingStdout.slice(0, newline);
+        pendingStdout = pendingStdout.slice(newline + 1);
+        let payload: unknown;
+        try { payload = JSON.parse(line) as unknown; } catch { chunks.push(Buffer.from(`${line}\n`)); newline = pendingStdout.indexOf("\n"); continue; }
+        if (isBrowserProgressMessage(payload)) onProgress(payload.progressEvent);
+        else chunks.push(Buffer.from(`${line}\n`));
+        newline = pendingStdout.indexOf("\n");
+      }
+    });
+    child.stderr?.on("data", (chunk: Buffer) => {
+      receivedErrorBytes += chunk.byteLength;
+      if (receivedErrorBytes <= MAX_DOCKER_ERROR_OUTPUT_BYTES) errorChunks.push(Buffer.from(chunk));
+    });
+    child.once("error", () => finish(new Error("docker_runtime_unavailable")));
+    child.once("close", (code) => {
+      if (pendingStdout.length > 0) chunks.push(Buffer.from(pendingStdout));
+      if (onRuntimeDiagnostic && errorChunks.length > 0) {
+        const stderr = Buffer.concat(errorChunks).toString("utf8");
+        for (const event of parsePerformanceRuntimeDiagnostics(stderr)) {
+          try { onRuntimeDiagnostic(event); } catch { /* Diagnostics must not change runtime behavior. */ }
+        }
+      }
+      if (code !== 0 && !allowNonZeroExit) {
+        const errorOutput = Buffer.concat(errorChunks).toString("utf8").trim();
+        if (acceptNonZeroStderr?.test(errorOutput)) {
+          finish(undefined, Buffer.concat(chunks).toString("utf8"));
+          return;
+        }
+        try { onCommandFailure?.(args[0], errorOutput); } catch { /* Failure logging must not change runtime behavior. */ }
+        finish(new Error(classifyFailure(errorOutput)));
+        return;
+      }
+      finish(undefined, Buffer.concat(chunks).toString("utf8"));
+    });
+    signal?.addEventListener("abort", onAbort, { once: true });
+    if (signal?.aborted) {
+      onAbort();
+      return;
+    }
+    child.stdin?.end(input);
+  });
+}

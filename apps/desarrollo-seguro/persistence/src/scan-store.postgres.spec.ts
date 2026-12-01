@@ -5,9 +5,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 import {
   assessDevelopmentSecurityProcessorRegistry,
   assessFirstEntryPolicyAccess,
+  INTERNAL_AUDIT_CRITERIA,
   SCAN_FAILURE_DIAGNOSTIC_CODES,
   SCAN_FAILURE_DIAGNOSTIC_STAGES,
   type FirstEntryPolicyAccess,
+  type InternalAuditPublicSummary,
 } from "@desarrolloseguro/core";
 import {
   PostgresScanStore,
@@ -587,6 +589,220 @@ describePostgres.sequential("PostgresScanStore", () => {
     await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date(expiresAt.getTime() + 1) })).resolves.toBe("badge_expired");
     await expect(store.revokeReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe(true);
     await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe("badge_revoked");
+  });
+
+  it("round-trips the complete 14-criterion internal audit summary for Grumphya", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "complete",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "pass" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "completed" as const,
+      stage: "complete" as const,
+      completedOperations: 7,
+      totalOperations: 7,
+      summaryStatus: "complete" as const,
+    };
+
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_internal_audit_scan");
+
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditSummary).toEqual(internalAuditSummary);
+    expect(report?.internalAuditSummary?.criteria).toHaveLength(14);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("round-trips a failed internal audit diagnostic when no failed operation is known", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "review",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "unknown" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "failed" as const,
+      stage: "runtime" as const,
+      counts: { completedOperations: 2, totalOperations: 7 },
+      reasonCode: "internal_audit_run_failed" as const,
+    };
+
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_failed_internal_audit_scan");
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditSummary).toEqual(internalAuditSummary);
+    expect(report?.internalAuditSummary?.criteria).toHaveLength(14);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("accepts a complete diagnostic for three configured resources", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "complete",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "pass" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "completed" as const,
+      stage: "complete" as const,
+      completedOperations: 3,
+      totalOperations: 3,
+      summaryStatus: "complete" as const,
+    };
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_three_operation_scan");
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("accepts an unknown configured operation count for transport failure", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "review",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "unknown" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "transport_failure" as const,
+      stage: "transport" as const,
+      completedOperations: null,
+      totalOperations: null,
+      transportFailureCode: "socket_unavailable" as const,
+    };
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_transport_failure_scan");
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("rejects internal audit failure diagnostics whose completed count exceeds the configured total", async () => {
+    const invalid = await pool.query<{ valid: boolean }>(
+      `SELECT public.ds_valid_internal_audit_diagnostic($1::jsonb) AS valid`,
+      [JSON.stringify({
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 3, totalOperations: 2 },
+        reasonCode: "internal_audit_run_failed",
+      })],
+    );
+    expect(invalid.rows[0]?.valid).toBe(false);
+    const nullableConfiguredCount = await pool.query<{ valid: boolean }>(
+      `SELECT public.ds_valid_internal_audit_diagnostic($1::jsonb) AS valid`,
+      [JSON.stringify({
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "configuration",
+        counts: { completedOperations: 0, totalOperations: null },
+        reasonCode: "internal_audit_disabled",
+      })],
+    );
+    expect(nullableConfiguredCount.rows[0]?.valid).toBe(true);
+    const inventedRuntimeCount = await pool.query<{ valid: boolean }>(
+      `SELECT public.ds_valid_internal_audit_diagnostic($1::jsonb) AS valid`,
+      [JSON.stringify({
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 0, totalOperations: null },
+        reasonCode: "internal_audit_run_failed",
+      })],
+    );
+    expect(inventedRuntimeCount.rows[0]?.valid).toBe(false);
   });
 
   it("resolves a fresh www report to the permanent redirect destination and its certified report", async () => {

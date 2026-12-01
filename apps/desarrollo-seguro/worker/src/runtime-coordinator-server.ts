@@ -1,6 +1,5 @@
-import { chmod, lstat, stat, unlink } from "node:fs/promises";
+import { chmod, lstat, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
-import { dirname } from "node:path";
 import { SCAN_FAILURE_CODES, type ScanFailureCode } from "@desarrolloseguro/core";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 import {
@@ -14,6 +13,8 @@ import { parseScanTargetUrl } from "@desarrolloseguro/core";
 import { readScanFailureDiagnostic } from "./runtime-diagnostics.js";
 import { RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
 import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
+import { prepareRuntimeCoordinatorSocket } from "./runtime-coordinator-socket-policy.js";
+import { createRuntimeCoordinatorTraceWriter, type RuntimeCoordinatorTraceWriter } from "./runtime-coordinator-trace.js";
 
 const MAX_ACTIVE_JOBS = 1;
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -34,6 +35,7 @@ export type RuntimeCoordinatorServerOptions = {
   socketUid: number;
   socketGid: number;
   executionTimeoutMs?: number;
+  writeTrace?: RuntimeCoordinatorTraceWriter;
 };
 
 /** Serves one bounded runtime request over a protected Unix socket. */
@@ -55,13 +57,14 @@ export async function listenRuntimeCoordinator(
   ) {
     throw new Error("runtime_coordinator_config_invalid");
   }
-  await assertPrivateSocketDirectory(options.socketPath, options.socketUid, options.socketGid);
+  await prepareRuntimeCoordinatorSocket(options.socketPath, options.socketUid, options.socketGid);
   const server = createServer();
   let activeJobs = 0;
   const controllers = new Set<AbortController>();
   const clients = new Set<Socket>();
   const activeTasks = new Set<Promise<void>>();
   const executionTimeoutMs = options.executionTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
+  const writeTrace = options.writeTrace ?? createRuntimeCoordinatorTraceWriter();
   server.on("connection", (socket) => {
     if (activeJobs >= MAX_ACTIVE_JOBS) {
       socket.destroy();
@@ -69,7 +72,7 @@ export async function listenRuntimeCoordinator(
     }
     activeJobs += 1;
     clients.add(socket);
-    handleRequest(socket, runner, controllers, activeTasks, executionTimeoutMs, () => {
+    handleRequest(socket, runner, controllers, activeTasks, executionTimeoutMs, writeTrace, () => {
       activeJobs -= 1;
       clients.delete(socket);
     });
@@ -107,40 +110,13 @@ export async function listenRuntimeCoordinator(
   };
 }
 
-async function assertPrivateSocketDirectory(
-  socketPath: string,
-  expectedUid: number,
-  expectedGid: number,
-): Promise<void> {
-  try {
-    const directory = await stat(dirname(socketPath));
-    if (
-      !directory.isDirectory() ||
-      directory.uid !== expectedUid ||
-      directory.gid !== expectedGid ||
-      (directory.mode & 0o027) !== 0
-    ) {
-      throw new Error("runtime_coordinator_socket_directory_untrusted");
-    }
-    try {
-      await lstat(socketPath);
-      throw new Error("runtime_coordinator_socket_already_exists");
-    } catch (error) {
-      if (error instanceof Error && error.message === "runtime_coordinator_socket_already_exists") {
-        throw error;
-      }
-    }
-  } catch {
-    throw new Error("runtime_coordinator_socket_directory_untrusted");
-  }
-}
-
 function handleRequest(
   socket: Socket,
   runner: RuntimeCoordinatorRunner,
   controllers: Set<AbortController>,
   activeTasks: Set<Promise<void>>,
   executionTimeoutMs: number,
+  writeTrace: RuntimeCoordinatorTraceWriter,
   onClose: () => void,
 ): void {
   let receivedBytes = 0;
@@ -150,6 +126,7 @@ function handleRequest(
   let completed = false;
   let dispatched = false;
   let executionSettled = false;
+  let executionTimedOut = false;
   const timeout = setTimeout(() => {
     controller.abort();
     socket.destroy();
@@ -207,22 +184,30 @@ function handleRequest(
       else socket.destroy();
       return;
     }
+    trace("request_accepted");
     const executionTimer = setTimeout(() => {
+      executionTimedOut = true;
       controller.abort();
+      trace("runner_failed", { stage: "executor", code: "runtime_execution_timeout" });
+      trace("response_sent", { stage: "executor", code: "runtime_execution_timeout" });
       sendFailure(socket, request.requestId, "executor_failed", {
         stage: "executor",
         code: "runtime_execution_timeout",
       });
     }, executionTimeoutMs);
     const task = Promise.resolve()
-      .then(() => runner.execute(request, controller.signal, (event) => {
-        if (socket.destroyed || controller.signal.aborted) return;
-        socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
-      }))
+      .then(() => {
+        trace("runner_started");
+        return runner.execute(request, controller.signal, (event) => {
+          if (socket.destroyed || controller.signal.aborted) return;
+          socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
+        });
+      })
       .then(
         (result) => {
           executionSettled = true;
           clearTimeout(executionTimer);
+          if (!executionTimedOut) trace("runner_completed");
           if (!controller.signal.aborted && !socket.destroyed) {
             let response: ReturnType<typeof parseTransportV1ExecutorResponse>;
             try {
@@ -237,30 +222,36 @@ function handleRequest(
                 request.targetUrl ? parseScanTargetUrl(request.targetUrl).targetPath : "/",
               );
             } catch {
+              const failureDiagnostic = { stage: "response_validation", code: "executor_response_invalid" } as const;
+              trace("runner_failed", failureDiagnostic);
               sendFailure(socket, request.requestId, "executor_failed", {
-                stage: "response_validation",
-                code: "executor_response_invalid",
+                ...failureDiagnostic,
               });
+              trace("response_sent", failureDiagnostic);
               finish();
               return;
             }
-            sendResponse(socket, response);
+            const failureDiagnostic = sendResponse(socket, response);
+            trace("response_sent", failureDiagnostic ?? undefined);
           }
           finish();
         },
         (error: unknown) => {
           executionSettled = true;
           clearTimeout(executionTimer);
+          const diagnostic = readScanFailureDiagnostic(error) ?? {
+            stage: "executor" as const,
+            code: "executor_application_failed" as const,
+          };
+          if (!executionTimedOut) trace("runner_failed", diagnostic);
           if (!controller.signal.aborted && !socket.destroyed) {
             sendFailure(
               socket,
               request.requestId,
               getRuntimeFailureCode(error),
-              readScanFailureDiagnostic(error) ?? {
-                stage: "executor",
-                code: "executor_application_failed",
-              },
+              diagnostic,
             );
+            trace("response_sent", diagnostic);
           }
           finish();
         },
@@ -268,16 +259,19 @@ function handleRequest(
       .catch((error: unknown) => {
         executionSettled = true;
         clearTimeout(executionTimer);
+          const diagnostic = readScanFailureDiagnostic(error) ?? {
+            stage: "executor" as const,
+            code: "executor_application_failed" as const,
+          };
+          if (!executionTimedOut) trace("runner_failed", diagnostic);
         if (!socket.destroyed) {
           sendFailure(
             socket,
             request.requestId,
             getRuntimeFailureCode(error),
-            readScanFailureDiagnostic(error) ?? {
-              stage: "executor",
-              code: "executor_application_failed",
-            },
+              diagnostic,
           );
+          trace("response_sent", diagnostic);
         }
         finish();
       })
@@ -285,22 +279,38 @@ function handleRequest(
         activeTasks.delete(task);
       });
     activeTasks.add(task);
+
+    function trace(
+      phase: Parameters<RuntimeCoordinatorTraceWriter>[0]["phase"],
+      failureDiagnostic?: { stage: string; code: string },
+    ): void {
+      writeTrace({
+        type: "runtime_coordinator_trace",
+        requestId: request.requestId,
+        phase,
+        ...(failureDiagnostic ? { failureDiagnostic } : {}),
+      });
+    }
   }
 }
 
 function sendResponse(
   socket: Socket,
   response: ReturnType<typeof parseTransportV1ExecutorResponse>,
-): void {
+): { stage: "response_validation"; code: "executor_response_too_large" } | null {
   const payload = Buffer.from(JSON.stringify(response));
   if (payload.byteLength > MAX_EXECUTOR_RESPONSE_BYTES) {
+    const failureDiagnostic = {
+      stage: "response_validation" as const,
+      code: "executor_response_too_large" as const,
+    };
     sendFailure(socket, response.requestId, "executor_failed", {
-      stage: "response_validation",
-      code: "executor_response_too_large",
+      ...failureDiagnostic,
     });
-    return;
+    return failureDiagnostic;
   }
   socket.end(payload);
+  return null;
 }
 
 function sendFailure(

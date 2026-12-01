@@ -215,6 +215,8 @@ describe("internal audit runtime configuration", () => {
     await expect(runtime.run()).resolves.toEqual({
       status: "failed",
       completedOperations: 0,
+      totalOperations: 7,
+      failedOperation: "infrastructure_snapshot",
       reasonCode: "internal_audit_resource_unavailable",
     });
     expect(calls).toHaveLength(1);

@@ -7,20 +7,44 @@ import {
   type PrivacyRequestEvidence,
 } from "./privacy-request-timeline.js";
 import { PRIVACY_KNOWLEDGE_RULES } from "./privacy-knowledge-catalog.js";
+import { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
+import {
+  projectOrdinaryCookies,
+  projectPolicyLinkCookies,
+  projectStorageFrames,
+  type RawStorageFrame,
+} from "./privacy-browser-snapshot-projection.js";
+import {
+  limitPhaseSnapshot,
+  MAX_PHASE_SNAPSHOT_NAMES,
+  type PrivacyBrowserStateSnapshot,
+} from "./privacy-phase-snapshot-policy.js";
+export { resolvePrivacyObservationStatus } from "./privacy-observation-status.js";
+export type { PrivacyBrowserStateSnapshot } from "./privacy-phase-snapshot-policy.js";
 import {
   inspectFirstEntryPolicyLinks,
   verifyFirstEntryPolicyDocument,
   type FirstEntryPolicyLinkDiscovery,
 } from "./privacy-first-entry-policy-link.js";
 import {
-  areVendorTogglesOff,
+  discoverVendorControls,
+  MAX_PROVIDER_CONTEXTS,
+  runVendorControlCheck,
+  type PrivacyVendorControlCheck,
+} from "./privacy-vendor-controls-observer.js";
+export type { PrivacyVendorControlCheck } from "./privacy-vendor-controls-observer.js";
+import {
+  applyPolicyLinkDocumentAccess,
+  resolveVendorControlCoverage,
+  selectFirstEntryPolicyLink,
+  unknownVendorControlCheck,
+} from "./privacy-observation-result-policy.js";
+import {
   clickConsentControl,
   findConsentControl,
   inspectConsentControls,
   inspectVendorToggles,
-  turnVendorTogglesOff,
   type ConsentControl,
-  type VendorToggle,
   type VendorToggleInspection,
 } from "./privacy-consent-controls.js";
 
@@ -30,9 +54,7 @@ const CONSENT_DETECTION_TIMEOUT_MS = 5_000;
 const CONSENT_DETECTION_POLL_MS = 250;
 const ACTION_TIMEOUT_MS = 5_000;
 const MAX_RECORDED_NAMES = 200;
-const MAX_PHASE_SNAPSHOT_NAMES = 50;
 const MAX_RECORDED_HOSTS = 200;
-const MAX_PROVIDER_CONTEXTS = Math.min(PRIVACY_BROWSER_BUDGET.individualProviders, PRIVACY_BROWSER_BUDGET.contexts - 4);
 const NONESSENTIAL_TRACKING_CATEGORIES = new Set(["analytics", "advertising", "social", "heatmap"]);
 
 export type PrivacyBrowserInput = {
@@ -85,18 +107,6 @@ export type PrivacyRejectionChoiceEvidence = {
   providers: Array<{ provider: string; state: "enabled" | "disabled" | "unknown" }>;
 };
 
-export type PrivacyBrowserStateSnapshot = {
-  capturedAtMs: number;
-  cookies: Array<{ name: string; domain: string; secure: boolean; httpOnly: boolean }>;
-  storageKeys: Array<{
-    name: string;
-    domain: string;
-    kind: "local" | "session" | "indexeddb" | "cache" | "window-name";
-  }>;
-  cookieReadComplete: boolean;
-  storageReadComplete: boolean;
-};
-
 export type PrivacyBrowserObservation = {
   protocolVersion: 1;
   requestId: string;
@@ -118,31 +128,12 @@ export type PrivacyBrowserObservation = {
   performance?: PerformanceBrowserEvidence;
 };
 
-export type PrivacyVendorControlCheck = {
-  provider: string;
-  status: "evaluated" | "unknown";
-  declaredLegitimateInterest: boolean | null;
-  toggleCount: number;
-  actionsToDisable: number | null;
-  disabled: boolean | null;
-  persistedDisabled: boolean | null;
-  signalHostsAfterDisable: string[];
-  completedHostsAfterDisable: string[];
-  cookiesAfterDisable: Array<{ name: string; domain: string }>;
-};
-
 type RequestLedger = {
   requestCount: number;
   blockedRequestCount: number;
   thirdPartyRequestHosts: Set<string>;
   signalHosts: Set<string>;
   overflow: boolean;
-};
-
-type VendorControlDiscovery = {
-  status: PrivacyBrowserObservation["vendorControlCoverage"];
-  visibleCount: number;
-  candidates: VendorToggle[];
 };
 
 const UNKNOWN_FLOW: PrivacyBrowserFlowObservation = {
@@ -257,7 +248,15 @@ export async function observePrivacyBehavior(
       UNKNOWN_FLOW,
     );
     const discovery = await isolateObservationPhase(
-      () => discoverVendorControls(browser!, targetUrl, initial, gate, ledger, signal),
+      () => discoverVendorControls({
+        browser: browser!,
+        targetUrl,
+        consentPromptDetected: initial.consentPromptDetected,
+        gate,
+        ledger,
+        signal,
+        runtime: { installRequestGate, captureCookies, safeHostname },
+      }),
       { status: "unknown", visibleCount: 0, candidates: [] },
     );
     const vendorControls: PrivacyVendorControlCheck[] = [];
@@ -265,7 +264,15 @@ export async function observePrivacyBehavior(
       for (const candidate of discovery.candidates.slice(0, MAX_PROVIDER_CONTEXTS)) {
         if (signal.aborted || gate.hasExceededBudget()) break;
         vendorControls.push(await isolateObservationPhase(
-          () => runVendorControlCheck(browser!, targetUrl, candidate, gate, ledger, signal),
+          () => runVendorControlCheck({
+            browser: browser!,
+            targetUrl,
+            candidate,
+            gate,
+            ledger,
+            signal,
+            runtime: { installRequestGate, captureCookies, safeHostname },
+          }),
           unknownVendorControlCheck(candidate),
         ));
       }
@@ -325,25 +332,6 @@ export async function observePrivacyBehavior(
   }
 }
 
-export function resolvePrivacyObservationStatus(input: {
-  flows: readonly Pick<PrivacyBrowserFlowObservation, "status">[];
-  requestCount: number;
-  budgetExceeded: boolean;
-  overflow: boolean;
-  vendorControlsComplete?: boolean;
-  policyLinkVisitComplete?: boolean;
-}): PrivacyBrowserObservation["status"] {
-  if (!Number.isSafeInteger(input.requestCount) || input.requestCount < 0) return "unknown";
-  const flowsComplete = input.flows.length === 3 && input.flows.every(({ status }) =>
-    status === "evaluated" || status === "not_applicable",
-  );
-  if (
-    flowsComplete && !input.budgetExceeded && !input.overflow &&
-    input.vendorControlsComplete !== false && input.policyLinkVisitComplete !== false
-  ) return "complete";
-  return input.requestCount > 0 ? "partial" : "unknown";
-}
-
 async function isolateObservationPhase<T>(
   operation: () => Promise<T>,
   fallback: T,
@@ -353,21 +341,6 @@ async function isolateObservationPhase<T>(
   } catch {
     return fallback;
   }
-}
-
-function unknownVendorControlCheck(candidate: VendorToggle): PrivacyVendorControlCheck {
-  return {
-    provider: candidate.provider,
-    status: "unknown",
-    declaredLegitimateInterest: candidate.declaredLegitimateInterest,
-    toggleCount: candidate.count,
-    actionsToDisable: null,
-    disabled: null,
-    persistedDisabled: null,
-    signalHostsAfterDisable: [],
-    completedHostsAfterDisable: [],
-    cookiesAfterDisable: [],
-  };
 }
 
 async function runPolicyLinkVisit(
@@ -436,30 +409,6 @@ async function runPolicyLinkVisit(
   } finally {
     await context.close().catch(() => undefined);
   }
-}
-
-function selectFirstEntryPolicyLink(discovery: FirstEntryPolicyLinkDiscovery) {
-  if (discovery.consentComponentDetected === true) return discovery.consentComponentLink;
-  return discovery.informationNoticeLink ?? discovery.footerLink;
-}
-
-function applyPolicyLinkDocumentAccess(
-  initial: PrivacyBrowserFlowObservation,
-  visit: FirstEntryPolicyLinkVisit,
-): PrivacyBrowserFlowObservation {
-  const links = initial.firstEntryPolicyLinks;
-  const access = visit.documentAccess;
-  return {
-    ...initial,
-    firstEntryPolicyLinks: {
-      ...links,
-      ...(links.consentComponentDetected === true
-        ? { consentComponentDocumentAccess: access }
-        : links.informationNoticeLink
-          ? { informationNoticeDocumentAccess: access }
-          : { footerLinkDocumentAccess: access }),
-    },
-  };
 }
 
 async function runFlow(
@@ -704,196 +653,6 @@ async function capturePersistedChoiceState(
   };
 }
 
-async function discoverVendorControls(
-  browser: Browser,
-  targetUrl: string,
-  initial: PrivacyBrowserFlowObservation,
-  gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
-  signal: AbortSignal,
-): Promise<VendorControlDiscovery> {
-  if (initial.consentPromptDetected === false) return { status: "not_applicable", visibleCount: 0, candidates: [] };
-  if (initial.consentPromptDetected !== true || signal.aborted || gate.hasExceededBudget()) {
-    return { status: "unknown", visibleCount: 0, candidates: [] };
-  }
-  const context = await browser.newContext({
-    acceptDownloads: false,
-    colorScheme: "light",
-    javaScriptEnabled: true,
-    locale: "es-ES",
-    serviceWorkers: "block",
-    timezoneId: "Europe/Madrid",
-    viewport: { width: 1365, height: 768 },
-  });
-  try {
-    await installRequestGate(context, gate, ledger);
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    try {
-      await page.goto(targetUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      let controls = await inspectConsentControls(page);
-      const manage = findConsentControl(controls, "manage");
-      const openedSettings = manage ? await clickConsentControl(page, manage) : false;
-      if (openedSettings) {
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        controls = await inspectConsentControls(page);
-      }
-      const providers = [...new Set(PRIVACY_KNOWLEDGE_RULES.map(({ provider }) => provider))];
-      const inspection = await inspectVendorToggles(page, providers);
-      if (inspection.visibleCount === 0) return { status: "unknown", visibleCount: 0, candidates: [] };
-      const capped = inspection.toggles.slice(0, PRIVACY_BROWSER_BUDGET.individualProviders);
-      const status = !openedSettings && inspection.visibleCount === 0
-        ? "unknown"
-        : inspection.unmatchedCount > 0 || capped.length !== inspection.toggles.length
-          ? "partial"
-          : "complete";
-      return { status, visibleCount: inspection.visibleCount, candidates: capped };
-    } catch {
-      return { status: "unknown", visibleCount: 0, candidates: [] };
-    }
-  } finally {
-    await context.close().catch(() => undefined);
-  }
-}
-
-async function runVendorControlCheck(
-  browser: Browser,
-  targetUrl: string,
-  candidate: VendorToggle,
-  gate: PrivacyBrowserRequestGate,
-  ledger: RequestLedger,
-  signal: AbortSignal,
-): Promise<PrivacyVendorControlCheck> {
-  const unknown: PrivacyVendorControlCheck = {
-    provider: candidate.provider,
-    status: "unknown",
-    declaredLegitimateInterest: candidate.declaredLegitimateInterest,
-    toggleCount: candidate.count,
-    actionsToDisable: null,
-    disabled: null,
-    persistedDisabled: null,
-    signalHostsAfterDisable: [],
-    completedHostsAfterDisable: [],
-    cookiesAfterDisable: [],
-  };
-  if (signal.aborted || gate.hasExceededBudget()) return unknown;
-  const context = await browser.newContext({
-    acceptDownloads: false,
-    colorScheme: "light",
-    javaScriptEnabled: true,
-    locale: "es-ES",
-    serviceWorkers: "block",
-    timezoneId: "Europe/Madrid",
-    viewport: { width: 1365, height: 768 },
-  });
-  let flowHosts: Set<string>;
-  const completedHosts = new Set<string>();
-  try {
-    flowHosts = await installRequestGate(context, gate, ledger);
-    const page = await context.newPage();
-    page.setDefaultTimeout(ACTION_TIMEOUT_MS);
-    page.setDefaultNavigationTimeout(NAVIGATION_TIMEOUT_MS);
-    page.on("requestfinished", (request) => {
-      const requestHostname = safeHostname(request.url());
-      if (requestHostname) completedHosts.add(requestHostname);
-    });
-    try {
-      await page.goto(targetUrl, { waitUntil: "domcontentloaded" });
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      let controls = await inspectConsentControls(page);
-      const accept = findConsentControl(controls, "accept");
-      if (accept) {
-        gate.armPreferenceWrite();
-        if (!await clickConsentControl(page, accept)) return unknown;
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        controls = await inspectConsentControls(page);
-      }
-      let toggles = await inspectVendorToggles(page, [candidate.provider]);
-      if (toggles.toggles.length === 0) {
-        const manage = findConsentControl(controls, "manage");
-        if (!manage || !await clickConsentControl(page, manage)) return unknown;
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        controls = await inspectConsentControls(page);
-        toggles = await inspectVendorToggles(page, [candidate.provider]);
-      }
-      const toggle = toggles.toggles.find(({ provider }) => provider === candidate.provider);
-      if (!toggle || toggles.unmatchedCount > 0) return unknown;
-      const baselineCookies = await captureCookies(context);
-      if (!baselineCookies.complete) return unknown;
-      const baselineCookieKeys = new Set(baselineCookies.items.map(({ name, domain }) => `${name}\u0000${domain}`));
-      const baselineSignalHosts = new Set(flowHosts);
-      const baselineCompletedHosts = new Set(completedHosts);
-      const disabled = await turnVendorTogglesOff(page, toggle, () => gate.armPreferenceWrite());
-      if (!disabled.disabled) return { ...unknown, actionsToDisable: disabled.actions, disabled: false };
-      const save = findConsentControl(await inspectConsentControls(page), "save");
-      if (save) {
-        gate.armPreferenceWrite();
-        if (!await clickConsentControl(page, save)) return { ...unknown, actionsToDisable: disabled.actions, disabled: false };
-      }
-      await page.waitForTimeout(CONSENT_SETTLE_MS);
-      try {
-        await page.reload({ waitUntil: "domcontentloaded" });
-        await page.waitForTimeout(CONSENT_SETTLE_MS);
-        const afterReloadControls = await inspectConsentControls(page);
-        const manageAfterReload = findConsentControl(afterReloadControls, "manage");
-        if (manageAfterReload && await clickConsentControl(page, manageAfterReload)) {
-          await page.waitForTimeout(CONSENT_SETTLE_MS);
-        }
-        const persistedCandidate = (await inspectVendorToggles(page, [candidate.provider])).toggles
-          .find(({ provider }) => provider === candidate.provider);
-        const persistedDisabled = persistedCandidate ? await areVendorTogglesOff(page, persistedCandidate) : null;
-        const cookies = await captureCookies(context);
-        if (!cookies.complete || persistedDisabled !== true) {
-          return {
-            ...unknown,
-            actionsToDisable: disabled.actions + Number(Boolean(save)),
-            disabled: true,
-            persistedDisabled,
-            signalHostsAfterDisable: [...flowHosts].filter((item) => !baselineSignalHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-            completedHostsAfterDisable: [...completedHosts].filter((item) => !baselineCompletedHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-            cookiesAfterDisable: cookies.items
-              .filter(({ name, domain }) => !baselineCookieKeys.has(`${name}\u0000${domain}`))
-              .map(({ name, domain }) => ({ name, domain })).slice(0, MAX_RECORDED_NAMES),
-          };
-        }
-        return {
-          provider: candidate.provider,
-          status: "evaluated",
-          declaredLegitimateInterest: candidate.declaredLegitimateInterest,
-          toggleCount: toggle.count,
-          actionsToDisable: disabled.actions + Number(Boolean(save)),
-          disabled: true,
-          persistedDisabled: true,
-          signalHostsAfterDisable: [...flowHosts].filter((item) => !baselineSignalHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-          completedHostsAfterDisable: [...completedHosts].filter((item) => !baselineCompletedHosts.has(item)).slice(0, MAX_RECORDED_HOSTS),
-          cookiesAfterDisable: cookies.items
-            .filter(({ name, domain }) => !baselineCookieKeys.has(`${name}\u0000${domain}`))
-            .map(({ name, domain }) => ({ name, domain })).slice(0, MAX_RECORDED_NAMES),
-        };
-      } catch {
-        return { ...unknown, actionsToDisable: disabled.actions + Number(Boolean(save)), disabled: true, persistedDisabled: null };
-      }
-    } catch {
-      return unknown;
-    }
-  } finally {
-    await context.close().catch(() => undefined);
-  }
-}
-
-function resolveVendorControlCoverage(
-  discovery: VendorControlDiscovery,
-  checks: readonly PrivacyVendorControlCheck[],
-): PrivacyBrowserObservation["vendorControlCoverage"] {
-  if (discovery.status === "not_applicable") return "not_applicable";
-  if (discovery.status === "unknown") return "unknown";
-  if (discovery.status === "partial" || checks.length !== discovery.candidates.length ||
-      checks.some(({ status }) => status !== "evaluated")) return "partial";
-  return "complete";
-}
-
 async function installRequestGate(
   context: BrowserContext,
   gate: PrivacyBrowserRequestGate,
@@ -970,16 +729,6 @@ async function captureFlow(
   };
 }
 
-function limitPhaseSnapshot(snapshot: PrivacyBrowserStateSnapshot): PrivacyBrowserStateSnapshot {
-  return {
-    ...snapshot,
-    cookies: snapshot.cookies.slice(0, MAX_PHASE_SNAPSHOT_NAMES),
-    storageKeys: snapshot.storageKeys.slice(0, MAX_PHASE_SNAPSHOT_NAMES),
-    cookieReadComplete: snapshot.cookieReadComplete && snapshot.cookies.length <= MAX_PHASE_SNAPSHOT_NAMES,
-    storageReadComplete: snapshot.storageReadComplete && snapshot.storageKeys.length <= MAX_PHASE_SNAPSHOT_NAMES,
-  };
-}
-
 async function captureStateSnapshot(
   context: BrowserContext,
   page: Page,
@@ -1005,17 +754,9 @@ async function capturePolicyLinkStateSnapshot(
   let cookieReadComplete: boolean;
   try {
     const captured = await context.cookies();
-    cookieReadComplete = captured.length <= MAX_RECORDED_NAMES;
-    cookies = captured.slice(0, MAX_RECORDED_NAMES).map((cookie) => ({
-      name: safeName(cookie.name),
-      domain: safeName(cookie.domain.replace(/^\.+/u, "").toLowerCase()),
-      secure: cookie.secure,
-      httpOnly: cookie.httpOnly,
-      sameSite: cookie.sameSite === "Strict" || cookie.sameSite === "Lax" || cookie.sameSite === "None"
-        ? cookie.sameSite
-        : "unspecified" as const,
-      expiresAtUnixSeconds: Number.isSafeInteger(cookie.expires) && cookie.expires > 0 ? cookie.expires : null,
-    })).filter(({ name, domain }) => name !== "" && domain !== "");
+    const projection = projectPolicyLinkCookies(captured, MAX_RECORDED_NAMES);
+    cookieReadComplete = projection.complete;
+    cookies = projection.items;
   } catch {
     cookieReadComplete = false;
   }
@@ -1034,14 +775,7 @@ async function captureCookies(
   maxNames = MAX_RECORDED_NAMES,
 ): Promise<{ items: PrivacyBrowserFlowObservation["cookiesAfterChoice"]; complete: boolean }> {
   try {
-    const cookies = await context.cookies();
-    const complete = cookies.length <= maxNames;
-    return { items: cookies.slice(0, maxNames).map(({ name, domain, secure, httpOnly }) => ({
-      name: safeName(name),
-      domain: safeName(domain.replace(/^\./u, "").toLowerCase()),
-      secure,
-      httpOnly,
-    })).filter(({ name, domain }) => name !== "" && domain !== ""), complete };
+    return projectOrdinaryCookies(await context.cookies(), maxNames);
   } catch {
     return { items: [], complete: false };
   }
@@ -1051,8 +785,8 @@ async function captureStorageKeys(
   page: Page,
   maxNames = MAX_RECORDED_NAMES,
 ): Promise<{ items: PrivacyBrowserFlowObservation["storageKeysAfterChoice"]; complete: boolean }> {
-  const items: PrivacyBrowserFlowObservation["storageKeysAfterChoice"] = [];
-  let complete = true;
+  const frames: RawStorageFrame[] = [];
+  let initialComplete = true;
   for (const frame of page.frames()) {
     const domain = safeHostname(frame.url());
     if (!domain) continue;
@@ -1089,15 +823,12 @@ async function captureStorageKeys(
         if (window.name) entries.push({ name: "window.name", kind: "window-name" });
         return { entries, complete: frameComplete };
       });
-      complete &&= result.complete;
-      items.push(...result.entries.map(({ name, kind }) => ({ name: safeName(name), domain, kind }))
-        .filter(({ name }) => name !== ""));
+      frames.push({ domain, entries: result.entries, complete: result.complete });
     } catch {
-      complete = false;
+      initialComplete = false;
     }
   }
-  if (items.length > maxNames) complete = false;
-  return { items: items.slice(0, maxNames), complete };
+  return projectStorageFrames(frames, maxNames, initialComplete);
 }
 
 function safeHostname(urlInput: string): string | null {
@@ -1108,8 +839,4 @@ function safeHostname(urlInput: string): string | null {
   } catch {
     return null;
   }
-}
-
-function safeName(value: string): string {
-  return value.length <= 100 && /^[\p{L}\p{N}_.:@+-]+$/u.test(value) ? value : "";
 }

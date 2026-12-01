@@ -26,17 +26,19 @@ pnpm build
 
 `pnpm test:postgres` requiere `DS_TEST_POSTGRES_ISOLATED=1` y `DS_TEST_DATABASE_URL` apuntando a un cluster local dedicado. El test puede crear y eliminar bases y roles; no lo dirijas a datos compartidos o de producción.
 
-`scripts/run-development-security-public-audit-lab-01.sh` verifica migraciones y arranque de API con contenedores efímeros. `scripts/run-development-security-public-audit-lab-04.sh` ejercita el recorrido navegador → API → worker → runtime → PostgreSQL → informe con hostnames HTTPS sintéticos, sin interceptiones de API ni salida externa. Requiere las nueve imágenes de producción construidas localmente; acepta sus tags como argumentos en el orden documentado por el propio script. Antes de crear servicios, consulta las redes Docker existentes y reserva cuatro subredes temporales no solapadas de `10.240.0.0/12`; así puede ejecutarse aunque los pools Docker predeterminados estén agotados. Espera que la UI esté saludable antes de iniciar Chromium y registra solo estado, código de salida y OOM del runner si falla. Cada ejecución usa recursos Docker con etiqueta propia, no publica puertos y los limpia al terminar. CI ejecuta ambos laboratorios antes de permitir deploy.
+`scripts/run-development-security-public-audit-lab-01.sh` verifica migraciones y arranque de API con contenedores efímeros. `scripts/run-development-security-public-audit-lab-04.sh` ejercita el recorrido navegador → API → worker → runtime → PostgreSQL → informe con hostnames HTTPS sintéticos, sin interceptiones de API ni salida externa. Requiere las nueve imágenes de producción construidas localmente; acepta sus tags como argumentos en el orden documentado por el propio script. Antes de crear servicios, consulta las redes Docker existentes y reserva cuatro subredes temporales no solapadas de `10.240.0.0/12`; así puede ejecutarse aunque los pools Docker predeterminados estén agotados. Espera que la UI esté saludable antes de iniciar Chromium y, si falta el campo de auditoría, registra la etapa, estado HTTP, carga del documento, cantidades de diálogos/campos, origen y estado de carga de scripts y clases de errores, sin guardar URL ni contenido. Ante fallo del runner registra solo estado, código de salida y OOM. Cada ejecución usa recursos Docker con etiqueta propia, no publica puertos y los limpia al terminar. CI ejecuta ambos laboratorios antes de permitir deploy.
 
 Para ejecutar los gates de CI en Linux aislado, construye `Dockerfile` con el objetivo `development`. Esa imagen incluye Bash y OpenSSL, requeridos por los scripts de comprobación y las pruebas de TLS; los tests no necesitan acceso de red para descargar herramientas.
 
-El portal mantiene el contrato JSON público y sus validadores en `apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-contract.ts`. Se prueban sin React ni DOM; las pruebas del portal y LAB-04 comprueban además que las respuestas válidas sigan llegando hasta el informe visible.
+El portal conserva la fachada JSON pública en `apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-contract.ts`. `public-scan-wire-model-policy.ts` contiene los tipos, constantes y primitivas de validación; `public-scan-report-policy.ts` valida reportes, dominios e historial y sus coherencias anidadas. La fachada conserva los exports que ya consumen UI y API, mientras los helpers internos no se exponen. Las pruebas directas cubren los módulos; las del portal y LAB-04 comprueban además el recorrido hasta el informe visible.
 
 Las cinco operaciones HTTP del portal se ejecutan mediante `public-scan-api.ts`, que no depende de React y valida las respuestas con el contrato compartido. `public-scan-polling-controller.ts` gestiona el temporizador, el contador de lecturas y la cancelación del polling. `public-scan-request-controller.ts` coordina la autorización temporal por URL exacta, la deduplicación y el resultado de solicitud/reintento; React conserva los mensajes y la presentación del estado. Las pruebas independientes verifican contratos y controladores; las suites del portal, Playwright y LAB-04 recorren también el flujo integrado.
 
 `scan-progress.tsx` presenta las fases existentes de registro, cola y ejecución del análisis. El portal decide cuál corresponde; el componente conserva los textos y atributos accesibles y no estima un porcentaje. Sus pruebas directas se ejecutan junto con las pruebas del portal.
 
 `internal-audit-summary.tsx` presenta los 14 controles internos compartidos de Grumphya. Mantiene sus textos, grupos, estados, fecha y atributos accesibles; el portal conserva la regla de mostrarlo solo para `grumphya.com`. Sus pruebas verifican el presentador por separado y las del portal comprueban la integración. Este módulo no ejecuta ni evalúa controles.
+
+El resumen del informe separa tres presentadores: `report-certification-status.tsx` muestra la certificación recibida; `privacy-report-summary.tsx` presenta el resumen de privacidad y la evidencia observada; `report-reading-notes.tsx` presenta veredicto, fechas, alcance, historial y metodología. El portal conserva las decisiones de elegibilidad, evaluación y puntuación. Cada presentador tiene pruebas propias y la suite del portal verifica su composición.
 
 El contrato de Rendimiento `DS-QUAL-02` para `domain-v5` comparte un corpus neutral entre Core y persistencia PostgreSQL: `apps/desarrollo-seguro/test-fixtures/domain-v5-performance-contract.json`. Incluye una medición móvil/escritorio completa, un caso parcial con diagnóstico y valores inválidos. Para ejecutar sus comprobaciones junto con las suites completas, usa `pnpm ci:verify quality` y `pnpm ci:verify postgres`; el segundo requiere un PostgreSQL aislado local. La lectura PostgreSQL comprueba también la proyección pública y la conservación de ruta y query. El contrato y sus límites están en [`domain-v5-performance-contract-parity.md`](../agentic-guidelines/desarrollo-seguro/domain-v5-performance-contract-parity.md).
 
@@ -58,9 +60,17 @@ El mensaje técnico de error y el botón de reintento solo se muestran si ese jo
 
 Para el flujo TDD y el análisis estático privado con SonarQube local, consulta [Desarrollo guiado por pruebas](test-driven-development.md) y [SonarQube Community Build local](sonarqube-local.md).
 
+El lockfile fija `cross-spawn` 7.1.0 mediante un override porque ESLint la utiliza
+de forma transitiva. La versión anterior estaba afectada por GHSA-ghv9-86vm-4v8m,
+una inyección de comandos en Windows al ejecutar archivos por lotes. La corrección
+solo afecta a herramientas de desarrollo; la auditoría con el registro actualizado
+se ejecuta con `pnpm ci:verify audit`.
+
 ## Evidencia temporal del consentimiento
 
 El worker ejecuta contextos Chromium limpios e independientes para la carga inicial, aceptar y rechazar. Cada flujo conserva snapshots de cookies (nombres, dominio y atributos) y claves de almacenamiento antes de elegir e inmediatamente después de la acción; aceptación y rechazo capturan también una instantánea tras recargar. La respuesta pública expone por separado cantidad total, cantidad coincidente con el catálogo y hasta tres ejemplos de cookies coincidentes por etapa. No conserva valores de cookies ni de almacenamiento.
+
+La captura del navegador mantiene las llamadas de Playwright en `privacy-browser-observer.ts`; `privacy-browser-snapshot-projection.ts` normaliza y limita los metadatos y determina la completitud sin acceder al navegador. El adaptador de proceso `docker-process-adapter.ts` concentra el ciclo de vida de cada comando Docker, sus límites de salida y eventos de diagnóstico allowlisted. `docker-runtime-coordinator-runner.ts` mantiene la selección de comandos y la orquestación de jobs y limpieza. Las pruebas directas de ambos módulos y las suites de fachada cubren sus límites; LAB-04 verifica el flujo integrado hasta el informe presentado.
 
 La cronología de red separa la fase en que empezó cada solicitud de la fase en que recibió respuesta y terminó. Registra tiempos monotónicos para el clic de consentimiento y el inicio de la recarga, URL sin credenciales, query ni fragmento, host, método, tipo de recurso, estado HTTP, bloqueo efectuado por el auditor y nombres de cookies enviadas o recibidas; no registra cuerpos. Los segmentos de ruta que parecen identificadores se redactan. Se limita a 30 solicitudes por contexto y a 50 cookies/claves por snapshot; marca incompleta la evidencia correspondiente si alcanza un límite.
 
@@ -134,3 +144,131 @@ La finalización de informes PostgreSQL está aislada en `persistence/src/scan-r
 El mapeo y la validación de filas públicas PostgreSQL están aislados en `persistence/src/public-scan-row-parser.ts`. Este módulo puro conserva la forma del informe, los valores opcionales, el filtrado de evidencia pública, los diagnósticos y la restricción del resumen interno a Grumphya. `scan-store.ts` conserva las consultas SQL y la resolución de alias. Las pruebas directas del parser, las de fachada y la suite PostgreSQL verifican que informes y estados de dominio y trabajo mantienen sus resultados.
 
 La configuración del proyecto fija Node/pnpm en `package.json`, `.nvmrc` y `pnpm-lock.yaml`. CI usa las mismas versiones.
+
+El portal extrae tres presentadores de interacción: `domain-search-form.tsx`
+representa la búsqueda y delega valor y envío al portal; `analysis-request-panel.tsx`
+presenta autorización, estado y reintento recibidos; `aspect-progress.tsx`
+representa las fases de progreso recibidas. Sus pruebas directas cubren estados,
+etiquetas y accesibilidad; `public-scan-portal.tsx` conserva las decisiones y la
+orquestación.
+
+En el Worker, `scan-job-failure-diagnostics.ts` valida y presenta los códigos
+categóricos allowlisted de fallos; el processor mantiene la orquestación y las
+transiciones. `provider-documentation-evidence-reader.ts` lee y proyecta hechos,
+receipts y documentos oficiales del catálogo; la comparación y evaluación jurídica
+permanecen en `provider-documentation-assessment.ts`.
+
+En Persistencia, `provider-catalog-snapshot.ts` contiene canonicalización,
+checksum, parseo y validación de snapshots del catálogo de proveedores.
+`provider-discovery-input-policy.ts` valida y normaliza entradas de descubrimiento;
+`provider-discovery-facts-policy.ts` construye y combina hechos, evidencias y
+documentos. `provider-catalog-store.ts` mantiene las consultas, transacciones,
+reintentos y decisiones de refresco, coordina ambas políticas y reexporta sus
+tipos públicos. Las pruebas unitarias cubren cada política; la suite PostgreSQL
+aislada recorre el registro y la lectura del catálogo descubierto con las
+funciones SQL reales.
+
+El lote P4 de diagnósticos de rendimiento separa tres transformaciones puras:
+`core/src/scan-performance-diagnostics.ts` resume diagnósticos seguros por
+perfil; `worker/src/privacy-observation-status.ts` determina si la captura de
+privacidad está completa; y
+`web/src/public-scan-portal/performance-report-summary.ts` calcula y presenta
+las métricas recibidas. Sus pruebas específicas conservan la evidencia, estados,
+puntuación y presentación existentes; estos módulos no cambian la política ni
+las mediciones.
+
+En Core, `scan-hostname-redirect-evidence.ts` valida la identidad de redirects
+entre el hostname auditado y su alias `www`; la política de ingestión conserva
+la orquestación y su contrato. En API, `public-scan-request-policy.ts` contiene
+las normalizaciones de URL/hostname/job ID y la comprobación estricta de
+autorización; el servicio sigue manejando los endpoints y la admisión. En
+Persistencia, `provisioning-sql-helpers.ts` comparte el escape de identificadores
+y literales SQL y la validación del nombre de base; los provisioners conservan
+el SQL y las transacciones. Cada módulo tiene pruebas directas y las suites
+existentes comprueban su integración.
+
+En Worker, `runtime-docker-diagnostics.ts` concentra la clasificación y
+redacción segura de diagnósticos Docker; el runner decide cuándo ejecutarlos y
+registrarlos. En Web, `report-criterion-copy.ts` concentra las etiquetas,
+explicaciones y resultados legibles de criterios, y
+`report-evidence-format.ts` centraliza etiquetas y formato de valores técnicos.
+Las suites propias y las suites integradas conservan los mismos fallbacks y
+textos visibles.
+
+El coordinador Docker conserva la orquestación de cada sesión en
+`worker/src/docker-runtime-coordinator-runner.ts`. Los argv endurecidos de
+executor, broker, navegador y CLI están en
+`worker/src/runtime-container-arguments.ts`; las operaciones de socket/readiness
+de broker y proxy están en `worker/src/runtime-egress-lifecycle.ts`. Las pruebas
+unitarias verifican estas fronteras sin Docker; la suite del coordinador y
+LAB-04 verifican su integración y la limpieza final.
+
+El lote P4 de diagnósticos e input extrae en Core las etiquetas seguras de errores
+TLS (`scan-tls-diagnostic-copy.ts`), en Worker los timeouts del comando executor
+(`executor-timeout-policy.ts`) y en Web la adición del esquema HTTPS por defecto
+(`target-url-input.ts`). Las fachadas conservan los mismos textos, límites y URL
+resultante; cada módulo tiene pruebas directas y las suites de paquete verifican
+la integración.
+
+El lote P4 de parsers y políticas separa en Core la validación del scope exacto
+`domain-v5` (`domain-v5-scope-policy.ts`), en API el parseo de cuerpos y token
+Bearer del sello (`report-badge-request-policy.ts`), y en Persistencia la
+interpretación de la fila de admisión (`scan-admission-result-parser.ts`). Las
+fachadas conservan respectivamente la ingestión, los endpoints y las consultas
+SQL/transacciones; cada parser tiene pruebas directas y las suites de cada capa
+verifican su integración.
+
+El siguiente lote separa tres reglas puras: `public-domain-state.ts` determina
+el estado público con la precedencia existente; `browser-progress-message.ts`
+valida la forma actual del mensaje de progreso de Chromium; y `scan-state-copy.ts`
+presenta los mismos textos de estado y fallo. Sus fachadas conservan las
+respuestas, el protocolo y la interfaz.
+
+La evaluación de privacidad mantiene `privacy-assessment-builder.ts` como
+orquestador de criterios. `privacy-observation-matching.ts` agrupa la
+normalización y coincidencia de evidencias; `privacy-evidence-projection.ts`
+construye las proyecciones públicas de evidencia y fases de cookies; y
+`privacy-observed-services.ts` proyecta los servicios observados. Estas
+extracciones conservan los estados, reglas, puntuaciones y payloads existentes.
+
+El crawler de documentos públicos mantiene `collectPublicPolicyEvidence` como
+orquestador. `public-policy-response-policy.ts` decide cómo interpretar
+respuestas y recibos según el tipo de documento; `public-policy-crawl-budget.ts`
+aplica los límites de tiempo, páginas, solicitudes y bytes; y
+`public-policy-outcome-policy.ts` conserva la precedencia del resultado global.
+Las tres políticas tienen pruebas directas y mantienen los resultados previos.
+
+La observación de privacidad mantiene navegación y captura en
+`privacy-browser-observer.ts`; `privacy-observation-result-policy.ts` decide
+la selección de enlaces iniciales y la cobertura de controles de proveedor.
+`privacy-public-browser-evidence.ts` compone proyecciones independientes:
+`privacy-check-projection.ts` prepara los controles de cookies y rastreadores,
+y `privacy-performance-check-projection.ts` prepara las métricas de rendimiento.
+Estas fronteras preservan los checks y la evidencia ya publicados, sin cambiar
+la navegación ni los criterios.
+
+La presentación de criterios de Privacidad se concentra en el módulo puro
+`web/src/public-scan-portal/privacy-criterion-presenter.ts`: adapta estados y
+evidencias ya evaluados a las etiquetas visibles y conserva la puntuación
+recibida, sin recalcularla. En Worker,
+`privacy-vendor-controls-observer.ts` inspecciona y desactiva controles
+individuales de proveedores en Chromium; la fachada
+`privacy-browser-observer.ts` mantiene la secuencia general, el presupuesto, los
+permisos de navegación y la composición de la evidencia. Ambos módulos tienen
+pruebas independientes y sus fachadas se cubren en las suites integradas.
+
+El lote P4 runtime/rendimiento separa la adaptación de respuestas no confiables
+en `runtime-executor-response-adapter.ts` y las reglas de sanitización y estado
+de `DS-QUAL-02` domain-v5 en `domain-v5-performance-ingestion-policy.ts`.
+`docker-runtime-coordinator-runner.ts` mantiene las sesiones, fases y diagnósticos;
+`scan-ingestion-policy.ts` conserva la sanitización general. Las pruebas directas
+y el recorrido integrado mantienen el scope exacto, la evidencia y los resultados
+previos del informe.
+
+El contrato de ingesta de Core se divide en `scan-profile-contract-policy.ts`
+(perfiles, allowlists y cobertura), `scan-evidence-sanitizer.ts` (campos y valores
+seguros) y `scan-check-result-policy.ts` (estado, resumen y limitación). La
+fachada `scan-ingestion-policy.ts` conserva el orden de validación, los códigos
+de error y la orquestación, incluida la precedencia de `domain-v5`. Las pruebas
+modulares cubren cada contrato; la suite de fachada y LAB-04 comprueban la
+integración y el informe final.

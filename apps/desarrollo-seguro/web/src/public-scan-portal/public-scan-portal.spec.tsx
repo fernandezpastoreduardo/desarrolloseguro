@@ -521,6 +521,14 @@ describe("PublicScanPortal", () => {
         observedAt: "2026-11-03T10:00:00.000Z",
         criteria: ids.map((id) => ({ id, status: id === "application.secrets" ? "fail" : "pass" })),
       },
+      internalAuditDiagnostic: {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "completed",
+        stage: "complete",
+        completedOperations: 7,
+        totalOperations: 7,
+        summaryStatus: "complete",
+      },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
       hostname: "grumphya.com", enrollment: "monitored", state: "fresh",
@@ -537,6 +545,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getByText("Protección de claves de acceso")).toBeVisible();
     expect(screen.getByText(/Una clave expuesta podría permitir/i)).toBeVisible();
     expect(screen.getByText(/Revisión completada el/i)).toBeVisible();
+    expect(screen.getByText(/7 de 7 operaciones completadas/u)).toBeVisible();
     expect(screen.queryByText(/Qué revisar/i)).not.toBeInTheDocument();
     const auditSection = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
     expect(auditSection.querySelectorAll("li")).toHaveLength(14);
@@ -562,6 +571,14 @@ describe("PublicScanPortal", () => {
         observedAt: null,
         criteria: ids.map((id) => ({ id, status: "unknown" })),
       },
+      internalAuditDiagnostic: {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "transport_failure",
+        stage: "transport",
+        completedOperations: null,
+        totalOperations: 7,
+        transportFailureCode: "timeout",
+      },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
       hostname: "grumphya.com", enrollment: "monitored", state: "updating",
@@ -578,6 +595,9 @@ describe("PublicScanPortal", () => {
     expect(screen.getByText(/El informe se está actualizando/i)).toBeVisible();
     expect(auditSection.querySelectorAll(".ds-portal__spinner")).toHaveLength(1);
     expect(within(auditSection).getAllByText("Pendiente")).toHaveLength(14);
+    expect(within(auditSection).getByText(/Diagnóstico de la ejecución de este informe/u)).toBeVisible();
+    expect(within(auditSection).getByText(/No se pudo determinar cuántas de las 7 operaciones/u)).toBeVisible();
+    expect(auditSection).not.toHaveTextContent("timeout");
   });
 
   it("shows verified backend providers and attributes treatment statements to Grumphya", async () => {

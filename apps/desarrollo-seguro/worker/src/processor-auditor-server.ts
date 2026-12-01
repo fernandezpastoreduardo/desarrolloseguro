@@ -1,8 +1,18 @@
 import { chmod, lstat, stat, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
 import { dirname } from "node:path";
-import { assessProcessorTransparency, toInternalAuditPublicSummary, type InternalAuditPublicSummary, type ProcessorTransparencyAssessment } from "@desarrolloseguro/core";
+import {
+  assessProcessorTransparency,
+  toInternalAuditPublicSummary,
+  type InternalAuditRunResult,
+  type ProcessorTransparencyAssessment,
+} from "@desarrolloseguro/core";
 import { createInternalAuditRuntime } from "./internal-audit-runtime.js";
+import {
+  PROCESSOR_AUDITOR_INTERNAL_AUDIT_PROTOCOL_VERSION,
+  type ProcessorAuditorInternalAuditOutcome,
+  type ProcessorAuditorInternalAuditResponse,
+} from "./processor-auditor-internal-audit-result.js";
 
 const MAX_REQUEST_BYTES = 1_024;
 const MAX_RESPONSE_BYTES = 70 * 1_024;
@@ -12,13 +22,14 @@ const AUDIT_ENABLED = "true";
 const AUDITOR_DISABLED: ProcessorTransparencyAssessment = assessProcessorTransparency({ status: "auditor_error" });
 
 type ProcessorAuditOperation = "read_processor_transparency" | "read_internal_audit_public_summary";
-type ProcessorAuditRequest = { protocolVersion: 1; requestId: string; operation: ProcessorAuditOperation };
+type ProcessorAuditRequest = { protocolVersion: 1 | 2; requestId: string; operation: ProcessorAuditOperation };
 type ProcessorAuditResponse =
   | { protocolVersion: 1; requestId: string; assessment: ProcessorTransparencyAssessment }
-  | { protocolVersion: 1; requestId: string; internalAuditSummary: InternalAuditPublicSummary };
+  | ProcessorAuditorInternalAuditResponse;
 type ServerOptions = { socketPath: string; socketUid: number; socketGid: number };
 type ReadAssessment = (signal: AbortSignal) => Promise<ProcessorTransparencyAssessment>;
-type ReadInternalAudit = (signal: AbortSignal) => Promise<InternalAuditPublicSummary>;
+type InternalAuditServerResult = InternalAuditRunResult | { status: "disabled"; totalOperations: number | null };
+type ReadInternalAudit = (signal: AbortSignal) => Promise<InternalAuditServerResult>;
 
 export async function startProcessorAuditor(
   environment: NodeJS.ProcessEnv,
@@ -33,13 +44,11 @@ export async function startProcessorAuditor(
     ? (signal) => runtime.readProcessorTransparency(signal)
     : async () => AUDITOR_DISABLED);
   await assertSocketDirectory(options.socketPath, options.socketUid, options.socketGid);
-  const readAudit = readInternalAudit ?? (runtime
-    ? async (signal) => {
-      const result = await runtime.run(signal);
-      return toInternalAuditPublicSummary(result.status === "completed" ? result.report : null);
-    }
-    : async () => toInternalAuditPublicSummary(null));
-  const server = createServer((socket) => handleConnection(socket, read, readAudit));
+  const readAudit: ReadInternalAudit = readInternalAudit ?? (runtime
+    ? (signal) => runtime.run(signal)
+    : async () => ({ status: "disabled", totalOperations: null }));
+  const configuredOperationCount = runtime?.operations.length ?? null;
+  const server = createServer((socket) => handleConnection(socket, read, readAudit, configuredOperationCount));
   await listen(server, options.socketPath);
   try {
     await chmod(options.socketPath, SOCKET_MODE);
@@ -54,7 +63,12 @@ export async function startProcessorAuditor(
   return { close: async () => { await closeServer(server); await unlink(options.socketPath).catch(() => undefined); } };
 }
 
-function handleConnection(socket: Socket, read: ReadAssessment, readAudit: ReadInternalAudit): void {
+function handleConnection(
+  socket: Socket,
+  read: ReadAssessment,
+  readAudit: ReadInternalAudit,
+  configuredOperationCount: number | null,
+): void {
   let received = 0;
   let dispatched = false;
   const chunks: Buffer[] = [];
@@ -87,13 +101,23 @@ function handleConnection(socket: Socket, read: ReadAssessment, readAudit: ReadI
       socket.destroy();
       return;
     }
-    const result = request.operation === "read_processor_transparency"
+    const result: Promise<ProcessorAuditResponse> = request.operation === "read_processor_transparency"
       ? read(controller.signal).catch(() => AUDITOR_DISABLED).then((assessment): ProcessorAuditResponse => ({
         protocolVersion: 1, requestId: request.requestId, assessment,
       }))
-      : readAudit(controller.signal).catch(() => toInternalAuditPublicSummary(null)).then((summary): ProcessorAuditResponse => ({
-        protocolVersion: 1, requestId: request.requestId, internalAuditSummary: summary,
-      }));
+      : readAudit(controller.signal)
+        .then((outcome) => toInternalAuditPublicSummaryOutcome(outcome, configuredOperationCount))
+        .catch((): ProcessorAuditorInternalAuditOutcome => ({
+          outcome: "failed",
+          completedOperations: 0,
+          totalOperations: configuredOperationCount,
+          reasonCode: configuredOperationCount === null ? "internal_audit_disabled" : "internal_audit_run_failed",
+        }))
+        .then((outcome): ProcessorAuditResponse => ({
+          protocolVersion: PROCESSOR_AUDITOR_INTERNAL_AUDIT_PROTOCOL_VERSION,
+          requestId: request.requestId,
+          ...outcome,
+        }));
     void result.then((response) => {
       if (controller.signal.aborted || socket.destroyed) return;
       const payload = `${JSON.stringify(response)}\n`;
@@ -108,8 +132,48 @@ function isRequest(value: unknown): value is ProcessorAuditRequest {
   if (!isRecord(value)) return false;
   const keys = Object.keys(value);
   return hasExactRequestKeys(keys) &&
-    value.protocolVersion === 1 && (value.operation === "read_processor_transparency" || value.operation === "read_internal_audit_public_summary") &&
+    (value.operation === "read_processor_transparency" && value.protocolVersion === 1 ||
+      value.operation === "read_internal_audit_public_summary" && value.protocolVersion === PROCESSOR_AUDITOR_INTERNAL_AUDIT_PROTOCOL_VERSION) &&
     typeof value.requestId === "string" && /^[0-9a-f-]{36}$/iu.test(value.requestId);
+}
+
+function toInternalAuditPublicSummaryOutcome(
+  result: InternalAuditServerResult,
+  configuredOperationCount: number | null,
+): ProcessorAuditorInternalAuditOutcome {
+  if (result.status === "disabled") {
+    return {
+      outcome: "failed",
+      completedOperations: 0,
+      totalOperations: result.totalOperations,
+      reasonCode: "internal_audit_disabled",
+    };
+  }
+  if (result.status === "completed" && result.completedOperations === result.totalOperations) {
+    return {
+      outcome: "completed",
+      completedOperations: result.completedOperations,
+      totalOperations: result.totalOperations,
+      summary: toInternalAuditPublicSummary(result.report),
+    };
+  }
+  if (result.status === "failed") {
+    return {
+      outcome: "failed",
+      completedOperations: result.completedOperations,
+      totalOperations: result.totalOperations,
+      reasonCode: result.reasonCode,
+      ...(result.failedOperation === undefined ? {} : { failedOperation: result.failedOperation }),
+    };
+  }
+  return {
+    outcome: "failed",
+    completedOperations: 0,
+      totalOperations: configuredOperationCount,
+      reasonCode: configuredOperationCount === null
+        ? "internal_audit_disabled"
+        : "internal_audit_run_failed",
+  };
 }
 
 function hasExactRequestKeys(keys: string[]): boolean {

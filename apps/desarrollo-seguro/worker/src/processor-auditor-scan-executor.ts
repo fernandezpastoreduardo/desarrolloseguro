@@ -1,17 +1,23 @@
 import type { ClaimedScanJob } from "@desarrolloseguro/persistence";
 import type { ScanExecutor } from "./scan-job-processor.js";
-import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
+import {
+  toInternalAuditPublicSummary,
+  type InternalAuditDiagnostic,
+  type PublicAuditProgressEvent,
+} from "@desarrolloseguro/core";
 import { ProcessorAuditorClient } from "./processor-auditor-client.js";
 import { assessDevelopmentSecurityProcessorRegistry } from "@desarrolloseguro/core";
 import { DEVELOPMENT_SECURITY_PROCESSOR_REGISTRY } from "./development-security-processor-registry.js";
 import type { ScanExecutorResult } from "./public-policy-document-boundary.js";
 import { withScanFailureStage } from "./runtime-diagnostics.js";
+import { createJsonLineInternalAuditDiagnostic, type InternalAuditDiagnosticEvent } from "./internal-audit-diagnostic-telemetry.js";
 
 export class ProcessorAuditorScanExecutor implements ScanExecutor {
   constructor(
     private readonly scanExecutor: ScanExecutor,
     private readonly auditor: ProcessorAuditorClient,
     private readonly deploymentRevision: string,
+    private readonly writeInternalAuditDiagnostic: (event: InternalAuditDiagnosticEvent) => void = createJsonLineInternalAuditDiagnostic(),
   ) {}
 
   assertReady(): Promise<void> {
@@ -41,10 +47,58 @@ export class ProcessorAuditorScanExecutor implements ScanExecutor {
       "processor_auditor_read",
       () => this.auditor.read(signal),
     );
-    const internalAuditSummary = await withScanFailureStage(
+    const internalAuditRead = await withScanFailureStage(
       "internal_audit_summary",
-      () => this.auditor.readInternalAuditSummary(signal),
+      () => this.auditor.readInternalAuditResult(signal),
     );
-    return { ...result, processorTransparencyAssessment, internalAuditSummary };
+    const internalAuditDiagnostic = toInternalAuditDiagnostic(internalAuditRead);
+    this.writeInternalAuditDiagnostic({
+      type: "internal_audit_diagnostic",
+      requestId: internalAuditRead.requestId,
+      diagnostic: internalAuditDiagnostic,
+    });
+    const internalAuditSummary = internalAuditRead.kind === "execution" && internalAuditRead.result.outcome === "completed"
+      ? internalAuditRead.result.summary
+      : toInternalAuditPublicSummary(null);
+    return {
+      ...result,
+      processorTransparencyAssessment,
+      internalAuditSummary,
+      internalAuditDiagnostic: { policyVersion: "internal-audit-diagnostic-v1", ...internalAuditDiagnostic },
+    };
   }
+}
+
+function toInternalAuditDiagnostic(
+  result: Awaited<ReturnType<ProcessorAuditorClient["readInternalAuditResult"]>>,
+): InternalAuditDiagnostic {
+  if (result.kind === "transport_failure") {
+    const protocolFailure = result.code === "response_invalid" || result.code === "protocol_version_unsupported";
+    return {
+      status: "transport_failure",
+      stage: protocolFailure ? "protocol" : "transport",
+      completedOperations: null,
+      totalOperations: null,
+      transportFailureCode: result.code,
+    };
+  }
+  if (result.result.outcome === "completed") {
+    return {
+      status: "completed",
+      stage: "complete",
+      completedOperations: result.result.completedOperations,
+      totalOperations: result.result.totalOperations,
+      summaryStatus: result.result.summary.status,
+    };
+  }
+  return {
+    status: "failed",
+    stage: result.result.reasonCode === "internal_audit_disabled" ? "configuration" : "runtime",
+    counts: {
+      completedOperations: result.result.completedOperations,
+      totalOperations: result.result.totalOperations,
+    },
+    reasonCode: result.result.reasonCode,
+    ...(result.result.failedOperation === undefined ? {} : { failedOperation: result.result.failedOperation }),
+  };
 }

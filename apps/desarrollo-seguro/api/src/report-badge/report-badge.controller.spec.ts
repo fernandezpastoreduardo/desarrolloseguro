@@ -3,6 +3,27 @@ import { ReportBadgeController } from "./report-badge.controller.js";
 import { ReportBadgeService } from "./report-badge.service.js";
 
 describe("ReportBadgeController", () => {
+  it("filters issue input fields and forwards the literal bearer suffix", async () => {
+    const service = { issue: vi.fn().mockResolvedValue({ token: "issued" }) };
+    const controller = new ReportBadgeController(
+      service as unknown as ReportBadgeService,
+    );
+    const body = {
+      hostname: "grumphya.com",
+      reportId: "8d140e17-68d6-489a-b451-7e87408187ae",
+      extra: "ignored",
+    };
+
+    await expect(controller.issue("Bearer issuer ", body)).resolves.toEqual({
+      token: "issued",
+    });
+    expect(service.issue).toHaveBeenCalledExactlyOnceWith(
+      "issuer ",
+      body.hostname,
+      body.reportId,
+    );
+  });
+
   it("accepts the verification token in a no-store POST body instead of the URL", async () => {
     const service = {
       verify: vi.fn().mockResolvedValue({

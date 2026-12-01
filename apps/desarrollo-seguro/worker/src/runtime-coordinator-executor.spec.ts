@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { createServer, type Server } from "node:net";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { RuntimeCoordinatorExecutor } from "./runtime-coordinator-executor.js";
+import { readScanFailureDiagnostic } from "./runtime-diagnostics.js";
 
 const directories: string[] = [];
 const servers: Server[] = [];
@@ -92,12 +93,13 @@ describe("RuntimeCoordinatorExecutor", () => {
       expectedSocketGid: socket.gid,
     });
 
-    await expect(
-      executor.execute(
+    const error = await executor.execute(
         { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
         new AbortController().signal,
-      ),
-    ).rejects.toThrow("coordinator_socket_untrusted");
+      ).catch((failure: unknown) => failure);
+
+    expect(error).toMatchObject({ message: "coordinator_socket_untrusted" });
+    expect(readScanFailureDiagnostic(error)).toEqual({ stage: "executor", code: "runtime_coordinator_socket_untrusted" });
   });
 
   it("rejects a coordinator socket inside a group-writable directory", async () => {
@@ -135,12 +137,72 @@ describe("RuntimeCoordinatorExecutor", () => {
       expectedSocketGid: socket.gid,
     });
 
-    await expect(
-      executor.execute(
+    const error = await executor.execute(
         { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
         new AbortController().signal,
-      ),
-    ).rejects.toThrow("transport_failed");
+      ).catch((failure: unknown) => failure);
+
+    expect(error).toMatchObject({ message: "transport_failed" });
+    expect(readScanFailureDiagnostic(error)).toEqual({ stage: "response_validation", code: "executor_response_invalid" });
+  });
+
+  it("keeps progress persistence failures separate from invalid protocol data", async () => {
+    const socketPath = await startCoordinator((request) => ({
+      protocolVersion: 1,
+      requestId: request.requestId,
+      result: makeResult(),
+    }), { aspect: "privacy", state: "running" });
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({
+      socketPath,
+      expectedSocketUid: socket.uid,
+      expectedSocketGid: socket.gid,
+    });
+
+    const error = await executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      new AbortController().signal,
+      async () => { throw new Error("persistence rejected private row"); },
+    ).catch((failure: unknown) => failure);
+
+    expect(readScanFailureDiagnostic(error)).toEqual({ stage: "scan_runtime_executor", code: "executor_application_failed" });
+  });
+
+  it("preserves a progress persistence failure when the final progress frame has no newline", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ds-runtime-progress-eof-"));
+    directories.push(directory);
+    const socketPath = join(directory, "coordinator.sock");
+    const progressEvent = { aspect: "privacy", state: "running" };
+    const server = createServer((socket) => {
+      let requestBuffer = "";
+      socket.on("data", (chunk) => {
+        requestBuffer += chunk.toString("utf8");
+        const newline = requestBuffer.indexOf("\n");
+        if (newline < 0) return;
+        const request = JSON.parse(requestBuffer.slice(0, newline)) as { requestId: string };
+        socket.end(JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent }));
+      });
+    });
+    servers.push(server);
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(socketPath, resolve);
+    });
+    await chmod(socketPath, 0o660);
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({
+      socketPath,
+      expectedSocketUid: socket.uid,
+      expectedSocketGid: socket.gid,
+    });
+
+    const error = await executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      new AbortController().signal,
+      async () => { throw new Error("persistence rejected private row"); },
+    ).catch((failure: unknown) => failure);
+
+    expect(readScanFailureDiagnostic(error)).toEqual({ stage: "scan_runtime_executor", code: "executor_application_failed" });
   });
 
   it("rejects malformed job data before contacting the coordinator", async () => {
@@ -163,6 +225,7 @@ describe("RuntimeCoordinatorExecutor", () => {
 
 async function startCoordinator(
   respond: (request: Record<string, unknown>) => unknown,
+  progressEvent?: unknown,
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-coordinator-"));
   directories.push(directory);
@@ -177,6 +240,9 @@ async function startCoordinator(
       if (responded || newline < 0) return;
       responded = true;
       const request = JSON.parse(requestBytes.subarray(0, newline).toString("utf8")) as Record<string, unknown>;
+      if (progressEvent !== undefined) {
+        socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent })}\n`);
+      }
       socket.end(JSON.stringify(respond(request)));
     });
   });

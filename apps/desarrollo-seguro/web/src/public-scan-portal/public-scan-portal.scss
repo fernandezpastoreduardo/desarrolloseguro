@@ -678,6 +678,10 @@ $ds-space-block: 40px;
 .ds-portal__internal-audit h3 { letter-spacing: -0.025em; }
 .ds-portal__internal-audit > p { max-width: 76ch; color: var(--ds-muted); line-height: 1.65; }
 .ds-portal__internal-audit-status { display: flex; align-items: center; gap: $ds-space-small; font-weight: 750; }
+.ds-portal__internal-audit-diagnostic { margin: $ds-space-small 0 0; border-left: 3px solid var(--ds-accent-strong); border-radius: 0 calc(var(--ds-radius) * 0.35) calc(var(--ds-radius) * 0.35) 0; padding: $ds-space-small $ds-space; color: var(--ds-ink); background: var(--ds-paper); line-height: 1.55; }
+.ds-portal__internal-audit-diagnostic strong { color: var(--ds-ink); }
+.ds-portal__internal-audit-diagnostic[data-status="failed"],
+.ds-portal__internal-audit-diagnostic[data-status="transport_failure"] { border-left-color: var(--ds-danger, #a52222); }
 .ds-portal__internal-audit-groups { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: $ds-space; margin-top: $ds-space-block; }
 .ds-portal__internal-audit-group { min-width: 0; border: 1px solid var(--ds-line); border-radius: calc(var(--ds-radius) * 0.8); padding: $ds-space; background: color-mix(in srgb, var(--ds-paper) 86%, var(--ds-accent)); }
 .ds-portal__internal-audit-group h4 { margin: 0; padding-bottom: $ds-space-small; border-bottom: 1px solid var(--ds-line); color: var(--ds-ink); font-size: 1.02rem; }

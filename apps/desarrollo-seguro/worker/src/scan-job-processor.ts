@@ -2,8 +2,6 @@ import {
   evaluateVerdict,
   normalizeHostname,
   sanitizeScanObservations,
-  SCAN_FAILURE_CODES,
-  parseScanFailureDiagnostic,
   type ScanFailureDiagnostic,
   type ScanFailureCode,
   createInitialPublicAuditProgress,
@@ -18,6 +16,15 @@ import {
 } from "@desarrolloseguro/persistence";
 import { performance } from "node:perf_hooks";
 import type { ScanExecutorResult } from "./public-policy-document-boundary.js";
+import {
+  getFailureCode,
+  getFailureDiagnostic,
+  getPostExecutionFailureDiagnostic,
+  getProcessingErrorCode,
+  type ScanJobErrorCode,
+} from "./scan-job-failure-diagnostics.js";
+
+export type { ScanJobErrorCode } from "./scan-job-failure-diagnostics.js";
 
 export type ScanExecutor = {
   assertReady?(): Promise<void>;
@@ -54,30 +61,6 @@ export type ScanJobProcessingStage =
   | "persist_failure"
   | "validate_result"
   | "persist_success";
-
-export type ScanJobErrorCode =
-  | "invalid_hostname"
-  | "scan_check_coverage_incomplete"
-  | "scan_check_duplicate"
-  | "scan_check_invalid"
-  | "scan_control_not_allowlisted"
-  | "scan_evidence_invalid"
-  | "scan_lease_lost"
-  | "scan_profile_controls_incomplete"
-  | "scan_profile_not_catalogued"
-  | "scan_scope_not_allowlisted"
-  | "scan_check_payload_not_allowlisted"
-  | "scan_check_required_invalid"
-  | "scan_check_severity_not_allowlisted"
-  | "scan_check_summary_not_allowlisted"
-  | "scan_check_limitation_not_allowlisted"
-  | "scan_check_evidence_payload_not_allowlisted"
-  | "scan_check_evidence_size_exceeded"
-  | "scan_verdict_does_not_match_checks"
-  | "invalid_scan_checks"
-  | "invalid_scan_report"
-  | "scan_run_insert_failed"
-  | "worker_processing_failed";
 
 export type ScanJobTelemetry = (event: ScanJobTelemetryEvent) => void;
 
@@ -339,70 +322,4 @@ export class ScanJobProcessor {
       // Failure telemetry must never change job processing or expose private errors.
     }
   }
-}
-
-const PROCESSING_ERROR_CODES: readonly ScanJobErrorCode[] = [
-  "invalid_hostname",
-  "scan_check_coverage_incomplete",
-  "scan_check_duplicate",
-  "scan_check_invalid",
-  "scan_control_not_allowlisted",
-  "scan_evidence_invalid",
-  "scan_lease_lost",
-  "scan_profile_controls_incomplete",
-  "scan_profile_not_catalogued",
-  "scan_scope_not_allowlisted",
-  "scan_check_payload_not_allowlisted",
-  "scan_check_required_invalid",
-  "scan_check_severity_not_allowlisted",
-  "scan_check_summary_not_allowlisted",
-  "scan_check_limitation_not_allowlisted",
-  "scan_check_evidence_payload_not_allowlisted",
-  "scan_check_evidence_size_exceeded",
-  "scan_verdict_does_not_match_checks",
-  "invalid_scan_checks",
-  "invalid_scan_report",
-  "scan_run_insert_failed",
-];
-
-function getProcessingErrorCode(error: unknown): ScanJobErrorCode {
-  if (
-    error instanceof Error &&
-    PROCESSING_ERROR_CODES.includes(error.message as ScanJobErrorCode)
-  ) {
-    return error.message as ScanJobErrorCode;
-  }
-  return "worker_processing_failed";
-}
-
-function getFailureCode(error: unknown): ScanFailureCode {
-  if (
-    error instanceof Error &&
-    SCAN_FAILURE_CODES.includes(error.message as ScanFailureCode)
-  ) {
-    return error.message as ScanFailureCode;
-  }
-  return "executor_failed";
-}
-
-function getFailureDiagnostic(error: unknown): ScanFailureDiagnostic {
-  if (error instanceof Error && "scanFailureDiagnostic" in error) {
-    const diagnostic = parseScanFailureDiagnostic(error.scanFailureDiagnostic);
-    if (diagnostic) return diagnostic;
-  }
-  return { stage: "executor", code: "executor_application_failed" };
-}
-
-function getPostExecutionFailureDiagnostic(
-  error: unknown,
-  stage: "validate_result" | "persist_success",
-): ScanFailureDiagnostic {
-  if (error instanceof Error && "scanFailureDiagnostic" in error) {
-    const diagnostic = parseScanFailureDiagnostic(error.scanFailureDiagnostic);
-    if (diagnostic) return diagnostic;
-  }
-  return {
-    stage: stage === "validate_result" ? "response_validation" : "result_assembly",
-    code: "executor_application_failed",
-  };
 }

@@ -5,9 +5,13 @@ import {
   assertSafePostgresTestTarget,
   SAFE_POSTGRES_TEST_DATABASE_PREFIX,
 } from "./postgres-test-safety.js";
+import {
+  isSafeDatabaseName,
+  quoteIdentifier,
+  quoteLiteral,
+} from "./provisioning-sql-helpers.js";
 
 const DEFAULT_DATABASE_NAME = `${SAFE_POSTGRES_TEST_DATABASE_PREFIX}local`;
-const DATABASE_NAME_PATTERN = /^[a-z][a-z0-9_]{0,62}$/u;
 const MANAGED_ROLE_COMMENT = "development_security: managed role v1";
 const REQUIRED_SETTINGS = [
   "DS_PROVISION_ADMIN_URL",
@@ -101,7 +105,7 @@ export function assertSafeProvisioningTarget(
   ) {
     throw new Error(INVALID_SETTINGS);
   }
-  if (!DATABASE_NAME_PATTERN.test(databaseName)) {
+  if (!isSafeDatabaseName(databaseName)) {
     throw new Error("development_security_database_name_invalid");
   }
   if (!databaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX)) {
@@ -115,7 +119,7 @@ export function assertSafeProvisioningTarget(
     parsedAdminUrl.pathname.slice(1),
   );
   if (
-    !DATABASE_NAME_PATTERN.test(adminDatabaseName) ||
+    !isSafeDatabaseName(adminDatabaseName) ||
     !adminDatabaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX) ||
     parsedAdminUrl.pathname !== `/${adminDatabaseName}`
   ) {
@@ -327,6 +331,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_provider_catalog_active TO ds_worker;
     GRANT SELECT (run_id, summary_json, created_at)
       ON public.ds_scan_internal_audit_public_summaries TO ds_read;
+    GRANT SELECT (run_id, diagnostic_json, created_at)
+      ON public.ds_scan_internal_audit_diagnostics TO ds_read;
 
     GRANT SELECT (hostname, policy_version, state, latest_report_id,
       certified_report_id, latest_assessment_status, latest_assessment,
@@ -371,7 +377,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_add_provider_catalog_discovery_evidence_version(text, text, jsonb, jsonb, jsonb, jsonb),
       public.ds_complete_scan_with_provider_catalog(
         uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
-        jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb
+        jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb, jsonb
       ) TO ds_worker;
     REVOKE EXECUTE ON FUNCTION public.ds_complete_scan_with_provider_catalog(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
@@ -395,14 +401,6 @@ function buildConnectionUrl(
   databaseUrl.username = username;
   databaseUrl.password = password;
   return databaseUrl.toString();
-}
-
-function quoteIdentifier(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
-}
-
-function quoteLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
 }
 
 if (

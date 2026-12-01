@@ -166,3 +166,170 @@ aviso ya conocido; el análisis terminó con Quality Gate aprobado. `ci:verify a
 pasó en la ejecución local mostrada por el desarrollador (ambas auditorías indicaron
 que no había vulnerabilidades conocidas). El lockfile y los manifiestos de dependencias
 no cambiaron al sincronizar la rama con `main`.
+
+## 30 de noviembre de 2026 · Lote P4 de presentadores del portal
+
+Se extrajeron `DomainSearchForm`, `AnalysisRequestPanel` y `AspectProgress` a
+módulos separados. El portal conserva normalización, solicitudes, autorización,
+decisiones de reintento y orquestación del progreso. La especificación del lote
+está en [`portal-interaction-presenters-batch.md`](../agentic-guidelines/desarrollo-seguro/portal-interaction-presenters-batch.md).
+Las pruebas directas de los tres componentes y la suite de integración del portal
+pasaron 74/74; lint, typecheck, `ci:verify quality`, `ci:verify audit`, PostgreSQL
+aislado, LAB-01, LAB-04, Playwright 7/7 y Lighthouse también pasaron. Lighthouse
+obtuvo 100 en Rendimiento, Accesibilidad y Buenas prácticas en móvil y escritorio;
+SEO 60 es informativo. La prueba PostgreSQL 17→19 pasó con dos filas y cinco roles,
+sin alterar el volumen fuente. Trivy 0.76.2 pasó en las ocho imágenes de aplicación
+y PostgreSQL 19: cero HIGH/CRITICAL con arreglo disponible. El informe bruto de
+PostgreSQL contiene 72 hallazgos sin arreglo (71 HIGH y 1 CRITICAL, 21 CVE). El
+SonarQube Community pasó el Quality Gate sobre 402 fuentes TypeScript. Persisten
+avisos no bloqueantes: la imagen no contiene metadatos SCM, Node 26 no está entre
+las versiones recomendadas por el scanner y la cobertura LCOV puede repetir las
+12 rutas no resueltas ya registradas. CI #789 pasó quality, PostgreSQL,
+Playwright/Lighthouse, construcción de imágenes, ambos laboratorios y Trivy; el
+job de deploy quedó omitido en el PR. No hubo cambios en producción.
+
+## 30 de noviembre de 2026 · Lote P4 de datos de Worker y catálogo
+
+Se separaron el mapeo de fallos allowlisted del processor, la lectura de
+evidencias documentales de proveedores de su evaluación jurídica, y el parseo,
+canonicalización y checksum del snapshot del catálogo de Persistencia. Los
+orquestadores, evaluación, consultas, transacciones y contratos públicos se
+mantienen en sus fachadas. El alcance está especificado en
+[`p4-backend-data-adapters-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-backend-data-adapters-batch.md).
+
+Las pruebas específicas pasaron: Worker 66/66, evidencia documental 12/12 y
+snapshot/store 21/21; también lint y typecheck de Worker y Persistencia. Pasaron
+`ci:verify quality` y `ci:verify postgres` (Persistencia 209/209 y Worker 2/2),
+`ci:verify audit`, PostgreSQL 17→19 sin alterar el volumen fuente, LAB-01,
+LAB-04 y Playwright 7/7. Lighthouse obtuvo 100 en Rendimiento, Accesibilidad y
+Buenas prácticas en móvil y escritorio; SEO 60 sigue informativo. Sonar pasó el
+Quality Gate y Trivy pasó en las ocho imágenes de aplicación y PostgreSQL: cero
+HIGH/CRITICAL con fix; el informe bruto de PostgreSQL mantiene 72 sin fix (71
+HIGH y 1 CRITICAL). Sonar conserva los avisos no bloqueantes de 12 rutas LCOV,
+Node 26 y metadatos SCM ausentes en el contenedor.
+
+El E2E inicial en un puerto temporal descubrió que la prueba de privacidad
+consideraba externo cualquier puerto distinto de 4173. Se cambió a comparar el
+origen real de la página y se repitió la suite completa en un puerto aislado:
+7/7. No se alteró el comportamiento del producto. El lote se subió en `254fb4e`;
+CI #790 pasó los cinco jobs. Deploy quedó omitido conforme a P4 y no hubo cambios
+en producción.
+
+## 30 de noviembre de 2026 · Lote P4 de diagnósticos de rendimiento
+
+Se extrajeron tres transformaciones puras en Core, Worker y Web: proyección de
+diagnósticos seguros por perfil, resolución de completitud de la observación de
+privacidad y resumen/formato de métricas de rendimiento. Las políticas,
+mediciones, puntuaciones, estados y presentación del informe se conservaron. La
+especificación del lote está en
+[`p4-performance-diagnostics-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-performance-diagnostics-batch.md).
+
+Pruebas modulares: Core 130/130, Worker 22/22 y Web 59/59. Pasaron `ci:verify
+quality`, `ci:verify postgres` (Persistencia 209/209, Worker 2/2), `ci:verify
+audit`, Playwright 7/7, Lighthouse 100/100 en Rendimiento, Accesibilidad y
+Buenas prácticas en ambos perfiles, LAB-01, LAB-04, Trivy en las ocho imágenes
+de aplicación y PostgreSQL sin hallazgos HIGH/CRITICAL bloqueantes, y el
+rehearsal PostgreSQL 17→19. Sonar pasó el Quality Gate sobre 414 archivos
+TypeScript; dejó avisos no bloqueantes de 13 rutas LCOV, Node 26 y metadatos Git
+ausentes en la copia de análisis. CI #795 pasó los cinco gates obligatorios y
+el deploy quedó omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de políticas API y provisioning
+
+Se aislaron tres responsabilidades: validación de evidencia de redirects `www`
+en Core; normalización y autorización de solicitudes públicas en API; y escape
+SQL/validación de nombres de base compartidos por los provisioners de
+Persistencia. Se conservan las respuestas HTTP, allowlists, orden y plantillas
+SQL existentes. La definición está en
+[`p4-api-persistence-policies-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-api-persistence-policies-batch.md).
+
+Pruebas específicas: Core 132/132, API 163/163 y Persistencia 276 tests; lint y
+typecheck de las tres capas pasaron. También pasaron `ci:verify quality`,
+`ci:verify postgres` (Persistencia 209/209, Worker 2/2), `ci:verify audit`,
+Playwright 7/7, Lighthouse 100/100 en las categorías bloqueantes en móvil y
+escritorio, Sonar Quality Gate (421 fuentes TS), LAB-01, LAB-04, Trivy en las
+imágenes finales y PostgreSQL 17→19. CI #796 pasó los cinco gates obligatorios;
+deploy quedó omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de runtime y presentación de informe
+
+Se aislaron la clasificación/redacción de fallos Docker en Worker, la copia y
+etiquetas de criterios, y las etiquetas/formateo de evidencias del portal. El
+runner conserva la orquestación y el portal conserva estados y presentación.
+La spec está en
+[`p4-runtime-and-report-copy-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-runtime-and-report-copy-batch.md).
+
+Pasaron Worker (70/70 pruebas directas e integradas), Web (212/212), lint y
+typecheck; `ci:verify quality`, PostgreSQL (209/209 + 2/2), auditoría de
+dependencias, Playwright 7/7, Lighthouse 100/100 en categorías bloqueantes en
+móvil y escritorio, Sonar Quality Gate (427 fuentes TS), LAB-01, LAB-04, Trivy
+en imágenes finales y PostgreSQL 17→19. CI #797 pasó los cinco gates obligatorios;
+deploy quedó omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de scope y parsers de adaptadores
+
+Se aislaron tres transformaciones puras: validación del scope `domain-v5` en
+Core, parseo de solicitudes del sello en API y conversión del resultado SQL de
+admisión en Persistencia. Se conservaron límites, errores, filtrado de campos,
+semántica del prefijo Bearer, SQL, transacciones y contratos. La especificación
+está en
+[`p4-domain-scope-and-adapter-parsers-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-domain-scope-and-adapter-parsers-batch.md).
+
+Pasaron Core 138/138, API 193/193 y Persistencia 293/293 pruebas no PostgreSQL
+(204 omitidas por configuración). Pasaron `quality:check`, `ci:verify postgres`
+(Persistencia 209/209 y Worker 2/2), `ci:verify audit`, Playwright 7/7,
+Lighthouse 100/100 en Rendimiento, Accesibilidad y Buenas prácticas para móvil
+y escritorio, Sonar Quality Gate (432 fuentes TypeScript), LAB-01 y LAB-04. Las
+ocho imágenes finales y PostgreSQL 19 pasaron Trivy sin avisos HIGH/CRITICAL;
+el ensayo PostgreSQL 17→19 preservó el volumen fuente, sus 2 filas y 5 roles.
+Los gates locales están cerrados. CI #798 pasó los cinco gates obligatorios y
+omitió Deploy conforme a P4.
+
+## 30 de noviembre de 2026 · Lote P4 de estado y progreso
+
+Se extrajeron tres transformaciones: precedencia del estado público en API,
+validación del mensaje de progreso de Chromium en Worker y mensajes de estado y
+fallo del portal Web. Se conservaron todos los estados, el orden de precedencia,
+la expiración estricta, la forma del protocolo, códigos y textos. La
+especificación previa está en
+[`p4-public-state-and-progress-parsers-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-public-state-and-progress-parsers-batch.md).
+
+Pasaron API 199/199, Worker 726 (2 omitidas) y Web 226/226, con lint y
+typecheck por paquete; `ci:verify quality`, PostgreSQL (Persistencia 209/209,
+Worker 2/2), `ci:verify audit`, Playwright 7/7, LAB-01 y LAB-04 completo.
+Lighthouse móvil 100/100/100 y escritorio 99/100/100 en Rendimiento,
+Accesibilidad y Buenas prácticas; SEO 60 informativo y sin solicitudes externas
+detectadas. Sonar Quality Gate pasó con 438 fuentes TypeScript. Las nueve
+imágenes finales pasaron Trivy sin H/C bloqueantes y PostgreSQL 17→19 preservó el
+volumen origen, 2 filas y 5 roles. Los gates locales terminaron; CI se ejecutará
+después de subir este lote. Deploy omitido durante P4.
+
+## 30 de noviembre de 2026 · Lote P4 de diagnósticos e input
+
+Se separan las etiquetas de diagnóstico TLS en Core, la política de timeout del
+executor en Worker y la adición de HTTPS por defecto al input en Web. Las
+pruebas locales de paquete y recorrido integrado preservan fallbacks, límites y
+URL resultante. Pasaron Core 605/605, Web 238/238 y Worker 729 (2 omitidas),
+`ci:verify quality`, PostgreSQL 209/209 + 2/2, auditoría, Playwright 7/7,
+LAB-01/LAB-04 y Lighthouse móvil/escritorio. Sonar Quality Gate pasó con 444
+fuentes TypeScript; Trivy no encontró H/C bloqueantes en las nueve imágenes
+`amd64`. PostgreSQL 17→19 preservó 2 filas, 5 roles y el volumen fuente. El lote
+está pendiente de commit, push y CI; Deploy omitido durante P4.
+
+## 1 de diciembre de 2026 · Lote P4 de políticas de ingesta
+
+Se separaron en Core el contrato de perfiles y cobertura, el saneamiento de
+evidencias y la proyección de estado/resumen/limitación. La fachada conserva el
+orden exacto de validación y los errores previos; no cambian los perfiles, las
+reglas de evaluación, puntuaciones, estados ni payloads. La especificación está
+en [`p4-scan-ingestion-policy-batch.md`](../agentic-guidelines/desarrollo-seguro/p4-scan-ingestion-policy-batch.md).
+
+Pasaron Core 178/178 pruebas específicas, Worker 41/41, `ci:verify quality`,
+PostgreSQL 209/209 + 2/2, Playwright 7/7 y LAB-04 completo hasta persistir y
+mostrar el informe. Lighthouse terminó en 100/100 para Rendimiento, Accesibilidad
+y Buenas prácticas en móvil y escritorio (SEO 60 informativo). Una ejecución
+intermedia dio 92 móvil; dos ejecuciones consecutivas posteriores dieron 100.
+SonarQube Quality Gate pasó con cobertura; Trivy 0.76.2 no encontró H/C
+bloqueantes en las nueve imágenes y PostgreSQL 17→19 preservó 2 filas, 5 roles y
+el volumen fuente. CI se ejecutará tras un único push cuando quede cerrado este
+lote. Deploy omitido durante P4.

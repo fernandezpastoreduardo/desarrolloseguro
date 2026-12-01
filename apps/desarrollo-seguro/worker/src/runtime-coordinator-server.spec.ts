@@ -74,6 +74,40 @@ describe("runtime coordinator server", () => {
     );
   });
 
+  it("refuses a second coordinator without disturbing the active socket", async () => {
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn().mockResolvedValue(makeResult()),
+    };
+    const socketPath = await startCoordinator(runner);
+    const directory = await stat(join(socketPath, ".."));
+
+    await expect(listenRuntimeCoordinator({
+      socketPath,
+      socketUid: directory.uid,
+      socketGid: directory.gid,
+    }, runner)).rejects.toThrow("runtime_coordinator_socket_active");
+
+    const executor = await createClient(socketPath);
+    await expect(executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      new AbortController().signal,
+    )).resolves.toMatchObject({ scannerVersion: "transport-v1-network-adapter-1" });
+    expect(runner.execute).toHaveBeenCalledOnce();
+  });
+
+  it("removes the socket after an orderly coordinator shutdown", async () => {
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn().mockResolvedValue(makeResult()),
+    };
+    const socketPath = await startCoordinator(runner);
+    const close = closeCoordinator.pop();
+    expect(close).toBeDefined();
+
+    await close?.();
+
+    await expect(stat(socketPath)).rejects.toMatchObject({ code: "ENOENT" });
+  });
+
   it("returns a generic failure when the runtime throws synchronously", async () => {
     const runner: RuntimeCoordinatorRunner = {
       execute: vi.fn(() => {
@@ -126,7 +160,8 @@ describe("runtime coordinator server", () => {
     const runner: RuntimeCoordinatorRunner = {
       execute: vi.fn().mockResolvedValue(result),
     };
-    const socketPath = await startCoordinator(runner);
+    const traces: unknown[] = [];
+    const socketPath = await startCoordinator(runner, undefined, (event) => traces.push(event));
     const executor = await createClient(socketPath);
 
     await expect(executor.execute(
@@ -139,6 +174,12 @@ describe("runtime coordinator server", () => {
         code: "executor_response_too_large",
       },
     });
+    expect(traces.filter((event) => (event as { phase?: string }).phase === "response_sent")).toEqual([
+      expect.objectContaining({
+        phase: "response_sent",
+        failureDiagnostic: { stage: "response_validation", code: "executor_response_too_large" },
+      }),
+    ]);
   });
 
   it("labels a response that fails the executor result contract", async () => {
@@ -273,6 +314,50 @@ describe("runtime coordinator server", () => {
     });
   });
 
+  it("traces validated request phases with only the protocol request id", async () => {
+    const runner: RuntimeCoordinatorRunner = { execute: vi.fn().mockResolvedValue(makeResult()) };
+    const traces: unknown[] = [];
+    const socketPath = await startCoordinator(runner, undefined, (event) => traces.push(event));
+    const executor = await createClient(socketPath);
+
+    await executor.execute(
+      { hostname: "sensitive.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      new AbortController().signal,
+    );
+
+    expect(traces).toHaveLength(4);
+    expect(traces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ phase: "request_accepted" }),
+      expect.objectContaining({ phase: "runner_started" }),
+      expect.objectContaining({ phase: "runner_completed" }),
+      expect.objectContaining({ phase: "response_sent" }),
+    ]));
+    const requestIds = traces.map((event) => (event as { requestId: string }).requestId);
+    expect(new Set(requestIds).size).toBe(1);
+    expect(JSON.stringify(traces)).not.toContain("sensitive.example.net");
+  });
+
+  it("traces a runner failure with its safe category and sends the response", async () => {
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn(() => Promise.reject(new Error("private URL https://secret.invalid/path?token=hidden"))),
+    };
+    const traces: unknown[] = [];
+    const socketPath = await startCoordinator(runner, undefined, (event) => traces.push(event));
+    const executor = await createClient(socketPath);
+
+    await expect(executor.execute(
+      { hostname: "sensitive.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      new AbortController().signal,
+    )).rejects.toMatchObject({ message: "executor_failed" });
+
+    expect(traces).toEqual(expect.arrayContaining([
+      expect.objectContaining({ phase: "runner_failed", failureDiagnostic: { stage: "executor", code: "executor_application_failed" } }),
+      expect.objectContaining({ phase: "response_sent", failureDiagnostic: { stage: "executor", code: "executor_application_failed" } }),
+    ]));
+    expect(JSON.stringify(traces)).not.toContain("secret.invalid");
+    expect(JSON.stringify(traces)).not.toContain("hidden");
+  });
+
   it("rejects extra protocol fields before invoking the runtime", async () => {
     const runner: RuntimeCoordinatorRunner = { execute: vi.fn().mockResolvedValue(makeResult()) };
     const socketPath = await startCoordinator(runner);
@@ -385,6 +470,7 @@ describe("runtime coordinator server", () => {
 async function startCoordinator(
   runner: RuntimeCoordinatorRunner,
   executionTimeoutMs?: number,
+  writeTrace: (event: unknown) => void = () => undefined,
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-supervisor-"));
   directories.push(directory);
@@ -395,6 +481,7 @@ async function startCoordinator(
     socketUid: directoryMetadata.uid,
     socketGid: directoryMetadata.gid,
     ...(executionTimeoutMs === undefined ? {} : { executionTimeoutMs }),
+    writeTrace: writeTrace as never,
   }, runner);
   closeCoordinator.push(coordinator.close);
   return socketPath;
