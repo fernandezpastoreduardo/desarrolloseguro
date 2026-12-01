@@ -60,6 +60,12 @@ El mensaje técnico de error y el botón de reintento solo se muestran si ese jo
 
 Para el flujo TDD y el análisis estático privado con SonarQube local, consulta [Desarrollo guiado por pruebas](test-driven-development.md) y [SonarQube Community Build local](sonarqube-local.md).
 
+El lockfile fija `cross-spawn` 7.1.0 mediante un override porque ESLint la utiliza
+de forma transitiva. La versión anterior estaba afectada por GHSA-ghv9-86vm-4v8m,
+una inyección de comandos en Windows al ejecutar archivos por lotes. La corrección
+solo afecta a herramientas de desarrollo; la auditoría con el registro actualizado
+se ejecuta con `pnpm ci:verify audit`.
+
 ## Evidencia temporal del consentimiento
 
 El worker ejecuta contextos Chromium limpios e independientes para la carga inicial, aceptar y rechazar. Cada flujo conserva snapshots de cookies (nombres, dominio y atributos) y claves de almacenamiento antes de elegir e inmediatamente después de la acción; aceptación y rechazo capturan también una instantánea tras recargar. La respuesta pública expone por separado cantidad total, cantidad coincidente con el catálogo y hasta tres ejemplos de cookies coincidentes por etapa. No conserva valores de cookies ni de almacenamiento.
