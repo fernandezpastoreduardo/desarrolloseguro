@@ -26,11 +26,11 @@ pnpm build
 
 `pnpm test:postgres` requiere `DS_TEST_POSTGRES_ISOLATED=1` y `DS_TEST_DATABASE_URL` apuntando a un cluster local dedicado. El test puede crear y eliminar bases y roles; no lo dirijas a datos compartidos o de producción.
 
-`scripts/run-development-security-public-audit-lab-01.sh` verifica migraciones y arranque de API con contenedores efímeros. `scripts/run-development-security-public-audit-lab-04.sh` ejercita el recorrido navegador → API → worker → runtime → PostgreSQL → informe con hostnames HTTPS sintéticos, sin interceptiones de API ni salida externa. Requiere las nueve imágenes de producción construidas localmente; acepta sus tags como argumentos en el orden documentado por el propio script. Antes de crear servicios, consulta las redes Docker existentes y reserva cuatro subredes temporales no solapadas de `10.240.0.0/12`; así puede ejecutarse aunque los pools Docker predeterminados estén agotados. Espera que la UI esté saludable antes de iniciar Chromium y registra solo estado, código de salida y OOM del runner si falla. Cada ejecución usa recursos Docker con etiqueta propia, no publica puertos y los limpia al terminar. CI ejecuta ambos laboratorios antes de permitir deploy.
+`scripts/run-development-security-public-audit-lab-01.sh` verifica migraciones y arranque de API con contenedores efímeros. `scripts/run-development-security-public-audit-lab-04.sh` ejercita el recorrido navegador → API → worker → runtime → PostgreSQL → informe con hostnames HTTPS sintéticos, sin interceptiones de API ni salida externa. Requiere las nueve imágenes de producción construidas localmente; acepta sus tags como argumentos en el orden documentado por el propio script. Antes de crear servicios, consulta las redes Docker existentes y reserva cuatro subredes temporales no solapadas de `10.240.0.0/12`; así puede ejecutarse aunque los pools Docker predeterminados estén agotados. Espera que la UI esté saludable antes de iniciar Chromium y, si falta el campo de auditoría, registra la etapa, estado HTTP, carga del documento, cantidades de diálogos/campos, origen y estado de carga de scripts y clases de errores, sin guardar URL ni contenido. Ante fallo del runner registra solo estado, código de salida y OOM. Cada ejecución usa recursos Docker con etiqueta propia, no publica puertos y los limpia al terminar. CI ejecuta ambos laboratorios antes de permitir deploy.
 
 Para ejecutar los gates de CI en Linux aislado, construye `Dockerfile` con el objetivo `development`. Esa imagen incluye Bash y OpenSSL, requeridos por los scripts de comprobación y las pruebas de TLS; los tests no necesitan acceso de red para descargar herramientas.
 
-El portal mantiene el contrato JSON público y sus validadores en `apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-contract.ts`. Se prueban sin React ni DOM; las pruebas del portal y LAB-04 comprueban además que las respuestas válidas sigan llegando hasta el informe visible.
+El portal conserva la fachada JSON pública en `apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-contract.ts`. `public-scan-wire-model-policy.ts` contiene los tipos, constantes y primitivas de validación; `public-scan-report-policy.ts` valida reportes, dominios e historial y sus coherencias anidadas. La fachada conserva los exports que ya consumen UI y API, mientras los helpers internos no se exponen. Las pruebas directas cubren los módulos; las del portal y LAB-04 comprueban además el recorrido hasta el informe visible.
 
 Las cinco operaciones HTTP del portal se ejecutan mediante `public-scan-api.ts`, que no depende de React y valida las respuestas con el contrato compartido. `public-scan-polling-controller.ts` gestiona el temporizador, el contador de lecturas y la cancelación del polling. `public-scan-request-controller.ts` coordina la autorización temporal por URL exacta, la deduplicación y el resultado de solicitud/reintento; React conserva los mensajes y la presentación del estado. Las pruebas independientes verifican contratos y controladores; las suites del portal, Playwright y LAB-04 recorren también el flujo integrado.
 
@@ -152,8 +152,13 @@ permanecen en `provider-documentation-assessment.ts`.
 
 En Persistencia, `provider-catalog-snapshot.ts` contiene canonicalización,
 checksum, parseo y validación de snapshots del catálogo de proveedores.
-`provider-catalog-store.ts` mantiene las consultas, transacciones y decisiones
-de refresco y reexporta sus tipos públicos.
+`provider-discovery-input-policy.ts` valida y normaliza entradas de descubrimiento;
+`provider-discovery-facts-policy.ts` construye y combina hechos, evidencias y
+documentos. `provider-catalog-store.ts` mantiene las consultas, transacciones,
+reintentos y decisiones de refresco, coordina ambas políticas y reexporta sus
+tipos públicos. Las pruebas unitarias cubren cada política; la suite PostgreSQL
+aislada recorre el registro y la lectura del catálogo descubierto con las
+funciones SQL reales.
 
 El lote P4 de diagnósticos de rendimiento separa tres transformaciones puras:
 `core/src/scan-performance-diagnostics.ts` resume diagnósticos seguros por

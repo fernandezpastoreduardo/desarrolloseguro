@@ -6,12 +6,8 @@ import {
 } from "@desarrolloseguro/core";
 import {
   CATALOG_VERSION_PATTERN as VERSION_PATTERN,
-  canonicalize,
   computeProviderCatalogVersion,
-  isIdentifier,
-  isPublicHttpsUrl,
   isRecord,
-  onlyKeys,
   parseSnapshot,
   validateJsonArray,
   validateSourceReceipts,
@@ -21,50 +17,25 @@ import {
 
 export { computeProviderCatalogVersion } from "./provider-catalog-snapshot.js";
 export type { ProviderCatalogSnapshot, ProviderCatalogSourceReceipt } from "./provider-catalog-snapshot.js";
+import { createDiscoveredProvider, mergeDiscoveredProvider } from "./provider-discovery-facts-policy.js";
+import {
+  getDocumentationStatus,
+  normalizeProviderDiscovery,
+  type ProviderDiscoveryInput,
+  type ProviderDiscoveryResult,
+} from "./provider-discovery-input-policy.js";
+export type {
+  ProviderDiscoveryDocument,
+  ProviderDiscoveryEvidence,
+  ProviderDiscoveryInput,
+  ProviderDiscoveryResult,
+} from "./provider-discovery-input-policy.js";
 
 const FAILURE_CODE_PATTERN = /^[a-z][a-z0-9_]{0,63}$/u;
 const MAX_PROVIDERS = 300;
 const MAX_RULES = 200;
 const MAX_PROVIDER_BYTES = 2 * 1024 * 1024;
 const MAX_RULE_BYTES = 1024 * 1024;
-
-export type ProviderDiscoveryEvidence = {
-  kind: "explicit_site_reference" | "observed_destination";
-  sourceId: string;
-  title: string;
-  url: string;
-  capturedAt: string;
-  excerpt: string;
-  destinationHostname?: string;
-  destinationPath?: string;
-};
-
-export type ProviderDiscoveryDocument = {
-  documentId: string;
-  kind: "privacy" | "cookies" | "terms" | "legal" | "service" | "technical";
-  title: string;
-  url: string;
-  discoveryMethod: "audited_site_link" | "known_official_catalog";
-  status: "fetched" | "unavailable" | "failed";
-  sha256: string | null;
-  checkedAt: string;
-  documentedFacts?: Array<{ factId: "provider_receives_personal_data"; value: boolean; excerpt: string }>;
-};
-
-export type ProviderDiscoveryInput = {
-  providerId: string;
-  displayName: string;
-  aliases: string[];
-  products: string[];
-  evidence: ProviderDiscoveryEvidence;
-  officialDocuments: ProviderDiscoveryDocument[];
-};
-
-export type ProviderDiscoveryResult = {
-  catalogVersion: string;
-  created: boolean;
-  documentationStatus: "located" | "source_unavailable" | "source_not_localized";
-};
 
 export type ProviderCatalogRefreshStatus = "running" | "completed" | "failed";
 
@@ -271,209 +242,6 @@ export class PostgresProviderCatalogStore {
   }
 }
 
-type DiscoveredProviderMerge = {
-  providerFact: Record<string, unknown>;
-  newDocuments: ProviderDiscoveryDocument[];
-  documentationStatus: ProviderDiscoveryResult["documentationStatus"];
-  changed: boolean;
-};
-
-function createDiscoveredProvider(input: ProviderDiscoveryInput): DiscoveredProviderMerge {
-  const documentationStatus = getDocumentationStatus(input.officialDocuments);
-  return {
-    providerFact: {
-      providerId: input.providerId,
-      displayName: input.displayName,
-      aliases: input.aliases,
-      products: input.products,
-      serviceSummary: "Proveedor identificado durante una auditoría; hechos oficiales pendientes de extracción.",
-      documentationStatus,
-      discoveryEvidence: [input.evidence],
-      officialDocuments: input.officialDocuments.map(({ documentId, kind, title, url, checkedAt }) => ({
-        documentId,
-        kind,
-        title,
-        url,
-        reviewedAt: checkedAt.slice(0, 10),
-      })),
-      documentedFacts: input.officialDocuments.flatMap((document) => document.status === "fetched"
-        ? (document.documentedFacts ?? []).map((fact) => ({ documentId: document.documentId, ...fact }))
-        : []),
-    },
-    newDocuments: [...input.officialDocuments],
-    documentationStatus,
-    changed: true,
-  };
-}
-
-function mergeDiscoveredProvider(
-  existing: unknown,
-  sourceReceipts: readonly ProviderCatalogSourceReceipt[],
-  input: ProviderDiscoveryInput,
-): DiscoveredProviderMerge {
-  if (!isRecord(existing) || existing.displayName !== input.displayName) {
-    throw new Error("provider_catalog_discovery_identity_conflict");
-  }
-  const aliases = mergeStringValues(existing.aliases, input.aliases, 20);
-  const products = mergeStringValues(existing.products, input.products, 20);
-  const evidence = readDiscoveryEvidence(existing.discoveryEvidence);
-  const previousEvidence = evidence.find((item) => item.sourceId === input.evidence.sourceId);
-  if (previousEvidence && !sameJson(
-    { ...previousEvidence, capturedAt: undefined },
-    { ...input.evidence, capturedAt: undefined },
-  )) {
-    throw new Error("provider_catalog_discovery_evidence_conflict");
-  }
-  const newEvidence = previousEvidence ? [] : [input.evidence];
-
-  const documents = readDiscoveredDocumentMetadata(existing.officialDocuments);
-  const receiptsByDocumentId = new Map(sourceReceipts
-    .filter(({ providerId }) => providerId === input.providerId)
-    .map((receipt) => [receipt.documentId, receipt]));
-  const newDocuments: ProviderDiscoveryDocument[] = [];
-  const documentedFacts = readStoredDocumentedFacts(existing.documentedFacts);
-  for (const document of input.officialDocuments) {
-    const prior = documents.find(({ documentId }) => documentId === document.documentId);
-    const priorReceipt = receiptsByDocumentId.get(document.documentId);
-    for (const fact of document.status === "fetched" ? document.documentedFacts ?? [] : []) {
-      const candidate = { documentId: document.documentId, ...fact };
-      const previous = documentedFacts.find((item) => item.documentId === candidate.documentId && item.factId === candidate.factId);
-      if (previous && !sameJson(previous, candidate)) throw new Error("provider_catalog_discovery_fact_conflict");
-      if (!previous) documentedFacts.push(candidate);
-    }
-    if (!prior && !priorReceipt) {
-      newDocuments.push(document);
-      documents.push({
-        documentId: document.documentId,
-        kind: document.kind,
-        title: document.title,
-        url: document.url,
-        reviewedAt: document.checkedAt.slice(0, 10),
-      });
-      continue;
-    }
-    if (!prior || !priorReceipt || prior.kind !== document.kind || prior.title !== document.title || prior.url !== document.url ||
-        priorReceipt.title !== document.title || priorReceipt.url !== document.url || priorReceipt.status !== document.status ||
-        priorReceipt.sha256 !== document.sha256) {
-      throw new Error("provider_catalog_discovery_document_conflict");
-    }
-  }
-  const previousStatus = isDocumentationStatus(existing.documentationStatus)
-    ? existing.documentationStatus
-    : "source_not_localized";
-  const documentationStatus = mergeDocumentationStatus(previousStatus, input.officialDocuments);
-  const changed = newEvidence.length > 0 || newDocuments.length > 0 ||
-    !sameJson(aliases, existing.aliases ?? []) || !sameJson(products, existing.products ?? []) ||
-    documentationStatus !== previousStatus;
-  return {
-    providerFact: {
-      ...existing,
-      aliases,
-      products,
-      documentationStatus,
-      discoveryEvidence: [...evidence, ...newEvidence],
-      officialDocuments: documents,
-      documentedFacts,
-    },
-    newDocuments,
-    documentationStatus,
-    changed,
-  };
-}
-
-function mergeStringValues(existing: unknown, incoming: readonly string[], maximum: number): string[] {
-  const prior = Array.isArray(existing) && existing.every((item) => typeof item === "string")
-    ? existing as string[]
-    : [];
-  const merged = [...new Set([...prior, ...incoming])];
-  if (merged.length > maximum) throw new Error("provider_catalog_discovery_payload_invalid");
-  return merged;
-}
-
-function readDiscoveryEvidence(value: unknown): ProviderDiscoveryEvidence[] {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > 100 || !value.every((item) => isRecord(item) &&
-      typeof item.sourceId === "string" && typeof item.kind === "string" && typeof item.url === "string")) {
-    throw new Error("provider_catalog_discovery_payload_invalid");
-  }
-  return value as unknown as ProviderDiscoveryEvidence[];
-}
-
-function normalizeDiscoveredFacts(value: unknown, status: unknown): ProviderDiscoveryDocument["documentedFacts"] | null {
-  if (status !== "fetched" || !Array.isArray(value) || value.length > 5) return null;
-  const output: NonNullable<ProviderDiscoveryDocument["documentedFacts"]> = [];
-  for (const fact of value) {
-    if (!isRecord(fact) || !onlyKeys(fact, ["factId", "value", "excerpt"]) ||
-        fact.factId !== "provider_receives_personal_data" || typeof fact.value !== "boolean" ||
-        !isSafeText(fact.excerpt, 1, 500)) return null;
-    output.push({ factId: "provider_receives_personal_data", value: fact.value, excerpt: fact.excerpt.trim() });
-  }
-  return output;
-}
-
-function readStoredDocumentedFacts(value: unknown): Array<{
-  documentId: string; factId: "provider_receives_personal_data" | "provider_receives_content"; value: boolean; excerpt: string;
-}> {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > MAX_RULES) throw new Error("provider_catalog_discovery_payload_invalid");
-  const output: Array<{
-    documentId: string;
-    factId: "provider_receives_personal_data" | "provider_receives_content";
-    value: boolean;
-    excerpt: string;
-  }> = [];
-  for (const entry of value) {
-    if (!isRecord(entry) || !onlyKeys(entry, ["documentId", "factId", "value", "excerpt"]) ||
-        !isIdentifier(entry.documentId, 96) ||
-        entry.factId !== "provider_receives_personal_data" && entry.factId !== "provider_receives_content" ||
-        typeof entry.value !== "boolean" || !isSafeText(entry.excerpt, 1, 500)) {
-      throw new Error("provider_catalog_discovery_payload_invalid");
-    }
-    output.push({
-      documentId: entry.documentId,
-      factId: entry.factId,
-      value: entry.value,
-      excerpt: entry.excerpt,
-    });
-  }
-  return output;
-}
-
-function readDiscoveredDocumentMetadata(value: unknown): Array<{
-  documentId: string; kind: string; title: string; url: string; reviewedAt: string;
-}> {
-  if (value === undefined) return [];
-  if (!Array.isArray(value) || value.length > 50 || !value.every(isRecord)) {
-    throw new Error("provider_catalog_discovery_payload_invalid");
-  }
-  const documents = value.flatMap((item) => typeof item.documentId === "string" &&
-      typeof item.kind === "string" && item.kind.length > 0 && item.kind.length <= 64 &&
-      typeof item.title === "string" && typeof item.url === "string" && typeof item.reviewedAt === "string"
-    ? [{
-        documentId: item.documentId,
-        kind: item.kind,
-        title: item.title,
-        url: item.url,
-        reviewedAt: item.reviewedAt,
-      }]
-    : []);
-  if (documents.length !== value.length) throw new Error("provider_catalog_discovery_payload_invalid");
-  return documents;
-}
-
-function mergeDocumentationStatus(
-  previous: ProviderDiscoveryResult["documentationStatus"],
-  incoming: readonly ProviderDiscoveryDocument[],
-): ProviderDiscoveryResult["documentationStatus"] {
-  if (previous === "located" || incoming.some(({ status }) => status === "fetched")) return "located";
-  if (previous === "source_unavailable" || incoming.length > 0) return "source_unavailable";
-  return previous;
-}
-
-function sameJson(left: unknown, right: unknown): boolean {
-  return JSON.stringify(canonicalize(left)) === JSON.stringify(canonicalize(right));
-}
-
 export function toMadridLocalDate(date: Date): string {
   if (!Number.isFinite(date.getTime())) throw new Error("provider_catalog_clock_invalid");
   const parts = new Intl.DateTimeFormat("en-CA", {
@@ -484,152 +252,4 @@ export function toMadridLocalDate(date: Date): string {
   }).formatToParts(date);
   const values = Object.fromEntries(parts.map(({ type, value }) => [type, value]));
   return `${values.year}-${values.month}-${values.day}`;
-}
-
-function normalizeProviderDiscovery(value: ProviderDiscoveryInput): ProviderDiscoveryInput | null {
-  if (!isRecord(value) || !isIdentifier(value.providerId, 32) || !isSafeText(value.displayName, 1, 120) ||
-      !isStringList(value.aliases, 20, 80) || !isStringList(value.products, 20, 120) ||
-      !isRecord(value.evidence) || !Array.isArray(value.officialDocuments) || value.officialDocuments.length > 30) return null;
-  const evidence = value.evidence;
-  const evidenceKeys = ["kind", "sourceId", "title", "url", "capturedAt", "excerpt", "destinationHostname", "destinationPath"];
-  if (Reflect.ownKeys(evidence).some((key) => !evidenceKeys.includes(String(key))) ||
-      !["explicit_site_reference", "observed_destination"].includes(String(evidence.kind)) ||
-      !isIdentifier(evidence.sourceId, 96) || !isSafeText(evidence.title, 1, 200) ||
-      typeof evidence.url !== "string" || !isPublicEvidenceUrl(evidence.url) ||
-      typeof evidence.capturedAt !== "string" || !Number.isFinite(Date.parse(evidence.capturedAt)) ||
-      typeof evidence.excerpt !== "string" || evidence.excerpt.trim().length < 1 || evidence.excerpt.length > 500) return null;
-  const sourceUrl = normalizeEvidenceUrl(evidence.url);
-  if (!sourceUrl) return null;
-  const normalizedEvidence: ProviderDiscoveryEvidence = {
-    kind: evidence.kind as ProviderDiscoveryEvidence["kind"],
-    sourceId: evidence.sourceId,
-    title: evidence.title.trim(),
-    url: sourceUrl,
-    capturedAt: new Date(evidence.capturedAt).toISOString(),
-    excerpt: redactSensitiveText(evidence.excerpt.trim()).slice(0, 500),
-    ...(evidence.kind === "observed_destination" ? {
-      destinationHostname: normalizePublicHostname(evidence.destinationHostname),
-      ...(evidence.destinationPath !== undefined ? { destinationPath: normalizePublicPath(evidence.destinationPath) } : {}),
-    } : {}),
-  };
-  if (normalizedEvidence.kind === "observed_destination" &&
-      (!normalizedEvidence.destinationHostname || evidence.destinationPath !== undefined && !normalizedEvidence.destinationPath)) return null;
-  if (normalizedEvidence.kind === "explicit_site_reference" &&
-      (evidence.destinationHostname !== undefined || evidence.destinationPath !== undefined)) return null;
-
-  const documents: ProviderDiscoveryDocument[] = [];
-  const documentIds = new Set<string>();
-  for (const document of value.officialDocuments) {
-    if (!isRecord(document) || !(onlyKeys(document, [
-      "documentId", "kind", "title", "url", "discoveryMethod", "status", "sha256", "checkedAt",
-    ]) || onlyKeys(document, [
-      "documentId", "kind", "title", "url", "discoveryMethod", "status", "sha256", "checkedAt", "documentedFacts",
-    ])) || !isIdentifier(document.documentId, 96) || documentIds.has(document.documentId) ||
-        !["privacy", "cookies", "terms", "legal", "service", "technical"].includes(String(document.kind)) ||
-        !isSafeText(document.title, 1, 240) || typeof document.url !== "string" || !isPublicEvidenceUrl(document.url) ||
-        !["audited_site_link", "known_official_catalog"].includes(String(document.discoveryMethod)) ||
-        !["fetched", "unavailable", "failed"].includes(String(document.status)) ||
-        document.sha256 !== null && (typeof document.sha256 !== "string" || !VERSION_PATTERN.test(document.sha256)) ||
-        document.status === "fetched" && document.sha256 === null ||
-        document.status !== "fetched" && document.sha256 !== null ||
-        typeof document.checkedAt !== "string" || !Number.isFinite(Date.parse(document.checkedAt))) return null;
-    documentIds.add(document.documentId);
-    const documentedFacts = document.documentedFacts === undefined
-      ? undefined
-      : normalizeDiscoveredFacts(document.documentedFacts, document.status);
-    if (document.documentedFacts !== undefined && !documentedFacts) return null;
-    documents.push({
-      documentId: document.documentId,
-      kind: document.kind as ProviderDiscoveryDocument["kind"],
-      title: document.title.trim(),
-      url: document.url,
-      discoveryMethod: document.discoveryMethod as ProviderDiscoveryDocument["discoveryMethod"],
-      status: document.status as ProviderDiscoveryDocument["status"],
-      sha256: document.sha256 as string | null,
-      checkedAt: new Date(document.checkedAt).toISOString(),
-      ...(documentedFacts ? { documentedFacts } : {}),
-    });
-  }
-  return {
-    providerId: value.providerId,
-    displayName: value.displayName.trim(),
-    aliases: [...new Set(value.aliases.map((alias) => alias.trim()))],
-    products: [...new Set(value.products.map((product) => product.trim()))],
-    evidence: normalizedEvidence,
-    officialDocuments: documents,
-  };
-}
-
-function getDocumentationStatus(
-  documents: readonly ProviderDiscoveryDocument[],
-): ProviderDiscoveryResult["documentationStatus"] {
-  if (documents.length === 0) return "source_not_localized";
-  if (documents.some(({ status }) => status === "fetched")) return "located";
-  return "source_unavailable";
-}
-
-function isDocumentationStatus(value: unknown): value is ProviderDiscoveryResult["documentationStatus"] {
-  return value === "located" || value === "source_unavailable" || value === "source_not_localized";
-}
-
-function normalizeEvidenceUrl(value: string): string | null {
-  try {
-    const url = new URL(value);
-    if (!isPublicEvidenceUrl(value) || url.search || url.hash) {
-      url.search = "";
-      url.hash = "";
-    }
-    return url.toString();
-  } catch { return null; }
-}
-
-function isPublicEvidenceUrl(value: string): boolean {
-  if (!isPublicHttpsUrl(value)) return false;
-  try {
-    const { hostname } = new URL(value);
-    const normalized = hostname.toLowerCase().replace(/\.$/u, "");
-    return normalized.includes(".") && !/^[0-9.]+$/u.test(normalized) &&
-      !["localhost", ".localhost", ".local", ".internal", ".test", ".invalid", ".example", ".onion", ".lan", ".home", ".corp", ".intranet", ".private", ".home.arpa"]
-        .some((suffix) => normalized === suffix || normalized.endsWith(suffix));
-  } catch { return false; }
-}
-
-function normalizePublicHostname(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const hostname = value.toLowerCase().replace(/\.$/u, "");
-  const reservedSuffixes = [".localhost", ".local", ".internal", ".test", ".invalid", ".example", ".onion", ".lan", ".home", ".corp", ".intranet", ".private", ".home.arpa"];
-  const isDomain = hostname.length <= 253 && hostname.includes(".") &&
-    /^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)(?:\.(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?))*$/u.test(hostname);
-  return isDomain && !/^[0-9.]+$/u.test(hostname) && hostname !== "localhost" &&
-    !reservedSuffixes.some((suffix) => hostname.endsWith(suffix)) ? hostname : undefined;
-}
-
-function normalizePublicPath(value: unknown): string | undefined {
-  if (typeof value !== "string") return undefined;
-  const path = value.split(/[?#]/u, 1)[0] ?? "";
-  if (path.length > 512 || !path.startsWith("/") || containsControlCharacter(path) || path.includes(" ")) return undefined;
-  return path;
-}
-
-function isSafeText(value: unknown, minimum: number, maximum: number): value is string {
-  return typeof value === "string" && value.trim().length >= minimum && value.length <= maximum &&
-    !containsControlCharacter(value);
-}
-
-function containsControlCharacter(value: string): boolean {
-  return Array.from(value).some((character) => {
-    const code = character.codePointAt(0) ?? 0;
-    return code < 0x20 || code === 0x7f;
-  });
-}
-
-function isStringList(value: unknown, maxItems: number, maxLength: number): value is string[] {
-  return Array.isArray(value) && value.length <= maxItems &&
-    value.every((item) => isSafeText(item, 1, maxLength)) && new Set(value).size === value.length;
-}
-
-function redactSensitiveText(value: string): string {
-  return value
-    .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/giu, "[redactado]")
-    .replace(/\b(?:sk|key|token)[-_][A-Z0-9_-]{12,}\b/giu, "[redactado]");
 }
