@@ -54,7 +54,7 @@ export function projectPrivacyPerformanceCheck(
     typeof responseBytes === "number" && Number.isSafeInteger(responseBytes);
   const status = httpObserved && responseTimeMs > 2_500
     ? "fail"
-    : httpObserved && complete ? "pass" : "unknown";
+    : complete ? "pass" : "unknown";
   return {
     ...check,
     status,
@@ -62,6 +62,7 @@ export function projectPrivacyPerformanceCheck(
       status,
       httpObserved,
       typeof responseTimeMs === "number" ? responseTimeMs : undefined,
+      typeof check.evidence.probeErrorCode === "string" ? check.evidence.probeErrorCode : undefined,
       observation.performance.profiles,
     ),
     evidence: { ...check.evidence, ...profileEvidence },
@@ -72,15 +73,20 @@ function performanceSummary(
   status: "pass" | "fail" | "unknown",
   httpObserved: boolean,
   responseTimeMs: number | undefined,
+  probeErrorCode: string | undefined,
   profiles: NonNullable<PrivacyBrowserObservation["performance"]>["profiles"],
 ): string {
-  if (status === "pass") return "Respuesta inicial y perfiles de móvil y escritorio medidos.";
+  if (status === "pass") {
+    return httpObserved
+      ? "Respuesta inicial y perfiles de móvil y escritorio medidos."
+      : `Perfiles de móvil y escritorio medidos; la respuesta HTTP inicial no pudo medirse${probeErrorCode ? ` (${probeErrorCode})` : ""}.`;
+  }
   if (status === "fail") {
     return `Respuesta inicial: ${responseTimeMs ?? "más de 2.500"} ms; supera el umbral de 2.500 ms.`;
   }
 
   const missing: string[] = [];
-  if (!httpObserved) missing.push("respuesta HTTP inicial (tiempo y tamaño)");
+  if (!httpObserved) missing.push(`respuesta HTTP inicial (tiempo y tamaño${probeErrorCode ? `; ${probeErrorCode}` : ""})`);
   for (const profile of profiles) {
     if (profile.status === "complete") continue;
     const label = profile.profile === "mobile" ? "Móvil" : "Escritorio";

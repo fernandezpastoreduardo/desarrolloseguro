@@ -77,11 +77,13 @@ flujos de privacidad no reduce el de móvil y escritorio. El contenedor y el
 coordinador tienen un límite exterior que permite completar ambas mediciones,
 además del escaneo base y la limpieza.
 
-El estado de Rendimiento se resuelve al final, cuando se combinan la respuesta
-HTTP inicial y los dos perfiles de Chromium. Un `unknown` provisional por datos
-de Chromium aún no disponibles se convierte en `pass` solo si están presentes
-la evidencia HTTP y las métricas completas de ambos perfiles; una respuesta superior a 2.500 ms
-mantiene `fail`. Si falta cualquier dato requerido, permanece `unknown`.
+El resultado Lighthouse-like se calcula con las métricas requeridas de móvil y
+escritorio. La sonda HTTP inicial es independiente: si supera su límite de
+tamaño o falla, el informe conserva y muestra las puntuaciones de Chromium y
+explica por separado que no pudo medir el tiempo y tamaño de esa respuesta. Si
+el tiempo HTTP inicial sí se midió y supera 2.500 ms, el control mantiene
+`fail`. Si falta una métrica requerida de cualquiera de los perfiles, el
+resultado queda `unknown` y conserva el diagnóstico de ese perfil.
 
 El informe público conserva las métricas de ambos perfiles, incluido Speed
 Index móvil, en la evidencia de Rendimiento. Si el control queda incompleto,
@@ -93,11 +95,10 @@ como scope y no conserva el fragmento.
 
 La persistencia también valida los resúmenes públicos de observación Chromium
 para cookies y rastreadores, y los diagnósticos de perfiles incompletos de
-rendimiento en `domain-v5`. El contrato SQL debe coincidir con los textos
-generados por el saneador, incluidos los nombres de métricas ausentes y la causa
-acotada por perfil; una discrepancia rechaza el informe aunque la medición haya
-terminado. La integración PostgreSQL cubre observaciones completas de cookies
-y rastreadores y el informe final con métricas de rendimiento parciales.
+rendimiento en `domain-v5`. Una puntuación con ambos perfiles completos se
+puede persistir junto con un error independiente de la sonda HTTP; el diagnóstico
+no elimina ni invalida las métricas de Chromium. La integración PostgreSQL
+comprueba la lectura final de esas métricas y del diagnóstico conservado.
 
 La prueba incluye recursos HTTPS de terceros que la página cargue mediante
 GET/HEAD. El proxy valida los destinos, fija DNS a IPv4 pública y limita

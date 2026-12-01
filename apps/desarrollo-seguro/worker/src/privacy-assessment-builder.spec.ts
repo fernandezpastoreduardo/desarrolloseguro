@@ -201,6 +201,31 @@ describe("assessPrivacyObservation", () => {
     });
   });
 
+  it("keeps complete browser performance usable when the independent HTTP probe exceeds its size limit", () => {
+    const performance = {
+      profiles: [
+        { profile: "mobile", status: "complete", fcpMs: 800, speedIndexMs: 1_000, lcpMs: 1_200, cls: 0.04, tbtMs: 45, ttfbMs: 100, transferBytes: 12_000, score: 94 },
+        { profile: "desktop", status: "complete", fcpMs: 400, speedIndexMs: null, lcpMs: 700, cls: 0.01, tbtMs: 20, ttfbMs: 50, transferBytes: 8_000, score: 100 },
+      ],
+    } as const;
+    const result = mergePrivacyBrowserChecks([{
+      controlId: "DS-QUAL-02", status: "unknown", required: true, severity: "medium", observedAt: new Date(),
+      targetPath: "/careers?source=lab", method: "GET", summary: "", limitation: "",
+      evidence: { inspected: false, probeErrorCode: "response_size_limit_exceeded" },
+    }], observation({ performance }));
+
+    expect(result[0]).toMatchObject({
+      status: "pass",
+      summary: "Perfiles de móvil y escritorio medidos; la respuesta HTTP inicial no pudo medirse (response_size_limit_exceeded).",
+      evidence: {
+        inspected: false,
+        probeErrorCode: "response_size_limit_exceeded",
+        mobileScore: 94,
+        desktopScore: 100,
+      },
+    });
+  });
+
   it("keeps DS-QUAL-02 unknown for incomplete profiles and fails a slow observed response", () => {
     const performance = {
       profiles: [
