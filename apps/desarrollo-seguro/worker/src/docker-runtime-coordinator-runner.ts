@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
+import type { ChildProcessWithoutNullStreams } from "node:child_process";
 import { isAbsolute } from "node:path";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 import { assessPrivacy, assessPublicServiceComparison, evaluateVerdict, parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
@@ -20,6 +20,15 @@ import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnos
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
 import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess } from "./docker-process-adapter.js";
+import { executorArguments, privacyBrowserArguments } from "./runtime-container-arguments.js";
+import {
+  initializeBrokerVolume,
+  isSafeBrokerStartupFailure,
+  startBroker,
+  stopPrivacyProxyAndReadStats,
+  waitForBrokerReady,
+  waitForPrivacyProxy,
+} from "./runtime-egress-lifecycle.js";
 import {
   createJsonLineRuntimeDiagnostic,
   readScanFailureDiagnostic,
@@ -31,7 +40,6 @@ import {
   attachScanFailureDiagnostic,
 } from "./runtime-diagnostics.js";
 import {
-  classifyBrokerStartupStderr,
   classifyDockerCommandFailure,
   createLabDockerFailureDiagnostic,
   createLabPrivacyObservationDiagnostic,
@@ -49,46 +57,14 @@ const DOCKER_CLEANUP_ATTEMPTS = 3;
 const DOCKER_CLEANUP_RETRY_DELAY_MS = 100;
 const PRIVACY_BROWSER_COMMAND_TIMEOUT_MS = 245_000;
 const BROKER_STOP_TIMEOUT_MS = 3_000;
-const MAX_BROKER_STARTUP_OUTPUT_BYTES = 4 * 1024;
-const MAX_BROKER_STARTUP_ERROR_BYTES = 4 * 1024;
-const EGRESS_SOCKET_DIRECTORY = "/run/development-security-egress";
 const VOLUME_PREFIX = "development-security-job-";
 const BROKER_CONTAINER_PREFIX = "development-security-broker-";
 const EXECUTOR_CONTAINER_PREFIX = "development-security-executor-";
 const PRIVACY_NETWORK_PREFIX = "development-security-privacy-";
 const PRIVACY_PROXY_PREFIX = "development-security-privacy-proxy-";
 const PRIVACY_BROWSER_PREFIX = "development-security-privacy-browser-";
-const SAFE_BROKER_STARTUP_FAILURES = new Set([
-  "egress_broker_startup_invalid",
-  "egress_broker_startup_failed",
-  "egress_broker_socket_invalid",
-  "egress_broker_socket_directory_invalid",
-  "egress_broker_socket_setup_failed",
-  "egress_broker_socket_listen_failed",
-  "runtime_broker_process_error",
-  "runtime_broker_process_exited",
-  "runtime_broker_process_killed",
-  "runtime_broker_application_failed",
-  "runtime_broker_container_start_failed",
-  "runtime_broker_entrypoint_failed",
-  "runtime_broker_ready_timeout",
-  "runtime_broker_module_load_failed",
-  "runtime_broker_core_package_missing",
-  "runtime_broker_html_parser_missing",
-  "runtime_broker_persistence_package_missing",
-  "runtime_broker_entrypoint_module_missing",
-  "runtime_broker_permission_denied",
-  "runtime_broker_file_missing",
-  "runtime_broker_network_missing",
-  "runtime_broker_image_unavailable",
-  "runtime_broker_mount_invalid",
-  "runtime_broker_container_runtime_failed",
-  "runtime_broker_name_conflict",
-]);
 const IMAGE_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/u;
 const NETWORK_REFERENCE = /^(?:none|[A-Za-z0-9][A-Za-z0-9_.-]{0,127})$/u;
-const BROKER_INITIALIZER =
-  `chown 1000:1000 ${EGRESS_SOCKET_DIRECTORY} && chmod 0700 ${EGRESS_SOCKET_DIRECTORY}`;
 
 export type DockerRuntimeCoordinatorRunnerOptions = {
   executorImage: string;
@@ -333,7 +309,7 @@ function getRuntimeFailureCode(error: unknown): ScanFailureCode {
   if (SCAN_FAILURE_CODES.includes(message as ScanFailureCode)) {
     return message as ScanFailureCode;
   }
-  if (SAFE_BROKER_STARTUP_FAILURES.has(message)) return "broker_failed";
+  if (isSafeBrokerStartupFailure(message)) return "broker_failed";
   if (message === "runtime_coordinator_unavailable") return "coordinator_unavailable";
   if (message === "runtime_coordinator_socket_untrusted") return "coordinator_socket_untrusted";
   if (message.startsWith("runtime_volume_") || message === "runtime_cleanup_failed") {
@@ -465,24 +441,27 @@ export function createDockerRuntimeSessionFactory(
           throw error;
         }
         startupFailureCode = "runtime_volume_prepare_failed";
-        await initializeBrokerVolume(
+        await initializeBrokerVolume({
           dockerBinary,
           dockerSocketPath,
-          options.brokerImage,
+          brokerImage: options.brokerImage,
           volumeName,
           signal,
-        );
+        }, runDocker);
         startupFailureCode = "runtime_broker_start_failed";
-        brokerProcess = startBroker(
+        brokerProcess = startBroker({
           dockerBinary,
-          options.brokerImage,
+          brokerImage: options.brokerImage,
           dockerSocketPath,
           brokerNetwork,
           brokerName,
           volumeName,
-          { hostname: request.hostname, profileVersion: request.profileVersion,
-            targetPath: request.targetUrl ? parseScanTargetUrl(request.targetUrl).targetPath : "/" },
-        );
+          request: {
+            hostname: request.hostname,
+            profileVersion: request.profileVersion,
+            targetPath: request.targetUrl ? parseScanTargetUrl(request.targetUrl).targetPath : "/",
+          },
+        });
         startupFailureCode = "runtime_broker_ready_failed";
         await waitForBrokerReady(brokerProcess, signal, brokerStartupTimeoutMs);
       } catch (error) {
@@ -496,7 +475,7 @@ export function createDockerRuntimeSessionFactory(
         } catch (cleanupError) {
           throw new Error("runtime_cleanup_failed", { cause: cleanupError });
         }
-        if (error instanceof Error && SAFE_BROKER_STARTUP_FAILURES.has(error.message)) {
+        if (error instanceof Error && isSafeBrokerStartupFailure(error.message)) {
           throw error;
         }
         if (error instanceof Error && error.message === "request_aborted") throw error;
@@ -550,9 +529,9 @@ export function createDockerRuntimeSessionFactory(
           privacyProxyMayExist = true;
           await runDocker(dockerBinary, ["run", "--detach", "--name", privacyProxyName, "--network", brokerNetwork, "--read-only", "--user", "1000:1000", "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "64", "--memory", "128m", "--cpus", "0.25", "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000", "--env", `DS_PRIVACY_MAX_RECEIVED_BYTES=${PRIVACY_BROWSER_BUDGET.receivedBytes}`, options.privacyEgressImage], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
           await runDocker(dockerBinary, ["network", "connect", "--alias", "privacy-egress", privacyNetworkName, privacyProxyName], undefined, privacySignal, undefined, undefined, undefined, dockerSocketPath);
-          await waitForPrivacyProxy(dockerBinary, dockerSocketPath, privacyProxyName, privacySignal);
+          await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal }, runDocker);
           privacyBrowserMayExist = true;
-          const output = await runDocker(dockerBinary, ["run", "--interactive", "--name", privacyBrowserName, ...restrictedPrivacyBrowserArguments(privacyNetworkName), options.privacyBrowserImage], `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
+          const output = await runDocker(dockerBinary, privacyBrowserArguments(privacyBrowserName, privacyNetworkName, options.privacyBrowserImage), `${browserInput}\n`, privacySignal, PRIVACY_BROWSER_MAX_RESPONSE_BYTES, false, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath, undefined, onProgress, writeSafePerformanceRuntimeDiagnostic);
           try {
             let observation = parsePrivacyBrowserObservation(JSON.parse(output.trim()) as unknown, privacyRequest);
             for (const profile of observation.performance?.profiles ?? []) {
@@ -565,7 +544,9 @@ export function createDockerRuntimeSessionFactory(
                 })}\n`);
               }
             }
-            const proxyStats = await stopPrivacyProxyAndReadStats(dockerBinary, dockerSocketPath, privacyProxyName, privacySignal);
+            const proxyStats = await stopPrivacyProxyAndReadStats({
+              dockerBinary, dockerSocketPath, containerName: privacyProxyName, signal: privacySignal,
+            }, runDocker);
             writeLabPrivacyObservationDiagnostic(observation, proxyStats);
             if (!proxyStats || proxyStats.receivedBytes > PRIVACY_BROWSER_BUDGET.receivedBytes || proxyStats.budgetExceeded) {
               observation = {
@@ -599,217 +580,6 @@ export function createDockerRuntimeSessionFactory(
       };
     },
   };
-}
-
-async function initializeBrokerVolume(
-  dockerBinary: string,
-  dockerSocketPath: string,
-  brokerImage: string,
-  volumeName: string,
-  signal: AbortSignal,
-): Promise<void> {
-  await runDocker(dockerBinary, [
-    "run", "--rm",
-    "--network", "none",
-    "--user", "0:0",
-    "--mount", `type=volume,source=${volumeName},target=${EGRESS_SOCKET_DIRECTORY}`,
-    "--entrypoint", "/bin/sh",
-    brokerImage,
-    "-c", BROKER_INITIALIZER,
-  ], undefined, signal, undefined, undefined, undefined, dockerSocketPath);
-}
-
-function startBroker(
-  dockerBinary: string,
-  brokerImage: string,
-  dockerSocketPath: string,
-  brokerNetwork: string,
-  brokerName: string,
-  volumeName: string,
-  options: { hostname: string; profileVersion: TransportV1ExecutorRequest["profileVersion"]; targetPath: string },
-): ChildProcessWithoutNullStreams {
-  const child = spawn(dockerBinary, dockerCommandArguments(dockerSocketPath, [
-    "run", "--interactive",
-    "--name", brokerName,
-    ...restrictedContainerArguments(brokerNetwork),
-    "--mount", `type=volume,source=${volumeName},target=${EGRESS_SOCKET_DIRECTORY}`,
-    brokerImage,
-  ]), { stdio: ["pipe", "pipe", "pipe"] });
-  child.stdin.end(`${JSON.stringify({
-    protocolVersion: 1,
-    hostname: options.hostname,
-    profileVersion: options.profileVersion,
-    ...(options.profileVersion === "domain-v5" ? { targetPath: options.targetPath } : {}),
-  })}\n`);
-  return child;
-}
-
-function executorArguments(
-  executorImage: string,
-  volumeName: string,
-  executorName: string,
-): string[] {
-  return [
-    "run", "--interactive",
-    "--name", executorName,
-    ...restrictedContainerArguments("none"),
-    "--mount", `type=volume,source=${volumeName},target=${EGRESS_SOCKET_DIRECTORY},readonly`,
-    executorImage,
-  ];
-}
-
-function restrictedContainerArguments(network: string): string[] {
-  return [
-    "--network", network,
-    "--read-only",
-    "--user", "1000:1000",
-    "--cap-drop", "ALL",
-    "--security-opt", "no-new-privileges",
-    "--pids-limit", "64",
-    "--memory", "256m",
-    "--cpus", "0.5",
-    "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000",
-  ];
-}
-
-function restrictedPrivacyBrowserArguments(network: string): string[] {
-  return ["--network", network, "--read-only", "--user", "1001:1001", "--cap-drop", "ALL",
-    "--security-opt", "no-new-privileges", "--pids-limit", "128", "--memory", "1024m", "--cpus", "1",
-    "--shm-size", "128m", "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m,uid=1001,gid=1001"];
-}
-
-async function waitForPrivacyProxy(
-  dockerBinary: string,
-  dockerSocketPath: string,
-  containerName: string,
-  signal: AbortSignal,
-): Promise<void> {
-  const deadline = Date.now() + 5_000;
-  while (Date.now() < deadline) {
-    if (signal.aborted) throw new Error("request_aborted");
-    try {
-      const output = await runDocker(dockerBinary, ["logs", "--tail", "20", containerName], undefined, signal,
-        MAX_BROKER_STARTUP_OUTPUT_BYTES, true, 1_000, dockerSocketPath);
-      if (output.includes('"event":"privacy_proxy_ready"')) return;
-    } catch { /* The container may not have emitted its startup line yet. */ }
-    await new Promise((resolveWait) => setTimeout(resolveWait, 100));
-  }
-  throw new Error("privacy_proxy_ready_timeout");
-}
-
-async function stopPrivacyProxyAndReadStats(
-  dockerBinary: string,
-  dockerSocketPath: string,
-  containerName: string,
-  signal: AbortSignal,
-): Promise<{ openedConnections: number; receivedBytes: number; budgetExceeded: boolean } | null> {
-  try {
-    await runDocker(dockerBinary, ["stop", "--time", "3", containerName], undefined, signal,
-      MAX_BROKER_STARTUP_OUTPUT_BYTES, false, 5_000, dockerSocketPath);
-    const output = await runDocker(dockerBinary, ["logs", "--tail", "20", containerName], undefined, signal,
-      MAX_BROKER_STARTUP_OUTPUT_BYTES, true, 1_000, dockerSocketPath);
-    for (const line of output.split(/\r?\n/u).reverse()) {
-      try {
-        const value: unknown = JSON.parse(line);
-        if (isRecord(value) && value.event === "privacy_proxy_stats" && Number.isSafeInteger(value.openedConnections) &&
-            Number.isSafeInteger(value.receivedBytes) &&
-            typeof value.budgetExceeded === "boolean") {
-          return {
-            openedConnections: value.openedConnections as number,
-            receivedBytes: value.receivedBytes as number,
-            budgetExceeded: value.budgetExceeded,
-          };
-        }
-      } catch { /* Ignore bounded startup lines. */ }
-    }
-  } catch { return null; }
-  return null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function waitForBrokerReady(
-  child: ChildProcessWithoutNullStreams,
-  signal: AbortSignal,
-  timeoutMs: number,
-): Promise<void> {
-  return new Promise((resolve, reject) => {
-    let receivedBytes = 0;
-    let buffer = "";
-    let stderrBuffer = "";
-    let startupFailureCode: string | undefined;
-    let settled = false;
-    const timer = setTimeout(() => finish(new Error("runtime_broker_ready_timeout")), timeoutMs);
-    const onAbort = () => finish(new Error("request_aborted"));
-    const finish = (error?: Error) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      signal.removeEventListener("abort", onAbort);
-      child.stdout.removeListener("data", onData);
-      child.stderr.removeListener("data", onStderr);
-      child.removeListener("error", onError);
-      child.removeListener("close", onClose);
-      if (error) reject(error);
-      else resolve();
-    };
-    const onData = (chunk: Buffer) => {
-      receivedBytes += chunk.byteLength;
-      if (receivedBytes > MAX_BROKER_STARTUP_OUTPUT_BYTES) {
-        finish(new Error("runtime_coordinator_unavailable"));
-        return;
-      }
-      buffer += chunk.toString("utf8");
-      if (buffer.split(/\r?\n/u).some((line) => line === '{"protocolVersion":1,"state":"ready"}')) {
-        finish();
-      }
-    };
-    const onStderr = (chunk: Buffer) => {
-      const output = chunk.toString("utf8");
-      if (stderrBuffer.length < MAX_BROKER_STARTUP_ERROR_BYTES) {
-        stderrBuffer += output.slice(0, MAX_BROKER_STARTUP_ERROR_BYTES - stderrBuffer.length);
-      }
-      const code = output.trim();
-      if (SAFE_BROKER_STARTUP_FAILURES.has(code)) startupFailureCode = code;
-    };
-    const onError = () => finish(new Error(startupFailureCode ?? "runtime_broker_process_error"));
-    const onClose = (exitCode: number | null, signalName: string | null) => {
-      if (startupFailureCode) {
-        finish(new Error(startupFailureCode));
-        return;
-      }
-      const diagnosticCode = classifyBrokerStartupStderr(stderrBuffer);
-      if (diagnosticCode) {
-        finish(new Error(diagnosticCode));
-        return;
-      }
-      if (signalName === "SIGKILL") {
-        finish(new Error("runtime_broker_process_killed"));
-        return;
-      }
-      if (exitCode === 125) {
-        finish(new Error("runtime_broker_container_start_failed"));
-        return;
-      }
-      if (exitCode === 126 || exitCode === 127) {
-        finish(new Error("runtime_broker_entrypoint_failed"));
-        return;
-      }
-      if (exitCode === 1) {
-        finish(new Error("runtime_broker_application_failed"));
-        return;
-      }
-      finish(new Error("runtime_broker_process_exited"));
-    };
-    child.stdout.on("data", onData);
-    child.stderr.on("data", onStderr);
-    child.once("error", onError);
-    child.once("close", onClose);
-    signal.addEventListener("abort", onAbort, { once: true });
-    if (signal.aborted) onAbort();
-  });
 }
 
 async function runDocker(
@@ -953,10 +723,6 @@ function getRuntimeDiagnosticCode(error: unknown): RuntimeDiagnosticCode {
     return message as RuntimeDiagnosticCode;
   }
   return "docker_runtime_command_failed";
-}
-
-function dockerCommandArguments(dockerSocketPath: string, args: string[]): string[] {
-  return ["--host", `unix://${dockerSocketPath}`, ...args];
 }
 
 function waitForChildClose(

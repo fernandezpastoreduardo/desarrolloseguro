@@ -2,6 +2,7 @@ import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
 import { isBrowserProgressMessage } from "./browser-progress-message.js";
 import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
+import { dockerCommandArguments } from "./runtime-container-arguments.js";
 
 export const MAX_DOCKER_COMMAND_OUTPUT_BYTES = 256 * 1024;
 export const MAX_DOCKER_ERROR_OUTPUT_BYTES = 4 * 1024;
@@ -116,8 +117,4 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
     }
     child.stdin?.end(input);
   });
-}
-
-export function dockerCommandArguments(dockerSocketPath: string, args: string[]): string[] {
-  return ["--host", `unix://${dockerSocketPath}`, ...args];
 }

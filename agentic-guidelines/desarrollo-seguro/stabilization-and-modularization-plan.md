@@ -1705,4 +1705,25 @@ verificada ante fallo.
   prácticas obtuvieron 100; SEO 60 es informativo. SonarQube Community pasó el
   Quality Gate; mantiene 17 rutas LCOV `dist` sin resolver y la advertencia
   conocida de Node 26.
-- Pendientes del lote: commit, push y CI de rama. No se ha desplegado.
+- Commit `a285d28` subido al PR #133. CI #810 pasó los cinco gates obligatorios,
+  incluida construcción/escaneo y LAB-04; Deploy quedó omitido. No se desplegó.
+
+### Lote P4 en ejecución · argumentos Docker y ciclos de egress del coordinador
+
+- Contrato previo: [`p4-runtime-coordinator-boundaries-batch.md`](p4-runtime-coordinator-boundaries-batch.md).
+- `runtime-container-arguments.ts` fija los argumentos completos de executor,
+  broker, navegador y CLI Docker. `runtime-egress-lifecycle.ts` separa la
+  preparación del socket, arranque/readiness del broker y readiness/parada del
+  proxy. `docker-runtime-coordinator-runner.ts` mantiene la orquestación de
+  sesión y limpieza; no cambian aislamiento, timeouts, errores ni resultados.
+- Pruebas modulares y de fachada: 74/74 en cuatro suites (argv 7/7, ciclo de
+  egress 9/9 y coordinador/adaptador Docker 58/58); lint y typecheck de Worker
+  pasan.
+  `ci:verify quality`, cobertura completa, PostgreSQL 19, auditoría de
+  dependencias, Playwright 7/7, Lighthouse móvil/escritorio (100 en Rendimiento,
+  Accesibilidad y Buenas prácticas), SonarQube Quality Gate, LAB-01 y LAB-04
+  pasaron localmente sobre el árbol final. SonarQube Community analizó 501
+  fuentes y aprobó el Quality Gate con SCM desactivado porque el worktree usa
+  un puntero Git externo al contenedor. LAB-04 recorrió UI, reintento,
+  persistencia, fases de cookies, perfiles de rendimiento e informe terminal.
+- Pendiente: commit y CI del lote actual. No se ha hecho push ni deploy.

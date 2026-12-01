@@ -195,6 +195,14 @@ explicaciones y resultados legibles de criterios, y
 Las suites propias y las suites integradas conservan los mismos fallbacks y
 textos visibles.
 
+El coordinador Docker conserva la orquestación de cada sesión en
+`worker/src/docker-runtime-coordinator-runner.ts`. Los argv endurecidos de
+executor, broker, navegador y CLI están en
+`worker/src/runtime-container-arguments.ts`; las operaciones de socket/readiness
+de broker y proxy están en `worker/src/runtime-egress-lifecycle.ts`. Las pruebas
+unitarias verifican estas fronteras sin Docker; la suite del coordinador y
+LAB-04 verifican su integración y la limpieza final.
+
 El lote P4 de diagnósticos e input extrae en Core las etiquetas seguras de errores
 TLS (`scan-tls-diagnostic-copy.ts`), en Worker los timeouts del comando executor
 (`executor-timeout-policy.ts`) y en Web la adición del esquema HTTPS por defecto
