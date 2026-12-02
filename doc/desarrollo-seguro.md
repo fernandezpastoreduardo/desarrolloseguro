@@ -40,6 +40,10 @@ La comprobación de acceso inicial a la política conserva el resultado observad
 
 ## Auditoría de cookies
 
+En el detalle de Privacidad, los títulos de flujo y de cada etapa de la
+auditoría usan texto oscuro sobre las tarjetas menta, también con el tema
+oscuro activo, para mantener su lectura clara.
+
 La revisión usa un navegador limpio y registra por separado la visita inicial,
 la elección de aceptar o rechazar y la recarga posterior. Así puede mostrar
 cookies y peticiones observadas antes y después de la decisión. Tras cargar

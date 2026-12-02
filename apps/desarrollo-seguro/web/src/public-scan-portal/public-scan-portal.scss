@@ -622,6 +622,11 @@ $ds-space-block: 40px;
   margin: 0 0 0.5rem;
 }
 
+.ds-portal__cookie-flow > h5,
+.ds-portal__cookie-stage > h5 {
+  color: var(--ds-accent-strong);
+}
+
 .ds-portal__cookie-flows {
   display: grid;
   gap: $ds-space;

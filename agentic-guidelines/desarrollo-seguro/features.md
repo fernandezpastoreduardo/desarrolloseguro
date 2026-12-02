@@ -432,3 +432,20 @@ aportados por el desarrollador tras verificar afirmaciones y atribuir las
 fuentes primarias. La publicación es estática y no agrega dependencias,
 seguimiento ni peticiones externas durante la carga. Alcance y criterios:
 [`public-navigation-and-actualidad.md`](public-navigation-and-actualidad.md).
+
+# Legibilidad de los encabezados de la auditoría de cookies
+
+En el detalle de Privacidad, los títulos de cada flujo y etapa de la auditoría
+de cookies deben mantener contraste legible sobre el fondo menta de sus
+tarjetas, también con el tema oscuro activo. El ajuste se limita al color de
+esos encabezados; no cambia el fondo, el contenido ni la estructura de las
+tarjetas.
+
+Criterios de aceptación:
+
+- Los títulos «Primera visita», «Rechazo · perfil limpio» y «Aceptación ·
+  perfil limpio», así como los encabezados de cada etapa, usan un color oscuro
+  legible sobre el fondo menta.
+- El encabezado general «Cookies antes y después de elegir» conserva el
+  contraste propio de su fondo.
+- No se añaden dependencias ni se cambia el comportamiento de la auditoría.
