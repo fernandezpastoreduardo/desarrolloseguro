@@ -273,7 +273,10 @@ describe("runtime coordinator server", () => {
       3,
       diagnostic,
     ]);
-    expect(JSON.parse(lines[0] ?? "{}")).toMatchObject({
+    const failureLine = lines
+      .map((line) => JSON.parse(line) as { type?: string })
+      .find(({ type }) => type === "scan_job_failure");
+    expect(failureLine).toMatchObject({
       type: "scan_job_failure",
       outcome: "failed",
       failureCode: "executor_failed",

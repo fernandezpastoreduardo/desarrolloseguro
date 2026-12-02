@@ -20,6 +20,7 @@ import {
   requestPinnedHttps,
   type HttpsRequestFactory,
 } from "./pinned-https-transport.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 describe("canonical hostname redirect identity", () => {
   it("uses the observed destination for a permanent exact-www redirect on any host", () => {
@@ -474,7 +475,7 @@ describe("requestPinnedHttps", () => {
   it("rejects response bodies larger than the fixed byte budget", async () => {
     const fixture = await startHttpsFixture((_request, response) => {
       response.writeHead(200);
-      response.end("x".repeat(64 * 1024 + 1));
+      response.end("x".repeat(MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1));
     });
 
     await expect(

@@ -15,6 +15,7 @@ import {
   type ScanJobStore,
 } from "@desarrolloseguro/persistence";
 import { performance } from "node:perf_hooks";
+import { captureInternalException, type InternalExceptionDiagnostic } from "./internal-exception-diagnostic.js";
 import type { ScanExecutorResult } from "./public-policy-document-boundary.js";
 import {
   getFailureCode,
@@ -49,6 +50,9 @@ export type ScanJobTelemetryEvent = {
   stage?: ScanJobProcessingStage;
   failureCode?: ScanFailureCode;
   failureDiagnostic?: ScanFailureDiagnostic;
+  hostname?: string;
+  jobId?: string;
+  exception?: InternalExceptionDiagnostic;
   durationMs: number;
 };
 
@@ -174,6 +178,7 @@ export class ScanJobProcessor {
     if (executorFailed || result === undefined) {
       try {
         setStage("persist_failure");
+        this.emitError(executorError, "execute", startedAt, claimed.hostname, claimed.id);
         const failureCode = getFailureCode(executorError);
         const failureDiagnostic = getFailureDiagnostic(executorError);
         const outcome = await this.store.failScan(
@@ -223,6 +228,7 @@ export class ScanJobProcessor {
       const failureCode = getFailureCode(error);
       const failureDiagnostic = getPostExecutionFailureDiagnostic(error, resultStage);
       try {
+        this.emitError(error, resultStage, startedAt, claimed.hostname, claimed.id);
         setStage("persist_failure");
         const outcome = await this.store.failScan(
           claimed.id,
@@ -231,7 +237,6 @@ export class ScanJobProcessor {
           MAX_EXECUTOR_ATTEMPTS,
           failureDiagnostic,
         );
-        this.emitError(error, resultStage, startedAt);
         this.emitFailure(failureCode, failureDiagnostic, outcome, startedAt);
         return outcome;
       } catch (failureError) {
@@ -287,6 +292,8 @@ export class ScanJobProcessor {
     error: unknown,
     stage: ScanJobProcessingStage,
     startedAt: number,
+    hostname?: string,
+    jobId?: string,
   ): void {
     if (!this.telemetry) return;
     const durationMs = Math.max(0, Math.round(performance.now() - startedAt));
@@ -296,6 +303,9 @@ export class ScanJobProcessor {
         code: getProcessingErrorCode(error),
         stage,
         durationMs,
+        ...(hostname ? { hostname } : {}),
+        ...(jobId ? { jobId } : {}),
+        exception: captureInternalException(error),
       });
     } catch {
       // Telemetry must never change scan processing or expose private errors.

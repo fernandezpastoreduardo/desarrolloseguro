@@ -22,10 +22,10 @@ import {
 } from "./pinned-transport-error.js";
 import { extractPublicPolicyLinks } from "./public-policy-link-extractor.js";
 import type { PublicPolicyLink } from "./public-policy-link-extractor.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 const HTTPS_PORT = 443;
 const MAX_REDIRECTS = 3;
-const MAX_RESPONSE_BYTES = 64 * 1024;
 const REQUEST_TIMEOUT_MS = 10_000;
 const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 const PERMANENT_REDIRECT_STATUS_CODES = new Set([301, 308]);
@@ -267,6 +267,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
           safeTransportErrorCode(error, "https_request_failed"),
           requestStarted ? 1 : 0,
           getReceivedBytesCount(request?.socket, receivedBytes),
+          error,
         ),
       );
     };
@@ -320,8 +321,7 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
           if ((input.inspectPage || input.capturePublicPolicyLinks) && input.method === "GET" && isHtml) {
             htmlChunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
           }
-          const responseByteLimit = input.capturePublicPolicyLinks ? 256 * 1024 : MAX_RESPONSE_BYTES;
-          if (receivedBytes > responseByteLimit) {
+          if (receivedBytes > MAX_PUBLIC_PAGE_RESPONSE_BYTES) {
             response.destroy();
             request?.destroy();
             finishWithError("response_size_limit_exceeded");

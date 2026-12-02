@@ -20,6 +20,8 @@ La nota de Rendimiento promedia móvil y escritorio. La tarjeta muestra las mét
 
 La respuesta HTTP inicial y las mediciones de rendimiento del navegador son comprobaciones independientes. Si la primera falla pero los perfiles de móvil y escritorio tienen todas las métricas requeridas, el informe conserva la evaluación de rendimiento y muestra el diagnóstico de la sonda HTTP. Si la respuesta inicial medida supera 2.500 ms, el informe conserva el incumplimiento aunque falten métricas de navegador. En los demás casos con métricas incompletas, el resultado queda como desconocido y se conservan los datos parciales disponibles.
 
+La lectura de cada respuesta HTML pública está limitada a 1 MiB. El escáner conserva límites globales de solicitudes, bytes y duración, y no guarda el HTML; los informes contienen únicamente evidencia agregada y contadores permitidos.
+
 La tarjeta de Rendimiento muestra también cada nota por separado: Móvil y Ordenador, ambas sobre 100. Mientras se actualizan, mantiene visibles las notas anteriores y añade el estado de carga correspondiente a cada perfil; si una puntuación no está disponible, no la sustituye por cero.
 
 El bloque de inventario backend se titula «Servicios externos utilizados por Grumphya» o «Servicios externos utilizados por Desarrollo Seguro», según el informe. Se omite el resumen que aparecía inmediatamente bajo el título; el inventario, las declaraciones y el detalle comparativo siguen disponibles.

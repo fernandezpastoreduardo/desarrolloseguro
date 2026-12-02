@@ -63,9 +63,9 @@ function createDnsLookupLimiter(): DnsLookupLimiter {
       let result: Promise<T>;
       try { // NOSONAR -- catches synchronous throws; promise rejection is handled below.
         result = operation();
-      } catch {
+      } catch (error) {
         activeLookups -= 1;
-        return Promise.reject(createLookupError());
+        return Promise.reject(createLookupError(error));
       }
 
       return result.then(
@@ -73,9 +73,9 @@ function createDnsLookupLimiter(): DnsLookupLimiter {
           activeLookups -= 1;
           return value;
         },
-        () => {
+        (error) => {
           activeLookups -= 1;
-          throw createLookupError();
+          throw createLookupError(error);
         },
       );
     },
@@ -198,9 +198,9 @@ function resolveWithTimeout<T>(operation: Promise<T>): Promise<T> {
         clearTimeout(timer);
         resolve(value);
       },
-      () => {
+      (error) => {
         clearTimeout(timer);
-        reject(createLookupError());
+        reject(createLookupError(error));
       },
     );
   });
@@ -347,8 +347,11 @@ function matchesCidr(address: ParsedAddress, cidr: string): boolean {
   return address.value >> shift === network.value >> shift;
 }
 
-function createLookupError(): NodeJS.ErrnoException {
-  const error = new Error(LOOKUP_FAILURE_MESSAGE) as NodeJS.ErrnoException;
+function createLookupError(cause?: unknown): NodeJS.ErrnoException {
+  const error = new Error(
+    LOOKUP_FAILURE_MESSAGE,
+    cause === undefined ? undefined : { cause },
+  ) as NodeJS.ErrnoException;
   error.code = LOOKUP_FAILURE_CODE;
   return error;
 }

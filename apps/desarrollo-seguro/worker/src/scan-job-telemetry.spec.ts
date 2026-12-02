@@ -56,6 +56,30 @@ describe("createJsonLineScanJobTelemetry", () => {
     );
   });
 
+  it("includes bounded exception details and job correlation in internal error logs", () => {
+    const write = vi.fn();
+    const telemetry = createJsonLineScanJobTelemetry(write);
+
+    telemetry({
+      type: "scan_job_error",
+      code: "scan_evidence_invalid",
+      stage: "persist_success",
+      hostname: "example.test",
+      jobId: "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1",
+      exception: {
+        name: "DatabaseError",
+        message: "scan_evidence_invalid",
+        stack: "DatabaseError: scan_evidence_invalid",
+        cause: { name: "Error", message: "trigger rejected control" },
+      },
+      durationMs: 23,
+    });
+
+    expect(write).toHaveBeenCalledExactlyOnceWith(
+      '{"type":"scan_job_error","code":"scan_evidence_invalid","stage":"persist_success","hostname":"example.test","jobId":"d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1","exception":{"name":"DatabaseError","message":"scan_evidence_invalid","stack":"DatabaseError: scan_evidence_invalid","cause":{"name":"Error","message":"trigger rejected control"}},"durationMs":23}\n',
+    );
+  });
+
   it("writes the allowlisted executor diagnostic for retrying and terminal failures", () => {
     const write = vi.fn();
     const telemetry = createJsonLineScanJobTelemetry(write);

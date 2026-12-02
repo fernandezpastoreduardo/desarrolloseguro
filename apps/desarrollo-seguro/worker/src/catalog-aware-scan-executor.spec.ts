@@ -26,7 +26,7 @@ const RESULT: Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileV
 };
 
 describe("CatalogAwareScanExecutor failure path", () => {
-  it("carries a post-runtime catalog failure through ScanJobProcessor persistence and telemetry", async () => {
+  it("logs a post-runtime catalog exception internally and persists only a safe failure category", async () => {
     const store = makeStore();
     const telemetry = vi.fn();
     const providerCatalog = {
@@ -58,7 +58,17 @@ describe("CatalogAwareScanExecutor failure path", () => {
       failureCode: "executor_failed",
       failureDiagnostic: diagnostic,
     }));
-    expect(JSON.stringify(telemetry.mock.calls)).not.toContain("private database failure detail");
+    expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({
+      type: "scan_job_error",
+      code: "worker_processing_failed",
+      stage: "execute",
+      hostname: JOB.hostname,
+      jobId: JOB.id,
+      exception: expect.objectContaining({
+        cause: expect.objectContaining({ message: "private database failure detail" }),
+      }),
+    }));
+    expect(JSON.stringify(store.failScan.mock.calls)).not.toContain("private database failure detail");
   });
 
   it("distinguishes catalog persistence failures from document mapping failures", async () => {

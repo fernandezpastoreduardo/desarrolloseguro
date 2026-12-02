@@ -1,8 +1,8 @@
 import { parse } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { normalizeHostname } from "@desarrolloseguro/core";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
-const MAX_HTML_BYTES = 256 * 1024;
 const MAX_DOCUMENT_NODES = 50_000;
 const MAX_ANCHOR_TEXT_LENGTH = 1_024;
 const MAX_POLICY_PATH_LENGTH = 512;
@@ -38,7 +38,7 @@ export function extractPublicPolicyLinks(
   html: unknown,
   sourcePagePath = "/",
 ): PublicPolicyLink[] {
-  if (typeof html !== "string" || Buffer.byteLength(html, "utf8") > MAX_HTML_BYTES) {
+  if (typeof html !== "string" || Buffer.byteLength(html, "utf8") > MAX_PUBLIC_PAGE_RESPONSE_BYTES) {
     return [];
   }
 

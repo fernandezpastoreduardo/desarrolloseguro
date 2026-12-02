@@ -28,6 +28,7 @@ import {
   PUBLIC_POLICY_CRAWL_LIMITS,
   type PublicPolicyCrawlBudget,
 } from "./public-policy-crawl-budget.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import {
   classifyPublicPolicySiteResponse,
   isAccessDeniedPublicPolicyStatus,
@@ -163,7 +164,7 @@ export async function collectPublicPolicyEvidence(
   } else {
     if (
       typeof input.html !== "string" ||
-      Buffer.byteLength(input.html, "utf8") > 256 * 1024
+      Buffer.byteLength(input.html, "utf8") > MAX_PUBLIC_PAGE_RESPONSE_BYTES
     ) return withInitialPage(empty, input, "unknown", "auditor_error");
     links = extractPublicPolicyLinks(hostname, input.html);
   }
