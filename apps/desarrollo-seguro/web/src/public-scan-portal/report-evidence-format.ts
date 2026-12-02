@@ -17,6 +17,7 @@ export const EVIDENCE_LABELS: Record<string, string> = {
   browserTrackingResponseCount: "Solicitudes a rastreadores con respuesta recibida",
   policyLanguageCatalogVersion: "Catálogo local de información pública",
   responseTimeMs: "Tiempo de respuesta inicial", responseBytes: "Tamaño recibido de la página",
+  probeErrorCode: "Código de error de sonda",
   mobileFcpMs: "Móvil · FCP", mobileSpeedIndexMs: "Móvil · Speed Index", mobileLcpMs: "Móvil · LCP", mobileClsMilli: "Móvil · CLS",
   mobileScoreModelVersion: "Móvil · modelo de puntuación",
   mobileTbtMs: "Móvil · TBT", mobileTtfbMs: "Móvil · TTFB", mobileTransferBytes: "Móvil · Datos transferidos",
@@ -75,5 +76,8 @@ export function formatEvidenceValue(value: string | number | boolean, key: strin
     tls_certificate_invalid: "Certificado no válido", tls_handshake_failed: "El servidor rechazó el cifrado",
     transport_failed: "Error de transporte",
   };
+  if (key === "probeErrorCode" && labels[value]) {
+    return `${value} — ${labels[value]}`;
+  }
   return labels[value] ?? value;
 }

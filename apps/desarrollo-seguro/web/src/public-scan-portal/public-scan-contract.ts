@@ -51,6 +51,7 @@ export type {
   DomainStatus,
   PublicReportHistoryEntry,
 } from "./public-scan-wire-model-policy.js";
+export type { ScanFailureDiagnostic } from "@desarrolloseguro/core/scan-failure-diagnostic";
 
 export async function readPublicJson(response: Response): Promise<unknown> {
   const contentType = response.headers

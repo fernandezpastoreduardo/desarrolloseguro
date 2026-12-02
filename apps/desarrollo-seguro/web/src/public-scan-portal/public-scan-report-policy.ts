@@ -4,6 +4,7 @@ import { parsePublicServiceComparison } from "@desarrolloseguro/core/public-serv
 import { parsePrivacyAssessment, type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { parsePublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import { parseInternalAuditDiagnostic } from "@desarrolloseguro/core/internal-audit-diagnostic";
+import { parseScanFailureDiagnostic } from "@desarrolloseguro/core/scan-failure-diagnostic";
 import type {
   DomainStatus,
   InternalAuditCriterionId,
@@ -50,6 +51,8 @@ export function isDomainStatus(value: unknown): value is DomainStatus {
     !isOneOf(value.enrollment, ENROLLMENTS) ||
     (value.failureCode !== null &&
       !isOneOf(value.failureCode, SCAN_FAILURE_CODES)) ||
+    (value.failureDiagnostic !== undefined && value.failureDiagnostic !== null &&
+      parseScanFailureDiagnostic(value.failureDiagnostic) === null) ||
     (value.state === "failed" && value.failureCode === null) ||
     (value.state !== "failed" && value.failureCode !== null) ||
     (value.state === "updating" && value.activeJobId === null) ||

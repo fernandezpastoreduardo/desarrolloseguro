@@ -3,6 +3,7 @@ import type { LegalCookieFinding } from "@desarrolloseguro/core/legal-cookie-fin
 import type { PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import type { PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import type { InternalAuditDiagnostic as CoreInternalAuditDiagnostic } from "@desarrolloseguro/core/internal-audit-diagnostic";
+import type { ScanFailureDiagnostic } from "@desarrolloseguro/core/scan-failure-diagnostic";
 
 export const ANALYSIS_REQUEST_STATES = [
   "queued",
@@ -264,6 +265,7 @@ export type DomainStatus = {
   enrollment: Enrollment;
   state: DomainState;
   failureCode: ScanFailureCode | null;
+  failureDiagnostic?: ScanFailureDiagnostic | null;
   activeJobId: string | null;
   auditProgress?: PublicAuditProgress;
   lastReport: PublicReport | null;

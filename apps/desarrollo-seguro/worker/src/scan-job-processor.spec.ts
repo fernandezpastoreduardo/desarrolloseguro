@@ -566,6 +566,42 @@ describe("ScanJobProcessor", () => {
     expect(JSON.stringify(telemetry.mock.calls)).not.toContain("private");
   });
 
+  it("preserves allowlisted probe details when PostgreSQL rejects a check result", async () => {
+    const store = makeStore(JOB);
+    vi.mocked(store.completeScan).mockRejectedValue(Object.assign(
+      new Error("scan_evidence_invalid"),
+      { scanFailureDiagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-TLS-01",
+          status: "unknown",
+          probeErrorCode: "connection_failed",
+        },
+      } },
+    ));
+    const processor = new ScanJobProcessor(store, {
+      execute: vi.fn().mockResolvedValue(RESULT),
+    });
+
+    await expect(processor.processNext()).resolves.toBe("retrying");
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-TLS-01",
+          status: "unknown",
+          probeErrorCode: "connection_failed",
+        },
+      },
+    );
+  });
+
   it("terminates a completed result rejected by persistence when retries are exhausted", async () => {
     const store = makeStore(JOB);
     vi.mocked(store.completeScan).mockRejectedValue(new Error("scan_run_insert_failed"));
