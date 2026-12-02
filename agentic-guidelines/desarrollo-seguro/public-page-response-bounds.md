@@ -15,6 +15,10 @@ límites deterministas de memoria y procesamiento para páginas HTML grandes.
 - Aplicar el mismo límite a los parsers de señales pasivas y extracción de
   enlaces. Mantener el límite de nodos del DOM, el máximo de enlaces y la
   limpieza que impide persistir HTML, URLs de recursos, cookies o texto crudo.
+- Mantener alineado el contrato de evidencia `responseBytes` del perfil
+  `domain-v5`: admitir el recuento real hasta 1 MiB y rechazar valores mayores.
+  El sanitizer no debe convertir una medición de página dentro del presupuesto
+  en un error de ejecución.
 - Si una respuesta supera 1 MiB, conservar el error técnico acotado y dejar la
   observación incompleta. No truncar y presentar como completa una medición
   parcial.
@@ -32,3 +36,6 @@ límites deterministas de memoria y procesamiento para páginas HTML grandes.
 4. El recorrido `domain-v5` de una página pública de 278 KiB termina el GET
    inicial sin `response_size_limit_exceeded` y conserva solo la evidencia
    agregada ya permitida.
+5. El recorrido `domain-v5` conserva en `responseBytes` una respuesta de 278 KiB,
+   la acepta en la validación de evidencia y rechaza recuentos superiores a
+   1 MiB con su causa de contrato identificable en pruebas.
