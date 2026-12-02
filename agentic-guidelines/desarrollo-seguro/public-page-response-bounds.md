@@ -17,8 +17,9 @@ límites deterministas de memoria y procesamiento para páginas HTML grandes.
   limpieza que impide persistir HTML, URLs de recursos, cookies o texto crudo.
 - Mantener alineado el contrato de evidencia `responseBytes` del perfil
   `domain-v5`: admitir el recuento real hasta 1 MiB y rechazar valores mayores.
-  El sanitizer no debe convertir una medición de página dentro del presupuesto
-  en un error de ejecución.
+  Tanto Core como el validador de PostgreSQL deben aplicar la misma cota. Ninguna
+  capa debe convertir una medición de página dentro del presupuesto en un error
+  de ejecución o persistencia.
 - Si una respuesta supera 1 MiB, conservar el error técnico acotado y dejar la
   observación incompleta. No truncar y presentar como completa una medición
   parcial.
@@ -39,3 +40,6 @@ límites deterministas de memoria y procesamiento para páginas HTML grandes.
 5. El recorrido `domain-v5` conserva en `responseBytes` una respuesta de 278 KiB,
    la acepta en la validación de evidencia y rechaza recuentos superiores a
    1 MiB con su causa de contrato identificable en pruebas.
+6. La integración con PostgreSQL completa y lee un informe `domain-v5` cuyo
+   `responseBytes` es 323.820; conserva el rechazo de valores superiores a 1 MiB
+   y mantiene el máximo genérico de 100.000 para los demás contadores.

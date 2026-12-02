@@ -1,4 +1,5 @@
 import { normalizeHostname } from "./scan-policy.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 export type PublicEvidenceValue = string | number | boolean;
 
@@ -79,7 +80,9 @@ export function projectPublicEvidence(
     if (key === "statusCode" && value >= 100 && value <= 599) {
       projected[key] = value;
     } else if (key !== "statusCode" && value >= 0) {
-      const maximum = key === "mobileTransferBytes" || key === "desktopTransferBytes"
+      const maximum = key === "responseBytes"
+        ? MAX_PUBLIC_PAGE_RESPONSE_BYTES
+        : key === "mobileTransferBytes" || key === "desktopTransferBytes"
         ? 64 * 1024 * 1024
         : 1_000_000;
       if (value <= maximum) projected[key] = value;

@@ -1,4 +1,5 @@
 import { sanitizeDomainV5PerformanceEvidence } from "./domain-v5-performance-ingestion-policy.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import { normalizeHostname } from "./scan-policy.js";
 import { validateHostnameRedirectEvidence } from "./scan-hostname-redirect-evidence.js";
 import {
@@ -50,6 +51,14 @@ export function sanitizeScanEvidence(
       continue;
     }
     if (rule === "count" && isSafeCount(value)) {
+      sanitized[key] = value;
+      continue;
+    }
+    if (
+      rule === "response_bytes" &&
+      isSafeIntegerAtLeastZero(value) &&
+      value <= MAX_PUBLIC_PAGE_RESPONSE_BYTES
+    ) {
       sanitized[key] = value;
       continue;
     }
