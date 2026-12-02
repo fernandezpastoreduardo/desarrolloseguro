@@ -530,11 +530,10 @@ describe("ScanJobProcessor", () => {
     );
   });
 
-  it("retries a completed result rejected by persistence and emits safe diagnostics", async () => {
+  it("retries a completed result rejected by persistence and logs internal exception context", async () => {
     const store = makeStore(JOB);
-    vi.mocked(store.completeScan).mockRejectedValue(
-      new Error("scan_profile_controls_incomplete"),
-    );
+    const rootCause = new Error("trigger rejected control DS-PRIV-05");
+    vi.mocked(store.completeScan).mockRejectedValue(new Error("scan_profile_controls_incomplete", { cause: rootCause }));
     const telemetry = vi.fn();
     const processor = new ScanJobProcessor(
       store,
@@ -556,6 +555,12 @@ describe("ScanJobProcessor", () => {
       type: "scan_job_error",
       code: "scan_profile_controls_incomplete",
       stage: "persist_success",
+      hostname: JOB.hostname,
+      jobId: JOB.id,
+      exception: expect.objectContaining({
+        message: "scan_profile_controls_incomplete",
+        cause: expect.objectContaining({ message: "trigger rejected control DS-PRIV-05" }),
+      }),
     }));
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({
       type: "scan_job_failure",
@@ -563,7 +568,6 @@ describe("ScanJobProcessor", () => {
       failureCode: "executor_failed",
       failureDiagnostic: { stage: "result_assembly", code: "executor_application_failed" },
     }));
-    expect(JSON.stringify(telemetry.mock.calls)).not.toContain("private");
   });
 
   it("terminates a completed result rejected by persistence when retries are exhausted", async () => {

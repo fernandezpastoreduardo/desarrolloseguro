@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { extractPublicPolicyLinks, MAX_PUBLIC_POLICY_LINKS } from "./public-policy-link-extractor.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 describe("extractPublicPolicyLinks", () => {
   it("preserves bounded link provenance while removing query strings and fragments", () => {
@@ -52,10 +53,11 @@ describe("extractPublicPolicyLinks", () => {
     expect(extractPublicPolicyLinks("example.com", links)).toEqual([]);
   });
 
-  it("returns no links for invalid root hostnames or oversized documents", () => {
+  it("accepts a 278 KiB page and returns no links above the shared 1 MiB bound", () => {
     const html = "<a href='/privacy'>Privacy policy</a>";
     expect(extractPublicPolicyLinks("127.0.0.1", html)).toEqual([]);
-    expect(extractPublicPolicyLinks("example.com", "x".repeat(256 * 1024 + 1))).toEqual([]);
+    expect(extractPublicPolicyLinks("example.com", `${"x".repeat(278 * 1024)}${html}`)).toHaveLength(1);
+    expect(extractPublicPolicyLinks("example.com", "x".repeat(MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1))).toEqual([]);
   });
 
   it("caps output at the documented limit", () => {

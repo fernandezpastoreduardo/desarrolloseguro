@@ -1,9 +1,11 @@
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
+
 export const PUBLIC_POLICY_CRAWL_LIMITS = Object.freeze({
   durationMs: 120_000,
   requests: 300,
   bytes: 20 * 1024 * 1024,
   pages: 30,
-  documentBytes: 1_024 * 1024,
+  documentBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES,
   redirectsPerDocument: 3,
 });
 

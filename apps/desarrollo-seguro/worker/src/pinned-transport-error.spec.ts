@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
-import { safeTransportErrorCode } from "./pinned-transport-error.js";
+import { includeTransportMetrics, PinnedTransportError, safeTransportErrorCode } from "./pinned-transport-error.js";
 
 describe("safeTransportErrorCode", () => {
+  it("preserves the original transport exception as an internal cause", () => {
+    const socketError = Object.assign(new Error("socket reset"), { code: "ECONNRESET" });
+    const wrapped = includeTransportMetrics(socketError, 2, 128, "https_request_failed");
+
+    expect(wrapped).toBeInstanceOf(PinnedTransportError);
+    expect(wrapped.code).toBe("connection_failed");
+    expect(wrapped.cause).toBe(socketError);
+  });
   it("reduces certificate failures to a safe category", () => {
     const error = Object.assign(new Error("private certificate details"), {
       code: "UNABLE_TO_VERIFY_LEAF_SIGNATURE",

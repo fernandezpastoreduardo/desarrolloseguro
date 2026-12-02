@@ -15,10 +15,10 @@ import {
   PinnedTransportError,
   safeTransportErrorCode,
 } from "./pinned-transport-error.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 const HTTP_PORT = 80;
 const REQUEST_TIMEOUT_MS = 10_000;
-const MAX_RESPONSE_BYTES = 64 * 1024;
 const REDIRECT_STATUS_CODES = new Set([301, 302, 303, 307, 308]);
 
 export type PinnedHttpUpgradeRequest = {
@@ -215,6 +215,7 @@ function makeHttpRequest(input: MakeHttpRequestInput): Promise<HttpResult> {
             safeTransportErrorCode(error, "http_request_failed"),
             requestStarted ? 1 : 0,
             getReceivedBytesCount(responseSocket ?? request?.socket, receivedBytes),
+            error,
           ),
         );
       }
@@ -262,7 +263,7 @@ function makeHttpRequest(input: MakeHttpRequestInput): Promise<HttpResult> {
         const location = getSingleHeader(response, "location");
         response.on("data", (chunk: Buffer | string) => {
           receivedBytes += Buffer.byteLength(chunk);
-          if (receivedBytes > MAX_RESPONSE_BYTES) {
+          if (receivedBytes > MAX_PUBLIC_PAGE_RESPONSE_BYTES) {
             response.destroy();
             request?.destroy();
             finish(new Error("response_size_limit_exceeded"));

@@ -1,8 +1,8 @@
 import { parse } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { COOKIE_CATALOG } from "./data/cookie-pattern-catalog.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
-const MAX_HTML_BYTES = 256 * 1024;
 const MAX_COOKIE_HEADERS = 100;
 const MAX_PAGE_NODES = 50_000;
 const RESOURCE_ATTRIBUTES: Readonly<Record<string, readonly string[]>> = {
@@ -54,7 +54,7 @@ export function inspectPassivePageSignals(
   const responseBytes = boundedCount(input.responseBytes, 2 * 1024 * 1024);
   if (
     input.complete === false ||
-    Buffer.byteLength(input.html, "utf8") > MAX_HTML_BYTES ||
+    Buffer.byteLength(input.html, "utf8") > MAX_PUBLIC_PAGE_RESPONSE_BYTES ||
     input.setCookieHeaders.length > MAX_COOKIE_HEADERS
   ) {
     return emptySignals(responseTimeMs, responseBytes);
