@@ -52,6 +52,11 @@ import {
   inspectConsentControls,
   type ConsentControl,
 } from "./privacy-consent-controls.js";
+import {
+  clickInformationNoticeDismissal,
+  inspectInformationNoticeDismissal,
+  type InformationNoticeDismissalControl,
+} from "./privacy-information-notice-dismissal.js";
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
 const CONSENT_SETTLE_MS = 1_000;
@@ -109,6 +114,7 @@ export type PrivacyBrowserObservation = {
   status: "complete" | "partial" | "unknown";
   context: { browser: "Chromium"; locale: "es-ES"; timezone: "Europe/Madrid"; viewport: "desktop-1365x768" };
   initial: PrivacyBrowserFlowObservation;
+  informationNoticeAcknowledgement?: PrivacyBrowserFlowObservation;
   policyLinkVisit: FirstEntryPolicyLinkVisit;
   accept: PrivacyBrowserFlowObservation;
   reject: PrivacyBrowserFlowObservation;
@@ -217,6 +223,14 @@ export async function observePrivacyBehavior(
       { ...UNKNOWN_POLICY_LINK_VISIT, link: policyLink },
     );
     const initial = applyPolicyLinkDocumentAccess(initialBase, policyLinkVisit);
+    const hasInformationalNotice = initial.consentPromptDetected === false &&
+      initial.firstEntryPolicyLinks.informationNoticeLink != null;
+    const informationNoticeAcknowledgement = hasInformationalNotice
+      ? await isolateObservationPhase(
+        () => runFlow(browser!, targetUrl, "information_notice", gate, ledger, signal, options.inspectPolicyLinks),
+        UNKNOWN_FLOW,
+      )
+      : undefined;
     const accept = await isolateObservationPhase(
       () => runFlow(browser!, targetUrl, "accept", gate, ledger, signal),
       UNKNOWN_FLOW,
@@ -260,6 +274,7 @@ export async function observePrivacyBehavior(
       policyLinkVisit.status === "evaluated" || policyLinkVisit.status === "not_applicable";
     const status = resolvePrivacyObservationStatus({
       flows: [initial, accept, reject],
+      ...(informationNoticeAcknowledgement ? { informationNoticeAcknowledgement } : {}),
       requestCount: ledger.requestCount,
       budgetExceeded: gate.hasExceededBudget(),
       overflow: ledger.overflow,
@@ -273,6 +288,7 @@ export async function observePrivacyBehavior(
       status,
       context: { browser: "Chromium", locale: "es-ES", timezone: "Europe/Madrid", viewport: "desktop-1365x768" },
       initial,
+      ...(informationNoticeAcknowledgement ? { informationNoticeAcknowledgement } : {}),
       policyLinkVisit,
       accept,
       reject,
@@ -324,7 +340,7 @@ async function isolateObservationPhase<T>(
 async function runFlow(
   browser: Browser,
   targetUrl: string,
-  action: "initial" | "accept" | "reject",
+  action: "initial" | "accept" | "reject" | "information_notice",
   gate: PrivacyBrowserRequestGate,
   ledger: PrivacyBrowserRequestLedger,
   signal?: AbortSignal,
@@ -368,7 +384,7 @@ async function runFlow(
       if (openedPage !== page) void openedPage.close().catch(() => undefined);
     });
     const hasConsentControls = controls.length > 0;
-    const firstEntryPolicyLinks = action === "initial"
+    const firstEntryPolicyLinks = action === "initial" || action === "information_notice"
       ? await inspectPolicyLinks(page, hasConsentControls)
       : UNKNOWN_FLOW.firstEntryPolicyLinks;
     const acceptVisibleAtFirstLayer = controls.some(({ kind }) => kind === "accept");
@@ -397,7 +413,39 @@ async function runFlow(
       return captured;
     }
 
-    if (!hasConsentControls) {
+    if (action === "information_notice" && (hasConsentControls || !firstEntryPolicyLinks.informationNoticeLink)) {
+      return await captureFlow(context, page, {
+        ...UNKNOWN_FLOW,
+        status: "not_applicable",
+        pageLoaded,
+        consentPromptDetected: hasConsentControls,
+        acceptVisibleAtFirstLayer: false,
+        rejectVisibleAtFirstLayer: false,
+        actionsToAccept: 0,
+        actionsToReject: 0,
+        firstEntryPolicyLinks,
+        phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice: firstLayerSnapshot },
+      }, timeline, ledger, flowHosts, completedHosts);
+    }
+
+    const informationNoticeControl = action === "information_notice"
+      ? await inspectInformationNoticeDismissal(page)
+      : null;
+    if (action === "information_notice" && !informationNoticeControl) {
+      return await captureFlow(context, page, {
+        ...UNKNOWN_FLOW,
+        pageLoaded,
+        consentPromptDetected: false,
+        acceptVisibleAtFirstLayer: false,
+        rejectVisibleAtFirstLayer: false,
+        actionsToAccept: 0,
+        actionsToReject: 0,
+        firstEntryPolicyLinks,
+        phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice: firstLayerSnapshot },
+      }, timeline, ledger, flowHosts, completedHosts);
+    }
+
+    if (!hasConsentControls && action !== "information_notice") {
       return await captureFlow(context, page, {
         ...UNKNOWN_FLOW,
         status: "not_applicable",
@@ -413,13 +461,15 @@ async function runFlow(
 
     const chosen = action === "accept" ? "accept" : "reject";
     let steps = 0;
-    let selected = findConsentControl(controls, chosen);
-    if (!selected) {
+    let selected: ConsentControl | InformationNoticeDismissalControl | null = action === "information_notice"
+      ? informationNoticeControl ?? null
+      : findConsentControl(controls, chosen) ?? null;
+    if (!selected && action !== "information_notice") {
       const manage = findConsentControl(controls, "manage");
       if (manage && await clickConsentControl(page, manage)) {
         steps += 1;
         await page.waitForTimeout(CONSENT_SETTLE_MS);
-        selected = findConsentControl(await inspectConsentControls(page), chosen);
+        selected = findConsentControl(await inspectConsentControls(page), chosen) ?? null;
       }
     }
     if (!selected || !selected.safeToClick) {
@@ -435,7 +485,10 @@ async function runFlow(
     const preferenceWritesBefore = gate.getAllowedPreferenceWrites();
     gate.armPreferenceWrite();
     let choiceActionAtMs: number | null = null;
-    if (!await clickConsentControl(page, selected, () => { choiceActionAtMs = timeline.setPhase("after_choice"); })) {
+    const clicked = action === "information_notice"
+      ? await clickInformationNoticeDismissal(page, selected as InformationNoticeDismissalControl, () => { choiceActionAtMs = timeline.setPhase("after_choice"); })
+      : await clickConsentControl(page, selected as ConsentControl, () => { choiceActionAtMs = timeline.setPhase("after_choice"); });
+    if (!clicked) {
       return await captureFlow(context, page, { ...UNKNOWN_FLOW, pageLoaded,
         phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice, choiceActionAtMs } }, timeline, ledger, flowHosts, completedHosts);
     }
@@ -457,7 +510,7 @@ async function runFlow(
       legacyFlowHosts = new Set(flowHosts);
       legacyCompletedHosts = new Set(completedHosts);
     }
-    if ((action === "accept" || action === "reject") && !gate.hasExceededBudget()) {
+    if ((action === "accept" || action === "reject" || action === "information_notice") && !gate.hasExceededBudget()) {
       try {
         reloadStartedAtMs = timeline.setPhase("after_reload");
         await page.reload({ waitUntil: "domcontentloaded" });
@@ -481,8 +534,8 @@ async function runFlow(
       consentPromptDetected: hasConsentControls,
       acceptVisibleAtFirstLayer,
       rejectVisibleAtFirstLayer,
-      actionsToAccept: action === "accept" ? steps : null,
-      actionsToReject: action === "reject" ? steps : null,
+      actionsToAccept: action === "accept" ? steps : action === "information_notice" ? 0 : null,
+      actionsToReject: action === "reject" ? steps : action === "information_notice" ? 0 : null,
       preferenceWriteAllowed: gate.getAllowedPreferenceWrites() > preferenceWritesBefore,
       rejectionPersistedAfterReload,
       signalHostsAfterChoice: hostsAfterChoice,

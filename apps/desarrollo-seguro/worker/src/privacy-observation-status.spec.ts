@@ -67,6 +67,21 @@ describe("resolvePrivacyObservationStatus", () => {
     }
   });
 
+  it("keeps a detected informational notice inside the observation completion gate", () => {
+    expect(resolvePrivacyObservationStatus(makeInput({
+      informationNoticeAcknowledgement: { status: "unknown" },
+      requestCount: 0,
+    }))).toBe("unknown");
+    expect(resolvePrivacyObservationStatus(makeInput({
+      informationNoticeAcknowledgement: { status: "unknown" },
+      requestCount: 1,
+    }))).toBe("partial");
+    expect(resolvePrivacyObservationStatus(makeInput({
+      informationNoticeAcknowledgement: { status: "evaluated" },
+      requestCount: 1,
+    }))).toBe("complete");
+  });
+
   it("keeps budget exhaustion and overflow from reporting complete", () => {
     for (const flag of ["budgetExceeded", "overflow"] as const) {
       expect(resolvePrivacyObservationStatus(makeInput({ [flag]: true, requestCount: 4 }))).toBe("partial");

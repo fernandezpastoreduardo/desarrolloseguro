@@ -26,10 +26,30 @@ La herramienta acredita hechos técnicos y aplica una regla jurídica explícita
   nuevo: conservar por separado la instantánea de primera entrada y la
   instantánea posterior a navegar al enlace, ambas con nombres, dominios,
   atributos de cookies y claves/tipos de almacenamiento, sin valores y con
-  tiempos monotónicos. No se pulsa «Entendido» ni se inventa una acción de
-  rechazo durante esta fase. Una cookie observada solo después de abrir la
-  política no es una cookie pre-consentimiento ni una cookie posterior al
-  rechazo; no genera un hallazgo de rechazo ausente.
+  tiempos monotónicos. No se inventa una acción de consentimiento o rechazo
+  durante esta fase. Una cookie observada solo después de abrir la política no
+  es una cookie pre-consentimiento ni posterior al rechazo; no genera un
+  hallazgo de rechazo ausente.
+- Si la primera capa es un aviso informativo con enlace de privacidad, tiene un
+  control inequívoco «Entendido» y no presenta controles de aceptar, rechazar o
+  configurar consentimiento, una visita independiente limpia captura cookies
+  antes de cerrar el aviso, inmediatamente después y tras recargar. Ese clic
+  solo se registra como cierre del aviso, nunca como consentimiento. La
+  detección requiere el contexto informativo y el enlace; la etiqueta del botón
+  por sí sola no basta. La comparación de esta capacidad se limita a cookies:
+  no deduce conclusiones de solicitudes de red ni de almacenamiento web.
+- La evidencia diferencia cero cookies no esenciales en la visita inicial de
+  cero cookies no esenciales en todas las capturas completas del flujo. Una
+  cookie que aparece tras «Entendido» es anterior a cualquier consentimiento y
+  se evalúa con la regla LSSI de falta de consentimiento cuando su atribución
+  técnica de alta confianza demuestra finalidad no exenta. Una cookie que
+  aparece solo después de aceptar se presenta como posterior a la aceptación y
+  no como una cookie previa al consentimiento. La falta de evidencia completa
+  impide concluir que no se observaron cookies en todo el flujo.
+- La redacción pública limita toda ausencia a «durante el flujo comprobado»;
+  nunca afirma que el sitio no utilice cookies en general. Las cookies propias
+  también pueden requerir consentimiento; la condición de primera o tercera
+  parte no determina por sí sola si la cookie está exenta.
 - Regresión documentada de Grumphya: `grumphya_anon` aparece como cookie propia
   al abrir la política de privacidad, no en la instantánea inicial limpia. La
   evidencia aportada indica `Secure`, `HttpOnly`, `SameSite=Strict` y expiración
@@ -103,6 +123,7 @@ Los hallazgos jurídicos se muestran aparte de las puntuaciones técnicas. Si ex
 2. Un fixture que conserva una cookie y envía una petición después de «Rechazar» produce el hallazgo de rechazo ineficaz, incluyendo la evidencia posterior al clic y tras recargar.
 3. Una cookie técnica documentada y una navegación permitida sin instalar tecnologías no exentas no producen el hallazgo LSSI de falta de consentimiento.
 3a. Un aviso informativo sin control «Rechazar», con enlace accesible a la política y un inventario completo que solo contiene una cookie técnica, pasa la comprobación de acceso a la política y no genera un hallazgo de rechazo ausente.
+3c. Un aviso informativo genérico con enlace de privacidad y botón «Entendido» se captura antes y después de cerrar y tras recargar en una visita aislada; el clic no se registra como consentimiento. Si una cookie no exenta de alta confianza aparece tras ese clic, se emite el hallazgo LSSI de falta de consentimiento con la fase correcta. Cookies solo posteriores a «Aceptar» no se clasifican como previas al consentimiento. El informe afirma ausencia solo cuando todas las capturas requeridas están completas y limitadas al flujo comprobado.
 3a.1 La evidencia de acceso desde un aviso informativo (`information_notice`) se conserva y valida de extremo a extremo. El contrato de persistencia SQL debe admitir los mismos valores, combinaciones y campos opcionales que `parseFirstEntryPolicyAccess` en TypeScript, incluido `policyLinkVisit` con sus instantáneas acotadas antes y después de abrir el documento. Las pruebas PostgreSQL cubren el aprobado desde aviso informativo con y sin ese campo, las instantáneas válidas y los fallos por cookies de terceros o evidencia de visita malformada. Una divergencia entre validadores no puede convertir un resultado de auditoría válido en error de guardado.
 3a.2 Si una comprobación no se puede persistir por incumplir su contrato SQL, los logs internos deben distinguir de forma segura entre required, severidad, resumen, limitación, forma y tamaño de evidencia. No se registran valores de evidencia ni datos del sitio en esos diagnósticos.
 3a.3 Los códigos de error de probes (`probeErrorCode` y la matriz TLS) deben producir exactamente el mismo resumen en TypeScript y PostgreSQL. Las pruebas PostgreSQL cubren los códigos permitidos que tienen una etiqueta específica, incluido `transport_failed`, en cada control domain-v4 que los admite.

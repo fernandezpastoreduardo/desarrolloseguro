@@ -586,7 +586,7 @@ describe("PostgresScanStore unit behavior", () => {
       evidence: { cookieAudit?: unknown };
     };
     expect(persistedPrivacyAssessment).toMatchObject({
-      policyVersion: "privacy-v2",
+      policyVersion: "privacy-v3",
       score: null,
       unknownCriteria: 5,
     });

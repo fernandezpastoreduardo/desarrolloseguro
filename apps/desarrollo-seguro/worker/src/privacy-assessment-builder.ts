@@ -35,34 +35,12 @@ export function assessPrivacyObservation(observation: PrivacyBrowserObservation)
 
 function assessInitialActivity(observation: PrivacyBrowserObservation): Criterion {
   const flow = observation.initial;
-  if (flow.status !== "evaluated" || !flow.cookieReadComplete || !flow.storageReadComplete) {
+  const initialCookieSnapshot = flow.phaseEvidence.beforeChoice;
+  if (!initialCookieSnapshot?.cookieReadComplete) {
     return criterion("preference-before-tracking", "unknown");
   }
-  const thirdPartyAttempts = thirdPartyHosts(observation.hostname, flow.signalHostsAfterChoice);
-  const completedHosts = thirdPartyHosts(observation.hostname, flow.completedHostsAfterChoice);
-  const completedHostSet = new Set(completedHosts);
-  const blockedHosts = new Set(flow.phaseEvidence.networkRequests
-    .filter(({ blockedByAudit, phaseAtStart }) => blockedByAudit && phaseAtStart === "before_choice")
-    .map(({ hostname }) => hostname));
   const findings: Finding[] = [];
-  for (const [index, hostname] of thirdPartyAttempts.entries()) {
-    const matches = matchRequestHost(hostname);
-    if (matches.some(isConsentMatch)) continue;
-    if (!completedHostSet.has(hostname) && blockedHosts.has(hostname) && matches.some(isConfirmedMatch)) {
-      for (const match of matches.filter(isConfirmedMatch)) findings.push(finding(`initial-blocked-host-attempt:${match.ruleId}:${index}`, "medium"));
-    } else if (!completedHostSet.has(hostname)) {
-      findings.push(finding(`initial-request-unconfirmed:${index}`, "low", "unknown"));
-    } else if (matches.some(isConfirmedMatch)) {
-      for (const match of matches.filter(isConfirmedMatch)) findings.push(finding(`initial-host:${match.ruleId}`, "high"));
-    } else {
-      findings.push(finding(`initial-host-unclassified:${index}`, "low", "unknown"));
-    }
-  }
-
-  const initialCookies = flow.phaseEvidence.beforeChoice?.cookieReadComplete
-    ? flow.phaseEvidence.beforeChoice.cookies
-    : flow.cookiesAfterChoice;
-  for (const [index, cookie] of initialCookies.entries()) {
+  for (const [index, cookie] of initialCookieSnapshot.cookies.entries()) {
     const matches = matchCookie(cookie.name, cookie.domain, cookieCorroboratingHosts(flow));
     const confirmed = matches.filter(isConfirmedMatch);
     if (matches.some(isConsentMatch)) continue;
@@ -72,7 +50,6 @@ function assessInitialActivity(observation: PrivacyBrowserObservation): Criterio
       findings.push(finding(`initial-cookie-unclassified:${index}`, "low", "unknown"));
     }
   }
-  for (const [index] of flow.storageKeysAfterChoice.entries()) findings.push(finding(`initial-storage-unclassified:${index}`, "low", "unknown"));
   return { ...criterion("preference-before-tracking", "evaluated"), findings };
 }
 

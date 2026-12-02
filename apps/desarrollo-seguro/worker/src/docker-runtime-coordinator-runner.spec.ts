@@ -179,6 +179,7 @@ describe("createLabPrivacyObservationDiagnostic", () => {
       type: "lab_privacy_observation_diagnostic",
       status: "complete",
       flows: {
+        informationNoticeAcknowledgement: null,
         initial: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
         accept: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
         reject: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
@@ -649,7 +650,7 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
         Object.defineProperty(observation.initial, "completedHostsAfterChoice", {
           get: () => {
             reads += 1;
-            if (reads >= 4) throw new Error("private observed-service detail");
+            if (reads >= 3) throw new Error("private observed-service detail");
             return [];
           },
         });

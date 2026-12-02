@@ -9,6 +9,15 @@ const LSSI_URL = "https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758";
 /** Builds a separate LSSI finding set solely from directly observed, phase-specific cookie evidence. */
 export function buildLegalCookieFindings(observation: PrivacyBrowserObservation): LegalCookieFinding[] {
   const priorEvidence = collectPhaseEvidence("initial", observation.initial, "before_choice");
+  const informationNoticeFlow = observation.informationNoticeAcknowledgement;
+  const informationNoticeEvidence = informationNoticeFlow?.phaseEvidence.choiceActionAtMs === null || !informationNoticeFlow
+    ? []
+    : [
+      ...collectPhaseEvidence("information_notice", informationNoticeFlow, "after_choice"),
+      ...(informationNoticeFlow.phaseEvidence.reloadStartedAtMs === null
+        ? []
+        : collectPhaseEvidence("information_notice", informationNoticeFlow, "after_reload")),
+    ];
   const rejectedEvidence = observation.reject.phaseEvidence.choiceActionAtMs === null
     ? []
     : [
@@ -18,7 +27,9 @@ export function buildLegalCookieFindings(observation: PrivacyBrowserObservation)
         : collectPhaseEvidence("reject", observation.reject, "after_reload")),
     ];
   return [
-    ...(priorEvidence.length ? [makeFinding("lssi-cookie-no-prior-consent-v1", priorEvidence)] : []),
+    ...(priorEvidence.length || informationNoticeEvidence.length
+      ? [makeFinding("lssi-cookie-no-prior-consent-v1", [...priorEvidence, ...informationNoticeEvidence].slice(0, 50))]
+      : []),
     ...(rejectedEvidence.length ? [makeFinding("lssi-cookie-after-rejection-v1", rejectedEvidence)] : []),
   ];
 }
@@ -32,9 +43,9 @@ function collectPhaseEvidence(
     ? flow.phaseEvidence.beforeChoice
     : phase === "after_choice" ? flow.phaseEvidence.afterChoice : flow.phaseEvidence.afterReload;
   const requests = flow.phaseEvidence.networkRequests.filter((request) => request.phaseAtStart === phase);
-  const hosts = [...new Set(requests.filter(({ blockedByAudit }) => !blockedByAudit)
+  const hosts = flowName === "information_notice" ? [] : [...new Set(requests.filter(({ blockedByAudit }) => !blockedByAudit)
     .map(({ hostname }) => normalizeHostname(hostname)))];
-  const auditBlockedRequestHosts = [...new Set(requests
+  const auditBlockedRequestHosts = flowName === "information_notice" ? [] : [...new Set(requests
     .filter(({ blockedByAudit }) => blockedByAudit)
     .map(({ hostname }) => normalizeHostname(hostname)))];
   const evidence: LegalCookieEvidence[] = [];
@@ -45,7 +56,7 @@ function collectPhaseEvidence(
       flow.phaseEvidence.beforeChoice?.cookieReadComplete === true &&
       flow.phaseEvidence.beforeChoice.cookies.some((prior) => prior.name === cookie.name &&
         normalizeDomain(prior.domain) === normalizeDomain(cookie.domain));
-    const priorRequests = wasPresentBeforeChoice
+    const priorRequests = wasPresentBeforeChoice && flowName !== "information_notice"
       ? flow.phaseEvidence.networkRequests.filter((request) => request.phaseAtStart === "before_choice")
       : [];
     const priorHosts = [...new Set(priorRequests.filter(({ blockedByAudit }) => !blockedByAudit)
@@ -125,7 +136,7 @@ function makeFinding(
       ? "Uso de cookies analíticas o de seguimiento antes del consentimiento"
       : "Persistencia de cookies analíticas o de seguimiento después de rechazarlas",
     description: prechoice
-      ? "El navegador limpio registró cookies no exentas de consentimiento antes de cualquier elección del usuario."
+      ? "El navegador limpio registró cookies no exentas antes de obtener consentimiento válido; cerrar un aviso informativo con «Entendido» no cuenta como consentimiento."
       : "El navegador registró cookies no exentas de consentimiento después de la acción explícita de rechazo.",
     jurisdiction: "ES",
     articles: [

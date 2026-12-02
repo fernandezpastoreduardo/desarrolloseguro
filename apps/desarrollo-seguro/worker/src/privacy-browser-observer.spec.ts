@@ -97,7 +97,7 @@ describe("observePrivacyBehavior", () => {
       newContext: vi.fn(async () => {
         contextRequest += 1;
         if (contextRequest === 2) throw new Error("policy-link context failed");
-        return contextRequest === 1 ? initialContext : contextRequest === 3 ? acceptContext : rejectContext;
+        return contextRequest === 1 ? initialContext : contextRequest === 4 ? acceptContext : rejectContext;
       }),
       close: vi.fn(async () => undefined),
     };
@@ -181,7 +181,7 @@ describe("observePrivacyBehavior", () => {
 
   it("captures grumphya_anon only after opening the policy link without treating it as rejection failure", async () => {
     const postLinkContext = makePolicyLinkVisitContext();
-    const contexts = [makeContext(), postLinkContext, makeContext(), makeContext()];
+    const contexts = [makeContext(), postLinkContext, makeContext(), makeContext(), makeContext()];
     const browser = { newContext: vi.fn(async () => contexts.shift()!), close: vi.fn(async () => undefined) };
     const inspectPolicyLinks = vi.fn(async () => ({
       status: "evaluated" as const,

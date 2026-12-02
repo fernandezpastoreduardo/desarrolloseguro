@@ -6,7 +6,8 @@ import type { PrivacyBrowserFlowObservation, PrivacyBrowserObservation } from ".
 export function projectPublicPrivacyEvidence(
   observation: PrivacyBrowserObservation,
 ): Pick<PrivacyAssessment["evidence"], "cookieNames" | "providers" | "domains"> {
-  const flows = [observation.initial, observation.accept, observation.reject];
+  const flows = [observation.initial, observation.accept, observation.reject,
+    ...(observation.informationNoticeAcknowledgement ? [observation.informationNoticeAcknowledgement] : [])];
   const cookieNames = new Set<string>();
   const providers = new Set<string>();
   const domains = new Set<string>();
@@ -48,24 +49,30 @@ export function projectCookieAuditEvidence(observation: PrivacyBrowserObservatio
   const initial = summarizeCookieSnapshot(observation.initial, "beforeChoice", catalog);
   const accept = summarizeCookieFlow(observation.accept, catalog);
   const reject = summarizeCookieFlow(observation.reject, catalog);
+  const informationNoticeAcknowledgement = observation.informationNoticeAcknowledgement
+    ? summarizeCookieFlow(observation.informationNoticeAcknowledgement, catalog, true, 5)
+    : undefined;
   return {
     catalog: [...catalog.values()].slice(0, 20),
     initial,
     accept,
     reject,
+    ...(informationNoticeAcknowledgement ? { informationNoticeAcknowledgement } : {}),
   };
 }
 
 function summarizeCookieFlow(
   flow: PrivacyBrowserFlowObservation,
   catalog: Map<string, NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]>["catalog"][number]>,
+  informationNoticeAcknowledgement = false,
+  sampleLimit = 15,
 ): NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]>["accept"] {
-  const notApplicable = flow.consentPromptDetected === false;
+  const notApplicable = flow.consentPromptDetected === false && !informationNoticeAcknowledgement;
   return {
     status: notApplicable ? "not_applicable" : flow.phaseEvidence.afterChoice ? "evaluated" : "unknown",
-    beforeChoice: summarizeCookieSnapshot(flow, "beforeChoice", catalog),
-    afterChoice: summarizeCookieSnapshot(flow, "afterChoice", catalog),
-    afterReload: summarizeCookieSnapshot(flow, "afterReload", catalog),
+    beforeChoice: summarizeCookieSnapshot(flow, "beforeChoice", catalog, sampleLimit),
+    afterChoice: summarizeCookieSnapshot(flow, "afterChoice", catalog, sampleLimit),
+    afterReload: summarizeCookieSnapshot(flow, "afterReload", catalog, sampleLimit),
   };
 }
 
@@ -73,6 +80,7 @@ function summarizeCookieSnapshot(
   flow: PrivacyBrowserFlowObservation,
   phase: "beforeChoice" | "afterChoice" | "afterReload",
   catalog: Map<string, NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]>["catalog"][number]>,
+  sampleLimit = 15,
 ): NonNullable<PrivacyAssessment["evidence"]["cookieAudit"]>["initial"] {
   const snapshot = flow.phaseEvidence[phase];
   if (!snapshot) return null;
@@ -106,6 +114,6 @@ function summarizeCookieSnapshot(
     complete,
     cookieCount: complete ? snapshot.cookies.length : null,
     matchedCookieCount: cookieEvidence.filter(({ ruleIds }) => ruleIds.length > 0).length,
-    cookies: cookieEvidence.slice(0, 15),
+    cookies: cookieEvidence.slice(0, sampleLimit),
   };
 }

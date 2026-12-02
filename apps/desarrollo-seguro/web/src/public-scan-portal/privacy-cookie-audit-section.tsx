@@ -39,6 +39,13 @@ export function PrivacyCookieAuditSection({ audit }: { audit: PrivacyCookieAudit
 
   const flows = [
     { heading: "Primera visita", snapshots: [renderSnapshot("Antes de elegir", audit.initial)] },
+    ...(audit.informationNoticeAcknowledgement && audit.informationNoticeAcknowledgement.status !== "not_applicable"
+      ? [{ heading: "Aviso informativo · perfil limpio", snapshots: [
+        renderSnapshot("Antes de pulsar «Entendido»", audit.informationNoticeAcknowledgement.beforeChoice),
+        renderSnapshot("Después de pulsar «Entendido»", audit.informationNoticeAcknowledgement.afterChoice),
+        renderSnapshot("Después de recargar", audit.informationNoticeAcknowledgement.afterReload),
+      ] }]
+      : []),
     { heading: "Rechazo · perfil limpio", snapshots: [
       renderSnapshot("Antes del rechazo", audit.reject.beforeChoice),
       renderSnapshot("Después de rechazar", audit.reject.afterChoice),
@@ -54,7 +61,7 @@ export function PrivacyCookieAuditSection({ audit }: { audit: PrivacyCookieAudit
   return (
     <section className="ds-portal__cookie-audit" aria-labelledby="cookie-audit-heading">
       <h4 id="cookie-audit-heading">Cookies antes y después de elegir</h4>
-      <p>Los flujos de aceptar y rechazar usan visitas independientes con almacenamiento limpio. Se muestran cantidades por etapa; las cookies catalogadas aparecen con su proveedor, finalidad y fuente.</p>
+      <p>Los flujos de aceptar y rechazar, y el cierre del aviso informativo cuando se detecta, usan visitas independientes y limpias. «Entendido» cierra el aviso; no registra una decisión de consentimiento. Cero cookies antes del clic no significa que tampoco aparezcan después.</p>
       <div className="ds-portal__cookie-flows">
         {flows.map(({ heading, snapshots }) => (
           <section className="ds-portal__cookie-flow" key={heading}>
