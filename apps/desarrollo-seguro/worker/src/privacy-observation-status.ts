@@ -3,6 +3,7 @@ export type PrivacyObservationStatus = "complete" | "partial" | "unknown";
 
 export type PrivacyObservationStatusInput = {
   flows: readonly { status: PrivacyFlowStatus }[];
+  informationNoticeAcknowledgement?: { status: PrivacyFlowStatus };
   requestCount: number;
   budgetExceeded: boolean;
   overflow: boolean;
@@ -15,8 +16,11 @@ export function resolvePrivacyObservationStatus(input: PrivacyObservationStatusI
   const flowsComplete = input.flows.length === 3 && input.flows.every(({ status }) =>
     status === "evaluated" || status === "not_applicable",
   );
+  const informationNoticeComplete = input.informationNoticeAcknowledgement === undefined ||
+    input.informationNoticeAcknowledgement.status === "evaluated" ||
+    input.informationNoticeAcknowledgement.status === "not_applicable";
   if (
-    flowsComplete && !input.budgetExceeded && !input.overflow &&
+    flowsComplete && informationNoticeComplete && !input.budgetExceeded && !input.overflow &&
     input.vendorControlsComplete !== false && input.policyLinkVisitComplete !== false
   ) return "complete";
   return input.requestCount > 0 ? "partial" : "unknown";

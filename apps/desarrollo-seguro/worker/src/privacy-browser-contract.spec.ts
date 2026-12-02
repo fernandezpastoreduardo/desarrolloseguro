@@ -37,6 +37,17 @@ describe("privacy browser response contract", () => {
       performance: { profiles: [{ ...profile, diagnostic: { ...profile.diagnostic, message: "private page data" } }, { ...profile, profile: "desktop" }] },
     }, EXPECTED)).toThrow("executor_response_invalid");
   });
+
+  it("validates an optional informational acknowledgement flow without changing the existing flows", () => {
+    const flow = {
+      phaseEvidence: { beforeChoice: null, afterChoice: null, afterReload: null, networkRequests: [] },
+      cookiesAfterChoice: [], storageKeysAfterChoice: [], signalHostsAfterChoice: [], completedHostsAfterChoice: [],
+    };
+    const observation = { ...makeObservation(), informationNoticeAcknowledgement: flow };
+    expect(parsePrivacyBrowserObservation(observation, EXPECTED).informationNoticeAcknowledgement).toEqual(flow);
+    expect(() => parsePrivacyBrowserObservation({ ...makeObservation(), informationNoticeAcknowledgement: {} }, EXPECTED))
+      .toThrow("executor_response_invalid");
+  });
 });
 
 function makeObservation() {

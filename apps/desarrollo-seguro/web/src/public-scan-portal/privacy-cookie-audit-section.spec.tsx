@@ -111,4 +111,25 @@ describe("PrivacyCookieAuditSection", () => {
     expect(screen.getByText("Inventario incompleto; el recuento total no está disponible.")).toBeVisible();
     expect(screen.getByText("4 cookies observadas; 1 coincidencias de catálogo (se muestran 1 de 4)")).toBeVisible();
   });
+
+  it("shows an informational notice acknowledgement as its own phase, separate from consent", () => {
+    const noticeAudit: PrivacyCookieAudit = {
+      ...audit,
+      initial: completeSnapshot([], 0),
+      informationNoticeAcknowledgement: {
+        status: "evaluated",
+        beforeChoice: completeSnapshot([], 0),
+        afterChoice: completeSnapshot(["_ga"], 1),
+        afterReload: completeSnapshot(["_ga"], 1),
+      },
+    };
+    render(<PrivacyCookieAuditSection audit={noticeAudit} />);
+
+    const notice = getFlow("Aviso informativo · perfil limpio");
+    expect(notice.getByRole("heading", { name: "Antes de pulsar «Entendido»" })).toBeVisible();
+    expect(notice.getByRole("heading", { name: "Después de pulsar «Entendido»" })).toBeVisible();
+    expect(notice.getByRole("heading", { name: "Después de recargar" })).toBeVisible();
+    expect(notice.getAllByText("1 cookie observadas; 1 coincidencias de catálogo")).toHaveLength(2);
+    expect(screen.getByText(/«Entendido» cierra el aviso; no registra una decisión de consentimiento/u)).toBeVisible();
+  });
 });

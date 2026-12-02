@@ -75,6 +75,7 @@ describe("createLabPrivacyObservationDiagnostic", () => {
       type: "lab_privacy_observation_diagnostic",
       status: "complete",
       flows: {
+        informationNoticeAcknowledgement: null,
         initial: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: true, beforeChoiceCookiesComplete: true, requestCount: 2 },
         accept: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
         reject: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },

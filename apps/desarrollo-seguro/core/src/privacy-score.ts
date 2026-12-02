@@ -34,7 +34,7 @@ export type PrivacyCriterionAssessment = {
 };
 
 export type PrivacyAssessment = {
-  policyVersion: typeof PRIVACY_POLICY_VERSION | "privacy-v1";
+  policyVersion: typeof PRIVACY_POLICY_VERSION | "privacy-v2" | "privacy-v1";
   score: number | null;
   assessedCriteria: number;
   unknownCriteria: number;
@@ -89,11 +89,12 @@ export type PrivacyCookieAudit = {
   initial: PrivacyCookieSnapshot | null;
   accept: PrivacyCookieFlow;
   reject: PrivacyCookieFlow;
+  informationNoticeAcknowledgement?: PrivacyCookieFlow;
 };
 
 /** Validates the public, derived score shape read from immutable report storage. */
 export function parsePrivacyAssessment(input: unknown): PrivacyAssessment | null {
-  if (!isRecord(input) || !isOneOf(input.policyVersion, ["privacy-v1", PRIVACY_POLICY_VERSION]) || !Array.isArray(input.criteria) || !isPrivacyEvidence(input.evidence) ||
+  if (!isRecord(input) || !isOneOf(input.policyVersion, ["privacy-v1", "privacy-v2", PRIVACY_POLICY_VERSION]) || !Array.isArray(input.criteria) || !isPrivacyEvidence(input.evidence) ||
       input.criteria.length !== PRIVACY_CRITERIA.length ||
       !isScore(input.score) || !isCount(input.assessedCriteria) || !isCount(input.unknownCriteria) ||
       !isCount(input.notApplicableCriteria) || input.totalCriteria !== PRIVACY_CRITERIA.length) return null;
@@ -285,7 +286,8 @@ function isPrivacyCookieAudit(value: unknown): value is PrivacyCookieAudit {
   if (!isRecord(value) || !Array.isArray(value.catalog) || value.catalog.length > 20 ||
       !value.catalog.every(isPrivacyCookieCatalogEntry) ||
       !(value.initial === null || isPrivacyCookieSnapshot(value.initial)) ||
-      !isPrivacyCookieFlow(value.accept) || !isPrivacyCookieFlow(value.reject)) return false;
+      !isPrivacyCookieFlow(value.accept) || !isPrivacyCookieFlow(value.reject) ||
+      value.informationNoticeAcknowledgement !== undefined && !isPrivacyCookieFlow(value.informationNoticeAcknowledgement)) return false;
   return true;
 }
 

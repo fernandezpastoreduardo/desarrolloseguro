@@ -53,6 +53,7 @@ function noConsentRequiredAssessment(): PrivacyAssessment {
         initial,
         accept: { status: "not_applicable", beforeChoice: initial, afterChoice: initial, afterReload: initial },
         reject: { status: "not_applicable", beforeChoice: initial, afterChoice: initial, afterReload: initial },
+        informationNoticeAcknowledgement: { status: "evaluated", beforeChoice: initial, afterChoice: initial, afterReload: initial },
       },
     },
   };
@@ -69,7 +70,7 @@ describe("privacy criterion presenter", () => {
 
     const notRequired = noConsentRequiredAssessment();
     expect(isConsentNotRequired(notRequired)).toBe(true);
-    expect(getPrivacyCriterionStatusLabel("not_applicable", notRequired)).toBe("Seguro · sin cookies no técnicas");
+    expect(getPrivacyCriterionStatusLabel("not_applicable", notRequired)).toBe("Verificado · sin cookies en el flujo comprobado");
     expect(getPrivacyCriterionVisualStatus("not_applicable", notRequired)).toBe("pass");
   });
 
@@ -87,6 +88,46 @@ describe("privacy criterion presenter", () => {
     expect(isConsentNotRequired(incomplete)).toBe(false);
     expect(isConsentNotRequired(legacy)).toBe(false);
     expect(getPrivacyCriterionStatusLabel("not_applicable", legacy)).toBe("No evaluado");
+  });
+
+  it("preserves privacy-v2 interpretation for historical reports", () => {
+    const complete = noConsentRequiredAssessment();
+    const cookieAudit = { ...complete.evidence.cookieAudit! };
+    delete cookieAudit.informationNoticeAcknowledgement;
+    const historical = {
+      ...complete,
+      policyVersion: "privacy-v2" as const,
+      evidence: { ...complete.evidence, cookieAudit },
+    };
+
+    expect(isConsentNotRequired(historical)).toBe(true);
+    expect(getPrivacyCriterionStatusLabel("not_applicable", historical)).toBe("Seguro · sin cookies no técnicas");
+    expect(getPrivacyAssessmentScoreLabel(historical)).toContain("no se requiere consentimiento · sin cookies no técnicas");
+    expect(getPrivacyCriterionEvidenceSummary("contextual-excess", historical)).toContain("No se requiere consentimiento.");
+  });
+
+  it("does not confuse a clean first visit with an informational notice after which cookies appear", () => {
+    const complete = noConsentRequiredAssessment();
+    const delayed = {
+      ...complete,
+      evidence: {
+        ...complete.evidence,
+        cookieAudit: {
+          ...complete.evidence.cookieAudit!,
+          informationNoticeAcknowledgement: {
+            status: "evaluated" as const,
+            beforeChoice: complete.evidence.cookieAudit!.initial,
+            afterChoice: { capturedAtMs: 2, complete: true, cookieCount: 1, matchedCookieCount: 1, cookies: [] },
+            afterReload: { capturedAtMs: 3, complete: true, cookieCount: 1, matchedCookieCount: 1, cookies: [] },
+          },
+        },
+      },
+    };
+
+    expect(isConsentNotRequired(delayed)).toBe(false);
+    expect(getPrivacyCriterionEvidenceSummary("preference-before-tracking", delayed)).toContain(
+      "Aviso informativo: tras pulsar «Entendido»",
+    );
   });
 
   it("presents the precomputed score and coverage without recalculating them", () => {
@@ -107,7 +148,7 @@ describe("privacy criterion presenter", () => {
       "41/100 provisional · 2 de 5 criterios evaluados · 1 sin resultado · 2 no aplican",
     );
     expect(getPrivacyAssessmentScoreLabel(noConsentRequiredAssessment())).toBe(
-      "100/100 · 1 de 5 criterios evaluados · 0 sin resultado · no se requiere consentimiento · sin cookies no técnicas",
+      "100/100 · 1 de 5 criterios evaluados · 0 sin resultado · sin cookies en el flujo comprobado",
     );
   });
 
@@ -158,10 +199,10 @@ describe("privacy criterion presenter", () => {
 
     const noConsent = noConsentRequiredAssessment();
     expect(getPrivacyCriterionEvidenceSummary("contextual-excess", noConsent)).toBe(
-      "Inventario inicial completo: 0 cookies observadas y sin indicios catalogados de almacenamiento no técnico. No se requiere consentimiento.",
+      "Inventario de cookies completo: no se observaron cookies en las fases capturadas del flujo.",
     );
     expect(getPrivacyCriterionEvidenceSummary("vendor-controls", noConsent)).toBe(
-      "No se necesitan controles de aceptación o rechazo: el inventario inicial completo no encontró cookies no técnicas.",
+      "No se observaron cookies durante el flujo comprobado; no se atribuye al sitio un uso posterior no capturado.",
     );
   });
 });

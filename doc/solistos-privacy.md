@@ -60,8 +60,15 @@ global ordinaria del MVP junto con la puntuación Ética vigente, que aporta el
 técnicas. Los informes nuevos usan Ética v5; los históricos conservan la versión que tenían.
 La nota Privacidad no concede, bloquea ni suspende una certificación. Los
 informes históricos `privacy-v1` conservan la fórmula y lectura con las que se
-generaron. Los informes nuevos usan `privacy-v2`: muestran la cobertura de sus
-cinco criterios y no publican nota si alguno requerido sigue sin resultado.
+generaron. Los informes nuevos usan `privacy-v3`: muestran la cobertura de sus
+cinco criterios y no publican nota si alguno requerido sigue sin resultado. El
+criterio de actividad previa se calcula exclusivamente con instantáneas de
+cookies; peticiones y almacenamiento no sustituyen esa evidencia. La primera
+visita, el cierre de un aviso informativo con «Entendido» y los flujos de
+aceptación y rechazo se mantienen separados. «Entendido» no es consentimiento:
+si una cookie no exenta atribuida con confianza alta aparece tras ese clic, se
+registra como cookie anterior al consentimiento. Una conclusión de ausencia se
+limita al flujo medido y requiere capturas completas.
 La evidencia de cookies diferencia primera visita, aceptación y rechazo,
 incluyendo la carga previa, el estado posterior al clic y la recarga cuando se
 capturó. Cada fase muestra el total observado, hasta 15 nombres y dominios de

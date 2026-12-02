@@ -14,6 +14,7 @@ export function parsePrivacyBrowserObservation(
   if (!isRecord(value) || value.protocolVersion !== 1 || value.requestId !== expected.requestId ||
       value.hostname !== expected.hostname || !["complete", "partial", "unknown"].includes(String(value.status)) ||
       !isFlow(value.initial) || !isFlow(value.accept) || !isFlow(value.reject) ||
+      value.informationNoticeAcknowledgement !== undefined && !isFlow(value.informationNoticeAcknowledgement) ||
       !Array.isArray(value.vendorControls) || !Array.isArray(value.thirdPartyRequestHosts) ||
       (value.performance !== undefined && !isPerformance(value.performance))) {
     throw new Error("executor_response_invalid");

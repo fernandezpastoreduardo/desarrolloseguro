@@ -200,7 +200,7 @@ function isInternalAuditDiagnostic(value: unknown): value is InternalAuditDiagno
 function isPrivacyAssessment(value: unknown): value is PrivacyAssessment | null | undefined {
   if (value === null || value === undefined) return true;
   if (!isRecord(value)) return false;
-  if (value.policyVersion === "privacy-v2") return parsePrivacyAssessment(value) !== null;
+  if (value.policyVersion === "privacy-v2" || value.policyVersion === "privacy-v3") return parsePrivacyAssessment(value) !== null;
   if (value.policyVersion !== "privacy-v1" ||
       (value.score !== null && !isBoundedScore(value.score)) ||
       !isInteger(value.assessedCriteria) || !isInteger(value.unknownCriteria) ||

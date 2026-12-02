@@ -1,5 +1,5 @@
 export type LegalCookieEvidence = {
-  flow: "initial" | "reject";
+  flow: "initial" | "reject" | "information_notice";
   phase: "before_choice" | "after_choice" | "after_reload";
   capturedAtMs: number;
   cookieName: string;
@@ -57,7 +57,7 @@ function isArticle(value: unknown): boolean {
 }
 
 function parseEvidence(value: unknown): LegalCookieEvidence | null {
-  if (!isRecord(value) || (value.flow !== "initial" && value.flow !== "reject") ||
+  if (!isRecord(value) || (value.flow !== "initial" && value.flow !== "reject" && value.flow !== "information_notice") ||
       (value.phase !== "before_choice" && value.phase !== "after_choice" && value.phase !== "after_reload") ||
       typeof value.capturedAtMs !== "number" || !Number.isSafeInteger(value.capturedAtMs) || value.capturedAtMs < 0 ||
       !isSafeToken(value.cookieName, 128) || !isSafeToken(value.cookieDomain, 253) ||

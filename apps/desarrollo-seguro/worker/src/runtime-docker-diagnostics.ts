@@ -59,6 +59,9 @@ export function createLabPrivacyObservationDiagnostic(
     status: observation.status,
     flows: {
       initial: summarizeFlow(observation.initial),
+      informationNoticeAcknowledgement: observation.informationNoticeAcknowledgement
+        ? summarizeFlow(observation.informationNoticeAcknowledgement)
+        : null,
       accept: summarizeFlow(observation.accept),
       reject: summarizeFlow(observation.reject),
     },
