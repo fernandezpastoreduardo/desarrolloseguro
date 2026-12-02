@@ -530,7 +530,7 @@ describe("ScanJobProcessor", () => {
     );
   });
 
-  it("retries a completed result rejected by persistence and emits safe diagnostics", async () => {
+  it("keeps internal stack traces separate from bounded failure diagnostics", async () => {
     const store = makeStore(JOB);
     vi.mocked(store.completeScan).mockRejectedValue(
       new Error("scan_profile_controls_incomplete"),
@@ -556,6 +556,14 @@ describe("ScanJobProcessor", () => {
       type: "scan_job_error",
       code: "scan_profile_controls_incomplete",
       stage: "persist_success",
+      internalError: expect.objectContaining({
+        name: "Error",
+        message: "scan_profile_controls_incomplete",
+        stack: expect.stringContaining("scan_profile_controls_incomplete"),
+      }),
+      hostname: JOB.hostname,
+      profileVersion: JOB.profileVersion,
+      jobId: JOB.id,
     }));
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({
       type: "scan_job_failure",
@@ -563,7 +571,44 @@ describe("ScanJobProcessor", () => {
       failureCode: "executor_failed",
       failureDiagnostic: { stage: "result_assembly", code: "executor_application_failed" },
     }));
-    expect(JSON.stringify(telemetry.mock.calls)).not.toContain("private");
+    const publicFailureEvent = telemetry.mock.calls.find(([event]) => event.type === "scan_job_failure");
+    expect(JSON.stringify(publicFailureEvent)).not.toContain("private");
+  });
+
+  it("preserves allowlisted probe details when PostgreSQL rejects a check result", async () => {
+    const store = makeStore(JOB);
+    vi.mocked(store.completeScan).mockRejectedValue(Object.assign(
+      new Error("scan_evidence_invalid"),
+      { scanFailureDiagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-TLS-01",
+          status: "unknown",
+          probeErrorCode: "connection_failed",
+        },
+      } },
+    ));
+    const processor = new ScanJobProcessor(store, {
+      execute: vi.fn().mockResolvedValue(RESULT),
+    });
+
+    await expect(processor.processNext()).resolves.toBe("retrying");
+    expect(store.failScan).toHaveBeenCalledWith(
+      JOB.id,
+      JOB.leaseToken,
+      "executor_failed",
+      3,
+      {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-TLS-01",
+          status: "unknown",
+          probeErrorCode: "connection_failed",
+        },
+      },
+    );
   });
 
   it("terminates a completed result rejected by persistence when retries are exhausted", async () => {

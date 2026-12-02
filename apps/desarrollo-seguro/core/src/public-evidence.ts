@@ -1,4 +1,6 @@
 import { normalizeHostname } from "./scan-policy.js";
+import { TLS_PROBE_ERROR_CODES } from "./probe-error-codes.js";
+export { TLS_PROBE_ERROR_CODES } from "./probe-error-codes.js";
 
 export type PublicEvidenceValue = string | number | boolean;
 
@@ -21,13 +23,6 @@ const PUBLIC_EVIDENCE_FIELDS: Readonly<Record<string, readonly string[]>> = {
   ],
 };
 
-export const TLS_PROBE_ERROR_CODES = [
-  "dns_resolution_failed", "connection_failed", "broker_failed", "request_aborted",
-  "request_timeout", "response_size_limit_exceeded", "https_request_failed",
-  "http_request_failed", "invalid_http_response", "redirect_limit_exceeded",
-  "redirect_origin_not_allowlisted", "redirect_path_not_allowlisted",
-  "tls_certificate_invalid", "tls_handshake_failed", "transport_failed",
-] as const;
 const PUBLIC_EVIDENCE_ENUMS: Readonly<Record<string, readonly string[]>> = {
   addressClass: ["public", "private", "reserved", "unresolved"],
   protocol: ["TLSv1.2", "TLSv1.3"],

@@ -2154,6 +2154,28 @@ $ds-space-block: 40px;
   line-height: 1.6;
 }
 
+.ds-portal__failure-diagnostics {
+  margin-top: $ds-space;
+  border: 1px solid var(--ds-line);
+  border-radius: $ds-radius;
+  padding: $ds-space;
+  color: var(--ds-ink);
+  background: var(--ds-canvas);
+  overflow-wrap: anywhere;
+}
+
+.ds-portal__failure-diagnostics h3 {
+  margin: 0;
+  font-size: 1rem;
+}
+
+.ds-portal__failure-diagnostics p {
+  margin: $ds-space-small 0 0;
+  color: var(--ds-muted);
+  font-size: 0.84rem;
+  line-height: 1.5;
+}
+
 .ds-portal__scan-progress {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);

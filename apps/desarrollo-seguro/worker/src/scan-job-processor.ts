@@ -49,6 +49,14 @@ export type ScanJobTelemetryEvent = {
   stage?: ScanJobProcessingStage;
   failureCode?: ScanFailureCode;
   failureDiagnostic?: ScanFailureDiagnostic;
+  internalError?: {
+    name: string;
+    message: string;
+    stack?: string;
+  };
+  hostname?: string;
+  profileVersion?: string;
+  jobId?: string;
   durationMs: number;
 };
 
@@ -231,7 +239,11 @@ export class ScanJobProcessor {
           MAX_EXECUTOR_ATTEMPTS,
           failureDiagnostic,
         );
-        this.emitError(error, resultStage, startedAt);
+        this.emitError(error, resultStage, startedAt, {
+          hostname: claimed.hostname,
+          profileVersion: claimed.profileVersion,
+          jobId: claimed.id,
+        });
         this.emitFailure(failureCode, failureDiagnostic, outcome, startedAt);
         return outcome;
       } catch (failureError) {
@@ -287,6 +299,7 @@ export class ScanJobProcessor {
     error: unknown,
     stage: ScanJobProcessingStage,
     startedAt: number,
+    context?: { hostname: string; profileVersion: string; jobId: string },
   ): void {
     if (!this.telemetry) return;
     const durationMs = Math.max(0, Math.round(performance.now() - startedAt));
@@ -295,6 +308,10 @@ export class ScanJobProcessor {
         type: "scan_job_error",
         code: getProcessingErrorCode(error),
         stage,
+        internalError: error instanceof Error
+          ? { name: error.name, message: error.message, ...(error.stack ? { stack: error.stack } : {}) }
+          : { name: typeof error, message: String(error) },
+        ...(context ?? {}),
         durationMs,
       });
     } catch {

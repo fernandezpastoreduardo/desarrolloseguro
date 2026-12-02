@@ -77,6 +77,35 @@ describe("public scan row parser", () => {
     });
   });
 
+  it("parses a structured rejected-check diagnostic without accepting raw detail", () => {
+    expect(parsePublicScanFailure({
+      last_failure_code: "executor_failed",
+      last_failure_at: new Date("2026-11-30T10:02:00.000Z"),
+      last_failure_diagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-QUAL-02",
+          status: "fail",
+          probeErrorCode: "response_size_limit_exceeded",
+        },
+        rawMessage: "drop this field",
+      },
+    })).toEqual({
+      code: "executor_failed",
+      failedAt: new Date("2026-11-30T10:02:00.000Z"),
+      diagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-QUAL-02",
+          status: "fail",
+          probeErrorCode: "response_size_limit_exceeded",
+        },
+      },
+    });
+  });
+
   it("keeps internal audit summaries restricted to Grumphya report rows", () => {
     const internalAuditSummary = toInternalAuditPublicSummary(null);
     expect(() => parsePublicScanReport({

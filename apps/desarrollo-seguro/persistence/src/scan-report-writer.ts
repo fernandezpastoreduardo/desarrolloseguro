@@ -15,6 +15,7 @@ import {
   toInternalAuditPublicSummary,
 } from "@desarrolloseguro/core";
 import { ScanLeaseLostError } from "./scan-job-lease-store.js";
+import { getScanEvidenceRejectionDiagnostic } from "./scan-evidence-rejection-diagnostic.js";
 import type { ScanRunInput } from "./scan-store.js";
 import {
   INTERNAL_AUDIT_DIAGNOSTIC_POLICY_VERSION,
@@ -127,6 +128,12 @@ export class PostgresScanReportWriter {
     } catch (error) {
       if (error instanceof Error && error.message.includes("scan_lease_lost")) {
         throw new ScanLeaseLostError();
+      }
+      if (error instanceof Error && error.message === "scan_evidence_invalid") {
+        const scanFailureDiagnostic = getScanEvidenceRejectionDiagnostic(error);
+        if (scanFailureDiagnostic) {
+          throw Object.assign(new Error("scan_evidence_invalid"), { scanFailureDiagnostic });
+        }
       }
       throw error;
     }

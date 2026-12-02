@@ -66,6 +66,10 @@ export function createJsonLineScanJobTelemetry(
         type: "scan_job_error",
         code: event.code,
         stage: event.stage,
+        ...(event.internalError ? { internalError: event.internalError } : {}),
+        ...(event.hostname ? { hostname: event.hostname } : {}),
+        ...(event.profileVersion ? { profileVersion: event.profileVersion } : {}),
+        ...(event.jobId ? { jobId: event.jobId } : {}),
         durationMs: event.durationMs,
       })}\n`);
       return;
@@ -104,7 +108,15 @@ function isSafeTelemetryEvent(
         event.code !== undefined &&
         SCAN_JOB_ERROR_CODES.has(event.code) &&
         event.stage !== undefined &&
-        SCAN_JOB_PROCESSING_STAGES.has(event.stage)) ||
+        SCAN_JOB_PROCESSING_STAGES.has(event.stage) &&
+        (event.internalError === undefined || (
+          typeof event.internalError.name === "string" &&
+          typeof event.internalError.message === "string" &&
+          (event.internalError.stack === undefined || typeof event.internalError.stack === "string")
+        )) &&
+        (event.hostname === undefined || typeof event.hostname === "string") &&
+        (event.profileVersion === undefined || typeof event.profileVersion === "string") &&
+        (event.jobId === undefined || typeof event.jobId === "string")) ||
       (event.type === "scan_job_failure" &&
         event.outcome !== undefined && SCAN_FAILURE_OUTCOMES.has(event.outcome) &&
         event.failureCode !== undefined && SCAN_FAILURE_CODES.includes(event.failureCode) &&

@@ -20,6 +20,7 @@ import {
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import { isSafePostgresTestTarget } from "./postgres-test-safety.js";
 import { PostgresProviderCatalogStore } from "./provider-catalog-store.js";
+import { getScanEvidenceRejectionDiagnostic } from "./scan-evidence-rejection-diagnostic.js";
 
 const DOMAIN_V5_PERFORMANCE_CONTRACT = JSON.parse(readFileSync(
   new URL("../../test-fixtures/domain-v5-performance-contract.json", import.meta.url),
@@ -2472,6 +2473,33 @@ describePostgres.sequential("PostgresScanStore", () => {
         evidence: { probeErrorCode: "request_timeout" },
       });
 
+    let triggerError: unknown;
+    try {
+      await pool.query(
+        `INSERT INTO ds_check_results (
+           run_id, control_id, status, required, severity, observed_at,
+           target_path, method, summary, limitation, evidence_json
+         )
+         SELECT run_id, control_id, 'fail', required, severity, observed_at,
+           target_path, method, 'Comprobación DS-HDR-01: fail.', limitation,
+           '{"finalScheme":"https","hsts":false,"nosniff":true,"frameProtection":true,"referrerPolicy":true,"csp":true,"probeErrorCode":"connection_failed"}'::jsonb
+         FROM ds_check_results WHERE run_id = $1 AND control_id = 'DS-HDR-01' LIMIT 1`,
+        [reportId],
+      );
+    } catch (error) {
+      triggerError = error;
+    }
+    expect(triggerError).toMatchObject({ message: "scan_evidence_invalid" });
+    expect(getScanEvidenceRejectionDiagnostic(triggerError)).toEqual({
+      stage: "result_assembly",
+      code: "scan_evidence_invalid",
+      checkFailure: {
+        controlId: "DS-HDR-01",
+        status: "fail",
+        probeErrorCode: "connection_failed",
+      },
+    });
+
     const invalidJob = await queueAndClaim("domain-v4");
     const invalidChecks = checks.map((check) =>
       check.controlId === "DS-HDR-01"
@@ -2846,6 +2874,36 @@ describePostgres.sequential("PostgresScanStore", () => {
       stage: "executor",
       code: "runtime_execution_timeout",
     });
+  });
+
+  it("persists an allowlisted rejected-check diagnosis and rejects arbitrary values", async () => {
+    const job = await queueAndClaim();
+    const diagnosis = {
+      stage: "result_assembly" as const,
+      code: "scan_evidence_invalid" as const,
+      checkFailure: {
+        controlId: "DS-QUAL-02",
+        status: "fail" as const,
+        probeErrorCode: "response_size_limit_exceeded" as const,
+      },
+    };
+    await expect(
+      store.failScan(job.id, job.leaseToken, "executor_failed", 1, diagnosis),
+    ).resolves.toBe("failed");
+    const failed = await pool.query(
+      "SELECT failure_diagnostic FROM ds_scan_jobs WHERE id = $1",
+      [job.id],
+    );
+    expect(failed.rows[0].failure_diagnostic).toEqual(diagnosis);
+
+    const invalidJob = await queueAndClaim();
+    await expect(pool.query(
+      "SELECT ds_fail_scan($1, $2, $3, $4, $5::jsonb)",
+      [invalidJob.id, invalidJob.leaseToken, "executor_failed", 1, JSON.stringify({
+        ...diagnosis,
+        checkFailure: { ...diagnosis.checkFailure, controlId: "secret/path" },
+      })],
+    )).rejects.toThrow("invalid_scan_failure_diagnostic");
   });
 
   it.each(SCAN_FAILURE_DIAGNOSTIC_STAGES)("persists the allowlisted runtime phase %s", async (stage) => {

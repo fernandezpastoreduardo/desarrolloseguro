@@ -47,5 +47,8 @@ describe("report evidence formatting", () => {
     expect(formatEvidenceValue("TLSv1.3", "protocol")).toBe("TLS 1.3");
     expect(formatEvidenceValue("https", "finalScheme")).toBe("HTTPS");
     expect(formatEvidenceValue("unlisted_value", "unknownField")).toBe("unlisted_value");
+    expect(getEvidenceLabel("probeErrorCode")).toBe("Código de error de sonda");
+    expect(formatEvidenceValue("response_size_limit_exceeded", "probeErrorCode"))
+      .toBe("response_size_limit_exceeded — Respuesta mayor al límite permitido");
   });
 });
