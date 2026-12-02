@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import { projectPublicEvidence } from "./public-evidence.js";
 
 describe("projectPublicEvidence", () => {
@@ -126,5 +127,14 @@ describe("projectPublicEvidence", () => {
       mobileTransferBytes: 64 * 1024 * 1024,
       desktopTransferBytes: 64 * 1024 * 1024 + 1,
     })).toEqual({ mobileTransferBytes: 64 * 1024 * 1024 });
+  });
+
+  it("projects responseBytes through the shared public page response bound", () => {
+    expect(projectPublicEvidence("DS-QUAL-02", {
+      responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES,
+    })).toEqual({ responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES });
+    expect(projectPublicEvidence("DS-QUAL-02", {
+      responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1,
+    })).toEqual({});
   });
 });
