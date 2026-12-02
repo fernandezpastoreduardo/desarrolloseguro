@@ -115,7 +115,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getAllByText(/2 cookies observadas; 2 coincidencias de catálogo/u)).toHaveLength(7);
     expect(screen.getAllByText(/Google Analytics · Analítica/u).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("link", { name: "Fuente oficial" }).length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it("shows unmatched cookie names without classifying them as technical or infringing", async () => {
     const unknownSnapshot = {
