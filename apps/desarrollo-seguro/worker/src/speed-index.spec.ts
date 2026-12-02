@@ -146,4 +146,17 @@ describe("estimateSpeedIndexMs", () => {
       { data: "last", timestamp: 1 },
     ])).resolves.toBeNull();
   });
+
+  it("keeps the result when closing the decoder page fails", async () => {
+    const { page, close } = makePage({
+      pixelsByFrame: { first: [0, 0, 0, 255], last: [255, 255, 255, 255] },
+    });
+    close.mockRejectedValueOnce(new Error("decoder_close_failed"));
+
+    await expect(estimateSpeedIndexMs(page, [
+      { data: "first", timestamp: 0 },
+      { data: "last", timestamp: 1 },
+    ])).resolves.toBe(1_000);
+    expect(close).toHaveBeenCalledOnce();
+  });
 });
