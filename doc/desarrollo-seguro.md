@@ -64,3 +64,5 @@ El informe separa cookies acreditadas antes de elegir de las que permanecen tras
 El proyecto se ejecuta en un stack Docker propio, con base, API, web, redes, secretos y volumen separados. No requiere integrarse en el dominio ni en la infraestructura de otra aplicación. Consulta [Producción](production.md) para su topología.
 
 Cuando un análisis solicitado no puede completar una comprobación, el informe muestra su código `probeErrorCode` junto al control. Si el análisis falla antes de guardar el informe, el estado del análisis y su panel de error muestran los códigos operativos acotados y, cuando el rechazo afecta una comprobación, el identificador de control, su estado y el código de sonda. Estos diagnósticos funcionan para cualquier dominio y perfil registrado; no incluyen mensajes internos, contenido de respuestas ni evidencia sin filtrar.
+
+Para el equipo de operación, los logs internos del worker conservan además el error y stacktrace exactos, asociados al hostname, perfil, job y etapa. Este detalle sirve para diagnosticar fallos de elaboración de informes y no se incluye en el estado público ni en el frontend.
