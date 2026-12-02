@@ -143,6 +143,13 @@ export function resolveDomainV5PerformanceStatus(
   submittedStatus: DomainV5PerformanceStatus,
   sanitizedEvidence: Record<string, DomainV5PerformanceEvidenceValue>,
 ): DomainV5PerformanceStatus {
+  if (
+    submittedStatus === "fail" &&
+    typeof sanitizedEvidence.responseTimeMs === "number" &&
+    sanitizedEvidence.responseTimeMs > 2_500
+  ) {
+    return "fail";
+  }
   if (!hasCompletePerformanceEvidence(sanitizedEvidence)) return "unknown";
   if (submittedStatus === "not_applicable") return "unknown";
   return submittedStatus;

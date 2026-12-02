@@ -40,11 +40,16 @@ escritorio.
 2. Prueba Worker: perfiles completos con respuesta inicial medida por encima
    de 2.500 ms conservan `fail`.
 3. Prueba Worker/Core: si falta una métrica requerida de cualquiera de los
-   perfiles, `DS-QUAL-02` queda `unknown` y preserva los datos parciales.
-4. Prueba PostgreSQL: el informe con ambos perfiles completos y el diagnóstico
-   HTTP persistido supera la validación y se lee de vuelta sin pérdida.
-5. Prueba Web: el informe muestra las puntuaciones móvil/escritorio y comunica
+   perfiles y no se midió una respuesta inicial superior a 2.500 ms,
+   `DS-QUAL-02` queda `unknown` y preserva los datos parciales.
+4. Excepción comprobable: si la respuesta inicial supera 2.500 ms, `fail` se
+   conserva aunque falten métricas de los perfiles, y el diagnóstico de sonda
+   se mantiene en la evidencia.
+5. Prueba PostgreSQL: los perfiles completos con diagnóstico HTTP y la
+   respuesta inicial lenta con perfiles incompletos superan la validación y se
+   leen de vuelta sin pérdida.
+6. Prueba Web: el informe muestra las puntuaciones móvil/escritorio y comunica
    por separado el diagnóstico de la sonda HTTP inicial.
-6. Recorrido integrado local: una auditoría termina, persiste y presenta el
+7. Recorrido integrado local: una auditoría termina, persiste y presenta el
    informe con ambos perfiles y el límite de la sonda HTTP; no se usa un dominio
    concreto como excepción.

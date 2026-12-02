@@ -100,6 +100,25 @@ describe("domain-v5-performance-ingestion-policy", () => {
     expect(resolveDomainV5PerformanceStatus(status, evidence)).toBe(expected);
   });
 
+  it("preserves a measured slow HTTP failure when browser metrics are incomplete", () => {
+    const evidence = sanitizeDomainV5PerformanceEvidence({
+      ...CONTRACT.partial.evidence,
+      responseTimeMs: 2_501,
+      probeErrorCode: "response_size_limit_exceeded",
+    });
+
+    expect(resolveDomainV5PerformanceStatus("fail", evidence)).toBe("fail");
+  });
+
+  it("does not infer a slow HTTP failure without a measured response time", () => {
+    const evidence = sanitizeDomainV5PerformanceEvidence({
+      ...CONTRACT.partial.evidence,
+      probeErrorCode: "response_size_limit_exceeded",
+    });
+
+    expect(resolveDomainV5PerformanceStatus("fail", evidence)).toBe("unknown");
+  });
+
   it.each([null, [], "evidence", 4])("rejects non-record input (%s)", (input) => {
     expect(() => sanitizeDomainV5PerformanceEvidence(input)).toThrow("scan_evidence_invalid");
   });

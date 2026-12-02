@@ -1945,7 +1945,31 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(JSON.stringify(report)).not.toContain("token=private");
   });
 
-  it("persists complete browser performance metrics when the independent HTTP probe exceeds its size limit", async () => {
+  it.each([
+    {
+      performanceStatus: "pass" as const,
+      verdict: "pass" as const,
+      httpEvidence: { inspected: false },
+      browserEvidence: DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+    },
+    {
+      performanceStatus: "fail" as const,
+      verdict: "fail" as const,
+      httpEvidence: { inspected: true, responseTimeMs: 3_000, responseBytes: 40_000 },
+      browserEvidence: DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+    },
+    {
+      performanceStatus: "fail" as const,
+      verdict: "fail" as const,
+      httpEvidence: { inspected: true, responseTimeMs: 3_000, responseBytes: 40_000 },
+      browserEvidence: DOMAIN_V5_PERFORMANCE_CONTRACT.partial.evidence,
+    },
+  ])("persists independently proven HTTP failure with $performanceStatus status", async ({
+    performanceStatus,
+    verdict,
+    httpEvidence,
+    browserEvidence,
+  }) => {
     const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
     const targetUrl = `https://${TEST_HOSTNAME}${targetPath}`;
     const admission = await store.requestOnDemandScan(TEST_HOSTNAME, targetUrl);
@@ -1955,15 +1979,15 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(job.profileVersion).toBe("domain-v5");
 
     const performanceEvidence = {
-      ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
-      inspected: false,
+      ...browserEvidence,
+      ...httpEvidence,
       probeErrorCode: "response_size_limit_exceeded",
     };
     const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
     const checks: ScanCheck[] = [
       ...makeEligibleDomainV3Checks().map((check) => {
         const base = { ...check, targetPath, limitation };
-        if (check.controlId === "DS-QUAL-02") return { ...base, evidence: performanceEvidence };
+        if (check.controlId === "DS-QUAL-02") return { ...base, status: performanceStatus, evidence: performanceEvidence };
         if (check.controlId === "DS-HDR-01") {
           return { ...base, evidence: { ...check.evidence, finalScheme: "https" } };
         }
@@ -2031,7 +2055,7 @@ describePostgres.sequential("PostgresScanStore", () => {
       scannerVersion: TEST_SCANNER,
       startedAt: new Date(Date.now() - 1_000),
       completedAt: new Date(),
-      verdict: "pass",
+      verdict,
       scope: [targetPath],
       checks,
       metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
@@ -2046,13 +2070,13 @@ describePostgres.sequential("PostgresScanStore", () => {
       id: reportId,
       profileVersion: "domain-v5",
       scope: [targetPath],
-      verdict: "pass",
+      verdict,
     });
     const performance = report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
-    expect(performance?.status).toBe(DOMAIN_V5_PERFORMANCE_CONTRACT.complete.expectedStatus);
+    expect(performance?.status).toBe(performanceStatus);
     expect(performance?.evidence).toMatchObject(performanceEvidence);
     expect(performance?.evidence).toMatchObject({
-      inspected: false,
+      ...httpEvidence,
       probeErrorCode: "response_size_limit_exceeded",
     });
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-05")?.summary)
