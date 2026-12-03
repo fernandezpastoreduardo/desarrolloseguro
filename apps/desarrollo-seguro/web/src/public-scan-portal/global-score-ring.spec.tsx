@@ -20,6 +20,17 @@ describe("GlobalScoreRing", () => {
     expect(document.querySelector(".ds-portal__score-ring")).toHaveAttribute("data-score-band", "unknown");
   });
 
+  it("labels an Ethics-only fallback inside the ring and in its accessible name", () => {
+    vi.stubGlobal("IntersectionObserver", undefined);
+    render(<GlobalScoreRing score={44} status="review" />);
+
+    expect(screen.getByRole("img", {
+      name: "Puntuación global provisional basada solo en Ética: 44 de 100 puntos",
+    })).toBeVisible();
+    expect(screen.getByText("Ética")).toBeVisible();
+    expect(screen.getByText("44")).toBeVisible();
+  });
+
   it.each([
     [0, "Puntuación global: 0 de 100 puntos", "low", 2 * Math.PI * 52],
     [100, "Puntuación global: 100 de 100 puntos", "excellent", 0],

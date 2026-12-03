@@ -27,8 +27,6 @@ describe("ReportEvaluationHeader", () => {
         globalScore={null}
         globalStatus="review"
         takeaway="La evaluación continúa en revisión."
-        ethicsScore={null}
-        ethicsStatusCounts={{ pass: 1, fail: 1, unknown: 1 }}
         ethicsCriteria={criteria}
       />,
     );
@@ -36,7 +34,8 @@ describe("ReportEvaluationHeader", () => {
     expect(screen.getByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
     expect(screen.getByText("La evaluación continúa en revisión.")).toBeVisible();
     expect(screen.getAllByLabelText("Puntuación global: en revisión")).toHaveLength(2);
-    expect(screen.getByText("En revisión · 1 superadas · 1 incumplimientos detectados · 1 sin resultado")).toBeVisible();
+    expect(screen.getByText("Valoración global")).toBeVisible();
+    expect(screen.queryByText(/1 superadas · 1 incumplimientos detectados/u)).toBeNull();
     expect(screen.getByRole("img", { name: "Superadas: 1 de 3 criterios (33%)" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Incumplimientos detectados: 1 de 3 criterios (33%)" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Sin resultado: 1 de 3 criterios (33%)" })).toBeVisible();
@@ -49,14 +48,12 @@ describe("ReportEvaluationHeader", () => {
         globalScore={84}
         globalStatus="scored"
         takeaway="El resultado conserva su texto calculado."
-        ethicsScore={76}
-        ethicsStatusCounts={{ pass: 2, fail: 3, unknown: 4 }}
         ethicsCriteria={criteria}
       />,
     );
 
     expect(screen.getAllByLabelText("Puntuación global: 84 de 100 puntos")).toHaveLength(2);
-    expect(screen.getByText("76/100 · 2 superadas · 3 incumplimientos detectados · 4 sin resultado")).toBeVisible();
+    expect(screen.queryByText(/2 superadas · 3 incumplimientos detectados · 4 sin resultado/u)).toBeNull();
     expect(screen.getByText("El resultado conserva su texto calculado.")).toBeVisible();
   });
 });

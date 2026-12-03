@@ -1,7 +1,7 @@
 import type { DomainEthicsAssessment } from "./domain-ethics-score.js";
 import type { PrivacyAssessment } from "./privacy-score.js";
 
-export const GLOBAL_SCORE_POLICY_VERSION = "mvp-global-v2" as const;
+export const GLOBAL_SCORE_POLICY_VERSION = "mvp-global-v3" as const;
 export const GLOBAL_SCORE_WEIGHTS = { ethics: 50, privacy: 50 } as const;
 
 export type GlobalScoreAssessment = {
@@ -19,7 +19,7 @@ export type GlobalScoreAssessment = {
   } | null;
 };
 
-/** Combines complete ethics and privacy dimensions; incomplete coverage stays under review. */
+/** Combines complete dimensions, or uses Ethics provisionally when Privacy is incomplete. */
 export function assessGlobalScore(
   ethics: DomainEthicsAssessment,
   privacy: PrivacyAssessment | null,
@@ -48,12 +48,20 @@ export function assessGlobalScore(
   }
 
   if (privacy === null) {
-    return { ...base, status: "not_available", score: null };
+    return ethics.score === null
+      ? { ...base, status: "not_available", score: null }
+      : { ...base, status: "review", score: ethics.score };
   }
 
-  if (ethics.score === null || ethics.assessedCriteria !== ethics.totalCriteria ||
-      privacy.score === null || privacy.unknownCriteria !== 0 ||
-      privacy.assessedCriteria + privacy.notApplicableCriteria !== privacy.totalCriteria) {
+  const privacyComplete = privacy.score !== null && privacy.unknownCriteria === 0 &&
+    privacy.assessedCriteria + privacy.notApplicableCriteria === privacy.totalCriteria;
+  if (!privacyComplete) {
+    return ethics.score === null
+      ? { ...base, status: "review", score: null }
+      : { ...base, status: "review", score: ethics.score };
+  }
+
+  if (ethics.score === null || privacy.score === null || ethics.assessedCriteria !== ethics.totalCriteria) {
     return { ...base, status: "review", score: null };
   }
 

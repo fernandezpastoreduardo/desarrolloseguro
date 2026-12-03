@@ -61,14 +61,15 @@ export async function inspectConsentControls(page: Page): Promise<ConsentControl
       else if (/\b(configurar|preferencias|settings|manage|personalizar|customize|opciones)\b/iu.test(normalized)) kind = "manage";
       if (!kind) continue;
       const control = element as HTMLButtonElement | HTMLInputElement;
-      const supportedButton = control instanceof HTMLButtonElement || (control instanceof HTMLInputElement && control.type === "button");
-      // A <button> without an explicit type defaults to "submit", even when it is
-      // not inside a form. Clicking that standalone consent button cannot submit
-      // anything; keep actual form controls blocked.
-      const formAction = !supportedButton || element.closest("form") !== null;
+      const safeButton = control instanceof HTMLInputElement
+        ? control.type === "button"
+        : control.type === "button" || control.type === "submit" && element.closest("form") === null;
+      // Only an explicit non-submitting button is safe inside a form. A default
+      // or explicit submit button is allowed outside a form because it has no
+      // form to submit; form submissions and reset controls stay blocked.
       const parent = element.parentElement;
       const parentId = parent ? `${parent.tagName.toLowerCase()}:${parent.getAttribute("role") ?? ""}:${parent.className.toString().slice(0, 80)}` : null;
-      controls.push({ index, label, kind, parentId, safeToClick: !formAction });
+      controls.push({ index, label, kind, parentId, safeToClick: safeButton });
     }
     return controls;
   });

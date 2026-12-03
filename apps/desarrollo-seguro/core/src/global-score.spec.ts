@@ -28,7 +28,7 @@ const PRIVACY: PrivacyAssessment = {
 describe("assessGlobalScore", () => {
   it("combines complete dimensions with equal published weights and rounds to an integer", () => {
     expect(assessGlobalScore(ETHICS, PRIVACY)).toMatchObject({
-      policyVersion: "mvp-global-v2",
+      policyVersion: "mvp-global-v3",
       status: "scored",
       score: 95,
       legalViolationAccredited: false,
@@ -36,27 +36,32 @@ describe("assessGlobalScore", () => {
     });
   });
 
-  it("keeps the global score under review if either dimension has unknown coverage", () => {
+  it("uses the Ethics score provisionally when Privacy coverage is incomplete", () => {
     const partialEthics = { ...ETHICS, assessedCriteria: 7 };
     expect(assessGlobalScore(partialEthics, PRIVACY)).toMatchObject({
       status: "review",
       score: null,
     });
     expect(assessGlobalScore(ETHICS, { ...PRIVACY, unknownCriteria: 1, notApplicableCriteria: 1 }))
-      .toMatchObject({ status: "review", score: null });
+      .toMatchObject({ status: "review", score: ETHICS.score });
   });
 
-  it("does not invent a global score for a historical report without Solistos", () => {
+  it("uses Ethics provisionally when Privacy is unavailable", () => {
     expect(assessGlobalScore(ETHICS, null)).toMatchObject({
+      policyVersion: "mvp-global-v3",
+      status: "review",
+      score: ETHICS.score,
+      privacyCoverage: null,
+    });
+    expect(assessGlobalScore({ ...ETHICS, score: null }, null)).toMatchObject({
       status: "not_available",
       score: null,
-      privacyCoverage: null,
     });
   });
 
   it("fixes the global score at zero for an accredited legal finding even when technical coverage is partial", () => {
     expect(assessGlobalScore({ ...ETHICS, assessedCriteria: 7 }, null, true)).toMatchObject({
-      policyVersion: "mvp-global-v2",
+      policyVersion: "mvp-global-v3",
       status: "scored",
       score: 0,
       legalViolationAccredited: true,
