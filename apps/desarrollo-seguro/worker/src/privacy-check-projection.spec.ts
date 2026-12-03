@@ -102,6 +102,38 @@ describe("projectPrivacyBrowserCheck", () => {
     });
   });
 
+  it("does not attach an initial HTTP probe error to conclusive Chromium privacy results", () => {
+    const cookieCheck = {
+      ...projectionCheck("DS-PRIV-05"),
+      evidence: { ...projectionCheck("DS-PRIV-05").evidence, probeErrorCode: "request_timeout" },
+    };
+    const trackerCheck = {
+      ...projectionCheck("DS-PRIV-06"),
+      evidence: { ...projectionCheck("DS-PRIV-06").evidence, probeErrorCode: "request_timeout" },
+    };
+    const observation = projectionObservation({
+      initial: projectionFlow({
+        phaseEvidence: {
+          ...projectionFlow().phaseEvidence,
+          beforeChoice: beforeChoiceSnapshot,
+          networkRequests: [trackingRequest],
+        },
+      }),
+    });
+
+    expect(projectPrivacyBrowserCheck(cookieCheck, observation)?.evidence).not.toHaveProperty("probeErrorCode");
+    expect(projectPrivacyBrowserCheck(trackerCheck, observation)?.evidence).not.toHaveProperty("probeErrorCode");
+
+    const incompleteObservation = projectionObservation({
+      initial: projectionFlow({
+        pageLoaded: false,
+        phaseEvidence: { ...projectionFlow().phaseEvidence, beforeChoice: null },
+      }),
+    });
+    expect(projectPrivacyBrowserCheck(cookieCheck, incompleteObservation)?.evidence.probeErrorCode).toBe("request_timeout");
+    expect(projectPrivacyBrowserCheck(trackerCheck, incompleteObservation)?.evidence.probeErrorCode).toBe("request_timeout");
+  });
+
   it("marks an unobserved cookie inventory and an incomplete unmatched network as unknown", () => {
     const observation = projectionObservation({
       initial: projectionFlow({

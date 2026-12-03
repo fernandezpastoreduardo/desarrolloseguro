@@ -64,4 +64,10 @@ respuesta.
 
 El informe separa cookies acreditadas antes de elegir de las que permanecen tras rechazar y recargar. Para una cookie propia que persiste, la atribución al proveedor puede apoyarse en una solicitud del mismo flujo antes de elegir, siempre que coincidan el nombre y dominio de la cookie en las instantáneas completas; el informe muestra esa fase de corroboración. Las solicitudes que el auditor bloquea se identifican como intentos y no como datos transmitidos. La evaluación legal usa las observaciones de forma independiente de la puntuación de privacidad, para que un fallo de cálculo de la nota no elimine hallazgos acreditados.
 
+Cuando Chromium completa una observación concluyente de cookies o solicitudes,
+un error independiente de la sonda HTTP inicial no invalida ese resultado ni
+impide guardar el informe. Si la observación de Chromium queda incompleta, el
+detalle conserva el diagnóstico de transporte y mantiene el control como «sin
+resultado» cuando no hay evidencia suficiente.
+
 El proyecto se ejecuta en un stack Docker propio, con base, API, web, redes, secretos y volumen separados. No requiere integrarse en el dominio ni en la infraestructura de otra aplicación. Consulta [Producción](production.md) para su topología.
