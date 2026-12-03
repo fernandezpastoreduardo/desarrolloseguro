@@ -35,7 +35,7 @@ describe("runDevelopmentSecurityMigrations", () => {
     expect(migrationChecks).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords.at(-1)?.[1]).toEqual([
-      "083_public_page_response_bytes_budget",
+      "084_allow_partial_public_service_evidence",
     ]);
     expect(query).toHaveBeenCalledWith("BEGIN");
     expect(query).toHaveBeenCalledWith("COMMIT");

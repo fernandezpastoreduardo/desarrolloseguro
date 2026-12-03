@@ -67,6 +67,12 @@ que la declaración no pudo comprobarse, sin afirmar que el sitio omitió el
 servicio. Una observación legal directa de una fase completa se conserva
 aunque otra fase del flujo haya fallado.
 
+Cuando la política no se puede evaluar, la comparación usa el estado «En
+revisión» (`unknown/auditor_error`). Puede incluir servicios que sí se
+observaron, pero esa evidencia parcial no se califica como incumplimiento ni
+reduce la puntuación. El informe conserva las observaciones para que sean
+consultables cuando la revisión de declaraciones haya quedado incompleta.
+
 ## Fuentes públicas de proveedores
 
 La ficha ofrece enlaces a páginas oficiales del proveedor sobre el servicio y

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  assessPublicServiceComparison,
   assessDevelopmentSecurityProcessorRegistry,
   assessFirstEntryPolicyAccess,
   INTERNAL_AUDIT_CRITERIA,
@@ -491,6 +492,41 @@ describePostgres.sequential("PostgresScanStore", () => {
       [reportId],
     );
     expect(persistedComparison.rows[0]?.comparison_json).toEqual(serviceComparison);
+  });
+
+  it("persists observed services when public-policy inspection is incomplete", async () => {
+    const hostname = "partial-policy.example.net";
+    await store.ensureDomain(hostname, "on_demand", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(new Date(), TEST_LEASE_MS);
+    if (!job) throw new Error("expected_claimed_partial_policy_scan");
+    const serviceComparison = assessPublicServiceComparison({
+      observed: [{ providerId: "google-analytics", domain: "www.google-analytics.com" }],
+      declared: [],
+      policyStatus: "unknown",
+    });
+
+    expect(serviceComparison).toMatchObject({
+      status: "unknown",
+      reasonCode: "auditor_error",
+      items: [{ providerId: "google-analytics", observation: "observed" }],
+    });
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: new Date(Date.now() - 1_000),
+      completedAt: new Date(),
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 0 },
+      publicServiceComparison: serviceComparison,
+    });
+
+    expect((await store.readPublicReport(reportId))?.publicServiceComparison).toEqual(serviceComparison);
   });
 
   it("pins each report to the active provider catalog version", async () => {
