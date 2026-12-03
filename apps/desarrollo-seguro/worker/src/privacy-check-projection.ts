@@ -50,21 +50,33 @@ export function projectPrivacyBrowserCheck(
 
   if (check.controlId === "DS-PRIV-05") {
     const inspected = cookieReadComplete;
+    const status = !inspected ? "unknown" : catalogMatchCount > 0 ? "fail" : "pass";
     return {
       ...check,
-      status: !inspected ? "unknown" : catalogMatchCount > 0 ? "fail" : "pass",
+      status,
       summary: "",
       limitation: "Cookies observadas en Chromium antes de elegir; la relación con un servicio requiere coincidencia con el catálogo local y una solicitud del mismo flujo.",
-      evidence: { ...check.evidence, ...browserCookieEvidence, inspected },
+      evidence: mergeBrowserEvidence(check, { ...browserCookieEvidence, inspected }, status),
     };
   }
 
   const inspected = networkReadComplete;
+  const status = trackingRequests.length > 0 ? "fail" : !inspected ? "unknown" : "pass";
   return {
     ...check,
-    status: trackingRequests.length > 0 ? "fail" : !inspected ? "unknown" : "pass",
+    status,
     summary: "",
     limitation: "Una solicitud iniciada demuestra un intento. Las bloqueadas por el auditor no prueban que se transmitieran datos; el detalle separa intentos bloqueados y respuestas recibidas.",
-    evidence: { ...check.evidence, ...browserTrackingEvidence, inspected },
+    evidence: mergeBrowserEvidence(check, { ...browserTrackingEvidence, inspected }, status),
   };
+}
+
+function mergeBrowserEvidence(
+  check: ScanCheck,
+  browserEvidence: Record<string, boolean | number>,
+  status: ScanCheck["status"],
+): ScanCheck["evidence"] {
+  const evidence = { ...check.evidence, ...browserEvidence };
+  if (status !== "unknown") delete evidence.probeErrorCode;
+  return evidence;
 }

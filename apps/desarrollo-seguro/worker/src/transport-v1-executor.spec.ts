@@ -579,6 +579,38 @@ describe("TransportV1 executors", () => {
       status: "unknown",
       reasonCode: "auditor_error",
     });
+    vi.mocked(source.observeHeaders).mockResolvedValue({
+      evidence: {
+        inspected: true,
+        cookieCount: 0,
+        insecureCookieCount: 0,
+        catalogMatchCount: 0,
+        consentPromptDetected: true,
+        thirdPartyResourceReferences: 1,
+        knownTrackingResourceReferences: 1,
+        responseTimeMs: 2_700,
+        responseBytes: 45_000,
+      },
+      requestsCount: 1,
+      bytesCount: 45_000,
+      errorCode: "request_timeout",
+    });
+
+    const conclusive = await new TransportV1NetworkExecutor(source).execute(
+      { ...JOB, profileVersion: "domain-v5", targetUrl: "https://sample.example.net/path?mode=public" },
+      new AbortController().signal,
+    );
+
+    expect(conclusive.checks.find(({ controlId }) => controlId === "DS-PRIV-05"))
+      .toMatchObject({ status: "pass" });
+    expect(conclusive.checks.find(({ controlId }) => controlId === "DS-PRIV-05")?.evidence)
+      .not.toHaveProperty("probeErrorCode");
+    expect(conclusive.checks.find(({ controlId }) => controlId === "DS-PRIV-06"))
+      .toMatchObject({ status: "fail" });
+    expect(conclusive.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.evidence)
+      .not.toHaveProperty("probeErrorCode");
+    expect(conclusive.checks.find(({ controlId }) => controlId === "DS-QUAL-02"))
+      .toMatchObject({ status: "fail", evidence: { probeErrorCode: "request_timeout", responseTimeMs: 2_700 } });
   });
 
   it("limits a network executor to two concurrent probes", async () => {
