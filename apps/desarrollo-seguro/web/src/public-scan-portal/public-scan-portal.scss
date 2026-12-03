@@ -652,6 +652,10 @@ $ds-space-block: 40px;
   padding-top: 0.65rem;
 }
 
+.ds-portal__cookie-stage li > strong {
+  color: var(--ds-accent-strong);
+}
+
 .ds-portal__cookie-stage p,
 .ds-portal__cookie-stage ul {
   margin: 0.35rem 0;
