@@ -1,5 +1,21 @@
 # Features
 
+## Concurrencia de túneles del navegador de privacidad
+
+El proxy de egreso usado por Chromium limita el número de túneles TLS
+simultáneos para acotar recursos. El límite cuenta túneles lógicos, no los dos
+sockets que forman cada túnel (navegador y destino). La contabilidad de sockets
+para cierre y la cuota total de conexiones y bytes recibidos se mantienen
+independientes.
+
+La puerta de aceptación es que 32 túneles simultáneos puedan establecerse y
+que el siguiente sea rechazado de forma controlada. Al cerrarse un túnel se
+libera su plaza. El proxy conserva el pinning DNS a IPv4 pública, los puertos y
+métodos permitidos, los límites totales por análisis y el aislamiento de cada
+ejecución. La carga simultánea de recursos de una página pública no debe
+impedir que se carguen scripts de consentimiento por consumir dos plazas por
+túnel.
+
 Este documento separa capacidades ya disponibles de los siguientes incrementos. El estado operativo vigente está en [README.md](README.md).
 
 ## F1. Consultar informes públicos

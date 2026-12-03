@@ -62,6 +62,12 @@ respuesta JSON de navegador limitada a 1 MiB. Si el auditor bloquea una
 solicitud, el informe la distingue de las comunicaciones que llegaron a recibir
 respuesta.
 
+El proxy de privacidad admite hasta 32 túneles TLS simultáneos y contabiliza
+cada túnel una sola vez, aunque internamente tenga un socket en cada extremo.
+También conserva el límite total de conexiones y de bytes por análisis. Esto
+evita que una página con muchas cargas paralelas deje sin conexión recursos
+necesarios para mostrar el aviso de consentimiento.
+
 El informe separa cookies acreditadas antes de elegir de las que permanecen tras rechazar y recargar. Para una cookie propia que persiste, la atribución al proveedor puede apoyarse en una solicitud del mismo flujo antes de elegir, siempre que coincidan el nombre y dominio de la cookie en las instantáneas completas; el informe muestra esa fase de corroboración. Las solicitudes que el auditor bloquea se identifican como intentos y no como datos transmitidos. La evaluación legal usa las observaciones de forma independiente de la puntuación de privacidad, para que un fallo de cálculo de la nota no elimine hallazgos acreditados.
 
 Cuando Chromium completa una observación concluyente de cookies o solicitudes,
