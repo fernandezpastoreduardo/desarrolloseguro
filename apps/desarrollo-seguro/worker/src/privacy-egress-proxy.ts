@@ -4,7 +4,8 @@ import type { AddressInfo } from "node:net";
 import { resolvePinnedPublicIpv4, type PrivacyDnsLookup } from "./privacy-egress-policy.js";
 
 const MAX_AUTHORITY_BYTES = 512;
-const MAX_ACTIVE_CONNECTIONS = 32;
+const MAX_ACTIVE_TUNNELS = 32;
+const MAX_TOTAL_CONNECTIONS = 300;
 const TARGET_CONNECT_TIMEOUT_MS = 5_000;
 const HOP_BY_HOP_HEADERS = new Set([
   "connection", "keep-alive", "proxy-authenticate", "proxy-authorization",
@@ -22,20 +23,25 @@ export type PrivacyEgressProxyOptions = {
   host?: string;
   port?: number;
   maxReceivedBytes: number;
-  maxConnections?: number;
+  maxActiveTunnels?: number;
+  maxTotalConnections?: number;
   lookup?: PrivacyDnsLookup;
   connectPinned?: (address: string, port: number) => Socket;
 };
 
 /** A per-analysis forward proxy: pinned public IPv4 only, web ports, GET/HEAD cleartext, capped download bytes. */
 export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
-  const maxConnections = options.maxConnections ?? MAX_ACTIVE_CONNECTIONS;
+  const maxActiveTunnels = options.maxActiveTunnels ?? MAX_ACTIVE_TUNNELS;
+  const maxTotalConnections = options.maxTotalConnections ?? MAX_TOTAL_CONNECTIONS;
   if (!Number.isSafeInteger(options.maxReceivedBytes) || options.maxReceivedBytes < 1 ||
-      !Number.isSafeInteger(maxConnections) || maxConnections < 1 || maxConnections > 128) {
+      !Number.isSafeInteger(maxActiveTunnels) || maxActiveTunnels < 1 || maxActiveTunnels > 128 ||
+      !Number.isSafeInteger(maxTotalConnections) || maxTotalConnections < maxActiveTunnels ||
+      maxTotalConnections > MAX_TOTAL_CONNECTIONS) {
     throw new Error("privacy_proxy_configuration_invalid");
   }
 
   const clients = new Set<Socket>();
+  const activeTunnels = new Set<Socket>();
   let openedConnections = 0;
   let receivedBytes = 0;
   let budgetExceeded = false;
@@ -135,18 +141,22 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   }
 
   function admitConnection(client: Socket): boolean {
-    if (budgetExceeded || clients.size >= maxConnections || openedConnections >= (options.maxConnections ?? 300)) {
+    if (budgetExceeded || activeTunnels.size >= maxActiveTunnels || openedConnections >= maxTotalConnections) {
       rejectSocket(client, 509);
       return false;
     }
     openedConnections += 1;
     clients.add(client);
-    client.once("close", () => clients.delete(client));
+    activeTunnels.add(client);
+    client.once("close", () => {
+      clients.delete(client);
+      activeTunnels.delete(client);
+    });
     return true;
   }
 
   function admitRequest(): boolean {
-    if (budgetExceeded || openedConnections >= (options.maxConnections ?? 300)) return false;
+    if (budgetExceeded || openedConnections >= maxTotalConnections) return false;
     openedConnections += 1;
     return true;
   }
