@@ -1185,6 +1185,50 @@ describe("PublicScanPortal", () => {
     ).toBeTruthy();
   });
 
+  it("explains that accepting an obsolete TLS version causes the failed security result", async () => {
+    const report = {
+      ...PUBLIC_REPORT,
+      globalAssessment: {
+        ...PUBLIC_REPORT.globalAssessment,
+        ethicsCoverage: { assessedCriteria: 2, totalCriteria: 8 },
+      },
+      ethicsAssessment: {
+        ...PUBLIC_REPORT.ethicsAssessment,
+        score: 50,
+        assessedCriteria: 2,
+        criteria: PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion, index) => ({
+          ...criterion,
+          status: index === 0 ? "pass" : index === 1 ? "fail" : "unknown",
+        })),
+      },
+      checks: [
+        ...PUBLIC_REPORT.checks,
+        {
+          controlId: "DS-TLS-02",
+          status: "fail",
+          required: true,
+          severity: "high",
+          observedAt: PUBLIC_REPORT.completedAt,
+          targetPath: "/",
+          method: "TLS",
+          summary: "Se probaron por separado las cuatro versiones de TLS incluidas en este control.",
+          limitation: "Se intenta una negociación HTTPS HEAD por versión; no evalúa todos los cifrados ni la configuración TLS completa.",
+          evidence: { tls10Accepted: true, tls11Accepted: true, tls12Accepted: true, tls13Accepted: true },
+        },
+      ],
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(report)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+    const user = userEvent.setup();
+
+    render(<PublicScanPortal />);
+    await user.click((await screen.findAllByRole("button", { name: "Ver detalle" }))[2]!);
+
+    expect(screen.getByRole("dialog", { name: "Seguridad" })).toBeVisible();
+    expect(screen.getByText(/TLS 1\.0 \(antiguo\) aceptado; TLS 1\.1 \(antiguo\) aceptado/u)).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Seguridad" })).toHaveTextContent(/control falla porque el servidor todavía acepta una versión antigua/u);
+  });
+
   it.each([
     [74, "low"],
     [75, "good"],
@@ -1217,13 +1261,14 @@ describe("PublicScanPortal", () => {
     );
   });
 
-  it("shows separate dimension scores and no combined number while the global score is under review", async () => {
+  it("uses the available Ethics score provisionally while Privacy is under review", async () => {
     const reviewReport = {
       ...SCORED_PUBLIC_REPORT,
       globalAssessment: {
         ...SCORED_PUBLIC_REPORT.globalAssessment,
+        policyVersion: "mvp-global-v3",
         status: "review",
-        score: null,
+        score: 44,
         ethicsCoverage: { assessedCriteria: 7, totalCriteria: 8 },
         privacyCoverage: {
           assessedCriteria: 3,
@@ -1246,10 +1291,12 @@ describe("PublicScanPortal", () => {
       },
       ethicsAssessment: {
         ...SCORED_PUBLIC_REPORT.ethicsAssessment,
+        score: 44,
         assessedCriteria: 7,
-        criteria: SCORED_PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion) => criterion.id === "initial-cookie-risk"
-          ? { ...criterion, status: "unknown" }
-          : criterion),
+        criteria: SCORED_PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion, index) => ({
+          ...criterion,
+          status: index === 7 ? "unknown" : index < 4 ? "pass" : "fail",
+        })),
       },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(reviewReport)));
@@ -1257,14 +1304,15 @@ describe("PublicScanPortal", () => {
 
     render(<PublicScanPortal />);
 
-    expect(await screen.findByRole("img", { name: "Puntuación global: en revisión" })).toBeVisible();
-    expect(screen.getByText("El informe terminó con comprobaciones sin completar.")).toBeVisible();
+    expect(await screen.findByRole("img", {
+      name: "Puntuación global provisional basada solo en Ética: 44 de 100 puntos",
+    })).toBeVisible();
+    expect(within(document.querySelector(".ds-portal__score-ring") as HTMLElement).getByText("Ética")).toBeVisible();
+    expect(screen.getByText("La nota provisional del gráfico se basa solo en Ética porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.")).toBeVisible();
     expect(screen.queryByText(/aún se está comprobando/i)).toBeNull();
     expect(screen.getAllByText("Ética", { exact: true }).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/50\s*%/)).toBeNull();
-    expect(screen.getByRole("img", { name: /Ética:/u })).toBeVisible();
+    expect(screen.getAllByRole("img", { name: /Ética:/u }).length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: /Privacidad:/u })).toBeVisible();
-    expect(screen.queryByText("90/100 · 50 % Ética + 50 % Privacidad")).toBeNull();
     expect(screen.getByText(/La nota global combina por igual Ética y Privacidad/i)).toBeVisible();
   });
 

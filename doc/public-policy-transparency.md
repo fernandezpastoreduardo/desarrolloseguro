@@ -97,8 +97,10 @@ la puntuación de transparencia. Cuando la evidencia satisface todos los
 elementos de una regla jurídica versionada, el informe identifica la
 infracción legal acreditada, los artículos, la autoridad competente y la
 escala sancionadora establecida por la norma. Esa infracción fija en cero la
-puntuación global (`mvp-global-v2`); las notas técnicas de Ética y Privacidad
-se mantienen visibles por separado. La escala legal no predice la multa
+puntuación global (`mvp-global-v3`); las notas técnicas de Ética y Privacidad
+se mantienen visibles por separado. Si falta cobertura suficiente de
+Privacidad, la nota global usa provisionalmente la puntuación disponible de
+Ética y permanece «En revisión». La escala legal no predice la multa
 concreta que impondrá una autoridad. Si falta un elemento legal, el informe
 conserva la contradicción y muestra qué estado del mapeo jurídico se aplicó;
 no inventa artículos ni cuantías ni activa el cero jurídico.

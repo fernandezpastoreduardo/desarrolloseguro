@@ -126,6 +126,37 @@ describe("public scan report policy", () => {
     })).toBe(false);
   });
 
+  it("accepts an Ethics-only provisional score while preserving historical v2 reports", () => {
+    const report = {
+      ...PUBLIC_REPORT,
+      privacyAssessment: null,
+      ethicsAssessment: {
+        ...PUBLIC_REPORT.ethicsAssessment,
+        score: 44,
+        assessedCriteria: 7,
+        criteria: PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion, index) => ({
+          ...criterion,
+          status: index === 7 ? "unknown" : index < 4 ? "pass" : "fail",
+        })),
+      },
+      globalAssessment: {
+        ...PUBLIC_REPORT.globalAssessment,
+        policyVersion: "mvp-global-v3",
+        status: "review",
+        score: 44,
+        ethicsCoverage: { assessedCriteria: 7, totalCriteria: 8 },
+        privacyCoverage: null,
+      },
+    };
+
+    expect(isPublicReport(report)).toBe(true);
+    expect(isPublicReport({
+      ...report,
+      globalAssessment: { ...report.globalAssessment, score: 45 },
+    })).toBe(false);
+    expect(isPublicReport(PUBLIC_REPORT)).toBe(true);
+  });
+
   it("requires accredited legal findings to match a zero global score", () => {
     const report = scoredReport();
     const legalReport = {

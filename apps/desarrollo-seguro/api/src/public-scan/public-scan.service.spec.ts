@@ -33,7 +33,7 @@ describe("PublicScanService", () => {
         hostname: "example.com",
         profileVersion: "controls-v3",
         globalAssessment: expect.objectContaining({
-          policyVersion: "mvp-global-v2",
+          policyVersion: "mvp-global-v3",
           status: "not_available",
           score: null,
           legalViolationAccredited: false,
@@ -925,7 +925,7 @@ describe("PublicScanService", () => {
 
     await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
       globalAssessment: {
-        policyVersion: "mvp-global-v2",
+        policyVersion: "mvp-global-v3",
         status: "scored",
         score: 100,
         legalViolationAccredited: false,
@@ -983,7 +983,7 @@ describe("PublicScanService", () => {
 
     await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
       globalAssessment: {
-        policyVersion: "mvp-global-v2",
+        policyVersion: "mvp-global-v3",
         status: "scored",
         score: 0,
         legalViolationAccredited: true,

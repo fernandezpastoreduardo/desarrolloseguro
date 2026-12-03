@@ -401,8 +401,8 @@ test(
   const technicalEvidenceSections = page.locator(".ds-portal__technical-details summary");
   await expect(technicalEvidenceSections).toHaveCount(1);
   await technicalEvidenceSections.first().click({ force: true });
-  await expect(page.getByText("TLS 1.0 aceptado", { exact: true })).toBeVisible();
-  await expect(page.getByText("TLS 1.1 aceptado", { exact: true })).toBeVisible();
+  await expect(page.getByText("TLS 1.0 aceptado (versión obsoleta)", { exact: true })).toBeVisible();
+  await expect(page.getByText("TLS 1.1 aceptado (versión obsoleta)", { exact: true })).toBeVisible();
   await expect(page.getByText("TLS 1.2 aceptado", { exact: true })).toBeVisible();
   await expect(page.getByText("TLS 1.3 aceptado", { exact: true })).toBeVisible();
   await expect(page.getByText("Política que restringe contenido cargado (CSP)")).toBeVisible();

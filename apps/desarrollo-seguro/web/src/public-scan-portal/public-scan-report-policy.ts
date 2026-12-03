@@ -227,7 +227,7 @@ function isPrivacyAssessment(value: unknown): value is PrivacyAssessment | null 
 }
 
 function isGlobalAssessment(value: unknown): value is PublicReport["globalAssessment"] {
-  if (!isRecord(value) || value.policyVersion !== "mvp-global-v2" ||
+  if (!isRecord(value) || !isOneOf(value.policyVersion, ["mvp-global-v2", "mvp-global-v3"] as const) ||
       !isOneOf(value.status, ["scored", "review", "not_available"] as const) ||
       (value.score !== null && (!isInteger(value.score) || value.score < 0 || value.score > 100)) ||
       typeof value.legalViolationAccredited !== "boolean" ||
@@ -239,8 +239,14 @@ function isGlobalAssessment(value: unknown): value is PublicReport["globalAssess
         isInteger(value.privacyCoverage.unknownCriteria) &&
         isInteger(value.privacyCoverage.notApplicableCriteria) &&
         isInteger(value.privacyCoverage.totalCriteria))) return false;
-  if (value.status === "scored") return value.score !== null && value.privacyCoverage !== null;
-  return value.score === null;
+  if (value.policyVersion === "mvp-global-v2") {
+    if (value.status === "scored") return value.score !== null && value.privacyCoverage !== null;
+    return value.score === null;
+  }
+  if (value.status === "scored") {
+    return value.score !== null && (value.privacyCoverage !== null || value.legalViolationAccredited);
+  }
+  return value.status === "review" || value.score === null;
 }
 
 function hasAccreditedLegalViolation(cookieFindings: unknown, serviceComparison: unknown): boolean {
@@ -272,6 +278,35 @@ function isGlobalAssessmentConsistent(
         global.privacyCoverage.notApplicableCriteria === privacy.notApplicableCriteria &&
         global.privacyCoverage.totalCriteria === privacy.totalCriteria;
   }
+  if (global.policyVersion === "mvp-global-v2") {
+    return isLegacyGlobalAssessmentConsistent(global, ethics, privacy);
+  }
+  if (privacy === null || privacy === undefined) {
+    const expectedScore = ethics.score;
+    return global.privacyCoverage === null && (expectedScore === null
+      ? global.status === "not_available" && global.score === null
+      : global.status === "review" && global.score === expectedScore);
+  }
+  const coverage = global.privacyCoverage;
+  if (coverage === null || coverage.assessedCriteria !== privacy.assessedCriteria ||
+      coverage.unknownCriteria !== privacy.unknownCriteria ||
+      coverage.notApplicableCriteria !== privacy.notApplicableCriteria ||
+      coverage.totalCriteria !== privacy.totalCriteria) return false;
+  const privacyComplete = privacy.score !== null && privacy.unknownCriteria === 0 &&
+    privacy.assessedCriteria + privacy.notApplicableCriteria === privacy.totalCriteria;
+  const ethicsComplete = ethics.score !== null && ethics.assessedCriteria === ethics.totalCriteria;
+  if (!privacyComplete) {
+    return global.status === "review" && global.score === ethics.score;
+  }
+  if (!ethicsComplete) return global.status === "review" && global.score === null;
+  return global.status === "scored" && global.score === Math.round((ethics.score! + privacy.score!) / 2);
+}
+
+function isLegacyGlobalAssessmentConsistent(
+  global: PublicReport["globalAssessment"],
+  ethics: PublicReport["ethicsAssessment"],
+  privacy: PublicReport["privacyAssessment"],
+): boolean {
   if (privacy === null || privacy === undefined) {
     return global.status === "not_available" && global.score === null && global.privacyCoverage === null;
   }

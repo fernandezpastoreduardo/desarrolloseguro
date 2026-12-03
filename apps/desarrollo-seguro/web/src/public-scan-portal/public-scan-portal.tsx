@@ -682,12 +682,6 @@ function ReportSummary({
           globalScore={report.globalAssessment.score}
           globalStatus={report.globalAssessment.status}
           takeaway={getReportTakeaway(report, state)}
-          ethicsScore={report.ethicsAssessment.score}
-          ethicsStatusCounts={{
-            pass: report.ethicsAssessment.criteria.filter(({ status }) => status === "pass").length,
-            fail: report.ethicsAssessment.criteria.filter(({ status }) => status === "fail").length,
-            unknown: report.ethicsAssessment.criteria.filter(({ status }) => status === "unknown").length,
-          }}
           ethicsCriteria={report.ethicsAssessment.criteria}
         />
         <div className="ds-portal__report-categories">
@@ -1006,6 +1000,9 @@ function getReportTakeaway(report: PublicReport, state: string): string {
       : "El informe terminó sin datos suficientes para una valoración global.";
   }
   if (report.globalAssessment.status === "review") {
+    if (report.globalAssessment.score !== null) {
+      return "La nota provisional del gráfico se basa solo en Ética porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.";
+    }
     if (state !== "updating") {
       return problems > 0
         ? `En Ética hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"} y ${unknown} que no se pudo${unknown === 1 ? "" : "n"} comprobar.`
@@ -1068,15 +1065,26 @@ function getCriterionEvidenceSummary(
       const protocol = text("protocol");
       const certificateValid = flag("certificateValid");
       const hostnameMatches = flag("hostnameMatches");
+      const tls10 = flag("tls10Accepted");
+      const tls11 = flag("tls11Accepted");
       const tls12 = flag("tls12Accepted");
       const tls13 = flag("tls13Accepted");
       const details = [
         protocol ? `conexión negociada con ${protocol}` : null,
         certificateValid !== null ? `certificado ${certificateValid ? "válido" : "no válido"}` : null,
         hostnameMatches !== null ? `nombre ${hostnameMatches ? "coincidente" : "no coincidente"}` : null,
+        tls10 !== null ? `TLS 1.0 (antiguo) ${tls10 ? "aceptado" : "rechazado"}` : null,
+        tls11 !== null ? `TLS 1.1 (antiguo) ${tls11 ? "aceptado" : "rechazado"}` : null,
         tls12 !== null || tls13 !== null ? `TLS 1.2 ${tls12 === null ? "sin dato" : tls12 ? "aceptado" : "rechazado"} y TLS 1.3 ${tls13 === null ? "sin dato" : tls13 ? "aceptado" : "rechazado"}` : null,
       ].filter(Boolean);
-      if (details.length > 0) return `${details.join("; ")}.`;
+      if (details.length > 0) {
+        const tlsOutcome = tls10 === true || tls11 === true
+          ? " El control falla porque el servidor todavía acepta una versión antigua; no es un error de la sonda."
+          : tls10 === false && tls11 === false
+            ? " El servidor rechaza las dos versiones antiguas incluidas en esta comprobación."
+            : "";
+        return `${details.join("; ")}.${tlsOutcome}`;
+      }
       break;
     }
     case "http-availability": {

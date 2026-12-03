@@ -20,6 +20,10 @@ Hacer que la ficha de informes se entienda y se recorra con facilidad para una p
 - Explicar junto al bloque que Grumphya ha decidido compartir aspectos internos de su aplicación, y que esa transparencia permite publicar información adicional. Aclarar que el bloque es independiente de las notas Ética y Privacidad y no constituye una garantía absoluta.
 - Mantener SCSS, accesibilidad de teclado y lector de pantalla, contraste, diseño adaptable y respeto de `prefers-reduced-motion`.
 - La interfaz de informe no añade recursos externos, cookies ni transmisiones de datos. Las visitas del auditor a políticas públicas están limitadas a la comprobación descrita abajo y no forman parte de la carga de la ficha para el visitante.
+- En el encabezado, la puntuación de Ética solo aparece una vez: ocupa el gráfico cuando se usa como respaldo provisional de la valoración global y lleva dentro del gráfico la etiqueta «Ética». Se elimina la línea de recuentos repetida del encabezado de los niveles beta; los gráficos individuales conservan esos recuentos.
+- Si Privacidad no existe o su cobertura está incompleta, la valoración global provisional usa la puntuación disponible de Ética. El estado sigue siendo «En revisión» y el texto explica que la cifra se basa solo en Ética; no se presenta como una evaluación completa. Si Ética no tiene puntuación, la global tampoco muestra una cifra. Con ambas áreas completas se conserva la combinación 50/50; un incumplimiento legal acreditado conserva prioridad y fija la global en cero.
+- La matriz TLS identifica expresamente TLS 1.0 y 1.1 como versiones antiguas; aceptar cualquiera de ellas es un problema de seguridad aunque TLS 1.2/1.3 también sean aceptadas. El detalle explica esta relación y distingue un control que falla de un error técnico de medición.
+- Las fases de aceptación y rechazo muestran sus capturas cuando el auditor puede activar de forma segura una opción visible. Puede activar un botón de tipo `button` aunque esté dentro de un formulario; no activa un control que pueda enviar el formulario. Si no puede realizar la acción, el informe explica que la fase quedó sin resultado y conserva la diferencia entre ausencia de opción y fallo técnico; nunca inventa una captura posterior.
 
 ## Regla de evidencia pública
 
@@ -83,6 +87,11 @@ Hacer que la ficha de informes se entienda y se recorra con facilidad para una p
 17. El veredicto coincide con los checks posteriores a la fusión de evidencia de navegador y el informe puede completarse cuando dicha evidencia cambie un estado.
 18. La validación PostgreSQL acepta y publica los contadores acotados y los textos derivados de ellos, y rechaza valores de evidencia o textos no permitidos.
 19. La interfaz acepta un informe vigente con puntuación de Privacidad decimal (por ejemplo, `95.63`) y representa Ética, Privacidad, Seguridad y Rendimiento a partir de sus criterios terminales.
+20. Si la cobertura de Privacidad falta o está incompleta y Ética tiene nota, la valoración global provisional usa exactamente esa nota, mantiene el estado «En revisión» e identifica dentro del gráfico «Ética». El resumen dice que la nota se basa solo en Ética mientras Privacidad no tiene cobertura suficiente. Si Ética no tiene nota no se inventa una puntuación; el cero por incumplimiento legal acreditado conserva prioridad.
+21. Con cobertura completa de ambas áreas, la nota global conserva la fórmula 50/50. El parser acepta informes históricos con la versión anterior de la política sin recalcularlos ni alterar sus resultados.
+22. La línea repetida de recuentos no aparece en el encabezado de «Niveles de evaluación»; permanecen su explicación y los recuentos de cada gráfico.
+23. Un detalle TLS fallido explica que TLS 1.0 o 1.1 aceptado causa el fallo, incluso si TLS 1.2 o 1.3 también se acepta. Un error de sonda conserva el resultado desconocido y no se describe como configuración insegura del sitio.
+24. En la auditoría de cookies, botones visibles y seguros de aceptar/rechazar generan capturas separadas después del clic y después de recargar. Un botón explícitamente `type="button"` dentro de un formulario se puede pulsar; botones submit dentro de formularios permanecen bloqueados. Si no hay acción segura, la interfaz distingue el estado no aplicable del resultado técnico desconocido y no presenta datos inventados.
 
 ## Verificación y publicación
 

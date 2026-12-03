@@ -1181,26 +1181,20 @@ $ds-space-block: 40px;
 }
 
 .ds-portal__score-ring-caption {
+  max-width: 100%;
   color: var(--ds-score-color);
   font-family: var(--ds-mono);
   font-size: 0.64rem;
   font-weight: 800;
   letter-spacing: 0.08em;
+  line-height: 1.25;
+  text-align: center;
   text-transform: uppercase;
 }
 
 .ds-portal__ethics p {
   color: var(--ds-muted);
   line-height: 1.65;
-}
-
-.ds-portal__ethics-score {
-  margin: $ds-space 0 $ds-space-small;
-  color: var(--ds-ink) !important;
-  font-family: var(--ds-mono);
-  font-size: clamp(1.25rem, 2.5vw, 1.75rem);
-  font-weight: 800;
-  letter-spacing: -0.04em;
 }
 
 .ds-portal__ethics .ds-portal__score-method {
