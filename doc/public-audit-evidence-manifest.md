@@ -15,3 +15,9 @@ no elige backend ni define permisos físicos de acceso. La lista de cuerpos que
 se conservarán y el almacén que ofrecerá custodia interna siguen pendientes de
 definición. La retención del original se mantendrá separada de la de los
 informes históricos.
+
+El inventario confirmó que producción configura PostgreSQL y worker, sin
+almacén de objetos de evidencia. PostgreSQL aplica al historial una ventana
+mínima de 90 días, mientras que los originales deben borrarse a los 30 días; el
+resumen privado de auditoría no contiene tráfico ni concede acceso a personal.
+No se ha elegido el backend de custodia ni se guarda ningún cuerpo.

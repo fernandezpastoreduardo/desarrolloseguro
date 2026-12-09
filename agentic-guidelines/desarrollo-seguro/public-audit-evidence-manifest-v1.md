@@ -52,8 +52,18 @@ custodia.
 - La selección de tipos de cuerpos/respuestas que se conservan en bruto está
   pendiente de decisión del desarrollador. Hasta recibirla no se conectará el
   manifiesto a captura de payloads.
-- El repositorio actual usa PostgreSQL para informes y schedulers; no se ha
-  identificado un almacén de objetos para tráfico bruto. El backend de custodia
-  requiere una especificación propia, incluida su barrera de acceso humano,
-  aislamiento respecto de API/Luna y prueba de borrado a 30 días.
+- Inventario confirmado el 2026-12-09: `compose.production.yaml` configura
+  PostgreSQL y servicios de aplicación, pero no un almacén de objetos. El
+  volumen del worker es efímero y no sirve como custodia persistente. La
+  función `ds_purge_expired_reports` de
+  `persistence/migrations/001_scan_storage.sql` aplica una ventana mínima de
+  90 días a informes; no se puede reutilizar para originales con retención a 30
+  días. `037_public_internal_audit_summary.sql` guarda solo un resumen privado
+  validado de 14 criterios, no tráfico original, y revoca acceso de `PUBLIC`;
+  no establece una identidad humana autorizada. Por tanto, el repositorio no
+  justifica elegir PostgreSQL ni otro backend para custodia.
+- El backend de custodia requiere una decisión y especificación propias,
+  incluida su barrera de acceso humano, aislamiento respecto de API/Luna y
+  prueba de borrado a 30 días. No se instalará una dependencia ni se creará un
+  almacén nuevo sin aplicar las autorizaciones de `AGENTS.md`.
 - Los informes públicos tienen retención propia y no se cambia desde T08-A.
