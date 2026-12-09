@@ -138,8 +138,10 @@ ENV NODE_ENV=production \
 WORKDIR /workspace
 
 RUN npm install --global pnpm@12.5.1 \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
     && rm -rf /usr/lib/node_modules/npm /usr/local/lib/node_modules/npm \
-        /usr/bin/npm /usr/bin/npx /usr/local/bin/npm /usr/local/bin/npx \
+    && rm -f /usr/bin/npm /usr/bin/npx /usr/local/bin/npm /usr/local/bin/npx \
     && apt-get purge --yes gstreamer1.0-plugins-bad libgstreamer-plugins-bad1.0-0 \
     && apt-get autoremove --yes \
     && rm -rf /var/lib/apt/lists/*
