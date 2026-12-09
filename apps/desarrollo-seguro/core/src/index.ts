@@ -17,6 +17,7 @@ export * from "./public-audit-evidence-projections-v1.js";
 export * from "./public-audit-diagnostics-v1.js";
 export * from "./public-audit-score-v1.js";
 export * from "./public-audit-source-registry-v1.js";
+export * from "./public-audit-source-catalog-v2.js";
 export * from "./public-audit-luna-response-v1.js";
 export * from "./public-audit-luna-input-v1.js";
 export * from "./public-audit-evidence-manifest-v1.js";
