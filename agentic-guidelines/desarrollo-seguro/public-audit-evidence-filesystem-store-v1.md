@@ -11,14 +11,16 @@ al completar la integración.
 ## Contrato de almacenamiento
 
 - El root se configura con una ruta absoluta existente. El adaptador falla si
-  no es un directorio real, es symlink o tiene permisos más abiertos que
-  `0750`; nunca crea un destino alternativo ni usa rutas del payload.
+  no es un directorio real, es symlink o no tiene modo `0700`; nunca crea un
+  destino alternativo ni usa rutas del payload.
 - El único método de producto es `store(admittedArtifact)`. Rechaza referencias
   UUID inválidas o candidato no admitido. No expone `get`, `list`, stream ni
   rutas físicas.
 - Cada objeto se guarda en `<root>/<runUUID>/<evidenceRef>/` con `body` y
-  `metadata.json`. Directorios `0750`; bytes y metadata `0640`. Nombres y
-  ubicaciones se derivan solo de UUID validados. El sidecar contiene campos
+  `metadata.json`. Directorios `0700`; bytes y metadata `0600`. El grupo humano
+  no obtiene permiso de filesystem directo: solo autoriza la herramienta
+  auditada privilegiada definida en otro incremento. Nombres y ubicaciones se
+  derivan solo de UUID validados. El sidecar contiene campos
   permitidos del artefacto y `expiresAt` exacto a 30 días; no contiene query,
   URL, cabeceras, nombre de fichero ni texto sensible.
 - Cada artefacto y su sidecar se escriben en un directorio temporal con UUID

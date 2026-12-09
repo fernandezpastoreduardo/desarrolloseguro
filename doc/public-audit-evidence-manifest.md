@@ -24,11 +24,15 @@ ficheros subidos se excluyen. Un detector local conservador reduce a
 metadata/huella lo que parezca contener credenciales o datos personales; un
 resultado limpio no demuestra que el contenido esté libre de esos datos.
 
-El worker ya implementa la política pura que valida candidatos, vínculo con el
-run, tipo, formato, tamaño, UTF-8, hash y señales sensibles. Todavía no está
-conectada al recorrido de auditoría ni a un almacén: no hay captura o custodia
-activa en producción, ni se ha verificado el volumen cifrado o el lector de
-Operaciones. El informe y su historial no cambian al expirar un original.
+El worker ya implementa una política pura de admisión y un adaptador local de
+archivos que valida hash/longitud, guarda atómicamente bajo UUID y reconstruye
+la cuota de 16 MiB por run. El adaptador solo escribe; directorios y ficheros
+usan permisos `0700/0600` para impedir lecturas directas del grupo humano. Se
+ha probado sobre directorios temporales locales no cifrados. Todavía no está
+conectado al recorrido de auditoría ni a un almacén de producción: no hay
+captura o custodia activa, ni se ha verificado el volumen cifrado o la
+herramienta auditada de Operaciones. El informe y su historial no cambian al
+expirar un original.
 
 El inventario confirmó que producción configura PostgreSQL y worker, sin
 almacén de objetos de evidencia. PostgreSQL aplica al historial una ventana
