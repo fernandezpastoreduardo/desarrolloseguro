@@ -70,3 +70,26 @@ incompleta al agotarlo. Chromium puede haber materializado internamente el frame
 antes del callback; esa limitación se documenta y no se presenta el límite como
 una cota estricta de toda la memoria nativa del navegador. La captura de frames
 pertenece a un incremento propio que valide cierre y presupuesto.
+
+## Endurecimiento T06-P.1
+
+- CDP define Response-stage por la presencia de `responseStatusCode` **o**
+  `responseErrorReason`. Un error sin status no pasa por la autorización de
+  requests ni por el lector de body: marca la entrada de timeline como fallida,
+  devuelve un `causeCode` genérico saneado y resuelve la pausa con
+  `Fetch.continueRequest` para preservar el fallo original de red.
+- Si `Network.enable` o `Fetch.enable` falla parcialmente al arrancar, intenta
+  deshabilitar ambos dominios con resultados independientes y retira todos los
+  listeners. La causa pública sigue siendo `public_audit_cdp_start_failed`.
+- El gate inyectado en el test Chromium solo autoriza GET HTTPS al host exacto
+  del fixture, puerto efímero y ruta `/`; el flujo prueba también que otro host
+  de fixture es denegado antes de conectarse.
+
+### Aceptación de endurecimiento
+
+1. Un `responseErrorReason` sin status no llama el request gate, completa la
+   pausa, marca el evento fallido y no serializa el valor original de CDP.
+2. Fallo de `Fetch.enable` después de `Network.enable` intenta ambos `disable`,
+   elimina listeners y mantiene el error público estable de arranque.
+3. La prueba Chromium de loopback verifica host/puerto/ruta/método exactos y
+   demuestra el bloqueo observable de un destino alternativo.
