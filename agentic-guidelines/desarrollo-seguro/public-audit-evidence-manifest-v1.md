@@ -47,17 +47,19 @@ custodia.
 4. No se modifica persistencia, API, lector histórico, programación, sello ni
    certificación.
 
-## Decisiones aún necesarias antes de almacenar cuerpos
+## Decisiones y continuidad de T08
 
 - **Decisión del desarrollador (2026-12-09):** opción 2, retener selectivamente
   cuerpos originales necesarios para respaldar hallazgos; no guardar cuerpos
   irrelevantes, archivos subidos ni credenciales; los formularios se prueban
   con datos sintéticos sin enviarlos. Si no puede descartarse que un cuerpo
   contenga credenciales o datos personales, se conservan sus metadatos/huella,
-  no el contenido. Esta decisión fija la estrategia, pero no define aún el
-  catálogo técnico completo de tipos, tamaños máximos ni cuotas por ejecución.
-- No se conectará captura persistente de cuerpos hasta definir límites
-  numéricos, backend, identidad/ACL humana y borrado verificable a 30 días.
+  no el contenido.
+- Las decisiones de backend, cuota, límite por artefacto, permisos y borrado
+  verificable se especifican en
+  [`public-audit-evidence-custody-v1.md`](public-audit-evidence-custody-v1.md).
+  No se conectará captura persistente hasta implementar y verificar ese
+  contrato, incluido su preflight de host.
 - Inventario confirmado el 2026-12-09: `compose.production.yaml` configura
   PostgreSQL y servicios de aplicación, pero no un almacén de objetos. El
   volumen del worker es efímero y no sirve como custodia persistente. La
@@ -68,8 +70,8 @@ custodia.
   validado de 14 criterios, no tráfico original, y revoca acceso de `PUBLIC`;
   no establece una identidad humana autorizada. Por tanto, el repositorio no
   justifica elegir PostgreSQL ni otro backend para custodia.
-- El backend de custodia requiere una decisión y especificación propias,
-  incluida su barrera de acceso humano, aislamiento respecto de API/Luna y
-  prueba de borrado a 30 días. No se instalará una dependencia ni se creará un
-  almacén nuevo sin aplicar las autorizaciones de `AGENTS.md`.
+- El catálogo exacto de tipos de artefacto sigue limitado a los tipos
+  versionados por el colector y debe quedar enumerado en la implementación
+  antes de aceptar cuerpos. No se instalará una dependencia sin aplicar las
+  autorizaciones de `AGENTS.md`.
 - Los informes públicos tienen retención propia y no se cambia desde T08-A.

@@ -45,7 +45,10 @@ inferencia.
    por este contrato.
 4. No se conectan estas referencias a Luna, APIs, informes o storage antes de
    completar sus tareas de integración. El acceso físico al bruto requiere la
-   barrera de T08, y su catálogo de cuerpos sigue pendiente de decisión.
+   barrera de T08, ahora especificada en
+   [`public-audit-evidence-custody-v1.md`](public-audit-evidence-custody-v1.md).
+   El catálogo concreto de artefactos debe enumerarse en la implementación
+   antes de aceptar originales.
 
 ## Resultado de T03-C
 
