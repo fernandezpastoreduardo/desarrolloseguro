@@ -126,10 +126,11 @@ subcontratos restantes, cada uno con especificación previa y pruebas propias:
   `agentic-guidelines/legal-evidence-and-sanctions.md`. Su contrato y límites
   están en `public-audit-findings-v1.md`; todavía no invoca Luna ni calcula
   penalizaciones.
-- **T03-C — Proyecciones y permisos de evidencia:** relacionar referencias
-  originales, saneadas e informes públicos, y hacer explícitos los actores y
-  ámbitos autorizados. No habilitar almacenamiento bruto; T08 debe decidir
-  antes qué cuerpos se conservan y qué backend los custodia.
+- **T03-C — Proyecciones y permisos de evidencia (implementado como contrato):**
+  `public-audit-evidence-projections-v1.ts` distingue originales, referencias
+  saneadas y proyección pública, y deriva lectores sin aceptar un override.
+  No habilita almacenamiento bruto; T08 debe decidir qué cuerpos conservar y
+  qué backend aplica el rol `authorized_staff`.
 - **T03-D — Diagnósticos y límites:** representar etapa, causa concreta,
   impacto sobre cobertura y límites observados sin texto de excepción ni datos
   sensibles.
