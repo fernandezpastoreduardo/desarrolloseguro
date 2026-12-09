@@ -1,5 +1,12 @@
 # Contrato base de la auditoría pública v1
 
+Este incremento implementa solo el sobre base T03-A. No es el contrato final
+del informe público ni está conectado a persistencia o API. Quedan pendientes
+subcontratos versionados para hallazgos interpretados, permisos y proyecciones
+de evidencia, diagnósticos y límites, y nota/respuesta pública; la secuencia y
+sus límites están en
+[`public-audit-contract-v1.md`](../agentic-guidelines/desarrollo-seguro/public-audit-contract-v1.md).
+
 La auditoría pública introduce en Core el sobre estructurado
 `public-audit-run-v1`. Este contrato fija cómo representar una ejecución, sus
 versiones de perfil/reglas/modelo, etapas, redirecciones, estados de
@@ -26,3 +33,9 @@ aceptación y rechazo del esquema; Core pasa tests, typecheck y lint; el build d
 todos los paquetes del workspace termina correctamente. La corrida completa de
 cobertura terminó y SonarQube local informó `QUALITY GATE STATUS: PASSED`; para
 el scanner se reconstruyó y utilizó el target de desarrollo con Java 21.
+
+En la punta local `1ee4bd1`, la suite Core terminó con 46 archivos y 684
+pruebas correctas. El recorrido Worker terminó con 106 archivos, 992 correctas
+y 2 omitidas. Estos resultados no sustituyen las pruebas de integración de
+persistencia/API ni la lectura de un informe histórico; ambas se ejecutarán en
+T12.

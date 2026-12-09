@@ -54,17 +54,20 @@ T11 define el nuevo cálculo después de que existan observaciones versionadas.
 
 ## Resultado de T05
 
-La implementación nueva no consume aún estos controles. La suite Worker pasó
-106 archivos/983 pruebas y la suite Core 45 archivos/669 pruebas durante esta
-transición; incluyen las pruebas por control enumeradas arriba. T03 añadió 19
-pruebas del sobre versionado y la cobertura completa reportó 671/671 en Core.
-Las pruebas PostgreSQL de T02 pasaron aparte en el clúster aislado. No se
-modificaron reglas de scoring ni perfiles existentes. T06, T07, T09 y T14
-vuelven a ejecutar y amplían las suites de cada control cuando conecten
-captura, consentimiento, procedencia y performance al contrato nuevo.
+La implementación nueva no consume aún estos controles. En la punta local
+`1ee4bd1`, la suite Worker pasó 106 archivos con 992 pruebas correctas y 2
+omitidas; Core pasó 46 archivos con 684 pruebas correctas. Incluyen las
+pruebas por control enumeradas arriba y los contratos públicos base. Las pruebas
+PostgreSQL de T02 pasaron aparte en el clúster aislado. No se modificaron reglas
+de scoring ni perfiles existentes. Cuando el motor nuevo integre controles,
+captura, consentimiento, procedencia y performance, esas suites tendrán que
+validar también sus observaciones productoras y el recorrido integrado.
 
-Verificación dirigida de este corte: Core ejecutó cuatro archivos/47 pruebas;
-Worker ejecutó 14 archivos/185 pruebas. Ambos comandos terminaron con código
-cero. La Quality Gate de Sonar local pasó con el conjunto completo de
-cobertura antes de este inventario documental; no se modificó código desde ese
-análisis.
+La Quality Gate local de SonarQube pasó con la cobertura completa de la
+transición. Después se añadió al Dockerfile una copia del fixture TLS requerido
+por el smoke Chromium; build, smoke aislado, LAB-04 y Trivy se volvieron a
+ejecutar localmente y pasaron. Esta verificación no acredita conectividad
+pública satisfactoria: los tests de política usan stubs y TLS local; el primer
+intento DNS público del laboratorio terminó en `EAI_AGAIN`. La publicación del
+motor nuevo exige pruebas repetibles con destino público controlado y sin
+convertir ese fallo de red en evidencia positiva.

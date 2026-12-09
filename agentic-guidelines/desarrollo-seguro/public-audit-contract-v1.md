@@ -96,10 +96,11 @@ atribuir por IP la empresa, servicio o jurisdicción.
 - Cada referencia de fuente usada resuelve a una entrada versionada del
   inventario de fuentes de esa ejecución; no se acepta una referencia huérfana.
 
-## Criterios de aceptación para la implementación de T03
+## Criterios de aceptación de T03-A: sobre base
 
-- Tipos y parsers versionados para el sobre, fase, observación, referencias,
-  cobertura y diagnóstico, en módulos pequeños y sin dependencias externas.
+- Tipos y parser versionados para el sobre base, fase, observación,
+  referencias, cobertura y códigos de causa de etapa, en módulos pequeños y
+  sin dependencias externas.
 - Pruebas TDD que aceptan un fixture válido mínimo por etapa y rechazan versión
   desconocida, campos requeridos ausentes, enumeraciones inválidas, exceso de
   tamaño y datos sensibles no permitidos.
@@ -111,6 +112,32 @@ atribuir por IP la empresa, servicio o jurisdicción.
   aditivo y todavía no cambia informes persistidos ni rutas de API.
 - Esta implementación de base se documenta ahora en `doc/`; la guía de
   operación del recorrido integrado se completará en T12.
+
+## Estado y subcontratos pendientes de T03
+
+`public-audit-run-v1` es solo el sobre base T03-A. No se debe declarar T03
+completo ni conectarlo a persistencia/API hasta definir y validar estos
+subcontratos pequeños, cada uno con especificación previa y pruebas propias:
+
+- **T03-B — Hallazgos interpretados:** separar hallazgos de las observaciones
+  deterministas, enlazar evidencia y fuentes, distinguir certeza de gravedad y
+  tipar los datos jurídicos necesarios para infracciones acreditadas según
+  `agentic-guidelines/legal-evidence-and-sanctions.md`.
+- **T03-C — Proyecciones y permisos de evidencia:** relacionar referencias
+  originales, saneadas e informes públicos, y hacer explícitos los actores y
+  ámbitos autorizados. No habilitar almacenamiento bruto; T08 debe decidir
+  antes qué cuerpos se conservan y qué backend los custodia.
+- **T03-D — Diagnósticos y límites:** representar etapa, causa concreta,
+  impacto sobre cobertura y límites observados sin texto de excepción ni datos
+  sensibles.
+- **T03-E — Nota y respuesta pública:** tipar nota versionada, estado no
+  evaluable, causas de los topes de gravedad y la proyección segura que leerán
+  API e informe. La política exacta de cálculo se implementa en T11 y su
+  integración en T12.
+
+La lectura de informes históricos sigue delegada a sus parsers actuales; T12
+añadirá una prueba de integración que contraste una fila histórica real con su
+proyección sin cambiar campos, nota, certificación ni sello.
 
 ## Límites que quedan para tareas posteriores
 
