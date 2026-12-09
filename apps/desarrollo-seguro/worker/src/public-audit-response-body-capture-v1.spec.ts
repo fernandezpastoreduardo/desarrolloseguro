@@ -68,6 +68,29 @@ describe("public audit HTTP response body capture v1", () => {
     expect(JSON.stringify(result)).not.toContain("hello");
   });
 
+  it("replays base64 correctly when CDP splits bytes across one and two byte chunks", async () => {
+    const chunks = [Buffer.from([1]), Buffer.from([2, 3]), Buffer.from([4, 5, 6]), Buffer.from([7, 8])];
+    let readIndex = 0;
+    send.mockImplementation(async (method) => {
+      if (method === "Fetch.takeResponseBodyAsStream") return { stream: "stream-1" };
+      if (method === "IO.read") {
+        const chunk = chunks[readIndex++];
+        return chunk
+          ? { data: chunk.toString("base64"), base64Encoded: true, eof: false }
+          : { data: "", base64Encoded: true, eof: true };
+      }
+      return {};
+    });
+    const capture = new PublicAuditResponseBodyCaptureV1(dependencies);
+
+    await expect(capture.handle(event(), "before_consent"))
+      .resolves.toEqual({ status: "captured", byteLength: 8 });
+
+    expect(send).toHaveBeenCalledWith("Fetch.fulfillRequest", expect.objectContaining({
+      body: Buffer.from([1, 2, 3, 4, 5, 6, 7, 8]).toString("base64"),
+    }));
+  });
+
   it("continues a response without reading its body when the deterministic selector declines it", async () => {
     configureStream(Buffer.from("ignored"));
     const capture = new PublicAuditResponseBodyCaptureV1({

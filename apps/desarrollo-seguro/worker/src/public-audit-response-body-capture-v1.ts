@@ -143,9 +143,8 @@ export class PublicAuditResponseBodyCaptureV1 {
 
       await this.closeStream(streamHandle);
       streamClosed = true;
-      const body = Buffer.concat(chunks, bodyByteLength);
-      const fulfilled = await this.fulfillResponse(event, body);
-      body.fill(0);
+      const bodyBase64 = encodeBase64Chunks(chunks);
+      const fulfilled = await this.fulfillResponse(event, bodyBase64, bodyByteLength);
       if (!fulfilled) return this.failPausedRequest(event.requestId, "capture_replay_failed");
       return { status: "captured", byteLength: bodyByteLength };
     } catch (error) {
@@ -200,24 +199,61 @@ export class PublicAuditResponseBodyCaptureV1 {
     return withTimeout(this.dependencies.session.send(method, params), this.operationTimeoutMs, signal);
   }
 
-  private async fulfillResponse(event: PublicAuditResponsePausedEventV1, body: Buffer): Promise<boolean> {
+  private async fulfillResponse(event: PublicAuditResponsePausedEventV1, bodyBase64: string, byteLength: number): Promise<boolean> {
     const responseHeaders = event.responseHeaders
       .filter(({ name }) => name.toLowerCase() !== "content-length" && name.toLowerCase() !== "transfer-encoding")
       .map(({ name, value }) => ({ name, value }));
-    responseHeaders.push({ name: "content-length", value: String(body.byteLength) });
+    responseHeaders.push({ name: "content-length", value: String(byteLength) });
     try {
       await this.send("Fetch.fulfillRequest", {
         requestId: event.requestId,
         responseCode: event.responseStatusCode,
         ...(event.responseStatusText ? { responsePhrase: event.responseStatusText } : {}),
         responseHeaders,
-        body: body.toString("base64"),
+        body: bodyBase64,
       });
       return true;
     } catch {
       return false;
     }
   }
+}
+
+function encodeBase64Chunks(chunks: readonly Buffer[]): string {
+  const encoded: string[] = [];
+  let carry = Buffer.alloc(0);
+  for (const chunk of chunks) {
+    let offset = 0;
+    if (carry.length > 0) {
+      const needed = 3 - carry.length;
+      if (chunk.length < needed) {
+        const nextCarry = Buffer.allocUnsafe(carry.length + chunk.length);
+        carry.copy(nextCarry);
+        chunk.copy(nextCarry, carry.length);
+        carry.fill(0);
+        carry = nextCarry;
+        continue;
+      }
+      const triple = Buffer.allocUnsafe(3);
+      carry.copy(triple);
+      chunk.copy(triple, carry.length, 0, needed);
+      encoded.push(triple.toString("base64"));
+      triple.fill(0);
+      carry.fill(0);
+      carry = Buffer.alloc(0);
+      offset = needed;
+    }
+
+    const completeLength = Math.floor((chunk.length - offset) / 3) * 3;
+    if (completeLength > 0) encoded.push(chunk.subarray(offset, offset + completeLength).toString("base64"));
+    offset += completeLength;
+    if (offset < chunk.length) carry = Buffer.from(chunk.subarray(offset));
+  }
+  if (carry.length > 0) {
+    encoded.push(carry.toString("base64"));
+    carry.fill(0);
+  }
+  return encoded.join("");
 }
 
 class PublicAuditCaptureTimeoutError extends Error {}
