@@ -70,8 +70,9 @@ custodia.
   validado de 14 criterios, no tráfico original, y revoca acceso de `PUBLIC`;
   no establece una identidad humana autorizada. Por tanto, el repositorio no
   justifica elegir PostgreSQL ni otro backend para custodia.
-- El catálogo exacto de tipos de artefacto sigue limitado a los tipos
-  versionados por el colector y debe quedar enumerado en la implementación
-  antes de aceptar cuerpos. No se instalará una dependencia sin aplicar las
-  autorizaciones de `AGENTS.md`.
+- El catálogo cerrado de tipos, la regla de elegibilidad sensible y los límites
+  por artefacto/run se enumeran en
+  [`public-audit-evidence-custody-v1.md`](public-audit-evidence-custody-v1.md).
+  La captura debe aplicar esos límites antes de aceptar cuerpos. No se instalará
+  una dependencia sin aplicar las autorizaciones de `AGENTS.md`.
 - Los informes públicos tienen retención propia y no se cambia desde T08-A.
