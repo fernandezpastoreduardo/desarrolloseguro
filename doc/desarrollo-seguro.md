@@ -2,6 +2,19 @@
 
 Desarrollo Seguro publica páginas de presentación, metodología, privacidad y alcance, información sobre el sello verificable y un portal para consultar informes. El portal permite pegar una dirección web con o sin esquema —si falta, añade HTTPS— o abrirla desde un enlace directo. Si se consulta una URL sin informe, inicia automáticamente el análisis y muestra el resultado al completarse; al consultar una URL con informe, muestra lo guardado. La ruta y la query se conservan y el fragmento se elimina. Para pedir una revisión nueva de una URL que ya tiene informe, la persona debe confirmar que tiene autorización. Mientras se ejecuta el análisis, el portal actualiza el estado sin recargar y muestra por separado el progreso de Ética, Privacidad, Seguridad y Rendimiento.
 
+La portada explica por qué importa el desarrollo responsable con dos secciones
+para públicos distintos. «Te interesa si eres usuario» ordena las consecuencias
+para las personas: privacidad y seguimiento, brechas y seguridad, accesibilidad,
+consumo de datos y batería, y pérdida de tiempo por errores. «Te interesa si
+eres empresa» presenta incumplimientos legales con artículos y sanciones. Para
+accesibilidad cita el caso histórico de Vueling: sanción impuesta en 2020 y
+confirmada por la Audiencia Nacional en 2024 conforme al artículo 95.3.e del
+RDL 1/2013 vigente entonces; el [resumen del Ministerio](https://www.dsca.gob.es/sites/default/files/publicaciones/Boletin-Centro-Europeo-Consumidor-Espana-2-2024.pdf#page=9)
+y [AccessibleEU](https://accessible-eu-centre.ec.europa.eu/content-corner/news/vueling-airlines-fined-failing-make-their-website-accessible-2024-04-26_en)
+documentan el caso. No lo atribuye a la Ley 11/2023 ni presenta el informe del
+sitio como prueba. Los enlaces a fuentes oficiales son voluntarios; la portada
+no carga servicios de analítica ni transmite datos a terceros al visitarla.
+
 La navegación principal mantiene los mismos cinco destinos y el mismo orden en la portada, las páginas informativas, Actualidad y el portal `/app/`: Inicio, Actualidad, Metodología, Privacidad y alcance, Sello e informes. El portal conserva además su selector de tema; el sitio público conserva el acceso al buscador.
 
 La política legal de privacidad no ocupa un enlace de navegación principal. Se puede volver a consultar desde el aviso de primera entrada y el footer.

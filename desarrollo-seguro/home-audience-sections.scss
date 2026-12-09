@@ -1,0 +1,29 @@
+.home-sections { padding-block: 96px 100px; }
+.audience-intro { max-width: 800px; margin-bottom: 38px; }
+.audience-intro h2 { max-width: 760px; margin: 0; font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif; font-size: clamp(2.5rem, 4.4vw, 4.15rem); font-weight: 500; letter-spacing: -.045em; line-height: 1.04; }
+.audience-intro > p:last-child { max-width: 650px; margin: 17px 0 0; color: var(--muted); font-size: .95rem; line-height: 1.7; }
+.audience-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 18px; }
+.audience-panel { min-width: 0; border: 1px solid var(--line); border-top: 4px solid var(--coral); padding: clamp(21px, 2.7vw, 32px); background: var(--paper); }
+.audience-panel > .eyebrow { margin-bottom: 13px; }
+.audience-panel h3 { margin: 0 0 22px; font-family: "Iowan Old Style", "Palatino Linotype", "Book Antiqua", Georgia, serif; font-size: clamp(1.7rem, 2.4vw, 2.25rem); font-weight: 600; letter-spacing: -.035em; line-height: 1.1; }
+.audience-points { display: grid; }
+.audience-point { padding-block: 16px; }
+.audience-point + .audience-point { border-top: 1px solid var(--line); }
+.audience-point h4 { margin: 0 0 7px; color: var(--navy); font-size: .91rem; font-weight: 800; line-height: 1.35; }
+.audience-point p { margin: 0; color: var(--muted); font-size: .78rem; line-height: 1.65; }
+.audience-point p + p { margin-top: 9px; }
+.audience-source { display: inline-block; margin: 9px 14px 0 0; color: #004b49; font-size: .7rem; font-weight: 750; line-height: 1.45; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+.audience-source:focus-visible { outline: 3px solid #004b49; outline-offset: 3px; }
+.audience-panel--business { border-color: #3c4748; border-top-color: #8ed8cd; background: var(--navy); }
+.audience-panel--business > .eyebrow { color: #8ed8cd; }
+.audience-panel--business h3, .audience-panel--business .audience-point h4 { color: var(--paper); }
+.audience-panel--business .audience-point + .audience-point { border-color: #475153; }
+.audience-panel--business .audience-point p, .audience-panel__lead { color: #c8d1dc; }
+.audience-panel__lead { margin: -8px 0 12px; font-size: .82rem; line-height: 1.65; }
+.audience-panel--business .audience-source { color: #a7e8dc; }
+.audience-panel--business .audience-source:focus-visible { outline-color: #a7e8dc; }
+@media (max-width: 760px) {
+  .home-sections { padding-block: 65px 70px; }
+  .audience-intro h2 { font-size: clamp(2.35rem, 9vw, 3.5rem); }
+  .audience-grid { grid-template-columns: 1fr; }
+}
