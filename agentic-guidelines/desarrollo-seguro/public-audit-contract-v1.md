@@ -131,9 +131,10 @@ subcontratos restantes, cada uno con especificación previa y pruebas propias:
   saneadas y proyección pública, y deriva lectores sin aceptar un override.
   No habilita almacenamiento bruto; T08 debe decidir qué cuerpos conservar y
   qué backend aplica el rol `authorized_staff`.
-- **T03-D — Diagnósticos y límites:** representar etapa, causa concreta,
-  impacto sobre cobertura y límites observados sin texto de excepción ni datos
-  sensibles.
+- **T03-D — Diagnósticos y límites (implementado como contrato):**
+  `public-audit-diagnostics-v1.ts` define códigos concretos allowlisted,
+  efecto sobre etapa/cobertura y límites por ejecución/fase/control. El sobre
+  base y la persistencia se conectarán en T12.
 - **T03-E — Nota y respuesta pública:** tipar nota versionada, estado no
   evaluable, causas de los topes de gravedad y la proyección segura que leerán
   API e informe. La política exacta de cálculo se implementa en T11 y su
