@@ -135,10 +135,10 @@ subcontratos restantes, cada uno con especificación previa y pruebas propias:
   `public-audit-diagnostics-v1.ts` define códigos concretos allowlisted,
   efecto sobre etapa/cobertura y límites por ejecución/fase/control. El sobre
   base y la persistencia se conectarán en T12.
-- **T03-E — Nota y respuesta pública:** tipar nota versionada, estado no
-  evaluable, causas de los topes de gravedad y la proyección segura que leerán
-  API e informe. La política exacta de cálculo se implementa en T11 y su
-  integración en T12.
+- **T03-E — Nota y respuesta pública (implementado como contrato):**
+  `public-audit-score-v1.ts` tipa nota/no evaluable, topes acreditados y una
+  proyección pública saneada. La política de penalizaciones se implementa en
+  T11 y la integración en T12.
 
 La lectura de informes históricos sigue delegada a sus parsers actuales; T12
 añadirá una prueba de integración que contraste una fila histórica real con su

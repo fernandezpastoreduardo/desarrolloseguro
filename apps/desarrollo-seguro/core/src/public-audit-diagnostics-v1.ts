@@ -16,13 +16,14 @@ const DIAGNOSTIC_CODES = [
   "source_unavailable", "model_unavailable", "analysis_timeout",
   "persistence_failed",
 ] as const;
-const LIMITATION_CODES = [
+export const PUBLIC_AUDIT_LIMITATION_CODES_V1 = [
   "no_real_submission", "cross_origin_frame_unavailable",
   "service_identity_unverified", "jurisdiction_unverified",
   "robots_or_access_policy_blocked", "target_rate_limit",
   "browser_capability_missing", "consent_state_unavailable",
   "no_destructive_actions_performed",
 ] as const;
+const LIMITATION_CODES = PUBLIC_AUDIT_LIMITATION_CODES_V1;
 const EFFECTS = ["stage_failed", "coverage_gap", "essential_observation_failed"] as const;
 const SCOPES = ["run", "phase", "control"] as const;
 const MAX_RECORDS = 100;

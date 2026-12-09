@@ -15,6 +15,7 @@ export * from "./public-audit-contract-v1.js";
 export * from "./public-audit-findings-v1.js";
 export * from "./public-audit-evidence-projections-v1.js";
 export * from "./public-audit-diagnostics-v1.js";
+export * from "./public-audit-score-v1.js";
 export * from "./public-audit-evidence-manifest-v1.js";
 export * from "./scan-failure-diagnostic.js";
 export * from "./beta-certification-policy.js";
