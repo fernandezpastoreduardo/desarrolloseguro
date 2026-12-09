@@ -61,3 +61,12 @@ al observer, recorder, coordinator o IPC compartido/legacy.
 4. No se toca el browser legacy ni el private barrier. El adapter permanece
    desconectado de jobs/API hasta que exista launcher público con proxy
    controlado y cleanup verificado.
+
+## Decisión de producto para captura WebSocket
+
+El propietario acepta aplicar el límite agregado de 16 MiB a los buffers
+explícitos del capturador, cerrar el WebSocket y marcar la observación
+incompleta al agotarlo. Chromium puede haber materializado internamente el frame
+antes del callback; esa limitación se documenta y no se presenta el límite como
+una cota estricta de toda la memoria nativa del navegador. La captura de frames
+pertenece a un incremento propio que valide cierre y presupuesto.

@@ -28,6 +28,12 @@ existentes no se conectan al worker, API, informe, Luna ni Compose del piloto.
   volcados, logs, stdout/stderr, colas, base de datos, volúmenes del host, API,
   respuesta de Luna ni informe público. Los formularios usan solo datos
   sintéticos y nunca se envían acciones reales.
+- **Frames WebSocket:** la cuota de 16 MiB limita los buffers explícitos del
+  capturador. Playwright entrega cada frame ya materializado por Chromium; si
+  la cuota restante no alcanza, el capturador no lo copia, cierra el socket y
+  marca cobertura incompleta. Un frame individual grande puede existir
+  transitoriamente en memoria nativa de Chromium antes de esa decisión; no se
+  afirma que la cuota limite esa asignación interna.
 - Los procesos de navegador usan únicamente ubicaciones temporales respaldadas
   por memoria (`tmpfs`), sin swap para el contenedor ni montajes persistentes.
   El root filesystem permanece de solo lectura. El cierre de cada contexto y
@@ -73,6 +79,9 @@ existentes no se conectan al worker, API, informe, Luna ni Compose del piloto.
   alcanzarlo, la cobertura se marca incompleta.
 - **2026-12-09 — Históricos:** informes y sus proyecciones saneadas mantienen
   la retención vigente de 90 días.
+- **2026-12-09 — WebSocket:** capturar hasta la cuota explícita de 16 MiB,
+  cerrar y marcar incompleto al agotarla; aceptar y explicar el frame que
+  Chromium puede materializar antes del callback.
 
 ## Límites
 
