@@ -1,5 +1,11 @@
 # Contrato base de la auditoría pública v1
 
+> **Decisión de piloto:** no se conservan originales de tráfico. Esta regla
+> sustituye la ruta de custodia a 30 días descrita más abajo; las capturas se
+> procesan solo en memoria y los informes históricos guardan evidencia
+> saneada. Véase
+> [`public-audit-ephemeral-evidence-v1.md`](../agentic-guidelines/desarrollo-seguro/public-audit-ephemeral-evidence-v1.md).
+
 Este incremento implementa solo el sobre base T03-A. No es el contrato final
 del informe público ni está conectado a persistencia o API. Quedan pendientes
 subcontratos versionados para hallazgos interpretados, permisos y proyecciones
@@ -21,12 +27,13 @@ colecciones que excedan sus límites. Una ejecución `complete` requiere todas
 las etapas completadas, Luna identificado y cobertura esencial completa.
 
 Las observaciones contienen códigos y referencias; no incluyen URLs con rutas
-o query strings, cookies, secretos, cuerpos de red ni texto de tráfico. La
-evidencia original tendrá una ruta de custodia separada con expiración a 30
-días. Este contrato base no implementa todavía la captura, la custodia, la
-llamada a Luna ni la escritura del nuevo sobre en informes: esas integraciones
-se incorporan en las tareas posteriores. Los informes históricos y la
-auditoría privada mantienen sus lectores y formatos actuales.
+o query strings, cookies, secretos, cuerpos de red ni texto de tráfico. El
+tráfico original se descarta al finalizar la captura; no se crea una ruta de
+custodia persistente en el piloto. Este contrato base no implementa todavía la
+captura, el ciclo efímero, la llamada a Luna ni la escritura del nuevo sobre en
+informes: esas integraciones se incorporan en las tareas posteriores. Los
+informes históricos y la auditoría privada mantienen sus lectores y formatos
+actuales.
 
 Verificación de esta entrega: `public-audit-contract-v1.spec.ts` cubre
 aceptación y rechazo del esquema; Core pasa tests, typecheck y lint; el build de

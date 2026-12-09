@@ -2,6 +2,19 @@
 
 Añade aquí solo cambios o features que el usuario haya decidido expresamente posponer. Al implementar una idea, elimínala de esta lista y documenta el resultado para personas en `doc/`.
 
+## Custodia cifrada de tráfico bruto de auditorías públicas
+
+Se aplaza hasta una fase posterior al piloto. El piloto solo procesa los bytes
+originales en memoria durante el análisis y los descarta; conserva informes e
+históricos con evidencia saneada durante 90 días. No se contrata almacenamiento
+adicional ni se amplía o migra el VPS para esta fase.
+
+Al retomar esta idea, volver a validar capacidad, costes y condiciones del VPS
+de IONOS, y diseñar por separado el volumen dedicado cifrado, el acceso humano
+mediante grupo Linux y herramienta auditada, la retención de 30 días y el
+presupuesto de originales de 16 MiB por análisis. No activar los adaptadores de
+almacenamiento o purga existentes antes de definir y verificar esos requisitos.
+
 ## Integración simplificada de certificación por cliente
 
 ### Objetivo

@@ -1,5 +1,10 @@
 # Manifiesto de custodia de evidencia pública v1
 
+> **Estado del piloto:** este diseño de manifiestos persistentes de originales
+> queda aplazado. La regla vigente es
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md):
+> los bytes originales se procesan solo en memoria y se descartan.
+
 ## Alcance de este incremento T08-A
 
 Definir un contrato interno, versionado y saneado que permita verificar la

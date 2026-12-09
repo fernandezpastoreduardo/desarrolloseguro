@@ -1,5 +1,10 @@
 # Proyecciones y acceso a evidencia pública v1
 
+> **Estado del piloto:** la proyección `original` y sus lectores describen una
+> fase futura, no un permiso vigente. En el piloto aplica
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md);
+> el informe solo puede conservar evidencia saneada.
+
 ## Alcance de T03-C
 
 Definir referencias tipadas para separar tráfico original, evidencia saneada y

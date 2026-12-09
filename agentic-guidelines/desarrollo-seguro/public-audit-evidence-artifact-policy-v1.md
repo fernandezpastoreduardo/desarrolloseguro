@@ -1,5 +1,10 @@
 # Política de admisión de artefactos originales v1
 
+> **Estado del piloto:** esta política de admisión para retención persistente
+> queda aplazada junto con la custodia de originales. No conecta ni habilita el
+> almacenamiento en el piloto; véase
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
+
 ## Alcance del incremento T08-C
 
 Implementar una decisión determinista y pura sobre si un candidato de bytes

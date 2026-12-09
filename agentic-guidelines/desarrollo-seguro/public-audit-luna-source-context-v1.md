@@ -1,5 +1,9 @@
 # Contexto documental para Luna v1
 
+> **Decisión de piloto:** el tráfico original no se retiene durante 30 días.
+> Luna y los informes reciben solo proyecciones saneadas; véase
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
+
 ## Alcance de T10-D
 
 Extender la entrada saneada de Luna con, como máximo, un extracto documental
@@ -48,9 +52,9 @@ Responses lo usará en el siguiente cambio.
   y las fuentes aplicables respaldan cada referencia, según
   `agentic-guidelines/legal-evidence-and-sanctions.md`; la incertidumbre se
   conserva cuando falta evidencia.
-- El contenido es efímero en memoria y no se escribe en logs, almacenamiento,
-  API ni informe público. Los registros de tráfico original siguen la política
-  separada de custodia de 30 días.
+- El extracto documental es efímero en memoria y no se escribe en logs,
+  almacenamiento, API ni informe público. El tráfico original también se
+  descarta después de generar el informe según la regla del piloto.
 
 ## Aceptación TDD
 

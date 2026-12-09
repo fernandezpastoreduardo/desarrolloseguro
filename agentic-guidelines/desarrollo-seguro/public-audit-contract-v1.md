@@ -1,5 +1,10 @@
 # Contrato versionado del motor público de auditoría
 
+> **Decisión de piloto:** el tráfico original se procesa solo en memoria y se
+> descarta al terminar. No se crean referencias persistidas a originales. La
+> regla reemplaza la custodia de 30 días descrita en esta versión; véase
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
+
 ## Alcance de T03
 
 Esta especificación define los límites de datos entre captura pública,
@@ -10,8 +15,8 @@ Grumphya ni modifica el contrato privado D-01/D-08 o la proyección interna de
 
 La captura de red se ejecuta en infraestructura propia aislada. El contrato de
 auditoría transporta metadatos estructurados, resultados y referencias de
-evidencia; no transporta tráfico bruto ni secretos. La evidencia original se
-gestiona por el contrato de custodia de T08 y sus reglas de retención separada.
+evidencia; no transporta tráfico bruto ni secretos. Para el piloto, solo se
+persisten proyecciones saneadas dentro del informe histórico.
 
 ## Fuentes de requisitos y compatibilidad
 
@@ -69,10 +74,11 @@ atribuir por IP la empresa, servicio o jurisdicción.
    hallazgos ligados a referencias de evidencia, nivel de certeza, explicación
    acotada y comprobaciones solicitadas de un catálogo de herramientas
    restringidas. No recibe acceso libre a red ni a secretos.
-3. **Custodia:** guarda tráfico original fuera del informe público, solo en
-   infraestructura propia, con acceso de personal autorizado y expiración a
-   30 días. El modelo y el informe público reciben referencias y extractos
-   mínimos saneados; el historial no extiende esta retención.
+3. **Evidencia efímera:** procesa el tráfico original en buffers acotados de
+   memoria, sin persistirlo ni enviarlo a Luna. El informe y el historial de 90
+   días contienen solo proyecciones saneadas. El almacenamiento de originales
+   queda para una fase posterior según
+   [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
 4. **Puntuación:** consume hallazgos acreditados y certeza; distingue gravedad
    de confianza, deduplica un mismo hecho por su consecuencia más grave y
    aplica los topes de la rúbrica T11. No decide elegibilidad de certificación.

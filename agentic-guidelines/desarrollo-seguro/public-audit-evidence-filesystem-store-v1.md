@@ -1,5 +1,10 @@
 # Adaptador de archivos para evidencia pública v1
 
+> **Estado del piloto:** el adaptador permanece fuera del recorrido de
+> producción y se aplaza a la fase de custodia persistente. El piloto sigue
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md)
+> y no almacena tráfico original.
+
 ## Alcance del incremento T08-D
 
 Implementar el almacenamiento local de un candidato ya admitido por T08-C.

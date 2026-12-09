@@ -1,5 +1,10 @@
 # Retención de originales de auditoría pública v1
 
+> **Estado del piloto:** la purga de originales a 30 días queda aplazada porque
+> el piloto no persiste originales. La retención de informes saneados se
+> mantiene separada en 90 días. Véase
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
+
 ## Alcance del incremento T08-E
 
 Añadir una operación de limpieza al adaptador local de custodia para retirar

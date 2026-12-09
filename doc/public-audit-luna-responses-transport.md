@@ -26,8 +26,10 @@ de estado.
 
 `store: false` desactiva el almacenamiento de estado de Responses, pero no
 significa que OpenAI descarte todos los registros de seguridad o abuso. La
-retención del tráfico original continúa bajo la custodia propia de 30 días y
-se mantiene separada de la política de informes históricos.
+auditoría del piloto no persiste el tráfico original: lo procesa en memoria y
+lo descarta al terminar. El informe histórico conserva solo proyecciones
+saneadas durante 90 días, según
+[`public-audit-ephemeral-evidence-v1.md`](../agentic-guidelines/desarrollo-seguro/public-audit-ephemeral-evidence-v1.md).
 
 Este cliente aún no está conectado a `ScanJobProcessor` ni a la composición
 productiva del worker. La extracción de fuentes para Luna, los ciclos de

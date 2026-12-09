@@ -1,5 +1,10 @@
 # Aislamiento y egress del motor público v1
 
+> **Decisión de piloto:** la captura original es efímera, exclusivamente en
+> memoria y descartada al terminar. No se habilita el almacén persistente T08;
+> el ciclo de vida temporal se rige por
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
+
 ## Alcance de T04
 
 Esta tarea fija el límite de ejecución antes de ampliar la captura pública. No
@@ -60,8 +65,9 @@ documento. La auditoría privada y su proceso one-shot permanecen intactos.
 - El timeout/cancelación aborta sockets y procesos y espera el cleanup terminal.
   La ausencia de broker, IPC o salida válida es fallo explícito, no cobertura
   cero ni resultado de éxito por defecto.
-- Evidencia bruta, custodia y política de 30 días se definen en T08. Este límite
-  no autoriza persistir payloads en logs, filas de informe o salida pública.
+- Los buffers brutos no se escriben en disco ni logs y no se guardan en filas
+  de informe o salida pública. El piloto aplica el presupuesto y limpieza
+  efímeros de T08-F; la custodia persistente de originales se aplaza.
 - Un error de política de destino no reintenta por otro DNS, protocolo,
   dirección IP o puerto.
 

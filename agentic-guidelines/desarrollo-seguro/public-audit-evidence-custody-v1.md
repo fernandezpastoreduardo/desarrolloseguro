@@ -1,5 +1,9 @@
 # Custodia de originales de auditoría pública v1
 
+> **Estado del piloto:** esta especificación de persistencia de originales está
+> aplazada y no autoriza almacenamiento en el piloto. La regla vigente es
+> [`public-audit-ephemeral-evidence-v1.md`](public-audit-ephemeral-evidence-v1.md).
+
 ## Alcance de T08-B
 
 Fijar los límites de almacenamiento, cifrado, acceso y borrado antes de
