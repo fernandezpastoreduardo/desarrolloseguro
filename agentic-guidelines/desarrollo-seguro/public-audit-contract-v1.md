@@ -140,6 +140,16 @@ subcontratos restantes, cada uno con especificación previa y pruebas propias:
   proyección pública saneada. La política de penalizaciones se implementa en
   T11 y la integración en T12.
 
+## T09-A — Registro versionado de fuentes
+
+`public-audit-source-registry-v1.ts` define metadatos de procedencia,
+jurisdicción, revisión y licencia, además de resolver refs contra una versión
+exacta del registro. No descarga fuentes ni guarda extractos. No está conectado
+al parser del run, Luna, API o persistencia; la integración queda para T12.
+Catálogos actuales de privacidad, proveedores y reglas legales son candidatos
+a migración solo tras validar cada fuente y su procedencia; este contrato no
+los trata como aprobados automáticamente.
+
 La lectura de informes históricos sigue delegada a sus parsers actuales; T12
 añadirá una prueba de integración que contraste una fila histórica real con su
 proyección sin cambiar campos, nota, certificación ni sello.
