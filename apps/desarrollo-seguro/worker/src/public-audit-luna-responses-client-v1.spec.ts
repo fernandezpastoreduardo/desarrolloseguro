@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { PUBLIC_AUDIT_SOURCES_V2 } from "@desarrolloseguro/core";
 import {
   createPublicAuditLunaResponsesClientV1,
+  PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION,
   type PublicAuditLunaResponsesClientDependenciesV1,
 } from "./public-audit-luna-responses-client-v1.js";
 
@@ -151,6 +152,26 @@ describe("public audit Luna Responses client v1", () => {
     }]);
     expect(String(request.instructions)).not.toContain(hostileText);
     expect(String(request.instructions)).toMatch(/untrusted|instruction/iu);
+  });
+
+  it("uses deterministic instructions for evidence, certainty, legal findings, and restricted tool requests", async () => {
+    const fetchImpl = vi.fn<typeof fetch>()
+      .mockResolvedValue(providerResponse(validLunaResponse))
+      .mockResolvedValueOnce(providerResponse(validLunaResponse));
+    const client = makeClient(fetchImpl);
+
+    await client.analyze(validRun(), PUBLIC_AUDIT_SOURCES_V2);
+    await client.analyze(validRun(), PUBLIC_AUDIT_SOURCES_V2, { retrievedSource: retrievedSource("malicious text") });
+
+    const instructions = fetchImpl.mock.calls.map(([, init]) =>
+      (JSON.parse(String(init?.body)) as { instructions: string }).instructions);
+    expect(instructions[0]).toBe(instructions[1]);
+    expect(PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION).toBe("public-audit-luna-instructions-v1");
+    expect(instructions[0]).toMatch(/evidence|observations/iu);
+    expect(instructions[0]).toMatch(/certainty|confirmed/iu);
+    expect(instructions[0]).toMatch(/legal|grave/iu);
+    expect(instructions[0]).toMatch(/sourceRef|source\/version/iu);
+    expect(instructions[0]).not.toContain("malicious text");
   });
 
   it("rejects a source that is not bound to the run before making a provider request", async () => {
