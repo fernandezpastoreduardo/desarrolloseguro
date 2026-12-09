@@ -116,13 +116,16 @@ atribuir por IP la empresa, servicio o jurisdicción.
 ## Estado y subcontratos pendientes de T03
 
 `public-audit-run-v1` es solo el sobre base T03-A. No se debe declarar T03
-completo ni conectarlo a persistencia/API hasta definir y validar estos
-subcontratos pequeños, cada uno con especificación previa y pruebas propias:
+completo ni conectarlo a persistencia/API hasta definir y validar los
+subcontratos restantes, cada uno con especificación previa y pruebas propias:
 
-- **T03-B — Hallazgos interpretados:** separar hallazgos de las observaciones
-  deterministas, enlazar evidencia y fuentes, distinguir certeza de gravedad y
-  tipar los datos jurídicos necesarios para infracciones acreditadas según
-  `agentic-guidelines/legal-evidence-and-sanctions.md`.
+- **T03-B — Hallazgos interpretados (implementado):**
+  `public-audit-findings-v1.ts` separa hallazgos de las observaciones
+  deterministas, enlaza evidencia y fuentes, distingue certeza de gravedad y
+  exige referencias de base legal para infracciones acreditadas, según
+  `agentic-guidelines/legal-evidence-and-sanctions.md`. Su contrato y límites
+  están en `public-audit-findings-v1.md`; todavía no invoca Luna ni calcula
+  penalizaciones.
 - **T03-C — Proyecciones y permisos de evidencia:** relacionar referencias
   originales, saneadas e informes públicos, y hacer explícitos los actores y
   ámbitos autorizados. No habilitar almacenamiento bruto; T08 debe decidir

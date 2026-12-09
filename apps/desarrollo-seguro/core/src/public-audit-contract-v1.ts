@@ -2,7 +2,11 @@ import { normalizeHostname } from "./scan-policy.js";
 
 export const PUBLIC_AUDIT_RUN_VERSION = "public-audit-run-v1" as const;
 
-const PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
+export const PUBLIC_AUDIT_PHASES_V1 = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
+export const PUBLIC_AUDIT_SEVERITIES_V1 = ["none", "low", "moderate", "grave", "critical"] as const;
+export const PUBLIC_AUDIT_CERTAINTIES_V1 = ["insufficient", "possible", "probable", "confirmed"] as const;
+
+const PHASES = PUBLIC_AUDIT_PHASES_V1;
 const PHASE_STATES = ["observed", "unavailable", "blocked", "failed"] as const;
 const RUN_STATES = ["complete", "incomplete", "failed"] as const;
 const STAGES = [
@@ -11,8 +15,8 @@ const STAGES = [
 ] as const;
 const STAGE_STATES = ["complete", "incomplete", "failed", "skipped"] as const;
 const OUTCOMES = ["pass", "fail", "inconclusive", "not_observed"] as const;
-const SEVERITIES = ["none", "low", "moderate", "serious", "critical"] as const;
-const CERTAINTIES = ["insufficient", "possible", "probable", "confirmed"] as const;
+const SEVERITIES = PUBLIC_AUDIT_SEVERITIES_V1;
+const CERTAINTIES = PUBLIC_AUDIT_CERTAINTIES_V1;
 const ESSENTIAL_STATES = ["complete", "incomplete", "failed"] as const;
 const MAX_STAGES = 20;
 const MAX_OBSERVATIONS = 2_000;

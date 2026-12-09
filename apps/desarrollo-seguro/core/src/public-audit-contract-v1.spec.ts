@@ -42,7 +42,7 @@ const validRun = (): PublicAuditRunV1 => ({
     phase: "before_consent",
     observedAt: "2026-12-09T10:00:10.000Z",
     outcome: "fail",
-    severity: "serious",
+    severity: "grave",
     certainty: "confirmed",
     summaryCode: "cookie_before_consent",
     evidenceRefs: ["evidence-cookie-1"],
@@ -77,6 +77,7 @@ describe("public audit run contract v1", () => {
     { status: "complete", stages: [{ stage: "capture", state: "failed" }] },
     { unexpectedPayload: "raw response body" },
     { observations: [{ ...validRun().observations[0], evidence: "Set-Cookie: session=secret" }] },
+    { observations: [{ ...validRun().observations[0], severity: "serious" }] },
   ])("rejects malformed or out-of-contract data: %o", (override) => {
     expect(() => parsePublicAuditRunV1({ ...validRun(), ...override })).toThrow(
       "public_audit_run_invalid",
