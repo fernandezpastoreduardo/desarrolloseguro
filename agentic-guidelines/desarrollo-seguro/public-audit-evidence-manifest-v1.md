@@ -49,9 +49,15 @@ custodia.
 
 ## Decisiones aún necesarias antes de almacenar cuerpos
 
-- La selección de tipos de cuerpos/respuestas que se conservan en bruto está
-  pendiente de decisión del desarrollador. Hasta recibirla no se conectará el
-  manifiesto a captura de payloads.
+- **Decisión del desarrollador (2026-12-09):** opción 2, retener selectivamente
+  cuerpos originales necesarios para respaldar hallazgos; no guardar cuerpos
+  irrelevantes, archivos subidos ni credenciales; los formularios se prueban
+  con datos sintéticos sin enviarlos. Si no puede descartarse que un cuerpo
+  contenga credenciales o datos personales, se conservan sus metadatos/huella,
+  no el contenido. Esta decisión fija la estrategia, pero no define aún el
+  catálogo técnico completo de tipos, tamaños máximos ni cuotas por ejecución.
+- No se conectará captura persistente de cuerpos hasta definir límites
+  numéricos, backend, identidad/ACL humana y borrado verificable a 30 días.
 - Inventario confirmado el 2026-12-09: `compose.production.yaml` configura
   PostgreSQL y servicios de aplicación, pero no un almacén de objetos. El
   volumen del worker es efímero y no sirve como custodia persistente. La

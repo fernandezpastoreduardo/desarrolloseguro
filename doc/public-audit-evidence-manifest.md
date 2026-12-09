@@ -11,10 +11,11 @@ secretos ni propiedades adicionales. El manifiesto no contiene los bytes del
 artefacto.
 
 Este incremento solo aporta el contrato. Todavía no captura ni almacena cuerpos,
-no elige backend ni define permisos físicos de acceso. La lista de cuerpos que
-se conservarán y el almacén que ofrecerá custodia interna siguen pendientes de
-definición. La retención del original se mantendrá separada de la de los
-informes históricos.
+no elige backend ni define permisos físicos de acceso. Se decidió retener de
+forma selectiva cuerpos que respalden hallazgos, excluir archivos subidos y
+credenciales, y no enviar formularios. Aún faltan los tipos y tamaños máximos
+concretos, el almacén, la identidad/ACL humana y la prueba de borrado a 30 días.
+La retención del original se mantendrá separada de la de los informes históricos.
 
 El inventario confirmó que producción configura PostgreSQL y worker, sin
 almacén de objetos de evidencia. PostgreSQL aplica al historial una ventana
