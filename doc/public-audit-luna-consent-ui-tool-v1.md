@@ -5,10 +5,12 @@ La respuesta restringida de Luna reconoce la petición exacta
 elegir dominio, fase, URL, selector, script ni acción. Su significado queda
 fijado a la primera visita del run actualmente procesado.
 
-El broker actual todavía responde `unsupported_request` y no obtiene ni envía
-capturas. Ya existe un productor aislado de viewport y árbol accesible con
-máscaras y cuotas; véase
+Ya existen un productor aislado de viewport/árbol con máscaras y cuotas, y un
+broker en memoria que puede solicitar esa captura. El cliente visual de Luna
+puede enviarla en una llamada Responses acotada; véanse
 [`public-audit-consent-ui-capture-v1.md`](public-audit-consent-ui-capture-v1.md).
-La captura aún no está asociada a un run ni se entrega al modelo. El resultado
-visual se tratará como contenido público no confiable y no autorizará acciones
+[`public-audit-luna-consent-ui-broker-v1.md`](public-audit-luna-consent-ui-broker-v1.md)
+y [`public-audit-luna-consent-ui-responses-client-v1.md`](public-audit-luna-consent-ui-responses-client-v1.md).
+Las piezas aún no están enlazadas por una orquestación de jobs de producción;
+el resultado visual es contenido público no confiable y no autoriza acciones
 del navegador.
