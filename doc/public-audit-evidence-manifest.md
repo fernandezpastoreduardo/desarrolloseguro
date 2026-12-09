@@ -26,18 +26,21 @@ resultado limpio no demuestra que el contenido esté libre de esos datos.
 
 El worker ya implementa una política pura de admisión y un adaptador local de
 archivos que valida hash/longitud, guarda atómicamente bajo UUID y reconstruye
-la cuota de 16 MiB por run. El adaptador solo escribe; directorios y ficheros
-usan permisos `0700/0600` para impedir lecturas directas del grupo humano. Se
-ha probado sobre directorios temporales locales no cifrados. Todavía no está
-conectado al recorrido de auditoría ni a un almacén de producción: no hay
-captura o custodia activa, ni se ha verificado el volumen cifrado o la
-herramienta auditada de Operaciones. El informe y su historial no cambian al
-expirar un original.
+la cuota de 16 MiB por run. El adaptador puede purgar objetos íntegros al
+alcanzar su vencimiento exacto de 30 días y verifica su desaparición. El
+adaptador no programa la purga, solo acepta llamadas serializadas dentro de
+una instancia, y no está conectado al recorrido de auditoría ni a producción.
+Directorios y ficheros usan permisos `0700/0600` para impedir lecturas directas
+del grupo humano. Se ha probado sobre directorios temporales locales no
+cifrados. Todavía no hay captura o custodia activa, ni se ha verificado el
+volumen cifrado o la herramienta auditada de Operaciones. El informe y su
+historial no cambian al expirar un original.
 
 El inventario confirmó que producción configura PostgreSQL y worker, sin
 almacén de objetos de evidencia. PostgreSQL aplica al historial una ventana
 mínima de 90 días, mientras que los originales deben borrarse a los 30 días; el
 resumen privado de auditoría no contiene tráfico ni concede acceso a personal.
 La implementación del volumen, la cuota atómica, el canal local de escritura,
-la herramienta de lectura, la auditoría de accesos y el borrado verificable
-siguen pendientes.
+la herramienta de lectura, la auditoría de accesos y la ejecución periódica de
+la purga en el host siguen pendientes. El borrado verificado solo se ha probado
+en el adaptador local.

@@ -12,7 +12,7 @@ const RUN_ID = "123e4567-e89b-42d3-a456-426614174000";
 const EVIDENCE_REF_START = 100;
 const roots: string[] = [];
 
-function admittedArtifact(index: number, bytes = new TextEncoder().encode(`<main>Evidence ${index}</main>`)) {
+function admittedArtifact(index: number, bytes = new TextEncoder().encode(`<main>Evidence ${index}</main>`), capturedAt = "2026-12-09T10:00:00.000Z") {
   const suffix = (EVIDENCE_REF_START + index).toString(16).padStart(12, "0");
   const evidenceRef = `123e4567-e89b-42d3-a456-${suffix}`;
   const decision = evaluatePublicAuditEvidenceArtifactCandidateV1({
@@ -20,7 +20,7 @@ function admittedArtifact(index: number, bytes = new TextEncoder().encode(`<main
     runId: RUN_ID,
     evidenceRef,
     consentPhase: "before_consent",
-    capturedAt: "2026-12-09T10:00:00.000Z",
+    capturedAt,
     artifactKind: "http_response_body",
     mediaType: "text/html; charset=utf-8",
     formatVersion: "http-response-body-v1",
@@ -147,6 +147,47 @@ describe("public audit evidence filesystem store v1", () => {
 
     await expect(store.store(next))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "storage_integrity_failed" });
+  });
+
+  it("retains evidence before its exact expiry and purges it at expiry", async () => {
+    const root = await createRoot();
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const expired = admittedArtifact(0, undefined, "2026-11-01T10:00:00.000Z");
+    expect((await store.store(expired)).status).toBe("stored");
+    const expiresAt = "2026-12-01T10:00:00.000Z";
+
+    await expect(store.purgeExpired("2026-12-01T09:59:59.999Z"))
+      .resolves.toMatchObject({ status: "purged", deletedArtifacts: 0, retainedArtifacts: 1, deletedRuns: 0 });
+    await expect(store.purgeExpired(expiresAt))
+      .resolves.toMatchObject({ status: "purged", deletedArtifacts: 1, retainedArtifacts: 0, deletedRuns: 1 });
+    await expect(readdir(root)).resolves.toEqual([]);
+  });
+
+  it("purges idempotently and keeps the run for unexpired evidence", async () => {
+    const root = await createRoot();
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    await store.store(admittedArtifact(0, undefined, "2026-11-01T10:00:00.000Z"));
+    await store.store(admittedArtifact(1, undefined, "2026-12-08T10:00:00.000Z"));
+
+    await expect(store.purgeExpired("2026-12-09T10:00:00.000Z"))
+      .resolves.toMatchObject({ status: "purged", deletedArtifacts: 1, retainedArtifacts: 1, deletedRuns: 0 });
+    await expect(store.purgeExpired("2026-12-09T10:00:00.000Z"))
+      .resolves.toMatchObject({ status: "purged", deletedArtifacts: 0, retainedArtifacts: 1, deletedRuns: 0 });
+    await expect(readdir(join(root, RUN_ID))).resolves.toHaveLength(1);
+  });
+
+  it("rejects invalid time and does not delete corrupted objects", async () => {
+    const root = await createRoot();
+    const store = new PublicAuditEvidenceFilesystemStoreV1(root);
+    const evidence = admittedArtifact(0, undefined, "2026-11-01T10:00:00.000Z");
+    await store.store(evidence);
+    await writeFile(join(root, RUN_ID, evidence.artifact.evidenceRef, "body"), "tampered");
+
+    await expect(store.purgeExpired("not-a-date"))
+      .resolves.toMatchObject({ status: "rejected", reasonCode: "invalid_time" });
+    await expect(store.purgeExpired("2027-01-01T00:00:00.000Z"))
+      .resolves.toMatchObject({ status: "rejected", reasonCode: "storage_integrity_failed" });
+    await expect(readdir(join(root, RUN_ID))).resolves.toHaveLength(1);
   });
 });
 

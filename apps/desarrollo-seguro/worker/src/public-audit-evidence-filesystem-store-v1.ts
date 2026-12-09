@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto";
-import { chmod, lstat, mkdir, open, readFile, readdir, rename, rm } from "node:fs/promises";
+import { chmod, lstat, mkdir, open, readFile, readdir, rename, rm, rmdir } from "node:fs/promises";
 import { isAbsolute, join, resolve } from "node:path";
 import {
   PUBLIC_AUDIT_EVIDENCE_MAX_ARTIFACT_BYTES,
@@ -46,6 +46,9 @@ type EvidenceObjectMetadata = {
 };
 
 type StoreFailureCode = "duplicate_evidence_ref" | "run_quota_exceeded" | "storage_integrity_failed" | "storage_unavailable";
+export type PublicAuditEvidencePurgeResultV1 =
+  | { status: "purged"; deletedArtifacts: number; retainedArtifacts: number; deletedRuns: number }
+  | { status: "rejected"; reasonCode: "invalid_time" | "storage_integrity_failed" | "storage_unavailable" };
 export type PublicAuditEvidenceFilesystemStoreResultV1 =
   | { status: "stored"; metadata: EvidenceObjectMetadata }
   | { status: "rejected"; reasonCode: StoreFailureCode | "candidate_invalid" };
@@ -53,6 +56,7 @@ export type PublicAuditEvidenceFilesystemStoreResultV1 =
 /** Local write-only adapter for the isolated custody process; it never returns bodies or paths. */
 export class PublicAuditEvidenceFilesystemStoreV1 {
   private readonly runTails = new Map<string, Promise<void>>();
+  private purgeTail: Promise<void> = Promise.resolve();
 
   constructor(private readonly rootDirectory: string) {}
 
@@ -93,6 +97,68 @@ export class PublicAuditEvidenceFilesystemStoreV1 {
         return { status: "rejected", reasonCode: "storage_unavailable" };
       }
     });
+  }
+
+  async purgeExpired(now: string): Promise<PublicAuditEvidencePurgeResultV1> {
+    if (!isCanonicalUtcInstant(now)) return { status: "rejected", reasonCode: "invalid_time" };
+    let release: () => void = () => {};
+    const previous = this.purgeTail;
+    this.purgeTail = new Promise<void>((resolveCurrent) => { release = resolveCurrent; });
+    await previous;
+    try {
+      await this.assertRoot();
+      const rootEntries = await readdir(this.rootDirectory, { withFileTypes: true });
+      if (rootEntries.some((entry) => !UUID.test(entry.name) || !entry.isDirectory() || entry.isSymbolicLink())) {
+        throw new StoreFailure("storage_integrity_failed");
+      }
+      let deletedArtifacts = 0;
+      let retainedArtifacts = 0;
+      let deletedRuns = 0;
+      for (const entry of rootEntries) {
+        const runResult = await this.withRunLock(entry.name, async () => {
+          const runDirectory = join(this.rootDirectory, entry.name);
+          await ensureDirectory(runDirectory, DIRECTORY_MODE);
+          const inventory = await readRunInventory(runDirectory, entry.name);
+          let deletedInRun = 0;
+          let retainedInRun = 0;
+          for (const evidenceRef of inventory.artifactRefs) {
+            const artifactDirectory = join(runDirectory, evidenceRef);
+            const metadataText = await readFileText(join(artifactDirectory, "metadata.json"));
+            const metadata = parseStoredMetadata(metadataText);
+            if (!metadata || metadata.runId !== entry.name || metadata.evidenceRef !== evidenceRef) {
+              throw new StoreFailure("storage_integrity_failed");
+            }
+            if (Date.parse(metadata.expiresAt) > Date.parse(now)) {
+              retainedInRun += 1;
+              continue;
+            }
+            await rm(artifactDirectory, { recursive: true, force: false });
+            if (await lstat(artifactDirectory).then(() => true).catch(() => false)) {
+              throw new StoreFailure("storage_integrity_failed");
+            }
+            deletedInRun += 1;
+          }
+          const remaining = await readdir(runDirectory);
+          if (remaining.length === 0) {
+            await rmdir(runDirectory);
+            if (await lstat(runDirectory).then(() => true).catch(() => false)) {
+              throw new StoreFailure("storage_integrity_failed");
+            }
+            return { deletedInRun, retainedInRun, deletedRun: true };
+          }
+          return { deletedInRun, retainedInRun, deletedRun: false };
+        });
+        deletedArtifacts += runResult.deletedInRun;
+        retainedArtifacts += runResult.retainedInRun;
+        if (runResult.deletedRun) deletedRuns += 1;
+      }
+      return { status: "purged", deletedArtifacts, retainedArtifacts, deletedRuns };
+    } catch (error) {
+      const reasonCode = error instanceof StoreFailure ? error.reasonCode : "storage_unavailable";
+      return { status: "rejected", reasonCode };
+    } finally {
+      release();
+    }
   }
 
   private async assertRoot(): Promise<void> {
@@ -204,6 +270,10 @@ async function readRunInventory(runDirectory: string, runId: string): Promise<{ 
       throw new StoreFailure("storage_integrity_failed");
     }
     const artifactDirectory = join(runDirectory, entry.name);
+    const children = await readdir(artifactDirectory).catch(() => null);
+    if (!children || children.length !== 2 || !children.includes("body") || !children.includes("metadata.json")) {
+      throw new StoreFailure("storage_integrity_failed");
+    }
     const metadataPath = join(artifactDirectory, "metadata.json");
     const bodyPath = join(artifactDirectory, "body");
     const [directoryInfo, metadataInfo, bodyInfo] = await Promise.all([
