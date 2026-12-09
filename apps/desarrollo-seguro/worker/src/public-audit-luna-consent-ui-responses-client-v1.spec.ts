@@ -55,12 +55,23 @@ describe("public audit Luna consent UI Responses client v1", () => {
     expect(init).toMatchObject({ method: "POST", redirect: "error" });
     expect(new Headers(init?.headers).get("authorization")).toBe(`Bearer ${API_KEY}`);
     const request = JSON.parse(String(init?.body)) as Record<string, unknown>;
-    expect(request).toMatchObject({ model: "gpt-6-luna", store: false, max_output_tokens: 1024, text: { format: { type: "json_object" } } });
+    const format = (request.text as { format: Record<string, unknown> }).format;
+    expect(request).toMatchObject({
+      model: "gpt-6-luna",
+      store: false,
+      max_output_tokens: 1024,
+      text: { format: { type: "json_schema", name: "public_audit_consent_ui_interpretation_v1", strict: true } },
+    });
+    expect(format.schema).toMatchObject({
+      additionalProperties: false,
+      properties: { bannerPresence: { enum: ["visible", "not_visible", "indeterminate"] } },
+    });
     expect(request).not.toHaveProperty("tools");
     expect(request).not.toHaveProperty("previous_response_id");
     const content = ((request.input as Array<{ content: unknown[] }>)[0]?.content ?? []) as Array<Record<string, unknown>>;
     expect(content[0]).toMatchObject({ type: "input_text" });
     expect(String(content[0]?.text)).toContain("Cookie preferences");
+    expect(String(content[0]?.text)).toContain('"outputFormat":"JSON"');
     expect(String(content[0]?.text)).not.toContain("example.org");
     expect(content[1]).toMatchObject({ type: "input_image", detail: "high", image_url: "data:image/png;base64,iVBORw0KGgoBAg==" });
     expect(JSON.stringify(request)).not.toContain("sk-proj-never-log-this-test-key");

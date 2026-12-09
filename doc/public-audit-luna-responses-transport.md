@@ -17,6 +17,9 @@ segundos y un límite de 256 KiB para la respuesta recibida. No sigue
 redirecciones ni reintenta automáticamente. Se puede cancelar desde la tarea
 que invoque el cliente. El esfuerzo de razonamiento se configura al crear el
 cliente; su valor de producción debe decidirse con el benchmark de fixtures.
+El mensaje de entrada contiene `outputFormat: "JSON"`, para declarar el formato
+esperado en sus datos. Los consumidores que requieren una forma de salida fija
+usan Structured Outputs con JSON Schema estricto.
 
 Los errores distinguen configuración y entrada inválidas, cancelación, timeout,
 fallo de transporte, respuesta HTTP no exitosa, respuesta demasiado grande,

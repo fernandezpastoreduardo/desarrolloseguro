@@ -127,7 +127,7 @@ describe("public audit Luna Responses client v1", () => {
     const input = JSON.stringify(request.input);
     expect(input).toContain("public-audit-luna-source-context-v1");
     expect(input).toContain("public-audit-luna-input-v1");
-    expect(JSON.parse(String(request.input))).toMatchObject({ sources: [] });
+    expect(JSON.parse(String(request.input))).toMatchObject({ outputFormat: "JSON", sources: [] });
     expect(input).toContain("example.org");
     expect(input).not.toMatch(/rawBody|cookieValue|password|storagePath|remoteAddress/iu);
   });

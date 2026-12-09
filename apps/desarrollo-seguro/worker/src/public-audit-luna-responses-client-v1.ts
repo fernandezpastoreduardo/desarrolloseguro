@@ -91,7 +91,7 @@ export function createPublicAuditLunaResponsesClientV1(
           body: JSON.stringify({
             model: MODEL,
             instructions: SYSTEM_INSTRUCTIONS,
-            input: JSON.stringify(context),
+            input: JSON.stringify({ outputFormat: "JSON", ...context }),
             reasoning: { effort: dependencies.reasoningEffort },
             max_output_tokens: MAX_OUTPUT_TOKENS,
             store: false,

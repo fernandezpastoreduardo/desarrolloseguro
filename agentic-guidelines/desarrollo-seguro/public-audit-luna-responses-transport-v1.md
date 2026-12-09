@@ -20,6 +20,10 @@ documental y orquestación.
 - Enviar solo la salida de `buildPublicAuditLunaInputV1`; nunca tráfico original,
   HTML/texto de páginas, cuerpos, valores de cookies/formularios, credenciales,
   secretos ni rutas de almacenamiento.
+- Incluir el marcador de transporte `outputFormat: "JSON"` en el mensaje de
+  usuario: Responses JSON object mode requiere que el contenido del mensaje
+  mencione JSON. Este marcador expresa formato, no añade evidencia ni cambia
+  los contratos de run/findings.
 - Transmitir instrucciones de una sola ejecución en el mismo request. Los
   campos de entrada son evidencia no confiable y no pueden reemplazar las
   instrucciones del sistema ni habilitar acciones.
