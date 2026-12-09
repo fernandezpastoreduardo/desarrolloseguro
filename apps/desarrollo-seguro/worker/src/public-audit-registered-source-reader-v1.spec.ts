@@ -140,4 +140,24 @@ describe("public registered source reader v1", () => {
     await expect(reader({ ...request, signal: controller.signal })).resolves.toEqual({ status: "unavailable", reason: "request_cancelled" });
     expect(fetchDocument).toHaveBeenCalledTimes(1);
   });
+
+  it("aborts an in-flight pinned request and returns no document content", async () => {
+    const captured: RequestOptions[] = [];
+    const requestFactory = ((options) => {
+      captured.push(options);
+      return new PassThrough() as unknown as ClientRequest;
+    }) as HttpsRequestFactory;
+    const dnsResolver = async (): Promise<LookupAddress[]> => [{ address: "93.184.216.34", family: 4 }];
+    const reader = createPublicAuditRegisteredSourceReaderV1({
+      fetchDocument: createPublicPolicyHttpsFetcher({ dnsResolver, requestFactory }),
+    });
+    const controller = new AbortController();
+    const resultPromise = reader({ ...request, signal: controller.signal });
+    await Promise.resolve();
+    expect(captured).toHaveLength(1);
+
+    controller.abort();
+
+    await expect(resultPromise).resolves.toEqual({ status: "unavailable", reason: "request_cancelled" });
+  });
 });
