@@ -38,6 +38,10 @@ informes, API ni programación.
   admitidas. Si falla la lectura, cancelación, replay o abort, se cierra el
   stream y se resuelve la petición interceptada con fallo explícito; nunca se
   deja el navegador esperando indefinidamente.
+- El replay no crea una segunda copia completa de los bytes originales. La
+  codificación Base64 requerida por CDP se produce de manera incremental entre
+  fragmentos; el payload original explícito sigue sujeto al límite agregado de
+  16 MiB. La cadena Base64 vive solo hasta resolver `Fetch.fulfillRequest`.
 - El consumidor analiza los bytes localmente y solo devuelve observaciones,
   razones allowlisted, hashes o extractos saneados permitidos por el contrato.
   La respuesta reconstituida pasa al navegador; los bytes no pasan por stdout,
@@ -64,7 +68,9 @@ informes, API ni programación.
    persistencia ni HTML del informe.
 5. Se demuestra cierre del stream y liberación de la sesión en éxito, fallo,
    timeout, cancelación y excepción durante `fulfillRequest`.
-6. No cambian los resultados del observador compartido ni la barrera privada.
+6. La reproducción del cuerpo no materializa una segunda copia completa y
+   conserva byte por byte los límites entre fragmentos Base64 de 1 y 2 bytes.
+7. No cambian los resultados del observador compartido ni la barrera privada.
    Worker, contrato de runtime público nuevo, LAB de extremo a extremo,
    typecheck, lint y SonarQube pasan; los gates de laboratorio de producción
    siguen siendo finales.
