@@ -38,7 +38,7 @@ export type PublicAuditResponseCaptureMetadataV1 = {
 export type PublicAuditResponseBodyCaptureResultV1 =
   | { status: "continued" }
   | { status: "captured"; byteLength: number }
-  | { status: "incomplete"; reasonCode: "capture_budget_exceeded" | "capture_cancelled" | "capture_stream_invalid" | "capture_inspection_failed" }
+  | { status: "incomplete"; reasonCode: "capture_budget_exceeded" | "capture_cancelled" | "capture_timeout" | "capture_stream_invalid" | "capture_inspection_failed" }
   | { status: "failed"; reasonCode: "capture_protocol_failed" | "capture_replay_failed" | "capture_cleanup_failed" };
 
 export type PublicAuditResponseBodyCaptureDependenciesV1 = {
@@ -47,6 +47,7 @@ export type PublicAuditResponseBodyCaptureDependenciesV1 = {
   inspectChunk(metadata: PublicAuditResponseCaptureMetadataV1, bytes: Uint8Array): Promise<void>;
   maxRunBytes?: number;
   maxArtifactBytes?: number;
+  operationTimeoutMs?: number;
 };
 
 type StreamChunk = { data: string; eof: boolean; base64Encoded?: boolean };
@@ -57,12 +58,16 @@ export class PublicAuditResponseBodyCaptureV1 {
   private closed = false;
   private readonly maxRunBytes: number;
   private readonly maxArtifactBytes: number;
+  private readonly operationTimeoutMs: number;
+  private readonly activeCaptures = new Set<AbortController>();
 
   constructor(private readonly dependencies: PublicAuditResponseBodyCaptureDependenciesV1) {
     this.maxRunBytes = dependencies.maxRunBytes ?? PUBLIC_AUDIT_RESPONSE_BODY_RUN_MAX_BYTES;
     this.maxArtifactBytes = dependencies.maxArtifactBytes ?? PUBLIC_AUDIT_RESPONSE_BODY_MAX_BYTES;
+    this.operationTimeoutMs = dependencies.operationTimeoutMs ?? 10_000;
     if (!Number.isSafeInteger(this.maxRunBytes) || this.maxRunBytes < 0 || this.maxRunBytes > PUBLIC_AUDIT_RESPONSE_BODY_RUN_MAX_BYTES ||
         !Number.isSafeInteger(this.maxArtifactBytes) || this.maxArtifactBytes < 0 || this.maxArtifactBytes > PUBLIC_AUDIT_RESPONSE_BODY_MAX_BYTES ||
+        !Number.isSafeInteger(this.operationTimeoutMs) || this.operationTimeoutMs < 1 || this.operationTimeoutMs > 60_000 ||
         typeof dependencies.isRelevant !== "function" || typeof dependencies.inspectChunk !== "function") {
       throw new Error("public_audit_response_capture_configuration_invalid");
     }
@@ -90,22 +95,26 @@ export class PublicAuditResponseBodyCaptureV1 {
       return this.continuePausedResponse(event.requestId);
     }
 
+    const captureController = new AbortController();
+    this.activeCaptures.add(captureController);
+    const abortCapture = () => captureController.abort();
+    signal?.addEventListener("abort", abortCapture, { once: true });
     let streamHandle: string | undefined;
     const chunks: Buffer[] = [];
     let bodyByteLength = 0;
     let streamClosed = false;
     try {
-      const streamResult = await this.dependencies.session.send("Fetch.takeResponseBodyAsStream", { requestId: event.requestId });
+      const streamResult = await this.send("Fetch.takeResponseBodyAsStream", { requestId: event.requestId }, captureController.signal);
       if (!isRecord(streamResult) || typeof streamResult.stream !== "string" || streamResult.stream.length === 0 || streamResult.stream.length > 256) {
         return this.failPausedRequest(event.requestId, "capture_protocol_failed");
       }
       streamHandle = streamResult.stream;
       while (true) {
-        if (this.closed || signal?.aborted) return await this.failPausedRequest(event.requestId, "capture_cancelled");
-        const rawChunk = await this.dependencies.session.send("IO.read", {
+        if (captureController.signal.aborted) return await this.failPausedRequest(event.requestId, "capture_cancelled");
+        const rawChunk = await this.send("IO.read", {
           handle: streamHandle,
           size: PUBLIC_AUDIT_RESPONSE_BODY_READ_CHUNK_BYTES,
-        });
+        }, captureController.signal);
         const chunkResult = parseStreamChunk(rawChunk);
         if (!chunkResult) return await this.failPausedRequest(event.requestId, "capture_stream_invalid");
         const chunkByteLength = getChunkByteLength(chunkResult);
@@ -121,11 +130,13 @@ export class PublicAuditResponseBodyCaptureV1 {
           bodyByteLength += chunkByteLength;
           chunks.push(bytes);
           try {
-            await this.dependencies.inspectChunk(phasedMetadata, bytes);
-          } catch {
+            await withTimeout(this.dependencies.inspectChunk(phasedMetadata, bytes), this.operationTimeoutMs, captureController.signal);
+          } catch (error) {
+            if (captureController.signal.aborted) return await this.failPausedRequest(event.requestId, "capture_cancelled");
+            if (isCaptureTimeoutError(error)) return await this.failPausedRequest(event.requestId, "capture_timeout");
             return await this.failPausedRequest(event.requestId, "capture_inspection_failed");
           }
-          if (this.closed || signal?.aborted) return await this.failPausedRequest(event.requestId, "capture_cancelled");
+          if (captureController.signal.aborted) return await this.failPausedRequest(event.requestId, "capture_cancelled");
         }
         if (chunkResult.eof) break;
       }
@@ -137,9 +148,12 @@ export class PublicAuditResponseBodyCaptureV1 {
       body.fill(0);
       if (!fulfilled) return this.failPausedRequest(event.requestId, "capture_replay_failed");
       return { status: "captured", byteLength: bodyByteLength };
-    } catch {
-      return this.failPausedRequest(event.requestId, "capture_protocol_failed");
+    } catch (error) {
+      return this.failPausedRequest(event.requestId, captureController.signal.aborted ? "capture_cancelled" :
+        isCaptureTimeoutError(error) ? "capture_timeout" : "capture_protocol_failed");
     } finally {
+      signal?.removeEventListener("abort", abortCapture);
+      this.activeCaptures.delete(captureController);
       for (const chunk of chunks) chunk.fill(0);
       if (streamHandle && !streamClosed) await this.closeStream(streamHandle).catch(() => undefined);
     }
@@ -147,6 +161,7 @@ export class PublicAuditResponseBodyCaptureV1 {
 
   close(): void {
     this.closed = true;
+    for (const capture of this.activeCaptures) capture.abort();
   }
 
   getCapturedByteCount(): number {
@@ -155,7 +170,7 @@ export class PublicAuditResponseBodyCaptureV1 {
 
   private async continuePausedResponse(requestId: string): Promise<PublicAuditResponseBodyCaptureResultV1> {
     try {
-      await this.dependencies.session.send("Fetch.continueResponse", { requestId });
+      await this.send("Fetch.continueResponse", { requestId });
       return { status: "continued" };
     } catch {
       return { status: "failed", reasonCode: "capture_protocol_failed" };
@@ -164,11 +179,11 @@ export class PublicAuditResponseBodyCaptureV1 {
 
   private async failPausedRequest(
     requestId: string,
-    reasonCode: "capture_budget_exceeded" | "capture_cancelled" | "capture_stream_invalid" |
+    reasonCode: "capture_budget_exceeded" | "capture_cancelled" | "capture_timeout" | "capture_stream_invalid" |
       "capture_inspection_failed" | "capture_protocol_failed" | "capture_replay_failed",
   ): Promise<PublicAuditResponseBodyCaptureResultV1> {
     try {
-      await this.dependencies.session.send("Fetch.failRequest", { requestId, errorReason: "Aborted" });
+      await this.send("Fetch.failRequest", { requestId, errorReason: "Aborted" });
       return reasonCode === "capture_protocol_failed" || reasonCode === "capture_replay_failed"
         ? { status: "failed", reasonCode }
         : { status: "incomplete", reasonCode };
@@ -178,7 +193,11 @@ export class PublicAuditResponseBodyCaptureV1 {
   }
 
   private async closeStream(handle: string): Promise<void> {
-    await this.dependencies.session.send("IO.close", { handle });
+    await this.send("IO.close", { handle });
+  }
+
+  private async send(method: string, params: Record<string, unknown>, signal?: AbortSignal): Promise<unknown> {
+    return withTimeout(this.dependencies.session.send(method, params), this.operationTimeoutMs, signal);
   }
 
   private async fulfillResponse(event: PublicAuditResponsePausedEventV1, body: Buffer): Promise<boolean> {
@@ -187,7 +206,7 @@ export class PublicAuditResponseBodyCaptureV1 {
       .map(({ name, value }) => ({ name, value }));
     responseHeaders.push({ name: "content-length", value: String(body.byteLength) });
     try {
-      await this.dependencies.session.send("Fetch.fulfillRequest", {
+      await this.send("Fetch.fulfillRequest", {
         requestId: event.requestId,
         responseCode: event.responseStatusCode,
         ...(event.responseStatusText ? { responsePhrase: event.responseStatusText } : {}),
@@ -199,6 +218,31 @@ export class PublicAuditResponseBodyCaptureV1 {
       return false;
     }
   }
+}
+
+class PublicAuditCaptureTimeoutError extends Error {}
+
+async function withTimeout<T>(operation: Promise<T>, timeoutMs: number, signal?: AbortSignal): Promise<T> {
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let abortListener: (() => void) | undefined;
+  const interrupted = new Promise<never>((_resolve, reject) => {
+    timeout = setTimeout(() => reject(new PublicAuditCaptureTimeoutError()), timeoutMs);
+    if (signal) {
+      abortListener = () => reject(new Error("public_audit_capture_cancelled"));
+      signal.addEventListener("abort", abortListener, { once: true });
+      if (signal.aborted) abortListener();
+    }
+  });
+  try {
+    return await Promise.race([operation, interrupted]);
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    if (signal && abortListener) signal.removeEventListener("abort", abortListener);
+  }
+}
+
+function isCaptureTimeoutError(error: unknown): boolean {
+  return error instanceof PublicAuditCaptureTimeoutError;
 }
 
 function parseEvent(value: unknown): Omit<PublicAuditResponseCaptureMetadataV1, "phase"> | null {

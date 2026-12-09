@@ -1,5 +1,6 @@
 import { createServer } from "node:https";
 import { createRequire } from "node:module";
+import { gzipSync } from "node:zlib";
 import { beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { chromium } from "playwright";
 import {
@@ -155,6 +156,42 @@ describe("public audit HTTP response body capture v1", () => {
     expect(send).not.toHaveBeenCalledWith("Fetch.fulfillRequest", expect.anything());
   });
 
+  it("fails a paused response promptly when close aborts an in-flight CDP read", async () => {
+    let readStarted!: () => void;
+    const started = new Promise<void>((resolve) => { readStarted = resolve; });
+    send.mockImplementation(async (method) => {
+      if (method === "Fetch.takeResponseBodyAsStream") return { stream: "stream-1" };
+      if (method === "IO.read") {
+        readStarted();
+        return new Promise<never>(() => undefined);
+      }
+      return {};
+    });
+    const capture = new PublicAuditResponseBodyCaptureV1(dependencies);
+    const handling = capture.handle(event(), "before_consent");
+    await started;
+    capture.close();
+
+    await expect(handling).resolves.toEqual({ status: "incomplete", reasonCode: "capture_cancelled" });
+    expect(send).toHaveBeenCalledWith("Fetch.failRequest", { requestId: "request-1", errorReason: "Aborted" });
+    expect(send).toHaveBeenCalledWith("IO.close", { handle: "stream-1" });
+  });
+
+  it("times out a stalled CDP read and closes its stream", async () => {
+    send.mockImplementation(async (method) => {
+      if (method === "Fetch.takeResponseBodyAsStream") return { stream: "stream-1" };
+      if (method === "IO.read") return new Promise<never>(() => undefined);
+      return {};
+    });
+    const capture = new PublicAuditResponseBodyCaptureV1({ ...dependencies, operationTimeoutMs: 5 });
+
+    await expect(capture.handle(event(), "before_consent"))
+      .resolves.toEqual({ status: "incomplete", reasonCode: "capture_timeout" });
+
+    expect(send).toHaveBeenCalledWith("Fetch.failRequest", { requestId: "request-1", errorReason: "Aborted" });
+    expect(send).toHaveBeenCalledWith("IO.close", { handle: "stream-1" });
+  });
+
   it("fails closed and closes the stream if the inspector throws", async () => {
     configureStream(Buffer.from("hello"));
     inspect.mockRejectedValueOnce(new Error("synthetic-inspector-error"));
@@ -193,15 +230,14 @@ describe("public audit HTTP response body capture v1", () => {
       response.write("<html><body>response-body-");
       response.end("canary</body></html>");
     });
-    await new Promise<void>((resolve, reject) => {
-      server.once("error", reject);
-      server.listen(0, "127.0.0.1", resolve);
-    });
-    const address = server.address();
-    if (!address || typeof address === "string") throw new Error("fixture_listener_invalid");
-
     let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
     try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("fixture_listener_invalid");
       browser = await chromium.launch({
         headless: true,
         args: ["--ignore-certificate-errors", `--host-resolver-rules=MAP ${fixtureHostname} 127.0.0.1`],
@@ -242,7 +278,68 @@ describe("public audit HTTP response body capture v1", () => {
       await context.close();
     } finally {
       await browser?.close().catch(() => undefined);
-      await new Promise<void>((resolve) => server.close(() => resolve()));
+      if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
+    }
+  }, 30_000);
+
+  it("replays a gzip-encoded HTTPS response with the original content intact", async () => {
+    const fixtureHostname = "scan-fixture.example.net";
+    const canary = "compressed-response-canary";
+    const body = `<html><body>${canary}</body></html>`;
+    const fixtureCertificate = createEphemeralHttpsFixture();
+    const server = createServer({ key: fixtureCertificate.privateKey, cert: fixtureCertificate.certificate }, (_request, response) => {
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8", "content-encoding": "gzip" });
+      response.end(gzipSync(body));
+    });
+    let browser: Awaited<ReturnType<typeof chromium.launch>> | undefined;
+    let capture: PublicAuditResponseBodyCaptureV1 | undefined;
+    try {
+      await new Promise<void>((resolve, reject) => {
+        server.once("error", reject);
+        server.listen(0, "127.0.0.1", resolve);
+      });
+      const address = server.address();
+      if (!address || typeof address === "string") throw new Error("fixture_listener_invalid");
+      browser = await chromium.launch({
+        headless: true,
+        args: ["--ignore-certificate-errors", `--host-resolver-rules=MAP ${fixtureHostname} 127.0.0.1`],
+      });
+      const context = await browser.newContext({ ignoreHTTPSErrors: true });
+      const page = await context.newPage();
+      const session = await context.newCDPSession(page);
+      const observedChunks: Buffer[] = [];
+      capture = new PublicAuditResponseBodyCaptureV1({
+        session: { send: (method, params) => session.send(method as never, params as never) },
+        isRelevant: ({ resourceType, contentType }) => resourceType === "Document" && contentType === "text/html",
+        inspectChunk: async (_metadata, chunk) => { observedChunks.push(Buffer.from(chunk)); },
+      });
+      const captured = new Promise<unknown>((resolve, reject) => {
+        session.on("Fetch.requestPaused", (payload) => {
+          if (payload.responseStatusCode === undefined || payload.responseHeaders === undefined) {
+            reject(new Error("fixture_response_event_incomplete"));
+            return;
+          }
+          const pausedEvent = payload as unknown as PublicAuditResponsePausedEventV1;
+          void capture?.handle(pausedEvent, "before_consent").then((result) => {
+            if (result?.status === "captured") resolve(result);
+            else if (result?.status !== "continued") reject(new Error("fixture_response_capture_failed"));
+          }, reject);
+        });
+      });
+      await session.send("Fetch.enable", { patterns: [{ urlPattern: "*", requestStage: "Response" }] });
+      const navigation = page.goto(`https://${fixtureHostname}:${address.port}/`, { waitUntil: "domcontentloaded" });
+      const [captureResult] = await Promise.all([captured, navigation]);
+
+      expect(captureResult).toEqual({ status: "captured", byteLength: Buffer.byteLength(body) });
+      expect(Buffer.concat(observedChunks).toString("utf8")).toBe(body);
+      expect(await page.locator("body").innerText()).toBe(canary);
+      await session.send("Fetch.disable");
+      await session.detach();
+      await context.close();
+    } finally {
+      capture?.close();
+      await browser?.close().catch(() => undefined);
+      if (server.listening) await new Promise<void>((resolve) => server.close(() => resolve()));
     }
   }, 30_000);
 
