@@ -35,7 +35,7 @@ export type PublicAuditSourceReferenceV1 = Pick<PublicAuditSourceV1, "sourceRef"
 
 export type PublicAuditSourceRegistryV1 = {
   policyVersion: typeof PUBLIC_AUDIT_SOURCE_REGISTRY_VERSION;
-  sources: PublicAuditSourceV1[];
+  sources: readonly PublicAuditSourceV1[];
 };
 
 /** Parse curated source metadata without accepting document contents or arbitrary properties. */
