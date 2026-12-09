@@ -20,6 +20,8 @@ describe("public audit capture container arguments v1", () => {
       .toEqual(["--memory-swap", "1024m"]);
     expect(args.slice(args.indexOf("--log-driver"), args.indexOf("--log-driver") + 2))
       .toEqual(["--log-driver", "none"]);
+    expect(args.slice(args.indexOf("--entrypoint"), args.indexOf("--entrypoint") + 2))
+      .toEqual(["--entrypoint", "node"]);
     expect(args).toContain("--cap-drop");
     expect(args).toContain("ALL");
     expect(args).toContain("no-new-privileges");
@@ -28,6 +30,7 @@ describe("public audit capture container arguments v1", () => {
     expect(args).toContain("HOME=/tmp");
     expect(args).toContain("XDG_CACHE_HOME=/tmp/.cache");
     expect(args).toContain(config.image);
+    expect(args.at(-1)).toBe("apps/desarrollo-seguro/worker/dist/public-audit-capture-executor-entrypoint.js");
     expect(args).not.toContain("--mount");
     expect(args).not.toContain("-v");
     expect(args).not.toContain("--network=host");

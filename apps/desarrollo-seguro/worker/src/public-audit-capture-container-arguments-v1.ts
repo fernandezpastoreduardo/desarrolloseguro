@@ -35,6 +35,8 @@ export function publicAuditCaptureContainerArgumentsV1(
     "--tmpfs", "/tmp:rw,noexec,nosuid,size=64m,uid=1001,gid=1001",
     "--env", "HOME=/tmp",
     "--env", "XDG_CACHE_HOME=/tmp/.cache",
+    "--entrypoint", "node",
     configuration.image,
+    "apps/desarrollo-seguro/worker/dist/public-audit-capture-executor-entrypoint.js",
   ];
 }
