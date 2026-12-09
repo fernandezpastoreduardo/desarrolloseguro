@@ -160,6 +160,7 @@ RUN rm -rf /usr/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm \
 COPY --from=development-security-worker-build --chown=pwuser:pwuser /workspace/apps/desarrollo-seguro/worker/dist /workspace/apps/desarrollo-seguro/worker/dist
 COPY --from=development-security-worker-build --chown=pwuser:pwuser /workspace/apps/desarrollo-seguro/core/dist /workspace/apps/desarrollo-seguro/core/dist
 COPY --chown=pwuser:pwuser apps/desarrollo-seguro/worker/scripts/privacy-browser-fixture-smoke.mjs /workspace/apps/desarrollo-seguro/worker/scripts/privacy-browser-fixture-smoke.mjs
+COPY --chown=pwuser:pwuser apps/desarrollo-seguro/worker/test/fixtures/https-fixture.cjs /workspace/apps/desarrollo-seguro/worker/test/fixtures/https-fixture.cjs
 
 USER pwuser
 
