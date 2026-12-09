@@ -47,7 +47,9 @@ valores de entrada nunca se interpolan en rutas, mensajes de error o logs.
 ## Aceptación T08-C
 
 1. TDD cubre todos los tipos/fases permitidos, vínculo run/evidencia, UTF-8,
-   media types, byte exacto al límite y rechazo justo sobre 1 MiB.
+   media types, byte exacto al límite y rechazo justo sobre 1 MiB; el run UUID
+   del candidato debe coincidir con el run que aporta el conjunto de
+   referencias enlazadas.
 2. Fixtures sintéticos para tokens, contraseñas, emails, teléfonos, patrones
    de identificadores y URL con parámetros producen metadata-only; los casos
    benignos admitidos conservan el SHA-256 y longitud reales.
