@@ -154,6 +154,43 @@ describe("public audit Luna Responses client v1", () => {
     expect(String(request.instructions)).toMatch(/untrusted|instruction/iu);
   });
 
+  it("includes a run-bound deterministic recheck as separate untrusted data", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(providerResponse(validLunaResponse));
+    const client = makeClient(fetchImpl);
+    const recheck = {
+      status: "rechecked",
+      controlId: "DS-HDR-01",
+      hostname: "example.org",
+      phase: "before_consent",
+      evidence: { finalScheme: "https", hsts: true, nosniff: false },
+      requestsCount: 1,
+      bytesCount: 128,
+      causeCode: null,
+    };
+
+    await client.analyze(validRun(), PUBLIC_AUDIT_SOURCES_V2, { recheck });
+
+    const [, init] = fetchImpl.mock.calls[0] ?? [];
+    const request = JSON.parse(String(init?.body)) as { instructions: string; input: string };
+    const context = JSON.parse(request.input) as Record<string, unknown>;
+    expect(context).toMatchObject({ recheck: { policyVersion: "public-audit-luna-recheck-context-v1", result: recheck } });
+    expect(context).not.toHaveProperty("findings");
+    expect(request.instructions).toMatch(/untrusted|instruction/iu);
+  });
+
+  it("rejects unsafe recheck context before contacting the provider", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const client = makeClient(fetchImpl);
+
+    await expect(client.analyze(validRun(), PUBLIC_AUDIT_SOURCES_V2, {
+      recheck: {
+        status: "rechecked", controlId: "DS-HDR-01", hostname: "example.org", phase: "before_consent",
+        evidence: { rawHeader: "Set-Cookie: session=secret" }, requestsCount: 1, bytesCount: 1, causeCode: null,
+      },
+    })).rejects.toMatchObject({ code: "input_invalid" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it("uses deterministic instructions for evidence, certainty, legal findings, and restricted tool requests", async () => {
     const fetchImpl = vi.fn<typeof fetch>()
       .mockResolvedValue(providerResponse(validLunaResponse))
@@ -166,7 +203,7 @@ describe("public audit Luna Responses client v1", () => {
     const instructions = fetchImpl.mock.calls.map(([, init]) =>
       (JSON.parse(String(init?.body)) as { instructions: string }).instructions);
     expect(instructions[0]).toBe(instructions[1]);
-    expect(PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION).toBe("public-audit-luna-instructions-v2");
+    expect(PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION).toBe("public-audit-luna-instructions-v3");
     expect(instructions[0]).toMatch(/evidence|observations/iu);
     expect(instructions[0]).toMatch(/certainty|confirmed/iu);
     expect(instructions[0]).toMatch(/legal|grave/iu);
