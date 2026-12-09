@@ -60,3 +60,6 @@ siguen siendo contratos aparte.
 5. Suite worker, laboratorio y typecheck/lint pasan antes de continuar con el
    entrypoint o el runtime. Esta pieza no acredita aún aislamiento de egress ni
    un recorrido completo de producción.
+6. Si una navegación ya fallida o expirada también tiene cleanup CDP fallido,
+   se informa `capture_cleanup_failed`; nunca se oculta la limpieza no verificada
+   bajo una causa de navegación.

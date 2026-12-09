@@ -95,7 +95,9 @@ export async function capturePublicAuditBrowserNavigationV1(
     };
   }
 
-  if (cleanupFailed) return result("failed", "capture_cleanup_failed", hostname, finalHostname, snapshot.timeline);
+  if (cleanupFailed || snapshot.causeCode === "capture_cleanup_failed") {
+    return result("failed", "capture_cleanup_failed", hostname, finalHostname, snapshot.timeline);
+  }
   if (failure) return result(failure.status, failure.causeCode, hostname, finalHostname, snapshot.timeline);
   if (snapshot.status === "failed") {
     return result("failed", "capture_protocol_failed", hostname, finalHostname, snapshot.timeline);

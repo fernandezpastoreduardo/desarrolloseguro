@@ -19,6 +19,8 @@ causas acotados, host inicial/final y eventos saneados. No devuelve HTML,
 payloads, cookies, valores de cabeceras, texto de página ni stack traces. Una
 navegación fallida, una observación incompleta o un error de cierre no se
 presentan como éxito.
+Si una navegación falla y también falla el cleanup, el resultado nombra el
+cleanup como causa terminal para que no se oculte una limpieza no verificada.
 
 El llamador es dueño de la página y el contexto, y debe cerrarlos después. El
 productor cierra el interceptor y el session CDP que recibió. Esta pieza no

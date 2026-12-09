@@ -100,6 +100,20 @@ describe("public audit browser navigation producer v1", () => {
     expect(JSON.stringify(navFailure)).not.toContain("private navigation canary");
   });
 
+  it("keeps a failed CDP cleanup visible when navigation also fails", async () => {
+    const session = new FakeCdpSession();
+    session.failMethods.add("Network.disable");
+    const result = await capturePublicAuditBrowserNavigationV1({
+      hostname,
+      page: fakePage([], "https://example.org/", new Error("navigation_canary")),
+      session,
+      gate: permissiveGate,
+    });
+
+    expect(result).toMatchObject({ status: "failed", causeCode: "capture_cleanup_failed" });
+    expect(JSON.stringify(result)).not.toContain("navigation_canary");
+  });
+
   it("reports CDP startup failure separately from navigation failure", async () => {
     const calls: string[] = [];
     const session = new FakeCdpSession();
