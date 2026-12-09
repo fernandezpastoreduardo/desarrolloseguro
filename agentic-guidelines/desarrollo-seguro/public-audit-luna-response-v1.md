@@ -22,6 +22,12 @@ payloads, datos de página, secretos ni instrucciones ejecutables.
    versión exactos, ya incluidos en el run. No acepta una URL ni permite
    descubrir destinos. La recuperación debe cumplir las reglas de fuentes y
    egress antes de integrarse en un runtime.
+3. `inspect_consent_ui`: propuesta sin argumentos para leer solo la captura de
+   pantalla y el árbol accesible filtrado de la fase inicial del mismo run. Su
+   parser específico y límites están en
+   [`public-audit-luna-consent-ui-tool-v1.md`](public-audit-luna-consent-ui-tool-v1.md).
+   Hasta que se implemente y valide el broker, la ruta actual responde
+   `unsupported_request`; no se anuncian ni transmiten estos datos a Luna.
 
 `toolRequest: null` significa que Luna no necesita otra comprobación. Solo se
 acepta una solicitud por respuesta; el límite total de ciclos, llamadas,

@@ -118,6 +118,20 @@ describe("public audit Luna source tool broker v1", () => {
     expect(readSource).not.toHaveBeenCalled();
   });
 
+  it("does not execute a consent UI proposal in the source-only broker", async () => {
+    const readSource = vi.fn().mockResolvedValue(retrievedResult());
+    const broker = createPublicAuditLunaSourceToolBrokerV1({ readSource });
+    const inspectRequest = {
+      policyVersion: "public-audit-luna-response-v1",
+      findings: [],
+      toolRequest: { kind: "inspect_consent_ui" },
+    };
+
+    await expect(broker.execute(inspectRequest, validRun(), PUBLIC_AUDIT_SOURCES_V2, new AbortController().signal))
+      .resolves.toEqual({ status: "unsupported_request" });
+    expect(readSource).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["foreign source", { toolRequest: { kind: "retrieve_registered_source", sourceRef: "eu-gdpr", version: "eu-gdpr-v1" } }],
     ["extra fields", { toolRequest: { kind: "retrieve_registered_source", sourceRef: "es-lssi", version: "es-lssi-v1", url: "https://attacker.example/" } }],

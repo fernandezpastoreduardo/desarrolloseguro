@@ -16,6 +16,9 @@ const RECHECKABLE_CONTROLS = ["DS-DNS-01", "DS-TLS-01", "DS-TLS-02", "DS-HTTP-01
 
 export type PublicAuditLunaToolRequestV1 =
   | {
+    kind: "inspect_consent_ui";
+  }
+  | {
     kind: "recheck_control";
     controlId: (typeof RECHECKABLE_CONTROLS)[number];
     hostname: string;
@@ -60,6 +63,10 @@ function parseToolRequest(
 ): PublicAuditLunaToolRequestV1 | null {
   if (input === null) return null;
   if (!isRecord(input) || typeof input.kind !== "string") invalid();
+  if (input.kind === "inspect_consent_ui") {
+    if (!hasExactKeys(input, ["kind"])) invalid();
+    return { kind: "inspect_consent_ui" };
+  }
   if (input.kind === "recheck_control") {
     if (!hasExactKeys(input, ["kind", "controlId", "hostname", "phase"]) ||
         !isOneOf(RECHECKABLE_CONTROLS, input.controlId) ||

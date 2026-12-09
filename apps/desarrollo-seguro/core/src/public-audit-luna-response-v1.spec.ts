@@ -78,12 +78,21 @@ describe("public audit Luna response v1", () => {
     });
   });
 
+  it("accepts a no-argument request to inspect only the initial consent UI", () => {
+    expect(parsePublicAuditLunaResponseV1(response({ kind: "inspect_consent_ui" }), validRun(), PUBLIC_AUDIT_SOURCES_V1))
+      .toMatchObject({ toolRequest: { kind: "inspect_consent_ui" } });
+  });
+
   it.each([
     { kind: "recheck_control", controlId: "DS-PRIV-05", hostname: "example.org", phase: "before_consent" },
     { kind: "recheck_control", controlId: "DS-HDR-01", hostname: "attacker.example", phase: "before_consent" },
     { kind: "recheck_control", controlId: "DS-HDR-01", hostname: "example.org", phase: "after_payment" },
     { kind: "retrieve_registered_source", sourceRef: "eu-gdpr", version: "eu-gdpr-v2" },
     { kind: "retrieve_registered_source", sourceRef: "eu-gdpr", version: "eu-gdpr-v1", url: "https://attacker.example" },
+    { kind: "inspect_consent_ui", phase: "accepted" },
+    { kind: "inspect_consent_ui", hostname: "attacker.example" },
+    { kind: "inspect_consent_ui", selector: "button" },
+    { kind: "inspect_consent_ui", script: "fetch('https://attacker.example')" },
   ])("rejects an unregistered or unsafe tool request: %o", (toolRequest) => {
     expect(() => parsePublicAuditLunaResponseV1(response(toolRequest), validRun(), PUBLIC_AUDIT_SOURCES_V1))
       .toThrow("public_audit_luna_response_invalid");
