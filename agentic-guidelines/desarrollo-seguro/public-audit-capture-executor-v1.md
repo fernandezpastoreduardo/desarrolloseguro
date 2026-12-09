@@ -116,3 +116,12 @@ probará sus opciones Docker y cleanup; solo tras esos gates se diseñará el
 contrato de coordinación/broker que lo conecte a jobs públicos. El camino
 compartido actual no se usa como fallback ni se modifica para acelerar el
 piloto.
+
+El subincremento de navegación T08-G.1 está definido en
+[`public-audit-browser-navigation-producer-v1.md`](public-audit-browser-navigation-producer-v1.md):
+opera sobre página y sesión CDP ya aisladas, no crea runtime ni implementa el
+entrypoint. Su aceptación no sustituye el protocolo de proceso, la composición
+de `PublicAuditRunV1` ni la integración de consentimiento. Antes de diseñar el
+launcher del contenedor hay que reconciliar la interfaz del executor
+`--network none` con el browser/proxy de red interna descrito por T04; no se
+edita el coordinator compartido para resolverlo dentro de T08-G.1.

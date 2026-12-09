@@ -1,0 +1,148 @@
+import { normalizeHostname } from "@desarrolloseguro/core";
+import type {
+  PublicAuditCdpCaptureSnapshotV1,
+  PublicAuditCdpSessionV1,
+} from "./public-audit-cdp-network-interceptor-v1.js";
+import { PublicAuditCdpNetworkInterceptorV1 } from "./public-audit-cdp-network-interceptor-v1.js";
+import type {
+  PublicAuditNetworkTimelineSnapshotV1,
+} from "./public-audit-network-timeline-v1.js";
+import type { PublicAuditRequestGateV1 } from "./public-audit-request-gate-v1.js";
+import type { PublicAuditResponseCaptureMetadataV1 } from "./public-audit-response-body-capture-v1.js";
+
+const NAVIGATION_TIMEOUT_MS = 15_000;
+const POST_DOMCONTENTLOADED_WINDOW_MS = 1_000;
+
+export type PublicAuditNavigationPageV1 = {
+  goto(url: string, options: { waitUntil: "domcontentloaded"; timeout: number }): Promise<unknown>;
+  url(): string;
+  waitForTimeout(milliseconds: number): Promise<void>;
+};
+
+export type PublicAuditBrowserNavigationResultV1 = {
+  status: PublicAuditCdpCaptureSnapshotV1["status"];
+  causeCode: string | null;
+  hostname: string;
+  finalHostname: string;
+  timeline: PublicAuditNetworkTimelineSnapshotV1;
+};
+
+export type PublicAuditBrowserNavigationOptionsV1 = {
+  hostname: string;
+  page: PublicAuditNavigationPageV1;
+  session: PublicAuditCdpSessionV1 & { detach(): Promise<void> };
+  gate: Pick<PublicAuditRequestGateV1, "inspect">;
+  isRelevantResponse?: (metadata: PublicAuditResponseCaptureMetadataV1) => boolean;
+  inspectResponseChunk?: (metadata: PublicAuditResponseCaptureMetadataV1, bytes: Uint8Array) => Promise<void>;
+};
+
+/** Observes one initial public navigation on a caller-owned isolated page. */
+export async function capturePublicAuditBrowserNavigationV1(
+  options: PublicAuditBrowserNavigationOptionsV1,
+): Promise<PublicAuditBrowserNavigationResultV1> {
+  const hostname = normalizeInputHostname(options.hostname);
+  const interceptor = new PublicAuditCdpNetworkInterceptorV1({
+    session: options.session,
+    gate: options.gate,
+    ...(options.isRelevantResponse ? { isRelevantResponse: options.isRelevantResponse } : {}),
+    ...(options.inspectResponseChunk ? { inspectResponseChunk: options.inspectResponseChunk } : {}),
+  });
+  let finalHostname = hostname;
+  let failure: { status: "incomplete" | "failed"; causeCode: string } | null = null;
+
+  try {
+    await interceptor.start();
+  } catch {
+    failure = { status: "failed", causeCode: "capture_protocol_failed" };
+  }
+
+  if (!failure) {
+    try {
+      const response = await options.page.goto(`https://${hostname}/`, {
+        waitUntil: "domcontentloaded",
+        timeout: NAVIGATION_TIMEOUT_MS,
+      });
+      if (response === null || response === undefined) throw new Error("public_audit_navigation_response_missing");
+      finalHostname = readFinalHostname(options.page.url());
+      await options.page.waitForTimeout(POST_DOMCONTENTLOADED_WINDOW_MS);
+    } catch (error) {
+      failure = isTimeout(error)
+        ? { status: "incomplete", causeCode: "capture_timeout" }
+        : { status: "failed", causeCode: "capture_navigation_failed" };
+    }
+  }
+
+  let cleanupFailed = false;
+  try {
+    await interceptor.close();
+  } catch {
+    cleanupFailed = true;
+  }
+  try {
+    await options.session.detach();
+  } catch {
+    cleanupFailed = true;
+  }
+
+  let snapshot: PublicAuditCdpCaptureSnapshotV1;
+  try {
+    snapshot = await interceptor.snapshot();
+  } catch {
+    snapshot = {
+      status: "failed",
+      causeCode: "capture_protocol_failed",
+      timeline: emptyTimeline(),
+    };
+  }
+
+  if (cleanupFailed) return result("failed", "capture_cleanup_failed", hostname, finalHostname, snapshot.timeline);
+  if (failure) return result(failure.status, failure.causeCode, hostname, finalHostname, snapshot.timeline);
+  if (snapshot.status === "failed") {
+    return result("failed", "capture_protocol_failed", hostname, finalHostname, snapshot.timeline);
+  }
+  if (snapshot.status === "incomplete" || !snapshot.timeline.complete) {
+    return result("incomplete", "capture_observation_incomplete", hostname, finalHostname, snapshot.timeline);
+  }
+  return result("complete", null, hostname, finalHostname, snapshot.timeline);
+}
+
+function normalizeInputHostname(value: unknown): string {
+  try {
+    if (typeof value !== "string" || normalizeHostname(value) !== value) {
+      throw new Error("public_audit_navigation_target_invalid");
+    }
+    return value;
+  } catch {
+    throw new Error("public_audit_navigation_target_invalid");
+  }
+}
+
+function readFinalHostname(value: string): string {
+  try {
+    const url = new URL(value);
+    if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username !== "" || url.password !== "") {
+      throw new Error("public_audit_final_target_invalid");
+    }
+    return normalizeHostname(url.hostname);
+  } catch {
+    throw new Error("public_audit_final_target_invalid");
+  }
+}
+
+function isTimeout(value: unknown): boolean {
+  return value instanceof Error && value.name === "TimeoutError";
+}
+
+function result(
+  status: PublicAuditBrowserNavigationResultV1["status"],
+  causeCode: string | null,
+  hostname: string,
+  finalHostname: string,
+  timeline: PublicAuditNetworkTimelineSnapshotV1,
+): PublicAuditBrowserNavigationResultV1 {
+  return { status, causeCode, hostname, finalHostname, timeline };
+}
+
+function emptyTimeline(): PublicAuditNetworkTimelineSnapshotV1 {
+  return { events: [], complete: false, causeCode: "network_metadata_unavailable" };
+}
