@@ -38,10 +38,23 @@ incrementos posteriores.
   `complete|incomplete|failed`; `causeCode` es `null` solo en `complete` y, de
   otro modo, un código allowlisted; `run` valida con
   `parsePublicAuditRunV1()` y queda asociado al mismo UUID/dominio.
+- Códigos de causa v1: `capture_budget_exceeded`, `capture_cancelled`,
+  `capture_timeout`, `capture_navigation_failed`, `capture_protocol_failed`,
+  `capture_observation_incomplete` y `capture_cleanup_failed`. Los códigos
+  `capture_budget_exceeded`,
+  `capture_cancelled`, `capture_timeout` y `capture_observation_incomplete`
+  producen `captureStatus: incomplete`; `capture_navigation_failed`,
+  `capture_protocol_failed` y `capture_cleanup_failed` producen
+  `captureStatus: failed`.
 - Como el ejecutor solo produce las etapas de captura, consentimiento y
   observación determinista, `run.status` nunca puede ser `complete`,
   `run.lunaModelVersion` debe ser `null` y el ejecutor no puede declarar
-  completas las etapas Luna ni persistencia. El coordinador posterior compone
+  completas las etapas Luna ni persistencia. `captureStatus: complete` exige
+  que `run` tenga la etapa `capture` completa y `causeCode: null`.
+  `captureStatus: incomplete` exige `run.status: incomplete` y una etapa de
+  captura incompleta/skipped o una observación esencial incompleta.
+  `captureStatus: failed` exige `run.status: failed` y una etapa fallida.
+  El coordinador posterior compone
   el informe final sin degradar fallos/incompletitud de captura.
 - La respuesta tiene máximo 1 MiB UTF-8. No contiene rutas/query, cuerpos,
   valores de cookies/storage, credenciales, stack traces, excepciones
