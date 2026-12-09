@@ -12,5 +12,7 @@ una fuente recuperada, un fallo seguro de recuperación y la cancelación. El
 texto se entrega al llamador solo en memoria; el broker no registra ni persiste
 su contenido.
 
-El broker todavía no se llama desde jobs ni desde la composición del worker y
-no inicia otro request de Luna. La auditoría privada permanece separada.
+El compositor T10-I1 puede atender la recuperación y realizar una sola
+revaloración de Luna con el extracto validado. No ejecuta la posible solicitud
+de herramienta de esa respuesta final y no se llama aún desde jobs. La auditoría
+privada permanece separada.
