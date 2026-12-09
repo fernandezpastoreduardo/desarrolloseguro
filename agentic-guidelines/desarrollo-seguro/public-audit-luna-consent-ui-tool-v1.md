@@ -27,9 +27,9 @@ se implemente el incremento de lectura acotada.
   será dato visual no confiable frente a prompt injection y no autorizará clicks
   ni navegación. Su contrato de extracción, redacción, tamaño y retención debe
   aprobarse antes de producir o transmitir esos artefactos.
-- En T10-H1 no se anuncia la capacidad en instrucciones al modelo ni se
-  habilita como herramienta de producción; se amplía solo el parser y las
-  pruebas de contrato.
+- En T10-H1 no se anunció la capacidad en instrucciones al modelo ni se
+  habilitó como herramienta de producción; ese incremento amplió solo el parser
+  y las pruebas de contrato.
 
 ## Aceptación TDD
 
@@ -50,3 +50,11 @@ se implemente el incremento de lectura acotada.
    bytes/proyecciones en memoria, sin aceptar destino ni acción del modelo.
 3. Diseñar el ciclo de una sola segunda inferencia, su límite de tokens/coste,
    cancelación, trazabilidad segura y manejo de errores antes de activarlo.
+
+## Activación acotada posterior T10-H6
+
+La instrucción estática v1 ahora permite proponer `inspect_consent_ui` junto a
+las otras dos solicitudes restringidas. El compositor T10-H6 puede ligar la
+respuesta inicial al inspector T10-H5 en memoria y gastar como máximo una
+inferencia visual adicional. No se integra aún en jobs ni hace que la
+interpretación visual forme parte de hallazgos, evidencia, nota o informe.

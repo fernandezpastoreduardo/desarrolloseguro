@@ -9,6 +9,7 @@ import type { PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-ca
 import { createPublicAuditLunaConsentUiResponsesClientV1 } from "./public-audit-luna-consent-ui-responses-client-v1.js";
 import { PublicAuditLunaResponsesErrorV1 } from "./public-audit-luna-responses-error-v1.js";
 import { createPublicAuditLunaConsentUiInspectionV1 } from "./public-audit-luna-consent-ui-inspection-v1.js";
+import { createPublicAuditLunaConsentUiFlowV1 } from "./public-audit-luna-consent-ui-flow-v1.js";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
   "../test/fixtures/https-fixture.cjs",
@@ -188,14 +189,18 @@ describe("public audit Luna consent UI inspection v1", () => {
         captureConsentUi,
         interpret: (captured, options) => visualClient.interpret(captured, options),
       });
+      const analyze = vi.fn().mockResolvedValue(inspectResponse);
+      const flow = createPublicAuditLunaConsentUiFlowV1({ analyze, inspectConsentUi: inspection });
 
-      const result = await inspection.execute(inspectResponse, validRun(), PUBLIC_AUDIT_SOURCES_V2, new AbortController().signal);
+      const result = await flow.execute(validRun(), PUBLIC_AUDIT_SOURCES_V2, new AbortController().signal);
 
       const observedButtonIndex = capturedUi?.nodes.findIndex(({ role, text }) => role === "button" && text === "Reject optional cookies");
       expect(result).toEqual({
-        status: "interpreted",
-        interpretation: { ...interpretation, controls: [{ ...interpretation.controls[0], nodeIndex: observedButtonIndex }] },
+        response: inspectResponse,
+        consentUi: { status: "interpreted", interpretation: { ...interpretation, controls: [{ ...interpretation.controls[0], nodeIndex: observedButtonIndex }] } },
       });
+      expect(analyze).toHaveBeenCalledOnce();
+      expect(result.response.findings).toBe(inspectResponse.findings);
       expect(captureConsentUi).toHaveBeenCalledOnce();
       expect(fetchImpl).toHaveBeenCalledOnce();
       expect(page.url()).toBe(initialUrl);

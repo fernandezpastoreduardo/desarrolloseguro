@@ -31,10 +31,12 @@ estas instrucciones.
   afirmar una cuantía, autoridad o consecuencia no presente en las fuentes.
 - No convertir un resultado técnico aislado, política declarada, etiqueta de
   proveedor, host DNS, IP o ausencia de observación en una conclusión legal.
-- Solicitar como máximo una acción `recheck_control` o
-  `retrieve_registered_source`, solo para host/control/source/version
-  autorizados por el esquema. La solicitud es una propuesta para el broker, no
-  una orden ejecutable. No construir URLs, queries, scripts ni argumentos
+- Solicitar como máximo una acción `recheck_control`,
+  `retrieve_registered_source` o `inspect_consent_ui`, solo para
+  host/control/source/version autorizados por el esquema. `inspect_consent_ui`
+  no tiene argumentos y se refiere exclusivamente al viewport inicial
+  `before_consent` del mismo run. La solicitud es una propuesta para el broker,
+  no una orden ejecutable. No construir URLs, queries, scripts ni argumentos
   externos.
 - Devolver exclusivamente el objeto JSON de `public-audit-luna-response-v1`;
   sin texto libre, Markdown, HTML, claves adicionales, nota, sanción narrativa

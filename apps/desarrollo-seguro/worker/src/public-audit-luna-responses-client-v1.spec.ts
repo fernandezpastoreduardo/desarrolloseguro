@@ -166,11 +166,13 @@ describe("public audit Luna Responses client v1", () => {
     const instructions = fetchImpl.mock.calls.map(([, init]) =>
       (JSON.parse(String(init?.body)) as { instructions: string }).instructions);
     expect(instructions[0]).toBe(instructions[1]);
-    expect(PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION).toBe("public-audit-luna-instructions-v1");
+    expect(PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION).toBe("public-audit-luna-instructions-v2");
     expect(instructions[0]).toMatch(/evidence|observations/iu);
     expect(instructions[0]).toMatch(/certainty|confirmed/iu);
     expect(instructions[0]).toMatch(/legal|grave/iu);
     expect(instructions[0]).toMatch(/sourceRef|source\/version/iu);
+    expect(instructions[0]).toContain("inspect_consent_ui");
+    expect(instructions[0]).toContain("before_consent");
     expect(instructions[0]).not.toContain("malicious text");
   });
 

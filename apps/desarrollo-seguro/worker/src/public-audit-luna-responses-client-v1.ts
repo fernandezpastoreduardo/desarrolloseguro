@@ -12,7 +12,7 @@ export type { PublicAuditLunaResponsesErrorCodeV1 } from "./public-audit-luna-re
 
 const RESPONSES_URL = "https://api.openai.com/v1/responses";
 const MODEL = "gpt-6-luna";
-export const PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION = "public-audit-luna-instructions-v1" as const;
+export const PUBLIC_AUDIT_LUNA_INSTRUCTIONS_VERSION = "public-audit-luna-instructions-v2" as const;
 const MAX_OUTPUT_TOKENS = 4_096;
 const DEFAULT_TIMEOUT_MS = 30_000;
 const DEFAULT_MAX_RESPONSE_BYTES = 256 * 1_024;
@@ -24,7 +24,7 @@ const SYSTEM_INSTRUCTIONS = [
   "When direct reproducible evidence establishes the elements of an applicable legal provision, identify the result as an accredited legal violation, cite registered legal source references, and assign at least grave severity. If the evidence or applicable source is insufficient, do not accredit a legal violation.",
   "Use only evidence and source IDs present in the run. legalBasisRefs must also appear in sourceRefs. Do not claim a fine, authority, or consequence absent from the supplied sources.",
   "Do not turn an isolated technical result, declared policy, provider label, DNS host, IP, or unobserved control into a legal conclusion.",
-  "Request at most one recheck_control or retrieve_registered_source action, and only with IDs and values allowed by the response schema. A request is a proposal for a restricted broker, never an executable command. Do not create URLs, queries, scripts, or external arguments.",
+  "Request at most one recheck_control, retrieve_registered_source, or inspect_consent_ui action, and only with IDs and values allowed by the response schema. inspect_consent_ui has no arguments and refers only to the initial before_consent viewport of this run. A request is a proposal for a restricted broker, never an executable command. Do not create URLs, queries, scripts, or external arguments.",
   "Return only the exact JSON object required by public-audit-luna-response-v1. No prose, Markdown, HTML, extra keys, score, sanction narrative, or raw evidence.",
 ].join(" ");
 
