@@ -11,6 +11,8 @@ export * from "./scan-failure-codes.js";
 export * from "./public-evidence.js";
 export * from "./public-page-response-budget.js";
 export * from "./public-audit-progress.js";
+export * from "./public-audit-contract-v1.js";
+export * from "./public-audit-evidence-manifest-v1.js";
 export * from "./scan-failure-diagnostic.js";
 export * from "./beta-certification-policy.js";
 export * from "./internal-audit-contract.js";

@@ -1,0 +1,122 @@
+# Contrato versionado del motor público de auditoría
+
+## Alcance de T03
+
+Esta especificación define los límites de datos entre captura pública,
+evaluación determinista, interpretación Luna, persistencia, API e informe. Se
+implementa dentro de `apps/desarrollo-seguro`; no crea un contrato nuevo con
+Grumphya ni modifica el contrato privado D-01/D-08 o la proyección interna de
+14 estados.
+
+La captura de red se ejecuta en infraestructura propia aislada. El contrato de
+auditoría transporta metadatos estructurados, resultados y referencias de
+evidencia; no transporta tráfico bruto ni secretos. La evidencia original se
+gestiona por el contrato de custodia de T08 y sus reglas de retención separada.
+
+## Fuentes de requisitos y compatibilidad
+
+- La decisión de producto procede del plan de transición autorizado en la
+  conversación: observación determinista, fases de consentimiento, fuentes,
+  certeza, cobertura, límites y separación entre nota ética y certificación.
+- El inventario T01 identifica los consumidores existentes: `ScanJobProcessor`,
+  el store compartido, API, portal, historial, schedulers, certificación y sello.
+- Los informes históricos son de solo lectura y conservan su versión y su
+  interpretación original. No se reescriben migraciones aplicadas.
+- Las rutas públicas actuales pueden seguir atendiendo a sus clientes mientras
+  la API adapta los nuevos informes; los tipos de auditoría privada conservan
+  su esquema vigente. Esta especificación no autoriza cambiar rutas HTTP,
+  autenticación, retención de informes ni reglas de certificación.
+
+## Contrato de ejecución `public-audit-run-v1`
+
+Cada ejecución nueva debe persistir un sobre versionado e inmutable con:
+
+- versión exacta del contrato, revisión del perfil, versión de reglas
+  deterministas, versión del evaluador Luna y referencias de fuentes usadas;
+- identificador único de ejecución, hostname introducido normalizado, instante
+  de inicio y fin, versiones del perfil, reglas deterministas y modelo Luna,
+  y destino HTTP final observado;
+- una secuencia ordenada de redirecciones con hostname de origen y destino y
+  estado HTTP. No incluye rutas ni query strings en la proyección; el detalle
+  bruto sigue bajo custodia;
+- resultado terminal (`complete`, `incomplete`, `failed`) y una lista de etapas
+  con estado y diagnóstico concreto allowlisted;
+- fases observadas (`before_consent`, `rejected`, `accepted`, `withdrawn`) con
+  estado explícito: observado, no disponible, bloqueado o fallido;
+- observaciones deterministas separadas de hallazgos interpretados. Cada
+  observación identifica control, instante, fase, resultado (`pass`, `fail`,
+  `inconclusive`, `not_observed`), severidad, certeza, resumen seguro y refs de
+  evidencia;
+- un inventario de referencias tipadas a evidencia y fuentes; las referencias
+  no revelan URL con query, valores de cookies, credenciales, contenido de
+  formularios, payloads, headers secretos, identificadores personales ni
+  respuesta bruta;
+- cobertura observada, controles no ejecutados, causa concreta de cada hueco y
+  límites del análisis; no se sustituye una etapa esencial fallida por una nota
+  parcial con apariencia de completa.
+
+El registro original introducido y el destino final pertenecen a la misma
+ejecución y al mismo informe de dominio. Cada salto observado se conserva en
+orden para análisis interno. La presentación puede resumir redirecciones
+habituales y debe explicar los saltos sospechosos, sin eliminar evidencia ni
+atribuir por IP la empresa, servicio o jurisdicción.
+
+## Límites entre contratos
+
+1. **Captura determinista:** emite hechos de red/navegador y sus observaciones
+   fallidas. No consulta el modelo para DNS, TLS, conectividad, HTTP o cabeceras.
+2. **Luna:** recibe evidencia saneada y metadatos de procedencia; produce
+   hallazgos ligados a referencias de evidencia, nivel de certeza, explicación
+   acotada y comprobaciones solicitadas de un catálogo de herramientas
+   restringidas. No recibe acceso libre a red ni a secretos.
+3. **Custodia:** guarda tráfico original fuera del informe público, solo en
+   infraestructura propia, con acceso de personal autorizado y expiración a
+   30 días. El modelo y el informe público reciben referencias y extractos
+   mínimos saneados; el historial no extiende esta retención.
+4. **Puntuación:** consume hallazgos acreditados y certeza; distingue gravedad
+   de confianza, deduplica un mismo hecho por su consecuencia más grave y
+   aplica los topes de la rúbrica T11. No decide elegibilidad de certificación.
+5. **API e informe:** publican solo la proyección segura, cobertura, fuentes,
+   estados y límites. No exponen tráfico bruto, secretos ni evidencia sensible.
+
+## Evolución y validación del contrato
+
+- El parser valida versión, campos obligatorios, enumeraciones, cardinalidad y
+  límites de tamaño; campos desconocidos no cambian silenciosamente su
+  significado.
+- Un cambio incompatible requiere una versión nueva y una política de lectura
+  explícita. Un cambio aditivo conserva significado y se cubre con pruebas de
+  contrato para productor y consumidor.
+- Las filas de informes actuales se leen mediante sus parsers históricos; la
+  migración al nuevo sobre no cambia los datos existentes ni la función SQL que
+  protege la proyección privada.
+- Los diagnósticos almacenables contienen etapa y código seguro, nunca texto de
+  excepción, URL sensible, cuerpo de petición o credenciales.
+- No se crea un segundo modelo de dominio que duplique la proyección privada.
+- Cada referencia de fuente usada resuelve a una entrada versionada del
+  inventario de fuentes de esa ejecución; no se acepta una referencia huérfana.
+
+## Criterios de aceptación para la implementación de T03
+
+- Tipos y parsers versionados para el sobre, fase, observación, referencias,
+  cobertura y diagnóstico, en módulos pequeños y sin dependencias externas.
+- Pruebas TDD que aceptan un fixture válido mínimo por etapa y rechazan versión
+  desconocida, campos requeridos ausentes, enumeraciones inválidas, exceso de
+  tamaño y datos sensibles no permitidos.
+- Pruebas de contrato de serialización/deserialización; compatibilidad de
+  lectura histórica y la proyección privada se mantienen en sus suites
+  existentes. La integración con worker, persistencia y API queda como puerta
+  de T12, cuando el motor produzca el sobre completo.
+- El build y typecheck de paquetes afectados pasan. El contrato de Core es
+  aditivo y todavía no cambia informes persistidos ni rutas de API.
+- Esta implementación de base se documenta ahora en `doc/`; la guía de
+  operación del recorrido integrado se completará en T12.
+
+## Límites que quedan para tareas posteriores
+
+Este contrato no decide todavía el catálogo completo de observaciones,
+selectores/acciones para el consentimiento, formato definitivo de custodia,
+lista de fuentes, herramientas Luna, texto de hallazgos legales ni fórmula de
+rúbrica. Cada uno se especifica antes de implementar en su tarea T05–T11. No se
+envían formularios ni se accionan controles del sitio que puedan crear una
+cuenta, pagar, enviar datos reales o causar daño.

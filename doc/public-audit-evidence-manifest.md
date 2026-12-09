@@ -1,0 +1,17 @@
+# Manifiesto de evidencia original de auditorías públicas
+
+El contrato `public-audit-evidence-manifest-v1` representa metadatos de
+integridad para artefactos originales asociados a una ejecución: referencia
+UUID opaca, hash SHA-256, longitud, instante de captura, fase de consentimiento,
+versiones de formato y colector, y vencimiento a 30 días exactos en UTC.
+
+El parser valida estrictamente el esquema, reconstruye solo los campos
+permitidos y no acepta rutas, ubicaciones de almacenamiento, contenido,
+secretos ni propiedades adicionales. El manifiesto no contiene los bytes del
+artefacto.
+
+Este incremento solo aporta el contrato. Todavía no captura ni almacena cuerpos,
+no elige backend ni define permisos físicos de acceso. La lista de cuerpos que
+se conservarán y el almacén que ofrecerá custodia interna siguen pendientes de
+definición. La retención del original se mantendrá separada de la de los
+informes históricos.
