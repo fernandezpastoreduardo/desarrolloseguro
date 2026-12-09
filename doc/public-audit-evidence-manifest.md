@@ -10,15 +10,30 @@ permitidos y no acepta rutas, ubicaciones de almacenamiento, contenido,
 secretos ni propiedades adicionales. El manifiesto no contiene los bytes del
 artefacto.
 
-Este incremento solo aporta el contrato. Todavía no captura ni almacena cuerpos,
-no elige backend ni define permisos físicos de acceso. Se decidió retener de
-forma selectiva cuerpos que respalden hallazgos, excluir archivos subidos y
-credenciales, y no enviar formularios. Aún faltan los tipos y tamaños máximos
-concretos, el almacén, la identidad/ACL humana y la prueba de borrado a 30 días.
-La retención del original se mantendrá separada de la de los informes históricos.
+El contrato no captura ni almacena cuerpos. La custodia prevista usa un volumen
+cifrado dedicado del host; cada artefacto tendrá un máximo de 1 MiB y cada run
+un máximo de 16 MiB. El acceso humano queda reservado al grupo Linux
+`ds-audit-evidence-readers` mediante una herramienta auditada, sin API pública
+ni acceso para Luna. Los originales vencen a los 30 días, independientemente de
+la retención del informe.
+
+El catálogo previsto admite cuerpos HTTP de petición/respuesta, frames de texto
+WebSocket y payloads Beacon que respalden directamente un hallazgo. Cookies,
+valores de almacenamiento, cabeceras secretas, formularios con datos reales y
+ficheros subidos se excluyen. Un detector local conservador reduce a
+metadata/huella lo que parezca contener credenciales o datos personales; un
+resultado limpio no demuestra que el contenido esté libre de esos datos.
+
+El worker ya implementa la política pura que valida candidatos, vínculo con el
+run, tipo, formato, tamaño, UTF-8, hash y señales sensibles. Todavía no está
+conectada al recorrido de auditoría ni a un almacén: no hay captura o custodia
+activa en producción, ni se ha verificado el volumen cifrado o el lector de
+Operaciones. El informe y su historial no cambian al expirar un original.
 
 El inventario confirmó que producción configura PostgreSQL y worker, sin
 almacén de objetos de evidencia. PostgreSQL aplica al historial una ventana
 mínima de 90 días, mientras que los originales deben borrarse a los 30 días; el
 resumen privado de auditoría no contiene tráfico ni concede acceso a personal.
-No se ha elegido el backend de custodia ni se guarda ningún cuerpo.
+La implementación del volumen, la cuota atómica, el canal local de escritura,
+la herramienta de lectura, la auditoría de accesos y el borrado verificable
+siguen pendientes.

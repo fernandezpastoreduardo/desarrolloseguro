@@ -10,10 +10,11 @@ referencias son UUID opacos y el esquema rechaza bytes, rutas y campos extra.
 Las referencias saneadas y públicas son distintas del identificador del
 original. El historial de informes conserva su política propia.
 
-Este módulo define contratos, no el control de acceso de infraestructura. T08
-aún debe elegir los cuerpos que se conservarán, el backend y la autenticación
-que representa `authorized_staff`. El parser no lee tráfico ni envía contenido
-a Luna.
+Este módulo define contratos, no el control de acceso de infraestructura. Se
+ha decidido usar un volumen cifrado dedicado, con lectura humana por el grupo
+Linux `ds-audit-evidence-readers` mediante herramienta auditada. Esta frontera
+aún no está implementada en producción. El parser no lee tráfico ni envía
+contenido a Luna.
 
 La implementación se desarrolló con TDD: prueba inicial roja por módulo
 ausente y cinco casos dirigidos en verde. La suite Core pasó con 695 pruebas;

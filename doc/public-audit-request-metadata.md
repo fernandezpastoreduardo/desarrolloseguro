@@ -12,6 +12,8 @@ continúa registrando por separado nombres de cookies y metadatos de respuesta.
 Estos campos son opcionales al leer eventos históricos y aparecen en los nuevos
 eventos del navegador.
 
-Esta observación de metadatos no decide qué cuerpos se almacenarán en bruto. Esa
-selección y la implementación de custodia a 30 días siguen pendientes de
-definición.
+Esta observación de metadatos no lee ni conserva payloads. La selección de
+originales, sus límites (1 MiB por artefacto y 16 MiB por run), el volumen
+cifrado y el lector de Operaciones ya están definidos en el contrato de
+custodia; la escritura, retención y lectura auditada aún no están conectadas al
+recorrido de auditoría ni activas en producción.
