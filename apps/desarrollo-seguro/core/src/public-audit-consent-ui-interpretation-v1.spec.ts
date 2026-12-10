@@ -59,8 +59,18 @@ describe("public audit consent UI interpretation v1", () => {
       .toThrow("public_audit_consent_ui_interpretation_invalid");
   });
 
-  it("rejects controls bound to a different consent phase", () => {
-    expect(() => parsePublicAuditConsentUiInterpretationV1(valid, { ...capture, phase: "accepted" }))
+  it("binds withdrawal controls to the accepted phase without inferring persistence", () => {
+    const acceptedCapture = {
+      phase: "accepted",
+      nodes: [{ role: "button", text: "Withdraw consent", states: { disabled: false } }],
+    };
+    const acceptedInterpretation = {
+      ...valid,
+      controls: [{ intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 0, certainty: "confirmed" }],
+    };
+    expect(parsePublicAuditConsentUiInterpretationV1(acceptedInterpretation, acceptedCapture))
+      .toEqual(acceptedInterpretation);
+    expect(() => parsePublicAuditConsentUiInterpretationV1(acceptedInterpretation, { ...acceptedCapture, phase: "withdrawn" }))
       .toThrow("public_audit_consent_ui_interpretation_invalid");
   });
 });

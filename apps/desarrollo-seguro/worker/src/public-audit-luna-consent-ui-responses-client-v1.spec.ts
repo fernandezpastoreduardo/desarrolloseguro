@@ -77,9 +77,34 @@ describe("public audit Luna consent UI Responses client v1", () => {
     expect(JSON.stringify(request)).not.toContain("sk-proj-never-log-this-test-key");
   });
 
+  it("asks Luna to classify withdrawal controls only for an accepted post-reload capture", async () => {
+    const acceptedCapture: PublicAuditConsentUiCaptureV1 = {
+      ...capture,
+      phase: "accepted",
+      nodes: [{ role: "button", text: "Withdraw consent", states: { disabled: false } }],
+    };
+    const response = JSON.stringify({
+      policyVersion: "public-audit-consent-ui-interpretation-v1",
+      bannerPresence: "visible",
+      certainty: "confirmed",
+      controls: [{ intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 0, certainty: "confirmed" }],
+    });
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(providerResponse(response));
+
+    await expect(makeClient(fetchImpl).interpret(acceptedCapture)).resolves.toMatchObject({
+      controls: [{ intent: "withdraw", label: "Withdraw consent" }],
+    });
+    const [, init] = fetchImpl.mock.calls[0] ?? [];
+    const request = JSON.parse(String(init?.body)) as { instructions: string; input: Array<{ content: Array<{ text?: string }> }> };
+    expect(request.instructions).toContain("after an acceptance action and page reload");
+    expect(request.instructions).toContain("A banner need not be visible");
+    expect(request.instructions).toContain("Do not infer legal compliance");
+    expect(request.input[0]?.content[0]?.text).toContain('"phase":"accepted"');
+  });
+
   it.each([
     ["missing image", { ...capture, screenshot: null }],
-    ["incorrect phase", { ...capture, phase: "accepted" }],
+    ["unknown phase", { ...capture, phase: "withdrawn" }],
     ["incomplete capture", { ...capture, status: "incomplete" }],
     ["incorrect PNG signature", { ...capture, screenshot: new Uint8Array([1, 2, 3]) }],
     ["oversized PNG", { ...capture, screenshot: new Uint8Array(512 * 1024 + 1) }],

@@ -7,6 +7,7 @@ import { chromium } from "playwright";
 import { PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, type PublicAuditCaptureLauncherV1 } from "./public-audit-capture-runner-v1.js";
 import { openPublicAuditCaptureSessionBrowserV1 } from "./public-audit-capture-session-browser-v1.js";
 import { runPublicAuditCaptureSessionProtocolV1 } from "./public-audit-capture-session-runner-v1.js";
+import { createPublicAuditLunaAcceptedConsentInspectionV1 } from "./public-audit-luna-accepted-consent-inspection-v1.js";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)("../test/fixtures/https-fixture.cjs") as {
   createEphemeralHttpsFixture: () => { certificate: string; privateKey: string };
@@ -40,7 +41,7 @@ describe("public audit consent session browser integration", () => {
     const tls = createEphemeralHttpsFixture();
     const site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (_request, response) => {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      response.end("<main><h1>Cookie choices</h1><input value='private-canary@example.test'><button onclick=\"this.parentElement.setAttribute('data-choice','rejected')\">Reject optional cookies</button><button onclick=\"this.parentElement.setAttribute('data-choice','accepted')\">Accept all cookies</button></main>");
+      response.end("<main><h1>Cookie choices</h1><input value='private-canary@example.test'><button onclick=\"this.parentElement.setAttribute('data-choice','rejected')\">Reject optional cookies</button><button onclick=\"this.parentElement.setAttribute('data-choice','accepted')\">Accept all cookies</button><button onclick=\"this.parentElement.setAttribute('data-choice','withdrawn')\">Withdraw consent</button></main>");
     });
     await listen(site);
     const siteAddress = site.address();
@@ -159,6 +160,28 @@ describe("public audit consent session browser integration", () => {
       expect(outputs[2]).toMatchObject({ kind: "snapshot", turnId: 3, phase: "accepted" });
       expect((outputs[2]?.navigation as { timeline: { events: Array<{ phaseAtStart: string }> } }).timeline.events)
         .toContainEqual(expect.objectContaining({ phaseAtStart: "accepted" }));
+      const acceptedSnapshot = outputs[2] as unknown as {
+        consentUi: { nodes: Array<{ role: string; text: string }> };
+      };
+      const withdrawalIndex = acceptedSnapshot.consentUi.nodes.findIndex((node) => node.text === "Withdraw consent");
+      expect(withdrawalIndex).toBeGreaterThanOrEqual(0);
+      const inspection = createPublicAuditLunaAcceptedConsentInspectionV1({
+        interpret: async (capture) => {
+          expect(capture.phase).toBe("accepted");
+          expect(capture.nodes.some(({ text }) => text.includes("private-canary@example.test"))).toBe(false);
+          return {
+            policyVersion: "public-audit-consent-ui-interpretation-v1",
+            bannerPresence: "visible",
+            certainty: "confirmed",
+            controls: [{ intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: withdrawalIndex, certainty: "confirmed" }],
+          };
+        },
+      });
+      await expect(inspection.execute({
+        snapshotInput: outputs[2],
+        requestInput: request,
+        signal: new AbortController().signal,
+      })).resolves.toMatchObject({ status: "inspected", interpretation: { controls: [{ intent: "withdraw" }] } });
     }
     expect(pageNavigations).toBe(1);
     expect(pageReloads).toBe(phase === "accepted" ? 1 : 0);

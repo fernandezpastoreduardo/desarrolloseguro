@@ -91,6 +91,12 @@ invalidez o aborto termina el proceso, limpia el contenedor, proxy y red de esa
 corrida y no devuelve un resultado publicable si la limpieza falla. La API
 sigue fuera de la cola y no persiste ni presenta estos resultados.
 
+Hay además un adaptador aislado para que Luna clasifique, sin actuar, los
+controles visibles en un snapshot aceptado tras recargar. Exige evidencia
+completa y vincula cada control a un nodo del árbol accesible. No está conectado
+al job público ni declara que una retirada haya persistido; véase
+[`public-audit-luna-accepted-consent-inspection-v1.md`](public-audit-luna-accepted-consent-inspection-v1.md).
+
 Los fallos iniciales del navegador indican la etapa de arranque. Los fallos de
 navegación clasificables se reducen a códigos seguros de TLS, túnel de proxy,
 DNS o conectividad; los demás conservan una causa genérica. No se devuelven el

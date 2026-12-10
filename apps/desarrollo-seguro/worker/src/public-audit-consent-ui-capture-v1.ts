@@ -37,7 +37,7 @@ export type PublicAuditConsentUiNodeV1 = {
 export type PublicAuditConsentUiCaptureV1 = {
   status: "complete" | "incomplete" | "failed";
   causeCode: "capture_budget_exceeded" | "capture_protocol_failed" | null;
-  phase: "before_consent";
+  phase: "before_consent" | "accepted";
   viewport: { width: number; height: number } | null;
   screenshot: Uint8Array | null;
   nodes: PublicAuditConsentUiNodeV1[];
@@ -46,9 +46,11 @@ export type PublicAuditConsentUiCaptureV1 = {
 export async function capturePublicAuditConsentUiV1(options: {
   page: PublicAuditConsentUiPageV1;
   session: PublicAuditCdpSessionV1;
+  phase?: PublicAuditConsentUiCaptureV1["phase"];
 }): Promise<PublicAuditConsentUiCaptureV1> {
+  const phase = options.phase ?? "before_consent";
   const viewport = readViewport(options.page);
-  if (!viewport) return result("failed", "capture_protocol_failed", null, null, []);
+  if (!viewport) return result(phase, "failed", "capture_protocol_failed", null, null, []);
   try {
     const screenshot = await options.page.screenshot({
       fullPage: false,
@@ -61,11 +63,11 @@ export async function capturePublicAuditConsentUiV1(options: {
     const accessibility = await options.session.send("Accessibility.getFullAXTree", {});
     const projected = projectTree(accessibility);
     if (screenshot.byteLength > MAX_SCREENSHOT_BYTES || projected.exceeded) {
-      return result("incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
+      return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
-    return result("complete", null, viewport, screenshot, projected.nodes);
+    return result(phase, "complete", null, viewport, screenshot, projected.nodes);
   } catch {
-    return result("failed", "capture_protocol_failed", viewport, null, []);
+    return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
   }
 }
 
@@ -132,13 +134,14 @@ function readViewport(page: PublicAuditConsentUiPageV1): { width: number; height
 }
 
 function result(
+  phase: PublicAuditConsentUiCaptureV1["phase"],
   status: PublicAuditConsentUiCaptureV1["status"],
   causeCode: PublicAuditConsentUiCaptureV1["causeCode"],
   viewport: PublicAuditConsentUiCaptureV1["viewport"],
   screenshot: Uint8Array | null,
   nodes: PublicAuditConsentUiNodeV1[],
 ): PublicAuditConsentUiCaptureV1 {
-  return { status, causeCode, phase: "before_consent", viewport, screenshot, nodes };
+  return { status, causeCode, phase, viewport, screenshot, nodes };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

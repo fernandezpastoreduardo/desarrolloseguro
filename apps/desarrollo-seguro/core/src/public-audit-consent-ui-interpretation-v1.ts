@@ -50,7 +50,8 @@ export function parsePublicAuditConsentUiInterpretationV1(
 type CapturedNode = { role: string; text: string };
 
 function readNodes(value: unknown): CapturedNode[] {
-  if (!isRecord(value) || value.phase !== "before_consent" || !Array.isArray(value.nodes) || value.nodes.length > 256) invalid();
+  if (!isRecord(value) || value.phase !== "before_consent" && value.phase !== "accepted" ||
+      !Array.isArray(value.nodes) || value.nodes.length > 256) invalid();
   return value.nodes.map((node) => {
     if (!isRecord(node) || typeof node.role !== "string" || typeof node.text !== "string") invalid();
     return { role: node.role, text: node.text };

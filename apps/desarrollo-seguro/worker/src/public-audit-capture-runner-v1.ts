@@ -92,7 +92,7 @@ export async function runPublicAuditCaptureV1(
         consentUiCapture = {
           status: consentCapture.status,
           causeCode: consentCapture.causeCode,
-          phase: consentCapture.phase,
+          phase: "before_consent",
           viewport: consentCapture.viewport,
           screenshotBase64: consentCapture.screenshot ? Buffer.from(consentCapture.screenshot).toString("base64") : null,
           nodes: consentCapture.nodes,

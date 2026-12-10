@@ -145,14 +145,14 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
     async acceptedSnapshot() {
       if (closed || !acceptedPhase) invalidState();
       const navigation = await activeObserver.snapshot();
-      currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
+      currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp, phase: "accepted" });
       return makeSnapshot(request, navigation, currentCapture, "accepted", 2);
     },
     async reloadAfterAccept() {
       if (closed || !acceptedPhase || acceptanceReloaded) invalidState();
       acceptanceReloaded = true;
       const navigation = await activeObserver.reload();
-      currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
+      currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp, phase: "accepted" });
       return makeSnapshot(request, navigation, currentCapture, "accepted", 3);
     },
     async close() {
