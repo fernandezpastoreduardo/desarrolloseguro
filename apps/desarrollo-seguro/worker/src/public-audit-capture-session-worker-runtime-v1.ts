@@ -1,0 +1,238 @@
+import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
+import {
+  parsePublicAuditCaptureSessionCloseV1,
+  parsePublicAuditCaptureSessionRejectV1,
+  parsePublicAuditCaptureSessionResultV1,
+  parsePublicAuditCaptureSessionSnapshotV1,
+  type PublicAuditCaptureSessionRejectionSelectionV1,
+  type PublicAuditCaptureSessionResultV1,
+} from "./public-audit-capture-session-protocol-v1.js";
+import { parsePublicAuditCaptureRequestV1 } from "./public-audit-capture-executor-v1.js";
+import {
+  openPublicAuditCaptureDuplexProcessV1,
+  type PublicAuditCaptureDuplexProcessOptionsV1,
+  type PublicAuditCaptureDuplexProcessV1,
+} from "./public-audit-capture-duplex-process-v1.js";
+import { publicAuditCaptureSessionContainerArgumentsV1 } from "./public-audit-capture-container-arguments-v1.js";
+import { removeContainer, removeNetwork } from "./runtime-resource-cleanup.js";
+import { waitForPrivacyProxy } from "./runtime-egress-lifecycle.js";
+import type { RuntimeDiagnosticWriter } from "./runtime-diagnostics.js";
+import type {
+  PublicAuditCaptureRuntimeConfigurationV1,
+  PublicAuditCaptureRuntimeDockerV1,
+} from "./public-audit-capture-runtime-v1.js";
+import { PUBLIC_AUDIT_CAPTURE_RUNTIME_BYTE_LIMIT_V1 } from "./public-audit-capture-runtime-v1.js";
+
+export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
+  baseline: PublicAuditCaptureSessionSnapshotV1;
+  rejection: PublicAuditCaptureSessionResultV1 | null;
+};
+
+export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
+  configuration: PublicAuditCaptureRuntimeConfigurationV1;
+  runDocker: PublicAuditCaptureRuntimeDockerV1;
+  signal?: AbortSignal;
+  diagnostic?: RuntimeDiagnosticWriter;
+  openDuplex?: (options: PublicAuditCaptureDuplexProcessOptionsV1) => Promise<PublicAuditCaptureDuplexProcessV1>;
+  chooseRejection: (baseline: PublicAuditCaptureSessionSnapshotV1) => Promise<PublicAuditCaptureSessionRejectionSelectionV1 | null>;
+};
+
+const RUN_LABEL = "io.desarrolloseguro.runId";
+const ROLE_LABEL = "io.desarrolloseguro.role";
+const DOCKER_NAME = /^[a-z0-9][a-z0-9_.-]{0,62}$/u;
+const IMMUTABLE_IMAGE = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}@sha256:[a-f0-9]{64}$/iu;
+
+/** Runs one public consent session in an isolated Docker network and returns only parsed, sanitized snapshots. */
+export async function publicAuditCaptureSessionWorkerRuntimeV1(
+  options: PublicAuditCaptureSessionWorkerRuntimeV1Options,
+): Promise<PublicAuditCaptureSessionWorkerRuntimeV1Result> {
+  const { configuration, runDocker, signal } = options;
+  validateConfiguration(configuration);
+  const request = parsePublicAuditCaptureRequestV1({
+    protocolVersion: 1,
+    requestId: configuration.runId,
+    hostname: configuration.hostname,
+  });
+  const names = resourceNames(configuration.runId);
+  const diagnostic = options.diagnostic ?? (() => undefined);
+  const openDuplex = options.openDuplex ?? openPublicAuditCaptureDuplexProcessV1;
+  let internalNetworkMayExist = false;
+  let proxyMayExist = false;
+  let captureMayExist = false;
+  let duplex: PublicAuditCaptureDuplexProcessV1 | undefined;
+  let duplexClosed = false;
+  let result: PublicAuditCaptureSessionWorkerRuntimeV1Result | undefined;
+  let operationFailure: unknown;
+
+  try {
+    throwIfAborted(signal);
+    internalNetworkMayExist = true;
+    await runDocker(configuration.dockerBinary, [
+      "network", "create", "--internal",
+      "--label", `${RUN_LABEL}=${configuration.runId}`,
+      "--label", `${ROLE_LABEL}=public-audit-capture-network`,
+      names.internalNetwork,
+    ], undefined, signal, 4_096, false, 10_000, configuration.dockerSocketPath);
+
+    proxyMayExist = true;
+    await runDocker(configuration.dockerBinary, proxyArguments(configuration, names.proxy),
+      undefined, signal, 4_096, false, 15_000, configuration.dockerSocketPath);
+    await runDocker(configuration.dockerBinary, [
+      "network", "connect", "--alias", "public-capture-proxy", names.internalNetwork, names.proxy,
+    ], undefined, signal, 4_096, false, 10_000, configuration.dockerSocketPath);
+    await waitForPrivacyProxy({
+      dockerBinary: configuration.dockerBinary,
+      dockerSocketPath: configuration.dockerSocketPath,
+      containerName: names.proxy,
+      signal: signal ?? new AbortController().signal,
+    }, runDocker);
+
+    throwIfAborted(signal);
+    captureMayExist = true;
+    duplex = await openDuplex({
+      dockerBinary: configuration.dockerBinary,
+      dockerSocketPath: configuration.dockerSocketPath,
+      args: publicAuditCaptureSessionContainerArgumentsV1({
+        runId: configuration.runId,
+        containerName: names.capture,
+        internalNetwork: names.internalNetwork,
+        image: configuration.captureImage,
+      }),
+      ...(signal ? { signal } : {}),
+    });
+    await duplex.sendLine(JSON.stringify({ protocolVersion: 1, kind: "start", request }));
+    const baseline = parsePublicAuditCaptureSessionSnapshotV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
+    if (baseline.phase !== "before_consent" || baseline.turnId !== 1) {
+      throw new Error("public_audit_capture_session_event_invalid");
+    }
+
+    const selection = await options.chooseRejection(baseline);
+    throwIfAborted(signal);
+    if (selection === null) {
+      const close = parsePublicAuditCaptureSessionCloseV1({
+        protocolVersion: 1,
+        kind: "close",
+        requestId: request.requestId,
+        turnId: 2,
+      }, { requestId: request.requestId, turnId: 2 });
+      await duplex.sendLine(JSON.stringify(close));
+      await duplex.close();
+      duplexClosed = true;
+      result = { baseline, rejection: null };
+    } else {
+      const reject = parsePublicAuditCaptureSessionRejectV1({
+        protocolVersion: 1,
+        kind: "reject",
+        requestId: baseline.requestId,
+        turnId: baseline.turnId,
+        snapshotId: baseline.snapshotId,
+        phase: baseline.phase,
+        selection,
+      }, {
+        requestId: baseline.requestId,
+        turnId: baseline.turnId,
+        snapshotId: baseline.snapshotId,
+        phase: baseline.phase,
+      });
+      await duplex.sendLine(JSON.stringify(reject));
+      const rejection = parsePublicAuditCaptureSessionResultV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
+      await duplex.close();
+      duplexClosed = true;
+      result = { baseline, rejection };
+    }
+  } catch (error) {
+    operationFailure = error;
+  }
+
+  let processCleanupFailure: unknown;
+  if (duplex && !duplexClosed) {
+    try {
+      await duplex.terminate();
+    } catch (error) {
+      processCleanupFailure = error;
+    }
+  }
+  const resourcesRemoved = await cleanupResources({
+    configuration,
+    names,
+    runDocker,
+    diagnostic,
+    captureMayExist,
+    proxyMayExist,
+    internalNetworkMayExist,
+  });
+  if (processCleanupFailure || !resourcesRemoved) {
+    throw new Error("public_audit_capture_cleanup_failed", { cause: operationFailure ?? processCleanupFailure });
+  }
+  if (operationFailure) throw operationFailure;
+  if (!result) throw new Error("public_audit_capture_session_event_invalid");
+  return result;
+}
+
+function validateConfiguration(configuration: PublicAuditCaptureRuntimeConfigurationV1): void {
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(configuration.runId) ||
+      !DOCKER_NAME.test(configuration.egressNetwork) || configuration.egressNetwork === "host" ||
+      configuration.egressNetwork === "none" || !IMMUTABLE_IMAGE.test(configuration.captureImage) ||
+      !IMMUTABLE_IMAGE.test(configuration.proxyImage) || !configuration.dockerBinary.startsWith("/") ||
+      !configuration.dockerSocketPath.startsWith("/")) {
+    throw new Error("public_capture_runtime_config_invalid");
+  }
+}
+
+function resourceNames(runId: string): { internalNetwork: string; proxy: string; capture: string } {
+  return {
+    internalNetwork: `development-security-public-${runId}`,
+    proxy: `development-security-public-proxy-${runId}`,
+    capture: `development-security-public-capture-${runId}`,
+  };
+}
+
+function proxyArguments(
+  configuration: PublicAuditCaptureRuntimeConfigurationV1,
+  proxyName: string,
+): string[] {
+  return [
+    "run", "--detach", "--name", proxyName,
+    "--label", `${RUN_LABEL}=${configuration.runId}`,
+    "--label", `${ROLE_LABEL}=public-audit-capture-proxy`,
+    "--network", configuration.egressNetwork,
+    "--read-only", "--user", "1000:1000", "--cap-drop", "ALL",
+    "--security-opt", "no-new-privileges", "--pids-limit", "64",
+    "--memory", "128m", "--memory-swap", "128m", "--cpus", "0.25",
+    "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000",
+    "--log-driver", "local",
+    "--log-opt", "max-size=1m", "--log-opt", "max-file=2",
+    "--env", `DS_PRIVACY_MAX_RECEIVED_BYTES=${PUBLIC_AUDIT_CAPTURE_RUNTIME_BYTE_LIMIT_V1}`,
+    configuration.proxyImage,
+  ];
+}
+
+async function cleanupResources(options: {
+  configuration: PublicAuditCaptureRuntimeConfigurationV1;
+  names: ReturnType<typeof resourceNames>;
+  runDocker: PublicAuditCaptureRuntimeDockerV1;
+  diagnostic: RuntimeDiagnosticWriter;
+  captureMayExist: boolean;
+  proxyMayExist: boolean;
+  internalNetworkMayExist: boolean;
+}): Promise<boolean> {
+  const { configuration, names, runDocker, diagnostic } = options;
+  let success = true;
+  if (options.captureMayExist) {
+    success = await removeContainer(configuration.dockerBinary, names.capture, configuration.dockerSocketPath,
+      "executor_container_cleanup", diagnostic, runDocker) && success;
+  }
+  if (options.proxyMayExist) {
+    success = await removeContainer(configuration.dockerBinary, names.proxy, configuration.dockerSocketPath,
+      "executor_container_cleanup", diagnostic, runDocker) && success;
+  }
+  if (options.internalNetworkMayExist) {
+    success = await removeNetwork(configuration.dockerBinary, names.internalNetwork, configuration.dockerSocketPath,
+      diagnostic, runDocker) && success;
+  }
+  return success;
+}
+
+function throwIfAborted(signal: AbortSignal | undefined): void {
+  if (signal?.aborted) throw new Error("request_aborted");
+}

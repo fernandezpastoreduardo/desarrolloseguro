@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parsePublicAuditCaptureSessionCloseV1,
   parsePublicAuditCaptureSessionRejectV1,
+  parsePublicAuditCaptureSessionResultV1,
   parsePublicAuditCaptureSessionStartV1,
   parsePublicAuditCaptureSessionSnapshotV1,
 } from "./public-audit-capture-session-protocol-v1.js";
@@ -100,6 +101,51 @@ describe("public audit capture session protocol v1", () => {
       ...rejected,
       requestId: "123e4567-e89b-42d3-a456-426614174001",
     }, request)).toThrow("public_audit_capture_session_event_invalid");
+  });
+
+  it("parses a correlated applied result with its rejected snapshot", () => {
+    const rejected = {
+      ...sessionSnapshot,
+      turnId: 2,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174003",
+      phase: "rejected",
+      consentUi: { ...sessionSnapshot.consentUi, phase: "rejected" },
+    };
+    const result = {
+      protocolVersion: 1,
+      kind: "result",
+      requestId: request.requestId,
+      turnId: 2,
+      status: "applied",
+      phase: "rejected",
+      causeCode: null,
+      snapshot: rejected,
+    };
+    expect(parsePublicAuditCaptureSessionResultV1(result, request)).toEqual(result);
+    expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, requestId: "other" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+    expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, snapshot: { ...rejected, phase: "accepted" } }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+    expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, extra: "secret" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+  });
+
+  it("accepts only allowlisted non-applied results without a rejected snapshot", () => {
+    const result = {
+      protocolVersion: 1,
+      kind: "result",
+      requestId: request.requestId,
+      turnId: 2,
+      status: "not_applied",
+      phase: "before_consent",
+      causeCode: "consent_control_stale",
+      snapshot: null,
+    };
+    expect(parsePublicAuditCaptureSessionResultV1(result, request)).toEqual(result);
+    expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, causeCode: "private error / secret" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+    expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, phase: "rejected" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
   });
 
   it("preserves a validated redirect chain and safe network event metadata", () => {

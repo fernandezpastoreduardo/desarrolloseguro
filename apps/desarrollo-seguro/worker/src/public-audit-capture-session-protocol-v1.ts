@@ -57,9 +57,21 @@ export type PublicAuditCaptureSessionSnapshotV1 = {
   consentUi: PublicAuditConsentUiSessionWireV1;
 };
 
+export type PublicAuditCaptureSessionResultV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "result";
+  requestId: string;
+  turnId: 2;
+  status: "applied" | "not_applied" | "uncertain";
+  phase: "before_consent" | "rejected";
+  causeCode: string | null;
+  snapshot: PublicAuditCaptureSessionSnapshotV1 | null;
+};
+
 const NAVIGATION_CAUSES = new Set([
   "capture_timeout", "capture_navigation_failed", "capture_protocol_failed",
-  "capture_cleanup_failed", "capture_observation_incomplete",
+  "capture_cleanup_failed", "capture_observation_incomplete", "capture_tls_failed",
+  "capture_proxy_tunnel_failed", "capture_dns_failed", "capture_network_failed",
 ]);
 const TIMELINE_CAUSES = new Set([
   "request_budget_exceeded", "cookie_name_budget_exceeded", "network_metadata_unavailable",
@@ -104,6 +116,58 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
       phase: input.phase,
       navigation,
       consentUi,
+    };
+  } catch {
+    return invalid("public_audit_capture_session_event_invalid");
+  }
+}
+
+export function parsePublicAuditCaptureSessionResultV1(
+  input: unknown,
+  expectedInput: unknown,
+): PublicAuditCaptureSessionResultV1 {
+  try {
+    const expected = parsePublicAuditCaptureRequestV1(expectedInput);
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "status", "phase", "causeCode", "snapshot",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "result" ||
+        input.requestId !== expected.requestId || input.turnId !== 2) invalid("public_audit_capture_session_event_invalid");
+    if (input.status === "applied") {
+      if (input.phase !== "rejected" || input.causeCode !== null || input.snapshot === null) {
+        invalid("public_audit_capture_session_event_invalid");
+      }
+      const snapshot = parsePublicAuditCaptureSessionSnapshotV1(input.snapshot, expected);
+      if (snapshot.phase !== "rejected" || snapshot.turnId !== 2) invalid("public_audit_capture_session_event_invalid");
+      return {
+        protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+        kind: "result",
+        requestId: expected.requestId,
+        turnId: 2,
+        status: "applied",
+        phase: "rejected",
+        causeCode: null,
+        snapshot,
+      };
+    }
+    if (input.phase !== "before_consent" || input.snapshot !== null || typeof input.causeCode !== "string") {
+      invalid("public_audit_capture_session_event_invalid");
+    }
+    if (input.status !== "not_applied" && input.status !== "uncertain") invalid("public_audit_capture_session_event_invalid");
+    const status = input.status;
+    const causes = status === "not_applied"
+      ? new Set(["consent_action_cancelled", "consent_action_input_invalid", "consent_capture_unavailable",
+        "consent_control_stale", "consent_control_not_actionable"])
+      : new Set(["consent_action_outcome_uncertain"]);
+    if (!causes?.has(input.causeCode)) invalid("public_audit_capture_session_event_invalid");
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "result",
+      requestId: expected.requestId,
+      turnId: 2,
+      status,
+      phase: "before_consent",
+      causeCode: input.causeCode,
+      snapshot: null,
     };
   } catch {
     return invalid("public_audit_capture_session_event_invalid");
