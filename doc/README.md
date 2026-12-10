@@ -24,6 +24,8 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Privacidad observable (Solistos v1)](solistos-privacy.md): metodología, rúbrica, límites de evidencia y uso operativo.
 - [Información pública sobre servicios externos](public-policy-transparency.md): alcance, interpretación y límites de la revisión de políticas públicas.
 - [Comparación pública de servicios externos](public-service-comparison.md): cómo leer los servicios observados, las declaraciones del sitio, las fuentes de proveedor y los estados de la ficha.
+- [Baseline determinista de red](public-audit-deterministic-baseline-v1.md): alcance, estados, cuotas y límites del módulo interno de observaciones DNS/TLS/HTTP/cabeceras.
+- [Decisiones de consentimiento con Luna](public-audit-capture-bridge-luna-consent-v1.md): momentos de interpretación, validaciones de políticas y límites de la composición en memoria.
 - [Calidad](quality-baseline.md): criterios de calidad.
 - [Alcance del producto](desarrollo-seguro.md): propósito, estado y límites del prototipo.
 - [Sistema visual de páginas públicas](public-site-visual-system.md): estilos, navegación y composición de las páginas estáticas.
