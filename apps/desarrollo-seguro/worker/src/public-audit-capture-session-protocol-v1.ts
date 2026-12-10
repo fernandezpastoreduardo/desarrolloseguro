@@ -1,0 +1,336 @@
+import { normalizeHostname } from "@desarrolloseguro/core";
+import {
+  parsePublicAuditCaptureRequestV1,
+  type PublicAuditCaptureRequestV1,
+} from "./public-audit-capture-executor-v1.js";
+import {
+  parsePublicAuditConsentUiSessionWireV1,
+  type PublicAuditConsentUiSessionWireV1,
+} from "./public-audit-consent-ui-wire-v1.js";
+import type { PublicAuditNetworkTimelineSnapshotV1 } from "./public-audit-network-timeline-v1.js";
+
+export const PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 = 1 as const;
+export const PUBLIC_AUDIT_CAPTURE_SESSION_MAX_COMMAND_TURN_V1 = 16;
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const REJECTION_CONTROL_ROLES = new Set(["button", "link"]);
+
+export type PublicAuditCaptureSessionSnapshotIdentityV1 = {
+  requestId: string;
+  turnId: number;
+  snapshotId: string;
+  phase: "before_consent";
+};
+
+export type PublicAuditCaptureSessionRejectionSelectionV1 = {
+  intent: "reject_all" | "reject_optional";
+  role: "button" | "link";
+  label: string;
+  nodeIndex: number;
+};
+
+export type PublicAuditCaptureSessionRejectCommandV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "reject";
+  requestId: string;
+  turnId: number;
+  snapshotId: string;
+  phase: "before_consent";
+  selection: PublicAuditCaptureSessionRejectionSelectionV1;
+};
+
+export type PublicAuditCaptureSessionSnapshotV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "snapshot";
+  requestId: string;
+  turnId: 1 | 2;
+  snapshotId: string;
+  phase: "before_consent" | "rejected";
+  navigation: {
+    status: "complete" | "incomplete" | "failed";
+    causeCode: string | null;
+    hostname: string;
+    finalHostname: string;
+    redirectChain: Array<{ fromHostname: string; toHostname: string; statusCode: number }>;
+    timeline: PublicAuditNetworkTimelineSnapshotV1;
+  };
+  consentUi: PublicAuditConsentUiSessionWireV1;
+};
+
+const NAVIGATION_CAUSES = new Set([
+  "capture_timeout", "capture_navigation_failed", "capture_protocol_failed",
+  "capture_cleanup_failed", "capture_observation_incomplete",
+]);
+const TIMELINE_CAUSES = new Set([
+  "request_budget_exceeded", "cookie_name_budget_exceeded", "network_metadata_unavailable",
+]);
+const RESOURCE_TYPES = new Set([
+  "document", "stylesheet", "image", "media", "font", "script", "texttrack",
+  "xhr", "fetch", "eventsource", "websocket", "manifest", "other",
+]);
+const COOKIE_NAME = /^[!#$%&'*+.^_`|~0-9A-Za-z-]{1,128}$/u;
+
+export function parsePublicAuditCaptureSessionStartV1(input: unknown): PublicAuditCaptureRequestV1 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, ["protocolVersion", "kind", "request"]) ||
+        input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "start") invalid();
+    return parsePublicAuditCaptureRequestV1(input.request);
+  } catch {
+    return invalid();
+  }
+}
+
+export function parsePublicAuditCaptureSessionSnapshotV1(
+  input: unknown,
+  expectedInput: unknown,
+): PublicAuditCaptureSessionSnapshotV1 {
+  try {
+    const expected = parsePublicAuditCaptureRequestV1(expectedInput);
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "navigation", "consentUi",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "snapshot" ||
+        input.requestId !== expected.requestId || !UUID.test(String(input.snapshotId)) ||
+        input.phase !== "before_consent" && input.phase !== "rejected" ||
+        input.turnId !== (input.phase === "before_consent" ? 1 : 2)) invalid("public_audit_capture_session_event_invalid");
+    const consentUi = parsePublicAuditConsentUiSessionWireV1(input.consentUi);
+    if (consentUi.phase !== input.phase) invalid("public_audit_capture_session_event_invalid");
+    const navigation = parseNavigation(input.navigation, expected.hostname);
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "snapshot",
+      requestId: expected.requestId,
+      turnId: input.turnId as 1 | 2,
+      snapshotId: input.snapshotId as string,
+      phase: input.phase,
+      navigation,
+      consentUi,
+    };
+  } catch {
+    return invalid("public_audit_capture_session_event_invalid");
+  }
+}
+
+export function parsePublicAuditCaptureSessionRejectV1(
+  input: unknown,
+  current: PublicAuditCaptureSessionSnapshotIdentityV1,
+): PublicAuditCaptureSessionRejectCommandV1 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "selection",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "reject" ||
+        input.requestId !== current.requestId || input.turnId !== current.turnId ||
+        input.snapshotId !== current.snapshotId || input.phase !== "before_consent" ||
+        current.phase !== "before_consent" || !UUID.test(current.requestId) || !UUID.test(current.snapshotId) ||
+        !validTurn(current.turnId)) invalid();
+    const selection = parseSelection(input.selection);
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "reject",
+      requestId: current.requestId,
+      turnId: current.turnId,
+      snapshotId: current.snapshotId,
+      phase: "before_consent",
+      selection,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
+export function parsePublicAuditCaptureSessionCloseV1(
+  input: unknown,
+  expected: { requestId: string; turnId: number },
+): { protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1; kind: "close"; requestId: string; turnId: number } {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, ["protocolVersion", "kind", "requestId", "turnId"]) ||
+        input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "close" ||
+        input.requestId !== expected.requestId || input.turnId !== expected.turnId || !UUID.test(expected.requestId) ||
+        !validTurn(expected.turnId)) invalid();
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "close",
+      requestId: expected.requestId,
+      turnId: expected.turnId,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
+function parseSelection(input: unknown): PublicAuditCaptureSessionRejectionSelectionV1 {
+  if (!isRecord(input) || !hasExactKeys(input, ["intent", "role", "label", "nodeIndex"]) ||
+      input.intent !== "reject_all" && input.intent !== "reject_optional" ||
+      typeof input.role !== "string" || !REJECTION_CONTROL_ROLES.has(input.role) ||
+      typeof input.label !== "string" || input.label.trim().length === 0 || Buffer.byteLength(input.label, "utf8") > 128 ||
+      typeof input.nodeIndex !== "number" || !Number.isSafeInteger(input.nodeIndex) || input.nodeIndex < 0 || input.nodeIndex >= 256) {
+    invalid();
+  }
+  return {
+    intent: input.intent,
+    role: input.role as PublicAuditCaptureSessionRejectionSelectionV1["role"],
+    label: input.label,
+    nodeIndex: input.nodeIndex,
+  };
+}
+
+function validTurn(value: number): boolean {
+  return Number.isSafeInteger(value) && value >= 1 && value <= PUBLIC_AUDIT_CAPTURE_SESSION_MAX_COMMAND_TURN_V1;
+}
+
+function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+  return Object.keys(value).length === expected.length && expected.every((key) => Object.hasOwn(value, key));
+}
+
+function isOneOf<const T extends readonly string[]>(values: T, value: unknown): value is T[number] {
+  return typeof value === "string" && values.includes(value);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function parseNavigation(input: unknown, expectedHostname: string): PublicAuditCaptureSessionSnapshotV1["navigation"] {
+  if (!isRecord(input) || !hasExactKeys(input, [
+    "status", "causeCode", "hostname", "finalHostname", "redirectChain", "timeline",
+  ]) || !isOneOf(["complete", "incomplete", "failed"], input.status) ||
+      input.causeCode !== null && (typeof input.causeCode !== "string" || !NAVIGATION_CAUSES.has(input.causeCode)) ||
+      input.hostname !== expectedHostname || typeof input.finalHostname !== "string" ||
+      !isNormalizedHostname(input.finalHostname) || !Array.isArray(input.redirectChain) || input.redirectChain.length > 20) {
+    invalid("public_audit_capture_session_event_invalid");
+  }
+  const redirectChain = input.redirectChain.map((item) => {
+    if (!isRecord(item) || !hasExactKeys(item, ["fromHostname", "toHostname", "statusCode"]) ||
+        typeof item.fromHostname !== "string" || typeof item.toHostname !== "string" ||
+        !isNormalizedHostname(item.fromHostname) || !isNormalizedHostname(item.toHostname) ||
+        typeof item.statusCode !== "number" || !Number.isInteger(item.statusCode) ||
+        item.statusCode < 300 || item.statusCode > 399) invalid("public_audit_capture_session_event_invalid");
+    return { fromHostname: item.fromHostname, toHostname: item.toHostname, statusCode: item.statusCode };
+  });
+  if (redirectChain.length === 0 && input.finalHostname !== expectedHostname ||
+      redirectChain.length > 0 && (redirectChain[0]?.fromHostname !== expectedHostname ||
+        redirectChain.at(-1)?.toHostname !== input.finalHostname ||
+        redirectChain.some((redirect, index) => index > 0 && redirectChain[index - 1]?.toHostname !== redirect.fromHostname))) {
+    invalid("public_audit_capture_session_event_invalid");
+  }
+  const timeline = parseTimeline(input.timeline);
+  const causeCode = input.causeCode as string | null;
+  if (input.status === "complete" && (causeCode !== null || !timeline.complete) ||
+      input.status !== "complete" && causeCode === null) invalid("public_audit_capture_session_event_invalid");
+  return {
+    status: input.status,
+    causeCode,
+    hostname: expectedHostname,
+    finalHostname: input.finalHostname,
+    redirectChain,
+    timeline,
+  };
+}
+
+function parseTimeline(input: unknown): PublicAuditNetworkTimelineSnapshotV1 {
+  if (!isRecord(input) || !hasExactKeys(input, ["events", "complete", "causeCode"]) ||
+      typeof input.complete !== "boolean" || input.causeCode !== null &&
+        (typeof input.causeCode !== "string" || !TIMELINE_CAUSES.has(input.causeCode)) ||
+      !Array.isArray(input.events) || input.events.length > 400 || input.complete !== (input.causeCode === null)) {
+    invalid("public_audit_capture_session_event_invalid");
+  }
+  const events = input.events.map((event) => parseTimelineEvent(event));
+  return { events, complete: input.complete, causeCode: input.causeCode as PublicAuditNetworkTimelineSnapshotV1["causeCode"] };
+}
+
+function parseTimelineEvent(input: unknown): PublicAuditNetworkTimelineSnapshotV1["events"][number] {
+  const keys = [
+    "phaseAtStart", "responsePhase", "responseAtMs", "phaseAtCompletion", "startedAtMs", "completedAtMs",
+    "hostname", "method", "resourceType", "requestContentType", "requestDeclaredContentLength", "responseStatus",
+    "responseContentType", "responseContentLength", "redirectedFromHostname", "redirectToHostname", "redirectFollowed",
+    "blockedByAudit", "failed", "requestCookieNames", "responseCookieNames",
+  ];
+  if (!isRecord(input) || !hasExactKeys(input, keys) || !isPhase(input.phaseAtStart) ||
+      input.responsePhase !== null && !isPhase(input.responsePhase) ||
+      input.phaseAtCompletion !== null && !isPhase(input.phaseAtCompletion) ||
+      !isNonnegativeNumber(input.startedAtMs) || !isNullableNonnegativeNumber(input.responseAtMs) ||
+      !isNullableNonnegativeNumber(input.completedAtMs) ||
+      input.responseAtMs !== null && input.responseAtMs < input.startedAtMs ||
+      input.completedAtMs !== null && input.completedAtMs < input.startedAtMs ||
+      typeof input.hostname !== "string" || !isNormalizedHostname(input.hostname) ||
+      typeof input.method !== "string" || !/^[A-Z]{3,10}$/u.test(input.method) ||
+      typeof input.resourceType !== "string" || !RESOURCE_TYPES.has(input.resourceType) ||
+      !isNullableShortText(input.requestContentType, 128) || !isNullableSafeLength(input.requestDeclaredContentLength) ||
+      !isNullableHttpStatus(input.responseStatus) || !isNullableShortText(input.responseContentType, 128) ||
+      !isNullableSafeLength(input.responseContentLength) ||
+      !isNullableHostname(input.redirectedFromHostname) || !isNullableHostname(input.redirectToHostname) ||
+      typeof input.redirectFollowed !== "boolean" || typeof input.blockedByAudit !== "boolean" ||
+      typeof input.failed !== "boolean" || !isCookieNames(input.requestCookieNames) || !isCookieNames(input.responseCookieNames)) {
+    invalid("public_audit_capture_session_event_invalid");
+  }
+  return {
+    phaseAtStart: input.phaseAtStart,
+    responsePhase: input.responsePhase,
+    responseAtMs: input.responseAtMs,
+    phaseAtCompletion: input.phaseAtCompletion,
+    startedAtMs: input.startedAtMs,
+    completedAtMs: input.completedAtMs,
+    hostname: input.hostname,
+    method: input.method,
+    resourceType: input.resourceType,
+    requestContentType: input.requestContentType,
+    requestDeclaredContentLength: input.requestDeclaredContentLength,
+    responseStatus: input.responseStatus,
+    responseContentType: input.responseContentType,
+    responseContentLength: input.responseContentLength,
+    redirectedFromHostname: input.redirectedFromHostname,
+    redirectToHostname: input.redirectToHostname,
+    redirectFollowed: input.redirectFollowed,
+    blockedByAudit: input.blockedByAudit,
+    failed: input.failed,
+    requestCookieNames: input.requestCookieNames as string[],
+    responseCookieNames: input.responseCookieNames as string[],
+  };
+}
+
+function isPhase(value: unknown): value is PublicAuditNetworkTimelineSnapshotV1["events"][number]["phaseAtStart"] {
+  return value === "before_consent" || value === "rejected" || value === "accepted" || value === "withdrawn";
+}
+
+function isNormalizedHostname(value: string): boolean {
+  try { return normalizeHostname(value) === value; } catch { return false; }
+}
+
+function isNullableHostname(value: unknown): value is string | null {
+  return value === null || typeof value === "string" && isNormalizedHostname(value);
+}
+
+function isNonnegativeNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value) && value >= 0;
+}
+
+function isNullableNonnegativeNumber(value: unknown): value is number | null {
+  return value === null || isNonnegativeNumber(value);
+}
+
+function isNullableSafeLength(value: unknown): value is number | null {
+  return value === null || typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
+function isNullableHttpStatus(value: unknown): value is number | null {
+  return value === null || typeof value === "number" && Number.isInteger(value) && value >= 100 && value <= 599;
+}
+
+function isNullableShortText(value: unknown, maximum: number): value is string | null {
+  return value === null || typeof value === "string" && value.length <= maximum && !containsControlCharacters(value);
+}
+
+function containsControlCharacters(value: string): boolean {
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    if (code <= 31 || code === 127) return true;
+  }
+  return false;
+}
+
+function isCookieNames(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length <= 3 && value.every((name) => typeof name === "string" && COOKIE_NAME.test(name));
+}
+
+function invalid(code = "public_audit_capture_session_command_invalid"): never {
+  throw new Error(code);
+}

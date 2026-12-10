@@ -18,13 +18,29 @@ export type PublicAuditConsentUiWireV1 = {
   nodes: Array<{ role: string; text: string; states: Record<string, boolean> }>;
 };
 
+export type PublicAuditConsentUiSessionWireV1 = Omit<PublicAuditConsentUiWireV1, "phase"> & {
+  phase: "before_consent" | "rejected";
+};
+
 /** Validates the bounded JSON wire representation of an ephemeral consent capture. */
 export function parsePublicAuditConsentUiWireV1(input: unknown): PublicAuditConsentUiWireV1 {
+  return parseWire(input, ["before_consent"]);
+}
+
+/** Extends the ephemeral wire contract for the persistent rejection session only. */
+export function parsePublicAuditConsentUiSessionWireV1(input: unknown): PublicAuditConsentUiSessionWireV1 {
+  return parseWire(input, ["before_consent", "rejected"]);
+}
+
+function parseWire<TPhase extends "before_consent" | "rejected" = "before_consent">(
+  input: unknown,
+  phases: readonly TPhase[],
+): Omit<PublicAuditConsentUiWireV1, "phase"> & { phase: TPhase } {
   try {
     if (!isRecord(input) || !hasExactKeys(input, [
       "status", "causeCode", "phase", "viewport", "screenshotBase64", "nodes",
     ]) || !isOneOf(["complete", "incomplete", "failed"], input.status) ||
-        input.phase !== "before_consent" || !isCauseCode(input.causeCode) || !Array.isArray(input.nodes) ||
+        !phases.includes(input.phase as TPhase) || !isCauseCode(input.causeCode) || !Array.isArray(input.nodes) ||
         input.nodes.length > PUBLIC_AUDIT_CONSENT_UI_WIRE_MAX_NODES_V1) invalid();
     const viewport = parseViewport(input.viewport);
     const nodes = parseNodes(input.nodes);
@@ -34,7 +50,7 @@ export function parsePublicAuditConsentUiWireV1(input: unknown): PublicAuditCons
         input.status === "failed" && (input.causeCode !== "capture_protocol_failed" || screenshotBase64 !== null || nodes.length !== 0)) {
       invalid();
     }
-    return { status: input.status, causeCode: input.causeCode, phase: "before_consent", viewport,
+    return { status: input.status, causeCode: input.causeCode, phase: input.phase as TPhase, viewport,
       screenshotBase64, nodes };
   } catch {
     throw new Error("public_audit_consent_ui_wire_invalid");
