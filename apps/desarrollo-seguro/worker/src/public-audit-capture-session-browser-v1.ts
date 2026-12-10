@@ -11,6 +11,7 @@ import {
 } from "./public-audit-browser-navigation-producer-v1.js";
 import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-session-runner-v1.js";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
+import type { PublicAuditCaptureSessionWithdrawalSelectionV1 } from "./public-audit-capture-session-protocol-v1.js";
 import {
   capturePublicAuditConsentUiV1,
   type PublicAuditConsentUiCaptureV1,
@@ -19,6 +20,7 @@ import { executePublicAuditConsentRejectionActionV1 } from "./public-audit-conse
 import type { PublicAuditConsentRejectionPageV1 } from "./public-audit-consent-rejection-action-v1.js";
 import { executePublicAuditConsentAcceptanceActionV1 } from "./public-audit-consent-acceptance-action-v1.js";
 import type { PublicAuditConsentAcceptanceSelectionV1 } from "./public-audit-consent-acceptance-action-v1.js";
+import { executePublicAuditConsentWithdrawalActionV1 } from "./public-audit-consent-withdrawal-action-v1.js";
 import { PublicAuditRequestGateV1 } from "./public-audit-request-gate-v1.js";
 import {
   PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
@@ -54,6 +56,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
   let rejectedPhase = false;
   let acceptedPhase = false;
   let acceptanceReloaded = false;
+  let withdrawalPhase = false;
 
   try {
     browser = await launch({
@@ -155,6 +158,35 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp, phase: "accepted" });
       return makeSnapshot(request, navigation, currentCapture, "accepted", 3);
     },
+    async withdraw(selection: PublicAuditCaptureSessionWithdrawalSelectionV1, currentWireCapture) {
+      if (closed || !currentCapture || !acceptanceReloaded || withdrawalPhase ||
+          currentWireCapture.phase !== "accepted") invalidState();
+      return executePublicAuditConsentWithdrawalActionV1({
+        page: activePage as Page & PublicAuditConsentRejectionPageV1,
+        currentCapture: decodeCapture(currentWireCapture),
+        selection,
+        captureCurrent: async () => {
+          currentCapture = await capturePublicAuditConsentUiV1({
+            page: activePage, session: activeCdp, phase: "accepted",
+          });
+          return currentCapture;
+        },
+        signal: options.signal,
+      });
+    },
+    setWithdrawnPhase() {
+      if (closed || !acceptanceReloaded || withdrawalPhase) invalidState();
+      activeObserver.setPhase("withdrawn");
+      withdrawalPhase = true;
+    },
+    async withdrawnSnapshot() {
+      if (closed || !withdrawalPhase) invalidState();
+      const navigation = await activeObserver.snapshot();
+      currentCapture = await capturePublicAuditConsentUiV1({
+        page: activePage, session: activeCdp, phase: "after_withdrawal",
+      });
+      return makeSnapshot(request, navigation, currentCapture, "after_withdrawal", 4);
+    },
     async close() {
       if (closed) return;
       closed = true;
@@ -167,8 +199,8 @@ function makeSnapshot(
   request: PublicAuditCaptureRequestV1,
   navigation: PublicAuditBrowserNavigationResultV1,
   capture: PublicAuditConsentUiCaptureV1,
-  phase: "before_consent" | "rejected" | "accepted",
-  turnId: 1 | 2 | 3,
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal",
+  turnId: 1 | 2 | 3 | 4,
 ): PublicAuditCaptureSessionSnapshotV1 {
   return {
     protocolVersion: 1,
@@ -197,7 +229,7 @@ function makeSnapshot(
 
 function encodeCapture(
   capture: PublicAuditConsentUiCaptureV1,
-  phase: "before_consent" | "rejected" | "accepted",
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal",
 ): PublicAuditConsentUiSessionWireV1 {
   return {
     status: capture.status,
@@ -213,7 +245,7 @@ function decodeCapture(capture: PublicAuditConsentUiSessionWireV1): PublicAuditC
   return {
     status: capture.status,
     causeCode: capture.causeCode,
-    phase: "before_consent",
+    phase: capture.phase === "accepted" || capture.phase === "after_withdrawal" ? capture.phase : "before_consent",
     viewport: capture.viewport,
     screenshot: capture.screenshotBase64 ? Buffer.from(capture.screenshotBase64, "base64") : null,
     nodes: capture.nodes,

@@ -3,15 +3,19 @@ import {
   parsePublicAuditCaptureSessionCloseV1,
   parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionReloadAfterAcceptV1,
+  parsePublicAuditCaptureSessionWithdrawV1,
+  parsePublicAuditCaptureSessionWithdrawalResultV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionSnapshotV1,
   parsePublicAuditCaptureSessionStartV1,
   type PublicAuditCaptureSessionRejectionSelectionV1,
   type PublicAuditCaptureSessionAcceptanceSelectionV1,
+  type PublicAuditCaptureSessionWithdrawalSelectionV1,
   type PublicAuditCaptureSessionSnapshotV1,
 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditConsentRejectionActionResultV1 } from "./public-audit-consent-rejection-action-v1.js";
 import type { PublicAuditConsentAcceptanceActionResultV1 } from "./public-audit-consent-acceptance-action-v1.js";
+import type { PublicAuditConsentWithdrawalActionResultV1 } from "./public-audit-consent-withdrawal-action-v1.js";
 import type { PublicAuditConsentUiSessionWireV1 } from "./public-audit-consent-ui-wire-v1.js";
 
 const MAX_START_LINE_BYTES = 4 * 1024;
@@ -31,6 +35,9 @@ export type PublicAuditCaptureSessionDriverV1 = {
   setAcceptedPhase(): void;
   acceptedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   reloadAfterAccept(): Promise<PublicAuditCaptureSessionSnapshotV1>;
+  withdraw(selection: PublicAuditCaptureSessionWithdrawalSelectionV1, currentCapture: PublicAuditConsentUiSessionWireV1): Promise<PublicAuditConsentWithdrawalActionResultV1>;
+  setWithdrawnPhase(): void;
+  withdrawnSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   close(): Promise<void>;
 };
 
@@ -39,6 +46,9 @@ export type PublicAuditCaptureSessionRunnerResultV1 =
   | { status: "rejected"; causeCode: null }
   | { status: "accepted"; causeCode: null }
   | { status: "accepted_reloaded"; causeCode: null }
+  | { status: "withdrawal_applied"; causeCode: null }
+  | { status: "withdrawal_not_applied"; causeCode: string }
+  | { status: "withdrawal_uncertain"; causeCode: string }
   | { status: "not_applied"; causeCode: string }
   | { status: "uncertain"; causeCode: string };
 
@@ -148,15 +158,54 @@ async function runSessionTurns(
   const reloaded = parsePublicAuditCaptureSessionSnapshotV1(await driver.reloadAfterAccept(), request);
   if (reloaded.phase !== "accepted" || reloaded.turnId !== 3) invalid();
   await options.sendLine(JSON.stringify(reloaded));
-  const closeInput = parseCommandJson(await options.receiveLine());
-  parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 4 });
   if (reloaded.navigation.status !== "complete" || reloaded.consentUi.status !== "complete") {
+    const closeInput = parseCommandJson(await options.receiveLine());
+    parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 4 });
     return {
       status: "uncertain",
       causeCode: reloaded.navigation.causeCode ?? reloaded.consentUi.causeCode ?? "capture_observation_incomplete",
     };
   }
-  return { status: "accepted_reloaded", causeCode: null };
+
+  const withdrawalInput = parseCommandJson(await options.receiveLine());
+  if (isRecord(withdrawalInput) && withdrawalInput.kind === "close") {
+    parsePublicAuditCaptureSessionCloseV1(withdrawalInput, { requestId: request.requestId, turnId: 4 });
+    return { status: "accepted_reloaded", causeCode: null };
+  }
+  const withdrawalCommand = parsePublicAuditCaptureSessionWithdrawV1(withdrawalInput, {
+    requestId: reloaded.requestId,
+    turnId: reloaded.turnId,
+    snapshotId: reloaded.snapshotId,
+    phase: "accepted",
+  });
+  const withdrawalAction = await driver.withdraw(withdrawalCommand.selection, reloaded.consentUi);
+  if (options.signal.aborted) throw new Error("request_aborted");
+  if (withdrawalAction.status !== "applied") {
+    const withdrawalResult = withdrawalResultEnvelope(request, withdrawalAction);
+    await options.sendLine(JSON.stringify(withdrawalResult));
+    const closeInput = parseCommandJson(await options.receiveLine());
+    parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 5 });
+    return withdrawalAction.status === "not_applied"
+      ? { status: "withdrawal_not_applied", causeCode: withdrawalAction.causeCode }
+      : { status: "withdrawal_uncertain", causeCode: withdrawalAction.causeCode };
+  }
+  driver.setWithdrawnPhase();
+  const afterWithdrawal = parsePublicAuditCaptureSessionSnapshotV1(await driver.withdrawnSnapshot(), request);
+  if (afterWithdrawal.phase !== "after_withdrawal" || afterWithdrawal.turnId !== 4 ||
+      afterWithdrawal.navigation.status !== "complete" || afterWithdrawal.consentUi.status !== "complete") {
+    const causeCode = afterWithdrawal.navigation.causeCode ?? afterWithdrawal.consentUi.causeCode ?? "capture_observation_incomplete";
+    await options.sendLine(JSON.stringify(withdrawalResultEnvelope(request, {
+      status: "uncertain", causeCode,
+    })));
+    const closeInput = parseCommandJson(await options.receiveLine());
+    parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 5 });
+    return { status: "withdrawal_uncertain", causeCode };
+  }
+  const withdrawalResult = withdrawalResultEnvelope(request, withdrawalAction, afterWithdrawal);
+  await options.sendLine(JSON.stringify(withdrawalResult));
+  const closeInput = parseCommandJson(await options.receiveLine());
+  parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 5 });
+  return { status: "withdrawal_applied", causeCode: null };
 }
 
 function resultEnvelope(
@@ -174,6 +223,23 @@ function resultEnvelope(
     causeCode: action.causeCode,
     snapshot: snapshot ?? null,
   };
+}
+
+function withdrawalResultEnvelope(
+  request: PublicAuditCaptureRequestV1,
+  action: { status: "applied" | "not_applied" | "uncertain"; causeCode: string | null },
+  snapshot?: PublicAuditCaptureSessionSnapshotV1,
+) {
+  return parsePublicAuditCaptureSessionWithdrawalResultV1({
+    protocolVersion: 1,
+    kind: "result",
+    requestId: request.requestId,
+    turnId: 3,
+    status: action.status,
+    phase: "after_withdrawal",
+    causeCode: action.status === "applied" ? null : action.causeCode,
+    snapshot: snapshot ?? null,
+  }, request);
 }
 
 function parseCommandJson(line: string): unknown {

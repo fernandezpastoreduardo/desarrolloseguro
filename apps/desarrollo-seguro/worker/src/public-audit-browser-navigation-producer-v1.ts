@@ -54,7 +54,7 @@ export type PublicAuditBrowserNavigationOptionsV1 = {
 export type PublicAuditBrowserNavigationSessionV1 = {
   navigate(): Promise<PublicAuditBrowserNavigationResultV1>;
   reload(): Promise<PublicAuditBrowserNavigationResultV1>;
-  setPhase(phase: "rejected" | "accepted"): number;
+  setPhase(phase: "rejected" | "accepted" | "withdrawn"): number;
   snapshot(): Promise<PublicAuditBrowserNavigationResultV1>;
   close(): Promise<PublicAuditBrowserNavigationResultV1>;
 };

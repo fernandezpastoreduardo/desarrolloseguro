@@ -8,6 +8,7 @@ import { PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, type PublicAuditCaptureLauncherV1 } 
 import { openPublicAuditCaptureSessionBrowserV1 } from "./public-audit-capture-session-browser-v1.js";
 import { runPublicAuditCaptureSessionProtocolV1 } from "./public-audit-capture-session-runner-v1.js";
 import { createPublicAuditLunaAcceptedConsentInspectionV1 } from "./public-audit-luna-accepted-consent-inspection-v1.js";
+import { authorizePublicAuditConsentWithdrawalV1 } from "./public-audit-consent-withdrawal-policy-v1.js";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)("../test/fixtures/https-fixture.cjs") as {
   createEphemeralHttpsFixture: () => { certificate: string; privateKey: string };
@@ -107,6 +108,7 @@ describe("public audit consent session browser integration", () => {
     const outputs: Array<Record<string, unknown>> = [];
     let actionSent = false;
     let reloadSent = false;
+    let withdrawalSent = false;
     const result = await runPublicAuditCaptureSessionProtocolV1({
       startLine,
       receiveLine: async () => {
@@ -124,9 +126,39 @@ describe("public audit consent session browser integration", () => {
             phase: "accepted",
           });
         }
-        if (reloadSent) {
-          return JSON.stringify({ protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 4 });
+        if (reloadSent && kind === "accept" && !withdrawalSent) {
+          withdrawalSent = true;
+          const acceptedSnapshot = outputs[2] as unknown as {
+            requestId: string; turnId: number; snapshotId: string; phase: string;
+            consentUi: { status: string; phase: string; nodes: Array<{ role: string; text: string }> };
+          };
+          const withdrawalIndex = acceptedSnapshot.consentUi.nodes.findIndex((node) => node.text === "Withdraw consent");
+          const inspection = createPublicAuditLunaAcceptedConsentInspectionV1({
+            interpret: async (capture) => {
+              expect(capture.phase).toBe("accepted");
+              expect(capture.nodes.some(({ text }) => text.includes("private-canary@example.test"))).toBe(false);
+              return {
+                policyVersion: "public-audit-consent-ui-interpretation-v1",
+                bannerPresence: "visible",
+                certainty: "confirmed",
+                controls: [{ intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: withdrawalIndex, certainty: "confirmed" }],
+              };
+            },
+          });
+          const inspected = await inspection.execute({
+            snapshotInput: acceptedSnapshot,
+            requestInput: request,
+            signal: new AbortController().signal,
+          });
+          if (inspected.status !== "inspected") throw new Error("fixture_luna_inspection_failed");
+          const authorization = authorizePublicAuditConsentWithdrawalV1(inspected.interpretation, acceptedSnapshot.consentUi);
+          if (authorization.status !== "authorized") throw new Error("fixture_withdrawal_policy_failed");
+          return JSON.stringify({
+            protocolVersion: 1, kind: "withdraw", requestId: acceptedSnapshot.requestId,
+            turnId: 3, snapshotId: acceptedSnapshot.snapshotId, phase: "accepted", selection: authorization.selection,
+          });
         }
+        if (withdrawalSent) return JSON.stringify({ protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 5 });
         const baseline = outputs[0] as unknown as {
           snapshotId: string;
           requestId: string;
@@ -152,40 +184,22 @@ describe("public audit consent session browser integration", () => {
       signal: new AbortController().signal,
     });
 
-    expect(result).toEqual({ status: phase === "accepted" ? "accepted_reloaded" : "rejected", causeCode: null });
-    expect(outputs).toHaveLength(phase === "accepted" ? 3 : 2);
+    expect(result).toEqual({ status: phase === "accepted" ? "withdrawal_applied" : "rejected", causeCode: null });
+    expect(outputs).toHaveLength(phase === "accepted" ? 4 : 2);
     expect(outputs[0]).toMatchObject({ kind: "snapshot", turnId: 1, phase: "before_consent" });
     expect(outputs[1]).toMatchObject({ kind: "result", status: "applied", phase, snapshot: { turnId: 2, phase } });
     if (phase === "accepted") {
       expect(outputs[2]).toMatchObject({ kind: "snapshot", turnId: 3, phase: "accepted" });
       expect((outputs[2]?.navigation as { timeline: { events: Array<{ phaseAtStart: string }> } }).timeline.events)
         .toContainEqual(expect.objectContaining({ phaseAtStart: "accepted" }));
-      const acceptedSnapshot = outputs[2] as unknown as {
-        consentUi: { nodes: Array<{ role: string; text: string }> };
-      };
-      const withdrawalIndex = acceptedSnapshot.consentUi.nodes.findIndex((node) => node.text === "Withdraw consent");
-      expect(withdrawalIndex).toBeGreaterThanOrEqual(0);
-      const inspection = createPublicAuditLunaAcceptedConsentInspectionV1({
-        interpret: async (capture) => {
-          expect(capture.phase).toBe("accepted");
-          expect(capture.nodes.some(({ text }) => text.includes("private-canary@example.test"))).toBe(false);
-          return {
-            policyVersion: "public-audit-consent-ui-interpretation-v1",
-            bannerPresence: "visible",
-            certainty: "confirmed",
-            controls: [{ intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: withdrawalIndex, certainty: "confirmed" }],
-          };
-        },
+      expect(outputs[3]).toMatchObject({
+        kind: "result", turnId: 3, status: "applied", phase: "after_withdrawal",
+        snapshot: { turnId: 4, phase: "after_withdrawal", consentUi: { phase: "after_withdrawal" } },
       });
-      await expect(inspection.execute({
-        snapshotInput: outputs[2],
-        requestInput: request,
-        signal: new AbortController().signal,
-      })).resolves.toMatchObject({ status: "inspected", interpretation: { controls: [{ intent: "withdraw" }] } });
     }
     expect(pageNavigations).toBe(1);
     expect(pageReloads).toBe(phase === "accepted" ? 1 : 0);
-    expect(clicks).toBe(1);
+    expect(clicks).toBe(phase === "accepted" ? 2 : 1);
     expect(JSON.stringify(outputs)).not.toContain("private-canary@example.test");
   }, 30_000);
 });

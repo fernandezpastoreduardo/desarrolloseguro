@@ -77,6 +77,10 @@ function driverWith(options: {
     setAcceptedPhase: vi.fn(() => { calls.push("phase:accepted"); }),
     acceptedSnapshot: vi.fn(async () => { calls.push("snapshot:accepted"); return accepted; }),
     reloadAfterAccept: vi.fn(async () => { calls.push("reload:accepted"); return options.reloadedSnapshot ?? acceptedAfterReload; }),
+    withdraw: vi.fn(async () => ({ status: "applied" as const, causeCode: null })),
+    setWithdrawnPhase: vi.fn(),
+    withdrawnSnapshot: vi.fn(async () => ({ ...acceptedAfterReload, turnId: 4 as const, phase: "after_withdrawal" as const,
+      consentUi: { ...acceptedAfterReload.consentUi, phase: "after_withdrawal" as const } })),
     close: vi.fn(async () => { calls.push("close"); }),
   };
   return { calls, driver };
