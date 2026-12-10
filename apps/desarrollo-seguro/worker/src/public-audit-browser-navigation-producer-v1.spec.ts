@@ -143,6 +143,28 @@ describe("public audit browser navigation producer v1", () => {
     expect(JSON.stringify(navFailure)).not.toContain("private navigation canary");
   });
 
+  it("classifies known browser transport failures without exposing the browser error", async () => {
+    const cases = [
+      ["ERR_CERT_AUTHORITY_INVALID", "capture_tls_failed"],
+      ["ERR_TUNNEL_CONNECTION_FAILED", "capture_proxy_tunnel_failed"],
+      ["ERR_NAME_NOT_RESOLVED", "capture_dns_failed"],
+      ["ERR_CONNECTION_REFUSED", "capture_network_failed"],
+      ["ERR_UNRECOGNIZED_FIXTURE", "capture_navigation_failed"],
+    ] as const;
+    for (const [browserCode, causeCode] of cases) {
+      const result = await capturePublicAuditBrowserNavigationV1({
+        hostname,
+        page: fakePage([], "https://example.org/secret-path?token=canary",
+          new Error(`page.goto: net::${browserCode} at https://example.org/secret-path?token=canary`)),
+        session: new FakeCdpSession(),
+        gate: permissiveGate,
+      });
+
+      expect(result).toMatchObject({ status: "failed", causeCode });
+      expect(JSON.stringify(result)).not.toMatch(/ERR_|secret-path|token=canary/u);
+    }
+  });
+
   it("keeps a failed CDP cleanup visible when navigation also fails", async () => {
     const session = new FakeCdpSession();
     session.failMethods.add("Network.disable");

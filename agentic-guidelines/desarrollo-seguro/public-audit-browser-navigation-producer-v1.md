@@ -31,11 +31,14 @@ siguen siendo contratos aparte.
   estado del análisis ni una nota. Solo contiene status/cause allowlisted,
   hostname solicitado/final y timeline saneada. Nunca contiene URL completa,
   HTML, body, valores de cabeceras/cookies/storage, texto de página ni stack.
-- Una navegación fallida se informa como `capture_navigation_failed`; una
-  timeline incompleta como `capture_observation_incomplete`; error del
-  protocolo CDP como `capture_protocol_failed`; fallo al cerrar interceptor o
-  session como `capture_cleanup_failed`. No se convierte error en observación
-  vacía completa.
+- Una navegación fallida informa una causa allowlist: `capture_tls_failed`,
+  `capture_proxy_tunnel_failed`, `capture_dns_failed`,
+  `capture_network_failed` o `capture_navigation_failed` si no puede
+  clasificarse con seguridad. Una timeline incompleta usa
+  `capture_observation_incomplete`; error del protocolo CDP,
+  `capture_protocol_failed`; y fallo al cerrar interceptor o session,
+  `capture_cleanup_failed`. Nunca se propaga el mensaje ni la URL de la
+  excepción. No se convierte error en observación vacía completa.
 - El productor es dueño del interceptor y CDP session y los cierra siempre.
   La página y su contexto pertenecen al llamador, que debe cerrarlos después.
   No agrega datos de tráfico bruto a stdout, logs o salida.

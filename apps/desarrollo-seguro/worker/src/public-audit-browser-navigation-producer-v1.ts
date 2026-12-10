@@ -12,6 +12,20 @@ import type { PublicAuditResponseCaptureMetadataV1 } from "./public-audit-respon
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
 const POST_DOMCONTENTLOADED_WINDOW_MS = 1_000;
+const SAFE_BROWSER_FAILURES = new Map([
+  ["ERR_CERT", "capture_tls_failed"],
+  ["ERR_SSL", "capture_tls_failed"],
+  ["ERR_TUNNEL_CONNECTION_FAILED", "capture_proxy_tunnel_failed"],
+  ["ERR_PROXY_CONNECTION_FAILED", "capture_proxy_tunnel_failed"],
+  ["ERR_NAME_NOT_RESOLVED", "capture_dns_failed"],
+  ["ERR_NAME_RESOLUTION_FAILED", "capture_dns_failed"],
+  ["ERR_CONNECTION_REFUSED", "capture_network_failed"],
+  ["ERR_CONNECTION_TIMED_OUT", "capture_network_failed"],
+  ["ERR_CONNECTION_RESET", "capture_network_failed"],
+  ["ERR_CONNECTION_CLOSED", "capture_network_failed"],
+  ["ERR_ADDRESS_UNREACHABLE", "capture_network_failed"],
+  ["ERR_INTERNET_DISCONNECTED", "capture_network_failed"],
+]);
 
 export type PublicAuditNavigationPageV1 = {
   goto(url: string, options: { waitUntil: "domcontentloaded"; timeout: number }): Promise<unknown>;
@@ -112,7 +126,7 @@ export async function openPublicAuditBrowserNavigationSessionV1(
         } catch (error) {
           failure = isTimeout(error)
             ? { status: "incomplete", causeCode: "capture_timeout" }
-            : { status: "failed", causeCode: "capture_navigation_failed" };
+            : { status: "failed", causeCode: classifyBrowserNavigationFailure(error) };
         }
       }
       return readResult();
@@ -160,6 +174,15 @@ function readFinalHostname(value: string): string {
 
 function isTimeout(value: unknown): boolean {
   return value instanceof Error && value.name === "TimeoutError";
+}
+
+function classifyBrowserNavigationFailure(value: unknown): string {
+  if (!(value instanceof Error)) return "capture_navigation_failed";
+  const browserCode = /net::(ERR_[A-Z0-9_]+)/u.exec(value.message)?.[1];
+  if (!browserCode) return "capture_navigation_failed";
+  if (browserCode.startsWith("ERR_CERT_")) return "capture_tls_failed";
+  if (browserCode.startsWith("ERR_SSL_")) return "capture_tls_failed";
+  return SAFE_BROWSER_FAILURES.get(browserCode) ?? "capture_navigation_failed";
 }
 
 function result(
