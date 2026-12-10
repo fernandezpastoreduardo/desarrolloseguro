@@ -10,7 +10,8 @@ import { capturePublicAuditBrowserNavigationV1 } from "./public-audit-browser-na
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import { PublicAuditRequestGateV1 } from "./public-audit-request-gate-v1.js";
 
-export const PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1 = "http://public-capture-proxy:3128";
+/** Cleartext is confined to the per-run Docker internal network; the proxy alone has egress. */
+export const PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1 = "http://public-capture-proxy:3128"; // NOSONAR
 export const PUBLIC_AUDIT_CAPTURE_MAX_REQUEST_BYTES_V1 = 4 * 1024;
 const PROFILE_VERSION = "public-profile-1";
 const RULES_VERSION = "rules-1";
@@ -42,7 +43,10 @@ export async function runPublicAuditCaptureV1(
 ): Promise<PublicAuditCaptureResponseV1> {
   const request = parsePublicAuditCaptureRequestV1(input);
   if (proxyUrl !== PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1) {
-    return responseFor(request, "failed", "capture_protocol_failed", now(), "capture_protocol_failed");
+    return responseFor(request, "failed", "capture_protocol_failed", now(), "capture_protocol_failed", {
+      finalHostname: request.hostname,
+      redirectChain: [],
+    });
   }
 
   const startedAt = now();
@@ -116,11 +120,8 @@ function responseFor(
   captureStatus: PublicAuditCaptureResponseV1["captureStatus"],
   causeCode: string | null,
   startedAt: Date,
-  stageCause?: string,
-  navigation: { finalHostname: string; redirectChain: PublicAuditRunV1["redirectChain"] } = {
-    finalHostname: request.hostname,
-    redirectChain: [],
-  },
+  stageCause: string | undefined,
+  navigation: { finalHostname: string; redirectChain: PublicAuditRunV1["redirectChain"] },
 ): PublicAuditCaptureResponseV1 {
   const completedAt = new Date(Math.max(startedAt.getTime(), Date.now()));
   const failed = captureStatus === "failed";
