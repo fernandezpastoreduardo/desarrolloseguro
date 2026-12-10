@@ -8,6 +8,7 @@ import {
   parsePublicAuditCaptureSessionSnapshotV1,
   parsePublicAuditCaptureSessionWithdrawV1,
   parsePublicAuditCaptureSessionWithdrawalResultV1,
+  parsePublicAuditCaptureSessionReloadAfterWithdrawalV1,
   type PublicAuditCaptureSessionRejectionSelectionV1,
   type PublicAuditCaptureSessionAcceptanceSelectionV1,
   type PublicAuditCaptureSessionWithdrawalSelectionV1,
@@ -35,13 +36,15 @@ export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
   action: PublicAuditCaptureSessionResultV1 | null;
   followupSnapshot?: PublicAuditCaptureSessionSnapshotV1;
   withdrawal?: PublicAuditCaptureSessionWithdrawalResultV1;
+  withdrawalReloadSnapshot?: PublicAuditCaptureSessionSnapshotV1;
 };
 
 export type PublicAuditCaptureSessionWorkerActionV1 =
   | { kind: "reject"; selection: PublicAuditCaptureSessionRejectionSelectionV1 }
   | { kind: "accept"; selection: PublicAuditCaptureSessionAcceptanceSelectionV1 }
   | { kind: "withdraw"; selection: PublicAuditCaptureSessionWithdrawalSelectionV1 }
-  | { kind: "reload_after_accept" };
+  | { kind: "reload_after_accept" }
+  | { kind: "reload_after_withdrawal" };
 
 export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
   configuration: PublicAuditCaptureRuntimeConfigurationV1;
@@ -141,7 +144,7 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
         snapshotId: baseline.snapshotId,
         phase: baseline.phase,
       };
-      if (action.kind === "reload_after_accept") {
+      if (action.kind === "reload_after_accept" || action.kind === "reload_after_withdrawal") {
         throw new Error("public_audit_capture_session_event_invalid");
       }
       const command = action.kind === "accept"
@@ -161,6 +164,7 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
       const actionResult = parsePublicAuditCaptureSessionResultV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
       let followupSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
       let withdrawal: PublicAuditCaptureSessionWithdrawalResultV1 | undefined;
+      let withdrawalReloadSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
       if (actionResult.status === "applied" && actionResult.phase === "accepted" && actionResult.snapshot) {
         const followupAction = await options.chooseAction(actionResult.snapshot);
         throwIfAborted(signal);
@@ -228,20 +232,70 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
               JSON.parse(await duplex.receiveLine()) as unknown,
               request,
             );
-            const close = parsePublicAuditCaptureSessionCloseV1({
-              protocolVersion: 1,
-              kind: "close",
-              requestId: request.requestId,
-              turnId: 5,
-            }, { requestId: request.requestId, turnId: 5 });
-            await duplex.sendLine(JSON.stringify(close));
+            if (withdrawal.status === "applied" && withdrawal.snapshot &&
+                withdrawal.snapshot.navigation.status === "complete" &&
+                withdrawal.snapshot.consentUi.status === "complete") {
+              const verificationAction = await options.chooseAction(withdrawal.snapshot);
+              throwIfAborted(signal);
+              if (verificationAction === null) {
+                const close = parsePublicAuditCaptureSessionCloseV1({
+                  protocolVersion: 1,
+                  kind: "close",
+                  requestId: request.requestId,
+                  turnId: 5,
+                }, { requestId: request.requestId, turnId: 5 });
+                await duplex.sendLine(JSON.stringify(close));
+              } else {
+                if (verificationAction.kind !== "reload_after_withdrawal") {
+                  throw new Error("public_audit_capture_session_event_invalid");
+                }
+                const verificationCommand = parsePublicAuditCaptureSessionReloadAfterWithdrawalV1({
+                  protocolVersion: 1,
+                  kind: "reload_after_withdrawal",
+                  requestId: withdrawal.snapshot.requestId,
+                  turnId: 4,
+                  snapshotId: withdrawal.snapshot.snapshotId,
+                  phase: "after_withdrawal",
+                }, {
+                  requestId: withdrawal.snapshot.requestId,
+                  turnId: withdrawal.snapshot.turnId,
+                  snapshotId: withdrawal.snapshot.snapshotId,
+                  phase: "after_withdrawal",
+                });
+                await duplex.sendLine(JSON.stringify(verificationCommand));
+                withdrawalReloadSnapshot = parsePublicAuditCaptureSessionSnapshotV1(
+                  JSON.parse(await duplex.receiveLine()) as unknown,
+                  request,
+                );
+                if (withdrawalReloadSnapshot.phase !== "after_withdrawal_reload" ||
+                    withdrawalReloadSnapshot.turnId !== 5) {
+                  throw new Error("public_audit_capture_session_event_invalid");
+                }
+                const close = parsePublicAuditCaptureSessionCloseV1({
+                  protocolVersion: 1,
+                  kind: "close",
+                  requestId: request.requestId,
+                  turnId: 6,
+                }, { requestId: request.requestId, turnId: 6 });
+                await duplex.sendLine(JSON.stringify(close));
+              }
+            } else {
+              const close = parsePublicAuditCaptureSessionCloseV1({
+                protocolVersion: 1,
+                kind: "close",
+                requestId: request.requestId,
+                turnId: 5,
+              }, { requestId: request.requestId, turnId: 5 });
+              await duplex.sendLine(JSON.stringify(close));
+            }
           }
         }
       }
       await duplex.close();
       duplexClosed = true;
       result = withdrawal
-        ? { baseline, action: actionResult, followupSnapshot, withdrawal }
+        ? { baseline, action: actionResult, followupSnapshot, withdrawal,
+          ...(withdrawalReloadSnapshot ? { withdrawalReloadSnapshot } : {}) }
         : followupSnapshot ? { baseline, action: actionResult, followupSnapshot } : { baseline, action: actionResult };
     }
   } catch (error) {

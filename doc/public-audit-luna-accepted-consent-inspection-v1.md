@@ -30,8 +30,14 @@ control accesible.
 
 El clic queda ligado al snapshot aceptado de turno 3. Un clic aplicado abre la
 captura `after_withdrawal` de turno 4, en el mismo contexto y cronología. El
-resultado solo acredita que el clic terminó sin error observable; no prueba
-que el consentimiento se retirase, que la elección persistiese tras recargar
-ni que cesase el tracking. Si falla la observación posterior, la retirada se
-marca incierta. La verificación de persistencia, la cola, la persistencia, la
-API y el informe siguen pendientes.
+runtime puede solicitar una única recarga ligada a esa captura; Chromium
+devuelve entonces `after_withdrawal_reload` de turno 5 en la misma página,
+contexto, sesión CDP y proxy. La cronología no inventa eventos cuando no hubo
+peticiones nuevas.
+
+El resultado del clic solo acredita que terminó sin error observable, y la
+captura posterior a la recarga solo prueba que se observó de nuevo la página.
+Ninguno de los dos resultados demuestra que el consentimiento persistiese
+retirado o que cesase el tracking. Si falla la observación esencial, el
+resultado es incierto. La comprobación de toggles identificables, la cola, la
+persistencia, la API y el informe siguen pendientes.

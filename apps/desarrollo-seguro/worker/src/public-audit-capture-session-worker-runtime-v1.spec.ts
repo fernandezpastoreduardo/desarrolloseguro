@@ -196,7 +196,8 @@ describe("public audit capture session Worker runtime v1", () => {
       chooseAction: async (snapshot) => snapshot.phase === "before_consent"
         ? { kind: "accept", selection: { intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1 } }
         : snapshot.turnId === 2 ? { kind: "reload_after_accept" }
-          : { kind: "withdraw", selection: { intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 2 } },
+          : snapshot.turnId === 3 ? { kind: "withdraw", selection: { intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 2 } }
+            : null,
     });
 
     expect(result.withdrawal).toMatchObject({ status: "applied", phase: "after_withdrawal", snapshot: { turnId: 4 } });
@@ -207,6 +208,63 @@ describe("public audit capture session Worker runtime v1", () => {
       phase: "accepted", selection: { intent: "withdraw", label: "Withdraw consent", nodeIndex: 2 },
     });
     expect(duplex.close).toHaveBeenCalledOnce();
+  });
+
+  it("reloads once after an applied withdrawal and exposes only the turn-five capture", async () => {
+    const calls: string[][] = [];
+    const acceptedResult = {
+      protocolVersion: 1, kind: "result", requestId: configuration.runId, turnId: 2,
+      status: "applied", phase: "accepted", causeCode: null, snapshot: acceptedSnapshot,
+    };
+    const afterWithdrawalSnapshot = {
+      ...acceptedAfterReloadSnapshot,
+      turnId: 4,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174006",
+      phase: "after_withdrawal",
+      navigation: { ...acceptedAfterReloadSnapshot.navigation,
+        timeline: { events: [], complete: true, causeCode: null } },
+      consentUi: { ...acceptedAfterReloadSnapshot.consentUi, phase: "after_withdrawal" },
+    };
+    const withdrawalResult = {
+      protocolVersion: 1, kind: "result", requestId: configuration.runId, turnId: 3,
+      status: "applied", phase: "after_withdrawal", causeCode: null, snapshot: afterWithdrawalSnapshot,
+    };
+    const afterReloadSnapshot = {
+      ...afterWithdrawalSnapshot,
+      turnId: 5,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174007",
+      phase: "after_withdrawal_reload",
+      consentUi: { ...afterWithdrawalSnapshot.consentUi, phase: "after_withdrawal_reload" },
+    };
+    const duplex = createDuplex([
+      JSON.stringify(baseline), JSON.stringify(acceptedResult), JSON.stringify(acceptedAfterReloadSnapshot),
+      JSON.stringify(withdrawalResult), JSON.stringify(afterReloadSnapshot),
+    ], calls);
+    const result = await publicAuditCaptureSessionWorkerRuntimeV1({
+      configuration,
+      runDocker: readyDocker(calls),
+      openDuplex: async (options) => { calls.push(options.args); return duplex; },
+      chooseAction: async (snapshot) => snapshot.phase === "before_consent"
+        ? { kind: "accept", selection: { intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1 } }
+        : snapshot.turnId === 2 ? { kind: "reload_after_accept" }
+          : snapshot.turnId === 3
+            ? { kind: "withdraw", selection: { intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 2 } }
+            : { kind: "reload_after_withdrawal" },
+    });
+
+    expect(result.withdrawalReloadSnapshot).toMatchObject({
+      requestId: configuration.runId, turnId: 5, phase: "after_withdrawal_reload",
+      snapshotId: afterReloadSnapshot.snapshotId,
+    });
+    expect(duplex.sendLine.mock.calls.map(([line]) => JSON.parse(line as string).kind))
+      .toEqual(["start", "accept", "reload_after_accept", "withdraw", "reload_after_withdrawal", "close"]);
+    expect(JSON.parse(duplex.sendLine.mock.calls[4]?.[0] as string)).toMatchObject({
+      kind: "reload_after_withdrawal", requestId: configuration.runId, turnId: 4,
+      snapshotId: afterWithdrawalSnapshot.snapshotId, phase: "after_withdrawal",
+    });
+    expect(JSON.parse(duplex.sendLine.mock.calls[5]?.[0] as string)).toMatchObject({
+      kind: "close", requestId: configuration.runId, turnId: 6,
+    });
   });
 
   it("fails closed on an invalid baseline and still removes resources that may exist", async () => {
