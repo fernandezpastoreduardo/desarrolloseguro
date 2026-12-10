@@ -3,10 +3,10 @@
 ## Alcance de T03-E
 
 Definir la forma versionada del resultado de nota y los datos de respuesta
-pública que API/informe pueden consumir. No decide pesos ni deduplicación del
-hecho: la fórmula, penalizaciones, severidad máxima por hecho y trazabilidad de
-la rúbrica se concretan en T11. No cambia notas históricas, certificados,
-sellos ni elegibilidad privada.
+pública que API/informe pueden consumir. La fórmula inicial, deduplicación por
+hecho y escala verificada se especifican en
+[`public-audit-rubric-v1.md`](public-audit-rubric-v1.md). No cambia notas
+históricas, certificados, sellos ni elegibilidad privada.
 
 ## Nota
 
@@ -16,9 +16,9 @@ sellos ni elegibilidad privada.
 - Cada hallazgo acreditado `grave` debe aparecer como causa de tope de 50; cada
   hallazgo acreditado `critical`, como tope de 39. La nota nunca supera el tope
   más bajo aplicable. La referencia incluye severidad y tope, no texto libre.
-- El contrato no asigna puntos de penalización. T11 definirá la rúbrica completa
-  y verificará que el mismo hecho solo penaliza una vez, por su consecuencia
-  más grave.
+- El contrato conserva la versión exacta de rúbrica y los topes. La integración
+  debe enlazar grupos de hechos y medidas de escala con evidencia antes de
+  publicar una nota.
 
 ## Proyección pública
 
@@ -51,6 +51,6 @@ cobertura y SonarQube Community local indicó `QUALITY GATE STATUS: PASSED`.
 Una primera ejecución de Sonar apuntó por error a `127.0.0.1:9000`; se repitió
 con `SONAR_HOST_URL` explícito y pasó. No se añadieron dependencias.
 
-El resultado es un contrato: ni la rúbrica de penalización ni la API,
-persistencia o interfaz están integradas todavía. Las suites PostgreSQL
-condicionales permanecieron omitidas según configuración del laboratorio.
+El contrato de proyección y la rúbrica T11 siguen sin integración con API,
+persistencia o interfaz. Las suites PostgreSQL condicionales permanecieron
+omitidas según configuración del laboratorio.
