@@ -81,4 +81,39 @@ describe("public audit capture session browser v1", () => {
     })).rejects.toThrow("public_audit_capture_session_proxy_invalid");
     expect(launch).not.toHaveBeenCalled();
   });
+
+  it("reports only an allowlisted startup stage when Chromium launch fails", async () => {
+    const launch = vi.fn(async () => { throw new Error("private startup details /var/run/secret"); });
+    await expect(openPublicAuditCaptureSessionBrowserV1({
+      request,
+      proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
+      signal: new AbortController().signal,
+      launch: launch as never,
+    })).rejects.toMatchObject({ message: "public_audit_capture_session_browser_launch_failed" });
+  });
+
+  it("distinguishes an observer startup failure without forwarding CDP error text", async () => {
+    const context = {
+      newPage: async () => ({}) as never,
+      newCDPSession: async () => ({
+        send: async () => { throw new Error("private CDP details"); },
+        on: vi.fn(),
+        off: vi.fn(),
+        detach: vi.fn(async () => undefined),
+      }),
+      close: vi.fn(async () => undefined),
+    };
+    const browser = { newContext: async () => context, close: vi.fn(async () => undefined) };
+    const launch: PublicAuditCaptureLauncherV1 = vi.fn(async () => browser as never);
+    const driver = await openPublicAuditCaptureSessionBrowserV1({
+      request,
+      proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
+      signal: new AbortController().signal,
+      launch,
+    });
+    const snapshot = await driver.navigate();
+    await driver.close();
+    expect(snapshot.navigation).toMatchObject({ status: "failed", causeCode: "capture_protocol_failed" });
+    expect(JSON.stringify(snapshot)).not.toContain("private CDP details");
+  });
 });

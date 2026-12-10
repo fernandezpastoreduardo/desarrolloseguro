@@ -17,6 +17,19 @@ const closers: Array<() => Promise<void>> = [];
 afterEach(async () => { await Promise.all(closers.splice(0).map((close) => close())); });
 
 describe("public audit consent session browser integration", () => {
+  it("opens and closes Chromium with the default bound launcher before navigating", async () => {
+    const driver = await openPublicAuditCaptureSessionBrowserV1({
+      request: {
+        protocolVersion: 1,
+        requestId: "123e4567-e89b-42d3-a456-426614174099",
+        hostname: fixtureHost,
+      },
+      proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
+      signal: new AbortController().signal,
+    });
+    await driver.close();
+  }, 30_000);
+
   it("captures a local CMP, applies one accessible rejection, and emits a second snapshot", async () => {
     const tls = createEphemeralHttpsFixture();
     const site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (_request, response) => {

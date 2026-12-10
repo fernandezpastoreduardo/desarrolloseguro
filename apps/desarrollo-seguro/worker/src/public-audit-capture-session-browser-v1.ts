@@ -41,12 +41,13 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
   }
   if (options.signal.aborted) throw new Error("request_aborted");
   const request = parsePublicAuditCaptureRequestV1(options.request);
-  const launch = options.launch ?? (chromium.launch as unknown as PublicAuditCaptureLauncherV1);
+  const launch = options.launch ?? (chromium.launch.bind(chromium) as unknown as PublicAuditCaptureLauncherV1);
   let browser: Browser | undefined;
   let context: Context | undefined;
   let page: Page | undefined;
   let cdp: CdpSession | undefined;
   let observer: PublicAuditBrowserNavigationSessionV1 | undefined;
+  let startupStage: "browser_launch" | "browser_context" | "browser_page" | "cdp_attach" | "network_observer" = "browser_launch";
   let closed = false;
   let rejectedPhase = false;
 
@@ -57,9 +58,13 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       args: ["--disable-background-networking", "--no-first-run", "--no-default-browser-check"],
     });
     if (options.signal.aborted) throw new Error("request_aborted");
+    startupStage = "browser_context";
     context = await browser.newContext();
+    startupStage = "browser_page";
     page = await context.newPage();
+    startupStage = "cdp_attach";
     cdp = await context.newCDPSession(page);
+    startupStage = "network_observer";
     observer = await openPublicAuditBrowserNavigationSessionV1({
       hostname: request.hostname,
       page,
@@ -67,8 +72,12 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       gate: new PublicAuditRequestGateV1(),
     });
   } catch (error) {
-    await cleanup({ observer, cdp, context, browser });
-    throw safeOpenError(error);
+    try {
+      await cleanup({ observer, cdp, context, browser });
+    } catch {
+      throw new Error("public_audit_capture_session_cleanup_failed");
+    }
+    throw safeOpenError(error, startupStage);
   }
 
   const activeBrowser = requireValue(browser, "browser");
@@ -202,10 +211,19 @@ function requireValue<T>(value: T | undefined, name: string): T {
   return value;
 }
 
-function safeOpenError(error: unknown): Error {
-  return error instanceof Error && error.message === "request_aborted"
-    ? new Error("request_aborted")
-    : new Error("public_audit_capture_session_open_failed");
+function safeOpenError(
+  error: unknown,
+  stage: "browser_launch" | "browser_context" | "browser_page" | "cdp_attach" | "network_observer",
+): Error {
+  if (error instanceof Error && error.message === "request_aborted") return new Error("request_aborted");
+  const causeCode = {
+    browser_launch: "public_audit_capture_session_browser_launch_failed",
+    browser_context: "public_audit_capture_session_browser_context_failed",
+    browser_page: "public_audit_capture_session_browser_page_failed",
+    cdp_attach: "public_audit_capture_session_cdp_attach_failed",
+    network_observer: "public_audit_capture_session_network_observer_start_failed",
+  }[stage];
+  return new Error(causeCode);
 }
 
 function invalidState(): never {
