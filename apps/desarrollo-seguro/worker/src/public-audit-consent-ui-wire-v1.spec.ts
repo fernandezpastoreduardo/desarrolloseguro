@@ -18,6 +18,11 @@ describe("public audit consent UI wire v1", () => {
       .toMatchObject({ phase: "after_withdrawal", status: "complete" });
   });
 
+  it("accepts a bounded post-withdrawal reload session capture", () => {
+    expect(parsePublicAuditConsentUiSessionWireV1({ ...capture(), phase: "after_withdrawal_reload" }))
+      .toMatchObject({ phase: "after_withdrawal_reload", status: "complete" });
+  });
+
   it.each([
     (value: PublicAuditConsentUiWireV1) => ({ ...value, phase: "accepted" }),
     (value: PublicAuditConsentUiWireV1) => ({ ...value, screenshotBase64: "not-base64" }),

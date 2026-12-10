@@ -9,6 +9,7 @@ import {
   parsePublicAuditCaptureSessionSnapshotV1,
   parsePublicAuditCaptureSessionWithdrawV1,
   parsePublicAuditCaptureSessionWithdrawalResultV1,
+  parsePublicAuditCaptureSessionReloadAfterWithdrawalV1,
 } from "./public-audit-capture-session-protocol-v1.js";
 
 const request = {
@@ -242,6 +243,39 @@ describe("public audit capture session protocol v1", () => {
       snapshot: null,
     }, request)).toMatchObject({ status: "not_applied", causeCode: "consent_control_stale", snapshot: null });
     expect(() => parsePublicAuditCaptureSessionWithdrawalResultV1({ ...result, status: "not_applied" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+  });
+
+  it("binds one post-withdrawal reload to the exact turn-four snapshot and accepts turn five", () => {
+    const afterWithdrawal = {
+      requestId: request.requestId,
+      turnId: 4,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174006",
+      phase: "after_withdrawal" as const,
+    };
+    const reload = {
+      protocolVersion: 1,
+      kind: "reload_after_withdrawal",
+      ...afterWithdrawal,
+    };
+    expect(parsePublicAuditCaptureSessionReloadAfterWithdrawalV1(reload, afterWithdrawal)).toEqual(reload);
+    expect(() => parsePublicAuditCaptureSessionReloadAfterWithdrawalV1({ ...reload, turnId: 3 }, afterWithdrawal))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionReloadAfterWithdrawalV1({ ...reload, snapshotId: "stale" }, afterWithdrawal))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionReloadAfterWithdrawalV1({ ...reload, phase: "accepted" }, afterWithdrawal))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionReloadAfterWithdrawalV1({ ...reload, extra: true }, afterWithdrawal))
+      .toThrow("public_audit_capture_session_command_invalid");
+    const reloaded = {
+      ...sessionSnapshot,
+      turnId: 5,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174007",
+      phase: "after_withdrawal_reload",
+      consentUi: { ...sessionSnapshot.consentUi, phase: "after_withdrawal_reload" },
+    };
+    expect(parsePublicAuditCaptureSessionSnapshotV1(reloaded, request)).toEqual(reloaded);
+    expect(() => parsePublicAuditCaptureSessionSnapshotV1({ ...reloaded, turnId: 4 }, request))
       .toThrow("public_audit_capture_session_event_invalid");
   });
 

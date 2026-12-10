@@ -20,7 +20,7 @@ export type PublicAuditCaptureSessionSnapshotIdentityV1 = {
   requestId: string;
   turnId: number;
   snapshotId: string;
-  phase: "before_consent" | "accepted";
+  phase: "before_consent" | "accepted" | "after_withdrawal";
 };
 
 export type PublicAuditCaptureSessionRejectionSelectionV1 = {
@@ -83,13 +83,22 @@ export type PublicAuditCaptureSessionWithdrawCommandV1 = {
   selection: PublicAuditCaptureSessionWithdrawalSelectionV1;
 };
 
+export type PublicAuditCaptureSessionReloadAfterWithdrawalCommandV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "reload_after_withdrawal";
+  requestId: string;
+  turnId: 4;
+  snapshotId: string;
+  phase: "after_withdrawal";
+};
+
 export type PublicAuditCaptureSessionSnapshotV1 = {
   protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
   kind: "snapshot";
   requestId: string;
-  turnId: 1 | 2 | 3 | 4;
+  turnId: 1 | 2 | 3 | 4 | 5;
   snapshotId: string;
-  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal" | "after_withdrawal_reload";
   navigation: {
     status: "complete" | "incomplete" | "failed";
     causeCode: string | null;
@@ -158,11 +167,12 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "snapshot" ||
         input.requestId !== expected.requestId || !UUID.test(String(input.snapshotId)) ||
         input.phase !== "before_consent" && input.phase !== "rejected" && input.phase !== "accepted" &&
-          input.phase !== "after_withdrawal" ||
+        input.phase !== "after_withdrawal" && input.phase !== "after_withdrawal_reload" ||
         input.phase === "before_consent" && input.turnId !== 1 ||
         input.phase === "rejected" && input.turnId !== 2 ||
         input.phase === "accepted" && input.turnId !== 2 && input.turnId !== 3 ||
-        input.phase === "after_withdrawal" && input.turnId !== 4) invalid("public_audit_capture_session_event_invalid");
+        input.phase === "after_withdrawal" && input.turnId !== 4 ||
+        input.phase === "after_withdrawal_reload" && input.turnId !== 5) invalid("public_audit_capture_session_event_invalid");
     const consentUi = parsePublicAuditConsentUiSessionWireV1(input.consentUi);
     if (consentUi.phase !== input.phase) invalid("public_audit_capture_session_event_invalid");
     const navigation = parseNavigation(input.navigation, expected.hostname);
@@ -170,7 +180,7 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
       protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
       kind: "snapshot",
       requestId: expected.requestId,
-      turnId: input.turnId as 1 | 2 | 3 | 4,
+      turnId: input.turnId as 1 | 2 | 3 | 4 | 5,
       snapshotId: input.snapshotId as string,
       phase: input.phase,
       navigation,
@@ -387,6 +397,31 @@ export function parsePublicAuditCaptureSessionWithdrawV1(
       snapshotId: current.snapshotId,
       phase: "accepted",
       selection,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
+/** Binds the single post-withdrawal reload to the captured after-withdrawal state. */
+export function parsePublicAuditCaptureSessionReloadAfterWithdrawalV1(
+  input: unknown,
+  current: PublicAuditCaptureSessionSnapshotIdentityV1,
+): PublicAuditCaptureSessionReloadAfterWithdrawalCommandV1 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 ||
+        input.kind !== "reload_after_withdrawal" || input.requestId !== current.requestId || input.turnId !== 4 ||
+        current.turnId !== 4 || input.snapshotId !== current.snapshotId || input.phase !== "after_withdrawal" ||
+        current.phase !== "after_withdrawal" || !UUID.test(current.requestId) || !UUID.test(current.snapshotId)) invalid();
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "reload_after_withdrawal",
+      requestId: current.requestId,
+      turnId: 4,
+      snapshotId: current.snapshotId,
+      phase: "after_withdrawal",
     };
   } catch {
     return invalid();
