@@ -11,6 +11,8 @@ import { ScanJobProcessor } from "./scan-job-processor.js";
 import { createJsonLineScanJobTelemetry } from "./scan-job-telemetry.js";
 import { listenRuntimeCoordinator } from "./runtime-coordinator-server.js";
 import type { RuntimeCoordinatorRunner } from "./runtime-coordinator-server.js";
+import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
+import type { PublicAuditCaptureRendezvousRegistrationV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import {
   MAX_EXECUTOR_RESPONSE_BYTES,
   parseTransportV1ExecutorResponse,
@@ -76,8 +78,10 @@ describe("runtime coordinator server", () => {
 
   it("registers the public rendezvous before one readiness line and strips its ID from the runner", async () => {
     const order: string[] = [];
+    const registry = new PublicAuditCaptureRendezvousRegistryV1();
     const analysisId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
     const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const registrations: PublicAuditCaptureRendezvousRegistrationV1[] = [];
     const runner: RuntimeCoordinatorRunner = {
       execute: vi.fn((request) => {
         order.push("runner");
@@ -88,7 +92,15 @@ describe("runtime coordinator server", () => {
     const socketPath = await startCoordinator(runner, undefined, undefined, (input) => {
       order.push("registered");
       expect(input).toMatchObject({ analysisId, hostname: "sample.example.net", requestId });
-      return () => order.push("released");
+      const registration = registry.register({
+        analysisId: input.analysisId,
+        hostname: input.hostname,
+        genericRequestId: input.requestId,
+        signal: input.signal,
+        deadlineAt: input.deadlineAt,
+      });
+      if (registration) registrations.push(registration);
+      return registration;
     });
 
     const lines = await rawExchange(socketPath, {
@@ -105,7 +117,129 @@ describe("runtime coordinator server", () => {
       publicAuditCaptureReady: { analysisId },
     });
     expect(lines.filter((line) => "publicAuditCaptureReady" in line)).toHaveLength(1);
-    expect(order).toEqual(["registered", "runner", "released"]);
+    expect(order).toEqual(["registered", "runner"]);
+    expect(registrations[0]?.getContext()).toMatchObject({ genericRequestComplete: true, state: "active" });
+
+    const bridge = registry.acceptBridge(analysisId, "sample.example.net");
+    expect(bridge).not.toBeNull();
+    await bridge?.complete();
+    expect(await registry.markBridgeTerminal(analysisId, requestId)).toBe(true);
+    expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).not.toBeNull();
+  });
+
+  it("retains a bridge-first rendezvous until the generic request succeeds", async () => {
+    const registry = new PublicAuditCaptureRendezvousRegistryV1();
+    const analysisId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    let resolveRunner!: (value: ReturnType<typeof makeResult>) => void;
+    const registrations: PublicAuditCaptureRendezvousRegistrationV1[] = [];
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn(() => new Promise<ReturnType<typeof makeResult>>((resolve) => { resolveRunner = resolve; })),
+    };
+    const socketPath = await startCoordinator(runner, undefined, undefined, (input) => {
+      const registration = registry.register({
+        analysisId: input.analysisId,
+        hostname: input.hostname,
+        genericRequestId: input.requestId,
+        signal: input.signal,
+        deadlineAt: input.deadlineAt,
+      });
+      if (registration) registrations.push(registration);
+      const bridge = registry.acceptBridge(analysisId, "sample.example.net");
+      if (!bridge) return null;
+      void bridge.complete().then(() => registry.markBridgeTerminal(analysisId, requestId));
+      return registration;
+    });
+    const exchange = rawExchange(socketPath, {
+      protocolVersion: 1,
+      requestId,
+      hostname: "sample.example.net",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: analysisId,
+    });
+    await vi.waitFor(() => expect(registrations[0]?.getContext()).toMatchObject({ state: "bridge_complete", genericRequestComplete: false }));
+    expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).toBeNull();
+
+    resolveRunner(makeResult());
+    await expect(exchange).resolves.toContainEqual(expect.objectContaining({ requestId, result: expect.any(Object) }));
+    expect(registrations[0]?.getContext().genericRequestComplete).toBe(true);
+    expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).not.toBeNull();
+  });
+
+  it("aborts a public rendezvous on generic runner failure and waits for bridge cleanup", async () => {
+    const registry = new PublicAuditCaptureRendezvousRegistryV1();
+    const analysisId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    let cleanupStarted = false;
+    let finishCleanup!: () => void;
+    const registrations: PublicAuditCaptureRendezvousRegistrationV1[] = [];
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn().mockRejectedValue(new Error("runtime failed")),
+    };
+    const socketPath = await startCoordinator(runner, undefined, undefined, (input) => {
+      const registration = registry.register({
+        analysisId: input.analysisId,
+        hostname: input.hostname,
+        genericRequestId: input.requestId,
+        signal: input.signal,
+        deadlineAt: input.deadlineAt,
+      });
+      if (registration) registrations.push(registration);
+      const bridge = registry.acceptBridge(analysisId, input.hostname);
+      bridge?.setCleanup(() => new Promise<void>((resolve) => {
+        cleanupStarted = true;
+        finishCleanup = resolve;
+      }));
+      return registration;
+    });
+    const exchange = rawExchange(socketPath, {
+      protocolVersion: 1,
+      requestId,
+      hostname: "sample.example.net",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: analysisId,
+    });
+
+    await vi.waitFor(() => expect(cleanupStarted).toBe(true));
+    expect(registrations[0]?.getContext().signal.aborted).toBe(true);
+    expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).toBeNull();
+
+    finishCleanup();
+    await expect(exchange).resolves.toContainEqual(expect.objectContaining({
+      requestId,
+      errorCode: "executor_failed",
+    }));
+    expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).not.toBeNull();
   });
 
   it.each(["missing", "throws", "returns-null"] as const)(
@@ -138,7 +272,7 @@ describe("runtime coordinator server", () => {
   );
 
   it("does not register or emit readiness for a legacy request", async () => {
-    const register = vi.fn(() => () => undefined);
+    const register = vi.fn((): PublicAuditCaptureRendezvousRegistrationV1 | null => null);
     const runner: RuntimeCoordinatorRunner = { execute: vi.fn().mockResolvedValue(makeResult()) };
     const socketPath = await startCoordinator(runner, undefined, undefined, register);
     const lines = await rawExchange(socketPath, {
@@ -153,9 +287,14 @@ describe("runtime coordinator server", () => {
     expect(runner.execute).toHaveBeenCalledOnce();
   });
 
-  it("releases a public rendezvous immediately when its client cancels", async () => {
-    let releaseCount = 0;
+  it("waits for active bridge cleanup when its client cancels", async () => {
     let runnerAborted = false;
+    let cleanupStarted = false;
+    let finishCleanup!: () => void;
+    const registry = new PublicAuditCaptureRendezvousRegistryV1();
+    const analysisId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const registrations: PublicAuditCaptureRendezvousRegistrationV1[] = [];
     const runner: RuntimeCoordinatorRunner = {
       execute: vi.fn((_request, signal) => new Promise<Omit<ScanRunInput,
         "jobId" | "leaseToken" | "hostname" | "profileVersion">>((_resolve, reject) => {
@@ -165,7 +304,22 @@ describe("runtime coordinator server", () => {
         }, { once: true });
       })),
     };
-    const socketPath = await startCoordinator(runner, undefined, undefined, () => () => { releaseCount += 1; });
+    const socketPath = await startCoordinator(runner, undefined, undefined, (input) => {
+      const registration = registry.register({
+        analysisId: input.analysisId,
+        hostname: input.hostname,
+        genericRequestId: input.requestId,
+        signal: input.signal,
+        deadlineAt: input.deadlineAt,
+      });
+      if (registration) registrations.push(registration);
+      const bridge = registry.acceptBridge(analysisId, input.hostname);
+      bridge?.setCleanup(() => new Promise<void>((resolve) => {
+        cleanupStarted = true;
+        finishCleanup = resolve;
+      }));
+      return registration;
+    });
     const socket = createConnection(socketPath);
     await new Promise<void>((resolve, reject) => {
       socket.once("connect", resolve);
@@ -173,7 +327,7 @@ describe("runtime coordinator server", () => {
     });
     socket.write(`${JSON.stringify({
       protocolVersion: 1,
-      requestId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      requestId,
       hostname: "sample.example.net",
       profileVersion: "transport-v1",
       publicAuditAnalysisId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
@@ -181,10 +335,24 @@ describe("runtime coordinator server", () => {
     await vi.waitFor(() => expect(runner.execute).toHaveBeenCalledOnce());
     socket.destroy();
 
-    await vi.waitFor(() => {
-      expect(runnerAborted).toBe(true);
-      expect(releaseCount).toBe(1);
-    });
+    await vi.waitFor(() => expect(runnerAborted).toBe(true));
+    await vi.waitFor(() => expect(cleanupStarted).toBe(true));
+    expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).toBeNull();
+
+    finishCleanup();
+    await vi.waitFor(() => expect(registry.register({
+      analysisId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      hostname: "sample.example.net",
+      genericRequestId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 10_000,
+    })).not.toBeNull());
   });
 
   it("refuses a second coordinator without disturbing the active socket", async () => {
@@ -592,7 +760,8 @@ async function startCoordinator(
     hostname: string;
     requestId: string;
     signal: AbortSignal;
-  }) => (() => void) | null,
+    deadlineAt: number;
+  }) => PublicAuditCaptureRendezvousRegistrationV1 | null,
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-supervisor-"));
   directories.push(directory);

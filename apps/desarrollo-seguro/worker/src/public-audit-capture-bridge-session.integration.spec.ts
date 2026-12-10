@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { lstat, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-s
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
 import { openPublicAuditCaptureBridgeSessionAdapterV1 } from "./public-audit-capture-bridge-session-adapter-v1.js";
 import { listenPublicAuditCaptureBridgeServerV1 } from "./public-audit-capture-bridge-server-v1.js";
+import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 
 const analysisId = "123e4567-e89b-42d3-a456-426614174100";
 const internalRequestId = "123e4567-e89b-42d3-a456-426614174101";
@@ -40,6 +41,7 @@ describe("public audit capture bridge session integration", () => {
     const { driver: rejectDriver } = makeDriver();
     const drivers = [rejectDriver, driver];
     let driverIndex = 0;
+    const rendezvousRegistry = registerRendezvous(hostname, 5_000);
     const adapterOpen = vi.fn(async (requestedHostname: string, signal: AbortSignal) => {
       const selectedDriver = drivers[driverIndex++];
       if (!selectedDriver) throw new Error("integration_driver_fixture_unavailable");
@@ -51,7 +53,7 @@ describe("public audit capture bridge session integration", () => {
       socketUid: process.getuid?.() ?? 0,
       socketGid: directoryStat.gid,
       authorizeHostname: async (target) => { expect(target).toBe(hostname); },
-      isClaimedAnalysisId: (candidate) => candidate === analysisId,
+      rendezvousRegistry,
       createSession: (target, signal) => adapterOpen(target, signal),
       sessionTimeoutMs: 5_000,
     });
@@ -175,12 +177,13 @@ describe("public audit capture bridge session integration", () => {
     const directoryStat = await stat(directory);
     const { driver } = makeDriver();
     driver.reject = vi.fn(async () => ({ status: "not_applied" as const, phase: "before_consent" as const, causeCode: "consent_control_not_actionable" as const }));
+    const rendezvousRegistry = registerRendezvous(hostname, 5_000);
     const coordinator = await listenPublicAuditCaptureBridgeServerV1({
       socketPath,
       socketUid: process.getuid?.() ?? 0,
       socketGid: directoryStat.gid,
       authorizeHostname: async () => undefined,
-      isClaimedAnalysisId: (candidate) => candidate === analysisId,
+      rendezvousRegistry,
       createSession: (target, signal) => openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, async () => driver),
       sessionTimeoutMs: 5_000,
     });
@@ -212,6 +215,20 @@ describe("public audit capture bridge session integration", () => {
     expect(driver.close).toHaveBeenCalledOnce();
   });
 });
+
+function registerRendezvous(targetHostname: string, deadlineMs: number): PublicAuditCaptureRendezvousRegistryV1 {
+  const registry = new PublicAuditCaptureRendezvousRegistryV1();
+  const registration = registry.register({
+    analysisId,
+    hostname: targetHostname,
+    genericRequestId: randomUUID(),
+    signal: new AbortController().signal,
+    deadlineAt: Date.now() + deadlineMs,
+  });
+  if (!registration) throw new Error("integration_rendezvous_unavailable");
+  registration.markGenericTerminal();
+  return registry;
+}
 
 function makeDriver(): { driver: PublicAuditCaptureSessionDriverV1; snapshots: PublicAuditCaptureSessionSnapshotV1[] } {
   const snapshots = [

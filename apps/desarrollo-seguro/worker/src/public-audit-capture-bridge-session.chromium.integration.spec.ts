@@ -14,6 +14,7 @@ import {
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
 import { openPublicAuditCaptureBridgeSessionAdapterV1 } from "./public-audit-capture-bridge-session-adapter-v1.js";
 import { listenPublicAuditCaptureBridgeServerV1 } from "./public-audit-capture-bridge-server-v1.js";
+import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import { openPublicAuditCaptureSessionBrowserV1 } from "./public-audit-capture-session-browser-v1.js";
 import { PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1 } from "./public-audit-capture-runner-v1.js";
 import type { PublicAuditCaptureLauncherV1 } from "./public-audit-capture-runner-v1.js";
@@ -102,12 +103,22 @@ describe("public audit capture bridge Chromium integration", () => {
     };
     let browserContextsOpened = 0;
     const diagnostics: Array<{ stage: string; causeCode: string }> = [];
+    const rendezvousRegistry = new PublicAuditCaptureRendezvousRegistryV1();
+    const rendezvous = rendezvousRegistry.register({
+      analysisId,
+      hostname: fixtureHost,
+      genericRequestId: randomUUID(),
+      signal: new AbortController().signal,
+      deadlineAt: Date.now() + 30_000,
+    });
+    if (!rendezvous) throw new Error("chromium_rendezvous_unavailable");
+    rendezvous.markGenericTerminal();
     const coordinator = await listenPublicAuditCaptureBridgeServerV1({
       socketPath,
       socketUid: process.getuid?.() ?? 0,
       socketGid: directoryStat.gid,
       authorizeHostname: async (target) => { expect(target).toBe(fixtureHost); },
-      isClaimedAnalysisId: (candidate) => candidate === analysisId,
+      rendezvousRegistry,
       createSession: async (target, signal) => {
         browserContextsOpened += 1;
         return openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, (hostname, driverSignal) =>

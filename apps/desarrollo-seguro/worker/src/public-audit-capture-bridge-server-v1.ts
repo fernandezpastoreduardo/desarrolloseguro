@@ -3,6 +3,10 @@ import { chmod, lstat, stat, unlink } from "node:fs/promises";
 import { dirname } from "node:path";
 import { createServer, type Server, type Socket } from "node:net";
 import {
+  type PublicAuditCaptureBridgeSessionV1 as RendezvousBridgeSessionV1,
+  type PublicAuditCaptureRendezvousRegistryV1,
+} from "./public-audit-capture-rendezvous-registry-v1.js";
+import {
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
@@ -54,7 +58,7 @@ export type PublicAuditCaptureBridgeServerV1Options = {
   socketUid: number;
   socketGid: number;
   authorizeHostname: (hostname: string, signal: AbortSignal) => Promise<void>;
-  isClaimedAnalysisId: (analysisId: string) => boolean;
+  rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1;
   createSession: (hostname: string, signal: AbortSignal) => Promise<PublicAuditCaptureBridgeSessionV1>;
   onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void;
   maxConnections?: number;
@@ -71,6 +75,7 @@ export type PublicAuditCaptureBridgeServerDiagnosticV1 = {
 
 type PublicAuditCaptureBridgeAnalysisContextV1 = {
   analysisId: string;
+  hostname: string;
   budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1> | undefined;
   deadlineAt: number;
   seenRunIds: Set<string> | undefined;
@@ -175,6 +180,10 @@ async function handleConnection(
   let timeout: ReturnType<typeof setTimeout> | undefined;
   let timedOut = false;
   let session: PublicAuditCaptureBridgeSessionV1 | undefined;
+  let rendezvousSession: RendezvousBridgeSessionV1 | undefined;
+  let rendezvousGenericRequestId: string | undefined;
+  let rendezvousCleanupRegistered = false;
+  let rendezvousAbortListener: (() => void) | undefined;
   let terminal = false;
   let cleanupSucceeded = true;
   let currentStage: PublicAuditCaptureBridgeServerDiagnosticV1["stage"] = "start_validation";
@@ -198,7 +207,19 @@ async function handleConnection(
       if (knownContext) abortContext(knownContext);
       throw protocolFailure();
     }
-    context = registerStart(start, analysisContexts, sessionTimeoutMs, options.isClaimedAnalysisId, options.onDiagnostic);
+    rendezvousSession = options.rendezvousRegistry.acceptBridge(start.analysisId, start.hostname) ?? undefined;
+    if (!rendezvousSession) {
+      reportDiagnostic(options, "start_validation", "capture_protocol_failed", "analysis_not_claimed");
+      throw protocolFailure();
+    }
+    rendezvousGenericRequestId = rendezvousSession.getContext().genericRequestId;
+    rendezvousAbortListener = () => {
+      controller.abort();
+      socket.destroy();
+    };
+    rendezvousSession.signal.addEventListener("abort", rendezvousAbortListener, { once: true });
+    if (rendezvousSession.signal.aborted) rendezvousAbortListener();
+    context = registerStart(start, analysisContexts, sessionTimeoutMs, options.rendezvousRegistry, options.onDiagnostic);
     context.abortActive = () => controller.abort();
     context.expireActive = () => {
       timedOut = true;
@@ -234,11 +255,6 @@ async function handleConnection(
       socket.destroy();
     }, remainingMs);
 
-    if (!options.isClaimedAnalysisId(start.analysisId)) {
-      reportDiagnostic(options, "start_validation", "capture_protocol_failed", "analysis_not_claimed");
-      throw protocolFailure();
-    }
-
     currentStage = "destination_authorization";
     failureCode = "capture_network_failed";
     await options.authorizeHostname(start.hostname, controller.signal);
@@ -246,6 +262,8 @@ async function handleConnection(
     currentStage = "session_setup";
     failureCode = "capture_observation_incomplete";
     session = await options.createSession(start.hostname, controller.signal);
+    rendezvousSession.setCleanup(() => session!.close());
+    rendezvousCleanupRegistered = true;
     if (controller.signal.aborted || context.aborted) throw protocolFailure();
 
     const ids = { analysisId: start.analysisId, runId: start.runId, requestId: start.requestId };
@@ -296,21 +314,59 @@ async function handleConnection(
   } finally {
     if (timeout) clearTimeout(timeout);
     socket.removeListener("close", onClose);
+    if (rendezvousSession && rendezvousAbortListener) {
+      rendezvousSession.signal.removeEventListener("abort", rendezvousAbortListener);
+    }
     controller.abort();
-    try { await session?.close(); } catch {
-      cleanupSucceeded = false;
-      reportDiagnostic(options, "cleanup", "capture_cleanup_failed");
-      terminal = false;
-      if (context) context.aborted = true;
-      context?.abortActive?.();
+    if (session && !rendezvousCleanupRegistered) {
+      try { await session.close(); } catch {
+        cleanupSucceeded = false;
+        reportDiagnostic(options, "cleanup", "capture_cleanup_failed");
+        terminal = false;
+        if (context) context.aborted = true;
+        context?.abortActive?.();
+      }
     }
     if (context) {
-      if (terminal && progress) finishScenario(context, progress);
-      else abortContext(context);
+      if (terminal && progress && rendezvousSession && rendezvousCleanupRegistered && cleanupSucceeded) {
+        finishScenario(context, progress);
+        let rendezvousTransitionSucceeded = true;
+        try {
+          await rendezvousSession.complete();
+        } catch {
+          rendezvousTransitionSucceeded = false;
+          cleanupSucceeded = false;
+          context.aborted = true;
+          reportDiagnostic(options, "cleanup", "capture_cleanup_failed");
+        }
+        if (rendezvousTransitionSucceeded && context.nextScenario === "complete" && rendezvousGenericRequestId) {
+          rendezvousTransitionSucceeded = await options.rendezvousRegistry.markBridgeTerminal(
+            context.analysisId,
+            rendezvousGenericRequestId,
+          ).catch(() => false);
+          if (!rendezvousTransitionSucceeded) {
+            context.aborted = true;
+            reportDiagnostic(options, "transport", "capture_protocol_failed", "analysis_context_released");
+          }
+        }
+        if (!rendezvousTransitionSucceeded) {
+          terminal = false;
+          await abortRendezvous(options, context.analysisId, rendezvousGenericRequestId);
+        }
+      } else {
+        abortContext(context);
+        await abortRendezvous(options, context.analysisId, rendezvousGenericRequestId);
+      }
       context.active = false;
       context.abortActive = undefined;
       context.expireActive = undefined;
       if (context.nextScenario === "complete" || context.aborted) releaseContextDetails(context);
+    } else if (rendezvousSession) {
+      await abortRendezvous(
+        options,
+        rendezvousSession.getContext().analysisId,
+        rendezvousGenericRequestId,
+      );
     }
     releaseActiveSlot(cleanupSucceeded);
     if (terminal) socket.end();
@@ -322,13 +378,13 @@ function registerStart(
   start: ReturnType<typeof parsePublicAuditCaptureBridgeStartV1>,
   contexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
   sessionTimeoutMs: number,
-  isClaimedAnalysisId: (analysisId: string) => boolean,
+  rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1,
   onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void,
 ): PublicAuditCaptureBridgeAnalysisContextV1 {
   const reportStartReason = (stateReason: NonNullable<PublicAuditCaptureBridgeServerDiagnosticV1["stateReason"]>) => {
     try { onDiagnostic?.({ stage: "start_validation", causeCode: "capture_protocol_failed", stateReason }); } catch { /* Diagnostics cannot affect protocol state. */ }
   };
-  pruneInactiveContexts(contexts, isClaimedAnalysisId);
+  pruneInactiveContexts(contexts, rendezvousRegistry);
   let context = contexts.get(start.analysisId);
   if (!context) {
     if (contexts.size >= MAX_REMEMBERED_ANALYSIS_IDS) {
@@ -339,6 +395,7 @@ function registerStart(
       reportStartReason("initial_scenario_required");
       context = {
         analysisId: start.analysisId,
+        hostname: start.hostname,
         budget: undefined,
         deadlineAt: Date.now() + sessionTimeoutMs,
         seenRunIds: undefined,
@@ -355,6 +412,7 @@ function registerStart(
     }
     context = {
       analysisId: start.analysisId,
+      hostname: start.hostname,
       budget: createPublicAuditCaptureBridgeByteBudgetV1(),
       deadlineAt: Date.now() + sessionTimeoutMs,
       seenRunIds: new Set(),
@@ -482,6 +540,15 @@ function abortContext(context: PublicAuditCaptureBridgeAnalysisContextV1): void 
   if (!context.active) releaseContextDetails(context);
 }
 
+async function abortRendezvous(
+  options: PublicAuditCaptureBridgeServerV1Options,
+  analysisId: string,
+  genericRequestId: string | undefined,
+): Promise<void> {
+  if (!genericRequestId) return;
+  await options.rendezvousRegistry.abort(analysisId, genericRequestId).catch(() => false);
+}
+
 function releaseContextDetails(context: PublicAuditCaptureBridgeAnalysisContextV1): void {
   if (context.expiryTimer) clearTimeout(context.expiryTimer);
   context.expiryTimer = undefined;
@@ -494,12 +561,13 @@ function releaseContextDetails(context: PublicAuditCaptureBridgeAnalysisContextV
 
 function pruneInactiveContexts(
   contexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
-  isClaimedAnalysisId: (analysisId: string) => boolean,
+  rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1,
 ): void {
   const now = Date.now();
   for (const [analysisId, context] of contexts) {
     const expired = now >= context.deadlineAt;
-    if (!context.active && (context.complete || context.aborted || expired) && !isClaimedAnalysisId(analysisId)) {
+    if (!context.active && (context.complete || context.aborted || expired) &&
+        !rendezvousRegistry.isActivePublicAudit(analysisId, context.hostname)) {
       releaseContextDetails(context);
       contexts.delete(analysisId);
     }
@@ -731,7 +799,11 @@ function validateOptions(options: PublicAuditCaptureBridgeServerV1Options): void
       (options.maxConnections ?? DEFAULT_MAX_CONNECTIONS) < 1 ||
       !Number.isSafeInteger(options.sessionTimeoutMs ?? DEFAULT_SESSION_TIMEOUT_MS) ||
       (options.sessionTimeoutMs ?? DEFAULT_SESSION_TIMEOUT_MS) < 1 ||
-      typeof options.authorizeHostname !== "function" || typeof options.isClaimedAnalysisId !== "function" ||
+      typeof options.authorizeHostname !== "function" ||
+      typeof options.rendezvousRegistry?.acceptBridge !== "function" ||
+      typeof options.rendezvousRegistry?.isActivePublicAudit !== "function" ||
+      typeof options.rendezvousRegistry?.markBridgeTerminal !== "function" ||
+      typeof options.rendezvousRegistry?.abort !== "function" ||
       typeof options.createSession !== "function") throw new Error("public_audit_capture_bridge_config_invalid");
 }
 

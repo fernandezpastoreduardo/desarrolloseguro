@@ -38,6 +38,7 @@ describe("startRuntimeCoordinator", () => {
       dockerBinary: "/usr/bin/docker",
       dockerSocketPath: "/var/run/docker.sock",
       egressNetwork: "none",
+      publicAuditCaptureBridge: { status: "disabled", diagnosticCode: null },
     });
     expect(listen).toHaveBeenCalledExactlyOnceWith(
       {
