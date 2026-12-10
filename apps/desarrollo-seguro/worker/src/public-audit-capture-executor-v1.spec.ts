@@ -93,6 +93,14 @@ function responseFixture(): PublicAuditCaptureResponseV1 {
     hostname: request.hostname,
     captureStatus: "complete",
     causeCode: null,
+    consentUiCapture: {
+      status: "complete",
+      causeCode: null,
+      phase: "before_consent",
+      viewport: { width: 1280, height: 800 },
+      screenshotBase64: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64"),
+      nodes: [],
+    },
     run: {
       policyVersion: "public-audit-run-v1",
       runId: request.requestId,

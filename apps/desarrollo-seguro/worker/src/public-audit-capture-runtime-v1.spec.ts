@@ -18,6 +18,7 @@ const configuration: PublicAuditCaptureRuntimeConfigurationV1 = {
 describe("public audit capture runtime v1", () => {
   it("creates isolated job resources, captures, validates and removes only job resources", async () => {
     const calls: string[][] = [];
+    const diagnostic = vi.fn();
     const runDocker = vi.fn(async (_binary: string, args: string[]) => {
       calls.push(args);
       if (args[0] === "logs") return '{"event":"privacy_proxy_ready","port":3128}\n';
@@ -25,9 +26,11 @@ describe("public audit capture runtime v1", () => {
       return "";
     });
 
-    const result = await publicAuditCaptureRuntimeV1({ configuration, runDocker });
+    const result = await publicAuditCaptureRuntimeV1({ configuration, runDocker, diagnostic });
 
     expect(result.captureStatus).toBe("complete");
+    expect(result.consentUiCapture).toMatchObject({ status: "complete", phase: "before_consent" });
+    expect(diagnostic).not.toHaveBeenCalled();
     expect(calls.map(([command, subcommand]) => [command, subcommand])).toEqual([
       ["network", "create"],
       ["run", "--detach"],
@@ -104,6 +107,14 @@ function captureResponse() {
     hostname: "example.org",
     captureStatus: "complete",
     causeCode: null,
+    consentUiCapture: {
+      status: "complete",
+      causeCode: null,
+      phase: "before_consent",
+      viewport: { width: 1280, height: 800 },
+      screenshotBase64: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64"),
+      nodes: [],
+    },
     run: {
       policyVersion: "public-audit-run-v1",
       runId,

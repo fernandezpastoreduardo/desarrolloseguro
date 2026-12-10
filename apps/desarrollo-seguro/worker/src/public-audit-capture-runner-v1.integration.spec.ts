@@ -5,10 +5,11 @@ import { createRequire } from "node:module";
 import { afterEach, describe, expect, it } from "vitest";
 import { chromium } from "playwright";
 import {
+  handlePublicAuditCaptureLineV1,
   PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
-  runPublicAuditCaptureV1,
   type PublicAuditCaptureLauncherV1,
 } from "./public-audit-capture-runner-v1.js";
+import type { PublicAuditCaptureResponseV1 } from "./public-audit-capture-executor-v1.js";
 
 const require = createRequire(import.meta.url);
 const { createEphemeralHttpsFixture } = require("../test/fixtures/https-fixture.cjs") as {
@@ -62,14 +63,19 @@ describe("public capture runner with synthetic local proxy", () => {
         args: [...options.args, "--ignore-certificate-errors"],
       }) as unknown as Awaited<ReturnType<PublicAuditCaptureLauncherV1>>;
     };
-    const response = await runPublicAuditCaptureV1({
+    const output = await handlePublicAuditCaptureLineV1(JSON.stringify({
       protocolVersion: 1,
       requestId: "123e4567-e89b-42d3-a456-426614174000",
       hostname: fixtureHost,
-    }, PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, launch);
+    }), PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, launch);
+    const response = JSON.parse(output) as PublicAuditCaptureResponseV1;
 
     expect(browserOptions?.proxy.server).toBe(PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1);
     expect(response.captureStatus).toBe("complete");
+    expect(Buffer.byteLength(output, "utf8")).toBeLessThan(1024 * 1024);
+    expect(response.consentUiCapture.status).toBe("complete");
+    expect(Buffer.from(response.consentUiCapture.screenshotBase64 ?? "", "base64").subarray(0, 8))
+      .toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(response.run.status).toBe("incomplete");
     expect(response.run.redirectChain).toEqual([{ fromHostname: fixtureHost, toHostname: fixtureHost, statusCode: 302 }]);
     expect(JSON.stringify(response)).not.toMatch(/SYNTHETIC_HTML_CANARY|landing/iu);

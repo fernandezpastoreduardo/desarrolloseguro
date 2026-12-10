@@ -49,15 +49,21 @@ JSON de hasta 4 KiB y usa exclusivamente
 `http://public-capture-proxy:3128`. Abre una navegación HTTPS inicial en
 Chromium headless, aplica el gate público de peticiones y devuelve una
 proyección validada de dominios y redirecciones. No emite rutas, consultas,
-cabeceras arbitrarias, cuerpos, cookies, capturas de pantalla ni excepciones.
-Una navegación correcta aún devuelve un run `incomplete`: la resolución DNS,
-la captura del consentimiento, los controles deterministas, Luna y la
-persistencia no forman parte de este incremento. La auditoría privada no usa
+cabeceras arbitrarias, cuerpos, cookies ni excepciones. También captura la
+pantalla inicial con campos e iframes enmascarados y árbol semántico filtrado;
+este único PNG viaja en Base64 por el protocolo efímero (512 KiB máximo, 1 MiB
+por respuesta completa). Docker desactiva los logs de stdout del contenedor y
+el worker no debe escribir ni persistir el artefacto. Luna todavía no está
+conectada a este runner.
+
+Una navegación correcta aún devuelve un run `incomplete`: DNS, los controles
+deterministas, interpretación por Luna, estados de rechazo/aceptación/retirada
+y persistencia quedan fuera de estos incrementos. La auditoría privada no usa
 este proceso.
 
 Las pruebas del runner verifican el proxy fijo, el límite de entrada, el
-protocolo de una línea y el carácter parcial del run. Una integración local
-ejecuta Chromium real a través de un proxy HTTPS sintético y un fixture TLS,
-sin acceder a servicios externos. La prueba de topología Docker valida aparte
-el proxy egress del contenedor. Todavía no se ha integrado el capturador con la
-cola, la persistencia ni el informe.
+protocolo de una línea, el parser de la imagen acotada y el carácter parcial
+del run. Una integración local ejecuta Chromium real a través de un proxy
+HTTPS sintético y un fixture TLS, sin acceder a servicios externos. La prueba
+de topología Docker valida aparte el proxy egress del contenedor. El capturador
+sigue sin integrarse con la cola, Luna, la persistencia ni el informe.

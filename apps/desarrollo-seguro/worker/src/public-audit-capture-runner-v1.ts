@@ -1,5 +1,6 @@
 import { PUBLIC_AUDIT_RUN_VERSION, type PublicAuditRunV1 } from "@desarrolloseguro/core";
 import { chromium } from "playwright";
+import type { Locator } from "playwright";
 import {
   parsePublicAuditCaptureRequestV1,
   serializePublicAuditCaptureResponseV1,
@@ -9,6 +10,8 @@ import {
 import { capturePublicAuditBrowserNavigationV1 } from "./public-audit-browser-navigation-producer-v1.js";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
 import { PublicAuditRequestGateV1 } from "./public-audit-request-gate-v1.js";
+import { capturePublicAuditConsentUiV1 } from "./public-audit-consent-ui-capture-v1.js";
+import type { PublicAuditConsentUiWireV1 } from "./public-audit-consent-ui-wire-v1.js";
 
 /** Cleartext is confined to the per-run Docker internal network; the proxy alone has egress. */
 export const PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1 = "http://public-capture-proxy:3128"; // NOSONAR
@@ -20,6 +23,16 @@ type CapturePage = {
   goto: (url: string, options: { waitUntil: "domcontentloaded"; timeout: number }) => Promise<unknown>;
   url: () => string;
   waitForTimeout: (milliseconds: number) => Promise<void>;
+  locator: (selector: string) => Locator;
+  screenshot: (options: {
+    fullPage: false;
+    type: "png";
+    animations: "disabled";
+    caret: "hide";
+    mask: Locator[];
+    maskColor: "#000000";
+  }) => Promise<Uint8Array>;
+  viewportSize: () => { width: number; height: number } | null;
 };
 type CaptureSession = PublicAuditCdpSessionV1 & { detach: () => Promise<void> };
 type CaptureContext = {
@@ -46,7 +59,7 @@ export async function runPublicAuditCaptureV1(
     return responseFor(request, "failed", "capture_protocol_failed", now(), "capture_protocol_failed", {
       finalHostname: request.hostname,
       redirectChain: [],
-    });
+    }, emptyConsentCapture("failed", "capture_protocol_failed"));
   }
 
   const startedAt = now();
@@ -56,6 +69,7 @@ export async function runPublicAuditCaptureV1(
   let causeCode: string | null;
   let finalHostname = request.hostname;
   let redirectChain: PublicAuditRunV1["redirectChain"] = [];
+  let consentUiCapture = emptyConsentCapture("failed", "capture_protocol_failed");
   try {
     browser = await launch({
       headless: true,
@@ -71,6 +85,22 @@ export async function runPublicAuditCaptureV1(
       session,
       gate: new PublicAuditRequestGateV1(),
     });
+    if (navigation.status === "complete") {
+      const consentSession = await context.newCDPSession(page);
+      try {
+        const consentCapture = await capturePublicAuditConsentUiV1({ page, session: consentSession });
+        consentUiCapture = {
+          status: consentCapture.status,
+          causeCode: consentCapture.causeCode,
+          phase: consentCapture.phase,
+          viewport: consentCapture.viewport,
+          screenshotBase64: consentCapture.screenshot ? Buffer.from(consentCapture.screenshot).toString("base64") : null,
+          nodes: consentCapture.nodes,
+        };
+      } finally {
+        await consentSession.detach();
+      }
+    }
     finalHostname = navigation.finalHostname;
     redirectChain = navigation.timeline.events
       .filter((event) => event.redirectToHostname !== null && event.responseStatus !== null)
@@ -97,7 +127,7 @@ export async function runPublicAuditCaptureV1(
   return responseFor(request, captureStatus, causeCode, startedAt, causeCode ?? undefined, {
     finalHostname,
     redirectChain,
-  });
+  }, consentUiCapture);
 }
 
 export async function handlePublicAuditCaptureLineV1(
@@ -122,10 +152,13 @@ function responseFor(
   startedAt: Date,
   stageCause: string | undefined,
   navigation: { finalHostname: string; redirectChain: PublicAuditRunV1["redirectChain"] },
+  consentUiCapture: PublicAuditConsentUiWireV1,
 ): PublicAuditCaptureResponseV1 {
   const completedAt = new Date(Math.max(startedAt.getTime(), Date.now()));
   const failed = captureStatus === "failed";
   const incomplete = captureStatus === "incomplete";
+  const consentCause = consentUiCapture.status === "complete" ? "consent_interpretation_not_run"
+    : consentUiCapture.status === "incomplete" ? "consent_ui_capture_incomplete" : "consent_ui_capture_failed";
   const run: PublicAuditRunV1 = {
     policyVersion: PUBLIC_AUDIT_RUN_VERSION,
     runId: request.requestId,
@@ -144,7 +177,7 @@ function responseFor(
         ...(failed || incomplete ? { causeCode: stageCause ?? "capture_navigation_failed" } : {}) },
       { stage: "capture", state: failed ? "failed" : incomplete ? "incomplete" : "complete",
         ...(failed || incomplete ? { causeCode: stageCause ?? "capture_navigation_failed" } : {}) },
-      { stage: "consent", state: "incomplete", causeCode: "consent_interpretation_unavailable" },
+      { stage: "consent", state: "incomplete", causeCode: consentCause },
       { stage: "deterministic_checks", state: "skipped", causeCode: "not_run" },
       { stage: "luna_analysis", state: "skipped", causeCode: "not_run" },
       { stage: "persistence", state: "skipped", causeCode: "not_run" },
@@ -156,7 +189,7 @@ function responseFor(
     observations: [],
     coverage: {
       observedControlIds: [],
-      unobserved: [{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: "consent_interpretation_unavailable" }],
+      unobserved: [{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: consentCause }],
       essentialObservationStatus: failed ? "failed" : "incomplete",
     },
   };
@@ -167,5 +200,13 @@ function responseFor(
     captureStatus,
     causeCode: failed && !causeCode ? "capture_navigation_failed" : causeCode,
     run,
+    consentUiCapture,
   };
+}
+
+function emptyConsentCapture(
+  status: "failed" | "incomplete",
+  causeCode: "capture_protocol_failed" | "capture_budget_exceeded",
+): PublicAuditConsentUiWireV1 {
+  return { status, causeCode, phase: "before_consent", viewport: null, screenshotBase64: null, nodes: [] };
 }

@@ -32,6 +32,9 @@ describe("public audit capture runner v1", () => {
       args: ["--disable-background-networking", "--no-first-run", "--no-default-browser-check"],
     });
     expect(response.captureStatus).toBe("complete");
+    expect(response.consentUiCapture.status).toBe("complete");
+    expect(Buffer.from(response.consentUiCapture.screenshotBase64 ?? "", "base64").subarray(0, 8))
+      .toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(run.status).toBe("incomplete");
     expect(run.lunaModelVersion).toBeNull();
     expect(JSON.stringify(response)).not.toMatch(/body|cookie|secret|payload/iu);
@@ -50,6 +53,15 @@ describe("public audit capture runner v1", () => {
     const output = await handlePublicAuditCaptureLineV1(JSON.stringify(request), "http://attacker:3128", launch);
     expect(JSON.parse(output)).toMatchObject({ captureStatus: "failed", causeCode: "capture_protocol_failed" });
     expect(launch).not.toHaveBeenCalled();
+  });
+
+  it("omits an oversized screenshot and keeps consent coverage incomplete", async () => {
+    const launch = vi.fn(async () => fakeBrowser(new Uint8Array(512 * 1024 + 1))) as unknown as PublicAuditCaptureLauncherV1;
+    const output = await handlePublicAuditCaptureLineV1(JSON.stringify(request), PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, launch);
+    const response = JSON.parse(output) as { consentUiCapture: { status: string; screenshotBase64: string | null }; run: { coverage: { essentialObservationStatus: string }; stages: Array<{ stage: string; causeCode?: string }> } };
+    expect(response.consentUiCapture).toMatchObject({ status: "incomplete", screenshotBase64: null });
+    expect(response.run.coverage.essentialObservationStatus).toBe("incomplete");
+    expect(response.run.stages.find(({ stage }) => stage === "consent")?.causeCode).toBe("consent_ui_capture_incomplete");
   });
 
   it("does not serialize rejected input or exceptions", async () => {
@@ -78,11 +90,16 @@ describe("public audit capture runner v1", () => {
   });
 });
 
-function fakeBrowser() {
+function fakeBrowser(screenshotBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])) {
   const session = {
-    send: async () => ({}), on: () => undefined, off: () => undefined, detach: async () => undefined,
+    send: async (method: string) => method === "Accessibility.getFullAXTree" ? { nodes: [] } : {},
+    on: () => undefined, off: () => undefined, detach: async () => undefined,
   };
-  const page = { goto: async () => ({}), url: () => "https://example.org/", waitForTimeout: async () => undefined };
+  const page = {
+    goto: async () => ({}), url: () => "https://example.org/", waitForTimeout: async () => undefined,
+    locator: () => ({}), screenshot: async () => screenshotBytes,
+    viewportSize: () => ({ width: 1280, height: 800 }),
+  };
   const context = {
     newPage: async () => page,
     newCDPSession: async () => session,

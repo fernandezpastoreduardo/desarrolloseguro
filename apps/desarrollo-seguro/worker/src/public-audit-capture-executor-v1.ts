@@ -3,6 +3,7 @@ import {
   parsePublicAuditRunV1,
   type PublicAuditRunV1,
 } from "@desarrolloseguro/core";
+import { parsePublicAuditConsentUiWireV1, type PublicAuditConsentUiWireV1 } from "./public-audit-consent-ui-wire-v1.js";
 
 export const PUBLIC_AUDIT_CAPTURE_EXECUTOR_PROTOCOL_V1 = 1 as const;
 export const PUBLIC_AUDIT_CAPTURE_EXECUTOR_MAX_RESPONSE_BYTES_V1 = 1024 * 1024;
@@ -35,6 +36,7 @@ export type PublicAuditCaptureResponseV1 = {
   captureStatus: PublicAuditCaptureStatusV1;
   causeCode: string | null;
   run: PublicAuditRunV1;
+  consentUiCapture: PublicAuditConsentUiWireV1;
 };
 
 export function parsePublicAuditCaptureRequestV1(input: unknown): PublicAuditCaptureRequestV1 {
@@ -62,12 +64,13 @@ export function parsePublicAuditCaptureResponseV1(
   try {
     const request = parsePublicAuditCaptureRequestV1(expected);
     if (!isRecord(input) || !hasExactKeys(input, [
-      "protocolVersion", "requestId", "hostname", "captureStatus", "causeCode", "run",
+      "protocolVersion", "requestId", "hostname", "captureStatus", "causeCode", "run", "consentUiCapture",
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_EXECUTOR_PROTOCOL_V1 ||
         input.requestId !== request.requestId || input.hostname !== request.hostname ||
         !isCaptureStatus(input.captureStatus)) invalid("public_audit_capture_response_invalid");
 
     const run = parsePublicAuditRunV1(input.run);
+    const consentUiCapture = parsePublicAuditConsentUiWireV1(input.consentUiCapture);
     if (run.runId !== request.requestId || run.hostname !== request.hostname || run.status === "complete" ||
         run.lunaModelVersion !== null || run.stages.some(({ stage, state }) =>
           (stage === "luna_analysis" || stage === "persistence") && state === "complete")) {
@@ -94,6 +97,7 @@ export function parsePublicAuditCaptureResponseV1(
       captureStatus: input.captureStatus,
       causeCode: causeCode as string | null,
       run,
+      consentUiCapture,
     };
   } catch {
     throw new Error("public_audit_capture_response_invalid");
