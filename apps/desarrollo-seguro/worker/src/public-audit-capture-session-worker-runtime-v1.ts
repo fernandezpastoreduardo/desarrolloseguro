@@ -6,9 +6,13 @@ import {
   parsePublicAuditCaptureSessionResultV1,
   parsePublicAuditCaptureSessionReloadAfterAcceptV1,
   parsePublicAuditCaptureSessionSnapshotV1,
+  parsePublicAuditCaptureSessionWithdrawV1,
+  parsePublicAuditCaptureSessionWithdrawalResultV1,
   type PublicAuditCaptureSessionRejectionSelectionV1,
   type PublicAuditCaptureSessionAcceptanceSelectionV1,
+  type PublicAuditCaptureSessionWithdrawalSelectionV1,
   type PublicAuditCaptureSessionResultV1,
+  type PublicAuditCaptureSessionWithdrawalResultV1,
 } from "./public-audit-capture-session-protocol-v1.js";
 import { parsePublicAuditCaptureRequestV1 } from "./public-audit-capture-executor-v1.js";
 import {
@@ -30,11 +34,13 @@ export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
   baseline: PublicAuditCaptureSessionSnapshotV1;
   action: PublicAuditCaptureSessionResultV1 | null;
   followupSnapshot?: PublicAuditCaptureSessionSnapshotV1;
+  withdrawal?: PublicAuditCaptureSessionWithdrawalResultV1;
 };
 
 export type PublicAuditCaptureSessionWorkerActionV1 =
   | { kind: "reject"; selection: PublicAuditCaptureSessionRejectionSelectionV1 }
   | { kind: "accept"; selection: PublicAuditCaptureSessionAcceptanceSelectionV1 }
+  | { kind: "withdraw"; selection: PublicAuditCaptureSessionWithdrawalSelectionV1 }
   | { kind: "reload_after_accept" };
 
 export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
@@ -154,6 +160,7 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
       await duplex.sendLine(JSON.stringify(command));
       const actionResult = parsePublicAuditCaptureSessionResultV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
       let followupSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
+      let withdrawal: PublicAuditCaptureSessionWithdrawalResultV1 | undefined;
       if (actionResult.status === "applied" && actionResult.phase === "accepted" && actionResult.snapshot) {
         const followupAction = await options.chooseAction(actionResult.snapshot);
         throwIfAborted(signal);
@@ -188,18 +195,54 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
           if (followupSnapshot.phase !== "accepted" || followupSnapshot.turnId !== 3) {
             throw new Error("public_audit_capture_session_event_invalid");
           }
-          const close = parsePublicAuditCaptureSessionCloseV1({
-            protocolVersion: 1,
-            kind: "close",
-            requestId: request.requestId,
-            turnId: 4,
-          }, { requestId: request.requestId, turnId: 4 });
-          await duplex.sendLine(JSON.stringify(close));
+          const withdrawalAction = await options.chooseAction(followupSnapshot);
+          throwIfAborted(signal);
+          if (withdrawalAction === null) {
+            const close = parsePublicAuditCaptureSessionCloseV1({
+              protocolVersion: 1,
+              kind: "close",
+              requestId: request.requestId,
+              turnId: 4,
+            }, { requestId: request.requestId, turnId: 4 });
+            await duplex.sendLine(JSON.stringify(close));
+          } else {
+            if (withdrawalAction.kind !== "withdraw") {
+              throw new Error("public_audit_capture_session_event_invalid");
+            }
+            const withdrawalCommand = parsePublicAuditCaptureSessionWithdrawV1({
+              protocolVersion: 1,
+              kind: "withdraw",
+              requestId: followupSnapshot.requestId,
+              turnId: 3,
+              snapshotId: followupSnapshot.snapshotId,
+              phase: "accepted",
+              selection: withdrawalAction.selection,
+            }, {
+              requestId: followupSnapshot.requestId,
+              turnId: followupSnapshot.turnId,
+              snapshotId: followupSnapshot.snapshotId,
+              phase: "accepted",
+            });
+            await duplex.sendLine(JSON.stringify(withdrawalCommand));
+            withdrawal = parsePublicAuditCaptureSessionWithdrawalResultV1(
+              JSON.parse(await duplex.receiveLine()) as unknown,
+              request,
+            );
+            const close = parsePublicAuditCaptureSessionCloseV1({
+              protocolVersion: 1,
+              kind: "close",
+              requestId: request.requestId,
+              turnId: 5,
+            }, { requestId: request.requestId, turnId: 5 });
+            await duplex.sendLine(JSON.stringify(close));
+          }
         }
       }
       await duplex.close();
       duplexClosed = true;
-      result = followupSnapshot ? { baseline, action: actionResult, followupSnapshot } : { baseline, action: actionResult };
+      result = withdrawal
+        ? { baseline, action: actionResult, followupSnapshot, withdrawal }
+        : followupSnapshot ? { baseline, action: actionResult, followupSnapshot } : { baseline, action: actionResult };
     }
   } catch (error) {
     operationFailure = error;

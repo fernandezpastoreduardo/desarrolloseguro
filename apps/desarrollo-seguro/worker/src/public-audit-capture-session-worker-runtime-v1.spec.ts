@@ -150,13 +150,13 @@ describe("public audit capture session Worker runtime v1", () => {
           ? { kind: "accept", selection: {
             intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1,
           } }
-          : { kind: "reload_after_accept" };
+          : snapshot.turnId === 2 ? { kind: "reload_after_accept" } : null;
       },
     });
 
     expect(result.action).toMatchObject({ status: "applied", phase: "accepted", snapshot: { turnId: 2 } });
     expect(result.followupSnapshot).toMatchObject({ turnId: 3, phase: "accepted" });
-    expect(decisionCount).toBe(2);
+    expect(decisionCount).toBe(3);
     expect(JSON.parse(duplex.sendLine.mock.calls[1]?.[0] as string)).toMatchObject({
       kind: "accept", requestId: configuration.runId, turnId: 1, snapshotId: baseline.snapshotId,
       phase: "before_consent", selection: { intent: "accept_all", nodeIndex: 1 },
@@ -164,6 +164,49 @@ describe("public audit capture session Worker runtime v1", () => {
     expect(JSON.parse(duplex.sendLine.mock.calls[2]?.[0] as string)).toMatchObject({
       kind: "reload_after_accept", requestId: configuration.runId, turnId: 2, phase: "accepted",
     });
+  });
+
+  it("correlates one withdrawal to the reloaded accepted snapshot and returns only its after-action capture", async () => {
+    const calls: string[][] = [];
+    const acceptedResult = {
+      protocolVersion: 1, kind: "result", requestId: configuration.runId, turnId: 2,
+      status: "applied", phase: "accepted", causeCode: null, snapshot: acceptedSnapshot,
+    };
+    const afterWithdrawalSnapshot = {
+      ...acceptedAfterReloadSnapshot,
+      turnId: 4,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174006",
+      phase: "after_withdrawal",
+      navigation: { ...acceptedAfterReloadSnapshot.navigation,
+        timeline: { events: [], complete: true, causeCode: null } },
+      consentUi: { ...acceptedAfterReloadSnapshot.consentUi, phase: "after_withdrawal" },
+    };
+    const withdrawalResult = {
+      protocolVersion: 1, kind: "result", requestId: configuration.runId, turnId: 3,
+      status: "applied", phase: "after_withdrawal", causeCode: null, snapshot: afterWithdrawalSnapshot,
+    };
+    const duplex = createDuplex([
+      JSON.stringify(baseline), JSON.stringify(acceptedResult), JSON.stringify(acceptedAfterReloadSnapshot),
+      JSON.stringify(withdrawalResult),
+    ], calls);
+    const result = await publicAuditCaptureSessionWorkerRuntimeV1({
+      configuration,
+      runDocker: readyDocker(calls),
+      openDuplex: async (options) => { calls.push(options.args); return duplex; },
+      chooseAction: async (snapshot) => snapshot.phase === "before_consent"
+        ? { kind: "accept", selection: { intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1 } }
+        : snapshot.turnId === 2 ? { kind: "reload_after_accept" }
+          : { kind: "withdraw", selection: { intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 2 } },
+    });
+
+    expect(result.withdrawal).toMatchObject({ status: "applied", phase: "after_withdrawal", snapshot: { turnId: 4 } });
+    expect(duplex.sendLine.mock.calls.map(([line]) => JSON.parse(line as string).kind))
+      .toEqual(["start", "accept", "reload_after_accept", "withdraw", "close"]);
+    expect(JSON.parse(duplex.sendLine.mock.calls[3]?.[0] as string)).toMatchObject({
+      kind: "withdraw", turnId: 3, snapshotId: acceptedAfterReloadSnapshot.snapshotId,
+      phase: "accepted", selection: { intent: "withdraw", label: "Withdraw consent", nodeIndex: 2 },
+    });
+    expect(duplex.close).toHaveBeenCalledOnce();
   });
 
   it("fails closed on an invalid baseline and still removes resources that may exist", async () => {

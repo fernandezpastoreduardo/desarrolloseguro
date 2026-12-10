@@ -16,5 +16,22 @@ ha clasificado esa UI. No pulsa controles, no prueba que las preferencias se
 guardaran y no concluye que el tracking cesara.
 
 Esta capacidad sigue aislada del job público, la cola, la persistencia, la API
-y el informe. La política y el ejecutor de retirada pertenecen a los siguientes
-incrementos.
+y el informe.
+
+## Retirada explícita
+
+Después de esta interpretación, la sesión puede autorizar una sola acción si
+Luna confirma exactamente un control visible `withdraw` o `reject_all` en una
+captura completa. La política rechaza `manage_preferences`, propuestas
+ambiguas, controles no confirmados o cualquier fase distinta de `accepted`.
+Antes de hacer clic, Chromium vuelve a capturar la UI y verifica de nuevo el
+nodo, rol, etiqueta, visibilidad, estado habilitado y coincidencia única del
+control accesible.
+
+El clic queda ligado al snapshot aceptado de turno 3. Un clic aplicado abre la
+captura `after_withdrawal` de turno 4, en el mismo contexto y cronología. El
+resultado solo acredita que el clic terminó sin error observable; no prueba
+que el consentimiento se retirase, que la elección persistiese tras recargar
+ni que cesase el tracking. Si falla la observación posterior, la retirada se
+marca incierta. La verificación de persistencia, la cola, la persistencia, la
+API y el informe siguen pendientes.
