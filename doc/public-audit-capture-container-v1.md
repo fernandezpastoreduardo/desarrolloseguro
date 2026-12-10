@@ -74,6 +74,24 @@ Acepta hasta 4 KiB al enviar, 1 MiB por frame recibido, 16 MiB de salida y 16
 frames por proceso, con límites de tiempo y cancelación. Descarta stderr y no
 registra el contenido transportado. El proceso Docker permanece fuera de la
 red interna del análisis: conserva únicamente los pipes de su proceso local.
-Este adaptador todavía no está conectado al runtime ni habilita acciones del
-navegador; el contrato de sesión y consentimiento debe completarse antes de
-usarlo en producción.
+
+`publicAuditCaptureSessionWorkerRuntimeV1` conecta ese proceso con la topología
+aislada. Valida el snapshot inicial antes de entregarlo al callback del host;
+este puede cerrar sin acción o elegir un control de rechazo del snapshot. El
+runtime devuelve el estado posterior solo cuando el ejecutor confirma que el
+rechazo se aplicó. Un estado no aplicado o incierto no se presenta como
+rechazo. Ante fallo, invalidez o aborto termina el proceso, limpia el
+contenedor, proxy y red de esa corrida y no devuelve un resultado publicable
+si la limpieza falla. La API sigue fuera de la cola y no persiste ni presenta
+estos resultados.
+
+Los fallos iniciales del navegador indican la etapa de arranque. Los fallos de
+navegación clasificables se reducen a códigos seguros de TLS, túnel de proxy,
+DNS o conectividad; los demás conservan una causa genérica. No se devuelven el
+mensaje de Chromium, URL, texto de la página ni datos de red originales.
+
+La prueba local del runtime usa un sitio HTTPS sintético y una imagen derivada
+efímera que ignora el certificado autofirmado del fixture. Ese bypass solo
+existe en la imagen de prueba; no forma parte de la imagen de captura de
+producción y el smoke no demuestra validación de certificados públicos. La
+imagen y la validación TLS de producción conservan su configuración normal.
