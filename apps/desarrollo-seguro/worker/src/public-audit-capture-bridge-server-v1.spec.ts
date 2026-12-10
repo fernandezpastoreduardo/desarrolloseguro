@@ -317,17 +317,21 @@ describe("public audit capture bridge server v1", () => {
     directory = await makeDirectory();
     let releaseFirst: (() => void) | undefined;
     const gate = new Promise<void>((resolve) => { releaseFirst = resolve; });
+    const diagnostics: unknown[] = [];
     const createSession = vi.fn(async () => {
       await gate;
       return session();
     });
-    server = await start(directory, { createSession, maxConnections: 1 });
+    server = await start(directory, { createSession, maxConnections: 1, onDiagnostic: (event) => diagnostics.push(event) });
     const first = await connect(directory);
     const second = await connect(directory);
     sockets = [first, second];
     await send(first, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
     await send(second, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" }).catch(() => undefined);
     await expect(readFrame(second)).rejects.toThrow();
+    expect(diagnostics).toContainEqual({
+      stage: "transport", causeCode: "capture_protocol_failed", stateReason: "concurrent_connection_limit",
+    });
     releaseFirst?.();
     first.destroy();
     await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
@@ -362,6 +366,31 @@ describe("public audit capture bridge server v1", () => {
     });
     expect(result).toEqual({ status: "not_applied", causeCode: "consent_control_not_actionable" });
     await waitFor(() => expect(close).toHaveBeenCalledTimes(1));
+  });
+
+  it("keeps the logical capture slot occupied if session cleanup fails", async () => {
+    directory = await makeDirectory();
+    const cleanupFailure = vi.fn(async () => { throw new Error("private_cleanup_detail"); });
+    const createSession = vi.fn(async () => ({ ...session(), close: cleanupFailure }));
+    const diagnostics: unknown[] = [];
+    server = await start(directory, { createSession, onDiagnostic: (event) => diagnostics.push(event) });
+    const endpointStat = await stat(join(directory, "capture-bridge.sock"));
+    const runCloseOnly = (candidateAnalysisId: string, scenario: "reject" | "accept_withdraw") => runPublicAuditCaptureBridgeClientV1({
+      socketPath: join(directory!, "capture-bridge.sock"),
+      expectedSocketUid: process.getuid?.() ?? 0,
+      expectedSocketGid: endpointStat.gid,
+      analysisId: candidateAnalysisId,
+      hostname: "example.com",
+      scenario,
+      signal: new AbortController().signal,
+      onSnapshot: async () => ({ kind: "close" }),
+    });
+
+    await expect(runCloseOnly(analysisId, "reject")).resolves.toEqual({ status: "closed" });
+    await waitFor(() => expect(cleanupFailure).toHaveBeenCalledOnce());
+    expect(diagnostics).toContainEqual({ stage: "cleanup", causeCode: "capture_cleanup_failed" });
+    await expect(runCloseOnly(secondAnalysisId, "reject")).rejects.toThrow();
+    expect(createSession).toHaveBeenCalledOnce();
   });
 });
 

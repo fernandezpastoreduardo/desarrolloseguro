@@ -79,6 +79,7 @@ describe("public audit capture bridge session integration", () => {
         } : { kind: "close" };
       },
     })).resolves.toEqual({ status: "closed" });
+    // The client resolves only after its reader observes the server FIN; the next branch connects immediately.
     const byteCountAfterReject = sharedByteBudget.bytesUsed;
 
     const observed: Array<{ phase: string; turnId: number; imageHash: string; snapshotKeys: string[] }> = [];
