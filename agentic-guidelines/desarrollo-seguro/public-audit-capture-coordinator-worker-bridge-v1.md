@@ -48,10 +48,10 @@ informe y no habilita todavía producción.
   escritura de grupo ni acceso de otros; el socket pertenece a la identidad
   esperada, usa modo `0660` y no permite acceso de otros. El worker conserva el
   montaje del directorio en solo lectura y solo se conecta como cliente; no
-  crea, reemplaza, enlaza ni elimina el socket ni necesita otro volumen. Antes de conectar valida
-  `lstat`, tipo, UID/GID, permisos y seguridad del directorio. El coordinador
-  acepta solo el cupo concurrente configurado; no se añade autenticación por
-  token ni se expone puerto TCP.
+  crea, reemplaza, enlaza ni elimina el socket ni necesita otro volumen. Antes
+  de conectar valida `lstat`, tipo, UID/GID, permisos y seguridad del
+  directorio. El coordinador acepta solo el cupo concurrente configurado; no
+  se añade autenticación por token ni se expone puerto TCP.
 - Codificar cada frame como longitud unsigned de 32 bits big-endian seguida de
   un byte de tipo y el payload exacto. Tipos permitidos: control JSON UTF-8
   (`0x01`) y bytes PNG (`0x02`). Rechazar longitud cero, overflow, tipo
@@ -62,9 +62,34 @@ informe y no habilita todavía producción.
 - Control JSON es un objeto estricto con claves versionadas y sin claves
   adicionales. Debe ligar cada mensaje a `analysisId` (ID de job UUID),
   `runId` (UUID aleatorio de la sesión), `requestId`, `turnId` monotónico,
-  `phase` allowlisted, `kind` y `frameId`. El worker verifica todos los vínculos
+  `phase` allowlisted y `kind`. El worker verifica todos los vínculos
   contra el job reclamado y el estado de sesión; el coordinador verifica los
   mismos vínculos antes de aceptar una decisión.
+- El primer frame de control de cada conexión es siempre `start` y lo envía el
+  worker cliente. Contiene exactamente `protocolVersion: 1`, `kind: "start"`,
+  `analysisId`, `runId`, `requestId` y `hostname`. `analysisId` debe ser el UUID
+  del job que el worker ya reclamó; `runId` y `requestId` se generan nuevos con
+  UUID criptográficamente aleatorio para esa sesión. `hostname` debe ser el
+  hostname canónico del job (la normalización devuelve el mismo valor). No se
+  acepta URL, esquema, puerto, ruta, query, fragmento, credenciales ni campo
+  `targetUrl`. No hay frames antes del start ni un segundo start en una
+  conexión. El coordinador aplica además la validación de destino público y
+  protección SSRF/egress ya vigentes antes de crear recursos o navegar; la
+  canonicalización por sí sola no autoriza el destino.
+- Tras aceptar start, el coordinador enlaza una única sesión de browser a esos
+  IDs y hostname, inicia el runtime aislado y responde con el primer snapshot
+  `before_consent` de turno 1, ligado al `requestId`/`runId` y a un `snapshotId`
+  nuevo. Si start es inválido, hay sesión concurrente no permitida, el hostname
+  no es canónico o falla el setup, se cierra con error categórico y se limpian
+  los recursos que pudieron crearse; nunca se inicia navegación con entrada
+  inválida.
+- Después del primer snapshot, el flujo es alternado y de un solo turno
+  pendiente: worker `decision`/`close` para el snapshot exacto; coordinador
+  `action_result`; si la sesión sigue, el snapshot siguiente permitido. El
+  coordinador no emite un snapshot nuevo antes de resolver la acción anterior.
+  Tanto resultado como siguiente snapshot repiten y validan todos los IDs,
+  `turnId` y fase. `close` termina la sesión. EOF, desconexión o cancelación
+  antes del estado terminal abortan la sesión y limpieza.
 - Un snapshot anuncia `screenshotBytes` y SHA-256 del PNG. Inmediatamente le
   sigue exactamente un frame PNG con el tamaño anunciado; no puede intercalarse
   otro control ni asociarse a más de un snapshot. Verificar tamaño, firma PNG,
@@ -101,6 +126,10 @@ informe y no habilita todavía producción.
   terminar Chromium y limpiar los recursos exactos del run. Nunca devolver
   resultado publicable ni reintentar una llamada facturable. La observación
   fallida debe conservar etapa y causa categóricas para el diagnóstico integral.
+- La cancelación del `AbortSignal` del worker cierra la conexión; el coordinador
+  trata el EOF/close antes del estado terminal como aborto de sesión y ejecuta
+  el mismo cleanup. No requiere un frame `cancel` que pueda competir con una
+  decisión en vuelo.
 - Logs y telemetría solo pueden contener tipo de evento, etapa allowlisted,
   causa, contadores y duración. No incluir contenido JSON completo, PNG, hash
   correlacionable de captura, etiqueta UI, host/URL, cookies/storage, tráfico,
@@ -120,6 +149,15 @@ credenciales ni autoridad Docker y no cambia los contratos de la auditoría
 privada.
 
 ```ts
+type PublicAuditCaptureBridgeStartV1 = {
+  protocolVersion: 1;
+  kind: "start";
+  analysisId: string; // UUID del job reclamado por el worker
+  runId: string; // UUID aleatorio nuevo
+  requestId: string; // UUID aleatorio nuevo
+  hostname: string; // hostname canónico del job, sin URL ni targetUrl
+};
+
 type PublicAuditCaptureBridgeSnapshotV1 = {
   protocolVersion: 1;
   kind: "snapshot";
@@ -135,31 +173,94 @@ type PublicAuditCaptureBridgeSnapshotV1 = {
   screenshotSha256: string;
 };
 
-type PublicAuditCaptureBridgeDecisionV1 = {
+type PublicAuditCaptureBridgeActionResultV1 = {
   protocolVersion: 1;
-  kind: "decision" | "close";
+  kind: "action_result";
   analysisId: string;
   runId: string;
   requestId: string;
   turnId: number;
   snapshotId: string;
-  phase: string;
-  // `decision` carries exactly one existing, validated consent command;
-  // `close` carries no selection and ends the session.
+  status: "applied" | "not_applied" | "uncertain";
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
+  causeCode: PublicAuditCaptureBridgeCauseV1 | null;
 };
+
+type PublicAuditCaptureBridgeCauseV1 =
+  | "consent_action_cancelled"
+  | "consent_action_input_invalid"
+  | "consent_capture_unavailable"
+  | "consent_control_stale"
+  | "consent_control_not_actionable"
+  | "consent_action_outcome_uncertain"
+  | "capture_timeout"
+  | "capture_navigation_failed"
+  | "capture_protocol_failed"
+  | "capture_cleanup_failed"
+  | "capture_observation_incomplete"
+  | "capture_tls_failed"
+  | "capture_proxy_tunnel_failed"
+  | "capture_dns_failed"
+  | "capture_network_failed"
+  | "request_budget_exceeded"
+  | "cookie_name_budget_exceeded"
+  | "network_metadata_unavailable"
+  | "capture_budget_exceeded";
+
+type PublicAuditCaptureBridgeDecisionV1 = {
+  protocolVersion: 1;
+  kind: "decision";
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  turnId: number;
+  snapshotId: string;
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
+  command: PublicAuditCaptureSessionWorkerActionV1;
+};
+
+type PublicAuditCaptureBridgeCloseV1 = {
+  protocolVersion: 1;
+  kind: "close";
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  turnId: number;
+  snapshotId: string;
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal" | "after_withdrawal_reload";
+};
+
+type PublicAuditCaptureBridgeFrameV1 =
+  | PublicAuditCaptureBridgeStartV1
+  | PublicAuditCaptureBridgeSnapshotV1
+  | PublicAuditCaptureBridgeActionResultV1
+  | PublicAuditCaptureBridgeDecisionV1
+  | PublicAuditCaptureBridgeCloseV1;
 ```
 
-El tipo final debe ser una unión discriminada estricta, no el comentario
-placeholder de `phase: string`. Parsers de ambos lados deben rechazar propiedades
-adicionales, selecciones duplicadas, estados imposibles y cualquier campo de
-captura en una respuesta. No introducir una dependencia externa para framing,
-hash, sockets o validación.
+El tipo final debe ser una unión discriminada estricta; cada variante tiene su
+propio conjunto exacto de claves. Implementar y probar parsers estrictos en
+ambos lados para `start`, `snapshot`, `action_result`, `decision` y `close` antes
+de abrir el socket o crear recursos. `action_result` debe seguir los estados,
+fases y causas allowlisted del `PublicAuditCaptureSessionResultV1` existente
+(applied/not_applied/uncertain); nunca incluye snapshot ni contenido de captura.
+Si es `applied`, le sigue un frame snapshot correlacionado; si no, no se emite
+snapshot posterior y la sesión termina. Los parsers rechazan propiedades
+adicionales, selecciones duplicadas, estados imposibles, IDs o turnos fuera de
+secuencia, y cualquier campo de captura en una decisión, start, close o
+resultado. No introducir una dependencia externa para framing, hash, sockets
+o validación.
 
 ## Aceptación TDD
 
 1. Tests de contrato del framing cubren fragmentación del stream, varios frames
    por lectura, longitud/overflow, límite de 2 MiB agregado, máximo PNG 512 KiB,
-   texto UTF-8, firma/hash, truncamiento, frame extra y claves desconocidas.
+   control 64 KiB, texto UTF-8, firma/hash, truncamiento, frame extra y claves
+   desconocidas. El primer frame del cliente debe ser un `start` válido antes
+   de crear recursos o navegar; start duplicado, ausente, fuera de orden,
+   propiedades adicionales, IDs inválidos/malformados, IDs no correlacionados,
+   hostname no canónico, URL/query/puerto o `targetUrl` son rechazados y no
+   inician Chromium.
 2. Tests del worker rechazan peer/socket/directorio no confiable, request/run/
    analysis/turn/fase no coincidentes, snapshot duplicado, respuesta fuera de
    orden y decisión que no corresponde al snapshot; verifican que Luna recibe
@@ -171,7 +272,8 @@ hash, sockets o validación.
    reales en Chromium a través del puente; verifican estado terminal, bytes
    agregados medidos, y que un canary binario no aparece en logs, telemetría,
    informe ni almacenamiento. No se llama a OpenAI real.
-5. Tests cubren timeout, cancelación, pérdida de lease, disconnect abrupto,
+5. Tests cubren cancelación antes del start, cancelación después de start y
+   durante Luna, timeout, pérdida de lease, disconnect abrupto,
    frame malformado, presupuesto excedido, error de Luna y fallo de cleanup.
    Todos descartan el resultado y eliminan los recursos de su run.
 6. La prueba privada existente cubre la ruta privada hasta su resultado
