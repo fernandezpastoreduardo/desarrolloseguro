@@ -66,16 +66,36 @@ como fallback público.
 
 ## Secuencia de implementación
 
-1. Mantener el constructor T08-H como componente sin efectos laterales.
-2. Añadir un coordinador dedicado al runtime nuevo, con cliente Docker inyectado
-   y funciones pequeñas para red, proxy, browser y cleanup.
-3. Añadir un laboratorio aislado específico para la topología nueva. LAB-04 y
-   sus pruebas legacy permanecen intactos.
-4. Ejecutar módulo, contratos, runtime Docker, integración PostgreSQL y suite de
-   regresión privada antes de conectar el runtime a la cola pública.
-5. Documentar estado operativo y límites humanos en `doc/`; declarar el motor
-   público listo solo después de comprobar el recorrido final, no por pasar
-   pruebas del constructor o stubs de Docker.
+1. **T08-I.1 — Orquestador de red por job:** mantener el constructor T08-H sin
+   efectos laterales y añadir `public-audit-capture-runtime-v1.ts` con un
+   cliente Docker inyectado. El contrato de entrada contiene UUID de ejecución,
+   hostname ya normalizado, imagen de captura, imagen de proxy, red egress
+   configurada y señal de cancelación; no admite valores Docker del usuario.
+   El runtime debe validar UUID y configuración antes de Docker; crear una red
+   `--internal` etiquetada para el job; iniciar el proxy detached en la red
+   egress configurada, con label del mismo UUID y logging local rotado y
+   acotado, sin datos de navegación; conectarlo a la red interna con alias fijo
+   `public-capture-proxy`; esperar readiness en sus logs acotados; ejecutar el capturador con el
+   constructor T08-H y un request JSON por stdin; limitar stdout a 1 MiB y
+   validar la respuesta con el parser T08-H. El proxy recibe el límite de
+   tráfico aprobado de 16 MiB. En `finally` elimina capturador, proxy y red
+   interna en ese orden, aunque el comando de captura o la cancelación fallen;
+   nunca elimina la red egress. Cada recurso se considera potencialmente creado
+   antes de invocar Docker para cubrir timeouts ambiguos. El resultado solo se
+   devuelve si la respuesta y todo el cleanup son válidos. Probar orden exacto,
+   argumentos sin mounts/puertos/host/default, límites de entrada/salida,
+   cancelación, respuesta inválida, fallos de cada etapa y fallos de cleanup.
+   Sin consumidores de producción ni tocar el coordinator legacy.
+2. **T08-I.2 — Gate Docker aislado:** añadir un laboratorio/fixture propio para
+   la topología nueva y demostrar captura sintética por proxy, egress directo
+   denegado, destinos SSRF bloqueados y cleanup terminal. LAB-04 y sus pruebas
+   legacy permanecen intactos.
+3. **T08-I.3 — Integración pública:** solo después de I.1/I.2, evaluar un
+   adaptador de job público separado y ejecutar el recorrido completo hasta
+   PostgreSQL/API, además de regresión privada. La evidencia de un test unitario
+   o de un mock Docker no autoriza esta conexión.
+4. Documentar estado operativo y límites humanos en `doc/`; declarar el motor
+   público listo solo después de comprobar el recorrido final.
 
 ## Límites
 
