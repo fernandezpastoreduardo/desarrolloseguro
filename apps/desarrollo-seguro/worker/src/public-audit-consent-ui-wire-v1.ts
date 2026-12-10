@@ -6,7 +6,7 @@ const ROLES = new Set([
   "switch", "radio", "generic", "list", "listitem", "menu", "menuitem", "tab", "tablist",
   "status", "alert", "img", "navigation", "main", "region",
 ]);
-const STATES = new Set(["checked", "disabled", "expanded", "focused", "selected"]);
+const STATES = new Set(["checked", "disabled", "expanded", "focused", "selected", "visible"]);
 const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 
 export type PublicAuditConsentUiWireV1 = {
@@ -76,6 +76,8 @@ function parseNodes(value: unknown): PublicAuditConsentUiWireV1["nodes"] {
     totalTextBytes += Buffer.byteLength(node.text, "utf8");
     if (totalTextBytes > MAX_TREE_TEXT_BYTES || Object.keys(node.states).some((key) => !STATES.has(key)) ||
         Object.values(node.states).some((state) => typeof state !== "boolean")) invalid();
+    const hasVisibility = Object.hasOwn(node.states, "visible");
+    if ((node.role === "checkbox" || node.role === "switch") !== hasVisibility) invalid();
     return { role: node.role, text: node.text, states: { ...node.states } as Record<string, boolean> };
   });
 }

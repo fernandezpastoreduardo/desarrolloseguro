@@ -15,8 +15,11 @@ const ALLOWED_ROLES = new Set([
 ]);
 const ALLOWED_STATES = new Set(["checked", "disabled", "expanded", "focused", "selected"]);
 
+type PublicAuditConsentUiAccessibleLocatorV1 = Pick<Locator, "count" | "isVisible">;
+
 export type PublicAuditConsentUiPageV1 = {
   locator(selector: string): Locator;
+  getByRole?(role: "checkbox" | "switch", options: { name: string; exact: true }): PublicAuditConsentUiAccessibleLocatorV1;
   screenshot(options: {
     fullPage: false;
     type: "png";
@@ -61,7 +64,7 @@ export async function capturePublicAuditConsentUiV1(options: {
       maskColor: "#000000",
     });
     const accessibility = await options.session.send("Accessibility.getFullAXTree", {});
-    const projected = projectTree(accessibility);
+    const projected = await projectTree(accessibility, options.page);
     if (screenshot.byteLength > MAX_SCREENSHOT_BYTES || projected.exceeded) {
       return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
@@ -71,9 +74,13 @@ export async function capturePublicAuditConsentUiV1(options: {
   }
 }
 
-function projectTree(value: unknown): { nodes: PublicAuditConsentUiNodeV1[]; exceeded: boolean } {
+async function projectTree(
+  value: unknown,
+  page: PublicAuditConsentUiPageV1,
+): Promise<{ nodes: PublicAuditConsentUiNodeV1[]; exceeded: boolean }> {
   if (!isRecord(value) || !Array.isArray(value.nodes)) throw new Error("public_audit_accessibility_tree_invalid");
   const nodes: PublicAuditConsentUiNodeV1[] = [];
+  const visibilityChecks: Array<{ index: number; role: "checkbox" | "switch"; name: string }> = [];
   let textBytes = 0;
   let exceeded = false;
   for (const rawNode of value.nodes) {
@@ -90,9 +97,36 @@ function projectTree(value: unknown): { nodes: PublicAuditConsentUiNodeV1[]; exc
       break;
     }
     textBytes += bytes;
-    nodes.push({ role, text, states: projectStates(rawNode.properties) });
+    const states = projectStates(rawNode.properties);
+    if (role === "checkbox" || role === "switch") {
+      states.visible = false;
+      const accessibleName = readAxValue(rawNode.name);
+      if (accessibleName !== null && accessibleName.trim().length > 0) {
+        visibilityChecks.push({ index: nodes.length, role, name: accessibleName });
+      }
+    }
+    nodes.push({ role, text, states });
   }
+  await Promise.all(visibilityChecks.map(async ({ index, role, name }) => {
+    const node = nodes[index];
+    if (!node) return;
+    node.states.visible = await isUniquelyVisibleAccessibleControl(page, role, name);
+  }));
   return { nodes, exceeded };
+}
+
+async function isUniquelyVisibleAccessibleControl(
+  page: PublicAuditConsentUiPageV1,
+  role: "checkbox" | "switch",
+  name: string,
+): Promise<boolean> {
+  if (!page.getByRole) return false;
+  try {
+    const locator = page.getByRole(role, { name, exact: true });
+    return await locator.count() === 1 && await locator.isVisible();
+  } catch {
+    return false;
+  }
 }
 
 function projectStates(value: unknown): Record<string, boolean> {
@@ -100,8 +134,17 @@ function projectStates(value: unknown): Record<string, boolean> {
   if (!Array.isArray(value)) return states;
   for (const property of value) {
     if (!isRecord(property) || typeof property.name !== "string" || !ALLOWED_STATES.has(property.name)) continue;
-    if (!isRecord(property.value) || typeof property.value.value !== "boolean") continue;
-    states[property.name] = property.value.value;
+    if (!isRecord(property.value)) continue;
+    if (property.name === "checked") {
+      if (typeof property.value.value === "boolean") {
+        states.checked = property.value.value;
+      } else if (property.value.type === "tristate" &&
+          (property.value.value === "true" || property.value.value === "false")) {
+        states.checked = property.value.value === "true";
+      }
+      continue;
+    }
+    if (typeof property.value.value === "boolean") states[property.name] = property.value.value;
   }
   return states;
 }

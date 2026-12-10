@@ -102,6 +102,53 @@ describe("public audit Luna consent UI Responses client v1", () => {
     expect(request.input[0]?.content[0]?.text).toContain('"phase":"accepted"');
   });
 
+  it("retains visibility only for checkbox and switch state evidence sent to Luna", async () => {
+    const fetchImpl = vi.fn<typeof fetch>().mockResolvedValue(providerResponse(JSON.stringify({
+      policyVersion: "public-audit-consent-ui-interpretation-v1",
+      bannerPresence: "visible",
+      certainty: "confirmed",
+      controls: [],
+    })));
+    const captureWithVisibleToggle: PublicAuditConsentUiCaptureV1 = {
+      ...capture,
+      nodes: [
+        { role: "checkbox", text: "Google Analytics", states: { checked: false, visible: true } },
+        { role: "switch", text: "Marketing cookies", states: { checked: true, visible: false } },
+      ],
+    };
+
+    await makeClient(fetchImpl).interpret(captureWithVisibleToggle);
+
+    const [, init] = fetchImpl.mock.calls[0] ?? [];
+    const request = JSON.parse(String(init?.body)) as { input: Array<{ content: Array<{ text?: string }> }> };
+    expect(request.input[0]?.content[0]?.text).toContain('"visible":true');
+    expect(request.input[0]?.content[0]?.text).toContain('"visible":false');
+  });
+
+  it("rejects visibility state on non-toggle roles before provider request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const captureWithVisibleButton = {
+      ...capture,
+      nodes: [{ role: "button", text: "Accept", states: { visible: true } }],
+    };
+
+    await expect(makeClient(fetchImpl).interpret(captureWithVisibleButton as unknown as PublicAuditConsentUiCaptureV1))
+      .rejects.toMatchObject({ code: "input_invalid" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("rejects toggle nodes without a visibility measurement before provider request", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    const captureWithoutVisibility = {
+      ...capture,
+      nodes: [{ role: "checkbox", text: "Google Analytics", states: { checked: false } }],
+    };
+
+    await expect(makeClient(fetchImpl).interpret(captureWithoutVisibility as unknown as PublicAuditConsentUiCaptureV1))
+      .rejects.toMatchObject({ code: "input_invalid" });
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it.each([
     ["missing image", { ...capture, screenshot: null }],
     ["unknown phase", { ...capture, phase: "withdrawn" }],

@@ -21,6 +21,7 @@ const ROLE_ALLOWLIST = new Set([
   "status", "alert", "img", "navigation", "main", "region",
 ]);
 const STATE_ALLOWLIST = new Set(["checked", "disabled", "expanded", "focused", "selected"]);
+const TOGGLE_ROLES = new Set(["checkbox", "switch"]);
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/giu;
 const QUERY_PATTERN = /\?[^\s<>"']*/gu;
 const CONSENT_UI_OUTPUT_SCHEMA = {
@@ -210,9 +211,11 @@ function sanitizeCapture(capture: PublicAuditConsentUiCaptureV1): {
     if (textBytes > MAX_TREE_TEXT_BYTES) invalidInput();
     const states: Record<string, boolean> = {};
     for (const [key, value] of Object.entries(node.states)) {
-      if (!STATE_ALLOWLIST.has(key) || typeof value !== "boolean") invalidInput();
+      if ((!STATE_ALLOWLIST.has(key) && !(key === "visible" && TOGGLE_ROLES.has(node.role))) ||
+          typeof value !== "boolean") invalidInput();
       states[key] = value;
     }
+    if (TOGGLE_ROLES.has(node.role) !== Object.hasOwn(states, "visible")) invalidInput();
     return { role: node.role, text, states };
   });
   return {

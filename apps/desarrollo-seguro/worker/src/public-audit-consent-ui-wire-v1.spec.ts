@@ -23,6 +23,35 @@ describe("public audit consent UI wire v1", () => {
       .toMatchObject({ phase: "after_withdrawal_reload", status: "complete" });
   });
 
+  it("accepts the visible state marker only as a boolean", () => {
+    const visibleControl = {
+      ...capture(),
+      nodes: [{ role: "switch", text: "Optional analytics", states: { checked: false, visible: true } }],
+    };
+    expect(parsePublicAuditConsentUiWireV1(visibleControl).nodes[0]?.states)
+      .toEqual({ checked: false, visible: true });
+    expect(() => parsePublicAuditConsentUiWireV1({
+      ...visibleControl,
+      nodes: [{ role: "checkbox", text: "Optional analytics", states: { visible: "true" } }],
+    })).toThrow("public_audit_consent_ui_wire_invalid");
+  });
+
+  it("requires visibility evidence on toggle nodes and rejects it on other roles", () => {
+    expect(parsePublicAuditConsentUiSessionWireV1({
+      ...capture(),
+      phase: "after_withdrawal_reload",
+      nodes: [{ role: "checkbox", text: "Optional analytics", states: { checked: false, visible: false } }],
+    }).nodes[0]?.states.visible).toBe(false);
+    expect(() => parsePublicAuditConsentUiSessionWireV1({
+      ...capture(), phase: "after_withdrawal_reload",
+      nodes: [{ role: "switch", text: "Optional analytics", states: { checked: false } }],
+    })).toThrow("public_audit_consent_ui_wire_invalid");
+    expect(() => parsePublicAuditConsentUiSessionWireV1({
+      ...capture(), phase: "after_withdrawal_reload",
+      nodes: [{ role: "button", text: "Accept", states: { visible: true } }],
+    })).toThrow("public_audit_consent_ui_wire_invalid");
+  });
+
   it.each([
     (value: PublicAuditConsentUiWireV1) => ({ ...value, phase: "accepted" }),
     (value: PublicAuditConsentUiWireV1) => ({ ...value, screenshotBase64: "not-base64" }),

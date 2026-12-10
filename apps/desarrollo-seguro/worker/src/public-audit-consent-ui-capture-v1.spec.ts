@@ -56,6 +56,77 @@ describe("public audit consent UI capture v1", () => {
     expect(result).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded", screenshot: null });
   });
 
+  it("marks checkbox and switch visibility only when one exact accessible control is visible", async () => {
+    const page = new FakePage(new Uint8Array([1]));
+    page.accessibleControls.set("checkbox:Optional analytics", { count: 1, visible: true });
+    page.accessibleControls.set("switch:Advertising", { count: 1, visible: false });
+    page.accessibleControls.set("checkbox:Marketing", { count: 2, visible: true });
+    page.accessibleControls.set("switch:Unknown", { count: 1, fail: true });
+    const result = await capturePublicAuditConsentUiV1({
+      page,
+      session: new FakeSession(tree([
+        node("1", "checkbox", "Optional analytics", [{ name: "checked", value: { value: true } }]),
+        node("2", "switch", "Advertising", [{ name: "checked", value: { value: false } }]),
+        node("3", "checkbox", "Marketing", [{ name: "checked", value: { value: true } }]),
+        node("4", "switch", "Unknown", [{ name: "selected", value: { value: true } }]),
+        node("5", "checkbox", "Unmapped", [{ name: "checked", value: { value: false } }]),
+        node("6", "checkbox", "  ", [{ name: "checked", value: { value: false } }]),
+        node("7", "radio", "Radio option", [{ name: "checked", value: { value: true } }]),
+      ])),
+    });
+
+    expect(result.nodes.map(({ role, text, states }) => ({ role, text, states }))).toEqual([
+      { role: "checkbox", text: "Optional analytics", states: { checked: true, visible: true } },
+      { role: "switch", text: "Advertising", states: { checked: false, visible: false } },
+      { role: "checkbox", text: "Marketing", states: { checked: true, visible: false } },
+      { role: "switch", text: "Unknown", states: { selected: true, visible: false } },
+      { role: "checkbox", text: "Unmapped", states: { checked: false, visible: false } },
+      { role: "checkbox", text: "  ", states: { checked: false, visible: false } },
+      { role: "radio", text: "Radio option", states: { checked: true } },
+    ]);
+    expect(page.accessibleControlLookups).toEqual([
+      { role: "checkbox", name: "Optional analytics", exact: true },
+      { role: "switch", name: "Advertising", exact: true },
+      { role: "checkbox", name: "Marketing", exact: true },
+      { role: "switch", name: "Unknown", exact: true },
+      { role: "checkbox", name: "Unmapped", exact: true },
+    ]);
+    expect(JSON.stringify(result)).not.toContain("checkbox:");
+    expect(JSON.stringify(result)).not.toContain("input");
+  });
+
+  it("maps only explicit CDP checked tristates to booleans", async () => {
+    const page = new FakePage(new Uint8Array([1]));
+    page.accessibleControls.set("checkbox:Off", { count: 1, visible: true });
+    page.accessibleControls.set("switch:On", { count: 1, visible: true });
+    page.accessibleControls.set("checkbox:Mixed", { count: 1, visible: true });
+    const result = await capturePublicAuditConsentUiV1({
+      page,
+      session: new FakeSession(tree([
+        node("1", "checkbox", "Off", [{ name: "checked", value: { type: "tristate", value: "false" } }]),
+        node("2", "switch", "On", [{ name: "checked", value: { type: "tristate", value: "true" } }]),
+        node("3", "checkbox", "Mixed", [{ name: "checked", value: { type: "tristate", value: "mixed" } }]),
+      ])),
+    });
+
+    expect(result.nodes.map(({ states }) => states)).toEqual([
+      { checked: false, visible: true },
+      { checked: true, visible: true },
+      { visible: true },
+    ]);
+  });
+
+  it("marks controls invisible if the accessible locator API is unavailable", async () => {
+    const page = new FakePage(new Uint8Array([1]));
+    page.getByRole = undefined;
+    const result = await capturePublicAuditConsentUiV1({
+      page,
+      session: new FakeSession(tree([node("1", "checkbox", "Necessary", [{ name: "checked", value: { value: true } }])])),
+    });
+
+    expect(result.nodes[0]?.states).toEqual({ checked: true, visible: false });
+  });
+
   it("bounds nodes and text and never returns CDP identifiers or arbitrary properties", async () => {
     const nodes = Array.from({ length: 258 }, (_, index) => node(String(index), "heading", `heading-${index}`));
     nodes[0] = node("private-id", "heading", "x".repeat(600), [{ name: "url", value: { value: "https://canary.invalid/?token=secret" } }]);
@@ -139,8 +210,18 @@ describe("public audit consent UI capture v1", () => {
 class FakePage implements PublicAuditConsentUiPageV1 {
   screenshotOptions: Parameters<PublicAuditConsentUiPageV1["screenshot"]>[0] | undefined;
   viewport: { width: number; height: number } | null = { width: 1280, height: 800 };
+  accessibleControls = new Map<string, { count: number; visible?: boolean; fail?: boolean }>();
+  accessibleControlLookups: Array<{ role: "checkbox" | "switch"; name: string; exact: true }> = [];
   constructor(private readonly bytes: Uint8Array) {}
   locator(selector: string): Locator { return { selector } as unknown as Locator; }
+  getByRole: PublicAuditConsentUiPageV1["getByRole"] = (role, options) => {
+    this.accessibleControlLookups.push({ role, name: options.name, exact: options.exact });
+    const control = this.accessibleControls.get(`${role}:${options.name}`) ?? { count: 0, visible: false };
+    return {
+      count: async () => { if (control.fail) throw new Error("private locator failure"); return control.count; },
+      isVisible: async () => { if (control.fail) throw new Error("private visibility failure"); return control.visible ?? false; },
+    };
+  }
   async screenshot(options: Parameters<PublicAuditConsentUiPageV1["screenshot"]>[0]): Promise<Uint8Array> {
     this.screenshotOptions = options;
     return this.bytes;
