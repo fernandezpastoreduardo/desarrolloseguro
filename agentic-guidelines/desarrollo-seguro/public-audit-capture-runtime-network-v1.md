@@ -73,8 +73,8 @@ como fallback público.
    configurada y señal de cancelación; no admite valores Docker del usuario.
    El runtime debe validar UUID y configuración antes de Docker; crear una red
    `--internal` etiquetada para el job; iniciar el proxy detached en la red
-   egress configurada, con label del mismo UUID y logging local rotado y
-   acotado, sin datos de navegación; conectarlo a la red interna con alias fijo
+   egress configurada, con label del mismo UUID y logging local rotado a dos
+   archivos de 1 MiB, sin datos de navegación; conectarlo a la red interna con alias fijo
    `public-capture-proxy`; esperar readiness en sus logs acotados; ejecutar el capturador con el
    constructor T08-H y un request JSON por stdin; limitar stdout a 1 MiB y
    validar la respuesta con el parser T08-H. El proxy recibe el límite de
@@ -86,10 +86,22 @@ como fallback público.
    argumentos sin mounts/puertos/host/default, límites de entrada/salida,
    cancelación, respuesta inválida, fallos de cada etapa y fallos de cleanup.
    Sin consumidores de producción ni tocar el coordinator legacy.
-2. **T08-I.2 — Gate Docker aislado:** añadir un laboratorio/fixture propio para
-   la topología nueva y demostrar captura sintética por proxy, egress directo
-   denegado, destinos SSRF bloqueados y cleanup terminal. LAB-04 y sus pruebas
-   legacy permanecen intactos.
+2. **T08-I.2 — Gate Docker aislado:** el runner `scripts/run-public-audit-capture-network-lab.sh`
+   crea dos redes Docker `internal` por UUID. El navegador se conecta solo a la
+   red del job; el proxy conecta la red del job y la red fixture; la fixture
+   conecta solo a la red fixture. Los tres recursos llevan labels de UUID y rol,
+   no publican puertos y no montan el socket Docker. La fixture usa TLS
+   sintético efímero; el proxy de laboratorio reutiliza el adaptador exact-host
+   de LAB-04 y no tiene ruta a Internet. Un browser Playwright debe cargar la
+   página sintética por `public-capture-proxy`, probar y confirmar fallos de
+   TCP directo a IP pública y a la IP privada de la fixture, y recibir rechazo
+   del proxy para loopback e IP literal privada. El runner comprueba `.Internal`,
+   memberships exactas, ausencia de `PortBindings`, labels de ownership y
+   limpieza terminal. Una red centinela sin label se crea antes y debe seguir
+   existiendo después de limpiar recursos del run; luego el propio runner la
+   elimina. No se toca LAB-04. El Docker gate debe pasar localmente antes de
+   cualquier push o integración en jobs; sus pruebas de contrato cubren
+   comandos, límites, cleanup y rechazo de recursos ajenos.
 3. **T08-I.3 — Integración pública:** solo después de I.1/I.2, evaluar un
    adaptador de job público separado y ejecutar el recorrido completo hasta
    PostgreSQL/API, además de regresión privada. La evidencia de un test unitario

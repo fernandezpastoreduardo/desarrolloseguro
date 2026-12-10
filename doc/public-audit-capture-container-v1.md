@@ -16,7 +16,8 @@ acepta el endpoint del proxy desde la solicitud de análisis.
 interna, arranca el proxy en la red egress configurada, ejecuta el capturador
 con un protocolo JSON acotado y limpia sus recursos incluso si falla. El proxy
 recibe el máximo de 16 MiB de tráfico por análisis y sus logs operativos son
-locales, rotados y acotados. El módulo está probado con un cliente Docker
+locales, rotados en dos archivos de 1 MiB y acotados. El módulo está probado
+con un cliente Docker
 simulado; todavía no acredita el aislamiento real del host ni está conectado a
 la cola pública. La integración y sus pruebas de conexión exclusivamente por
 proxy están especificadas en
@@ -24,3 +25,21 @@ proxy están especificadas en
 Las pruebas unitarias del constructor no acreditan aislamiento Docker en
 ejecución. La auditoría privada/legacy continúa con sus argumentos y
 `--network none` vigentes, sin usar el capturador nuevo como fallback.
+
+El gate local de red se ejecuta con:
+
+```bash
+bash scripts/run-public-audit-capture-network-lab.sh
+```
+
+Construye imágenes de prueba
+etiquetadas para una corrida, crea redes internas separadas, sirve un sitio TLS
+sintético y valida el navegador real de Chromium. Comprueba navegación a través
+del proxy, rechazo de egress directo y destinos loopback/IP privada, membresías
+de red y limpieza conservando un recurso centinela. La fixture no expone puertos
+del host y el runner elimina sus contenedores, redes e imágenes al terminar.
+
+Este laboratorio valida aislamiento y política contra destinos sintéticos; no
+demuestra aún conectividad por la red egress de producción ni que el nuevo
+entrypoint de captura esté completo. No sustituye el gate de integración con la
+cola, la persistencia ni el regresivo privado.
