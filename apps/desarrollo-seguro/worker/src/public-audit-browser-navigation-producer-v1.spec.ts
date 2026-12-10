@@ -6,7 +6,11 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { chromium, type CDPSession } from "playwright";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
-import { capturePublicAuditBrowserNavigationV1, type PublicAuditNavigationPageV1 } from "./public-audit-browser-navigation-producer-v1.js";
+import {
+  capturePublicAuditBrowserNavigationV1,
+  openPublicAuditBrowserNavigationSessionV1,
+  type PublicAuditNavigationPageV1,
+} from "./public-audit-browser-navigation-producer-v1.js";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
   "../test/fixtures/https-fixture.cjs",
@@ -37,6 +41,45 @@ describe("public audit browser navigation producer v1", () => {
     expect(result).toMatchObject({ status: "complete", hostname, finalHostname: "final.example.net" });
     expect(result.timeline.events).toContainEqual(expect.objectContaining({ hostname: "example.org" }));
     expect(JSON.stringify(result)).not.toContain("url-canary");
+  });
+
+  it("keeps CDP active across a consent phase boundary and closes only on request", async () => {
+    const calls: string[] = [];
+    const session = new FakeCdpSession();
+    const observer = await openPublicAuditBrowserNavigationSessionV1({
+      hostname,
+      page: fakePage(calls, "https://example.org/", undefined, session),
+      session,
+      gate: permissiveGate,
+    });
+
+    const before = await observer.navigate();
+    expect(before.status).toBe("complete");
+    expect(session.detached).toBe(false);
+    expect(session.calls.some(({ method }) => method === "Fetch.disable")).toBe(false);
+    observer.setPhase("rejected");
+    session.emit("Network.requestWillBeSent", {
+      requestId: "network-rejected",
+      request: { url: "https://example.org/choice", method: "GET", headers: {} },
+      type: "XHR",
+    });
+    session.emit("Fetch.requestPaused", {
+      requestId: "fetch-rejected",
+      networkId: "network-rejected",
+      request: { url: "https://example.org/choice", method: "GET", headers: {} },
+    });
+    session.emit("Network.loadingFinished", { requestId: "network-rejected" });
+
+    const after = await observer.snapshot();
+    expect(after.timeline.events).toContainEqual(expect.objectContaining({
+      hostname: "example.org",
+      phaseAtStart: "rejected",
+    }));
+    expect(session.detached).toBe(false);
+    const closed = await observer.close();
+    expect(closed.status).toBe("complete");
+    expect(session.detached).toBe(true);
+    expect(session.calls).toContainEqual({ method: "Fetch.disable", params: {} });
   });
 
   it("rejects an invalid hostname before touching the page or CDP session", async () => {

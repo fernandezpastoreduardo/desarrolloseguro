@@ -36,10 +36,26 @@ export type PublicAuditBrowserNavigationOptionsV1 = {
   inspectResponseChunk?: (metadata: PublicAuditResponseCaptureMetadataV1, bytes: Uint8Array) => Promise<void>;
 };
 
+export type PublicAuditBrowserNavigationSessionV1 = {
+  navigate(): Promise<PublicAuditBrowserNavigationResultV1>;
+  setPhase(phase: "rejected"): number;
+  snapshot(): Promise<PublicAuditBrowserNavigationResultV1>;
+  close(): Promise<PublicAuditBrowserNavigationResultV1>;
+};
+
 /** Observes one initial public navigation on a caller-owned isolated page. */
 export async function capturePublicAuditBrowserNavigationV1(
   options: PublicAuditBrowserNavigationOptionsV1,
 ): Promise<PublicAuditBrowserNavigationResultV1> {
+  const session = await openPublicAuditBrowserNavigationSessionV1(options);
+  await session.navigate();
+  return session.close();
+}
+
+/** Opens a persistent network observer so later consent phases share one timeline and CDP session. */
+export async function openPublicAuditBrowserNavigationSessionV1(
+  options: PublicAuditBrowserNavigationOptionsV1,
+): Promise<PublicAuditBrowserNavigationSessionV1> {
   const hostname = normalizeInputHostname(options.hostname);
   const interceptor = new PublicAuditCdpNetworkInterceptorV1({
     session: options.session,
@@ -49,6 +65,9 @@ export async function capturePublicAuditBrowserNavigationV1(
   });
   let finalHostname = hostname;
   let failure: { status: "incomplete" | "failed"; causeCode: string } | null = null;
+  let navigationAttempted = false;
+  let closed = false;
+  let cleanupFailed = false;
 
   try {
     await interceptor.start();
@@ -56,56 +75,64 @@ export async function capturePublicAuditBrowserNavigationV1(
     failure = { status: "failed", causeCode: "capture_protocol_failed" };
   }
 
-  if (!failure) {
+  const readResult = async (): Promise<PublicAuditBrowserNavigationResultV1> => {
+    let snapshot: PublicAuditCdpCaptureSnapshotV1;
     try {
-      const response = await options.page.goto(`https://${hostname}/`, {
-        waitUntil: "domcontentloaded",
-        timeout: NAVIGATION_TIMEOUT_MS,
-      });
-      if (response === null || response === undefined) throw new Error("public_audit_navigation_response_missing");
-      finalHostname = readFinalHostname(options.page.url());
-      await options.page.waitForTimeout(POST_DOMCONTENTLOADED_WINDOW_MS);
-    } catch (error) {
-      failure = isTimeout(error)
-        ? { status: "incomplete", causeCode: "capture_timeout" }
-        : { status: "failed", causeCode: "capture_navigation_failed" };
+      snapshot = await interceptor.snapshot();
+    } catch {
+      snapshot = { status: "failed", causeCode: "capture_protocol_failed", timeline: emptyTimeline() };
     }
-  }
+    if (cleanupFailed || snapshot.causeCode === "capture_cleanup_failed") {
+      return result("failed", "capture_cleanup_failed", hostname, finalHostname, snapshot.timeline);
+    }
+    if (failure) return result(failure.status, failure.causeCode, hostname, finalHostname, snapshot.timeline);
+    if (!navigationAttempted) return result("incomplete", "capture_observation_incomplete", hostname, finalHostname, snapshot.timeline);
+    if (snapshot.status === "failed") return result("failed", "capture_protocol_failed", hostname, finalHostname, snapshot.timeline);
+    if (snapshot.status === "incomplete" || !snapshot.timeline.complete) {
+      return result("incomplete", "capture_observation_incomplete", hostname, finalHostname, snapshot.timeline);
+    }
+    return result("complete", null, hostname, finalHostname, snapshot.timeline);
+  };
 
-  let cleanupFailed = false;
-  try {
-    await interceptor.close();
-  } catch {
-    cleanupFailed = true;
-  }
-  try {
-    await options.session.detach();
-  } catch {
-    cleanupFailed = true;
-  }
-
-  let snapshot: PublicAuditCdpCaptureSnapshotV1;
-  try {
-    snapshot = await interceptor.snapshot();
-  } catch {
-    snapshot = {
-      status: "failed",
-      causeCode: "capture_protocol_failed",
-      timeline: emptyTimeline(),
-    };
-  }
-
-  if (cleanupFailed || snapshot.causeCode === "capture_cleanup_failed") {
-    return result("failed", "capture_cleanup_failed", hostname, finalHostname, snapshot.timeline);
-  }
-  if (failure) return result(failure.status, failure.causeCode, hostname, finalHostname, snapshot.timeline);
-  if (snapshot.status === "failed") {
-    return result("failed", "capture_protocol_failed", hostname, finalHostname, snapshot.timeline);
-  }
-  if (snapshot.status === "incomplete" || !snapshot.timeline.complete) {
-    return result("incomplete", "capture_observation_incomplete", hostname, finalHostname, snapshot.timeline);
-  }
-  return result("complete", null, hostname, finalHostname, snapshot.timeline);
+  return {
+    async navigate() {
+      if (closed || navigationAttempted) {
+        return result("failed", "capture_protocol_failed", hostname, finalHostname, emptyTimeline());
+      }
+      navigationAttempted = true;
+      if (!failure) {
+        try {
+          const response = await options.page.goto(`https://${hostname}/`, {
+            waitUntil: "domcontentloaded",
+            timeout: NAVIGATION_TIMEOUT_MS,
+          });
+          if (response === null || response === undefined) throw new Error("public_audit_navigation_response_missing");
+          finalHostname = readFinalHostname(options.page.url());
+          await options.page.waitForTimeout(POST_DOMCONTENTLOADED_WINDOW_MS);
+        } catch (error) {
+          failure = isTimeout(error)
+            ? { status: "incomplete", causeCode: "capture_timeout" }
+            : { status: "failed", causeCode: "capture_navigation_failed" };
+        }
+      }
+      return readResult();
+    },
+    setPhase(phase) {
+      if (closed || !navigationAttempted || failure) {
+        throw new Error("public_audit_navigation_session_state_invalid");
+      }
+      return interceptor.setPhase(phase);
+    },
+    snapshot: readResult,
+    async close() {
+      if (!closed) {
+        closed = true;
+        try { await interceptor.close(); } catch { cleanupFailed = true; }
+        try { await options.session.detach(); } catch { cleanupFailed = true; }
+      }
+      return readResult();
+    },
+  };
 }
 
 function normalizeInputHostname(value: unknown): string {
