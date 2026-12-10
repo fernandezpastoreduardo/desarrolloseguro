@@ -1,0 +1,226 @@
+@use "tokens" as t;
+
+.site-header {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  min-height: 104px;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-medium;
+  border-bottom: 1px solid t.$turquoise;
+  padding: t.$space-small t.$space-large;
+  background: t.$paper;
+}
+
+.brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  color: t.$ink;
+  text-decoration: none;
+}
+
+.brand-logo {
+  display: block;
+  width: 172px;
+  height: 68px;
+  object-fit: contain;
+  object-position: left center;
+}
+
+.brand-logo--footer {
+  width: 172px;
+}
+
+.brand > span:last-child,
+.brand-mark,
+.brand strong {
+  display: none;
+}
+
+.main-nav {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-medium;
+}
+
+.main-nav a {
+  position: relative;
+  padding-block: t.$space-small;
+  color: t.$ink;
+  font-size: t.$type-small;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+
+.main-nav a:hover {
+  color: t.$turquoise;
+  text-decoration: underline;
+}
+
+.main-nav a[aria-current="page"] {
+  text-decoration: underline;
+  text-decoration-thickness: 2px;
+}
+
+.header-cta,
+.button {
+  display: inline-flex;
+  min-height: 56px;
+  align-items: center;
+  justify-content: center;
+  gap: t.$space-small;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: t.$space-small t.$space-medium;
+  font-size: t.$type-small;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.header-cta {
+  flex: 0 0 auto;
+  color: t.$paper;
+  background: t.$coral;
+}
+
+.button-primary {
+  color: t.$paper;
+  background: t.$coral;
+}
+
+.button-coral {
+  color: t.$paper;
+  background: t.$coral;
+}
+
+.header-cta:hover,
+.button:hover {
+  border-color: t.$coral;
+  color: t.$coral;
+  background: t.$paper;
+  box-shadow: 0 6px 16px rgba(32, 35, 34, 0.16);
+}
+
+.ds-first-entry-notice__dismiss {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  color: t.$paper;
+  background: t.$coral;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.ds-first-entry-notice__dismiss:hover {
+  border-color: t.$coral;
+  color: t.$coral;
+  background: t.$paper;
+  box-shadow: 0 6px 16px rgba(32, 35, 34, 0.16);
+  transform: none;
+}
+
+.text-link,
+.route-link {
+  color: t.$turquoise;
+  font-size: t.$type-small;
+  font-weight: 700;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.text-link span,
+.route-link span {
+  color: t.$coral;
+}
+
+.site-footer {
+  border-top: 1px solid t.$turquoise;
+  background: t.$paper;
+}
+
+.footer-main {
+  display: grid;
+  min-height: 160px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: t.$space-medium t.$space-large;
+  padding-block: t.$space-medium;
+}
+
+.footer-main nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: t.$space-small t.$space-medium;
+}
+
+.footer-main nav a {
+  color: t.$ink;
+  font-size: t.$type-small;
+  text-decoration: none;
+}
+
+.footer-main nav a:hover {
+  color: t.$turquoise;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.footer-bottom {
+  border-top: 1px solid t.$ink;
+  padding: t.$space-small;
+  color: t.$ink;
+  font-size: t.$type-small;
+  text-align: center;
+}
+
+@media (max-width: 1120px) {
+  .site-header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: t.$space-small t.$space-medium;
+  }
+
+  .main-nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+}
+
+@media (max-width: 760px) {
+  .site-header {
+    padding-inline: t.$space-medium;
+  }
+
+  .brand-logo {
+    width: 142px;
+    height: 58px;
+  }
+
+  .main-nav {
+    justify-content: flex-start;
+    gap: t.$space-small t.$space-medium;
+  }
+
+  .header-cta,
+  .button {
+    min-height: 48px;
+    padding: t.$space-small;
+  }
+
+  .footer-main {
+    grid-template-columns: 1fr;
+  }
+
+  .footer-main nav {
+    justify-content: flex-start;
+  }
+}

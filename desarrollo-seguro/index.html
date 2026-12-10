@@ -5,9 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="robots" content="noindex, nofollow" />
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'" />
-    <meta name="description" content="Desarrollo Seguro revisa webs y explica con evidencia qué funciona, qué falla y qué no se pudo comprobar." />
-    <title>Desarrollo Seguro · Revisión de webs con evidencia</title>
-    <link rel="preload" href="/desarrollo-seguro/assets/fonts/Fredoka-Variable-latin.woff2" as="font" type="font/woff2" crossorigin />
+    <meta name="description" content="DesarrolloSeguro.org es una iniciativa abierta para promover experiencias web más seguras, claras y respetuosas." />
+    <title>Desarrollo Seguro · Una web más segura para todas las personas</title>
     <link rel="stylesheet" href="/app/site.css" />
   </head>
   <body>
@@ -15,100 +14,101 @@
     <header class="site-header">
       <a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-logo" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" /></a>
       <nav class="main-nav" aria-label="Navegación principal"><a aria-current="page" href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav>
-      <a class="header-cta" href="/app/">Abrir el buscador <span aria-hidden="true">↗</span></a>
+      <a class="header-cta" href="/app/">Abrir el buscador</a>
     </header>
     <main id="contenido">
-      <section class="hero page-shell">
-        <div class="hero-copy">
-          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> DESARROLLO SEGURO · EVIDENCIA PÚBLICA</p>
-          <h1>Un desarrollo bien hecho se puede <em>comprobar.</em></h1>
-          <p class="hero-lead">Revisamos lo que una web muestra al abrirse y explicamos qué funciona, qué falla y qué no hemos podido comprobar. Así, quien la usa y quien paga por desarrollarla pueden entender sus consecuencias.</p>
-          <div class="hero-actions"><a class="button button-primary" href="/app/">Consultar una URL <span aria-hidden="true">↗</span></a><a class="text-link" href="/desarrollo-seguro/metodologia.html">Cómo funciona <span aria-hidden="true">→</span></a></div>
-          <p class="hero-note">La revisión externa tiene un alcance concreto: no sustituye una auditoría completa ni demuestra que no haya otros problemas.</p>
+      <section class="home-hero" aria-labelledby="home-hero-title">
+        <div class="home-hero__media">
+          <img src="/desarrollo-seguro/assets/home/home-hero.jpg" alt="Una persona consulta una web en su portátil." width="1536" height="1024" fetchpriority="high" />
         </div>
-        <aside class="report-art" aria-label="Ejemplo visual de cómo se presenta un informe">
-          <div class="art-orbit art-orbit-one"></div><div class="art-orbit art-orbit-two"></div>
-          <img class="home-hedgehog" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="" aria-hidden="true" />
-          <article class="mini-report"><div class="mini-report-top"><span>EJEMPLO ILUSTRATIVO</span><span class="report-status"><i></i> MUESTRA</span></div><p class="report-domain">sitio-ejemplo.es</p><div class="score-line"><span>Lectura técnica</span><strong>CRITERIOS</strong></div><div class="meter"><span></span></div><div class="mini-check"><span>✓</span><div><b>Transporte cifrado</b><small>Tipo de observación</small></div></div><div class="mini-check"><span>?</span><div><b>Controles no observables</b><small>Se indican como desconocidos</small></div></div><div class="report-foot"><span>ALCANCE EXPLÍCITO</span><span>ILUSTRACIÓN · NO ES INFORME</span></div></article>
-          <span class="art-caption">VERIFICABLE · ACOTADO · EXPLICADO</span>
-        </aside>
-        <div class="hero-index"><span>01</span><span>OBSERVAR · EXPLICAR · CONTRASTAR</span></div>
-      </section>
-      <section class="principle-band"><div class="page-shell principle-inner"><span class="eyebrow">LO QUE SE DEJA PARA DESPUÉS TAMBIÉN TIENE UN COSTE</span><p>Posponer seguridad, privacidad, mantenimiento y accesibilidad puede exponer a las personas y encarecer las correcciones para quien paga el desarrollo.</p><span class="asterisk" aria-hidden="true">✳</span></div></section>
-      <section class="home-sections page-shell" aria-label="Por qué importa un desarrollo responsable">
-        <div class="audience-intro"><p class="eyebrow">LAS PERSONAS PAGAN EL PRECIO DE LA CHAPUZA</p><h2>Una web mal hecha no se queda en el código.</h2><p>Sus consecuencias llegan a quienes la usan y a las empresas que tienen la obligación de hacer las cosas bien.</p></div>
-        <div class="audience-grid">
-          <section class="audience-panel audience-panel--people" aria-labelledby="audience-users-heading">
-            <p class="eyebrow">01 / PARA QUIEN NAVEGA</p>
-            <h3 id="audience-users-heading">Te interesa si eres usuario</h3>
-            <div class="audience-points">
-              <article class="audience-point">
-                <h4>Tu privacidad no es moneda de cambio</h4>
-                <p>Si una web carga Google Analytics, tu navegador envía a Google datos de la visita; Google explica que la información recibida desde sitios que usan sus servicios se utiliza para prestarlos, mejorarlos y medir anuncios, según la configuración.</p>
-                <p>En los modelos «aceptar o pagar», el CEPD considera que en la mayoría de los casos no hay elección libre; en un banner con socios, «Aceptar todo» activa los tratamientos descritos en el aviso.</p>
-                <a class="audience-source" href="https://policies.google.com/technologies/partner-sites?hl=en-US">Qué datos reciben los servicios de Google</a>
-                <a class="audience-source" href="https://www.edpb.europa.eu/news/edpb-consent-or-pay-models-should-offer-real-choice_en">Opinión del CEPD sobre «aceptar o pagar»</a>
-              </article>
-              <article class="audience-point">
-                <h4>Una brecha te expone a ti</h4>
-                <p>La empresa debe proteger los datos que guarda. Una brecha puede facilitar suplantaciones y phishing personalizado. Protegerlos es responsabilidad de la empresa.</p>
-                <a class="audience-source" href="https://www.aepd.es/preguntas-frecuentes/2-tus-obligaciones-como-responsable-del-tratamiento/11-brechas-de-datos-personales/FAQ-0232-que-es-una-violacion-de-seguridad-de-los-datos-brecha-de-datos-personales">Consecuencias de una brecha según la AEPD</a>
-              </article>
-              <article class="audience-point">
-                <h4>Una barrera puede dejarte fuera</h4>
-                <p>Si un botón, formulario o menú no responde a tus necesidades de acceso, puedes quedarte sin poder usar el servicio o terminar una tarea.</p>
-              </article>
-              <article class="audience-point">
-                <h4>La página también consume tus recursos</h4>
-                <p>Una web pesada descarga más datos y obliga al móvil a trabajar más, lo que puede gastar más batería.</p>
-              </article>
-              <article class="audience-point">
-                <h4>La chapuza te roba tiempo</h4>
-                <p>Las esperas, los errores y los bloqueos te hacen repetir pasos o renunciar a lo que venías a hacer.</p>
-              </article>
-            </div>
-          </section>
-          <section class="audience-panel audience-panel--business" aria-labelledby="audience-business-heading">
-            <p class="eyebrow">02 / PARA QUIEN OFRECE EL SERVICIO</p>
-            <h3 id="audience-business-heading">Te interesa si eres empresa</h3>
-            <p class="audience-panel__lead">Una chapuza también puede ser una infracción legal. Aquí nombramos conductas comprobables, el artículo que incumplen y la sanción prevista.</p>
-            <div class="audience-points">
-              <article class="audience-point">
-                <h4>Recoges datos sin informar</h4>
-                <p>Si un formulario recoge datos personales y omite la información obligatoria, incumple el artículo 13 del RGPD. El artículo 83.5 permite a la autoridad de protección de datos competente imponer hasta la mayor de estas cuantías: 20 millones de euros o el 4 % del volumen de negocio global del ejercicio financiero anterior.</p>
-                <a class="audience-source" href="https://eur-lex.europa.eu/eli/reg/2016/679/oj?locale=es">RGPD, artículos 13 y 83</a>
-              </article>
-              <article class="audience-point">
-                <h4>Activas cookies sin permiso válido</h4>
-                <p>Instalar cookies no necesarias antes de una elección válida o después de rechazarlas incumple el artículo 22.2 de la LSSI. Es una infracción leve, con multa de hasta 30.000 euros; repetirla tras una resolución firme dentro de los tres años anteriores eleva la infracción a grave, con multas de 30.001 a 150.000 euros. La AEPD es competente para sancionarla.</p>
-                <a class="audience-source" href="https://www.boe.es/buscar/act.php?id=BOE-A-2002-13758">LSSI, artículos 22, 38 y 39</a>
-                <a class="audience-source" href="https://www.aepd.es/guias/guia-cookies.pdf">Guía de cookies de la AEPD</a>
-              </article>
-              <article class="audience-point">
-                <h4>Una sanción real por una web inaccesible</h4>
-                <p>En 2020, la Secretaría de Estado de Derechos Sociales sancionó a Vueling por incumplir las condiciones de accesibilidad de su web; el informe citado en el procedimiento encontró que solo 4 de 38 requisitos se cumplían por completo. En 2024, la Audiencia Nacional confirmó la infracción grave del artículo 95.3.e del RDL 1/2013, una multa de 90.000 euros y seis meses sin concurrir a ayudas oficiales.</p>
-                <p>Es un caso resuelto bajo la normativa vigente entonces, no una sanción impuesta con la Ley 11/2023.</p>
-                <a class="audience-source" href="https://www.dsca.gob.es/sites/default/files/publicaciones/Boletin-Centro-Europeo-Consumidor-Espana-2-2024.pdf#page=9">Ministerio: resumen del caso Vueling</a>
-                <a class="audience-source" href="https://accessible-eu-centre.ec.europa.eu/content-corner/news/vueling-airlines-fined-failing-make-their-website-accessible-2024-04-26_en">AccessibleEU: resolución confirmada por la Audiencia Nacional</a>
-              </article>
-            </div>
-          </section>
-        </div>
-        <div class="client-reports" aria-labelledby="client-reports-heading">
-          <div class="client-reports__intro"><p class="eyebrow">CERTIFICACIONES PÚBLICAS</p><h3 id="client-reports-heading">Sitios certificados</h3><p>Puedes consultar cualquier URL en el buscador. Aquí puedes ver el resultado vigente de Grumphya y Desarrollo Seguro, con las comprobaciones realizadas y el alcance de cada certificación.</p></div>
-          <div class="client-reports__list">
-            <a class="client-report" href="/app/?url=https%3A%2F%2Fgrumphya.com%2F" aria-label="Consultar el informe vigente de Grumphya.com">
-              <span class="client-report__logo" aria-hidden="true"><img src="/desarrollo-seguro/assets/grumphya-mascot-isotype.svg" alt="" /><strong>Grumphya</strong></span>
-              <span class="client-report__url">grumphya.com</span><span class="client-report__action">Consultar informe <span aria-hidden="true">↗</span></span>
-            </a>
-            <a class="client-report client-report--ds" href="/app/?url=https%3A%2F%2Fdesarrolloseguro.org%2F" aria-label="Consultar el informe vigente de DesarrolloSeguro.org">
-              <img class="client-report__ds-logo" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" />
-              <span class="client-report__url">desarrolloseguro.org</span><span class="client-report__action">Consultar informe <span aria-hidden="true">↗</span></span>
-            </a>
+        <div class="page-shell home-hero__content">
+          <h1 id="home-hero-title"><span class="home-hero__line">Experiencias web</span> <span class="home-hero__line">más seguras</span> <em><span class="home-hero__line">para todas</span> <span class="home-hero__line">las personas.</span></em></h1>
+          <p class="home-hero__summary">DesarrolloSeguro.org es una iniciativa de interés público que promueve una web más segura, clara y respetuosa, con conocimiento abierto y colaboración ciudadana.</p>
+          <div class="home-hero__actions">
+            <a class="button button-primary" href="#proyecto">Conoce la iniciativa</a>
+            <a class="home-text-link home-text-link--light" href="#areas">Ver áreas del proyecto</a>
           </div>
         </div>
       </section>
-      <section class="cta-band"><div class="page-shell cta-inner"><div><p class="eyebrow eyebrow-light">CONSULTA DE INFORMES</p><h2>Entiende qué muestra una dirección web.</h2><p>Pega una URL HTTPS completa para consultar el informe disponible. Si solicitas un análisis, tendrás que confirmar que tienes autorización.</p><p class="future-direction">La siguiente fase ampliará este criterio al desarrollo y adaptación de aplicaciones, con transparencia y revisiones periódicas.</p></div><a class="button button-coral" href="/app/">Abrir el buscador <span aria-hidden="true">↗</span></a></div></section>
+
+      <section class="home-project" id="proyecto" aria-labelledby="home-project-title">
+        <div class="page-shell home-project__content">
+          <div class="home-project__intro">
+            <div>
+              <p class="eyebrow">EL PROYECTO</p>
+              <h2 id="home-project-title">Un esfuerzo abierto por una web más segura y comprensible.</h2>
+            </div>
+            <p class="home-project__description">Reunimos conocimiento, herramientas y comunidad para ayudar a que más personas entiendan los riesgos en la web, tomen decisiones informadas y promuevan mejores prácticas de desarrollo.</p>
+          </div>
+          <nav class="home-chapters" aria-label="Áreas del proyecto">
+            <a class="home-chapter" href="#proyecto"><span class="home-chapter__number">01</span><span>La iniciativa</span></a>
+            <a class="home-chapter" href="#areas"><span class="home-chapter__number">02</span><span>Servicios y áreas</span></a>
+            <a class="home-chapter" href="#metodo"><span class="home-chapter__number">03</span><span>Método y evidencia</span></a>
+            <a class="home-chapter" href="#comunidad"><span class="home-chapter__number">04</span><span>Comunidad y participación</span></a>
+          </nav>
+        </div>
+      </section>
+
+      <section class="home-areas" id="areas" aria-labelledby="home-areas-title">
+        <div class="page-shell home-areas__content">
+          <div class="home-areas__heading">
+            <p class="eyebrow eyebrow--light">EXPLORA EL PROYECTO</p>
+            <h2 id="home-areas-title">Cuatro áreas, un mismo objetivo: una web más segura para todas las personas.</h2>
+          </div>
+          <div class="home-area-grid">
+            <article class="home-area-card" id="iniciativa">
+              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-initiative.jpg" alt="Dos personas revisan juntas una web en un portátil." width="1536" height="1024" loading="lazy" />
+              <div class="home-area-card__body">
+                <h3>La iniciativa</h3>
+                <p>Un proyecto público y colaborativo para promover una web más segura y respetuosa.</p>
+                <a class="button button-coral home-area-card__action" href="#proyecto">Conoce la iniciativa</a>
+              </div>
+            </article>
+            <article class="home-area-card" id="analisis">
+              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-analysis.jpg" alt="Vista de una web abierta en el navegador de un portátil." width="1536" height="1024" loading="lazy" />
+              <div class="home-area-card__body">
+                <h3>Análisis de sitios web</h3>
+                <p>Explora un sitio y comprende, de forma clara, posibles riesgos que pueden afectar a tu experiencia y seguridad.</p>
+                <a class="button button-coral home-area-card__action" href="/app/">Conocer el análisis</a>
+              </div>
+            </article>
+            <article class="home-area-card" id="metodo">
+              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-method.jpg" alt="Una persona trabaja en su portátil junto a un cuaderno." width="1536" height="1024" loading="lazy" />
+              <div class="home-area-card__body">
+                <h3>Método y evidencia</h3>
+                <p>Usamos criterios técnicos reconocidos y explicados de forma sencilla y transparente.</p>
+                <a class="button button-coral home-area-card__action" href="/desarrollo-seguro/metodologia.html">Ver el método</a>
+              </div>
+            </article>
+            <article class="home-area-card" id="comunidad">
+              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-community.jpg" alt="Un grupo comparte ideas alrededor de una mesa." width="1536" height="1024" loading="lazy" />
+              <div class="home-area-card__body">
+                <h3>Comunidad y participación</h3>
+                <p>Queremos escuchar tus ideas, dudas y propuestas, y construir juntos una web más segura y abierta.</p>
+                <a class="button button-coral home-area-card__action" href="mailto:contacto@desarrolloseguro.org?subject=Participar%20en%20Desarrollo%20Seguro">Participar</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="home-community-band" aria-label="Nuestro propósito">
+        <img class="home-community-band__image" src="/desarrollo-seguro/assets/home/community-band.jpg" alt="Personas conversan alrededor de una mesa." width="1672" height="941" loading="lazy" />
+        <div class="home-community-band__content">
+          <p>Es valioso contar con un espacio que explica la seguridad en la web de forma clara y cercana.</p>
+        </div>
+      </section>
+
+      <section class="home-participation" aria-labelledby="home-participation-title">
+        <div class="page-shell home-participation__content">
+          <div class="home-participation__heading">
+            <p class="eyebrow">SÚMATE</p>
+            <h2 id="home-participation-title">Participa en una web más segura.</h2>
+          </div>
+          <p class="home-participation__description">Queremos escuchar tus ideas, dudas y propuestas, y contar con más personas que compartan el objetivo de una internet más segura y abierta.</p>
+          <a class="button button-coral" href="mailto:contacto@desarrolloseguro.org?subject=Unirme%20a%20la%20comunidad">Unirte a la comunidad</a>
+        </div>
+      </section>
     </main>
     <footer class="site-footer"><div class="page-shell footer-main"><a class="brand brand-footer" href="/desarrollo-seguro/"><img class="brand-logo brand-logo--footer" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" /></a><nav aria-label="Navegación del pie"><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a><a href="/app/">Buscador</a><a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a></nav><a data-ds-verified-badge data-hostname="desarrolloseguro.org" data-token="" hidden></a><script src="/desarrollo-seguro/badge-widget.js" defer></script></div><div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
   <script src="/desarrollo-seguro/first-entry-notice.js" defer></script></body>

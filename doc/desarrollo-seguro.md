@@ -2,30 +2,30 @@
 
 Desarrollo Seguro publica páginas de presentación, metodología, privacidad y alcance, información sobre el sello verificable y un portal para consultar informes. El portal permite pegar una dirección web con o sin esquema —si falta, añade HTTPS— o abrirla desde un enlace directo. Si se consulta una URL sin informe, inicia automáticamente el análisis y muestra el resultado al completarse; al consultar una URL con informe, muestra lo guardado. La ruta y la query se conservan y el fragmento se elimina. Para pedir una revisión nueva de una URL que ya tiene informe, la persona debe confirmar que tiene autorización. Mientras se ejecuta el análisis, el portal actualiza el estado sin recargar y muestra por separado el progreso de Ética, Privacidad, Seguridad y Rendimiento.
 
-La portada explica por qué importa el desarrollo responsable con dos secciones
-para públicos distintos. «Te interesa si eres usuario» ordena las consecuencias
-para las personas: privacidad y seguimiento, brechas y seguridad, accesibilidad,
-consumo de datos y batería, y pérdida de tiempo por errores. «Te interesa si
-eres empresa» presenta incumplimientos legales con artículos y sanciones. Para
-accesibilidad cita el caso histórico de Vueling: sanción impuesta en 2020 y
-confirmada por la Audiencia Nacional en 2024 conforme al artículo 95.3.e del
-RDL 1/2013 vigente entonces; el [resumen del Ministerio](https://www.dsca.gob.es/sites/default/files/publicaciones/Boletin-Centro-Europeo-Consumidor-Espana-2-2024.pdf#page=9)
-y [AccessibleEU](https://accessible-eu-centre.ec.europa.eu/content-corner/news/vueling-airlines-fined-failing-make-their-website-accessible-2024-04-26_en)
-documentan el caso. No lo atribuye a la Ley 11/2023 ni presenta el informe del
-sitio como prueba. Los enlaces a fuentes oficiales son voluntarios; la portada
-no carga servicios de analítica ni transmite datos a terceros al visitarla.
+La portada presenta Desarrollo Seguro como una iniciativa pública y abierta.
+Organiza el proyecto en cuatro áreas: iniciativa, análisis de sitios web,
+método y evidencia, y comunidad y participación. El análisis es uno de los
+servicios del proyecto y su CTA lleva al portal `/app/`. El contenido actual
+parte de una lámina visual seleccionada y está pendiente de una futura revisión
+editorial; no incluye testimonios atribuidos a personas reales. Las imágenes y
+el logotipo se sirven desde recursos locales; los títulos usan la familia de
+sistema `system-ui` sin descargar fuentes.
 
 La navegación principal mantiene los mismos cinco destinos y el mismo orden en la portada, las páginas informativas, Actualidad y el portal `/app/`: Inicio, Actualidad, Metodología, Privacidad y alcance, Sello e informes. El portal conserva además su selector de tema; el sitio público conserva el acceso al buscador.
 
 La política legal de privacidad no ocupa un enlace de navegación principal. Se puede volver a consultar desde el aviso de primera entrada y el footer.
 
-Los heroes de la portada y las páginas informativas se adaptan al ancho de escritorio y móvil. Sus círculos e ilustraciones decorativas se contienen dentro de la maquetación para que no provoquen desplazamiento horizontal ni oculten el texto o las acciones.
+El hero de portada usa una fotografía a sangre con el texto superpuesto en la
+zona de menor detalle. Le siguen el resumen del proyecto con cuatro hitos, una
+retícula de cuatro áreas, una banda de comunidad y una llamada a participar.
+Las tarjetas y la navegación se adaptan a escritorio y móvil; las imágenes de
+las tarjetas se extienden a sangre hasta sus bordes superiores.
 
-Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Presenta seis artículos en tarjetas de estilo periodístico y cada tarjeta abre una página con la lectura completa y enlaces a las fuentes. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega servicios de analítica, cookies ni solicitudes externas al cargar la página; un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
+Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Presenta seis artículos en tarjetas editoriales con fotografías locales generadas para cada tema, imágenes a sangre y cuerpo claro como las cards de la portada; cada una abre una página con la lectura completa y enlaces a las fuentes. Los botones de acción mantienen el mismo coral, texto centrado y hover invertido del resto del sitio. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega servicios de analítica, cookies ni solicitudes externas al cargar la página; un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
 
 El dossier de incidentes incluye una selección, no un registro exhaustivo: solo publica los casos para los que se localizó una comunicación directa de la entidad u organismo y deja fuera las afirmaciones que no pudo confirmar en una fuente primaria. La edición y actualización de las noticias es manual; la automatización y el panel editorial siguen aplazados.
 
-La portada muestra `grumphya.com` y `desarrolloseguro.org` como sitios certificados y enlaza con el resultado vigente de cada uno. El buscador permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
+El buscador permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
 
 El resumen general cuenta criterios superados, incumplimientos detectados y resultados sin completar; estos grupos cubren los ocho criterios de Ética. «Sin resultado» describe una comprobación que el auditor no pudo completar, no un resultado favorable. Legalidad muestra hallazgos jurídicos acreditados aunque otra comprobación técnica quede incompleta. La nota global combina Ética y Privacidad al 50 % cuando ambas tienen cobertura suficiente. Si falta Privacidad o no pudo completarse, muestra como provisional la nota disponible de Ética y lo identifica dentro del gráfico; si Ética tampoco tiene nota, no se inventa una cifra. Un incumplimiento legal acreditado sigue fijando la global en cero. Privacidad muestra su cobertura y no convierte comprobaciones incompletas en una nota favorable. Si la visita inicial completa confirma que no hay cookies ni almacenamiento no técnicos y no existe flujo de consentimiento, el informe explica que no se necesita consentimiento en vez de mostrar «No evaluado». El detalle de Privacidad explica cada criterio y muestra en el mismo modal las capturas de cookies de primera visita, después de aceptar y después de rechazar, incluida la recarga cuando se capturó. Si el auditor no detecta una opción de consentimiento, se indica que esa acción no aplica; si no logra completar una fase, se informa que no hay datos para determinar qué ocurrió. Se muestran cantidades totales, coincidencias del catálogo, muestras acotadas y fuentes oficiales; no se publican valores de cookies. Los informes anteriores conservan sus evidencias originales.
 

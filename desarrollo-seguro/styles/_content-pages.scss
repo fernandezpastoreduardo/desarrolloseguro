@@ -1,0 +1,419 @@
+@use "tokens" as t;
+
+.inner-hero {
+  display: grid;
+  gap: t.$space-medium;
+  padding-block: t.$space-large;
+}
+
+.inner-hero h1 {
+  max-width: 20ch;
+}
+
+.inner-lead {
+  max-width: 800px;
+  color: t.$ink;
+}
+
+.privacy-small {
+  font-size: t.$type-small;
+}
+
+.method-content,
+.privacy-content,
+.seal-content {
+  padding-block: 0 t.$space-large;
+}
+
+.method-intro {
+  display: grid;
+  grid-template-columns: minmax(180px, 0.4fr) minmax(0, 1.6fr);
+  gap: t.$space-large;
+  border-top: 1px solid t.$turquoise;
+  padding-block: t.$space-large;
+}
+
+.section-ordinal,
+.privacy-count {
+  color: t.$turquoise;
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.method-intro h2 {
+  margin-bottom: t.$space-medium;
+}
+
+.method-intro p {
+  max-width: 900px;
+}
+
+.method-steps {
+  margin: 0;
+  border-top: 1px solid t.$turquoise;
+  padding: 0;
+  list-style: none;
+}
+
+.method-steps li {
+  display: grid;
+  grid-template-columns: 55px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: t.$space-medium;
+  border-bottom: 1px solid t.$turquoise;
+  padding-block: t.$space-medium;
+}
+
+.step-no {
+  color: t.$turquoise;
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.method-steps h3 {
+  margin-bottom: t.$space-small;
+}
+
+.method-steps p {
+  max-width: 900px;
+}
+
+.step-mark {
+  border: 1px solid t.$turquoise;
+  padding: t.$space-small;
+  color: t.$turquoise;
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.method-callout {
+  display: grid;
+  grid-template-columns: 42px minmax(0, 1fr);
+  gap: t.$space-medium;
+  margin-top: t.$space-large;
+  padding: t.$space-medium;
+  background: t.$turquoise;
+  color: t.$paper;
+}
+
+.callout-icon {
+  display: grid;
+  width: 35px;
+  height: 35px;
+  place-items: center;
+  border: 1px solid t.$paper;
+  border-radius: 50%;
+  color: t.$paper;
+  font-weight: 700;
+}
+
+.method-callout h2 {
+  margin-bottom: t.$space-small;
+  color: t.$paper;
+}
+
+.method-cta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: t.$space-medium;
+  margin-top: t.$space-large;
+  border-top: 1px solid t.$turquoise;
+  padding-top: t.$space-medium;
+}
+
+.privacy-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: stretch;
+  gap: t.$space-medium;
+}
+
+.privacy-card {
+  min-width: 0;
+  border: 1px solid t.$turquoise;
+  padding: t.$space-medium;
+  background: t.$paper;
+}
+
+.privacy-card-dark {
+  border-color: t.$ink;
+  background: t.$ink;
+  color: t.$paper;
+}
+
+.privacy-card-dark h2,
+.privacy-card-dark .privacy-count {
+  color: t.$paper;
+}
+
+.privacy-card h2 {
+  margin-block: t.$space-medium;
+}
+
+.privacy-card p + p {
+  margin-top: t.$space-medium;
+}
+
+.privacy-rule {
+  height: 1px;
+  margin-top: t.$space-medium;
+  background: t.$turquoise;
+}
+
+.privacy-card-dark .privacy-rule {
+  background: t.$paper;
+}
+
+.scope-panel {
+  display: grid;
+  gap: t.$space-medium;
+  margin-top: t.$space-medium;
+  border: 1px solid t.$turquoise;
+  padding: t.$space-medium;
+  background: t.$paper;
+}
+
+.scope-panel h2 {
+  max-width: 28ch;
+}
+
+.scope-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-large;
+}
+
+.scope-columns h3 {
+  margin-bottom: t.$space-small;
+}
+
+.scope-columns ul {
+  margin: 0;
+  padding-left: t.$space-medium;
+}
+
+.scope-columns li + li {
+  margin-top: t.$space-small;
+}
+
+.seal-explainer {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: t.$space-large;
+}
+
+.seal-visual {
+  position: relative;
+  display: grid;
+  min-height: 415px;
+  place-items: center;
+  overflow: hidden;
+  background: t.$ink;
+}
+
+.seal-visual::before {
+  position: absolute;
+  inset: t.$space-medium;
+  border: 1px solid t.$paper;
+  content: "";
+}
+
+.seal-orbit {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border: 1px solid t.$turquoise;
+  border-radius: 50%;
+}
+
+.seal-mark {
+  position: relative;
+  display: grid;
+  width: 176px;
+  height: 176px;
+  align-content: center;
+  justify-items: center;
+  gap: t.$space-small;
+  border: 1px solid t.$paper;
+  border-radius: 50%;
+  color: t.$paper;
+  background: t.$turquoise;
+  text-align: center;
+}
+
+.seal-mark > span {
+  color: t.$paper;
+  font-size: t.$type-section;
+  font-weight: 700;
+}
+
+.seal-mark strong,
+.seal-mark small {
+  font-size: t.$type-small;
+}
+
+.seal-caption {
+  position: absolute;
+  right: t.$space-medium;
+  bottom: t.$space-medium;
+  left: t.$space-medium;
+  color: t.$paper;
+  font-size: t.$type-small;
+  font-weight: 700;
+  text-align: center;
+}
+
+.seal-copy {
+  display: grid;
+  align-content: start;
+  gap: t.$space-medium;
+}
+
+.lighthouse-evidence {
+  margin-top: t.$space-large;
+}
+
+.lighthouse-evidence__intro {
+  display: grid;
+  max-width: 900px;
+  gap: t.$space-medium;
+  margin-bottom: t.$space-medium;
+}
+
+.lighthouse-evidence__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-medium;
+}
+
+.lighthouse-card {
+  border: 1px solid t.$turquoise;
+  padding: t.$space-medium;
+  background: t.$paper;
+}
+
+.lighthouse-card h3 {
+  margin-bottom: t.$space-medium;
+}
+
+.lighthouse-card dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: t.$space-small t.$space-medium;
+  margin: 0;
+}
+
+.lighthouse-card dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: t.$space-small;
+  border-bottom: 1px solid t.$turquoise;
+  padding-bottom: t.$space-small;
+  font-size: t.$type-small;
+}
+
+.lighthouse-card dt {
+  color: t.$ink;
+}
+
+.lighthouse-card dd {
+  margin: 0;
+  color: t.$turquoise;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.lighthouse-evidence__note {
+  margin-top: t.$space-medium;
+  font-size: t.$type-small;
+}
+
+.seal-caveat {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: t.$space-small;
+  margin-top: t.$space-medium;
+  border-left: 2px solid t.$coral;
+  padding: t.$space-small 0 t.$space-small t.$space-medium;
+}
+
+.seal-caveat > span {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border: 1px solid t.$coral;
+  border-radius: 50%;
+  color: t.$coral;
+  font-weight: 800;
+}
+
+.seal-caveat p {
+  margin: 0;
+  font-size: t.$type-small;
+}
+
+@media (max-width: 1120px) {
+  .privacy-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .seal-explainer {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .method-intro,
+  .privacy-grid,
+  .scope-columns,
+  .seal-explainer,
+  .lighthouse-evidence__grid {
+    grid-template-columns: 1fr;
+  }
+
+  .method-steps li {
+    grid-template-columns: 38px minmax(0, 1fr);
+    gap: t.$space-small;
+  }
+
+  .step-mark {
+    grid-column: 2;
+    justify-self: start;
+  }
+
+  .method-callout {
+    grid-template-columns: 35px minmax(0, 1fr);
+    gap: t.$space-small;
+  }
+
+  .method-cta {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .seal-visual {
+    min-height: 340px;
+  }
+
+  .seal-orbit {
+    width: 245px;
+    height: 245px;
+  }
+
+  .seal-mark {
+    width: 150px;
+    height: 150px;
+  }
+}
+
+@media (max-width: 480px) {
+  .lighthouse-card dl {
+    grid-template-columns: 1fr;
+  }
+}

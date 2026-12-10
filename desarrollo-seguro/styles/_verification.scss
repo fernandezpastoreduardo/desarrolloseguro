@@ -1,0 +1,224 @@
+@use "tokens" as t;
+
+.verification-route {
+  display: grid;
+  gap: t.$space-medium;
+  margin-top: t.$space-large;
+}
+
+.verification-panel {
+  display: grid;
+  grid-template-columns: 112px minmax(0, 1fr) 48px;
+  align-items: center;
+  gap: t.$space-medium;
+  border: 1px solid t.$turquoise;
+  border-top: 5px solid t.$ink;
+  padding: t.$space-medium;
+  background: t.$paper;
+}
+
+.verification-panel[data-state="valid"] {
+  border-top-color: t.$turquoise;
+}
+
+.verification-panel[data-state="invalid"] {
+  border-top-color: t.$coral;
+}
+
+.verification-panel__logo {
+  width: 112px;
+  height: 86px;
+  object-fit: contain;
+}
+
+.verification-panel .eyebrow {
+  margin-bottom: t.$space-small;
+}
+
+.verification-panel__copy > p:last-child {
+  margin-top: t.$space-small;
+}
+
+.verification-panel__mark {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  place-items: center;
+  border: 1px solid t.$ink;
+  border-radius: 50%;
+  color: t.$ink;
+  font-size: t.$type-section;
+  font-weight: 800;
+}
+
+.verification-panel[data-state="valid"] .verification-panel__mark {
+  border-color: t.$turquoise;
+  color: t.$paper;
+  background: t.$turquoise;
+}
+
+.verification-panel[data-state="invalid"] .verification-panel__mark {
+  border-color: t.$coral;
+  color: t.$paper;
+  background: t.$coral;
+}
+
+.verification-report {
+  border: 1px solid t.$turquoise;
+  padding: t.$space-medium;
+  background: t.$paper;
+}
+
+.verification-report__heading {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: t.$space-medium;
+  margin-bottom: t.$space-medium;
+}
+
+.verification-report__heading .eyebrow {
+  margin-bottom: t.$space-small;
+}
+
+.verification-score {
+  display: grid;
+  min-width: 108px;
+  justify-items: center;
+  border-left: 1px solid t.$turquoise;
+  padding-left: t.$space-medium;
+  font-size: t.$type-small;
+  text-align: center;
+}
+
+.verification-score strong {
+  color: t.$turquoise;
+  font-size: t.$type-section;
+  line-height: 1.2;
+}
+
+.verification-details {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 t.$space-medium;
+  margin: 0;
+  border-top: 1px solid t.$turquoise;
+}
+
+.verification-details > div {
+  display: grid;
+  grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.1fr);
+  gap: t.$space-small;
+  border-bottom: 1px solid t.$turquoise;
+  padding-block: t.$space-small;
+  font-size: t.$type-small;
+}
+
+.verification-details dt {
+  color: t.$ink;
+}
+
+.verification-details dd {
+  margin: 0;
+  color: t.$ink;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.verification-categories-title {
+  margin-block: t.$space-medium;
+}
+
+.verification-categories {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: t.$space-small;
+  margin: 0 0 t.$space-medium;
+  padding: 0;
+  list-style: none;
+}
+
+.verification-category {
+  display: grid;
+  gap: t.$space-small;
+  border: 1px solid t.$turquoise;
+  padding: t.$space-small;
+  background: t.$paper;
+}
+
+.verification-category strong {
+  font-size: t.$type-small;
+  line-height: 1.45;
+}
+
+.verification-category span {
+  color: t.$turquoise;
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.verification-summary-message,
+.verification-limit {
+  max-width: 900px;
+  font-size: t.$type-small;
+  line-height: 1.6;
+}
+
+.verification-report .button {
+  margin-top: t.$space-medium;
+}
+
+@media (max-width: 760px) {
+  .verification-panel {
+    grid-template-columns: 74px minmax(0, 1fr) 36px;
+    gap: t.$space-small;
+    padding: t.$space-small;
+  }
+
+  .verification-panel__logo {
+    width: 74px;
+    height: 58px;
+  }
+
+  .verification-panel__mark {
+    width: 35px;
+    height: 35px;
+  }
+
+  .verification-details,
+  .verification-categories {
+    grid-template-columns: 1fr;
+  }
+
+  .verification-report__heading {
+    align-items: flex-start;
+  }
+}
+
+@media (max-width: 480px) {
+  .verification-panel {
+    grid-template-columns: 56px minmax(0, 1fr);
+  }
+
+  .verification-panel__logo {
+    width: 56px;
+    height: 44px;
+  }
+
+  .verification-panel__mark {
+    display: none;
+  }
+
+  .verification-report__heading {
+    flex-direction: column;
+  }
+
+  .verification-score {
+    grid-template-columns: auto 1fr;
+    align-items: baseline;
+    justify-items: start;
+    gap: t.$space-small;
+    border: 0;
+    padding: 0;
+  }
+}

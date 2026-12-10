@@ -27,8 +27,18 @@ const publicScripts = ["badge-widget.js", "first-entry-notice.js", "verificar.js
 const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
   "assets/grumphya-mascot-isotype.svg",
-  "assets/fonts/Fredoka-Variable-latin.woff2",
-  "assets/fonts/Fredoka-OFL.txt",
+  "assets/home/home-hero.jpg",
+  "assets/home/area-initiative.jpg",
+  "assets/home/area-analysis.jpg",
+  "assets/home/area-method.jpg",
+  "assets/home/area-community.jpg",
+  "assets/home/community-band.jpg",
+  "assets/actualidad/brechas-2026.jpg",
+  "assets/actualidad/aviso-brecha.jpg",
+  "assets/actualidad/servicios-externos.jpg",
+  "assets/actualidad/vias-legales-brecha.jpg",
+  "assets/actualidad/cookies-rastreo.jpg",
+  "assets/actualidad/consentimiento-cookies.jpg",
 ];
 const badgeWidgetStylesPath = resolve(repositoryRoot, "desarrollo-seguro/badge-widget.scss");
 const badgeWidgetLogoPath = resolve(repositoryRoot, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg");

@@ -26,5 +26,6 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Comparación pública de servicios externos](public-service-comparison.md): cómo leer los servicios observados, las declaraciones del sitio, las fuentes de proveedor y los estados de la ficha.
 - [Calidad](quality-baseline.md): criterios de calidad.
 - [Alcance del producto](desarrollo-seguro.md): propósito, estado y límites del prototipo.
+- [Sistema visual de páginas públicas](public-site-visual-system.md): estilos, navegación y composición de las páginas estáticas.
 
 Las directrices de implementación están en [`agentic-guidelines/`](../agentic-guidelines/). No se almacenan aquí claves, contraseñas ni datos de usuarios.
