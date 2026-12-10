@@ -206,5 +206,23 @@ describe("public audit capture bridge session adapter v1", () => {
     await session.close();
     expect(driver.close).toHaveBeenCalledOnce();
     await expect(session.captureSnapshot(controller.signal)).rejects.toThrow("request_aborted");
+    await expect(session.apply(command("accept", 1, bridgeSnapshotIds[0]!, "before_consent"), controller.signal))
+      .rejects.toThrow("request_aborted");
+    expect(driver.accept).not.toHaveBeenCalled();
+    expect(driver.navigate).toHaveBeenCalledOnce();
+  });
+
+  it("releases session state after a failed cleanup and keeps close idempotent", async () => {
+    const { driver } = makeDriver();
+    driver.close = vi.fn(async () => { throw new Error("cleanup failed"); });
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver);
+    await session.captureSnapshot(new AbortController().signal);
+
+    await expect(session.close()).rejects.toThrow("cleanup failed");
+    await expect(session.close()).rejects.toThrow("cleanup failed");
+    await expect(session.captureSnapshot(new AbortController().signal))
+      .rejects.toThrow("public_audit_capture_bridge_session_closed");
+    expect(driver.close).toHaveBeenCalledOnce();
+    expect(driver.navigate).toHaveBeenCalledOnce();
   });
 });

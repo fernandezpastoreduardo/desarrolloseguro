@@ -61,11 +61,12 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
     throw new Error("public_audit_capture_bridge_session_hostname_invalid");
   }
 
-  const driver = await openDriver(hostname, signal);
+  const openedDriver = await openDriver(hostname, signal);
   if (signal.aborted) {
-    await driver.close().catch(() => undefined);
+    await openedDriver.close().catch(() => undefined);
     throw new Error("request_aborted");
   }
+  let driver: PublicAuditCaptureSessionDriverV1 | undefined = openedDriver;
   let request: PublicAuditCaptureRequestV1 | undefined;
   let step: CaptureStep = "initial";
   let currentSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
@@ -79,6 +80,11 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
     if (step === "done") throw new Error("public_audit_capture_bridge_session_closed");
   };
 
+  const requireDriver = (): PublicAuditCaptureSessionDriverV1 => {
+    if (!driver) return stateInvalid();
+    return driver;
+  };
+
   const captureSnapshot = async (_captureSignal: AbortSignal): Promise<PublicAuditCaptureBridgeSnapshotInputV1> => {
     assertActive();
     if (_captureSignal.aborted) throw new Error("request_aborted");
@@ -86,22 +92,22 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
     pendingSnapshot = undefined;
     if (rawSnapshot === undefined) switch (step) {
       case "initial":
-        rawSnapshot = await driver.navigate();
+        rawSnapshot = await requireDriver().navigate();
         break;
       case "rejected":
-        rawSnapshot = await driver.rejectedSnapshot();
+        rawSnapshot = await requireDriver().rejectedSnapshot();
         break;
       case "accepted":
-        rawSnapshot = await driver.acceptedSnapshot();
+        rawSnapshot = await requireDriver().acceptedSnapshot();
         break;
       case "accepted_reload":
-        rawSnapshot = await driver.reloadAfterAccept();
+        rawSnapshot = await requireDriver().reloadAfterAccept();
         break;
       case "withdrawn":
-        rawSnapshot = await driver.withdrawnSnapshot();
+        rawSnapshot = await requireDriver().withdrawnSnapshot();
         break;
       case "withdrawal_reload":
-        rawSnapshot = await driver.reloadAfterWithdrawal();
+        rawSnapshot = await requireDriver().reloadAfterWithdrawal();
         break;
       default:
         throw new Error("public_audit_capture_bridge_session_state_invalid");
@@ -176,17 +182,18 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       phase: snapshot.phase,
     };
     const capture = parsePublicAuditConsentUiSessionWireV1(snapshot.consentUi);
+    const activeDriver = requireDriver();
     let outcome: PublicAuditCaptureBridgeActionOutcomeV1;
 
     switch (commandInput.kind) {
       case "reject": {
         if (step !== "ready_before_consent") return stateInvalid();
         const command = parsePublicAuditCaptureSessionRejectV1(legacyEnvelope, currentIdentity);
-        const result = await driver.reject(command.selection, capture);
+        const result = await activeDriver.reject(command.selection, capture);
         assertApplyActive(applySignal);
         outcome = { status: result.status, causeCode: result.causeCode };
         if (result.status === "applied") {
-          driver.setRejectedPhase();
+          activeDriver.setRejectedPhase();
           step = "rejected";
         }
         break;
@@ -194,11 +201,11 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       case "accept": {
         if (step !== "ready_before_consent") return stateInvalid();
         const command = parsePublicAuditCaptureSessionAcceptV1(legacyEnvelope, currentIdentity);
-        const result = await driver.accept(command.selection, capture);
+        const result = await activeDriver.accept(command.selection, capture);
         assertApplyActive(applySignal);
         outcome = { status: result.status, causeCode: result.causeCode };
         if (result.status === "applied") {
-          driver.setAcceptedPhase();
+          activeDriver.setAcceptedPhase();
           step = "accepted";
         }
         break;
@@ -206,7 +213,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       case "reload_after_accept": {
         if (step !== "ready_accepted") return stateInvalid();
         parsePublicAuditCaptureSessionReloadAfterAcceptV1(legacyEnvelope, currentIdentity);
-        const reloaded = parsePublicAuditCaptureSessionSnapshotV1(await driver.reloadAfterAccept(), request);
+        const reloaded = parsePublicAuditCaptureSessionSnapshotV1(await activeDriver.reloadAfterAccept(), request);
         assertApplyActive(applySignal);
         assertExpectedSnapshotPhase("accepted_reload", reloaded);
         pendingSnapshot = reloaded;
@@ -217,11 +224,11 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       case "withdraw": {
         if (step !== "ready_withdrawal") return stateInvalid();
         const command = parsePublicAuditCaptureSessionWithdrawV1(legacyEnvelope, currentIdentity);
-        const result = await driver.withdraw(command.selection, capture);
+        const result = await activeDriver.withdraw(command.selection, capture);
         assertApplyActive(applySignal);
         outcome = { status: result.status, causeCode: result.causeCode };
         if (result.status === "applied") {
-          driver.setWithdrawnPhase();
+          activeDriver.setWithdrawnPhase();
           step = "withdrawn";
         }
         break;
@@ -229,7 +236,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       case "reload_after_withdrawal": {
         if (step !== "ready_after_withdrawal") return stateInvalid();
         parsePublicAuditCaptureSessionReloadAfterWithdrawalV1(legacyEnvelope, currentIdentity);
-        const reloaded = parsePublicAuditCaptureSessionSnapshotV1(await driver.reloadAfterWithdrawal(), request);
+        const reloaded = parsePublicAuditCaptureSessionSnapshotV1(await activeDriver.reloadAfterWithdrawal(), request);
         assertApplyActive(applySignal);
         assertExpectedSnapshotPhase("withdrawal_reload", reloaded);
         pendingSnapshot = reloaded;
@@ -252,7 +259,19 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
     apply,
     close: async () => {
       step = "done";
-      closePromise ??= Promise.resolve().then(() => driver.close());
+      closePromise ??= (async () => {
+        const driverToClose = driver;
+        try {
+          await driverToClose?.close();
+        } finally {
+          currentSnapshot = undefined;
+          pendingSnapshot = undefined;
+          request = undefined;
+          lastBridgeRequestId = undefined;
+          bridgeSnapshotIds.clear();
+          driver = undefined;
+        }
+      })();
       await closePromise;
     },
   };
