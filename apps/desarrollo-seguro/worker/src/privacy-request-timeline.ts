@@ -3,7 +3,7 @@ import type { Page, Request } from "playwright";
 const MAX_REQUESTS = 400;
 const MAX_COOKIE_NAMES_PER_REQUEST = 3;
 
-export type PrivacyRequestPhase = "before_choice" | "after_choice" | "after_reload" | "cmp_inspection" | "after_policy_link";
+export type PrivacyRequestPhase = "before_choice" | "after_choice" | "after_reload" | "before_withdrawal" | "after_withdrawal" | "after_withdrawal_reload" | "cmp_inspection" | "after_policy_link";
 
 export type PrivacyRequestEvidence = {
   phaseAtStart: PrivacyRequestPhase;
@@ -16,7 +16,13 @@ export type PrivacyRequestEvidence = {
   hostname: string;
   method: string;
   resourceType: string;
+  requestContentType?: string | null;
+  requestDeclaredContentLength?: number | null;
   responseStatus: number | null;
+  responseContentType?: string | null;
+  responseContentLength?: number | null;
+  redirectedFromHostname?: string | null;
+  redirectToHostname?: string | null;
   blockedByAudit: boolean;
   failed: boolean;
   sentCookieNames: string[];
@@ -80,7 +86,13 @@ export class PrivacyRequestTimeline {
       hostname: requestUrl.hostname,
       method: safeMethod(request.method()),
       resourceType: safeToken(request.resourceType(), 30),
+      requestContentType: null,
+      requestDeclaredContentLength: null,
       responseStatus: null,
+      responseContentType: null,
+      responseContentLength: null,
+      redirectedFromHostname: redirectedFromHostname(request, this.requestEntries),
+      redirectToHostname: null,
       blockedByAudit: this.blockedRequests.has(request),
       failed: false,
       sentCookieNames: [],
@@ -88,7 +100,7 @@ export class PrivacyRequestTimeline {
     };
     this.entries.push(entry);
     this.requestEntries.set(request, entry);
-    this.track(this.readSentCookieNames(request, entry));
+    this.track(this.readRequestMetadata(request, entry));
   }
 
   private recordCompletion(request: Request, failed: boolean): void {
@@ -105,7 +117,7 @@ export class PrivacyRequestTimeline {
     entry.responsePhase = this.currentPhase;
     entry.responseAtMs = this.elapsed();
     entry.responseStatus = status;
-    this.track(this.readResponseCookieNames(headersPromise, entry));
+    this.track(this.readResponseMetadata(headersPromise, entry));
   }
 
   private track(promise: Promise<void>): void {
@@ -114,27 +126,41 @@ export class PrivacyRequestTimeline {
     void task.then(() => this.pending.delete(task));
   }
 
-  private async readSentCookieNames(request: Request, entry: PrivacyRequestEvidence): Promise<void> {
+  private async readRequestMetadata(request: Request, entry: PrivacyRequestEvidence): Promise<void> {
     try {
       const headers = await request.allHeaders();
       const result = cookieNames(headers.cookie ?? "");
       entry.sentCookieNames = result.names;
+      entry.requestContentType = parseContentType(headers["content-type"] ?? null);
+      entry.requestDeclaredContentLength = parseContentLength(headers["content-length"] ?? null);
       this.overflowed ||= !result.complete;
     } catch {
       entry.sentCookieNames = [];
+      entry.requestContentType = null;
+      entry.requestDeclaredContentLength = null;
     }
   }
 
-  private async readResponseCookieNames(headersPromise: Promise<Array<{ name: string; value: string }>>, entry: PrivacyRequestEvidence): Promise<void> {
+  private async readResponseMetadata(headersPromise: Promise<Array<{ name: string; value: string }>>, entry: PrivacyRequestEvidence): Promise<void> {
     try {
       const headers = await headersPromise;
-      const result = headers.filter(({ name }) => name.toLowerCase() === "set-cookie")
-        .flatMap(({ value }) => cookieNameFromSetCookie(value));
-      entry.receivedCookieNames = result.slice(0, MAX_COOKIE_NAMES_PER_REQUEST);
-      this.overflowed ||= result.length > MAX_COOKIE_NAMES_PER_REQUEST;
+      const normalizedHeaders = headers.map(({ name, value }) => [name.toLowerCase(), value] as const);
+      const cookieHeaders = normalizedHeaders.filter(([name]) => name === "set-cookie")
+        .flatMap(([, value]) => cookieNameFromSetCookie(value));
+      entry.receivedCookieNames = cookieHeaders.slice(0, MAX_COOKIE_NAMES_PER_REQUEST);
+      this.overflowed ||= cookieHeaders.length > MAX_COOKIE_NAMES_PER_REQUEST;
+      entry.responseContentType = parseContentType(firstHeader(normalizedHeaders, "content-type"));
+      entry.responseContentLength = parseContentLength(firstHeader(normalizedHeaders, "content-length"));
+      entry.redirectToHostname = parseRedirectHostname(
+        entry.responseStatus,
+        firstHeader(normalizedHeaders, "location"),
+        entry.url,
+      );
     } catch {
-      entry.responseStatus = null;
       entry.receivedCookieNames = [];
+      entry.responseContentType = null;
+      entry.responseContentLength = null;
+      entry.redirectToHostname = null;
     }
   }
 }
@@ -148,6 +174,41 @@ function cookieNames(header: string): { names: string[]; complete: boolean } {
 function cookieNameFromSetCookie(header: string): string[] {
   const name = header.split("=", 1)[0]?.trim() ?? "";
   return isSafeCookieName(name) ? [name] : [];
+}
+
+function firstHeader(headers: readonly (readonly [string, string])[], name: string): string | null {
+  return headers.find(([headerName]) => headerName === name)?.[1] ?? null;
+}
+
+function parseContentType(value: string | null): string | null {
+  if (!value) return null;
+  const mediaType = value.split(";", 1)[0]?.trim().toLowerCase() ?? "";
+  return /^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/u.test(mediaType) ? mediaType : null;
+}
+
+function parseContentLength(value: string | null): number | null {
+  if (!value || !/^\d{1,16}$/u.test(value.trim())) return null;
+  const length = Number(value.trim());
+  return Number.isSafeInteger(length) ? length : null;
+}
+
+function parseRedirectHostname(status: number | null, value: string | null, baseUrl: string): string | null {
+  if (!status || ![301, 302, 303, 307, 308].includes(status) || !value || value.length > 2_048) return null;
+  try {
+    const target = new URL(value, baseUrl);
+    if ((target.protocol !== "http:" && target.protocol !== "https:") || target.username || target.password) return null;
+    return target.hostname.toLowerCase();
+  } catch {
+    return null;
+  }
+}
+
+function redirectedFromHostname(request: Request, entries: ReadonlyMap<Request, PrivacyRequestEvidence>): string | null {
+  const redirectedFrom = request.redirectedFrom();
+  if (!redirectedFrom) return null;
+  const source = entries.get(redirectedFrom);
+  if (!source || !source.responseStatus || ![301, 302, 303, 307, 308].includes(source.responseStatus)) return null;
+  return source.hostname;
 }
 
 function isSafeCookieName(value: string): boolean {

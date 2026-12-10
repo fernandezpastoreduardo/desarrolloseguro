@@ -1,0 +1,717 @@
+import { randomUUID, createHash } from "node:crypto";
+import { chmod, lstat, stat, unlink } from "node:fs/promises";
+import { dirname } from "node:path";
+import { createServer, type Server, type Socket } from "node:net";
+import {
+  createPublicAuditCaptureBridgeByteBudgetV1,
+  createPublicAuditCaptureBridgeFrameDecoderV1,
+  encodePublicAuditCaptureBridgeFrameV1,
+  type PublicAuditCaptureBridgeFrameV1,
+} from "./public-audit-capture-bridge-frame-v1.js";
+import {
+  parsePublicAuditCaptureBridgeActionResultV1,
+  parsePublicAuditCaptureBridgeCloseV1,
+  parsePublicAuditCaptureBridgeDecisionV1,
+  parsePublicAuditCaptureBridgeSnapshotV1,
+  parsePublicAuditCaptureBridgeStartV1,
+  PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
+  type PublicAuditCaptureBridgeActionResultV1,
+  type PublicAuditCaptureBridgeDecisionV1,
+  type PublicAuditCaptureBridgePhaseV1,
+  type PublicAuditCaptureBridgeSessionCommandV1,
+  type PublicAuditCaptureBridgeScenarioV1,
+  type PublicAuditCaptureBridgeSnapshotV1,
+} from "./public-audit-capture-bridge-protocol-v1.js";
+
+const DEFAULT_MAX_CONNECTIONS = 1;
+const DEFAULT_SESSION_TIMEOUT_MS = 120_000;
+const MAX_REMEMBERED_ANALYSIS_IDS = 10_000;
+const MAX_INITIAL_CONTROL_FRAME_BYTES = 4 + 1 + 64 * 1024;
+const SOCKET_MODE = 0o660;
+const PNG_SIGNATURE = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
+
+export type PublicAuditCaptureBridgeSnapshotInputV1 = {
+  phase: PublicAuditCaptureBridgePhaseV1;
+  turnId: PublicAuditCaptureBridgeSnapshotV1["turnId"];
+  viewport: PublicAuditCaptureBridgeSnapshotV1["viewport"];
+  nodes: PublicAuditCaptureBridgeSnapshotV1["nodes"];
+  png: Buffer;
+};
+
+export type PublicAuditCaptureBridgeActionOutcomeV1 = {
+  status: "applied" | "not_applied" | "uncertain";
+  causeCode: string | null;
+};
+
+export type PublicAuditCaptureBridgeSessionV1 = {
+  captureSnapshot(signal: AbortSignal): Promise<PublicAuditCaptureBridgeSnapshotInputV1>;
+  apply(command: PublicAuditCaptureBridgeSessionCommandV1, signal: AbortSignal): Promise<PublicAuditCaptureBridgeActionOutcomeV1>;
+  close(): Promise<void>;
+};
+
+export type PublicAuditCaptureBridgeServerV1Options = {
+  socketPath: string;
+  socketUid: number;
+  socketGid: number;
+  authorizeHostname: (hostname: string, signal: AbortSignal) => Promise<void>;
+  isClaimedAnalysisId: (analysisId: string) => boolean;
+  createSession: (hostname: string, signal: AbortSignal) => Promise<PublicAuditCaptureBridgeSessionV1>;
+  onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void;
+  maxConnections?: number;
+  sessionTimeoutMs?: number;
+};
+
+export type PublicAuditCaptureBridgeServerDiagnosticV1 = {
+  stage: "start_validation" | "destination_authorization" | "session_setup" | "snapshot_capture" | "decision" | "transport" | "cleanup";
+  causeCode: "capture_protocol_failed" | "capture_budget_exceeded" | "capture_network_failed" | "capture_observation_incomplete" | "capture_timeout" | "capture_cleanup_failed";
+};
+
+type PublicAuditCaptureBridgeAnalysisContextV1 = {
+  analysisId: string;
+  budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1> | undefined;
+  deadlineAt: number;
+  seenRunIds: Set<string> | undefined;
+  seenRequestIds: Set<string> | undefined;
+  nextScenario: PublicAuditCaptureBridgeScenarioV1 | "complete";
+  rejectionComplete: boolean;
+  acceptanceComplete: boolean;
+  complete: boolean;
+  active: boolean;
+  abortActive?: () => void;
+  expireActive?: () => void;
+  aborted: boolean;
+  expiryTimer?: ReturnType<typeof setTimeout>;
+};
+
+type ScenarioSessionProgressV1 = {
+  scenario: PublicAuditCaptureBridgeScenarioV1;
+  appliedCommands: Set<PublicAuditCaptureBridgeSessionCommandV1["kind"]>;
+  finalSnapshot?: PublicAuditCaptureBridgeSnapshotV1;
+};
+
+/** Serves bounded, ephemeral capture sessions over a dedicated protected Unix socket. */
+export async function listenPublicAuditCaptureBridgeServerV1(
+  options: PublicAuditCaptureBridgeServerV1Options,
+): Promise<{ close: () => Promise<void> }> {
+  validateOptions(options);
+  await assertPrivateDirectory(options.socketPath, options.socketUid, options.socketGid);
+  const server = createServer();
+  const clients = new Set<Socket>();
+  const tasks = new Set<Promise<void>>();
+  const analysisContexts = new Map<string, PublicAuditCaptureBridgeAnalysisContextV1>();
+  let activeConnections = 0;
+  let closing = false;
+  const maxConnections = options.maxConnections ?? DEFAULT_MAX_CONNECTIONS;
+  const sessionTimeoutMs = options.sessionTimeoutMs ?? DEFAULT_SESSION_TIMEOUT_MS;
+  let endpointIdentity: { dev: number; ino: number } | undefined;
+
+  server.on("connection", (socket) => {
+    if (closing || activeConnections >= maxConnections) {
+      socket.destroy();
+      return;
+    }
+    activeConnections += 1;
+    clients.add(socket);
+    const task = handleConnection(socket, options, sessionTimeoutMs, analysisContexts).finally(() => {
+      activeConnections -= 1;
+      clients.delete(socket);
+      tasks.delete(task);
+    });
+    tasks.add(task);
+  });
+
+  await listen(server, options.socketPath);
+  try {
+    await chmod(options.socketPath, SOCKET_MODE);
+    const socket = await lstat(options.socketPath);
+    if (!socket.isSocket() || socket.uid !== options.socketUid || socket.gid !== options.socketGid ||
+        (socket.mode & 0o777) !== SOCKET_MODE) throw new Error("socket_untrusted");
+    endpointIdentity = { dev: socket.dev, ino: socket.ino };
+  } catch {
+    await closeServer(server);
+    await unlinkOwnedSocket(options.socketPath, endpointIdentity);
+    throw new Error("public_audit_capture_bridge_socket_setup_failed");
+  }
+
+  return {
+    close: async () => {
+      if (closing) return;
+      closing = true;
+      for (const context of analysisContexts.values()) {
+        if (context.expiryTimer) clearTimeout(context.expiryTimer);
+        context.expiryTimer = undefined;
+        context.aborted = true;
+        context.abortActive?.();
+      }
+      for (const client of clients) client.destroy();
+      await closeServer(server);
+      await Promise.allSettled([...tasks]);
+      await unlinkOwnedSocket(options.socketPath, endpointIdentity);
+      analysisContexts.clear();
+    },
+  };
+}
+
+async function handleConnection(
+  socket: Socket,
+  options: PublicAuditCaptureBridgeServerV1Options,
+  sessionTimeoutMs: number,
+  analysisContexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
+): Promise<void> {
+  const controller = new AbortController();
+  let context: PublicAuditCaptureBridgeAnalysisContextV1 | undefined;
+  let reader: BridgeFrameReaderV1 | undefined;
+  let timeout: ReturnType<typeof setTimeout> | undefined;
+  let timedOut = false;
+  let session: PublicAuditCaptureBridgeSessionV1 | undefined;
+  let terminal = false;
+  let currentStage: PublicAuditCaptureBridgeServerDiagnosticV1["stage"] = "start_validation";
+  let failureCode: PublicAuditCaptureBridgeServerDiagnosticV1["causeCode"] = "capture_protocol_failed";
+  let progress: ScenarioSessionProgressV1 | undefined;
+  const onClose = () => controller.abort();
+  socket.once("close", onClose);
+
+  try {
+    timeout = setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+      socket.destroy();
+    }, sessionTimeoutMs);
+    const rawStartFrame = await readInitialControlFrame(socket);
+    const rawStart = parseInitialStart(rawStartFrame.frameBytes);
+    if (!isRecord(rawStart) || typeof rawStart.analysisId !== "string") throw protocolFailure();
+    let start: ReturnType<typeof parsePublicAuditCaptureBridgeStartV1>;
+    try { start = parsePublicAuditCaptureBridgeStartV1(rawStart, rawStart.analysisId); } catch {
+      const knownContext = analysisContexts.get(rawStart.analysisId);
+      if (knownContext) abortContext(knownContext);
+      throw protocolFailure();
+    }
+    context = registerStart(start, analysisContexts, sessionTimeoutMs, options.isClaimedAnalysisId);
+    context.abortActive = () => controller.abort();
+    context.expireActive = () => {
+      timedOut = true;
+      controller.abort();
+      socket.destroy();
+    };
+    progress = { scenario: start.scenario, appliedCommands: new Set() };
+    const budget = requireBudget(context);
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget);
+    reader = new BridgeFrameReaderV1(socket, decoder, rawStartFrame.seedBytes);
+    if (rawStartFrame.unbufferedBytes > 0) budget.charge(rawStartFrame.unbufferedBytes);
+    if (rawStartFrame.trailingBytes > 0 || rawStartFrame.unbufferedBytes > 0) {
+      context.aborted = true;
+      throw protocolFailure();
+    }
+    const startFrame = await reader.readFrame();
+    if (startFrame.type !== "control") throw protocolFailure();
+    const parsedStart = parsePublicAuditCaptureBridgeStartV1(parseJson(startFrame.payload), start.analysisId);
+    if (parsedStart.scenario !== start.scenario || parsedStart.runId !== start.runId || parsedStart.requestId !== start.requestId ||
+        parsedStart.hostname !== start.hostname || reader.hasQueuedFrame()) throw protocolFailure();
+
+    clearTimeout(timeout);
+    const remainingMs = context.deadlineAt - Date.now();
+    if (remainingMs <= 0) {
+      timedOut = true;
+      context.aborted = true;
+      throw new Error("public_audit_capture_bridge_timeout");
+    }
+    timeout = setTimeout(() => {
+      timedOut = true;
+      context!.aborted = true;
+      controller.abort();
+      socket.destroy();
+    }, remainingMs);
+
+    if (!options.isClaimedAnalysisId(start.analysisId)) throw protocolFailure();
+
+    currentStage = "destination_authorization";
+    failureCode = "capture_network_failed";
+    await options.authorizeHostname(start.hostname, controller.signal);
+    if (controller.signal.aborted || context.aborted) throw protocolFailure();
+    currentStage = "session_setup";
+    failureCode = "capture_observation_incomplete";
+    session = await options.createSession(start.hostname, controller.signal);
+    if (controller.signal.aborted || context.aborted) throw protocolFailure();
+
+    const ids = { analysisId: start.analysisId, runId: start.runId, requestId: start.requestId };
+    currentStage = "snapshot_capture";
+    failureCode = "capture_observation_incomplete";
+    let snapshot = await captureAndSendSnapshot(session, ids, socket, budget, controller.signal, {
+      phase: "before_consent", turnId: 1,
+    });
+    progress.finalSnapshot = snapshot;
+    while (true) {
+      const frame = await reader.readFrame();
+      if (frame.type !== "control") throw protocolFailure();
+      const input = parseJson(frame.payload);
+      if (isRecord(input) && input.kind === "close") {
+        parsePublicAuditCaptureBridgeCloseV1(input, snapshot);
+        if (reader.hasQueuedFrame()) throw protocolFailure();
+        terminal = true;
+        break;
+      }
+
+      currentStage = "decision";
+      failureCode = "capture_protocol_failed";
+      const decision = parsePublicAuditCaptureBridgeDecisionV1(input, snapshot);
+      assertAllowedCommand(start.scenario, snapshot, decision.command);
+      const outcome = await session.apply(decision.command, controller.signal);
+      if (controller.signal.aborted) throw protocolFailure();
+      const result = createActionResult(decision, outcome);
+      const parsedResult = parsePublicAuditCaptureBridgeActionResultV1(result, snapshot, decision.command);
+      await writeFrame(socket, "control", parsedResult, budget);
+      if (parsedResult.status !== "applied") {
+        terminal = true;
+        break;
+      }
+      progress.appliedCommands.add(decision.command.kind);
+      const expected = nextSnapshotTransition(start.scenario, snapshot, decision.command);
+      currentStage = "snapshot_capture";
+      failureCode = "capture_observation_incomplete";
+      snapshot = await captureAndSendSnapshot(session, ids, socket, budget, controller.signal, expected);
+      progress.finalSnapshot = snapshot;
+    }
+  } catch (error) {
+    const code = error instanceof Error && error.message === "public_audit_capture_bridge_budget_exceeded"
+      ? "capture_budget_exceeded"
+      : timedOut ? "capture_timeout" : failureCode;
+    const stage = controller.signal.aborted && !timedOut ? "transport" : currentStage;
+    reportDiagnostic(options, stage, code);
+    if (context) context.aborted = true;
+  } finally {
+    if (timeout) clearTimeout(timeout);
+    socket.removeListener("close", onClose);
+    controller.abort();
+    try { await session?.close(); } catch {
+      reportDiagnostic(options, "cleanup", "capture_cleanup_failed");
+      terminal = false;
+      if (context) context.aborted = true;
+      context?.abortActive?.();
+    }
+    if (context) {
+      if (terminal && progress) finishScenario(context, progress);
+      else abortContext(context);
+      context.active = false;
+      context.abortActive = undefined;
+      context.expireActive = undefined;
+      if (context.nextScenario === "complete" || context.aborted) releaseContextDetails(context);
+    }
+    if (terminal) socket.end();
+    else socket.destroy();
+  }
+}
+
+function registerStart(
+  start: ReturnType<typeof parsePublicAuditCaptureBridgeStartV1>,
+  contexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
+  sessionTimeoutMs: number,
+  isClaimedAnalysisId: (analysisId: string) => boolean,
+): PublicAuditCaptureBridgeAnalysisContextV1 {
+  pruneInactiveContexts(contexts, isClaimedAnalysisId);
+  let context = contexts.get(start.analysisId);
+  if (!context) {
+    if (contexts.size >= MAX_REMEMBERED_ANALYSIS_IDS) throw protocolFailure();
+    if (start.scenario !== "reject") {
+      context = {
+        analysisId: start.analysisId,
+        budget: undefined,
+        deadlineAt: Date.now() + sessionTimeoutMs,
+        seenRunIds: undefined,
+        seenRequestIds: undefined,
+        nextScenario: "complete",
+        rejectionComplete: false,
+        acceptanceComplete: false,
+        complete: false,
+        active: false,
+        aborted: true,
+      };
+      contexts.set(start.analysisId, context);
+      throw protocolFailure();
+    }
+    context = {
+      analysisId: start.analysisId,
+      budget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      deadlineAt: Date.now() + sessionTimeoutMs,
+      seenRunIds: new Set(),
+      seenRequestIds: new Set(),
+      nextScenario: "reject",
+      rejectionComplete: false,
+      acceptanceComplete: false,
+      complete: false,
+      active: false,
+      aborted: false,
+    };
+    contexts.set(start.analysisId, context);
+    context.expiryTimer = setTimeout(() => {
+      context!.aborted = true;
+      if (context!.active) context!.expireActive?.();
+      else releaseContextDetails(context!);
+    }, sessionTimeoutMs);
+    context.expiryTimer.unref?.();
+  }
+
+  if (context.complete) throw protocolFailure();
+  if (context.active) {
+    abortContext(context);
+    throw protocolFailure();
+  }
+  if (context.aborted || context.nextScenario !== start.scenario || Date.now() >= context.deadlineAt ||
+      context.seenRunIds?.has(start.runId) === true || context.seenRequestIds?.has(start.requestId) === true ||
+      !context.seenRunIds || !context.seenRequestIds) {
+    abortContext(context);
+    throw protocolFailure();
+  }
+  context.seenRunIds?.add(start.runId);
+  context.seenRequestIds?.add(start.requestId);
+  context.active = true;
+  return context;
+}
+
+function assertAllowedCommand(
+  scenario: PublicAuditCaptureBridgeScenarioV1,
+  snapshot: PublicAuditCaptureBridgeSnapshotV1,
+  command: PublicAuditCaptureBridgeSessionCommandV1,
+): void {
+  const allowed = scenario === "reject"
+    ? snapshot.phase === "before_consent" && snapshot.turnId === 1 && command.kind === "reject"
+    : snapshot.phase === "before_consent" && snapshot.turnId === 1 && command.kind === "accept" ||
+      snapshot.phase === "accepted" && snapshot.turnId === 2 && command.kind === "reload_after_accept" ||
+      snapshot.phase === "accepted" && snapshot.turnId === 3 && command.kind === "withdraw" ||
+      snapshot.phase === "after_withdrawal" && snapshot.turnId === 4 && command.kind === "reload_after_withdrawal";
+  if (!allowed) throw protocolFailure();
+}
+
+function nextSnapshotTransition(
+  scenario: PublicAuditCaptureBridgeScenarioV1,
+  current: PublicAuditCaptureBridgeSnapshotV1,
+  command: PublicAuditCaptureBridgeSessionCommandV1,
+): { phase: PublicAuditCaptureBridgePhaseV1; turnId: number } {
+  if (scenario === "reject" && command.kind === "reject" && current.turnId === 1) {
+    return { phase: "rejected", turnId: 2 };
+  }
+  if (scenario === "accept_withdraw") {
+    if (command.kind === "accept" && current.turnId === 1) return { phase: "accepted", turnId: 2 };
+    if (command.kind === "reload_after_accept" && current.turnId === 2) return { phase: "accepted", turnId: 3 };
+    if (command.kind === "withdraw" && current.turnId === 3) return { phase: "after_withdrawal", turnId: 4 };
+    if (command.kind === "reload_after_withdrawal" && current.turnId === 4) {
+      return { phase: "after_withdrawal_reload", turnId: 5 };
+    }
+  }
+  throw protocolFailure();
+}
+
+function finishScenario(context: PublicAuditCaptureBridgeAnalysisContextV1, progress: ScenarioSessionProgressV1): void {
+  const finalSnapshot = progress.finalSnapshot;
+  if (progress.scenario === "reject") {
+    context.rejectionComplete = progress.appliedCommands.has("reject") &&
+      finalSnapshot?.phase === "rejected" && finalSnapshot.turnId === 2;
+    context.nextScenario = "accept_withdraw";
+    return;
+  }
+
+  context.acceptanceComplete = progress.appliedCommands.has("accept") &&
+    progress.appliedCommands.has("reload_after_accept") &&
+    progress.appliedCommands.has("withdraw") &&
+    progress.appliedCommands.has("reload_after_withdrawal") &&
+    finalSnapshot?.phase === "after_withdrawal_reload" && finalSnapshot.turnId === 5;
+  context.complete = context.rejectionComplete && context.acceptanceComplete;
+  context.nextScenario = "complete";
+}
+
+function requireBudget(context: PublicAuditCaptureBridgeAnalysisContextV1) {
+  if (!context.budget) throw protocolFailure();
+  return context.budget;
+}
+
+function abortContext(context: PublicAuditCaptureBridgeAnalysisContextV1): void {
+  context.aborted = true;
+  context.abortActive?.();
+  if (!context.active) releaseContextDetails(context);
+}
+
+function releaseContextDetails(context: PublicAuditCaptureBridgeAnalysisContextV1): void {
+  if (context.expiryTimer) clearTimeout(context.expiryTimer);
+  context.expiryTimer = undefined;
+  context.budget = undefined;
+  context.seenRunIds?.clear();
+  context.seenRunIds = undefined;
+  context.seenRequestIds?.clear();
+  context.seenRequestIds = undefined;
+}
+
+function pruneInactiveContexts(
+  contexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
+  isClaimedAnalysisId: (analysisId: string) => boolean,
+): void {
+  const now = Date.now();
+  for (const [analysisId, context] of contexts) {
+    const expired = now >= context.deadlineAt;
+    if (!context.active && (context.complete || context.aborted || expired) && !isClaimedAnalysisId(analysisId)) {
+      releaseContextDetails(context);
+      contexts.delete(analysisId);
+    }
+  }
+}
+
+type InitialControlFrameV1 = {
+  frameBytes: Buffer;
+  seedBytes: Buffer;
+  trailingBytes: number;
+  unbufferedBytes: number;
+};
+
+/** Reads only the bounded initial control frame before selecting its shared analysis budget. */
+function readInitialControlFrame(socket: Socket): Promise<InitialControlFrameV1> {
+  return new Promise((resolve, reject) => {
+    let captured = Buffer.alloc(0);
+    let observedBytes = 0;
+    let expectedFrameBytes: number | undefined;
+    let settled = false;
+    const cleanup = () => {
+      socket.removeListener("data", onData);
+      socket.removeListener("error", onError);
+      socket.removeListener("close", onClose);
+    };
+    const fail = () => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      reject(protocolFailure());
+    };
+    const onError = () => fail();
+    const onClose = () => fail();
+    const onData = (chunk: Buffer | string) => {
+      const bytes = Buffer.from(chunk);
+      observedBytes += bytes.byteLength;
+      const remaining = MAX_INITIAL_CONTROL_FRAME_BYTES - captured.byteLength;
+      if (remaining > 0) captured = Buffer.concat([captured, bytes.subarray(0, remaining)]);
+      if (captured.byteLength >= 4 && expectedFrameBytes === undefined) {
+        const bodyBytes = captured.readUInt32BE(0);
+        if (bodyBytes < 2 || bodyBytes > 64 * 1024 + 1) return fail();
+        expectedFrameBytes = 4 + bodyBytes;
+      }
+      if (expectedFrameBytes !== undefined && captured.byteLength >= expectedFrameBytes) {
+        if (captured[4] !== 0x01) return fail();
+        settled = true;
+        cleanup();
+        socket.pause();
+        resolve({
+          frameBytes: captured.subarray(0, expectedFrameBytes),
+          seedBytes: captured,
+          trailingBytes: Math.max(0, captured.byteLength - expectedFrameBytes),
+          unbufferedBytes: Math.max(0, observedBytes - captured.byteLength),
+        });
+      }
+    };
+    socket.on("data", onData);
+    socket.once("error", onError);
+    socket.once("close", onClose);
+    socket.resume();
+  });
+}
+
+function parseInitialStart(frame: Buffer): unknown {
+  try {
+    const text = new TextDecoder("utf-8", { fatal: true }).decode(frame.subarray(5));
+    return JSON.parse(text) as unknown;
+  } catch { throw protocolFailure(); }
+}
+
+async function captureAndSendSnapshot(
+  session: PublicAuditCaptureBridgeSessionV1,
+  ids: { analysisId: string; runId: string; requestId: string },
+  socket: Socket,
+  budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1>,
+  signal: AbortSignal,
+  expected: { phase: PublicAuditCaptureBridgePhaseV1; turnId: number },
+): Promise<PublicAuditCaptureBridgeSnapshotV1> {
+  const captured = await session.captureSnapshot(signal);
+  if (signal.aborted || !Buffer.isBuffer(captured.png) || captured.png.byteLength < PNG_SIGNATURE.byteLength ||
+      !captured.png.subarray(0, PNG_SIGNATURE.byteLength).equals(PNG_SIGNATURE)) throw protocolFailure();
+  const snapshot = parsePublicAuditCaptureBridgeSnapshotV1({
+    protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
+    kind: "snapshot",
+    ...ids,
+    turnId: captured.turnId,
+    snapshotId: randomUUID(),
+    phase: captured.phase,
+    viewport: captured.viewport,
+    nodes: captured.nodes,
+    screenshotBytes: captured.png.byteLength,
+    screenshotSha256: createHash("sha256").update(captured.png).digest("hex"),
+  }, ids);
+  if (snapshot.phase !== expected.phase || snapshot.turnId !== expected.turnId) throw protocolFailure();
+  await writeFrame(socket, "control", snapshot, budget);
+  await writeBytesFrame(socket, captured.png, budget);
+  return snapshot;
+}
+
+function createActionResult(
+  decision: PublicAuditCaptureBridgeDecisionV1,
+  outcome: PublicAuditCaptureBridgeActionOutcomeV1,
+): PublicAuditCaptureBridgeActionResultV1 {
+  return {
+    protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
+    kind: "action_result",
+    analysisId: decision.analysisId,
+    runId: decision.runId,
+    requestId: decision.requestId,
+    turnId: decision.turnId,
+    snapshotId: decision.snapshotId,
+    phase: decision.phase,
+    commandKind: decision.command.kind,
+    status: outcome.status,
+    causeCode: outcome.causeCode,
+  };
+}
+
+async function writeFrame(
+  socket: Socket,
+  type: "control",
+  value: unknown,
+  budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1>,
+): Promise<void> {
+  let payload: Buffer;
+  try { payload = Buffer.from(JSON.stringify(value), "utf8"); } catch { throw protocolFailure(); }
+  await writeBuffer(socket, encodePublicAuditCaptureBridgeFrameV1(type, payload, budget));
+}
+
+async function writeBytesFrame(
+  socket: Socket,
+  payload: Buffer,
+  budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1>,
+): Promise<void> {
+  await writeBuffer(socket, encodePublicAuditCaptureBridgeFrameV1("png", payload, budget));
+}
+
+function writeBuffer(socket: Socket, buffer: Buffer): Promise<void> {
+  return new Promise((resolve, reject) => {
+    if (socket.destroyed) return reject(protocolFailure());
+    socket.write(buffer, (error) => error ? reject(protocolFailure()) : resolve());
+  });
+}
+
+class BridgeFrameReaderV1 {
+  private readonly queue: PublicAuditCaptureBridgeFrameV1[] = [];
+  private readonly waiters: Array<{ resolve: (frame: PublicAuditCaptureBridgeFrameV1) => void; reject: (error: Error) => void }> = [];
+  private failure: Error | undefined;
+
+  constructor(
+    socket: Socket,
+    decoder: ReturnType<typeof createPublicAuditCaptureBridgeFrameDecoderV1>,
+    seedBytes: Buffer,
+  ) {
+    socket.on("data", (chunk: Buffer | string) => {
+      try {
+        this.queue.push(...decoder.feed(Buffer.from(chunk)));
+        this.flush();
+      } catch (error) {
+        this.fail(error instanceof Error && error.message === "public_audit_capture_bridge_budget_exceeded"
+          ? error : protocolFailure());
+        socket.destroy();
+      }
+    });
+    socket.once("end", () => {
+      try { decoder.finish(); } catch { this.fail(protocolFailure()); return; }
+      this.fail(protocolFailure());
+    });
+    socket.once("error", () => this.fail(protocolFailure()));
+    socket.once("close", () => this.fail(protocolFailure()));
+    if (seedBytes.byteLength > 0) {
+      this.queue.push(...decoder.feed(seedBytes));
+      this.flush();
+    }
+    socket.resume();
+  }
+
+  readFrame(): Promise<PublicAuditCaptureBridgeFrameV1> {
+    const queued = this.queue.shift();
+    if (queued) return Promise.resolve(queued);
+    if (this.failure) return Promise.reject(this.failure);
+    return new Promise((resolve, reject) => this.waiters.push({ resolve, reject }));
+  }
+
+  hasQueuedFrame(): boolean { return this.queue.length > 0; }
+
+  private flush(): void {
+    while (this.queue.length > 0 && this.waiters.length > 0) {
+      const waiter = this.waiters.shift();
+      const frame = this.queue.shift();
+      if (waiter && frame) waiter.resolve(frame);
+    }
+  }
+
+  private fail(error: Error): void {
+    if (this.failure) return;
+    this.failure = error;
+    for (const waiter of this.waiters.splice(0)) waiter.reject(error);
+  }
+}
+
+function parseJson(payload: Buffer): unknown {
+  try {
+    const decoded = new TextDecoder("utf-8", { fatal: true }).decode(payload);
+    return JSON.parse(decoded) as unknown;
+  } catch { throw protocolFailure(); }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function protocolFailure(): Error { return new Error("public_audit_capture_bridge_protocol_failed"); }
+
+function reportDiagnostic(
+  options: PublicAuditCaptureBridgeServerV1Options,
+  stage: PublicAuditCaptureBridgeServerDiagnosticV1["stage"],
+  causeCode: PublicAuditCaptureBridgeServerDiagnosticV1["causeCode"],
+): void {
+  try { options.onDiagnostic?.({ stage, causeCode }); } catch { /* Diagnostics cannot affect cleanup. */ }
+}
+
+function validateOptions(options: PublicAuditCaptureBridgeServerV1Options): void {
+  if (process.platform === "win32" || options.socketPath.length === 0 ||
+      !Number.isSafeInteger(options.socketUid) || options.socketUid < 0 ||
+      !Number.isSafeInteger(options.socketGid) || options.socketGid < 0 ||
+      !Number.isSafeInteger(options.maxConnections ?? DEFAULT_MAX_CONNECTIONS) ||
+      (options.maxConnections ?? DEFAULT_MAX_CONNECTIONS) < 1 ||
+      !Number.isSafeInteger(options.sessionTimeoutMs ?? DEFAULT_SESSION_TIMEOUT_MS) ||
+      (options.sessionTimeoutMs ?? DEFAULT_SESSION_TIMEOUT_MS) < 1 ||
+      typeof options.authorizeHostname !== "function" || typeof options.isClaimedAnalysisId !== "function" ||
+      typeof options.createSession !== "function") throw new Error("public_audit_capture_bridge_config_invalid");
+}
+
+async function assertPrivateDirectory(socketPath: string, expectedUid: number, expectedGid: number): Promise<void> {
+  let directory;
+  try { directory = await stat(dirname(socketPath)); } catch { throw new Error("public_audit_capture_bridge_socket_untrusted"); }
+  if (!directory.isDirectory() || directory.uid !== expectedUid || directory.gid !== expectedGid ||
+      (directory.mode & 0o027) !== 0) throw new Error("public_audit_capture_bridge_socket_untrusted");
+}
+
+function listen(server: Server, socketPath: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    const onError = () => { server.removeListener("listening", onListening); reject(new Error("public_audit_capture_bridge_socket_setup_failed")); };
+    const onListening = () => { server.removeListener("error", onError); resolve(); };
+    server.once("error", onError);
+    server.once("listening", onListening);
+    server.listen(socketPath);
+  });
+}
+
+function closeServer(server: Server): Promise<void> {
+  return new Promise((resolve) => {
+    if (!server.listening) return resolve();
+    server.close(() => resolve());
+  });
+}
+
+async function unlinkOwnedSocket(
+  socketPath: string,
+  expected: { dev: number; ino: number } | undefined,
+): Promise<void> {
+  if (!expected) return;
+  const current = await lstat(socketPath).catch(() => null);
+  if (current?.isSocket() && current.dev === expected.dev && current.ino === expected.ino) {
+    await unlink(socketPath).catch(() => undefined);
+  }
+}

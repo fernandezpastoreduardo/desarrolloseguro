@@ -316,6 +316,8 @@ describe("observePrivacyBehavior", () => {
     });
     expect(result.accept.rejectionPersistedAfterReload).toBeNull();
     expect(result.accept.phaseEvidence.rejectionChoiceStateAfterReload).toBe("unknown");
+    expect(result.accept.withdrawal).toMatchObject({ status: "unknown", reasonCode: "withdrawal_control_missing" });
+    expect(result.status).toBe("partial");
   });
 
   it("checks a known provider toggle in an accepted session and confirms it stays disabled", async () => {
@@ -331,6 +333,12 @@ describe("observePrivacyBehavior", () => {
     }, { proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never });
 
     expect(result.vendorControlCoverage).toBe("complete");
+    expect(result.accept.withdrawal).toMatchObject({
+      status: "evaluated",
+      reasonCode: "withdrawal_persisted",
+      actionsToWithdraw: 3,
+      withdrawalPersistedAfterReload: true,
+    });
     expect(result.vendorControlCount).toBe(1);
     expect(result.vendorControls).toEqual([expect.objectContaining({
       provider: "Google Analytics",

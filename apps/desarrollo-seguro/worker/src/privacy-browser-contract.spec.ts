@@ -48,6 +48,45 @@ describe("privacy browser response contract", () => {
     expect(() => parsePrivacyBrowserObservation({ ...makeObservation(), informationNoticeAcknowledgement: {} }, EXPECTED))
       .toThrow("executor_response_invalid");
   });
+
+  it("accepts legacy request events and validates sanitized response metadata when present", () => {
+    const observation = makeObservation();
+    (observation.initial.phaseEvidence.networkRequests as unknown[]).push({
+      requestContentType: "application/json",
+      requestDeclaredContentLength: 128,
+      responseContentType: "application/json",
+      responseContentLength: 1024,
+      redirectedFromHostname: "example.com",
+      redirectToHostname: "collector.example.net",
+    });
+    expect(parsePrivacyBrowserObservation(observation, EXPECTED).status).toBe("partial");
+
+    const invalidObservation = makeObservation();
+    (invalidObservation.initial.phaseEvidence.networkRequests as unknown[]).push({
+      requestContentType: "application/json\nset-cookie: secret",
+      requestDeclaredContentLength: Number.MAX_SAFE_INTEGER + 1,
+      responseContentType: "application/json\nset-cookie: secret",
+      responseContentLength: 1024,
+      redirectedFromHostname: "collector.example.net/path?token=secret",
+      redirectToHostname: "collector.example.net/path?token=secret",
+    });
+    expect(() => parsePrivacyBrowserObservation(invalidObservation, EXPECTED)).toThrow("executor_response_invalid");
+  });
+
+  it("accepts optional consent withdrawal evidence and rejects unbounded or raw evidence", () => {
+    const withdrawal = {
+      status: "evaluated", reasonCode: "withdrawal_persisted", actionsToWithdraw: 3,
+      withdrawalPersistedAfterReload: true,
+      phaseEvidence: { beforeWithdrawal: null, choiceActionAtMs: 1200, afterWithdrawal: null,
+        reloadStartedAtMs: 2400, afterReload: null },
+    };
+    const observation = { ...makeObservation(), accept: { ...makeObservation().accept, withdrawal } };
+    expect(parsePrivacyBrowserObservation(observation, EXPECTED).accept.withdrawal).toEqual(withdrawal);
+    expect(() => parsePrivacyBrowserObservation({ ...observation, accept: { ...observation.accept,
+      withdrawal: { ...withdrawal, rawPayload: "secret" } } }, EXPECTED)).toThrow("executor_response_invalid");
+    expect(() => parsePrivacyBrowserObservation({ ...observation, accept: { ...observation.accept,
+      withdrawal: { ...withdrawal, reasonCode: "success" } } }, EXPECTED)).toThrow("executor_response_invalid");
+  });
 });
 
 function makeObservation() {
