@@ -44,6 +44,8 @@ describe("public audit capture runtime v1", () => {
     expect(calls[1]).toContain("DS_PRIVACY_MAX_RECEIVED_BYTES=16777216");
     expect(calls[1]).toContain("--log-driver");
     expect(calls[1]).toContain("local");
+    expect(calls[1]).toContain("max-size=1m");
+    expect(calls[1]).toContain("max-file=2");
     expect(calls[1]).not.toContain("-p");
     expect(calls[1]).not.toContain("--publish");
     expect(calls[1]).not.toContain("--mount");

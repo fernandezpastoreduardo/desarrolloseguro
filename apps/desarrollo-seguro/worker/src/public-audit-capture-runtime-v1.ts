@@ -165,7 +165,7 @@ function proxyArguments(
     "--memory", "128m", "--memory-swap", "128m", "--cpus", "0.25",
     "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000",
     "--log-driver", "local",
-    "--log-opt", "max-size=1m", "--log-opt", "max-file=1",
+    "--log-opt", "max-size=1m", "--log-opt", "max-file=2",
     "--env", `DS_PRIVACY_MAX_RECEIVED_BYTES=${PUBLIC_AUDIT_CAPTURE_RUNTIME_BYTE_LIMIT_V1}`,
     configuration.proxyImage,
   ];
