@@ -45,6 +45,136 @@ describe("RuntimeCoordinatorExecutor", () => {
     expect(received).toEqual([progressEvent]);
   });
 
+  it("sends the public analysis id and delivers one correlated readiness event before the result", async () => {
+    const analysisId = "123e4567-e89b-42d3-a456-426614174000";
+    const socketPath = await startCoordinator((request) => {
+      expect(request.publicAuditAnalysisId).toBe(analysisId);
+      return ({
+      protocolVersion: 1,
+      requestId: request.requestId,
+      result: makeResult(),
+      });
+    }, undefined, (request) => [{
+      protocolVersion: 1,
+      requestId: request.requestId,
+      publicAuditCaptureReady: { analysisId },
+    }]);
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+    const received: unknown[] = [];
+
+    const result = await executor.executeWithPublicAuditCaptureReady(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      analysisId,
+      new AbortController().signal,
+      async (event) => { received.push(event); },
+    );
+
+    expect(received).toEqual([{ analysisId, requestId: expect.any(String) }]);
+    expect(result.scannerVersion).toBe("transport-v1-network-adapter-1");
+  });
+
+  it("fails closed if a public request returns a result before its readiness event", async () => {
+    const socketPath = await startCoordinator((request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }));
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.executeWithPublicAuditCaptureReady(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      "123e4567-e89b-42d3-a456-426614174000",
+      new AbortController().signal,
+      async () => undefined,
+    )).rejects.toThrow("transport_failed");
+  });
+
+  it("rejects a readiness event on a historical request", async () => {
+    const socketPath = await startCoordinator(
+      (request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }),
+      undefined,
+      (request) => [{
+        protocolVersion: 1,
+        requestId: request.requestId,
+        publicAuditCaptureReady: { analysisId: "123e4567-e89b-42d3-a456-426614174000" },
+      }],
+    );
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.execute(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      new AbortController().signal,
+    )).rejects.toThrow("executor_response_invalid");
+  });
+
+  it.each([
+    ["duplicate", (request: Record<string, unknown>, id: string) => [
+      { protocolVersion: 1, requestId: request.requestId, publicAuditCaptureReady: { analysisId: id } },
+      { protocolVersion: 1, requestId: request.requestId, publicAuditCaptureReady: { analysisId: id } },
+    ]],
+    ["request mismatch", (request: Record<string, unknown>, id: string) => [
+      { protocolVersion: 1, requestId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", publicAuditCaptureReady: { analysisId: id } },
+    ]],
+    ["analysis mismatch", (request: Record<string, unknown>) => [
+      { protocolVersion: 1, requestId: request.requestId, publicAuditCaptureReady: { analysisId: "123e4567-e89b-42d3-a456-426614174001" } },
+    ]],
+  ])("rejects %s readiness events", async (_label, messages) => {
+    const analysisId = "123e4567-e89b-42d3-a456-426614174000";
+    const socketPath = await startCoordinator((request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }), undefined, (request) => messages(request, analysisId));
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+
+    await expect(executor.executeWithPublicAuditCaptureReady(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      analysisId,
+      new AbortController().signal,
+      async () => undefined,
+    )).rejects.toThrow("executor_response_invalid");
+  });
+
+  it("aborts a public request while waiting for readiness", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ds-runtime-capture-abort-"));
+    directories.push(directory);
+    const socketPath = join(directory, "coordinator.sock");
+    let requestReceived!: () => void;
+    const requestReceivedPromise = new Promise<void>((resolve) => { requestReceived = resolve; });
+    const server = createServer((socket) => socket.on("data", () => requestReceived()));
+    servers.push(server);
+    await new Promise<void>((resolve, reject) => {
+      server.once("error", reject);
+      server.listen(socketPath, resolve);
+    });
+    await chmod(socketPath, 0o660);
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+    const controller = new AbortController();
+    const pending = executor.executeWithPublicAuditCaptureReady(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      "123e4567-e89b-42d3-a456-426614174000",
+      controller.signal,
+      async () => undefined,
+    );
+    await requestReceivedPromise;
+    controller.abort();
+
+    await expect(pending).rejects.toThrow("request_aborted");
+  });
+
+  it("enforces the response byte limit while awaiting public readiness", async () => {
+    const socketPath = await startCoordinator(
+      (request) => ({ protocolVersion: 1, requestId: request.requestId, result: makeResult() }),
+      undefined,
+      () => [{ padding: "x".repeat(256 * 1024) }],
+    );
+    const socket = await stat(socketPath);
+    const executor = new RuntimeCoordinatorExecutor({ socketPath, expectedSocketUid: socket.uid, expectedSocketGid: socket.gid });
+    await expect(executor.executeWithPublicAuditCaptureReady(
+      { hostname: "sample.example.net", targetUrl: null, profileVersion: "transport-v1" },
+      "123e4567-e89b-42d3-a456-426614174000",
+      new AbortController().signal,
+      async () => undefined,
+    )).rejects.toThrow("transport_failed");
+  });
+
   it("sends only the normalized hostname and profile through the trusted socket", async () => {
     const socketPath = await startCoordinator((request) => {
       expect(Object.keys(request).sort()).toEqual([
@@ -226,6 +356,7 @@ describe("RuntimeCoordinatorExecutor", () => {
 async function startCoordinator(
   respond: (request: Record<string, unknown>) => unknown,
   progressEvent?: unknown,
+  messages?: (request: Record<string, unknown>) => unknown[],
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-coordinator-"));
   directories.push(directory);
@@ -240,6 +371,7 @@ async function startCoordinator(
       if (responded || newline < 0) return;
       responded = true;
       const request = JSON.parse(requestBytes.subarray(0, newline).toString("utf8")) as Record<string, unknown>;
+      for (const message of messages?.(request) ?? []) socket.write(`${JSON.stringify(message)}\n`);
       if (progressEvent !== undefined) {
         socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent })}\n`);
       }

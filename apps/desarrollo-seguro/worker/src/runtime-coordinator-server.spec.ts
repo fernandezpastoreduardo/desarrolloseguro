@@ -74,6 +74,119 @@ describe("runtime coordinator server", () => {
     );
   });
 
+  it("registers the public rendezvous before one readiness line and strips its ID from the runner", async () => {
+    const order: string[] = [];
+    const analysisId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn((request) => {
+        order.push("runner");
+        expect(request).not.toHaveProperty("publicAuditAnalysisId");
+        return Promise.resolve(makeResult());
+      }),
+    };
+    const socketPath = await startCoordinator(runner, undefined, undefined, (input) => {
+      order.push("registered");
+      expect(input).toMatchObject({ analysisId, hostname: "sample.example.net", requestId });
+      return () => order.push("released");
+    });
+
+    const lines = await rawExchange(socketPath, {
+      protocolVersion: 1,
+      requestId,
+      hostname: "sample.example.net",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: analysisId,
+    });
+
+    expect(lines[0]).toEqual({
+      protocolVersion: 1,
+      requestId,
+      publicAuditCaptureReady: { analysisId },
+    });
+    expect(lines.filter((line) => "publicAuditCaptureReady" in line)).toHaveLength(1);
+    expect(order).toEqual(["registered", "runner", "released"]);
+  });
+
+  it.each(["missing", "throws", "returns-null"] as const)(
+    "fails a public request closed when rendezvous registration is %s",
+    async (registrationState) => {
+      const runner: RuntimeCoordinatorRunner = { execute: vi.fn().mockResolvedValue(makeResult()) };
+      const register = registrationState === "missing"
+        ? undefined
+        : registrationState === "throws"
+          ? vi.fn(() => { throw new Error("private registry detail"); })
+          : vi.fn(() => null);
+      const socketPath = await startCoordinator(runner, undefined, undefined, register);
+      const requestId = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+      const lines = await rawExchange(socketPath, {
+        protocolVersion: 1,
+        requestId,
+        hostname: "sample.example.net",
+        profileVersion: "transport-v1",
+        publicAuditAnalysisId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      });
+
+      expect(lines).toEqual([expect.objectContaining({
+        requestId,
+        errorCode: "executor_failed",
+        failureDiagnostic: { stage: "executor", code: "executor_application_failed" },
+      })]);
+      expect(runner.execute).not.toHaveBeenCalled();
+      expect(lines.some((line) => "publicAuditCaptureReady" in line)).toBe(false);
+    },
+  );
+
+  it("does not register or emit readiness for a legacy request", async () => {
+    const register = vi.fn(() => () => undefined);
+    const runner: RuntimeCoordinatorRunner = { execute: vi.fn().mockResolvedValue(makeResult()) };
+    const socketPath = await startCoordinator(runner, undefined, undefined, register);
+    const lines = await rawExchange(socketPath, {
+      protocolVersion: 1,
+      requestId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      hostname: "sample.example.net",
+      profileVersion: "transport-v1",
+    });
+
+    expect(register).not.toHaveBeenCalled();
+    expect(lines.some((line) => "publicAuditCaptureReady" in line)).toBe(false);
+    expect(runner.execute).toHaveBeenCalledOnce();
+  });
+
+  it("releases a public rendezvous immediately when its client cancels", async () => {
+    let releaseCount = 0;
+    let runnerAborted = false;
+    const runner: RuntimeCoordinatorRunner = {
+      execute: vi.fn((_request, signal) => new Promise<Omit<ScanRunInput,
+        "jobId" | "leaseToken" | "hostname" | "profileVersion">>((_resolve, reject) => {
+        signal.addEventListener("abort", () => {
+          runnerAborted = true;
+          reject(new Error("request_aborted"));
+        }, { once: true });
+      })),
+    };
+    const socketPath = await startCoordinator(runner, undefined, undefined, () => () => { releaseCount += 1; });
+    const socket = createConnection(socketPath);
+    await new Promise<void>((resolve, reject) => {
+      socket.once("connect", resolve);
+      socket.once("error", reject);
+    });
+    socket.write(`${JSON.stringify({
+      protocolVersion: 1,
+      requestId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      hostname: "sample.example.net",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    })}\n`);
+    await vi.waitFor(() => expect(runner.execute).toHaveBeenCalledOnce());
+    socket.destroy();
+
+    await vi.waitFor(() => {
+      expect(runnerAborted).toBe(true);
+      expect(releaseCount).toBe(1);
+    });
+  });
+
   it("refuses a second coordinator without disturbing the active socket", async () => {
     const runner: RuntimeCoordinatorRunner = {
       execute: vi.fn().mockResolvedValue(makeResult()),
@@ -474,6 +587,12 @@ async function startCoordinator(
   runner: RuntimeCoordinatorRunner,
   executionTimeoutMs?: number,
   writeTrace: (event: unknown) => void = () => undefined,
+  registerPublicAuditCaptureRendezvous?: (input: {
+    analysisId: string;
+    hostname: string;
+    requestId: string;
+    signal: AbortSignal;
+  }) => (() => void) | null,
 ): Promise<string> {
   const directory = await mkdtemp(join(tmpdir(), "ds-runtime-supervisor-"));
   directories.push(directory);
@@ -485,9 +604,33 @@ async function startCoordinator(
     socketGid: directoryMetadata.gid,
     ...(executionTimeoutMs === undefined ? {} : { executionTimeoutMs }),
     writeTrace: writeTrace as never,
+    ...(registerPublicAuditCaptureRendezvous === undefined
+      ? {}
+      : { registerPublicAuditCaptureRendezvous }),
   }, runner);
   closeCoordinator.push(coordinator.close);
   return socketPath;
+}
+
+async function rawExchange(
+  socketPath: string,
+  request: Record<string, unknown>,
+): Promise<Array<Record<string, unknown>>> {
+  return new Promise((resolve, reject) => {
+    const socket = createConnection(socketPath);
+    const chunks: Buffer[] = [];
+    socket.once("connect", () => socket.write(`${JSON.stringify(request)}\n`));
+    socket.on("data", (chunk) => chunks.push(Buffer.from(chunk)));
+    socket.once("error", reject);
+    socket.once("end", () => {
+      try {
+        const messages = Buffer.concat(chunks).toString("utf8").split("\n").filter(Boolean);
+        resolve(messages.map((message) => JSON.parse(message) as Record<string, unknown>));
+      } catch (error) {
+        reject(error);
+      }
+    });
+  });
 }
 
 async function createClient(socketPath: string): Promise<RuntimeCoordinatorExecutor> {
