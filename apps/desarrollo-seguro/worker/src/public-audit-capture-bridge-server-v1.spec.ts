@@ -16,11 +16,14 @@ import {
   type PublicAuditCaptureBridgeSnapshotInputV1,
 } from "./public-audit-capture-bridge-server-v1.js";
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
+import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 
 const analysisId = "123e4567-e89b-42d3-a456-426614174000";
 const secondAnalysisId = "123e4567-e89b-42d3-a456-426614174009";
 const runId = "123e4567-e89b-42d3-a456-426614174001";
 const requestId = "123e4567-e89b-42d3-a456-426614174002";
+const genericRequestId = "123e4567-e89b-42d3-a456-426614174008";
+const secondGenericRequestId = "123e4567-e89b-42d3-a456-426614174007";
 const selection = { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 0 };
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
 
@@ -136,9 +139,35 @@ describe("public audit capture bridge server v1", () => {
     directory = await makeDirectory();
     const authorizeHostname = vi.fn(async () => undefined);
     const createSession = vi.fn(async () => session());
-    server = await start(directory, { authorizeHostname, createSession, isClaimedAnalysisId: () => false });
+    server = await start(directory, {
+      authorizeHostname,
+      createSession,
+      rendezvousRegistry: new PublicAuditCaptureRendezvousRegistryV1(),
+    });
     const client = await connect(directory);
     await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
+    await expect(readFrame(client)).rejects.toThrow();
+    expect(authorizeHostname).not.toHaveBeenCalled();
+    expect(createSession).not.toHaveBeenCalled();
+  });
+
+  it("rejects a registered analysis with a different hostname before authorization", async () => {
+    directory = await makeDirectory();
+    const authorizeHostname = vi.fn(async () => undefined);
+    const createSession = vi.fn(async () => session());
+    server = await start(directory, { authorizeHostname, createSession });
+    const client = await connect(directory);
+
+    await send(client, {
+      protocolVersion: 1,
+      kind: "start",
+      scenario: "reject",
+      analysisId,
+      runId,
+      requestId,
+      hostname: "other.example.com",
+    });
+
     await expect(readFrame(client)).rejects.toThrow();
     expect(authorizeHostname).not.toHaveBeenCalled();
     expect(createSession).not.toHaveBeenCalled();
@@ -148,10 +177,8 @@ describe("public audit capture bridge server v1", () => {
     directory = await makeDirectory();
     const close = vi.fn(async () => undefined);
     const createSession = vi.fn(async () => ({ ...session(), close }));
-    server = await start(directory, {
-      createSession,
-      isClaimedAnalysisId: (value) => value === analysisId || value === secondAnalysisId,
-    });
+    const rendezvousRegistry = createRegistry([[analysisId, genericRequestId]]);
+    server = await start(directory, { createSession, rendezvousRegistry });
     const endpointStat = await stat(join(directory, "capture-bridge.sock"));
     const runCloseOnly = (candidateAnalysisId: string, scenario: "reject" | "accept_withdraw") => runPublicAuditCaptureBridgeClientV1({
       socketPath: join(directory!, "capture-bridge.sock"),
@@ -170,6 +197,7 @@ describe("public audit capture bridge server v1", () => {
     await expect(runCloseOnly(analysisId, "reject")).rejects.toThrow();
     expect(createSession).not.toHaveBeenCalled();
 
+    registerAnalysis(rendezvousRegistry, secondAnalysisId, secondGenericRequestId);
     await expect(runCloseOnly(secondAnalysisId, "reject")).resolves.toEqual({ status: "closed" });
     await expect(runCloseOnly(secondAnalysisId, "accept_withdraw")).resolves.toEqual({ status: "closed" });
     await expect(runCloseOnly(secondAnalysisId, "reject")).rejects.toThrow();
@@ -181,12 +209,12 @@ describe("public audit capture bridge server v1", () => {
     directory = await makeDirectory();
     const firstClose = vi.fn(async () => undefined);
     const otherClose = vi.fn(async () => undefined);
-    let firstJobClaimed = true;
     let sessionIndex = 0;
     const createSession = vi.fn(async () => ({ ...session(), close: sessionIndex++ === 0 ? firstClose : otherClose }));
+    const rendezvousRegistry = createRegistry([[analysisId, genericRequestId]], 100);
     server = await start(directory, {
       createSession,
-      isClaimedAnalysisId: (value) => value === analysisId ? firstJobClaimed : value === secondAnalysisId,
+      rendezvousRegistry,
       sessionTimeoutMs: 100,
     });
     const endpointStat = await stat(join(directory, "capture-bridge.sock"));
@@ -204,10 +232,10 @@ describe("public audit capture bridge server v1", () => {
 
     await expect(runCloseOnly(analysisId, "reject")).resolves.toEqual({ status: "closed" });
     await new Promise((resolve) => setTimeout(resolve, 130));
-    firstJobClaimed = false;
     await expect(runCloseOnly(analysisId, "accept_withdraw")).rejects.toThrow();
     expect(createSession).toHaveBeenCalledTimes(1);
     expect(firstClose).toHaveBeenCalledOnce();
+    registerAnalysis(rendezvousRegistry, secondAnalysisId, secondGenericRequestId);
     await expect(runCloseOnly(secondAnalysisId, "reject")).resolves.toEqual({ status: "closed" });
     expect(createSession).toHaveBeenCalledTimes(2);
     expect(otherClose).toHaveBeenCalledOnce();
@@ -224,8 +252,10 @@ describe("public audit capture bridge server v1", () => {
       close,
     }));
     const diagnostics: unknown[] = [];
+    const rendezvousRegistry = createRegistry([[analysisId, genericRequestId]], 1_000);
     server = await start(directory, {
       createSession,
+      rendezvousRegistry,
       onDiagnostic: (event) => diagnostics.push(event),
       sessionTimeoutMs: 50,
     });
@@ -399,16 +429,47 @@ async function start(
   overrides: Partial<PublicAuditCaptureBridgeServerV1Options> = {},
 ): Promise<Awaited<ReturnType<typeof listenPublicAuditCaptureBridgeServerV1>>> {
   const directoryStats = await stat(directory);
+  const sessionTimeoutMs = overrides.sessionTimeoutMs ?? 2_000;
+  const rendezvousRegistry = overrides.rendezvousRegistry ??
+    createRegistry([[analysisId, genericRequestId]], sessionTimeoutMs);
   return listenPublicAuditCaptureBridgeServerV1({
     socketPath: join(directory, "capture-bridge.sock"),
     socketUid: process.getuid?.() ?? 0,
     socketGid: directoryStats.gid,
-    isClaimedAnalysisId: (value) => value === analysisId,
+    rendezvousRegistry,
     authorizeHostname: async () => undefined,
     createSession: async () => session(),
-    sessionTimeoutMs: 2_000,
+    sessionTimeoutMs,
     ...overrides,
   });
+}
+
+function createRegistry(
+  analyses: Array<[analysisId: string, genericRequestId: string]>,
+  deadlineMs = 2_000,
+): PublicAuditCaptureRendezvousRegistryV1 {
+  const registry = new PublicAuditCaptureRendezvousRegistryV1();
+  for (const [registeredAnalysisId, registeredRequestId] of analyses) {
+    registerAnalysis(registry, registeredAnalysisId, registeredRequestId, deadlineMs);
+  }
+  return registry;
+}
+
+function registerAnalysis(
+  registry: PublicAuditCaptureRendezvousRegistryV1,
+  registeredAnalysisId: string,
+  registeredRequestId: string,
+  deadlineMs = 2_000,
+): void {
+  const registration = registry.register({
+    analysisId: registeredAnalysisId,
+    hostname: "example.com",
+    genericRequestId: registeredRequestId,
+    signal: new AbortController().signal,
+    deadlineAt: Date.now() + deadlineMs,
+  });
+  if (!registration) throw new Error("test_rendezvous_registration_failed");
+  registration.markGenericTerminal();
 }
 
 function session(): PublicAuditCaptureBridgeSessionV1 {
