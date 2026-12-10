@@ -81,8 +81,12 @@ este puede cerrar sin acción o elegir un control `reject_*` o `accept_all` del
 snapshot. El runtime conserva el navegador y el observador en la misma sesión,
 y devuelve el estado posterior solo cuando el ejecutor confirma el click y la
 fase coincide. Un estado no aplicado o incierto no se presenta como acción
-completada. La captura `accepted` es posterior al click y no acredita que el
-sitio lo haya persistido; todavía no hay recarga ni retirada. Ante fallo,
+completada. Tras aceptar, el caller puede pedir una única recarga de la URL
+actual. Sus peticiones pasan por el mismo gate y la cronología queda en fase
+`accepted`; el nuevo snapshot tiene un ID propio. Esta observación permite
+decidir qué comprobar después, pero no acredita todavía que el sitio haya
+persistido las preferencias ni que la persona pueda retirar el consentimiento.
+Un estado incompleto conserva su causa y no se marca como persistido. Ante fallo,
 invalidez o aborto termina el proceso, limpia el contenedor, proxy y red de esa
 corrida y no devuelve un resultado publicable si la limpieza falla. La API
 sigue fuera de la cola y no persiste ni presenta estos resultados.

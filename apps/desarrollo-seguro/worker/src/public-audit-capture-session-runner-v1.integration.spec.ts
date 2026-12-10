@@ -65,6 +65,7 @@ describe("public audit consent session browser integration", () => {
     closers.push(() => closeServer(proxy), () => closeServer(site));
 
     let pageNavigations = 0;
+    let pageReloads = 0;
     let clicks = 0;
     const launch: PublicAuditCaptureLauncherV1 = async (options) => {
       const browser = await chromium.launch({
@@ -80,6 +81,8 @@ describe("public audit consent session browser integration", () => {
           const page = await newPage(...pageArgs);
           const goto = page.goto.bind(page);
           page.goto = (async (...gotoArgs) => { pageNavigations += 1; return goto(...gotoArgs); }) as typeof page.goto;
+          const reload = page.reload.bind(page);
+          page.reload = (async (...reloadArgs) => { pageReloads += 1; return reload(...reloadArgs); }) as typeof page.reload;
           const getByRole = page.getByRole.bind(page);
           page.getByRole = ((...roleArgs) => {
             const locator = getByRole(...roleArgs);
@@ -101,9 +104,28 @@ describe("public audit consent session browser integration", () => {
     };
     const startLine = JSON.stringify({ protocolVersion: 1, kind: "start", request });
     const outputs: Array<Record<string, unknown>> = [];
+    let actionSent = false;
+    let reloadSent = false;
     const result = await runPublicAuditCaptureSessionProtocolV1({
       startLine,
       receiveLine: async () => {
+        if (actionSent && kind === "accept" && !reloadSent) {
+          reloadSent = true;
+          const actionResult = outputs[1] as unknown as {
+            snapshot: { snapshotId: string; requestId: string; turnId: number };
+          };
+          return JSON.stringify({
+            protocolVersion: 1,
+            kind: "reload_after_accept",
+            requestId: actionResult.snapshot.requestId,
+            turnId: actionResult.snapshot.turnId,
+            snapshotId: actionResult.snapshot.snapshotId,
+            phase: "accepted",
+          });
+        }
+        if (reloadSent) {
+          return JSON.stringify({ protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 4 });
+        }
         const baseline = outputs[0] as unknown as {
           snapshotId: string;
           requestId: string;
@@ -112,6 +134,7 @@ describe("public audit consent session browser integration", () => {
         };
         const controls = baseline.consentUi.nodes;
         const nodeIndex = controls.findIndex((control) => control.role === "button" && control.text === label);
+        actionSent = true;
         return JSON.stringify({
           protocolVersion: 1, kind, requestId: baseline.requestId, turnId: baseline.turnId,
           snapshotId: baseline.snapshotId, phase: "before_consent",
@@ -128,11 +151,17 @@ describe("public audit consent session browser integration", () => {
       signal: new AbortController().signal,
     });
 
-    expect(result).toEqual({ status: phase, causeCode: null });
-    expect(outputs).toHaveLength(2);
+    expect(result).toEqual({ status: phase === "accepted" ? "accepted_reloaded" : "rejected", causeCode: null });
+    expect(outputs).toHaveLength(phase === "accepted" ? 3 : 2);
     expect(outputs[0]).toMatchObject({ kind: "snapshot", turnId: 1, phase: "before_consent" });
     expect(outputs[1]).toMatchObject({ kind: "result", status: "applied", phase, snapshot: { turnId: 2, phase } });
+    if (phase === "accepted") {
+      expect(outputs[2]).toMatchObject({ kind: "snapshot", turnId: 3, phase: "accepted" });
+      expect((outputs[2]?.navigation as { timeline: { events: Array<{ phaseAtStart: string }> } }).timeline.events)
+        .toContainEqual(expect.objectContaining({ phaseAtStart: "accepted" }));
+    }
     expect(pageNavigations).toBe(1);
+    expect(pageReloads).toBe(phase === "accepted" ? 1 : 0);
     expect(clicks).toBe(1);
     expect(JSON.stringify(outputs)).not.toContain("private-canary@example.test");
   }, 30_000);

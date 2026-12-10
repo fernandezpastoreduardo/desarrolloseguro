@@ -72,6 +72,13 @@ function fakeDriver() {
       snapshotId: "123e4567-e89b-42d3-a456-426614174003",
       consentUi: { ...snapshot.consentUi, phase: "accepted" },
     })),
+    reloadAfterAccept: vi.fn(async (): Promise<PublicAuditCaptureSessionSnapshotV1> => ({
+      ...snapshot,
+      turnId: 3,
+      phase: "accepted",
+      snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+      consentUi: { ...snapshot.consentUi, phase: "accepted" },
+    })),
     close: vi.fn(),
   };
   return driver;

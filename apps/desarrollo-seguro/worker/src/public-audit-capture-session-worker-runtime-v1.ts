@@ -4,6 +4,7 @@ import {
   parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionResultV1,
+  parsePublicAuditCaptureSessionReloadAfterAcceptV1,
   parsePublicAuditCaptureSessionSnapshotV1,
   type PublicAuditCaptureSessionRejectionSelectionV1,
   type PublicAuditCaptureSessionAcceptanceSelectionV1,
@@ -28,11 +29,13 @@ import { PUBLIC_AUDIT_CAPTURE_RUNTIME_BYTE_LIMIT_V1 } from "./public-audit-captu
 export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
   baseline: PublicAuditCaptureSessionSnapshotV1;
   action: PublicAuditCaptureSessionResultV1 | null;
+  followupSnapshot?: PublicAuditCaptureSessionSnapshotV1;
 };
 
 export type PublicAuditCaptureSessionWorkerActionV1 =
   | { kind: "reject"; selection: PublicAuditCaptureSessionRejectionSelectionV1 }
-  | { kind: "accept"; selection: PublicAuditCaptureSessionAcceptanceSelectionV1 };
+  | { kind: "accept"; selection: PublicAuditCaptureSessionAcceptanceSelectionV1 }
+  | { kind: "reload_after_accept" };
 
 export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
   configuration: PublicAuditCaptureRuntimeConfigurationV1;
@@ -132,6 +135,9 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
         snapshotId: baseline.snapshotId,
         phase: baseline.phase,
       };
+      if (action.kind === "reload_after_accept") {
+        throw new Error("public_audit_capture_session_event_invalid");
+      }
       const command = action.kind === "accept"
         ? parsePublicAuditCaptureSessionAcceptV1({
           protocolVersion: 1,
@@ -147,9 +153,53 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
         }, current);
       await duplex.sendLine(JSON.stringify(command));
       const actionResult = parsePublicAuditCaptureSessionResultV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
+      let followupSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
+      if (actionResult.status === "applied" && actionResult.phase === "accepted" && actionResult.snapshot) {
+        const followupAction = await options.chooseAction(actionResult.snapshot);
+        throwIfAborted(signal);
+        if (followupAction === null) {
+          const close = parsePublicAuditCaptureSessionCloseV1({
+            protocolVersion: 1,
+            kind: "close",
+            requestId: request.requestId,
+            turnId: 3,
+          }, { requestId: request.requestId, turnId: 3 });
+          await duplex.sendLine(JSON.stringify(close));
+        } else {
+          if (followupAction.kind !== "reload_after_accept") {
+            throw new Error("public_audit_capture_session_event_invalid");
+          }
+          const current = {
+            requestId: actionResult.snapshot.requestId,
+            turnId: 2,
+            snapshotId: actionResult.snapshot.snapshotId,
+            phase: "accepted" as const,
+          };
+          const reload = parsePublicAuditCaptureSessionReloadAfterAcceptV1({
+            protocolVersion: 1,
+            kind: "reload_after_accept",
+            ...current,
+          }, current);
+          await duplex.sendLine(JSON.stringify(reload));
+          followupSnapshot = parsePublicAuditCaptureSessionSnapshotV1(
+            JSON.parse(await duplex.receiveLine()) as unknown,
+            request,
+          );
+          if (followupSnapshot.phase !== "accepted" || followupSnapshot.turnId !== 3) {
+            throw new Error("public_audit_capture_session_event_invalid");
+          }
+          const close = parsePublicAuditCaptureSessionCloseV1({
+            protocolVersion: 1,
+            kind: "close",
+            requestId: request.requestId,
+            turnId: 4,
+          }, { requestId: request.requestId, turnId: 4 });
+          await duplex.sendLine(JSON.stringify(close));
+        }
+      }
       await duplex.close();
       duplexClosed = true;
-      result = { baseline, action: actionResult };
+      result = followupSnapshot ? { baseline, action: actionResult, followupSnapshot } : { baseline, action: actionResult };
     }
   } catch (error) {
     operationFailure = error;

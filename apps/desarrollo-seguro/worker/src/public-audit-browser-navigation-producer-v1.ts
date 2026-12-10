@@ -29,6 +29,7 @@ const SAFE_BROWSER_FAILURES = new Map([
 
 export type PublicAuditNavigationPageV1 = {
   goto(url: string, options: { waitUntil: "domcontentloaded"; timeout: number }): Promise<unknown>;
+  reload?(options: { waitUntil: "domcontentloaded"; timeout: number }): Promise<unknown>;
   url(): string;
   waitForTimeout(milliseconds: number): Promise<void>;
 };
@@ -52,6 +53,7 @@ export type PublicAuditBrowserNavigationOptionsV1 = {
 
 export type PublicAuditBrowserNavigationSessionV1 = {
   navigate(): Promise<PublicAuditBrowserNavigationResultV1>;
+  reload(): Promise<PublicAuditBrowserNavigationResultV1>;
   setPhase(phase: "rejected" | "accepted"): number;
   snapshot(): Promise<PublicAuditBrowserNavigationResultV1>;
   close(): Promise<PublicAuditBrowserNavigationResultV1>;
@@ -128,6 +130,22 @@ export async function openPublicAuditBrowserNavigationSessionV1(
             ? { status: "incomplete", causeCode: "capture_timeout" }
             : { status: "failed", causeCode: classifyBrowserNavigationFailure(error) };
         }
+      }
+      return readResult();
+    },
+    async reload() {
+      if (closed || !navigationAttempted || failure || !options.page.reload) {
+        return result("failed", "capture_protocol_failed", hostname, finalHostname, emptyTimeline());
+      }
+      try {
+        const response = await options.page.reload({ waitUntil: "domcontentloaded", timeout: NAVIGATION_TIMEOUT_MS });
+        if (response === null || response === undefined) throw new Error("public_audit_navigation_response_missing");
+        finalHostname = readFinalHostname(options.page.url());
+        await options.page.waitForTimeout(POST_DOMCONTENTLOADED_WINDOW_MS);
+      } catch (error) {
+        failure = isTimeout(error)
+          ? { status: "incomplete", causeCode: "capture_timeout" }
+          : { status: "failed", causeCode: classifyBrowserNavigationFailure(error) };
       }
       return readResult();
     },

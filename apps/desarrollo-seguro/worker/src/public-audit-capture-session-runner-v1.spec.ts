@@ -14,8 +14,9 @@ const acceptance = { intent: "accept_all" as const, role: "button" as const, lab
 const baseline = makeSnapshot("before_consent", 1, "123e4567-e89b-42d3-a456-426614174001");
 const rejected = makeSnapshot("rejected", 2, "123e4567-e89b-42d3-a456-426614174002");
 const accepted = makeSnapshot("accepted", 2, "123e4567-e89b-42d3-a456-426614174003");
+const acceptedAfterReload = makeSnapshot("accepted", 3, "123e4567-e89b-42d3-a456-426614174004");
 
-function makeSnapshot(phase: "before_consent" | "rejected" | "accepted", turnId: 1 | 2, snapshotId: string): PublicAuditCaptureSessionSnapshotV1 {
+function makeSnapshot(phase: "before_consent" | "rejected" | "accepted", turnId: 1 | 2 | 3, snapshotId: string): PublicAuditCaptureSessionSnapshotV1 {
   return {
     protocolVersion: 1,
     kind: "snapshot",
@@ -46,6 +47,7 @@ function driverWith(options: {
   rejectionStatus?: "applied" | "not_applied" | "uncertain";
   acceptanceStatus?: "applied" | "not_applied" | "uncertain";
   rejectedSnapshot?: PublicAuditCaptureSessionSnapshotV1;
+  reloadedSnapshot?: PublicAuditCaptureSessionSnapshotV1;
 } = {}) {
   const calls: string[] = [];
   const driver: PublicAuditCaptureSessionDriverV1 = {
@@ -74,6 +76,7 @@ function driverWith(options: {
     rejectedSnapshot: vi.fn(async () => { calls.push("snapshot:rejected"); return options.rejectedSnapshot ?? rejected; }),
     setAcceptedPhase: vi.fn(() => { calls.push("phase:accepted"); }),
     acceptedSnapshot: vi.fn(async () => { calls.push("snapshot:accepted"); return accepted; }),
+    reloadAfterAccept: vi.fn(async () => { calls.push("reload:accepted"); return options.reloadedSnapshot ?? acceptedAfterReload; }),
     close: vi.fn(async () => { calls.push("close"); }),
   };
   return { calls, driver };
@@ -100,25 +103,115 @@ describe("public audit capture session runner v1", () => {
     expect(driver.reject).toHaveBeenCalledWith(selection, baseline.consentUi);
   });
 
-  it("runs baseline, one bound acceptance, and one accepted snapshot in order", async () => {
+  it("runs baseline, acceptance, and a correlated optional reload in the same session", async () => {
     const { calls, driver } = driverWith();
     const outputs: unknown[] = [];
-    const result = await runPublicAuditCaptureSessionProtocolV1({
-      startLine,
-      receiveLine: async () => JSON.stringify({
+    const commands = [
+      {
         protocolVersion: 1, kind: "accept", requestId: request.requestId, turnId: 1,
         snapshotId: baseline.snapshotId, phase: "before_consent", selection: acceptance,
-      }),
+      },
+      {
+        protocolVersion: 1, kind: "reload_after_accept", requestId: request.requestId, turnId: 2,
+        snapshotId: accepted.snapshotId, phase: "accepted",
+      },
+      { protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 4 },
+    ];
+    const result = await runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify(commands.shift()),
       sendLine: async (line) => { outputs.push(JSON.parse(line) as unknown); },
       openDriver: async () => driver,
       signal: new AbortController().signal,
     });
 
-    expect(result).toEqual({ status: "accepted", causeCode: null });
-    expect(calls).toEqual(["navigate", "accept", "phase:accepted", "snapshot:accepted", "close"]);
-    expect(outputs).toEqual([baseline, expect.objectContaining({ status: "applied", phase: "accepted", snapshot: accepted })]);
+    expect(result).toEqual({ status: "accepted_reloaded", causeCode: null });
+    expect(calls).toEqual(["navigate", "accept", "phase:accepted", "snapshot:accepted", "reload:accepted", "close"]);
+    expect(outputs).toEqual([
+      baseline,
+      expect.objectContaining({ status: "applied", phase: "accepted", snapshot: accepted }),
+      acceptedAfterReload,
+    ]);
     expect(driver.accept).toHaveBeenCalledWith(acceptance, baseline.consentUi);
     expect(driver.setRejectedPhase).not.toHaveBeenCalled();
+  });
+
+  it("can close after acceptance without requesting a reload", async () => {
+    const { calls, driver } = driverWith();
+    const commands = [
+      {
+        protocolVersion: 1, kind: "accept", requestId: request.requestId, turnId: 1,
+        snapshotId: baseline.snapshotId, phase: "before_consent", selection: acceptance,
+      },
+      { protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 3 },
+    ];
+    const result = await runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify(commands.shift()),
+      sendLine: async () => undefined,
+      openDriver: async () => driver,
+      signal: new AbortController().signal,
+    });
+
+    expect(result).toEqual({ status: "accepted", causeCode: null });
+    expect(driver.reloadAfterAccept).not.toHaveBeenCalled();
+    expect(calls.at(-1)).toBe("close");
+  });
+
+  it("rejects a reload command after rejection", async () => {
+    const { driver } = driverWith();
+    const commands = [
+      {
+        protocolVersion: 1, kind: "reject", requestId: request.requestId, turnId: 1,
+        snapshotId: baseline.snapshotId, phase: "before_consent", selection,
+      },
+      {
+        protocolVersion: 1, kind: "reload_after_accept", requestId: request.requestId, turnId: 2,
+        snapshotId: rejected.snapshotId, phase: "accepted",
+      },
+    ];
+    const result = await runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify(commands.shift()),
+      sendLine: async () => undefined,
+      openDriver: async () => driver,
+      signal: new AbortController().signal,
+    });
+    expect(result).toEqual({ status: "rejected", causeCode: null });
+    expect(driver.reloadAfterAccept).not.toHaveBeenCalled();
+    expect(commands).toHaveLength(1);
+  });
+
+  it("does not report accepted-reloaded when the essential reload observation is incomplete", async () => {
+    const incompleteReload = {
+      ...acceptedAfterReload,
+      navigation: {
+        ...acceptedAfterReload.navigation,
+        status: "incomplete" as const,
+        causeCode: "capture_observation_incomplete",
+      },
+    };
+    const { driver } = driverWith({ reloadedSnapshot: incompleteReload });
+    const commands = [
+      {
+        protocolVersion: 1, kind: "accept", requestId: request.requestId, turnId: 1,
+        snapshotId: baseline.snapshotId, phase: "before_consent", selection: acceptance,
+      },
+      {
+        protocolVersion: 1, kind: "reload_after_accept", requestId: request.requestId, turnId: 2,
+        snapshotId: accepted.snapshotId, phase: "accepted",
+      },
+      { protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 4 },
+    ];
+    const result = await runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify(commands.shift()),
+      sendLine: async () => undefined,
+      openDriver: async () => driver,
+      signal: new AbortController().signal,
+    });
+
+    expect(result).toEqual({ status: "uncertain", causeCode: "capture_observation_incomplete" });
   });
 
   it("closes without clicking when the session receives close", async () => {

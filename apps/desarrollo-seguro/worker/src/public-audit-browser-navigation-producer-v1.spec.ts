@@ -82,6 +82,27 @@ describe("public audit browser navigation producer v1", () => {
     expect(session.calls).toContainEqual({ method: "Fetch.disable", params: {} });
   });
 
+  it("reloads the accepted page through the same CDP observer and labels its traffic accepted", async () => {
+    const calls: string[] = [];
+    const session = new FakeCdpSession();
+    const observer = await openPublicAuditBrowserNavigationSessionV1({
+      hostname,
+      page: fakePage(calls, "https://example.org/", undefined, session),
+      session,
+      gate: permissiveGate,
+    });
+
+    await observer.navigate();
+    observer.setPhase("accepted");
+    const afterReload = await observer.reload();
+
+    expect(afterReload).toMatchObject({ status: "complete", finalHostname: hostname });
+    expect(afterReload.timeline.events).toContainEqual(expect.objectContaining({ phaseAtStart: "accepted" }));
+    expect(calls).toContain("reload");
+    expect(session.detached).toBe(false);
+    await observer.close();
+  });
+
   it("rejects an invalid hostname before touching the page or CDP session", async () => {
     const calls: string[] = [];
     const session = new FakeCdpSession();
@@ -327,6 +348,21 @@ function fakePage(
         networkId: "network-1",
         request: { url: "https://example.org/index.html?token=url-canary", method: "GET", headers: {} },
       });
+      return navigationResult;
+    },
+    reload: async () => {
+      calls.push("reload");
+      session?.emit("Network.requestWillBeSent", {
+        requestId: "network-reload",
+        request: { url: "https://example.org/reloaded", method: "GET", headers: {} },
+        type: "Document",
+      });
+      session?.emit("Fetch.requestPaused", {
+        requestId: "fetch-reload",
+        networkId: "network-reload",
+        request: { url: "https://example.org/reloaded", method: "GET", headers: {} },
+      });
+      session?.emit("Network.loadingFinished", { requestId: "network-reload" });
       return navigationResult;
     },
     url: () => currentUrl,

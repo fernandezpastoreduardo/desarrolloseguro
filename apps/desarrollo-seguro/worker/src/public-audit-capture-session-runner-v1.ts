@@ -2,6 +2,7 @@ import type { PublicAuditCaptureRequestV1 } from "./public-audit-capture-executo
 import {
   parsePublicAuditCaptureSessionCloseV1,
   parsePublicAuditCaptureSessionAcceptV1,
+  parsePublicAuditCaptureSessionReloadAfterAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionSnapshotV1,
   parsePublicAuditCaptureSessionStartV1,
@@ -29,6 +30,7 @@ export type PublicAuditCaptureSessionDriverV1 = {
   rejectedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   setAcceptedPhase(): void;
   acceptedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
+  reloadAfterAccept(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   close(): Promise<void>;
 };
 
@@ -36,6 +38,7 @@ export type PublicAuditCaptureSessionRunnerResultV1 =
   | { status: "closed" }
   | { status: "rejected"; causeCode: null }
   | { status: "accepted"; causeCode: null }
+  | { status: "accepted_reloaded"; causeCode: null }
   | { status: "not_applied"; causeCode: string }
   | { status: "uncertain"; causeCode: string };
 
@@ -128,7 +131,32 @@ async function runSessionTurns(
   const expectedPhase = isAcceptance ? "accepted" : "rejected";
   if (after.phase !== expectedPhase || after.turnId !== command.turnId + 1) invalid();
   await options.sendLine(JSON.stringify(resultEnvelope(request, action, after)));
-  return { status: expectedPhase, causeCode: null };
+  if (command.kind !== "accept") return { status: "rejected", causeCode: null };
+
+  const followupInput = parseCommandJson(await options.receiveLine());
+  if (isRecord(followupInput) && followupInput.kind === "close") {
+    parsePublicAuditCaptureSessionCloseV1(followupInput, { requestId: request.requestId, turnId: 3 });
+    return { status: "accepted", causeCode: null };
+  }
+  parsePublicAuditCaptureSessionReloadAfterAcceptV1(followupInput, {
+    requestId: after.requestId,
+    turnId: after.turnId,
+    snapshotId: after.snapshotId,
+    phase: "accepted",
+  });
+  if (options.signal.aborted) throw new Error("request_aborted");
+  const reloaded = parsePublicAuditCaptureSessionSnapshotV1(await driver.reloadAfterAccept(), request);
+  if (reloaded.phase !== "accepted" || reloaded.turnId !== 3) invalid();
+  await options.sendLine(JSON.stringify(reloaded));
+  const closeInput = parseCommandJson(await options.receiveLine());
+  parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 4 });
+  if (reloaded.navigation.status !== "complete" || reloaded.consentUi.status !== "complete") {
+    return {
+      status: "uncertain",
+      causeCode: reloaded.navigation.causeCode ?? reloaded.consentUi.causeCode ?? "capture_observation_incomplete",
+    };
+  }
+  return { status: "accepted_reloaded", causeCode: null };
 }
 
 function resultEnvelope(

@@ -20,7 +20,7 @@ export type PublicAuditCaptureSessionSnapshotIdentityV1 = {
   requestId: string;
   turnId: number;
   snapshotId: string;
-  phase: "before_consent";
+  phase: "before_consent" | "accepted";
 };
 
 export type PublicAuditCaptureSessionRejectionSelectionV1 = {
@@ -57,11 +57,20 @@ export type PublicAuditCaptureSessionAcceptCommandV1 = {
   selection: PublicAuditCaptureSessionAcceptanceSelectionV1;
 };
 
+export type PublicAuditCaptureSessionReloadAfterAcceptCommandV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "reload_after_accept";
+  requestId: string;
+  turnId: 2;
+  snapshotId: string;
+  phase: "accepted";
+};
+
 export type PublicAuditCaptureSessionSnapshotV1 = {
   protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
   kind: "snapshot";
   requestId: string;
-  turnId: 1 | 2;
+  turnId: 1 | 2 | 3;
   snapshotId: string;
   phase: "before_consent" | "rejected" | "accepted";
   navigation: {
@@ -121,7 +130,9 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "snapshot" ||
         input.requestId !== expected.requestId || !UUID.test(String(input.snapshotId)) ||
         input.phase !== "before_consent" && input.phase !== "rejected" && input.phase !== "accepted" ||
-        input.turnId !== (input.phase === "before_consent" ? 1 : 2)) invalid("public_audit_capture_session_event_invalid");
+        input.phase === "before_consent" && input.turnId !== 1 ||
+        input.phase === "rejected" && input.turnId !== 2 ||
+        input.phase === "accepted" && input.turnId !== 2 && input.turnId !== 3) invalid("public_audit_capture_session_event_invalid");
     const consentUi = parsePublicAuditConsentUiSessionWireV1(input.consentUi);
     if (consentUi.phase !== input.phase) invalid("public_audit_capture_session_event_invalid");
     const navigation = parseNavigation(input.navigation, expected.hostname);
@@ -129,7 +140,7 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
       protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
       kind: "snapshot",
       requestId: expected.requestId,
-      turnId: input.turnId as 1 | 2,
+      turnId: input.turnId as 1 | 2 | 3,
       snapshotId: input.snapshotId as string,
       phase: input.phase,
       navigation,
@@ -240,6 +251,30 @@ export function parsePublicAuditCaptureSessionAcceptV1(
       snapshotId: current.snapshotId,
       phase: "before_consent",
       selection,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
+export function parsePublicAuditCaptureSessionReloadAfterAcceptV1(
+  input: unknown,
+  current: PublicAuditCaptureSessionSnapshotIdentityV1,
+): PublicAuditCaptureSessionReloadAfterAcceptCommandV1 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 ||
+        input.kind !== "reload_after_accept" || input.requestId !== current.requestId || input.turnId !== current.turnId ||
+        input.snapshotId !== current.snapshotId || input.phase !== "accepted" || current.phase !== "accepted" ||
+        current.turnId !== 2 || !UUID.test(current.requestId) || !UUID.test(current.snapshotId)) invalid();
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "reload_after_accept",
+      requestId: current.requestId,
+      turnId: 2,
+      snapshotId: current.snapshotId,
+      phase: "accepted",
     };
   } catch {
     return invalid();

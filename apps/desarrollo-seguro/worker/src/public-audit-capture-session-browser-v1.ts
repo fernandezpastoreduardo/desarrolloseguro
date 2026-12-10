@@ -53,6 +53,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
   let closed = false;
   let rejectedPhase = false;
   let acceptedPhase = false;
+  let acceptanceReloaded = false;
 
   try {
     browser = await launch({
@@ -147,6 +148,13 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
       return makeSnapshot(request, navigation, currentCapture, "accepted", 2);
     },
+    async reloadAfterAccept() {
+      if (closed || !acceptedPhase || acceptanceReloaded) invalidState();
+      acceptanceReloaded = true;
+      const navigation = await activeObserver.reload();
+      currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
+      return makeSnapshot(request, navigation, currentCapture, "accepted", 3);
+    },
     async close() {
       if (closed) return;
       closed = true;
@@ -160,7 +168,7 @@ function makeSnapshot(
   navigation: PublicAuditBrowserNavigationResultV1,
   capture: PublicAuditConsentUiCaptureV1,
   phase: "before_consent" | "rejected" | "accepted",
-  turnId: 1 | 2,
+  turnId: 1 | 2 | 3,
 ): PublicAuditCaptureSessionSnapshotV1 {
   return {
     protocolVersion: 1,

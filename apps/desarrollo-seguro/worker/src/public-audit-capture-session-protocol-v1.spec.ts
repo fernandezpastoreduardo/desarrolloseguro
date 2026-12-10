@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parsePublicAuditCaptureSessionCloseV1,
   parsePublicAuditCaptureSessionAcceptV1,
+  parsePublicAuditCaptureSessionReloadAfterAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionResultV1,
   parsePublicAuditCaptureSessionStartV1,
@@ -140,6 +141,42 @@ describe("public audit capture session protocol v1", () => {
     };
     expect(parsePublicAuditCaptureSessionSnapshotV1(accepted, request)).toEqual(accepted);
     expect(() => parsePublicAuditCaptureSessionSnapshotV1({ ...accepted, turnId: 1 }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+  });
+
+  it("binds one post-acceptance reload to the exact accepted snapshot", () => {
+    const accepted = {
+      requestId: request.requestId,
+      turnId: 2,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+      phase: "accepted" as const,
+    };
+    const reload = {
+      protocolVersion: 1,
+      kind: "reload_after_accept",
+      ...accepted,
+    };
+    expect(parsePublicAuditCaptureSessionReloadAfterAcceptV1(reload, accepted)).toEqual(reload);
+    expect(() => parsePublicAuditCaptureSessionReloadAfterAcceptV1({ ...reload, turnId: 1 }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionReloadAfterAcceptV1({ ...reload, phase: "before_consent" }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionReloadAfterAcceptV1({ ...reload, snapshotId: "stale" }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionReloadAfterAcceptV1({ ...reload, extra: true }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+  });
+
+  it("accepts a third-turn accepted snapshot only after the accepted turn", () => {
+    const reloaded = {
+      ...sessionSnapshot,
+      turnId: 3,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174005",
+      phase: "accepted",
+      consentUi: { ...sessionSnapshot.consentUi, phase: "accepted" },
+    };
+    expect(parsePublicAuditCaptureSessionSnapshotV1(reloaded, request)).toEqual(reloaded);
+    expect(() => parsePublicAuditCaptureSessionSnapshotV1({ ...reloaded, phase: "rejected", consentUi: { ...reloaded.consentUi, phase: "rejected" } }, request))
       .toThrow("public_audit_capture_session_event_invalid");
   });
 

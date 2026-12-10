@@ -23,7 +23,9 @@ devuelve un segundo snapshot saneado.
   snapshot `accepted` con `turnId: 2` e ID nuevo. Un error posterior al intento
   devuelve `uncertain` sin snapshot aceptado.
 - `applied` significa que el click terminó; no acredita preferencia persistida,
-  consentimiento informado ni validez legal. No recarga ni intenta retirar.
+  consentimiento informado ni validez legal. La recarga posterior es un
+  comando separado y se especifica en
+  `public-audit-capture-session-acceptance-reload-v1.md`.
 - La rama `reject` mantiene mensajes, acciones y resultados existentes sin
   cambios funcionales. No se toca worker composition, cola, persistencia, API,
   UI ni auditoría privada.
@@ -46,7 +48,7 @@ devuelve un segundo snapshot saneado.
 
 ## Límites
 
-Este incremento no verifica cookies ni storage tras aceptar, no recarga la
-página, no observa `after_withdrawal` y no marca `consentStates.accepted` como
-persistido. La comprobación de persistencia y retirada se define en el contrato
-de observación de retirada.
+Este incremento no verifica cookies ni storage tras aceptar, no observa
+`after_withdrawal` y no marca `consentStates.accepted` como persistido. La
+recarga y posterior comprobación de retirada se definen en los contratos
+separados correspondientes.

@@ -75,6 +75,7 @@ describe("public audit capture session browser v1", () => {
     const calls: string[] = [];
     const page = {
       goto: vi.fn(async () => { calls.push("goto"); return {}; }),
+      reload: vi.fn(async () => { calls.push("reload"); return {}; }),
       url: () => "https://example.org/",
       waitForTimeout: async () => undefined,
       locator: () => ({}),
@@ -124,12 +125,16 @@ describe("public audit capture session browser v1", () => {
     expect(action).toMatchObject({ status: "applied", phase: "accepted" });
     driver.setAcceptedPhase();
     const after = await driver.acceptedSnapshot();
+    const reloaded = await driver.reloadAfterAccept();
     await driver.close();
 
     expect(after).toMatchObject({ turnId: 2, phase: "accepted", consentUi: { phase: "accepted" } });
+    expect(reloaded).toMatchObject({ turnId: 3, phase: "accepted", consentUi: { phase: "accepted" } });
     expect(page.goto).toHaveBeenCalledOnce();
+    expect(page.reload).toHaveBeenCalledOnce();
     expect(page.getByRole).toHaveBeenCalledWith("button", { name: "Accept all cookies", exact: true });
     expect(calls.filter((call) => call === "click")).toHaveLength(1);
+    expect(calls.indexOf("click")).toBeLessThan(calls.indexOf("reload"));
     expect(calls.indexOf("click")).toBeLessThan(calls.indexOf("context:close"));
   });
 

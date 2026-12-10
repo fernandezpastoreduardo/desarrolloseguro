@@ -49,6 +49,11 @@ const acceptedSnapshot = {
   phase: "accepted",
   consentUi: { ...baseline.consentUi, phase: "accepted" },
 };
+const acceptedAfterReloadSnapshot = {
+  ...acceptedSnapshot,
+  turnId: 3,
+  snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+};
 
 describe("public audit capture session Worker runtime v1", () => {
   it("creates isolated resources, exposes a validated baseline, and closes without an action", async () => {
@@ -117,7 +122,7 @@ describe("public audit capture session Worker runtime v1", () => {
     expect(duplex.close).toHaveBeenCalledOnce();
   });
 
-  it("correlates one acceptance to the same snapshot and returns only its accepted state", async () => {
+  it("allows a caller to request one reload after the accepted snapshot", async () => {
     const calls: string[][] = [];
     const resultEnvelope = {
       protocolVersion: 1,
@@ -129,20 +134,35 @@ describe("public audit capture session Worker runtime v1", () => {
       causeCode: null,
       snapshot: acceptedSnapshot,
     };
-    const duplex = createDuplex([JSON.stringify(baseline), JSON.stringify(resultEnvelope)], calls);
+    const duplex = createDuplex([
+      JSON.stringify(baseline),
+      JSON.stringify(resultEnvelope),
+      JSON.stringify(acceptedAfterReloadSnapshot),
+    ], calls);
+    let decisionCount = 0;
     const result = await publicAuditCaptureSessionWorkerRuntimeV1({
       configuration,
       runDocker: readyDocker(calls),
       openDuplex: async (options) => { calls.push(options.args); return duplex; },
-      chooseAction: async () => ({ kind: "accept", selection: {
-        intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1,
-      } }),
+      chooseAction: async (snapshot) => {
+        decisionCount += 1;
+        return snapshot.phase === "before_consent"
+          ? { kind: "accept", selection: {
+            intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1,
+          } }
+          : { kind: "reload_after_accept" };
+      },
     });
 
     expect(result.action).toMatchObject({ status: "applied", phase: "accepted", snapshot: { turnId: 2 } });
+    expect(result.followupSnapshot).toMatchObject({ turnId: 3, phase: "accepted" });
+    expect(decisionCount).toBe(2);
     expect(JSON.parse(duplex.sendLine.mock.calls[1]?.[0] as string)).toMatchObject({
       kind: "accept", requestId: configuration.runId, turnId: 1, snapshotId: baseline.snapshotId,
       phase: "before_consent", selection: { intent: "accept_all", nodeIndex: 1 },
+    });
+    expect(JSON.parse(duplex.sendLine.mock.calls[2]?.[0] as string)).toMatchObject({
+      kind: "reload_after_accept", requestId: configuration.runId, turnId: 2, phase: "accepted",
     });
   });
 
