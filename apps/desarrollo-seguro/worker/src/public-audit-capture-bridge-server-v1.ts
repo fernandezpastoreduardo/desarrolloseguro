@@ -64,6 +64,9 @@ export type PublicAuditCaptureBridgeServerV1Options = {
 export type PublicAuditCaptureBridgeServerDiagnosticV1 = {
   stage: "start_validation" | "destination_authorization" | "session_setup" | "snapshot_capture" | "decision" | "transport" | "cleanup";
   causeCode: "capture_protocol_failed" | "capture_budget_exceeded" | "capture_network_failed" | "capture_observation_incomplete" | "capture_timeout" | "capture_cleanup_failed";
+  stateReason?: "initial_scenario_required" | "analysis_context_capacity" | "analysis_complete" | "session_active" |
+    "analysis_aborted" | "scenario_out_of_order" | "deadline_expired" | "run_id_reused" | "request_id_reused" |
+    "analysis_context_released" | "analysis_not_claimed" | "concurrent_connection_limit";
 };
 
 type PublicAuditCaptureBridgeAnalysisContextV1 = {
@@ -95,7 +98,7 @@ export async function listenPublicAuditCaptureBridgeServerV1(
 ): Promise<{ close: () => Promise<void> }> {
   validateOptions(options);
   await assertPrivateDirectory(options.socketPath, options.socketUid, options.socketGid);
-  const server = createServer();
+  const server = createServer({ allowHalfOpen: true });
   const clients = new Set<Socket>();
   const tasks = new Set<Promise<void>>();
   const analysisContexts = new Map<string, PublicAuditCaptureBridgeAnalysisContextV1>();
@@ -107,14 +110,21 @@ export async function listenPublicAuditCaptureBridgeServerV1(
 
   server.on("connection", (socket) => {
     if (closing || activeConnections >= maxConnections) {
+      reportDiagnostic(options, "transport", "capture_protocol_failed", "concurrent_connection_limit");
       socket.destroy();
       return;
     }
     activeConnections += 1;
     clients.add(socket);
-    const task = handleConnection(socket, options, sessionTimeoutMs, analysisContexts).finally(() => {
-      activeConnections -= 1;
-      clients.delete(socket);
+    let slotReleased = false;
+    const releaseActiveSlot = (cleanupSucceeded = true) => {
+      if (slotReleased) return;
+      slotReleased = true;
+      if (cleanupSucceeded) activeConnections -= 1;
+    };
+    socket.once("close", () => clients.delete(socket));
+    const task = handleConnection(socket, options, sessionTimeoutMs, analysisContexts, releaseActiveSlot).finally(() => {
+      releaseActiveSlot();
       tasks.delete(task);
     });
     tasks.add(task);
@@ -157,6 +167,7 @@ async function handleConnection(
   options: PublicAuditCaptureBridgeServerV1Options,
   sessionTimeoutMs: number,
   analysisContexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
+  releaseActiveSlot: (cleanupSucceeded?: boolean) => void,
 ): Promise<void> {
   const controller = new AbortController();
   let context: PublicAuditCaptureBridgeAnalysisContextV1 | undefined;
@@ -165,6 +176,7 @@ async function handleConnection(
   let timedOut = false;
   let session: PublicAuditCaptureBridgeSessionV1 | undefined;
   let terminal = false;
+  let cleanupSucceeded = true;
   let currentStage: PublicAuditCaptureBridgeServerDiagnosticV1["stage"] = "start_validation";
   let failureCode: PublicAuditCaptureBridgeServerDiagnosticV1["causeCode"] = "capture_protocol_failed";
   let progress: ScenarioSessionProgressV1 | undefined;
@@ -186,7 +198,7 @@ async function handleConnection(
       if (knownContext) abortContext(knownContext);
       throw protocolFailure();
     }
-    context = registerStart(start, analysisContexts, sessionTimeoutMs, options.isClaimedAnalysisId);
+    context = registerStart(start, analysisContexts, sessionTimeoutMs, options.isClaimedAnalysisId, options.onDiagnostic);
     context.abortActive = () => controller.abort();
     context.expireActive = () => {
       timedOut = true;
@@ -222,7 +234,10 @@ async function handleConnection(
       socket.destroy();
     }, remainingMs);
 
-    if (!options.isClaimedAnalysisId(start.analysisId)) throw protocolFailure();
+    if (!options.isClaimedAnalysisId(start.analysisId)) {
+      reportDiagnostic(options, "start_validation", "capture_protocol_failed", "analysis_not_claimed");
+      throw protocolFailure();
+    }
 
     currentStage = "destination_authorization";
     failureCode = "capture_network_failed";
@@ -283,6 +298,7 @@ async function handleConnection(
     socket.removeListener("close", onClose);
     controller.abort();
     try { await session?.close(); } catch {
+      cleanupSucceeded = false;
       reportDiagnostic(options, "cleanup", "capture_cleanup_failed");
       terminal = false;
       if (context) context.aborted = true;
@@ -296,6 +312,7 @@ async function handleConnection(
       context.expireActive = undefined;
       if (context.nextScenario === "complete" || context.aborted) releaseContextDetails(context);
     }
+    releaseActiveSlot(cleanupSucceeded);
     if (terminal) socket.end();
     else socket.destroy();
   }
@@ -306,12 +323,20 @@ function registerStart(
   contexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
   sessionTimeoutMs: number,
   isClaimedAnalysisId: (analysisId: string) => boolean,
+  onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void,
 ): PublicAuditCaptureBridgeAnalysisContextV1 {
+  const reportStartReason = (stateReason: NonNullable<PublicAuditCaptureBridgeServerDiagnosticV1["stateReason"]>) => {
+    try { onDiagnostic?.({ stage: "start_validation", causeCode: "capture_protocol_failed", stateReason }); } catch { /* Diagnostics cannot affect protocol state. */ }
+  };
   pruneInactiveContexts(contexts, isClaimedAnalysisId);
   let context = contexts.get(start.analysisId);
   if (!context) {
-    if (contexts.size >= MAX_REMEMBERED_ANALYSIS_IDS) throw protocolFailure();
+    if (contexts.size >= MAX_REMEMBERED_ANALYSIS_IDS) {
+      reportStartReason("analysis_context_capacity");
+      throw protocolFailure();
+    }
     if (start.scenario !== "reject") {
+      reportStartReason("initial_scenario_required");
       context = {
         analysisId: start.analysisId,
         budget: undefined,
@@ -350,14 +375,42 @@ function registerStart(
     context.expiryTimer.unref?.();
   }
 
-  if (context.complete) throw protocolFailure();
+  if (context.complete) {
+    reportStartReason("analysis_complete");
+    throw protocolFailure();
+  }
   if (context.active) {
+    reportStartReason("session_active");
     abortContext(context);
     throw protocolFailure();
   }
-  if (context.aborted || context.nextScenario !== start.scenario || Date.now() >= context.deadlineAt ||
-      context.seenRunIds?.has(start.runId) === true || context.seenRequestIds?.has(start.requestId) === true ||
-      !context.seenRunIds || !context.seenRequestIds) {
+  if (context.aborted) {
+    reportStartReason("analysis_aborted");
+    abortContext(context);
+    throw protocolFailure();
+  }
+  if (context.nextScenario !== start.scenario) {
+    reportStartReason("scenario_out_of_order");
+    abortContext(context);
+    throw protocolFailure();
+  }
+  if (Date.now() >= context.deadlineAt) {
+    reportStartReason("deadline_expired");
+    abortContext(context);
+    throw protocolFailure();
+  }
+  if (context.seenRunIds?.has(start.runId)) {
+    reportStartReason("run_id_reused");
+    abortContext(context);
+    throw protocolFailure();
+  }
+  if (context.seenRequestIds?.has(start.requestId)) {
+    reportStartReason("request_id_reused");
+    abortContext(context);
+    throw protocolFailure();
+  }
+  if (!context.seenRunIds || !context.seenRequestIds) {
+    reportStartReason("analysis_context_released");
     abortContext(context);
     throw protocolFailure();
   }
@@ -665,8 +718,9 @@ function reportDiagnostic(
   options: PublicAuditCaptureBridgeServerV1Options,
   stage: PublicAuditCaptureBridgeServerDiagnosticV1["stage"],
   causeCode: PublicAuditCaptureBridgeServerDiagnosticV1["causeCode"],
+  stateReason?: PublicAuditCaptureBridgeServerDiagnosticV1["stateReason"],
 ): void {
-  try { options.onDiagnostic?.({ stage, causeCode }); } catch { /* Diagnostics cannot affect cleanup. */ }
+  try { options.onDiagnostic?.({ stage, causeCode, ...(stateReason ? { stateReason } : {}) }); } catch { /* Diagnostics cannot affect cleanup. */ }
 }
 
 function validateOptions(options: PublicAuditCaptureBridgeServerV1Options): void {

@@ -277,6 +277,32 @@ o validación.
 
 ## Aceptación TDD
 
+### Liberación del cupo entre escenarios secuenciales
+
+- El cupo concurrente limita sesiones de captura activas, no sockets que aún
+  están terminando el cierre TCP. Tras recibir `close` o un resultado terminal,
+  el coordinador primero espera el cleanup de la sesión, actualiza el contexto
+  del análisis y libera exactamente una vez el cupo lógico; después envía FIN
+  con `socket.end()`. El socket sigue bajo seguimiento hasta su evento `close`.
+- El server usa TCP half-close explícito: un FIN enviado por el cliente no hace
+  que Node envíe automáticamente el FIN del server. El cliente solo observa EOF
+  después de que cleanup, actualización del contexto y liberación del cupo hayan
+  terminado.
+- Si el cleanup falla, no se libera el cupo lógico: el coordinador cierra el
+  socket y rechaza nuevas capturas en ese proceso para evitar solapar recursos
+  cuyo estado final no está confirmado.
+- Una conexión nueva del mismo `analysisId` puede comenzar inmediatamente al
+  recibir el FIN de la anterior. La anterior ya no puede conservar browser,
+  driver ni recursos de captura cuando se libera el cupo. Un segundo escenario
+  mientras la primera sesión aún está capturando sigue rechazado; no se
+  incrementa la concurrencia de browser ni se permiten sesiones solapadas.
+- Una conexión rechazada por el gate concurrente emite únicamente la causa
+  categórica allowlisted `concurrent_connection_limit`, sin identificadores ni
+  datos del protocolo.
+- Una regresión secuencial debe abrir la rama siguiente sin retardo artificial
+  tras observar el FIN, y comprobar también que una conexión verdaderamente
+  concurrente se rechaza mientras el cleanup de la primera sesión continúa.
+
 1. Tests de contrato del framing cubren fragmentación del stream, varios frames
    por lectura, longitud/overflow, límite de 2 MiB agregado, máximo PNG 512 KiB,
    control 64 KiB, texto UTF-8, firma/hash, truncamiento, frame extra y claves
