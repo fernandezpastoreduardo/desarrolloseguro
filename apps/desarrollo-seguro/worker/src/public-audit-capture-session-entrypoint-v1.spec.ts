@@ -88,6 +88,13 @@ function fakeDriver() {
       snapshotId: "123e4567-e89b-42d3-a456-426614174005",
       consentUi: { ...snapshot.consentUi, phase: "after_withdrawal" },
     })),
+    reloadAfterWithdrawal: vi.fn(async (): Promise<PublicAuditCaptureSessionSnapshotV1> => ({
+      ...snapshot,
+      turnId: 5,
+      phase: "after_withdrawal_reload",
+      snapshotId: "123e4567-e89b-42d3-a456-426614174007",
+      consentUi: { ...snapshot.consentUi, phase: "after_withdrawal_reload" },
+    })),
     close: vi.fn(),
   };
   return driver;

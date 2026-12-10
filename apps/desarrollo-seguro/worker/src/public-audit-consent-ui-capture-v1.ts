@@ -37,7 +37,7 @@ export type PublicAuditConsentUiNodeV1 = {
 export type PublicAuditConsentUiCaptureV1 = {
   status: "complete" | "incomplete" | "failed";
   causeCode: "capture_budget_exceeded" | "capture_protocol_failed" | null;
-  phase: "before_consent" | "accepted" | "after_withdrawal";
+  phase: "before_consent" | "accepted" | "after_withdrawal" | "after_withdrawal_reload";
   viewport: { width: number; height: number } | null;
   screenshot: Uint8Array | null;
   nodes: PublicAuditConsentUiNodeV1[];

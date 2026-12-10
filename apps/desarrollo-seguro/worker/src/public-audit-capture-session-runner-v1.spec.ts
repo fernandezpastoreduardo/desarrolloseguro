@@ -15,8 +15,15 @@ const baseline = makeSnapshot("before_consent", 1, "123e4567-e89b-42d3-a456-4266
 const rejected = makeSnapshot("rejected", 2, "123e4567-e89b-42d3-a456-426614174002");
 const accepted = makeSnapshot("accepted", 2, "123e4567-e89b-42d3-a456-426614174003");
 const acceptedAfterReload = makeSnapshot("accepted", 3, "123e4567-e89b-42d3-a456-426614174004");
+const afterWithdrawal = makeSnapshot("after_withdrawal", 4, "123e4567-e89b-42d3-a456-426614174005");
+const afterWithdrawalReload = makeSnapshot("after_withdrawal_reload", 5, "123e4567-e89b-42d3-a456-426614174006");
+const withdrawalSelection = { intent: "withdraw" as const, role: "button" as const, label: "Withdraw consent", nodeIndex: 4 };
 
-function makeSnapshot(phase: "before_consent" | "rejected" | "accepted", turnId: 1 | 2 | 3, snapshotId: string): PublicAuditCaptureSessionSnapshotV1 {
+function makeSnapshot(
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal" | "after_withdrawal_reload",
+  turnId: 1 | 2 | 3 | 4 | 5,
+  snapshotId: string,
+): PublicAuditCaptureSessionSnapshotV1 {
   return {
     protocolVersion: 1,
     kind: "snapshot",
@@ -77,10 +84,10 @@ function driverWith(options: {
     setAcceptedPhase: vi.fn(() => { calls.push("phase:accepted"); }),
     acceptedSnapshot: vi.fn(async () => { calls.push("snapshot:accepted"); return accepted; }),
     reloadAfterAccept: vi.fn(async () => { calls.push("reload:accepted"); return options.reloadedSnapshot ?? acceptedAfterReload; }),
-    withdraw: vi.fn(async () => ({ status: "applied" as const, causeCode: null })),
-    setWithdrawnPhase: vi.fn(),
-    withdrawnSnapshot: vi.fn(async () => ({ ...acceptedAfterReload, turnId: 4 as const, phase: "after_withdrawal" as const,
-      consentUi: { ...acceptedAfterReload.consentUi, phase: "after_withdrawal" as const } })),
+    withdraw: vi.fn(async () => { calls.push("withdraw"); return { status: "applied" as const, causeCode: null }; }),
+    setWithdrawnPhase: vi.fn(() => { calls.push("phase:withdrawn"); }),
+    withdrawnSnapshot: vi.fn(async () => { calls.push("snapshot:withdrawn"); return afterWithdrawal; }),
+    reloadAfterWithdrawal: vi.fn(async () => { calls.push("reload:withdrawal"); return afterWithdrawalReload; }),
     close: vi.fn(async () => { calls.push("close"); }),
   };
   return { calls, driver };
@@ -138,6 +145,36 @@ describe("public audit capture session runner v1", () => {
     ]);
     expect(driver.accept).toHaveBeenCalledWith(acceptance, baseline.consentUi);
     expect(driver.setRejectedPhase).not.toHaveBeenCalled();
+  });
+
+  it("reloads once after an applied withdrawal and captures a distinct turn-five phase", async () => {
+    const { calls, driver } = driverWith();
+    const outputs: unknown[] = [];
+    const commands = [
+      { protocolVersion: 1, kind: "accept", requestId: request.requestId, turnId: 1,
+        snapshotId: baseline.snapshotId, phase: "before_consent", selection: acceptance },
+      { protocolVersion: 1, kind: "reload_after_accept", requestId: request.requestId, turnId: 2,
+        snapshotId: accepted.snapshotId, phase: "accepted" },
+      { protocolVersion: 1, kind: "withdraw", requestId: request.requestId, turnId: 3,
+        snapshotId: acceptedAfterReload.snapshotId, phase: "accepted", selection: withdrawalSelection },
+      { protocolVersion: 1, kind: "reload_after_withdrawal", requestId: request.requestId, turnId: 4,
+        snapshotId: afterWithdrawal.snapshotId, phase: "after_withdrawal" },
+      { protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 6 },
+    ];
+    const result = await runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify(commands.shift()),
+      sendLine: async (line) => { outputs.push(JSON.parse(line) as unknown); },
+      openDriver: async () => driver,
+      signal: new AbortController().signal,
+    });
+
+    expect(result).toEqual({ status: "withdrawal_reloaded", causeCode: null });
+    expect(calls).toEqual(["navigate", "accept", "phase:accepted", "snapshot:accepted", "reload:accepted",
+      "withdraw", "phase:withdrawn", "snapshot:withdrawn", "reload:withdrawal", "close"]);
+    expect(outputs).toContainEqual(afterWithdrawalReload);
+    expect(driver.withdraw).toHaveBeenCalledWith(withdrawalSelection, acceptedAfterReload.consentUi);
+    expect(driver.reloadAfterWithdrawal).toHaveBeenCalledOnce();
   });
 
   it("can close after acceptance without requesting a reload", async () => {

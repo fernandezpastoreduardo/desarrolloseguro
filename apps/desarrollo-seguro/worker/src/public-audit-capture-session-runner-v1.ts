@@ -5,6 +5,7 @@ import {
   parsePublicAuditCaptureSessionReloadAfterAcceptV1,
   parsePublicAuditCaptureSessionWithdrawV1,
   parsePublicAuditCaptureSessionWithdrawalResultV1,
+  parsePublicAuditCaptureSessionReloadAfterWithdrawalV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionSnapshotV1,
   parsePublicAuditCaptureSessionStartV1,
@@ -38,6 +39,7 @@ export type PublicAuditCaptureSessionDriverV1 = {
   withdraw(selection: PublicAuditCaptureSessionWithdrawalSelectionV1, currentCapture: PublicAuditConsentUiSessionWireV1): Promise<PublicAuditConsentWithdrawalActionResultV1>;
   setWithdrawnPhase(): void;
   withdrawnSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
+  reloadAfterWithdrawal(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   close(): Promise<void>;
 };
 
@@ -47,6 +49,8 @@ export type PublicAuditCaptureSessionRunnerResultV1 =
   | { status: "accepted"; causeCode: null }
   | { status: "accepted_reloaded"; causeCode: null }
   | { status: "withdrawal_applied"; causeCode: null }
+  | { status: "withdrawal_reloaded"; causeCode: null }
+  | { status: "withdrawal_reload_uncertain"; causeCode: string }
   | { status: "withdrawal_not_applied"; causeCode: string }
   | { status: "withdrawal_uncertain"; causeCode: string }
   | { status: "not_applied"; causeCode: string }
@@ -203,9 +207,29 @@ async function runSessionTurns(
   }
   const withdrawalResult = withdrawalResultEnvelope(request, withdrawalAction, afterWithdrawal);
   await options.sendLine(JSON.stringify(withdrawalResult));
+  const reloadInput = parseCommandJson(await options.receiveLine());
+  if (isRecord(reloadInput) && reloadInput.kind === "close") {
+    parsePublicAuditCaptureSessionCloseV1(reloadInput, { requestId: request.requestId, turnId: 5 });
+    return { status: "withdrawal_applied", causeCode: null };
+  }
+  parsePublicAuditCaptureSessionReloadAfterWithdrawalV1(reloadInput, {
+    requestId: afterWithdrawal.requestId,
+    turnId: afterWithdrawal.turnId,
+    snapshotId: afterWithdrawal.snapshotId,
+    phase: "after_withdrawal",
+  });
+  const afterReload = parsePublicAuditCaptureSessionSnapshotV1(await driver.reloadAfterWithdrawal(), request);
+  if (afterReload.phase !== "after_withdrawal_reload" || afterReload.turnId !== 5) invalid();
+  await options.sendLine(JSON.stringify(afterReload));
   const closeInput = parseCommandJson(await options.receiveLine());
-  parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 5 });
-  return { status: "withdrawal_applied", causeCode: null };
+  parsePublicAuditCaptureSessionCloseV1(closeInput, { requestId: request.requestId, turnId: 6 });
+  if (afterReload.navigation.status !== "complete" || afterReload.consentUi.status !== "complete") {
+    return {
+      status: "withdrawal_reload_uncertain",
+      causeCode: afterReload.navigation.causeCode ?? afterReload.consentUi.causeCode ?? "capture_observation_incomplete",
+    };
+  }
+  return { status: "withdrawal_reloaded", causeCode: null };
 }
 
 function resultEnvelope(
