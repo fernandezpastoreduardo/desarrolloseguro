@@ -54,7 +54,7 @@ describe("public audit capture bridge session integration", () => {
       socketGid: directoryStat.gid,
       authorizeHostname: async (target) => { expect(target).toBe(hostname); },
       rendezvousRegistry,
-      createSession: (target, signal) => adapterOpen(target, signal),
+      createSession: ({ hostname: target, signal }) => adapterOpen(target, signal),
       sessionTimeoutMs: 5_000,
     });
     closeServer = coordinator.close;
@@ -184,7 +184,7 @@ describe("public audit capture bridge session integration", () => {
       socketGid: directoryStat.gid,
       authorizeHostname: async () => undefined,
       rendezvousRegistry,
-      createSession: (target, signal) => openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, async () => driver),
+      createSession: ({ hostname: target, signal }) => openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, async () => driver),
       sessionTimeoutMs: 5_000,
     });
     closeServer = coordinator.close;

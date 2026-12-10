@@ -8,6 +8,7 @@ import {
 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import {
   createPublicAuditCaptureBridgeByteBudgetV1,
+  type PublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
   type PublicAuditCaptureBridgeFrameV1,
@@ -53,13 +54,23 @@ export type PublicAuditCaptureBridgeSessionV1 = {
   close(): Promise<void>;
 };
 
+export type PublicAuditCaptureSessionOpenInputV1 = {
+  analysisId: string;
+  hostname: string;
+  runId: string;
+  requestId: string;
+  deadlineAt: number;
+  signal: AbortSignal;
+  byteBudget: PublicAuditCaptureBridgeByteBudgetV1;
+};
+
 export type PublicAuditCaptureBridgeServerV1Options = {
   socketPath: string;
   socketUid: number;
   socketGid: number;
   authorizeHostname: (hostname: string, signal: AbortSignal) => Promise<void>;
   rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1;
-  createSession: (hostname: string, signal: AbortSignal) => Promise<PublicAuditCaptureBridgeSessionV1>;
+  createSession: (input: PublicAuditCaptureSessionOpenInputV1) => Promise<PublicAuditCaptureBridgeSessionV1>;
   onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void;
   maxConnections?: number;
   sessionTimeoutMs?: number;
@@ -219,7 +230,14 @@ async function handleConnection(
     };
     rendezvousSession.signal.addEventListener("abort", rendezvousAbortListener, { once: true });
     if (rendezvousSession.signal.aborted) rendezvousAbortListener();
-    context = registerStart(start, analysisContexts, sessionTimeoutMs, options.rendezvousRegistry, options.onDiagnostic);
+    context = registerStart(
+      start,
+      analysisContexts,
+      sessionTimeoutMs,
+      rendezvousSession.getContext().deadlineAt,
+      options.rendezvousRegistry,
+      options.onDiagnostic,
+    );
     context.abortActive = () => controller.abort();
     context.expireActive = () => {
       timedOut = true;
@@ -261,7 +279,15 @@ async function handleConnection(
     if (controller.signal.aborted || context.aborted) throw protocolFailure();
     currentStage = "session_setup";
     failureCode = "capture_observation_incomplete";
-    session = await options.createSession(start.hostname, controller.signal);
+    session = await options.createSession({
+      analysisId: start.analysisId,
+      hostname: start.hostname,
+      runId: start.runId,
+      requestId: start.requestId,
+      deadlineAt: context.deadlineAt,
+      signal: controller.signal,
+      byteBudget: budget,
+    });
     rendezvousSession.setCleanup(() => session!.close());
     rendezvousCleanupRegistered = true;
     if (controller.signal.aborted || context.aborted) throw protocolFailure();
@@ -378,6 +404,7 @@ function registerStart(
   start: ReturnType<typeof parsePublicAuditCaptureBridgeStartV1>,
   contexts: Map<string, PublicAuditCaptureBridgeAnalysisContextV1>,
   sessionTimeoutMs: number,
+  rendezvousDeadlineAt: number,
   rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1,
   onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void,
 ): PublicAuditCaptureBridgeAnalysisContextV1 {
@@ -397,7 +424,7 @@ function registerStart(
         analysisId: start.analysisId,
         hostname: start.hostname,
         budget: undefined,
-        deadlineAt: Date.now() + sessionTimeoutMs,
+        deadlineAt: Math.min(Date.now() + sessionTimeoutMs, rendezvousDeadlineAt),
         seenRunIds: undefined,
         seenRequestIds: undefined,
         nextScenario: "complete",
@@ -414,7 +441,7 @@ function registerStart(
       analysisId: start.analysisId,
       hostname: start.hostname,
       budget: createPublicAuditCaptureBridgeByteBudgetV1(),
-      deadlineAt: Date.now() + sessionTimeoutMs,
+      deadlineAt: Math.min(Date.now() + sessionTimeoutMs, rendezvousDeadlineAt),
       seenRunIds: new Set(),
       seenRequestIds: new Set(),
       nextScenario: "reject",
@@ -429,7 +456,7 @@ function registerStart(
       context!.aborted = true;
       if (context!.active) context!.expireActive?.();
       else releaseContextDetails(context!);
-    }, sessionTimeoutMs);
+    }, Math.max(1, context.deadlineAt - Date.now()));
     context.expiryTimer.unref?.();
   }
 

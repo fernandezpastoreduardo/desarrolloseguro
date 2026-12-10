@@ -3,6 +3,20 @@ import { resolve } from "node:path";
 import type { RuntimeCoordinatorRunner } from "./runtime-coordinator-server.js";
 import { listenRuntimeCoordinator } from "./runtime-coordinator-server.js";
 import {
+  listenPublicAuditCaptureBridgeServerV1,
+  type PublicAuditCaptureBridgeServerV1Options,
+  type PublicAuditCaptureSessionOpenInputV1,
+} from "./public-audit-capture-bridge-server-v1.js";
+import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
+import { openPublicAuditCaptureBridgeSessionAdapterV1 } from "./public-audit-capture-bridge-session-adapter-v1.js";
+import {
+  openDockerPublicAuditCaptureSessionDriverV1,
+} from "./docker-public-audit-capture-session-driver-opener-v1.js";
+import { resolvePinnedPublicIpv4 } from "./privacy-egress-policy.js";
+import { runDockerProcess, MAX_DOCKER_COMMAND_OUTPUT_BYTES } from "./docker-process-adapter.js";
+import { classifyDockerCommandFailure } from "./runtime-docker-diagnostics.js";
+import type { PublicAuditCaptureRuntimeDockerV1 } from "./public-audit-capture-runtime-v1.js";
+import {
   createDockerRuntimeCoordinatorRunner,
   createDockerRuntimeSessionFactory,
 } from "./docker-runtime-coordinator-runner.js";
@@ -15,7 +29,11 @@ type RuntimeCoordinatorServer = Awaited<ReturnType<typeof listenRuntimeCoordinat
 
 type RuntimeCoordinatorStartupDependencies = {
   listen?: typeof listenRuntimeCoordinator;
+  listenCaptureBridge?: typeof listenPublicAuditCaptureBridgeServerV1;
   createRunner?: (configuration: RuntimeCoordinatorConfiguration) => RuntimeCoordinatorRunner;
+  openCaptureSessionDriver?: typeof openDockerPublicAuditCaptureSessionDriverV1;
+  runCaptureDocker?: PublicAuditCaptureRuntimeDockerV1;
+  authorizeCaptureHostname?: (hostname: string, signal: AbortSignal) => Promise<void>;
 };
 
 export async function startRuntimeCoordinator(
@@ -36,14 +54,137 @@ export async function startRuntimeCoordinator(
       }),
     );
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
-  return listen(
-    {
-      socketPath: configuration.socketPath,
-      socketUid: configuration.socketUid,
-      socketGid: configuration.socketGid,
+  let bridgeServer: Awaited<ReturnType<typeof listenPublicAuditCaptureBridgeServerV1>> | undefined;
+  let rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1 | undefined;
+  if (configuration.publicAuditCaptureBridge.status === "configured") {
+    rendezvousRegistry = new PublicAuditCaptureRendezvousRegistryV1();
+    const listenBridge = dependencies.listenCaptureBridge ?? listenPublicAuditCaptureBridgeServerV1;
+    try {
+      bridgeServer = await listenBridge(createPublicAuditCaptureBridgeOptions(
+        configuration,
+        rendezvousRegistry,
+        dependencies,
+      ));
+    } catch {
+      rendezvousRegistry = undefined;
+      process.stderr.write("public_audit_capture_bridge_startup_failed\n");
+    }
+  }
+
+  try {
+    const genericServer = await listen(
+      {
+        socketPath: configuration.socketPath,
+        socketUid: configuration.socketUid,
+        socketGid: configuration.socketGid,
+        ...(rendezvousRegistry ? {
+          registerPublicAuditCaptureRendezvous: (input) => rendezvousRegistry!.register({
+            analysisId: input.analysisId,
+            hostname: input.hostname,
+            genericRequestId: input.requestId,
+            signal: input.signal,
+            deadlineAt: input.deadlineAt,
+          }),
+        } : {}),
+      },
+      runner,
+    );
+    let closePromise: Promise<void> | undefined;
+    return {
+      close: () => {
+        closePromise ??= closeCoordinatorServers(genericServer, bridgeServer);
+        return closePromise;
+      },
+    };
+  } catch (error) {
+    await bridgeServer?.close().catch(() => undefined);
+    throw error;
+  }
+}
+
+function createPublicAuditCaptureBridgeOptions(
+  configuration: RuntimeCoordinatorConfiguration,
+  rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1,
+  dependencies: RuntimeCoordinatorStartupDependencies,
+): PublicAuditCaptureBridgeServerV1Options {
+  if (configuration.publicAuditCaptureBridge.status !== "configured") {
+    throw new Error("public_audit_capture_bridge_configuration_invalid");
+  }
+  const bridgeConfiguration = configuration.publicAuditCaptureBridge;
+  const openCaptureSessionDriver = dependencies.openCaptureSessionDriver ?? openDockerPublicAuditCaptureSessionDriverV1;
+  const runDocker = dependencies.runCaptureDocker ?? runCaptureDockerProcess;
+  return {
+    socketPath: bridgeConfiguration.socketPath,
+    socketUid: bridgeConfiguration.socketUid,
+    socketGid: bridgeConfiguration.socketGid,
+    rendezvousRegistry,
+    authorizeHostname: dependencies.authorizeCaptureHostname ?? authorizePublicHostname,
+    createSession: async (input: PublicAuditCaptureSessionOpenInputV1) => {
+      const driver = await openCaptureSessionDriver({
+        configuration: {
+          egressNetwork: configuration.egressNetwork,
+          captureImage: configuration.privacyBrowserImage,
+          proxyImage: configuration.privacyEgressImage,
+          dockerBinary: configuration.dockerBinary,
+          dockerSocketPath: configuration.dockerSocketPath,
+        },
+        runDocker,
+        analysisId: input.analysisId,
+        runId: input.runId,
+        requestId: input.requestId,
+        hostname: input.hostname,
+        deadlineAt: input.deadlineAt,
+        signal: input.signal,
+        captureBudget: input.byteBudget,
+      });
+      return openPublicAuditCaptureBridgeSessionAdapterV1(
+        input.hostname,
+        input.signal,
+        async () => driver,
+      );
     },
-    runner,
-  );
+  };
+}
+
+async function authorizePublicHostname(hostname: string, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) throw new Error("request_aborted");
+  await resolvePinnedPublicIpv4(hostname);
+  if (signal.aborted) throw new Error("request_aborted");
+}
+
+function runCaptureDockerProcess(
+  dockerBinary: string,
+  args: string[],
+  input?: string,
+  signal?: AbortSignal,
+  maxOutputBytes = MAX_DOCKER_COMMAND_OUTPUT_BYTES,
+  allowNonZeroExit = false,
+  timeoutMs = 10_000,
+  dockerSocketPath = "/var/run/docker.sock",
+  acceptNonZeroStderr?: RegExp,
+): Promise<string> {
+  return runDockerProcess({
+    dockerBinary,
+    dockerSocketPath,
+    args,
+    input,
+    signal,
+    maxOutputBytes,
+    allowNonZeroExit,
+    timeoutMs,
+    acceptNonZeroStderr,
+    classifyFailure: classifyDockerCommandFailure,
+  });
+}
+
+async function closeCoordinatorServers(
+  genericServer: RuntimeCoordinatorServer,
+  bridgeServer: Awaited<ReturnType<typeof listenPublicAuditCaptureBridgeServerV1>> | undefined,
+): Promise<void> {
+  let failed = false;
+  try { await genericServer.close(); } catch { failed = true; }
+  try { await bridgeServer?.close(); } catch { failed = true; }
+  if (failed) throw new Error("runtime_coordinator_shutdown_failed");
 }
 
 async function main(): Promise<void> {

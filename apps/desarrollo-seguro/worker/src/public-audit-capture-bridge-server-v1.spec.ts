@@ -14,6 +14,7 @@ import {
   type PublicAuditCaptureBridgeSessionV1,
   type PublicAuditCaptureBridgeServerV1Options,
   type PublicAuditCaptureBridgeSnapshotInputV1,
+  type PublicAuditCaptureSessionOpenInputV1,
 } from "./public-audit-capture-bridge-server-v1.js";
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
 import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
@@ -176,7 +177,12 @@ describe("public audit capture bridge server v1", () => {
   it("requires reject first, allows the second branch after an early close, and refuses a third session", async () => {
     directory = await makeDirectory();
     const close = vi.fn(async () => undefined);
-    const createSession = vi.fn(async () => ({ ...session(), close }));
+    const sessionInputs: unknown[] = [];
+    const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => {
+      sessionInputs.push(input);
+      if (sessionInputs.length === 1) input.byteBudget.charge(1);
+      return { ...session(), close };
+    });
     const rendezvousRegistry = createRegistry([[analysisId, genericRequestId]]);
     server = await start(directory, { createSession, rendezvousRegistry });
     const endpointStat = await stat(join(directory, "capture-bridge.sock"));
@@ -203,6 +209,26 @@ describe("public audit capture bridge server v1", () => {
     await expect(runCloseOnly(secondAnalysisId, "reject")).rejects.toThrow();
     expect(createSession).toHaveBeenCalledTimes(2);
     expect(close).toHaveBeenCalledTimes(2);
+    const [firstInput, secondInput] = sessionInputs as Array<{
+      analysisId: string;
+      hostname: string;
+      runId: string;
+      requestId: string;
+      deadlineAt: number;
+      signal: AbortSignal;
+      byteBudget: { bytesUsed: number };
+    }>;
+    expect(firstInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com" });
+    expect(secondInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com" });
+    expect(firstInput.runId).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(firstInput.requestId).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(secondInput.runId).not.toBe(firstInput.runId);
+    expect(secondInput.requestId).not.toBe(firstInput.requestId);
+    expect(firstInput.deadlineAt).toBe(secondInput.deadlineAt);
+    expect(firstInput.signal).toBeInstanceOf(AbortSignal);
+    expect(secondInput.signal).toBeInstanceOf(AbortSignal);
+    expect(secondInput.byteBudget).toBe(firstInput.byteBudget);
+    expect(secondInput.byteBudget.bytesUsed).toBeGreaterThan(0);
   });
 
   it("shares the first-session deadline, cleans up on expiry, and accepts a different analysis afterward", async () => {
@@ -278,7 +304,7 @@ describe("public audit capture bridge server v1", () => {
     expect(createSession).toHaveBeenCalledOnce();
   });
 
-  it("applies the channel budget across both directions and closes the session on overflow", async () => {
+  it("shares the 16 MiB channel budget across both directions and scenario sessions", async () => {
     directory = await makeDirectory();
     const largePng = Buffer.concat([png, Buffer.alloc(512 * 1024 - png.length)]);
     const diagnostics: unknown[] = [];
@@ -330,17 +356,14 @@ describe("public audit capture bridge server v1", () => {
     await expect(runPublicAuditCaptureBridgeClientV1({
       ...clientOptions,
       scenario: "accept_withdraw",
-      onSnapshot: async (snapshot) => ({
-        protocolVersion: 1, kind: "accept", requestId: snapshot.requestId, turnId: 1,
-        snapshotId: snapshot.snapshotId, phase: "before_consent",
-        selection: { intent: "accept_all", role: "button", label: "Accept all", nodeIndex: 0 },
-      }),
-    })).rejects.toThrow();
-    await waitFor(() => expect(closedSessions[1]).toHaveBeenCalledTimes(1));
+      onSnapshot: async () => ({ kind: "close" }),
+    })).resolves.toEqual({ status: "closed" });
     expect(clientBudget.bytesUsed).toBeGreaterThan(usedAfterReject);
+    expect(clientBudget.remainingBytes).toBeGreaterThan(0);
     expect(createSession).toHaveBeenCalledTimes(2);
     expect(closedSessions[0]).toHaveBeenCalledOnce();
-    expect(diagnostics).toContainEqual({ stage: "snapshot_capture", causeCode: "capture_budget_exceeded" });
+    expect(closedSessions[1]).toHaveBeenCalledOnce();
+    expect(diagnostics).not.toContainEqual({ stage: "snapshot_capture", causeCode: "capture_budget_exceeded" });
   });
 
   it("limits concurrent sessions to the configured capacity", async () => {

@@ -119,7 +119,7 @@ describe("public audit capture bridge Chromium integration", () => {
       socketGid: directoryStat.gid,
       authorizeHostname: async (target) => { expect(target).toBe(fixtureHost); },
       rendezvousRegistry,
-      createSession: async (target, signal) => {
+      createSession: async ({ hostname: target, signal }) => {
         browserContextsOpened += 1;
         return openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, (hostname, driverSignal) =>
           openPublicAuditCaptureSessionBrowserV1({
