@@ -3,8 +3,8 @@
 El cliente puede recibir un resultado de recheck ya ejecutado por el broker y
 validarlo antes de transmitirlo. El contexto separa ese dato del run original:
 solo admite hosts observados, controles y fases conocidos, campos de evidencia
-por control, causas de transporte categóricas y los límites de 400 peticiones y
-16 MiB.
+por control, causas de transporte categóricas y el presupuesto vigente de 24
+peticiones y 2 MiB.
 
 Los datos del recheck se marcan como no confiables en las instrucciones de
 Luna. No se envían cuerpos, direcciones IP, URLs, cookies, cabeceras crudas ni

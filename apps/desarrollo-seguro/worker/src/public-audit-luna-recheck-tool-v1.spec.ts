@@ -120,6 +120,16 @@ describe("public audit Luna recheck tool v1", () => {
     expect(source.observeDns).not.toHaveBeenCalled();
   });
 
+  it("rejects observer counters beyond the existing transport budget", async () => {
+    const source = makeSource({
+      observeDns: vi.fn().mockResolvedValue({ evidence: { addressClass: "public" }, requestsCount: 25, bytesCount: 0 }),
+    });
+    const tool = createPublicAuditLunaRecheckToolV1({ source });
+
+    await expect(tool.execute(requested("DS-DNS-01"), validRun(), PUBLIC_AUDIT_SOURCES_V2, new AbortController().signal))
+      .resolves.toMatchObject({ status: "unavailable", causeCode: "observer_result_invalid" });
+  });
+
   it("does not run when cancelled and exposes transport failures only categorically", async () => {
     const source = makeSource({ observeDns: vi.fn().mockRejectedValue(new Error("secret stack")) });
     const tool = createPublicAuditLunaRecheckToolV1({ source });

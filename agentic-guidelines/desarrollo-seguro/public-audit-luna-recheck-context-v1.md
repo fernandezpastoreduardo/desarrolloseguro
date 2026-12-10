@@ -17,7 +17,8 @@ segunda llamada queda en un incremento posterior.
   `unavailable`, `cancelled`, `no_request` o `unsupported_request`.
 - Para `rechecked`, validar control/fase, hostname ya observado en el run,
   campos de evidencia permitidos por control y sus tipos, contadores limitados
-  a 400 requests y 16 MiB, y causa de transporte allowlisted o null.
+  al presupuesto vigente del transporte (24 requests y 2 MiB), y causa de
+  transporte allowlisted o null.
 - Para estados sin resultado, no aceptar campos adicionales ni texto libre.
 - Construir la entrada desde el run ya saneado y el resultado validado. No
   transmitir bytes, IP, URL, cookies, headers crudos, errores libres, secretos,

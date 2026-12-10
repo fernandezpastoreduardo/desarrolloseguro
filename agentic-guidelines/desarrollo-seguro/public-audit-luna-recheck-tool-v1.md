@@ -22,6 +22,9 @@ caller; no hace una segunda inferencia ni se integra aún en jobs o informes.
 - Solo devolver campos deterministas allowlisted, contadores y causa
   categórica. Filtrar cualquier campo adicional del observador, IP, URL, body,
   cabeceras crudas, cookies, secretos o excepciones.
+- Cada recheck queda dentro del presupuesto ya fijado por el protocolo de
+  transporte: 24 solicitudes y 2 MiB. La composición productiva debe además
+  descontar estos bytes de la cuota total de captura del análisis.
 - Sin solicitud devuelve `no_request`; source/visual requests devuelven
   `unsupported_request`; cancelación evita comenzar o se transmite.
 - El recheck no modifica ni sobrescribe observaciones iniciales. La asociación

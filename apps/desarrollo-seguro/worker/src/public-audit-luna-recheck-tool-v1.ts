@@ -3,10 +3,9 @@ import {
   type PublicAuditSourceRegistryV1,
 } from "@desarrolloseguro/core";
 import { safeTransportErrorCode, type PinnedTransportErrorCode } from "./pinned-transport-error.js";
+import { MAX_TRANSPORT_BYTES_PER_SCAN, MAX_TRANSPORT_REQUESTS_PER_SCAN } from "./transport-v1-executor-protocol.js";
 import type { TransportV1ObservationSource, TransportV1ProbeResult } from "./transport-v1-executor.js";
 
-const MAX_RECHECK_BYTES = 16 * 1_024 * 1_024;
-const MAX_RECHECK_REQUESTS = 400;
 const SAFE_TRANSPORT_CODES = new Set<PinnedTransportErrorCode>([
   "dns_resolution_failed", "connection_failed", "broker_failed", "request_aborted", "request_timeout",
   "response_size_limit_exceeded", "https_request_failed", "http_request_failed", "invalid_http_response",
@@ -130,9 +129,9 @@ function isValidProbe(value: unknown): value is TransportV1ProbeResult {
     Object.values(value.evidence).every((item) => typeof item === "boolean" || typeof item === "string" ||
       typeof item === "number" && Number.isFinite(item)) &&
     Number.isSafeInteger(value.requestsCount) && (value.requestsCount as number) >= 0 &&
-    (value.requestsCount as number) <= MAX_RECHECK_REQUESTS &&
+    (value.requestsCount as number) <= MAX_TRANSPORT_REQUESTS_PER_SCAN &&
     Number.isSafeInteger(value.bytesCount) && (value.bytesCount as number) >= 0 &&
-    (value.bytesCount as number) <= MAX_RECHECK_BYTES &&
+    (value.bytesCount as number) <= MAX_TRANSPORT_BYTES_PER_SCAN &&
     (value.errorCode === undefined || typeof value.errorCode === "string" && SAFE_TRANSPORT_CODES.has(value.errorCode as PinnedTransportErrorCode));
 }
 

@@ -2,6 +2,7 @@ import { parsePublicAuditRunV1, type PublicAuditSourceRegistryV1 } from "@desarr
 import { buildPublicAuditLunaSourceContextV1 } from "./public-audit-luna-source-context-v1.js";
 import type { PublicAuditLunaRecheckResultV1 } from "./public-audit-luna-recheck-tool-v1.js";
 import type { PinnedTransportErrorCode } from "./pinned-transport-error.js";
+import { MAX_TRANSPORT_BYTES_PER_SCAN, MAX_TRANSPORT_REQUESTS_PER_SCAN } from "./transport-v1-executor-protocol.js";
 
 export const PUBLIC_AUDIT_LUNA_RECHECK_CONTEXT_VERSION = "public-audit-luna-recheck-context-v1" as const;
 
@@ -63,8 +64,8 @@ function projectRecheck(input: unknown, run: ReturnType<typeof parsePublicAuditR
   }
   if (input.status !== "rechecked" || !hasExactKeys(input, [
     "status", "controlId", "hostname", "phase", "evidence", "requestsCount", "bytesCount", "causeCode",
-  ]) || !isRecord(input.evidence) || !isCount(input.requestsCount, 400) ||
-      !isCount(input.bytesCount, 16 * 1_024 * 1_024) ||
+  ]) || !isRecord(input.evidence) || !isCount(input.requestsCount, MAX_TRANSPORT_REQUESTS_PER_SCAN) ||
+      !isCount(input.bytesCount, MAX_TRANSPORT_BYTES_PER_SCAN) ||
       input.causeCode !== null && (typeof input.causeCode !== "string" || !TRANSPORT_ERRORS.includes(input.causeCode as PinnedTransportErrorCode))) invalid();
   const evidence = projectEvidence(input.controlId, input.evidence);
   if (Object.keys(evidence).length !== Object.keys(input.evidence).length) invalid();

@@ -45,8 +45,8 @@ describe("public audit Luna recheck context v1", () => {
   it.each([
     { ...result, hostname: "attacker.example" },
     { ...result, evidence: { rawHeader: "Set-Cookie: session=secret" } },
-    { ...result, bytesCount: 16 * 1024 * 1024 + 1 },
-    { ...result, requestsCount: 401 },
+    { ...result, bytesCount: 2 * 1024 * 1024 + 1 },
+    { ...result, requestsCount: 25 },
     { ...result, phase: "payment" },
     { ...result, extra: "prompt injection" },
     { status: "unavailable", reason: "raw response body" },
