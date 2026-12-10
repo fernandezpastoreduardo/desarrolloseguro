@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   parsePublicAuditCaptureBridgeCloseV1,
   parsePublicAuditCaptureBridgeDecisionV1,
+  parsePublicAuditCaptureBridgeStartV1,
+  parsePublicAuditCaptureBridgeActionResultV1,
   parsePublicAuditCaptureBridgeSnapshotV1,
 } from "./public-audit-capture-bridge-protocol-v1.js";
 
@@ -31,7 +33,44 @@ function rawSnapshot(overrides: Record<string, unknown> = {}) {
 
 const expected = { analysisId, runId, requestId };
 
+function parsedSnapshot(overrides: Record<string, unknown> = {}) {
+  return parsePublicAuditCaptureBridgeSnapshotV1(rawSnapshot(overrides), expected);
+}
+
+function pendingReject() {
+  return parsePublicAuditCaptureBridgeDecisionV1({
+    protocolVersion: 1, kind: "decision", analysisId, runId, requestId,
+    turnId: 1, snapshotId, phase: "before_consent",
+    command: { protocolVersion: 1, kind: "reject", requestId, turnId: 1, snapshotId, phase: "before_consent", selection },
+  }, parsedSnapshot()).command;
+}
+
 describe("public audit capture bridge control protocol v1", () => {
+  it("parses a worker start bound to the claimed analysis and canonical hostname", () => {
+    const start = parsePublicAuditCaptureBridgeStartV1({
+      protocolVersion: 1, kind: "start", analysisId,
+      runId: "123e4567-e89b-42d3-a456-426614174010",
+      requestId: "123e4567-e89b-42d3-a456-426614174011",
+      hostname: "example.com",
+    }, analysisId);
+    expect(start).toMatchObject({ analysisId, hostname: "example.com" });
+  });
+
+  it.each([
+    ["extra key", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com", extra: true }],
+    ["wrong analysis", { protocolVersion: 1, kind: "start", analysisId: "123e4567-e89b-42d3-a456-426614174099", runId, requestId, hostname: "example.com" }],
+    ["reused analysis as run", { protocolVersion: 1, kind: "start", analysisId, runId: analysisId, requestId, hostname: "example.com" }],
+    ["reused run as request", { protocolVersion: 1, kind: "start", analysisId, runId, requestId: runId, hostname: "example.com" }],
+    ["URL", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "https://example.com" }],
+    ["port", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com:443" }],
+    ["path", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com/path" }],
+    ["query", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com?x=1" }],
+    ["noncanonical hostname", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "Example.COM" }],
+  ])("rejects start with %s", (_label, input) => {
+    expect(() => parsePublicAuditCaptureBridgeStartV1(input, analysisId))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+  });
+
   it("parses a bounded screenshot-free snapshot envelope", () => {
     expect(parsePublicAuditCaptureBridgeSnapshotV1(rawSnapshot(), expected)).toEqual(rawSnapshot());
   });
@@ -136,5 +175,59 @@ describe("public audit capture bridge control protocol v1", () => {
     expect(() => parsePublicAuditCaptureBridgeCloseV1({
       protocolVersion: 1, kind: "close", analysisId, runId, requestId, turnId: 1, snapshotId, phase: "before_consent", selection,
     }, snapshot)).toThrow("public_audit_capture_bridge_protocol_invalid");
+  });
+
+  it("parses an action result bound to the exact pending snapshot and command", () => {
+    const snapshot = parsedSnapshot();
+    const result = parsePublicAuditCaptureBridgeActionResultV1({
+      protocolVersion: 1, kind: "action_result", analysisId, runId, requestId,
+      turnId: snapshot.turnId, snapshotId: snapshot.snapshotId, phase: snapshot.phase,
+      commandKind: "reject", status: "applied", causeCode: null,
+    }, snapshot, pendingReject());
+    expect(result).toMatchObject({ kind: "action_result", status: "applied", commandKind: "reject", causeCode: null });
+  });
+
+  it("allows only capture-session failure causes for each action result status", () => {
+    const snapshot = parsedSnapshot();
+    const pending = pendingReject();
+    const base = {
+      protocolVersion: 1, kind: "action_result", analysisId, runId, requestId,
+      turnId: snapshot.turnId, snapshotId: snapshot.snapshotId, phase: snapshot.phase,
+      commandKind: "reject", status: "not_applied", causeCode: "consent_control_stale",
+    };
+    expect(parsePublicAuditCaptureBridgeActionResultV1(base, snapshot, pending).causeCode)
+      .toBe("consent_control_stale");
+    expect(parsePublicAuditCaptureBridgeActionResultV1({
+      ...base, status: "uncertain", causeCode: "consent_action_outcome_uncertain",
+    }, snapshot, pending).status).toBe("uncertain");
+    expect(() => parsePublicAuditCaptureBridgeActionResultV1({ ...base, status: "uncertain", causeCode: "unknown" }, snapshot, pending))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+    expect(() => parsePublicAuditCaptureBridgeActionResultV1({ ...base, status: "applied", causeCode: "consent_control_stale" }, snapshot, pending))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+    expect(() => parsePublicAuditCaptureBridgeActionResultV1({ ...base, status: "not_applied", causeCode: null }, snapshot, pending))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+  });
+
+  it("rejects action results for a different snapshot, phase, command, or extra field", () => {
+    const snapshot = parsedSnapshot();
+    const pending = pendingReject();
+    const base = {
+      protocolVersion: 1, kind: "action_result", analysisId, runId, requestId,
+      turnId: snapshot.turnId, snapshotId: snapshot.snapshotId, phase: snapshot.phase,
+      commandKind: "reject", status: "applied", causeCode: null,
+    };
+    for (const invalid of [
+      { ...base, analysisId: "123e4567-e89b-42d3-a456-426614174099" },
+      { ...base, runId: "123e4567-e89b-42d3-a456-426614174099" },
+      { ...base, requestId: "123e4567-e89b-42d3-a456-426614174099" },
+      { ...base, turnId: 2 },
+      { ...base, snapshotId: "123e4567-e89b-42d3-a456-426614174099" },
+      { ...base, phase: "accepted" },
+      { ...base, commandKind: "accept" },
+      { ...base, other: "value" },
+    ]) {
+      expect(() => parsePublicAuditCaptureBridgeActionResultV1(invalid, snapshot, pending))
+        .toThrow("public_audit_capture_bridge_protocol_invalid");
+    }
   });
 });

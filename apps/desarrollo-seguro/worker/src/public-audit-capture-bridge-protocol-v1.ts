@@ -1,3 +1,4 @@
+import { normalizeHostname } from "@desarrolloseguro/core";
 import {
   parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
@@ -29,6 +30,16 @@ const ROLES = new Set([
   "status", "alert", "img", "navigation", "main", "region",
 ]);
 const STATES = new Set(["checked", "disabled", "expanded", "focused", "selected", "visible"]);
+const NOT_APPLIED_CAUSES = new Set([
+  "consent_action_cancelled", "consent_action_input_invalid", "consent_capture_unavailable",
+  "consent_control_stale", "consent_control_not_actionable",
+]);
+const UNCERTAIN_CAUSES = new Set([
+  "consent_action_outcome_uncertain", "capture_timeout", "capture_navigation_failed", "capture_protocol_failed",
+  "capture_cleanup_failed", "capture_observation_incomplete", "capture_tls_failed", "capture_proxy_tunnel_failed",
+  "capture_dns_failed", "capture_network_failed", "request_budget_exceeded", "cookie_name_budget_exceeded",
+  "network_metadata_unavailable", "capture_budget_exceeded",
+]);
 
 export type PublicAuditCaptureBridgePhaseV1 =
   | "before_consent"
@@ -56,6 +67,15 @@ export type PublicAuditCaptureBridgeExpectedIdsV1 = {
   analysisId: string;
   runId: string;
   requestId: string;
+};
+
+export type PublicAuditCaptureBridgeStartV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1;
+  kind: "start";
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  hostname: string;
 };
 
 export type PublicAuditCaptureBridgeSessionCommandV1 =
@@ -87,6 +107,47 @@ export type PublicAuditCaptureBridgeCloseV1 = {
   snapshotId: string;
   phase: PublicAuditCaptureBridgePhaseV1;
 };
+
+export type PublicAuditCaptureBridgeActionResultV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1;
+  kind: "action_result";
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  turnId: PublicAuditCaptureBridgeSnapshotV1["turnId"];
+  snapshotId: string;
+  phase: PublicAuditCaptureBridgePhaseV1;
+  commandKind: PublicAuditCaptureBridgeSessionCommandV1["kind"];
+  status: "applied" | "not_applied" | "uncertain";
+  causeCode: string | null;
+};
+
+/** Parses a worker start, bound to its claimed scan job and a canonical domain only. */
+export function parsePublicAuditCaptureBridgeStartV1(
+  input: unknown,
+  expectedAnalysisId: string,
+): PublicAuditCaptureBridgeStartV1 {
+  try {
+    if (!UUID.test(expectedAnalysisId) || !isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "analysisId", "runId", "requestId", "hostname",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1 || input.kind !== "start" ||
+        input.analysisId !== expectedAnalysisId || typeof input.runId !== "string" || !UUID.test(input.runId) ||
+        typeof input.requestId !== "string" || !UUID.test(input.requestId) ||
+        input.runId === expectedAnalysisId || input.requestId === expectedAnalysisId || input.runId === input.requestId ||
+        typeof input.hostname !== "string" || normalizeHostname(input.hostname) !== input.hostname) invalid();
+    assertControlBudget(input);
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
+      kind: "start",
+      analysisId: expectedAnalysisId,
+      runId: input.runId,
+      requestId: input.requestId,
+      hostname: input.hostname,
+    };
+  } catch {
+    return invalid();
+  }
+}
 
 /** Parses the screenshot-free control envelope. The PNG is carried in a separate binary frame. */
 export function parsePublicAuditCaptureBridgeSnapshotV1(
@@ -176,6 +237,45 @@ export function parsePublicAuditCaptureBridgeCloseV1(
       turnId: current.turnId,
       snapshotId: current.snapshotId,
       phase: current.phase,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
+/** Validates the coordinator's result against the one command pending for this snapshot. */
+export function parsePublicAuditCaptureBridgeActionResultV1(
+  input: unknown,
+  current: PublicAuditCaptureBridgeSnapshotV1,
+  pendingCommand: PublicAuditCaptureBridgeSessionCommandV1,
+): PublicAuditCaptureBridgeActionResultV1 {
+  try {
+    assertValidCurrentSnapshot(current);
+    const validatedPendingCommand = parseSessionCommand(pendingCommand as unknown as Record<string, unknown>, toSessionIdentity(current));
+    assertControlBudget(input);
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "analysisId", "runId", "requestId", "turnId", "snapshotId", "phase",
+      "commandKind", "status", "causeCode",
+    ]) || !hasMatchingEnvelope(input, current) || input.kind !== "action_result" ||
+        input.commandKind !== validatedPendingCommand.kind ||
+        input.status !== "applied" && input.status !== "not_applied" && input.status !== "uncertain") invalid();
+    if (input.status === "applied") {
+      if (input.causeCode !== null) invalid();
+    } else if (typeof input.causeCode !== "string" ||
+        input.status === "not_applied" && !NOT_APPLIED_CAUSES.has(input.causeCode) ||
+        input.status === "uncertain" && !UNCERTAIN_CAUSES.has(input.causeCode)) invalid();
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
+      kind: "action_result",
+      analysisId: current.analysisId,
+      runId: current.runId,
+      requestId: current.requestId,
+      turnId: current.turnId,
+      snapshotId: current.snapshotId,
+      phase: current.phase,
+      commandKind: validatedPendingCommand.kind,
+      status: input.status,
+      causeCode: input.causeCode as string | null,
     };
   } catch {
     return invalid();
