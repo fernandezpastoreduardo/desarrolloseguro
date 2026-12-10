@@ -1,6 +1,14 @@
-# Aislamiento del runtime de auditoría pública
+# Aislamiento del runtime legacy verificado
 
-El runtime público separa la coordinación, la captura y la salida de red. El
+Este documento describe el executor aislado que existe para el runtime
+legacy/T04. Su `--network none` y socket Unix no describen ni autorizan el
+capturador browser público nuevo. Para este último se aprobó una red Docker
+`internal` efímera por análisis, compartida solo por el browser y su proxy; el
+proxy también se conecta a la red de egress controlada. Esa topología todavía
+no está conectada a jobs públicos. El contrato de implementación está en
+[`public-audit-capture-runtime-network-v1.md`](../agentic-guidelines/desarrollo-seguro/public-audit-capture-runtime-network-v1.md).
+
+El runtime actual separa la coordinación, la captura y la salida de red. El
 coordinator crea recursos Docker efímeros por trabajo. El executor recibe solo
 el perfil y hostname mediante un protocolo acotado y corre con `--network none`,
 filesystem de solo lectura, usuario no root, capacidades retiradas,

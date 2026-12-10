@@ -3,17 +3,21 @@
 ## Alcance del incremento T08-H
 
 Definir argumentos Docker exclusivos del ejecutor público. El constructor de
-argumentos no se conecta aún al coordinador ni arranca un contenedor. No cambia
-`privacyBrowserArguments()`, `restrictedPrivacyBrowserArguments()`, imágenes,
-Compose, redes de producción ni el proceso de auditoría privada/legacy.
+argumentos no se conecta aún al coordinador ni arranca un contenedor. La
+decisión aprobada para el nuevo capturador público es una red `internal`
+efímera por análisis, compartida solo por el capturador y su proxy. El proxy
+tiene además una conexión a la red de egress controlada; el capturador no. Esto
+no cambia la ejecución `--network none` ya existente en el runtime
+privado/legacy.
 
 ## Contrato de ejecución
 
 - El ejecutor se crea dentro de la red `internal` temporal del job, donde solo
   puede alcanzar el proxy público del mismo job. No se conecta a la red de
   egress, Internet, la red Docker por defecto ni a una red persistente. El
-  broker/proxy y la admisión de cada destino se resolverán en un incremento
-  posterior.
+  proxy del job también se conecta a la red de egress configurada y es el único
+  participante de ese job con salida de red. La autenticación/autorización del
+  destino sigue aplicándose en el proxy por conexión y redirect.
 - Docker recibe argumentos como elementos separados, nunca un comando
   concatenado desde valores de usuario. Nombre de contenedor, red e imagen se
   validan por separado contra formatos permitidos; no se acepta hostname,
@@ -54,9 +58,17 @@ Compose, redes de producción ni el proceso de auditoría privada/legacy.
    sus arrays no cambian. El nuevo constructor permanece sin consumidores de
    producción hasta pasar el contrato de broker y la limpieza del runtime.
 
-## Fuera de alcance
+## Incremento siguiente T08-I
 
-Este incremento no decide el Docker daemon, red de egress, proxy HTTP/TLS,
-autorización de redirects, ejecución del navegador, logging del coordinador,
-cleanup de recursos ni despliegue. Ningún test local de este constructor se
-presenta como prueba de aislamiento real del contenedor.
+T08-I especificará e implementará, por separado del runtime privado/legacy, la
+creación y destrucción del par de recursos por job, la conexión del proxy a
+ambas redes y el enlace del capturador a la red `internal`. Añadirá un gate de
+Docker/LAB que compruebe navegación sintética por proxy, fallo de egress directo
+desde el capturador, rechazo SSRF, ausencia de puertos publicados y cleanup
+terminal en éxito, fallo y cancelación. Los tests del constructor T08-H no se
+presentan como prueba de aislamiento real.
+
+T08-I reutilizará la red de egress controlada configurada para este runtime;
+no crea una ruta libre, modifica la red privada/legacy ni cambia reglas de
+certificación. Si no puede demostrar que el proxy es el único camino de salida,
+la captura queda deshabilitada.

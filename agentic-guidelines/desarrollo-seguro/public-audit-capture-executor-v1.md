@@ -77,11 +77,14 @@ incrementos posteriores.
 
 - El proceso no recibe socket Docker, store, lease, credenciales OpenAI, API,
   variables de la app ni información del auditor privado.
-- El ejecutor browser corre sin red directa; su único camino de egress futuro es
-  el proxy/broker aislado por trabajo. Este protocolo no autoriza a conectar
-  todavía ese broker ni a editar el coordinador compartido.
+- El ejecutor browser público corre en la red Docker `internal` efímera y
+  exclusiva del análisis. No tiene egress directo; su único camino de salida es
+  el proxy del mismo análisis, que además está conectado a la red de egress
+  controlada. El endpoint de proxy es configuración fija del runtime, nunca
+  viene en el request ni en salida de Luna.
 - En la etapa de runtime se exigirá root filesystem read-only, usuario
-  no privilegiado, `--network none` para el ejecutor, temporales en `tmpfs`,
+  no privilegiado y única conexión `--network <internal-per-run>` para el
+  ejecutor público, temporales en `tmpfs`,
   límite swap igual a memoria, `--log-driver none`, sin volúmenes persistentes
   y eliminación verificable del contenedor/contexto al finalizar.
 - El protocolo no lleva payload bruto dentro de `stdout`, `stderr`, IPC,
@@ -121,7 +124,9 @@ El subincremento de navegación T08-G.1 está definido en
 [`public-audit-browser-navigation-producer-v1.md`](public-audit-browser-navigation-producer-v1.md):
 opera sobre página y sesión CDP ya aisladas, no crea runtime ni implementa el
 entrypoint. Su aceptación no sustituye el protocolo de proceso, la composición
-de `PublicAuditRunV1` ni la integración de consentimiento. Antes de diseñar el
-launcher del contenedor hay que reconciliar la interfaz del executor
-`--network none` con el browser/proxy de red interna descrito por T04; no se
-edita el coordinator compartido para resolverlo dentro de T08-G.1.
+de `PublicAuditRunV1` ni la integración de consentimiento. La topología de red
+queda fijada por la decisión aprobada en
+[`public-audit-capture-container-v1.md`](public-audit-capture-container-v1.md):
+T08-H construye los argumentos del contenedor y T08-I implementará la creación,
+conexión exclusiva al proxy y cleanup comprobable, separado del runtime de
+auditoría privada/legacy.

@@ -9,25 +9,35 @@
 
 Esta tarea fija el límite de ejecución antes de ampliar la captura pública. No
 añade capacidades de navegador, formularios ni persistencia. El motor nuevo
-usará la ejecución aislada existente solo si supera las verificaciones de este
-documento. La auditoría privada y su proceso one-shot permanecen intactos.
+no reutiliza el executor existente para capturar páginas públicas. Las
+referencias a `--network none` en T04 describen el executor legacy ya verificado
+y se mantienen para él; el browser público nuevo seguirá la topología de red
+interna por job definida en
+[`public-audit-capture-runtime-network-v1.md`](public-audit-capture-runtime-network-v1.md).
+La auditoría privada y su proceso one-shot permanecen intactos.
 
 ## Modelo de confianza
 
 - El API valida un hostname público y encola un job. El Worker coordina un
   runtime por ejecución y persiste el resultado validado.
-- El coordinador es el único componente autorizado para crear y retirar los
-  recursos de Docker por job. El executor recibe hostname y perfil por IPC
-  acotado, no recibe variables de entorno heredadas, secrets, store, lease ni
-  socket Docker, y se ejecuta en `--network none`.
-- El broker de egress dispone de red de salida; el executor no. La autorización
+- El coordinador actual es el único componente autorizado para crear y retirar
+  sus recursos Docker por job. Su executor existente continúa con
+  `--network none`; esta condición documenta el runtime legacy/T04 y no aplica
+  al nuevo capturador browser público.
+- El capturador browser público se ejecuta en una red Docker `internal`
+  temporal exclusiva del job y solo comparte esa red con su proxy. No se une a
+  egress, Internet, red Docker por defecto ni redes persistentes. El proxy se
+  conecta también a la red de egress configurada y es el único componente del
+  job con salida de red. T08-H define sus argumentos; T08-I debe crear,
+  verificar y retirar esas conexiones antes de integrar el capturador.
+- El broker de egress dispone de red de salida; el executor legacy no. La autorización
   y resolución de cada destino se realizan en el broker para cada conexión y
   sus direcciones aprobadas se usan directamente, sin resolver otra vez al
   abrir el socket.
-- El navegador de privacidad se conecta a un proxy por red efímera `internal`.
-  Solo el proxy se conecta también a la red de egress. Al terminar o cancelar
-  el job se destruyen red, navegador, proxy y volumen asociados; el cleanup no
-  afecta recursos de otras ejecuciones.
+- El navegador de privacidad legacy se conecta a un proxy por red efímera
+  `internal`. El nuevo capturador público usa su propia red y proxy por job
+  según T08-H/T08-I; su cleanup se limita a recursos etiquetados para ese job.
+  Ninguna de las dos rutas sirve como fallback de la otra.
 - Luna no ejecuta dentro del navegador, broker o coordinator y no obtiene una
   ruta de red libre. Sus herramientas posteriores se especifican con T10 y
   deben utilizar los mismos límites de destino y observación.
@@ -85,8 +95,10 @@ documento. La auditoría privada y su proceso one-shot permanecen intactos.
 - Tests unitarios, de IPC y de runtime aislado terminan correctamente; el
   recorrido PostgreSQL posterior a la ejecución sigue rechazando respuestas
   inválidas y conserva lease/diagnóstico.
-- La verificación local de sandbox confirma executor sin red, broker/proxy con
-  egress controlado, mount/socket con permisos esperados y cleanup terminal.
+- La verificación del runtime T04 confirma el executor legacy sin red,
+  broker/proxy con egress controlado, mount/socket con permisos esperados y
+  cleanup terminal. El gate separado T08-I demostrará la ruta del capturador
+  público por su proxy y la imposibilidad de egress directo.
 - No se modifican dependencias, contratos privados, permisos de producción,
   `compose.production.yaml`, retención ni reglas de certificación en este corte.
 
