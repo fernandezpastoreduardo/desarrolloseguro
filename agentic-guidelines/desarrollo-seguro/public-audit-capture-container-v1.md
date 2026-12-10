@@ -20,8 +20,13 @@ privado/legacy.
   destino sigue aplicándose en el proxy por conexión y redirect.
 - Docker recibe argumentos como elementos separados, nunca un comando
   concatenado desde valores de usuario. Nombre de contenedor, red e imagen se
-  validan por separado contra formatos permitidos; no se acepta hostname,
-  URL, ruta o valor arbitrario desde el request del escáner.
+  validan con el mismo `runId` UUID para impedir mezclar recursos de dos jobs;
+  no se acepta hostname, URL, ruta o valor arbitrario desde el request del
+  escáner.
+- El runtime solo añade el label fijo `io.desarrolloseguro.runId=<runId>` y la
+  variable fija `DS_PUBLIC_AUDIT_PROXY_URL=http://public-capture-proxy:3128`.
+  El constructor no hereda variables del coordinator y el endpoint no es
+  configurable por hostname o input de usuario.
 - El entrypoint del contenedor se sobrescribe a `node` y el comando es la ruta
   fija `apps/desarrollo-seguro/worker/dist/public-audit-capture-executor-entrypoint.js`
   dentro de la imagen de navegador. La ruta no se acepta desde el request. La
@@ -45,10 +50,12 @@ privado/legacy.
 
 ## Aceptación TDD
 
-1. Los argumentos públicos incluyen nombre, red interna, imagen fijada,
+1. Los argumentos públicos incluyen nombre, red interna e imagen fijados al
+   mismo runId,
    `--read-only`, usuario 1001, capabilities vacías, `no-new-privileges`,
    límites de pids/memoria/CPU, `--memory-swap` igual a memoria,
-   `--log-driver none`, entrypoint fijo y `/tmp` tmpfs con UID/GID correctos.
+   `--log-driver none`, entrypoint fijo, endpoint de proxy fijo, label de run y
+   `/tmp` tmpfs con UID/GID correctos.
 2. No incluyen `--mount`, `-v`, socket Docker, red egress, red `host`, mounts
    persistentes ni parámetros de volumen del flujo compartido.
 3. Nombre, red e imagen malformados se rechazan antes de construir el array; se

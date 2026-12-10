@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { publicAuditCaptureContainerArgumentsV1 } from "./public-audit-capture-container-arguments-v1.js";
 
 const config = {
+  runId: "123e4567-e89b-42d3-a456-426614174000",
   containerName: "development-security-public-capture-123e4567-e89b-42d3-a456-426614174000",
   internalNetwork: "development-security-public-123e4567-e89b-42d3-a456-426614174000",
   image: "registry.example/worker/public-capture:1.0.0",
@@ -29,6 +30,8 @@ describe("public audit capture container arguments v1", () => {
     expect(args).toContain("128m");
     expect(args).toContain("HOME=/tmp");
     expect(args).toContain("XDG_CACHE_HOME=/tmp/.cache");
+    expect(args).toContain("DS_PUBLIC_AUDIT_PROXY_URL=http://public-capture-proxy:3128");
+    expect(args).toContain("io.desarrolloseguro.runId=123e4567-e89b-42d3-a456-426614174000");
     expect(args).toContain(config.image);
     expect(args.at(-1)).toBe("apps/desarrollo-seguro/worker/dist/public-audit-capture-executor-entrypoint.js");
     expect(args).not.toContain("--mount");
@@ -37,6 +40,7 @@ describe("public audit capture container arguments v1", () => {
   });
 
   it.each([
+    { ...config, runId: "523e4567-e89b-42d3-a456-426614174000" },
     { ...config, containerName: "--network=host" },
     { ...config, internalNetwork: "development-security-public;evil" },
     { ...config, image: "image:tag --privileged" },
