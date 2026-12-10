@@ -39,11 +39,13 @@ export async function executePublicAuditConsentControlActionV1(options: {
   currentCapture: PublicAuditConsentUiCaptureV1;
   selection: PublicAuditConsentControlSelectionV1;
   allowedIntents: readonly string[];
+  expectedPhase?: PublicAuditConsentUiCaptureV1["phase"];
   captureCurrent: () => Promise<PublicAuditConsentUiCaptureV1>;
   signal: AbortSignal;
 }): Promise<PublicAuditConsentControlActionResultV1> {
   if (options.signal.aborted) return notApplied("consent_action_cancelled");
-  if (!isValidSelection(options.selection, options.allowedIntents) || options.currentCapture.phase !== "before_consent" ||
+  const expectedPhase = options.expectedPhase ?? "before_consent";
+  if (!isValidSelection(options.selection, options.allowedIntents) || options.currentCapture.phase !== expectedPhase ||
       options.currentCapture.status !== "complete") {
     return notApplied("consent_action_input_invalid");
   }
@@ -60,7 +62,7 @@ export async function executePublicAuditConsentControlActionV1(options: {
   }
   if (options.signal.aborted) return notApplied("consent_action_cancelled");
   const node = latest.nodes[options.selection.nodeIndex];
-  if (latest.status !== "complete" || latest.phase !== "before_consent" || latest.screenshot === null ||
+  if (latest.status !== "complete" || latest.phase !== expectedPhase || latest.screenshot === null ||
       !node || node.role !== options.selection.role || node.text !== options.selection.label ||
       node.states.disabled === true) {
     return notApplied("consent_control_stale");
