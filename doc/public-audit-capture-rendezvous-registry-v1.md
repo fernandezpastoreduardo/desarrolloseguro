@@ -14,7 +14,13 @@ bridge), al abortar o expirar. Cancelar o expirar propaga una señal de aborto y
 espera el cleanup de una sesión activa antes de liberar el cupo. Un error de
 cleanup también aborta la solicitud y no permite reutilizarla.
 
-La clase es un módulo de lifecycle en memoria. **Todavía no está conectada al
-listener bridge, al entrypoint del coordinador ni a la composición de
-producción.** No abre sockets, no inicia Chromium y no captura o persiste
-evidencia; por sí sola no habilita una auditoría productiva.
+El registro ya se usa en los contratos de `listenRuntimeCoordinator` y
+`listenPublicAuditCaptureBridgeServerV1`: el coordinador marca el lado genérico
+terminal o aborta, y el listener bridge valida el par exacto antes de autorizar
+el destino o crear una sesión. Las pruebas ejercitan ambas conexiones y sus
+órdenes de cierre.
+
+**El entrypoint de producción todavía no compone estos listeners con una misma
+instancia del registro.** La configuración opcional del socket no se consume
+allí, y `createSession` aún no está conectado a Chromium aislado en Docker. Este
+incremento no habilita captura productiva ni persiste evidencia.
