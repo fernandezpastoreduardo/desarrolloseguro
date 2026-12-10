@@ -66,13 +66,30 @@ export type PublicAuditCaptureSessionReloadAfterAcceptCommandV1 = {
   phase: "accepted";
 };
 
+export type PublicAuditCaptureSessionWithdrawalSelectionV1 = {
+  intent: "withdraw" | "reject_all";
+  role: "button" | "link";
+  label: string;
+  nodeIndex: number;
+};
+
+export type PublicAuditCaptureSessionWithdrawCommandV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "withdraw";
+  requestId: string;
+  turnId: 3;
+  snapshotId: string;
+  phase: "accepted";
+  selection: PublicAuditCaptureSessionWithdrawalSelectionV1;
+};
+
 export type PublicAuditCaptureSessionSnapshotV1 = {
   protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
   kind: "snapshot";
   requestId: string;
-  turnId: 1 | 2 | 3;
+  turnId: 1 | 2 | 3 | 4;
   snapshotId: string;
-  phase: "before_consent" | "rejected" | "accepted";
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
   navigation: {
     status: "complete" | "incomplete" | "failed";
     causeCode: string | null;
@@ -91,6 +108,17 @@ export type PublicAuditCaptureSessionResultV1 = {
   turnId: 2;
   status: "applied" | "not_applied" | "uncertain";
   phase: "before_consent" | "rejected" | "accepted";
+  causeCode: string | null;
+  snapshot: PublicAuditCaptureSessionSnapshotV1 | null;
+};
+
+export type PublicAuditCaptureSessionWithdrawalResultV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "result";
+  requestId: string;
+  turnId: 3;
+  status: "applied" | "not_applied" | "uncertain";
+  phase: "after_withdrawal";
   causeCode: string | null;
   snapshot: PublicAuditCaptureSessionSnapshotV1 | null;
 };
@@ -129,10 +157,12 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
       "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "navigation", "consentUi",
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "snapshot" ||
         input.requestId !== expected.requestId || !UUID.test(String(input.snapshotId)) ||
-        input.phase !== "before_consent" && input.phase !== "rejected" && input.phase !== "accepted" ||
+        input.phase !== "before_consent" && input.phase !== "rejected" && input.phase !== "accepted" &&
+          input.phase !== "after_withdrawal" ||
         input.phase === "before_consent" && input.turnId !== 1 ||
         input.phase === "rejected" && input.turnId !== 2 ||
-        input.phase === "accepted" && input.turnId !== 2 && input.turnId !== 3) invalid("public_audit_capture_session_event_invalid");
+        input.phase === "accepted" && input.turnId !== 2 && input.turnId !== 3 ||
+        input.phase === "after_withdrawal" && input.turnId !== 4) invalid("public_audit_capture_session_event_invalid");
     const consentUi = parsePublicAuditConsentUiSessionWireV1(input.consentUi);
     if (consentUi.phase !== input.phase) invalid("public_audit_capture_session_event_invalid");
     const navigation = parseNavigation(input.navigation, expected.hostname);
@@ -140,11 +170,66 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
       protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
       kind: "snapshot",
       requestId: expected.requestId,
-      turnId: input.turnId as 1 | 2 | 3,
+      turnId: input.turnId as 1 | 2 | 3 | 4,
       snapshotId: input.snapshotId as string,
       phase: input.phase,
       navigation,
       consentUi,
+    };
+  } catch {
+    return invalid("public_audit_capture_session_event_invalid");
+  }
+}
+
+/** Parses the bounded result of one withdrawal click and its immediate after-action capture. */
+export function parsePublicAuditCaptureSessionWithdrawalResultV1(
+  input: unknown,
+  expectedInput: unknown,
+): PublicAuditCaptureSessionWithdrawalResultV1 {
+  try {
+    const expected = parsePublicAuditCaptureRequestV1(expectedInput);
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "status", "phase", "causeCode", "snapshot",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "result" ||
+        input.requestId !== expected.requestId || input.turnId !== 3 || input.phase !== "after_withdrawal") {
+      invalid("public_audit_capture_session_event_invalid");
+    }
+    if (input.status === "applied") {
+      if (input.causeCode !== null || input.snapshot === null) invalid("public_audit_capture_session_event_invalid");
+      const snapshot = parsePublicAuditCaptureSessionSnapshotV1(input.snapshot, expected);
+      if (snapshot.phase !== "after_withdrawal" || snapshot.turnId !== 4) {
+        invalid("public_audit_capture_session_event_invalid");
+      }
+      return {
+        protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+        kind: "result",
+        requestId: expected.requestId,
+        turnId: 3,
+        status: "applied",
+        phase: "after_withdrawal",
+        causeCode: null,
+        snapshot,
+      };
+    }
+    if (input.status !== "not_applied" && input.status !== "uncertain" || input.snapshot !== null ||
+        typeof input.causeCode !== "string") invalid("public_audit_capture_session_event_invalid");
+    const withdrawalCauses = new Set([
+      "consent_action_cancelled", "consent_action_input_invalid", "consent_capture_unavailable",
+      "consent_control_stale", "consent_control_not_actionable", "consent_action_outcome_uncertain",
+    ]);
+    const causes = input.status === "uncertain"
+      ? new Set(["consent_action_outcome_uncertain", ...NAVIGATION_CAUSES, ...TIMELINE_CAUSES, "capture_budget_exceeded"])
+      : withdrawalCauses;
+    if (!causes.has(input.causeCode)) invalid("public_audit_capture_session_event_invalid");
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "result",
+      requestId: expected.requestId,
+      turnId: 3,
+      status: input.status,
+      phase: "after_withdrawal",
+      causeCode: input.causeCode,
+      snapshot: null,
     };
   } catch {
     return invalid("public_audit_capture_session_event_invalid");
@@ -281,6 +366,33 @@ export function parsePublicAuditCaptureSessionReloadAfterAcceptV1(
   }
 }
 
+/** Binds one explicit withdrawal click to the exact accepted post-reload snapshot. */
+export function parsePublicAuditCaptureSessionWithdrawV1(
+  input: unknown,
+  current: PublicAuditCaptureSessionSnapshotIdentityV1,
+): PublicAuditCaptureSessionWithdrawCommandV1 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "selection",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "withdraw" ||
+        input.requestId !== current.requestId || input.turnId !== 3 || current.turnId !== 3 ||
+        input.snapshotId !== current.snapshotId || input.phase !== "accepted" || current.phase !== "accepted" ||
+        !UUID.test(current.requestId) || !UUID.test(current.snapshotId)) invalid();
+    const selection = parseWithdrawalSelection(input.selection);
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "withdraw",
+      requestId: current.requestId,
+      turnId: 3,
+      snapshotId: current.snapshotId,
+      phase: "accepted",
+      selection,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
 export function parsePublicAuditCaptureSessionCloseV1(
   input: unknown,
   expected: { requestId: string; turnId: number },
@@ -327,6 +439,22 @@ function parseAcceptanceSelection(input: unknown): PublicAuditCaptureSessionAcce
   return {
     intent: "accept_all",
     role: input.role as PublicAuditCaptureSessionAcceptanceSelectionV1["role"],
+    label: input.label,
+    nodeIndex: input.nodeIndex,
+  };
+}
+
+function parseWithdrawalSelection(input: unknown): PublicAuditCaptureSessionWithdrawalSelectionV1 {
+  if (!isRecord(input) || !hasExactKeys(input, ["intent", "role", "label", "nodeIndex"]) ||
+      input.intent !== "withdraw" && input.intent !== "reject_all" ||
+      typeof input.role !== "string" || !ACCEPTANCE_CONTROL_ROLES.has(input.role) ||
+      typeof input.label !== "string" || input.label.trim().length === 0 || Buffer.byteLength(input.label, "utf8") > 128 ||
+      typeof input.nodeIndex !== "number" || !Number.isSafeInteger(input.nodeIndex) || input.nodeIndex < 0 || input.nodeIndex >= 256) {
+    invalid();
+  }
+  return {
+    intent: input.intent,
+    role: input.role as PublicAuditCaptureSessionWithdrawalSelectionV1["role"],
     label: input.label,
     nodeIndex: input.nodeIndex,
   };

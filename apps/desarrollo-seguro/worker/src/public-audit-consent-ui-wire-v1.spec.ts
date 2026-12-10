@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parsePublicAuditConsentUiWireV1,
+  parsePublicAuditConsentUiSessionWireV1,
   PUBLIC_AUDIT_CONSENT_UI_WIRE_MAX_IMAGE_BYTES_V1,
   type PublicAuditConsentUiWireV1,
 } from "./public-audit-consent-ui-wire-v1.js";
@@ -10,6 +11,11 @@ const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1]).toString("base64")
 describe("public audit consent UI wire v1", () => {
   it("accepts one bounded before-consent image and a sanitized semantic tree", () => {
     expect(parsePublicAuditConsentUiWireV1(capture())).toEqual(capture());
+  });
+
+  it("accepts a bounded after-withdrawal session capture", () => {
+    expect(parsePublicAuditConsentUiSessionWireV1({ ...capture(), phase: "after_withdrawal" }))
+      .toMatchObject({ phase: "after_withdrawal", status: "complete" });
   });
 
   it.each([

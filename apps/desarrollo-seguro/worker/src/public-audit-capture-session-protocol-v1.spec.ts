@@ -7,6 +7,8 @@ import {
   parsePublicAuditCaptureSessionResultV1,
   parsePublicAuditCaptureSessionStartV1,
   parsePublicAuditCaptureSessionSnapshotV1,
+  parsePublicAuditCaptureSessionWithdrawV1,
+  parsePublicAuditCaptureSessionWithdrawalResultV1,
 } from "./public-audit-capture-session-protocol-v1.js";
 
 const request = {
@@ -165,6 +167,82 @@ describe("public audit capture session protocol v1", () => {
       .toThrow("public_audit_capture_session_command_invalid");
     expect(() => parsePublicAuditCaptureSessionReloadAfterAcceptV1({ ...reload, extra: true }, accepted))
       .toThrow("public_audit_capture_session_command_invalid");
+  });
+
+  it("binds one withdrawal command only to the reloaded accepted snapshot on turn three", () => {
+    const accepted = {
+      requestId: request.requestId,
+      turnId: 3,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174005",
+      phase: "accepted" as const,
+    };
+    const withdraw = {
+      protocolVersion: 1,
+      kind: "withdraw",
+      ...accepted,
+      selection: { intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 4 },
+    };
+    expect(parsePublicAuditCaptureSessionWithdrawV1(withdraw, accepted)).toEqual(withdraw);
+    expect(parsePublicAuditCaptureSessionWithdrawV1({
+      ...withdraw,
+      selection: { ...withdraw.selection, intent: "reject_all" },
+    }, accepted).selection.intent).toBe("reject_all");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1({ ...withdraw, turnId: 2 }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1({ ...withdraw, phase: "before_consent" }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1({ ...withdraw, snapshotId: "stale" }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1({ ...withdraw, requestId: "other" }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1({
+      ...withdraw,
+      selection: { ...withdraw.selection, intent: "manage_preferences" },
+    }, accepted)).toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1({ ...withdraw, extra: true }, accepted))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawV1(withdraw, { ...accepted, turnId: 2 }))
+      .toThrow("public_audit_capture_session_command_invalid");
+  });
+
+  it("parses a withdrawal result only with the matching after-withdrawal turn-four snapshot", () => {
+    const afterWithdrawal = {
+      ...sessionSnapshot,
+      turnId: 4,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174006",
+      phase: "after_withdrawal",
+      consentUi: { ...sessionSnapshot.consentUi, phase: "after_withdrawal" },
+      navigation: {
+        ...sessionSnapshot.navigation,
+        timeline: {
+          ...sessionSnapshot.navigation.timeline,
+          events: [],
+        },
+      },
+    };
+    const result = {
+      protocolVersion: 1,
+      kind: "result",
+      requestId: request.requestId,
+      turnId: 3,
+      status: "applied",
+      phase: "after_withdrawal",
+      causeCode: null,
+      snapshot: afterWithdrawal,
+    };
+    expect(parsePublicAuditCaptureSessionWithdrawalResultV1(result, request)).toEqual(result);
+    expect(() => parsePublicAuditCaptureSessionWithdrawalResultV1({ ...result, snapshot: { ...afterWithdrawal, turnId: 3 } }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+    expect(() => parsePublicAuditCaptureSessionWithdrawalResultV1({ ...result, snapshot: { ...afterWithdrawal, phase: "accepted" } }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+    expect(parsePublicAuditCaptureSessionWithdrawalResultV1({
+      ...result,
+      status: "not_applied",
+      causeCode: "consent_control_stale",
+      snapshot: null,
+    }, request)).toMatchObject({ status: "not_applied", causeCode: "consent_control_stale", snapshot: null });
+    expect(() => parsePublicAuditCaptureSessionWithdrawalResultV1({ ...result, status: "not_applied" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
   });
 
   it("accepts a third-turn accepted snapshot only after the accepted turn", () => {
