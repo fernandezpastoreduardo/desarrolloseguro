@@ -108,6 +108,13 @@ informe y no habilita todavía producción.
   primer `start` añade exactamente `scenario: "reject" | "accept_withdraw"`;
   el coordinador permite únicamente las acciones de esa rama y verifica que
   ambas se completaron antes de tratar la cobertura como completa.
+- La rama `reject` solo admite `reject` en `before_consent/1`; debe resultar
+  `applied`, producir `rejected/2` y cerrar allí. La rama `accept_withdraw` solo
+  admite, en orden, `accept` en `before_consent/1`, `reload_after_accept` en
+  `accepted/2`, `withdraw` en `accepted/3` y `reload_after_withdrawal` en
+  `after_withdrawal/4`; todos deben resultar `applied` y terminar en
+  `after_withdrawal_reload/5`. Cerrar antes, no identificar un control con
+  certeza suficiente o una acción no aplicada deja esa rama incompleta.
 - Cuota, contadores y deadline de captura pertenecen al análisis, no a cada
   conexión. El worker y el coordinador conservan un contexto efímero por
   `analysisId` entre las dos ramas, contabilizan en él los bytes de ambas
