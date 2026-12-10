@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { publicAuditCaptureContainerArgumentsV1 } from "./public-audit-capture-container-arguments-v1.js";
+import {
+  publicAuditCaptureContainerArgumentsV1,
+  publicAuditCaptureSessionContainerArgumentsV1,
+} from "./public-audit-capture-container-arguments-v1.js";
 
 const config = {
   runId: "123e4567-e89b-42d3-a456-426614174000",
@@ -47,5 +50,14 @@ describe("public audit capture container arguments v1", () => {
     { ...config, image: "/host/path:latest" },
   ])("rejects arguments that could alter Docker semantics: %o", (invalidConfig) => {
     expect(() => publicAuditCaptureContainerArgumentsV1(invalidConfig)).toThrow("public_capture_container_config_invalid");
+  });
+
+  it("uses the dedicated duplex entrypoint while retaining the same hardened container", () => {
+    const args = publicAuditCaptureSessionContainerArgumentsV1(config);
+    const oneShot = publicAuditCaptureContainerArgumentsV1(config);
+
+    expect(args).toEqual(oneShot.map((value) => value === "apps/desarrollo-seguro/worker/dist/public-audit-capture-executor-entrypoint.js"
+      ? "apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint.js"
+      : value));
   });
 });
