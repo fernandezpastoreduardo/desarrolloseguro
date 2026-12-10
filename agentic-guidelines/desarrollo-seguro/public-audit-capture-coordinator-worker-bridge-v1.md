@@ -100,6 +100,20 @@ informe y no habilita todavía producción.
   `after_withdrawal` y `after_withdrawal_reload`, con los turnos y transiciones
   de ese protocolo. No crear navegación, fases, controles ni ciclos de decisión
   libres dentro del puente.
+- Un análisis compara rechazo y aceptación en contextos de navegador
+  independientes y secuenciales: la primera sesión ejecuta la rama `reject` y
+  termina tras observar el rechazo; la segunda ejecuta `accept_withdraw` y puede
+  continuar por aceptación, recarga, retirada y recarga. Cada conexión lleva un
+  `runId` y `requestId` nuevos, y ambas comparten el mismo `analysisId`. El
+  primer `start` añade exactamente `scenario: "reject" | "accept_withdraw"`;
+  el coordinador permite únicamente las acciones de esa rama y verifica que
+  ambas se completaron antes de tratar la cobertura como completa.
+- Cuota, contadores y deadline de captura pertenecen al análisis, no a cada
+  conexión. El worker y el coordinador conservan un contexto efímero por
+  `analysisId` entre las dos ramas, contabilizan en él los bytes de ambas
+  conexiones y lo eliminan al terminar, abortar o expirar el análisis. La
+  segunda sesión no reinicia ni amplía el límite agregado de 2 MiB. Si falta
+  una rama o se agota cualquier presupuesto, el resultado queda incompleto.
 - Una decisión de vuelta al coordinador debe ser un comando de sesión validado
   y ligado al mismo snapshot (`requestId`, `runId`, `turnId`, `snapshotId`, fase
   y selección exacta). Reutilizar la política allowlist vigente para rechazo,
@@ -156,6 +170,7 @@ type PublicAuditCaptureBridgeStartV1 = {
   runId: string; // UUID aleatorio nuevo
   requestId: string; // UUID aleatorio nuevo
   hostname: string; // hostname canónico del job, sin URL ni targetUrl
+  scenario: "reject" | "accept_withdraw";
 };
 
 type PublicAuditCaptureBridgeSnapshotV1 = {
@@ -276,10 +291,15 @@ o validación.
    durante Luna, timeout, pérdida de lease, disconnect abrupto,
    frame malformado, presupuesto excedido, error de Luna y fallo de cleanup.
    Todos descartan el resultado y eliminan los recursos de su run.
-6. La prueba privada existente cubre la ruta privada hasta su resultado
+6. Una integración secuencial usa un mismo `analysisId` con dos `runId` y
+   `requestId` distintos: primero completa rechazo, después aceptación,
+   retirada y recarga. Comprueba que las acciones quedan limitadas por
+   `scenario`, que el total de bytes y tiempo no se reinicia al reconectar y
+   que no se declara completa la cobertura si una rama no termina.
+7. La prueba privada existente cubre la ruta privada hasta su resultado
    terminal. No cambian rutas, autenticación, DTOs, grants, datos, dependencias
    ni resultado privado.
-7. Typecheck, lint, build, pruebas de módulo/contrato/integración, suite completa
+8. Typecheck, lint, build, pruebas de módulo/contrato/integración, suite completa
    del worker y puerta local de Sonar pasan. No se instala ninguna dependencia.
    Tras verificar la implementación, completar `doc/` para operadores y
    desarrolladores antes de integrar el puente en la composición productiva.
