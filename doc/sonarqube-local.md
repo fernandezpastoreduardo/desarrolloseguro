@@ -28,7 +28,7 @@ Espera a que `http://127.0.0.1:9000/api/system/status` informe que el servicio e
 
 ## Analizar
 
-Ejecuta el análisis. El comando genera informes LCOV de Vitest, lee el token desde `.env.sonar.local` sin mostrarlo y sube el análisis al servidor local.
+Ejecuta el análisis. El comando genera informes LCOV de Vitest, lee el token desde `.env.sonar.local` sin mostrarlo y sube el análisis al servidor local. Sonar analiza los módulos de `apps/desarrollo-seguro`; los tests co-localizados se excluyen por patrón. Comprueba en la salida que se indexan archivos fuente: un Quality Gate aprobado con cero archivos no cuenta como análisis válido.
 
 ```sh
 pnpm quality:sonar

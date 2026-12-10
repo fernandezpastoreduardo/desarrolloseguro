@@ -7,8 +7,16 @@ SonarQube Community local desde el contenedor Alpine arm64 de desarrollo. El err
 actual ocurre porque `@sonar/scan` no provisiona un JRE para Alpine arm64. El fix
 instala Java 21 headless solo en el target `development` y desactiva el
 aprovisionamiento automático de JRE al invocar el scanner, que así usa el runtime
-local. No cambia reglas, exclusiones, criterios, dependencias del producto ni la
-cobertura generada.
+local. El análisis conserva la cobertura generada y corrige el alcance de fuentes
+para evitar aprobar con cero archivos indexados.
+
+La primera ejecución en el worktree `uxui` reveló que JGit no podía resolver
+correctamente sus exclusiones SCM desde el contenedor: publicaba un Quality Gate
+verde con cero archivos. La configuración desactiva solo las exclusiones SCM,
+mantiene la ruta de fuentes acotada a `apps/desarrollo-seguro` y replica de forma
+explícita en `sonar.exclusions` los patrones de artefactos, secretos y tests que
+se ignoran en Git. No se asigna el mismo árbol a `sonar.tests`, ya que los tests
+están co-localizados con el código.
 
 ## Límites de privacidad y ejecución
 
@@ -37,12 +45,18 @@ cobertura generada.
    incompatible con musl.
 3. Java está presente solo en el target `development`; las imágenes finales de
    producción no contienen Java ni el paquete.
-4. La configuración funcional vigente se mantiene: clave `desarrollo-seguro`,
-   espera del Quality Gate y los cinco informes LCOV configurados en
-   `sonar-project.properties`.
-5. Los fallos de Java, token, red/servidor y scanner tienen
+4. Sonar indexa al menos un archivo fuente real de
+   `apps/desarrollo-seguro`; no se acepta un análisis con cero archivos aunque
+   el servidor reporte el Quality Gate como aprobado. `sonar.scm.exclusions.disabled`
+   puede usarse porque `sonar.exclusions` replica explícitamente los patrones de
+   ignorados relevantes para fuentes, tests, artefactos y secretos. Los tests
+   co-localizados se excluyen por patrón y no se configura un árbol de tests
+   superpuesto.
+5. Se mantienen la clave `desarrollo-seguro`, la espera del Quality Gate y los
+   cinco informes LCOV configurados en `sonar-project.properties`.
+6. Los fallos de Java, token, red/servidor y scanner tienen
    diagnósticos explícitos y código de salida distinto de cero; nunca se convierten
    en éxito ni imprimen secretos.
-6. Las pruebas automatizadas verifican detección de Java, manejo del token sin
+7. Las pruebas automatizadas verifican detección de Java, manejo del token sin
    argumentos y propagación del código de salida. La ejecución integrada termina
    con un análisis real en el SonarQube local y un Quality Gate visible.
