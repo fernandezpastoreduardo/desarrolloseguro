@@ -67,3 +67,13 @@ del run. Una integración local ejecuta Chromium real a través de un proxy
 HTTPS sintético y un fixture TLS, sin acceder a servicios externos. La prueba
 de topología Docker valida aparte el proxy egress del contenedor. El capturador
 sigue sin integrarse con la cola, Luna, la persistencia ni el informe.
+
+El adaptador `openPublicAuditCaptureDuplexProcessV1` mantiene una única sesión
+Docker interactiva para intercambiar mensajes JSONL acotados por stdin/stdout.
+Acepta hasta 4 KiB al enviar, 1 MiB por frame recibido, 16 MiB de salida y 16
+frames por proceso, con límites de tiempo y cancelación. Descarta stderr y no
+registra el contenido transportado. El proceso Docker permanece fuera de la
+red interna del análisis: conserva únicamente los pipes de su proceso local.
+Este adaptador todavía no está conectado al runtime ni habilita acciones del
+navegador; el contrato de sesión y consentimiento debe completarse antes de
+usarlo en producción.

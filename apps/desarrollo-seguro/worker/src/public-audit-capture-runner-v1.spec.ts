@@ -23,7 +23,7 @@ describe("public audit capture runner v1", () => {
     }) as unknown as PublicAuditCaptureLauncherV1;
 
     const output = await handlePublicAuditCaptureLineV1(JSON.stringify(request), PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, launch);
-    const response = JSON.parse(output) as Record<string, unknown>;
+    const response = JSON.parse(output) as { captureStatus: string; consentUiCapture: { status: string; screenshotBase64: string | null }; run: Record<string, unknown> };
     const run = response.run as Record<string, unknown>;
 
     expect(launchOptions).toEqual({
