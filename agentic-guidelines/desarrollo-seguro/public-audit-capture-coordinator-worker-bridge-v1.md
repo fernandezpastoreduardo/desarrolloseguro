@@ -67,7 +67,9 @@ informe y no habilita todavía producción.
   mismos vínculos antes de aceptar una decisión.
 - El primer frame de control de cada conexión es siempre `start` y lo envía el
   worker cliente. Contiene exactamente `protocolVersion: 1`, `kind: "start"`,
-  `analysisId`, `runId`, `requestId` y `hostname`. `analysisId` debe ser el UUID
+  `scenario`, `analysisId`, `runId`, `requestId` y `hostname`. `scenario` solo
+  puede ser `reject` o `accept_withdraw`; el coordinador impone el orden de
+  ambas ramas dentro de un análisis. `analysisId` debe ser el UUID
   del job que el worker ya reclamó; `runId` y `requestId` se generan nuevos con
   UUID criptográficamente aleatorio para esa sesión. `hostname` debe ser el
   hostname canónico del job (la normalización devuelve el mismo valor). No se
