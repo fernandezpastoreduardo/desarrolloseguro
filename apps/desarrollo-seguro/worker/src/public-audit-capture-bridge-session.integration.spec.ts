@@ -3,6 +3,7 @@ import { lstat, mkdtemp, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { createPublicAuditCaptureBridgeByteBudgetV1 } from "./public-audit-capture-bridge-frame-v1.js";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-session-runner-v1.js";
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
@@ -31,13 +32,18 @@ describe("public audit capture bridge session integration", () => {
     directory = undefined;
   });
 
-  it("runs the full accept, reload, withdraw, reload, and close flow through real transport and adapter", async () => {
+  it("runs ordered reject and accept-withdraw scenarios through real transport and adapter", async () => {
     directory = await mkdtemp(join(tmpdir(), "ds-capture-bridge-flow-"));
     const socketPath = join(directory, "capture-bridge.sock");
     const directoryStat = await stat(directory);
     const { driver, snapshots } = makeDriver();
+    const { driver: rejectDriver } = makeDriver();
+    const drivers = [rejectDriver, driver];
+    let driverIndex = 0;
     const adapterOpen = vi.fn(async (requestedHostname: string, signal: AbortSignal) => {
-      return openPublicAuditCaptureBridgeSessionAdapterV1(requestedHostname, signal, async () => driver);
+      const selectedDriver = drivers[driverIndex++];
+      if (!selectedDriver) throw new Error("integration_driver_fixture_unavailable");
+      return openPublicAuditCaptureBridgeSessionAdapterV1(requestedHostname, signal, async () => selectedDriver);
     });
 
     const coordinator = await listenPublicAuditCaptureBridgeServerV1({
@@ -51,6 +57,30 @@ describe("public audit capture bridge session integration", () => {
     });
     closeServer = coordinator.close;
 
+    const sharedByteBudget = createPublicAuditCaptureBridgeByteBudgetV1();
+    const bridgeIds: Array<{ scenario: string; analysisId: string; runId: string; requestId: string; snapshotId: string }> = [];
+    await expect(runPublicAuditCaptureBridgeClientV1({
+      socketPath,
+      expectedSocketUid: process.getuid?.() ?? 0,
+      expectedSocketGid: directoryStat.gid,
+      analysisId,
+      hostname,
+      scenario: "reject",
+      signal: new AbortController().signal,
+      byteBudget: sharedByteBudget,
+      timeoutMs: 5_000,
+      onSnapshot: async (snapshot) => {
+        bridgeIds.push({ scenario: "reject", analysisId: snapshot.analysisId, runId: snapshot.runId,
+          requestId: snapshot.requestId, snapshotId: snapshot.snapshotId });
+        return snapshot.turnId === 1 ? {
+          protocolVersion: 1, kind: "reject", requestId: snapshot.requestId, turnId: 1,
+          snapshotId: snapshot.snapshotId, phase: "before_consent",
+          selection: { intent: "reject_all", role: "button", label: "Reject all", nodeIndex: 0 },
+        } : { kind: "close" };
+      },
+    })).resolves.toEqual({ status: "closed" });
+    const byteCountAfterReject = sharedByteBudget.bytesUsed;
+
     const observed: Array<{ phase: string; turnId: number; imageHash: string; snapshotKeys: string[] }> = [];
     // This callback simulates the worker's bounded Luna decision adapter; it never calls OpenAI.
     const result = await runPublicAuditCaptureBridgeClientV1({
@@ -59,9 +89,13 @@ describe("public audit capture bridge session integration", () => {
       expectedSocketGid: directoryStat.gid,
       analysisId,
       hostname,
+      scenario: "accept_withdraw",
       signal: new AbortController().signal,
+      byteBudget: sharedByteBudget,
       timeoutMs: 5_000,
       onSnapshot: async (snapshot, image) => {
+        bridgeIds.push({ scenario: "accept_withdraw", analysisId: snapshot.analysisId, runId: snapshot.runId,
+          requestId: snapshot.requestId, snapshotId: snapshot.snapshotId });
         observed.push({
           phase: snapshot.phase,
           turnId: snapshot.turnId,
@@ -106,9 +140,17 @@ describe("public audit capture bridge session integration", () => {
       pngs.map((image) => createHash("sha256").update(image).digest("hex")),
     );
     expect(observed.every(({ snapshotKeys }) => !snapshotKeys.includes("navigation"))).toBe(true);
-    expect(adapterOpen).toHaveBeenCalledOnce();
-    expect(adapterOpen).toHaveBeenCalledWith(hostname, expect.any(AbortSignal));
+    expect(bridgeIds.every(({ analysisId: id }) => id === analysisId)).toBe(true);
+    expect(new Set(bridgeIds.map(({ runId }) => runId)).size).toBe(2);
+    expect(new Set(bridgeIds.map(({ requestId }) => requestId)).size).toBe(2);
+    expect(new Set(bridgeIds.map(({ snapshotId }) => snapshotId)).size).toBe(7);
+    expect(sharedByteBudget.bytesUsed).toBeGreaterThan(byteCountAfterReject);
+    expect(adapterOpen).toHaveBeenCalledTimes(2);
+    expect(adapterOpen).toHaveBeenNthCalledWith(1, hostname, expect.any(AbortSignal));
+    expect(adapterOpen).toHaveBeenNthCalledWith(2, hostname, expect.any(AbortSignal));
 
+    expect(rejectDriver.reject).toHaveBeenCalledOnce();
+    expect(rejectDriver.close).toHaveBeenCalledOnce();
     expect(driver.accept).toHaveBeenCalledWith(
       { intent: "accept_all", role: "button", label: "Accept all", nodeIndex: 0 }, snapshots[0]!.consentUi,
     );
@@ -131,7 +173,7 @@ describe("public audit capture bridge session integration", () => {
     const socketPath = join(directory, "capture-bridge.sock");
     const directoryStat = await stat(directory);
     const { driver } = makeDriver();
-    driver.accept = vi.fn(async () => ({ status: "not_applied" as const, phase: "before_consent" as const, causeCode: "consent_control_not_actionable" as const }));
+    driver.reject = vi.fn(async () => ({ status: "not_applied" as const, phase: "before_consent" as const, causeCode: "consent_control_not_actionable" as const }));
     const coordinator = await listenPublicAuditCaptureBridgeServerV1({
       socketPath,
       socketUid: process.getuid?.() ?? 0,
@@ -150,21 +192,22 @@ describe("public audit capture bridge session integration", () => {
       expectedSocketGid: directoryStat.gid,
       analysisId,
       hostname,
+      scenario: "reject",
       signal: new AbortController().signal,
       timeoutMs: 5_000,
       onSnapshot: async (snapshot) => {
         snapshotCount += 1;
         return {
-          protocolVersion: 1, kind: "accept", requestId: snapshot.requestId, turnId: 1,
+          protocolVersion: 1, kind: "reject", requestId: snapshot.requestId, turnId: 1,
           snapshotId: snapshot.snapshotId, phase: "before_consent",
-          selection: { intent: "accept_all", role: "button", label: "Accept all", nodeIndex: 0 },
+          selection: { intent: "reject_all", role: "button", label: "Reject all", nodeIndex: 0 },
         };
       },
     })).resolves.toEqual({ status: "not_applied", causeCode: "consent_control_not_actionable" });
 
     expect(snapshotCount).toBe(1);
-    expect(driver.accept).toHaveBeenCalledOnce();
-    expect(driver.acceptedSnapshot).not.toHaveBeenCalled();
+    expect(driver.reject).toHaveBeenCalledOnce();
+    expect(driver.rejectedSnapshot).not.toHaveBeenCalled();
     expect(driver.close).toHaveBeenCalledOnce();
   });
 });
