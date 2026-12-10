@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { chmod, lstat, mkdtemp, rm } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
@@ -191,7 +192,7 @@ describe("public audit capture bridge client v1", () => {
   });
 
   async function startEndpoint(onConnection: (socket: Socket) => void) {
-    directory = await mkdtemp(join("/private/tmp", "ds-capture-bridge-"));
+    directory = await mkdtemp(join(tmpdir(), "ds-capture-bridge-"));
     const socketPath = join(directory, "bridge.sock");
     server = createServer((socket) => {
       sockets.push(socket);
