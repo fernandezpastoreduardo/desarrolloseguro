@@ -27,6 +27,7 @@ describe("public audit consent session browser integration", () => {
       proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
       signal: new AbortController().signal,
     });
+    expect(driver).toMatchObject({ navigate: expect.any(Function), close: expect.any(Function) });
     await driver.close();
   }, 30_000);
 
