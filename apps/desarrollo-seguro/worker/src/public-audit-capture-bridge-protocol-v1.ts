@@ -72,11 +72,14 @@ export type PublicAuditCaptureBridgeExpectedIdsV1 = {
 export type PublicAuditCaptureBridgeStartV1 = {
   protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1;
   kind: "start";
+  scenario: PublicAuditCaptureBridgeScenarioV1;
   analysisId: string;
   runId: string;
   requestId: string;
   hostname: string;
 };
+
+export type PublicAuditCaptureBridgeScenarioV1 = "reject" | "accept_withdraw";
 
 export type PublicAuditCaptureBridgeSessionCommandV1 =
   | PublicAuditCaptureSessionAcceptCommandV1
@@ -129,8 +132,9 @@ export function parsePublicAuditCaptureBridgeStartV1(
 ): PublicAuditCaptureBridgeStartV1 {
   try {
     if (!UUID.test(expectedAnalysisId) || !isRecord(input) || !hasExactKeys(input, [
-      "protocolVersion", "kind", "analysisId", "runId", "requestId", "hostname",
+      "protocolVersion", "kind", "scenario", "analysisId", "runId", "requestId", "hostname",
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1 || input.kind !== "start" ||
+        input.scenario !== "reject" && input.scenario !== "accept_withdraw" ||
         input.analysisId !== expectedAnalysisId || typeof input.runId !== "string" || !UUID.test(input.runId) ||
         typeof input.requestId !== "string" || !UUID.test(input.requestId) ||
         input.runId === expectedAnalysisId || input.requestId === expectedAnalysisId || input.runId === input.requestId ||
@@ -139,6 +143,7 @@ export function parsePublicAuditCaptureBridgeStartV1(
     return {
       protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
       kind: "start",
+      scenario: input.scenario,
       analysisId: expectedAnalysisId,
       runId: input.runId,
       requestId: input.requestId,

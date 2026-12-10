@@ -6,6 +6,7 @@ import {
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
+  type PublicAuditCaptureBridgeByteBudgetV1,
   type PublicAuditCaptureBridgeFrameV1,
 } from "./public-audit-capture-bridge-frame-v1.js";
 import {
@@ -15,6 +16,7 @@ import {
   parsePublicAuditCaptureBridgeSnapshotV1,
   parsePublicAuditCaptureBridgeStartV1,
   type PublicAuditCaptureBridgeSessionCommandV1,
+  type PublicAuditCaptureBridgeScenarioV1,
   type PublicAuditCaptureBridgeSnapshotV1,
 } from "./public-audit-capture-bridge-protocol-v1.js";
 
@@ -27,8 +29,11 @@ export type PublicAuditCaptureBridgeClientOptionsV1 = {
   expectedSocketGid: number;
   analysisId: string;
   hostname: string;
+  scenario: PublicAuditCaptureBridgeScenarioV1;
   signal: AbortSignal;
   onSnapshot: (snapshot: PublicAuditCaptureBridgeSnapshotV1, png: Buffer, signal: AbortSignal) => Promise<unknown>;
+  /** Production passes the analysis-scoped shared budget; the fallback is only for isolated sessions. */
+  byteBudget?: PublicAuditCaptureBridgeByteBudgetV1;
   timeoutMs?: number;
 };
 
@@ -48,6 +53,7 @@ export async function runPublicAuditCaptureBridgeClientV1(
   const start = parsePublicAuditCaptureBridgeStartV1({
     protocolVersion: 1,
     kind: "start",
+    scenario: options.scenario,
     analysisId: options.analysisId,
     runId: randomUUID(),
     requestId: randomUUID(),
@@ -74,7 +80,7 @@ export async function runPublicAuditCaptureBridgeClientV1(
   };
   options.signal.addEventListener("abort", onAbort, { once: true });
   if (options.signal.aborted) onAbort();
-  const budget = createPublicAuditCaptureBridgeByteBudgetV1();
+  const budget = options.byteBudget ?? createPublicAuditCaptureBridgeByteBudgetV1();
   const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget);
   const reader = new BridgeFrameReaderV1(socket, decoder);
 
@@ -175,6 +181,7 @@ function validateOptions(options: PublicAuditCaptureBridgeClientOptionsV1): void
       !Number.isSafeInteger(options.expectedSocketUid) || options.expectedSocketUid < 0 ||
       !Number.isSafeInteger(options.expectedSocketGid) || options.expectedSocketGid < 0 ||
       typeof options.analysisId !== "string" || typeof options.hostname !== "string" ||
+      options.scenario !== "reject" && options.scenario !== "accept_withdraw" ||
       !(options.signal instanceof AbortSignal) || typeof options.onSnapshot !== "function" ||
       (options.timeoutMs !== undefined && (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1))) {
     throw new Error("capture_configuration_invalid");

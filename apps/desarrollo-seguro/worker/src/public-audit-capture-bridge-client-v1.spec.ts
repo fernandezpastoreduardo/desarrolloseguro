@@ -4,6 +4,7 @@ import { createServer, type Server, type Socket } from "node:net";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
 import {
+  PublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
@@ -49,6 +50,7 @@ describe("public audit capture bridge client v1", () => {
       ...endpoint,
       analysisId,
       hostname: "example.com",
+      scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async (_snapshot, image) => { observed.push(image); return { kind: "close" }; },
     });
@@ -80,6 +82,7 @@ describe("public audit capture bridge client v1", () => {
       ...endpoint,
       analysisId,
       hostname: "example.com",
+      scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async (snapshot) => {
         turns += 1;
@@ -113,6 +116,7 @@ describe("public audit capture bridge client v1", () => {
       ...endpoint,
       analysisId,
       hostname: "example.com",
+      scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),
     })).rejects.toThrow("capture_protocol_failed");
@@ -125,6 +129,7 @@ describe("public audit capture bridge client v1", () => {
       expectedSocketUid: endpoint.expectedSocketUid + 1,
       analysisId,
       hostname: "example.com",
+      scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),
     })).rejects.toThrow("capture_socket_untrusted");
@@ -143,10 +148,46 @@ describe("public audit capture bridge client v1", () => {
       ...endpoint,
       analysisId,
       hostname: "example.com",
+      scenario: "reject",
       signal: new AbortController().signal,
       timeoutMs: 20,
       onSnapshot: async () => new Promise<never>(() => undefined),
     })).rejects.toThrow("capture_timeout");
+  });
+
+  it("keeps distinct run IDs while two clients share the analysis byte budget", async () => {
+    const starts: Record<string, unknown>[] = [];
+    const endpoint = await startEndpoint((socket) => {
+      const reader = new TestFrameReader(socket);
+      void (async () => {
+        const start = parseControl(await reader.read());
+        starts.push(start);
+        await sendSnapshot(socket, start, 1, "before_consent", snapshotId1);
+        await reader.read();
+        socket.end();
+      })().catch((error: unknown) => socket.destroy(error instanceof Error ? error : undefined));
+    });
+    const byteBudget = new PublicAuditCaptureBridgeByteBudgetV1();
+    const run = () => runPublicAuditCaptureBridgeClientV1({
+      ...endpoint,
+      analysisId,
+      hostname: "example.com",
+      scenario: "accept_withdraw",
+      signal: new AbortController().signal,
+      byteBudget,
+      onSnapshot: async () => ({ kind: "close" }),
+    });
+
+    await expect(run()).resolves.toEqual({ status: "closed" });
+    const firstSessionBytes = byteBudget.bytesUsed;
+    await expect(run()).resolves.toEqual({ status: "closed" });
+
+    expect(firstSessionBytes).toBeGreaterThan(0);
+    expect(byteBudget.bytesUsed).toBeGreaterThan(firstSessionBytes);
+    expect(starts).toHaveLength(2);
+    expect(starts[0]?.runId).not.toBe(starts[1]?.runId);
+    expect(starts[0]?.requestId).not.toBe(starts[1]?.requestId);
+    expect(starts.map((start) => start.scenario)).toEqual(["accept_withdraw", "accept_withdraw"]);
   });
 
   async function startEndpoint(onConnection: (socket: Socket) => void) {

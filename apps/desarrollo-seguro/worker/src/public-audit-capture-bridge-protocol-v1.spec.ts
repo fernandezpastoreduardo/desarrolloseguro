@@ -49,23 +49,35 @@ describe("public audit capture bridge control protocol v1", () => {
   it("parses a worker start bound to the claimed analysis and canonical hostname", () => {
     const start = parsePublicAuditCaptureBridgeStartV1({
       protocolVersion: 1, kind: "start", analysisId,
+      scenario: "reject",
       runId: "123e4567-e89b-42d3-a456-426614174010",
       requestId: "123e4567-e89b-42d3-a456-426614174011",
       hostname: "example.com",
     }, analysisId);
-    expect(start).toMatchObject({ analysisId, hostname: "example.com" });
+    expect(start).toMatchObject({ analysisId, hostname: "example.com", scenario: "reject" });
+  });
+
+  it("accepts the combined accept-and-withdraw scenario", () => {
+    expect(parsePublicAuditCaptureBridgeStartV1({
+      protocolVersion: 1, kind: "start", scenario: "accept_withdraw", analysisId,
+      runId: "123e4567-e89b-42d3-a456-426614174010",
+      requestId: "123e4567-e89b-42d3-a456-426614174011",
+      hostname: "example.com",
+    }, analysisId).scenario).toBe("accept_withdraw");
   });
 
   it.each([
-    ["extra key", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com", extra: true }],
-    ["wrong analysis", { protocolVersion: 1, kind: "start", analysisId: "123e4567-e89b-42d3-a456-426614174099", runId, requestId, hostname: "example.com" }],
-    ["reused analysis as run", { protocolVersion: 1, kind: "start", analysisId, runId: analysisId, requestId, hostname: "example.com" }],
-    ["reused run as request", { protocolVersion: 1, kind: "start", analysisId, runId, requestId: runId, hostname: "example.com" }],
-    ["URL", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "https://example.com" }],
-    ["port", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com:443" }],
-    ["path", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com/path" }],
-    ["query", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com?x=1" }],
-    ["noncanonical hostname", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "Example.COM" }],
+    ["extra key", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", extra: true }],
+    ["missing scenario", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com" }],
+    ["invalid scenario", { protocolVersion: 1, kind: "start", scenario: "both", analysisId, runId, requestId, hostname: "example.com" }],
+    ["wrong analysis", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId: "123e4567-e89b-42d3-a456-426614174099", runId, requestId, hostname: "example.com" }],
+    ["reused analysis as run", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId: analysisId, requestId, hostname: "example.com" }],
+    ["reused run as request", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId: runId, hostname: "example.com" }],
+    ["URL", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "https://example.com" }],
+    ["port", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com:443" }],
+    ["path", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com/path" }],
+    ["query", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com?x=1" }],
+    ["noncanonical hostname", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "Example.COM" }],
   ])("rejects start with %s", (_label, input) => {
     expect(() => parsePublicAuditCaptureBridgeStartV1(input, analysisId))
       .toThrow("public_audit_capture_bridge_protocol_invalid");
