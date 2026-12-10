@@ -20,5 +20,7 @@ persisten ni se exponen en la respuesta del adaptador.
 
 Es un módulo local probado, aún no conectado a la cola productiva, persistencia,
 API o informe. El recorrido productivo debe integrar primero las
-comprobaciones deterministas y la sesión aislada, verificar rechazo y cubrir
-aceptación y retirada antes del piloto.
+comprobaciones deterministas y la sesión aislada, verificar el rechazo y
+capturar también las fases aceptada y retirada antes del piloto. El click
+`accept_all` ya tiene un ejecutor local aislado; todavía no está conectado al
+protocolo duplex ni demuestra que el sitio persista la aceptación.
