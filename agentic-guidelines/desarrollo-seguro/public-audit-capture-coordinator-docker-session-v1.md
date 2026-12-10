@@ -38,35 +38,44 @@ incremento integrado.
 ## Archivos y contratos previstos
 
 - `worker/src/docker-public-audit-capture-session-driver-opener-v1.ts` crea y
-  limpia los recursos Docker de la sesión desde el coordinador.
+  limpia los recursos Docker de la sesión desde el coordinador. Resuelve las
+  referencias configuradas a IDs de imagen inmutables antes de crear recursos,
+  aplica un deadline derivado del plazo compartido y liquida la reserva del
+  proxy al cerrar.
 - `worker/src/public-audit-capture-session-driver-host-v1.ts` implementa
-  `PublicAuditCaptureSessionDriverV1` como proxy de un proceso duplex, valida
-  correlation IDs y traduce sus respuestas al contrato local.
-- `worker/src/public-audit-capture-session-driver-protocol-v1.ts` define
-  mensajes JSONL estrictos y saneados entre host y navegador, con su spec.
-- `worker/src/public-audit-capture-session-driver-child-v1.ts` corre dentro de
-  la imagen instalada de Playwright, invoca
-  `openPublicAuditCaptureSessionBrowserV1` y sirve comandos del host.
-- `worker/src/docker-public-audit-capture-session-process-v1.ts` encapsula
-  `spawn` de `docker run --interactive`, stdin/stdout acotados, cancelación,
-  deadline y cierre de proceso. No modifica `runDockerProcess` ni transporte
-  privado.
+  `PublicAuditCaptureSessionDriverV1` sobre el protocolo de sesión existente,
+  valida correlación y traduce respuestas al contrato local.
+- `worker/src/public-audit-capture-duplex-process-v1.ts` ejecuta
+  `docker run --interactive`, limita stdin/stdout, cancellation, deadline y
+  cierre. Su hook `onOutputBytes(chunkBytes)` carga stdout al presupuesto antes
+  de que el lector copie o retenga el chunk. No modifica `runDockerProcess` ni
+  el transporte privado.
+- `worker/src/public-audit-capture-container-arguments-v1.ts` reutiliza
+  `publicAuditCaptureSessionContainerArgumentsV1` para seleccionar el
+  `public-audit-capture-session-executor-entrypoint.js` ya empaquetado. No se
+  crea un entrypoint hijo ni un módulo de argumentos nuevo.
+- `worker/src/public-audit-capture-session-executor-entrypoint.ts`,
+  `worker/src/public-audit-capture-session-entrypoint-v1.ts`, el runner de
+  sesión existente y `worker/src/public-audit-capture-session-browser-v1.ts`
+  implementan el lado Chromium mediante el protocolo de sesión ya disponible.
 - `worker/src/public-audit-capture-bridge-server-v1.ts` adapta su factory
   `createSession` a esta apertura y le entrega la identidad y el presupuesto
   compartido del rendezvous.
 - `worker/src/runtime-coordinator-entrypoint.ts` conecta el opener al bridge
-  solo si su listener y registry están íntegros; un setup fallido deja el
-  socket genérico disponible para solicitudes legacy y rechaza las públicas.
-- `worker/src/runtime-container-arguments.ts` añade argumentos dedicados o
-  reutiliza los existentes de navegador restringido, sin alterar los arrays
-  que usan los runtimes privado y legacy.
+  solo si su listener y registry están íntegros; primero abre el listener del
+  bridge y solo después expone el socket genérico con readiness pública. Un
+  setup fallido deja el socket genérico disponible para solicitudes legacy y
+  rechaza las públicas sin anunciar readiness.
+- `worker/src/public-audit-capture-bridge-frame-v1.ts` mantiene el presupuesto
+  compartido de análisis y sus reservas exclusivas de egress.
 
 Se reutilizan sin librerías nuevas la imagen configurada
 `DS_RUNTIME_PRIVACY_BROWSER_IMAGE` (Playwright ya instalado),
-`openPublicAuditCaptureSessionBrowserV1`, el protocolo de sesión y el
-adaptador existente de consentimiento. La clave de OpenAI no se pasa a Docker.
-Si la imagen/entrypoint existente no incluye el nuevo módulo al construir el
-runtime, se actualizan sus artefactos de build, sin instalar dependencias.
+`openPublicAuditCaptureSessionBrowserV1`, el protocolo y entrypoint de sesión,
+`publicAuditCaptureSessionContainerArgumentsV1` y el adaptador existente de
+consentimiento. La clave de OpenAI no se pasa a Docker. La imagen configurada
+debe incluir el entrypoint de sesión que ya se usa; esta tarea no incorpora un
+child ni instala dependencias.
 
 La factory recibe solo datos ya validados del rendezvous:
 
@@ -76,11 +85,40 @@ type PublicAuditCaptureSessionOpenInputV1 = {
   hostname: string; // host canónico; nunca URL libre
   runId: string;
   requestId: string;
-  deadlineAt: number; // único deadline compartido de análisis
+  deadlineAt: number; // plazo vigente común, limitado por rendezvous y sesión
   signal: AbortSignal;
-  captureBudget: PublicAuditCaptureAnalysisBudgetV1; // compartido entre ramas
+  byteBudget: PublicAuditCaptureBridgeByteBudgetV1; // mismo objeto mutable en ambas ramas
 };
 ```
+
+El contexto anterior es el argumento de `createSession`; todos sus campos se
+derivan del inicio validado y del rendezvous reclamado. `byteBudget` es la
+instancia de `PublicAuditCaptureBridgeByteBudgetV1` que carga el servidor al
+decodificar/emitir frames. No se crea otra instancia por sesión ni por rama:
+el gasto del proxy y del canal duplex se cobra a ese mismo objeto. El plazo
+`deadlineAt` de ambas ramas nunca excede el del rendezvous y tampoco excede el
+límite de sesión configurado por el servidor.
+
+El entrypoint crea exactamente una instancia de
+`PublicAuditCaptureRendezvousRegistryV1` por proceso coordinador. La comparte
+con el listener del bridge y el listener genérico mediante su callback de
+registro. Solo la configuración `publicAuditCaptureBridge.status ===
+"configured"` inicia el bridge. `disabled` o `invalid` mantiene la composición
+legacy/privada y no registra readiness pública. Si el listener del bridge no
+arranca, el coordinador sigue sirviendo el socket genérico sin callback de
+registro público. Si falla el arranque del socket genérico después de abrir el
+bridge, cierra el bridge antes de devolver el error. El cierre normal deja de
+aceptar trabajo genérico, espera su cleanup y luego cierra el bridge; el cierre
+de ambos listeners es idempotente.
+
+La factory convierte el contexto validado a las opciones del opener Docker:
+usa `privacyBrowserImage` como imagen Chromium, `privacyEgressImage` como imagen
+del proxy, `egressNetwork`, Docker binary/socket, todos los IDs, plazo, señal y
+el mismo `byteBudget` como `captureBudget`. Envuelve el driver con el adaptador
+existente del bridge. Antes de abrir recursos, `authorizeHostname` usa
+`resolvePinnedPublicIpv4` de `privacy-egress-policy.ts`; la sesión del proxy
+mantiene además su autorización efectiva de cada conexión. Esta comprobación
+no sustituye la política del proxy ni crea una política SSRF paralela.
 
 Debe devolver la sesión existente de `PublicAuditCaptureBridgeSessionV1` con
 `captureSnapshot`, `apply` y `close`. El host acepta una sola operación duplex
@@ -134,25 +172,37 @@ desconexión o respuesta inválida aborta la sesión con código categórico.
 
 ## Cuotas, deadline y cleanup
 
-- Un único deadline y un objeto de presupuesto del registry cubren ambas
-  conexiones de escenario, el proceso Docker, proxy, tráfico observado, frames
-  y captura UI. El segundo escenario recibe el remanente; no inicia un budget
-  propio. El límite duro es **16 MiB agregados por análisis**. Contar bytes
-  antes de retener/copiar; al alcanzar o excederlo, detener el tráfico/proceso,
-  descartar buffers y declarar observación incompleta. No truncar evidencia ni
-  continuar como si estuviera completa.
-- El proxy recibe como máximo el remanente disponible, informa sus contadores
-  al cerrar y su total se carga al mismo presupuesto. Si sus contadores no son
-  fiables, no se puede afirmar cobertura completa. La cuota de frames del
-  bridge conserva como máximo 512 KiB por PNG y 64 KiB por control; actualizar
-  sus contadores para que compartan el límite de análisis vigente y no una
-  cuota independiente de 2 MiB.
+- Un único deadline compartido y un presupuesto del registry cubren ambas
+  ramas, el proceso Docker, el proxy, los bytes observados por el bridge y el
+  canal duplex. El opener deriva un `AbortSignal` que se cancela al alcanzar el
+  `deadlineAt` compartido; no crea un segundo plazo. El máximo contable es
+  **16 MiB agregados por análisis**. Los frames se cobran en ambos sentidos,
+  stdout se cobra por chunk antes de retenerlo y las líneas host→Chromium antes
+  de escribirlas. Si se agota la cuota, la captura queda incompleta y se limpia
+  la sesión; no se trunca evidencia para presentarla como completa.
+- Antes de iniciar el proxy, el opener reserva la mitad del remanente actual
+  para su egress; el resto queda disponible para stdout y frames. Al cerrar,
+  `receivedBytes` se liquida contra esa reserva y se libera solo la diferencia
+  no usada. La reserva no se libera si faltan estadísticas finales válidas o
+  el contador excede su límite; cleanup falla y no se devuelve resultado
+  publicable. Las ramas siguientes reutilizan el mismo objeto y el remanente.
+- El proxy cuenta los bytes de respuesta que reenvía hacia Chromium: cuerpos
+  HTTP o bytes que llegan desde el servidor por un túnel HTTPS. No cuenta
+  cabeceras, solicitudes ni bytes enviados por Chromium al destino. Un fragmento
+  del upstream puede materializarse antes de que el proxy lo recorte; además,
+  Node ya materializó un chunk stdout antes de invocar el hook de medición.
+  Por tanto, los 16 MiB son un límite de bytes observables/contabilizados, no
+  una garantía de máximo instantáneo de RAM. El proxy acota lo reenviado y el
+  duplex cobra antes de copiar o retener; ambos descartan el exceso y abortan.
+- Los frames del bridge admiten como máximo 512 KiB por PNG y 64 KiB por
+  control. No se crea una cuota independiente de 2 MiB.
 - Playwright/CDP entrega un frame WebSocket completo antes de que el capturador
   pueda aplicar la cuota. Se acepta que Chromium lo materialice
   transitoriamente; el primer límite observable debe abortar el proceso y
   cerrar la sesión. No se conserva el frame si excede el presupuesto.
-- El `AbortSignal` compartido cierra stdin, aborta Chromium, termina el child y
-  espera su salida. El cleanup en `finally` intenta en orden: cerrar contexto/
+- El `AbortSignal` derivado del signal y deadline compartidos cierra stdin,
+  aborta Chromium, termina el child y espera su salida. El cleanup en `finally`
+  intenta en orden: cerrar contexto/
   browser, eliminar el contenedor exacto, obtener stats finales acotadas del
   proxy, eliminar el proxy y eliminar solo la red interna creada. Marcar cada
   recurso `mayExist` antes de llamar a Docker para cubrir timeouts ambiguos.
@@ -169,10 +219,14 @@ desconexión o respuesta inválida aborta la sesión con código categórico.
 
 ## Aceptación y pruebas TDD
 
-1. Contratos del child/host validan campos exactos, secuencia de comandos,
-   IDs, schemas de snapshots/acciones, máximo de línea, agregado 16 MiB,
-   stdout fragmentado, backpressure, EOF y ausencia de filtrado por stderr.
-2. Tests del opener verifican configuración antes de Docker y la secuencia
+1. Las pruebas del wrapper host y del protocolo/runner de sesión existentes
+   validan campos exactos, secuencia de comandos, IDs, schemas de
+   snapshots/acciones, límites de línea, stdout fragmentado, backpressure, EOF
+   y ausencia de filtrado por stderr. Las pruebas del hook duplex demuestran
+   que stdout se cobra antes de retener el chunk.
+2. Tests del opener verifican configuración antes de Docker, resolución de cada
+   referencia configurada a un ID `sha256` inmutable antes de crear recursos y
+   la secuencia
    exacta de red interna → proxy en egress → alias fijo → Chromium solo en red
    interna; rechazan flags inyectadas, imagen/red/alias de usuario, puertos,
    mounts, socket Docker, `host` y red por defecto.
@@ -185,16 +239,21 @@ desconexión o respuesta inválida aborta la sesión con código categórico.
    `before_consent → rejected` y `before_consent → accepted → reload → withdraw
    → reload`, correlación de comandos, budget acumulado, captura saneada y
    cleanup entre/conexiones. No usa API real ni llama a Luna.
-5. Inyección de cancelación, pérdida de lease, timeout, child crash, frame
-   incompleto, presupuesto agotado, proxy sin contadores y cleanup fallido
-   cubren cada etapa; no devuelven un resultado completo y no dejan recursos
-   etiquetados con el UUID. Una red centinela y solicitudes privadas conservan
-   su estado.
+5. Inyección de cancelación, pérdida de lease, timeout durante setup y sesión,
+   child crash, frame incompleto, presupuesto agotado, proxy sin contadores,
+   stats superiores a la reserva y cleanup fallido cubren cada etapa; no
+   devuelven un resultado completo y no dejan recursos etiquetados con el UUID.
+   Una red centinela y solicitudes privadas conservan su estado.
 6. Contratos de Compose prueban que el coordinador es el único con Docker
    socket, Chromium solo está en red interna, proxy es el único miembro
    dual-homed y no hay puertos/volúmenes/secrets nuevos. Regresión de suites
    genéricas y privadas, laboratorio Docker, typecheck, lint, build y Sonar
    local pasan antes de push/CI.
+7. Tests del entrypoint prueban la identidad única del rendezvous en ambos
+   listeners, orden bridge-antes-de-genérico, mapeo completo de `createSession`,
+   cierre idempotente, rollback si falla el listener genérico y disponibilidad
+   legacy/privada sin readiness si el bridge está disabled, invalid o no logra
+   arrancar.
 
 ## Límites
 
