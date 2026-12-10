@@ -42,6 +42,13 @@ const rejectedSnapshot = {
   phase: "rejected",
   consentUi: { ...baseline.consentUi, phase: "rejected" },
 };
+const acceptedSnapshot = {
+  ...baseline,
+  turnId: 2,
+  snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+  phase: "accepted",
+  consentUi: { ...baseline.consentUi, phase: "accepted" },
+};
 
 describe("public audit capture session Worker runtime v1", () => {
   it("creates isolated resources, exposes a validated baseline, and closes without an action", async () => {
@@ -58,13 +65,13 @@ describe("public audit capture session Worker runtime v1", () => {
         calls.push(options.args);
         return duplex;
       },
-      chooseRejection: async (snapshot) => {
+      chooseAction: async (snapshot) => {
         expect(snapshot.navigation.finalHostname).toBe("final.example.net");
         return null;
       },
     });
 
-    expect(result).toEqual({ baseline: expect.objectContaining({ phase: "before_consent" }), rejection: null });
+    expect(result).toEqual({ baseline: expect.objectContaining({ phase: "before_consent" }), action: null });
     expect(duplex.sendLine.mock.calls.map(([line]) => JSON.parse(line as string).kind)).toEqual(["start", "close"]);
     expect(calls.some((args) => args[0] === "network" && args[1] === "create" && args.includes("--internal"))).toBe(true);
     expect(calls.some((args) => args[0] === "run" && args.includes("--network") &&
@@ -98,19 +105,45 @@ describe("public audit capture session Worker runtime v1", () => {
       configuration,
       runDocker: readyDocker(calls),
       openDuplex: async (options) => { calls.push(options.args); return duplex; },
-      chooseRejection: async () => ({
-        intent: "reject_optional",
-        role: "button",
-        label: "Reject optional cookies",
-        nodeIndex: 0,
-      }),
+      chooseAction: async () => ({ kind: "reject", selection: {
+        intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 0,
+      } }),
     });
 
-    expect(result.rejection).toMatchObject({ status: "applied", snapshot: { phase: "rejected", turnId: 2 } });
+    expect(result.action).toMatchObject({ status: "applied", snapshot: { phase: "rejected", turnId: 2 } });
     const command = JSON.parse(duplex.sendLine.mock.calls[1]?.[0] as string) as Record<string, unknown>;
     expect(command).toMatchObject({ kind: "reject", requestId: configuration.runId, turnId: 1,
       snapshotId: baseline.snapshotId, phase: "before_consent" });
     expect(duplex.close).toHaveBeenCalledOnce();
+  });
+
+  it("correlates one acceptance to the same snapshot and returns only its accepted state", async () => {
+    const calls: string[][] = [];
+    const resultEnvelope = {
+      protocolVersion: 1,
+      kind: "result",
+      requestId: configuration.runId,
+      turnId: 2,
+      status: "applied",
+      phase: "accepted",
+      causeCode: null,
+      snapshot: acceptedSnapshot,
+    };
+    const duplex = createDuplex([JSON.stringify(baseline), JSON.stringify(resultEnvelope)], calls);
+    const result = await publicAuditCaptureSessionWorkerRuntimeV1({
+      configuration,
+      runDocker: readyDocker(calls),
+      openDuplex: async (options) => { calls.push(options.args); return duplex; },
+      chooseAction: async () => ({ kind: "accept", selection: {
+        intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1,
+      } }),
+    });
+
+    expect(result.action).toMatchObject({ status: "applied", phase: "accepted", snapshot: { turnId: 2 } });
+    expect(JSON.parse(duplex.sendLine.mock.calls[1]?.[0] as string)).toMatchObject({
+      kind: "accept", requestId: configuration.runId, turnId: 1, snapshotId: baseline.snapshotId,
+      phase: "before_consent", selection: { intent: "accept_all", nodeIndex: 1 },
+    });
   });
 
   it("fails closed on an invalid baseline and still removes resources that may exist", async () => {
@@ -120,7 +153,7 @@ describe("public audit capture session Worker runtime v1", () => {
       configuration,
       runDocker: readyDocker(calls),
       openDuplex: async (options) => { calls.push(options.args); return duplex; },
-      chooseRejection: async () => null,
+      chooseAction: async () => null,
     })).rejects.toThrow("public_audit_capture_session_event_invalid");
 
     expect(duplex.terminate).toHaveBeenCalledOnce();
@@ -146,7 +179,7 @@ describe("public audit capture session Worker runtime v1", () => {
       configuration,
       runDocker: readyDocker(calls),
       openDuplex: async (options) => { calls.push(options.args); return duplex; },
-      chooseRejection: async () => ({ intent: "reject_all", role: "button", label: "Reject optional cookies", nodeIndex: 0 }),
+      chooseAction: async () => ({ kind: "reject", selection: { intent: "reject_all", role: "button", label: "Reject optional cookies", nodeIndex: 0 } }),
     })).rejects.toThrow("public_audit_capture_session_event_invalid");
 
     expect(duplex.terminate).toHaveBeenCalledOnce();
@@ -167,7 +200,7 @@ describe("public audit capture session Worker runtime v1", () => {
       configuration,
       runDocker,
       openDuplex: async (options) => { calls.push(options.args); return duplex; },
-      chooseRejection: async () => null,
+      chooseAction: async () => null,
     })).rejects.toThrow("public_audit_capture_cleanup_failed");
 
     expect(calls.filter((args) => args[0] === "rm" && args[2] === `development-security-public-proxy-${configuration.runId}`)).toHaveLength(3);
@@ -179,7 +212,7 @@ describe("public audit capture session Worker runtime v1", () => {
     await expect(publicAuditCaptureSessionWorkerRuntimeV1({
       configuration: { ...configuration, captureImage: "latest" },
       runDocker,
-      chooseRejection: async () => null,
+      chooseAction: async () => null,
     })).rejects.toThrow("public_capture_runtime_config_invalid");
     expect(runDocker).not.toHaveBeenCalled();
   });

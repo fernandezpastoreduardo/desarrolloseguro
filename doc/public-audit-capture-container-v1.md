@@ -77,13 +77,15 @@ red interna del análisis: conserva únicamente los pipes de su proceso local.
 
 `publicAuditCaptureSessionWorkerRuntimeV1` conecta ese proceso con la topología
 aislada. Valida el snapshot inicial antes de entregarlo al callback del host;
-este puede cerrar sin acción o elegir un control de rechazo del snapshot. El
-runtime devuelve el estado posterior solo cuando el ejecutor confirma que el
-rechazo se aplicó. Un estado no aplicado o incierto no se presenta como
-rechazo. Ante fallo, invalidez o aborto termina el proceso, limpia el
-contenedor, proxy y red de esa corrida y no devuelve un resultado publicable
-si la limpieza falla. La API sigue fuera de la cola y no persiste ni presenta
-estos resultados.
+este puede cerrar sin acción o elegir un control `reject_*` o `accept_all` del
+snapshot. El runtime conserva el navegador y el observador en la misma sesión,
+y devuelve el estado posterior solo cuando el ejecutor confirma el click y la
+fase coincide. Un estado no aplicado o incierto no se presenta como acción
+completada. La captura `accepted` es posterior al click y no acredita que el
+sitio lo haya persistido; todavía no hay recarga ni retirada. Ante fallo,
+invalidez o aborto termina el proceso, limpia el contenedor, proxy y red de esa
+corrida y no devuelve un resultado publicable si la limpieza falla. La API
+sigue fuera de la cola y no persiste ni presenta estos resultados.
 
 Los fallos iniciales del navegador indican la etapa de arranque. Los fallos de
 navegación clasificables se reducen a códigos seguros de TLS, túnel de proxy,

@@ -1,10 +1,12 @@
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import {
   parsePublicAuditCaptureSessionCloseV1,
+  parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionResultV1,
   parsePublicAuditCaptureSessionSnapshotV1,
   type PublicAuditCaptureSessionRejectionSelectionV1,
+  type PublicAuditCaptureSessionAcceptanceSelectionV1,
   type PublicAuditCaptureSessionResultV1,
 } from "./public-audit-capture-session-protocol-v1.js";
 import { parsePublicAuditCaptureRequestV1 } from "./public-audit-capture-executor-v1.js";
@@ -25,8 +27,12 @@ import { PUBLIC_AUDIT_CAPTURE_RUNTIME_BYTE_LIMIT_V1 } from "./public-audit-captu
 
 export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
   baseline: PublicAuditCaptureSessionSnapshotV1;
-  rejection: PublicAuditCaptureSessionResultV1 | null;
+  action: PublicAuditCaptureSessionResultV1 | null;
 };
+
+export type PublicAuditCaptureSessionWorkerActionV1 =
+  | { kind: "reject"; selection: PublicAuditCaptureSessionRejectionSelectionV1 }
+  | { kind: "accept"; selection: PublicAuditCaptureSessionAcceptanceSelectionV1 };
 
 export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
   configuration: PublicAuditCaptureRuntimeConfigurationV1;
@@ -34,7 +40,7 @@ export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
   signal?: AbortSignal;
   diagnostic?: RuntimeDiagnosticWriter;
   openDuplex?: (options: PublicAuditCaptureDuplexProcessOptionsV1) => Promise<PublicAuditCaptureDuplexProcessV1>;
-  chooseRejection: (baseline: PublicAuditCaptureSessionSnapshotV1) => Promise<PublicAuditCaptureSessionRejectionSelectionV1 | null>;
+  chooseAction: (baseline: PublicAuditCaptureSessionSnapshotV1) => Promise<PublicAuditCaptureSessionWorkerActionV1 | null>;
 };
 
 const RUN_LABEL = "io.desarrolloseguro.runId";
@@ -106,9 +112,9 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
       throw new Error("public_audit_capture_session_event_invalid");
     }
 
-    const selection = await options.chooseRejection(baseline);
+    const action = await options.chooseAction(baseline);
     throwIfAborted(signal);
-    if (selection === null) {
+    if (action === null) {
       const close = parsePublicAuditCaptureSessionCloseV1({
         protocolVersion: 1,
         kind: "close",
@@ -118,27 +124,32 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
       await duplex.sendLine(JSON.stringify(close));
       await duplex.close();
       duplexClosed = true;
-      result = { baseline, rejection: null };
+      result = { baseline, action: null };
     } else {
-      const reject = parsePublicAuditCaptureSessionRejectV1({
-        protocolVersion: 1,
-        kind: "reject",
+      const current = {
         requestId: baseline.requestId,
         turnId: baseline.turnId,
         snapshotId: baseline.snapshotId,
         phase: baseline.phase,
-        selection,
-      }, {
-        requestId: baseline.requestId,
-        turnId: baseline.turnId,
-        snapshotId: baseline.snapshotId,
-        phase: baseline.phase,
-      });
-      await duplex.sendLine(JSON.stringify(reject));
-      const rejection = parsePublicAuditCaptureSessionResultV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
+      };
+      const command = action.kind === "accept"
+        ? parsePublicAuditCaptureSessionAcceptV1({
+          protocolVersion: 1,
+          kind: "accept",
+          ...current,
+          selection: action.selection,
+        }, current)
+        : parsePublicAuditCaptureSessionRejectV1({
+          protocolVersion: 1,
+          kind: "reject",
+          ...current,
+          selection: action.selection,
+        }, current);
+      await duplex.sendLine(JSON.stringify(command));
+      const actionResult = parsePublicAuditCaptureSessionResultV1(JSON.parse(await duplex.receiveLine()) as unknown, request);
       await duplex.close();
       duplexClosed = true;
-      result = { baseline, rejection };
+      result = { baseline, action: actionResult };
     }
   } catch (error) {
     operationFailure = error;

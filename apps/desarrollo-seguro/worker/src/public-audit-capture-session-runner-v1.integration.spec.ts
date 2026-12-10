@@ -31,11 +31,16 @@ describe("public audit consent session browser integration", () => {
     await driver.close();
   }, 30_000);
 
-  it("captures a local CMP, applies one accessible rejection, and emits a second snapshot", async () => {
+  it.each([
+    { branch: "rejection", kind: "reject", intent: "reject_optional", label: "Reject optional cookies", phase: "rejected" },
+    { branch: "acceptance", kind: "accept", intent: "accept_all", label: "Accept all cookies", phase: "accepted" },
+  ] as const)("captures a local CMP and applies one accessible $branch action in the same browser session", async ({
+    kind, intent, label, phase,
+  }) => {
     const tls = createEphemeralHttpsFixture();
     const site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (_request, response) => {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      response.end("<main><h1>Cookie choices</h1><input value='private-canary@example.test'><button onclick=\"this.parentElement.textContent='Rejection processed'\">Reject optional cookies</button></main>");
+      response.end("<main><h1>Cookie choices</h1><input value='private-canary@example.test'><button onclick=\"this.parentElement.setAttribute('data-choice','rejected')\">Reject optional cookies</button><button onclick=\"this.parentElement.setAttribute('data-choice','accepted')\">Accept all cookies</button></main>");
     });
     await listen(site);
     const siteAddress = site.address();
@@ -106,11 +111,11 @@ describe("public audit consent session browser integration", () => {
           consentUi: { nodes: Array<{ role: string; text: string }> };
         };
         const controls = baseline.consentUi.nodes;
-        const nodeIndex = controls.findIndex(({ role, text }) => role === "button" && text === "Reject optional cookies");
+        const nodeIndex = controls.findIndex((control) => control.role === "button" && control.text === label);
         return JSON.stringify({
-          protocolVersion: 1, kind: "reject", requestId: baseline.requestId, turnId: baseline.turnId,
+          protocolVersion: 1, kind, requestId: baseline.requestId, turnId: baseline.turnId,
           snapshotId: baseline.snapshotId, phase: "before_consent",
-          selection: { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex },
+          selection: { intent, role: "button", label, nodeIndex },
         });
       },
       sendLine: async (line) => { outputs.push(JSON.parse(line) as Record<string, unknown>); },
@@ -123,10 +128,10 @@ describe("public audit consent session browser integration", () => {
       signal: new AbortController().signal,
     });
 
-    expect(result).toEqual({ status: "rejected", causeCode: null });
+    expect(result).toEqual({ status: phase, causeCode: null });
     expect(outputs).toHaveLength(2);
     expect(outputs[0]).toMatchObject({ kind: "snapshot", turnId: 1, phase: "before_consent" });
-    expect(outputs[1]).toMatchObject({ kind: "result", status: "applied", phase: "rejected", snapshot: { turnId: 2, phase: "rejected" } });
+    expect(outputs[1]).toMatchObject({ kind: "result", status: "applied", phase, snapshot: { turnId: 2, phase } });
     expect(pageNavigations).toBe(1);
     expect(clicks).toBe(1);
     expect(JSON.stringify(outputs)).not.toContain("private-canary@example.test");

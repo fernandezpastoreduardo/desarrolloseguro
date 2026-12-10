@@ -25,10 +25,11 @@ la auditoría privada.
   snapshot `before_consent` antes de exponerlo al callback de decisión del
   host. El callback recibe solo el contrato saneado, nunca originales de red,
   secretos ni datos brutos.
-- El callback puede elegir `null` para cerrar sin acción o una única selección
-  de rechazo ligada al snapshot. El host valida/correlaciona cada mensaje y
-  devuelve el snapshot posterior solo si el ejecutor confirma `applied` y la
-  fase `rejected`; `not_applied` y `uncertain` nunca afirman rechazo.
+- El callback puede elegir `null` para cerrar sin acción, una única selección
+  de rechazo o una selección `accept_all`, cada una ligada al snapshot. El host
+  valida/correlaciona cada mensaje y devuelve snapshot posterior solo si el
+  ejecutor confirma `applied` con fase coincidente (`rejected` o `accepted`);
+  `not_applied` y `uncertain` nunca afirman que una acción se completó.
 - Cerrar stdin de forma ordenada después del `close` o del resultado terminal.
   Ante timeout, aborto, framing/protocolo inválido o error, terminar el proceso
   y fallar cerrado.
@@ -45,9 +46,9 @@ la auditoría privada.
 1. El parser de resultado rechaza claves extra, versión/request/turno
    incorrectos, estados contradictorios y snapshots incompatibles con la fase.
 2. Tests del runtime validan orden de recursos y comandos, una sesión cerrada
-   sin acción, un rechazo correlacionado, destino final/redirecciones
-   conservados, y ausencia de selección/rechazo cuando el callback elige
-   cerrar.
+   sin acción, rechazo y aceptación correlacionados, destino
+   final/redirecciones conservados, y ausencia de selección cuando el callback
+   elige cerrar.
 3. Setup fallido, readiness fallida, aborto, timeout, protocolo inválido,
    resultado malformado y limpieza fallida producen error y no resultado
    publicable; se intenta eliminar cada recurso cuyo alta pudo comenzar.
@@ -62,7 +63,9 @@ la auditoría privada.
 ## Límites
 
 Este adaptador aún no ejecuta la sesión desde una tarea de cola ni la persiste,
-presenta o puntúa. No demuestra el flujo completo de producto ni habilita un
-despliegue de piloto por sí solo. La captura efímera se limita a 16 MiB por
-análisis; no se conservan bytes originales. No se realizan envíos de
-formularios, altas, pagos ni acciones destructivas.
+presenta o puntúa. El snapshot `accepted` solo registra la captura posterior al
+click; no verifica persistencia ni retirada tras recarga. No demuestra el flujo
+completo de producto ni habilita un despliegue de piloto por sí solo. La
+captura efímera se limita a 16 MiB por análisis; no se conservan bytes
+originales. No se realizan envíos de formularios, altas, pagos ni acciones
+destructivas.

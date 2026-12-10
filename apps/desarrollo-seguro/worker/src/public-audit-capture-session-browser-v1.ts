@@ -17,6 +17,8 @@ import {
 } from "./public-audit-consent-ui-capture-v1.js";
 import { executePublicAuditConsentRejectionActionV1 } from "./public-audit-consent-rejection-action-v1.js";
 import type { PublicAuditConsentRejectionPageV1 } from "./public-audit-consent-rejection-action-v1.js";
+import { executePublicAuditConsentAcceptanceActionV1 } from "./public-audit-consent-acceptance-action-v1.js";
+import type { PublicAuditConsentAcceptanceSelectionV1 } from "./public-audit-consent-acceptance-action-v1.js";
 import { PublicAuditRequestGateV1 } from "./public-audit-request-gate-v1.js";
 import {
   PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
@@ -29,7 +31,7 @@ type Context = Awaited<ReturnType<Browser["newContext"]>>;
 type Page = Awaited<ReturnType<Context["newPage"]>>;
 type CdpSession = Awaited<ReturnType<Context["newCDPSession"]>>;
 
-/** Opens one fixed-proxy Chromium context and keeps its page/CDP observer through rejection. */
+/** Opens one fixed-proxy Chromium context and keeps its page/CDP observer through one consent action. */
 export async function openPublicAuditCaptureSessionBrowserV1(options: {
   request: PublicAuditCaptureRequestV1;
   proxyUrl: string | undefined;
@@ -50,6 +52,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
   let startupStage: "browser_launch" | "browser_context" | "browser_page" | "cdp_attach" | "network_observer" = "browser_launch";
   let closed = false;
   let rejectedPhase = false;
+  let acceptedPhase = false;
 
   try {
     browser = await launch({
@@ -109,8 +112,21 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
         signal: options.signal,
       });
     },
+    async accept(selection: PublicAuditConsentAcceptanceSelectionV1, currentWireCapture) {
+      if (closed || !currentCapture || currentWireCapture.phase !== "before_consent") invalidState();
+      return executePublicAuditConsentAcceptanceActionV1({
+        page: activePage as Page & PublicAuditConsentRejectionPageV1,
+        currentCapture: decodeCapture(currentWireCapture),
+        selection,
+        captureCurrent: async () => {
+          currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
+          return currentCapture;
+        },
+        signal: options.signal,
+      });
+    },
     setRejectedPhase() {
-      if (closed || !baselineNavigation || rejectedPhase) invalidState();
+      if (closed || !baselineNavigation || rejectedPhase || acceptedPhase) invalidState();
       activeObserver.setPhase("rejected");
       rejectedPhase = true;
     },
@@ -119,6 +135,17 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       const navigation = await activeObserver.snapshot();
       currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
       return makeSnapshot(request, navigation, currentCapture, "rejected", 2);
+    },
+    setAcceptedPhase() {
+      if (closed || !baselineNavigation || acceptedPhase || rejectedPhase) invalidState();
+      activeObserver.setPhase("accepted");
+      acceptedPhase = true;
+    },
+    async acceptedSnapshot() {
+      if (closed || !acceptedPhase) invalidState();
+      const navigation = await activeObserver.snapshot();
+      currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
+      return makeSnapshot(request, navigation, currentCapture, "accepted", 2);
     },
     async close() {
       if (closed) return;
@@ -132,7 +159,7 @@ function makeSnapshot(
   request: PublicAuditCaptureRequestV1,
   navigation: PublicAuditBrowserNavigationResultV1,
   capture: PublicAuditConsentUiCaptureV1,
-  phase: "before_consent" | "rejected",
+  phase: "before_consent" | "rejected" | "accepted",
   turnId: 1 | 2,
 ): PublicAuditCaptureSessionSnapshotV1 {
   return {
@@ -162,7 +189,7 @@ function makeSnapshot(
 
 function encodeCapture(
   capture: PublicAuditConsentUiCaptureV1,
-  phase: "before_consent" | "rejected",
+  phase: "before_consent" | "rejected" | "accepted",
 ): PublicAuditConsentUiSessionWireV1 {
   return {
     status: capture.status,

@@ -19,7 +19,7 @@ export type PublicAuditConsentUiWireV1 = {
 };
 
 export type PublicAuditConsentUiSessionWireV1 = Omit<PublicAuditConsentUiWireV1, "phase"> & {
-  phase: "before_consent" | "rejected";
+  phase: "before_consent" | "rejected" | "accepted";
 };
 
 /** Validates the bounded JSON wire representation of an ephemeral consent capture. */
@@ -27,12 +27,12 @@ export function parsePublicAuditConsentUiWireV1(input: unknown): PublicAuditCons
   return parseWire(input, ["before_consent"]);
 }
 
-/** Extends the ephemeral wire contract for the persistent rejection session only. */
+/** Extends the ephemeral wire contract for the persistent consent session. */
 export function parsePublicAuditConsentUiSessionWireV1(input: unknown): PublicAuditConsentUiSessionWireV1 {
-  return parseWire(input, ["before_consent", "rejected"]);
+  return parseWire(input, ["before_consent", "rejected", "accepted"]);
 }
 
-function parseWire<TPhase extends "before_consent" | "rejected" = "before_consent">(
+function parseWire<TPhase extends "before_consent" | "rejected" | "accepted" = "before_consent">(
   input: unknown,
   phases: readonly TPhase[],
 ): Omit<PublicAuditConsentUiWireV1, "phase"> & { phase: TPhase } {

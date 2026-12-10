@@ -14,6 +14,7 @@ export const PUBLIC_AUDIT_CAPTURE_SESSION_MAX_COMMAND_TURN_V1 = 16;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const REJECTION_CONTROL_ROLES = new Set(["button", "link"]);
+const ACCEPTANCE_CONTROL_ROLES = new Set(["button", "link"]);
 
 export type PublicAuditCaptureSessionSnapshotIdentityV1 = {
   requestId: string;
@@ -39,13 +40,30 @@ export type PublicAuditCaptureSessionRejectCommandV1 = {
   selection: PublicAuditCaptureSessionRejectionSelectionV1;
 };
 
+export type PublicAuditCaptureSessionAcceptanceSelectionV1 = {
+  intent: "accept_all";
+  role: "button" | "link";
+  label: string;
+  nodeIndex: number;
+};
+
+export type PublicAuditCaptureSessionAcceptCommandV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
+  kind: "accept";
+  requestId: string;
+  turnId: number;
+  snapshotId: string;
+  phase: "before_consent";
+  selection: PublicAuditCaptureSessionAcceptanceSelectionV1;
+};
+
 export type PublicAuditCaptureSessionSnapshotV1 = {
   protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1;
   kind: "snapshot";
   requestId: string;
   turnId: 1 | 2;
   snapshotId: string;
-  phase: "before_consent" | "rejected";
+  phase: "before_consent" | "rejected" | "accepted";
   navigation: {
     status: "complete" | "incomplete" | "failed";
     causeCode: string | null;
@@ -63,7 +81,7 @@ export type PublicAuditCaptureSessionResultV1 = {
   requestId: string;
   turnId: 2;
   status: "applied" | "not_applied" | "uncertain";
-  phase: "before_consent" | "rejected";
+  phase: "before_consent" | "rejected" | "accepted";
   causeCode: string | null;
   snapshot: PublicAuditCaptureSessionSnapshotV1 | null;
 };
@@ -102,7 +120,7 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
       "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "navigation", "consentUi",
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "snapshot" ||
         input.requestId !== expected.requestId || !UUID.test(String(input.snapshotId)) ||
-        input.phase !== "before_consent" && input.phase !== "rejected" ||
+        input.phase !== "before_consent" && input.phase !== "rejected" && input.phase !== "accepted" ||
         input.turnId !== (input.phase === "before_consent" ? 1 : 2)) invalid("public_audit_capture_session_event_invalid");
     const consentUi = parsePublicAuditConsentUiSessionWireV1(input.consentUi);
     if (consentUi.phase !== input.phase) invalid("public_audit_capture_session_event_invalid");
@@ -133,18 +151,18 @@ export function parsePublicAuditCaptureSessionResultV1(
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "result" ||
         input.requestId !== expected.requestId || input.turnId !== 2) invalid("public_audit_capture_session_event_invalid");
     if (input.status === "applied") {
-      if (input.phase !== "rejected" || input.causeCode !== null || input.snapshot === null) {
+      if (input.phase !== "rejected" && input.phase !== "accepted" || input.causeCode !== null || input.snapshot === null) {
         invalid("public_audit_capture_session_event_invalid");
       }
       const snapshot = parsePublicAuditCaptureSessionSnapshotV1(input.snapshot, expected);
-      if (snapshot.phase !== "rejected" || snapshot.turnId !== 2) invalid("public_audit_capture_session_event_invalid");
+      if (snapshot.phase !== input.phase || snapshot.turnId !== 2) invalid("public_audit_capture_session_event_invalid");
       return {
         protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
         kind: "result",
         requestId: expected.requestId,
         turnId: 2,
         status: "applied",
-        phase: "rejected",
+        phase: input.phase,
         causeCode: null,
         snapshot,
       };
@@ -201,6 +219,33 @@ export function parsePublicAuditCaptureSessionRejectV1(
   }
 }
 
+export function parsePublicAuditCaptureSessionAcceptV1(
+  input: unknown,
+  current: PublicAuditCaptureSessionSnapshotIdentityV1,
+): PublicAuditCaptureSessionAcceptCommandV1 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "selection",
+    ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "accept" ||
+        input.requestId !== current.requestId || input.turnId !== current.turnId ||
+        input.snapshotId !== current.snapshotId || input.phase !== "before_consent" ||
+        current.phase !== "before_consent" || !UUID.test(current.requestId) || !UUID.test(current.snapshotId) ||
+        !validTurn(current.turnId)) invalid();
+    const selection = parseAcceptanceSelection(input.selection);
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1,
+      kind: "accept",
+      requestId: current.requestId,
+      turnId: current.turnId,
+      snapshotId: current.snapshotId,
+      phase: "before_consent",
+      selection,
+    };
+  } catch {
+    return invalid();
+  }
+}
+
 export function parsePublicAuditCaptureSessionCloseV1(
   input: unknown,
   expected: { requestId: string; turnId: number },
@@ -232,6 +277,21 @@ function parseSelection(input: unknown): PublicAuditCaptureSessionRejectionSelec
   return {
     intent: input.intent,
     role: input.role as PublicAuditCaptureSessionRejectionSelectionV1["role"],
+    label: input.label,
+    nodeIndex: input.nodeIndex,
+  };
+}
+
+function parseAcceptanceSelection(input: unknown): PublicAuditCaptureSessionAcceptanceSelectionV1 {
+  if (!isRecord(input) || !hasExactKeys(input, ["intent", "role", "label", "nodeIndex"]) ||
+      input.intent !== "accept_all" || typeof input.role !== "string" || !ACCEPTANCE_CONTROL_ROLES.has(input.role) ||
+      typeof input.label !== "string" || input.label.trim().length === 0 || Buffer.byteLength(input.label, "utf8") > 128 ||
+      typeof input.nodeIndex !== "number" || !Number.isSafeInteger(input.nodeIndex) || input.nodeIndex < 0 || input.nodeIndex >= 256) {
+    invalid();
+  }
+  return {
+    intent: "accept_all",
+    role: input.role as PublicAuditCaptureSessionAcceptanceSelectionV1["role"],
     label: input.label,
     nodeIndex: input.nodeIndex,
   };

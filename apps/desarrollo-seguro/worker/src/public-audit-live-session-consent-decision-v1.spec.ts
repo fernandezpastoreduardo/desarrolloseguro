@@ -53,7 +53,10 @@ const snapshot = (): PublicAuditCaptureSessionSnapshotV1 => ({
     phase: "before_consent" as const,
     viewport: { width: 1440, height: 900 },
     screenshotBase64: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64"),
-    nodes: [{ role: "button", text: "Reject optional cookies", states: { disabled: false } }],
+    nodes: [
+      { role: "button", text: "Reject optional cookies", states: { disabled: false } },
+      { role: "button", text: "Accept all cookies", states: { disabled: false } },
+    ],
   },
 });
 
@@ -82,13 +85,29 @@ describe("public audit live session consent decision v1", () => {
       signal: new AbortController().signal,
     })).resolves.toEqual({
       status: "authorized",
-      selection: { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 0 },
+      action: { kind: "reject", selection: { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 0 } },
     });
     expect(interpret).toHaveBeenCalledOnce();
     expect(interpret.mock.calls[0]?.[0]).toMatchObject({
       phase: "before_consent",
       screenshot: expect.any(Uint8Array),
-      nodes: [{ role: "button", text: "Reject optional cookies" }],
+      nodes: [{ role: "button", text: "Reject optional cookies" }, { role: "button", text: "Accept all cookies" }],
+    });
+  });
+
+  it("authorizes the accept-all branch only when the caller requests acceptance", async () => {
+    const acceptInterpretation = {
+      ...interpretation,
+      controls: [{ intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1, certainty: "confirmed" }],
+    };
+    const decision = createPublicAuditLiveSessionConsentDecisionV1({ interpret: vi.fn().mockResolvedValue(acceptInterpretation) });
+    await expect(decision.execute({
+      responseInput: { policyVersion: "public-audit-luna-response-v1", findings: [], toolRequest: { kind: "inspect_consent_ui" } },
+      runInput: run(), registry: PUBLIC_AUDIT_SOURCES_V2, snapshot: snapshot(), actionKind: "accept",
+      signal: new AbortController().signal,
+    })).resolves.toEqual({
+      status: "authorized",
+      action: { kind: "accept", selection: { intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1 } },
     });
   });
 
@@ -133,7 +152,7 @@ describe("public audit live session consent decision v1", () => {
       },
       runDocker: async (_binary, args) => args[0] === "logs" ? '{"event":"privacy_proxy_ready"}' : "",
       openDuplex: async () => duplex,
-      chooseRejection: async (liveSnapshot) => {
+      chooseAction: async (liveSnapshot) => {
         const choice = await decision.execute({
           responseInput: { policyVersion: "public-audit-luna-response-v1", findings: [], toolRequest: { kind: "inspect_consent_ui" } },
           runInput: run(),
@@ -141,11 +160,11 @@ describe("public audit live session consent decision v1", () => {
           snapshot: liveSnapshot,
           signal: new AbortController().signal,
         });
-        return choice.status === "authorized" ? choice.selection : null;
+        return choice.status === "authorized" ? choice.action : null;
       },
     });
 
-    expect(result.rejection).toMatchObject({ status: "applied", snapshot: { phase: "rejected" } });
+    expect(result.action).toMatchObject({ status: "applied", snapshot: { phase: "rejected" } });
     expect(interpret).toHaveBeenCalledOnce();
     expect(sentLines.map((line) => JSON.parse(line).kind)).toEqual(["start", "reject"]);
   });

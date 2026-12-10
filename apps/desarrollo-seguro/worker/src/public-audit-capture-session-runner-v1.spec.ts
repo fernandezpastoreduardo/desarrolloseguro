@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditConsentRejectionActionResultV1 } from "./public-audit-consent-rejection-action-v1.js";
+import type { PublicAuditConsentAcceptanceActionResultV1 } from "./public-audit-consent-acceptance-action-v1.js";
 import {
   runPublicAuditCaptureSessionProtocolV1,
   type PublicAuditCaptureSessionDriverV1,
@@ -9,10 +10,12 @@ import {
 const request = { protocolVersion: 1, requestId: "123e4567-e89b-42d3-a456-426614174000", hostname: "example.org" };
 const startLine = JSON.stringify({ protocolVersion: 1, kind: "start", request });
 const selection = { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 2 };
+const acceptance = { intent: "accept_all" as const, role: "button" as const, label: "Accept all cookies", nodeIndex: 3 };
 const baseline = makeSnapshot("before_consent", 1, "123e4567-e89b-42d3-a456-426614174001");
 const rejected = makeSnapshot("rejected", 2, "123e4567-e89b-42d3-a456-426614174002");
+const accepted = makeSnapshot("accepted", 2, "123e4567-e89b-42d3-a456-426614174003");
 
-function makeSnapshot(phase: "before_consent" | "rejected", turnId: 1 | 2, snapshotId: string): PublicAuditCaptureSessionSnapshotV1 {
+function makeSnapshot(phase: "before_consent" | "rejected" | "accepted", turnId: 1 | 2, snapshotId: string): PublicAuditCaptureSessionSnapshotV1 {
   return {
     protocolVersion: 1,
     kind: "snapshot",
@@ -41,6 +44,7 @@ function makeSnapshot(phase: "before_consent" | "rejected", turnId: 1 | 2, snaps
 
 function driverWith(options: {
   rejectionStatus?: "applied" | "not_applied" | "uncertain";
+  acceptanceStatus?: "applied" | "not_applied" | "uncertain";
   rejectedSnapshot?: PublicAuditCaptureSessionSnapshotV1;
 } = {}) {
   const calls: string[] = [];
@@ -56,8 +60,20 @@ function driverWith(options: {
       }
       return { status: "applied", phase: "rejected", causeCode: null };
     }),
+    accept: vi.fn(async (): Promise<PublicAuditConsentAcceptanceActionResultV1> => {
+      calls.push("accept");
+      if (options.acceptanceStatus === "uncertain") {
+        return { status: "uncertain", phase: "before_consent", causeCode: "consent_action_outcome_uncertain" };
+      }
+      if (options.acceptanceStatus === "not_applied") {
+        return { status: "not_applied", phase: "before_consent", causeCode: "consent_control_stale" };
+      }
+      return { status: "applied", phase: "accepted", causeCode: null };
+    }),
     setRejectedPhase: vi.fn(() => { calls.push("phase:rejected"); }),
     rejectedSnapshot: vi.fn(async () => { calls.push("snapshot:rejected"); return options.rejectedSnapshot ?? rejected; }),
+    setAcceptedPhase: vi.fn(() => { calls.push("phase:accepted"); }),
+    acceptedSnapshot: vi.fn(async () => { calls.push("snapshot:accepted"); return accepted; }),
     close: vi.fn(async () => { calls.push("close"); }),
   };
   return { calls, driver };
@@ -82,6 +98,27 @@ describe("public audit capture session runner v1", () => {
     expect(calls).toEqual(["navigate", "reject", "phase:rejected", "snapshot:rejected", "close"]);
     expect(outputs).toEqual([baseline, expect.objectContaining({ status: "applied", phase: "rejected", snapshot: rejected })]);
     expect(driver.reject).toHaveBeenCalledWith(selection, baseline.consentUi);
+  });
+
+  it("runs baseline, one bound acceptance, and one accepted snapshot in order", async () => {
+    const { calls, driver } = driverWith();
+    const outputs: unknown[] = [];
+    const result = await runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify({
+        protocolVersion: 1, kind: "accept", requestId: request.requestId, turnId: 1,
+        snapshotId: baseline.snapshotId, phase: "before_consent", selection: acceptance,
+      }),
+      sendLine: async (line) => { outputs.push(JSON.parse(line) as unknown); },
+      openDriver: async () => driver,
+      signal: new AbortController().signal,
+    });
+
+    expect(result).toEqual({ status: "accepted", causeCode: null });
+    expect(calls).toEqual(["navigate", "accept", "phase:accepted", "snapshot:accepted", "close"]);
+    expect(outputs).toEqual([baseline, expect.objectContaining({ status: "applied", phase: "accepted", snapshot: accepted })]);
+    expect(driver.accept).toHaveBeenCalledWith(acceptance, baseline.consentUi);
+    expect(driver.setRejectedPhase).not.toHaveBeenCalled();
   });
 
   it("closes without clicking when the session receives close", async () => {

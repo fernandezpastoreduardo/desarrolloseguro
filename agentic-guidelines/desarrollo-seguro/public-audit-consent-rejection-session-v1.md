@@ -1,5 +1,10 @@
 # Sesión de captura pública y elección de rechazo v1
 
+Este contrato documenta el primer recorrido de rechazo `before_consent →
+rejected`. La rama de aceptación sobre la misma sesión se añade en
+[`public-audit-capture-session-acceptance-v1.md`](public-audit-capture-session-acceptance-v1.md);
+la retirada y su persistencia tras recarga siguen pendientes.
+
 ## Alcance del incremento T08-I.3.4
 
 Mantener un único proceso Docker interactivo y un contexto Chromium público

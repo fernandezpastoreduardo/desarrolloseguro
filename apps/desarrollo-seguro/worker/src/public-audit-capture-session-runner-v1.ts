@@ -1,13 +1,16 @@
 import type { PublicAuditCaptureRequestV1 } from "./public-audit-capture-executor-v1.js";
 import {
   parsePublicAuditCaptureSessionCloseV1,
+  parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionSnapshotV1,
   parsePublicAuditCaptureSessionStartV1,
   type PublicAuditCaptureSessionRejectionSelectionV1,
+  type PublicAuditCaptureSessionAcceptanceSelectionV1,
   type PublicAuditCaptureSessionSnapshotV1,
 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditConsentRejectionActionResultV1 } from "./public-audit-consent-rejection-action-v1.js";
+import type { PublicAuditConsentAcceptanceActionResultV1 } from "./public-audit-consent-acceptance-action-v1.js";
 import type { PublicAuditConsentUiSessionWireV1 } from "./public-audit-consent-ui-wire-v1.js";
 
 const MAX_START_LINE_BYTES = 4 * 1024;
@@ -18,14 +21,21 @@ export type PublicAuditCaptureSessionDriverV1 = {
     selection: PublicAuditCaptureSessionRejectionSelectionV1,
     currentCapture: PublicAuditConsentUiSessionWireV1,
   ): Promise<PublicAuditConsentRejectionActionResultV1>;
+  accept(
+    selection: PublicAuditCaptureSessionAcceptanceSelectionV1,
+    currentCapture: PublicAuditConsentUiSessionWireV1,
+  ): Promise<PublicAuditConsentAcceptanceActionResultV1>;
   setRejectedPhase(): void;
   rejectedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
+  setAcceptedPhase(): void;
+  acceptedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   close(): Promise<void>;
 };
 
 export type PublicAuditCaptureSessionRunnerResultV1 =
   | { status: "closed" }
   | { status: "rejected"; causeCode: null }
+  | { status: "accepted"; causeCode: null }
   | { status: "not_applied"; causeCode: string }
   | { status: "uncertain"; causeCode: string };
 
@@ -80,12 +90,15 @@ async function runSessionTurns(
     return { status: "closed" };
   }
 
-  const command = parsePublicAuditCaptureSessionRejectV1(commandInput, {
+  const commandIdentity = {
     requestId: baseline.requestId,
     turnId: baseline.turnId,
     snapshotId: baseline.snapshotId,
     phase: baseline.phase,
-  });
+  };
+  const command = isRecord(commandInput) && commandInput.kind === "accept"
+    ? parsePublicAuditCaptureSessionAcceptV1(commandInput, commandIdentity)
+    : parsePublicAuditCaptureSessionRejectV1(commandInput, commandIdentity);
   if (baseline.navigation.status !== "complete" || baseline.consentUi.status !== "complete") {
     const unavailable = {
       status: "not_applied",
@@ -96,23 +109,31 @@ async function runSessionTurns(
     return { status: "not_applied", causeCode: unavailable.causeCode };
   }
   if (options.signal.aborted) throw new Error("request_aborted");
-  const action = await driver.reject(command.selection, baseline.consentUi);
+  const action = command.kind === "accept"
+    ? await driver.accept(command.selection, baseline.consentUi)
+    : await driver.reject(command.selection, baseline.consentUi);
   if (options.signal.aborted) throw new Error("request_aborted");
   if (action.status !== "applied") {
     await options.sendLine(JSON.stringify(resultEnvelope(request, action)));
     return { status: action.status, causeCode: action.causeCode };
   }
 
-  driver.setRejectedPhase();
-  const after = parsePublicAuditCaptureSessionSnapshotV1(await driver.rejectedSnapshot(), request);
-  if (after.phase !== "rejected" || after.turnId !== command.turnId + 1) invalid();
+  const isAcceptance = command.kind === "accept";
+  if (isAcceptance) driver.setAcceptedPhase();
+  else driver.setRejectedPhase();
+  const after = parsePublicAuditCaptureSessionSnapshotV1(
+    await (isAcceptance ? driver.acceptedSnapshot() : driver.rejectedSnapshot()),
+    request,
+  );
+  const expectedPhase = isAcceptance ? "accepted" : "rejected";
+  if (after.phase !== expectedPhase || after.turnId !== command.turnId + 1) invalid();
   await options.sendLine(JSON.stringify(resultEnvelope(request, action, after)));
-  return { status: "rejected", causeCode: null };
+  return { status: expectedPhase, causeCode: null };
 }
 
 function resultEnvelope(
   request: PublicAuditCaptureRequestV1,
-  action: PublicAuditConsentRejectionActionResultV1,
+  action: PublicAuditConsentRejectionActionResultV1 | PublicAuditConsentAcceptanceActionResultV1,
   snapshot?: PublicAuditCaptureSessionSnapshotV1,
 ) {
   return {

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   parsePublicAuditCaptureSessionCloseV1,
+  parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
   parsePublicAuditCaptureSessionResultV1,
   parsePublicAuditCaptureSessionStartV1,
@@ -26,6 +27,17 @@ const rejection = {
     intent: "reject_optional",
     role: "button",
     label: "Reject optional cookies",
+    nodeIndex: 2,
+  },
+};
+const acceptance = {
+  protocolVersion: 1,
+  kind: "accept",
+  ...snapshot,
+  selection: {
+    intent: "accept_all",
+    role: "button",
+    label: "Accept all cookies",
     nodeIndex: 2,
   },
 };
@@ -75,6 +87,21 @@ describe("public audit capture session protocol v1", () => {
     });
   });
 
+  it("binds one exact accept-all command to the same current snapshot identity", () => {
+    expect(parsePublicAuditCaptureSessionAcceptV1(acceptance, snapshot)).toMatchObject({
+      kind: "accept",
+      requestId: request.requestId,
+      turnId: 1,
+      snapshotId: snapshot.snapshotId,
+      phase: "before_consent",
+      selection: acceptance.selection,
+    });
+    expect(() => parsePublicAuditCaptureSessionAcceptV1({ ...acceptance, selection: rejection.selection }, snapshot))
+      .toThrow("public_audit_capture_session_command_invalid");
+    expect(() => parsePublicAuditCaptureSessionAcceptV1({ ...acceptance, extra: true }, snapshot))
+      .toThrow("public_audit_capture_session_command_invalid");
+  });
+
   it("parses a bounded baseline snapshot without retaining unknown fields", () => {
     expect(parsePublicAuditCaptureSessionSnapshotV1(sessionSnapshot, request)).toEqual(sessionSnapshot);
     expect(() => parsePublicAuditCaptureSessionSnapshotV1({ ...sessionSnapshot, rawTraffic: "secret" }, request))
@@ -103,6 +130,19 @@ describe("public audit capture session protocol v1", () => {
     }, request)).toThrow("public_audit_capture_session_event_invalid");
   });
 
+  it("accepts an accepted snapshot only on turn two for the same analysis", () => {
+    const accepted = {
+      ...sessionSnapshot,
+      turnId: 2,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+      phase: "accepted",
+      consentUi: { ...sessionSnapshot.consentUi, phase: "accepted" },
+    };
+    expect(parsePublicAuditCaptureSessionSnapshotV1(accepted, request)).toEqual(accepted);
+    expect(() => parsePublicAuditCaptureSessionSnapshotV1({ ...accepted, turnId: 1 }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+  });
+
   it("parses a correlated applied result with its rejected snapshot", () => {
     const rejected = {
       ...sessionSnapshot,
@@ -127,6 +167,29 @@ describe("public audit capture session protocol v1", () => {
     expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, snapshot: { ...rejected, phase: "accepted" } }, request))
       .toThrow("public_audit_capture_session_event_invalid");
     expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, extra: "secret" }, request))
+      .toThrow("public_audit_capture_session_event_invalid");
+  });
+
+  it("parses an applied acceptance only with a matching accepted snapshot", () => {
+    const accepted = {
+      ...sessionSnapshot,
+      turnId: 2,
+      snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+      phase: "accepted",
+      consentUi: { ...sessionSnapshot.consentUi, phase: "accepted" },
+    };
+    const result = {
+      protocolVersion: 1,
+      kind: "result",
+      requestId: request.requestId,
+      turnId: 2,
+      status: "applied",
+      phase: "accepted",
+      causeCode: null,
+      snapshot: accepted,
+    };
+    expect(parsePublicAuditCaptureSessionResultV1(result, request)).toEqual(result);
+    expect(() => parsePublicAuditCaptureSessionResultV1({ ...result, snapshot: { ...accepted, phase: "rejected" } }, request))
       .toThrow("public_audit_capture_session_event_invalid");
   });
 

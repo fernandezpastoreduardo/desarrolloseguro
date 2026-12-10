@@ -15,11 +15,10 @@ describe("public audit consent session wire v1", () => {
   it("accepts only the current session phases using the bounded visual wire shape", () => {
     expect(parsePublicAuditConsentUiSessionWireV1(capture)).toEqual(capture);
     expect(parsePublicAuditConsentUiSessionWireV1({ ...capture, phase: "rejected" })).toMatchObject({ phase: "rejected" });
+    expect(parsePublicAuditConsentUiSessionWireV1({ ...capture, phase: "accepted" })).toMatchObject({ phase: "accepted" });
   });
 
-  it("rejects phases reserved for separate acceptance and withdrawal contracts", () => {
-    expect(() => parsePublicAuditConsentUiSessionWireV1({ ...capture, phase: "accepted" }))
-      .toThrow("public_audit_consent_ui_wire_invalid");
+  it("rejects withdrawal until its separate observation contract is implemented", () => {
     expect(() => parsePublicAuditConsentUiSessionWireV1({ ...capture, phase: "withdrawn" }))
       .toThrow("public_audit_consent_ui_wire_invalid");
   });

@@ -9,6 +9,11 @@ import {
   type PublicAuditConsentRejectionCauseV1,
 } from "./public-audit-consent-rejection-policy-v1.js";
 import {
+  authorizePublicAuditConsentAcceptanceV1,
+  type PublicAuditConsentAcceptanceCauseV1,
+  type PublicAuditConsentAcceptanceSelectionV1,
+} from "./public-audit-consent-acceptance-policy-v1.js";
+import {
   createPublicAuditLunaConsentUiInspectionV1,
   type PublicAuditLunaConsentUiInspectionResultV1,
   type PublicAuditLunaConsentUiInspectionDependenciesV1,
@@ -16,8 +21,13 @@ import {
 import type { PublicAuditSourceRegistryV1 } from "@desarrolloseguro/core";
 
 export type PublicAuditLiveSessionConsentDecisionResultV1 =
-  | { status: "authorized"; selection: PublicAuditCaptureSessionRejectionSelectionV1 }
-  | { status: "not_authorized"; causeCode: PublicAuditConsentRejectionCauseV1 | "session_snapshot_mismatch" }
+  | {
+    status: "authorized";
+    action:
+      | { kind: "reject"; selection: PublicAuditCaptureSessionRejectionSelectionV1 }
+      | { kind: "accept"; selection: PublicAuditConsentAcceptanceSelectionV1 };
+  }
+  | { status: "not_authorized"; causeCode: PublicAuditConsentRejectionCauseV1 | PublicAuditConsentAcceptanceCauseV1 | "session_snapshot_mismatch" }
   | { status: "no_request" | "unsupported_request" | "cancelled" | "capture_unavailable" }
   | { status: "capture_incomplete"; causeCode: string }
   | { status: "interpretation_unavailable"; causeCode: string };
@@ -31,6 +41,7 @@ export function createPublicAuditLiveSessionConsentDecisionV1(
     runInput: unknown;
     registry: PublicAuditSourceRegistryV1;
     snapshot: PublicAuditCaptureSessionSnapshotV1;
+    actionKind?: "reject" | "accept";
     signal: AbortSignal;
   }): Promise<PublicAuditLiveSessionConsentDecisionResultV1>;
 } {
@@ -78,9 +89,15 @@ export function createPublicAuditLiveSessionConsentDecisionV1(
       }
 
       if (result.status !== "interpreted") return mapInspectionResult(result);
+      if (options.actionKind === "accept") {
+        const authorization = authorizePublicAuditConsentAcceptanceV1(result.interpretation, capture);
+        return authorization.status === "authorized"
+          ? { status: "authorized", action: { kind: "accept", selection: authorization.selection } }
+          : authorization;
+      }
       const authorization = authorizePublicAuditConsentRejectionV1(result.interpretation, capture);
       return authorization.status === "authorized"
-        ? { status: "authorized", selection: authorization.selection }
+        ? { status: "authorized", action: { kind: "reject", selection: authorization.selection } }
         : authorization;
     },
   };

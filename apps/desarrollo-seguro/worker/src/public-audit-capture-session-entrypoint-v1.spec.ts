@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditConsentRejectionActionResultV1 } from "./public-audit-consent-rejection-action-v1.js";
+import type { PublicAuditConsentAcceptanceActionResultV1 } from "./public-audit-consent-acceptance-action-v1.js";
 import { runPublicAuditCaptureSessionEntrypointV1 } from "./public-audit-capture-session-entrypoint-v1.js";
 import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-session-runner-v1.js";
 
@@ -52,6 +53,9 @@ function fakeDriver() {
     reject: vi.fn(async (): Promise<PublicAuditConsentRejectionActionResultV1> => ({
       status: "applied", phase: "rejected", causeCode: null,
     })),
+    accept: vi.fn(async (): Promise<PublicAuditConsentAcceptanceActionResultV1> => ({
+      status: "applied", phase: "accepted", causeCode: null,
+    })),
     setRejectedPhase: vi.fn(),
     rejectedSnapshot: vi.fn(async (): Promise<PublicAuditCaptureSessionSnapshotV1> => ({
       ...snapshot,
@@ -59,6 +63,14 @@ function fakeDriver() {
       phase: "rejected",
       snapshotId: "123e4567-e89b-42d3-a456-426614174002",
       consentUi: { ...snapshot.consentUi, phase: "rejected" },
+    })),
+    setAcceptedPhase: vi.fn(),
+    acceptedSnapshot: vi.fn(async (): Promise<PublicAuditCaptureSessionSnapshotV1> => ({
+      ...snapshot,
+      turnId: 2,
+      phase: "accepted",
+      snapshotId: "123e4567-e89b-42d3-a456-426614174003",
+      consentUi: { ...snapshot.consentUi, phase: "accepted" },
     })),
     close: vi.fn(),
   };

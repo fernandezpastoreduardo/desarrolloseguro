@@ -71,6 +71,68 @@ describe("public audit capture session browser v1", () => {
     expect(calls.indexOf("context:close")).toBeLessThan(calls.indexOf("browser:close"));
   });
 
+  it("keeps one Chromium page and CDP observer through accepted phase capture", async () => {
+    const calls: string[] = [];
+    const page = {
+      goto: vi.fn(async () => { calls.push("goto"); return {}; }),
+      url: () => "https://example.org/",
+      waitForTimeout: async () => undefined,
+      locator: () => ({}),
+      screenshot: async () => png,
+      viewportSize: () => ({ width: 1280, height: 800 }),
+      getByRole: vi.fn(() => ({
+        count: async () => 1,
+        isVisible: async () => true,
+        isEnabled: async () => true,
+        click: async () => { calls.push("click"); },
+      })),
+    };
+    const session = {
+      send: vi.fn(async (method: string) => {
+        calls.push(method);
+        if (method === "Accessibility.getFullAXTree") return { nodes: [
+          { role: { value: "button" }, name: { value: "Reject optional cookies" }, properties: [{ name: "disabled", value: { value: false } }] },
+          { role: { value: "button" }, name: { value: "Accept all cookies" }, properties: [{ name: "disabled", value: { value: false } }] },
+        ] };
+        return {};
+      }),
+      on: vi.fn(),
+      off: vi.fn(),
+      detach: vi.fn(async () => { calls.push("detach"); }),
+    };
+    const context = {
+      newPage: async () => page,
+      newCDPSession: async () => session,
+      close: vi.fn(async () => { calls.push("context:close"); }),
+    };
+    const browser = {
+      newContext: async () => context,
+      close: vi.fn(async () => { calls.push("browser:close"); }),
+    };
+    const launch: PublicAuditCaptureLauncherV1 = vi.fn(async () => browser as never);
+    const driver = await openPublicAuditCaptureSessionBrowserV1({
+      request,
+      proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
+      signal: new AbortController().signal,
+      launch,
+    });
+
+    const before = await driver.navigate();
+    const action = await driver.accept({
+      intent: "accept_all", role: "button", label: "Accept all cookies", nodeIndex: 1,
+    }, before.consentUi);
+    expect(action).toMatchObject({ status: "applied", phase: "accepted" });
+    driver.setAcceptedPhase();
+    const after = await driver.acceptedSnapshot();
+    await driver.close();
+
+    expect(after).toMatchObject({ turnId: 2, phase: "accepted", consentUi: { phase: "accepted" } });
+    expect(page.goto).toHaveBeenCalledOnce();
+    expect(page.getByRole).toHaveBeenCalledWith("button", { name: "Accept all cookies", exact: true });
+    expect(calls.filter((call) => call === "click")).toHaveLength(1);
+    expect(calls.indexOf("click")).toBeLessThan(calls.indexOf("context:close"));
+  });
+
   it("rejects a non-fixed proxy before launching Chromium", async () => {
     const launch = vi.fn();
     await expect(openPublicAuditCaptureSessionBrowserV1({
