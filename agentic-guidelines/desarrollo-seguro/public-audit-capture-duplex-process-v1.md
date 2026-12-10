@@ -21,6 +21,13 @@ coordinator/runtime privado, worker composition, colas, Luna ni la API.
   prematuro, timeout o cancelación con códigos estables.
 - Un solo consumidor puede esperar un frame a la vez. No almacena mensajes
   ilimitados: el total agregado y el número de frames limitan toda cola.
+- El opener acepta un hook opcional y síncrono `onOutputBytes(chunkBytes)`.
+  Invócalo para cada chunk de stdout, antes de copiar o retener sus bytes, para
+  cargar el mismo presupuesto efímero por análisis que usa el bridge. stderr
+  no se carga como evidencia y sigue descartándose con su límite propio. Si el
+  hook lanza, el proceso falla cerrado con el diagnóstico categórico
+  `public_audit_capture_duplex_shared_budget_exceeded`; no se expone el error
+  original y se termina/espera el child para que el caller limpie Docker.
 - `sendLine` serializa exactamente JSON + newline y respeta backpressure de
   stdin. `receiveLine` devuelve una línea sin delimitador. `close` envía EOF y
   espera cierre limpio; `terminate` mata el proceso y espera cierre. Ambas
@@ -35,7 +42,8 @@ coordinator/runtime privado, worker composition, colas, Luna ni la API.
 ## Aceptación TDD
 
 1. Tests con child fake prueban comandos/socket, frames fragmentados, varios
-   turnos ordenados, backpressure, límites por línea/agregado, exceso de frames,
+   turnos ordenados, backpressure, límites por línea/agregado, el hook de
+   presupuesto antes de retener bytes, callback que lanza, exceso de frames,
    cierre limpio, error/exit prematuro, timeout y AbortSignal.
 2. Solo un `receiveLine` simultáneo está permitido; enviar tras cierre, frame
    truncado o malformed framing falla sin echo de contenido.

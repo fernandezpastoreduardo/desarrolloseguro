@@ -56,6 +56,37 @@ describe("public audit capture duplex process v1", () => {
     expect(child.killSignals).toEqual(["SIGTERM"]);
   });
 
+  it("charges each stdout chunk before retaining it and aborts if the shared budget hook throws", async () => {
+    const child = new FakeChild();
+    const chargedChunks: number[] = [];
+    const session = await openPublicAuditCaptureDuplexProcessV1({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"],
+      onOutputBytes: (chunkBytes) => chargedChunks.push(chunkBytes),
+      spawnProcess: (() => child.asChild()) as unknown as PublicAuditCaptureDuplexSpawnV1,
+    });
+    const pending = session.receiveLine();
+    const firstChunk = '{"kind":';
+    const secondChunk = '"snapshot"}\n';
+    child.writeOutput(firstChunk);
+    expect(chargedChunks).toEqual([Buffer.byteLength(firstChunk)]);
+    child.writeOutput(secondChunk);
+    await expect(pending).resolves.toBe('{"kind":"snapshot"}');
+    expect(chargedChunks).toEqual([Buffer.byteLength(firstChunk), Buffer.byteLength(secondChunk)]);
+    await session.terminate();
+
+    const limitedChild = new FakeChild();
+    const limitedSession = await openPublicAuditCaptureDuplexProcessV1({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"],
+      onOutputBytes: () => { throw new Error("private budget detail"); },
+      spawnProcess: (() => limitedChild.asChild()) as unknown as PublicAuditCaptureDuplexSpawnV1,
+    });
+    const rejected = limitedSession.receiveLine();
+    limitedChild.writeOutput('{"kind":"snapshot"}\n');
+
+    await expect(rejected).rejects.toThrow("public_audit_capture_duplex_shared_budget_exceeded");
+    expect(limitedChild.killSignals).toEqual(["SIGTERM"]);
+  });
+
   it("terminates on abort, timeout, malformed framing, and premature child exit", async () => {
     const abortedChild = new FakeChild();
     const abort = new AbortController();

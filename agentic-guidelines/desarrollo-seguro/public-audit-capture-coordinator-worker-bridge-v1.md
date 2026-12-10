@@ -15,6 +15,17 @@ sigue siendo 256 KiB. No monta el socket Docker en el worker ni en Chromium, no
 guarda originales, no incorpora hallazgos, puntuación, persistencia, API o
 informe y no habilita todavía producción.
 
+## Reconciliación de cuota aprobada
+
+La cuota de 2 MiB que aparece en la versión inicial de este contrato queda
+**sustituida** por los 16 MiB agregados por análisis aprobados después y
+concretados en
+[`public-audit-capture-coordinator-docker-session-v1.md`](public-audit-capture-coordinator-docker-session-v1.md).
+Las referencias a 2 MiB en este documento se leen como 16 MiB para el canal
+bridge: mismo análisis, ambos sentidos, framing y las dos ramas secuenciales.
+Los máximos por frame (PNG 512 KiB, control 64 KiB) y el límite de 256 KiB del
+protocolo genérico permanecen separados e intactos.
+
 ## Decisiones de producto confirmadas
 
 - Chromium y su red aislada viven bajo el coordinador con autoridad Docker.
@@ -25,7 +36,7 @@ informe y no habilita todavía producción.
   Ambas partes retienen bytes solo en RAM durante el turno y los descartan al
   completarlo, cancelarlo o fallar. No se escribe PNG, árbol accesible ni frame
   en volumen, filesystem temporal, base de datos, cola, informe o log.
-- El máximo agregado del canal es **2 MiB por análisis**, sumando ambos
+- El máximo agregado del canal es **16 MiB por análisis**, sumando ambos
   sentidos e incluyendo encabezados y framing. Cada PNG conserva el máximo
   vigente de 512 KiB y el árbol semántico el máximo vigente de 16 KiB UTF-8.
   Si el presupuesto no basta, se declara cobertura incompleta; no se trunca ni
@@ -42,7 +53,7 @@ informe y no habilita todavía producción.
   IPC protegido existente entre coordinador y worker, pero con endpoint distinto
   del socket/protocolo de una sola respuesta usado por
   `RuntimeCoordinatorExecutor`. Ese protocolo actual no admite frames múltiples
-  ni 2 MiB. No ampliarlo ni reinterpretar su máximo de 256 KiB.
+  ni 16 MiB. No ampliarlo ni reinterpretar su máximo de 256 KiB.
 - El coordinador crea y elimina el nuevo endpoint en su directorio protegido
   compartido. El directorio pertenece al UID/GID configurado, no permite
   escritura de grupo ni acceso de otros; el socket pertenece a la identidad
@@ -57,7 +68,7 @@ informe y no habilita todavía producción.
   (`0x01`) y bytes PNG (`0x02`). Rechazar longitud cero, overflow, tipo
   desconocido, JSON inválido, control superior a 64 KiB, PNG superior a 512
   KiB, frame truncado, bytes posteriores al mensaje terminal y cualquier
-  acumulación que supere los 2 MiB por análisis. No asignar buffers según una
+  acumulación que supere los 16 MiB por análisis. No asignar buffers según una
   longitud no validada.
 - Control JSON es un objeto estricto con claves versionadas y sin claves
   adicionales. Debe ligar cada mensaje a `analysisId` (ID de job UUID),
@@ -121,7 +132,7 @@ informe y no habilita todavía producción.
   conexión. El worker y el coordinador conservan un contexto efímero por
   `analysisId` entre las dos ramas, contabilizan en él los bytes de ambas
   conexiones y lo eliminan al terminar, abortar o expirar el análisis. La
-  segunda sesión no reinicia ni amplía el límite agregado de 2 MiB. Si falta
+  segunda sesión no reinicia ni amplía el límite agregado de 16 MiB. Si falta
   una rama o se agota cualquier presupuesto, el resultado queda incompleto.
 - Una decisión de vuelta al coordinador debe ser un comando de sesión validado
   y ligado al mismo snapshot (`requestId`, `runId`, `turnId`, `snapshotId`, fase
@@ -304,7 +315,7 @@ o validación.
   concurrente se rechaza mientras el cleanup de la primera sesión continúa.
 
 1. Tests de contrato del framing cubren fragmentación del stream, varios frames
-   por lectura, longitud/overflow, límite de 2 MiB agregado, máximo PNG 512 KiB,
+   por lectura, longitud/overflow, límite de 16 MiB agregado, máximo PNG 512 KiB,
    control 64 KiB, texto UTF-8, firma/hash, truncamiento, frame extra y claves
    desconocidas. El primer frame del cliente debe ser un `start` válido antes
    de crear recursos o navegar; start duplicado, ausente, fuera de orden,
@@ -342,8 +353,9 @@ o validación.
 ## Límites
 
 Este puente no persiste evidencia original ni es una bóveda. El resultado de
-Luna no acredita por sí solo un hecho ni modifica una nota. El límite de 2 MiB
+Luna no acredita por sí solo un hecho ni modifica una nota. El límite de 16 MiB
 puede dejar la cobertura incompleta si las capturas múltiples no caben; no se
-amplía automáticamente. El canal no reemplaza el límite de 16 MiB de captura
-efímera de tráfico, que permanece independiente. Este incremento tampoco
-conecta la cola, catálogo histórico, informe ni API y no habilita deploy.
+amplía automáticamente. El presupuesto se comparte con la captura efímera que
+el coordinador remite por este canal, no es una cuota adicional independiente.
+Este incremento tampoco conecta la cola, catálogo histórico, informe ni API y
+no habilita deploy.

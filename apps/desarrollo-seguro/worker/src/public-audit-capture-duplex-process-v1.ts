@@ -27,6 +27,7 @@ export type PublicAuditCaptureDuplexProcessOptionsV1 = {
   maxFrames?: number;
   totalTimeoutMs?: number;
   turnTimeoutMs?: number;
+  onOutputBytes?: (chunkBytes: number) => void;
   spawnProcess?: PublicAuditCaptureDuplexSpawnV1;
 };
 
@@ -50,7 +51,7 @@ export async function openPublicAuditCaptureDuplexProcessV1(
   } catch {
     throw new Error("public_audit_capture_duplex_spawn_failed");
   }
-  const session = new DockerDuplexSession(child, limits, options.signal);
+  const session = new DockerDuplexSession(child, limits, options.signal, options.onOutputBytes);
   return session.start();
 }
 
@@ -84,6 +85,7 @@ class DockerDuplexSession implements PublicAuditCaptureDuplexProcessV1 {
   private readonly child: DuplexChild;
   private readonly limits: Limits;
   private readonly signal: AbortSignal | undefined;
+  private readonly onOutputBytes: ((chunkBytes: number) => void) | undefined;
   private readonly frames: string[] = [];
   private readonly closed: Promise<{ code: number | null; signal: NodeJS.Signals | null }>;
   private resolveClosed!: (value: { code: number | null; signal: NodeJS.Signals | null }) => void;
@@ -99,10 +101,16 @@ class DockerDuplexSession implements PublicAuditCaptureDuplexProcessV1 {
   private callerClosing = false;
   private sendInProgress = false;
 
-  constructor(child: DuplexChild, limits: Limits, signal: AbortSignal | undefined) {
+  constructor(
+    child: DuplexChild,
+    limits: Limits,
+    signal: AbortSignal | undefined,
+    onOutputBytes: ((chunkBytes: number) => void) | undefined,
+  ) {
     this.child = child;
     this.limits = limits;
     this.signal = signal;
+    this.onOutputBytes = onOutputBytes;
     this.closed = new Promise((resolve) => { this.resolveClosed = resolve; });
   }
 
@@ -206,6 +214,11 @@ class DockerDuplexSession implements PublicAuditCaptureDuplexProcessV1 {
 
   private onStdout(chunk: Buffer): void {
     if (this.failure) return;
+    try {
+      this.onOutputBytes?.(chunk.byteLength);
+    } catch {
+      return this.fail("public_audit_capture_duplex_shared_budget_exceeded");
+    }
     this.totalOutputBytes += chunk.byteLength;
     if (this.totalOutputBytes > this.limits.totalOutputBytes) return this.fail("public_audit_capture_duplex_output_too_large");
     this.pendingBytes = Buffer.concat([this.pendingBytes, chunk]);

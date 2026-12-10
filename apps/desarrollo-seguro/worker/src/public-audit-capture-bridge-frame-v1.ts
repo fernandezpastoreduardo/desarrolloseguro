@@ -1,7 +1,7 @@
 export const PUBLIC_AUDIT_CAPTURE_BRIDGE_FRAME_HEADER_BYTES_V1 = 4;
 export const PUBLIC_AUDIT_CAPTURE_BRIDGE_CONTROL_FRAME_MAX_BYTES_V1 = 64 * 1024;
 export const PUBLIC_AUDIT_CAPTURE_BRIDGE_PNG_FRAME_MAX_BYTES_V1 = 512 * 1024;
-export const PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 = 2 * 1024 * 1024;
+export const PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 = 16 * 1024 * 1024;
 
 const CONTROL_FRAME_TYPE = 0x01;
 const PNG_FRAME_TYPE = 0x02;
@@ -14,22 +14,51 @@ export type PublicAuditCaptureBridgeFrameV1 = {
   payload: Buffer;
 };
 
-/** Tracks bytes sent or received by one endpoint for one analysis. */
+export type PublicAuditCaptureBridgeByteReservationV1 = {
+  limitBytes: number;
+  settle(actualBytes: number): void;
+};
+
+/** Tracks charged and reserved bytes across all capture sessions for one analysis. */
 export class PublicAuditCaptureBridgeByteBudgetV1 {
   private totalBytes = 0;
+  private reservedBytes = 0;
 
   get bytesUsed(): number {
     return this.totalBytes;
+  }
+
+  get remainingBytes(): number {
+    return PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - this.totalBytes - this.reservedBytes;
   }
 
   charge(bytes: number): void {
     if (!Number.isSafeInteger(bytes) || bytes < 0) {
       throw new Error("public_audit_capture_bridge_frame_invalid");
     }
-    if (bytes > PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - this.totalBytes) {
+    if (bytes > this.remainingBytes) {
       throw new Error("public_audit_capture_bridge_budget_exceeded");
     }
     this.totalBytes += bytes;
+  }
+
+  reserve(bytes: number): PublicAuditCaptureBridgeByteReservationV1 {
+    if (!Number.isSafeInteger(bytes) || bytes < 1 || bytes > this.remainingBytes) {
+      throw new Error("public_audit_capture_bridge_budget_exceeded");
+    }
+    this.reservedBytes += bytes;
+    let settled = false;
+    return {
+      limitBytes: bytes,
+      settle: (actualBytes) => {
+        if (settled || !Number.isSafeInteger(actualBytes) || actualBytes < 0 || actualBytes > bytes) {
+          throw new Error("public_audit_capture_bridge_reservation_invalid");
+        }
+        settled = true;
+        this.reservedBytes -= bytes;
+        this.totalBytes += actualBytes;
+      },
+    };
   }
 }
 

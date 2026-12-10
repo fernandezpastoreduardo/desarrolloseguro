@@ -3,6 +3,7 @@ import {
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
+  PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1,
   PUBLIC_AUDIT_CAPTURE_BRIDGE_CONTROL_FRAME_MAX_BYTES_V1,
   PUBLIC_AUDIT_CAPTURE_BRIDGE_PNG_FRAME_MAX_BYTES_V1,
   type PublicAuditCaptureBridgeFrameTypeV1,
@@ -41,12 +42,57 @@ describe("public audit capture bridge frame v1", () => {
     expect(budget.bytesUsed).toBe(combined.byteLength);
   });
 
-  it("accounts for both directions through one per-session budget", () => {
+  it("accounts for both directions through one per-analysis budget", () => {
     const budget = createPublicAuditCaptureBridgeByteBudgetV1();
     const coordinatorToWorker = encodePublicAuditCaptureBridgeFrameV1("png", pngSignature, budget);
     const workerToCoordinator = encodePublicAuditCaptureBridgeFrameV1("control", Buffer.from("{}"), budget);
 
     expect(budget.bytesUsed).toBe(coordinatorToWorker.byteLength + workerToCoordinator.byteLength);
+  });
+
+  it("reports remaining bytes and permits an exact charge up to the analysis limit", () => {
+    const budget = createPublicAuditCaptureBridgeByteBudgetV1();
+    expect(budget.remainingBytes).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
+
+    budget.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1);
+    expect(budget.remainingBytes).toBe(1);
+    budget.charge(1);
+
+    expect(budget.bytesUsed).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
+    expect(budget.remainingBytes).toBe(0);
+    expect(() => budget.charge(1)).toThrow("public_audit_capture_bridge_budget_exceeded");
+    expect(budget.bytesUsed).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
+    expect(budget.remainingBytes).toBe(0);
+  });
+
+  it("reserves an exclusive allowance and releases only its unused remainder", () => {
+    const budget = createPublicAuditCaptureBridgeByteBudgetV1();
+    const reservation = budget.reserve(1_000);
+
+    expect(reservation.limitBytes).toBe(1_000);
+    expect(budget.remainingBytes).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_000);
+    budget.charge(500);
+    expect(() => budget.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_000)).toThrow(
+      "public_audit_capture_bridge_budget_exceeded",
+    );
+
+    reservation.settle(700);
+
+    expect(budget.bytesUsed).toBe(1_200);
+    expect(budget.remainingBytes).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_200);
+  });
+
+  it("rejects invalid, oversized, and repeated reservation settlement", () => {
+    const budget = createPublicAuditCaptureBridgeByteBudgetV1();
+    const reservation = budget.reserve(10);
+
+    expect(() => reservation.settle(-1)).toThrow("public_audit_capture_bridge_reservation_invalid");
+    expect(() => reservation.settle(11)).toThrow("public_audit_capture_bridge_reservation_invalid");
+    expect(() => budget.reserve(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1)).toThrow(
+      "public_audit_capture_bridge_budget_exceeded",
+    );
+    reservation.settle(10);
+    expect(() => reservation.settle(0)).toThrow("public_audit_capture_bridge_reservation_invalid");
   });
 
   it.each([
@@ -95,10 +141,10 @@ describe("public audit capture bridge frame v1", () => {
     expect(() => decoder.finish()).toThrow("public_audit_capture_bridge_frame_truncated");
   });
 
-  it("enforces the two MiB session budget across encoded and received frames", () => {
+  it("enforces the 16 MiB analysis budget across encoded and received frames", () => {
     const budget = createPublicAuditCaptureBridgeByteBudgetV1();
     const pngFrame = Buffer.alloc(PUBLIC_AUDIT_CAPTURE_BRIDGE_PNG_FRAME_MAX_BYTES_V1);
-    for (let count = 0; count < 3; count += 1) {
+    for (let count = 0; count < 31; count += 1) {
       encodePublicAuditCaptureBridgeFrameV1("png", pngFrame, budget);
     }
     const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget);
@@ -106,8 +152,8 @@ describe("public audit capture bridge frame v1", () => {
       createPublicAuditCaptureBridgeByteBudgetV1());
 
     expect(() => decoder.feed(incoming)).toThrow("public_audit_capture_bridge_budget_exceeded");
-    expect(budget.bytesUsed).toBeLessThanOrEqual(2 * 1024 * 1024);
-    expect(budget.bytesUsed + incoming.byteLength).toBeGreaterThan(2 * 1024 * 1024);
+    expect(budget.bytesUsed).toBeLessThanOrEqual(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
+    expect(budget.bytesUsed + incoming.byteLength).toBeGreaterThan(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
   });
 
   it("does not charge bytes twice when one frame is split across reads", () => {
