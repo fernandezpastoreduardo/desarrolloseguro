@@ -40,8 +40,10 @@ auditoría pública y habilita un único rendezvous bridge. La identidad provien
 del `ClaimedScanJob` que `ScanJobProcessor` acaba de reclamar. El worker no
 añade este campo a una ruta privada ni a una operación del auditor interno.
 El request se mantiene por debajo del límite existente de 4 KiB. No se añade
-`analysisId` a stdout, solicitudes de red, broker, Chromium, respuesta de
-`ScanRunInput` ni resultado persistido.
+`analysisId` al stdout del runner, a solicitudes de red, mensajes del broker,
+entrada de Chromium, respuesta de `ScanRunInput` ni resultado persistido. El
+evento de control `ready` sobre el socket Unix genérico protegido sí lo lleva
+para correlacionar el bridge del Worker con el rendezvous registrado.
 
 `RuntimeCoordinatorServer` valida el request y registra sincrónicamente un
 contexto efímero antes de invocar el runner:
