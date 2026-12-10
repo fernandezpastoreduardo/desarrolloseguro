@@ -30,6 +30,11 @@ import type {
   PublicAuditCaptureRuntimeDockerV1,
 } from "./public-audit-capture-runtime-v1.js";
 import { PUBLIC_AUDIT_CAPTURE_RUNTIME_BYTE_LIMIT_V1 } from "./public-audit-capture-runtime-v1.js";
+import type { ProviderCatalogSnapshot } from "@desarrolloseguro/persistence/provider-catalog";
+import {
+  evaluatePublicAuditConsentWithdrawalPersistenceV1,
+  type PublicAuditConsentWithdrawalPersistenceEvidenceV1,
+} from "./public-audit-consent-withdrawal-persistence-v1.js";
 
 export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
   baseline: PublicAuditCaptureSessionSnapshotV1;
@@ -37,6 +42,7 @@ export type PublicAuditCaptureSessionWorkerRuntimeV1Result = {
   followupSnapshot?: PublicAuditCaptureSessionSnapshotV1;
   withdrawal?: PublicAuditCaptureSessionWithdrawalResultV1;
   withdrawalReloadSnapshot?: PublicAuditCaptureSessionSnapshotV1;
+  withdrawalPersistence?: PublicAuditConsentWithdrawalPersistenceEvidenceV1;
 };
 
 export type PublicAuditCaptureSessionWorkerActionV1 =
@@ -51,6 +57,7 @@ export type PublicAuditCaptureSessionWorkerRuntimeV1Options = {
   runDocker: PublicAuditCaptureRuntimeDockerV1;
   signal?: AbortSignal;
   diagnostic?: RuntimeDiagnosticWriter;
+  providerCatalog?: ProviderCatalogSnapshot;
   openDuplex?: (options: PublicAuditCaptureDuplexProcessOptionsV1) => Promise<PublicAuditCaptureDuplexProcessV1>;
   chooseAction: (baseline: PublicAuditCaptureSessionSnapshotV1) => Promise<PublicAuditCaptureSessionWorkerActionV1 | null>;
 };
@@ -324,6 +331,13 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
   }
   if (operationFailure) throw operationFailure;
   if (!result) throw new Error("public_audit_capture_session_event_invalid");
+  if (result.withdrawalReloadSnapshot) {
+    result.withdrawalPersistence = evaluatePublicAuditConsentWithdrawalPersistenceV1(
+      result.withdrawalReloadSnapshot,
+      request.requestId,
+      options.providerCatalog,
+    );
+  }
   return result;
 }
 

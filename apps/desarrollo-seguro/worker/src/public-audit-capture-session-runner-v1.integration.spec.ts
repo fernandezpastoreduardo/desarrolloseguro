@@ -42,7 +42,20 @@ describe("public audit consent session browser integration", () => {
     const tls = createEphemeralHttpsFixture();
     const site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (_request, response) => {
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
-      response.end("<main><h1>Cookie choices</h1><input value='private-canary@example.test'><button onclick=\"this.parentElement.setAttribute('data-choice','rejected')\">Reject optional cookies</button><button onclick=\"this.parentElement.setAttribute('data-choice','accepted')\">Accept all cookies</button><button onclick=\"this.parentElement.setAttribute('data-choice','withdrawn')\">Withdraw consent</button></main>");
+      response.end(`<!doctype html><html><body><main><h1>Cookie choices</h1>
+        <input value="private-canary@example.test">
+        <button id="google-analytics" type="button" role="switch" aria-label="Google Analytics" aria-checked="false">Google Analytics</button>
+        <button id="reject">Reject optional cookies</button>
+        <button id="accept">Accept all cookies</button>
+        <button id="withdraw">Withdraw consent</button>
+        <script>
+          const toggle = document.querySelector('#google-analytics');
+          toggle.setAttribute('aria-checked', String(localStorage.getItem('google-analytics') === 'on'));
+          document.querySelector('#accept').addEventListener('click', () => localStorage.setItem('google-analytics', 'on'));
+          document.querySelector('#withdraw').addEventListener('click', () => localStorage.removeItem('google-analytics'));
+          document.querySelector('#reject').addEventListener('click', () => localStorage.removeItem('google-analytics'));
+        </script>
+      </main></body></html>`);
     });
     await listen(site);
     const siteAddress = site.address();
@@ -69,6 +82,7 @@ describe("public audit consent session browser integration", () => {
     let pageNavigations = 0;
     let pageReloads = 0;
     let clicks = 0;
+    const rawCheckedPropertyShapes: Array<{ propertyKeys: string[]; valueKeys: string[]; valueType: string; propertyValueType: unknown; stateValue: unknown }> = [];
     const launch: PublicAuditCaptureLauncherV1 = async (options) => {
       const browser = await chromium.launch({
         ...options,
@@ -78,6 +92,38 @@ describe("public audit consent session browser integration", () => {
       const newContext = browser.newContext.bind(browser);
       browser.newContext = (async (...args) => {
         const context = await newContext(...args);
+        const newCDPSession = context.newCDPSession.bind(context);
+        context.newCDPSession = (async (...sessionArgs) => {
+          const session = await newCDPSession(...sessionArgs);
+          const send = session.send.bind(session);
+          session.send = (async (method: string, ...params: unknown[]) => {
+            const result: unknown = await send(method as never, ...params as never[]);
+            if (method === "Accessibility.getFullAXTree" && typeof result === "object" && result !== null &&
+                "nodes" in result && Array.isArray(result.nodes)) {
+              rawCheckedPropertyShapes.push(...result.nodes.flatMap((node: unknown) => {
+                if (typeof node !== "object" || node === null || !("role" in node) ||
+                    typeof node.role !== "object" || node.role === null || !("value" in node.role) ||
+                    !["checkbox", "switch"].includes(String(node.role.value)) ||
+                    !("properties" in node) || !Array.isArray(node.properties)) return [];
+                return node.properties.flatMap((property: unknown) => {
+                  if (typeof property !== "object" || property === null || !("name" in property) ||
+                      property.name !== "checked" || !("value" in property)) return [];
+                  const value = property.value;
+                  return [{
+                    propertyKeys: Object.keys(property),
+                    valueType: typeof value,
+                    valueKeys: typeof value === "object" && value !== null ? Object.keys(value) : [],
+                    propertyValueType: typeof value === "object" && value !== null && "type" in value ? value.type : null,
+                    stateValue: typeof value === "object" && value !== null && "value" in value &&
+                      (typeof value.value === "boolean" || typeof value.value === "string") ? value.value : null,
+                  }];
+                });
+              }));
+            }
+            return result;
+          }) as typeof session.send;
+          return session;
+        }) as typeof context.newCDPSession;
         const newPage = context.newPage.bind(context);
         context.newPage = (async (...pageArgs) => {
           const page = await newPage(...pageArgs);
@@ -202,6 +248,15 @@ describe("public audit consent session browser integration", () => {
     expect(outputs[1]).toMatchObject({ kind: "result", status: "applied", phase, snapshot: { turnId: 2, phase } });
     if (phase === "accepted") {
       expect(outputs[2]).toMatchObject({ kind: "snapshot", turnId: 3, phase: "accepted" });
+      expect(rawCheckedPropertyShapes.length).toBeGreaterThan(0);
+      expect(new Set(rawCheckedPropertyShapes.map(({ propertyValueType }) => propertyValueType))).toEqual(new Set(["tristate"]));
+      expect(rawCheckedPropertyShapes.every(({ propertyKeys, valueKeys, valueType }) =>
+        valueType === "object" && propertyKeys.includes("name") && propertyKeys.includes("value") &&
+        valueKeys.includes("type") && valueKeys.includes("value"))).toBe(true);
+      expect(new Set(rawCheckedPropertyShapes.map(({ stateValue }) => stateValue))).toEqual(new Set(["true", "false"]));
+      expect((outputs[2]?.consentUi as { nodes: Array<{ role: string; text: string; states: Record<string, boolean> }> }).nodes)
+        .toContainEqual(expect.objectContaining({ role: "switch", text: "Google Analytics",
+          states: expect.objectContaining({ visible: true, checked: true }) }));
       expect((outputs[2]?.navigation as { timeline: { events: Array<{ phaseAtStart: string }> } }).timeline.events)
         .toContainEqual(expect.objectContaining({ phaseAtStart: "accepted" }));
       expect(outputs[3]).toMatchObject({
@@ -209,6 +264,9 @@ describe("public audit consent session browser integration", () => {
         snapshot: { turnId: 4, phase: "after_withdrawal", consentUi: { phase: "after_withdrawal" } },
       });
       expect(outputs[4]).toMatchObject({ kind: "snapshot", turnId: 5, phase: "after_withdrawal_reload" });
+      expect((outputs[4]?.consentUi as { nodes: Array<{ role: string; text: string; states: Record<string, boolean> }> }).nodes)
+        .toContainEqual(expect.objectContaining({ role: "switch", text: "Google Analytics",
+          states: expect.objectContaining({ visible: true, checked: false }) }));
     }
     expect(pageNavigations).toBe(1);
     expect(pageReloads).toBe(phase === "accepted" ? 2 : 0);

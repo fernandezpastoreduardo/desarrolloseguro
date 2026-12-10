@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { PUBLIC_SERVICE_PROVIDER_INFO } from "@desarrolloseguro/core";
+import { computeProviderCatalogVersion, type ProviderCatalogSnapshot } from "@desarrolloseguro/persistence/provider-catalog";
 import type { PublicAuditCaptureDuplexProcessV1 } from "./public-audit-capture-duplex-process-v1.js";
 import { publicAuditCaptureSessionWorkerRuntimeV1 } from "./public-audit-capture-session-worker-runtime-v1.js";
 
@@ -53,6 +55,25 @@ const acceptedAfterReloadSnapshot = {
   ...acceptedSnapshot,
   turnId: 3,
   snapshotId: "123e4567-e89b-42d3-a456-426614174004",
+};
+const googleAnalytics = PUBLIC_SERVICE_PROVIDER_INFO["google-analytics"];
+if (!googleAnalytics) throw new Error("fixture_provider_missing");
+const providerFacts = [{ providerId: "google-analytics", displayName: googleAnalytics.displayName }];
+const providerSources: ProviderCatalogSnapshot["sources"] = [{
+  providerId: "google-analytics",
+  documentId: "google-analytics-service-source",
+  title: "Google Analytics service documentation",
+  url: googleAnalytics.serviceSourceUrl,
+  status: "seeded",
+  sha256: null,
+  checkedAt: "2026-12-01T00:00:00.000Z",
+}];
+const providerCatalog: ProviderCatalogSnapshot = {
+  catalogVersion: computeProviderCatalogVersion(providerFacts, [], providerSources),
+  providerFacts,
+  legalRules: [],
+  sources: providerSources,
+  createdAt: new Date("2026-12-01T00:00:00.000Z"),
 };
 
 describe("public audit capture session Worker runtime v1", () => {
@@ -234,7 +255,8 @@ describe("public audit capture session Worker runtime v1", () => {
       turnId: 5,
       snapshotId: "123e4567-e89b-42d3-a456-426614174007",
       phase: "after_withdrawal_reload",
-      consentUi: { ...afterWithdrawalSnapshot.consentUi, phase: "after_withdrawal_reload" },
+      consentUi: { ...afterWithdrawalSnapshot.consentUi, phase: "after_withdrawal_reload",
+        nodes: [{ role: "switch", text: googleAnalytics.displayName, states: { visible: true, checked: false } }] },
     };
     const duplex = createDuplex([
       JSON.stringify(baseline), JSON.stringify(acceptedResult), JSON.stringify(acceptedAfterReloadSnapshot),
@@ -242,6 +264,7 @@ describe("public audit capture session Worker runtime v1", () => {
     ], calls);
     const result = await publicAuditCaptureSessionWorkerRuntimeV1({
       configuration,
+      providerCatalog,
       runDocker: readyDocker(calls),
       openDuplex: async (options) => { calls.push(options.args); return duplex; },
       chooseAction: async (snapshot) => snapshot.phase === "before_consent"
@@ -255,6 +278,10 @@ describe("public audit capture session Worker runtime v1", () => {
     expect(result.withdrawalReloadSnapshot).toMatchObject({
       requestId: configuration.runId, turnId: 5, phase: "after_withdrawal_reload",
       snapshotId: afterReloadSnapshot.snapshotId,
+    });
+    expect(result.withdrawalPersistence).toMatchObject({
+      status: "evaluated", withdrawalPersistedAfterReload: true, causeCode: null,
+      providerIds: ["google-analytics"], catalogVersion: providerCatalog.catalogVersion,
     });
     expect(duplex.sendLine.mock.calls.map(([line]) => JSON.parse(line as string).kind))
       .toEqual(["start", "accept", "reload_after_accept", "withdraw", "reload_after_withdrawal", "close"]);

@@ -37,7 +37,25 @@ peticiones nuevas.
 
 El resultado del clic solo acredita que terminó sin error observable, y la
 captura posterior a la recarga solo prueba que se observó de nuevo la página.
-Ninguno de los dos resultados demuestra que el consentimiento persistiese
-retirado o que cesase el tracking. Si falla la observación esencial, el
-resultado es incierto. La comprobación de toggles identificables, la cola, la
-persistencia, la API y el informe siguen pendientes.
+La sesión incluye ahora una evaluación determinista y de solo lectura de los
+toggles visibles en el turno 5. Solo evalúa casillas y switches cuya etiqueta
+accesible coincide exactamente (tras normalizar espacios y Unicode) con el
+nombre canónico de un proveedor incluido en el catálogo versionado del
+análisis. El catálogo debe conservar una fuente de servicio verificable para
+ese proveedor. No usa coincidencias parciales, destinos de red, direcciones IP
+ni inferencias de Luna para atribuir un toggle.
+
+Para acreditar que la retirada persistió, la captura y su navegación deben
+estar completas, debe haber al menos un toggle identificable y cada toggle
+debe tener una única coincidencia accesible visible y un estado conocido; todos
+deben estar apagados. Si se observa un toggle identificado que sigue encendido,
+la evaluación informa que la retirada no persistió. Si falta visibilidad,
+identidad, estado, fuente o catálogo verificable —o no se encuentran toggles—,
+el resultado queda como desconocido con una causa concreta. La ausencia de
+banner, cookies o tráfico nunca sustituye esta comprobación.
+
+El resultado solo contiene conteos, IDs canónicos, IDs de fuentes y la versión
+del catálogo. No publica etiquetas de página, capturas, cookies ni valores de
+almacenamiento. Esta señal no es prueba de cumplimiento legal ni demuestra por
+sí sola que cesó todo tracking. Aún no está conectada a la cola pública, la
+persistencia de auditorías, la API ni el informe de producción.
