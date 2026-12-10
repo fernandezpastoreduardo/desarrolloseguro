@@ -117,6 +117,20 @@ export class PublicAuditCaptureRendezvousRegistryV1 {
     };
   }
 
+  /** Checks an exact active identity pair without reserving its bridge connection. */
+  isActivePublicAudit(analysisId: string, hostname: string): boolean {
+    const entry = this.active;
+    return Boolean(
+      entry &&
+      entry.analysisId === analysisId &&
+      entry.hostname === hostname &&
+      !entry.aborted &&
+      !entry.expired &&
+      !entry.bridgeTerminal &&
+      Date.now() < entry.deadlineAt,
+    );
+  }
+
   /** Reserves one sequential bridge connection for the exact active analysis and hostname. */
   acceptBridge(analysisId: string, hostname: string): PublicAuditCaptureBridgeSessionV1 | null {
     const entry = this.active;

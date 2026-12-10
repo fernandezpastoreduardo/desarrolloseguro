@@ -41,6 +41,19 @@ describe("PublicAuditCaptureRendezvousRegistryV1", () => {
     expect(registry.acceptBridge(analysisId, hostname)).not.toBeNull();
   });
 
+  it("checks exact active identity without reserving the bridge connection", async () => {
+    const registry = new PublicAuditCaptureRendezvousRegistryV1();
+    const registration = registry.register(makeInput());
+
+    expect(registry.isActivePublicAudit(analysisId, hostname)).toBe(true);
+    expect(registry.isActivePublicAudit(analysisId, "other.example.net")).toBe(false);
+    expect(registry.acceptBridge(analysisId, hostname)).not.toBeNull();
+    expect(registry.isActivePublicAudit(analysisId, hostname)).toBe(true);
+    await registry.abort(analysisId, requestId);
+    expect(registry.isActivePublicAudit(analysisId, hostname)).toBe(false);
+    await registration?.abort();
+  });
+
   it("keeps sequential scenario connections open until explicit bridge terminality", async () => {
     const registry = new PublicAuditCaptureRendezvousRegistryV1();
     const registration = registry.register(makeInput());
