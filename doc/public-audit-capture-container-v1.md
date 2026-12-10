@@ -43,3 +43,21 @@ Este laboratorio valida aislamiento y política contra destinos sintéticos; no
 demuestra aún conectividad por la red egress de producción ni que el nuevo
 entrypoint de captura esté completo. No sustituye el gate de integración con la
 cola, la persistencia ni el regresivo privado.
+
+El proceso `public-audit-capture-executor-entrypoint.js` acepta una sola línea
+JSON de hasta 4 KiB y usa exclusivamente
+`http://public-capture-proxy:3128`. Abre una navegación HTTPS inicial en
+Chromium headless, aplica el gate público de peticiones y devuelve una
+proyección validada de dominios y redirecciones. No emite rutas, consultas,
+cabeceras arbitrarias, cuerpos, cookies, capturas de pantalla ni excepciones.
+Una navegación correcta aún devuelve un run `incomplete`: la resolución DNS,
+la captura del consentimiento, los controles deterministas, Luna y la
+persistencia no forman parte de este incremento. La auditoría privada no usa
+este proceso.
+
+Las pruebas del runner verifican el proxy fijo, el límite de entrada, el
+protocolo de una línea y el carácter parcial del run. Una integración local
+ejecuta Chromium real a través de un proxy HTTPS sintético y un fixture TLS,
+sin acceder a servicios externos. La prueba de topología Docker valida aparte
+el proxy egress del contenedor. Todavía no se ha integrado el capturador con la
+cola, la persistencia ni el informe.
