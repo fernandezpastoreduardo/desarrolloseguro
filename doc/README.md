@@ -29,6 +29,7 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Registro temporal del rendezvous de captura pública](public-audit-capture-rendezvous-registry-v1.md): lifecycle en memoria, secuencias bridge, cancelación, expiración y límite de no estar conectado a producción.
 - [Configuración del socket bridge de captura pública](public-audit-capture-bridge-configuration-v1.md): variables opcionales, estados de configuración y límite de no estar conectada al listener de producción.
 - [Presupuesto de captura pública](public-audit-capture-byte-budget-v1.md): límite agregado de 16 MiB, remanente, límites por frame y estado de integración del runtime.
+- [Protocolo capture-only público](public-audit-capture-only-protocol-v1.md): resultados por rama, agregación ordenada, correlación y límites de datos saneados.
 - [Decisiones de consentimiento con Luna](public-audit-capture-bridge-luna-consent-v1.md): momentos de interpretación, validaciones de políticas y límites de la composición en memoria.
 - [Calidad](quality-baseline.md): criterios de calidad.
 - [Alcance del producto](desarrollo-seguro.md): propósito, estado y límites del prototipo.
