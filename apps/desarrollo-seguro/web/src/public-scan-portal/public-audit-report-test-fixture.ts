@@ -4,6 +4,7 @@ const stages = ["target_resolution", "navigation", "capture", "consent", "determ
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174201";
 const EVIDENCE_ID = "123e4567-e89b-42d3-a456-426614174202";
+const ATTRIBUTION_EVIDENCE_ID = "123e4567-e89b-42d3-a456-426614174203";
 const timestamp = "2026-12-10T12:00:00.000Z";
 const startedAt = "2026-12-10T11:58:00.000Z";
 
@@ -115,6 +116,15 @@ export function publicAuditReportFixture(
       outcome: "completed",
       statusCode: 200,
       dataCategory: "network_metadata",
+    }, {
+      evidenceRef: ATTRIBUTION_EVIDENCE_ID,
+      type: "entity_attribution",
+      phase: "before_consent",
+      observedAt: timestamp,
+      hostname: "analytics.example.net",
+      attribute: "organization",
+      value: "Example Analytics Ltd",
+      sourceRefs: ["auditor-measurement"],
     }],
     recipientObservationStatus: "observed",
     dataFlows: [{
@@ -123,7 +133,13 @@ export function publicAuditReportFixture(
       destinationHostname: "analytics.example.net",
       evidenceRefs: [EVIDENCE_ID],
       certainty: "confirmed",
-      recipient: {},
+      recipient: {
+        organization: {
+          name: "Example Analytics Ltd",
+          evidenceRefs: [ATTRIBUTION_EVIDENCE_ID],
+          sourceRefs: ["auditor-measurement"],
+        },
+      },
     }],
     legalConsequences: [],
     coverage: {

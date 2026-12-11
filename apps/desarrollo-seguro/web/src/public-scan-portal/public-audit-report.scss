@@ -431,6 +431,19 @@ $audit-error-bg: #fff0ef;
   border-top: 1px solid var(--audit-line);
 }
 
+.ds-audit-report__attribution-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+
+  a {
+    color: var(--audit-accent);
+    font-weight: 650;
+    text-underline-offset: 0.18em;
+  }
+}
+
 .ds-audit-report__details {
   margin-top: 18px;
   padding: 16px 18px;

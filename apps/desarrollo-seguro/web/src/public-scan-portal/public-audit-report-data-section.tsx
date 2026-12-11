@@ -28,6 +28,7 @@ export function PublicAuditReportDataSection({ report }: { report: PublicAuditPu
                       <p key={label}>
                         {label}: <strong>{attribution.name}</strong>
                         <span className="ds-audit-report__muted"> · {attribution.sourceRefs.length} fuente(s), {attribution.evidenceRefs.length} evidencia(s)</span>
+                        <SourceCitations sourceRefs={attribution.sourceRefs} report={report} />
                       </p>
                     ))}
                   {!flow.recipient.service && !flow.recipient.organization && !flow.recipient.jurisdiction && (
@@ -53,5 +54,21 @@ export function PublicAuditReportDataSection({ report }: { report: PublicAuditPu
         <p className="ds-audit-report__muted">Los payloads, valores de cookies y contenido de formularios no se publican.</p>
       </details>
     </section>
+  );
+}
+
+function SourceCitations({ sourceRefs, report }: { sourceRefs: string[]; report: PublicAuditPublishedReportV1 }) {
+  const sources = sourceRefs
+    .map((sourceRef) => report.sources.find((source) => source.sourceRef === sourceRef))
+    .filter((source) => source !== undefined);
+  if (sources.length === 0) return null;
+  return (
+    <span className="ds-audit-report__attribution-sources">
+      {sources.map((source) => (
+        <a key={source.sourceRef} href={`#public-audit-source-${source.sourceRef}`}>
+          Fuente para atribución: {source.title}
+        </a>
+      ))}
+    </span>
   );
 }

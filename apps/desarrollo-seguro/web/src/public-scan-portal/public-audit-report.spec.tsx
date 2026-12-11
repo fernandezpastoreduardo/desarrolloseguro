@@ -1,4 +1,5 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
 import { publicAuditReportFixture } from "./public-audit-report-test-fixture.js";
@@ -19,7 +20,7 @@ describe("PublicAuditReportView", () => {
     const beforeConsent = screen.getAllByText("Antes de elegir")[0]?.closest(".ds-audit-report__consent-card");
     expect(beforeConsent).toHaveTextContent("Observado");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
-    expect(screen.getAllByText("analytics.example.net")).toHaveLength(2);
+    expect(screen.getAllByText("analytics.example.net")).toHaveLength(3);
     expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
     expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
@@ -43,6 +44,17 @@ describe("PublicAuditReportView", () => {
       .toBe("La evaluación quedó incompleta y no permite fundamentar una cifra.");
     expect(getScoreReasonLabel("essential_observation_incomplete", "failed"))
       .toContain("Fallaron observaciones esenciales");
+  });
+
+  it("links attribution citations to the matching source entry without exposing evidence payloads", async () => {
+    const user = userEvent.setup();
+    render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+
+    const citation = screen.getByRole("link", { name: "Fuente para atribución: Registro de observación de red" });
+    expect(citation).toHaveAttribute("href", "#public-audit-source-auditor-measurement");
+    await user.click(citation);
+    expect(window.location.hash).toBe("#public-audit-source-auditor-measurement");
+    expect(screen.queryByText(/cookie=|payload=/u)).not.toBeInTheDocument();
   });
 
   it("rejects adversarial DTO data without rendering it", () => {
