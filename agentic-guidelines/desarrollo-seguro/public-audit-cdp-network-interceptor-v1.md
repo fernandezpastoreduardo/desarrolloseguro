@@ -93,3 +93,27 @@ pertenece a un incremento propio que valide cierre y presupuesto.
    elimina listeners y mantiene el error público estable de arranque.
 3. La prueba Chromium de loopback verifica host/puerto/ruta/método exactos y
    demuestra el bloqueo observable de un destino alternativo.
+
+## T06-P.2: nombres de cookies de solicitudes
+
+### Consumidores y alcance
+
+`PublicAuditCdpNetworkInterceptorV1` solo lo consumen `public-audit-capture-runner-v1.ts` y `public-audit-capture-session-browser-v1.ts`, mediante `public-audit-browser-navigation-producer-v1.ts`. No modifica lectores, interceptores, contratos ni pruebas de auditoría privada.
+
+### Contrato
+
+- Escucha `Network.requestWillBeSentExtraInfo` porque Chromium puede omitir la cabecera `Cookie` de `Network.requestWillBeSent.request.headers`; los dos eventos pueden llegar en distinto orden.
+- Los flags indican si se emitirán `requestWillBeSentExtraInfo` y `responseReceivedExtraInfo` para ese salto, pero no identifican un evento `ExtraInfo` individual: Chromium puede emitirlo antes o después del evento principal de su salto. Como además reutiliza `requestId` en redirects, conservar solo el orden observado no prueba a qué salto pertenecen las cookies.
+- Conserva únicamente proyecciones saneadas y acotadas (nombres de cookies, posiblemente vacíos), nunca valores. Los flags CDP ayudan a validar la secuencia de respuestas, pero no se usan para atribuir un evento de solicitud individual. Al completar la cadena, exige una proyección por cada salto de red no bloqueado por la auditoría. Si falta o sobra una proyección, no incorpores nombres de `ExtraInfo` y marca la observación incompleta. Si hay una sola petición y una única proyección con nombres, atribúyelos a esa petición; si la cadena reutiliza `requestId` en varios saltos y aparece cualquier nombre, no infieras por orden: omite los nombres de `ExtraInfo` y marca la observación incompleta. Los nombres ya extraídos de `requestWillBeSent.request.headers` están ligados directamente a su petición y pueden conservarse. Las proyecciones vacías no se publican. El snapshot solo finaliza cadenas completadas (`loadingFinished` o `loadingFailed`); una observación que aún no puede correlacionarse queda incompleta.
+- La evidencia final conserva como máximo tres nombres seguros por request, igual que el contrato del timeline. Valores, atributos, encabezados completos y payloads no salen del callback de CDP ni aparecen en snapshots o logs.
+- Las cookies de respuesta siguen proyectándose desde `Set-Cookie` bajo el contrato T06-O; este incremento solo completa cookies enviadas en solicitudes.
+
+### Aceptación TDD
+
+1. Una prueba demuestra el fallo previo: `requestWillBeSent` no incluye `Cookie`, mientras `requestWillBeSentExtraInfo` sí; el snapshot contiene solo el nombre `_ga`, nunca su valor.
+2. Pruebas modelan redirects con proyecciones vacías y con nombres; los nombres nunca se asignan entre saltos cuya correlación no es única.
+3. Una `ExtraInfo` vacía que se queda sin salto atribuible no vuelve incompleta la captura con flag `false`; una `ExtraInfo` con nombres que contradice `false` sí deja la observación incompleta.
+4. Pruebas de ExtraInfo huérfano/duplicado, respuesta con flags ausentes, flags contradictorios y cola sin reconciliar producen observación incompleta sin reasignación.
+5. Si ExtraInfo de B llega antes del evento principal de B y A también emite ExtraInfo, no se reasigna por ordinal: se omiten los nombres y la cronología queda incompleta.
+6. La prueba Chromium local reproduce `ExtraInfo` vacía con `hasExtraInfo=false`; otra establece una cookie sintética, recarga el documento y observa su nombre en el timeline; valores canary no aparecen en serialización.
+7. Pasan el timeline, interceptor CDP, runner de sesión pública y suite de auditoría privada sin cambios funcionales en esta última.

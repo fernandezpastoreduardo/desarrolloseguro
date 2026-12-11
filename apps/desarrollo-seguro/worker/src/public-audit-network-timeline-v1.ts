@@ -71,6 +71,7 @@ type InternalNetworkEvent = PublicAuditNetworkEventV1 & {
   requestId: string;
   redirectedFromRequestId: string | null;
   baseUrlForRedirect: string;
+  requestCookieNamesFromExtraInfo: boolean;
 };
 
 /** Value-free network timeline for the isolated public capture process. */
@@ -125,6 +126,7 @@ export class PublicAuditNetworkTimelineV1 {
       requestId: input.requestId,
       redirectedFromRequestId: input.redirectedFromRequestId ?? null,
       baseUrlForRedirect: parsedUrl.href,
+      requestCookieNamesFromExtraInfo: false,
       phaseAtStart: this.currentPhase,
       responsePhase: null,
       responseAtMs: null,
@@ -150,6 +152,19 @@ export class PublicAuditNetworkTimelineV1 {
     this.entries.push(entry);
     this.byRequestId.set(input.requestId, entry);
     if (input.headers !== undefined) this.track(this.readRequestHeaders(entry, input.headers));
+  }
+
+  /** Replaces cookie names with the correlated CDP request-extra-info projection. */
+  recordRequestCookieNames(requestId: string, names: readonly string[], complete = true): void {
+    const entry = this.byRequestId.get(requestId);
+    if (!entry || !Array.isArray(names) || typeof complete !== "boolean" ||
+        names.some((name) => typeof name !== "string" || !isSafeCookieName(name))) {
+      this.markUnavailable();
+      return;
+    }
+    entry.requestCookieNames = [...new Set(names)].slice(0, MAX_COOKIE_NAMES_PER_REQUEST);
+    entry.requestCookieNamesFromExtraInfo = true;
+    if (!complete || names.length > MAX_COOKIE_NAMES_PER_REQUEST) this.causeCode = "cookie_name_budget_exceeded";
   }
 
   recordResponse(input: PublicAuditNetworkResponseInputV1): void {
@@ -235,9 +250,11 @@ export class PublicAuditNetworkTimelineV1 {
       const normalized = normalizeHeaders(await headers);
       entry.requestContentType = parseContentType(firstHeader(normalized, "content-type"));
       entry.requestDeclaredContentLength = parseContentLength(firstHeader(normalized, "content-length"));
-      const cookieResult = parseRequestCookieNames(firstHeader(normalized, "cookie"));
-      entry.requestCookieNames = cookieResult.names;
-      if (!cookieResult.complete) this.causeCode = "cookie_name_budget_exceeded";
+      if (!entry.requestCookieNamesFromExtraInfo) {
+        const cookieResult = parseRequestCookieNames(firstHeader(normalized, "cookie"));
+        entry.requestCookieNames = cookieResult.names;
+        if (!cookieResult.complete) this.causeCode = "cookie_name_budget_exceeded";
+      }
     } catch {
       entry.requestCookieNames = [];
       this.markUnavailable();

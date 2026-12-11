@@ -68,6 +68,10 @@ describe("public audit browser navigation producer v1", () => {
       networkId: "network-rejected",
       request: { url: "https://example.org/choice", method: "GET", headers: {} },
     });
+    session.emit("Network.requestWillBeSentExtraInfo", { requestId: "network-rejected", headers: {} });
+    session.emit("Network.responseReceived", {
+      requestId: "network-rejected", response: { status: 200, headers: {} }, hasExtraInfo: false,
+    });
     session.emit("Network.loadingFinished", { requestId: "network-rejected" });
 
     const after = await observer.snapshot();
@@ -348,6 +352,11 @@ function fakePage(
         networkId: "network-1",
         request: { url: "https://example.org/index.html?token=url-canary", method: "GET", headers: {} },
       });
+      session?.emit("Network.requestWillBeSentExtraInfo", { requestId: "network-1", headers: {} });
+      session?.emit("Network.responseReceived", {
+        requestId: "network-1", response: { status: 200, headers: {} }, hasExtraInfo: false,
+      });
+      session?.emit("Network.loadingFinished", { requestId: "network-1" });
       return navigationResult;
     },
     reload: async () => {
@@ -361,6 +370,10 @@ function fakePage(
         requestId: "fetch-reload",
         networkId: "network-reload",
         request: { url: "https://example.org/reloaded", method: "GET", headers: {} },
+      });
+      session?.emit("Network.requestWillBeSentExtraInfo", { requestId: "network-reload", headers: {} });
+      session?.emit("Network.responseReceived", {
+        requestId: "network-reload", response: { status: 200, headers: {} }, hasExtraInfo: false,
       });
       session?.emit("Network.loadingFinished", { requestId: "network-reload" });
       return navigationResult;

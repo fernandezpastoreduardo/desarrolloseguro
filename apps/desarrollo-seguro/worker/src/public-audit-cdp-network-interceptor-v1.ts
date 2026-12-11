@@ -16,6 +16,7 @@ const FETCH_PATTERNS = [
   { urlPattern: "*", requestStage: "Request" },
   { urlPattern: "*", requestStage: "Response" },
 ];
+const MAX_NETWORK_REQUESTS = 400;
 
 export interface PublicAuditCdpSessionV1 {
   send(method: string, params: Record<string, unknown>): Promise<unknown>;
@@ -38,6 +39,14 @@ export type PublicAuditCdpCaptureSnapshotV1 = {
 };
 
 type Listener = { eventName: string; handler: (payload: unknown) => void };
+type RequestCookieProjection = { names: string[]; complete: boolean };
+type RequestHop = {
+  timelineRequestId: string;
+  expectedExtraInfo: boolean | null;
+  extraInfoReceived: boolean;
+  contradictoryFlags: boolean;
+  blockedByAudit: boolean;
+};
 
 /** Wires the public request gate, sanitized timeline, and bounded HTTP response reader to one CDP session. */
 export class PublicAuditCdpNetworkInterceptorV1 {
@@ -48,6 +57,11 @@ export class PublicAuditCdpNetworkInterceptorV1 {
   private readonly listeners: Listener[] = [];
   private readonly currentTimelineRequest = new Map<string, string>();
   private readonly timelineRequestSequence = new Map<string, number>();
+  private readonly requestHopsByNetworkId = new Map<string, RequestHop[]>();
+  private readonly pendingRequestCookieNames = new Map<string, RequestCookieProjection[]>();
+  private readonly completedNetworkIds = new Set<string>();
+  private readonly finalizedCookieNetworkIds = new Set<string>();
+  private pendingRequestCookieNameCount = 0;
   private readonly blockedBeforeTimelineRequest = new Set<string>();
   private readonly pending = new Set<Promise<void>>();
   private phase: PublicAuditNetworkPhaseV1 = "before_consent";
@@ -93,6 +107,15 @@ export class PublicAuditCdpNetworkInterceptorV1 {
 
   async snapshot(): Promise<PublicAuditCdpCaptureSnapshotV1> {
     await Promise.all([...this.pending]);
+    for (const networkId of this.completedNetworkIds) this.finalizeRequestCookieNames(networkId);
+    const pendingCookieProjections = [...this.pendingRequestCookieNames.values()].flat();
+    if (pendingCookieProjections.some((projection) => projection.names.length > 0) ||
+        [...this.requestHopsByNetworkId.values()].some((hops) =>
+          hops.some((hop) => !hop.blockedByAudit && !hop.extraInfoReceived))) {
+      this.incomplete("network_metadata_unavailable");
+    }
+    this.pendingRequestCookieNames.clear();
+    this.pendingRequestCookieNameCount = 0;
     const timeline = await this.timeline.snapshot();
     if (!timeline.complete) this.incomplete(timeline.causeCode ?? "network_metadata_unavailable");
     return { status: this.status, causeCode: this.causeCode, timeline };
@@ -109,11 +132,17 @@ export class PublicAuditCdpNetworkInterceptorV1 {
       this.send("Fetch.disable", {}),
       this.send("Network.disable", {}),
     ]);
+    this.requestHopsByNetworkId.clear();
+    this.pendingRequestCookieNames.clear();
+    this.completedNetworkIds.clear();
+    this.finalizedCookieNetworkIds.clear();
+    this.pendingRequestCookieNameCount = 0;
     if (outcomes.some((outcome) => outcome.status === "rejected")) this.fail("capture_cleanup_failed");
   }
 
   private attachListeners(): void {
     this.listen("Network.requestWillBeSent", (payload) => this.recordNetworkRequest(payload));
+    this.listen("Network.requestWillBeSentExtraInfo", (payload) => this.recordNetworkRequestExtraInfo(payload));
     this.listen("Network.responseReceived", (payload) => this.recordNetworkResponse(payload));
     this.listen("Network.loadingFinished", (payload) => this.recordNetworkCompletion(payload, false));
     this.listen("Network.loadingFailed", (payload) => this.recordNetworkCompletion(payload, true));
@@ -138,12 +167,21 @@ export class PublicAuditCdpNetworkInterceptorV1 {
     }
     const networkId = value.requestId;
     const previousTimelineId = this.currentTimelineRequest.get(networkId);
+    const requestHops = this.requestHopsByNetworkId.get(networkId) ?? [];
+    const previousHop = requestHops.at(-1);
     let redirectedFromRequestId: string | undefined;
     if (previousTimelineId && value.redirectResponse !== undefined) {
       const redirect = parseNetworkResponse(value.redirectResponse);
       if (!redirect) {
         this.incomplete("network_metadata_unavailable");
       } else {
+        if (typeof value.redirectHasExtraInfo !== "boolean") {
+          this.incomplete("network_metadata_unavailable");
+        } else if (previousHop) {
+          this.setRequestHopExtraInfoExpectation(previousHop, value.redirectHasExtraInfo);
+        } else {
+          this.incomplete("network_metadata_unavailable");
+        }
         this.timeline.recordResponse({
           requestId: previousTimelineId,
           statusCode: redirect.statusCode,
@@ -170,7 +208,86 @@ export class PublicAuditCdpNetworkInterceptorV1 {
       headers: headers ?? [],
       ...(redirectedFromRequestId ? { redirectedFromRequestId } : {}),
     });
-    if (this.blockedBeforeTimelineRequest.delete(networkId)) this.timeline.markBlocked(timelineRequestId);
+    requestHops.push({
+      timelineRequestId,
+      expectedExtraInfo: null,
+      extraInfoReceived: false,
+      contradictoryFlags: false,
+      blockedByAudit: false,
+    });
+    this.requestHopsByNetworkId.set(networkId, requestHops);
+    if (this.blockedBeforeTimelineRequest.delete(networkId)) {
+      this.timeline.markBlocked(timelineRequestId);
+      this.markRequestHopBlocked(networkId);
+    }
+  }
+
+  private recordNetworkRequestExtraInfo(value: unknown): void {
+    if (!isRecord(value) || typeof value.requestId !== "string" || value.requestId.length === 0 ||
+        value.requestId.length > 256 || !isRecord(value.headers) || Object.keys(value.headers).length > 200 ||
+        Object.values(value.headers).some((headerValue) => typeof headerValue !== "string")) {
+      this.incomplete("network_metadata_unavailable");
+      return;
+    }
+    const networkId = value.requestId;
+    const cookieHeaders = Object.entries(value.headers)
+      .filter(([name]) => name.toLowerCase() === "cookie")
+      .map(([, headerValue]) => headerValue as string);
+    const cookieHeader = cookieHeaders.join("; ");
+    const cookieNames = parseRequestCookieHeader(cookieHeader);
+    if (cookieHeader.trim().length > 0 && cookieNames.names.length === 0) {
+      this.incomplete("network_metadata_unavailable");
+      return;
+    }
+    if (this.pendingRequestCookieNameCount >= MAX_NETWORK_REQUESTS) {
+      this.incomplete("network_metadata_unavailable");
+      return;
+    }
+    const pending = this.pendingRequestCookieNames.get(networkId) ?? [];
+    pending.push(cookieNames);
+    this.pendingRequestCookieNames.set(networkId, pending);
+    this.pendingRequestCookieNameCount += 1;
+    if (this.finalizedCookieNetworkIds.has(networkId)) this.incomplete("network_metadata_unavailable");
+  }
+
+  private finalizeRequestCookieNames(networkId: string): void {
+    if (this.finalizedCookieNetworkIds.has(networkId)) return;
+    const hops = this.requestHopsByNetworkId.get(networkId) ?? [];
+    const pending = this.pendingRequestCookieNames.get(networkId) ?? [];
+    const observedHops = hops.filter((hop) => !hop.blockedByAudit);
+    const namedProjections = pending.filter((projection) => projection.names.length > 0);
+
+    if (pending.length !== observedHops.length) {
+      this.incomplete("network_metadata_unavailable");
+    } else if (namedProjections.length > 0) {
+      if (observedHops.length !== 1 || namedProjections.length !== 1) {
+        this.incomplete("network_metadata_unavailable");
+      } else {
+        const [projection] = namedProjections;
+        const [hop] = observedHops;
+        if (projection && hop) {
+          this.timeline.recordRequestCookieNames(hop.timelineRequestId, projection.names, projection.complete);
+          hop.extraInfoReceived = true;
+          if (!projection.complete) this.incomplete("network_metadata_unavailable");
+        }
+      }
+    }
+
+    if (pending.length === observedHops.length && namedProjections.length === 0) {
+      for (const hop of observedHops) hop.extraInfoReceived = true;
+    }
+    this.pendingRequestCookieNameCount -= pending.length;
+    this.pendingRequestCookieNames.delete(networkId);
+    this.finalizedCookieNetworkIds.add(networkId);
+  }
+
+  private setRequestHopExtraInfoExpectation(hop: RequestHop, expected: boolean): void {
+    if (hop.expectedExtraInfo !== null && hop.expectedExtraInfo !== expected) {
+      hop.contradictoryFlags = true;
+      this.incomplete("network_metadata_unavailable");
+      return;
+    }
+    hop.expectedExtraInfo = expected;
   }
 
   private recordNetworkResponse(value: unknown): void {
@@ -183,6 +300,12 @@ export class PublicAuditCdpNetworkInterceptorV1 {
     if (!timelineRequestId || !response) {
       this.incomplete("network_metadata_unavailable");
       return;
+    }
+    const requestHop = this.requestHopsByNetworkId.get(value.requestId)?.at(-1);
+    if (typeof value.hasExtraInfo !== "boolean" || !requestHop) {
+      this.incomplete("network_metadata_unavailable");
+    } else {
+      this.setRequestHopExtraInfoExpectation(requestHop, value.hasExtraInfo);
     }
     this.timeline.recordResponse({
       requestId: timelineRequestId,
@@ -202,6 +325,7 @@ export class PublicAuditCdpNetworkInterceptorV1 {
       return;
     }
     this.timeline.recordCompletion(timelineRequestId, failed);
+    this.completedNetworkIds.add(value.requestId);
   }
 
   private async handlePausedRequest(value: unknown): Promise<void> {
@@ -256,7 +380,10 @@ export class PublicAuditCdpNetworkInterceptorV1 {
     });
     if (decision.reason === "request_budget_exceeded") this.incomplete("request_budget_exceeded");
     if (!decision.allowed) {
-      if (timelineRequestId) this.timeline.markBlocked(timelineRequestId);
+      if (timelineRequestId) {
+        this.timeline.markBlocked(timelineRequestId);
+        if (networkId) this.markRequestHopBlocked(networkId);
+      }
       else if (networkId) this.blockedBeforeTimelineRequest.add(networkId);
       else this.incomplete("network_metadata_unavailable");
       await this.failPausedRequest(value.requestId);
@@ -304,6 +431,11 @@ export class PublicAuditCdpNetworkInterceptorV1 {
     }
   }
 
+  private markRequestHopBlocked(networkId: string): void {
+    const hop = this.requestHopsByNetworkId.get(networkId)?.at(-1);
+    if (hop) hop.blockedByAudit = true;
+  }
+
   private async send(method: string, params: Record<string, unknown>): Promise<unknown> {
     return withTimeout(this.session.send(method, params), CDP_OPERATION_TIMEOUT_MS);
   }
@@ -346,6 +478,14 @@ function parseHeaderArray(value: unknown): PublicAuditNetworkHeaderV1[] | null {
   if (!Array.isArray(value) || value.length > 200 || value.some((header) => !isRecord(header) ||
       typeof header.name !== "string" || typeof header.value !== "string")) return null;
   return value as PublicAuditNetworkHeaderV1[];
+}
+
+function parseRequestCookieHeader(value: string): { names: string[]; complete: boolean } {
+  if (value.length === 0) return { names: [], complete: true };
+  const names = value.split(";")
+    .map((part) => part.split("=", 1)[0]?.trim() ?? "")
+    .filter((name) => name.length > 0 && name.length <= 100 && /^[\p{L}\p{N}_.:@+-]+$/u.test(name));
+  return { names: names.slice(0, 3), complete: names.length <= 3 };
 }
 
 function firstHeader(headers: readonly PublicAuditNetworkHeaderV1[], name: string): string | null {

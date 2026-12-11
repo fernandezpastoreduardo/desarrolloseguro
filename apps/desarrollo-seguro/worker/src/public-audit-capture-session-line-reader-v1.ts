@@ -1,9 +1,11 @@
 export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_LINE_BYTES_V1 = 4 * 1024;
-export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 = 2;
-const MAX_TOTAL_INPUT_BYTES = PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_LINE_BYTES_V1 *
-  PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 + PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1;
+export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 = 6;
+export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_TOTAL_BYTES_V1 =
+  PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 *
+  (PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_LINE_BYTES_V1 + 2);
+const MAX_TOTAL_INPUT_BYTES = PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_TOTAL_BYTES_V1;
 
-/** Reads at most the start and one command frame from a duplex browser process. */
+/** Reads the bounded start and consent-flow commands from a duplex browser process. */
 export function createPublicAuditCaptureSessionLineReaderV1(
   input: AsyncIterable<Uint8Array>,
 ): { receiveLine(): Promise<string> } {

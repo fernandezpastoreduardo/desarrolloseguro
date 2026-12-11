@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { createPublicAuditCaptureSessionLineReaderV1 } from "./public-audit-capture-session-line-reader-v1.js";
+import {
+  createPublicAuditCaptureSessionLineReaderV1,
+  PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1,
+  PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_LINE_BYTES_V1,
+  PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_TOTAL_BYTES_V1,
+} from "./public-audit-capture-session-line-reader-v1.js";
 
 function chunks(...values: string[]): AsyncIterable<Uint8Array> {
   return { async *[Symbol.asyncIterator]() { for (const value of values) yield Buffer.from(value); } };
@@ -17,10 +22,29 @@ describe("public audit capture session line reader v1", () => {
     await expect(reader.receiveLine()).rejects.toThrow("public_audit_capture_session_input_too_large");
   });
 
-  it("accepts at most the start and one command frame", async () => {
-    const reader = createPublicAuditCaptureSessionLineReaderV1(chunks("{}\n{}\n{}\n"));
-    await reader.receiveLine();
-    await reader.receiveLine();
+  it("accepts the six session-flow messages and rejects a seventh", async () => {
+    expect(PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1).toBe(6);
+    expect(PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_TOTAL_BYTES_V1).toBe(
+      PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 *
+      (PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_LINE_BYTES_V1 + 2),
+    );
+    const reader = createPublicAuditCaptureSessionLineReaderV1(chunks("{}\n{}\n{}\n{}\n{}\n{}\n{}\n"));
+    for (let frame = 0; frame < PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1; frame += 1) {
+      await expect(reader.receiveLine()).resolves.toBe("{}");
+    }
+    await expect(reader.receiveLine()).rejects.toThrow("public_audit_capture_session_frame_count_exceeded");
+  });
+
+  it("accepts six maximum-size CRLF lines within the derived total byte cap", async () => {
+    const line = "x".repeat(PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_LINE_BYTES_V1);
+    const input = `${line}\r\n`.repeat(PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1);
+    expect(Buffer.byteLength(input, "utf8")).toBe(
+      PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_TOTAL_BYTES_V1,
+    );
+    const reader = createPublicAuditCaptureSessionLineReaderV1(chunks(input, "{}\n"));
+    for (let frame = 0; frame < PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1; frame += 1) {
+      await expect(reader.receiveLine()).resolves.toBe(line);
+    }
     await expect(reader.receiveLine()).rejects.toThrow("public_audit_capture_session_frame_count_exceeded");
   });
 
