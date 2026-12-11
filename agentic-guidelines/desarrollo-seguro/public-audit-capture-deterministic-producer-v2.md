@@ -46,6 +46,64 @@ hay escritura de tráfico original a disco, logs, base de datos, API o Luna.
   como `incomplete` con la etapa/cause allowlisted. No se deriva perjuicio o
   penalización en este producer.
 
+## Observer CDP V2
+
+`PublicAuditCdpObservationV2` es la única suscripción CDP para una sesión de
+checkpoint. Recibe una sesión CDP ya abierta, atribución fija, identidad,
+hostname inicial, reloj host, `reserve` y límites. No navega ni ejecuta acciones
+de consentimiento. Al iniciar habilita `Page` y `Network`, captura el frame
+principal y escucha `Network.requestWillBeSent`, `Network.responseReceived`,
+`Network.loadingFinished` y `Network.loadingFailed`; no pide bodies ni
+`postData`, no habilita snapshots DOM ni almacena contenido.
+
+- Conserva en memoria `requestId`, `frameId`, `loaderId`, URL, método y campos
+  de correlación CDP solo hasta `snapshot()`. La salida transitoria del observer
+  usa una secuencia por request, resourceType cerrado, hostname/scheme,
+  documentSequence y connectionSequence; no incluye URL, path, query, método,
+  headers arbitrarias, dirección de socket ni identificadores CDP.
+- Cada response se correlaciona por `requestId` con el request actual, incluyendo
+  hops de redirects. Status, destino de redirect y timestamp se proyectan solo
+  si la respuesta corresponde a ese hop. Eventos huérfanos, duplicados,
+  contradictorios o tardíos marcan la fuente incompleta con causa; no se
+  correlacionan por orden o IP.
+- `Network.responseReceived.securityDetails` se lee del mismo response y se
+  enlaza al `connectionSequence` local del request que lo recibió, conservando
+  también el hostname validado por Core. Protocol, certificate status y
+  hostname match solo se proyectan si Chromium expone campos verificables y el
+  LAB confirma su semántica. Falta, conflicto, certificado inválido o
+  validación TLS deshabilitada nunca produce `valid`; evidencia no interpretable
+  queda `unknown` e incompleta. No se hace conexión TLS paralela ni se usa
+  CONNECT o IP como sustituto.
+- En memoria, para respuesta del documento principal se inspeccionan solo las
+  cinco familias de cabecera reconocidas con Core `assessSecurityHeaders`
+  (rúbrica versionada). El DTO lleva cinco booleanos, nunca claves o valores
+  raw. Una respuesta HTTPS completa evaluable produce el resultado de esa
+  rúbrica; falta de respuesta/correlación devuelve `null` e incompleto.
+- Solo `Document` del frame principal pasa al collector NavigationFactsV2;
+  iframe se conserva como `resourceType: document` en hechos de red pero no se
+  eleva a navegación top-level. Todas las demás clases de request quedan
+  categorizadas por el enum V2. `Network.webSocket*`, beacon payloads,
+  request/response bodies, cookies y storage no se leen en este incremento y
+  dejan su subsistema/cobertura incompleto donde corresponda.
+- Máximo 400 filas por fuente y rama agregada; el observer aplica un máximo
+  por checkpoint derivado del presupuesto restante y detiene/abrevia al
+  alcanzar el límite, marcando causa `capture_budget_exceeded` o
+  `http_metadata_unavailable` según corresponda. Nunca trunca y conserva
+  `complete`. Reserva la representación allowlisted antes de retener eventos;
+  cada chunk reservado tiene máximo 512 KiB y usa el árbitro global de 16 MiB.
+- `snapshot()` es terminal para la atribución: desregistra listeners, deshabilita
+  dominios CDP y limpia mapas/IDs/URLs. Si cleanup falla, no devuelve snapshot
+  exitoso. No puede abrir más de un snapshot ni reutilizar estado entre
+  checkpoints; una nueva atribución empieza con collector nuevo.
+
+Pruebas contractuales cubren request/response/hops, todos los resourceTypes,
+host/scheme de redirects, iframe, main document, respuestas 404/5xx,
+status/headers, `securityDetails` correlacionado y malformado, request huérfano,
+IDs repetidos, límites, canaries raw, cleanup/cancelación y timestamps. Un
+mock CDP no acredita la semántica del Chromium concreto: el LAB V2 debe verificar
+redirect/certificado válido, certificado no confiable y hostname mismatch con
+validación normal y CA efímero confiado por NSS, además de proxy-only egress.
+
 ## DNS, TLS y cabeceras
 
 - DNS procede del resolver del proxy que autorizó y fijó la conexión. No se
@@ -57,13 +115,17 @@ hay escritura de tráfico original a disco, logs, base de datos, API o Luna.
   DNS es incompleta/unknown, no `all_public`. La autorización de conexión
   actual es IPv4; no se permite egress IPv6 hasta que exista una política
   explícita de pinning y filtrado IPv6.
-- El proxy V1 actual registra contexto de branch/phase/checkpoint y hostname
-  antes de resolver, pero su respuesta DNS agrupada no comparte una clave de
-  conexión/request CDP; además solo conecta por IPv4. Ese resultado no basta
-  por sí solo para afirmar la vinculación exacta requerida por V2 ni que la
-  familia AAAA fue autorizada para egress. El adaptador debe dejar DNS
-  incompleto hasta que una implementación LAB demuestre correlación con la
-  conexión y política segura para todas las familias usadas.
+- El proxy V1 actual registra cada intento bajo branch/phase/checkpoint y
+  hostname antes de resolver, y emite una secuencia local y los conteos de
+  ambas familias sin direcciones. V2 puede correlacionar DNS a nivel de
+  hostname y atribución temporal; no afirmará un enlace a un `requestId` CDP
+  individual. La fuente es completa solo si cada hostname de red tiene una
+  observación DNS inequívoca en esa atribución, se observan A y AAAA, y la
+  autorización de egress de la familia usada está acreditada. El proxy V1
+  conecta por IPv4; AAAA no se usa para egress. Si hay observaciones ambiguas,
+  faltan familias o la clase/autorización no se puede demostrar, DNS queda
+  incompleto. La evidencia sigue describiendo resolución/clase, no identidad
+  de empresa o servicio.
 - DNS/IP solo describe resolución y clase de seguridad. No acredita empresa,
   producto, servicio ni jurisdicción; ninguna unión por IP puede atribuirlos.
 - TLS se atribuye a la conexión real de Chromium y a su hostname mediante
