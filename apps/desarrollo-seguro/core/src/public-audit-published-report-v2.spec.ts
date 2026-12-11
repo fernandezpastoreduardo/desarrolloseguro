@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
-import { parsePublicAuditPublishedReportV2 } from "./public-audit-published-report-v2.js";
+import {
+  parsePublicAuditPublishedReportV2,
+  parsePublicAuditStoredReportV2,
+} from "./public-audit-published-report-v2.js";
 import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 
@@ -54,6 +57,14 @@ describe("public audit published report v2", () => {
     const changedMeasurement = structuredClone(report);
     changedMeasurement.deterministicMeasurements.requestId = "123e4567-e89b-42d3-a456-426614174299";
     expect(() => parsePublicAuditPublishedReportV2(changedMeasurement, context(run))).toThrow();
+  });
+
+  it("ignores object key insertion order when comparing Run/report projections", () => {
+    const { report, run } = validReport();
+    const reordered = structuredClone(report);
+    reordered.navigationEvents = reverseObjectKeyOrder(report.navigationEvents) as TestReport["navigationEvents"];
+
+    expect(parsePublicAuditPublishedReportV2(reordered, context(run)).runId).toBe(run.runId);
   });
 
   it("recalculates the rubric and checks ScoreV2 against it", () => {
@@ -126,10 +137,30 @@ describe("public audit published report v2", () => {
     orphanEvidence.factGroups[0]!.evidenceRefs = ["missing:evidence"];
     expect(() => parsePublicAuditPublishedReportV2(orphanEvidence, context(run))).toThrow();
   });
+
+  it("revalidates persisted structure without replaying admission-dependent causal checks", () => {
+    const { report, run } = validReport();
+    expect(() => parsePublicAuditPublishedReportV2(report, context(run, () => false))).toThrow();
+
+    expect(parsePublicAuditStoredReportV2(report, { run, causalRuleRefs: [RULE] })).toMatchObject({
+      reportId: report.reportId,
+      factGroups: report.factGroups,
+    });
+
+    const invalidReference = structuredClone(report);
+    invalidReference.factGroups[0]!.evidenceRefs = ["missing:evidence"];
+    expect(() => parsePublicAuditStoredReportV2(invalidReference, { run, causalRuleRefs: [RULE] })).toThrow();
+  });
 });
 
 function context(run: PublicAuditRunV2, validateCausalGroup: () => boolean = () => true) {
   return { run, causalRuleRefs: [RULE], validateCausalGroup };
+}
+
+function reverseObjectKeyOrder(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(reverseObjectKeyOrder);
+  if (typeof input !== "object" || input === null || Object.getPrototypeOf(input) !== Object.prototype) return input;
+  return Object.fromEntries(Object.entries(input).reverse().map(([key, value]) => [key, reverseObjectKeyOrder(value)]));
 }
 
 function validReport(): { report: TestReport; run: PublicAuditRunV2 } {

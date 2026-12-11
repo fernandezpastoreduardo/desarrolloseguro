@@ -54,6 +54,11 @@ export type PublicAuditPublishedReportV2Context = {
   ) => boolean;
 };
 
+export type PublicAuditStoredReportV2Context = {
+  run: PublicAuditRunV2;
+  causalRuleRefs: readonly string[];
+};
+
 const MAX_REPORT_BYTES_ITEMS = 10_000;
 
 /** Parses a V2 report only against its validated Run and registered causal validators. */
@@ -61,8 +66,24 @@ export function parsePublicAuditPublishedReportV2(
   input: unknown,
   context: PublicAuditPublishedReportV2Context,
 ): PublicAuditPublishedReportV2 {
+  return parseReport(input, context, true);
+}
+
+/** Revalidates a persisted report without re-running checks that require ephemeral admission context. */
+export function parsePublicAuditStoredReportV2(
+  input: unknown,
+  context: PublicAuditStoredReportV2Context,
+): PublicAuditPublishedReportV2 {
+  return parseReport(input, context, false);
+}
+
+function parseReport(
+  input: unknown,
+  context: PublicAuditPublishedReportV2Context | PublicAuditStoredReportV2Context,
+  verifyCausality: boolean,
+): PublicAuditPublishedReportV2 {
   try {
-    validateContext(context);
+    validateContext(context, verifyCausality);
     if (!isPlainRecord(input)) invalid();
     const v2Keys = [
       "policyVersion", "reportId", "runId", "hostname", "finalHostname", "finalScheme",
@@ -104,9 +125,10 @@ export function parsePublicAuditPublishedReportV2(
       sources: parsedV1.sources,
     };
     for (const group of factGroups) {
+      if (!verifyCausality) continue;
       let verified: boolean;
       try {
-        verified = context.validateCausalGroup(group, validationContext);
+        verified = (context as PublicAuditPublishedReportV2Context).validateCausalGroup(group, validationContext);
       } catch {
         invalid();
       }
@@ -232,10 +254,15 @@ function sameSources(reportSources: unknown, runSources: PublicAuditRunV2["sourc
   return runSources.every(({ sourceRef, version }) => refs.get(sourceRef) === version);
 }
 
-function validateContext(context: PublicAuditPublishedReportV2Context): void {
+function validateContext(
+  context: PublicAuditPublishedReportV2Context | PublicAuditStoredReportV2Context,
+  verifyCausality: boolean,
+): void {
   if (!isPlainRecord(context) || !isPlainRecord(context.run) || context.run.policyVersion !== "public-audit-run-v2" ||
       !Array.isArray(context.causalRuleRefs) || context.causalRuleRefs.length > 256 ||
-      context.causalRuleRefs.some((ref) => typeof ref !== "string") || typeof context.validateCausalGroup !== "function") invalid();
+      context.causalRuleRefs.some((ref) => typeof ref !== "string") ||
+      verifyCausality && typeof (context as PublicAuditPublishedReportV2Context).validateCausalGroup !== "function" ||
+      !verifyCausality && Object.hasOwn(context, "validateCausalGroup")) invalid();
   const refs = context.causalRuleRefs as readonly string[];
   if (new Set(refs).size !== refs.length || refs.some((ref) => !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u.test(ref))) invalid();
 }
@@ -247,10 +274,21 @@ function sameJson(left: unknown, right: unknown): boolean {
 function canonicalJson(input: unknown): string {
   if (Array.isArray(input)) return `[${input.map(canonicalJson).join(",")}]`;
   if (isPlainRecord(input)) {
-    const keys = Object.keys(input).sort();
+    const keys = Object.keys(input).sort(compareCanonicalKeys);
     return `{${keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(input[key])}`).join(",")}}`;
   }
   return JSON.stringify(input);
+}
+
+function compareCanonicalKeys(left: string, right: string): number {
+  const localeOrder = left.localeCompare(right, "en-US", {
+    usage: "sort",
+    sensitivity: "variant",
+    caseFirst: "false",
+    numeric: false,
+  });
+  if (localeOrder !== 0) return localeOrder;
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 function hasExactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {

@@ -138,6 +138,106 @@ estén excluidos por sus parsers.
 No se recalculan scores, informes históricos, certificados ni sellos durante la
 migración. Cualquier alteración futura requiere decisión/product spec propio.
 
+## Contrato de persistencia C4 V2
+
+La operación C4 persiste una sola vez, bajo el lease de la solicitud pública,
+el agregado saneado `{ run, captureFacts, report }` asociado al `reportId` que
+el processor generó antes de validar ReportV2. `run` y `report` son los DTO
+V2 ya validados; `captureFacts` es el FactsV2 allowlisted usado para comprobar
+las correlaciones de RunV2. El store valida el agregado completo antes de la
+llamada SQL y la publicación SQL inserta agregado e identidad/indexación en la
+misma transacción que finaliza el job. Un replay idéntico es idempotente; un
+replay del mismo ID con cualquier diferencia en las tres partes se rechaza.
+
+FactsV2 no son originales ni tráfico bruto: solo contienen los campos exactos
+del contrato `public-audit-capture-deterministic-facts-v2.md` (hostnames,
+secuencias, estados, tipos, causas allowlisted, timestamps de checkpoints,
+conteos DNS y clase/autorización de direcciones). No se conservan URL completa,
+path, query, fragmento, IP o dirección DNS, cabeceras arbitrarias, cuerpos,
+payloads, cookies, almacenamiento, frames WebSocket, contenido del sitio ni
+texto de Luna. La cuota de captura efímera de 16 MiB no se convierte en permiso
+para persistir esos bytes. No se reabre ni amplía la decisión de aplazar la
+custodia de originales.
+
+El agregado es contexto interno de validación y no amplía la API pública. Las
+funciones de lectura pública y de historial seleccionan por el discriminador
+persistido: para V1 devuelven y validan `report_json` existente sin cambios;
+para V2 el API recupera `run`, `captureFacts` y `report`, revalida sus esquemas,
+IDs, hostname, perfil, tiempos, refs y proyecciones deterministas, y entrega al
+cliente únicamente `report`. No devuelve FactsV2 ni RunV2 como campos
+adicionales ni los incluye en el resumen del historial. Los errores de versión
+desconocida, sidecar faltante o correlación inválida fallan cerrados; no se
+intenta validar V2 como V1.
+
+La causalidad se acredita una sola vez antes de publicar, mientras están
+disponibles el contexto de admisión y bridge efímero del request. En particular,
+la regla 404 requiere probar que ambas ramas abrieron la URL exacta solicitada;
+esa URL, path, query y fragmento no se persisten. La lectura posterior vuelve a
+validar la estructura y consistencia del agregado, pero no simula de nuevo el
+contexto efímero ni vuelve a afirmar causalidad a partir solo del hostname.
+Para conservar la decisión de publicación, las filas V2 son inmutables, solo la
+función atómica de publicación puede crearlas y el lector solo acepta el
+agregado completo cuya identidad de report/run coincide con la fila y el job.
+Los validadores y el catálogo causal usados en publicación deben ser
+versionados en los DTO y conservarse en el informe. Si en el futuro se exige
+reproducir esa prueba causal, será necesario diseñar evidencia de admisión
+saneada y una versión de contrato propia; no se almacenará la URL exacta para
+resolverlo.
+
+Core ofrece dos operaciones separadas: `parsePublicAuditPublishedReportV2`
+requiere el validador causal real y solo se usa antes de guardar; el nuevo
+`parsePublicAuditStoredReportV2` no acepta callback causal y solo se usa para
+leer un agregado ya publicado. Esta segunda operación vuelve a validar
+estructura exacta, catálogo de referencias, pertenencia finding/grupo,
+referencias evidence/source, proyecciones Run/Report, correlación, rúbrica,
+score y topes. Omite exclusivamente el predicado causal que depende de la
+admisión/bridge efímero. Está prohibido usar el modo de lectura durante la
+publicación o pasar un callback que responda siempre `true` para sortear el
+validador.
+
+Las columnas/JSON sidecar V2 son nullable para mantener filas V1 byte por byte;
+la fila nueva V2 exige las tres partes y el discriminador V2, sin sustituir el
+JSON legacy ni modificar las migraciones ya aplicadas. El agregado no es una
+tabla de evidencia bruta separada: comparte exactamente la retención del
+informe público que lo contiene y se elimina en las mismas purgas/inactividad
+vigentes. No se crea retención indefinida ni una política distinta para FactsV2.
+El informe público y su historial conservan las reglas actuales (límite visible
+de 12 y purgas existentes); no se purga ni reescribe ningún informe V1,
+certificado o sello por esta migración.
+
+Antes de persistir, el store mide la serialización UTF-8 compacta de las tres
+partes juntas y rechaza el agregado si supera 16 MiB. SQL mantiene un guard de
+16 MiB sobre la representación de JSONB, incluso para llamadas directas al
+publisher que eviten el store. Como JSONB añade espacios al representar
+objetos y arrays, esta comprobación es conservadora y puede rechazar un
+agregado cuyo JSON compacto esté ligeramente por debajo de 16 MiB. Es un techo de seguridad
+de almacenamiento por análisis, igual a la cuota total efímera ya aprobada;
+no autoriza a guardar datos que los parsers V2 prohíben. Los parsers Core deben
+conservar además sus límites de cardinalidad y tipos. Si el agregado excede el
+techo, no se publica una fila parcial ni se elimina el gate: el job termina con
+error de persistencia controlado y sin cifra no sustentada.
+
+### Aceptación de persistencia V2
+
+1. Migración forward-only: V1 existente sigue leyéndose sin cambio; la
+   publicación nueva V2 requiere un agregado completo y conserva la fila V1
+   intacta. La versión ausente/desconocida y los sidecars incompletos fallan
+   cerrados.
+2. Pruebas SQL verifican atomicidad con finalización bajo lease, rollback,
+   lease perdido, colisión de `reportId`, replay idéntico y conflicto al variar
+   run, FactsV2 o ReportV2.
+   Tests Core prueban que publicación rechaza un validador causal que falla,
+   lectura admite el mismo informe publicado sin callback y la lectura sigue
+   rechazando referencias, estructuras o proyecciones inconsistentes.
+3. Las lecturas de informe individual e historial validan fila y agregado,
+   devuelven solo ReportV2 y preservan el formato público V1; comprueban además
+   que API no expone los sidecars.
+4. Pruebas de límites verifican el máximo UTF-8 de 16 MiB y que el límite no
+   permite campos prohibidos; los datos persistidos permanecen bajo la política
+   de retención del informe y no sobreviven a su purga.
+5. Pruebas de regresión prueban que rutas, DTO, certificados, sellos,
+   scheduler, datos y pruebas privadas permanecen sin cambios.
+
 ## Aceptación Core
 
 ### Parser de informe V2 (incremento Core)
@@ -153,6 +253,12 @@ correlación con runId, hostname, destino final, perfil, reglas, tiempos,
 estado, cadena HTTP, consentimiento, etapas, fuentes, eventos y mediciones del
 Run validado. Los eventos y mediciones publicados deben coincidir exactamente
 con los objetos saneados del Run; no se reinterpreta ni reconstruye evidencia.
+Las comparaciones canónicas de objetos Run/Report ignoran el orden de inserción
+de claves: el serializador recorre cada objeto plano con claves ordenadas por
+`localeCompare` usando locale `en-US`, `usage: sort`, `sensitivity: variant`,
+`caseFirst: false` y `numeric: false`; si la colación devuelve empate para dos
+claves distintas, desambigua por orden de puntos de código. El orden de arrays
+se conserva, pues representa secuencias de eventos o resultados.
 
 El validador causal recibe el grupo, sus hallazgos, evidencia pública, flujos,
 fuentes y RunV2 validado. Puede cerrar sobre el contexto de admisión/bridge
