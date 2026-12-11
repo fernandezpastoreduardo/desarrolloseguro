@@ -76,7 +76,10 @@ adicionales ni evidencia no allowlisted.
   servidor y callback del worker quedan acotados por esa gracia. Al vencer,
   se cancela el callback, el socket y la sesión; no se envía ni acepta un
   resultado tardío. Un cleanup que no termina produce diagnóstico
-  `capture_cleanup_failed` y libera el slot activo.
+  `capture_cleanup_failed`, deja de aceptar nuevas sesiones capture-only hasta
+  reiniciar el coordinator y libera el slot activo. Así una sesión que pudo
+  dejar recursos vivos no se solapa con otra; el socket genérico privado sigue
+  funcionando.
 - El límite agregado efímero es 16 MiB por análisis, compartido por ambas
   ramas y todo el transporte. Al excederlo, se detiene la captura y se devuelve
   cobertura incompleta con causa; no se guarda ningún byte bruto.
@@ -116,7 +119,8 @@ adicionales ni evidencia no allowlisted.
    cleanup fallido o colgado, cierre del servidor con trabajo activo, callback
    de captura colgado, falta de bridge, resultado duplicado y exceso de cuota
    confirman cierre dentro de la gracia máxima de 5 s, estado terminal,
-   liberación del slot y diagnóstico seguro.
+   liberación del slot y diagnóstico seguro. Un cleanup que agota la gracia
+   impide nuevas sesiones capture-only hasta reiniciar el coordinator.
 4. Una prueba verifica que la ruta capture-only no invoca el runner legacy ni
    importa/llama a sus evaluadores; prueba separada demuestra que requests y
    comportamiento del worker privado no cambian.
