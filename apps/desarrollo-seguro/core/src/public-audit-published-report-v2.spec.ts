@@ -1,0 +1,260 @@
+import { describe, expect, it } from "vitest";
+import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
+import { parsePublicAuditPublishedReportV2 } from "./public-audit-published-report-v2.js";
+import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
+import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
+
+const REPORT_ID = "123e4567-e89b-42d3-a456-426614174220";
+const FINDING_ID = "123e4567-e89b-42d3-a456-426614174221";
+const EVIDENCE_ID = "123e4567-e89b-42d3-a456-426614174222";
+const AT = "2026-12-11T10:00:00.000Z";
+const RULE = "requested_url_unavailable_404_v1";
+
+type TestReport = Record<string, unknown> & {
+  status: string;
+  finalHostname: string | null;
+  finalScheme: "https" | null;
+  summaryCode: string;
+  findings: unknown[];
+  factGroups: Array<Record<string, unknown>>;
+  timeline: Array<Record<string, unknown>>;
+  coverage: { observedControlCount: number; essentialObservationStatus: string; unobserved: unknown[] };
+  diagnostics: { policyVersion: string; diagnostics: unknown[]; limitations: unknown[] };
+  score: Record<string, unknown>;
+  rubric: Record<string, unknown>;
+  navigationEvents: { requestedNavigations: unknown[]; [key: string]: unknown };
+  deterministicMeasurements: { requestId: string; [key: string]: unknown };
+};
+
+describe("public audit published report v2", () => {
+  it("parses a report correlated with a validated run and verified causal group", () => {
+    const { report, run } = validReport();
+    const parsed = parsePublicAuditPublishedReportV2(report, context(run));
+
+    expect(parsed.policyVersion).toBe("public-audit-published-report-v2");
+    expect(parsed.factGroups[0]?.causalRuleRef).toBe(RULE);
+    expect(parsed.score).toMatchObject({ state: "scored", value: 92 });
+    expect(parsed.navigationEvents).toBe(run.navigationEvents);
+  });
+
+  it("rejects V1 payloads, extra fields, and nonmatching Run identifiers or target", () => {
+    const { report, run } = validReport();
+    expect(() => parsePublicAuditPublishedReportV2({ ...report, policyVersion: "public-audit-published-report-v1" }, context(run))).toThrow();
+    expect(() => parsePublicAuditPublishedReportV2({ ...report, rawEvidence: "secret" }, context(run))).toThrow();
+    expect(() => parsePublicAuditPublishedReportV2({ ...report, runId: "123e4567-e89b-42d3-a456-426614174299" }, context(run))).toThrow();
+    expect(() => parsePublicAuditPublishedReportV2({ ...report, finalHostname: "other.example.org" }, context(run))).toThrow();
+  });
+
+  it("requires exact Run navigation and measurement projections", () => {
+    const { report, run } = validReport();
+    const changedNavigation = structuredClone(report);
+    changedNavigation.navigationEvents.requestedNavigations.push({ unexpected: true });
+    expect(() => parsePublicAuditPublishedReportV2(changedNavigation, context(run))).toThrow();
+
+    const changedMeasurement = structuredClone(report);
+    changedMeasurement.deterministicMeasurements.requestId = "123e4567-e89b-42d3-a456-426614174299";
+    expect(() => parsePublicAuditPublishedReportV2(changedMeasurement, context(run))).toThrow();
+  });
+
+  it("recalculates the rubric and checks ScoreV2 against it", () => {
+    const { report, run } = validReport();
+    const wrongScore = structuredClone(report);
+    wrongScore.score.value = 100;
+    expect(() => parsePublicAuditPublishedReportV2(wrongScore, context(run))).toThrow();
+
+    const wrongRubric = structuredClone(report);
+    wrongRubric.rubric.score = 100;
+    expect(() => parsePublicAuditPublishedReportV2(wrongRubric, context(run))).toThrow();
+  });
+
+  it("fails closed when the injected causal validator rejects an accredited group", () => {
+    const { report, run } = validReport();
+    expect(() => parsePublicAuditPublishedReportV2(report, context(run, () => false))).toThrow();
+  });
+
+  it("preserves a missing common destination without inventing a numeric score", () => {
+    const { report, run } = validReport();
+    report.status = "incomplete";
+    report.finalHostname = null;
+    report.finalScheme = null;
+    report.summaryCode = "audit_incomplete";
+    report.findings = [];
+    report.factGroups = [];
+    report.timeline[1] = { stage: "navigation", state: "incomplete", causeCode: "http_request_failed" };
+    report.coverage.essentialObservationStatus = "incomplete";
+    report.coverage.unobserved = [{
+      controlId: "DS-HTTP-01", stage: "navigation", causeCode: "http_request_failed",
+    }];
+    report.diagnostics.diagnostics = [{
+      stage: "navigation", code: "http_request_failed", effect: "coverage_gap", controlId: "DS-HTTP-01",
+    }];
+    report.score = {
+      policyVersion: "public-audit-score-v2",
+      rubricVersion: "public-audit-rubric-v1",
+      state: "not_evaluable",
+      value: null,
+      reasonCodes: ["essential_observation_incomplete"],
+      severityCaps: [],
+    };
+    report.rubric = calculatePublicAuditRubricV1({
+      essentialObservationStatus: "incomplete", findings: [], factGroups: [], evidenceRefs: [EVIDENCE_ID], sourceRefs: [],
+    });
+    run.status = "incomplete";
+    run.finalHostname = null;
+    run.finalScheme = null;
+    run.stages[1] = { stage: "navigation", state: "incomplete", causeCode: "http_request_failed" };
+    run.coverage.essentialObservationStatus = "incomplete";
+    run.coverage.unobserved = [{
+      controlId: "DS-HTTP-01", stage: "navigation", causeCode: "http_request_failed",
+    }];
+
+    expect(parsePublicAuditPublishedReportV2(report, context(run))).toMatchObject({
+      finalHostname: null,
+      finalScheme: null,
+      status: "incomplete",
+      score: { state: "not_evaluable", value: null },
+    });
+  });
+
+  it("requires the registered rule and citations to resolve within the report", () => {
+    const { report, run } = validReport();
+    const unknownRule = structuredClone(report);
+    unknownRule.factGroups[0]!.causalRuleRef = "not_registered_v1";
+    expect(() => parsePublicAuditPublishedReportV2(unknownRule, context(run))).toThrow();
+
+    const orphanEvidence = structuredClone(report);
+    orphanEvidence.factGroups[0]!.evidenceRefs = ["missing:evidence"];
+    expect(() => parsePublicAuditPublishedReportV2(orphanEvidence, context(run))).toThrow();
+  });
+});
+
+function context(run: PublicAuditRunV2, validateCausalGroup: () => boolean = () => true) {
+  return { run, causalRuleRefs: [RULE], validateCausalGroup };
+}
+
+function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
+  const navigationEvents = {
+    navigationEventsVersion: "public-audit-navigation-events-v1",
+    requestedNavigations: [],
+    redirectChain: [],
+    documentNavigations: [],
+  };
+  const deterministicMeasurements = {
+    policyVersion: "public-audit-deterministic-measurements-v1",
+    requestId: "123e4567-e89b-42d3-a456-426614174223",
+    observations: [],
+    evidence: [],
+  };
+  const stages = [
+    "target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "persistence",
+  ].map((stage) => ({ stage, state: "complete" }));
+  const consentStates = { before_consent: "observed", rejected: "observed", accepted: "observed", withdrawn: "observed" };
+  const run = {
+    policyVersion: "public-audit-run-v2",
+    runId: REPORT_ID,
+    hostname: "example.org",
+    finalHostname: "example.org",
+    finalScheme: "https",
+    profileVersion: "public-audit-v1",
+    deterministicRulesVersion: "public-deterministic-rules-v1",
+    lunaModelVersion: "gpt-6-luna",
+    startedAt: AT,
+    completedAt: AT,
+    status: "complete",
+    redirectChain: [],
+    navigationEventsVersion: "public-audit-navigation-events-v1",
+    navigationEvents,
+    deterministicMeasurements,
+    stages,
+    consentStates,
+    sources: [],
+    observations: [],
+    coverage: { observedControlIds: [], unobserved: [], essentialObservationStatus: "complete" },
+  } as unknown as PublicAuditRunV2;
+
+  const findings: PublicAuditFindingV1[] = [{
+    findingId: FINDING_ID,
+    findingCode: "requested_url_unavailable_404",
+    classification: "technical",
+    phase: "before_consent",
+    status: "accredited",
+    severity: "moderate",
+    certainty: "confirmed",
+    evidenceRefs: [EVIDENCE_ID],
+    sourceRefs: [],
+    legalBasisRefs: [],
+  }];
+  const groups = [{
+    factGroupRef: "fact-group-404",
+    causalRuleRef: RULE,
+    findingIds: [FINDING_ID],
+    evidenceRefs: [EVIDENCE_ID],
+  }];
+  const rubric = calculatePublicAuditRubricV1({
+    essentialObservationStatus: "complete",
+    findings,
+    factGroups: groups.map((group) => {
+      const { causalRuleRef, ...arithmeticGroup } = group;
+      void causalRuleRef;
+      return arithmeticGroup;
+    }),
+    evidenceRefs: [EVIDENCE_ID],
+    sourceRefs: [],
+  });
+  const report = {
+    policyVersion: "public-audit-published-report-v2",
+    reportId: REPORT_ID,
+    runId: REPORT_ID,
+    hostname: "example.org",
+    finalHostname: "example.org",
+    finalScheme: "https",
+    profileVersion: "public-audit-v1",
+    deterministicRulesVersion: "public-deterministic-rules-v1",
+    rubricVersion: "public-audit-rubric-v1",
+    presentationCatalogVersion: "public-audit-published-copy-v1",
+    summaryCode: "accredited_findings",
+    status: "complete",
+    startedAt: AT,
+    completedAt: AT,
+    redirectChain: [],
+    timeline: stages.map(({ stage, state }) => ({ stage, state, startedAt: AT, completedAt: AT })),
+    consentStates,
+    observations: [],
+    findings,
+    causalGroupingVersion: "public-audit-fact-grouping-v1",
+    factGroups: groups,
+    score: {
+      policyVersion: "public-audit-score-v2",
+      rubricVersion: "public-audit-rubric-v1",
+      state: "scored",
+      value: 92,
+      reasonCodes: [],
+      severityCaps: [],
+    },
+    rubric,
+    sources: [],
+    evidence: [{
+      evidenceRef: EVIDENCE_ID,
+      type: "network",
+      phase: "before_consent",
+      observedAt: AT,
+      hostname: "example.org",
+      resourceType: "document",
+      scheme: "https",
+      outcome: "completed",
+      statusCode: 404,
+      method: "GET",
+      dataCategory: "network_metadata",
+    }],
+    recipientObservationStatus: "unknown",
+    dataFlows: [],
+    legalConsequences: [],
+    coverage: { observedControlCount: 0, unobserved: [], essentialObservationStatus: "complete" },
+    diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
+    limitations: [],
+    navigationEventsVersion: "public-audit-navigation-events-v1",
+    navigationEvents,
+    deterministicMeasurements,
+  } as TestReport;
+  return { report, run };
+}

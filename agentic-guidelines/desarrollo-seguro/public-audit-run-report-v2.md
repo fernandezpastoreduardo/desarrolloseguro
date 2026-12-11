@@ -63,8 +63,9 @@ versión; nunca intenta V2 y después relaja el parser a V1.
   grave usa 50; si existen ambos, se aplican los dos y gana el menor. `scored`
   exige `essentialObservationStatus: complete`, `value` entero 0–100, cero
   causas y cumplimiento de todos los topes. `not_evaluable` exige `value: null`,
-  al menos una causa cerrada y el estado esencial no completo incluye
-  `essential_observation_incomplete`. Los códigos de causa se conservan del
+  al menos una causa cerrada; el estado esencial no completo incluye
+  `essential_observation_incomplete`, y ese código se rechaza si el estado
+  esencial es completo. Los códigos de causa se conservan del
   ScoreV1. El parser V2 calcula los topes desde grupos/hallazgos y rechaza
   cualquier resumen que no coincida con ellos y con la rúbrica recalculada.
 - ReportV2 incluye `causalGroupingVersion:
@@ -138,6 +139,43 @@ No se recalculan scores, informes históricos, certificados ni sellos durante la
 migración. Cualquier alteración futura requiere decisión/product spec propio.
 
 ## Aceptación Core
+
+### Parser de informe V2 (incremento Core)
+
+`parsePublicAuditPublishedReportV2(input, context)` recibe un `PublicAuditRunV2`
+previamente validado, la lista de reglas de agrupación permitidas y un
+validador causal obligatorio del host. El informe conserva el sobre saneado
+ReportV1, con `finalHostname: string | null`, `finalScheme`, ScoreV2,
+`causalGroupingVersion: "public-audit-fact-grouping-v1"`, grupos V2,
+`navigationEventsVersion`, `navigationEvents` y
+`deterministicMeasurements`. El parser valida claves exactas, versión y
+correlación con runId, hostname, destino final, perfil, reglas, tiempos,
+estado, cadena HTTP, consentimiento, etapas, fuentes, eventos y mediciones del
+Run validado. Los eventos y mediciones publicados deben coincidir exactamente
+con los objetos saneados del Run; no se reinterpreta ni reconstruye evidencia.
+
+El validador causal recibe el grupo, sus hallazgos, evidencia pública, flujos,
+fuentes y RunV2 validado. Puede cerrar sobre el contexto de admisión/bridge
+efímero del mismo request para verificar una regla que requiera la URL exacta;
+ese contexto no se copia al informe ni al log. El parser reutiliza los
+validadores ReportV1 para el resto del sobre,
+hallazgos, fuentes, evidencias, flujos, consecuencias legales, diagnósticos,
+limitaciones y composición. Antes de calcular, quita `causalRuleRef` solo para
+proyectar los grupos a la forma aritmética V1; el campo causal permanece en el
+informe V2 y pasa por validación causal del host. Los grupos con hallazgos
+acreditados requieren resultado causal verificado. Las referencias de findings,
+fuentes, evidencias, flujos y consecuencias legales deben resolver dentro del
+mismo informe. Se recalcula la rúbrica V1 y se compara de forma canónica con
+el campo rubricado; ScoreV2 debe coincidir con dicha rúbrica y con los topes
+reconstruidos por grupo. Un destino común null solo admite estado incompleto,
+esenciales no completos, etapa `navigation` incompleta y redirectChain vacío;
+no se sustituye por hostname solicitado al devolver el informe.
+
+Un contexto sin validador causal, una regla no permitida, un grupo acreditado
+sin prueba causal, referencias cruzadas, Run/report divergentes o score/rúbrica
+manipulados se rechazan con error genérico. El parser no transforma findings
+acreditados en candidatos: esa decisión pertenece al ensamblador antes de
+formar el DTO.
 
 1. Parsers V2 aceptan fixtures válidos Run/Report con las dos ramas, ambos
    baselines, eventos de navegación y mediciones deterministas correlacionadas.
