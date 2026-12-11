@@ -65,7 +65,13 @@ export function projectPublicAuditCaptureTlsV1(
     return { controlId: "DS-TLS-01", status: "unknown", evidence, causeCode: "capture_observation_incomplete", missingFields: [] };
   }
   if (missingFields.length > 0) {
-    return { controlId: "DS-TLS-01", status: "unknown", evidence, causeCode: "required_evidence_missing", missingFields: missingFields.sort() };
+    return {
+      controlId: "DS-TLS-01",
+      status: "unknown",
+      evidence,
+      causeCode: "required_evidence_missing",
+      missingFields: missingFields.sort((left, right) => left.localeCompare(right, "en")),
+    };
   }
   return { controlId: "DS-TLS-01", status: "observed", evidence, causeCode: null, missingFields: [] };
 }

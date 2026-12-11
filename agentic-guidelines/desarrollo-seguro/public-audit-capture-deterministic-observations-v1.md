@@ -99,6 +99,14 @@ El resultado contiene:
   cuatro controles de las cuatro fases se observaron con evidencia suficiente.
 - Ningún score, severidad, conclusión legal ni texto de sitio.
 
+## Orden reproducible
+
+La proyección no depende del orden de iteración de `Set` o del locale del host.
+Las listas de nombres DNS y `missingFields` se ordenan con un comparador
+explícito basado en `String.localeCompare` y locale fijo `en`; las secuencias
+numéricas conservan orden numérico y fases/controles su orden contractual. No
+se usa el `.sort()` por defecto para listas derivadas de evidencia.
+
 Los estados son:
 
 - `observed`: los hechos requeridos de ese control se validaron desde facts

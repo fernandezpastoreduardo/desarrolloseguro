@@ -6,7 +6,11 @@ Los resultados de DNS, TLS, HTTP y cabeceras los produce código determinista;
 Luna no decide sus valores. DNS devuelve clase y cantidades A/AAAA sin exponer
 la IP como identidad. TLS distingue certificado/hostname del resultado de
 pruebas de protocolo. HTTP registra estado y redirecciones dentro del scope que
-existe hoy. Las cabeceras se derivan de la respuesta observada.
+existe hoy. Las cabeceras se derivan de la respuesta observada. Las listas
+derivadas de hostname y de campos ausentes se ordenan con un locale fijo para
+producir el mismo informe cuando cambia el orden de entrada o el locale del
+host. Las secuencias numéricas y el orden contractual de fases y controles
+conservan su criterio explícito.
 
 Los controles `DS-PRIV-01`–`DS-PRIV-03`, `DS-QUAL-01` y los scores históricos
 siguen siendo legibles para sus informes anteriores, pero sus conteos o

@@ -10,7 +10,7 @@ export function projectPublicAuditCaptureDnsV1(phase: PublicAuditCapturePhaseFac
   const resolvedHosts = new Set(resolutions.map((fact) => fact.hostname));
   const unresolvedDestinations = [...observedHosts]
     .filter((hostname) => !resolvedHosts.has(hostname))
-    .sort()
+    .sort((left, right) => left.localeCompare(right, "en"))
     .map((hostname) => ({ hostname, causeCode: "dns_metadata_unavailable" as const }));
   const evidence: PublicAuditCaptureDnsEvidenceV1 = { resolutions, unresolvedDestinations };
 

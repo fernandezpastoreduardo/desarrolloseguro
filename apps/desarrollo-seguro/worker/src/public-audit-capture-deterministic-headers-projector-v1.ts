@@ -26,7 +26,13 @@ export function projectPublicAuditCaptureHeadersV1(phase: PublicAuditCapturePhas
   const missing = documentEvents.filter((event) => event.scheme !== "https" || event.statusCode === null || event.securityHeaders === null)
     .map((event) => `events[sequence=${event.sequence}].securityHeaders`);
   if (missing.length > 0) {
-    return { controlId: "DS-HDR-01", status: "unknown", evidence, causeCode: "required_evidence_missing", missingFields: missing.sort() };
+    return {
+      controlId: "DS-HDR-01",
+      status: "unknown",
+      evidence,
+      causeCode: "required_evidence_missing",
+      missingFields: missing.sort((left, right) => left.localeCompare(right, "en")),
+    };
   }
   if (phase.events.some((event) => event.responsePhase !== null && event.responsePhase !== event.phaseAtStart)) {
     return { controlId: "DS-HDR-01", status: "unknown", evidence, causeCode: "capture_observation_incomplete", missingFields: [] };

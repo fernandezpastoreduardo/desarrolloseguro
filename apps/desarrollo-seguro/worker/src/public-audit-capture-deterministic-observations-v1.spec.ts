@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { projectPublicAuditCaptureDnsV1 } from "./public-audit-capture-deterministic-dns-projector-v1.js";
+import { projectPublicAuditCaptureHeadersV1 } from "./public-audit-capture-deterministic-headers-projector-v1.js";
+import { projectPublicAuditCaptureHttpV1 } from "./public-audit-capture-deterministic-http-projector-v1.js";
+import { projectPublicAuditCaptureTlsV1 } from "./public-audit-capture-deterministic-tls-projector-v1.js";
 import {
   projectPublicAuditCaptureDeterministicObservationsV1,
   type PublicAuditCaptureCheckpointFactV1,
@@ -90,6 +94,60 @@ function completeFacts(): PublicAuditCaptureDeterministicFactsV1 {
 }
 
 describe("public audit capture deterministic observations v1", () => {
+  it("orders derived DNS and missing-field lists independently of input order", () => {
+    const dnsFacts = completeFacts();
+    const dnsPhase = dnsFacts.phases[0]!;
+    const auditEvent = dnsPhase.events[0]!;
+    dnsPhase.events = [
+      { ...auditEvent, hostname: "z.example", isMainDocument: false, documentSequence: null, connectionSequence: 4, resourceType: "script", securityHeaders: null },
+      { ...auditEvent, hostname: "a.example", isMainDocument: false, documentSequence: null, connectionSequence: 5, resourceType: "script", securityHeaders: null },
+      auditEvent,
+    ];
+    dnsPhase.dnsResolutions = [];
+    const unresolved = projectPublicAuditCaptureDnsV1(dnsPhase).evidence as { unresolvedDestinations: Array<{ hostname: string }> };
+    expect(unresolved.unresolvedDestinations.map(({ hostname }) => hostname)).toEqual([
+      "a.example", "audit.example", "z.example",
+    ]);
+
+    const missingSequenceOrder = [10, 2];
+    const headerPhase = completeFacts().phases[0]!;
+    headerPhase.events = missingSequenceOrder.map((sequence) => mainEvent({
+      sequence, phase: "before_consent", hostname: "audit.example", documentSequence: sequence, securityHeaders: null,
+    }));
+    expect(projectPublicAuditCaptureHeadersV1(headerPhase).missingFields).toEqual([
+      "events[sequence=10].securityHeaders", "events[sequence=2].securityHeaders",
+    ]);
+
+    const httpFacts = completeFacts();
+    const httpPhase = httpFacts.phases[1]!;
+    httpPhase.events = missingSequenceOrder.map((sequence) => mainEvent({
+      sequence, phase: "rejected", hostname: "audit.example", documentSequence: sequence, statusCode: null,
+    }));
+    expect(projectPublicAuditCaptureHttpV1(httpPhase, [httpPhase], "audit.example").missingFields).toEqual([
+      "events[sequence=10].statusCode", "events[sequence=2].statusCode",
+    ]);
+
+    const tlsFacts = completeFacts();
+    const tlsPhase = tlsFacts.phases[0]!;
+    tlsPhase.events = missingSequenceOrder.map((connectionSequence, index) => mainEvent({
+      sequence: index + 1, phase: "before_consent", hostname: index === 0 ? "z.example" : "a.example",
+      documentSequence: index + 1, connectionSequence,
+    }));
+    tlsFacts.tlsConnections = missingSequenceOrder.map((connectionSequence, index) => ({
+      connectionSequence,
+      hostname: index === 0 ? "z.example" : "a.example",
+      observedPhase: "before_consent" as const,
+      checkpoint: "initial" as const,
+      protocol: null,
+      certificate: "valid" as const,
+      hostnameMatch: "match" as const,
+    }));
+    expect(projectPublicAuditCaptureTlsV1(tlsPhase, tlsFacts).missingFields).toEqual([
+      "tlsConnections[connectionSequence=10,hostname=z.example].protocol",
+      "tlsConnections[connectionSequence=2,hostname=a.example].protocol",
+    ]);
+  });
+
   it("projects complete facts in stable phase, checkpoint, and control order", () => {
     const result = projectPublicAuditCaptureDeterministicObservationsV1(completeFacts());
 

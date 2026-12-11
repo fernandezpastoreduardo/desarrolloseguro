@@ -151,7 +151,13 @@ export function projectPublicAuditCaptureHttpV1(
   const missing = events.filter((event) => event.statusCode === null || event.responsePhase !== phase.phase)
     .map((event) => `events[sequence=${event.sequence}].statusCode`);
   if (missing.length > 0) {
-    return { controlId: "DS-HTTP-01", status: "unknown", evidence, causeCode: "required_evidence_missing", missingFields: missing.sort() };
+    return {
+      controlId: "DS-HTTP-01",
+      status: "unknown",
+      evidence,
+      causeCode: "required_evidence_missing",
+      missingFields: missing.sort((left, right) => left.localeCompare(right, "en")),
+    };
   }
   return { controlId: "DS-HTTP-01", status: "observed", evidence, causeCode: null, missingFields: [] };
 }
