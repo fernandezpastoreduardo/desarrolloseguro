@@ -1,5 +1,6 @@
 import {
   Controller,
+  type DynamicModule,
   Get,
   Inject,
   Injectable,
@@ -8,6 +9,8 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { PostgresScanStore } from "@desarrolloseguro/persistence";
+import { PostgresPublicAuditJobStore } from "@desarrolloseguro/persistence/public-audit-jobs";
+import { PostgresPublicAuditReportStore } from "@desarrolloseguro/persistence/public-audit-reports";
 import { Pool } from "pg";
 import { PublicScanController } from "./public-scan/public-scan.controller.js";
 import { PublicScanService } from "./public-scan/public-scan.service.js";
@@ -16,15 +19,29 @@ import { PublicScanRateLimiter } from "./public-scan/public-scan-rate-limiter.js
 import { resolveDevelopmentSecurityDatabasePoolConfig } from "./database-pool-config.js";
 import { ReportBadgeController } from "./report-badge/report-badge.controller.js";
 import { ReportBadgeService } from "./report-badge/report-badge.service.js";
+import { PublicAuditController } from "./public-audit/public-audit.controller.js";
+import { PublicAuditService } from "./public-audit/public-audit.service.js";
+import {
+  PUBLIC_AUDIT_JOB_READER,
+  PUBLIC_AUDIT_REPORT_READER,
+  PUBLIC_AUDIT_REQUEST_QUEUE,
+  PUBLIC_AUDIT_TARGET_VALIDATOR,
+} from "./public-audit/public-audit.tokens.js";
+import {
+  PostgresPublicAuditJobReaderAdapter,
+  PostgresPublicAuditReportReaderAdapter,
+  PostgresPublicAuditRequestQueueAdapter,
+  PublicAuditTargetUrlValidator,
+} from "./public-audit/public-audit-postgres-adapters.js";
 
 @Injectable()
 export class DevelopmentSecurityDatabase implements OnApplicationShutdown {
+  readonly pool: Pool;
   readonly scanStore: PostgresScanStore;
 
   constructor() {
-    this.scanStore = new PostgresScanStore(
-      new Pool(resolveDevelopmentSecurityDatabasePoolConfig(process.env)),
-    );
+    this.pool = new Pool(resolveDevelopmentSecurityDatabasePoolConfig(process.env));
+    this.scanStore = new PostgresScanStore(this.pool);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -85,4 +102,52 @@ export class DevelopmentSecurityHealthController {
     },
   ],
 })
-export class DevelopmentSecurityApiModule {}
+export class DevelopmentSecurityApiModule {
+  static register(environment: NodeJS.ProcessEnv = process.env): DynamicModule {
+    const enabled = resolvePublicAuditV1Enabled(environment);
+    if (!enabled) return { module: DevelopmentSecurityApiModule };
+
+    return {
+      module: DevelopmentSecurityApiModule,
+      controllers: [PublicAuditController],
+      providers: [
+        {
+          provide: PUBLIC_AUDIT_REQUEST_QUEUE,
+          inject: [DevelopmentSecurityDatabase],
+          useFactory: (database: DevelopmentSecurityDatabase) =>
+            new PostgresPublicAuditRequestQueueAdapter(database.pool),
+        },
+        {
+          provide: PUBLIC_AUDIT_JOB_READER,
+          inject: [DevelopmentSecurityDatabase],
+          useFactory: (database: DevelopmentSecurityDatabase) =>
+            new PostgresPublicAuditJobReaderAdapter(new PostgresPublicAuditJobStore(database.pool)),
+        },
+        {
+          provide: PUBLIC_AUDIT_REPORT_READER,
+          inject: [DevelopmentSecurityDatabase],
+          useFactory: (database: DevelopmentSecurityDatabase) =>
+            new PostgresPublicAuditReportReaderAdapter(new PostgresPublicAuditReportStore(database.pool)),
+        },
+        { provide: PUBLIC_AUDIT_TARGET_VALIDATOR, useClass: PublicAuditTargetUrlValidator },
+        {
+          provide: PublicAuditService,
+          inject: [PUBLIC_AUDIT_REQUEST_QUEUE, PUBLIC_AUDIT_JOB_READER, PUBLIC_AUDIT_REPORT_READER, PUBLIC_AUDIT_TARGET_VALIDATOR],
+          useFactory: (
+            queue: ConstructorParameters<typeof PublicAuditService>[0],
+            jobs: ConstructorParameters<typeof PublicAuditService>[1],
+            reports: ConstructorParameters<typeof PublicAuditService>[2],
+            targets: ConstructorParameters<typeof PublicAuditService>[3],
+          ) => new PublicAuditService(queue, jobs, reports, targets),
+        },
+      ],
+    };
+  }
+}
+
+export function resolvePublicAuditV1Enabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V1_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_configuration_invalid");
+}
