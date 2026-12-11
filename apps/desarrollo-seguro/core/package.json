@@ -16,6 +16,26 @@
       "types": "./dist/public-audit-progress.d.ts",
       "import": "./dist/public-audit-progress.js"
     },
+    "./public-audit-hostname": {
+      "types": "./dist/hostname-policy.d.ts",
+      "import": "./dist/hostname-policy.js"
+    },
+    "./public-audit-published-report-v1": {
+      "types": "./dist/public-audit-published-report-v1.d.ts",
+      "import": "./dist/public-audit-published-report-v1.js"
+    },
+    "./public-audit-published-report-v2": {
+      "types": "./dist/public-audit-published-report-v2.d.ts",
+      "import": "./dist/public-audit-published-report-v2.js"
+    },
+    "./public-audit-published-copy-v1": {
+      "types": "./dist/public-audit-published-copy-v1.d.ts",
+      "import": "./dist/public-audit-published-copy-v1.js"
+    },
+    "./public-audit-findings-v1": {
+      "types": "./dist/public-audit-findings-v1.d.ts",
+      "import": "./dist/public-audit-findings-v1.js"
+    },
     "./public-service-comparison": {
       "types": "./dist/public-service-comparison.d.ts",
       "import": "./dist/public-service-comparison.js"

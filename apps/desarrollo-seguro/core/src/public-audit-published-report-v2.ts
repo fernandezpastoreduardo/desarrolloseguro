@@ -18,6 +18,8 @@ import {
 import type { PublicAuditSourceV1 } from "./public-audit-source-registry-v1.js";
 import type { PublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import type { PublicAuditDeterministicMeasurementsV1 } from "./public-audit-deterministic-measurements-v1.js";
+import { parsePublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
+import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
@@ -59,7 +61,83 @@ export type PublicAuditStoredReportV2Context = {
   causalRuleRefs: readonly string[];
 };
 
+/**
+ * Validates only the public V2 DTO shape and its internally checkable
+ * references/arithmetic. The API must validate the aggregate against its Run
+ * and trusted causal registry before publishing this DTO.
+ */
+export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPublishedReportV2 {
+  try {
+    if (!isPlainRecord(input)) invalid();
+    const keys = [
+      "policyVersion", "reportId", "runId", "hostname", "finalHostname", "finalScheme",
+      "profileVersion", "deterministicRulesVersion", "rubricVersion", "presentationCatalogVersion",
+      "summaryCode", "status", "startedAt", "completedAt", "redirectChain", "timeline", "consentStates",
+      "observations", "findings", "causalGroupingVersion", "factGroups", "score", "rubric", "sources",
+      "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
+      "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
+    ];
+    if (!hasExactKeys(input, keys) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+        input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
+        typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
+        input.profileVersion !== "public-audit-v1" ||
+        typeof input.hostname !== "string" || !isCanonicalHost(input.hostname) ||
+        input.finalHostname !== null && (typeof input.finalHostname !== "string" || !isCanonicalHost(input.finalHostname)) ||
+        input.finalScheme !== null && input.finalScheme !== "http" && input.finalScheme !== "https" ||
+        input.finalHostname === null && input.finalScheme !== null ||
+        input.finalHostname !== null && input.finalScheme === null ||
+        !isCanonicalUtc(input.startedAt) || !isCanonicalUtc(input.completedAt) ||
+        Date.parse(input.startedAt) > Date.parse(input.completedAt) ||
+        !isPlainRecord(input.navigationEvents) || input.navigationEventsVersion !== input.navigationEvents.navigationEventsVersion) invalid();
+
+    const navigationEvents = parsePublicAuditNavigationEventsV1(input.navigationEvents, {
+      requestedHostname: input.hostname as string,
+      startedAt: input.startedAt,
+      completedAt: input.completedAt,
+    });
+    validatePublicDestination(input, navigationEvents);
+    validatePublicMeasurements(input.deterministicMeasurements);
+    const v1Input = makePublicV1Projection(input);
+    const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
+    const factGroups = parsePublicFactGroups(input.factGroups, parsedV1.findings, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef));
+    const arithmeticGroups = factGroups.map((group) => {
+      const { causalRuleRef, ...arithmeticGroup } = group;
+      void causalRuleRef;
+      return arithmeticGroup;
+    });
+    const rubric = calculatePublicAuditRubricV1({
+      essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
+      findings: parsedV1.findings,
+      factGroups: arithmeticGroups,
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+      sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
+    });
+    if (!sameJson(input.rubric, rubric)) invalid();
+    const score = parsePublicAuditScoreV2(input.score, parsedV1.coverage.essentialObservationStatus, rubric.groups);
+    if (score.rubricVersion !== rubric.rubricVersion || score.value !== rubric.score ||
+        (score.state === "scored") !== (rubric.score !== null) ||
+        score.state === "not_evaluable" && rubric.reasonCode !== "essential_observation_incomplete") invalid();
+
+    return {
+      ...parsedV1,
+      policyVersion: PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2,
+      finalHostname: input.finalHostname as string | null,
+      finalScheme: input.finalScheme as "http" | "https" | null,
+      causalGroupingVersion: PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
+      navigationEventsVersion: input.navigationEventsVersion as PublicAuditRunV2["navigationEventsVersion"],
+      navigationEvents,
+      deterministicMeasurements: input.deterministicMeasurements as PublicAuditDeterministicMeasurementsV1,
+      factGroups,
+      score,
+    };
+  } catch {
+    throw new Error("public_audit_public_report_v2_invalid");
+  }
+}
+
 const MAX_REPORT_BYTES_ITEMS = 10_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const PUBLIC_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 
 /** Parses a V2 report only against its validated Run and registered causal validators. */
 export function parsePublicAuditPublishedReportV2(
@@ -94,7 +172,8 @@ function parseReport(
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
     if (!hasExactKeys(input, v2Keys) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
-        input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1) invalid();
+        input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
+        typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
 
     const run = context.run;
     if (input.runId !== run.runId || input.hostname !== run.hostname ||
@@ -205,6 +284,238 @@ function makeV1Projection(input: Record<string, unknown>, run: PublicAuditRunV2)
   result.findings = findings;
   result.score = v1Score;
   return result;
+}
+
+function makePublicV1Projection(input: Record<string, unknown>): Record<string, unknown> {
+  const hostname = input.hostname;
+  if (typeof hostname !== "string") invalid();
+  const finalHostname = input.finalHostname;
+  const finalScheme = input.finalScheme;
+  if (finalHostname !== null && typeof finalHostname !== "string" ||
+      finalScheme !== null && finalScheme !== "http" && finalScheme !== "https" ||
+      finalHostname === null && (finalScheme !== null || input.redirectChain instanceof Array && input.redirectChain.length > 0) ||
+      finalHostname !== null && finalScheme === null) invalid();
+  const result: Record<string, unknown> = {};
+  const sharedKeys = [
+    "reportId", "runId", "hostname", "profileVersion", "deterministicRulesVersion", "rubricVersion",
+    "presentationCatalogVersion", "summaryCode", "status", "startedAt", "completedAt", "redirectChain",
+    "timeline", "consentStates", "observations", "findings", "rubric", "sources", "evidence",
+    "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics", "limitations",
+  ];
+  for (const key of sharedKeys) result[key] = input[key];
+  result.policyVersion = "public-audit-published-report-v1";
+  result.finalHostname = finalHostname ?? hostname;
+  result.redirectChain = finalHostname === null ? [] : input.redirectChain;
+  result.factGroups = (input.factGroups as Array<Record<string, unknown>>).map((group) => {
+    const { causalRuleRef, ...v1Group } = group;
+    void causalRuleRef;
+    return v1Group;
+  });
+  result.findings = input.findings;
+  result.score = {
+    policyVersion: "public-audit-score-v1",
+    rubricVersion: input.rubricVersion,
+    state: (input.score as Record<string, unknown>)?.state,
+    value: (input.score as Record<string, unknown>)?.value,
+    reasonCodes: (input.score as Record<string, unknown>)?.reasonCodes,
+    severityCaps: Array.isArray(input.findings) ? input.findings.flatMap((finding) => {
+      if (!isPlainRecord(finding) || finding.status !== "accredited" ||
+          finding.severity !== "grave" && finding.severity !== "critical" || typeof finding.findingId !== "string") return [];
+      return [{
+        findingId: finding.findingId,
+        severity: finding.severity,
+        maximum: finding.severity === "critical" ? 39 : 50,
+      }];
+    }) : [],
+  };
+  return result;
+}
+
+function parsePublicFactGroups(
+  input: unknown,
+  findings: PublicAuditPublishedReportV1["findings"],
+  evidenceRefs: readonly string[],
+): PublicAuditFactGroupV2[] {
+  if (!Array.isArray(input) || input.length > 2_000) invalid();
+  const findingById = new Map(findings.map((finding) => [finding.findingId, finding]));
+  const evidence = new Set(evidenceRefs);
+  const groupRefs = new Set<string>();
+  const groupedFindingIds = new Set<string>();
+  const groups = input.map((item) => {
+    if (!isPlainRecord(item)) invalid();
+    const hasScale = Object.hasOwn(item, "scaleBasis") || Object.hasOwn(item, "verifiedOrganizations");
+    const expectedKeys = hasScale
+      ? ["factGroupRef", "causalRuleRef", "findingIds", "evidenceRefs", "scaleBasis", "verifiedOrganizations"]
+      : ["factGroupRef", "causalRuleRef", "findingIds", "evidenceRefs"];
+    if (!hasExactKeys(item, expectedKeys) || !isPublicReference(item.factGroupRef) || groupRefs.has(item.factGroupRef) ||
+        !isPublicReference(item.causalRuleRef) || !isStringReferenceList(item.findingIds, 2_000, UUID) ||
+        item.findingIds.length === 0 || !isStringReferenceList(item.evidenceRefs, 2_000, PUBLIC_REFERENCE) ||
+        item.evidenceRefs.length === 0 || item.evidenceRefs.some((ref) => !evidence.has(ref))) invalid();
+    const groupEvidence = new Set(item.evidenceRefs as string[]);
+    for (const findingId of item.findingIds as string[]) {
+      const finding = findingById.get(findingId);
+      if (!finding || groupedFindingIds.has(findingId) || finding.evidenceRefs.some((ref) => !groupEvidence.has(ref))) invalid();
+    }
+    let scaleBasis: "tracking_or_data_distribution" | undefined;
+    let verifiedOrganizations: PublicAuditFactGroupV2["verifiedOrganizations"];
+    if (hasScale) {
+      if (item.scaleBasis !== "tracking_or_data_distribution" || !Array.isArray(item.verifiedOrganizations) ||
+          item.verifiedOrganizations.length === 0 || item.verifiedOrganizations.length > 100_000 ||
+          !(item.findingIds as string[]).some((findingId) => {
+            const finding = findingById.get(findingId);
+            return finding?.status === "accredited" && finding.classification === "privacy";
+          })) invalid();
+      const organizationRefs = new Set<string>();
+      verifiedOrganizations = item.verifiedOrganizations.map((organization) => {
+        if (!isPlainRecord(organization) || !hasExactKeys(organization, ["organizationRef", "evidenceRefs"]) ||
+            !isPublicReference(organization.organizationRef) || organizationRefs.has(organization.organizationRef) ||
+            !isStringReferenceList(organization.evidenceRefs, 2_000, PUBLIC_REFERENCE) ||
+            organization.evidenceRefs.length === 0 ||
+            organization.evidenceRefs.some((ref) => !evidence.has(ref) || !groupEvidence.has(ref))) invalid();
+        organizationRefs.add(organization.organizationRef as string);
+        return { organizationRef: organization.organizationRef as string, evidenceRefs: [...organization.evidenceRefs as string[]] };
+      });
+      scaleBasis = "tracking_or_data_distribution";
+    }
+    groupRefs.add(item.factGroupRef as string);
+    for (const findingId of item.findingIds as string[]) groupedFindingIds.add(findingId);
+    return {
+      factGroupRef: item.factGroupRef as string,
+      causalRuleRef: item.causalRuleRef as string,
+      findingIds: [...item.findingIds as string[]],
+      evidenceRefs: [...item.evidenceRefs as string[]],
+      ...(scaleBasis === undefined ? {} : { scaleBasis, verifiedOrganizations }),
+    };
+  });
+  if (findings.some((finding) => finding.status === "accredited" && !groupedFindingIds.has(finding.findingId))) invalid();
+  return groups;
+}
+
+function validatePublicMeasurements(input: unknown): void {
+  if (!isPlainRecord(input) || !hasExactKeys(input, ["policyVersion", "requestId", "observations", "evidence"]) ||
+      input.policyVersion !== "public-audit-deterministic-measurements-v1" || !isUuid(input.requestId) ||
+      !Array.isArray(input.observations) || input.observations.length > 16 ||
+      !Array.isArray(input.evidence) || input.evidence.length > 3_200) invalid();
+  const evidenceRefs = new Set<string>();
+  const phases = ["before_consent", "rejected", "accepted", "withdrawn"];
+  const controls = ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"];
+  const causes = ["capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
+    "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked", "tls_metadata_unavailable",
+    "tls_validation_failed", "http_metadata_unavailable", "redirect_metadata_inconsistent", "headers_metadata_unavailable",
+    "required_evidence_missing", "observer_result_invalid"];
+  for (const row of input.evidence) {
+    if (!isPlainRecord(row) || typeof row.evidenceRef !== "string" || !PUBLIC_REFERENCE.test(row.evidenceRef) ||
+        evidenceRefs.has(row.evidenceRef) || !phases.includes(String(row.phase)) || !isCanonicalUtc(row.observedAt) ||
+        typeof row.hostname !== "string" || !isCanonicalHost(row.hostname)) invalid();
+    evidenceRefs.add(row.evidenceRef);
+    validateMeasurementEvidence(row);
+  }
+  const observationRefs = new Set<string>();
+  const seenControlPhases = new Set<string>();
+  for (const row of input.observations) {
+    if (!isPlainRecord(row) || !hasExactKeys(row, ["policyVersion", "observationRef", "controlId", "phase", "status", "outcome", "causeCode", "observedAt", "evidenceRefs"]) ||
+        row.policyVersion !== "public-audit-deterministic-observation-v1" || !isPublicReference(row.observationRef) ||
+        observationRefs.has(row.observationRef) || !controls.includes(String(row.controlId)) || !phases.includes(String(row.phase)) ||
+        !["observed", "unknown", "failed"].includes(String(row.status)) ||
+        !["observed", "inconclusive", "not_observed"].includes(String(row.outcome)) ||
+        row.causeCode !== null && !causes.includes(String(row.causeCode)) ||
+        row.observedAt !== null && !isCanonicalUtc(row.observedAt) ||
+        !isStringReferenceList(row.evidenceRefs, 3_200, PUBLIC_REFERENCE) ||
+        row.evidenceRefs.some((ref) => !evidenceRefs.has(ref)) ||
+        row.status === "failed" && row.causeCode === null || row.status !== "failed" && row.causeCode !== null) invalid();
+    const key = `${row.controlId}:${row.phase}`;
+    if (seenControlPhases.has(key)) invalid();
+    seenControlPhases.add(key);
+    observationRefs.add(row.observationRef);
+  }
+}
+
+function validatePublicDestination(
+  report: Record<string, unknown>,
+  navigationEvents: ReturnType<typeof parsePublicAuditNavigationEventsV1>,
+): void {
+  const baselines = (["reject", "accept_withdraw"] as const).map((branch) =>
+    navigationEvents.requestedNavigations.find((navigation) =>
+      navigation.branch === branch && navigation.phase === "before_consent" && navigation.checkpoint === "initial"));
+  if (baselines.some((baseline) => baseline === undefined)) invalid();
+  const [reject, accept] = baselines as [NonNullable<(typeof baselines)[number]>, NonNullable<(typeof baselines)[number]>];
+  const destinationIsCommon = reject.finalHostname !== null && reject.finalScheme !== null &&
+    reject.finalHostname === accept.finalHostname && reject.finalScheme === accept.finalScheme;
+  if (destinationIsCommon) {
+    if (report.finalHostname !== reject.finalHostname || report.finalScheme !== reject.finalScheme) invalid();
+    return;
+  }
+  if (report.finalHostname !== null || report.finalScheme !== null || report.status !== "incomplete" ||
+      !isPlainRecord(report.coverage) || report.coverage.essentialObservationStatus === "complete" ||
+      !Array.isArray(report.timeline) || !report.timeline.some((stage) =>
+        isPlainRecord(stage) && stage.stage === "navigation" && stage.state !== "complete")) invalid();
+}
+
+function validateMeasurementEvidence(row: Record<string, unknown>): void {
+  const base = ["evidenceRef", "phase", "observedAt", "branch", "checkpoint", "hostname", "kind"];
+  const typeKeys: Record<string, string[]> = {
+    dns: ["status", "aRecordCount", "aaaaRecordCount", "addressClass", "authorization"],
+    tls: ["protocol", "certificate", "hostnameMatch"],
+    http: ["documentSequence", "requestSequence", "scheme", "resourceType", "responseOutcome", "statusCode", "transition", "redirectSourceSequence", "toHostname", "toScheme", "initiator"],
+    headers: ["requestSequence", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"],
+  };
+  const keys = typeKeys[String(row.kind)];
+  if (!keys || !hasExactKeys(row, [...base, ...keys]) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
+      !["initial", "after_action", "after_reload"].includes(String(row.checkpoint))) invalid();
+  if (row.kind === "dns" && (!["resolved", "resolution_failed"].includes(String(row.status)) ||
+      !nullableBoundedInteger(row.aRecordCount, 100_000) || !nullableBoundedInteger(row.aaaaRecordCount, 100_000) ||
+      !["all_public", "contains_non_public", "unknown"].includes(String(row.addressClass)) ||
+      !["authorized", "blocked", "unknown"].includes(String(row.authorization)))) invalid();
+  if (row.kind === "tls" && (row.protocol !== null && !["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"].includes(String(row.protocol)) ||
+      !["valid", "invalid", "unknown"].includes(String(row.certificate)) ||
+      !["match", "mismatch", "unknown"].includes(String(row.hostnameMatch)))) invalid();
+  if (row.kind === "http" && (!boundedInteger(row.documentSequence, 0, 100_000) ||
+      !boundedInteger(row.requestSequence, 0, 100_000) || !["http", "https"].includes(String(row.scheme)) ||
+      !["document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch", "eventsource", "websocket", "manifest", "other"].includes(String(row.resourceType)) ||
+      !["completed", "failed", "blocked", "pending"].includes(String(row.responseOutcome)) ||
+      !nullableHttpStatus(row.statusCode) || !["initial", "http_redirect", "redirect_destination", "document_navigation"].includes(String(row.transition)) ||
+      !nullableBoundedInteger(row.redirectSourceSequence, 100_000) ||
+      row.toHostname !== null && (typeof row.toHostname !== "string" || !isCanonicalHost(row.toHostname)) ||
+      row.toScheme !== null && !["http", "https"].includes(String(row.toScheme)) ||
+      row.initiator !== null && !["script", "unknown"].includes(String(row.initiator)))) invalid();
+  if (row.kind === "headers" && (!boundedInteger(row.requestSequence, 0, 100_000) ||
+      !boundedInteger(row.statusCode, 100, 599) || typeof row.hsts !== "boolean" || typeof row.nosniff !== "boolean" ||
+      typeof row.frameProtection !== "boolean" || typeof row.referrerPolicy !== "boolean" || typeof row.csp !== "boolean")) invalid();
+}
+
+function isCanonicalHost(value: string): boolean {
+  return isCanonicalPublicAuditHostname(value);
+}
+
+function isStringReferenceList(input: unknown, maximum: number, pattern: RegExp): input is string[] {
+  return Array.isArray(input) && input.length <= maximum && input.every((item) => typeof item === "string" && pattern.test(item)) &&
+    new Set(input).size === input.length;
+}
+
+function isPublicReference(input: unknown): input is string {
+  return typeof input === "string" && PUBLIC_REFERENCE.test(input);
+}
+
+function isUuid(input: unknown): input is string {
+  return typeof input === "string" && UUID.test(input);
+}
+
+function boundedInteger(input: unknown, minimum: number, maximum: number): input is number {
+  return Number.isInteger(input) && (input as number) >= minimum && (input as number) <= maximum;
+}
+
+function nullableBoundedInteger(input: unknown, maximum: number): input is number | null {
+  return input === null || boundedInteger(input, 0, maximum);
+}
+
+function nullableHttpStatus(input: unknown): input is number | null {
+  return input === null || boundedInteger(input, 100, 599);
+}
+
+function isCanonicalUtc(input: unknown): input is string {
+  if (typeof input !== "string") return false;
+  const value = Date.parse(input);
+  return Number.isFinite(value) && new Date(value).toISOString() === input;
 }
 
 function parseStructuralGroupsForProjection(input: unknown): Array<Record<string, unknown>> {

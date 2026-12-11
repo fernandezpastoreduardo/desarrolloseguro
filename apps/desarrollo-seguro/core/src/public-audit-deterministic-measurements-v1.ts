@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
 import {
   parsePublicAuditCaptureDeterministicFactsV2,
   type PublicAuditCaptureBranchV2,

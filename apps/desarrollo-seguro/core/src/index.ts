@@ -1,5 +1,6 @@
 export * from "./scan-ingestion-policy.js";
 export * from "./scan-policy.js";
+export * from "./hostname-policy.js";
 export * from "./scan-target-url.js";
 export * from "./scan-performance-score.js";
 export * from "./security-header-evidence.js";

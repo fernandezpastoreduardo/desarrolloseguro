@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
 
 export const PUBLIC_AUDIT_SOURCE_REGISTRY_VERSION = "public-audit-source-registry-v1" as const;
 

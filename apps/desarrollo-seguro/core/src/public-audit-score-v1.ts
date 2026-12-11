@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
 import { PUBLIC_AUDIT_PHASES_V1, type PublicAuditPhaseV1 } from "./public-audit-contract-v1.js";
 import { parsePublicAuditFindingsV1, type PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import { PUBLIC_AUDIT_LIMITATION_CODES_V1 } from "./public-audit-diagnostics-v1.js";

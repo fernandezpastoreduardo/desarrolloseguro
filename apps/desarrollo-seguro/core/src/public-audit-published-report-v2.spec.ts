@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
 import {
+  parsePublicAuditPublicReportV2,
   parsePublicAuditPublishedReportV2,
   parsePublicAuditStoredReportV2,
 } from "./public-audit-published-report-v2.js";
@@ -8,6 +9,7 @@ import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174220";
+const RUN_ID = "123e4567-e89b-42d3-a456-426614174229";
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174221";
 const EVIDENCE_ID = "123e4567-e89b-42d3-a456-426614174222";
 const AT = "2026-12-11T10:00:00.000Z";
@@ -30,6 +32,42 @@ type TestReport = Record<string, unknown> & {
 };
 
 describe("public audit published report v2", () => {
+  it("parses the public DTO without sidecars and verifies public arithmetic and references", () => {
+    const { report } = validReport();
+    const parsed = parsePublicAuditPublicReportV2(report);
+
+    expect(parsed.reportId).toBe(REPORT_ID);
+    expect(parsed.factGroups[0]?.causalRuleRef).toBe(RULE);
+    expect(parsed.score).toMatchObject({ state: "scored", value: 92 });
+    expect(() => parsePublicAuditPublicReportV2({ ...report, run: {} })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...report, captureFacts: {} })).toThrow();
+  });
+
+  it("rejects malformed hosts, destinations, schemes, refs and excessive measurement rows", () => {
+    const { report } = validReport();
+    expect(() => parsePublicAuditPublicReportV2({ ...report, hostname: "EXAMPLE.org" })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...report, finalHostname: {} })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...report, finalScheme: "ftp" })).toThrow();
+
+    const invalidRef = structuredClone(report);
+    invalidRef.factGroups[0]!.evidenceRefs = ["missing:evidence"];
+    expect(() => parsePublicAuditPublicReportV2(invalidRef)).toThrow();
+
+    const invalidMeasurement = structuredClone(report);
+    (invalidMeasurement.deterministicMeasurements as unknown as { evidence: unknown[] }).evidence.push({ secret: "not-allowed" });
+    expect(() => parsePublicAuditPublicReportV2(invalidMeasurement)).toThrow();
+  });
+
+  it("requires reportId and runId to be distinct for publish, stored and public parsing", () => {
+    const { report, run } = validReport();
+    const sameIdentity = structuredClone(report);
+    sameIdentity.reportId = run.runId;
+
+    expect(() => parsePublicAuditPublicReportV2(sameIdentity)).toThrow();
+    expect(() => parsePublicAuditPublishedReportV2(sameIdentity, context(run))).toThrow();
+    expect(() => parsePublicAuditStoredReportV2(sameIdentity, { run, causalRuleRefs: [RULE] })).toThrow();
+  });
+
   it("parses a report correlated with a validated run and verified causal group", () => {
     const { report, run } = validReport();
     const parsed = parsePublicAuditPublishedReportV2(report, context(run));
@@ -166,7 +204,18 @@ function reverseObjectKeyOrder(input: unknown): unknown {
 function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
   const navigationEvents = {
     navigationEventsVersion: "public-audit-navigation-events-v1",
-    requestedNavigations: [],
+    requestedNavigations: ["reject", "accept_withdraw"].map((branch, index) => ({
+      navigationId: `123e4567-e89b-42d3-a456-42661417423${index}`,
+      branch,
+      phase: "before_consent",
+      checkpoint: "initial",
+      requestedDocumentHostname: "example.org",
+      requestedDocumentStatusCode: 200,
+      requestedDocumentObservedAt: AT,
+      requestedDocumentScheme: "https",
+      finalHostname: "example.org",
+      finalScheme: "https",
+    })),
     redirectChain: [],
     documentNavigations: [],
   };
@@ -182,7 +231,7 @@ function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
   const consentStates = { before_consent: "observed", rejected: "observed", accepted: "observed", withdrawn: "observed" };
   const run = {
     policyVersion: "public-audit-run-v2",
-    runId: REPORT_ID,
+    runId: RUN_ID,
     hostname: "example.org",
     finalHostname: "example.org",
     finalScheme: "https",
@@ -235,7 +284,7 @@ function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
   const report = {
     policyVersion: "public-audit-published-report-v2",
     reportId: REPORT_ID,
-    runId: REPORT_ID,
+    runId: RUN_ID,
     hostname: "example.org",
     finalHostname: "example.org",
     finalScheme: "https",

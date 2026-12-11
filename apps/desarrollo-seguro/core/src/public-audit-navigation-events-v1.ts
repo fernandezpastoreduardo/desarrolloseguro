@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
 
 export const PUBLIC_AUDIT_NAVIGATION_EVENTS_VERSION_V1 =
   "public-audit-navigation-events-v1" as const;
