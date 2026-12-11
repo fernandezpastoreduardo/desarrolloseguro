@@ -29,8 +29,19 @@ No modifica su shim NSS ni su protocolo.
   que el host valide/autorice bytes antes de leer y retener un payload. La
   cabecera tiene máximo 4 KiB; cada payload máximo 512 KiB; rechazar longitudes
   negativas, truncadas, sobrantes, desbordadas o incompatibles con el tipo.
-  Commands `start`, `capture_checkpoint`, `budget_grant`, `consent_decision`,
-  `close` y `abort` no llevan payload.
+- Prefijo: uint32 big-endian con el largo de cabecera JSON, luego esa cabecera
+  UTF-8 exacta, luego exactamente `payloadBytes` bytes. EOF solo vale entre
+  frames. Todas las cabeceras incluyen `protocolVersion: 2`, `kind`, secuencia
+  direccional única y claves de identidad/attribution requeridas por el tipo.
+  `payloadBytes` es entero 0..524288; con cero no sigue payload. No concatenar
+  más de un frame sin procesar/autorizar el anterior.
+- Kinds y payloads: `start` (sin payload; incluye URL ≤2048), `ready`,
+  `capture_checkpoint`, `budget_reserve`, `budget_grant`, `consent_prompt`
+  (payload JSON de controles saneados), `consent_image` (PNG del `promptId`,
+  ≤512 KiB), `consent_decision`, `checkpoint_fact` (un fact JSON),
+  `checkpoint_complete`, `close`, `closed`, `abort`, `error`. Solo `start`,
+  `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload; cada
+  kind tiene un schema exacto de claves, identidad, secuencia y atribución.
 - Límite por análisis: máximo 140.000 frames en ambas direcciones, 65.536
   solicitudes `budget_reserve` y 64 MiB acumulados de control headers. Cuenta
   reservas repetidas por actualización, copia o transferencia: el peor caso
@@ -161,9 +172,11 @@ No modifica su shim NSS ni su protocolo.
 
 ## Aceptación
 
-TDD contractual verifica ida/vuelta y frame limits, identidad, orden de las
-siete atribuciones, reservas aprobadas/rechazadas compartidas entre ramas,
-serialización host, herramientas de consentimiento acotadas, timeout/abort y
+TDD contractual verifica prefijo uint32/cabecera/payload particionados entre
+reads, truncamiento/sobrantes/overflow, schemas exactos, ida/vuelta y frame
+limits, identidad, orden de las siete atribuciones, reservas
+aprobadas/rechazadas compartidas entre ramas, serialización host, herramientas
+de consentimiento acotadas, timeout/abort incluso durante reserva bloqueada y
 cleanup; ningún frame se guarda en logs/disco. El LAB V2 con Chromium real prueba
 TLS correcto, CA inválido y SAN incorrecto, proxy único, click inequívoco,
 control ausente/ambiguo, prompt injection en texto visible, retirada verificada,
