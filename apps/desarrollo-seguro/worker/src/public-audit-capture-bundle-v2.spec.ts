@@ -56,6 +56,12 @@ function validBundle() {
         status: "incomplete",
         observedAt: null,
         causeCode: "capture_timeout",
+        sourceCauses: {
+          network: "capture_observation_incomplete",
+          dns: "dns_metadata_unavailable",
+          tls: "tls_metadata_unavailable",
+          headers: "headers_metadata_unavailable",
+        },
       })),
       sources: { network: "incomplete", dns: "incomplete", tls: "incomplete", headers: "incomplete" },
       causes: {
