@@ -560,13 +560,16 @@ function parseTimeline(input: unknown): PublicAuditNetworkTimelineSnapshotV1 {
 }
 
 function parseTimelineEvent(input: unknown): PublicAuditNetworkTimelineSnapshotV1["events"][number] {
-  const keys = [
+  const legacyKeys = [
     "phaseAtStart", "responsePhase", "responseAtMs", "phaseAtCompletion", "startedAtMs", "completedAtMs",
     "hostname", "method", "resourceType", "requestContentType", "requestDeclaredContentLength", "responseStatus",
     "responseContentType", "responseContentLength", "redirectedFromHostname", "redirectToHostname", "redirectFollowed",
     "blockedByAudit", "failed", "requestCookieNames", "responseCookieNames",
   ];
-  if (!isRecord(input) || !hasExactKeys(input, keys) || !isPhase(input.phaseAtStart) ||
+  const captureKeys = [...legacyKeys, "scheme", "redirectToScheme", "securityHeaders"];
+  const hasLegacyShape = isRecord(input) && hasExactKeys(input, legacyKeys);
+  const hasCaptureShape = isRecord(input) && hasExactKeys(input, captureKeys);
+  if (!isRecord(input) || !hasLegacyShape && !hasCaptureShape || !isPhase(input.phaseAtStart) ||
       input.responsePhase !== null && !isPhase(input.responsePhase) ||
       input.phaseAtCompletion !== null && !isPhase(input.phaseAtCompletion) ||
       !isNonnegativeNumber(input.startedAtMs) || !isNullableNonnegativeNumber(input.responseAtMs) ||
@@ -580,6 +583,11 @@ function parseTimelineEvent(input: unknown): PublicAuditNetworkTimelineSnapshotV
       !isNullableHttpStatus(input.responseStatus) || !isNullableShortText(input.responseContentType, 128) ||
       !isNullableSafeLength(input.responseContentLength) ||
       !isNullableHostname(input.redirectedFromHostname) || !isNullableHostname(input.redirectToHostname) ||
+      input.scheme !== undefined && input.scheme !== "http" && input.scheme !== "https" ||
+      input.redirectToScheme !== undefined && input.redirectToScheme !== null && input.redirectToScheme !== "http" && input.redirectToScheme !== "https" ||
+      input.securityHeaders !== undefined && input.securityHeaders !== null &&
+        (!isRecord(input.securityHeaders) || !hasExactKeys(input.securityHeaders, ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]) ||
+          Object.values(input.securityHeaders).some((value) => typeof value !== "boolean")) ||
       typeof input.redirectFollowed !== "boolean" || typeof input.blockedByAudit !== "boolean" ||
       typeof input.failed !== "boolean" || !isCookieNames(input.requestCookieNames) || !isCookieNames(input.responseCookieNames)) {
     invalid("public_audit_capture_session_event_invalid");
@@ -594,6 +602,7 @@ function parseTimelineEvent(input: unknown): PublicAuditNetworkTimelineSnapshotV
     hostname: input.hostname,
     method: input.method,
     resourceType: input.resourceType,
+    ...(input.scheme !== undefined ? { scheme: input.scheme as "http" | "https" } : {}),
     requestContentType: input.requestContentType,
     requestDeclaredContentLength: input.requestDeclaredContentLength,
     responseStatus: input.responseStatus,
@@ -601,6 +610,10 @@ function parseTimelineEvent(input: unknown): PublicAuditNetworkTimelineSnapshotV
     responseContentLength: input.responseContentLength,
     redirectedFromHostname: input.redirectedFromHostname,
     redirectToHostname: input.redirectToHostname,
+    ...(input.redirectToScheme !== undefined ? { redirectToScheme: input.redirectToScheme as "http" | "https" | null } : {}),
+    ...(input.securityHeaders !== undefined ? {
+      securityHeaders: input.securityHeaders as PublicAuditNetworkTimelineSnapshotV1["events"][number]["securityHeaders"],
+    } : {}),
     redirectFollowed: input.redirectFollowed,
     blockedByAudit: input.blockedByAudit,
     failed: input.failed,

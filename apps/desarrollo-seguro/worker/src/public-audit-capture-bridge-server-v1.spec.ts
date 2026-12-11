@@ -193,6 +193,8 @@ describe("public audit capture bridge server v1", () => {
       analysisId: candidateAnalysisId,
       hostname: "example.com",
       scenario,
+      runId,
+      requestId,
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),
     });
@@ -222,8 +224,8 @@ describe("public audit capture bridge server v1", () => {
     expect(secondInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com" });
     expect(firstInput.runId).toMatch(/^[0-9a-f-]{36}$/u);
     expect(firstInput.requestId).toMatch(/^[0-9a-f-]{36}$/u);
-    expect(secondInput.runId).not.toBe(firstInput.runId);
-    expect(secondInput.requestId).not.toBe(firstInput.requestId);
+    expect(secondInput.runId).toBe(firstInput.runId);
+    expect(secondInput.requestId).toBe(firstInput.requestId);
     expect(firstInput.deadlineAt).toBe(secondInput.deadlineAt);
     expect(firstInput.signal).toBeInstanceOf(AbortSignal);
     expect(secondInput.signal).toBeInstanceOf(AbortSignal);
@@ -337,6 +339,8 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketGid: endpointStat.gid,
       analysisId,
       hostname: "example.com",
+      runId,
+      requestId,
       signal: new AbortController().signal,
       timeoutMs: 5_000,
       byteBudget: clientBudget,

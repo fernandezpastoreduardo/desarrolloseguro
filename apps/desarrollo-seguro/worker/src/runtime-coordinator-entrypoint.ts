@@ -141,6 +141,8 @@ function createPublicAuditCaptureBridgeOptions(
         input.hostname,
         input.signal,
         async () => driver,
+        { analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname },
+        input.scenario,
       );
     },
   };

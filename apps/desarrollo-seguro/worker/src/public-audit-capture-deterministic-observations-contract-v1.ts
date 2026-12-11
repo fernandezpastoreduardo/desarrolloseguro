@@ -20,6 +20,7 @@ export const PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1 = {
 } as const;
 
 export type PublicAuditCapturePhaseV1 = (typeof PUBLIC_AUDIT_CAPTURE_PHASES_V1)[number];
+export type PublicAuditCaptureBranchV1 = "reject" | "accept_withdraw";
 export type PublicAuditCaptureCheckpointV1 = "initial" | "after_action" | "after_reload";
 export type PublicAuditCaptureSchemeV1 = "http" | "https";
 export type PublicAuditCaptureProtocolV1 = "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other";
@@ -44,6 +45,7 @@ export type PublicAuditCaptureResourceTypeV1 =
 export type PublicAuditCaptureOutcomeV1 = "completed" | "failed" | "blocked" | "pending";
 
 export type PublicAuditCaptureNetworkFactV1 = {
+  branch: PublicAuditCaptureBranchV1;
   sequence: number;
   documentSequence: number | null;
   connectionSequence: number | null;
@@ -71,6 +73,7 @@ export type PublicAuditCaptureNetworkFactV1 = {
 };
 
 export type PublicAuditCaptureDnsFactV1 = {
+  branch: PublicAuditCaptureBranchV1;
   sequence: number;
   checkpoint: PublicAuditCaptureCheckpointV1;
   hostname: string;
@@ -82,6 +85,7 @@ export type PublicAuditCaptureDnsFactV1 = {
 };
 
 export type PublicAuditCaptureTlsFactV1 = {
+  branch: PublicAuditCaptureBranchV1;
   connectionSequence: number;
   hostname: string;
   observedPhase: PublicAuditCapturePhaseV1;
@@ -92,6 +96,7 @@ export type PublicAuditCaptureTlsFactV1 = {
 };
 
 export type PublicAuditCaptureCheckpointFactV1 = {
+  branch: PublicAuditCaptureBranchV1;
   checkpoint: PublicAuditCaptureCheckpointV1;
   status: "complete" | "incomplete";
   causeCode: PublicAuditCaptureCaptureCauseV1 | null;
@@ -125,6 +130,7 @@ export type PublicAuditCaptureControlIdV1 = (typeof PUBLIC_AUDIT_CAPTURE_CONTROL
 export type PublicAuditCaptureDnsEvidenceV1 = {
   resolutions: PublicAuditCaptureDnsFactV1[];
   unresolvedDestinations: Array<{
+    branch: PublicAuditCaptureBranchV1;
     hostname: string;
     causeCode: "dns_metadata_unavailable";
   }>;

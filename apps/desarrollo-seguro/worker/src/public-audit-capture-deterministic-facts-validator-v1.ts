@@ -1,6 +1,6 @@
 import {
-  PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1,
   PUBLIC_AUDIT_CAPTURE_PHASES_V1,
+  type PublicAuditCaptureBranchV1,
   type PublicAuditCaptureCaptureCauseV1,
   type PublicAuditCaptureDeterministicFactsV1,
   type PublicAuditCapturePhaseFactsV1,
@@ -29,6 +29,21 @@ const RESOURCE_TYPES = ["document", "stylesheet", "image", "media", "font", "scr
 const INVALID_FACTS = "public_audit_capture_deterministic_facts_invalid";
 const HOSTNAME_RE = /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)*[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+const EXPECTED_BRANCH_CHECKPOINTS: Readonly<Record<string, readonly { checkpoint: string; branch: PublicAuditCaptureBranchV1 }[]>> = {
+  before_consent: [
+    { checkpoint: "initial", branch: "reject" },
+    { checkpoint: "initial", branch: "accept_withdraw" },
+  ],
+  rejected: [{ checkpoint: "after_action", branch: "reject" }],
+  accepted: [
+    { checkpoint: "after_action", branch: "accept_withdraw" },
+    { checkpoint: "after_reload", branch: "accept_withdraw" },
+  ],
+  after_withdrawal: [
+    { checkpoint: "after_action", branch: "accept_withdraw" },
+    { checkpoint: "after_reload", branch: "accept_withdraw" },
+  ],
+};
 
 type SequenceStateV1 = { events: number; dns: number };
 
@@ -77,27 +92,28 @@ function isSourceCause(source: PublicAuditCaptureSourceNameV1, cause: unknown): 
 
 function validateCheckpointRows(phase: Record<string, unknown>, phaseName: string): boolean {
   if (!Array.isArray(phase.checkpoints)) return false;
-  const expected = PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1[phaseName as keyof typeof PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1];
+  const expected = EXPECTED_BRANCH_CHECKPOINTS[phaseName];
   if (phase.checkpoints.length > expected.length) return false;
   const seen = new Set<string>();
   let order = -1;
   for (const row of phase.checkpoints) {
-    if (!hasExactKeys(row, ["checkpoint", "status", "causeCode"])) return false;
+    if (!hasExactKeys(row, ["checkpoint", "branch", "status", "causeCode"])) return false;
     const checkpoint = row.checkpoint;
-    const currentOrder = expected.indexOf(checkpoint as never);
-    if (currentOrder < 0 || currentOrder <= order || seen.has(String(checkpoint))) return false;
+    const currentOrder = expected.findIndex((entry) => entry.checkpoint === checkpoint && entry.branch === row.branch);
+    const pair = `${String(checkpoint)}:${String(row.branch)}`;
+    if (currentOrder < 0 || currentOrder <= order || seen.has(pair) || !isOneOf(row.branch, ["reject", "accept_withdraw"])) return false;
     if (!isOneOf(row.status, ["complete", "incomplete"])) return false;
     const validCause = row.causeCode === null || isOneOf(row.causeCode, CAPTURE_CAUSES);
     if (!validCause || (row.status === "complete" ? row.causeCode !== null : row.causeCode === null)) return false;
     order = currentOrder;
-    seen.add(String(checkpoint));
+    seen.add(pair);
   }
   return true;
 }
 
 function validateNetworkFact(event: unknown, phase: PublicAuditCapturePhaseFactsV1, state: SequenceStateV1): boolean {
-  if (!hasExactKeys(event, ["sequence", "documentSequence", "connectionSequence", "phaseAtStart", "checkpoint", "responsePhase", "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode", "redirect", "securityHeaders"])) return false;
-  const checkpoint = phase.checkpoints.find((row) => row.checkpoint === event.checkpoint);
+  if (!hasExactKeys(event, ["sequence", "branch", "documentSequence", "connectionSequence", "phaseAtStart", "checkpoint", "responsePhase", "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode", "redirect", "securityHeaders"])) return false;
+  const checkpoint = phase.checkpoints.find((row) => row.checkpoint === event.checkpoint && row.branch === event.branch);
   if (!isIntegerInRange(event.sequence, 1, 400) || event.sequence <= state.events || event.phaseAtStart !== phase.phase || !checkpoint || (event.responsePhase !== null && !isOneOf(event.responsePhase, PUBLIC_AUDIT_CAPTURE_PHASES_V1)) || !isHostname(event.hostname) || !isOneOf(event.scheme, ["http", "https"]) || !isOneOf(event.resourceType, RESOURCE_TYPES) || typeof event.isMainDocument !== "boolean" || !isOneOf(event.outcome, ["completed", "failed", "blocked", "pending"])) return false;
   state.events = event.sequence;
   if (event.documentSequence !== null && !isIntegerInRange(event.documentSequence, 1, 400)) return false;
@@ -117,8 +133,8 @@ function validateNetworkFact(event: unknown, phase: PublicAuditCapturePhaseFacts
 }
 
 function validateDnsFact(dns: unknown, phase: PublicAuditCapturePhaseFactsV1, state: SequenceStateV1): boolean {
-  if (!hasExactKeys(dns, ["sequence", "checkpoint", "hostname", "status", "aRecordCount", "aaaaRecordCount", "addressClass", "authorization"])) return false;
-  if (!isIntegerInRange(dns.sequence, 1, 400) || dns.sequence <= state.dns || !phase.checkpoints.some((row) => row.checkpoint === dns.checkpoint) || !isHostname(dns.hostname) || !isOneOf(dns.status, ["resolved", "resolution_failed"]) || !isOneOf(dns.addressClass, ["all_public", "contains_non_public", "unknown"]) || !isOneOf(dns.authorization, ["authorized", "blocked", "unknown"])) return false;
+  if (!hasExactKeys(dns, ["sequence", "branch", "checkpoint", "hostname", "status", "aRecordCount", "aaaaRecordCount", "addressClass", "authorization"])) return false;
+  if (!isIntegerInRange(dns.sequence, 1, 400) || dns.sequence <= state.dns || !phase.checkpoints.some((row) => row.checkpoint === dns.checkpoint && row.branch === dns.branch) || !isHostname(dns.hostname) || !isOneOf(dns.branch, ["reject", "accept_withdraw"]) || !isOneOf(dns.status, ["resolved", "resolution_failed"]) || !isOneOf(dns.addressClass, ["all_public", "contains_non_public", "unknown"]) || !isOneOf(dns.authorization, ["authorized", "blocked", "unknown"])) return false;
   state.dns = dns.sequence;
   if (dns.status === "resolved") return isIntegerInRange(dns.aRecordCount, 0, 32) && isIntegerInRange(dns.aaaaRecordCount, 0, 32) && dns.aRecordCount + dns.aaaaRecordCount >= 1 && dns.addressClass !== "unknown";
   return dns.aRecordCount === null && dns.aaaaRecordCount === null && dns.addressClass === "unknown" && dns.authorization !== "authorized";
@@ -147,10 +163,10 @@ function validateTlsFacts(input: Record<string, unknown>, phases: PublicAuditCap
   const seenPairs = new Set<string>();
   const validProtocols = ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const;
   for (const fact of input.tlsConnections) {
-    if (!hasExactKeys(fact, ["connectionSequence", "hostname", "observedPhase", "checkpoint", "protocol", "certificate", "hostnameMatch"]) || !isIntegerInRange(fact.connectionSequence, 1, 400) || fact.connectionSequence < previousSequence || !isHostname(fact.hostname) || (fact.connectionSequence === previousSequence && fact.hostname <= previousHostname) || !isOneOf(fact.observedPhase, PUBLIC_AUDIT_CAPTURE_PHASES_V1) || !isOneOf(fact.protocol, validProtocols) && fact.protocol !== null || !isOneOf(fact.certificate, ["valid", "invalid", "unknown"]) || !isOneOf(fact.hostnameMatch, ["match", "mismatch", "unknown"])) return false;
+    if (!hasExactKeys(fact, ["connectionSequence", "branch", "hostname", "observedPhase", "checkpoint", "protocol", "certificate", "hostnameMatch"]) || !isIntegerInRange(fact.connectionSequence, 1, 400) || fact.connectionSequence < previousSequence || !isHostname(fact.hostname) || (fact.connectionSequence === previousSequence && fact.hostname <= previousHostname) || !isOneOf(fact.branch, ["reject", "accept_withdraw"]) || !isOneOf(fact.observedPhase, PUBLIC_AUDIT_CAPTURE_PHASES_V1) || !isOneOf(fact.protocol, validProtocols) && fact.protocol !== null || !isOneOf(fact.certificate, ["valid", "invalid", "unknown"]) || !isOneOf(fact.hostnameMatch, ["match", "mismatch", "unknown"])) return false;
     const observedPhaseIndex = PUBLIC_AUDIT_CAPTURE_PHASES_V1.indexOf(fact.observedPhase);
     const observedPhase = phases[observedPhaseIndex];
-    const checkpoint = observedPhase?.checkpoints.find((row) => row.checkpoint === fact.checkpoint && row.status === "complete");
+    const checkpoint = observedPhase?.checkpoints.find((row) => row.checkpoint === fact.checkpoint && row.branch === fact.branch && row.status === "complete");
     if (!checkpoint) return false;
     const pair = `${fact.connectionSequence}\u0000${fact.hostname}`;
     if (seenPairs.has(pair)) return false;
@@ -162,8 +178,8 @@ function validateTlsFacts(input: Record<string, unknown>, phases: PublicAuditCap
 }
 
 function hasMissingExpectedCheckpoints(phase: PublicAuditCapturePhaseFactsV1): boolean {
-  const expected = PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1[phase.phase];
-  return expected.some((checkpoint) => !phase.checkpoints.some((row) => row.checkpoint === checkpoint && row.status === "complete"));
+  const expected = EXPECTED_BRANCH_CHECKPOINTS[phase.phase];
+  return expected.some(({ checkpoint, branch }) => !phase.checkpoints.some((row) => row.checkpoint === checkpoint && row.branch === branch && row.status === "complete"));
 }
 
 export function validatePublicAuditCaptureDeterministicFactsV1(input: unknown): asserts input is PublicAuditCaptureDeterministicFactsV1 {

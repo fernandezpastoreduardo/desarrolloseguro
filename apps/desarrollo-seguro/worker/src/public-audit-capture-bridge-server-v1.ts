@@ -27,6 +27,13 @@ import {
   type PublicAuditCaptureBridgeScenarioV1,
   type PublicAuditCaptureBridgeSnapshotV1,
 } from "./public-audit-capture-bridge-protocol-v1.js";
+import {
+  aggregatePublicAuditCaptureSessionBranchResultsV1,
+  validatePublicAuditCaptureSessionBranchResultV1,
+  validatePublicAuditCaptureSessionResultV1,
+  type PublicAuditCaptureSessionBranchResultV1,
+  type PublicAuditCaptureSessionResultV1,
+} from "./public-audit-capture-session-facts-v1.js";
 
 const DEFAULT_MAX_CONNECTIONS = 1;
 const DEFAULT_SESSION_TIMEOUT_MS = 120_000;
@@ -51,6 +58,7 @@ export type PublicAuditCaptureBridgeActionOutcomeV1 = {
 export type PublicAuditCaptureBridgeSessionV1 = {
   captureSnapshot(signal: AbortSignal): Promise<PublicAuditCaptureBridgeSnapshotInputV1>;
   apply(command: PublicAuditCaptureBridgeSessionCommandV1, signal: AbortSignal): Promise<PublicAuditCaptureBridgeActionOutcomeV1>;
+  finish?(): Promise<PublicAuditCaptureSessionBranchResultV1>;
   close(): Promise<void>;
 };
 
@@ -59,6 +67,7 @@ export type PublicAuditCaptureSessionOpenInputV1 = {
   hostname: string;
   runId: string;
   requestId: string;
+  scenario: PublicAuditCaptureBridgeScenarioV1;
   deadlineAt: number;
   signal: AbortSignal;
   byteBudget: PublicAuditCaptureBridgeByteBudgetV1;
@@ -71,6 +80,7 @@ export type PublicAuditCaptureBridgeServerV1Options = {
   authorizeHostname: (hostname: string, signal: AbortSignal) => Promise<void>;
   rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1;
   createSession: (input: PublicAuditCaptureSessionOpenInputV1) => Promise<PublicAuditCaptureBridgeSessionV1>;
+  onCaptureResult?: (result: PublicAuditCaptureSessionResultV1) => void | Promise<void>;
   onDiagnostic?: (event: PublicAuditCaptureBridgeServerDiagnosticV1) => void;
   maxConnections?: number;
   sessionTimeoutMs?: number;
@@ -81,7 +91,7 @@ export type PublicAuditCaptureBridgeServerDiagnosticV1 = {
   causeCode: "capture_protocol_failed" | "capture_budget_exceeded" | "capture_network_failed" | "capture_observation_incomplete" | "capture_timeout" | "capture_cleanup_failed";
   stateReason?: "initial_scenario_required" | "analysis_context_capacity" | "analysis_complete" | "session_active" |
     "analysis_aborted" | "scenario_out_of_order" | "deadline_expired" | "run_id_reused" | "request_id_reused" |
-    "analysis_context_released" | "analysis_not_claimed" | "concurrent_connection_limit";
+    "analysis_context_released" | "analysis_not_claimed" | "concurrent_connection_limit" | "branch_identity_mismatch";
 };
 
 type PublicAuditCaptureBridgeAnalysisContextV1 = {
@@ -92,6 +102,7 @@ type PublicAuditCaptureBridgeAnalysisContextV1 = {
   seenRunIds: Set<string> | undefined;
   seenRequestIds: Set<string> | undefined;
   nextScenario: PublicAuditCaptureBridgeScenarioV1 | "complete";
+  branchResults: PublicAuditCaptureSessionBranchResultV1[];
   rejectionComplete: boolean;
   acceptanceComplete: boolean;
   complete: boolean;
@@ -284,11 +295,49 @@ async function handleConnection(
       hostname: start.hostname,
       runId: start.runId,
       requestId: start.requestId,
+      scenario: start.scenario,
       deadlineAt: context.deadlineAt,
       signal: controller.signal,
       byteBudget: budget,
     });
-    rendezvousSession.setCleanup(() => session!.close());
+    rendezvousSession.setCleanup(async () => {
+      if (!terminal) {
+        await session!.close();
+        return;
+      }
+      if (!session!.finish) {
+        await session!.close();
+        return;
+      }
+      let result: PublicAuditCaptureSessionBranchResultV1;
+      try {
+        result = await session!.finish();
+      } catch (error) {
+        const causeCode = error instanceof Error && error.message === "public_audit_capture_session_facts_invalid"
+          ? "capture_protocol_failed"
+          : "capture_cleanup_failed";
+        reportDiagnostic(options, "cleanup", causeCode);
+        throw error;
+      }
+      validatePublicAuditCaptureSessionBranchResultV1(result, {
+        analysisId: start.analysisId,
+        runId: start.runId,
+        requestId: start.requestId,
+        hostname: start.hostname,
+      });
+      if (result.branch !== start.scenario) throw new Error("public_audit_capture_session_facts_invalid");
+      context!.branchResults.push(result);
+      if (start.scenario === "accept_withdraw") {
+        const aggregate = aggregatePublicAuditCaptureSessionBranchResultsV1(context!.branchResults);
+        validatePublicAuditCaptureSessionResultV1(aggregate, {
+          analysisId: start.analysisId,
+          runId: start.runId,
+          requestId: start.requestId,
+          hostname: start.hostname,
+        });
+        await options.onCaptureResult?.(aggregate);
+      }
+    });
     rendezvousCleanupRegistered = true;
     if (controller.signal.aborted || context.aborted) throw protocolFailure();
 
@@ -343,7 +392,7 @@ async function handleConnection(
     if (rendezvousSession && rendezvousAbortListener) {
       rendezvousSession.signal.removeEventListener("abort", rendezvousAbortListener);
     }
-    controller.abort();
+    if (!terminal) controller.abort();
     if (session && !rendezvousCleanupRegistered) {
       try { await session.close(); } catch {
         cleanupSucceeded = false;
@@ -395,6 +444,7 @@ async function handleConnection(
       );
     }
     releaseActiveSlot(cleanupSucceeded);
+    controller.abort();
     if (terminal) socket.end();
     else socket.destroy();
   }
@@ -428,6 +478,7 @@ function registerStart(
         seenRunIds: undefined,
         seenRequestIds: undefined,
         nextScenario: "complete",
+        branchResults: [],
         rejectionComplete: false,
         acceptanceComplete: false,
         complete: false,
@@ -445,6 +496,7 @@ function registerStart(
       seenRunIds: new Set(),
       seenRequestIds: new Set(),
       nextScenario: "reject",
+      branchResults: [],
       rejectionComplete: false,
       acceptanceComplete: false,
       complete: false,
@@ -484,13 +536,12 @@ function registerStart(
     abortContext(context);
     throw protocolFailure();
   }
-  if (context.seenRunIds?.has(start.runId)) {
-    reportStartReason("run_id_reused");
-    abortContext(context);
-    throw protocolFailure();
-  }
-  if (context.seenRequestIds?.has(start.requestId)) {
-    reportStartReason("request_id_reused");
+  const branchIdentityMatches = start.scenario === "reject"
+    ? context.seenRunIds?.size === 0 && context.seenRequestIds?.size === 0
+    : context.seenRunIds?.size === 1 && context.seenRunIds.has(start.runId) &&
+      context.seenRequestIds?.size === 1 && context.seenRequestIds.has(start.requestId);
+  if (!branchIdentityMatches) {
+    reportStartReason("branch_identity_mismatch");
     abortContext(context);
     throw protocolFailure();
   }
@@ -499,8 +550,10 @@ function registerStart(
     abortContext(context);
     throw protocolFailure();
   }
-  context.seenRunIds?.add(start.runId);
-  context.seenRequestIds?.add(start.requestId);
+  if (start.scenario === "reject") {
+    context.seenRunIds?.add(start.runId);
+    context.seenRequestIds?.add(start.requestId);
+  }
   context.active = true;
   return context;
 }
@@ -584,6 +637,7 @@ function releaseContextDetails(context: PublicAuditCaptureBridgeAnalysisContextV
   context.seenRunIds = undefined;
   context.seenRequestIds?.clear();
   context.seenRequestIds = undefined;
+  context.branchResults.length = 0;
 }
 
 function pruneInactiveContexts(

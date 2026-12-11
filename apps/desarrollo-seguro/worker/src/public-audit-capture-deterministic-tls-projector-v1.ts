@@ -23,6 +23,7 @@ function getTlsFactForEvent(
   return facts.tlsConnections.find((tls) =>
     tls.connectionSequence === event.connectionSequence
     && tls.hostname === event.hostname
+    && tls.branch === event.branch
     && timelineIndex(tls.observedPhase, tls.checkpoint) <= eventTime);
 }
 
@@ -33,7 +34,7 @@ export function projectPublicAuditCaptureTlsV1(
   const tlsEvents = phase.events.filter((event) => event.scheme === "https");
   const observedPhaseFacts = facts.tlsConnections.filter((tls) => tls.observedPhase === phase.phase);
   const invalidFacts = observedPhaseFacts.some((tls) =>
-    !tlsEvents.some((event) => event.connectionSequence === tls.connectionSequence && event.hostname === tls.hostname));
+    !tlsEvents.some((event) => event.branch === tls.branch && event.connectionSequence === tls.connectionSequence && event.hostname === tls.hostname));
   if (invalidFacts) {
     return { controlId: "DS-TLS-01", status: "failed", evidence: { connections: [] }, causeCode: "observer_result_invalid", missingFields: [] };
   }
@@ -47,7 +48,7 @@ export function projectPublicAuditCaptureTlsV1(
       missingFields.push(`events[sequence=${event.sequence}].tlsConnection`);
       continue;
     }
-    const key = `${tls.connectionSequence}\u0000${tls.hostname}`;
+    const key = `${tls.branch}\u0000${tls.connectionSequence}\u0000${tls.hostname}`;
     if (!seen.has(key)) {
       seen.add(key);
       selectedFacts.push({ ...tls });

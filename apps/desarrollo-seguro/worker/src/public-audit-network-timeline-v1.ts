@@ -24,6 +24,7 @@ export type PublicAuditNetworkEventV1 = {
   startedAtMs: number;
   completedAtMs: number | null;
   hostname: string;
+  scheme?: "http" | "https";
   method: string;
   resourceType: string;
   requestContentType: string | null;
@@ -33,6 +34,14 @@ export type PublicAuditNetworkEventV1 = {
   responseContentLength: number | null;
   redirectedFromHostname: string | null;
   redirectToHostname: string | null;
+  redirectToScheme?: "http" | "https" | null;
+  securityHeaders?: {
+    hsts: boolean;
+    nosniff: boolean;
+    frameProtection: boolean;
+    referrerPolicy: boolean;
+    csp: boolean;
+  } | null;
   redirectFollowed: boolean;
   blockedByAudit: boolean;
   failed: boolean;
@@ -134,6 +143,7 @@ export class PublicAuditNetworkTimelineV1 {
       startedAtMs: this.elapsed(),
       completedAtMs: null,
       hostname: parsedUrl.hostname,
+      scheme: parsedUrl.scheme,
       method: normalizeMethod(input.method),
       resourceType: normalizeResourceType(input.resourceType),
       requestContentType: null,
@@ -225,6 +235,7 @@ export class PublicAuditNetworkTimelineV1 {
         startedAtMs: entry.startedAtMs,
         completedAtMs: entry.completedAtMs,
         hostname: entry.hostname,
+        ...(entry.scheme ? { scheme: entry.scheme } : {}),
         method: entry.method,
         resourceType: entry.resourceType,
         requestContentType: entry.requestContentType,
@@ -234,6 +245,8 @@ export class PublicAuditNetworkTimelineV1 {
         responseContentLength: entry.responseContentLength,
         redirectedFromHostname: entry.redirectedFromHostname,
         redirectToHostname: entry.redirectToHostname,
+        ...(entry.redirectToScheme !== undefined ? { redirectToScheme: entry.redirectToScheme } : {}),
+        ...(entry.securityHeaders !== undefined ? { securityHeaders: entry.securityHeaders } : {}),
         redirectFollowed: entry.redirectFollowed,
         blockedByAudit: entry.blockedByAudit,
         failed: entry.failed,
@@ -264,6 +277,7 @@ export class PublicAuditNetworkTimelineV1 {
   private async readResponseHeaders(entry: InternalNetworkEvent, headers: readonly PublicAuditNetworkHeaderV1[] | Promise<readonly PublicAuditNetworkHeaderV1[]>): Promise<void> {
     try {
       const normalized = normalizeHeaders(await headers);
+      entry.securityHeaders = projectSecurityHeaders(normalized);
       entry.responseContentType = parseContentType(firstHeader(normalized, "content-type"));
       entry.responseContentLength = parseContentLength(firstHeader(normalized, "content-length"));
       const cookieHeaders = normalized.filter(({ name }) => name === "set-cookie")
@@ -271,12 +285,16 @@ export class PublicAuditNetworkTimelineV1 {
       entry.responseCookieNames = cookieHeaders.slice(0, MAX_COOKIE_NAMES_PER_REQUEST);
       if (cookieHeaders.length > MAX_COOKIE_NAMES_PER_REQUEST) this.causeCode = "cookie_name_budget_exceeded";
       const location = firstHeader(normalized, "location");
-      entry.redirectToHostname = parseRedirectHostname(entry.responseStatus, location, entry.baseUrlForRedirect);
+      const redirect = parseRedirectTarget(entry.responseStatus, location, entry.baseUrlForRedirect);
+      entry.redirectToHostname = redirect?.hostname ?? null;
+      entry.redirectToScheme = redirect?.scheme ?? null;
     } catch {
       entry.responseContentType = null;
       entry.responseContentLength = null;
       entry.responseCookieNames = [];
       entry.redirectToHostname = null;
+      entry.redirectToScheme = null;
+      entry.securityHeaders = null;
       this.markUnavailable();
     } finally {
       entry.baseUrlForRedirect = "";
@@ -288,7 +306,7 @@ export class PublicAuditNetworkTimelineV1 {
       if (!entry.redirectedFromRequestId) continue;
       const source = this.byRequestId.get(entry.redirectedFromRequestId);
       if (!source || !source.responseStatus || !REDIRECT_STATUSES.has(source.responseStatus) ||
-          source.redirectToHostname !== entry.hostname) {
+      source.redirectToHostname !== entry.hostname || source.redirectToScheme !== entry.scheme) {
         this.markUnavailable();
         continue;
       }
@@ -359,26 +377,38 @@ function parseContentLength(value: string | null): number | null {
   return Number.isSafeInteger(length) ? length : null;
 }
 
-function parseRedirectHostname(status: number | null, value: string | null, baseUrl: string): string | null {
+function parseRedirectTarget(status: number | null, value: string | null, baseUrl: string): { hostname: string; scheme: "http" | "https" } | null {
   if (!status || !REDIRECT_STATUSES.has(status) || !value || value.length > MAX_URL_LENGTH || !baseUrl) return null;
   try {
     const target = new URL(value, baseUrl);
     if ((target.protocol !== "http:" && target.protocol !== "https:") || target.username || target.password) return null;
-    return normalizeHostname(target.hostname);
+    return { hostname: normalizeHostname(target.hostname), scheme: target.protocol.slice(0, -1) as "http" | "https" };
   } catch {
     return null;
   }
 }
 
-function parseHttpUrl(value: string): { hostname: string; href: string } | null {
+function parseHttpUrl(value: string): { hostname: string; href: string; scheme: "http" | "https" } | null {
   if (typeof value !== "string" || value.length > MAX_URL_LENGTH) return null;
   try {
     const url = new URL(value);
     if ((url.protocol !== "http:" && url.protocol !== "https:") || url.username || url.password) return null;
-    return { hostname: normalizeHostname(url.hostname), href: url.href };
+    return { hostname: normalizeHostname(url.hostname), href: url.href, scheme: url.protocol.slice(0, -1) as "http" | "https" };
   } catch {
     return null;
   }
+}
+
+function projectSecurityHeaders(headers: readonly PublicAuditNetworkHeaderV1[]) {
+  const csp = firstHeader(headers, "content-security-policy");
+  return {
+    hsts: firstHeader(headers, "strict-transport-security") !== null,
+    nosniff: firstHeader(headers, "x-content-type-options")?.trim().toLowerCase() === "nosniff",
+    frameProtection: firstHeader(headers, "x-frame-options") !== null ||
+      csp?.split(";").some((directive) => /^\s*frame-ancestors(?:\s|$)/iu.test(directive)) === true,
+    referrerPolicy: firstHeader(headers, "referrer-policy") !== null,
+    csp: csp !== null,
+  };
 }
 
 function normalizeMethod(value: string): string {

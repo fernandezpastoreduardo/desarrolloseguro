@@ -19,14 +19,18 @@ const SOURCES = { network: "complete", dns: "complete", tls: "complete", headers
 const NO_CAUSES = { network: null, dns: null, tls: null, headers: null } as const;
 
 function checkpointRows(phase: (typeof PHASES)[number]): PublicAuditCaptureCheckpointFactV1[] {
-  const checkpoints: PublicAuditCaptureCheckpointV1[] = phase === "before_consent" ? ["initial"]
-    : phase === "rejected" ? ["after_action"]
+  if (phase === "before_consent") return ["reject", "accept_withdraw"].map((branch) => ({
+    branch: branch as "reject" | "accept_withdraw", checkpoint: "initial", status: "complete" as const, causeCode: null,
+  }));
+  const checkpoints: PublicAuditCaptureCheckpointV1[] = phase === "rejected" ? ["after_action"]
       : ["after_action", "after_reload"];
-  return checkpoints.map((checkpoint) => ({ checkpoint, status: "complete" as const, causeCode: null }));
+  const branch = phase === "rejected" ? "reject" as const : "accept_withdraw" as const;
+  return checkpoints.map((checkpoint) => ({ branch, checkpoint, status: "complete" as const, causeCode: null }));
 }
 
 function mainEvent(input: {
   sequence: number;
+  branch?: "reject" | "accept_withdraw";
   phase: (typeof PHASES)[number];
   checkpoint?: "initial" | "after_action" | "after_reload";
   hostname: string;
@@ -41,6 +45,7 @@ function mainEvent(input: {
   const scheme = input.scheme ?? "https";
   return {
     sequence: input.sequence,
+    branch: input.branch ?? (input.phase === "rejected" ? "reject" : "accept_withdraw"),
     documentSequence: input.documentSequence,
     connectionSequence: scheme === "https" ? input.connectionSequence ?? input.documentSequence : null,
     phaseAtStart: input.phase,
@@ -69,27 +74,39 @@ function completeFacts(): PublicAuditCaptureDeterministicFactsV1 {
       checkpoints: checkpointRows(phase),
       sources: { ...SOURCES },
       causes: { ...NO_CAUSES },
-      events: [mainEvent({ sequence: index + 1, phase, hostname: HOSTS[index]!, documentSequence: index + 1 })],
-      dnsResolutions: [{
-        sequence: index + 1,
-        checkpoint: checkpointRows(phase)[0]!.checkpoint,
+      events: phase === "before_consent"
+        ? [
+            mainEvent({ sequence: 1, branch: "reject", phase, hostname: HOSTS[index]!, documentSequence: 1 }),
+            mainEvent({ sequence: 2, branch: "accept_withdraw", phase, hostname: HOSTS[index]!, documentSequence: 2 }),
+          ]
+        : [mainEvent({ sequence: index + 2, phase, hostname: HOSTS[index]!, documentSequence: index + 2 })],
+      dnsResolutions: (phase === "before_consent" ? ["reject", "accept_withdraw"] as const : [phase === "rejected" ? "reject" : "accept_withdraw"] as const)
+        .map((branch, branchIndex) => ({
+          branch,
+          sequence: index === 0 ? branchIndex + 1 : index + 2,
+          checkpoint: checkpointRows(phase).find((row) => row.branch === branch)!.checkpoint,
+          hostname: HOSTS[index]!,
+          status: "resolved" as const,
+          aRecordCount: 1,
+          aaaaRecordCount: 1,
+          addressClass: "all_public" as const,
+          authorization: "authorized" as const,
+        })),
+    })),
+    tlsConnections: PHASES.flatMap((phase, index) => {
+      const branches = phase === "before_consent" ? ["reject", "accept_withdraw"] as const
+        : [phase === "rejected" ? "reject" : "accept_withdraw"] as const;
+      return branches.map((branch, branchIndex) => ({
+        branch,
+        connectionSequence: index === 0 ? branchIndex + 1 : index + 2,
         hostname: HOSTS[index]!,
-        status: "resolved",
-        aRecordCount: 1,
-        aaaaRecordCount: 1,
-        addressClass: "all_public",
-        authorization: "authorized",
-      }],
-    })),
-    tlsConnections: PHASES.map((phase, index) => ({
-      connectionSequence: index + 1,
-      hostname: HOSTS[index]!,
-      observedPhase: phase,
-      checkpoint: checkpointRows(phase)[0]!.checkpoint,
-      protocol: "TLSv1.3",
-      certificate: "valid",
-      hostnameMatch: "match",
-    })),
+        observedPhase: phase,
+        checkpoint: checkpointRows(phase).find((row) => row.branch === branch)!.checkpoint,
+        protocol: "TLSv1.3" as const,
+        certificate: "valid" as const,
+        hostnameMatch: "match" as const,
+      }));
+    }),
   };
 }
 
@@ -109,10 +126,10 @@ describe("public audit capture deterministic observations v1", () => {
       "a.example", "audit.example", "z.example",
     ]);
 
-    const missingSequenceOrder = [10, 2];
+    const missingSequenceOrder = [2, 10];
     const headerPhase = completeFacts().phases[0]!;
     headerPhase.events = missingSequenceOrder.map((sequence) => mainEvent({
-      sequence, phase: "before_consent", hostname: "audit.example", documentSequence: sequence, securityHeaders: null,
+      sequence, branch: sequence === 2 ? "reject" : "accept_withdraw", phase: "before_consent", hostname: "audit.example", documentSequence: sequence, securityHeaders: null,
     }));
     expect(projectPublicAuditCaptureHeadersV1(headerPhase).missingFields).toEqual([
       "events[sequence=10].securityHeaders", "events[sequence=2].securityHeaders",
@@ -129,13 +146,14 @@ describe("public audit capture deterministic observations v1", () => {
 
     const tlsFacts = completeFacts();
     const tlsPhase = tlsFacts.phases[0]!;
-    tlsPhase.events = missingSequenceOrder.map((connectionSequence, index) => mainEvent({
-      sequence: index + 1, phase: "before_consent", hostname: index === 0 ? "z.example" : "a.example",
-      documentSequence: index + 1, connectionSequence,
+    tlsPhase.events = missingSequenceOrder.map((_, index) => mainEvent({
+      sequence: index + 1, branch: index === 0 ? "reject" : "accept_withdraw", phase: "before_consent", hostname: index === 0 ? "z.example" : "a.example",
+      connectionSequence: index === 0 ? 10 : 2,
+      documentSequence: index + 1,
     }));
-    tlsFacts.tlsConnections = missingSequenceOrder.map((connectionSequence, index) => ({
-      connectionSequence,
-      hostname: index === 0 ? "z.example" : "a.example",
+    tlsFacts.tlsConnections = [2, 10].map((connectionSequence) => ({
+      branch: connectionSequence === 10 ? "reject" as const : "accept_withdraw" as const,
+      connectionSequence, hostname: connectionSequence === 10 ? "z.example" : "a.example",
       observedPhase: "before_consent" as const,
       checkpoint: "initial" as const,
       protocol: null,
@@ -161,9 +179,15 @@ describe("public audit capture deterministic observations v1", () => {
     expect(result.phases[2]!.checkpoints.map(({ checkpoint }) => checkpoint)).toEqual(["after_action", "after_reload"]);
     expect(result.phases[0]!.controls.map(({ controlId }) => controlId)).toEqual(["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"]);
     expect(result.phases.every(({ controls }) => controls.every(({ status }) => status === "observed"))).toBe(true);
-    expect(result.phases[0]!.controls[0]!.evidence).toMatchObject({ resolutions: [{ checkpoint: "initial" }], unresolvedDestinations: [] });
+    expect(result.phases[0]!.controls[0]!.evidence).toMatchObject({
+      resolutions: [{ branch: "reject", checkpoint: "initial" }, { branch: "accept_withdraw", checkpoint: "initial" }],
+      unresolvedDestinations: [],
+    });
     expect(result.phases[0]!.controls[3]!.evidence).toEqual({
-      documentResponses: [{ documentSequence: 1, requestSequence: 1, hostname: "audit.example", scheme: "https", statusCode: 200, ...HEADER_FLAGS }],
+      documentResponses: [
+        { documentSequence: 1, requestSequence: 1, hostname: "audit.example", scheme: "https", statusCode: 200, ...HEADER_FLAGS },
+        { documentSequence: 2, requestSequence: 2, hostname: "audit.example", scheme: "https", statusCode: 200, ...HEADER_FLAGS },
+      ],
     });
     expect(JSON.stringify(result)).not.toMatch(/compliant|severity|score|headerValue|cookieValue|url|ipAddress/u);
   });
@@ -205,61 +229,64 @@ describe("public audit capture deterministic observations v1", () => {
     const facts = completeFacts();
     const before = facts.phases[0]!;
     before.events = [
-      mainEvent({ sequence: 1, phase: "before_consent", hostname: "audit.example", documentSequence: 1, connectionSequence: 1, statusCode: 301, redirect: { toHostname: "final.example", toScheme: "https", followed: true } }),
-      mainEvent({ sequence: 2, phase: "before_consent", hostname: "final.example", documentSequence: 1, connectionSequence: 1 }),
-      { ...mainEvent({ sequence: 3, phase: "before_consent", hostname: "cdn.example", documentSequence: 1, connectionSequence: 2 }), isMainDocument: false, documentSequence: null, resourceType: "script" as const, securityHeaders: null },
+      mainEvent({ sequence: 1, branch: "reject", phase: "before_consent", hostname: "audit.example", documentSequence: 1, connectionSequence: 1, statusCode: 301, redirect: { toHostname: "final.example", toScheme: "https", followed: true } }),
+      mainEvent({ sequence: 2, branch: "reject", phase: "before_consent", hostname: "final.example", documentSequence: 1, connectionSequence: 1 }),
+      { ...mainEvent({ sequence: 3, branch: "reject", phase: "before_consent", hostname: "cdn.example", documentSequence: 1, connectionSequence: 2 }), isMainDocument: false, documentSequence: null, resourceType: "script" as const, securityHeaders: null },
+      mainEvent({ sequence: 4, branch: "accept_withdraw", phase: "before_consent", hostname: "audit.example", documentSequence: 2, connectionSequence: 3 }),
     ];
-    before.dnsResolutions = ["audit.example", "final.example", "cdn.example"].map((hostname, index) => ({
-      sequence: index + 1, checkpoint: "initial" as const, hostname, status: "resolved" as const,
+    before.dnsResolutions = ["audit.example", "final.example", "cdn.example", "audit.example"].map((hostname, index) => ({
+      branch: "reject" as const, sequence: index + 1, checkpoint: "initial" as const, hostname, status: "resolved" as const,
       aRecordCount: 1, aaaaRecordCount: 0, addressClass: "all_public" as const, authorization: "authorized" as const,
     }));
+    before.dnsResolutions[3]!.branch = "accept_withdraw";
     facts.tlsConnections = ["audit.example", "final.example", "cdn.example"].map((hostname, index) => ({
+      branch: "reject" as const,
       connectionSequence: index === 2 ? 2 : 1, hostname, observedPhase: "before_consent" as const, checkpoint: "initial" as const,
       protocol: "TLSv1.2" as const, certificate: "valid" as const, hostnameMatch: "match" as const,
     }));
+    facts.tlsConnections.push({ branch: "accept_withdraw", connectionSequence: 3, hostname: "audit.example", observedPhase: "before_consent", checkpoint: "initial", protocol: "TLSv1.2", certificate: "valid", hostnameMatch: "match" });
     facts.phases[1]!.events[0]!.sequence += 2;
     facts.phases[2]!.events[0]!.sequence += 2;
     facts.phases[3]!.events[0]!.sequence += 2;
-    facts.phases[1]!.events[0]!.connectionSequence = 3;
-    facts.phases[2]!.events[0]!.connectionSequence = 4;
-    facts.phases[3]!.events[0]!.connectionSequence = 5;
-    facts.phases[1]!.dnsResolutions[0]!.sequence += 3;
-    facts.phases[2]!.dnsResolutions[0]!.sequence += 3;
-    facts.phases[3]!.dnsResolutions[0]!.sequence += 3;
-    facts.tlsConnections.push({ connectionSequence: 3, hostname: "rejected.example", observedPhase: "rejected", checkpoint: "after_action", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" });
-    facts.tlsConnections.push({ connectionSequence: 4, hostname: "accepted.example", observedPhase: "accepted", checkpoint: "after_action", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" });
-    facts.tlsConnections.push({ connectionSequence: 5, hostname: "withdrawn.example", observedPhase: "after_withdrawal", checkpoint: "after_action", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" });
-    facts.tlsConnections.sort((a, b) => a.connectionSequence - b.connectionSequence || a.hostname.localeCompare(b.hostname));
+    facts.phases[1]!.events[0]!.connectionSequence = 4;
+    facts.phases[2]!.events[0]!.connectionSequence = 5;
+    facts.phases[3]!.events[0]!.connectionSequence = 6;
+    facts.phases[1]!.dnsResolutions[0]!.sequence += 2;
+    facts.phases[2]!.dnsResolutions[0]!.sequence += 2;
+    facts.phases[3]!.dnsResolutions[0]!.sequence += 2;
+    facts.tlsConnections.push({ branch: "reject", connectionSequence: 4, hostname: "rejected.example", observedPhase: "rejected", checkpoint: "after_action", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" });
+    facts.tlsConnections.push({ branch: "accept_withdraw", connectionSequence: 5, hostname: "accepted.example", observedPhase: "accepted", checkpoint: "after_action", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" });
+    facts.tlsConnections.push({ branch: "accept_withdraw", connectionSequence: 6, hostname: "withdrawn.example", observedPhase: "after_withdrawal", checkpoint: "after_action", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" });
+    facts.tlsConnections.sort((a, b) => a.connectionSequence - b.connectionSequence || (a.hostname < b.hostname ? -1 : a.hostname > b.hostname ? 1 : 0));
 
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[0]!.controls[1]!.evidence).toMatchObject({ connections: [
       { connectionSequence: 1, hostname: "audit.example" },
       { connectionSequence: 1, hostname: "final.example" },
       { connectionSequence: 2, hostname: "cdn.example" },
+      { connectionSequence: 3, hostname: "audit.example" },
     ] });
     expect(result.phases[0]!.controls[2]!.evidence).toMatchObject({ documents: [{
       responses: [
         { requestSequence: 1, hostname: "audit.example", statusCode: 301, redirect: { toHostname: "final.example", followed: true } },
         { requestSequence: 2, hostname: "final.example", statusCode: 200, redirect: null },
       ], finalHostname: "final.example",
-    }] });
+    }, { responses: [{ requestSequence: 4, hostname: "audit.example", statusCode: 200 }] }] });
   });
 
   it("reuses a TLS observation from an earlier phase without inventing a new handshake", () => {
     const facts = completeFacts();
-    facts.phases[0]!.events.push({ ...facts.phases[1]!.events[0]!, sequence: 2, phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent", connectionSequence: 1 });
-    facts.tlsConnections[1]!.connectionSequence = 1;
-    facts.tlsConnections[1]!.observedPhase = "before_consent";
-    facts.tlsConnections[1]!.checkpoint = "initial";
-    facts.phases[1]!.events[0]!.sequence = 3;
-    facts.phases[1]!.events[0]!.connectionSequence = 1;
-    facts.phases[2]!.events[0]!.sequence = 4;
-    facts.phases[3]!.events[0]!.sequence = 5;
-    facts.phases[2]!.dnsResolutions[0]!.sequence += 1;
-    facts.phases[3]!.dnsResolutions[0]!.sequence += 1;
-    facts.tlsConnections[2]!.connectionSequence = 3;
-    facts.tlsConnections[3]!.connectionSequence = 4;
-    facts.tlsConnections.sort((a, b) => a.connectionSequence - b.connectionSequence || a.hostname.localeCompare(b.hostname));
+    facts.phases[0]!.events.push({ ...facts.phases[1]!.events[0]!, sequence: 3, branch: "reject", phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent", connectionSequence: 3 });
+    facts.tlsConnections.find((tls) => tls.branch === "reject" && tls.observedPhase === "rejected")!.observedPhase = "before_consent";
+    facts.tlsConnections.find((tls) => tls.branch === "reject" && tls.observedPhase === "before_consent" && tls.connectionSequence === 3)!.checkpoint = "initial";
+    facts.tlsConnections.find((tls) => tls.branch === "reject" && tls.observedPhase === "before_consent" && tls.connectionSequence === 3)!.hostname = "rejected.example";
+    facts.phases[1]!.events[0]!.sequence = 4;
+    facts.phases[1]!.events[0]!.connectionSequence = 3;
+    facts.phases[2]!.events[0]!.sequence = 5;
+    facts.phases[3]!.events[0]!.sequence = 6;
+    facts.phases[2]!.dnsResolutions[0]!.sequence += 2;
+    facts.phases[3]!.dnsResolutions[0]!.sequence += 2;
+    facts.tlsConnections.sort((a, b) => a.connectionSequence - b.connectionSequence || (a.hostname < b.hostname ? -1 : a.hostname > b.hostname ? 1 : 0));
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[1]!.controls[1]!.evidence).toMatchObject({ connections: [{ hostname: "rejected.example", observedPhase: "before_consent", checkpoint: "initial" }] });
   });
@@ -267,9 +294,9 @@ describe("public audit capture deterministic observations v1", () => {
   it("keeps TLS 1.0 and 1.1 as observed facts without a conformance claim", () => {
     const facts = completeFacts();
     facts.tlsConnections[0]!.protocol = "TLSv1";
-    facts.tlsConnections[1]!.protocol = "TLSv1.1";
+    facts.tlsConnections.find((tls) => tls.observedPhase === "rejected")!.protocol = "TLSv1.1";
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
-    expect(result.phases[0]!.controls[1]).toMatchObject({ status: "observed", evidence: { connections: [{ protocol: "TLSv1" }] } });
+    expect(result.phases[0]!.controls[1]).toMatchObject({ status: "observed", evidence: { connections: [{ protocol: "TLSv1" }, { protocol: "TLSv1.3" }] } });
     expect(result.phases[1]!.controls[1]).toMatchObject({ status: "observed", evidence: { connections: [{ protocol: "TLSv1.1" }] } });
     expect(JSON.stringify(result)).not.toMatch(/compliant|secure|severity/u);
   });
@@ -281,7 +308,7 @@ describe("public audit capture deterministic observations v1", () => {
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[0]!.controls[1]).toMatchObject({
       status: "unknown", causeCode: "required_evidence_missing",
-      evidence: { connections: [{ protocol: null }] },
+      evidence: { connections: [{ protocol: null }, { protocol: "TLSv1.3" }] },
       missingFields: ["tlsConnections[connectionSequence=1,hostname=audit.example].protocol"],
     });
     expect(result.phases[0]!.controls[3]).toMatchObject({ status: "unknown", missingFields: ["events[sequence=1].securityHeaders"] });
@@ -290,15 +317,19 @@ describe("public audit capture deterministic observations v1", () => {
 
   it("marks an unobserved DNS destination unknown without probing it", () => {
     const facts = completeFacts();
-    facts.phases[0]!.events.push({ ...facts.phases[0]!.events[0]!, sequence: 2, hostname: "prefetch.example", isMainDocument: false, documentSequence: null, connectionSequence: 5, resourceType: "script", securityHeaders: null });
+    facts.phases[0]!.events.push({ ...facts.phases[0]!.events[0]!, sequence: 3, hostname: "prefetch.example", isMainDocument: false, documentSequence: null, connectionSequence: 5, resourceType: "script", securityHeaders: null });
     facts.phases[0]!.dnsResolutions = [];
-    facts.phases[1]!.events[0]!.sequence = 3;
-    facts.phases[2]!.events[0]!.sequence = 4;
-    facts.phases[3]!.events[0]!.sequence = 5;
+    facts.phases[1]!.events[0]!.sequence = 4;
+    facts.phases[2]!.events[0]!.sequence = 5;
+    facts.phases[3]!.events[0]!.sequence = 6;
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[0]!.controls[0]).toMatchObject({
       status: "unknown", causeCode: "dns_metadata_unavailable",
-      evidence: { resolutions: [], unresolvedDestinations: [{ hostname: "audit.example", causeCode: "dns_metadata_unavailable" }, { hostname: "prefetch.example", causeCode: "dns_metadata_unavailable" }] },
+      evidence: { resolutions: [], unresolvedDestinations: [
+        { branch: "accept_withdraw", hostname: "audit.example", causeCode: "dns_metadata_unavailable" },
+        { branch: "reject", hostname: "audit.example", causeCode: "dns_metadata_unavailable" },
+        { branch: "reject", hostname: "prefetch.example", causeCode: "dns_metadata_unavailable" },
+      ] },
     });
   });
 
@@ -352,14 +383,14 @@ describe("public audit capture deterministic observations v1", () => {
 
   it("validates redirect continuity across phases and reports the crossing as unknown", () => {
     const facts = completeFacts();
-    facts.phases[0]!.events[0] = mainEvent({ sequence: 1, phase: "before_consent", hostname: "audit.example", documentSequence: 1, statusCode: 302, responsePhase: "rejected", redirect: { toHostname: "final.example", toScheme: "https", followed: true } });
-    facts.phases[1]!.events[0] = mainEvent({ sequence: 2, phase: "rejected", checkpoint: "after_action", hostname: "final.example", documentSequence: 1, connectionSequence: 5 });
+    facts.phases[0]!.events[0] = mainEvent({ sequence: 1, branch: "reject", phase: "before_consent", hostname: "audit.example", documentSequence: 1, statusCode: 302, responsePhase: "rejected", redirect: { toHostname: "final.example", toScheme: "https", followed: true } });
+    facts.phases[1]!.events[0] = mainEvent({ sequence: 3, branch: "reject", phase: "rejected", checkpoint: "after_action", hostname: "final.example", documentSequence: 1, connectionSequence: 5 });
     facts.phases[1]!.events[0]!.connectionSequence = 2;
-    facts.phases[2]!.events[0]!.sequence = 3;
-    facts.phases[3]!.events[0]!.sequence = 4;
+    facts.phases[2]!.events[0]!.sequence = 4;
+    facts.phases[3]!.events[0]!.sequence = 5;
     facts.phases[0]!.dnsResolutions[0]!.hostname = "audit.example";
     facts.phases[1]!.dnsResolutions[0]!.hostname = "final.example";
-    facts.tlsConnections[1]!.hostname = "final.example";
+    facts.tlsConnections[0]!.hostname = "final.example";
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[0]!.controls[2]).toMatchObject({ status: "unknown", causeCode: "capture_observation_incomplete" });
     expect(result.phases[1]!.controls[2]!.evidence).toMatchObject({ documents: [{ documentSequence: 1, responses: [{ hostname: "final.example" }] }] });
@@ -375,21 +406,21 @@ describe("public audit capture deterministic observations v1", () => {
 
   it("fails a redirect projection when followed targets do not continue the document", () => {
     const facts = completeFacts();
-    facts.phases[0]!.events[0] = mainEvent({ sequence: 1, phase: "before_consent", hostname: "audit.example", documentSequence: 1, statusCode: 302, redirect: { toHostname: "other.example", toScheme: "https", followed: true } });
-    facts.phases[1]!.events[0]!.sequence = 2;
-    facts.phases[2]!.events[0]!.sequence = 3;
-    facts.phases[3]!.events[0]!.sequence = 4;
+    facts.phases[0]!.events[0] = mainEvent({ sequence: 1, branch: "reject", phase: "before_consent", hostname: "audit.example", documentSequence: 1, statusCode: 302, redirect: { toHostname: "other.example", toScheme: "https", followed: true } });
+    facts.phases[1]!.events[0]!.sequence = 3;
+    facts.phases[2]!.events[0]!.sequence = 4;
+    facts.phases[3]!.events[0]!.sequence = 5;
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[0]!.controls[2]).toMatchObject({ status: "failed", evidence: { documents: [] }, causeCode: "observer_result_invalid" });
   });
 
   it("fails when a redirect marked not followed has a later hop in the same document", () => {
     const facts = completeFacts();
-    facts.phases[0]!.events[0] = mainEvent({ sequence: 1, phase: "before_consent", hostname: "audit.example", documentSequence: 1, statusCode: 302, redirect: { toHostname: "other.example", toScheme: "https", followed: false } });
-    facts.phases[0]!.events.push(mainEvent({ sequence: 2, phase: "before_consent", hostname: "other.example", documentSequence: 1, connectionSequence: 5 }));
-    facts.phases[1]!.events[0]!.sequence = 3;
-    facts.phases[2]!.events[0]!.sequence = 4;
-    facts.phases[3]!.events[0]!.sequence = 5;
+    facts.phases[0]!.events[0] = mainEvent({ sequence: 1, branch: "reject", phase: "before_consent", hostname: "audit.example", documentSequence: 1, statusCode: 302, redirect: { toHostname: "other.example", toScheme: "https", followed: false } });
+    facts.phases[0]!.events.push(mainEvent({ sequence: 3, branch: "reject", phase: "before_consent", hostname: "other.example", documentSequence: 1, connectionSequence: 5 }));
+    facts.phases[1]!.events[0]!.sequence = 4;
+    facts.phases[2]!.events[0]!.sequence = 5;
+    facts.phases[3]!.events[0]!.sequence = 6;
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
     expect(result.phases[0]!.controls[2]).toMatchObject({ status: "failed", evidence: { documents: [] }, causeCode: "observer_result_invalid" });
   });
@@ -398,14 +429,14 @@ describe("public audit capture deterministic observations v1", () => {
     const facts = completeFacts();
     const acceptedPhase = facts.phases[2]!;
     acceptedPhase.events.push(mainEvent({
-      sequence: 4,
+      sequence: 5,
       phase: "accepted",
       checkpoint: "after_reload",
       hostname: "accepted.example",
       documentSequence: 3,
       connectionSequence: 3,
     }));
-    facts.phases[3]!.events[0]!.sequence = 5;
+    facts.phases[3]!.events[0]!.sequence = 6;
 
     const result = projectPublicAuditCaptureDeterministicObservationsV1(facts);
 
@@ -441,16 +472,17 @@ describe("public audit capture deterministic observations v1", () => {
 
   it("requires the requested target to be the first and only initial document navigation", () => {
     const unrelatedFirst = completeFacts();
-    unrelatedFirst.phases[0]!.events.unshift(mainEvent({ sequence: 1, phase: "before_consent", hostname: "other.example", documentSequence: 10 }));
+    unrelatedFirst.phases[0]!.events.unshift(mainEvent({ sequence: 1, branch: "reject", phase: "before_consent", hostname: "other.example", documentSequence: 10 }));
     unrelatedFirst.phases[0]!.events[1]!.sequence = 2;
-    unrelatedFirst.phases[1]!.events[0]!.sequence = 3;
-    unrelatedFirst.phases[2]!.events[0]!.sequence = 4;
-    unrelatedFirst.phases[3]!.events[0]!.sequence = 5;
+    unrelatedFirst.phases[0]!.events[2]!.sequence = 3;
+    unrelatedFirst.phases[1]!.events[0]!.sequence = 4;
+    unrelatedFirst.phases[2]!.events[0]!.sequence = 5;
+    unrelatedFirst.phases[3]!.events[0]!.sequence = 6;
     const secondInitialNavigation = completeFacts();
-    secondInitialNavigation.phases[0]!.events.push(mainEvent({ sequence: 5, phase: "before_consent", hostname: "other.example", documentSequence: 10 }));
-    secondInitialNavigation.phases[1]!.events[0]!.sequence = 6;
-    secondInitialNavigation.phases[2]!.events[0]!.sequence = 7;
-    secondInitialNavigation.phases[3]!.events[0]!.sequence = 8;
+    secondInitialNavigation.phases[0]!.events.push(mainEvent({ sequence: 3, branch: "reject", phase: "before_consent", hostname: "other.example", documentSequence: 10 }));
+    secondInitialNavigation.phases[1]!.events[0]!.sequence = 4;
+    secondInitialNavigation.phases[2]!.events[0]!.sequence = 5;
+    secondInitialNavigation.phases[3]!.events[0]!.sequence = 6;
     const results = [unrelatedFirst, secondInitialNavigation].map(projectPublicAuditCaptureDeterministicObservationsV1);
     for (const result of results) {
       expect(result.phases[0]!.controls[2]).toMatchObject({ status: "unknown", causeCode: "required_evidence_missing" });

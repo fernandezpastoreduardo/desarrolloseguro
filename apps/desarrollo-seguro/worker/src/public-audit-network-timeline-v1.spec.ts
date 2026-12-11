@@ -31,6 +31,7 @@ describe("public audit network timeline v1", () => {
       responsePhase: "accepted",
       phaseAtCompletion: "accepted",
       hostname: "example.org",
+      scheme: "https",
       method: "GET",
       resourceType: "document",
       requestCookieNames: ["session", "preferences"],
@@ -38,6 +39,7 @@ describe("public audit network timeline v1", () => {
       responseContentType: "text/html",
       responseContentLength: 1234,
       responseCookieNames: ["choice"],
+      securityHeaders: { hsts: false, nosniff: false, frameProtection: false, referrerPolicy: false, csp: false },
       failed: false,
     });
     expect(JSON.stringify(snapshot)).not.toMatch(/secret|private|account|email|x-private-token/iu);
@@ -55,8 +57,8 @@ describe("public audit network timeline v1", () => {
 
     const snapshot = await timeline.snapshot();
     expect(snapshot.events).toMatchObject([
-      { responseStatus: 302, redirectToHostname: "cdn.example.net", redirectFollowed: true },
-      { hostname: "cdn.example.net", redirectedFromHostname: "example.org" },
+      { responseStatus: 302, redirectToHostname: "cdn.example.net", redirectToScheme: "https", redirectFollowed: true },
+      { hostname: "cdn.example.net", scheme: "https", redirectedFromHostname: "example.org" },
     ]);
     expect(JSON.stringify(snapshot)).not.toMatch(/\/start|\/landing|token=|secret|private/iu);
   });

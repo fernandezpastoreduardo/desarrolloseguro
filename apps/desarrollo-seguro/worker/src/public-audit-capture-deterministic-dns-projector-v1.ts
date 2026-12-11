@@ -6,12 +6,13 @@ import type {
 
 export function projectPublicAuditCaptureDnsV1(phase: PublicAuditCapturePhaseFactsV1): PublicAuditCaptureControlV1 {
   const resolutions = phase.dnsResolutions.map((fact) => ({ ...fact }));
-  const observedHosts = new Set(phase.events.map((event) => event.hostname));
-  const resolvedHosts = new Set(resolutions.map((fact) => fact.hostname));
-  const unresolvedDestinations = [...observedHosts]
-    .filter((hostname) => !resolvedHosts.has(hostname))
-    .sort((left, right) => left.localeCompare(right, "en"))
-    .map((hostname) => ({ hostname, causeCode: "dns_metadata_unavailable" as const }));
+  const observedHosts = new Map(phase.events.map((event) => [`${event.branch}\u0000${event.hostname}`, { branch: event.branch, hostname: event.hostname }]));
+  const resolvedHosts = new Set(resolutions.map((fact) => `${fact.branch}\u0000${fact.hostname}`));
+  const unresolvedDestinations = [...observedHosts.entries()]
+    .filter(([key]) => !resolvedHosts.has(key))
+    .map(([, destination]) => destination)
+    .sort((left, right) => left.hostname < right.hostname ? -1 : left.hostname > right.hostname ? 1 : left.branch < right.branch ? -1 : left.branch > right.branch ? 1 : 0)
+    .map(({ branch, hostname }) => ({ branch, hostname, causeCode: "dns_metadata_unavailable" as const }));
   const evidence: PublicAuditCaptureDnsEvidenceV1 = { resolutions, unresolvedDestinations };
 
   if (phase.sources.dns === "incomplete") {

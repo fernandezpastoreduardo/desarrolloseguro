@@ -19,6 +19,7 @@ import { projectPublicAuditCaptureTlsV1 } from "./public-audit-capture-determini
 export type {
   PublicAuditCaptureCheckpointFactV1,
   PublicAuditCaptureCheckpointV1,
+  PublicAuditCaptureBranchV1,
   PublicAuditCaptureDeterministicFactsV1,
   PublicAuditCaptureDeterministicObservationsV1,
   PublicAuditCaptureDnsFactV1,
@@ -32,14 +33,15 @@ function checkpointRows(phase: PublicAuditCapturePhaseFactsV1, rootCause: Public
   const expected = PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1[phase.phase];
   const missing = [] as Array<{ phase: PublicAuditCapturePhaseFactsV1["phase"]; checkpoint: (typeof expected)[number] }>;
   const rows = expected.map((checkpoint) => {
-    const observed = phase.checkpoints.find((row) => row.checkpoint === checkpoint);
-    if (!observed || observed.status === "incomplete") missing.push({ phase: phase.phase, checkpoint });
+    const observations = phase.checkpoints.filter((row) => row.checkpoint === checkpoint);
+    const requiredBranches = phase.phase === "before_consent" ? 2 : 1;
+    const complete = observations.length === requiredBranches && observations.every((row) => row.status === "complete");
+    const observedCause = observations.find((row) => row.status === "incomplete")?.causeCode;
+    if (!complete) missing.push({ phase: phase.phase, checkpoint });
     return {
       checkpoint,
-      status: observed?.status === "complete" ? "observed" as const : "unknown" as const,
-      causeCode: observed?.status === "incomplete"
-        ? observed.causeCode
-        : observed ? null : rootCause ?? "capture_observation_incomplete",
+      status: complete ? "observed" as const : "unknown" as const,
+      causeCode: complete ? null : observedCause ?? rootCause ?? "capture_observation_incomplete",
     };
   });
   return { rows, missing };

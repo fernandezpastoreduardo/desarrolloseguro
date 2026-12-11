@@ -119,15 +119,15 @@ describe("public audit capture bridge Chromium integration", () => {
       socketGid: directoryStat.gid,
       authorizeHostname: async (target) => { expect(target).toBe(fixtureHost); },
       rendezvousRegistry,
-      createSession: async ({ hostname: target, signal }) => {
+      createSession: async (input) => {
         browserContextsOpened += 1;
-        return openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, (hostname, driverSignal) =>
+        return openPublicAuditCaptureBridgeSessionAdapterV1(input.hostname, input.signal, (hostname, driverSignal) =>
           openPublicAuditCaptureSessionBrowserV1({
-            request: { protocolVersion: 1, requestId: randomUUID(), hostname },
+            request: { protocolVersion: 1, requestId: input.requestId, hostname },
             proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
             signal: driverSignal,
             launch,
-          }));
+          }), { analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname }, input.scenario);
       },
       onDiagnostic: (event) => diagnostics.push(event),
       sessionTimeoutMs: 30_000,
@@ -140,6 +140,8 @@ describe("public audit capture bridge Chromium integration", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: directoryStat.gid,
       analysisId,
+      runId: "123e4567-e89b-42d3-a456-426614174220",
+      requestId: "123e4567-e89b-42d3-a456-426614174221",
       hostname: fixtureHost,
       signal: new AbortController().signal,
       byteBudget,

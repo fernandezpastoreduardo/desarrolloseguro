@@ -23,6 +23,12 @@ import {
 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-session-runner-v1.js";
 import { parsePublicAuditConsentUiSessionWireV1 } from "./public-audit-consent-ui-wire-v1.js";
+import {
+  createPublicAuditCaptureSessionBranchResultV1,
+  type PublicAuditCaptureSessionFactsIdentityV1,
+  type PublicAuditCaptureSessionBranchResultV1,
+} from "./public-audit-capture-session-facts-v1.js";
+import type { PublicAuditCaptureBranchV1 } from "./public-audit-capture-deterministic-observations-contract-v1.js";
 
 export type PublicAuditCaptureBridgeSessionDriverOpenerV1 = (
   hostname: string,
@@ -51,6 +57,8 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   hostnameInput: string,
   signal: AbortSignal,
   openDriver: PublicAuditCaptureBridgeSessionDriverOpenerV1,
+  identity: PublicAuditCaptureSessionFactsIdentityV1,
+  branch: PublicAuditCaptureBranchV1,
 ): Promise<PublicAuditCaptureBridgeSessionV1> {
   if (signal.aborted) throw new Error("request_aborted");
   let hostname: string;
@@ -70,10 +78,12 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   let request: PublicAuditCaptureRequestV1 | undefined;
   let step: CaptureStep = "initial";
   let currentSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
+  const capturedSnapshots: PublicAuditCaptureSessionSnapshotV1[] = [];
   let pendingSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
   let lastBridgeRequestId: string | undefined;
   const bridgeSnapshotIds = new Set<string>();
   let closePromise: Promise<void> | undefined;
+  let finishPromise: Promise<PublicAuditCaptureSessionBranchResultV1> | undefined;
 
   const assertActive = () => {
     if (signal.aborted) throw new Error("request_aborted");
@@ -139,6 +149,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       throw new Error("capture_observation_incomplete");
     }
     currentSnapshot = snapshot;
+    capturedSnapshots.push(snapshot);
     step = stepAfterCapture(step);
     return {
       phase: snapshot.phase,
@@ -257,24 +268,44 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   const session: PublicAuditCaptureBridgeSessionV1 = {
     captureSnapshot,
     apply,
+    finish: async () => {
+      if (finishPromise) return finishPromise;
+      if (signal.aborted || closePromise || !driver) throw new Error("public_audit_capture_bridge_session_closed");
+      const currentRequest = requireRequest(request);
+      if (identity.requestId !== currentRequest.requestId || identity.hostname !== hostname) {
+        throw new Error("public_audit_capture_session_facts_invalid");
+      }
+      const retainedSnapshots = [...capturedSnapshots];
+      finishPromise = closeDriver().then(() => {
+        if (signal.aborted) throw new Error("request_aborted");
+        return createPublicAuditCaptureSessionBranchResultV1(identity, branch, retainedSnapshots);
+      });
+      await finishPromise;
+      return finishPromise;
+    },
     close: async () => {
-      step = "done";
-      closePromise ??= (async () => {
-        const driverToClose = driver;
-        try {
-          await driverToClose?.close();
-        } finally {
-          currentSnapshot = undefined;
-          pendingSnapshot = undefined;
-          request = undefined;
-          lastBridgeRequestId = undefined;
-          bridgeSnapshotIds.clear();
-          driver = undefined;
-        }
-      })();
-      await closePromise;
+      await closeDriver();
     },
   };
+
+  function closeDriver(): Promise<void> {
+    step = "done";
+    closePromise ??= (async () => {
+      const driverToClose = driver;
+      try {
+        await driverToClose?.close();
+      } finally {
+        currentSnapshot = undefined;
+        pendingSnapshot = undefined;
+        request = undefined;
+        lastBridgeRequestId = undefined;
+        bridgeSnapshotIds.clear();
+        capturedSnapshots.length = 0;
+        driver = undefined;
+      }
+    })();
+    return closePromise;
+  }
   signal.addEventListener("abort", () => { void session.close().catch(() => undefined); }, { once: true });
   return session;
 }

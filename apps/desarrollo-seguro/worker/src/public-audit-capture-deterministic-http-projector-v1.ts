@@ -102,38 +102,40 @@ export function projectPublicAuditCaptureHttpV1(
     return { controlId: "DS-HTTP-01", status: "unknown", evidence, causeCode: phase.causes.network, missingFields: [] };
   }
   if (phase.phase === "before_consent") {
-    const initialDocuments = phase.events
-      .filter((event) => event.checkpoint === "initial" && event.isMainDocument)
-      .sort((a, b) => a.sequence - b.sequence);
-    const firstInitialDocument = initialDocuments[0];
-    if (!firstInitialDocument) {
-      return {
-        controlId: "DS-HTTP-01",
-        status: "unknown",
-        evidence,
-        causeCode: "required_evidence_missing",
-        missingFields: [`events[hostname=${requestedHostname},checkpoint=initial].isMainDocument`],
-      };
-    }
-    if (firstInitialDocument.hostname !== requestedHostname) {
-      return {
-        controlId: "DS-HTTP-01",
-        status: "unknown",
-        evidence,
-        causeCode: "required_evidence_missing",
-        missingFields: [`events[sequence=${firstInitialDocument.sequence}].hostname`],
-      };
-    }
-    const initialDocumentSequences = new Set(initialDocuments.map((event) => event.documentSequence));
-    if (initialDocumentSequences.size !== 1) {
-      const secondNavigation = initialDocuments.find((event) => event.documentSequence !== firstInitialDocument.documentSequence)!;
-      return {
-        controlId: "DS-HTTP-01",
-        status: "unknown",
-        evidence,
-        causeCode: "required_evidence_missing",
-        missingFields: [`events[sequence=${secondNavigation.sequence}].documentSequence`],
-      };
+    for (const branch of ["reject", "accept_withdraw"] as const) {
+      const initialDocuments = phase.events
+        .filter((event) => event.branch === branch && event.checkpoint === "initial" && event.isMainDocument)
+        .sort((a, b) => a.sequence - b.sequence);
+      const firstInitialDocument = initialDocuments[0];
+      if (!firstInitialDocument) {
+        return {
+          controlId: "DS-HTTP-01",
+          status: "unknown",
+          evidence,
+          causeCode: "required_evidence_missing",
+          missingFields: [`events[branch=${branch},hostname=${requestedHostname},checkpoint=initial].isMainDocument`],
+        };
+      }
+      if (firstInitialDocument.hostname !== requestedHostname) {
+        return {
+          controlId: "DS-HTTP-01",
+          status: "unknown",
+          evidence,
+          causeCode: "required_evidence_missing",
+          missingFields: [`events[sequence=${firstInitialDocument.sequence}].hostname`],
+        };
+      }
+      const initialDocumentSequences = new Set(initialDocuments.map((event) => event.documentSequence));
+      if (initialDocumentSequences.size !== 1) {
+        const secondNavigation = initialDocuments.find((event) => event.documentSequence !== firstInitialDocument.documentSequence)!;
+        return {
+          controlId: "DS-HTTP-01",
+          status: "unknown",
+          evidence,
+          causeCode: "required_evidence_missing",
+          missingFields: [`events[sequence=${secondNavigation.sequence}].documentSequence`],
+        };
+      }
     }
   }
   if (phase.events.some((event) => event.responsePhase !== null && event.responsePhase !== event.phaseAtStart)) {

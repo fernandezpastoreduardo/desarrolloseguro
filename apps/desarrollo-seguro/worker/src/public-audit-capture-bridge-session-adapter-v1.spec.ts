@@ -3,9 +3,13 @@ import type { PublicAuditCaptureBridgeSessionCommandV1 } from "./public-audit-ca
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-session-runner-v1.js";
 import { openPublicAuditCaptureBridgeSessionAdapterV1 } from "./public-audit-capture-bridge-session-adapter-v1.js";
+import { validatePublicAuditCaptureSessionBranchResultV1 } from "./public-audit-capture-session-facts-v1.js";
 
 const hostname = "example.org";
+const analysisId = "123e4567-e89b-42d3-a456-426614174030";
+const runId = "123e4567-e89b-42d3-a456-426614174031";
 const internalRequestId = "123e4567-e89b-42d3-a456-426614174000";
+const captureIdentity = { analysisId, runId, requestId: internalRequestId, hostname };
 const bridgeRequestId = "123e4567-e89b-42d3-a456-426614174010";
 const bridgeSnapshotIds = [
   "123e4567-e89b-42d3-a456-426614174011",
@@ -23,12 +27,13 @@ function makeSnapshot(
   turnId: 1 | 2 | 3 | 4 | 5,
   phase: PublicAuditCaptureSessionSnapshotV1["phase"],
   snapshotIndex: number,
+  requestId = internalRequestId,
 ): PublicAuditCaptureSessionSnapshotV1 {
   const image = [image1, image2, image3, image4, image5][snapshotIndex] as string;
   return {
     protocolVersion: 1,
     kind: "snapshot",
-    requestId: internalRequestId,
+    requestId,
     turnId,
     snapshotId: `123e4567-e89b-42d3-a456-4266141740${20 + snapshotIndex}`,
     phase,
@@ -38,7 +43,32 @@ function makeSnapshot(
       hostname,
       finalHostname: hostname,
       redirectChain: [],
-      timeline: { events: [], complete: true, causeCode: null },
+      timeline: { events: snapshotIndex === 0 ? [{
+        phaseAtStart: "before_consent",
+        responsePhase: "before_consent",
+        responseAtMs: 2,
+        phaseAtCompletion: "before_consent",
+        startedAtMs: 1,
+        completedAtMs: 3,
+        hostname,
+        scheme: "https" as const,
+        method: "GET",
+        resourceType: "document",
+        requestContentType: null,
+        requestDeclaredContentLength: null,
+        responseStatus: 200,
+        responseContentType: "text/html",
+        responseContentLength: 10,
+        redirectedFromHostname: null,
+        redirectToHostname: null,
+        redirectToScheme: null,
+        securityHeaders: { hsts: true, nosniff: true, frameProtection: false, referrerPolicy: true, csp: false },
+        redirectFollowed: false,
+        blockedByAudit: false,
+        failed: false,
+        requestCookieNames: ["session_secret_name"],
+        responseCookieNames: ["tracking_secret_name"],
+      }] : [], complete: true, causeCode: null },
     },
     consentUi: {
       status: "complete",
@@ -51,13 +81,13 @@ function makeSnapshot(
   };
 }
 
-function makeDriver() {
+function makeDriver(requestId = internalRequestId) {
   const snapshots = [
-    makeSnapshot(1, "before_consent", 0),
-    makeSnapshot(2, "accepted", 1),
-    makeSnapshot(3, "accepted", 2),
-    makeSnapshot(4, "after_withdrawal", 3),
-    makeSnapshot(5, "after_withdrawal_reload", 4),
+    makeSnapshot(1, "before_consent", 0, requestId),
+    makeSnapshot(2, "accepted", 1, requestId),
+    makeSnapshot(3, "accepted", 2, requestId),
+    makeSnapshot(4, "after_withdrawal", 3, requestId),
+    makeSnapshot(5, "after_withdrawal_reload", 4, requestId),
   ];
   let step = 0;
   const next = vi.fn(async () => snapshots[step++]!);
@@ -66,7 +96,7 @@ function makeDriver() {
     reject: vi.fn(async () => ({ status: "applied" as const, phase: "rejected" as const, causeCode: null })),
     accept: vi.fn(async () => ({ status: "applied" as const, phase: "accepted" as const, causeCode: null })),
     setRejectedPhase: vi.fn(),
-    rejectedSnapshot: vi.fn(async () => makeSnapshot(2, "rejected", 1)),
+    rejectedSnapshot: vi.fn(async () => makeSnapshot(2, "rejected", 1, requestId)),
     setAcceptedPhase: vi.fn(),
     acceptedSnapshot: vi.fn(async () => snapshots[1]!),
     reloadAfterAccept: vi.fn(async () => snapshots[2]!),
@@ -103,7 +133,7 @@ describe("public audit capture bridge session adapter v1", () => {
   it("maps accept, reload, withdrawal, and reload across the exact legacy snapshots", async () => {
     const { driver, snapshots } = makeDriver();
     const opener = vi.fn(async () => driver);
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, opener);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, opener, captureIdentity, "accept_withdraw");
 
     const before = await session.captureSnapshot(new AbortController().signal);
     expect(before).toMatchObject({ phase: "before_consent", turnId: 1, nodes: snapshots[0]!.consentUi.nodes });
@@ -133,8 +163,23 @@ describe("public audit capture bridge session adapter v1", () => {
     const withdrawalReload = await session.captureSnapshot(new AbortController().signal);
     expect(withdrawalReload).toMatchObject({ phase: "after_withdrawal_reload", turnId: 5 });
     expect(withdrawalReload.png.toString("base64")).toBe(image5);
-    await session.close();
-    await session.close();
+    const finish = session.finish!;
+    const result = await finish.call(session);
+    await expect(finish.call(session)).resolves.toEqual(result);
+    expect(result).toMatchObject({
+      contractVersion: 1, analysisId, runId, requestId: internalRequestId,
+      requestedHostname: hostname, branch: "accept_withdraw",
+    });
+    expect(result).not.toHaveProperty("hostname");
+    expect(result.deterministicFacts).toMatchObject({
+      contractVersion: 1, requestId: internalRequestId, requestedHostname: hostname, branch: "accept_withdraw", captureComplete: false,
+    });
+    expect(() => validatePublicAuditCaptureSessionBranchResultV1({ ...result, hostname }, captureIdentity))
+      .toThrow("public_audit_capture_session_facts_invalid");
+    expect(result.deterministicFacts.phases[0]).toMatchObject({
+      phase: "before_consent", events: [{ branch: "accept_withdraw", hostname, scheme: "https", statusCode: 200, isMainDocument: true }],
+    });
+    expect(JSON.stringify(result)).not.toMatch(/session_secret_name|tracking_secret_name|text\/html/u);
     expect(driver.close).toHaveBeenCalledOnce();
     expect(opener).toHaveBeenCalledOnce();
     expect(opener).toHaveBeenCalledWith(hostname, expect.any(AbortSignal));
@@ -142,7 +187,7 @@ describe("public audit capture bridge session adapter v1", () => {
 
   it("maps a rejection and emits the rejected snapshot without reusing its prior image", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
     const before = await session.captureSnapshot(new AbortController().signal);
     const reject = command("reject", 1, bridgeSnapshotIds[0]!, "before_consent");
     await expect(session.apply(reject, new AbortController().signal)).resolves.toEqual({ status: "applied", causeCode: null });
@@ -152,12 +197,16 @@ describe("public audit capture bridge session adapter v1", () => {
     expect(rejected).toMatchObject({ phase: "rejected", turnId: 2 });
     expect(rejected.png).not.toBe(before.png);
     expect(rejected.png.toString("base64")).toBe(image2);
-    await session.close();
+    const result = await session.finish!.call(session);
+    expect(result).toMatchObject({ requestedHostname: hostname, branch: "reject" });
+    expect(result.deterministicFacts.captureComplete).toBe(false);
+    expect(result.deterministicFacts.phases[0]?.phase).toBe("before_consent");
+    expect(result.deterministicFacts.phases[1]?.phase).toBe("rejected");
   });
 
   it("rejects commands that do not match the retained phase and turn", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "accept_withdraw");
     await session.captureSnapshot(new AbortController().signal);
     await expect(session.apply(command("withdraw", 3, bridgeSnapshotIds[0]!, "accepted"), new AbortController().signal))
       .rejects.toThrow("public_audit_capture_bridge_session_correlation_invalid");
@@ -167,7 +216,7 @@ describe("public audit capture bridge session adapter v1", () => {
 
   it("rejects a changed bridge request ID after the first correlated command", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "accept_withdraw");
     await session.captureSnapshot(new AbortController().signal);
     await session.apply(command("accept", 1, bridgeSnapshotIds[0]!, "before_consent"), new AbortController().signal);
     await session.captureSnapshot(new AbortController().signal);
@@ -190,7 +239,7 @@ describe("public audit capture bridge session adapter v1", () => {
         screenshotBase64: null,
       },
     }));
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
     await expect(session.captureSnapshot(new AbortController().signal)).rejects.toThrow("capture_budget_exceeded");
     expect(driver.close).not.toHaveBeenCalled();
     await session.close();
@@ -200,7 +249,7 @@ describe("public audit capture bridge session adapter v1", () => {
   it("cleans the driver on abort and refuses later operations", async () => {
     const { driver } = makeDriver();
     const controller = new AbortController();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, controller.signal, async () => driver);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, controller.signal, async () => driver, captureIdentity, "accept_withdraw");
     await session.captureSnapshot(controller.signal);
     controller.abort();
     await session.close();
@@ -212,10 +261,20 @@ describe("public audit capture bridge session adapter v1", () => {
     expect(driver.navigate).toHaveBeenCalledOnce();
   });
 
+  it("discards capture facts when the session is closed without finish", async () => {
+    const { driver } = makeDriver();
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
+    await session.captureSnapshot(new AbortController().signal);
+    await session.close();
+
+    await expect(session.finish!.call(session)).rejects.toThrow("public_audit_capture_bridge_session_closed");
+    expect(driver.close).toHaveBeenCalledOnce();
+  });
+
   it("releases session state after a failed cleanup and keeps close idempotent", async () => {
     const { driver } = makeDriver();
     driver.close = vi.fn(async () => { throw new Error("cleanup failed"); });
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
     await session.captureSnapshot(new AbortController().signal);
 
     await expect(session.close()).rejects.toThrow("cleanup failed");

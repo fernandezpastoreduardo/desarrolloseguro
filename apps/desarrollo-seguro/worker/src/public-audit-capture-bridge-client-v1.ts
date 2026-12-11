@@ -28,6 +28,8 @@ export type PublicAuditCaptureBridgeClientOptionsV1 = {
   expectedSocketUid: number;
   expectedSocketGid: number;
   analysisId: string;
+  runId?: string;
+  requestId?: string;
   hostname: string;
   scenario: PublicAuditCaptureBridgeScenarioV1;
   signal: AbortSignal;
@@ -55,8 +57,8 @@ export async function runPublicAuditCaptureBridgeClientV1(
     kind: "start",
     scenario: options.scenario,
     analysisId: options.analysisId,
-    runId: randomUUID(),
-    requestId: randomUUID(),
+    runId: options.runId ?? randomUUID(),
+    requestId: options.requestId ?? randomUUID(),
     hostname: options.hostname,
   }, options.analysisId);
 
@@ -181,6 +183,8 @@ function validateOptions(options: PublicAuditCaptureBridgeClientOptionsV1): void
       !Number.isSafeInteger(options.expectedSocketUid) || options.expectedSocketUid < 0 ||
       !Number.isSafeInteger(options.expectedSocketGid) || options.expectedSocketGid < 0 ||
       typeof options.analysisId !== "string" || typeof options.hostname !== "string" ||
+      (options.runId !== undefined && typeof options.runId !== "string") ||
+      (options.requestId !== undefined && typeof options.requestId !== "string") ||
       options.scenario !== "reject" && options.scenario !== "accept_withdraw" ||
       !(options.signal instanceof AbortSignal) || typeof options.onSnapshot !== "function" ||
       (options.timeoutMs !== undefined && (!Number.isSafeInteger(options.timeoutMs) || options.timeoutMs < 1))) {

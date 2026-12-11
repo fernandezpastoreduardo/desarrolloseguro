@@ -36,9 +36,14 @@ Hoy el bridge devuelve la vista y captura visual saneadas por snapshot, pero el
 adaptador guarda el snapshot completo de navegación solo en memoria y
 `PublicAuditCaptureBridgeSessionV1.close()` devuelve `void`. Por ello se
 pierden los hechos de red necesarios para producir el contrato ya existente
-`PublicAuditCaptureDeterministicFactsV1`. C3 debe cerrar esta brecha con un
-resultado terminal explícito de sesión, separado del protocolo de acciones de
-consentimiento.
+`PublicAuditCaptureDeterministicFactsV1`. C3 debe cerrar esta brecha con
+resultados explícitos por rama y un resultado terminal agregado, separados del
+protocolo de acciones de consentimiento.
+
+El flujo tiene dos contextos Chromium secuenciales e independientes: `reject`
+y `accept_withdraw`. Ambos visitan la página antes del consentimiento, por lo
+que hay dos baselines `before_consent`. El agregado conserva ambos con su rama;
+no los deduplica ni descarta uno para ajustarse al esquema.
 
 El resultado terminal incluye como mínimo:
 
@@ -55,6 +60,14 @@ type PublicAuditCaptureSessionResultV1 = {
 };
 ```
 
+La conexión Chromium devuelve primero un resultado interno por rama con los
+mismos identificadores más `branch: "reject" | "accept_withdraw"`. Sus hechos
+solo acreditan los checkpoints de esa rama; los placeholders de otras fases
+no se interpretan como evidencia. El agregador valida ambos resultados y
+construye el `PublicAuditCaptureSessionResultV1` terminal. Los metadatos de red
+incluyen `branch` para conservar los dos baselines `before_consent` y
+atribuirlos sin ambigüedad.
+
 La interfaz debe separar la finalización que entrega hechos del cierre
 cancelado/de descarte (por ejemplo, `finish(): Promise<Result>` y
 `close(): Promise<void>`). `finish()` detiene el observador, toma su snapshot
@@ -70,10 +83,14 @@ no se reporta captura completa. Se cumplen además estas reglas:
   los valores inmutables de la solicitud reclamada. El parser rechaza
   correlaciones cruzadas, versiones inesperadas, claves adicionales y hechos
   malformados.
-- Cada fase lleva checkpoints según
+- Las cuatro fases llevan checkpoints según
   `PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1`: captura inicial; resultado
   tras rechazo; resultado y recarga tras aceptación; resultado y recarga tras
-  retirada. Un checkpoint que no llegó a observarse se conserva incompleto con
+  retirada. `before_consent:initial` representa dos observaciones, una por
+  rama, y solo es completo si ambas terminaron. Cada evento, resolución DNS y
+  conexión TLS conserva `branch` (`reject` o `accept_withdraw`). El agregador
+  valida la secuencia, renumera eventos/conexiones de forma estable y no
+  colapsa las dos visitas. Un checkpoint no observado queda incompleto con
   causa, nunca se fabrica como vacío/completo.
 - La captura proyecta solo metadatos allowlisted del observador: hostname,
   esquema, tipo de recurso, secuencia, estado HTTP, destino de redirección,
@@ -160,6 +177,16 @@ internas de cada módulo.
 
 ## Cancelación, correlación y estados
 
+- El plazo total del intento está limitado a `RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS`
+  (435 s), no al sublímite de captura de 120 s. El límite total no puede
+  superar los 600 s máximos de lease; la captura y cada llamada Luna conservan
+  sus propios sublímites. El processor renueva la lease cada 10 s como máximo
+  con una sola renovación en vuelo. El deadline se combina con cancelación
+  externa y pérdida de lease; cada causa conserva un diagnóstico cerrado.
+  Tras abortar, cleanup no hereda esa señal: el processor espera hasta 5 s,
+  usando el margen entre el timeout del coordinador y su timeout de cliente.
+  Una sesión o lease que no cierre o rechace en ese margen produce un
+  diagnóstico de cleanup y nunca un DTO publicable.
 - Solo una lease vigente inicia captura. Renovación periódica y cancelación
   usan el store público dedicado. Si falla la renovación, el processor aborta
   captura y Luna, espera cleanup y no entrega un resultado publicable ni
@@ -187,9 +214,12 @@ internas de cada módulo.
 
 ## Aceptación TDD
 
-1. El parser del resultado de sesión acepta fases/checkpoints válidos e
-   incompletos y rechaza versiones, claves extra, hostname, análisis, run,
-   request y secuencias cruzados.
+1. El parser del resultado por rama acepta solo su escenario y
+   fases/checkpoints válidos o incompletos. El agregador requiere exactamente
+   `reject` seguido de `accept_withdraw`, correlaciona análisis/run/request/
+   hostname, conserva ambos baselines y rechaza replay, tercera conexión,
+   secuencia fuera de orden, claves extra y fases/checkpoints cruzados. El
+   processor recibe solo el resultado agregado.
 2. Pruebas del bridge demuestran que los hechos terminales contienen solo
    campos allowlisted y que redacción excluye URLs con query/fragment, IP,
    cookies, almacenamiento, cabeceras arbitrarias, cuerpos y frames. No se

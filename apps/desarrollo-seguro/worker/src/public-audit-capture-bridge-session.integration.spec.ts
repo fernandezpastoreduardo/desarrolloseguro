@@ -37,15 +37,20 @@ describe("public audit capture bridge session integration", () => {
     directory = await mkdtemp(join(tmpdir(), "ds-capture-bridge-flow-"));
     const socketPath = join(directory, "capture-bridge.sock");
     const directoryStat = await stat(directory);
-    const { driver, snapshots } = makeDriver();
-    const { driver: rejectDriver } = makeDriver();
-    const drivers = [rejectDriver, driver];
+    const { snapshots } = makeDriver();
     let driverIndex = 0;
+    const drivers: PublicAuditCaptureSessionDriverV1[] = [];
+    const finishedResults: Array<{ analysisId: string; runId: string; requestId: string; requestedHostname: string }> = [];
+    const diagnostics: unknown[] = [];
     const rendezvousRegistry = registerRendezvous(hostname, 5_000);
-    const adapterOpen = vi.fn(async (requestedHostname: string, signal: AbortSignal) => {
-      const selectedDriver = drivers[driverIndex++];
-      if (!selectedDriver) throw new Error("integration_driver_fixture_unavailable");
-      return openPublicAuditCaptureBridgeSessionAdapterV1(requestedHostname, signal, async () => selectedDriver);
+    const adapterOpen = vi.fn(async (input: { analysisId: string; runId: string; requestId: string; hostname: string; scenario: "reject" | "accept_withdraw"; signal: AbortSignal }) => {
+      if (driverIndex >= 2) throw new Error("integration_driver_fixture_unavailable");
+      driverIndex += 1;
+      const { driver: selectedDriver } = makeDriver(input.requestId);
+      drivers.push(selectedDriver);
+      return openPublicAuditCaptureBridgeSessionAdapterV1(input.hostname, input.signal, async () => selectedDriver, {
+        analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname,
+      }, input.scenario);
     });
 
     const coordinator = await listenPublicAuditCaptureBridgeServerV1({
@@ -54,18 +59,27 @@ describe("public audit capture bridge session integration", () => {
       socketGid: directoryStat.gid,
       authorizeHostname: async (target) => { expect(target).toBe(hostname); },
       rendezvousRegistry,
-      createSession: ({ hostname: target, signal }) => adapterOpen(target, signal),
+      createSession: (input) => adapterOpen(input),
+      onCaptureResult: (result) => {
+        finishedResults.push({
+          analysisId: result.analysisId, runId: result.runId, requestId: result.requestId,
+          requestedHostname: result.requestedHostname,
+        });
+      },
+      onDiagnostic: (event) => diagnostics.push(event),
       sessionTimeoutMs: 5_000,
     });
     closeServer = coordinator.close;
 
     const sharedByteBudget = createPublicAuditCaptureBridgeByteBudgetV1();
     const bridgeIds: Array<{ scenario: string; analysisId: string; runId: string; requestId: string; snapshotId: string }> = [];
-    await expect(runPublicAuditCaptureBridgeClientV1({
+    const rejectedScenario = runPublicAuditCaptureBridgeClientV1({
       socketPath,
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: directoryStat.gid,
       analysisId,
+      runId: "123e4567-e89b-42d3-a456-426614174220",
+      requestId: "123e4567-e89b-42d3-a456-426614174221",
       hostname,
       scenario: "reject",
       signal: new AbortController().signal,
@@ -80,17 +94,26 @@ describe("public audit capture bridge session integration", () => {
           selection: { intent: "reject_all", role: "button", label: "Reject all", nodeIndex: 0 },
         } : { kind: "close" };
       },
-    })).resolves.toEqual({ status: "closed" });
+    });
+    try {
+      await expect(rejectedScenario).resolves.toEqual({ status: "closed" });
+    } catch (error) {
+      throw new Error(`bridge-terminal-diagnostics:${JSON.stringify(diagnostics)}; ${String(error)}`, { cause: error });
+    }
     // The client resolves only after its reader observes the server FIN; the next branch connects immediately.
     const byteCountAfterReject = sharedByteBudget.bytesUsed;
 
     const observed: Array<{ phase: string; turnId: number; imageHash: string; snapshotKeys: string[] }> = [];
     // This callback simulates the worker's bounded Luna decision adapter; it never calls OpenAI.
-    const result = await runPublicAuditCaptureBridgeClientV1({
+    let result: Awaited<ReturnType<typeof runPublicAuditCaptureBridgeClientV1>>;
+    try {
+      result = await runPublicAuditCaptureBridgeClientV1({
       socketPath,
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: directoryStat.gid,
       analysisId,
+      runId: "123e4567-e89b-42d3-a456-426614174220",
+      requestId: "123e4567-e89b-42d3-a456-426614174221",
       hostname,
       scenario: "accept_withdraw",
       signal: new AbortController().signal,
@@ -129,7 +152,10 @@ describe("public audit capture bridge session integration", () => {
         };
         return { kind: "close" };
       },
-    });
+      });
+    } catch (error) {
+      throw new Error(`bridge-terminal-diagnostics:${JSON.stringify(diagnostics)}; ${String(error)}`, { cause: error });
+    }
 
     expect(result).toEqual({ status: "closed" });
     expect(observed.map(({ phase, turnId }) => ({ phase, turnId }))).toEqual([
@@ -144,27 +170,28 @@ describe("public audit capture bridge session integration", () => {
     );
     expect(observed.every(({ snapshotKeys }) => !snapshotKeys.includes("navigation"))).toBe(true);
     expect(bridgeIds.every(({ analysisId: id }) => id === analysisId)).toBe(true);
-    expect(new Set(bridgeIds.map(({ runId }) => runId)).size).toBe(2);
-    expect(new Set(bridgeIds.map(({ requestId }) => requestId)).size).toBe(2);
+    expect(new Set(bridgeIds.map(({ runId }) => runId)).size).toBe(1);
+    expect(new Set(bridgeIds.map(({ requestId }) => requestId)).size).toBe(1);
     expect(new Set(bridgeIds.map(({ snapshotId }) => snapshotId)).size).toBe(7);
     expect(sharedByteBudget.bytesUsed).toBeGreaterThan(byteCountAfterReject);
+    expect(finishedResults).toHaveLength(1);
+    expect(finishedResults.map(({ analysisId: id, requestedHostname }) => ({ analysisId: id, requestedHostname })))
+      .toEqual([{ analysisId, requestedHostname: hostname }]);
+    expect(finishedResults.every(({ runId, requestId }) => runId !== analysisId && requestId !== analysisId && runId !== requestId)).toBe(true);
     expect(adapterOpen).toHaveBeenCalledTimes(2);
-    expect(adapterOpen).toHaveBeenNthCalledWith(1, hostname, expect.any(AbortSignal));
-    expect(adapterOpen).toHaveBeenNthCalledWith(2, hostname, expect.any(AbortSignal));
-
-    expect(rejectDriver.reject).toHaveBeenCalledOnce();
-    expect(rejectDriver.close).toHaveBeenCalledOnce();
-    expect(driver.accept).toHaveBeenCalledWith(
+    expect(drivers[0]?.reject).toHaveBeenCalledOnce();
+    expect(drivers[0]?.close).toHaveBeenCalledOnce();
+    expect(drivers[1]?.accept).toHaveBeenCalledWith(
       { intent: "accept_all", role: "button", label: "Accept all", nodeIndex: 0 }, snapshots[0]!.consentUi,
     );
-    expect(driver.setAcceptedPhase).toHaveBeenCalledOnce();
-    expect(driver.reloadAfterAccept).toHaveBeenCalledOnce();
-    expect(driver.withdraw).toHaveBeenCalledWith(
+    expect(drivers[1]?.setAcceptedPhase).toHaveBeenCalledOnce();
+    expect(drivers[1]?.reloadAfterAccept).toHaveBeenCalledOnce();
+    expect(drivers[1]?.withdraw).toHaveBeenCalledWith(
       { intent: "withdraw", role: "button", label: "Withdraw consent", nodeIndex: 0 }, snapshots[2]!.consentUi,
     );
-    expect(driver.setWithdrawnPhase).toHaveBeenCalledOnce();
-    expect(driver.reloadAfterWithdrawal).toHaveBeenCalledOnce();
-    expect(driver.close).toHaveBeenCalledOnce();
+    expect(drivers[1]?.setWithdrawnPhase).toHaveBeenCalledOnce();
+    expect(drivers[1]?.reloadAfterWithdrawal).toHaveBeenCalledOnce();
+    expect(drivers[1]?.close).toHaveBeenCalledOnce();
 
     await coordinator.close();
     closeServer = undefined;
@@ -184,7 +211,9 @@ describe("public audit capture bridge session integration", () => {
       socketGid: directoryStat.gid,
       authorizeHostname: async () => undefined,
       rendezvousRegistry,
-      createSession: ({ hostname: target, signal }) => openPublicAuditCaptureBridgeSessionAdapterV1(target, signal, async () => driver),
+      createSession: (input) => openPublicAuditCaptureBridgeSessionAdapterV1(input.hostname, input.signal, async () => driver, {
+        analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname,
+      }, input.scenario),
       sessionTimeoutMs: 5_000,
     });
     closeServer = coordinator.close;
@@ -230,20 +259,20 @@ function registerRendezvous(targetHostname: string, deadlineMs: number): PublicA
   return registry;
 }
 
-function makeDriver(): { driver: PublicAuditCaptureSessionDriverV1; snapshots: PublicAuditCaptureSessionSnapshotV1[] } {
+function makeDriver(requestId = internalRequestId): { driver: PublicAuditCaptureSessionDriverV1; snapshots: PublicAuditCaptureSessionSnapshotV1[] } {
   const snapshots = [
-    makeSnapshot(1, "before_consent", 0),
-    makeSnapshot(2, "accepted", 1),
-    makeSnapshot(3, "accepted", 2),
-    makeSnapshot(4, "after_withdrawal", 3),
-    makeSnapshot(5, "after_withdrawal_reload", 4),
+    makeSnapshot(1, "before_consent", 0, requestId),
+    makeSnapshot(2, "accepted", 1, requestId),
+    makeSnapshot(3, "accepted", 2, requestId),
+    makeSnapshot(4, "after_withdrawal", 3, requestId),
+    makeSnapshot(5, "after_withdrawal_reload", 4, requestId),
   ];
   const driver: PublicAuditCaptureSessionDriverV1 = {
     navigate: vi.fn(async () => snapshots[0]!),
     reject: vi.fn(async () => ({ status: "applied" as const, phase: "rejected" as const, causeCode: null })),
     accept: vi.fn(async () => ({ status: "applied" as const, phase: "accepted" as const, causeCode: null })),
     setRejectedPhase: vi.fn(),
-    rejectedSnapshot: vi.fn(async () => makeSnapshot(2, "rejected", 1)),
+    rejectedSnapshot: vi.fn(async () => makeSnapshot(2, "rejected", 1, requestId)),
     setAcceptedPhase: vi.fn(),
     acceptedSnapshot: vi.fn(async () => snapshots[1]!),
     reloadAfterAccept: vi.fn(async () => snapshots[2]!),
@@ -260,12 +289,13 @@ function makeSnapshot(
   turnId: 1 | 2 | 3 | 4 | 5,
   phase: PublicAuditCaptureSessionSnapshotV1["phase"],
   index: number,
+  requestId = internalRequestId,
 ): PublicAuditCaptureSessionSnapshotV1 {
   const image = pngs[index]!;
   return {
     protocolVersion: 1,
     kind: "snapshot",
-    requestId: internalRequestId,
+    requestId,
     turnId,
     snapshotId: `123e4567-e89b-42d3-a456-42661417411${index}`,
     phase,
