@@ -19,6 +19,10 @@
     "./public-audit-reports": {
       "types": "./dist/public-audit-report-store.d.ts",
       "import": "./dist/public-audit-report-store.js"
+    },
+    "./public-audit-jobs": {
+      "types": "./dist/public-audit-job-store.d.ts",
+      "import": "./dist/public-audit-job-store.js"
     }
   },
   "scripts": {
