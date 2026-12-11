@@ -48,8 +48,12 @@ No modifica su shim NSS ni su protocolo.
   `{promptId, requiredIntent, width, height, controlCount}`; `consent_image` =
   `{promptId, mediaType}`; `consent_decision` =
   `{promptId, bannerStatus, intent, certainty, controlRef}`;
-  `checkpoint_fact` = `{source, factSequence}`; `checkpoint_complete` =
-  `{status, causeCode, counts}`; `abort` y `error` = `{causeCode}`. Los campos
+  `checkpoint_fact` = `{source, factSequence}`; source es uno de `network`,
+  `dns`, `tls`, `headers`, `navigation`, `payload`, `cookie`, `storage`,
+  `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o `consent`.
+  `checkpoint_complete` = `{status, causeCode, counts}`; `counts` tiene
+  exactamente una cuenta entera no negativa para cada source del enum anterior.
+  `abort` y `error` = `{causeCode}`. Los campos
   opcionales se representan como null explícito si el schema del kind lo indica;
   no se aceptan variantes implícitas. Las secuencias de grant apuntan a una única
   reserva pendiente concordante.

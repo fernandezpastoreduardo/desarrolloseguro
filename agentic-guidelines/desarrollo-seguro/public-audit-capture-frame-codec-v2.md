@@ -1,0 +1,49 @@
+# Codec de frames del executor Chromium V2
+
+## Alcance
+
+Define exclusivamente la codificación binaria de un frame V2 y su lector incremental. No orquesta mensajes, checkpoints, reservas, decisiones de consentimiento, procesos Docker, presupuesto acumulado, secuencias entre mensajes ni cleanup. No cambia el protocolo V1 ni añade dependencias.
+
+## Formato y límites por frame
+
+- El wire format es `uint32` big-endian con bytes de cabecera JSON UTF-8, cabecera exacta y payload exacto según `payloadBytes`. La longitud de cabecera debe ser 1..4096 bytes; el payload, 0..524288 bytes.
+- El objeto JSON exterior tiene solo `protocolVersion`, `kind`, `sequence`, `payloadBytes`, `identity`, `attribution` y `metadata`. No admite claves extra ni duplicadas. `protocolVersion` es 2; `sequence` es entero seguro ≥1; el state machine verifica el orden creciente entre mensajes.
+- `identity` contiene solo `analysisId`, `runId`, `requestId`, UUID válidos y distintos. `attribution` es null para `start`, `ready`, `close`, `closed`, `abort`, `error`; en otros kinds es el objeto exacto `{branch, phase, checkpoint}` dentro del calendario de siete checkpoints V2.
+- Metadata exacta y tipos:
+  - `start` = `{requestedHostname:string, targetUrl:string UTF-8 ≤2048 bytes,
+    deadlineAt:number finito ≥0, proxyUrl:string, profileVersion:string, branch}`.
+  - `ready`, `close`, `closed` = `{}`.
+  - `capture_checkpoint` = `{checkpointIndex:entero 0..6}`.
+  - `budget_reserve` = `{byteLength:entero 1..524288,
+    purpose:captured_evidence|sanitized_bundle|retry_copy}`.
+  - `budget_grant` = `{requestSequence:entero ≥1,
+    decision:granted|rejected, causeCode:capture_budget_exceeded|null}`;
+    causa null en grant y requerida en rechazo.
+  - `consent_prompt` = `{promptId:UUID,
+    requiredIntent:reject_all|reject_optional|accept_all|withdraw,
+    width:entero positivo, height:entero positivo, controlCount:entero ≥0}`.
+  - `consent_image` = `{promptId:UUID, mediaType:image/png}`.
+  - `consent_decision` = `{promptId:UUID,
+    bannerStatus:confirmed|not_found|ambiguous,
+    intent:reject_all|reject_optional|accept_all|withdraw|none,
+    certainty:confirmed|uncertain, controlRef:string|null}`.
+  - `checkpoint_fact` = `{source, factSequence:entero ≥1}`. `source` es uno
+    de `network`, `dns`, `tls`, `headers`, `navigation`, `payload`, `cookie`,
+    `storage`, `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o
+    `consent`.
+  - `checkpoint_complete` =
+    `{status:complete|incomplete, causeCode:cause allowlisted|null, counts}`;
+    `counts` contiene exactamente una cuenta entera ≥0 para cada source del
+    enum anterior; causa null solo en estado complete.
+  - `abort`, `error` = `{causeCode:capture_protocol_failed|
+    capture_budget_exceeded|capture_timeout|
+    capture_observation_incomplete|capture_cleanup_failed}`.
+- Solo `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload, y esos payloads deben tener longitud positiva. `consent_image` debe tener firma PNG; los dos payloads JSON deben ser UTF-8 válido y representar un objeto JSON. Los demás kinds, incluido `start`, llevan exactamente cero bytes de payload. `targetUrl` solo aparece en metadata.
+- El codec trata los payloads como bytes opacos salvo firma PNG o validez estructural JSON. El caller valida el schema versionado exacto del source antes de interpretar una fact o enviar controles a Luna; el codec no convierte un JSON sintácticamente válido en evidencia confiable ni permite fields libres en facts saneados.
+- El encoder rechaza payload cuya longitud contradiga el header y devuelve un solo frame. El decoder incremental limita la copia de cabecera, valida y autoriza el header antes de asignar/copiar el payload, y entrega como máximo un frame por llamada. Devuelve los bytes sobrantes como una vista del chunk de entrada, sin copiarlos ni procesarlos; el llamador solo puede volver a entregarlos después de autorizar/procesar el frame devuelto.
+- EOF sin bytes pendientes entre frames es válido. EOF durante prefijo, cabecera o payload es truncamiento y falla con un código estable. El prefijo desbordado, cero o mayor de 4096, JSON inválido, UTF-8 inválido, frame/metadata inválidos y payload incompleto fallan cerrados sin exponer contenido.
+- Los límites por análisis de 140.000 frames, 65.536 reservas y 64 MiB de control se aplican en la composición/state machine compartida, no en este codec stateless. Este módulo sí impone los topes de tamaño por frame.
+
+## Aceptación TDD
+
+Tests cubren round-trip de cada kind/payload permitido; schemas exactos exteriores y por kind; UUID distintos y attribution válida; longitud prefijo big-endian y límites; fragmentación del prefijo/header/payload; UTF-8, JSON duplicado e inválido; rechazo de payload antes de copiarlo; un frame por llamada con remainder no copiado; EOF en boundary y truncamientos en cada sección; kinds con payload prohibido/obligatorio; PNG inválido y discrepancia de bytes. Solo codec puro; no conecta runtime, entrypoint, NSS ni Docker.
