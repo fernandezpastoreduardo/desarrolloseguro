@@ -168,9 +168,17 @@ El processor no infiere duración a partir de timestamps globales.
   público de producción.
 - **C4 — Persistencia terminal.** Validar y guardar
   `PublicAuditPublishedReportV1` en store nuevo bajo lease, con hallazgos,
-  evidencia pública y fuentes atómicamente vinculados al reportId; probar
-  idempotencia, rollback, retención y ACL mediante PostgreSQL real. El lector y
-  API/UI siguen siendo T12-D.
+  evidencia pública y fuentes atómicamente vinculados al reportId; una sola
+  operación SQL bloquea y valida el lease, persiste el informe y finaliza el
+  trabajo; si el lease se pierde o hay conflicto, revierte ambas escrituras.
+  Solo complete/incomplete crean informes; failed termina con error allowlisted
+  y reportId nulo. Probar idempotencia, rollback, retención y ACL mediante
+  PostgreSQL real. `ds_public_worker` usa el publisher atómico para éxito y
+  una interfaz de fallo restringida que no admite informe/run (no el writer o
+  finalizador genérico); `ds_worker` conserva sus permisos privados y no
+  obtiene permiso público. Véase
+  [`public-audit-c4-atomic-publish-v1.md`](public-audit-c4-atomic-publish-v1.md).
+  El lector y API/UI siguen siendo T12-D.
 - **C5 — Recorrido conectado sin corte.** Ejecutar admisión de prueba, claim,
   captura LAB, Luna con fixtures, DTO final, PostgreSQL, estado terminal e
   historial completo. Demostrar aislamiento privado y scheduler/certificación

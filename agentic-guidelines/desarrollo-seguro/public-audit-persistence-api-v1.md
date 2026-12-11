@@ -40,10 +40,14 @@ Prefijo: `/api/desarrollo-seguro/v1/public-audit`.
   Responde `202`, `Cache-Control: no-store` y `{ hostname, jobId, state:
   "queued" | "running" }`.
 - `GET /domains/:hostname/analyses/:jobId` responde estado/progreso seguro y,
-  en estado terminal, `reportId` y `complete | incomplete | failed`.
+  en estado terminal, `reportId` solo para `complete` e `incomplete`; `failed`
+  responde `reportId: null`. La causa de fallo conserva el contrato allowlisted
+  de ejecución.
 - `GET /reports/:reportId` responde exclusivamente el parser
-  `PublicAuditPublishedReportV1` (`public-audit-published-report-v1`), ligado al hostname
-  solicitado. `Cache-Control: no-store`.
+  `PublicAuditPublishedReportV1` (`public-audit-published-report-v1`), ligado
+  al hostname solicitado. Solo hay informes `complete` o `incomplete`; los
+  trabajos `failed` no crean informe ni entrada de historial.
+  `Cache-Control: no-store`.
 - `GET /domains/:hostname/history` devuelve hasta 12 informes
   `public-audit-v1` de ese dominio, descendentes por `completedAt`, con enlace
   a los UUID; no mezcla perfiles legacy. `Cache-Control: no-store`.
@@ -137,8 +141,15 @@ si está aprobada por su proyección pública saneada.
   DEFINER`, idempotente para contenido idéntico y error seguro si existe el
   UUID con distinto contenido. Requiere un dominio existente no excluido,
   cualquiera que sea su `enrollment`; no cambia ni el alta ni la clasificación
-  de dominios existentes. Solo `ds_worker` recibe EXECUTE; no obtiene
-  privilegios DML/SELECT directos sobre la tabla.
+  de dominios existentes. Es un helper interno de la publicación atómica; los
+  roles runtime no reciben EXECUTE directo. Ningún informe `failed` se guarda.
+- La función de publicación atómica C4 es la única operación runtime que puede
+  crear informes y solo `ds_public_worker` puede ejecutarla. Almacena el
+  informe y finaliza el trabajo exitoso bajo el mismo lease y en una sola
+  transacción. La interfaz separada para fallo no escribe informes y no admite
+  estado, runId ni reportId variables. Para el diseño exacto, idempotencia,
+  rollback, fallos y ACL véase
+  [`public-audit-c4-atomic-publish-v1.md`](public-audit-c4-atomic-publish-v1.md).
 - `ds_read_public_audit_report(uuid) RETURNS TABLE(...)`: devuelve solo la
   fila cuyo dominio no esté excluido. Solo `ds_api` puede ejecutarla.
 - `ds_read_public_audit_history(text, integer) RETURNS SETOF ...`: admite
@@ -181,9 +192,10 @@ si está aprobada por su proyección pública saneada.
    ordenado, UUID duplicado idéntico idempotente, conflicto de contenido,
    informe opted-out no visible, inmutabilidad y rechazo de argumentos/JSON
    inconsistente.
-3. Las pruebas ACL verifican: `ds_worker` ejecuta writer pero no DML/SELECT;
-   `ds_api` ejecuta readers pero no writer/DML; `ds_retention` ejecuta purgas
-   pero no lee ni escribe; PUBLIC no ejecuta las funciones nuevas.
+3. Las pruebas ACL verifican: solo `ds_public_worker` ejecuta publicación
+   atómica; `ds_worker` no ejecuta el writer público y mantiene sus permisos
+   privados; `ds_api` ejecuta readers pero no writer/DML; `ds_retention`
+   ejecuta purgas pero no lee ni escribe; PUBLIC no ejecuta funciones nuevas.
 4. Pruebas de retención con cortes 30/90 verifican que vencen solo filas nuevas
    elegibles, que las filas dentro de ventana permanecen y que los registros
    legacy, certificaciones y sellos no cambian. Ejecutar mediante base de datos

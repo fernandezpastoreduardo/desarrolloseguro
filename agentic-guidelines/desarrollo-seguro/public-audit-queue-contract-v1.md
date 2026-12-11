@@ -56,12 +56,13 @@ claim. La lease se limita a 30 segundos–10 minutos y los reintentos a 3.
   códigos declarados, bajo lease vigente.
 - `ds_recover_expired_public_audits(integer)` devuelve vencidos a la cola hasta
   3 intentos; luego los marca `failed` con código `lease_expired`.
-- `ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)` marca terminal
-  bajo lease vigente, valida relaciones entre status, error, run y report,
-  incluido `report_json.runId = p_run_id`, y no almacena evidencia. Solo
-  `complete`/`incomplete` pueden incluir `report_id` y requieren el informe
-  validado y persistido; `failed` requiere causa allowlisted y no puede incluir
-  `report_id`.
+- La operación interna genérica `ds_finish_public_audit(uuid, uuid, text,
+  text, uuid, uuid)` conserva el terminal fail-closed y queda sin EXECUTE para
+  cualquier rol runtime. El publisher atómico es su único llamador para
+  complete/incomplete. La interfaz runtime `ds_fail_public_audit(uuid, uuid,
+  text)` solo admite lease y causa allowlisted y fija internamente
+  `failed`/`NULL`/`NULL`; no puede asociar informe ni runId. El detalle está en
+  [`public-audit-c4-atomic-publish-v1.md`](public-audit-c4-atomic-publish-v1.md).
 - `ds_read_public_audit_job(text, uuid)` filtra por hostname e id y devuelve
 estado/progreso seguro con `stage`/`code` allowlisted, además de `started_at`
   y `finished_at`; solo `ds_api` puede ejecutarla. `started_at` es nulo antes
@@ -72,11 +73,13 @@ estado/progreso seguro con `stage`/`code` allowlisted, además de `started_at`
 Todas las funciones son `SECURITY DEFINER`, tienen `search_path` fijo, revocan
 `PUBLIC`, reciben argumentos cerrados y no exponen SQL genérico. El escritor
 `ds_api` puede ejecutar solo admisión; `ds_public_worker` puede ejecutar solo
-claim/renew/progress/recovery/finish y guardar un informe publicado; `ds_api`
-puede leer estado por la función filtrada. `ds_read` no obtiene acceso a la
-cola. `ds_worker`, `ds_api`, `ds_read` y `ds_public_worker` no tienen permisos
-directos de DML en la cola nueva. El rol público no es miembro de `ds_read` ni
-`ds_worker`.
+claim/renew/progress/recovery, el fallo restringido `ds_fail_public_audit` y
+publicar informes mediante la operación atómica C4. No puede usar la función
+genérica de finalización ni el writer independiente de informes.
+`ds_worker` tampoco puede ejecutar writers públicos y conserva solo sus
+permisos legacy. `ds_api` puede leer estado por la función filtrada; `ds_read`
+no obtiene acceso a la cola. Ninguno de estos roles tiene permisos directos de
+DML en la cola nueva. El rol público no es miembro de `ds_read` ni `ds_worker`.
 
 La tabla no referencia ni inserta en `ds_scan_jobs`, `ds_scan_runs` ni
 certificaciones. Los roles del worker legacy no pueden reclamar trabajos
