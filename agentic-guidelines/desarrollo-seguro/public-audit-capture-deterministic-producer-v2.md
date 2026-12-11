@@ -79,9 +79,10 @@ hay escritura de tráfico original a disco, logs, base de datos, API o Luna.
 El único límite es el árbitro compartido de **16 MiB por análisis**, a través
 de ambas ramas, checkpoints, retries, buffers retenidos y serialización. El
 producer no mantiene una cuota propia ni reinicia/libera reservas. Reserva
-bytes antes de copiar o retenerlos; ningún chunk, frame o evidencia individual
-puede superar **512 KiB**. Aplica backpressure a chunks de hasta 512 KiB. Al
-agotarse cualquiera de los límites, marca incompleta, detiene captura y cierra runtime. Se
+bytes antes de copiar o retenerlos; ningún frame o evidencia individual puede
+superar **512 KiB**. Solicitudes de reserva/transporte se fraccionan en chunks
+de hasta 512 KiB conforme al protocolo del árbitro. Al agotarse cualquiera de
+los límites, marca incompleta, detiene captura y cierra runtime. Se
 acepta la excepción previamente aprobada: Chromium puede materializar un frame
 WebSocket grande antes del callback; se cierra al detectar exceso y no se
 afirma un límite duro de memoria nativa.
@@ -155,7 +156,8 @@ stack externo ni datos crudos.
   DNS requerida. Habilitar IPv6 exige una decisión/spec de seguridad aparte.
 - Los lectores de body, cookie/storage, beacon o payload aún no están
   implementados; cuando se añadan deberán respetar el máximo de 512 KiB por
-  evidencia, 16 MiB total, reserva previa y transformación allowlisted. La
+  evidencia, 16 MiB total, reserva previa fraccionada en chunks de hasta
+  512 KiB y transformación allowlisted. La
   aprobación de 16 MiB no autoriza por sí sola nuevas acciones o formas de
   envío. Los formularios de sitios auditados continúan fuera del piloto; solo
   fixtures locales sintéticas prueban ese flujo.
