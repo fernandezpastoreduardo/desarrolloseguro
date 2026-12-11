@@ -117,6 +117,8 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
         targetUrl,
       });
       if (!claimed) throw new Error("public_audit_job_claim_missing");
+      const firstClaimSnapshot = await apiStore.readJob(hostname, jobId);
+      if (!firstClaimSnapshot?.startedAt) throw new Error("public_audit_job_started_at_missing");
 
       await expect(workerStore.renewLease(jobId, claimed.leaseToken, 60_000)).resolves.toBe(true);
       await expect(workerStore.updateProgress(jobId, claimed.leaseToken, {
@@ -146,6 +148,13 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
         runId: null,
         reportId: null,
       })).resolves.toBe(false);
+
+      await expect(apiStore.readJob(hostname, jobId)).resolves.toMatchObject({
+        state: "queued",
+        startedAt: firstClaimSnapshot.startedAt,
+        finishedAt: null,
+        progress: null,
+      });
 
       const retriedClaim = await workerStore.claimNext(30_000);
       expect(retriedClaim).toMatchObject({ jobId, hostname, profileVersion: "public-audit-v1" });

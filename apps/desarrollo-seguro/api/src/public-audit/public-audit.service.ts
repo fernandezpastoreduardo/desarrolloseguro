@@ -181,7 +181,7 @@ function parseJobSnapshot(input: unknown, hostname: string, jobId: string): Publ
   if (input.errorCode !== null && errorCode === null) throw new Error("public_audit_job_snapshot_invalid");
   if ((input.state === "complete" || input.state === "incomplete") !== (reportId !== null) ||
       (input.state === "failed") !== (errorCode !== null) ||
-      (input.state === "queued" && (startedAt !== null || progress !== null)) ||
+      (input.state === "queued" && progress !== null) ||
       (input.state === "running" && (startedAt === null || progress === null)) ||
       ((input.state === "complete" || input.state === "incomplete" || input.state === "failed") && startedAt === null) ||
       (input.state !== "running" && progress !== null) ||

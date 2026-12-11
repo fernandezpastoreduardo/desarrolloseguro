@@ -258,7 +258,7 @@ function timestampCombinationIsValid(
   startedAt: string | null,
   finishedAt: string | null,
 ): boolean {
-  if (state === "queued") return startedAt === null && finishedAt === null;
+  if (state === "queued") return finishedAt === null;
   if (state === "running") return startedAt !== null && finishedAt === null;
   return startedAt !== null && finishedAt !== null;
 }

@@ -40,6 +40,23 @@ describe("PublicAuditService", () => {
     });
   });
 
+  it("preserves the first start time for a queued job re-enqueued after lease expiry", async () => {
+    const jobs = { readJob: vi.fn().mockResolvedValue(snapshot({
+      state: "queued",
+      startedAt: "2026-12-10T12:02:00.000Z",
+      checkedAt: "2026-12-10T12:03:00.000Z",
+      progress: null,
+    })) };
+    const { service: subject } = service({ jobs });
+
+    await expect(subject.getAnalysis("example.org", JOB_ID)).resolves.toMatchObject({
+      state: "queued",
+      startedAt: "2026-12-10T12:02:00.000Z",
+      checkedAt: "2026-12-10T12:03:00.000Z",
+      progress: null,
+    });
+  });
+
   it("returns not found when a job is absent or not bound to the host", async () => {
     const { service: subject } = service({ jobs: { readJob: vi.fn().mockResolvedValue(null) } });
     await expect(subject.getAnalysis("example.org", JOB_ID)).rejects.toBeInstanceOf(NotFoundException);

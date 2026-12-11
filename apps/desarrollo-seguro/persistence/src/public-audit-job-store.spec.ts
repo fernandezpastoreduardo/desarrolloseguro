@@ -50,6 +50,29 @@ describe("PostgresPublicAuditJobStore", () => {
     await expect(missing.readJob(HOSTNAME, JOB_ID)).resolves.toBeNull();
   });
 
+  it("retains the first claim timestamp on a queued retry without progress", async () => {
+    const store = new PostgresPublicAuditJobStore(poolReturning([{
+      job_id: JOB_ID,
+      hostname: HOSTNAME,
+      profile_version: "public-audit-v1",
+      state: "queued",
+      queued_at: QUEUED_AT,
+      started_at: QUEUED_AT,
+      finished_at: null,
+      public_error_code: null,
+      progress_json: null,
+      report_id: null,
+    }]));
+
+    await expect(store.readJob(HOSTNAME, JOB_ID)).resolves.toMatchObject({
+      state: "queued",
+      queuedAt: "2026-12-10T12:00:00.000Z",
+      startedAt: "2026-12-10T12:00:00.000Z",
+      finishedAt: null,
+      progress: null,
+    });
+  });
+
   it("rejects malformed or legacy-shaped public job rows", async () => {
     const row = {
       job_id: JOB_ID,
@@ -72,6 +95,7 @@ describe("PostgresPublicAuditJobStore", () => {
       { ...row, state: "complete", report_id: null },
       { ...row, state: "failed", public_error_code: null, finished_at: QUEUED_AT },
       { ...row, state: "queued", report_id: REPORT_ID },
+      { ...row, state: "queued", started_at: QUEUED_AT, progress_json: { stage: "capture", code: "partial" } },
     ];
     for (const invalidRow of variants) {
       const store = new PostgresPublicAuditJobStore(poolReturning([invalidRow]));

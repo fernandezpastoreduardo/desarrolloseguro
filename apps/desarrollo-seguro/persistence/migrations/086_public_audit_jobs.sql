@@ -171,7 +171,7 @@ BEGIN
       available_at = clock_timestamp(), lease_until = NULL, lease_token = NULL,
       finished_at = CASE WHEN attempts >= 3 THEN clock_timestamp() ELSE NULL END,
       public_error_code = CASE WHEN attempts >= 3 THEN 'lease_expired' ELSE NULL END,
-      progress_json = '{"stage":"capture","code":"unavailable"}'::jsonb
+      progress_json = CASE WHEN attempts >= 3 THEN progress_json ELSE NULL END
     FROM expired WHERE jobs.id = expired.id RETURNING jobs.id
   ) SELECT count(*)::integer INTO recovered FROM changed;
   RETURN recovered;
