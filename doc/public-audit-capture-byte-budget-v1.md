@@ -2,11 +2,27 @@
 
 Cada análisis dispone de un máximo agregado de **16 MiB**. El mismo objeto de
 presupuesto acompaña a las ramas `reject` y `accept_withdraw`; cerrar una sesión
-no reinicia la cuota. Se cobran los frames del bridge en ambos sentidos
+no reinicia la cuota. El inicio de ambas ramas conserva la URL canónica
+solicitada, el hostname y los mismos identificadores del análisis; Chromium
+navega a esa URL exacta y las redirecciones conservan su propio destino final.
+La identidad de cada snapshot contiene la solicitud y el hostname observado,
+sin duplicar la URL completa en cada evento. Se cobran los frames del bridge en ambos sentidos
 (cabecera, tipo y payload), los chunks de stdout del navegador antes de
 retenerlos en el lector duplex y las líneas que el host envía al navegador antes
-de escribirlas. Si se agota la cuota, la sesión falla y su cobertura queda
+de escribirlas. Si se agota la cuota, la captura se detiene y su cobertura queda
 incompleta. No se trunca evidencia para presentarla como completa.
+
+La cuota incluye hasta **1 KiB wire** reservado para comunicar un agotamiento:
+un terminal de hasta 512 bytes por sentido, contando cabecera y tipo. Esta
+reserva forma parte de los 16 MiB y no puede usarse para evidencia. El terminal
+solo contiene IDs correlacionados, rama y `capture_budget_exceeded`; no incluye
+URLs, capturas, texto ni observaciones. El cliente y el coordinador intercambian
+el terminal y el acuse solo tras detectar una cuota excedida. El coordinador
+detiene la sesión, ejecuta el cleanup y entrega cobertura incompleta únicamente
+si la limpieza concluye correctamente. Los hechos ya observados se conservan;
+las etapas y ramas que no llegaron a observarse quedan incompletas con su causa.
+No se inicia la rama restante tras el agotamiento. Si falla el protocolo, el
+transporte o el cleanup, no se acepta un resultado terminal.
 
 El opener reserva de forma exclusiva parte del remanente para el proxy antes de
 iniciarlo. La cuota disponible para esa sesión se envía al contenedor del proxy;

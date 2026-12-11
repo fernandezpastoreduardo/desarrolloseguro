@@ -17,7 +17,11 @@ El fixture sirve en `/` una UI sintética, local y determinista con los controle
 
 - No se ejecutan altas, pagos, formularios reales ni operaciones destructivas.
 - El proxy de laboratorio solo resuelve el hostname sintético exacto y solo conecta puertos HTTP/HTTPS al fixture de la ejecución.
+- Las dos ramas del opener reciben y conservan la URL canónica completa del
+  fixture (`https://<host-de-run>/capture`); no reconstruyen la navegación desde
+  hostname ni prueban únicamente `/`. La URL no aparece en salida o diagnósticos.
 - Se adapta el límite `DS_PRIVACY_MAX_RECEIVED_BYTES` enviado por el opener al límite que lee el entrypoint proxy de laboratorio; se valida dentro del máximo de producción.
+- Cuando el opener marca explícitamente `DS_PUBLIC_AUDIT_CAPTURE_DNS_ENABLED=1`, el entrypoint proxy del LAB inicia el mismo collector y servidor de control DNS compilados que usa el proxy de captura. El canal escucha solo en loopback del contenedor; admite contexto y lectura de facts acotados, y se cierra junto con el proxy. Sin el opt-in, el proxy fixture no crea collector ni servidor. El adaptador de red del LAB continúa restringiendo las solicitudes al fixture sintético.
 - Un contenedor de prueba puede verificar que otro hostname, loopback y una IP privada no fixture son rechazados por el proxy mientras una sesión está activa.
 - Las redes y contenedores temporales del opener se eliminan por su identificador de ejecución y roles exactos. La limpieza LAB conserva y comprueba su red centinela y nunca ejecuta prune global.
 - El resultado no prueba dispatch, Luna, almacenamiento del informe ni presentación de producto.
@@ -38,6 +42,8 @@ El fixture sirve en `/` una UI sintética, local y determinista con los controle
 5. El runner comparte un único presupuesto de 16 MiB; verifica que no se excede y que las estadísticas del proxy respetan su reserva.
 6. Si navegación o captura consent UI no terminan completas, el runner detiene la interacción antes de elegir un control. El diagnóstico conserva fase, estado, código de causa, coincidencia booleana del host y clases de nodos sintéticos permitidas; no imprime URLs ni texto visible.
 7. Mientras la sesión está activa, una sonda por el proxy comprueba rechazo de hostname ajeno, loopback e IP privada que no corresponda al fixture; una sonda sin proxy no alcanza el destino de fixture ni una IP pública.
+8. La captura integrada valida una ruta no raíz desde el mensaje de inicio y
+   completa ambas ramas de consentimiento en esa URL exacta.
 8. El teardown comprueba que no quedan contenedores/redes LAB con el identificador de ejecución y que la red centinela sobrevive hasta la limpieza controlada.
 9. Las pruebas de contrato del laboratorio pasan localmente antes de ejecutar Docker. El recorrido Docker se ejecuta solo si el daemon es accesible; si requiere elevación, se entrega el comando reproducible al responsable con permisos.
 10. El contrato del shim demuestra que solo la imagen de navegador LAB exacta y el entrypoint de sesión exacto se envuelven; otras imágenes, comandos y el entrypoint one-shot permanecen intactos.
@@ -50,6 +56,7 @@ El fixture sirve en `/` una UI sintética, local y determinista con los controle
 17. Antes de crear las imágenes LAB, el image builder compila el paquete worker desde el checkout actual con las dependencias ya fijadas y disponibles localmente; no restaura ni instala paquetes. Copia el `worker/dist` resultante al contexto temporal y lo incorpora a la imagen efímera de navegador por `COPY`. No usa bind mounts en runtime ni copia `.env`, `node_modules`, secretos o archivos ajenos a `worker/dist`. La imagen resultante debe ejecutar ese cierre compilado actual, no reutilizar silenciosamente el `dist` de una imagen base fijada.
 18. El smoke aislado de la imagen de navegador importa el lector de comandos compilado desde el `worker/dist` incluido y comprueba que `PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1` coincide con seis mensajes, suficientes para `start`, `accept`, recarga tras aceptar, retirada, recarga tras retirar y cierre. El smoke falla si la imagen no contiene el artefacto actual o conserva el límite anterior.
 19. La limpieza falla ante errores de enumeración, inspección o eliminación; después de limpiar y retirar la red centinela vuelve a consultar recursos del run y del proyecto, y falla si queda alguno. Los filtros y verificaciones están limitados a la etiqueta/ID/nombre aleatorio de este run.
+20. El contrato del entrypoint proxy verifica que el control DNS solo se inicia con opt-in público válido, enlaza `set_context` y `read_dns_facts` al collector usado por el proxy y libera el servidor durante shutdown. El modo sin opt-in no expone ese canal.
 
 ## Archivos esperados
 

@@ -142,6 +142,7 @@ type CaptureCauseV1 = "capture_observation_incomplete" | "capture_timeout" | "ca
 type SourceCauseV1 =
   | "capture_observation_incomplete" | "capture_timeout" | "capture_protocol_failed"
   | "capture_budget_exceeded" | "dns_metadata_unavailable" | "dns_resolution_blocked"
+  | "dns_observation_limit_exceeded"
   | "tls_metadata_unavailable" | "tls_validation_failed" | "http_metadata_unavailable"
   | "redirect_metadata_inconsistent" | "headers_metadata_unavailable";
 
@@ -208,7 +209,10 @@ En `DnsFactV1`, con `resolution_failed`, ambos recuentos son `null`,
 `resolved`, los recuentos son enteros 0–32 y suman 1–32. `all_public` solo
 significa que la fuente clasificó todos los answers como públicos;
 `contains_non_public` indica al menos una respuesta no pública. No se deduce
-la clasificación de la IP elegida para conectar.
+la clasificación de la IP elegida para conectar. Si el proxy recibe más de 32
+answers A+AAAA en una resolución y no puede expresarlas exactamente, no publica
+un fact truncado: la fuente DNS pasa a `incomplete` con
+`dns_observation_limit_exceeded`.
 
 En `FactsV1`, `captureComplete=true` exige `captureCauseCode=null`; si es
 `false`, debe incluir una causa. Cada fase debe tener todas las claves

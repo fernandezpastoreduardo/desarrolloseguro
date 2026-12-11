@@ -39,8 +39,11 @@ protocolo genérico permanecen separados e intactos.
 - El máximo agregado del canal es **16 MiB por análisis**, sumando ambos
   sentidos e incluyendo encabezados y framing. Cada PNG conserva el máximo
   vigente de 512 KiB y el árbol semántico el máximo vigente de 16 KiB UTF-8.
-  Si el presupuesto no basta, se declara cobertura incompleta; no se trunca ni
-  se reintenta con un límite mayor.
+  Se reservan dentro de esos 16 MiB hasta 1 KiB para terminales: como máximo
+  uno por sentido y 512 bytes wire por terminal, incluyendo longitud y tipo.
+  La reserva no amplía la cuota ni se puede utilizar para capturas u otros
+  frames. Si el presupuesto de captura se agota, se declara cobertura
+  incompleta; no se trunca ni se reintenta con un límite mayor.
 - Luna se invoca únicamente desde el worker con el cliente Responses público
   vigente, `gpt-6-luna`, `store:false`, sin herramientas ni conversación
   persistente. Recibe solo el PNG enmascarado y el árbol allowlisted de esa
@@ -65,30 +68,31 @@ protocolo genérico permanecen separados e intactos.
   se añade autenticación por token ni se expone puerto TCP.
 - Codificar cada frame como longitud unsigned de 32 bits big-endian seguida de
   un byte de tipo y el payload exacto. Tipos permitidos: control JSON UTF-8
-  (`0x01`) y bytes PNG (`0x02`). Rechazar longitud cero, overflow, tipo
+  (`0x01`) y bytes PNG (`0x02`). El terminal de cuota usa control JSON (`0x01`)
+  con un esquema estricto. Rechazar longitud cero, overflow, tipo
   desconocido, JSON inválido, control superior a 64 KiB, PNG superior a 512
   KiB, frame truncado, bytes posteriores al mensaje terminal y cualquier
   acumulación que supere los 16 MiB por análisis. No asignar buffers según una
   longitud no validada.
 - Control JSON es un objeto estricto con claves versionadas y sin claves
-  adicionales. Debe ligar cada mensaje a `analysisId` (ID de job UUID),
-  `runId` (UUID aleatorio de la sesión), `requestId`, `turnId` monotónico,
+  adicionales. Debe ligar cada mensaje a `analysisId`, `runId` y `requestId`
+  ya validados en la solicitud capture-only; además a `turnId` monotónico,
   `phase` allowlisted y `kind`. El worker verifica todos los vínculos
   contra el job reclamado y el estado de sesión; el coordinador verifica los
   mismos vínculos antes de aceptar una decisión.
 - El primer frame de control de cada conexión es siempre `start` y lo envía el
   worker cliente. Contiene exactamente `protocolVersion: 1`, `kind: "start"`,
-  `scenario`, `analysisId`, `runId`, `requestId` y `hostname`. `scenario` solo
-  puede ser `reject` o `accept_withdraw`; el coordinador impone el orden de
-  ambas ramas dentro de un análisis. `analysisId` debe ser el UUID
-  del job que el worker ya reclamó; `runId` y `requestId` se generan nuevos con
-  UUID criptográficamente aleatorio para esa sesión. `hostname` debe ser el
-  hostname canónico del job (la normalización devuelve el mismo valor). No se
-  acepta URL, esquema, puerto, ruta, query, fragmento, credenciales ni campo
-  `targetUrl`. No hay frames antes del start ni un segundo start en una
-  conexión. El coordinador aplica además la validación de destino público y
-  protección SSRF/egress ya vigentes antes de crear recursos o navegar; la
-  canonicalización por sí sola no autoriza el destino.
+  `scenario`, `analysisId`, `runId`, `requestId`, `hostname` y `targetUrl`.
+  `scenario` solo puede ser `reject` o `accept_withdraw`; el coordinador impone
+  el orden de ambas ramas dentro de un análisis. La tupla, hostname y URL son
+  los ya validados en la solicitud capture-only y deben repetirse sin cambios
+  en ambas ramas. El bridge no deriva una URL desde el hostname ni añade,
+  elimina o reescribe parámetros. La admisión de query/fragmento sigue la
+  política del parser público vigente y no cambia en este contrato. No hay
+  frames antes del start ni un segundo start en una conexión. El coordinador
+  aplica además la validación de destino público y protección SSRF/egress ya
+  vigentes antes de crear recursos o navegar; la canonicalización por sí sola
+  no autoriza el destino.
 - Tras aceptar start, el coordinador enlaza una única sesión de browser a esos
   IDs y hostname, inicia el runtime aislado y responde con el primer snapshot
   `before_consent` de turno 1, ligado al `requestId`/`runId` y a un `snapshotId`
@@ -103,6 +107,24 @@ protocolo genérico permanecen separados e intactos.
   Tanto resultado como siguiente snapshot repiten y validan todos los IDs,
   `turnId` y fase. `close` termina la sesión. EOF, desconexión o cancelación
   antes del estado terminal abortan la sesión y limpieza.
+- El terminal de cuota usa control JSON estricto con `protocolVersion: 1`,
+  `kind: "capture_incomplete"`, los IDs del análisis, `scenario` y
+  `causeCode: "capture_budget_exceeded"`. El terminal `worker -> coordinator`
+  incluye además `blockedFrameBytes`: tamaño wire entero del siguiente frame
+  ordinario que el worker no pudo enviar, entre 1 y 524293 bytes. El coordinador
+  valida que supere su propio remanente de la cuota autoritativa, que incluye
+  stdout de Chromium y tráfico bridge del coordinador. Tras cleanup correcto,
+  su ACK `coordinator -> worker` conserva exactamente `blockedFrameBytes`.
+  El terminal iniciado por `coordinator -> worker` no incluye
+  `blockedFrameBytes`: la cuota autoritativa solo la aplica el coordinador y el
+  worker acepta ese terminal únicamente en el socket Unix cuyo peer ya validó.
+  El coordinador solo puede iniciarlo después de que su propio cargo de captura
+  o bridge haya rechazado bytes. La cuota protectora local del worker cuenta los
+  frames bridge y puede tener más remanente porque no observa stdout de Chromium.
+  Cada sentido puede consumir una sola vez su reserva terminal por análisis;
+  ACKs y terminales completos no superan 512 bytes wire. Ninguna variante
+  contiene hostname, URL, PNG, texto de página ni observaciones. Tras terminal
+  o ACK no se admiten más frames de evidencia ni decisiones.
 - Un snapshot anuncia `screenshotBytes` y SHA-256 del PNG. Inmediatamente le
   sigue exactamente un frame PNG con el tamaño anunciado; no puede intercalarse
   otro control ni asociarse a más de un snapshot. Verificar tamaño, firma PNG,
@@ -116,8 +138,9 @@ protocolo genérico permanecen separados e intactos.
 - Un análisis compara rechazo y aceptación en contextos de navegador
   independientes y secuenciales: la primera sesión ejecuta la rama `reject` y
   termina tras observar el rechazo; la segunda ejecuta `accept_withdraw` y puede
-  continuar por aceptación, recarga, retirada y recarga. Cada conexión lleva un
-  `runId` y `requestId` nuevos, y ambas comparten el mismo `analysisId`. El
+  continuar por aceptación, recarga, retirada y recarga. Ambas conexiones
+  conservan el mismo `analysisId`, `runId`, `requestId`, hostname y URL
+  validados. El
   primer `start` añade exactamente `scenario: "reject" | "accept_withdraw"`;
   el coordinador permite únicamente las acciones de esa rama y verifica que
   ambas se completaron antes de tratar la cobertura como completa.
@@ -132,8 +155,10 @@ protocolo genérico permanecen separados e intactos.
   conexión. El worker y el coordinador conservan un contexto efímero por
   `analysisId` entre las dos ramas, contabilizan en él los bytes de ambas
   conexiones y lo eliminan al terminar, abortar o expirar el análisis. La
-  segunda sesión no reinicia ni amplía el límite agregado de 16 MiB. Si falta
-  una rama o se agota cualquier presupuesto, el resultado queda incompleto.
+  segunda sesión no reinicia ni amplía el límite agregado de 16 MiB. El espacio
+  reservado para terminales también se descuenta de esta cuota. Si falta una
+  rama o se agota cualquier presupuesto, el resultado queda incompleto; al
+  agotarse esta cuota no se inicia la rama restante.
 - Una decisión de vuelta al coordinador debe ser un comando de sesión validado
   y ligado al mismo snapshot (`requestId`, `runId`, `turnId`, `snapshotId`, fase
   y selección exacta). Reutilizar la política allowlist vigente para rechazo,
@@ -155,11 +180,12 @@ protocolo genérico permanecen separados e intactos.
   recibe headers, API keys, cuerpo HTTP, respuesta del proveedor, reasoning ni
   excepción de Luna.
 - En timeout, cancelación, pérdida de lease, cierre de proceso, limpieza
-  fallida, hash/tamaño incorrecto, fase/turno/request no coincidente o
-  presupuesto agotado: abortar la sesión, cerrar el socket, descartar buffers,
-  terminar Chromium y limpiar los recursos exactos del run. Nunca devolver
-  resultado publicable ni reintentar una llamada facturable. La observación
-  fallida debe conservar etapa y causa categóricas para el diagnóstico integral.
+  fallida, hash/tamaño incorrecto o fase/turno/request no coincidente: abortar
+  la sesión, cerrar el socket, descartar buffers, terminar Chromium y limpiar
+  los recursos exactos del run. Estos casos nunca devuelven resultado ni
+  reintentan una llamada facturable. El agotamiento reconocido de cuota es la
+  excepción: terminal estricto, cleanup correcto y cobertura incompleta con
+  causa específica. La observación fallida conserva etapa y causa categóricas.
 - La cancelación del `AbortSignal` del worker cierra la conexión; el coordinador
   trata el EOF/close antes del estado terminal como aborto de sesión y ejecuta
   el mismo cleanup. No requiere un frame `cancel` que pueda competir con una
@@ -168,9 +194,10 @@ protocolo genérico permanecen separados e intactos.
   causa, contadores y duración. No incluir contenido JSON completo, PNG, hash
   correlacionable de captura, etiqueta UI, host/URL, cookies/storage, tráfico,
   credenciales ni cuerpos de Luna.
-- Un error al exceder el límite produce una causa explícita de cobertura
-  incompleta. No convertir ausencia de captura, respuesta parcial, Luna fallida
-  o diagnóstico de transporte en “sin hallazgos”.
+- El agotamiento reconocido produce `capture_budget_exceeded` y cobertura
+  incompleta solo mediante el terminal estricto tras cleanup satisfactorio. No
+  convertir EOF inesperado, ausencia de captura, respuesta parcial, Luna
+  fallida u otro diagnóstico de transporte en “sin hallazgos”.
 
 ## Contratos que se deben implementar
 
@@ -186,12 +213,35 @@ privada.
 type PublicAuditCaptureBridgeStartV1 = {
   protocolVersion: 1;
   kind: "start";
-  analysisId: string; // UUID del job reclamado por el worker
-  runId: string; // UUID aleatorio nuevo
-  requestId: string; // UUID aleatorio nuevo
-  hostname: string; // hostname canónico del job, sin URL ni targetUrl
+  analysisId: string; // ID validado del análisis capture-only
+  runId: string; // runId ya validado del análisis
+  requestId: string; // requestId ya validado del análisis
+  hostname: string; // hostname canónico validado
+  targetUrl: string; // URL validada, preservada literalmente entre ramas
   scenario: "reject" | "accept_withdraw";
 };
+
+type PublicAuditCaptureIncompleteTerminalV1 =
+  | {
+      protocolVersion: 1;
+      kind: "capture_incomplete";
+      analysisId: string;
+      runId: string;
+      requestId: string;
+      scenario: "reject" | "accept_withdraw";
+      causeCode: "capture_budget_exceeded";
+      blockedFrameBytes: number; // required worker -> coordinator and preserved in its ACK
+    }
+  | {
+      protocolVersion: 1;
+      kind: "capture_incomplete";
+      analysisId: string;
+      runId: string;
+      requestId: string;
+      scenario: "reject" | "accept_withdraw";
+      causeCode: "capture_budget_exceeded";
+      // coordinator -> worker only when the coordinator's authoritative budget rejects capture
+    };
 
 type PublicAuditCaptureBridgeSnapshotV1 = {
   protocolVersion: 1;
@@ -320,8 +370,10 @@ o validación.
    desconocidas. El primer frame del cliente debe ser un `start` válido antes
    de crear recursos o navegar; start duplicado, ausente, fuera de orden,
    propiedades adicionales, IDs inválidos/malformados, IDs no correlacionados,
-   hostname no canónico, URL/query/puerto o `targetUrl` son rechazados y no
-   inician Chromium.
+   hostname no canónico, URL malformada, credenciales o hostname distinto son
+   rechazados y no inician Chromium. La política de admisión de query/fragmento
+   sigue el parser público vigente; cuando la entrada se admite, la prueba
+   verifica que el bridge conserva la URL y sus parámetros sin mutarlos.
 2. Tests del worker rechazan peer/socket/directorio no confiable, request/run/
    analysis/turn/fase no coincidentes, snapshot duplicado, respuesta fuera de
    orden y decisión que no corresponde al snapshot; verifican que Luna recibe
@@ -332,16 +384,39 @@ o validación.
 4. Tests de integración con fixtures recorren aceptación y retirada/recarga
    reales en Chromium a través del puente; verifican estado terminal, bytes
    agregados medidos, y que un canary binario no aparece en logs, telemetría,
-   informe ni almacenamiento. No se llama a OpenAI real.
+   informe ni almacenamiento. Un caso agota la cuota en cada rama y comprueba
+   cleanup previo, terminal correlacionado, resultado incompleto, ausencia de
+   eventos inventados y que no se abre la rama restante. No se llama a OpenAI
+   real.
 5. Tests cubren cancelación antes del start, cancelación después de start y
-   durante Luna, timeout, pérdida de lease, disconnect abrupto,
-   frame malformado, presupuesto excedido, error de Luna y fallo de cleanup.
-   Todos descartan el resultado y eliminan los recursos de su run.
-6. Una integración secuencial usa un mismo `analysisId` con dos `runId` y
-   `requestId` distintos: primero completa rechazo, después aceptación,
-   retirada y recarga. Comprueba que las acciones quedan limitadas por
-   `scenario`, que el total de bytes y tiempo no se reinicia al reconectar y
-   que no se declara completa la cobertura si una rama no termina.
+   durante Luna, timeout, pérdida de lease, disconnect abrupto, frame
+   malformado, error de Luna y fallo de cleanup; esos fallos descartan el
+   resultado y limpian los recursos del run. El exceso de cuota reconocido usa
+   solo el terminal reservado, limpia antes del resultado, conserva hechos
+   observados y checkpoints faltantes incompletos; no abre la rama restante.
+  EOF inesperado sigue siendo fallo. Si falla el callback que entrega el
+  agregado, se registra únicamente `result_persistence` /
+  `capture_result_persistence_failed`, no se envía un terminal de éxito o cuota
+  y se cierra el socket; el error privado de excepción no se registra.
+  Una integración del cliente fuerza el agotamiento de su presupuesto al
+  recibir un frame del coordinador, verifica que envía el terminal de cuota,
+  acepta únicamente el ACK terminal correlacionado y cierra después del EOF.
+  Mientras espera ese ACK, cualquier frame adicional previo o posterior al
+  ACK invalida el intercambio y cierra el socket; no puede reinterpretarse como
+  parte de la captura ni aceptarse como terminal válido.
+  Pruebas de contrato distinguen ambos orígenes: el coordinador rechaza un
+  terminal del worker si `blockedFrameBytes` no excede su remanente, mientras
+  que el worker acepta el terminal autoritativo del coordinador en el socket ya
+  validado aunque conserve remanente bridge local. El ACK reproduce el tamaño
+  bloqueado del worker. Terminal prematuro del coordinador desde el servidor y
+  terminales duplicados se rechazan; cada variante consume una sola vez la
+  reserva del sentido correspondiente y respeta el máximo agregado.
+6. Una integración secuencial usa exactamente la misma tupla
+   `analysisId`/`runId`/`requestId`, hostname y URL en ambas ramas: primero
+   completa rechazo, después aceptación, retirada y recarga. Comprueba que las
+   acciones quedan limitadas por `scenario`, que el total de bytes y tiempo no
+   se reinicia al reconectar y que no se declara completa la cobertura si una
+   rama no termina. Al agotarse la cuota, no inicia la rama restante.
 7. La prueba privada existente cubre la ruta privada hasta su resultado
    terminal. No cambian rutas, autenticación, DTOs, grants, datos, dependencias
    ni resultado privado.

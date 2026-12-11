@@ -17,15 +17,18 @@ incrementos posteriores.
 ## Invocación
 
 - Entrada: una sola línea JSON por `stdin`, máximo 4 KiB, con exactamente
-  `protocolVersion: 1`, `requestId` UUID y `hostname` normalizado. Se rechazan
-  claves desconocidas, URL, credenciales, cabeceras, proxy, rutas, cookies,
-  payloads y configuración ejecutable.
+  `protocolVersion: 1`, `requestId` UUID, `hostname` normalizado y `targetUrl`
+  canónica HTTP(S), sin credenciales y con el hostname inicial exacto. Se
+  rechazan claves desconocidas, cabeceras, proxy, cookies, payloads y
+  configuración ejecutable. La admisión de query/fragmento conserva la regla
+  del parser público vigente; esta especificación no amplía esa política.
 - El ejecutor no hereda secretos ni usa variables de entorno para ampliar
   destino, puertos, egress o límites. La asignación de proxy/egress pertenece
   al runtime aislado futuro y se valida allí, no por el mensaje de entrada.
-- La captura navega solo a `https://{hostname}/` inicialmente. Los siguientes
-  saltos se autorizan mediante el contrato de redirect y su broker; el proceso
-  no resuelve ni abre destinos por cuenta propia.
+- La captura navega inicialmente al `targetUrl` recibido, sin reconstruirlo
+  desde el hostname. Los siguientes saltos se autorizan mediante el contrato de
+  redirect y su broker; el proceso no resuelve ni abre destinos por cuenta
+  propia.
 - Una invocación termina al producir una respuesta terminal o fallar. No acepta
   mensajes adicionales en `stdin` ni trabajos encadenados.
 
@@ -95,8 +98,10 @@ incrementos posteriores.
 ## Aceptación TDD antes de cablear runtime
 
 1. El parser acepta un request mínimo válido y rechaza claves desconocidas,
-   UUID/hostname inválidos, URL, secretos, exceso de longitud y JSON
-   malformado con un código estable.
+   UUID/hostname inválidos, URL ausente/malformada/con hostname discordante,
+   credenciales, secretos, exceso de longitud y JSON malformado con un código
+   estable. La integración usa un `targetUrl` de ruta no raíz y prueba que el
+   navegador abre esa ruta antes de seguir la redirección del fixture.
 2. El parser de respuesta rechaza versión, requestId/hostname no coincidente,
    estado/código inválidos, campos no permitidos, tamaño excesivo y campos que
    contengan proyección sensible fuera del esquema.

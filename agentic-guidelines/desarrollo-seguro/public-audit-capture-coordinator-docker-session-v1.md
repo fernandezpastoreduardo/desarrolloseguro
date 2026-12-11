@@ -186,8 +186,14 @@ captura ni el límite de salida del proceso duplex.
   `deadlineAt` compartido; no crea un segundo plazo. El máximo contable es
   **16 MiB agregados por análisis**. Los frames se cobran en ambos sentidos,
   stdout se cobra por chunk antes de retenerlo y las líneas host→Chromium antes
-  de escribirlas. Si se agota la cuota, la captura queda incompleta y se limpia
-  la sesión; no se trunca evidencia para presentarla como completa.
+  de escribirlas. Dentro de esos mismos 16 MiB se reservan hasta 1 KiB wire
+  total para terminales bridge: como máximo uno por sentido y 512 bytes por
+  frame, incluidas longitud y tipo; no es capacidad adicional ni se puede usar
+  para evidencia.
+  Si se agota la cuota, se detiene la navegación y se limpia la sesión. Solo
+  tras cleanup correcto se envía el terminal correlacionado
+  `capture_budget_exceeded` y la cobertura incompleta; no se trunca evidencia
+  para presentarla como completa.
 - Antes de iniciar el proxy, el opener reserva la mitad del remanente actual
   para su egress; el resto queda disponible para stdout y frames. Al cerrar,
   `receivedBytes` se liquida contra esa reserva y se libera solo la diferencia
@@ -206,8 +212,11 @@ captura ni el límite de salida del proceso duplex.
   control. No se crea una cuota independiente de 2 MiB.
 - Playwright/CDP entrega un frame WebSocket completo antes de que el capturador
   pueda aplicar la cuota. Se acepta que Chromium lo materialice
-  transitoriamente; el primer límite observable debe abortar el proceso y
-  cerrar la sesión. No se conserva el frame si excede el presupuesto.
+  transitoriamente; el primer límite observable debe abortar Chromium y cerrar
+  la sesión. No se conserva el frame si excede el presupuesto. El excedente
+  interrumpe también la secuencia: no se inicia la segunda rama. Solo se
+  preservan snapshots que ya se capturaron; checkpoints sin snapshot quedan
+  incompletos con `capture_budget_exceeded`, sin eventos sustitutos.
 - El `AbortSignal` derivado del signal y deadline compartidos cierra stdin,
   aborta Chromium, termina el child y espera su salida. El cleanup en `finally`
   intenta en orden: cerrar contexto/
@@ -215,7 +224,9 @@ captura ni el límite de salida del proceso duplex.
   proxy, eliminar el proxy y eliminar solo la red interna creada. Marcar cada
   recurso `mayExist` antes de llamar a Docker para cubrir timeouts ambiguos.
   No borrar la red de egress compartida. Errores de cleanup son fallo terminal;
-  no se devuelve resultado publicable ni readiness utilizable.
+  no se devuelve resultado publicable ni readiness utilizable. Un EOF, reset,
+  fallo de protocolo u otro cierre sin el terminal explícito de cuota continúa
+  siendo fallo, no cobertura incompleta.
 - Nombres y labels Docker se derivan de UUID validados, no de texto de página.
   El cleanup solo elimina recursos con el nombre/label y rol exactos de esta
   sesión. La red de otros jobs y los recursos centinela permanecen intactos.
@@ -248,10 +259,13 @@ captura ni el límite de salida del proceso duplex.
    → reload`, correlación de comandos, budget acumulado, captura saneada y
    cleanup entre/conexiones. No usa API real ni llama a Luna.
 5. Inyección de cancelación, pérdida de lease, timeout durante setup y sesión,
-   child crash, frame incompleto, presupuesto agotado, proxy sin contadores,
-   stats superiores a la reserva y cleanup fallido cubren cada etapa; no
-   devuelven un resultado completo y no dejan recursos etiquetados con el UUID.
-   Una red centinela y solicitudes privadas conservan su estado.
+   child crash, frame incompleto, proxy sin contadores, stats superiores a la
+   reserva y cleanup fallido cubren cada etapa; no devuelven un resultado
+   completo ni dejan recursos etiquetados con el UUID. La cuota excedida es el
+   caso terminal incompleto: tras cleanup correcto conserva solo observaciones
+   reales y su causa, deja ausentes incompletos, y no abre la rama siguiente.
+   EOF inesperado y cleanup fallido no producen resultado. Una red centinela y
+   solicitudes privadas conservan su estado.
 6. Contratos de Compose prueban que el coordinador es el único con Docker
    socket, Chromium solo está en red interna, proxy es el único miembro
    dual-homed y no hay puertos/volúmenes/secrets nuevos. Regresión de suites

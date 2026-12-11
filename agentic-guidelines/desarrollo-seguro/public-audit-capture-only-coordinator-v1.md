@@ -55,7 +55,11 @@ bytes después del LF, ni frames extra antes de cerrar. La request fija el
 deadline compartido y el coordinador lo limita a su máximo configurado de 435 s.
 Un fallo interno cierra sin resultado terminal y conserva un diagnóstico cerrado
 de etapa/código; el worker interpreta EOF antes del resultado como fallo de
-captura, nunca como una respuesta vacía exitosa.
+captura, nunca como una respuesta vacía exitosa. La única excepción es el
+agotamiento reconocido de la cuota bridge: un terminal explícito y acotado
+`capture_budget_exceeded`, correlacionado con la solicitud, permite devolver
+cobertura incompleta después del cleanup correcto. No convierte otros EOF,
+errores de transporte o fallos de cleanup en resultados incompletos.
 
 El cliente bridge usa exactamente `analysisId`, `runId` y `requestId` de esta
 solicitud; nunca genera silenciosamente una identidad desconectada. Si la
@@ -82,7 +86,17 @@ adicionales ni evidencia no allowlisted.
   funcionando.
 - El límite agregado efímero es 16 MiB por análisis, compartido por ambas
   ramas y todo el transporte. Al excederlo, se detiene la captura y se devuelve
-  cobertura incompleta con causa; no se guarda ningún byte bruto.
+  cobertura incompleta con causa; no se guarda ningún byte bruto. Se reservan
+  dentro de esos 16 MiB hasta 1 KiB wire total para terminales bridge: como
+  máximo uno por sentido y 512 bytes por frame, incluidas longitud y tipo. La
+  reserva no amplía la cuota ni puede usarse para evidencia. El terminal solo
+  lleva IDs correlacionados, rama y causa `capture_budget_exceeded`.
+- El terminal de cuota se emite solo tras cerrar navegador, driver y
+  observadores. Se conservan únicamente hechos de observaciones ya capturadas;
+  los checkpoints ausentes y una rama que no llegó a iniciarse quedan
+  `incomplete` con la causa específica y sin eventos fabricados. Al agotarse
+  la cuota no se inicia la segunda rama. Si cleanup falla, no se acepta ni se
+  envía resultado publicable, aunque se hubiese agotado el presupuesto.
 - El resultado se entrega solo tras cerrar driver, navegador, observadores,
   bridge y socket. Fallar el cleanup impide aceptar resultado publicable.
 - Un error de protocolo, ausencia de bridge, callback/resultado ausente o fallo
@@ -117,10 +131,13 @@ adicionales ni evidencia no allowlisted.
    el orden definido y sus checkpoints conservan cobertura/causas reales.
 3. Pruebas de cancelación, vencimiento, lease perdida, desconexión del cliente,
    cleanup fallido o colgado, cierre del servidor con trabajo activo, callback
-   de captura colgado, falta de bridge, resultado duplicado y exceso de cuota
-   confirman cierre dentro de la gracia máxima de 5 s, estado terminal,
-   liberación del slot y diagnóstico seguro. Un cleanup que agota la gracia
-   impide nuevas sesiones capture-only hasta reiniciar el coordinator.
+   de captura colgado, falta de bridge y resultado duplicado confirman fallo sin
+   resultado dentro de la gracia máxima de 5 s, liberación del slot y
+   diagnóstico seguro. El exceso de cuota reconocido usa el terminal bridge
+   reservado, hace cleanup antes de entregar cobertura incompleta y libera el
+   slot; no inicia la segunda rama ni inventa eventos. EOF inesperado sigue
+   siendo fallo. Un cleanup que agota la gracia impide nuevas sesiones
+   capture-only hasta reiniciar el coordinator.
 4. Una prueba verifica que la ruta capture-only no invoca el runner legacy ni
    importa/llama a sus evaluadores; prueba separada demuestra que requests y
    comportamiento del worker privado no cambian.
