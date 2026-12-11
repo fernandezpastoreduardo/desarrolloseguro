@@ -68,6 +68,9 @@ versión; nunca intenta V2 y después relaja el parser a V1.
   esencial es completo. Los códigos de causa se conservan del
   ScoreV1. El parser V2 calcula los topes desde grupos/hallazgos y rechaza
   cualquier resumen que no coincida con ellos y con la rúbrica recalculada.
+  Para los nuevos ReportV2 de este contrato, `rubricVersion` es exactamente
+  `public-audit-rubric-v2`; ScoreV2 no selecciona la aritmética V1 por
+  conveniencia ni permite fallback entre versiones.
 - ReportV2 incluye `causalGroupingVersion:
   "public-audit-fact-grouping-v1"`, grupos con `factGroupRef`, `causalRuleRef`,
   `findingIds` y `evidenceRefs`, y solo para escala de seguimiento/distribución
@@ -78,15 +81,20 @@ versión; nunca intenta V2 y después relaja el parser a V1.
   `PublicAuditFindingV1` no tiene identidad de grupo: cada finding acreditado
   debe pertenecer a exactamente un grupo. Un hecho repetido recibe una sola
   penalización base, la de su consecuencia acreditada más grave; la
-  multiplicidad acreditada se representa aparte mediante la regla de escala.
-  Después de validar las reglas, el parser elimina `causalRuleRef` de los
-  grupos y reconstruye la entrada rubricada compatible
-  `{ essentialObservationStatus, findings, factGroups, evidenceRefs, sourceRefs }`
-  para `calculatePublicAuditRubricV1`; compara grupos, severidad,
-  `consequencePenalty`, `scalePenalty`, topes y score de forma canónica.
-  Los hallazgos acreditados graves limitan a 50 y los críticos a 39. Score
-  numérico exige cobertura esencial completa; si no, ReportV2 conserva
-  `not_evaluable` con valor null. La nota ética no es una certificación.
+  distribución acreditada se representa aparte y cuenta solo organizaciones
+  receptoras distintas sustentadas por evidencia, según la fórmula y límites de
+  [`public-audit-rubric-v2.md`](public-audit-rubric-v2.md). Un finding legal es
+  como mínimo `grave`; si es `critical`, conserva esa gravedad y el tope de 39.
+  Muchos requests, hosts, endpoints o cookies sin más organizaciones
+  receptoras acreditadas no añaden una penalización de volumen.
+  Después de validar las reglas causales, el parser elimina `causalRuleRef` solo
+  para construir la entrada tipada de rúbrica V2 y llama a
+  `calculatePublicAuditRubricV2`; no adapta esa entrada al módulo V1. Compara
+  grupos, gravedad efectiva, `consequencePenalty`, `distributionPenalty`, topes
+  y score de forma canónica. Los hallazgos acreditados graves limitan a 50 y
+  los críticos a 39. Score numérico exige cobertura esencial completa; si no,
+  ReportV2 conserva `not_evaluable` con valor null. La nota ética no es una
+  certificación.
 - Ambos parsers tienen claves exactas, enumeraciones y límites cerrados. No
   aceptan secretos, URLs completas, query/fragmentos, IP, payloads, originales,
   cabeceras arbitrarias ni texto libre del sitio/modelo. El parser del informe
@@ -129,14 +137,19 @@ estén excluidos por sus parsers.
    se leen por V1; los nuevos informes públicos se escriben solo por V2. La
    migración 086 no se edita para reinterpretar filas existentes.
 4. **T12-D/API-Web:** API y Web hacen dispatch estricto por versión y renderizan V1/V2
-   con sus contratos correspondientes. No convierten una fila V1 en V2 ni
-   cambian rutas/contratos legacy de auditoría privada.
+   con sus contratos correspondientes. Los informes nuevos ReportV2 se
+   recalculan solo con `public-audit-rubric-v2`. Los informes históricos V1
+   siguen seleccionando su parser y cálculo V1 sin reescritura ni
+   reinterpretación. No convierten una fila V1 en V2 ni cambian rutas/contratos
+   legacy de auditoría privada.
 5. **T12-E/corte:** integración PostgreSQL y LAB cubre escritura V2, lecturas
    V1/V2, historial y render antes de cambiar el tráfico público. Los escaneos
    programados, certificación y sello permanecen bajo sus reglas actuales.
 
 No se recalculan scores, informes históricos, certificados ni sellos durante la
-migración. Cualquier alteración futura requiere decisión/product spec propio.
+migración. El nuevo cálculo V2 solo se aplica al crear/validar un ReportV2; no
+se ejecuta sobre `report_json` histórico V1 ni cambia su nota. Cualquier
+alteración futura requiere decisión/product spec propio.
 
 ## Contrato de persistencia C4 V2
 
@@ -275,13 +288,17 @@ ese contexto no se copia al informe ni al log. El parser reutiliza los
 validadores ReportV1 para el resto del sobre,
 hallazgos, fuentes, evidencias, flujos, consecuencias legales, diagnósticos,
 limitaciones y composición. Antes de calcular, quita `causalRuleRef` solo para
-proyectar los grupos a la forma aritmética V1; el campo causal permanece en el
-informe V2 y pasa por validación causal del host. Los grupos con hallazgos
-acreditados requieren resultado causal verificado. Las referencias de findings,
-fuentes, evidencias, flujos y consecuencias legales deben resolver dentro del
-mismo informe. Se recalcula la rúbrica V1 y se compara de forma canónica con
-el campo rubricado; ScoreV2 debe coincidir con dicha rúbrica y con los topes
-reconstruidos por grupo. Un destino común null solo admite estado incompleto,
+proyectar los grupos a la entrada tipada de `calculatePublicAuditRubricV2`; el
+campo causal permanece en el informe V2 y pasa por validación causal del host.
+Los grupos con hallazgos acreditados requieren resultado causal verificado.
+Las referencias de findings, fuentes, evidencias, flujos y consecuencias
+legales deben resolver dentro del mismo informe. La rúbrica declarada debe
+tener `rubricVersion: "public-audit-rubric-v2"`; se recalcula con el módulo V2
+separado y se compara canónicamente con el campo rubricado, incluidas las
+penalizaciones base y de distribución. ScoreV2 debe coincidir con dicha
+rúbrica y con los topes reconstruidos por grupo. La evaluación legal conserva
+gravedad crítica y aplica grave como mínimo, tal como fija la rúbrica enlazada.
+Un destino común null solo admite estado incompleto,
 esenciales no completos, etapa `navigation` incompleta y redirectChain vacío;
 no se sustituye por hostname solicitado al devolver el informe.
 
@@ -300,4 +317,11 @@ formar el DTO.
    consistente; una observación esencial incompleta conserva el estado/causa y
    no ofrece cifra insuficientemente fundamentada.
 4. Pruebas de compatibilidad confirman que los parsers y fixtures V1 no cambian,
-   no aceptan claves V2 y conservan sus proyecciones históricas sin reescritura.
+   no aceptan claves V2 y conservan sus proyecciones históricas byte por byte y
+   sin reescritura. Una lectura histórica V1 nunca ejecuta la rúbrica V2.
+5. Pruebas de rúbrica ReportV2 recalculan exclusivamente
+   `public-audit-rubric-v2`: un hecho con findings repetidos cobra una base por
+   su consecuencia más grave; un finding legal crítico sigue crítico; los
+   receptores distintos acreditados añaden solo la penalización versionada y
+   acotada; requests/cookies múltiples al mismo receptor no crean penalización
+   de volumen; cambios manipulados de score, penalizaciones o versión fallan.
