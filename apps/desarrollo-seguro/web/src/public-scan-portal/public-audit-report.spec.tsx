@@ -31,7 +31,8 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/No se realizaron envíos reales\./u)).toBeInTheDocument();
   });
 
-  it.each(["incomplete", "failed"] as const)("never renders a score for a %s report with an essential gap", (mode) => {
+  it("never renders a score for an incomplete report with an essential gap", () => {
+    const mode = "incomplete" as const;
     render(<PublicAuditReportView report={publicAuditReportFixture(mode)} />);
     expect(screen.getByText("Nota no disponible con la evidencia actual")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/Fallo de saneamiento de evidencia/u);

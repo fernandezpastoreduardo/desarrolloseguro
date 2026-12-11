@@ -9,9 +9,9 @@ const timestamp = "2026-12-10T12:00:00.000Z";
 const startedAt = "2026-12-10T11:58:00.000Z";
 
 export function publicAuditReportFixture(
-  mode: "complete" | "incomplete" | "failed" = "complete",
+  mode: "complete" | "incomplete" = "complete",
 ): Record<string, unknown> {
-  const essentialObservationStatus = mode === "complete" ? "complete" : mode === "incomplete" ? "incomplete" : "failed";
+  const essentialObservationStatus = mode === "complete" ? "complete" : "incomplete";
   const hasFinding = mode === "complete";
   const findings = hasFinding ? [{
     findingId: FINDING_ID,
@@ -37,19 +37,14 @@ export function publicAuditReportFixture(
     evidenceRefs: [EVIDENCE_ID],
     sourceRefs: ["auditor-measurement"],
   });
-  const stageState = mode === "complete" ? "complete" : mode === "incomplete" ? "incomplete" : "failed";
+  const stageState = mode === "complete" ? "complete" : "incomplete";
   const causeCode = mode === "complete" ? undefined : "evidence_sanitization_failed";
   const diagnostics = mode === "complete" ? [] : [{
     stage: "capture",
     code: "evidence_sanitization_failed",
-    effect: mode === "incomplete" ? "essential_observation_failed" : "stage_failed",
-    ...(mode === "incomplete" ? { controlId: "DS-PRIV-01" } : {}),
-  }, ...(mode === "failed" ? [
-    { stage: "consent", code: "consent_control_unavailable", effect: "stage_failed" },
-    { stage: "deterministic_checks", code: "source_unavailable", effect: "stage_failed" },
-    { stage: "luna_analysis", code: "model_unavailable", effect: "stage_failed" },
-    { stage: "persistence", code: "persistence_failed", effect: "stage_failed" },
-  ] : [])];
+    effect: "essential_observation_failed",
+    controlId: "DS-PRIV-01",
+  }];
   return {
     policyVersion: "public-audit-published-report-v1",
     reportId: REPORT_ID,
@@ -60,17 +55,17 @@ export function publicAuditReportFixture(
     deterministicRulesVersion: "public-audit-rules-v1",
     rubricVersion: rubric.rubricVersion,
     presentationCatalogVersion: "public-audit-published-copy-v1",
-    summaryCode: mode === "complete" ? "accredited_findings" : mode === "incomplete" ? "audit_incomplete" : "audit_failed",
+    summaryCode: mode === "complete" ? "accredited_findings" : "audit_incomplete",
     status: mode,
     startedAt,
     completedAt: timestamp,
     redirectChain: [{ fromHostname: "example.org", toHostname: "www.example.org", statusCode: 301 }],
     timeline: stages.map((stage, index) => {
-      const state = stage === "capture" ? stageState : mode === "failed" && index > 2 ? "skipped" : "complete";
+      const state = stage === "capture" ? stageState : "complete";
       return {
         stage,
         state,
-        ...(state !== "complete" ? { causeCode: stage === "capture" ? causeCode : getFailedStageCause(stage) } : {}),
+        ...(state !== "complete" && causeCode ? { causeCode } : {}),
         ...(index === 0 ? { startedAt: timestamp, completedAt: timestamp } : {}),
       };
     }),
@@ -150,16 +145,4 @@ export function publicAuditReportFixture(
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics, limitations: [] },
     limitations: ["no_real_submission"],
   };
-}
-
-function getFailedStageCause(stage: (typeof stages)[number]): string {
-  return {
-    target_resolution: "dns_resolution_failed",
-    navigation: "http_request_failed",
-    capture: "evidence_sanitization_failed",
-    consent: "consent_control_unavailable",
-    deterministic_checks: "source_unavailable",
-    luna_analysis: "model_unavailable",
-    persistence: "persistence_failed",
-  }[stage];
 }

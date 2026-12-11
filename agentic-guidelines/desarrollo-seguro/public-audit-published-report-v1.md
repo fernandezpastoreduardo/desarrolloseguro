@@ -56,6 +56,12 @@ total. Las marcas ausentes permanecen ausentes. La fase observada por captura
 `after_withdrawal` se mapea explícitamente a `withdrawn` al ensamblar el
 informe.
 
+El estado de un informe publicado es `complete` o `incomplete`. Un trabajo con
+estado terminal `failed` no crea informe ni entrada de historial; la API de
+estado del trabajo presenta su diagnóstico seguro por separado. Un informe
+`incomplete` puede conservar etapas `failed`, cobertura esencial `failed` y
+causas concretas, pero su score debe ser `not_evaluable` con valor `null`.
+
 ## Validación
 
 El parser valida estrictamente el DTO completo y rechaza campos desconocidos,

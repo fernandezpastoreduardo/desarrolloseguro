@@ -10,7 +10,8 @@ describe("public audit report parser", () => {
     expect(report).toMatchObject({ reportId: REPORT_ID, hostname: "example.org", profileVersion: "public-audit-v1" });
   });
 
-  it.each(["incomplete", "failed"] as const)("accepts a safe %s report without a score", (mode) => {
+  it("accepts a safe incomplete report without a score", () => {
+    const mode = "incomplete" as const;
     const report = parsePublicAuditReportResponse(publicAuditReportFixture(mode), REPORT_ID, "example.org");
     expect(report.status).toBe(mode);
     expect(report.score).toMatchObject({ state: "not_evaluable", value: null });
