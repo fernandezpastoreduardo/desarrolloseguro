@@ -44,8 +44,9 @@ existentes no se conectan al worker, API, informe, Luna ni Compose del piloto.
   informe. Las proyecciones pueden contener evidencia suficiente y no sensible
   para explicar cada hallazgo, pero nunca el payload original, secretos,
   valores de cookies, credenciales ni datos personales brutos. Solo estas
-  proyecciones saneadas y el informe histórico siguen la retención independiente
-  de **90 días**.
+  proyecciones saneadas y el informe histórico siguen la retención pública
+  vigente: purga `on_demand` por inactividad a los **30 días** cuando no hay
+  certificación activa, con purga general al superar **90 días**.
 - Luna recibe la entrada estructurada y saneada prevista por su contrato; no
   recibe bytes originales ni una referencia que permita recuperarlos. Las
   fuentes públicas registradas se tratan como datos no confiables.
