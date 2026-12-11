@@ -30,6 +30,15 @@ renumera eventos, documentos, DNS y conexiones de forma estable. Las causas y
 estados incompletos se conservan; una rama no completa no se presenta como
 evidencia de la otra.
 
+El host asigna `observedAt` al recibir cada snapshot correlacionado; no usa
+tiempos suministrados por la página, Chromium o Luna. Un checkpoint completo
+requiere una hora UTC canónica. En `before_consent`, los controles agregados se
+fechan cuando llega el último de los dos baselines, y permanecen desconocidos
+si falta una rama. El processor fija `startedAt` antes de resolver el destino y
+reutiliza esa hora en sus Runs previo a Luna y final; cada `completedAt` se
+mide por separado. Así las observaciones siempre quedan dentro del intervalo
+validado del Run.
+
 Los validadores rechazan propiedades desconocidas, IDs o ramas cruzados,
 campos inconsistentes y contenido que no cumpla el contrato de hechos. No se
 incluyen URLs, query, IP, cookies, almacenamiento, cabeceras arbitrarias,
