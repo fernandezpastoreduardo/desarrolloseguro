@@ -26,9 +26,21 @@ internos.
 
 - Procedencia de la solicitud inicial `before_consent:initial` y hostname
   introducido, ligados al mismo `requestId`, Run y navegación.
+- Contexto de admisión de confianza que conserva el `targetUrl` HTTP(S)
+  canónico validado para ese `requestId`, y atestación bridge de que ambas
+  ramas abrieron esa URL exacta. La correlación puede resolverse en memoria a
+  partir de la solicitud/bridge; no se añade path, query ni URL completa a
+  FactsV2, navegación, Run, evidencia publicada ni logs. Igualar solo el
+  hostname no basta: sin esa procedencia de URL exacta, la regla no se acredita.
 - Una respuesta terminal 404 de esa navegación, observada directamente como
   `requestedDocumentStatusCode`, `destinationStatusCode` de su último redirect
   HTTP o `responseStatusCode` de su última navegación de documento observada.
+  La resolución es determinista: sin transiciones se usa
+  `requestedDocumentStatusCode`; con transiciones se usa el status de la
+  transición de mayor `sequence` (`responseStatusCode` para navegación de
+  documento o `destinationStatusCode` para redirect HTTP). Status o timestamp
+  terminal ausente/nulo deja el resultado indeterminado. Una respuesta 404
+  anterior seguida de otra navegación observada no satisface la regla.
 - La continuidad completa de cada salto hasta esa respuesta 404 y sus marcas
   temporales saneadas; no se acepta que una respuesta intermedia 404 se
   presente como resultado terminal si existe después una respuesta observada.

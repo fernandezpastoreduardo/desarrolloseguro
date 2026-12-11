@@ -38,6 +38,13 @@ versión; nunca intenta V2 y después relaja el parser a V1.
   Si falta un baseline inicial o los dos destinos divergen, RunV2 queda
   `incomplete` y el score es `not_evaluable`; el informe conserva ambos
   destinos medidos y no elige uno como sustituto.
+  El `redirectChain` heredado sigue significando una cadena HTTP completa sin
+  atribución de rama: RunV2 la copia solo si ambas navegaciones basales tienen
+  la misma secuencia ordenada de saltos (hostname origen, hostname destino y
+  status). Si las cadenas difieren, queda vacío y `navigationEvents` es la
+  fuente autoritativa por intento. Nunca se concatena, une parcialmente ni
+  escoge una rama como resumen. Una divergencia de cadenas no hace por sí sola
+  que el Run sea incompleto.
 - **ReportV2** usa
   `policyVersion: "public-audit-published-report-v2"` y conserva el sobre y
   reglas de publicación de ReportV1 salvo los cambios explícitos de tipo/score
