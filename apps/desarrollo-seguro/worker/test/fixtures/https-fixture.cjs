@@ -42,4 +42,26 @@ function createEphemeralHttpsFixture() {
   }
 }
 
-module.exports = { createEphemeralHttpsFixture };
+/** Creates test-only CA material for NSS/LAB trust-store contracts. */
+function createEphemeralCertificateAuthority(commonName = "development-security-test-ca") {
+  const directory = mkdtempSync(join(tmpdir(), "development-security-test-ca-"));
+  const certificatePath = join(directory, "ca.crt");
+  const privateKeyPath = join(directory, "ca.key");
+  try {
+    execFileSync(openSslExecutable, [
+      "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-days", "1",
+      "-subj", `/CN=${commonName}`,
+      "-addext", "basicConstraints=critical,CA:TRUE",
+      "-addext", "keyUsage=critical,keyCertSign,cRLSign",
+      "-keyout", privateKeyPath, "-out", certificatePath,
+    ], { stdio: "ignore" });
+    return {
+      certificate: readFileSync(certificatePath, "utf8"),
+      privateKey: readFileSync(privateKeyPath, "utf8"),
+    };
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+}
+
+module.exports = { createEphemeralCertificateAuthority, createEphemeralHttpsFixture };

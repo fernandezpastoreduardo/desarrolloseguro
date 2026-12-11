@@ -17,10 +17,47 @@ test("public capture lab creates two isolated networks and exact memberships", (
 
 test("public capture lab proves proxy navigation, direct denial, and SSRF rejection", () => {
   assert.match(runner, /public-capture-proxy:3128/u);
-  assert.match(runner, /directPublicEgress:"blocked"/u);
-  assert.match(runner, /directFixtureIp:"blocked"/u);
-  assert.match(runner, /loopbackSsrf:"blocked"/u);
-  assert.match(runner, /privateIpSsrf:"blocked"/u);
+  assert.match(runner, /DS_LAB_FIXTURE_URL=https:\/\/\$\{HOSTNAME\}\/probe/u);
+  assert.match(runner, /const rejected=statusCode===502/u);
+  assert.match(runner, /directPublicEgress/);
+  assert.match(runner, /directFixtureIp/);
+  assert.match(runner, /loopbackSsrf/);
+  assert.match(runner, /privateIpSsrf/);
+});
+
+test("public capture browser probe reports allowlisted per-check diagnostics only", () => {
+  const browserProbe = runner.slice(runner.indexOf("readonly BROWSER_PROBE="), runner.indexOf('docker run --name "$BROWSER_CONTAINER"'));
+  for (const check of ["directPublicEgress", "directFixtureIp", "proxyNavigation", "loopbackSsrf", "privateIpSsrf"]) {
+    assert.ok(browserProbe.includes(`"${check}"`), `probe records ${check} independently`);
+  }
+  assert.match(browserProbe, /const diagnostic\s*=\s*\{\s*checks,\s*passed:checks\.every\(\(\{passed\}\)=>passed\)\s*\}/u);
+  assert.match(browserProbe, /process\.stdout\.write\(JSON\.stringify\(diagnostic\)/u);
+  assert.match(browserProbe, /statusCode:Number\.isInteger\(statusCode\)\?statusCode:null/u);
+  assert.doesNotMatch(browserProbe, /process\.stdout\.write\([^\n]*(?:hostname|URL|title|innerText|error\.message|error\.stack)/u);
+  assert.doesNotMatch(browserProbe, /process\.stdout\.write\(JSON\.stringify\(\{[^\n]*(?:hostname|URL|title|heading|error)/u);
+  assert.doesNotMatch(browserProbe, /JSON\.stringify\(error\)|error\.(?:message|stack)/u);
+});
+
+test("public capture lab builds with a CA only and mounts its signed leaf only in the fixture", () => {
+  assert.match(runner, /FIXTURE_CA_CERT="\$\{TLS_DIRECTORY\}\/fixture-ca\.crt"/u);
+  assert.match(runner, /FIXTURE_CA_KEY="\$\{TLS_DIRECTORY\}\/fixture-ca\.key"/u);
+  assert.match(runner, /FIXTURE_CSR="\$\{TLS_DIRECTORY\}\/fixture\.csr"/u);
+  assert.match(runner, /FIXTURE_EXT="\$\{TLS_DIRECTORY\}\/fixture\.ext"/u);
+  assert.match(runner, /basicConstraints=critical,CA:TRUE/u);
+  assert.match(runner, /keyUsage=critical,keyCertSign,cRLSign/u);
+  assert.match(runner, /subjectAltName=DNS:\$\{HOSTNAME\}/u);
+  assert.match(runner, /openssl x509 -req[\s\S]*?-CA "\$FIXTURE_CA_CERT"[\s\S]*?-CAkey "\$FIXTURE_CA_KEY"[\s\S]*?-extfile "\$FIXTURE_EXT"/u);
+  assert.match(runner, /openssl x509 -in "\$FIXTURE_CA_CERT" -noout -text[\s\S]*?CA:TRUE/u);
+  assert.match(runner, /openssl x509 -in "\$FIXTURE_CA_CERT" -noout -text[\s\S]*?Certificate Sign/u);
+  assert.match(runner, /certificate\.checkHost\(hostname\) !== hostname/u);
+  assert.match(runner, /openssl verify -CAfile "\$FIXTURE_CA_CERT" -purpose sslserver "\$FIXTURE_CERT"/u);
+  assert.match(runner, /lab:build-images -- "\$RUN_ID" "\$FIXTURE_CA_CERT"/u);
+  assert.doesNotMatch(runner, /lab:build-images --[^\n]*FIXTURE_(?:CA_)?KEY/u);
+
+  const fixtureRun = runner.slice(runner.indexOf("stage='start_fixture'"), runner.indexOf("wait_log()"));
+  assert.match(fixtureRun, /source=\$\{FIXTURE_KEY\},target=\/run\/lab-tls\/fixture\.key/u);
+  assert.match(fixtureRun, /source=\$\{FIXTURE_CERT\},target=\/run\/lab-tls\/fixture\.crt/u);
+  assert.doesNotMatch(fixtureRun, /FIXTURE_CA_(?:CERT|KEY)/u);
 });
 
 test("public capture lab never publishes ports or mounts the Docker socket", () => {

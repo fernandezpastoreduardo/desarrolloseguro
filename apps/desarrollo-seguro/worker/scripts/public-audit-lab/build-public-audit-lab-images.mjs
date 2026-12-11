@@ -80,8 +80,8 @@ export function resolveLabImageBuildConfiguration(args, environment = process.en
   });
 }
 
-/** Rejects symlinks, private-key PEMs, and certificates outside this run's SAN. */
-export async function readPublicFixtureCertificate(certificatePath, runId) {
+/** Rejects symlinks, private-key PEMs, and non-CA certificates before packaging. */
+export async function readPublicFixtureCertificate(certificatePath) {
   let metadata;
   try {
     metadata = await lstat(certificatePath);
@@ -99,14 +99,10 @@ export async function readPublicFixtureCertificate(certificatePath, runId) {
   if (Buffer.byteLength(certificatePem, "utf8") > MAX_CERTIFICATE_BYTES) {
     throw new Error("lab_image_build_certificate_invalid");
   }
-  const hostname = `scan-${runId}.example.net`;
   try {
     const certificate = new X509Certificate(certificatePem);
-    if (certificate.checkHost(hostname) !== hostname) {
-      throw new Error("lab_image_build_certificate_hostname_mismatch");
-    }
+    if (!certificate.ca) throw new Error("lab_image_build_certificate_invalid");
   } catch (error) {
-    if (error instanceof Error && error.message === "lab_image_build_certificate_hostname_mismatch") throw error;
     if (error instanceof Error && error.message === "lab_image_build_certificate_invalid") throw error;
     throw new Error("lab_image_build_certificate_invalid", { cause: error });
   }
@@ -180,7 +176,7 @@ export function createLabImageSmokeArguments({
     ? `const {parseLabEgressConfiguration,readMountedLabCertificate}=await import("${modulePath}/lab-egress-broker.mjs");
       const config=parseLabEgressConfiguration(process.env,{hostname:${JSON.stringify(hostname)},profileVersion:"domain-v5",targetPath:"/careers?source=smoke"});
       const pem=await readMountedLabCertificate(config);
-      if(new X509Certificate(pem).checkHost(config.hostname)!==config.hostname||pem.includes("PRIVATE KEY"))process.exit(1);`
+      if(!new X509Certificate(pem).ca||pem.includes("PRIVATE KEY"))process.exit(1);`
     : kind === "privacy-egress"
       ? `const {createHash}=await import("node:crypto");
       const {readFile}=await import("node:fs/promises");
@@ -190,7 +186,7 @@ export function createLabImageSmokeArguments({
       if(createHash("sha256").update(proxyBytes).digest("hex")!==process.env.DS_LAB_PRIVACY_EGRESS_PROXY_SHA256||createHash("sha256").update(cliBytes).digest("hex")!==process.env.DS_LAB_DNS_CONTROL_CLI_SHA256)process.exit(1);
       const {resolveLabPrivacyEgressConfiguration}=await import("${modulePath}/lab-privacy-egress-entrypoint.mjs");
       const config=await resolveLabPrivacyEgressConfiguration(process.env);
-      if(config.runId!==${JSON.stringify(runId)}||config.hostname!==${JSON.stringify(hostname)}||config.fixtureAlias!==${JSON.stringify(fixtureAlias)}||config.fixtureAddress!=="172.28.0.4"||new X509Certificate(config.certificatePem).checkHost(config.hostname)!==config.hostname||config.certificatePem.includes("PRIVATE KEY"))process.exit(1);`
+      if(config.runId!==${JSON.stringify(runId)}||config.hostname!==${JSON.stringify(hostname)}||config.fixtureAlias!==${JSON.stringify(fixtureAlias)}||config.fixtureAddress!=="172.28.0.4"||!new X509Certificate(config.certificatePem).ca||config.certificatePem.includes("PRIVATE KEY"))process.exit(1);`
       : `const {execFileSync}=await import("node:child_process");
       const {createHash}=await import("node:crypto");
       const {readFile}=await import("node:fs/promises");
@@ -203,8 +199,9 @@ export function createLabImageSmokeArguments({
       if(createHash("sha256").update(captureReaderBytes).digest("hex")!==process.env.DS_LAB_CAPTURE_READER_SHA256||captureReader.PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1!==${PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES})process.exit(1);
       const config=resolveLabCaptureNssConfiguration({home:process.env.HOME,userId:process.getuid(),certificatePath:"${LAB_CERTIFICATE_PATH}",entrypoint:"apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint.js",hostname:configuredHostname});
       const cert=await import("node:fs/promises").then(({readFile})=>readFile("${LAB_CERTIFICATE_PATH}","utf8"));
-      if(configuredRunId!==${JSON.stringify(runId)}||process.env.HOME!=="/tmp"||process.getuid()!==1001||new X509Certificate(cert).checkHost(configuredHostname)!==configuredHostname||!new X509Certificate(cert).ca||cert.includes("PRIVATE KEY"))process.exit(1);
-      await runLabCaptureNssBootstrap(config,(binary,args)=>execFileSync(binary,args,{stdio:"ignore"}));`;
+      if(configuredRunId!==${JSON.stringify(runId)}||process.env.HOME!=="/tmp"||process.getuid()!==1001||!new X509Certificate(cert).ca||cert.includes("PRIVATE KEY"))process.exit(1);
+      try { await runLabCaptureNssBootstrap(config,(binary,args)=>execFileSync(binary,args,{stdio:"ignore"})); }
+      catch { process.stderr.write("lab_image_privacy_browser_nss_smoke_failed\\n"); process.exit(1); }`;
   const smokeSource = `import {X509Certificate} from "node:crypto";${configSmoke}\nconsole.log("lab_image_config_certificate_smoke_passed");`;
   const environment = kind === "broker"
     ? [
@@ -252,7 +249,7 @@ async function buildAndSmoke(configuration) {
   const workerRoot = dirname(dirname(scriptDirectory));
   const repositoryRoot = dirname(dirname(dirname(workerRoot)));
   const dockerfile = join(scriptDirectory, "images", "Dockerfile");
-  const certificatePem = await readPublicFixtureCertificate(configuration.certificatePath, configuration.runId);
+  const certificatePem = await readPublicFixtureCertificate(configuration.certificatePath);
   await compileCurrentWorker(repositoryRoot);
   const contextDirectory = await mkdtemp(join(tmpdir(), `ds-public-audit-lab-${configuration.runId}-`));
   try {
@@ -262,10 +259,12 @@ async function buildAndSmoke(configuration) {
     }
     const workerDist = await copyWorkerDist(join(workerRoot, "dist"), join(contextDirectory, "dist"));
     await chmod(contextDirectory, 0o700);
-    const dockerArgs = [
+    const dockerInspectArgs = [
       ["image", "inspect", "--format", "{{.Id}}", configuration.brokerBaseImage],
       ["image", "inspect", "--format", "{{.Id}}", configuration.privacyEgressBaseImage],
       ["image", "inspect", "--format", "{{.Id}}", configuration.privacyBrowserBaseImage],
+    ];
+    const dockerBuildArgs = [
       createLabImageBuildArguments({
         dockerfile,
         contextDirectory,
@@ -297,28 +296,35 @@ async function buildAndSmoke(configuration) {
         privacyBrowserBaseImage: configuration.privacyBrowserBaseImage,
       }),
     ];
-    for (const args of dockerArgs) await runDocker(configuration.dockerBinary, args);
-    await assertImageRunLabel(configuration.dockerBinary, configuration.brokerImage, configuration.runId);
-    await assertImageRunLabel(configuration.dockerBinary, configuration.privacyEgressImage, configuration.runId);
-    await assertImageRunLabel(configuration.dockerBinary, configuration.privacyBrowserImage, configuration.runId);
+    const inspectStages = ["inspect_broker_base", "inspect_privacy_egress_base", "inspect_privacy_browser_base"];
+    for (const [index, args] of dockerInspectArgs.entries()) {
+      await runDocker(configuration.dockerBinary, args, false, inspectStages[index] ?? "inspect_base_image");
+    }
+    const buildStages = ["build_broker", "build_privacy_egress", "build_privacy_browser"];
+    for (const [index, args] of dockerBuildArgs.entries()) {
+      await runDocker(configuration.dockerBinary, args, false, buildStages[index] ?? "build_image");
+    }
+    await assertImageRunLabel(configuration.dockerBinary, configuration.brokerImage, configuration.runId, "verify_broker_image");
+    await assertImageRunLabel(configuration.dockerBinary, configuration.privacyEgressImage, configuration.runId, "verify_privacy_egress_image");
+    await assertImageRunLabel(configuration.dockerBinary, configuration.privacyBrowserImage, configuration.runId, "verify_privacy_browser_image");
     await runDocker(configuration.dockerBinary, createLabImageSmokeArguments({
       image: configuration.brokerImage,
       runId: configuration.runId,
       kind: "broker",
-    }));
+    }), false, "smoke_broker");
     await runDocker(configuration.dockerBinary, createLabImageSmokeArguments({
       image: configuration.privacyEgressImage,
       runId: configuration.runId,
       kind: "privacy-egress",
       privacyEgressProxySha256: workerDist.privacyEgressProxySha256,
       dnsControlCliSha256: workerDist.dnsControlCliSha256,
-    }));
+    }), false, "smoke_privacy_egress");
     await runDocker(configuration.dockerBinary, createLabImageSmokeArguments({
       image: configuration.privacyBrowserImage,
       runId: configuration.runId,
       kind: "privacy-browser",
       captureReaderSha256: workerDist.captureReaderSha256,
-    }));
+    }), false, "smoke_privacy_browser");
     process.stdout.write("Public audit lab test images built and configuration/certificate smoke passed.\n");
   } finally {
     await rm(contextDirectory, { recursive: true, force: true });
@@ -405,15 +411,16 @@ async function copyBuildFile(sourcePath, destinationPath) {
   await writeFile(destinationPath, contents, { mode: 0o444, flag: "wx" });
 }
 
-function assertImageRunLabel(dockerBinary, image, runId) {
+function assertImageRunLabel(dockerBinary, image, runId, stage) {
   return runDocker(dockerBinary, [
     "image", "inspect", "--format", `{{index .Config.Labels "${LAB_IMAGE_RUN_LABEL}"}}`, image,
-  ], true).then((label) => {
+  ], true, stage).then((label) => {
     if (label.trim() !== runId) throw new Error("lab_image_build_run_label_mismatch");
   });
 }
 
-function runDocker(dockerBinary, args, captureStdout = false) {
+function runDocker(dockerBinary, args, captureStdout = false, stage = "docker_command") {
+  const failureCode = `lab_image_build_${stage}_failed`;
   return new Promise((resolve, reject) => {
     const child = spawn(dockerBinary, args, {
       stdio: captureStdout ? ["ignore", "pipe", "inherit"] : "inherit",
@@ -423,9 +430,9 @@ function runDocker(dockerBinary, args, captureStdout = false) {
       stdout += chunk.toString("utf8");
       if (stdout.length > 8 * 1024) child.kill("SIGTERM");
     });
-    child.once("error", () => reject(new Error("lab_image_build_docker_command_failed")));
+    child.once("error", () => reject(new Error(failureCode)));
     child.once("exit", (code) => {
-      if (code !== 0) reject(new Error("lab_image_build_docker_command_failed"));
+      if (code !== 0) reject(new Error(failureCode));
       else resolve(stdout);
     });
   });

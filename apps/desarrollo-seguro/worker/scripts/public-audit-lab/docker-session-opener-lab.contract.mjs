@@ -9,6 +9,7 @@ import { URL } from "node:url";
 
 const ROOT = new URL("../../../../../", import.meta.url);
 const RUNNER = await readFile(new URL("scripts/run-development-security-public-audit-lab-04.sh", ROOT), "utf8");
+const CAPTURE_NETWORK_LAB_RUNNER = await readFile(new URL("scripts/run-public-audit-capture-network-lab.sh", ROOT), "utf8");
 const FIXTURE = await readFile(new URL("apps/desarrollo-seguro/worker/scripts/public-audit-lab/https-fixture.mjs", ROOT), "utf8");
 const PROXY = await readFile(new URL("apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-privacy-egress-entrypoint.mjs", ROOT), "utf8");
 const DOCKER_SHIM = await readFile(new URL("apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-docker-cli.mjs", ROOT), "utf8");
@@ -95,8 +96,11 @@ test("LAB Docker shim initializes NSS only for its immutable browser id and exac
   assert.match(NSS_SHIM, /\.local\/share\/pki\/nssdb/u);
   assert.match(NSS_SHIM, /"C,,"/u);
   assert.match(NSS_SHIM, /"-V"/u);
-  assert.match(NSS_SHIM, /checkHost\(configuration\.hostname\)/u);
+  assert.match(NSS_SHIM, /certificate\.ca/u);
+  assert.doesNotMatch(NSS_SHIM, /certificate\.checkHost\(/u);
   assert.doesNotMatch(NSS_SHIM, /ignore-certificate-errors/u);
+  assert.match(CAPTURE_NETWORK_LAB_RUNNER, /certificate\.checkHost\(hostname\) !== hostname/u);
+  assert.match(CAPTURE_NETWORK_LAB_RUNNER, /openssl verify -CAfile "\$FIXTURE_CA_CERT" -purpose sslserver "\$FIXTURE_CERT"/u);
   assert.match(TEST_RUNNER, /navigation\.causeCode !== null/u);
 });
 

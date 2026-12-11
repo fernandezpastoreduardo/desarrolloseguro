@@ -1,3 +1,7 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Readable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import {
@@ -5,8 +9,12 @@ import {
   MAX_LAB_STARTUP_REQUEST_BYTES,
   parseLabEgressConfiguration,
   readBoundedRuntimeRequest,
+  readMountedLabCertificate,
 } from "./lab-egress-broker.mjs";
 
+const { createEphemeralCertificateAuthority, createEphemeralHttpsFixture } = createRequire(import.meta.url)(
+  "../../test/fixtures/https-fixture.cjs",
+);
 const runId = "12345678-1234-1234-1234-123456789abc";
 const hostname = `scan-${runId}.example.net`;
 const fixtureHost = `${LAB_FIXTURE_HOST}-${runId}`;
@@ -70,6 +78,20 @@ describe("public audit lab egress broker startup", () => {
       .toThrow("lab_egress_port_invalid");
     expect(() => parseLabEgressConfiguration(environment, { ...request, profileVersion: "domain-v4" }))
       .toThrow("lab_egress_request_invalid");
+  });
+
+  it("accepts a CA and rejects a server leaf at the broker trust boundary", async () => {
+    const directory = await mkdtemp(join(tmpdir(), "ds-lab-broker-ca-test-"));
+    try {
+      const caPath = join(directory, "ca.pem");
+      const leafPath = join(directory, "leaf.pem");
+      await writeFile(caPath, createEphemeralCertificateAuthority().certificate, { mode: 0o600 });
+      await writeFile(leafPath, createEphemeralHttpsFixture().certificate, { mode: 0o600 });
+      await expect(readMountedLabCertificate({ certificatePath: caPath })).resolves.toContain("BEGIN CERTIFICATE");
+      await expect(readMountedLabCertificate({ certificatePath: leafPath })).rejects.toThrow("lab_fixture_ca_invalid");
+    } finally {
+      await rm(directory, { recursive: true, force: true });
+    }
   });
 
   it("bounds and parses the runtime startup JSON by encoded byte length", async () => {

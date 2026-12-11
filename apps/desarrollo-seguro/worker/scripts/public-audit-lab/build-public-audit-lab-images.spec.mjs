@@ -22,8 +22,11 @@ import {
   resolveLabImageBuildConfiguration,
 } from "./build-public-audit-lab-images.mjs";
 
-const { createEphemeralHttpsFixture } = createRequire(import.meta.url)("../../test/fixtures/https-fixture.cjs");
+const { createEphemeralCertificateAuthority, createEphemeralHttpsFixture } = createRequire(import.meta.url)(
+  "../../test/fixtures/https-fixture.cjs",
+);
 const LAB_DOCKERFILE = await readFile(new URL("./images/Dockerfile", import.meta.url), "utf8");
+const BUILDER_SOURCE = await readFile(new URL("./build-public-audit-lab-images.mjs", import.meta.url), "utf8");
 const RUN_ID = "fixture";
 let temporaryDirectory;
 let certificatePem;
@@ -31,7 +34,7 @@ let certificatePath;
 
 beforeAll(async () => {
   temporaryDirectory = await mkdtemp(join(tmpdir(), "ds-lab-image-builder-test-"));
-  certificatePem = createEphemeralHttpsFixture().certificate;
+  certificatePem = createEphemeralCertificateAuthority(`public-audit-lab-ca-${RUN_ID}`).certificate;
   certificatePath = join(temporaryDirectory, "fixture.pem");
   await writeFile(certificatePath, certificatePem, { mode: 0o600 });
 });
@@ -67,17 +70,19 @@ describe("public audit lab test image builder", () => {
       .toThrow("lab_image_build_base_image_invalid");
   });
 
-  it("accepts only a public certificate whose SAN matches the run hostname", async () => {
-    expect(await readPublicFixtureCertificate(certificatePath, RUN_ID)).toBe(certificatePem);
-    await expect(readPublicFixtureCertificate(certificatePath, "another-run"))
-      .rejects.toThrow("lab_image_build_certificate_hostname_mismatch");
+  it("accepts only a public CA certificate and rejects server leaves and private keys", async () => {
+    expect(await readPublicFixtureCertificate(certificatePath)).toBe(certificatePem);
+    const leafPath = join(temporaryDirectory, "server-leaf.pem");
+    await writeFile(leafPath, createEphemeralHttpsFixture().certificate);
+    await expect(readPublicFixtureCertificate(leafPath))
+      .rejects.toThrow("lab_image_build_certificate_invalid");
     const keyPath = join(temporaryDirectory, "private-key.pem");
     await writeFile(keyPath, `${certificatePem}\n-----BEGIN PRIVATE KEY-----\nnot-a-key\n-----END PRIVATE KEY-----\n`);
-    await expect(readPublicFixtureCertificate(keyPath, RUN_ID))
+    await expect(readPublicFixtureCertificate(keyPath))
       .rejects.toThrow("lab_image_build_certificate_invalid");
     const linkPath = join(temporaryDirectory, "certificate-link.pem");
     await symlink(certificatePath, linkPath);
-    await expect(readPublicFixtureCertificate(linkPath, RUN_ID))
+    await expect(readPublicFixtureCertificate(linkPath))
       .rejects.toThrow("lab_image_build_certificate_invalid");
   });
 
@@ -195,11 +200,15 @@ describe("public audit lab test image builder", () => {
     expect(browserArgs.at(-1)).toContain("lab-capture-nss-entrypoint.mjs");
     expect(browserArgs.at(-1)).not.toContain("--ignore-certificate-errors");
     expect(browserArgs.at(-1)).toContain("new X509Certificate(cert)");
+    expect(browserArgs.at(-1)).toContain("!new X509Certificate(cert).ca");
     expect(LAB_DOCKERFILE).toMatch(/apt-get install -y --no-install-recommends libnss3-tools/u);
     expect(LAB_DOCKERFILE).toMatch(/RUN apt-get update/u);
     expect(LAB_DOCKERFILE).toMatch(/USER pwuser\s+ENTRYPOINT/u);
     expect(() => createLabImageSmokeArguments({ image: "desarrolloseguro-egress-broker:local", runId: RUN_ID, kind: "broker" }))
       .toThrow("lab_image_smoke_arguments_invalid");
     expect(LAB_IMAGE_RUN_LABEL).toBe("com.desarrolloseguro.public-audit-lab.run");
+    expect(BUILDER_SOURCE).toContain('}), false, "smoke_privacy_browser");');
+    expect(BUILDER_SOURCE).toContain("const failureCode = `lab_image_build_${stage}_failed`;");
+    expect(BUILDER_SOURCE).toContain("lab_image_privacy_browser_nss_smoke_failed");
   });
 });

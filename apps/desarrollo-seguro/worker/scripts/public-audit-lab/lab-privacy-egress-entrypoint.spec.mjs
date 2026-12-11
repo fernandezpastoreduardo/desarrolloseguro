@@ -10,7 +10,7 @@ import {
   startLabPrivacyEgress,
 } from "./lab-privacy-egress-entrypoint.mjs";
 
-const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
+const { createEphemeralCertificateAuthority, createEphemeralHttpsFixture } = createRequire(import.meta.url)(
   "../../test/fixtures/https-fixture.cjs",
 );
 const RUN_ID = "fixture";
@@ -20,12 +20,15 @@ const FIXTURE_ALIAS = `public-audit-fixture-${RUN_ID}`;
 let certificate;
 let temporaryDirectory;
 let certificatePath;
+let serverLeafPath;
 
 beforeAll(async () => {
-  certificate = createEphemeralHttpsFixture();
+  certificate = createEphemeralCertificateAuthority(`public-audit-lab-ca-${RUN_ID}`);
   temporaryDirectory = await mkdtemp(join(tmpdir(), "ds-lab-privacy-egress-test-"));
   certificatePath = join(temporaryDirectory, "fixture-ca.pem");
   await writeFile(certificatePath, certificate.certificate, { mode: 0o600 });
+  serverLeafPath = join(temporaryDirectory, "fixture-leaf.pem");
+  await writeFile(serverLeafPath, createEphemeralHttpsFixture().certificate, { mode: 0o600 });
 });
 
 afterAll(async () => {
@@ -48,6 +51,12 @@ function validEnvironment(overrides = {}) {
 }
 
 describe("public audit lab privacy egress entrypoint", () => {
+  it("rejects a server leaf where the fixture CA is required", async () => {
+    await expect(resolveLabPrivacyEgressConfiguration(validEnvironment({
+      DS_LAB_FIXTURE_CA_FILE: serverLeafPath,
+    }))).rejects.toThrow("lab_fixture_certificate_invalid");
+  });
+
   it("creates the real bounded proxy with one run-scoped fixture destination", async () => {
     const { configuration, adapters, proxy } = await createLabPrivacyEgress(validEnvironment());
 

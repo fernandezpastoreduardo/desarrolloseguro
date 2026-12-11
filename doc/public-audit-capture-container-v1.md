@@ -39,6 +39,13 @@ del proxy, rechazo de egress directo y destinos loopback/IP privada, membresías
 de red y limpieza conservando un recurso centinela. La fixture no expone puertos
 del host y el runner elimina sus contenedores, redes e imágenes al terminar.
 
+El fixture TLS usa una CA efímera y una hoja firmada con SAN del hostname de la
+corrida. Antes de construir imágenes, el runner comprueba `CA:TRUE`, el uso
+`keyCertSign`, el SAN exacto de la hoja y su cadena. El builder recibe y copia
+solo el PEM público de la CA; Chromium lo importa a una base NSS temporal. La
+hoja y su clave privada se montan únicamente en el contenedor fixture. Ninguna
+clave privada entra en el contexto de build ni en las imágenes.
+
 Este laboratorio valida aislamiento y política contra destinos sintéticos; no
 demuestra aún conectividad por la red egress de producción ni que el nuevo
 entrypoint de captura esté completo. No sustituye el gate de integración con la

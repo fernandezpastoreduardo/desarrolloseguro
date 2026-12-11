@@ -90,16 +90,28 @@ como fallback público.
    crea dos redes Docker `internal` por UUID. El navegador se conecta solo a la
    red del job; el proxy conecta la red del job y la red fixture; la fixture
    conecta solo a la red fixture. Los tres recursos llevan labels de UUID y rol,
-   no publican puertos y no montan el socket Docker. La fixture usa TLS
-   sintético efímero; el proxy de laboratorio reutiliza el adaptador exact-host
+   no publican puertos y no montan el socket Docker. La fixture usa una CA
+   efímera y un certificado de servidor hoja con SAN del hostname único del
+   run. El navegador confía la CA en NSS; la hoja y su clave privada solo se
+   montan en la fixture y nunca se copian al contexto ni a las imágenes del
+   laboratorio. Antes de construir imágenes, el preflight verifica que la CA
+   tenga `CA:TRUE` y `keyCertSign`, y que la hoja tenga el SAN exacto y encadene
+   correctamente a esa CA. El smoke de la imagen confirma que el PEM empaquetado
+   es una CA; el smoke aislado de navegador comprueba su importación y
+   verificación con `certutil` en NSS. El proxy de laboratorio reutiliza
+   el adaptador exact-host
    de LAB-04 y no tiene ruta a Internet. Un browser Playwright debe cargar la
-   página sintética por `public-capture-proxy`, probar y confirmar fallos de
+   página sintética estática `/probe` por `public-capture-proxy` (la raíz `/`
+   se reserva para el simulador de consentimiento), probar y confirmar fallos de
    TCP directo a IP pública y a la IP privada de la fixture, y recibir rechazo
    del proxy para loopback e IP literal privada. El runner comprueba `.Internal`,
    memberships exactas, ausencia de `PortBindings`, labels de ownership y
    limpieza terminal. Una red centinela sin label se crea antes y debe seguir
    existiendo después de limpiar recursos del run; luego el propio runner la
-   elimina. No se toca LAB-04. El Docker gate debe pasar localmente antes de
+   elimina. Si una aserción de navegador falla, el runner informa cada
+   comprobación como booleano y las respuestas del proxy como códigos de
+   estado/categorías allowlisted; no imprime hostname, URL, título ni contenido
+   de página. No se toca LAB-04. El Docker gate debe pasar localmente antes de
    cualquier push o integración en jobs; sus pruebas de contrato cubren
    comandos, límites, cleanup y rechazo de recursos ajenos.
 3. **T08-I.3 — Integración pública:** solo después de I.1/I.2, evaluar un

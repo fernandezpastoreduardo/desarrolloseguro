@@ -66,7 +66,7 @@ async function main() {
   });
   const certificatePem = await readFile(configuration.certificatePath, "utf8");
   const certificate = new X509Certificate(certificatePem);
-  if (!certificate.ca || certificate.checkHost(configuration.hostname) !== configuration.hostname) {
+  if (!certificate.ca) {
     throw new Error("lab_capture_nss_certificate_invalid");
   }
   await runLabCaptureNssBootstrap(configuration, runCommand);

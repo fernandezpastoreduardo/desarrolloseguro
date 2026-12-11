@@ -24,7 +24,6 @@ const SAFE_CONFIGURATION_ERRORS = new Set([
   "lab_fixture_alias_mismatch",
   "lab_fixture_certificate_path_invalid",
   "lab_fixture_certificate_invalid",
-  "lab_fixture_certificate_hostname_mismatch",
   "lab_port_invalid",
   "lab_ports_conflict",
   "lab_byte_limit_invalid",
@@ -51,7 +50,7 @@ export async function resolveLabPrivacyEgressConfiguration(environment = process
   const maxReceivedBytes = readByteLimit(
     environment.DS_LAB_PRIVACY_MAX_RECEIVED_BYTES ?? environment.DS_PRIVACY_MAX_RECEIVED_BYTES,
   );
-  const certificatePem = await readFixtureCertificate(environment.DS_LAB_FIXTURE_CA_FILE, hostname);
+  const certificatePem = await readFixtureCertificate(environment.DS_LAB_FIXTURE_CA_FILE);
   const publicDnsConfiguration = readPublicDnsConfiguration(environment);
 
   return Object.freeze({
@@ -224,7 +223,7 @@ function readByteLimit(value) {
   return maxReceivedBytes;
 }
 
-async function readFixtureCertificate(path, hostname) {
+async function readFixtureCertificate(path) {
   if (typeof path !== "string" || !isAbsolute(path)) {
     throw new Error("lab_fixture_certificate_path_invalid");
   }
@@ -242,11 +241,9 @@ async function readFixtureCertificate(path, hostname) {
   try {
     certificatePem = await readFile(path, "utf8");
     const certificate = new X509Certificate(certificatePem);
-    if (certificate.checkHost(hostname) !== hostname) {
-      throw new Error("lab_fixture_certificate_hostname_mismatch");
-    }
+    if (!certificate.ca) throw new Error("lab_fixture_certificate_invalid");
   } catch (error) {
-    if (error instanceof Error && error.message === "lab_fixture_certificate_hostname_mismatch") throw error;
+    if (error instanceof Error && error.message === "lab_fixture_certificate_invalid") throw error;
     throw new Error("lab_fixture_certificate_invalid", { cause: error });
   }
   return certificatePem;

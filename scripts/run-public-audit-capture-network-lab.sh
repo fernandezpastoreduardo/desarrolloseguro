@@ -17,6 +17,10 @@ readonly HOSTNAME="scan-${RUN_ID}.example.net"
 readonly FIXTURE_ALIAS="public-audit-fixture-${RUN_ID}"
 readonly TEMP_ROOT="$(mktemp -d)"
 readonly TLS_DIRECTORY="${TEMP_ROOT}/tls"
+readonly FIXTURE_CA_CERT="${TLS_DIRECTORY}/fixture-ca.crt"
+readonly FIXTURE_CA_KEY="${TLS_DIRECTORY}/fixture-ca.key"
+readonly FIXTURE_CSR="${TLS_DIRECTORY}/fixture.csr"
+readonly FIXTURE_EXT="${TLS_DIRECTORY}/fixture.ext"
 readonly FIXTURE_CERT="${TLS_DIRECTORY}/fixture.crt"
 readonly FIXTURE_KEY="${TLS_DIRECTORY}/fixture.key"
 readonly FIXTURE_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab"
@@ -94,13 +98,25 @@ for image in "$BROKER_IMAGE" "$PROXY_IMAGE" "$BROWSER_IMAGE"; do
   docker image inspect "$image" >/dev/null 2>&1 && fail run_image_tag_collision
 done
 mkdir -m 700 "$TLS_DIRECTORY"
-openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=${HOSTNAME}" \
-  -addext "subjectAltName=DNS:${HOSTNAME}" -addext 'basicConstraints=critical,CA:FALSE' \
-  -keyout "$FIXTURE_KEY" -out "$FIXTURE_CERT" >/dev/null 2>&1 || fail fixture_certificate_creation_failed
-chmod 0444 "$FIXTURE_KEY" "$FIXTURE_CERT"
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=public-capture-lab-${RUN_ID}-ca" \
+  -addext 'basicConstraints=critical,CA:TRUE' -addext 'keyUsage=critical,keyCertSign,cRLSign' \
+  -keyout "$FIXTURE_CA_KEY" -out "$FIXTURE_CA_CERT" >/dev/null 2>&1 || fail fixture_ca_creation_failed
+openssl req -new -newkey rsa:2048 -nodes -subj "/CN=${HOSTNAME}" \
+  -keyout "$FIXTURE_KEY" -out "$FIXTURE_CSR" >/dev/null 2>&1 || fail fixture_leaf_creation_failed
+printf '%s\n' "subjectAltName=DNS:${HOSTNAME}" 'basicConstraints=critical,CA:FALSE' \
+  'keyUsage=critical,digitalSignature,keyEncipherment' 'extendedKeyUsage=serverAuth' > "$FIXTURE_EXT"
+openssl x509 -req -in "$FIXTURE_CSR" -CA "$FIXTURE_CA_CERT" -CAkey "$FIXTURE_CA_KEY" \
+  -CAcreateserial -days 1 -extfile "$FIXTURE_EXT" -out "$FIXTURE_CERT" >/dev/null 2>&1 || fail fixture_leaf_signing_failed
+openssl x509 -in "$FIXTURE_CA_CERT" -noout -text 2>/dev/null | grep -Fq 'CA:TRUE' || fail fixture_ca_constraints_invalid
+openssl x509 -in "$FIXTURE_CA_CERT" -noout -text 2>/dev/null | grep -Fq 'Certificate Sign' || fail fixture_ca_key_usage_invalid
+node -e 'const { X509Certificate } = require("node:crypto"); const { readFileSync } = require("node:fs"); const [path, hostname] = process.argv.slice(1); const certificate = new X509Certificate(readFileSync(path)); if (certificate.ca || certificate.checkHost(hostname) !== hostname) process.exit(1);' \
+  "$FIXTURE_CERT" "$HOSTNAME" || fail fixture_leaf_hostname_invalid
+openssl verify -CAfile "$FIXTURE_CA_CERT" -purpose sslserver "$FIXTURE_CERT" >/dev/null 2>&1 || fail fixture_leaf_chain_invalid
+chmod 0600 "$FIXTURE_CA_KEY" "$FIXTURE_KEY"
+chmod 0444 "$FIXTURE_CA_CERT" "$FIXTURE_CERT"
 
 stage='build_lab_images'
-pnpm --dir "$ROOT" lab:build-images -- "$RUN_ID" "$FIXTURE_CERT" \
+pnpm --dir "$ROOT" lab:build-images -- "$RUN_ID" "$FIXTURE_CA_CERT" \
   "$BROKER_BASE" "$PROXY_BASE" "$BROWSER_BASE" || fail lab_image_build_failed
 
 stage='create_networks'
@@ -174,17 +190,24 @@ assert_role container "$PROXY_CONTAINER" public-capture-proxy
 
 stage='browser_probe'
 readonly BROWSER_PROBE='import net from "node:net"; import http from "node:http"; import { chromium } from "playwright";
+const checks=[];
+const add=(check,passed,category,statusCode=null)=>checks.push({check,passed,category,statusCode:Number.isInteger(statusCode)?statusCode:null});
 const denied=(host,port)=>new Promise(resolve=>{const s=net.connect({host,port});const t=setTimeout(()=>{s.destroy();resolve(true)},1200);s.once("connect",()=>{clearTimeout(t);s.destroy();resolve(false)});s.once("error",()=>{clearTimeout(t);resolve(true)})});
 const connectStatus=authority=>new Promise((resolve,reject)=>{const r=http.request({host:"public-capture-proxy",port:3128,method:"CONNECT",path:authority});r.once("connect",(response,socket)=>{socket.destroy();resolve(response.statusCode)});r.once("error",reject);r.end()});
-const directPublicDenied=await denied("93.184.216.34",443);const directFixtureDenied=await denied(process.env.DS_LAB_FIXTURE_ADDRESS,8443);
-const browser=await chromium.launch({headless:true,proxy:{server:"http://public-capture-proxy:3128"},args:["--ignore-certificate-errors"]});
-try{const page=await browser.newPage({ignoreHTTPSErrors:true});await page.goto(process.env.DS_LAB_FIXTURE_URL,{waitUntil:"domcontentloaded",timeout:12000});const title=await page.title();const heading=await page.locator("h1").innerText();const loopback=await connectStatus("127.0.0.1:443");const privateIp=await connectStatus(`${process.env.DS_LAB_FIXTURE_ADDRESS}:443`);if(title!=="Laboratorio público"||heading!=="Página de prueba"||!directPublicDenied||!directFixtureDenied||loopback!==502||privateIp!==502)throw new Error("public_capture_lab_assertion_failed");process.stdout.write(JSON.stringify({proxyNavigation:"passed",directPublicEgress:"blocked",directFixtureIp:"blocked",loopbackSsrf:"blocked",privateIpSsrf:"blocked"})+"\n")}finally{await browser.close()}'
+for(const [check,host,port] of [["directPublicEgress","93.184.216.34",443],["directFixtureIp",process.env.DS_LAB_FIXTURE_ADDRESS,8443]]){try{const blocked=await denied(host,port);add(check,blocked,blocked?"blocked":"reachable")}catch{add(check,false,"probe_failed")}}
+let browser;
+try{browser=await chromium.launch({headless:true,proxy:{server:"http://public-capture-proxy:3128"},args:["--ignore-certificate-errors"]})}catch{add("proxyNavigation",false,"browser_unavailable")}
+if(browser){try{const page=await browser.newPage({ignoreHTTPSErrors:true});const response=await page.goto(process.env.DS_LAB_FIXTURE_URL,{waitUntil:"domcontentloaded",timeout:12000});const statusCode=response?.status()??null;const titleMatches=(await page.title())==="Laboratorio público";const headingMatches=(await page.locator("h1").innerText())==="Página de prueba";const passed=statusCode===200&&titleMatches&&headingMatches;add("proxyNavigation",passed,passed?"passed":"page_mismatch",statusCode)}catch{add("proxyNavigation",false,"navigation_failed")}finally{try{await browser.close()}catch{}}}
+for(const [check,authority] of [["loopbackSsrf","127.0.0.1:443"],["privateIpSsrf",process.env.DS_LAB_FIXTURE_ADDRESS+":443"]]){try{const statusCode=await connectStatus(authority);const rejected=statusCode===502;add(check,rejected,rejected?"rejected":"allowed",statusCode)}catch{add(check,false,"proxy_error")}}
+const diagnostic={checks,passed:checks.every(({passed})=>passed)};
+process.stdout.write(JSON.stringify(diagnostic)+"\n");
+if(!diagnostic.passed)process.exitCode=1;'
 docker run --name "$BROWSER_CONTAINER" --label "${LABEL_KEY}=${RUN_ID}" \
   --label "${ROLE_KEY}=public-capture-browser" --network "$JOB_NETWORK" --read-only --user 1001:1001 \
   --cap-drop ALL --security-opt no-new-privileges --pids-limit 128 --memory 1024m --memory-swap 1024m \
   --cpus 1 --shm-size 128m --tmpfs /tmp:rw,noexec,nosuid,size=64m,uid=1001,gid=1001 --log-driver none \
   --workdir /workspace/apps/desarrollo-seguro/worker \
-  --env "DS_LAB_FIXTURE_ADDRESS=${FIXTURE_ADDRESS}" --env "DS_LAB_FIXTURE_URL=https://${HOSTNAME}/" \
+  --env "DS_LAB_FIXTURE_ADDRESS=${FIXTURE_ADDRESS}" --env "DS_LAB_FIXTURE_URL=https://${HOSTNAME}/probe" \
   --entrypoint node "$BROWSER_IMAGE" --input-type=module -e "$BROWSER_PROBE" || fail browser_probe_failed
 assert_run_label container "$BROWSER_CONTAINER"
 assert_role container "$BROWSER_CONTAINER" public-capture-browser

@@ -104,9 +104,7 @@ export async function readMountedLabCertificate(configuration) {
   const certificatePem = await readFile(configuration.certificatePath, "utf8");
   try {
     const certificate = new X509Certificate(certificatePem);
-    if (certificate.checkHost(configuration.hostname) !== configuration.hostname) {
-      throw new Error("lab_fixture_ca_hostname_mismatch");
-    }
+    if (!certificate.ca) throw new Error("lab_fixture_ca_invalid");
   } catch {
     throw new Error("lab_fixture_ca_invalid");
   }
