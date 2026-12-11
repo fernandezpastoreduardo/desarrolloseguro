@@ -12,7 +12,8 @@ const describePostgres = SAFE_TARGET ? describe : describe.skip;
 const API_PASSWORD = "development-security-public-audit-store-api-test-only";
 const MIGRATOR_PASSWORD = "development-security-public-audit-store-migrator-test-only";
 const WORKER_PASSWORD = "development-security-public-audit-store-worker-test-only";
-const ROLES = ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_public_worker"];
+const PUBLIC_WORKER_PASSWORD = "development-security-public-audit-store-public-worker-test-only";
+const ROLES = ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_public_worker", "ds_public_worker_login"];
 
 describePostgres.sequential("public audit job store PostgreSQL contract", () => {
   let basePool: Pool | undefined;
@@ -48,6 +49,7 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
       migratorPassword: MIGRATOR_PASSWORD,
       apiPassword: API_PASSWORD,
       workerPassword: WORKER_PASSWORD,
+      publicWorkerPassword: PUBLIC_WORKER_PASSWORD,
       isolatedTestOptIn: OPT_IN,
     });
 
@@ -82,7 +84,8 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
       }
       if (rolesWereAbsent) {
         await basePool.query("REVOKE ds_read FROM ds_api");
-        await basePool.query("DROP ROLE IF EXISTS ds_worker, ds_api, ds_read, ds_public_worker, ds_migrator");
+        await basePool.query("REVOKE ds_public_worker FROM ds_public_worker_login");
+        await basePool.query("DROP ROLE IF EXISTS ds_public_worker_login, ds_worker, ds_api, ds_read, ds_public_worker, ds_migrator");
       }
     } finally {
       await basePool.end();

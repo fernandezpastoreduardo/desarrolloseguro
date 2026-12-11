@@ -2,6 +2,21 @@
 
 El Compose propio lee sus secretos desde `.secrets/` (o desde `DEVELOPMENT_SECURITY_SECRETS_DIR`). Deben existir los archivos definidos al final de [`compose.production.yaml`](../compose.production.yaml): credenciales de administrador/migrador/API/worker/retención, TLS de PostgreSQL y API, y la CA interna. `development_security_worker_database_url` es el login separado `ds_worker`; `development_security_retention_database_url` es el login `ds_retention`, que solo puede ejecutar los purgados sujetos a sus ventanas y encolar auditorías de certificaciones activas.
 
+El provisionador requiere además el archivo privado
+`.secrets/development_security_public_worker_database_url`, con una URL
+PostgreSQL para el login separado `ds_public_worker_login`, por ejemplo
+`postgresql://ds_public_worker_login:<password>@development-security-database:5432/desarrollo_seguro`.
+Genera una contraseña aleatoria distinta para cada entorno; si contiene
+caracteres reservados de URL, codifica ese componente antes de construir la
+URL. Las contraseñas hexadecimales, como las que generan los LAB, ya son
+seguras para ese formato. Crea el archivo fuera de Git con permisos
+restrictivos y no copies la contraseña a logs o documentación.
+Compose monta este secreto únicamente en `development-security-migrate`, lo
+copia a un `tmpfs` de lectura restringida y exporta su ruta al provisionador.
+El worker privado conserva `ds_worker` y no recibe esta credencial. LAB-01 y
+LAB-04 crean URLs y claves efímeras para cada ejecución y las eliminan al
+terminar.
+
 La auditoría privada D permanece desactivada (`AUDIT_ENABLED=false`) hasta
 completar el contrato externo con Grumphya. Cuando se autorice su activación,
 el runtime de Desarrollo Seguro necesita `AUDIT_JWT_PRIVATE_KEY_FILE`,

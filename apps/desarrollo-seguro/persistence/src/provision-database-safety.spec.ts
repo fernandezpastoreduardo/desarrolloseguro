@@ -15,6 +15,7 @@ const SAFE_SETTINGS: ProvisioningSettings = {
   migratorPassword: "migrator-local-only",
   apiPassword: "api-local-only",
   workerPassword: "worker-local-only",
+  publicWorkerPassword: "public-worker-local-only",
   isolatedTestOptIn: SAFE_OPT_IN,
 };
 

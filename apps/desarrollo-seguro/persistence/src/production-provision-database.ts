@@ -23,6 +23,7 @@ const API_ROLE = "ds_api";
 const READ_ROLE = "ds_read";
 const WORKER_ROLE = "ds_worker";
 const PUBLIC_WORKER_ROLE = "ds_public_worker";
+const PUBLIC_WORKER_LOGIN_ROLE = "ds_public_worker_login";
 const RETENTION_ROLE = "ds_retention";
 const PRODUCTION_OPT_IN_ERROR = "DS_PRODUCTION_BOOTSTRAP_ENABLED_required";
 const SETTINGS_ERROR = "DS_PRODUCTION_PROVISION_SETTINGS_invalid";
@@ -37,6 +38,7 @@ export interface ProductionProvisioningSettings {
   adminUrl: string;
   apiDatabaseUrl: string;
   workerDatabaseUrl: string;
+  publicWorkerDatabaseUrl: string;
   retentionDatabaseUrl: string;
   databaseName: string;
   migratorPassword: string;
@@ -55,6 +57,7 @@ export function assertSafeProductionProvisioningTarget(
     !isNonEmptyString(settings.adminUrl) ||
     !isNonEmptyString(settings.apiDatabaseUrl) ||
     !isNonEmptyString(settings.workerDatabaseUrl) ||
+    !isNonEmptyString(settings.publicWorkerDatabaseUrl) ||
     !isNonEmptyString(settings.retentionDatabaseUrl) ||
     !isNonEmptyString(settings.databaseName) ||
     !isNonEmptyString(settings.migratorPassword) ||
@@ -111,6 +114,14 @@ export function assertSafeProductionProvisioningTarget(
     target,
   );
   parseRuntimeDatabaseUrl(
+    settings.publicWorkerDatabaseUrl,
+    PUBLIC_WORKER_LOGIN_ROLE,
+    "DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_invalid",
+    settings.databaseName,
+    testMode,
+    target,
+  );
+  parseRuntimeDatabaseUrl(
     settings.retentionDatabaseUrl,
     RETENTION_ROLE,
     "DS_PRODUCTION_RETENTION_DATABASE_URL_invalid",
@@ -123,6 +134,7 @@ export function assertSafeProductionProvisioningTarget(
     adminUrl: settings.adminUrl,
     apiDatabaseUrl: settings.apiDatabaseUrl,
     workerDatabaseUrl: settings.workerDatabaseUrl,
+    publicWorkerDatabaseUrl: settings.publicWorkerDatabaseUrl,
     retentionDatabaseUrl: settings.retentionDatabaseUrl,
     databaseName: settings.databaseName,
     migratorPassword: settings.migratorPassword,
@@ -164,6 +176,16 @@ export async function provisionProductionDevelopmentSecurityDatabase(
       target,
     ).password,
   );
+  const publicWorkerPassword = decodeURIComponent(
+    parseRuntimeDatabaseUrl(
+      settings.publicWorkerDatabaseUrl,
+      PUBLIC_WORKER_LOGIN_ROLE,
+      "DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_invalid",
+      settings.databaseName,
+      testMode,
+      target,
+    ).password,
+  );
   const retentionPassword = decodeURIComponent(
     parseRuntimeDatabaseUrl(
       settings.retentionDatabaseUrl,
@@ -182,14 +204,19 @@ export async function provisionProductionDevelopmentSecurityDatabase(
     await ensureRole(adminPool, API_ROLE, apiPassword, true);
     await ensureRole(adminPool, WORKER_ROLE, workerPassword, true);
     await ensureRole(adminPool, PUBLIC_WORKER_ROLE, null, false);
+    await ensureRole(adminPool, PUBLIC_WORKER_LOGIN_ROLE, publicWorkerPassword, true);
     await ensureRole(adminPool, RETENTION_ROLE, retentionPassword, true);
+    await adminPool.query(`GRANT ${PUBLIC_WORKER_ROLE} TO ${PUBLIC_WORKER_LOGIN_ROLE}`);
     await ensureDatabase(adminPool, settings.databaseName);
     await adminPool.query(
       `GRANT CONNECT ON DATABASE ${quoteIdentifier(settings.databaseName)}
-       TO ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE}, ${RETENTION_ROLE}, ${MIGRATOR_ROLE}`,
+       TO ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${PUBLIC_WORKER_LOGIN_ROLE}, ${RETENTION_ROLE}, ${MIGRATOR_ROLE}`,
     );
     await adminPool.query(
       `REVOKE ALL ON DATABASE ${quoteIdentifier(settings.databaseName)} FROM PUBLIC`,
+    );
+    await adminPool.query(
+      `REVOKE CONNECT ON DATABASE ${quoteIdentifier(settings.databaseName)} FROM ${PUBLIC_WORKER_ROLE}`,
     );
     await adminPool.query(`GRANT ${READ_ROLE} TO ${API_ROLE}`);
   } finally {
@@ -231,6 +258,9 @@ export function readProductionProvisioningSettingsFromEnvironment(
     ),
     workerDatabaseUrl: readSecretFile(
       environment.DS_PRODUCTION_WORKER_DATABASE_URL_FILE,
+    ),
+    publicWorkerDatabaseUrl: readSecretFile(
+      environment.DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_FILE,
     ),
     retentionDatabaseUrl: readSecretFile(
       environment.DS_PRODUCTION_RETENTION_DATABASE_URL_FILE,
@@ -307,6 +337,7 @@ function parseRuntimeDatabaseUrl(
     | typeof API_ROLE
     | typeof WORKER_ROLE
     | typeof PUBLIC_WORKER_ROLE
+    | typeof PUBLIC_WORKER_LOGIN_ROLE
     | typeof RETENTION_ROLE,
   invalidUrlCode: string,
   databaseName: string,
@@ -378,6 +409,7 @@ async function ensureRole(
     | typeof API_ROLE
     | typeof WORKER_ROLE
     | typeof PUBLIC_WORKER_ROLE
+    | typeof PUBLIC_WORKER_LOGIN_ROLE
     | typeof RETENTION_ROLE,
   password: string | null,
   login: boolean,
@@ -431,18 +463,20 @@ async function assertManagedRoleMemberships(pool: Pool): Promise<void> {
      FROM pg_auth_members AS membership
      JOIN pg_roles AS granted ON granted.oid = membership.roleid
      JOIN pg_roles AS member ON member.oid = membership.member
-     WHERE member.rolname = ANY($1) OR granted.rolname = $2
+     WHERE member.rolname = ANY($1) OR granted.rolname = ANY($2)
      ORDER BY member.rolname, granted.rolname`,
     [
-      [READ_ROLE, MIGRATOR_ROLE, API_ROLE, WORKER_ROLE, PUBLIC_WORKER_ROLE, RETENTION_ROLE],
-      READ_ROLE,
+      [READ_ROLE, MIGRATOR_ROLE, API_ROLE, WORKER_ROLE, PUBLIC_WORKER_ROLE, PUBLIC_WORKER_LOGIN_ROLE, RETENTION_ROLE],
+      [READ_ROLE, PUBLIC_WORKER_ROLE],
     ],
   );
   if (
     memberships.rows.some(
       (membership) =>
-        membership.member_role !== API_ROLE ||
-        membership.granted_role !== READ_ROLE ||
+        !(
+          membership.member_role === API_ROLE && membership.granted_role === READ_ROLE ||
+          membership.member_role === PUBLIC_WORKER_LOGIN_ROLE && membership.granted_role === PUBLIC_WORKER_ROLE
+        ) ||
         membership.admin_option,
     )
   ) {

@@ -18,6 +18,7 @@ const REQUIRED_SETTINGS = [
   "DS_MIGRATOR_PASSWORD",
   "DS_API_PASSWORD",
   "DS_WORKER_PASSWORD",
+  "DS_PUBLIC_WORKER_PASSWORD",
 ] as const;
 const INVALID_SETTINGS = "DS_PROVISION_SETTINGS_INVALID";
 const UNSAFE_DATABASE_NAME =
@@ -29,6 +30,7 @@ export type ProvisioningSettings = {
   migratorPassword: string;
   apiPassword: string;
   workerPassword: string;
+  publicWorkerPassword: string;
   isolatedTestOptIn: string | undefined;
 };
 
@@ -50,13 +52,18 @@ export async function provisionDevelopmentSecurityDatabase(
     await ensureRole(adminPool, "ds_api", settings.apiPassword);
     await ensureRole(adminPool, "ds_worker", settings.workerPassword);
     await ensureRole(adminPool, "ds_public_worker", null);
+    await ensureRole(adminPool, "ds_public_worker_login", settings.publicWorkerPassword);
+    await adminPool.query("GRANT ds_public_worker TO ds_public_worker_login");
     await ensureDatabase(adminPool, settings.databaseName);
     await adminPool.query(
       `GRANT CONNECT ON DATABASE ${quoteIdentifier(settings.databaseName)}
-       TO ds_read, ds_api, ds_worker, ds_public_worker, ds_migrator`,
+       TO ds_read, ds_api, ds_worker, ds_public_worker_login, ds_migrator`,
     );
     await adminPool.query(
       `REVOKE ALL ON DATABASE ${quoteIdentifier(settings.databaseName)} FROM PUBLIC`,
+    );
+    await adminPool.query(
+      `REVOKE CONNECT ON DATABASE ${quoteIdentifier(settings.databaseName)} FROM ds_public_worker`,
     );
     await adminPool.query("REVOKE ds_read FROM ds_worker");
     await adminPool.query("GRANT ds_read TO ds_api");
@@ -94,6 +101,7 @@ export function assertSafeProvisioningTarget(
     migratorPassword,
     apiPassword,
     workerPassword,
+    publicWorkerPassword,
   } = value;
   if (
     !isNonEmptyString(adminUrl) ||
@@ -101,6 +109,7 @@ export function assertSafeProvisioningTarget(
     !isNonEmptyString(migratorPassword) ||
     !isNonEmptyString(apiPassword) ||
     !isNonEmptyString(workerPassword) ||
+    !isNonEmptyString(publicWorkerPassword) ||
     (value.isolatedTestOptIn !== undefined &&
       typeof value.isolatedTestOptIn !== "string")
   ) {
@@ -132,6 +141,7 @@ export function assertSafeProvisioningTarget(
     migratorPassword,
     apiPassword,
     workerPassword,
+    publicWorkerPassword,
     isolatedTestOptIn: value.isolatedTestOptIn,
   };
 }
@@ -149,6 +159,7 @@ function readSettings(environment: NodeJS.ProcessEnv): ProvisioningSettings {
     migratorPassword: environment.DS_MIGRATOR_PASSWORD,
     apiPassword: environment.DS_API_PASSWORD,
     workerPassword: environment.DS_WORKER_PASSWORD,
+    publicWorkerPassword: environment.DS_PUBLIC_WORKER_PASSWORD,
     isolatedTestOptIn: environment.DS_TEST_POSTGRES_ISOLATED,
   });
 }
@@ -163,7 +174,7 @@ function isNonEmptyString(value: unknown): value is string {
 
 async function ensureRole(
   pool: Pool,
-  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker" | "ds_public_worker",
+  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker" | "ds_public_worker" | "ds_public_worker_login",
   password: string | null,
 ): Promise<void> {
   const existing = await pool.query<{
@@ -219,9 +230,10 @@ async function ensureRole(
 
 async function assertExpectedRoleMemberships(
   pool: Pool,
-  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker" | "ds_public_worker",
+  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker" | "ds_public_worker" | "ds_public_worker_login",
 ): Promise<void> {
-  const expected = roleName === "ds_api" ? ["ds_read"] : [];
+  const expected = roleName === "ds_api" ? ["ds_read"]
+    : roleName === "ds_public_worker_login" ? ["ds_public_worker"] : [];
   const memberships = await pool.query<{
     granted_role: string;
     admin_option: boolean;

@@ -14,6 +14,8 @@ const SAFE_API_URL =
   "postgresql://ds_api:local-api-only@development-security-database:5432/desarrollo_seguro";
 const SAFE_WORKER_URL =
   "postgresql://ds_worker:local-worker-only@development-security-database:5432/desarrollo_seguro";
+const SAFE_PUBLIC_WORKER_URL =
+  "postgresql://ds_public_worker_login:local-public-worker-only@development-security-database:5432/desarrollo_seguro";
 const SAFE_RETENTION_URL =
   "postgresql://ds_retention:local-retention-only@development-security-database:5432/desarrollo_seguro";
 const SAFE_CA = `-----BEGIN CERTIFICATE-----
@@ -38,6 +40,7 @@ const SAFE_SETTINGS: ProductionProvisioningSettings = {
   adminUrl: SAFE_ADMIN_URL,
   apiDatabaseUrl: SAFE_API_URL,
   workerDatabaseUrl: SAFE_WORKER_URL,
+  publicWorkerDatabaseUrl: SAFE_PUBLIC_WORKER_URL,
   retentionDatabaseUrl: SAFE_RETENTION_URL,
   databaseName: "desarrollo_seguro",
   migratorPassword: "local-migrator-only",
@@ -120,6 +123,8 @@ describe("Development Security production bootstrap target guard", () => {
           "postgresql://ds_api:local-only@127.0.0.1:5432/development_security_test_production_bootstrap",
         workerDatabaseUrl:
           "postgresql://ds_worker:local-only@127.0.0.1:5432/development_security_test_production_bootstrap",
+        publicWorkerDatabaseUrl:
+          "postgresql://ds_public_worker_login:local-only@127.0.0.1:5432/development_security_test_production_bootstrap",
         retentionDatabaseUrl:
           "postgresql://ds_retention:local-only@127.0.0.1:5432/development_security_test_production_bootstrap",
         databaseName: "development_security_test_production_bootstrap",
@@ -174,6 +179,16 @@ describe("Development Security production bootstrap target guard", () => {
   });
 
   it.each([
+    SAFE_WORKER_URL,
+    "postgresql://ds_public_worker_login:pw@other-database:5432/desarrollo_seguro",
+    "postgresql://ds_public_worker_login:pw@development-security-database:5432/other_database",
+    "postgresql://ds_public_worker_login:pw@development-security-database:5432/desarrollo_seguro?host=localhost",
+  ])("rejects an unsafe production public worker URL: %s", (publicWorkerDatabaseUrl) => {
+    expect(() => assertSafeProductionProvisioningTarget({ ...SAFE_SETTINGS, publicWorkerDatabaseUrl }))
+      .toThrow("DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_invalid");
+  });
+
+  it.each([
     "postgresql://ds_worker:local-retention-only@development-security-database:5432/desarrollo_seguro",
     "postgresql://ds_retention:local-retention-only@other-database:5432/desarrollo_seguro",
     "postgresql://ds_retention:local-retention-only@development-security-database:5432/other_database",
@@ -192,6 +207,7 @@ describe("Development Security production bootstrap target guard", () => {
       adminUrl: join(directory, "admin-url"),
       apiDatabaseUrl: join(directory, "api-database-url"),
       workerDatabaseUrl: join(directory, "worker-database-url"),
+      publicWorkerDatabaseUrl: join(directory, "public-worker-database-url"),
       retentionDatabaseUrl: join(directory, "retention-database-url"),
       migratorPassword: join(directory, "migrator-password"),
       tlsCa: join(directory, "ca.crt"),
@@ -199,6 +215,7 @@ describe("Development Security production bootstrap target guard", () => {
     writeFileSync(paths.adminUrl, `${SAFE_ADMIN_URL}\n`);
     writeFileSync(paths.apiDatabaseUrl, `${SAFE_API_URL}\n`);
     writeFileSync(paths.workerDatabaseUrl, `${SAFE_WORKER_URL}\n`);
+    writeFileSync(paths.publicWorkerDatabaseUrl, `${SAFE_PUBLIC_WORKER_URL}\n`);
     writeFileSync(paths.retentionDatabaseUrl, `${SAFE_RETENTION_URL}\n`);
     writeFileSync(paths.migratorPassword, "local-migrator-only\n");
     writeFileSync(paths.tlsCa, SAFE_CA);
@@ -208,6 +225,7 @@ describe("Development Security production bootstrap target guard", () => {
         DS_PRODUCTION_ADMIN_URL_FILE: paths.adminUrl,
         DS_PRODUCTION_API_DATABASE_URL_FILE: paths.apiDatabaseUrl,
         DS_PRODUCTION_WORKER_DATABASE_URL_FILE: paths.workerDatabaseUrl,
+        DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_FILE: paths.publicWorkerDatabaseUrl,
         DS_PRODUCTION_RETENTION_DATABASE_URL_FILE: paths.retentionDatabaseUrl,
         DS_PRODUCTION_DATABASE_NAME: "desarrollo_seguro",
         DS_PRODUCTION_MIGRATOR_PASSWORD_FILE: paths.migratorPassword,
@@ -218,8 +236,21 @@ describe("Development Security production bootstrap target guard", () => {
       expect(settings.tlsCa).toBe(SAFE_CA);
       expect(settings.adminUrl).toBe(SAFE_ADMIN_URL);
       expect(settings.workerDatabaseUrl).toBe(SAFE_WORKER_URL);
+      expect(settings.publicWorkerDatabaseUrl).toBe(SAFE_PUBLIC_WORKER_URL);
       expect(settings.retentionDatabaseUrl).toBe(SAFE_RETENTION_URL);
       expect(settings.migratorPassword).toBe("local-migrator-only");
+      expect(() =>
+        readProductionProvisioningSettingsFromEnvironment({
+          DS_PRODUCTION_ADMIN_URL_FILE: paths.adminUrl,
+          DS_PRODUCTION_API_DATABASE_URL_FILE: paths.apiDatabaseUrl,
+          DS_PRODUCTION_WORKER_DATABASE_URL_FILE: paths.workerDatabaseUrl,
+          DS_PRODUCTION_RETENTION_DATABASE_URL_FILE: paths.retentionDatabaseUrl,
+          DS_PRODUCTION_DATABASE_NAME: "desarrollo_seguro",
+          DS_PRODUCTION_MIGRATOR_PASSWORD_FILE: paths.migratorPassword,
+          DS_PRODUCTION_TLS_CA_FILE: paths.tlsCa,
+          DS_PRODUCTION_BOOTSTRAP_ENABLED: "1",
+        }),
+      ).toThrow("DS_PRODUCTION_PROVISION_SETTINGS_invalid");
     } finally {
       rmSync(directory, { recursive: true, force: true });
     }
@@ -231,6 +262,7 @@ describe("Development Security production bootstrap target guard", () => {
       adminUrl: join(directory, "admin-url"),
       apiDatabaseUrl: join(directory, "api-database-url"),
       workerDatabaseUrl: join(directory, "worker-database-url"),
+      publicWorkerDatabaseUrl: join(directory, "public-worker-database-url"),
       retentionDatabaseUrl: join(directory, "retention-database-url"),
       migratorPassword: join(directory, "migrator-password"),
       tlsCa: join(directory, "ca.crt"),
@@ -238,6 +270,7 @@ describe("Development Security production bootstrap target guard", () => {
     writeFileSync(paths.adminUrl, `${SAFE_ADMIN_URL}\n`);
     writeFileSync(paths.apiDatabaseUrl, `${SAFE_API_URL}\n`);
     writeFileSync(paths.workerDatabaseUrl, `${SAFE_WORKER_URL}\n`);
+    writeFileSync(paths.publicWorkerDatabaseUrl, `${SAFE_PUBLIC_WORKER_URL}\n`);
     writeFileSync(paths.retentionDatabaseUrl, `${SAFE_RETENTION_URL}\n`);
     writeFileSync(paths.migratorPassword, "invalid\ncredential\n");
     writeFileSync(paths.tlsCa, SAFE_CA);
@@ -248,6 +281,7 @@ describe("Development Security production bootstrap target guard", () => {
           DS_PRODUCTION_ADMIN_URL_FILE: paths.adminUrl,
           DS_PRODUCTION_API_DATABASE_URL_FILE: paths.apiDatabaseUrl,
           DS_PRODUCTION_WORKER_DATABASE_URL_FILE: paths.workerDatabaseUrl,
+          DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_FILE: paths.publicWorkerDatabaseUrl,
           DS_PRODUCTION_RETENTION_DATABASE_URL_FILE: paths.retentionDatabaseUrl,
           DS_PRODUCTION_DATABASE_NAME: "desarrollo_seguro",
           DS_PRODUCTION_MIGRATOR_PASSWORD_FILE: paths.migratorPassword,

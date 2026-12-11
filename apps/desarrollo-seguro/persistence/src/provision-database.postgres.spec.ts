@@ -21,6 +21,7 @@ const TEST_DATABASE_NAME = "development_security_test_provisioned";
 const MIGRATOR_PASSWORD = "development-security-migrator-test-only";
 const API_PASSWORD = "desarrollo-seguro-api-test-only";
 const WORKER_PASSWORD = "desarrollo-seguro-worker-test-only";
+const PUBLIC_WORKER_PASSWORD = "desarrollo-seguro-public-worker-test-only";
 const CONTROLS_V1_IDS = [
   "DS-DNS-01",
   "DS-TLS-01",
@@ -115,7 +116,7 @@ describePostgres.sequential(
            EXISTS(SELECT 1 FROM pg_database WHERE datname = $1) AS database_exists,
            (SELECT count(*)::integer FROM pg_roles
              WHERE rolname = ANY($2)) AS role_count`,
-        [TEST_DATABASE_NAME, ["ds_read", "ds_migrator", "ds_api", "ds_worker"]],
+        [TEST_DATABASE_NAME, ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_public_worker", "ds_public_worker_login"]],
       );
       if (
         existingObjects.rows[0]?.database_exists ||
@@ -137,6 +138,7 @@ describePostgres.sequential(
         migratorPassword: MIGRATOR_PASSWORD,
         apiPassword: API_PASSWORD,
         workerPassword: WORKER_PASSWORD,
+        publicWorkerPassword: PUBLIC_WORKER_PASSWORD,
         isolatedTestOptIn: POSTGRES_TEST_OPT_IN_VALUE_FROM_ENV,
       };
       await provisionDevelopmentSecurityDatabase(settings);
@@ -153,8 +155,9 @@ describePostgres.sequential(
         }
         if (rolesWereAbsentBeforeTest) {
           await adminPool.query("REVOKE ds_read FROM ds_api, ds_worker");
+          await adminPool.query("REVOKE ds_public_worker FROM ds_public_worker_login");
           await adminPool.query(
-            "DROP ROLE IF EXISTS ds_api, ds_worker, ds_read, ds_migrator",
+            "DROP ROLE IF EXISTS ds_public_worker_login, ds_public_worker, ds_api, ds_worker, ds_read, ds_migrator",
           );
         }
       } finally {
@@ -359,6 +362,19 @@ describePostgres.sequential(
          has_function_privilege('ds_worker', 'public.ds_complete_scan_with_privacy(uuid,uuid,timestamptz,text,timestamptz,text,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_complete_private,
          NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_generic_finish_public,
          NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
+         (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_public_worker_login') AS public_login_enabled,
+         (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_public_worker') AS public_group_login_enabled,
+         pg_has_role('ds_public_worker_login', 'ds_public_worker', 'MEMBER') AS public_login_in_public_group,
+         pg_has_role('ds_public_worker_login', 'ds_worker', 'MEMBER') AS public_login_in_private_group,
+         pg_has_role('ds_public_worker_login', 'ds_read', 'MEMBER') AS public_login_in_reader_group,
+         has_function_privilege('ds_public_worker_login', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS public_login_can_claim,
+         has_function_privilege('ds_public_worker_login', 'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_login_can_publish,
+         NOT has_function_privilege('ds_public_worker_login', 'public.ds_claim_next_scan(integer)', 'EXECUTE') AS public_login_cannot_claim_private,
+         NOT (has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'SELECT')
+           OR has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'INSERT')
+           OR has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'UPDATE')
+           OR has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'DELETE')
+           OR has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'TRUNCATE')) AS public_login_cannot_access_table,
          NOT (has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'SELECT')
            OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT')
            OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE')
@@ -378,6 +394,15 @@ describePostgres.sequential(
         worker_can_complete_private: true,
         worker_cannot_generic_finish_public: true,
         worker_cannot_read: true,
+        public_login_enabled: true,
+        public_group_login_enabled: false,
+        public_login_in_public_group: true,
+        public_login_in_private_group: false,
+        public_login_in_reader_group: false,
+        public_login_can_claim: true,
+        public_login_can_publish: true,
+        public_login_cannot_claim_private: true,
+        public_login_cannot_access_table: true,
         worker_cannot_access_table: true,
         api_can_read: true,
         api_can_read_history: true,
@@ -386,17 +411,17 @@ describePostgres.sequential(
       });
     });
 
-    it("marks managed roles and keeps memberships limited to the reader role", async () => {
+    it("marks managed roles and keeps memberships limited to their dedicated permission roles", async () => {
       const roleComments = await adminPool?.query<{
         rolname: string;
         role_comment: string | null;
       }>(
         `SELECT rolname, shobj_description(oid, 'pg_authid') AS role_comment
          FROM pg_roles WHERE rolname = ANY($1) ORDER BY rolname`,
-        [["ds_api", "ds_migrator", "ds_read", "ds_worker"]],
+        [["ds_api", "ds_migrator", "ds_read", "ds_worker", "ds_public_worker", "ds_public_worker_login"]],
       );
       expect(roleComments?.rows).toEqual(
-        ["ds_api", "ds_migrator", "ds_read", "ds_worker"].map((rolname) => ({
+        ["ds_api", "ds_migrator", "ds_public_worker", "ds_public_worker_login", "ds_read", "ds_worker"].map((rolname) => ({
           rolname,
           role_comment: "development_security: managed role v1",
         })),
@@ -412,10 +437,11 @@ describePostgres.sequential(
          JOIN pg_roles AS granted ON granted.oid = memberships.roleid
          WHERE member.rolname = ANY($1)
          ORDER BY member.rolname, granted.rolname`,
-        [["ds_api", "ds_migrator", "ds_read", "ds_worker"]],
+        [["ds_api", "ds_migrator", "ds_read", "ds_worker", "ds_public_worker_login"]],
       );
       expect(memberships?.rows).toEqual([
         { member_role: "ds_api", granted_role: "ds_read" },
+        { member_role: "ds_public_worker_login", granted_role: "ds_public_worker" },
       ]);
     });
 
@@ -454,6 +480,9 @@ describePostgres.sequential(
     it("can be rerun without duplicating schema or changing role boundaries", async () => {
       if (!ADMIN_DATABASE_URL) return;
       await targetAdminPool?.query(
+        `GRANT CONNECT ON DATABASE "${TEST_DATABASE_NAME}" TO ds_public_worker`,
+      );
+      await targetAdminPool?.query(
         `ALTER DEFAULT PRIVILEGES FOR ROLE ds_migrator IN SCHEMA public
          GRANT SELECT ON TABLES TO ds_read`,
       );
@@ -463,12 +492,26 @@ describePostgres.sequential(
         migratorPassword: MIGRATOR_PASSWORD,
         apiPassword: API_PASSWORD,
         workerPassword: WORKER_PASSWORD,
+        publicWorkerPassword: PUBLIC_WORKER_PASSWORD,
         isolatedTestOptIn: POSTGRES_TEST_OPT_IN_VALUE_FROM_ENV,
       });
       const result = await targetAdminPool?.query(
         "SELECT count(*)::integer AS migration_count FROM public.ds_schema_migrations",
       );
       expect(result?.rows[0].migration_count).toBe(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
+      const staleGroupConnect = await targetAdminPool?.query<{
+        group_can_connect: boolean;
+        login_can_connect: boolean;
+      }>(
+        `SELECT
+          has_database_privilege('ds_public_worker', $1, 'CONNECT') AS group_can_connect,
+          has_database_privilege('ds_public_worker_login', $1, 'CONNECT') AS login_can_connect`,
+        [TEST_DATABASE_NAME],
+      );
+      expect(staleGroupConnect?.rows[0]).toEqual({
+        group_can_connect: false,
+        login_can_connect: true,
+      });
 
       const client = await targetAdminPool!.connect();
       try {

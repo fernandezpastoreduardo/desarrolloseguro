@@ -148,12 +148,14 @@ create_secret development_security_admin_password
 create_secret development_security_migrator_password
 create_secret development_security_api_database_password
 create_secret development_security_worker_database_password
+create_secret development_security_public_worker_database_password
 create_secret development_security_retention_database_password
 create_secret development_security_badge_issuer_token
 readonly ADMIN_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_admin_password")"
 readonly MIGRATOR_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_migrator_password")"
 readonly API_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_api_database_password")"
 readonly WORKER_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_worker_database_password")"
+readonly PUBLIC_WORKER_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_public_worker_database_password")"
 readonly RETENTION_PASSWORD="$(cat "$TEMP_ROOT/secrets/development_security_retention_database_password")"
 
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
@@ -193,6 +195,7 @@ printf 'postgresql://ds_bootstrap:%s@%s:5432/postgres\n' "$ADMIN_PASSWORD" "$POS
 printf '%s\n' "$MIGRATOR_PASSWORD" > "$TEMP_ROOT/secrets/development_security_migrator_password"
 printf 'postgresql://ds_api:%s@%s:5432/%s\n' "$API_PASSWORD" "$POSTGRES_HOST" "$POSTGRES_DB" > "$TEMP_ROOT/secrets/development_security_api_database_url"
 printf 'postgresql://ds_worker:%s@%s:5432/%s\n' "$WORKER_PASSWORD" "$POSTGRES_HOST" "$POSTGRES_DB" > "$TEMP_ROOT/secrets/development_security_worker_database_url"
+printf 'postgresql://ds_public_worker_login:%s@%s:5432/%s\n' "$PUBLIC_WORKER_PASSWORD" "$POSTGRES_HOST" "$POSTGRES_DB" > "$TEMP_ROOT/secrets/development_security_public_worker_database_url"
 printf 'postgresql://ds_retention:%s@%s:5432/%s\n' "$RETENTION_PASSWORD" "$POSTGRES_HOST" "$POSTGRES_DB" > "$TEMP_ROOT/secrets/development_security_retention_database_url"
 chmod 0444 "$TEMP_ROOT/secrets"/*
 cp "$TEMP_ROOT/tls/database.crt" "$TEMP_ROOT/secrets/development_security_database_tls.crt"

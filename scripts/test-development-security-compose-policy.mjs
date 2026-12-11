@@ -20,6 +20,7 @@ const SECRET_NAMES = [
   "development_security_migrator_password",
   "development_security_api_database_url",
   "development_security_worker_database_url",
+  "development_security_public_worker_database_url",
   "development_security_retention_database_url",
   "development_security_database_tls.crt",
   "development_security_database_tls.key",
@@ -101,10 +102,43 @@ assert.match(
   auditLab,
   /"\$DATABASE_CONTAINER_NAME"\|"\$MIGRATE_CONTAINER_NAME"\|"\$API_CONTAINER_NAME"/u,
 );
+const labApiStart = auditLab.indexOf('docker run --detach --name "$API_CONTAINER_NAME"');
+const labApiEnd = auditLab.indexOf("\napi_ready=0", labApiStart);
+assert.ok(
+  labApiStart >= 0 && labApiEnd > labApiStart,
+  "LAB-01 API launch block must be explicit",
+);
+const labApi = auditLab.slice(labApiStart, labApiEnd);
+assert.doesNotMatch(labApi, /--volume "\$TEMP_ROOT\/secrets:\/run\/secrets:ro"/u);
+assert.doesNotMatch(labApi, /development_security_public_worker_database_url/u);
+assert.match(
+  labApi,
+  /development-security-api\.crt,target=\/run\/secrets\/development-security-api\.crt,readonly/u,
+);
+assert.match(
+  labApi,
+  /development-security-api\.key,target=\/run\/secrets\/development-security-api\.key,readonly/u,
+);
+assert.match(
+  labApi,
+  /development_security_api_database_url,target=\/run\/secrets\/development_security_api_database_url,readonly/u,
+);
+assert.match(
+  labApi,
+  /internal_tls_ca\.crt,target=\/run\/secrets\/internal_tls_ca\.crt,readonly/u,
+);
+assert.match(
+  labApi,
+  /development_security_badge_issuer_token,target=\/run\/secrets\/development_security_badge_issuer_token,readonly/u,
+);
 
 assert.match(migration, /DS_PRODUCTION_BOOTSTRAP_ENABLED:\s*"1"/u);
 assert.match(migration, /production-provision-database\.js/u);
 assert.match(migration, /DS_PRODUCTION_WORKER_DATABASE_URL_FILE=/u);
+assert.match(migration, /DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_FILE=/u);
+assert.match(migration, /development_security_public_worker_database_url/u);
+assert.match(migration, /public-worker-database-url/u);
+assert.match(migration, /install -o node -g node -m 0400 \/run\/secrets\/development_security_public_worker_database_url/u);
 assert.match(migration, /DS_PRODUCTION_RETENTION_DATABASE_URL_FILE=/u);
 assert.match(migration, /service_healthy/u);
 assert.match(compose, /service_completed_successfully/u);
@@ -137,6 +171,7 @@ assert.doesNotMatch(database, /development-security-ingress/u);
 assert.match(worker, /target:\s*development-security-worker/u);
 assert.match(worker, /DS_RELEASE_REVISION:\s*\$\{DEVELOPMENT_SECURITY_RELEASE_REVISION:-\}/u);
 assert.match(worker, /development_security_worker_database_url/u);
+assert.doesNotMatch(worker, /development_security_public_worker_database_url|public-worker-database-url|DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_FILE/u);
 assert.match(worker, /internal_tls_ca\.crt/u);
 assert.match(worker, /DS_WORKER_DATABASE_TLS_REQUIRED=true/u);
 assert.match(worker, /development-security-runtime:\/run\/development-security:ro/u);

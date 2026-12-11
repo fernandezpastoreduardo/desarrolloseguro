@@ -19,8 +19,9 @@ const TARGET_DATABASE_NAME = "development_security_test_production_bootstrap";
 const MIGRATOR_PASSWORD = "development-security-production-migrator-test-only";
 const API_PASSWORD = "development-security-production-api-test-only";
 const WORKER_PASSWORD = "development-security-production-worker-test-only";
+const PUBLIC_WORKER_PASSWORD = "development-security-production-public-worker-test-only";
 const RETENTION_PASSWORD = "development-security-production-retention-test-only";
-const ROLE_NAMES = ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_public_worker", "ds_retention"];
+const ROLE_NAMES = ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_public_worker", "ds_public_worker_login", "ds_retention"];
 const TEST_CA = `-----BEGIN CERTIFICATE-----
 MIICujCCAaKgAwIBAgIJAOGFXHsIB3TxMA0GCSqGSIb3DQEBCwUAMBIxEDAOBgNV
 BAMMB3Rlc3QtY2EwHhcNMjYxMTAzMTUwOTEyWhcNMjYxMTA0MTUwOTEyWjASMRAw
@@ -52,6 +53,7 @@ describePostgres.sequential(
     let adminPool: Pool | undefined;
     let targetPool: Pool | undefined;
     let workerPool: Pool | undefined;
+    let publicWorkerPool: Pool | undefined;
     let retentionPool: Pool | undefined;
     let targetAdminPool: Pool | undefined;
     let targetDatabaseWasAbsent = false;
@@ -88,6 +90,11 @@ describePostgres.sequential(
       workerUrl.username = "ds_worker";
       workerUrl.password = WORKER_PASSWORD;
       workerPool = new Pool({ connectionString: workerUrl.toString(), max: 1 });
+      const publicWorkerUrl = new URL(ADMIN_DATABASE_URL);
+      publicWorkerUrl.pathname = `/${TARGET_DATABASE_NAME}`;
+      publicWorkerUrl.username = "ds_public_worker_login";
+      publicWorkerUrl.password = PUBLIC_WORKER_PASSWORD;
+      publicWorkerPool = new Pool({ connectionString: publicWorkerUrl.toString(), max: 1 });
       const retentionUrl = new URL(ADMIN_DATABASE_URL);
       retentionUrl.pathname = `/${TARGET_DATABASE_NAME}`;
       retentionUrl.username = "ds_retention";
@@ -104,6 +111,7 @@ describePostgres.sequential(
         adminUrl: ADMIN_DATABASE_URL,
         apiDatabaseUrl: targetUrl.toString(),
         workerDatabaseUrl: workerUrl.toString(),
+        publicWorkerDatabaseUrl: publicWorkerUrl.toString(),
         retentionDatabaseUrl: retentionUrl.toString(),
         databaseName: TARGET_DATABASE_NAME,
         migratorPassword: MIGRATOR_PASSWORD,
@@ -119,6 +127,7 @@ describePostgres.sequential(
       try {
         await targetPool?.end();
         await workerPool?.end();
+        await publicWorkerPool?.end();
         await retentionPool?.end();
         await targetAdminPool?.end();
         if (targetDatabaseWasAbsent) {
@@ -128,8 +137,9 @@ describePostgres.sequential(
         }
         if (rolesWereAbsent) {
           await adminPool.query("REVOKE ds_read FROM ds_api");
+          await adminPool.query("REVOKE ds_public_worker FROM ds_public_worker_login");
           await adminPool.query(
-            "DROP ROLE IF EXISTS ds_retention, ds_public_worker, ds_worker, ds_api, ds_read, ds_migrator",
+            "DROP ROLE IF EXISTS ds_retention, ds_public_worker_login, ds_public_worker, ds_worker, ds_api, ds_read, ds_migrator",
           );
         }
       } finally {
@@ -148,6 +158,15 @@ describePostgres.sequential(
         worker_superuser: boolean;
         worker_createdb: boolean;
         worker_login: boolean;
+        public_worker_superuser: boolean;
+        public_worker_createdb: boolean;
+        public_worker_group_login: boolean;
+        public_worker_login: boolean;
+        public_worker_login_member: boolean;
+        public_worker_login_private_member: boolean;
+        public_worker_login_memberships: string[];
+        public_worker_login_can_connect: boolean;
+        public_worker_group_can_connect: boolean;
         retention_superuser: boolean;
         retention_createdb: boolean;
         retention_login: boolean;
@@ -166,6 +185,20 @@ describePostgres.sequential(
          (SELECT rolsuper FROM pg_roles WHERE rolname = 'ds_worker') AS worker_superuser,
          (SELECT rolcreatedb FROM pg_roles WHERE rolname = 'ds_worker') AS worker_createdb,
          (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_worker') AS worker_login,
+         (SELECT rolsuper FROM pg_roles WHERE rolname = 'ds_public_worker_login') AS public_worker_superuser,
+         (SELECT rolcreatedb FROM pg_roles WHERE rolname = 'ds_public_worker_login') AS public_worker_createdb,
+         (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_public_worker') AS public_worker_group_login,
+         (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_public_worker_login') AS public_worker_login,
+         pg_has_role('ds_public_worker_login', 'ds_public_worker', 'MEMBER') AS public_worker_login_member,
+         pg_has_role('ds_public_worker_login', 'ds_worker', 'MEMBER') AS public_worker_login_private_member,
+         ARRAY(SELECT granted.rolname::text
+           FROM pg_auth_members AS membership
+           JOIN pg_roles AS granted ON granted.oid = membership.roleid
+           JOIN pg_roles AS member ON member.oid = membership.member
+           WHERE member.rolname = 'ds_public_worker_login'
+           ORDER BY granted.rolname) AS public_worker_login_memberships,
+         has_database_privilege('ds_public_worker_login', $1, 'CONNECT') AS public_worker_login_can_connect,
+         has_database_privilege('ds_public_worker', $1, 'CONNECT') AS public_worker_group_can_connect,
          (SELECT rolsuper FROM pg_roles WHERE rolname = 'ds_retention') AS retention_superuser,
          (SELECT rolcreatedb FROM pg_roles WHERE rolname = 'ds_retention') AS retention_createdb,
          (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_retention') AS retention_login,
@@ -186,6 +219,15 @@ describePostgres.sequential(
         worker_superuser: false,
         worker_createdb: false,
         worker_login: true,
+        public_worker_superuser: false,
+        public_worker_createdb: false,
+        public_worker_group_login: false,
+        public_worker_login: true,
+        public_worker_login_member: true,
+        public_worker_login_private_member: false,
+        public_worker_login_memberships: ["ds_public_worker"],
+        public_worker_login_can_connect: true,
+        public_worker_group_can_connect: false,
         retention_superuser: false,
         retention_createdb: false,
         retention_login: true,
@@ -475,6 +517,28 @@ describePostgres.sequential(
         [optedOutHost, `https://${optedOutHost}/`],
       )).rejects.toThrow("public_audit_domain_unavailable");
       await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = $1", [optedOutHost]);
+    });
+
+    it("authenticates the public worker using only public queue capabilities", async () => {
+      if (!publicWorkerPool) return;
+      const state = await publicWorkerPool.query(
+        `SELECT current_user AS current_user,
+          has_function_privilege(current_user, 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS can_claim_public,
+          has_function_privilege(current_user, 'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS can_publish_public,
+          NOT has_function_privilege(current_user, 'public.ds_claim_next_scan(integer)', 'EXECUTE') AS cannot_claim_private,
+          NOT (has_table_privilege(current_user, 'public.ds_public_audit_jobs', 'SELECT')
+            OR has_table_privilege(current_user, 'public.ds_public_audit_jobs', 'INSERT')
+            OR has_table_privilege(current_user, 'public.ds_public_audit_jobs', 'UPDATE')
+            OR has_table_privilege(current_user, 'public.ds_public_audit_jobs', 'DELETE')
+            OR has_table_privilege(current_user, 'public.ds_public_audit_jobs', 'TRUNCATE')) AS cannot_access_queue_table`,
+      );
+      expect(state.rows[0]).toEqual({
+        current_user: "ds_public_worker_login",
+        can_claim_public: true,
+        can_publish_public: true,
+        cannot_claim_private: true,
+        cannot_access_queue_table: true,
+      });
     });
 
     it("binds a successful terminal job to the runId in its persisted report", async () => {
@@ -812,6 +876,9 @@ describePostgres.sequential(
 
     it("is idempotent and leaves the expected migration state", async () => {
       if (!ADMIN_DATABASE_URL) return;
+      await targetAdminPool?.query(
+        `GRANT CONNECT ON DATABASE "${TARGET_DATABASE_NAME}" TO ds_public_worker`,
+      );
       const epochBefore = await targetAdminPool?.query<{ advanced_at: Date }>(
         "SELECT advanced_at FROM public.ds_scan_admission_epoch WHERE singleton IS TRUE",
       );
@@ -822,6 +889,9 @@ describePostgres.sequential(
       const workerUrl = new URL(targetUrl);
       workerUrl.username = "ds_worker";
       workerUrl.password = WORKER_PASSWORD;
+      const publicWorkerUrl = new URL(targetUrl);
+      publicWorkerUrl.username = "ds_public_worker_login";
+      publicWorkerUrl.password = PUBLIC_WORKER_PASSWORD;
       const retentionUrl = new URL(targetUrl);
       retentionUrl.username = "ds_retention";
       retentionUrl.password = RETENTION_PASSWORD;
@@ -829,6 +899,7 @@ describePostgres.sequential(
         adminUrl: ADMIN_DATABASE_URL,
         apiDatabaseUrl: targetUrl.toString(),
         workerDatabaseUrl: workerUrl.toString(),
+        publicWorkerDatabaseUrl: publicWorkerUrl.toString(),
         retentionDatabaseUrl: retentionUrl.toString(),
         databaseName: TARGET_DATABASE_NAME,
         migratorPassword: MIGRATOR_PASSWORD,
@@ -840,6 +911,16 @@ describePostgres.sequential(
         "SELECT count(*)::integer AS count FROM public.ds_schema_migrations",
       );
       expect(migrationCount?.rows[0]?.count).toBe(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
+      const staleGroupConnect = await targetAdminPool?.query<{ group_can_connect: boolean; login_can_connect: boolean }>(
+        `SELECT
+          has_database_privilege('ds_public_worker', $1, 'CONNECT') AS group_can_connect,
+          has_database_privilege('ds_public_worker_login', $1, 'CONNECT') AS login_can_connect`,
+        [TARGET_DATABASE_NAME],
+      );
+      expect(staleGroupConnect?.rows[0]).toEqual({
+        group_can_connect: false,
+        login_can_connect: true,
+      });
       const epochAfter = await targetAdminPool?.query<{ advanced_at: Date }>(
         "SELECT advanced_at FROM public.ds_scan_admission_epoch WHERE singleton IS TRUE",
       );

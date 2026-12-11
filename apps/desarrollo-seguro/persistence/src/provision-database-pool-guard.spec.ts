@@ -28,6 +28,7 @@ const SAFE_SETTINGS: ProvisioningSettings = {
   migratorPassword: "migrator-local-only",
   apiPassword: "api-local-only",
   workerPassword: "worker-local-only",
+  publicWorkerPassword: "public-worker-local-only",
   isolatedTestOptIn: "1",
 };
 const MANAGED_ROLE_COMMENT = "development_security: managed role v1";

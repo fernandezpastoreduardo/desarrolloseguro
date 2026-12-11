@@ -66,6 +66,7 @@ readonly ADMIN_PASSWORD="$(openssl rand -hex 24)"
 readonly MIGRATOR_PASSWORD="$(openssl rand -hex 24)"
 readonly API_PASSWORD="$(openssl rand -hex 24)"
 readonly WORKER_PASSWORD="$(openssl rand -hex 24)"
+readonly PUBLIC_WORKER_PASSWORD="$(openssl rand -hex 24)"
 readonly RETENTION_PASSWORD="$(openssl rand -hex 24)"
 readonly BADGE_TOKEN="$(openssl rand -hex 32)"
 
@@ -106,6 +107,8 @@ printf '%s\n' "postgresql://ds_api:${API_PASSWORD}@${DATABASE_HOST}:5432/${DATAB
   > "$TEMP_ROOT/secrets/development_security_api_database_url"
 printf '%s\n' "postgresql://ds_worker:${WORKER_PASSWORD}@${DATABASE_HOST}:5432/${DATABASE_NAME}" \
   > "$TEMP_ROOT/secrets/development_security_worker_database_url"
+printf '%s\n' "postgresql://ds_public_worker_login:${PUBLIC_WORKER_PASSWORD}@${DATABASE_HOST}:5432/${DATABASE_NAME}" \
+  > "$TEMP_ROOT/secrets/development_security_public_worker_database_url"
 printf '%s\n' "postgresql://ds_retention:${RETENTION_PASSWORD}@${DATABASE_HOST}:5432/${DATABASE_NAME}" \
   > "$TEMP_ROOT/secrets/development_security_retention_database_url"
 printf '%s\n' "$BADGE_TOKEN" > "$TEMP_ROOT/secrets/development_security_badge_issuer_token"
@@ -164,6 +167,7 @@ run_database_provisioning() {
     --env DS_PRODUCTION_MIGRATOR_PASSWORD_FILE=/run/secrets/development_security_migrator_password \
     --env DS_PRODUCTION_API_DATABASE_URL_FILE=/run/secrets/development_security_api_database_url \
     --env DS_PRODUCTION_WORKER_DATABASE_URL_FILE=/run/secrets/development_security_worker_database_url \
+    --env DS_PRODUCTION_PUBLIC_WORKER_DATABASE_URL_FILE=/run/secrets/development_security_public_worker_database_url \
     --env DS_PRODUCTION_RETENTION_DATABASE_URL_FILE=/run/secrets/development_security_retention_database_url \
     --env DS_PRODUCTION_TLS_CA_FILE=/run/secrets/internal_tls_ca.crt \
     --entrypoint node "$API_IMAGE" \
@@ -194,7 +198,11 @@ fi
 docker run --detach --name "$API_CONTAINER_NAME" \
   --label "${RESOURCE_LABEL}=${RUN_ID}" \
   --network "$NETWORK_NAME" --network-alias development-security-api \
-  --volume "$TEMP_ROOT/secrets:/run/secrets:ro" \
+  --mount "type=bind,source=$TEMP_ROOT/secrets/development-security-api.crt,target=/run/secrets/development-security-api.crt,readonly" \
+  --mount "type=bind,source=$TEMP_ROOT/secrets/development-security-api.key,target=/run/secrets/development-security-api.key,readonly" \
+  --mount "type=bind,source=$TEMP_ROOT/secrets/development_security_api_database_url,target=/run/secrets/development_security_api_database_url,readonly" \
+  --mount "type=bind,source=$TEMP_ROOT/secrets/internal_tls_ca.crt,target=/run/secrets/internal_tls_ca.crt,readonly" \
+  --mount "type=bind,source=$TEMP_ROOT/secrets/development_security_badge_issuer_token,target=/run/secrets/development_security_badge_issuer_token,readonly" \
   --env NODE_ENV=production --env DS_API_PORT=3001 \
   --env DS_API_TLS_REQUIRED=true \
   --env DS_API_TLS_CERT_FILE=/run/secrets/development-security-api.crt \
