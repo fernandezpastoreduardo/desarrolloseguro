@@ -6,7 +6,8 @@ import {
   DevelopmentSecurityHealthService,
 } from "./development-security-api.module.js";
 import { PublicAuditController } from "./public-audit/public-audit.controller.js";
-import { PUBLIC_AUDIT_JOB_READER, PUBLIC_AUDIT_REPORT_READER, PUBLIC_AUDIT_REQUEST_QUEUE, PUBLIC_AUDIT_TARGET_VALIDATOR } from "./public-audit/public-audit.tokens.js";
+import { PUBLIC_AUDIT_CAUSAL_RULE_CATALOG, PUBLIC_AUDIT_JOB_READER, PUBLIC_AUDIT_REPORT_READER, PUBLIC_AUDIT_REQUEST_QUEUE, PUBLIC_AUDIT_TARGET_VALIDATOR } from "./public-audit/public-audit.tokens.js";
+import { VersionedPublicAuditCausalRuleCatalog } from "./public-audit/public-audit-causal-rule-catalog.js";
 
 describe("DevelopmentSecurityHealthService", () => {
   it("reports whether the isolated storage is reachable", async () => {
@@ -71,7 +72,12 @@ describe("DevelopmentSecurityApiModule public audit composition", () => {
       PUBLIC_AUDIT_JOB_READER,
       PUBLIC_AUDIT_REPORT_READER,
       PUBLIC_AUDIT_TARGET_VALIDATOR,
+      PUBLIC_AUDIT_CAUSAL_RULE_CATALOG,
     ]));
+    expect(enabled.providers).toContainEqual({
+      provide: PUBLIC_AUDIT_CAUSAL_RULE_CATALOG,
+      useClass: VersionedPublicAuditCausalRuleCatalog,
+    });
   });
 
   it.each(["TRUE", "yes", "1", "false ", ""])("rejects malformed public-audit enablement value %j", (value) => {

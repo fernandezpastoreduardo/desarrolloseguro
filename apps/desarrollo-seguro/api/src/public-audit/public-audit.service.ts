@@ -23,7 +23,7 @@ import {
   PUBLIC_AUDIT_TARGET_VALIDATOR,
 } from "./public-audit.tokens.js";
 import {
-  UnconfiguredPublicAuditCausalRuleCatalog,
+  VersionedPublicAuditCausalRuleCatalog,
   type PublicAuditCausalRuleCatalog,
 } from "./public-audit-causal-rule-catalog.js";
 
@@ -98,7 +98,7 @@ export class PublicAuditService {
     @Inject(PUBLIC_AUDIT_TARGET_VALIDATOR)
     private readonly targets: PublicAuditTargetValidator,
     @Inject(PUBLIC_AUDIT_CAUSAL_RULE_CATALOG)
-    private readonly causalRules: PublicAuditCausalRuleCatalog = new UnconfiguredPublicAuditCausalRuleCatalog(),
+    private readonly causalRules: PublicAuditCausalRuleCatalog = new VersionedPublicAuditCausalRuleCatalog(),
   ) {}
 
   async requestAnalysis(hostInput: unknown, body: unknown): Promise<{

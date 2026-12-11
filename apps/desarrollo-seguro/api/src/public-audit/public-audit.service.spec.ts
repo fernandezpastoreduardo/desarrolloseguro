@@ -74,14 +74,14 @@ describe("PublicAuditService", () => {
   it("reads and validates the dedicated published report", async () => {
     const { service: subject, reports } = service();
     await expect(subject.getReport(REPORT_ID)).resolves.toMatchObject({ reportId: REPORT_ID, hostname: "example.org" });
-    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID, []);
+    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID, ["requested_url_unavailable_404_v1"]);
   });
 
   it("returns only the validated V2 report from its internal stored aggregate", async () => {
     const aggregate = publicAuditStoredAggregateV2Fixture();
     const captureFacts = parsePublicAuditCaptureDeterministicFactsV2(aggregate.captureFacts);
     const run = parsePublicAuditRunV2(aggregate.run, { facts: captureFacts });
-    parsePublicAuditStoredReportV2(aggregate.report, { run, causalRuleRefs: [] });
+    parsePublicAuditStoredReportV2(aggregate.report, { run, causalRuleRefs: ["requested_url_unavailable_404_v1"] });
     const { service: subject, reports } = service({
       reports: { readPublicAuditReport: vi.fn().mockResolvedValue(aggregate) },
     });
@@ -94,7 +94,7 @@ describe("PublicAuditService", () => {
     });
     expect(response).not.toHaveProperty("run");
     expect(response).not.toHaveProperty("captureFacts");
-    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID, []);
+    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID, ["requested_url_unavailable_404_v1"]);
   });
 
   it("projects mixed V1 and V2 history into the same bounded summary contract", async () => {
@@ -131,7 +131,7 @@ describe("PublicAuditService", () => {
       reportId: REPORT_ID, hostname: "example.org", profileVersion: "public-audit-v1", status: "complete",
       completedAt: "2026-12-10T12:00:00.000Z", score: 100,
     }]);
-    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith("example.org", 12, []);
+    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith("example.org", 12, ["requested_url_unavailable_404_v1"]);
   });
 
   it("maps storage and invalid stored reports to stable unavailable errors", async () => {

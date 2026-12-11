@@ -28,7 +28,7 @@ import {
   PUBLIC_AUDIT_REQUEST_QUEUE,
   PUBLIC_AUDIT_TARGET_VALIDATOR,
 } from "./public-audit/public-audit.tokens.js";
-import { UnconfiguredPublicAuditCausalRuleCatalog } from "./public-audit/public-audit-causal-rule-catalog.js";
+import { VersionedPublicAuditCausalRuleCatalog } from "./public-audit/public-audit-causal-rule-catalog.js";
 import {
   PostgresPublicAuditJobReaderAdapter,
   PostgresPublicAuditReportReaderAdapter,
@@ -113,7 +113,7 @@ export class DevelopmentSecurityApiModule {
       module: DevelopmentSecurityApiModule,
       controllers: [PublicAuditController],
       providers: [
-        { provide: PUBLIC_AUDIT_CAUSAL_RULE_CATALOG, useClass: UnconfiguredPublicAuditCausalRuleCatalog },
+        { provide: PUBLIC_AUDIT_CAUSAL_RULE_CATALOG, useClass: VersionedPublicAuditCausalRuleCatalog },
         {
           provide: PUBLIC_AUDIT_REQUEST_QUEUE,
           inject: [DevelopmentSecurityDatabase],

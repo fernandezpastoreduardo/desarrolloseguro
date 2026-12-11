@@ -35,6 +35,22 @@ La afirmación, evidencia terminal y gravedad del 404 de la URL solicitada se
 definen en [`public-audit-domain-rules-v1.md`](public-audit-domain-rules-v1.md);
 no se extiende esa regla a enlaces del DOM ni rutas internas.
 
+## Registro versionado de referencias
+
+Core publica el registro allowlisted para que Worker y API validen contra la
+misma versión de agrupación. Para `public-audit-fact-grouping-v1`, el registro
+actual contiene únicamente `requested_url_unavailable_404_v1`, definido en
+`public-audit-domain-rules-v1.md`. La lista y el registro se exponen como datos
+inmutables; una versión no registrada falla cerrada. Añadir otra referencia
+requiere primero su regla de dominio y pruebas de acreditación propias.
+
+La allowlist compartida solo verifica que una referencia existe para esa
+versión. No demuestra que un grupo concreto satisfaga la regla ni su relación
+causal: Worker debe validar la evidencia tipada mediante el verificador de
+dominio antes de marcar findings como acreditados. El API revalida el DTO
+persistido contra la misma allowlist y rechaza reglas o versiones desconocidas;
+no sustituye la verificación del productor ni vuelve a acreditar evidencia.
+
 La regla de agrupación declara de forma determinista:
 
 - qué clases de hallazgo, fase, tipos de evidencia y referencias causales
@@ -169,3 +185,7 @@ existente dentro de las refs del grupo. Los IDs de findings y de evidencia son
 6. La aritmética permanece determinista; Luna no elige pesos, severidad,
    certeza, evidencia ni nota final. C3 añade reglas de dominio concretas
    antes de marcar findings como acreditados; no existe un fallback genérico.
+7. El catálogo compartido registra exactamente `requested_url_unavailable_404_v1`
+   para `public-audit-fact-grouping-v1`, devuelve referencias inmutables y
+   rechaza versiones desconocidas; registrar una ref no acredita por sí solo
+   ningún grupo.

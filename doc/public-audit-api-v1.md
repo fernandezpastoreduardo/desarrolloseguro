@@ -51,13 +51,18 @@ mismos campos: `reportId`, `hostname`, `profileVersion`, `status`,
 `completedAt` y `score`. No se devuelve el documento completo ni el agregado
 de persistencia en esta ruta.
 
-La allowlist causal V2 todavía no está conectada al catálogo versionado del
-productor. El provider actual reconoce la versión `public-audit-fact-grouping-v1`
-con una lista vacía: conserva la lectura de V1 y admite V2 sin grupos, pero un
-V2 con grupos no registrados falla de forma cerrada y el API responde con
-`public_audit_storage_unavailable`. Las versiones desconocidas también fallan
-cerradas. El flag debe seguir desactivado hasta completar el recorrido público
-de extremo a extremo y conectar el catálogo de reglas.
+Core publica un catálogo causal versionado y compartido por los productores y
+lectores. `public-audit-fact-grouping-v1` permite actualmente la referencia
+`requested_url_unavailable_404_v1`, cuya regla de dominio acredita un 404
+terminal de la URL solicitada. El API revalida los informes persistidos contra
+esa allowlist; las referencias y versiones desconocidas fallan de forma
+cerrada con `public_audit_storage_unavailable`.
+
+La allowlist confirma que una referencia está registrada, no que un grupo
+concreto satisfaga su relación causal. El Worker debe validar la evidencia
+tipada antes de publicar; la API no sustituye ese gate ni vuelve a acreditar
+evidencia. La composición productiva del Worker sigue pendiente. Mantén el flag
+desactivado hasta completar el recorrido público de extremo a extremo.
 
 Prueba del contrato:
 

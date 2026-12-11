@@ -80,7 +80,7 @@ describe("public audit API over HTTP", () => {
       reportId: REPORT_ID, hostname: HOST, profileVersion: "public-audit-v1",
       status: "complete", completedAt: timestamp, score: 100,
     }]);
-    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith(HOST, 12, []);
+    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith(HOST, 12, ["requested_url_unavailable_404_v1"]);
     expect(targets.validate).toHaveBeenCalledWith(TARGET_URL, HOST);
   });
 

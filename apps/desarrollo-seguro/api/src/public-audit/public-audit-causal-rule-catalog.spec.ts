@@ -1,14 +1,15 @@
 import { PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 } from "@desarrolloseguro/core";
 import { describe, expect, it } from "vitest";
-import { UnconfiguredPublicAuditCausalRuleCatalog } from "./public-audit-causal-rule-catalog.js";
+import { VersionedPublicAuditCausalRuleCatalog } from "./public-audit-causal-rule-catalog.js";
 
-describe("unconfigured public audit causal rule catalog", () => {
-  it("keeps V1 grouping explicitly allowlisted as empty until C3 registers rules", () => {
-    expect(new UnconfiguredPublicAuditCausalRuleCatalog().getRuleRefs(PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1)).toEqual([]);
+describe("versioned public audit causal rule catalog", () => {
+  it("uses the reviewed Core allowlist for V1 grouping", () => {
+    expect(new VersionedPublicAuditCausalRuleCatalog().getRuleRefs(PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1))
+      .toEqual(["requested_url_unavailable_404_v1"]);
   });
 
   it("fails closed for an unknown grouping version", () => {
-    expect(() => new UnconfiguredPublicAuditCausalRuleCatalog().getRuleRefs("future-grouping-v2"))
+    expect(() => new VersionedPublicAuditCausalRuleCatalog().getRuleRefs("future-grouping-v2"))
       .toThrow("public_audit_causal_rule_version_unavailable");
   });
 });
