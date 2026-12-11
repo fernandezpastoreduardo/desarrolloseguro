@@ -8,6 +8,7 @@ import {
 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import {
   createPublicAuditCaptureBridgeByteBudgetV1,
+  encodePublicAuditCaptureBridgeTerminalFrameV1,
   type PublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
@@ -17,6 +18,7 @@ import {
   parsePublicAuditCaptureBridgeActionResultV1,
   parsePublicAuditCaptureBridgeCloseV1,
   parsePublicAuditCaptureBridgeDecisionV1,
+  parsePublicAuditCaptureBridgeIncompleteV1,
   parsePublicAuditCaptureBridgeSnapshotV1,
   parsePublicAuditCaptureBridgeStartV1,
   PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
@@ -28,6 +30,7 @@ import {
   type PublicAuditCaptureBridgeSnapshotV1,
 } from "./public-audit-capture-bridge-protocol-v1.js";
 import {
+  createPublicAuditCaptureSessionBranchResultV1,
   aggregatePublicAuditCaptureSessionBranchResultsV1,
   validatePublicAuditCaptureSessionBranchResultV1,
   validatePublicAuditCaptureSessionResultV1,
@@ -37,6 +40,8 @@ import {
 
 const DEFAULT_MAX_CONNECTIONS = 1;
 const DEFAULT_SESSION_TIMEOUT_MS = 120_000;
+const MAX_DNS_ATTEMPTS_PER_BRANCH = 300;
+const MAX_DNS_ATTEMPTS_PER_ANALYSIS = 400;
 const MAX_REMEMBERED_ANALYSIS_IDS = 10_000;
 const MAX_INITIAL_CONTROL_FRAME_BYTES = 4 + 1 + 64 * 1024;
 const SOCKET_MODE = 0o660;
@@ -58,19 +63,21 @@ export type PublicAuditCaptureBridgeActionOutcomeV1 = {
 export type PublicAuditCaptureBridgeSessionV1 = {
   captureSnapshot(signal: AbortSignal): Promise<PublicAuditCaptureBridgeSnapshotInputV1>;
   apply(command: PublicAuditCaptureBridgeSessionCommandV1, signal: AbortSignal): Promise<PublicAuditCaptureBridgeActionOutcomeV1>;
-  finish?(): Promise<PublicAuditCaptureSessionBranchResultV1>;
+  finish?(causeCode?: "capture_budget_exceeded"): Promise<PublicAuditCaptureSessionBranchResultV1>;
   close(): Promise<void>;
 };
 
 export type PublicAuditCaptureSessionOpenInputV1 = {
   analysisId: string;
   hostname: string;
+  targetUrl: string;
   runId: string;
   requestId: string;
   scenario: PublicAuditCaptureBridgeScenarioV1;
   deadlineAt: number;
   signal: AbortSignal;
   byteBudget: PublicAuditCaptureBridgeByteBudgetV1;
+  dnsMaxAttempts: number;
 };
 
 export type PublicAuditCaptureBridgeServerV1Options = {
@@ -87,8 +94,8 @@ export type PublicAuditCaptureBridgeServerV1Options = {
 };
 
 export type PublicAuditCaptureBridgeServerDiagnosticV1 = {
-  stage: "start_validation" | "destination_authorization" | "session_setup" | "snapshot_capture" | "decision" | "transport" | "cleanup";
-  causeCode: "capture_protocol_failed" | "capture_budget_exceeded" | "capture_network_failed" | "capture_observation_incomplete" | "capture_timeout" | "capture_cleanup_failed";
+  stage: "start_validation" | "destination_authorization" | "session_setup" | "snapshot_capture" | "decision" | "transport" | "cleanup" | "result_persistence";
+  causeCode: "capture_protocol_failed" | "capture_budget_exceeded" | "capture_network_failed" | "capture_observation_incomplete" | "capture_timeout" | "capture_cleanup_failed" | "capture_result_persistence_failed";
   stateReason?: "initial_scenario_required" | "analysis_context_capacity" | "analysis_complete" | "session_active" |
     "analysis_aborted" | "scenario_out_of_order" | "deadline_expired" | "run_id_reused" | "request_id_reused" |
     "analysis_context_released" | "analysis_not_claimed" | "concurrent_connection_limit" | "branch_identity_mismatch";
@@ -97,6 +104,7 @@ export type PublicAuditCaptureBridgeServerDiagnosticV1 = {
 type PublicAuditCaptureBridgeAnalysisContextV1 = {
   analysisId: string;
   hostname: string;
+  targetUrl: string;
   budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1> | undefined;
   deadlineAt: number;
   seenRunIds: Set<string> | undefined;
@@ -207,7 +215,13 @@ async function handleConnection(
   let rendezvousCleanupRegistered = false;
   let rendezvousAbortListener: (() => void) | undefined;
   let terminal = false;
+  let quotaTerminal = false;
+  let quotaTerminalSource: "worker" | "coordinator" | undefined;
+  let quotaBlockedFrameBytes: number | undefined;
+  let terminalStart: ReturnType<typeof parsePublicAuditCaptureBridgeStartV1> | undefined;
   let cleanupSucceeded = true;
+  let analysisBudget: PublicAuditCaptureBridgeByteBudgetV1 | undefined;
+  let aggregateResult: PublicAuditCaptureSessionResultV1 | undefined;
   let currentStage: PublicAuditCaptureBridgeServerDiagnosticV1["stage"] = "start_validation";
   let failureCode: PublicAuditCaptureBridgeServerDiagnosticV1["causeCode"] = "capture_protocol_failed";
   let progress: ScenarioSessionProgressV1 | undefined;
@@ -229,12 +243,17 @@ async function handleConnection(
       if (knownContext) abortContext(knownContext);
       throw protocolFailure();
     }
+    terminalStart = start;
     rendezvousSession = options.rendezvousRegistry.acceptBridge(start.analysisId, start.hostname) ?? undefined;
     if (!rendezvousSession) {
       reportDiagnostic(options, "start_validation", "capture_protocol_failed", "analysis_not_claimed");
       throw protocolFailure();
     }
     rendezvousGenericRequestId = rendezvousSession.getContext().genericRequestId;
+    if (start.requestId !== rendezvousGenericRequestId) {
+      reportDiagnostic(options, "start_validation", "capture_protocol_failed", "branch_identity_mismatch");
+      throw protocolFailure();
+    }
     rendezvousAbortListener = () => {
       controller.abort();
       socket.destroy();
@@ -257,7 +276,8 @@ async function handleConnection(
     };
     progress = { scenario: start.scenario, appliedCommands: new Set() };
     const budget = requireBudget(context);
-    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget);
+    analysisBudget = budget;
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget, "worker");
     reader = new BridgeFrameReaderV1(socket, decoder, rawStartFrame.seedBytes);
     if (rawStartFrame.unbufferedBytes > 0) budget.charge(rawStartFrame.unbufferedBytes);
     if (rawStartFrame.trailingBytes > 0 || rawStartFrame.unbufferedBytes > 0) {
@@ -268,7 +288,7 @@ async function handleConnection(
     if (startFrame.type !== "control") throw protocolFailure();
     const parsedStart = parsePublicAuditCaptureBridgeStartV1(parseJson(startFrame.payload), start.analysisId);
     if (parsedStart.scenario !== start.scenario || parsedStart.runId !== start.runId || parsedStart.requestId !== start.requestId ||
-        parsedStart.hostname !== start.hostname || reader.hasQueuedFrame()) throw protocolFailure();
+        parsedStart.hostname !== start.hostname || parsedStart.targetUrl !== start.targetUrl || reader.hasQueuedFrame()) throw protocolFailure();
 
     clearTimeout(timeout);
     const remainingMs = context.deadlineAt - Date.now();
@@ -290,15 +310,18 @@ async function handleConnection(
     if (controller.signal.aborted || context.aborted) throw protocolFailure();
     currentStage = "session_setup";
     failureCode = "capture_observation_incomplete";
+    const dnsMaxAttempts = dnsAttemptLimitForScenario(context, start.scenario);
     session = await options.createSession({
       analysisId: start.analysisId,
       hostname: start.hostname,
+      targetUrl: start.targetUrl,
       runId: start.runId,
       requestId: start.requestId,
       scenario: start.scenario,
       deadlineAt: context.deadlineAt,
       signal: controller.signal,
       byteBudget: budget,
+      dnsMaxAttempts,
     });
     rendezvousSession.setCleanup(async () => {
       if (!terminal) {
@@ -311,7 +334,7 @@ async function handleConnection(
       }
       let result: PublicAuditCaptureSessionBranchResultV1;
       try {
-        result = await session!.finish();
+        result = await session!.finish(quotaTerminal ? "capture_budget_exceeded" : undefined);
       } catch (error) {
         const causeCode = error instanceof Error && error.message === "public_audit_capture_session_facts_invalid"
           ? "capture_protocol_failed"
@@ -325,9 +348,27 @@ async function handleConnection(
         requestId: start.requestId,
         hostname: start.hostname,
       });
-      if (result.branch !== start.scenario) throw new Error("public_audit_capture_session_facts_invalid");
+      if (result.branch !== start.scenario || result.dnsAttemptsConsumed > dnsMaxAttempts) {
+        throw new Error("public_audit_capture_session_facts_invalid");
+      }
+      if (result.deterministicFacts.captureCauseCode === "capture_budget_exceeded") {
+        if (quotaTerminalSource === undefined) {
+          if (!analysisBudget?.hasRejectedCharge) throw new Error("public_audit_capture_session_facts_invalid");
+          quotaTerminalSource = "coordinator";
+        }
+        quotaTerminal = true;
+        terminal = true;
+      }
       context!.branchResults.push(result);
-      if (start.scenario === "accept_withdraw") {
+      if (quotaTerminal && start.scenario === "reject") {
+        context!.branchResults.push(createPublicAuditCaptureSessionBranchResultV1({
+          analysisId: start.analysisId,
+          runId: start.runId,
+          requestId: start.requestId,
+          hostname: start.hostname,
+        }, "accept_withdraw", [], "capture_budget_exceeded"));
+      }
+      if (start.scenario === "accept_withdraw" || quotaTerminal) {
         const aggregate = aggregatePublicAuditCaptureSessionBranchResultsV1(context!.branchResults);
         validatePublicAuditCaptureSessionResultV1(aggregate, {
           analysisId: start.analysisId,
@@ -335,7 +376,7 @@ async function handleConnection(
           requestId: start.requestId,
           hostname: start.hostname,
         });
-        await options.onCaptureResult?.(aggregate);
+        aggregateResult = aggregate;
       }
     });
     rendezvousCleanupRegistered = true;
@@ -352,6 +393,18 @@ async function handleConnection(
       const frame = await reader.readFrame();
       if (frame.type !== "control") throw protocolFailure();
       const input = parseJson(frame.payload);
+      if (isCaptureIncomplete(input)) {
+        const incomplete = parsePublicAuditCaptureBridgeIncompleteV1(input, ids, start.scenario, {
+          source: "worker",
+          coordinatorRemainingBytes: budget.remainingBytes,
+        });
+        if (reader.hasQueuedFrame()) throw protocolFailure();
+        quotaTerminal = true;
+        quotaTerminalSource = "worker";
+        quotaBlockedFrameBytes = incomplete.blockedFrameBytes;
+        terminal = true;
+        break;
+      }
       if (isRecord(input) && input.kind === "close") {
         parsePublicAuditCaptureBridgeCloseV1(input, snapshot);
         if (reader.hasQueuedFrame()) throw protocolFailure();
@@ -380,12 +433,20 @@ async function handleConnection(
       progress.finalSnapshot = snapshot;
     }
   } catch (error) {
-    const code = error instanceof Error && error.message === "public_audit_capture_bridge_budget_exceeded"
+    const code = error instanceof Error && [
+      "public_audit_capture_bridge_budget_exceeded",
+      "public_audit_capture_duplex_shared_budget_exceeded",
+    ].includes(error.message)
       ? "capture_budget_exceeded"
       : timedOut ? "capture_timeout" : failureCode;
     const stage = controller.signal.aborted && !timedOut ? "transport" : currentStage;
     reportDiagnostic(options, stage, code);
-    if (context) context.aborted = true;
+    if (code === "capture_budget_exceeded" && analysisBudget?.hasRejectedCharge && context && session &&
+        rendezvousSession && rendezvousCleanupRegistered) {
+      quotaTerminal = true;
+      quotaTerminalSource = "coordinator";
+      terminal = true;
+    } else if (context) context.aborted = true;
   } finally {
     if (timeout) clearTimeout(timeout);
     socket.removeListener("close", onClose);
@@ -404,7 +465,6 @@ async function handleConnection(
     }
     if (context) {
       if (terminal && progress && rendezvousSession && rendezvousCleanupRegistered && cleanupSucceeded) {
-        finishScenario(context, progress);
         let rendezvousTransitionSucceeded = true;
         try {
           await rendezvousSession.complete();
@@ -414,6 +474,7 @@ async function handleConnection(
           context.aborted = true;
           reportDiagnostic(options, "cleanup", "capture_cleanup_failed");
         }
+        if (rendezvousTransitionSucceeded) finishScenario(context, progress, quotaTerminal);
         if (rendezvousTransitionSucceeded && context.nextScenario === "complete" && rendezvousGenericRequestId) {
           rendezvousTransitionSucceeded = await options.rendezvousRegistry.markBridgeTerminal(
             context.analysisId,
@@ -445,6 +506,41 @@ async function handleConnection(
     }
     releaseActiveSlot(cleanupSucceeded);
     controller.abort();
+    if (terminal && aggregateResult) {
+      try {
+        await options.onCaptureResult?.(aggregateResult);
+      } catch {
+        terminal = false;
+        if (context) context.aborted = true;
+        reportDiagnostic(options, "result_persistence", "capture_result_persistence_failed");
+      }
+    }
+    if (terminal && quotaTerminal && quotaTerminalSource === "coordinator" &&
+        !analysisBudget?.hasRejectedCharge) {
+      terminal = false;
+      if (context) context.aborted = true;
+      reportDiagnostic(options, "transport", "capture_protocol_failed");
+    }
+    if (terminal && quotaTerminal && terminalStart && analysisBudget) {
+      try {
+        const payload = Buffer.from(JSON.stringify({
+          protocolVersion: 1,
+          kind: "capture_incomplete",
+          analysisId: terminalStart.analysisId,
+          runId: terminalStart.runId,
+          requestId: terminalStart.requestId,
+          scenario: terminalStart.scenario,
+          causeCode: "capture_budget_exceeded",
+          ...(quotaTerminalSource === "worker" && quotaBlockedFrameBytes !== undefined
+            ? { blockedFrameBytes: quotaBlockedFrameBytes } : {}),
+        }), "utf8");
+        await writeBuffer(socket, encodePublicAuditCaptureBridgeTerminalFrameV1(payload, "coordinator", analysisBudget));
+      } catch {
+        terminal = false;
+        if (context) context.aborted = true;
+        reportDiagnostic(options, "transport", "capture_protocol_failed");
+      }
+    }
     if (terminal) socket.end();
     else socket.destroy();
   }
@@ -473,6 +569,7 @@ function registerStart(
       context = {
         analysisId: start.analysisId,
         hostname: start.hostname,
+        targetUrl: start.targetUrl,
         budget: undefined,
         deadlineAt: Math.min(Date.now() + sessionTimeoutMs, rendezvousDeadlineAt),
         seenRunIds: undefined,
@@ -491,6 +588,7 @@ function registerStart(
     context = {
       analysisId: start.analysisId,
       hostname: start.hostname,
+      targetUrl: start.targetUrl,
       budget: createPublicAuditCaptureBridgeByteBudgetV1(),
       deadlineAt: Math.min(Date.now() + sessionTimeoutMs, rendezvousDeadlineAt),
       seenRunIds: new Set(),
@@ -512,6 +610,11 @@ function registerStart(
     context.expiryTimer.unref?.();
   }
 
+  if (context.targetUrl !== start.targetUrl) {
+    reportStartReason("branch_identity_mismatch");
+    abortContext(context);
+    throw protocolFailure();
+  }
   if (context.complete) {
     reportStartReason("analysis_complete");
     throw protocolFailure();
@@ -550,6 +653,7 @@ function registerStart(
     abortContext(context);
     throw protocolFailure();
   }
+  if (start.scenario === "reject" && context.budget?.bytesUsed === 0) context.budget.enableTerminalReserve();
   if (start.scenario === "reject") {
     context.seenRunIds?.add(start.runId);
     context.seenRequestIds?.add(start.requestId);
@@ -572,6 +676,19 @@ function assertAllowedCommand(
   if (!allowed) throw protocolFailure();
 }
 
+function dnsAttemptLimitForScenario(
+  context: PublicAuditCaptureBridgeAnalysisContextV1,
+  scenario: PublicAuditCaptureBridgeScenarioV1,
+): number {
+  if (scenario === "reject") return MAX_DNS_ATTEMPTS_PER_BRANCH;
+  const reject = context.branchResults.find((result) => result.branch === "reject");
+  if (!reject) throw new Error("public_audit_capture_session_facts_invalid");
+  return Math.min(
+    MAX_DNS_ATTEMPTS_PER_BRANCH,
+    MAX_DNS_ATTEMPTS_PER_ANALYSIS - reject.dnsAttemptsConsumed,
+  );
+}
+
 function nextSnapshotTransition(
   scenario: PublicAuditCaptureBridgeScenarioV1,
   current: PublicAuditCaptureBridgeSnapshotV1,
@@ -591,8 +708,19 @@ function nextSnapshotTransition(
   throw protocolFailure();
 }
 
-function finishScenario(context: PublicAuditCaptureBridgeAnalysisContextV1, progress: ScenarioSessionProgressV1): void {
+function finishScenario(
+  context: PublicAuditCaptureBridgeAnalysisContextV1,
+  progress: ScenarioSessionProgressV1,
+  quotaTerminal = false,
+): void {
   const finalSnapshot = progress.finalSnapshot;
+  if (quotaTerminal) {
+    context.rejectionComplete = false;
+    context.acceptanceComplete = false;
+    context.complete = false;
+    context.nextScenario = "complete";
+    return;
+  }
   if (progress.scenario === "reject") {
     context.rejectionComplete = progress.appliedCommands.has("reject") &&
       finalSnapshot?.phase === "rejected" && finalSnapshot.turnId === 2;
@@ -808,9 +936,10 @@ class BridgeFrameReaderV1 {
         this.queue.push(...decoder.feed(Buffer.from(chunk)));
         this.flush();
       } catch (error) {
-        this.fail(error instanceof Error && error.message === "public_audit_capture_bridge_budget_exceeded"
-          ? error : protocolFailure());
-        socket.destroy();
+        const budgetExceeded = error instanceof Error && error.message === "public_audit_capture_bridge_budget_exceeded";
+        this.fail(budgetExceeded ? error : protocolFailure());
+        if (budgetExceeded) socket.pause();
+        else socket.destroy();
       }
     });
     socket.once("end", () => {
@@ -855,6 +984,10 @@ function parseJson(payload: Buffer): unknown {
     const decoded = new TextDecoder("utf-8", { fatal: true }).decode(payload);
     return JSON.parse(decoded) as unknown;
   } catch { throw protocolFailure(); }
+}
+
+function isCaptureIncomplete(value: unknown): boolean {
+  return isRecord(value) && value.kind === "capture_incomplete";
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

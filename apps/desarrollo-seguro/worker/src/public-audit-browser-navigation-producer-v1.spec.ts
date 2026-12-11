@@ -24,6 +24,7 @@ describe("public audit browser navigation producer v1", () => {
     const session = new FakeCdpSession();
     const result = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/privacy",
       page: fakePage(calls, "https://final.example.net/path?token=url-canary", undefined, session),
       session,
       gate: { inspect: (input) => {
@@ -33,7 +34,7 @@ describe("public audit browser navigation producer v1", () => {
       } },
     });
 
-    expect(calls).toEqual(["goto:https://example.org/", "gate", "wait:1000"]);
+    expect(calls).toEqual(["goto:https://example.org/privacy", "gate", "wait:1000"]);
     expect(session.calls.map(({ method }) => method)).toEqual([
       "Network.enable", "Fetch.enable", "Fetch.continueRequest", "Fetch.disable", "Network.disable",
     ]);
@@ -48,6 +49,7 @@ describe("public audit browser navigation producer v1", () => {
     const session = new FakeCdpSession();
     const observer = await openPublicAuditBrowserNavigationSessionV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage(calls, "https://example.org/", undefined, session),
       session,
       gate: permissiveGate,
@@ -91,6 +93,7 @@ describe("public audit browser navigation producer v1", () => {
     const session = new FakeCdpSession();
     const observer = await openPublicAuditBrowserNavigationSessionV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage(calls, "https://example.org/", undefined, session),
       session,
       gate: permissiveGate,
@@ -113,6 +116,7 @@ describe("public audit browser navigation producer v1", () => {
 
     await expect(capturePublicAuditBrowserNavigationV1({
       hostname: "https://example.org/path",
+      targetUrl: "https://example.org/",
       page: fakePage(calls),
       session,
       gate: permissiveGate,
@@ -128,6 +132,7 @@ describe("public audit browser navigation producer v1", () => {
     timeout.name = "TimeoutError";
     const result = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage(calls, "https://example.org/", timeout),
       session: new FakeCdpSession(),
       gate: permissiveGate,
@@ -139,6 +144,7 @@ describe("public audit browser navigation producer v1", () => {
   it("does not report a navigation without an HTTP response as complete", async () => {
     const result = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage([], "https://example.org/", undefined, undefined, null),
       session: new FakeCdpSession(),
       gate: permissiveGate,
@@ -150,6 +156,7 @@ describe("public audit browser navigation producer v1", () => {
   it("reports navigation errors and cleanup failures without exposing exceptions", async () => {
     const navFailure = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage([], "https://example.org/", new Error("private navigation canary")),
       session: new FakeCdpSession(),
       gate: permissiveGate,
@@ -158,6 +165,7 @@ describe("public audit browser navigation producer v1", () => {
     cleanupSession.failDetach = true;
     const cleanupFailure = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage([]),
       session: cleanupSession,
       gate: permissiveGate,
@@ -179,6 +187,7 @@ describe("public audit browser navigation producer v1", () => {
     for (const [browserCode, causeCode] of cases) {
       const result = await capturePublicAuditBrowserNavigationV1({
         hostname,
+      targetUrl: "https://example.org/",
         page: fakePage([], "https://example.org/secret-path?token=canary",
           new Error(`page.goto: net::${browserCode} at https://example.org/secret-path?token=canary`)),
         session: new FakeCdpSession(),
@@ -195,6 +204,7 @@ describe("public audit browser navigation producer v1", () => {
     session.failMethods.add("Network.disable");
     const result = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage([], "https://example.org/", new Error("navigation_canary")),
       session,
       gate: permissiveGate,
@@ -210,6 +220,7 @@ describe("public audit browser navigation producer v1", () => {
     session.failMethods.add("Fetch.enable");
     const result = await capturePublicAuditBrowserNavigationV1({
       hostname,
+      targetUrl: "https://example.org/",
       page: fakePage(calls),
       session,
       gate: permissiveGate,
@@ -284,6 +295,7 @@ describe("public audit browser navigation producer v1", () => {
       };
       const result = await capturePublicAuditBrowserNavigationV1({
         hostname: fixtureHost,
+        targetUrl: `https://${fixtureHost}/`,
         page: pagePort,
         session: {
           send: (method, params) => cdp!.send(method as never, params as never),

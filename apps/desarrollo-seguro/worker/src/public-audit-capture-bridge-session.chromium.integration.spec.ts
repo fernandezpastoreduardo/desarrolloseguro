@@ -1,4 +1,3 @@
-import { randomUUID } from "node:crypto";
 import { mkdtemp, rm, stat } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
@@ -21,6 +20,9 @@ import type { PublicAuditCaptureLauncherV1 } from "./public-audit-capture-runner
 
 const analysisId = "123e4567-e89b-42d3-a456-426614174220";
 const fixtureHost = "scan-fixture.example.net";
+const runId = "123e4567-e89b-42d3-a456-426614174222";
+const requestId = "123e4567-e89b-42d3-a456-426614174221";
+const targetUrl = `https://${fixtureHost}/privacy`;
 const privateCanary = "private-canary@example.test";
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)("../test/fixtures/https-fixture.cjs") as {
   createEphemeralHttpsFixture: () => { certificate: string; privateKey: string };
@@ -31,6 +33,7 @@ describe("public audit capture bridge Chromium integration", () => {
   let closeBridge: (() => Promise<void>) | undefined;
   let proxy: ReturnType<typeof createHttpServer> | undefined;
   let site: ReturnType<typeof createHttpsServer> | undefined;
+  let requestedPaths: string[] = [];
 
   afterEach(async () => {
     await closeBridge?.();
@@ -38,6 +41,7 @@ describe("public audit capture bridge Chromium integration", () => {
     await Promise.all([proxy, site].filter(Boolean).map((server) => closeServer(server!)));
     proxy = undefined;
     site = undefined;
+    requestedPaths = [];
     if (directory) await rm(directory, { recursive: true, force: true });
     directory = undefined;
   });
@@ -47,7 +51,8 @@ describe("public audit capture bridge Chromium integration", () => {
     const socketPath = join(directory, "capture-bridge.sock");
     const directoryStat = await stat(directory);
     const tls = createEphemeralHttpsFixture();
-    site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (_request, response) => {
+    site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (request, response) => {
+      requestedPaths.push(request.url ?? "");
       response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
       response.end(`<!doctype html><html><body><main><h1>Cookie choices</h1>
         <input value="${privateCanary}">
@@ -107,7 +112,7 @@ describe("public audit capture bridge Chromium integration", () => {
     const rendezvous = rendezvousRegistry.register({
       analysisId,
       hostname: fixtureHost,
-      genericRequestId: randomUUID(),
+      genericRequestId: requestId,
       signal: new AbortController().signal,
       deadlineAt: Date.now() + 30_000,
     });
@@ -121,9 +126,9 @@ describe("public audit capture bridge Chromium integration", () => {
       rendezvousRegistry,
       createSession: async (input) => {
         browserContextsOpened += 1;
-        return openPublicAuditCaptureBridgeSessionAdapterV1(input.hostname, input.signal, (hostname, driverSignal) =>
+        return openPublicAuditCaptureBridgeSessionAdapterV1(input.hostname, input.targetUrl, input.signal, (hostname, driverTargetUrl, driverSignal) =>
           openPublicAuditCaptureSessionBrowserV1({
-            request: { protocolVersion: 1, requestId: input.requestId, hostname },
+            request: { protocolVersion: 1, requestId: input.requestId, hostname, targetUrl: driverTargetUrl },
             proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
             signal: driverSignal,
             launch,
@@ -140,9 +145,10 @@ describe("public audit capture bridge Chromium integration", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: directoryStat.gid,
       analysisId,
-      runId: "123e4567-e89b-42d3-a456-426614174222",
-      requestId: "123e4567-e89b-42d3-a456-426614174221",
+      runId,
+      requestId,
       hostname: fixtureHost,
+      targetUrl,
       signal: new AbortController().signal,
       byteBudget,
       timeoutMs: 30_000,
@@ -205,6 +211,7 @@ describe("public audit capture bridge Chromium integration", () => {
       "before_consent", "accepted", "accepted", "after_withdrawal", "after_withdrawal_reload",
     ]);
     expect(finalToggleStates).toEqual([false]);
+    expect(requestedPaths).toContain("/privacy");
     expect(browserContextsOpened).toBe(2);
     expect(chromiumBrowsersClosed).toBe(2);
     expect(byteBudget.bytesUsed).toBeGreaterThan(afterRejectBytes);

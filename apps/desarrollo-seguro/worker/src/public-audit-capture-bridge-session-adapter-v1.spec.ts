@@ -6,6 +6,7 @@ import { openPublicAuditCaptureBridgeSessionAdapterV1 } from "./public-audit-cap
 import { validatePublicAuditCaptureSessionBranchResultV1 } from "./public-audit-capture-session-facts-v1.js";
 
 const hostname = "example.org";
+const targetUrl = "https://example.org/privacy";
 const analysisId = "123e4567-e89b-42d3-a456-426614174030";
 const runId = "123e4567-e89b-42d3-a456-426614174031";
 const internalRequestId = "123e4567-e89b-42d3-a456-426614174000";
@@ -95,13 +96,13 @@ function makeDriver(requestId = internalRequestId) {
     navigate: next,
     reject: vi.fn(async () => ({ status: "applied" as const, phase: "rejected" as const, causeCode: null })),
     accept: vi.fn(async () => ({ status: "applied" as const, phase: "accepted" as const, causeCode: null })),
-    setRejectedPhase: vi.fn(),
+    setRejectedPhase: vi.fn(async () => undefined),
     rejectedSnapshot: vi.fn(async () => makeSnapshot(2, "rejected", 1, requestId)),
-    setAcceptedPhase: vi.fn(),
+    setAcceptedPhase: vi.fn(async () => undefined),
     acceptedSnapshot: vi.fn(async () => snapshots[1]!),
     reloadAfterAccept: vi.fn(async () => snapshots[2]!),
     withdraw: vi.fn(async () => ({ status: "applied" as const, causeCode: null })),
-    setWithdrawnPhase: vi.fn(),
+    setWithdrawnPhase: vi.fn(async () => undefined),
     withdrawnSnapshot: vi.fn(async () => snapshots[3]!),
     reloadAfterWithdrawal: vi.fn(async () => snapshots[4]!),
     close: vi.fn(async () => undefined),
@@ -133,7 +134,7 @@ describe("public audit capture bridge session adapter v1", () => {
   it("maps accept, reload, withdrawal, and reload across the exact legacy snapshots", async () => {
     const { driver, snapshots } = makeDriver();
     const opener = vi.fn(async () => driver);
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, opener, captureIdentity, "accept_withdraw");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, opener, captureIdentity, "accept_withdraw");
 
     const before = await session.captureSnapshot(new AbortController().signal);
     expect(before).toMatchObject({ phase: "before_consent", turnId: 1, nodes: snapshots[0]!.consentUi.nodes });
@@ -182,12 +183,39 @@ describe("public audit capture bridge session adapter v1", () => {
     expect(JSON.stringify(result)).not.toMatch(/session_secret_name|tracking_secret_name|text\/html/u);
     expect(driver.close).toHaveBeenCalledOnce();
     expect(opener).toHaveBeenCalledOnce();
-    expect(opener).toHaveBeenCalledWith(hostname, expect.any(AbortSignal));
+    expect(opener).toHaveBeenCalledWith(hostname, targetUrl, expect.any(AbortSignal), "accept_withdraw", 300);
+  });
+
+  it("exports DNS facts once and projects them into the branch result", async () => {
+    const { driver } = makeDriver();
+    const dnsFacts = {
+      protocolVersion: 1 as const,
+      kind: "dns_facts" as const,
+      analysisId,
+      runId,
+      requestId: internalRequestId,
+      branch: "reject" as const,
+      status: "incomplete" as const,
+      causeCode: "dns_metadata_unavailable" as const,
+      attemptsConsumed: 3,
+      observations: [],
+    };
+    driver.closeAndReadDnsFacts = vi.fn(async () => dnsFacts);
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject",
+    );
+    await session.captureSnapshot(new AbortController().signal);
+
+    const result = await session.finish();
+
+    expect(driver.closeAndReadDnsFacts).toHaveBeenCalledOnce();
+    expect(driver.close).not.toHaveBeenCalled();
+    expect(result.dnsAttemptsConsumed).toBe(3);
   });
 
   it("maps a rejection and emits the rejected snapshot without reusing its prior image", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject");
     const before = await session.captureSnapshot(new AbortController().signal);
     const reject = command("reject", 1, bridgeSnapshotIds[0]!, "before_consent");
     await expect(session.apply(reject, new AbortController().signal)).resolves.toEqual({ status: "applied", causeCode: null });
@@ -204,9 +232,82 @@ describe("public audit capture bridge session adapter v1", () => {
     expect(result.deterministicFacts.phases[1]?.phase).toBe("rejected");
   });
 
+  it("returns quota-terminal facts only after closing the driver and preserves captured snapshots", async () => {
+    const { driver } = makeDriver();
+    let markCloseStarted!: () => void;
+    let releaseClose!: () => void;
+    const closeStarted = new Promise<void>((resolve) => { markCloseStarted = resolve; });
+    const closeGate = new Promise<void>((resolve) => { releaseClose = resolve; });
+    driver.close = vi.fn(async () => {
+      markCloseStarted();
+      await closeGate;
+    });
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject",
+    );
+    await session.captureSnapshot(new AbortController().signal);
+
+    let resultDelivered = false;
+    const finish = session.finish("capture_budget_exceeded").then((result) => {
+      resultDelivered = true;
+      return result;
+    });
+    await closeStarted;
+    expect(resultDelivered).toBe(false);
+    releaseClose();
+
+    const result = await finish;
+    expect(result.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
+    expect(result.deterministicFacts.phases[0]?.checkpoints).toEqual([
+      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
+    ]);
+    expect(result.deterministicFacts.phases[0]?.events).toMatchObject([
+      { branch: "reject", hostname, phaseAtStart: "before_consent", statusCode: 200 },
+    ]);
+    expect(result.deterministicFacts.phases[1]?.checkpoints).toEqual([
+      { branch: "reject", checkpoint: "after_action", status: "incomplete", causeCode: "capture_budget_exceeded" },
+    ]);
+    expect(driver.close).toHaveBeenCalledOnce();
+  });
+
+  it("does not return quota-terminal facts when driver cleanup fails", async () => {
+    const { driver } = makeDriver();
+    driver.close = vi.fn(async () => { throw new Error("fixture_cleanup_failed"); });
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject",
+    );
+    await session.captureSnapshot(new AbortController().signal);
+
+    await expect(session.finish("capture_budget_exceeded")).rejects.toThrow("fixture_cleanup_failed");
+    expect(driver.close).toHaveBeenCalledOnce();
+  });
+
+  it("preserves real snapshots when proxy quota is reported after successful teardown", async () => {
+    const { driver } = makeDriver();
+    driver.close = vi.fn(async () => { throw new Error("public_audit_capture_bridge_budget_exceeded"); });
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject",
+    );
+    await session.captureSnapshot(new AbortController().signal);
+
+    const result = await session.finish();
+
+    expect(result.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
+    expect(result.deterministicFacts.phases[0]?.checkpoints).toEqual([
+      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
+    ]);
+    expect(result.deterministicFacts.phases[0]?.events).toMatchObject([
+      { branch: "reject", hostname, phaseAtStart: "before_consent", statusCode: 200 },
+    ]);
+    expect(result.deterministicFacts.phases[1]?.checkpoints).toEqual([
+      { branch: "reject", checkpoint: "after_action", status: "incomplete", causeCode: "capture_budget_exceeded" },
+    ]);
+    expect(driver.close).toHaveBeenCalledOnce();
+  });
+
   it("rejects commands that do not match the retained phase and turn", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "accept_withdraw");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "accept_withdraw");
     await session.captureSnapshot(new AbortController().signal);
     await expect(session.apply(command("withdraw", 3, bridgeSnapshotIds[0]!, "accepted"), new AbortController().signal))
       .rejects.toThrow("public_audit_capture_bridge_session_correlation_invalid");
@@ -216,7 +317,7 @@ describe("public audit capture bridge session adapter v1", () => {
 
   it("rejects a changed bridge request ID after the first correlated command", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "accept_withdraw");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "accept_withdraw");
     await session.captureSnapshot(new AbortController().signal);
     await session.apply(command("accept", 1, bridgeSnapshotIds[0]!, "before_consent"), new AbortController().signal);
     await session.captureSnapshot(new AbortController().signal);
@@ -239,7 +340,7 @@ describe("public audit capture bridge session adapter v1", () => {
         screenshotBase64: null,
       },
     }));
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject");
     await expect(session.captureSnapshot(new AbortController().signal)).rejects.toThrow("capture_budget_exceeded");
     expect(driver.close).not.toHaveBeenCalled();
     await session.close();
@@ -249,7 +350,7 @@ describe("public audit capture bridge session adapter v1", () => {
   it("cleans the driver on abort and refuses later operations", async () => {
     const { driver } = makeDriver();
     const controller = new AbortController();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, controller.signal, async () => driver, captureIdentity, "accept_withdraw");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, controller.signal, async () => driver, captureIdentity, "accept_withdraw");
     await session.captureSnapshot(controller.signal);
     controller.abort();
     await session.close();
@@ -263,7 +364,7 @@ describe("public audit capture bridge session adapter v1", () => {
 
   it("discards capture facts when the session is closed without finish", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject");
     await session.captureSnapshot(new AbortController().signal);
     await session.close();
 
@@ -274,7 +375,7 @@ describe("public audit capture bridge session adapter v1", () => {
   it("releases session state after a failed cleanup and keeps close idempotent", async () => {
     const { driver } = makeDriver();
     driver.close = vi.fn(async () => { throw new Error("cleanup failed"); });
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, new AbortController().signal, async () => driver, captureIdentity, "reject");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject");
     await session.captureSnapshot(new AbortController().signal);
 
     await expect(session.close()).rejects.toThrow("cleanup failed");

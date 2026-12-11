@@ -44,6 +44,7 @@ export type PublicAuditBrowserNavigationResultV1 = {
 
 export type PublicAuditBrowserNavigationOptionsV1 = {
   hostname: string;
+  targetUrl: string;
   page: PublicAuditNavigationPageV1;
   session: PublicAuditCdpSessionV1 & { detach(): Promise<void> };
   gate: Pick<PublicAuditRequestGateV1, "inspect">;
@@ -73,6 +74,8 @@ export async function openPublicAuditBrowserNavigationSessionV1(
   options: PublicAuditBrowserNavigationOptionsV1,
 ): Promise<PublicAuditBrowserNavigationSessionV1> {
   const hostname = normalizeInputHostname(options.hostname);
+  const targetUrl = options.targetUrl;
+  if (!isCanonicalTargetUrl(targetUrl, hostname)) throw new Error("public_audit_navigation_target_invalid");
   const interceptor = new PublicAuditCdpNetworkInterceptorV1({
     session: options.session,
     gate: options.gate,
@@ -118,7 +121,7 @@ export async function openPublicAuditBrowserNavigationSessionV1(
       navigationAttempted = true;
       if (!failure) {
         try {
-          const response = await options.page.goto(`https://${hostname}/`, {
+          const response = await options.page.goto(targetUrl, {
             waitUntil: "domcontentloaded",
             timeout: NAVIGATION_TIMEOUT_MS,
           });
@@ -175,6 +178,18 @@ function normalizeInputHostname(value: unknown): string {
     return value;
   } catch {
     throw new Error("public_audit_navigation_target_invalid");
+  }
+}
+
+function isCanonicalTargetUrl(value: string, hostname: string): boolean {
+  if (Buffer.byteLength(value, "utf8") > 2_048) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      url.username === "" && url.password === "" && url.search === "" && url.hash === "" &&
+      url.hostname === hostname && url.href === value;
+  } catch {
+    return false;
   }
 }
 

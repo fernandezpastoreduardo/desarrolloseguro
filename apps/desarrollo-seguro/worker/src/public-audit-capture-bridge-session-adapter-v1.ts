@@ -29,10 +29,18 @@ import {
   type PublicAuditCaptureSessionBranchResultV1,
 } from "./public-audit-capture-session-facts-v1.js";
 import type { PublicAuditCaptureBranchV1 } from "./public-audit-capture-deterministic-observations-contract-v1.js";
+import type { PublicAuditCaptureProxyDnsFactsResponseV1 } from "./public-audit-capture-proxy-dns-control-protocol-v1.js";
+
+export type PublicAuditCaptureBridgeSessionAdapterV1 = Omit<PublicAuditCaptureBridgeSessionV1, "finish"> & {
+  finish(causeCode?: "capture_budget_exceeded"): Promise<PublicAuditCaptureSessionBranchResultV1>;
+};
 
 export type PublicAuditCaptureBridgeSessionDriverOpenerV1 = (
   hostname: string,
+  targetUrl: string,
   signal: AbortSignal,
+  branch: PublicAuditCaptureBranchV1,
+  maxAttempts: number,
 ) => Promise<PublicAuditCaptureSessionDriverV1>;
 
 type CaptureStep =
@@ -55,11 +63,13 @@ type CaptureStep =
  */
 export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   hostnameInput: string,
+  targetUrlInput: string,
   signal: AbortSignal,
   openDriver: PublicAuditCaptureBridgeSessionDriverOpenerV1,
   identity: PublicAuditCaptureSessionFactsIdentityV1,
   branch: PublicAuditCaptureBranchV1,
-): Promise<PublicAuditCaptureBridgeSessionV1> {
+  maxAttempts = 300,
+): Promise<PublicAuditCaptureBridgeSessionAdapterV1> {
   if (signal.aborted) throw new Error("request_aborted");
   let hostname: string;
   try {
@@ -68,8 +78,17 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   } catch {
     throw new Error("public_audit_capture_bridge_session_hostname_invalid");
   }
+  if (!Number.isSafeInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 300) {
+    throw new Error("public_audit_capture_bridge_session_state_invalid");
+  }
 
-  const openedDriver = await openDriver(hostname, signal);
+  const parsedTarget = parsePublicAuditCaptureRequestV1({
+    protocolVersion: 1,
+    requestId: identity.requestId,
+    hostname,
+    targetUrl: targetUrlInput,
+  });
+  const openedDriver = await openDriver(hostname, parsedTarget.targetUrl, signal, branch, maxAttempts);
   if (signal.aborted) {
     await openedDriver.close().catch(() => undefined);
     throw new Error("request_aborted");
@@ -82,7 +101,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   let pendingSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
   let lastBridgeRequestId: string | undefined;
   const bridgeSnapshotIds = new Set<string>();
-  let closePromise: Promise<void> | undefined;
+  let closePromise: Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined> | undefined;
   let finishPromise: Promise<PublicAuditCaptureSessionBranchResultV1> | undefined;
 
   const assertActive = () => {
@@ -129,6 +148,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
         protocolVersion: 1,
         requestId: rawSnapshot.requestId,
         hostname,
+        targetUrl: parsedTarget.targetUrl,
       });
     }
     const snapshot = parsePublicAuditCaptureSessionSnapshotV1(rawSnapshot, request);
@@ -204,7 +224,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
         assertApplyActive(applySignal);
         outcome = { status: result.status, causeCode: result.causeCode };
         if (result.status === "applied") {
-          activeDriver.setRejectedPhase();
+          await activeDriver.setRejectedPhase();
           step = "rejected";
         }
         break;
@@ -216,7 +236,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
         assertApplyActive(applySignal);
         outcome = { status: result.status, causeCode: result.causeCode };
         if (result.status === "applied") {
-          activeDriver.setAcceptedPhase();
+          await activeDriver.setAcceptedPhase();
           step = "accepted";
         }
         break;
@@ -239,7 +259,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
         assertApplyActive(applySignal);
         outcome = { status: result.status, causeCode: result.causeCode };
         if (result.status === "applied") {
-          activeDriver.setWithdrawnPhase();
+          await activeDriver.setWithdrawnPhase();
           step = "withdrawn";
         }
         break;
@@ -265,10 +285,10 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
     return outcome;
   };
 
-  const session: PublicAuditCaptureBridgeSessionV1 = {
+  const session: PublicAuditCaptureBridgeSessionAdapterV1 = {
     captureSnapshot,
     apply,
-    finish: async () => {
+    finish: async (causeCode?: "capture_budget_exceeded") => {
       if (finishPromise) return finishPromise;
       if (signal.aborted || closePromise || !driver) throw new Error("public_audit_capture_bridge_session_closed");
       const currentRequest = requireRequest(request);
@@ -276,10 +296,21 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
         throw new Error("public_audit_capture_session_facts_invalid");
       }
       const retainedSnapshots = [...capturedSnapshots];
-      finishPromise = closeDriver().then(() => {
+      finishPromise = (async () => {
+        let terminalCauseCode = causeCode;
+        let dnsResponse: PublicAuditCaptureProxyDnsFactsResponseV1 | undefined;
+        try {
+          dnsResponse = await closeDriver(true);
+        } catch (error) {
+          if (error instanceof Error && error.message === "public_audit_capture_bridge_budget_exceeded") {
+            terminalCauseCode = "capture_budget_exceeded";
+          } else {
+            throw error;
+          }
+        }
         if (signal.aborted) throw new Error("request_aborted");
-        return createPublicAuditCaptureSessionBranchResultV1(identity, branch, retainedSnapshots);
-      });
+        return createPublicAuditCaptureSessionBranchResultV1(identity, branch, retainedSnapshots, terminalCauseCode, dnsResponse);
+      })();
       await finishPromise;
       return finishPromise;
     },
@@ -288,12 +319,16 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
     },
   };
 
-  function closeDriver(): Promise<void> {
+  function closeDriver(readDnsFacts = false): Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined> {
     step = "done";
     closePromise ??= (async () => {
       const driverToClose = driver;
       try {
+        if (readDnsFacts && driverToClose?.closeAndReadDnsFacts) {
+          return await driverToClose.closeAndReadDnsFacts();
+        }
         await driverToClose?.close();
+        return undefined;
       } finally {
         currentSnapshot = undefined;
         pendingSnapshot = undefined;

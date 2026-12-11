@@ -13,18 +13,21 @@ import {
   listenPublicAuditCaptureBridgeServerV1,
   type PublicAuditCaptureBridgeSessionV1,
   type PublicAuditCaptureBridgeServerV1Options,
+  type PublicAuditCaptureBridgeActionOutcomeV1,
   type PublicAuditCaptureBridgeSnapshotInputV1,
   type PublicAuditCaptureSessionOpenInputV1,
 } from "./public-audit-capture-bridge-server-v1.js";
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
 import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
+import { createPublicAuditCaptureSessionBranchResultV1 } from "./public-audit-capture-session-facts-v1.js";
 
 const analysisId = "123e4567-e89b-42d3-a456-426614174000";
 const secondAnalysisId = "123e4567-e89b-42d3-a456-426614174009";
 const runId = "123e4567-e89b-42d3-a456-426614174001";
 const requestId = "123e4567-e89b-42d3-a456-426614174002";
-const genericRequestId = "123e4567-e89b-42d3-a456-426614174008";
+const genericRequestId = requestId;
 const secondGenericRequestId = "123e4567-e89b-42d3-a456-426614174007";
+const targetUrl = "https://example.com/privacy";
 const selection = { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 0 };
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 1, 2, 3, 4]);
 
@@ -48,7 +51,7 @@ describe("public audit capture bridge server v1", () => {
     const authorizeHostname = vi.fn(async () => { throw new Error("destination_denied"); });
     server = await start(directory, { createSession, authorizeHostname });
     const client = await connect(directory);
-    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
+    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl });
     await expect(readFrame(client)).rejects.toThrow();
     expect(authorizeHostname).toHaveBeenCalledWith("example.com", expect.any(AbortSignal));
     expect(createSession).not.toHaveBeenCalled();
@@ -69,7 +72,7 @@ describe("public audit capture bridge server v1", () => {
     server = await start(directory, { createSession });
     const client = await connect(directory);
 
-    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
+    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl });
     const first = await readSnapshot(client);
     expect(first.control).toMatchObject({ kind: "snapshot", analysisId, runId, requestId, phase: "before_consent", turnId: 1 });
     expect(first.png).toEqual(png);
@@ -90,6 +93,215 @@ describe("public audit capture bridge server v1", () => {
     expect(calls).toEqual(["capture", "apply", "capture", "close"]);
   });
 
+  it.each(["coordinator", "worker", "chromium_stdout", "chromium_apply"] as const)(
+    "completes quota terminal after cleanup when %s detects exhaustion and skips remaining branch",
+    async (exhaustedSide) => {
+      directory = await makeDirectory();
+      const cleanupOrder: string[] = [];
+      const emitted: unknown[] = [];
+      let coordinatorBudget: PublicAuditCaptureSessionOpenInputV1["byteBudget"] | undefined;
+      const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => {
+        coordinatorBudget = input.byteBudget;
+        if (exhaustedSide === "coordinator") {
+          input.byteBudget.charge(input.byteBudget.remainingBytes - 30);
+        }
+        return {
+          ...session(),
+          captureSnapshot: async () => {
+            if (exhaustedSide === "chromium_stdout") {
+              input.byteBudget.charge(input.byteBudget.remainingBytes + 1);
+            }
+            return {
+              phase: "before_consent" as const,
+              turnId: 1 as const,
+              viewport: { width: 1280, height: 800 },
+              nodes: [{ role: "button", text: selection.label, states: { disabled: false } }],
+              png,
+            };
+          },
+          apply: async (): Promise<PublicAuditCaptureBridgeActionOutcomeV1> => {
+            if (exhaustedSide === "chromium_apply") {
+              input.byteBudget.charge(input.byteBudget.remainingBytes + 1);
+            }
+            return { status: "applied", causeCode: null };
+          },
+          close: async () => { cleanupOrder.push("closed"); },
+          finish: async (causeCode?: "capture_budget_exceeded") => {
+            cleanupOrder.push("finished");
+            return createPublicAuditCaptureSessionBranchResultV1({
+              analysisId: input.analysisId,
+              runId: input.runId,
+              requestId: input.requestId,
+              hostname: input.hostname,
+            }, input.scenario, [], causeCode);
+          },
+        };
+      });
+      const registry = createRegistry([[analysisId, genericRequestId]]);
+      server = await start(directory, {
+        createSession,
+        rendezvousRegistry: registry,
+        onCaptureResult: async (result) => {
+          cleanupOrder.push("result");
+          emitted.push(result);
+        },
+      });
+      const endpointStat = await stat(join(directory, "capture-bridge.sock"));
+      const clientBudget = createPublicAuditCaptureBridgeByteBudgetV1();
+      clientBudget.enableTerminalReserve();
+      const result = await runPublicAuditCaptureBridgeClientV1({
+        socketPath: join(directory, "capture-bridge.sock"),
+        expectedSocketUid: process.getuid?.() ?? 0,
+        expectedSocketGid: endpointStat.gid,
+        analysisId,
+        runId,
+        requestId: genericRequestId,
+        hostname: "example.com",
+        targetUrl,
+        scenario: "reject",
+        signal: new AbortController().signal,
+        byteBudget: clientBudget,
+        timeoutMs: 5_000,
+        onSnapshot: async (snapshot) => {
+          const decision = {
+            protocolVersion: 1 as const,
+            kind: "reject" as const,
+            requestId: genericRequestId,
+            turnId: snapshot.turnId,
+            snapshotId: snapshot.snapshotId,
+            phase: snapshot.phase,
+            selection,
+          };
+          if (exhaustedSide === "worker") {
+            coordinatorBudget?.charge(coordinatorBudget.remainingBytes - 1);
+            clientBudget.charge(clientBudget.remainingBytes - 1);
+          }
+          return decision;
+        },
+      });
+
+      expect(result).toEqual({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+      expect(cleanupOrder).toEqual(["finished", "result"]);
+      expect(createSession).toHaveBeenCalledOnce();
+      expect(emitted).toHaveLength(1);
+      expect(emitted[0]).toMatchObject({ captureComplete: false, captureCauseCode: "capture_budget_exceeded" });
+      const aggregate = emitted[0] as { deterministicFacts: { phases: Array<{ checkpoints: Array<{ status: string; causeCode: string }> ; events: unknown[] }> } };
+      expect(aggregate.deterministicFacts.phases.every((phase) => phase.checkpoints.every((checkpoint) =>
+        checkpoint.status === "incomplete" && checkpoint.causeCode === "capture_budget_exceeded"))).toBe(true);
+      expect(aggregate.deterministicFacts.phases.every((phase) => phase.events.length === 0)).toBe(true);
+
+      await expect(runPublicAuditCaptureBridgeClientV1({
+        socketPath: join(directory, "capture-bridge.sock"),
+        expectedSocketUid: process.getuid?.() ?? 0,
+        expectedSocketGid: endpointStat.gid,
+        analysisId,
+        runId,
+        requestId: genericRequestId,
+        hostname: "example.com",
+        targetUrl,
+        scenario: "accept_withdraw",
+        signal: new AbortController().signal,
+        onSnapshot: async () => ({ kind: "close" }),
+      })).rejects.toThrow();
+      expect(createSession).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("rejects a premature coordinator quota result from finish", async () => {
+    directory = await makeDirectory();
+    const cleanupOrder: string[] = [];
+    const emitted: unknown[] = [];
+    const diagnostics: unknown[] = [];
+    const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => ({
+      ...session(),
+      finish: async () => {
+        cleanupOrder.push("finished");
+        return createPublicAuditCaptureSessionBranchResultV1({
+          analysisId: input.analysisId,
+          runId: input.runId,
+          requestId: input.requestId,
+          hostname: input.hostname,
+        }, input.scenario, [], "capture_budget_exceeded");
+      },
+    }));
+    server = await start(directory, {
+      createSession,
+      rendezvousRegistry: createRegistry([[analysisId, genericRequestId]]),
+      onCaptureResult: async (result) => { cleanupOrder.push("result"); emitted.push(result); },
+      onDiagnostic: (event) => diagnostics.push(event),
+    });
+    const endpointStat = await stat(join(directory, "capture-bridge.sock"));
+    await expect(runPublicAuditCaptureBridgeClientV1({
+      socketPath: join(directory, "capture-bridge.sock"),
+      expectedSocketUid: process.getuid?.() ?? 0,
+      expectedSocketGid: endpointStat.gid,
+      analysisId,
+      runId,
+      requestId: genericRequestId,
+      hostname: "example.com",
+      targetUrl,
+      scenario: "reject",
+      signal: new AbortController().signal,
+      onSnapshot: async () => ({ kind: "close" }),
+    })).resolves.toEqual({ status: "closed" });
+
+    expect(cleanupOrder).toEqual(["finished"]);
+    expect(createSession).toHaveBeenCalledOnce();
+    expect(emitted).toHaveLength(0);
+    expect(diagnostics).toContainEqual({ stage: "cleanup", causeCode: "capture_cleanup_failed" });
+  });
+
+  it("diagnoses result delivery failure and closes the bridge socket", async () => {
+    directory = await makeDirectory();
+    const diagnostics: unknown[] = [];
+    const finish = vi.fn(async () => createPublicAuditCaptureSessionBranchResultV1({
+      analysisId,
+      runId,
+      requestId: genericRequestId,
+      hostname: "example.com",
+    }, "reject", []));
+    const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => ({
+      ...session(),
+      captureSnapshot: async () => {
+        input.byteBudget.charge(input.byteBudget.remainingBytes + 1);
+        return {
+          phase: "before_consent" as const,
+          turnId: 1 as const,
+          viewport: { width: 800, height: 600 },
+          nodes: [],
+          png: Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+        };
+      },
+      finish,
+    }));
+    server = await start(directory, {
+      createSession,
+      rendezvousRegistry: createRegistry([[analysisId, genericRequestId]]),
+      onCaptureResult: async () => { throw new Error("persistence_private_detail"); },
+      onDiagnostic: (event) => diagnostics.push(event),
+    });
+    const endpointStat = await stat(join(directory, "capture-bridge.sock"));
+
+    await expect(runPublicAuditCaptureBridgeClientV1({
+      socketPath: join(directory, "capture-bridge.sock"),
+      expectedSocketUid: process.getuid?.() ?? 0,
+      expectedSocketGid: endpointStat.gid,
+      analysisId,
+      runId,
+      requestId: genericRequestId,
+      hostname: "example.com",
+      targetUrl,
+      scenario: "reject",
+      signal: new AbortController().signal,
+      timeoutMs: 1_000,
+      onSnapshot: async () => ({ kind: "close" }),
+    })).rejects.toThrow("capture_socket_unavailable");
+
+    expect(diagnostics).toContainEqual({ stage: "result_persistence", causeCode: "capture_result_persistence_failed" });
+    expect(createSession).toHaveBeenCalledOnce();
+    expect(finish).toHaveBeenCalledOnce();
+  });
+
   it("rejects malformed or out-of-order start without creating capture resources", async () => {
     directory = await makeDirectory();
     const createSession = vi.fn(async () => session());
@@ -108,7 +320,7 @@ describe("public audit capture bridge server v1", () => {
     const close = vi.fn(async () => undefined);
     server = await start(directory, { createSession: async () => ({ ...session(), apply, close }) });
     const client = await connect(directory);
-    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
+    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl });
     const snapshot = await readSnapshot(client);
     await send(client, {
       protocolVersion: 1, kind: "decision", analysisId, runId, requestId, turnId: 1,
@@ -129,7 +341,7 @@ describe("public audit capture bridge server v1", () => {
     const createSession = vi.fn(async () => session());
     server = await start(directory, { authorizeHostname, createSession });
     const client = await connect(directory);
-    const startFrame = { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" };
+    const startFrame = { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl };
     await sendMany(client, [startFrame, startFrame]);
     await expect(readFrame(client)).rejects.toThrow();
     expect(authorizeHostname).not.toHaveBeenCalled();
@@ -146,7 +358,7 @@ describe("public audit capture bridge server v1", () => {
       rendezvousRegistry: new PublicAuditCaptureRendezvousRegistryV1(),
     });
     const client = await connect(directory);
-    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
+    await send(client, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl });
     await expect(readFrame(client)).rejects.toThrow();
     expect(authorizeHostname).not.toHaveBeenCalled();
     expect(createSession).not.toHaveBeenCalled();
@@ -167,6 +379,7 @@ describe("public audit capture bridge server v1", () => {
       runId,
       requestId,
       hostname: "other.example.com",
+      targetUrl: "https://other.example.com/privacy",
     });
 
     await expect(readFrame(client)).rejects.toThrow();
@@ -181,7 +394,19 @@ describe("public audit capture bridge server v1", () => {
     const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => {
       sessionInputs.push(input);
       if (sessionInputs.length === 1) input.byteBudget.charge(1);
-      return { ...session(), close };
+      return {
+        ...session(),
+        close,
+        finish: async () => {
+          await close();
+          return createPublicAuditCaptureSessionBranchResultV1({
+            analysisId: input.analysisId,
+            runId: input.runId,
+            requestId: input.requestId,
+            hostname: input.hostname,
+          }, input.scenario === "reject" ? "reject" : "accept_withdraw", []);
+        },
+      };
     });
     const rendezvousRegistry = createRegistry([[analysisId, genericRequestId]]);
     server = await start(directory, { createSession, rendezvousRegistry });
@@ -191,10 +416,11 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: endpointStat.gid,
       analysisId: candidateAnalysisId,
-      hostname: "example.com",
-      scenario,
       runId,
-      requestId,
+      requestId: candidateAnalysisId === analysisId ? genericRequestId : secondGenericRequestId,
+      hostname: "example.com",
+      targetUrl,
+      scenario,
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),
     });
@@ -214,16 +440,17 @@ describe("public audit capture bridge server v1", () => {
     const [firstInput, secondInput] = sessionInputs as Array<{
       analysisId: string;
       hostname: string;
+      targetUrl: string;
       runId: string;
       requestId: string;
       deadlineAt: number;
       signal: AbortSignal;
       byteBudget: { bytesUsed: number };
     }>;
-    expect(firstInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com" });
-    expect(secondInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com" });
-    expect(firstInput.runId).toMatch(/^[0-9a-f-]{36}$/u);
-    expect(firstInput.requestId).toMatch(/^[0-9a-f-]{36}$/u);
+    expect(firstInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com", targetUrl });
+    expect(secondInput).toMatchObject({ analysisId: secondAnalysisId, hostname: "example.com", targetUrl });
+    expect(firstInput.runId).toBe(runId);
+    expect(firstInput.requestId).toBe(secondGenericRequestId);
     expect(secondInput.runId).toBe(firstInput.runId);
     expect(secondInput.requestId).toBe(firstInput.requestId);
     expect(firstInput.deadlineAt).toBe(secondInput.deadlineAt);
@@ -231,6 +458,66 @@ describe("public audit capture bridge server v1", () => {
     expect(secondInput.signal).toBeInstanceOf(AbortSignal);
     expect(secondInput.byteBudget).toBe(firstInput.byteBudget);
     expect(secondInput.byteBudget.bytesUsed).toBeGreaterThan(0);
+  });
+
+  it.each([
+    [300, 100],
+    [120, 280],
+  ])("passes only the remaining shared DNS attempts after %i reject attempts", async (rejectAttempts, expectedAcceptLimit) => {
+    directory = await makeDirectory();
+    const openedLimits: Array<number | undefined> = [];
+    let completed: unknown;
+    const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => {
+      const maxAttempts = (input as PublicAuditCaptureSessionOpenInputV1 & { dnsMaxAttempts?: number }).dnsMaxAttempts;
+      openedLimits.push(maxAttempts);
+      const branch = input.scenario === "reject" ? "reject" : "accept_withdraw";
+      return {
+        ...session(),
+        finish: async () => createPublicAuditCaptureSessionBranchResultV1({
+          analysisId: input.analysisId,
+          runId: input.runId,
+          requestId: input.requestId,
+          hostname: input.hostname,
+        }, branch, [], {
+          protocolVersion: 1,
+          kind: "dns_facts",
+          analysisId: input.analysisId,
+          runId: input.runId,
+          requestId: input.requestId,
+          branch,
+          status: "incomplete",
+          causeCode: "dns_metadata_unavailable",
+          attemptsConsumed: branch === "reject" ? rejectAttempts : maxAttempts ?? 300,
+          observations: [],
+        }),
+      };
+    });
+    server = await start(directory, {
+      createSession,
+      onCaptureResult: async (result) => { completed = result; },
+    });
+    const endpointStat = await stat(join(directory, "capture-bridge.sock"));
+    const runCloseOnly = (scenario: "reject" | "accept_withdraw") => runPublicAuditCaptureBridgeClientV1({
+      socketPath: join(directory!, "capture-bridge.sock"),
+      expectedSocketUid: process.getuid?.() ?? 0,
+      expectedSocketGid: endpointStat.gid,
+      analysisId,
+      runId,
+      requestId: genericRequestId,
+      hostname: "example.com",
+      targetUrl,
+      scenario,
+      signal: new AbortController().signal,
+      onSnapshot: async () => ({ kind: "close" }),
+    });
+
+    await expect(runCloseOnly("reject")).resolves.toEqual({ status: "closed" });
+    expect(openedLimits).toEqual([300]);
+    await expect(runCloseOnly("accept_withdraw")).resolves.toEqual({ status: "closed" });
+    await waitFor(() => expect(completed).toBeDefined());
+
+    expect(openedLimits).toEqual([300, expectedAcceptLimit]);
+    expect(rejectAttempts + expectedAcceptLimit).toBe(400);
   });
 
   it("shares the first-session deadline, cleans up on expiry, and accepts a different analysis afterward", async () => {
@@ -251,7 +538,10 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: endpointStat.gid,
       analysisId: candidateAnalysisId,
+      runId,
+      requestId: candidateAnalysisId === analysisId ? genericRequestId : secondGenericRequestId,
       hostname: "example.com",
+      targetUrl,
       scenario,
       signal: new AbortController().signal,
       timeoutMs: 1_000,
@@ -293,7 +583,10 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: endpointStat.gid,
       analysisId,
+      runId,
+      requestId: genericRequestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject" as const,
       signal: new AbortController().signal,
       timeoutMs: 1_000,
@@ -312,7 +605,7 @@ describe("public audit capture bridge server v1", () => {
     const diagnostics: unknown[] = [];
     const closedSessions = [vi.fn(async () => undefined), vi.fn(async () => undefined)];
     let sessionIndex = 0;
-    const createSession = vi.fn(async () => {
+    const createSession = vi.fn(async (input: PublicAuditCaptureSessionOpenInputV1) => {
       const currentSession = sessionIndex++;
       const snapshots: PublicAuditCaptureBridgeSnapshotInputV1[] = currentSession === 0
         ? [
@@ -328,6 +621,15 @@ describe("public audit capture bridge server v1", () => {
         captureSnapshot: async () => snapshots[snapshotIndex++]!,
         apply: async () => ({ status: "applied" as const, causeCode: null }),
         close: closedSessions[currentSession]!,
+        finish: async () => {
+          await closedSessions[currentSession]!();
+          return createPublicAuditCaptureSessionBranchResultV1({
+            analysisId: input.analysisId,
+            runId: input.runId,
+            requestId: input.requestId,
+            hostname: input.hostname,
+          }, input.scenario === "reject" ? "reject" : "accept_withdraw", []);
+        },
       };
     });
     server = await start(directory, { createSession, onDiagnostic: (event) => diagnostics.push(event) });
@@ -338,9 +640,10 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: endpointStat.gid,
       analysisId,
-      hostname: "example.com",
       runId,
-      requestId,
+      requestId: genericRequestId,
+      hostname: "example.com",
+      targetUrl,
       signal: new AbortController().signal,
       timeoutMs: 5_000,
       byteBudget: clientBudget,
@@ -383,8 +686,8 @@ describe("public audit capture bridge server v1", () => {
     const first = await connect(directory);
     const second = await connect(directory);
     sockets = [first, second];
-    await send(first, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" });
-    await send(second, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" }).catch(() => undefined);
+    await send(first, { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl });
+    await send(second, { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com", targetUrl, scenario: "reject" }).catch(() => undefined);
     await expect(readFrame(second)).rejects.toThrow();
     expect(diagnostics).toContainEqual({
       stage: "transport", causeCode: "capture_protocol_failed", stateReason: "concurrent_connection_limit",
@@ -413,7 +716,10 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: endpointStat.gid,
       analysisId,
+      runId,
+      requestId: genericRequestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async (snapshot) => ({
@@ -437,7 +743,10 @@ describe("public audit capture bridge server v1", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: endpointStat.gid,
       analysisId: candidateAnalysisId,
+      runId,
+      requestId: candidateAnalysisId === analysisId ? genericRequestId : secondGenericRequestId,
       hostname: "example.com",
+      targetUrl,
       scenario,
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),

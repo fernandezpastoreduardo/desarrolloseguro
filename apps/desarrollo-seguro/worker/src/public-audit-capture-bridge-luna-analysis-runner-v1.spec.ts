@@ -14,6 +14,8 @@ import type {
 import type { PublicAuditCaptureBridgeAnalysisSessionOptionsV1 } from "./public-audit-capture-bridge-analysis-v1.js";
 
 const analysisId = "123e4567-e89b-42d3-a456-426614174200";
+const runId = "123e4567-e89b-42d3-a456-426614174210";
+const requestId = "123e4567-e89b-42d3-a456-426614174211";
 const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]);
 const screenshotSha256 = createHash("sha256").update(png).digest("hex");
 const ids = [
@@ -34,8 +36,8 @@ function makeSnapshot(
     protocolVersion: 1,
     kind: "snapshot",
     analysisId,
-    runId: scenario === "reject" ? "123e4567-e89b-42d3-a456-426614174210" : "123e4567-e89b-42d3-a456-426614174220",
-    requestId: scenario === "reject" ? "123e4567-e89b-42d3-a456-426614174211" : "123e4567-e89b-42d3-a456-426614174221",
+    runId,
+    requestId,
     turnId,
     snapshotId: ids[index]!,
     phase,
@@ -70,7 +72,10 @@ function makeOptions(
     expectedSocketUid: 0,
     expectedSocketGid: 1000,
     analysisId,
+    runId,
+    requestId,
     hostname: "example.org",
+    targetUrl: "https://example.org/privacy",
     signal: new AbortController().signal,
     timeoutMs: 120_000,
     runSession,
