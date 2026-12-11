@@ -232,7 +232,11 @@ function dependencies(overrides: Partial<PublicAuditProcessorDependenciesV1> = {
     },
     onProgress: vi.fn(),
     sources: PUBLIC_AUDIT_SOURCES_V2,
-    interpret: { execute: vi.fn().mockResolvedValue({ action: "no_request", initialResponse: { modelVersion: "gpt-6-luna" } }) },
+    interpret: { execute: vi.fn().mockResolvedValue({
+      action: "no_request", initialResponse: { policyVersion: "public-audit-luna-response-v1", findings: [], toolRequest: null },
+      finalResponse: null, toolRequestPending: false, sourceStatus: null, sourceReason: null,
+      recheckResult: null, consentUiResult: null,
+    }) },
     assembleRun: vi.fn().mockImplementation(({ context, deterministic, lunaResult, phase }) => validRun({
       runId: context.runId, hostname: context.hostname,
       status: deterministic.coverage.complete && lunaResult && phase === "final" ? "complete" : "incomplete",

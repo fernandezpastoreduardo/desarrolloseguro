@@ -284,8 +284,8 @@ function parseCaptureIncompleteTerminalPayload(payload: Uint8Array): { blockedFr
     const baseKeys = ["analysisId", "causeCode", "kind", "protocolVersion", "requestId", "runId", "scenario"];
     const hasBlockedFrameBytes = Object.hasOwn(terminal, "blockedFrameBytes");
     const expectedKeys = hasBlockedFrameBytes ? [...baseKeys, "blockedFrameBytes"] : baseKeys;
-    expectedKeys.sort();
-    if (Object.keys(terminal).sort().join("\u0000") !== expectedKeys.join("\u0000") ||
+    expectedKeys.sort(compareCodePoints);
+    if (Object.keys(terminal).sort(compareCodePoints).join("\u0000") !== expectedKeys.join("\u0000") ||
         terminal.protocolVersion !== 1 || terminal.kind !== "capture_incomplete" ||
         typeof terminal.analysisId !== "string" || typeof terminal.runId !== "string" ||
         typeof terminal.requestId !== "string" ||
@@ -299,6 +299,10 @@ function parseCaptureIncompleteTerminalPayload(payload: Uint8Array): { blockedFr
   } catch {
     return undefined;
   }
+}
+
+function compareCodePoints(left: string, right: string): number {
+  return left < right ? -1 : left > right ? 1 : 0;
 }
 
 function maximumPayloadSize(type: PublicAuditCaptureBridgeFrameTypeV1): number {

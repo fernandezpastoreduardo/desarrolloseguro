@@ -11,6 +11,7 @@ import {
   type PublicAuditCaptureDeterministicFactsV1,
   type PublicAuditCaptureDeterministicObservationsV1,
 } from "./public-audit-capture-deterministic-observations-v1.js";
+import type { PublicAuditLunaInvestigationFlowResultV1 } from "./public-audit-luna-investigation-flow-v1.js";
 import {
   RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS,
   RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS,
@@ -82,7 +83,7 @@ export type PublicAuditProcessorDependenciesV1 = {
   onProgress(input: { stage: PublicAuditProcessorStageV1; code: (typeof PROGRESS_CODES)[number] }): void;
   sources: PublicAuditSourceRegistryV1;
   interpret: {
-    execute(run: PublicAuditRunV1, registry: PublicAuditSourceRegistryV1, signal: AbortSignal): Promise<unknown>;
+    execute(run: PublicAuditRunV1, registry: PublicAuditSourceRegistryV1, signal: AbortSignal): Promise<PublicAuditLunaInvestigationFlowResultV1>;
   };
   assembleRun(input: {
     context: PublicAuditProcessorContextV1;
@@ -91,7 +92,7 @@ export type PublicAuditProcessorDependenciesV1 = {
     startedAt: string;
     completedAt: string;
     phase: "pre_luna" | "final";
-    lunaResult: unknown | null;
+    lunaResult: PublicAuditLunaInvestigationFlowResultV1 | null;
   }): unknown;
   assembleReport(input: {
     context: PublicAuditProcessorContextV1;
@@ -99,7 +100,7 @@ export type PublicAuditProcessorDependenciesV1 = {
     capture: PublicAuditCaptureDeterministicFactsV1;
     deterministic: PublicAuditCaptureDeterministicObservationsV1;
     run: PublicAuditRunV1;
-    lunaResult: unknown | null;
+    lunaResult: PublicAuditLunaInvestigationFlowResultV1 | null;
   }): unknown;
 };
 
@@ -240,7 +241,7 @@ export function createPublicAuditProcessorV1(dependencies: PublicAuditProcessorD
         await renewCurrentLease(stage);
         progress(dependencies, stage, deterministic.coverage.complete ? "completed" : "partial");
 
-        let lunaResult: unknown | null = null;
+        let lunaResult: PublicAuditLunaInvestigationFlowResultV1 | null = null;
         let initialRun: PublicAuditRunV1 | undefined;
         if (deterministic.coverage.complete) {
           stage = "luna_analysis";
