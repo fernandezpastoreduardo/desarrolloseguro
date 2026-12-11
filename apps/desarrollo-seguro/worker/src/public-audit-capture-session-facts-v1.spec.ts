@@ -3,6 +3,7 @@ import {
   aggregatePublicAuditCaptureSessionBranchResultsV1,
   createPublicAuditCaptureSessionBranchResultV1,
   validatePublicAuditCaptureSessionBranchResultV1,
+  type PublicAuditCaptureObservedSnapshotV1,
 } from "./public-audit-capture-session-facts-v1.js";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import type { PublicAuditCaptureProxyDnsFactsResponseV1 } from "./public-audit-capture-proxy-dns-control-protocol-v1.js";
@@ -33,12 +34,39 @@ describe("public audit capture session branch facts v1", () => {
 
     const aggregate = aggregatePublicAuditCaptureSessionBranchResultsV1([reject, acceptWithdraw]);
     expect(aggregate.deterministicFacts.phases[0]?.checkpoints).toEqual([
-      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
-      { branch: "accept_withdraw", checkpoint: "initial", status: "complete", causeCode: null },
+      { branch: "reject", checkpoint: "initial", status: "complete", observedAt: "2026-12-10T12:00:00.100Z", causeCode: null },
+      { branch: "accept_withdraw", checkpoint: "initial", status: "complete", observedAt: "2026-12-10T12:00:00.300Z", causeCode: null },
     ]);
     expect(aggregate.deterministicFacts.phases[0]?.events.map(({ branch, sequence }) => ({ branch, sequence })))
       .toEqual([{ branch: "reject", sequence: 1 }, { branch: "accept_withdraw", sequence: 2 }]);
     expect(aggregate.deterministicFacts.phases[0]?.events.map(({ documentSequence }) => documentSequence)).toEqual([1, 2]);
+  });
+
+  it("rejects complete snapshots without a canonical host-observed timestamp", () => {
+    const complete = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [
+      snapshot("before_consent", 1, 100),
+    ]);
+    const invalid = structuredClone(complete);
+    invalid.deterministicFacts.phases[0]!.checkpoints[0]!.observedAt = "2026-12-10T12:00:00+00:00";
+
+    expect(() => validatePublicAuditCaptureSessionBranchResultV1(invalid, identity))
+      .toThrow("public_audit_capture_session_facts_invalid");
+  });
+
+  it("rejects duplicate or out-of-order checkpoint timestamps in one browser branch", () => {
+    const complete = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [
+      snapshot("before_consent", 1, 100), snapshot("rejected", 2, 200),
+    ]);
+    const duplicate = structuredClone(complete);
+    duplicate.deterministicFacts.phases[1]!.checkpoints[0]!.observedAt =
+      duplicate.deterministicFacts.phases[0]!.checkpoints[0]!.observedAt;
+    const reversed = structuredClone(complete);
+    reversed.deterministicFacts.phases[1]!.checkpoints[0]!.observedAt = "2026-12-10T11:59:59.999Z";
+
+    expect(() => validatePublicAuditCaptureSessionBranchResultV1(duplicate, identity))
+      .toThrow("public_audit_capture_session_facts_invalid");
+    expect(() => validatePublicAuditCaptureSessionBranchResultV1(reversed, identity))
+      .toThrow("public_audit_capture_session_facts_invalid");
   });
 
   it("preserves real snapshots and marks quota-terminal and unstarted checkpoints incomplete", () => {
@@ -56,9 +84,9 @@ describe("public audit capture session branch facts v1", () => {
     );
 
     expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "before_consent")?.checkpoints)
-      .toEqual([{ branch: "reject", checkpoint: "initial", status: "complete", causeCode: null }]);
+      .toEqual([{ branch: "reject", checkpoint: "initial", status: "complete", observedAt: "2026-12-10T12:00:00.100Z", causeCode: null }]);
     expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "rejected")?.checkpoints)
-      .toEqual([{ branch: "reject", checkpoint: "after_action", status: "incomplete", causeCode: "capture_budget_exceeded" }]);
+      .toEqual([{ branch: "reject", checkpoint: "after_action", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded" }]);
     expect(reject.deterministicFacts.phases.flatMap(({ events }) => events)).toHaveLength(1);
     expect(reject.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
 
@@ -66,7 +94,7 @@ describe("public audit capture session branch facts v1", () => {
       .toEqual([]);
     expect(acceptWithdraw.deterministicFacts.tlsConnections).toEqual([]);
     expect(acceptWithdraw.deterministicFacts.phases.find(({ phase }) => phase === "before_consent")?.checkpoints)
-      .toEqual([{ branch: "accept_withdraw", checkpoint: "initial", status: "incomplete", causeCode: "capture_budget_exceeded" }]);
+      .toEqual([{ branch: "accept_withdraw", checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded" }]);
     validatePublicAuditCaptureSessionBranchResultV1(reject, identity);
     validatePublicAuditCaptureSessionBranchResultV1(acceptWithdraw, identity);
 
@@ -75,8 +103,8 @@ describe("public audit capture session branch facts v1", () => {
     expect(aggregate.captureCauseCode).toBe("capture_budget_exceeded");
     expect(aggregate.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
     expect(aggregate.deterministicFacts.phases[0]?.checkpoints).toEqual([
-      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
-      { branch: "accept_withdraw", checkpoint: "initial", status: "incomplete", causeCode: "capture_budget_exceeded" },
+      { branch: "reject", checkpoint: "initial", status: "complete", observedAt: "2026-12-10T12:00:00.100Z", causeCode: null },
+      { branch: "accept_withdraw", checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded" },
     ]);
     expect(aggregate.deterministicFacts.phases[0]?.causes.network).toBe("capture_budget_exceeded");
     expect(aggregate.deterministicFacts.phases[0]?.events).toMatchObject([
@@ -214,9 +242,9 @@ function snapshot(
   phase: PublicAuditCaptureSessionSnapshotV1["phase"],
   turnId: PublicAuditCaptureSessionSnapshotV1["turnId"],
   startedAtMs: number,
-): PublicAuditCaptureSessionSnapshotV1 {
+): PublicAuditCaptureObservedSnapshotV1 {
   const networkPhase = phase === "after_withdrawal" || phase === "after_withdrawal_reload" ? "withdrawn" : phase;
-  return {
+  const rawSnapshot: PublicAuditCaptureSessionSnapshotV1 = {
     protocolVersion: 1,
     kind: "snapshot",
     requestId: identity.requestId,
@@ -262,6 +290,13 @@ function snapshot(
     },
     consentUi: {} as PublicAuditCaptureSessionSnapshotV1["consentUi"],
   };
+  const timestamps: Record<number, string> = {
+    100: "2026-12-10T12:00:00.100Z", 200: "2026-12-10T12:00:00.200Z",
+    300: "2026-12-10T12:00:00.300Z", 400: "2026-12-10T12:00:00.400Z",
+    500: "2026-12-10T12:00:00.500Z", 600: "2026-12-10T12:00:00.600Z",
+    700: "2026-12-10T12:00:00.700Z",
+  };
+  return { snapshot: rawSnapshot, observedAt: timestamps[startedAtMs]! };
 }
 
 function dnsResponse(

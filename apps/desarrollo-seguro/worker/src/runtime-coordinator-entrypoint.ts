@@ -43,6 +43,7 @@ type RuntimeCoordinatorStartupDependencies = {
   openCaptureSessionDriver?: typeof openDockerPublicAuditCaptureSessionDriverV1;
   runCaptureDocker?: PublicAuditCaptureRuntimeDockerV1;
   authorizeCaptureHostname?: (hostname: string, signal: AbortSignal) => Promise<void>;
+  now?: () => number;
 };
 
 export async function startRuntimeCoordinator(
@@ -195,6 +196,7 @@ function createPublicAuditCaptureBridgeOptions(
         { analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname },
         input.scenario,
         maxAttempts,
+        dependencies.now,
       );
       return session;
     },

@@ -98,18 +98,26 @@ function validateCheckpointRows(phase: Record<string, unknown>, phaseName: strin
   const seen = new Set<string>();
   let order = -1;
   for (const row of phase.checkpoints) {
-    if (!hasExactKeys(row, ["checkpoint", "branch", "status", "causeCode"])) return false;
+    if (!hasExactKeys(row, ["checkpoint", "branch", "status", "observedAt", "causeCode"])) return false;
     const checkpoint = row.checkpoint;
     const currentOrder = expected.findIndex((entry) => entry.checkpoint === checkpoint && entry.branch === row.branch);
     const pair = `${String(checkpoint)}:${String(row.branch)}`;
     if (currentOrder < 0 || currentOrder <= order || seen.has(pair) || !isOneOf(row.branch, ["reject", "accept_withdraw"])) return false;
     if (!isOneOf(row.status, ["complete", "incomplete"])) return false;
+    if (row.observedAt !== null && !isCanonicalUtc(row.observedAt)) return false;
+    if (row.status === "complete" ? row.observedAt === null : row.causeCode === null) return false;
     const validCause = row.causeCode === null || isOneOf(row.causeCode, CAPTURE_CAUSES);
     if (!validCause || (row.status === "complete" ? row.causeCode !== null : row.causeCode === null)) return false;
     order = currentOrder;
     seen.add(pair);
   }
   return true;
+}
+
+function isCanonicalUtc(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(value)) return false;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString() === value;
 }
 
 function validateNetworkFact(event: unknown, phase: PublicAuditCapturePhaseFactsV1, state: SequenceStateV1): boolean {
@@ -194,10 +202,28 @@ export function validatePublicAuditCaptureDeterministicFactsV1(input: unknown): 
     if (!validatePhase(phase, index, state)) invalid();
     phases.push(phase);
   }
+  if (!validateCheckpointTimeOrder(phases)) invalid();
   if (!validateTlsFacts(input, phases)) invalid();
   const typedInput = input as unknown as PublicAuditCaptureDeterministicFactsV1;
   if (typedInput.captureComplete) {
     if (typedInput.phases.some((phase) => SOURCE_NAMES.some((source) => phase.sources[source] !== "complete") || hasMissingExpectedCheckpoints(phase))) invalid();
     if (typedInput.phases.some((phase) => phase.checkpoints.some((row) => row.causeCode?.startsWith("capture_") === true)) || typedInput.phases.some((phase) => SOURCE_NAMES.some((source) => phase.causes[source]?.startsWith("capture_") === true))) invalid();
   }
+}
+
+function validateCheckpointTimeOrder(phases: readonly PublicAuditCapturePhaseFactsV1[]): boolean {
+  const previousByBranch = new Map<PublicAuditCaptureBranchV1, number>();
+  const observedAtValues = new Set<string>();
+  for (const phase of phases) {
+    for (const checkpoint of phase.checkpoints) {
+      if (checkpoint.observedAt === null) continue;
+      if (observedAtValues.has(checkpoint.observedAt)) return false;
+      const observedAt = Date.parse(checkpoint.observedAt);
+      const previous = previousByBranch.get(checkpoint.branch);
+      if (previous !== undefined && observedAt <= previous) return false;
+      observedAtValues.add(checkpoint.observedAt);
+      previousByBranch.set(checkpoint.branch, observedAt);
+    }
+  }
+  return true;
 }

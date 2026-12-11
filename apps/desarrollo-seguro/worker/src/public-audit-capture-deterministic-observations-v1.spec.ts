@@ -19,13 +19,22 @@ const SOURCES = { network: "complete", dns: "complete", tls: "complete", headers
 const NO_CAUSES = { network: null, dns: null, tls: null, headers: null } as const;
 
 function checkpointRows(phase: (typeof PHASES)[number]): PublicAuditCaptureCheckpointFactV1[] {
-  if (phase === "before_consent") return ["reject", "accept_withdraw"].map((branch) => ({
-    branch: branch as "reject" | "accept_withdraw", checkpoint: "initial", status: "complete" as const, causeCode: null,
+  if (phase === "before_consent") return ["reject", "accept_withdraw"].map((branch, index) => ({
+    branch: branch as "reject" | "accept_withdraw", checkpoint: "initial", status: "complete" as const,
+    observedAt: index === 0 ? "2026-12-10T12:00:00.100Z" : "2026-12-10T12:00:00.300Z", causeCode: null,
   }));
   const checkpoints: PublicAuditCaptureCheckpointV1[] = phase === "rejected" ? ["after_action"]
       : ["after_action", "after_reload"];
   const branch = phase === "rejected" ? "reject" as const : "accept_withdraw" as const;
-  return checkpoints.map((checkpoint) => ({ branch, checkpoint, status: "complete" as const, causeCode: null }));
+  return checkpoints.map((checkpoint, index) => ({
+    branch, checkpoint, status: "complete" as const,
+    observedAt: phase === "rejected"
+      ? "2026-12-10T12:00:00.400Z"
+      : phase === "accepted"
+        ? index === 0 ? "2026-12-10T12:00:00.500Z" : "2026-12-10T12:00:00.600Z"
+        : index === 0 ? "2026-12-10T12:00:00.700Z" : "2026-12-10T12:00:00.800Z",
+    causeCode: null,
+  }));
 }
 
 function mainEvent(input: {
@@ -179,6 +188,10 @@ describe("public audit capture deterministic observations v1", () => {
     expect(result.phases[2]!.checkpoints.map(({ checkpoint }) => checkpoint)).toEqual(["after_action", "after_reload"]);
     expect(result.phases[0]!.controls.map(({ controlId }) => controlId)).toEqual(["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"]);
     expect(result.phases.every(({ controls }) => controls.every(({ status }) => status === "observed"))).toBe(true);
+    expect(result.phases[0]!.checkpoints[0]!.observedAt).toBe("2026-12-10T12:00:00.300Z");
+    expect(result.phases[0]!.controls[0]!.observedAt).toBe("2026-12-10T12:00:00.300Z");
+    expect(result.phases[2]!.controls[0]!.observedAt).toBe("2026-12-10T12:00:00.600Z");
+    expect(result.phases[3]!.controls[0]!.observedAt).toBe("2026-12-10T12:00:00.800Z");
     expect(result.phases[0]!.controls[0]!.evidence).toMatchObject({
       resolutions: [{ branch: "reject", checkpoint: "initial" }, { branch: "accept_withdraw", checkpoint: "initial" }],
       unresolvedDestinations: [],

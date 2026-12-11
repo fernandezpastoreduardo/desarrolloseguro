@@ -27,6 +27,15 @@ const HOSTS = ["example.org", "example.org", "example.org", "example.org"];
 const HEADER_FLAGS = { hsts: true, nosniff: true, frameProtection: false, referrerPolicy: true, csp: false };
 
 function captureFacts(requestId = REQUEST_ID, requestedHostname = "example.org", complete = true): PublicAuditCaptureDeterministicFactsV1 {
+  const checkpointTimes: Record<string, number> = {
+    "before_consent:reject:initial": 1,
+    "before_consent:accept_withdraw:initial": 2,
+    "rejected:reject:after_action": 11,
+    "accepted:accept_withdraw:after_action": 21,
+    "accepted:accept_withdraw:after_reload": 22,
+    "after_withdrawal:accept_withdraw:after_action": 31,
+    "after_withdrawal:accept_withdraw:after_reload": 32,
+  };
   const facts: PublicAuditCaptureDeterministicFactsV1 = {
     contractVersion: 1,
     requestId,
@@ -41,7 +50,13 @@ function captureFacts(requestId = REQUEST_ID, requestedHostname = "example.org",
         phase,
         checkpoints: (phase === "before_consent" ? ["reject", "accept_withdraw"] as const
           : [phase === "rejected" ? "reject" : "accept_withdraw"] as const)
-          .flatMap((branch) => checkpoints.map((checkpoint) => ({ branch, checkpoint, status: "complete" as const, causeCode: null }))),
+          .flatMap((branch) => checkpoints.map((checkpoint) => ({
+            branch,
+            checkpoint,
+            status: "complete" as const,
+            observedAt: new Date(Date.parse(AT) + checkpointTimes[`${phase}:${branch}:${checkpoint}`]!).toISOString(),
+            causeCode: null,
+          }))),
         sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
         causes: { network: null, dns: null, tls: null, headers: null },
         events: (phase === "before_consent" ? ["reject", "accept_withdraw"] as const
@@ -107,7 +122,7 @@ function captureFacts(requestId = REQUEST_ID, requestedHostname = "example.org",
   return facts;
 }
 
-function validRun(input: { runId: string; hostname: string; status: "complete" | "incomplete"; essential: "complete" | "incomplete"; preLuna?: boolean }): Record<string, unknown> {
+function validRun(input: { runId: string; hostname: string; status: "complete" | "incomplete"; essential: "complete" | "incomplete"; preLuna?: boolean; startedAt?: string; completedAt?: string }): Record<string, unknown> {
   const stages = ["target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "persistence"] as const;
   return {
     policyVersion: "public-audit-run-v1",
@@ -117,8 +132,8 @@ function validRun(input: { runId: string; hostname: string; status: "complete" |
     profileVersion: "public-audit-v1",
     deterministicRulesVersion: "public-audit-rules-v1",
     lunaModelVersion: input.status === "complete" ? "gpt-6-luna" : null,
-    startedAt: AT,
-    completedAt: AT,
+    startedAt: input.startedAt ?? AT,
+    completedAt: input.completedAt ?? AT,
     status: input.status,
     redirectChain: [],
     stages: stages.map((stage) => stage === "capture" && input.status === "incomplete"
@@ -237,11 +252,13 @@ function dependencies(overrides: Partial<PublicAuditProcessorDependenciesV1> = {
       finalResponse: null, toolRequestPending: false, sourceStatus: null, sourceReason: null,
       recheckResult: null, consentUiResult: null,
     }) },
-    assembleRun: vi.fn().mockImplementation(({ context, deterministic, lunaResult, phase }) => validRun({
+    assembleRun: vi.fn().mockImplementation(({ context, deterministic, lunaResult, phase, startedAt, completedAt }) => validRun({
       runId: context.runId, hostname: context.hostname,
       status: deterministic.coverage.complete && lunaResult && phase === "final" ? "complete" : "incomplete",
       essential: deterministic.coverage.complete ? "complete" : "incomplete",
       preLuna: phase === "pre_luna",
+      startedAt,
+      completedAt,
     })),
     assembleReport: vi.fn().mockImplementation(({ run }) => validReport(run, run.status === "incomplete")),
     ...overrides,
@@ -250,6 +267,59 @@ function dependencies(overrides: Partial<PublicAuditProcessorDependenciesV1> = {
 }
 
 describe("public audit processor v1", () => {
+  it("uses one attempt start for both validated runs and measures each completion before Luna/final validation", async () => {
+    const startedAt = "2026-12-10T11:59:00.000Z";
+    const preLunaCompletedAt = "2026-12-10T12:01:00.000Z";
+    const finalCompletedAt = "2026-12-10T12:02:00.000Z";
+    const times = [startedAt, preLunaCompletedAt, finalCompletedAt];
+    const order: string[] = [];
+    let clockCall = 0;
+    const now = vi.fn(() => {
+      const currentCall = clockCall++;
+      order.push(`clock-${currentCall}`);
+      return times[currentCall]!;
+    });
+    const { ports } = dependencies({
+      now,
+      resolveTarget: vi.fn(async () => {
+        order.push("resolve");
+        return { hostname: "example.org", finalHostname: "example.org", redirectChain: [] };
+      }),
+    });
+    const open = ports.capture.open;
+    ports.capture.open = vi.fn(async (input) => {
+      order.push("capture");
+      return open(input);
+    });
+    const interpret = ports.interpret.execute;
+    ports.interpret.execute = vi.fn(async (run, registry, signal) => {
+      order.push("luna");
+      return interpret(run, registry, signal);
+    });
+
+    const result = await createPublicAuditProcessorV1(ports).execute(CLAIM);
+
+    expect(result).toMatchObject({ outcome: "ready_for_persistence" });
+    expect(now).toHaveBeenCalledTimes(3);
+    expect(order.indexOf("clock-0")).toBeLessThan(order.indexOf("resolve"));
+    expect(order.indexOf("resolve")).toBeLessThan(order.indexOf("capture"));
+    expect(order.indexOf("luna")).toBeGreaterThan(order.indexOf("clock-1"));
+    expect(order.indexOf("clock-2")).toBeGreaterThan(order.indexOf("luna"));
+    expect(ports.assembleRun).toHaveBeenNthCalledWith(1, expect.objectContaining({
+      startedAt,
+      completedAt: preLunaCompletedAt,
+      phase: "pre_luna",
+    }));
+    expect(ports.assembleRun).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      startedAt,
+      completedAt: finalCompletedAt,
+      phase: "final",
+    }));
+    expect(result).toMatchObject({
+      run: { startedAt, completedAt: finalCompletedAt },
+    });
+  });
+
   it("rejects query-bearing claims before invoking processor collaborators", async () => {
     const { ports } = dependencies();
     await expect(createPublicAuditProcessorV1(ports).execute({ ...CLAIM, targetUrl: "https://example.org/?campaign=test" }))

@@ -205,6 +205,7 @@ export function createPublicAuditProcessorV1(dependencies: PublicAuditProcessorD
         heartbeatTimer.unref?.();
 
         progress(dependencies, stage, "started");
+        const startedAt = dependencies.now();
         const target = parseTarget(await runCancelable(
           dependencies.resolveTarget({ hostname: claim.hostname, targetUrl: claim.targetUrl, signal: linked.signal }), linked.signal, stage,
         ), claim.hostname);
@@ -248,7 +249,7 @@ export function createPublicAuditProcessorV1(dependencies: PublicAuditProcessorD
           progress(dependencies, stage, "started");
           const preLuna = parseBuiltRun(dependencies.assembleRun({
             context, target, deterministic,
-            startedAt: dependencies.now(), completedAt: dependencies.now(),
+            startedAt, completedAt: dependencies.now(),
             phase: "pre_luna", lunaResult: null,
           }), context, false);
           initialRun = preLuna;
@@ -263,7 +264,7 @@ export function createPublicAuditProcessorV1(dependencies: PublicAuditProcessorD
         stage = "persistence";
         const run = parseBuiltRun(dependencies.assembleRun({
           context, target, deterministic,
-          startedAt: dependencies.now(), completedAt: dependencies.now(),
+          startedAt, completedAt: dependencies.now(),
           phase: "final", lunaResult,
         }), context, true);
         if (initialRun && run.runId !== initialRun.runId) throw stageError("run_validation_failed");

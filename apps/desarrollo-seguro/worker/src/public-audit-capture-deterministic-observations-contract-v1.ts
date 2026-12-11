@@ -100,6 +100,7 @@ export type PublicAuditCaptureCheckpointFactV1 = {
   branch: PublicAuditCaptureBranchV1;
   checkpoint: PublicAuditCaptureCheckpointV1;
   status: "complete" | "incomplete";
+  observedAt: string | null;
   causeCode: PublicAuditCaptureCaptureCauseV1 | null;
 };
 
@@ -186,12 +187,14 @@ export type PublicAuditCaptureControlV1 = {
 export type PublicAuditCapturePhaseCheckpointOutputV1 = {
   checkpoint: PublicAuditCaptureCheckpointV1;
   status: "observed" | "unknown";
+  observedAt: string | null;
   causeCode: PublicAuditCaptureCauseCodeV1 | null;
 };
+export type PublicAuditCaptureObservedControlV1 = PublicAuditCaptureControlV1 & { observedAt: string | null };
 export type PublicAuditCapturePhaseOutputV1 = {
   phase: PublicAuditCapturePhaseV1;
   checkpoints: PublicAuditCapturePhaseCheckpointOutputV1[];
-  controls: PublicAuditCaptureControlV1[];
+  controls: PublicAuditCaptureObservedControlV1[];
 };
 export type PublicAuditCaptureCoverageV1 = {
   complete: boolean;

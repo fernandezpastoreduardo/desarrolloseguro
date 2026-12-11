@@ -39,6 +39,7 @@ describe("public audit capture-only processor session socket integration", () =>
     const driverInputs: Array<{ analysisId: string; runId: string; requestId: string; targetUrl: string }> = [];
     const closeOrder: string[] = [];
     const actionOrder: string[] = [];
+    let observedAt = Date.parse("2026-01-01T00:00:00.000Z");
     const coordinator = await startRuntimeCoordinator({
       DS_RUNTIME_COORDINATOR_SOCKET: join(directory, "generic.sock"),
       DS_RUNTIME_COORDINATOR_UID: String(uid),
@@ -57,6 +58,7 @@ describe("public audit capture-only processor session socket integration", () =>
       createRunner: () => ({ execute: vi.fn(async () => { throw new Error("legacy_path_unused"); }) }),
       listen: vi.fn(async () => ({ close: vi.fn(async () => undefined) })),
       authorizeCaptureHostname: async () => undefined,
+      now: () => observedAt++,
       openCaptureSessionDriver: async (input) => {
         driverInputs.push({
           analysisId: input.analysisId,

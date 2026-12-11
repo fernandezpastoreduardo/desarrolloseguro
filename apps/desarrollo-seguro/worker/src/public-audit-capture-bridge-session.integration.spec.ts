@@ -46,6 +46,7 @@ describe("public audit capture bridge session integration", () => {
     const finishedResults: Array<{ analysisId: string; runId: string; requestId: string; requestedHostname: string }> = [];
     const diagnostics: unknown[] = [];
     const rendezvousRegistry = registerRendezvous(hostname, bridgeRequestId, 5_000);
+    let observedAt = Date.parse("2026-01-01T00:00:00.000Z");
     const adapterOpen = vi.fn(async (input: { analysisId: string; runId: string; requestId: string; hostname: string; targetUrl: string; scenario: "reject" | "accept_withdraw"; signal: AbortSignal }) => {
       if (driverIndex >= 2) throw new Error("integration_driver_fixture_unavailable");
       driverIndex += 1;
@@ -53,7 +54,7 @@ describe("public audit capture bridge session integration", () => {
       drivers.push(selectedDriver);
       return openPublicAuditCaptureBridgeSessionAdapterV1(input.hostname, input.targetUrl, input.signal, async () => selectedDriver, {
         analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname,
-      }, input.scenario);
+      }, input.scenario, 300, () => observedAt++);
     });
 
     const coordinator = await listenPublicAuditCaptureBridgeServerV1({

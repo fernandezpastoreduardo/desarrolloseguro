@@ -25,6 +25,7 @@ import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-s
 import { parsePublicAuditConsentUiSessionWireV1 } from "./public-audit-consent-ui-wire-v1.js";
 import {
   createPublicAuditCaptureSessionBranchResultV1,
+  type PublicAuditCaptureObservedSnapshotV1,
   type PublicAuditCaptureSessionFactsIdentityV1,
   type PublicAuditCaptureSessionBranchResultV1,
 } from "./public-audit-capture-session-facts-v1.js";
@@ -69,6 +70,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   identity: PublicAuditCaptureSessionFactsIdentityV1,
   branch: PublicAuditCaptureBranchV1,
   maxAttempts = 300,
+  now: () => number = Date.now,
 ): Promise<PublicAuditCaptureBridgeSessionAdapterV1> {
   if (signal.aborted) throw new Error("request_aborted");
   let hostname: string;
@@ -97,7 +99,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
   let request: PublicAuditCaptureRequestV1 | undefined;
   let step: CaptureStep = "initial";
   let currentSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
-  const capturedSnapshots: PublicAuditCaptureSessionSnapshotV1[] = [];
+  const capturedSnapshots: PublicAuditCaptureObservedSnapshotV1[] = [];
   let pendingSnapshot: PublicAuditCaptureSessionSnapshotV1 | undefined;
   let lastBridgeRequestId: string | undefined;
   const bridgeSnapshotIds = new Set<string>();
@@ -169,7 +171,7 @@ export async function openPublicAuditCaptureBridgeSessionAdapterV1(
       throw new Error("capture_observation_incomplete");
     }
     currentSnapshot = snapshot;
-    capturedSnapshots.push(snapshot);
+    capturedSnapshots.push({ snapshot, observedAt: new Date(now()).toISOString() });
     step = stepAfterCapture(step);
     return {
       phase: snapshot.phase,

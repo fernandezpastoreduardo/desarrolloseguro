@@ -131,6 +131,14 @@ mantener su correlación con la evidencia saneada. La especificación de esa
 extensión precede a su código y conserva compatibilidad solo dentro del
 contrato nuevo versionado.
 
+El processor fija una sola marca UTC `startedAt` para el intento antes de
+iniciar resolución/captura y la reutiliza en su Run previo a Luna y en el Run
+final. Cada Run recibe un `completedAt` nuevo, medido justo antes de validarlo;
+el timestamp de cada observación y etapa debe quedar dentro de ese intervalo.
+Un Run previo a Luna termina antes de invocar el modelo, mientras que el Run
+final termina después. No se asigna `startedAt` al ensamblar si eso lo situaría
+después de los checkpoints de captura.
+
 Los ensambladores reciben el resultado tipado de
 `PublicAuditLunaInvestigationFlowV1`, no `unknown`. Solo se incorporan
 propuestas que ya pasaron sus parsers y validación de referencias contra el
@@ -153,6 +161,16 @@ observada en hallazgo puntuable. Un problema del capturador o de la fuente se
 representa como `unknown`/incompleto con su causa, nunca como `fail` del
 dominio. Un incumplimiento legal requiere evidencia y fuentes jurídicas según
 el contrato legal; no se infiere de un fallo técnico.
+
+El estado HTTP observado de la URL solicitada (incluido `404`) y cada salto
+medido se conservan como hechos potencialmente relevantes; no hay una exclusión
+general de perjuicio para los 4xx/5xx. La captura del piloto no rastrea enlaces
+`<a>` del DOM: la relación entre un enlace interno y su destino 404, así como la
+evaluación sistemática de redirecciones JavaScript desde esos enlaces, quedan
+pospuestas en `wanna-bes.md`. Si la URL solicitada o una navegación observada
+responde `404` y después navega por JavaScript, el informe debe conservar ambos
+hechos correlacionados. Puede describir perjuicio de navegación con evidencia
+directa; no afirma intención de cebo de indexación sin contexto adicional.
 
 ## Processor público y composición
 
@@ -268,6 +286,11 @@ internas de cada módulo.
    proyectores → fuentes/Luna (fixture) → run → DTO → entrega a C4. El mismo
    caso verifica que ningún componente privado/legacy se invoca para perfiles
    públicos incluidos `grumphya.com` y `desarrolloseguro.org`.
+   Comprueba además que el `startedAt` único se toma antes de resolver el
+   destino y abrir captura, y se reutiliza sin cambios en el Run pre-Luna y el
+   Run final. Ambos `completedAt` se miden por separado inmediatamente antes
+   de validar cada Run; el pre-Luna valida antes de invocar Luna y el final
+   después.
 6. Pruebas adversariales cubren doble readiness, IDs cruzados, fase/checkpoint
    fuera de orden, respuesta Luna con referencias o entidades no sustentadas,
    host/IP interna tras redirect, prompt injection en texto de página/fuente,

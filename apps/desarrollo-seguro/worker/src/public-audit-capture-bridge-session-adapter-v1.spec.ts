@@ -131,10 +131,30 @@ function command(
 }
 
 describe("public audit capture bridge session adapter v1", () => {
+  it("stamps each retained checkpoint with the injected host clock", async () => {
+    const observedAt = "2026-12-10T12:34:56.789Z";
+    const { driver } = makeDriver();
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject", 300,
+      () => Date.parse(observedAt),
+    );
+
+    await session.captureSnapshot(new AbortController().signal);
+    const result = await session.finish();
+
+    expect(result.deterministicFacts.phases[0]?.checkpoints).toEqual([{
+      branch: "reject", checkpoint: "initial", status: "complete", observedAt, causeCode: null,
+    }]);
+  });
+
   it("maps accept, reload, withdrawal, and reload across the exact legacy snapshots", async () => {
     const { driver, snapshots } = makeDriver();
     const opener = vi.fn(async () => driver);
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, opener, captureIdentity, "accept_withdraw");
+    let hostClock = Date.parse("2026-12-10T12:00:00.000Z");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, opener, captureIdentity, "accept_withdraw", 300,
+      () => hostClock += 1,
+    );
 
     const before = await session.captureSnapshot(new AbortController().signal);
     expect(before).toMatchObject({ phase: "before_consent", turnId: 1, nodes: snapshots[0]!.consentUi.nodes });
@@ -215,7 +235,11 @@ describe("public audit capture bridge session adapter v1", () => {
 
   it("maps a rejection and emits the rejected snapshot without reusing its prior image", async () => {
     const { driver } = makeDriver();
-    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject");
+    let hostClock = Date.parse("2026-12-10T12:00:00.000Z");
+    const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
+      hostname, targetUrl, new AbortController().signal, async () => driver, captureIdentity, "reject", 300,
+      () => hostClock += 1,
+    );
     const before = await session.captureSnapshot(new AbortController().signal);
     const reject = command("reject", 1, bridgeSnapshotIds[0]!, "before_consent");
     await expect(session.apply(reject, new AbortController().signal)).resolves.toEqual({ status: "applied", causeCode: null });
@@ -259,13 +283,13 @@ describe("public audit capture bridge session adapter v1", () => {
     const result = await finish;
     expect(result.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
     expect(result.deterministicFacts.phases[0]?.checkpoints).toEqual([
-      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
+      { branch: "reject", checkpoint: "initial", status: "complete", observedAt: expect.any(String), causeCode: null },
     ]);
     expect(result.deterministicFacts.phases[0]?.events).toMatchObject([
       { branch: "reject", hostname, phaseAtStart: "before_consent", statusCode: 200 },
     ]);
     expect(result.deterministicFacts.phases[1]?.checkpoints).toEqual([
-      { branch: "reject", checkpoint: "after_action", status: "incomplete", causeCode: "capture_budget_exceeded" },
+      { branch: "reject", checkpoint: "after_action", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded" },
     ]);
     expect(driver.close).toHaveBeenCalledOnce();
   });
@@ -294,13 +318,13 @@ describe("public audit capture bridge session adapter v1", () => {
 
     expect(result.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
     expect(result.deterministicFacts.phases[0]?.checkpoints).toEqual([
-      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
+      { branch: "reject", checkpoint: "initial", status: "complete", observedAt: expect.any(String), causeCode: null },
     ]);
     expect(result.deterministicFacts.phases[0]?.events).toMatchObject([
       { branch: "reject", hostname, phaseAtStart: "before_consent", statusCode: 200 },
     ]);
     expect(result.deterministicFacts.phases[1]?.checkpoints).toEqual([
-      { branch: "reject", checkpoint: "after_action", status: "incomplete", causeCode: "capture_budget_exceeded" },
+      { branch: "reject", checkpoint: "after_action", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded" },
     ]);
     expect(driver.close).toHaveBeenCalledOnce();
   });

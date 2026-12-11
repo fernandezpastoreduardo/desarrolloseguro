@@ -41,6 +41,11 @@ export type PublicAuditCaptureSessionBranchFactsV1 = PublicAuditCaptureDetermini
   branch: PublicAuditCaptureBranchV1;
 };
 
+export type PublicAuditCaptureObservedSnapshotV1 = {
+  snapshot: PublicAuditCaptureSessionSnapshotV1;
+  observedAt: string;
+};
+
 export type PublicAuditCaptureSessionBranchResultV1 = {
   contractVersion: 1;
   analysisId: string;
@@ -55,6 +60,7 @@ export type PublicAuditCaptureSessionBranchResultV1 = {
 type SnapshotAtCheckpoint = {
   snapshot: PublicAuditCaptureSessionSnapshotV1;
   checkpoint: PublicAuditCaptureCheckpointV1;
+  observedAt: string;
 };
 
 const CAPTURE_CAUSES = new Set<PublicAuditCaptureCaptureCauseV1>([
@@ -66,7 +72,7 @@ const BRANCHES: readonly PublicAuditCaptureBranchV1[] = ["reject", "accept_withd
 export function createPublicAuditCaptureSessionBranchResultV1(
   identityInput: PublicAuditCaptureSessionFactsIdentityV1,
   branch: PublicAuditCaptureBranchV1,
-  snapshots: readonly PublicAuditCaptureSessionSnapshotV1[],
+  snapshots: readonly PublicAuditCaptureObservedSnapshotV1[],
   terminalCauseCodeOrDnsResponse?: PublicAuditCaptureCaptureCauseV1 | PublicAuditCaptureProxyDnsFactsResponseV1,
   dnsResponseInput?: PublicAuditCaptureProxyDnsFactsResponseV1,
 ): PublicAuditCaptureSessionBranchResultV1 {
@@ -95,7 +101,13 @@ export function createPublicAuditCaptureSessionBranchResultV1(
         capture.snapshot.navigation.timeline.complete;
       const causeCode = complete ? null : captureCause(capture?.snapshot.navigation.causeCode ?? terminalCauseCode);
       if (!complete) captureIncomplete = true;
-      return { branch, checkpoint, status: complete ? "complete" as const : "incomplete" as const, causeCode };
+      return {
+        branch,
+        checkpoint,
+        status: complete ? "complete" as const : "incomplete" as const,
+        observedAt: capture?.observedAt ?? null,
+        causeCode,
+      };
     });
     const phaseTerminalCause = checkpointRows
       .map(({ status, causeCode }) => status === "incomplete" && isCaptureTerminalCause(causeCode) ? causeCode : null)
@@ -354,7 +366,7 @@ export function validatePublicAuditCaptureSessionResultV1(
       !CAPTURE_CAUSES.has(input.captureCauseCode as PublicAuditCaptureCaptureCauseV1) && input.captureCauseCode !== null) {
     invalid();
   }
-  validatePublicAuditCaptureDeterministicFactsV1(input.deterministicFacts);
+  try { validatePublicAuditCaptureDeterministicFactsV1(input.deterministicFacts); } catch { invalid(); }
   if (input.deterministicFacts.requestId !== expected.requestId ||
       input.deterministicFacts.requestedHostname !== expected.hostname ||
       input.deterministicFacts.captureComplete !== input.captureComplete ||
@@ -391,7 +403,7 @@ export function validatePublicAuditCaptureSessionBranchResultV1(
   if (!isIntegerInRange(dnsAttemptsConsumed, 0, 300)) invalid();
   const aggregateFactsShape = { ...input.deterministicFacts };
   delete aggregateFactsShape.branch;
-  validatePublicAuditCaptureDeterministicFactsV1(aggregateFactsShape);
+  try { validatePublicAuditCaptureDeterministicFactsV1(aggregateFactsShape); } catch { invalid(); }
   const typedFacts = input.deterministicFacts as unknown as PublicAuditCaptureSessionBranchFactsV1;
   for (const phase of typedFacts.phases) {
     const expectedRows = expectedCheckpointsForBranch(phase.phase, typedFacts.branch);
@@ -452,7 +464,7 @@ function validateBranchFacts(
 ): void {
   const aggregateFactsShape: Record<string, unknown> = { ...input };
   delete aggregateFactsShape.branch;
-  validatePublicAuditCaptureDeterministicFactsV1(aggregateFactsShape);
+  try { validatePublicAuditCaptureDeterministicFactsV1(aggregateFactsShape); } catch { invalid(); }
   if (input.branch !== branch) invalid();
   for (const phase of input.phases) {
     const expected = expectedCheckpointsForBranch(phase.phase, branch);
@@ -467,20 +479,28 @@ function validateBranchFacts(
 
 function collectSnapshots(
   identity: PublicAuditCaptureSessionFactsIdentityV1,
-  snapshots: readonly PublicAuditCaptureSessionSnapshotV1[],
+  snapshots: readonly PublicAuditCaptureObservedSnapshotV1[],
 ): Map<string, SnapshotAtCheckpoint> {
   const result = new Map<string, SnapshotAtCheckpoint>();
   if (!Array.isArray(snapshots)) invalid();
-  for (const snapshot of snapshots) {
+  for (const observed of snapshots) {
+    if (!isRecord(observed) || !isRecord(observed.snapshot) || !isCanonicalUtc(observed.observedAt)) invalid();
+    const snapshot = observed.snapshot as PublicAuditCaptureSessionSnapshotV1;
     if (snapshot.requestId !== identity.requestId || snapshot.navigation.hostname !== identity.hostname) invalid();
     const phase = outputPhase(snapshot.phase);
     const checkpoint = checkpointFor(snapshot.phase, snapshot.turnId);
     if (!checkpoint) continue;
     const key = `${phase}:${checkpoint}`;
     if (result.has(key)) invalid();
-    result.set(key, { snapshot, checkpoint });
+    result.set(key, { snapshot, checkpoint, observedAt: observed.observedAt as string });
   }
   return result;
+}
+
+function isCanonicalUtc(value: unknown): value is string {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(value)) return false;
+  const parsed = new Date(value);
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString() === value;
 }
 
 function expectedCheckpointsForBranch(

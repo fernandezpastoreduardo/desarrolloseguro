@@ -189,6 +189,7 @@ function incompleteFacts() {
         branch,
         checkpoint,
         status: "incomplete" as const,
+        observedAt: null,
         causeCode: "capture_observation_incomplete" as const,
       })),
       sources: { network: "incomplete" as const, dns: "incomplete" as const, tls: "incomplete" as const, headers: "incomplete" as const },

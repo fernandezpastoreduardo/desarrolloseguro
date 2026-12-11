@@ -7,6 +7,7 @@ import {
   type PublicAuditCaptureControlV1,
   type PublicAuditCaptureDeterministicFactsV1,
   type PublicAuditCaptureDeterministicObservationsV1,
+  type PublicAuditCaptureObservedControlV1,
   type PublicAuditCapturePhaseFactsV1,
   type PublicAuditCapturePhaseOutputV1,
 } from "./public-audit-capture-deterministic-observations-contract-v1.js";
@@ -37,10 +38,12 @@ function checkpointRows(phase: PublicAuditCapturePhaseFactsV1, rootCause: Public
     const requiredBranches = phase.phase === "before_consent" ? 2 : 1;
     const complete = observations.length === requiredBranches && observations.every((row) => row.status === "complete");
     const observedCause = observations.find((row) => row.status === "incomplete")?.causeCode;
+    const observedAt = complete ? latestObservedAt(observations.map((row) => row.observedAt)) : null;
     if (!complete) missing.push({ phase: phase.phase, checkpoint });
     return {
       checkpoint,
       status: complete ? "observed" as const : "unknown" as const,
+      observedAt,
       causeCode: complete ? null : observedCause ?? rootCause ?? "capture_observation_incomplete",
     };
   });
@@ -53,22 +56,26 @@ function projectControls(
   facts: PublicAuditCaptureDeterministicFactsV1,
   hasCheckpointGap: boolean,
   rootCause: PublicAuditCaptureCaptureCauseV1 | null,
-): PublicAuditCaptureControlV1[] {
+): PublicAuditCaptureObservedControlV1[] {
   const byId = new Map([
     ["DS-DNS-01", projectPublicAuditCaptureDnsV1(phase)],
     ["DS-TLS-01", projectPublicAuditCaptureTlsV1(phase, facts)],
     ["DS-HTTP-01", projectPublicAuditCaptureHttpV1(phase, phases, facts.requestedHostname)],
     ["DS-HDR-01", projectPublicAuditCaptureHeadersV1(phase)],
   ]);
+  const phaseObservedAt = latestObservedAt(phase.checkpoints.map((row) => row.observedAt));
   return PUBLIC_AUDIT_CAPTURE_CONTROL_IDS_V1.map((controlId) => {
     const control = byId.get(controlId)!;
-    if (!hasCheckpointGap || control.status !== "observed") return control;
-    return {
-      ...control,
-      status: "unknown",
-      causeCode: rootCause ?? "capture_observation_incomplete",
-    };
+    const projected: PublicAuditCaptureControlV1 = !hasCheckpointGap || control.status !== "observed"
+      ? control
+      : { ...control, status: "unknown", causeCode: rootCause ?? "capture_observation_incomplete" };
+    return { ...projected, observedAt: projected.status === "observed" ? phaseObservedAt : null };
   });
+}
+
+function latestObservedAt(values: readonly (string | null)[]): string | null {
+  if (values.length === 0 || values.some((value) => value === null)) return null;
+  return values.reduce((latest, value) => Date.parse(value!) > Date.parse(latest!) ? value! : latest!, values[0]!);
 }
 
 function uniqueCauseCodes(phases: PublicAuditCapturePhaseOutputV1[], rootCause: PublicAuditCaptureCaptureCauseV1 | null): PublicAuditCaptureCauseCodeV1[] {
