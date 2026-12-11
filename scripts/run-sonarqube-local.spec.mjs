@@ -14,6 +14,8 @@ async function createFixture({
   javaMajorVersion = 21,
   pnpmStatus = 0,
   includeToken = true,
+  useTokenFile = false,
+  useEnvironmentToken = false,
 } = {}) {
   const directory = await mkdtemp(join(tmpdir(), "sonar-runner-test-"));
   const binDirectory = join(directory, "bin");
@@ -23,6 +25,7 @@ async function createFixture({
     join(directory, ".env.sonar.local"),
     includeToken ? "SONAR_TOKEN=fixture-token\n" : "SONAR_DB_PASSWORD=fixture\n",
   );
+  if (useTokenFile) await writeFile(join(directory, "sonar-token"), "fixture-token\n");
 
   if (javaMajorVersion !== null) {
     await writeExecutable(
@@ -33,10 +36,10 @@ async function createFixture({
 
   await writeExecutable(
     join(binDirectory, "pnpm"),
-    "#!/bin/sh\n[ \"$SONAR_TOKEN\" = fixture-token ] || exit 91\n[ \"$1 $2 $3\" = 'exec sonar-scanner-npm -Dsonar.scanner.skipJreProvisioning=true' ] || exit 92\nprintf '%s' \"$SONAR_TOKEN\" > pnpm-received-token\nexit \"$FAKE_PNPM_STATUS\"\n",
+    "#!/bin/sh\n[ \"$SONAR_TOKEN\" = fixture-token ] || exit 91\n[ \"$1 $2 $3 $4\" = 'exec sonar-scanner-npm -Dsonar.scanner.skipJreProvisioning=true -Dsonar.working.directory=/tmp/sonar-working' ] || exit 92\nprintf '%s' \"$SONAR_TOKEN\" > pnpm-received-token\nexit \"$FAKE_PNPM_STATUS\"\n",
   );
 
-  return { directory, binDirectory, pnpmStatus };
+  return { directory, binDirectory, pnpmStatus, useTokenFile, useEnvironmentToken };
 }
 
 async function writeExecutable(path, content) {
@@ -52,6 +55,8 @@ function runRunner(fixture) {
       ...process.env,
       PATH: fixture.binDirectory,
       FAKE_PNPM_STATUS: String(fixture.pnpmStatus),
+      SONAR_TOKEN_FILE: fixture.useTokenFile ? join(fixture.directory, "sonar-token") : "",
+      SONAR_TOKEN: fixture.useEnvironmentToken ? "fixture-token" : "",
     },
   });
 }
@@ -82,6 +87,26 @@ test("requires Java 21 before invoking the scanner", async () => {
 
 test("passes the token only through the environment and propagates scanner status", async () => {
   await withFixture({}, async (fixture) => {
+    const result = runRunner(fixture);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      await readFile(join(fixture.directory, "pnpm-received-token"), "utf8"),
+      "fixture-token",
+    );
+    assert.equal(`${result.stdout}\n${result.stderr}`.includes("fixture-token"), false);
+  });
+
+  await withFixture({ useTokenFile: true, includeToken: false }, async (fixture) => {
+    const result = runRunner(fixture);
+    assert.equal(result.status, 0, result.stderr);
+    assert.equal(
+      await readFile(join(fixture.directory, "pnpm-received-token"), "utf8"),
+      "fixture-token",
+    );
+    assert.equal(`${result.stdout}\n${result.stderr}`.includes("fixture-token"), false);
+  });
+
+  await withFixture({ useEnvironmentToken: true, includeToken: false }, async (fixture) => {
     const result = runRunner(fixture);
     assert.equal(result.status, 0, result.stderr);
     assert.equal(

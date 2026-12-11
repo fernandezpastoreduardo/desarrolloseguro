@@ -4,6 +4,27 @@ import { spawnSync } from "node:child_process";
 const environmentFile = ".env.sonar.local";
 
 function readLocalToken() {
+  const inheritedToken = process.env.SONAR_TOKEN?.trim();
+  if (inheritedToken) return inheritedToken;
+
+  if (process.env.SONAR_TOKEN_FILE) {
+    let token;
+
+    try {
+      token = readFileSync(process.env.SONAR_TOKEN_FILE, "utf8").trim();
+    } catch {
+      process.stderr.write("Could not read the configured Sonar token file.\n");
+      process.exit(2);
+    }
+
+    if (!token) {
+      process.stderr.write("The configured Sonar token file is empty.\n");
+      process.exit(2);
+    }
+
+    return token;
+  }
+
   let contents;
 
   try {
@@ -53,6 +74,7 @@ const result = spawnSync(
     "exec",
     "sonar-scanner-npm",
     "-Dsonar.scanner.skipJreProvisioning=true",
+    "-Dsonar.working.directory=/tmp/sonar-working",
   ],
   {
     env: { ...process.env, SONAR_TOKEN: token },

@@ -19,14 +19,28 @@ Estas normas definen el proceso vigente para todos los agentes y prevalecen sobr
 13. **GitHub Actions y despliegues autorizados.** No existe una restricción de consumo de minutos de GitHub Actions. El usuario ha autorizado push, ejecución de workflows y deploys del espacio de Desarrollo Seguro; el agente puede ejecutarlos cuando formen parte del goal, debe monitorizar el resultado y corregir los fallos antes de darlo por terminado. Cada workflow debe conservar sus gates de tests, seguridad, privacidad y calidad. Esta autorización no permite modificar ni desplegar Grumphya, otros dominios o servicios.
 14. **Prevalencia.** Si estas normas nuevas chocan con guías anteriores, prevalecen estas normas. Las especificaciones existentes describen la versión anterior y no son requisitos del producto nuevo.
 15. **Calidad estática y de laboratorio desde el inicio.** El trabajo debe partir de una instalación local de SonarQube Community. Si no existe, su preparación se incluye entre las primeras tareas acordadas. Añade pruebas de Lighthouse ejecutadas en laboratorio y compatibles con privacidad, seguridad y ausencia de seguimiento externo.
-   - **Ejecución recurrente de Sonar:** usa exclusivamente el SonarQube local definido en `compose.sonarqube.local.yaml`. Comprueba que su servicio y PostgreSQL estén sanos; no apuntes el análisis a un SonarQube externo. Ejecuta primero `pnpm test:coverage` en el entorno de trabajo y luego `scripts/run-sonarqube-local.mjs` desde la imagen de desarrollo local `desarrolloseguro-dev:local`, que incluye Java 21. En Docker Desktop, conecta esa imagen al servicio del host con `SONAR_HOST_URL=http://host.docker.internal:9000` y monta el repositorio como `/workspace`; el `127.0.0.1` de `sonar-project.properties` solo es válido desde el host. No busques Java en macOS ni lo instales para esta tarea. El script lee `.env.sonar.local`: nunca muestres ni registres sus valores. Espera al resultado del Quality Gate y no declares Sonar aprobado si no devuelve `PASSED`.
+   - **Ejecución recurrente de Sonar:** usa exclusivamente el SonarQube local definido en `compose.sonarqube.local.yaml`. Comprueba que SonarQube y PostgreSQL estén sanos; no apuntes el análisis a un SonarQube externo. Ejecuta primero `pnpm test:coverage` en el entorno de trabajo. Para escanear, crea un snapshot temporal excluyendo `node_modules/`, `.git/`, `.pnpm-store/`, `.env*`, `.audit-secrets/` y worktrees anidados; conserva los artefactos LCOV generados. No montes el repositorio ni sus dependencias del host como escritura en Docker. Copia el snapshot desde un montaje de solo lectura a `/tmp/sonar-scan` dentro del contenedor efímero basado en `desarrolloseguro-dev:local`, enlaza allí `node_modules` con los del image y ejecuta el runner desde esa copia. Así `pnpm exec` solo ve dependencias Linux del contenedor, mientras no puede relinkear las dependencias nativas de macOS. El runner envía resultados de trabajo a `/tmp/sonar-working`. Usa `SONAR_HOST_URL=http://host.docker.internal:9000`; el `127.0.0.1` de `sonar-project.properties` solo sirve desde el host. Extrae solo `SONAR_TOKEN` de `.env.sonar.local` a una variable de entorno de la orden Docker, nunca uses `--env-file` (también contiene credenciales de base de datos), y no muestres ni registres el valor. No busques Java en macOS ni lo instales para esta tarea. Espera el resultado del Quality Gate y no declares Sonar aprobado si no devuelve `PASSED`.
      ```sh
-     docker run --rm --add-host host.docker.internal:host-gateway \
-       -e SONAR_HOST_URL=http://host.docker.internal:9000 \
+     sonar_snapshot="$(mktemp -d)"
+     trap 'unset sonar_token; rm -rf "$sonar_snapshot"' EXIT
+     rsync -a --exclude='.git/' --exclude='node_modules/' --exclude='.pnpm-store/' \
+       --exclude='.env*' --exclude='.audit-secrets/' \
+       --exclude='apps/desarrolloseguro.worktrees/' "$PWD/" "$sonar_snapshot/"
+     sonar_token="$(awk 'index($0, "SONAR_TOKEN=") == 1 { print substr($0, 13); exit }' .env.sonar.local)"
+     test -n "$sonar_token"
+     SONAR_TOKEN="$sonar_token" docker run --rm --add-host host.docker.internal:host-gateway \
+       -e SONAR_TOKEN -e SONAR_HOST_URL=http://host.docker.internal:9000 \
        -e SONAR_USER_HOME=/tmp/sonar-cache \
-       -v "$PWD:/workspace" -w /workspace \
-       desarrolloseguro-dev:local node scripts/run-sonarqube-local.mjs
+       -v "$sonar_snapshot:/mnt/source:ro" \
+       desarrolloseguro-dev:local sh -ec '
+         mkdir -p /tmp/sonar-scan
+         cp -a /mnt/source/. /tmp/sonar-scan/
+         ln -s /workspace/node_modules /tmp/sonar-scan/node_modules
+         cd /tmp/sonar-scan
+         node scripts/run-sonarqube-local.mjs
+       '
      ```
+     La imagen debe incluir Java 21 y el paquete bloqueado `sonar-scanner-npm`; se prepara a partir de `Dockerfile` con `docker build --target development -t desarrolloseguro-dev:local .`. La orden copia código y cobertura al filesystem efímero del contenedor, conserva las dependencias Linux de esa imagen y borra el snapshot local al terminar. Mantén desactivado el trazado de shell (`set -x`) para no registrar variables secretas.
 16. **Umbral obligatorio de Lighthouse.** Rendimiento, Accesibilidad y Buenas prácticas deben obtener al menos 96 tanto en escritorio como en móvil; un resultado inferior bloquea el push. Para Desarrollo Seguro, SEO se registra como informativo y no bloquea el push mientras `/app/` conserve `noindex`, según [`lighthouse-laboratory.md`](agentic-guidelines/desarrollo-seguro/lighthouse-laboratory.md). Cambiar esta excepción requiere una decisión explícita del desarrollador.
 17. **Tareas de tamaño excesivo.** Si una petición resulta demasiado amplia para ejecutarla y revisarla con seguridad en una sola tarea, recházala como unidad de implementación, explica brevemente el motivo y propón un plan ordenado en tareas pequeñas. No empieces una de ellas hasta que el usuario indique cuál abordar, salvo que ya haya autorizado expresamente esa secuencia.
 18. **Contratos entre repositorios primero.** Cuando una capacidad dependa de otro repositorio, presenta primero en la conversación un prompt autónomo con rutas, payloads, estados, scopes, firmas, límites, permisos, criterios de aceptación y pruebas. El repositorio contraparte debe poder trabajar con ese prompt sin esperar a que este checkout implemente su parte. Solo después de exponerlo se copia el contrato validado a `agentic-guidelines/` o `doc/`; nunca se usa un archivo local para ocultar el prompt al desarrollador.
