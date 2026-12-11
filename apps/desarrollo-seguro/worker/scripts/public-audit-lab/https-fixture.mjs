@@ -196,7 +196,7 @@ function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
       return;
     }
 
-    if (parsedUrl.pathname === "/") {
+    if (parsedUrl.pathname === "/" || parsedUrl.pathname === "/capture") {
       htmlResponse(
         response,
         captureSessionConsentPage(hostname),

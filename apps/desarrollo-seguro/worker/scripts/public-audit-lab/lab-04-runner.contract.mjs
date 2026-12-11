@@ -9,10 +9,19 @@ const CONTAINER_STATE_PATH = new URL("../../../../../scripts/lab-04-container-st
 const RESOURCE_CLEANUP_PATH = new URL("../../../../../scripts/lab-04-resource-cleanup.sh", import.meta.url);
 const PRIVACY_PROXY_PATH = new URL("./lab-privacy-egress-entrypoint.mjs", import.meta.url);
 const FIXTURE_CONTAINER_PATH = new URL("./fixture-container.mjs", import.meta.url);
+const CAPTURE_RUNNER_PATH = new URL("./docker-session-opener-runner.mjs", import.meta.url);
 const runner = await readFile(RUNNER_PATH, "utf8");
 const resourceCleanup = await readFile(RESOURCE_CLEANUP_PATH, "utf8");
 const privacyProxy = await readFile(PRIVACY_PROXY_PATH, "utf8");
 const fixtureContainer = await readFile(FIXTURE_CONTAINER_PATH, "utf8");
+const captureRunner = await readFile(CAPTURE_RUNNER_PATH, "utf8");
+
+test("LAB-04 starts both consent branches at the exact synthetic consent URL", () => {
+  assert.match(captureRunner, /const TARGET_URL = `https:\/\/\$\{HOSTNAME\}\/capture`/u);
+  assert.match(captureRunner, /targetUrl: TARGET_URL/u);
+  assert.match(captureRunner, /request: \{ protocolVersion: 1, requestId, hostname: HOSTNAME, targetUrl: TARGET_URL \}/u);
+  assert.doesNotMatch(captureRunner, /targetUrl[^\n]*process\.stdout|console\.(?:log|error).*targetUrl/iu);
+});
 
 test("LAB-04 is scoped to a unique, internal-only Compose project", () => {
   assert.match(runner, /openssl rand -hex 16/u);

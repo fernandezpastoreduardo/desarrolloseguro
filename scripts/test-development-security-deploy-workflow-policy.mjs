@@ -39,7 +39,8 @@ assert.ok(imageBuildJob, "production image job must be defined");
 assert.match(imageBuildJob, /name: Set up pnpm/u);
 assert.match(imageBuildJob, /name: Set up Node\.js/u);
 assert.match(imageBuildJob, /basicConstraints=critical,CA:FALSE/u);
-assert.match(publicAuditLab04, /-addext 'basicConstraints=critical,CA:FALSE'/u);
+assert.match(publicAuditLab04, /-subj "\/CN=\$\{HOSTNAME\}" -addext "subjectAltName=DNS:\$\{HOSTNAME\}" \\\n\s+-addext 'basicConstraints=critical,CA:TRUE'/u);
+assert.match(publicAuditLab04, /-addext 'keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign,cRLSign'/u);
 assert.doesNotMatch(
   workflow.split("\n  deploy:\n", 1)[0] ?? "",
   /^\s+needs:/mu,

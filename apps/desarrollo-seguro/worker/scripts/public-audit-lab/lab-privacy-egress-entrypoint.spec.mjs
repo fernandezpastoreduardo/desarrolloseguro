@@ -7,6 +7,7 @@ import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import {
   createLabPrivacyEgress,
   resolveLabPrivacyEgressConfiguration,
+  startLabPrivacyEgress,
 } from "./lab-privacy-egress-entrypoint.mjs";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
@@ -65,6 +66,106 @@ describe("public audit lab privacy egress entrypoint", () => {
     ]);
     expect(proxy.stats()).toMatchObject({ openedConnections: 0, receivedBytes: 0, budgetExceeded: false });
     await proxy.close();
+  });
+
+  it("keeps DNS control disabled unless the public capture explicitly opts in", async () => {
+    let proxyOptions;
+    let controlServerStarts = 0;
+    const running = await startLabPrivacyEgress(validEnvironment(), {
+      createProxy: (options) => {
+        proxyOptions = options;
+        return fakeProxy();
+      },
+      startControlServer: async () => {
+        controlServerStarts += 1;
+        return { close: async () => undefined };
+      },
+      writeStdout: () => undefined,
+    });
+
+    expect(proxyOptions).not.toHaveProperty("dnsObserver");
+    expect(controlServerStarts).toBe(0);
+    await running.close();
+  });
+
+  it("connects public DNS context and facts to the opt-in lab proxy", async () => {
+    const analysisId = "11111111-1111-4111-8111-111111111111";
+    const runId = "22222222-2222-4222-8222-222222222222";
+    const requestId = "33333333-3333-4333-8333-333333333333";
+    let proxyOptions;
+    let controlHandlers;
+    let controlServerCloseCalls = 0;
+    const running = await startLabPrivacyEgress(validEnvironment({
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_ENABLED: "1",
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_ANALYSIS_ID: analysisId,
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_RUN_ID: runId,
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_REQUEST_ID: requestId,
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_BRANCH: "reject",
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_MAX_ATTEMPTS: "300",
+    }), {
+      createProxy: (options) => {
+        proxyOptions = options;
+        return fakeProxy();
+      },
+      startControlServer: async (handlers) => {
+        controlHandlers = handlers;
+        return { close: async () => { controlServerCloseCalls += 1; } };
+      },
+      writeStdout: () => undefined,
+    });
+
+    try {
+      expect(proxyOptions.dnsObserver).toBeDefined();
+      expect(controlHandlers).toBeDefined();
+      await controlHandlers.setContext({
+        protocolVersion: 1,
+        kind: "set_context",
+        analysisId,
+        runId,
+        requestId,
+        branch: "reject",
+        phase: "before_consent",
+        checkpoint: "initial",
+        contextSequence: 1,
+      });
+      const attempt = proxyOptions.dnsObserver.beginResolution("scan-fixture.example.net");
+      expect(attempt).not.toBeNull();
+      expect(proxyOptions.dnsObserver.completeResolution(attempt, {
+        hostname: "scan-fixture.example.net",
+        status: "resolved",
+        aRecordCount: 1,
+        aaaaRecordCount: 0,
+        addressClass: "all_public",
+        authorization: "authorized",
+      })).toBe(true);
+
+      expect(controlHandlers.readFacts({
+        protocolVersion: 1,
+        kind: "read_dns_facts",
+        analysisId,
+        runId,
+        requestId,
+      })).toMatchObject({
+        kind: "dns_facts",
+        branch: "reject",
+        status: "complete",
+        attemptsConsumed: 1,
+        observations: [{ hostname: "scan-fixture.example.net", phase: "before_consent", checkpoint: "initial" }],
+      });
+    } finally {
+      await running.close();
+    }
+    expect(controlServerCloseCalls).toBe(1);
+  });
+
+  it("rejects malformed or partial public DNS opt-in configuration", async () => {
+    await expect(resolveLabPrivacyEgressConfiguration(validEnvironment({
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_ENABLED: "yes",
+    }))).rejects.toThrow("privacy_proxy_public_capture_config_invalid");
+    await expect(resolveLabPrivacyEgressConfiguration(validEnvironment({
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_ENABLED: "1",
+      DS_PUBLIC_AUDIT_CAPTURE_DNS_ANALYSIS_ID: "11111111-1111-4111-8111-111111111111",
+    }))).rejects.toThrow("privacy_proxy_public_capture_config_invalid");
   });
 
   it("applies the production opener byte limit when the test-only cap is absent", async () => {
@@ -157,3 +258,11 @@ describe("public audit lab privacy egress entrypoint", () => {
     }
   });
 });
+
+function fakeProxy() {
+  return {
+    listen: async () => ({ port: 3128 }),
+    close: async () => undefined,
+    stats: () => ({ openedConnections: 0, receivedBytes: 0, budgetExceeded: false }),
+  };
+}

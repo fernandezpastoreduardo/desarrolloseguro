@@ -108,6 +108,11 @@ describe("public audit lab test image builder", () => {
   it("compiles the current worker package before packaging its runtime dist", () => {
     expect(createCurrentWorkerBuildArguments()).toEqual(["--filter", "@desarrolloseguro/worker", "build"]);
     expect(LAB_DOCKERFILE).toMatch(/COPY --chown=pwuser:pwuser dist\/ \/workspace\/apps\/desarrollo-seguro\/worker\/dist\//u);
+    const proxyStageStart = LAB_DOCKERFILE.indexOf("AS public-audit-lab-privacy-egress");
+    const browserStageStart = LAB_DOCKERFILE.indexOf("AS public-audit-lab-privacy-browser");
+    expect(LAB_DOCKERFILE.slice(proxyStageStart, browserStageStart)).toMatch(
+      /COPY --chown=node:node dist\/ \/workspace\/apps\/desarrollo-seguro\/worker\/dist\//u,
+    );
   });
 
   it("copies only compiled runtime JavaScript and hashes the current capture reader", async () => {
@@ -117,15 +122,20 @@ describe("public audit lab test image builder", () => {
     await writeFile(join(source, "capture-entrypoint.js"), "export {};\n");
     await writeFile(join(source, "public-audit-capture-session-line-reader-v1.js"),
       "export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 = 6;\n");
+    await writeFile(join(source, "privacy-egress-proxy.js"), "export const proxyBuild = 'current';\n");
+    await writeFile(join(source, "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js"), "process.exitCode = 0;\n");
     await writeFile(join(source, "capture-entrypoint.spec.js"), "test secret must not ship\n");
     await writeFile(join(source, ".env"), "SECRET=must-not-ship\n");
 
     const artifact = await copyWorkerDist(source, destination);
-    expect(artifact.fileCount).toBe(2);
+    expect(artifact.fileCount).toBe(4);
     expect(artifact.byteCount).toBeGreaterThan(0);
     expect(artifact.captureReaderSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.privacyEgressProxySha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.dnsControlCliSha256).toMatch(/^[a-f0-9]{64}$/u);
     expect((await readdir(destination)).sort()).toEqual([
-      "capture-entrypoint.js", "public-audit-capture-session-line-reader-v1.js",
+      "capture-entrypoint.js", "privacy-egress-proxy.js", "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js",
+      "public-audit-capture-session-line-reader-v1.js",
     ]);
     expect(await readFile(join(destination, "capture-entrypoint.spec.js"), "utf8").catch(() => null)).toBeNull();
     expect(await readFile(join(destination, ".env"), "utf8").catch(() => null)).toBeNull();
@@ -136,7 +146,15 @@ describe("public audit lab test image builder", () => {
     const proxyImage = `${LAB_PRIVACY_EGRESS_IMAGE_REPOSITORY}:${RUN_ID}`;
     const browserImage = `${LAB_PRIVACY_BROWSER_IMAGE_REPOSITORY}:${RUN_ID}`;
     const brokerArgs = createLabImageSmokeArguments({ image: brokerImage, runId: RUN_ID, kind: "broker" });
-    const proxyArgs = createLabImageSmokeArguments({ image: proxyImage, runId: RUN_ID, kind: "privacy-egress" });
+    const privacyEgressProxySha256 = "b".repeat(64);
+    const dnsControlCliSha256 = "c".repeat(64);
+    const proxyArgs = createLabImageSmokeArguments({
+      image: proxyImage,
+      runId: RUN_ID,
+      kind: "privacy-egress",
+      privacyEgressProxySha256,
+      dnsControlCliSha256,
+    });
     const captureReaderSha256 = "a".repeat(64);
     const browserArgs = createLabImageSmokeArguments({
       image: browserImage,
@@ -157,6 +175,10 @@ describe("public audit lab test image builder", () => {
     expect(proxyArgs).toContain(`DS_LAB_FIXTURE_CA_FILE=${LAB_CERTIFICATE_PATH}`);
     expect(proxyArgs).toContain(`DS_LAB_FIXTURE_ALIAS=public-audit-fixture-${RUN_ID}`);
     expect(proxyArgs).toContain("DS_LAB_FIXTURE_ADDRESS=172.28.0.4");
+    expect(proxyArgs).toContain(`DS_LAB_PRIVACY_EGRESS_PROXY_SHA256=${privacyEgressProxySha256}`);
+    expect(proxyArgs).toContain(`DS_LAB_DNS_CONTROL_CLI_SHA256=${dnsControlCliSha256}`);
+    expect(proxyArgs.at(-1)).toContain("privacy-egress-proxy.js");
+    expect(proxyArgs.at(-1)).toContain("public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js");
     expect(browserArgs).toContain(`DS_LAB_RUN_ID=${RUN_ID}`);
     expect(browserArgs).toContain(`DS_LAB_CAPTURE_READER_SHA256=${captureReaderSha256}`);
     expect(browserArgs).toContain("--user");
@@ -167,6 +189,8 @@ describe("public audit lab test image builder", () => {
     expect(browserArgs.at(-1)).toContain("PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1!==6");
     expect(browserArgs.at(-1)).toContain("DS_LAB_CAPTURE_READER_SHA256");
     expect(() => createLabImageSmokeArguments({ image: browserImage, runId: RUN_ID, kind: "privacy-browser" }))
+      .toThrow("lab_image_smoke_arguments_invalid");
+    expect(() => createLabImageSmokeArguments({ image: proxyImage, runId: RUN_ID, kind: "privacy-egress" }))
       .toThrow("lab_image_smoke_arguments_invalid");
     expect(browserArgs.at(-1)).toContain("lab-capture-nss-entrypoint.mjs");
     expect(browserArgs.at(-1)).not.toContain("--ignore-certificate-errors");

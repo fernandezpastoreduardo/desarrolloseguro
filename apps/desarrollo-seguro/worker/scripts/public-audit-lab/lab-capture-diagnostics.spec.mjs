@@ -31,6 +31,28 @@ describe("public audit LAB capture diagnostics", () => {
     }
   });
 
+  it("keeps only allowlisted Docker command categories and classified failure codes", () => {
+    expect(parseLabCaptureDiagnostics(JSON.stringify({
+      event: "lab_capture_docker_command_failure",
+      command: "network",
+      errorCode: "docker_runtime_command_failed",
+    }))).toEqual([{
+      event: "lab_capture_docker_command_failure",
+      command: "network",
+      errorCode: "docker_runtime_command_failed",
+    }]);
+    expect(parseLabCaptureDiagnostics(JSON.stringify({
+      event: "lab_capture_docker_command_failure",
+      command: "network --name private-host",
+      errorCode: "docker_runtime_command_failed",
+    }))).toEqual([]);
+    expect(parseLabCaptureDiagnostics(JSON.stringify({
+      event: "lab_capture_docker_command_failure",
+      command: "network",
+      errorCode: "raw stderr https://secret.example",
+    }))).toEqual([]);
+  });
+
   it("drops raw stderr, arguments, URLs, evidence, and unknown error strings", () => {
     const raw = JSON.stringify({
       ...validRecord,

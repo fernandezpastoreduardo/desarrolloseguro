@@ -72,6 +72,7 @@ const SAFE_LAB_DOCKER_CODES = new Set([
   "lab_docker_run_option_value_missing",
 ]);
 const SAFE_DOCKER_CODE = /^docker_(?:permission_denied|daemon_unavailable|removal_in_progress|resource_in_use|runtime_command_failed)$/u;
+const DOCKER_COMMANDS = new Set(["network", "run", "exec", "logs", "inspect", "rm", "stop", "other"]);
 const MAX_DIAGNOSTIC_BYTES = 16 * 1024;
 
 /** Parses only the fixed LAB diagnostic schema; all unrecognized bytes are discarded. */
@@ -82,7 +83,7 @@ export function parseLabCaptureDiagnostics(jsonLines) {
     if (line.length === 0) continue;
     let value;
     try { value = JSON.parse(line); } catch { continue; }
-    const record = sanitizeRecord(value);
+    const record = sanitizeRecord(value) ?? sanitizeCommandFailure(value);
     if (record) records.push(record);
   }
   return records;
@@ -129,8 +130,20 @@ function sanitizeRecord(value) {
   });
 }
 
+function sanitizeCommandFailure(value) {
+  if (!isRecord(value) || Object.keys(value).length !== 3 ||
+      value.event !== "lab_capture_docker_command_failure" ||
+      typeof value.command !== "string" || !DOCKER_COMMANDS.has(value.command) ||
+      typeof value.errorCode !== "string" || !SAFE_DOCKER_CODE.test(value.errorCode)) return null;
+  return Object.freeze({
+    event: value.event,
+    command: value.command,
+    errorCode: value.errorCode,
+  });
+}
+
 function isSanitizedRecord(value) {
-  return sanitizeRecord(value) !== null;
+  return sanitizeRecord(value) !== null || sanitizeCommandFailure(value) !== null;
 }
 
 function isSafeErrorCode(value) {

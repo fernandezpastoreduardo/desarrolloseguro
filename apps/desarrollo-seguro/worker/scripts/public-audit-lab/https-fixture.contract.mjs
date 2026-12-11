@@ -133,6 +133,20 @@ test("consent fixture sets one catalogued cookie only on its exact host", async 
   );
 });
 
+test("capture-session fixture exposes the full deterministic consent flow outside the root path", async (t) => {
+  const fixture = await createHttpsFixture({ runId: randomUUID(), httpsPort: 0 });
+  t.after(() => fixture.close());
+
+  const response = await requestFixture(fixture, { path: "/capture" });
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["x-lab-request-target"], "/capture");
+  assert.equal(response.headers["set-cookie"], undefined);
+  assert.match(response.body, /Consentimiento aceptado/u);
+  assert.match(response.body, /Consentimiento rechazado/u);
+  assert.match(response.body, /Retirar consentimiento/u);
+  assert.match(response.body, /Consentimiento retirado/u);
+});
+
 test("capture session root page exposes deterministic reject, accept and withdrawal controls", async (t) => {
   const runId = randomUUID();
   const fixture = await createHttpsFixture({ runId, httpsPort: 0 });

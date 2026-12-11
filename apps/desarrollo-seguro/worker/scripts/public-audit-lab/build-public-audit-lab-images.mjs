@@ -21,6 +21,8 @@ export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES = 6;
 const MAX_WORKER_DIST_FILES = 2_000;
 const MAX_WORKER_DIST_BYTES = 50 * 1024 * 1024;
 const CAPTURE_READER_DIST_PATH = "public-audit-capture-session-line-reader-v1.js";
+const PRIVACY_EGRESS_PROXY_DIST_PATH = "privacy-egress-proxy.js";
+const DNS_CONTROL_CLI_DIST_PATH = "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js";
 
 /** Removes pnpm's script-argument separator while retaining direct node invocation. */
 export function normalizeLabImageBuildArguments(args) {
@@ -148,7 +150,14 @@ export function createLabImageBuildArguments({
   ];
 }
 
-export function createLabImageSmokeArguments({ image, runId, kind, captureReaderSha256 }) {
+export function createLabImageSmokeArguments({
+  image,
+  runId,
+  kind,
+  captureReaderSha256,
+  privacyEgressProxySha256,
+  dnsControlCliSha256,
+}) {
   const imageRepository = kind === "broker"
     ? LAB_BROKER_IMAGE_REPOSITORY
     : kind === "privacy-egress"
@@ -157,7 +166,11 @@ export function createLabImageSmokeArguments({ image, runId, kind, captureReader
   if (!RUN_ID_PATTERN.test(runId) ||
       !new Set(["broker", "privacy-egress", "privacy-browser"]).has(kind) ||
       image !== `${imageRepository}:${runId}` ||
-      (kind === "privacy-browser" && (typeof captureReaderSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(captureReaderSha256)))) {
+      (kind === "privacy-browser" && (typeof captureReaderSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(captureReaderSha256))) ||
+      (kind === "privacy-egress" && (
+        typeof privacyEgressProxySha256 !== "string" || !/^[a-f0-9]{64}$/u.test(privacyEgressProxySha256) ||
+        typeof dnsControlCliSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(dnsControlCliSha256)
+      ))) {
     throw new Error("lab_image_smoke_arguments_invalid");
   }
   const hostname = `scan-${runId}.example.net`;
@@ -169,7 +182,13 @@ export function createLabImageSmokeArguments({ image, runId, kind, captureReader
       const pem=await readMountedLabCertificate(config);
       if(new X509Certificate(pem).checkHost(config.hostname)!==config.hostname||pem.includes("PRIVATE KEY"))process.exit(1);`
     : kind === "privacy-egress"
-      ? `const {resolveLabPrivacyEgressConfiguration}=await import("${modulePath}/lab-privacy-egress-entrypoint.mjs");
+      ? `const {createHash}=await import("node:crypto");
+      const {readFile}=await import("node:fs/promises");
+      const workerDist="/workspace/apps/desarrollo-seguro/worker/dist";
+      const proxyBytes=await readFile(workerDist+"/${PRIVACY_EGRESS_PROXY_DIST_PATH}");
+      const cliBytes=await readFile(workerDist+"/${DNS_CONTROL_CLI_DIST_PATH}");
+      if(createHash("sha256").update(proxyBytes).digest("hex")!==process.env.DS_LAB_PRIVACY_EGRESS_PROXY_SHA256||createHash("sha256").update(cliBytes).digest("hex")!==process.env.DS_LAB_DNS_CONTROL_CLI_SHA256)process.exit(1);
+      const {resolveLabPrivacyEgressConfiguration}=await import("${modulePath}/lab-privacy-egress-entrypoint.mjs");
       const config=await resolveLabPrivacyEgressConfiguration(process.env);
       if(config.runId!==${JSON.stringify(runId)}||config.hostname!==${JSON.stringify(hostname)}||config.fixtureAlias!==${JSON.stringify(fixtureAlias)}||config.fixtureAddress!=="172.28.0.4"||new X509Certificate(config.certificatePem).checkHost(config.hostname)!==config.hostname||config.certificatePem.includes("PRIVATE KEY"))process.exit(1);`
       : `const {execFileSync}=await import("node:child_process");
@@ -205,6 +224,8 @@ export function createLabImageSmokeArguments({ image, runId, kind, captureReader
       `DS_LAB_FIXTURE_ALIAS=${fixtureAlias}`,
       "DS_LAB_FIXTURE_ADDRESS=172.28.0.4",
       `DS_LAB_FIXTURE_CA_FILE=${LAB_CERTIFICATE_PATH}`,
+      `DS_LAB_PRIVACY_EGRESS_PROXY_SHA256=${privacyEgressProxySha256}`,
+      `DS_LAB_DNS_CONTROL_CLI_SHA256=${dnsControlCliSha256}`,
       "DS_LAB_PRIVACY_PROXY_PORT=3128",
       "DS_LAB_FIXTURE_HTTPS_PORT=8443",
       "DS_LAB_FIXTURE_HTTP_PORT=8080",
@@ -289,6 +310,8 @@ async function buildAndSmoke(configuration) {
       image: configuration.privacyEgressImage,
       runId: configuration.runId,
       kind: "privacy-egress",
+      privacyEgressProxySha256: workerDist.privacyEgressProxySha256,
+      dnsControlCliSha256: workerDist.dnsControlCliSha256,
     }));
     await runDocker(configuration.dockerBinary, createLabImageSmokeArguments({
       image: configuration.privacyBrowserImage,
@@ -327,11 +350,19 @@ export async function copyWorkerDist(sourceDirectory, destinationDirectory) {
     throw new Error("lab_image_build_worker_dist_invalid");
   }
   await mkdir(destinationDirectory, { recursive: true, mode: 0o700 });
-  const state = { fileCount: 0, byteCount: 0, captureReaderSha256: undefined };
+  const state = {
+    fileCount: 0,
+    byteCount: 0,
+    captureReaderSha256: undefined,
+    privacyEgressProxySha256: undefined,
+    dnsControlCliSha256: undefined,
+  };
   await copyRuntimeDirectory(sourceDirectory, destinationDirectory, state);
   if (!Number.isSafeInteger(state.fileCount) || state.fileCount < 1 ||
       state.fileCount > MAX_WORKER_DIST_FILES || state.byteCount > MAX_WORKER_DIST_BYTES ||
-      !/^[a-f0-9]{64}$/u.test(state.captureReaderSha256 ?? "")) {
+      !/^[a-f0-9]{64}$/u.test(state.captureReaderSha256 ?? "") ||
+      !/^[a-f0-9]{64}$/u.test(state.privacyEgressProxySha256 ?? "") ||
+      !/^[a-f0-9]{64}$/u.test(state.dnsControlCliSha256 ?? "")) {
     throw new Error("lab_image_build_worker_dist_invalid");
   }
   return Object.freeze(state);
@@ -356,9 +387,13 @@ async function copyRuntimeDirectory(sourceDirectory, destinationDirectory, state
       throw new Error("lab_image_build_worker_dist_invalid");
     }
     await copyFile(sourcePath, destinationPath);
-    if (entry.name === CAPTURE_READER_DIST_PATH) {
+    if (entry.name === CAPTURE_READER_DIST_PATH || entry.name === PRIVACY_EGRESS_PROXY_DIST_PATH ||
+        entry.name === DNS_CONTROL_CLI_DIST_PATH) {
       const contents = await readFile(destinationPath);
-      state.captureReaderSha256 = createHash("sha256").update(contents).digest("hex");
+      const hash = createHash("sha256").update(contents).digest("hex");
+      if (entry.name === CAPTURE_READER_DIST_PATH) state.captureReaderSha256 = hash;
+      if (entry.name === PRIVACY_EGRESS_PROXY_DIST_PATH) state.privacyEgressProxySha256 = hash;
+      if (entry.name === DNS_CONTROL_CLI_DIST_PATH) state.dnsControlCliSha256 = hash;
     }
   }
 }

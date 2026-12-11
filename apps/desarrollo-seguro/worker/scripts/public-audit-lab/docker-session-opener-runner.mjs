@@ -1,5 +1,6 @@
 /* global AbortController */
 import { randomUUID } from "node:crypto";
+import { appendFileSync } from "node:fs";
 import { readFile, writeFile } from "node:fs/promises";
 import process from "node:process";
 import { pathToFileURL } from "node:url";
@@ -25,6 +26,7 @@ const { classifyDockerCommandFailure } = await import(
 
 const RUN_ID = process.env.DS_LAB_SESSION_RUN_ID;
 const HOSTNAME = `scan-${RUN_ID}.example.net`;
+const TARGET_URL = `https://${HOSTNAME}/capture`;
 const FIXTURE_ADDRESS = process.env.DS_LAB_FIXTURE_ADDRESS;
 const EGRESS_NETWORK = process.env.DS_RUNTIME_EGRESS_NETWORK;
 const DOCKER_BINARY = process.env.DS_RUNTIME_DOCKER_BINARY;
@@ -74,6 +76,14 @@ const runDocker = async (
     timeoutMs: timeoutMs ?? 30_000,
     acceptNonZeroStderr,
     classifyFailure: classifyDockerCommandFailure,
+    onCommandFailure: (command, stderr) => {
+      const event = {
+        event: "lab_capture_docker_command_failure",
+        command: safeDockerCommand(command),
+        errorCode: classifyDockerCommandFailure(stderr),
+      };
+      appendFileSync(CAPTURE_DIAGNOSTICS_FILE, `${JSON.stringify(event)}\n`, { mode: 0o600 });
+    },
   });
   if (args[0] === "logs") {
     for (const line of output.split("\n")) {
@@ -87,6 +97,12 @@ const runDocker = async (
   }
   return output;
 };
+
+function safeDockerCommand(command) {
+  return ["network", "run", "exec", "logs", "inspect", "rm", "stop"].includes(command)
+    ? command
+    : "other";
+}
 
 const rejection = await runSession("reject");
 assertSession(rejection, "rejected", ["before_consent", "rejected"]);
@@ -142,7 +158,10 @@ async function runSession(strategy) {
       analysisId: ANALYSIS_ID,
       runId,
       requestId,
+      branch: strategy === "reject" ? "reject" : "accept_withdraw",
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 120_000,
       signal: SIGNAL,
       captureBudget: BYTE_BUDGET,
@@ -152,7 +171,7 @@ async function runSession(strategy) {
       startLine: JSON.stringify({
         protocolVersion: 1,
         kind: "start",
-        request: { protocolVersion: 1, requestId, hostname: HOSTNAME },
+        request: { protocolVersion: 1, requestId, hostname: HOSTNAME, targetUrl: TARGET_URL },
       }),
       receiveLine: async () => {
         if (!latestSnapshot) throw new Error("lab_capture_snapshot_missing");

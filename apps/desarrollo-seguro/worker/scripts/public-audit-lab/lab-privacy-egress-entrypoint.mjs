@@ -6,6 +6,9 @@ import process from "node:process";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import { createPrivacyEgressProxy } from "../../dist/privacy-egress-proxy.js";
+import { createPublicAuditCaptureProxyDnsCollectorV1 } from "../../dist/public-audit-capture-proxy-dns-collector-v1.js";
+import { startPublicAuditCaptureProxyDnsControlServerV1 } from "../../dist/public-audit-capture-proxy-dns-control-server-v1.js";
+import { PUBLIC_AUDIT_CAPTURE_PROXY_DNS_CONTROL_MAX_ATTEMPTS_V1 } from "../../dist/public-audit-capture-proxy-dns-control-protocol-v1.js";
 import { createLabEgressAdapters } from "./egress-adapters.mjs";
 
 const RUN_ID_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,46}[a-z0-9])?$/iu;
@@ -13,6 +16,8 @@ const MAX_CERTIFICATE_BYTES = 64 * 1024;
 const DEFAULT_PROXY_PORT = 3_128;
 const DEFAULT_HTTPS_PORT = 8_443;
 const DEFAULT_HTTP_PORT = 8_080;
+const PUBLIC_DNS_ENABLED_ENV = "DS_PUBLIC_AUDIT_CAPTURE_DNS_ENABLED";
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const SAFE_CONFIGURATION_ERRORS = new Set([
   "lab_run_id_invalid",
   "lab_hostname_mismatch",
@@ -28,6 +33,7 @@ const SAFE_CONFIGURATION_ERRORS = new Set([
   "lab_fixture_address_invalid",
   "lab_fixture_port_invalid",
   "lab_fixture_certificate_required",
+  "privacy_proxy_public_capture_config_invalid",
 ]);
 
 /** Reads and validates only the run-scoped, test-only privacy proxy configuration. */
@@ -46,6 +52,7 @@ export async function resolveLabPrivacyEgressConfiguration(environment = process
     environment.DS_LAB_PRIVACY_MAX_RECEIVED_BYTES ?? environment.DS_PRIVACY_MAX_RECEIVED_BYTES,
   );
   const certificatePem = await readFixtureCertificate(environment.DS_LAB_FIXTURE_CA_FILE, hostname);
+  const publicDnsConfiguration = readPublicDnsConfiguration(environment);
 
   return Object.freeze({
     runId,
@@ -57,12 +64,16 @@ export async function resolveLabPrivacyEgressConfiguration(environment = process
     httpPort,
     maxReceivedBytes,
     certificatePem,
+    publicDnsConfiguration,
   });
 }
 
 /** Creates the real privacy proxy with lab-only, exact-host fixture adapters. */
-export async function createLabPrivacyEgress(environment = process.env) {
+export async function createLabPrivacyEgress(environment = process.env, dependencies = {}) {
   const configuration = await resolveLabPrivacyEgressConfiguration(environment);
+  const dnsCollector = configuration.publicDnsConfiguration
+    ? (dependencies.createDnsCollector ?? createPublicAuditCaptureProxyDnsCollectorV1)(configuration.publicDnsConfiguration)
+    : undefined;
   const adapters = createLabEgressAdapters({
     hostname: configuration.hostname,
     fixtureHost: configuration.fixtureAlias,
@@ -71,41 +82,92 @@ export async function createLabPrivacyEgress(environment = process.env) {
     httpPort: configuration.httpPort,
     certificatePem: configuration.certificatePem,
   });
-  const proxy = createPrivacyEgressProxy({
+  const createProxy = dependencies.createProxy ?? createPrivacyEgressProxy;
+  const proxy = createProxy({
     host: "0.0.0.0",
     port: configuration.proxyPort,
     maxReceivedBytes: configuration.maxReceivedBytes,
     maxConnections: 32,
     lookup: adapters.lookup,
     connectPinned: adapters.connectPinned,
+    ...(dnsCollector ? { dnsObserver: dnsCollector } : {}),
   });
-  return { configuration, adapters, proxy };
+  return { configuration, adapters, proxy, dnsCollector };
 }
 
-export async function startLabPrivacyEgress(environment = process.env) {
-  const { configuration, proxy } = await createLabPrivacyEgress(environment);
-  const address = await proxy.listen();
-  process.stdout.write(`${JSON.stringify({
+export async function startLabPrivacyEgress(environment = process.env, dependencies = {}) {
+  const { configuration, proxy, dnsCollector } = await createLabPrivacyEgress(environment, dependencies);
+  const startControlServer = dependencies.startControlServer ?? startPublicAuditCaptureProxyDnsControlServerV1;
+  const writeStdout = dependencies.writeStdout ?? ((line) => process.stdout.write(line));
+  let controlServer;
+  let address;
+  try {
+    if (dnsCollector) {
+      controlServer = await startControlServer({
+        setContext: (request) => { dnsCollector.setContext(request); },
+        readFacts: (request) => dnsCollector.readFacts(request),
+      });
+    }
+    address = await proxy.listen();
+  } catch (error) {
+    try { await proxy.close(); } catch { /* Preserve startup failure. */ }
+    try { await controlServer?.close(); } catch { /* Preserve startup failure. */ }
+    throw error;
+  }
+  writeStdout(`${JSON.stringify({
     event: "privacy_proxy_ready",
     runId: configuration.runId,
     hostname: configuration.hostname,
     port: address.port,
   })}\n`);
 
-  let closing = false;
+  let closePromise;
   const close = async () => {
-    if (closing) return;
-    closing = true;
-    await proxy.close();
-    process.stdout.write(`${JSON.stringify({
-      event: "privacy_proxy_stats",
-      runId: configuration.runId,
-      ...proxy.stats(),
-    })}\n`);
+    closePromise ??= (async () => {
+      let failed = false;
+      try { await proxy.close(); } catch { failed = true; }
+      try { await controlServer?.close(); } catch { failed = true; }
+      if (failed) throw new Error("lab_privacy_proxy_shutdown_failed");
+      writeStdout(`${JSON.stringify({
+        event: "privacy_proxy_stats",
+        runId: configuration.runId,
+        ...proxy.stats(),
+      })}\n`);
+    })();
+    await closePromise;
   };
   process.once("SIGTERM", () => { void close().catch(writeSafeShutdownFailure); });
   process.once("SIGINT", () => { void close().catch(writeSafeShutdownFailure); });
   return { configuration, proxy, close };
+}
+
+function readPublicDnsConfiguration(environment) {
+  const enabled = environment[PUBLIC_DNS_ENABLED_ENV];
+  if (enabled === undefined || enabled === "0") return undefined;
+  if (enabled !== "1") throw new Error("privacy_proxy_public_capture_config_invalid");
+
+  const analysisId = environment.DS_PUBLIC_AUDIT_CAPTURE_DNS_ANALYSIS_ID;
+  const runId = environment.DS_PUBLIC_AUDIT_CAPTURE_DNS_RUN_ID;
+  const requestId = environment.DS_PUBLIC_AUDIT_CAPTURE_DNS_REQUEST_ID;
+  const branch = environment.DS_PUBLIC_AUDIT_CAPTURE_DNS_BRANCH;
+  const maxAttempts = readDnsAttemptLimit(environment.DS_PUBLIC_AUDIT_CAPTURE_DNS_MAX_ATTEMPTS);
+  if (!analysisId || !runId || !requestId || !UUID.test(analysisId) || !UUID.test(runId) || !UUID.test(requestId) ||
+      analysisId === runId || analysisId === requestId || runId === requestId ||
+      branch !== "reject" && branch !== "accept_withdraw") {
+    throw new Error("privacy_proxy_public_capture_config_invalid");
+  }
+  return Object.freeze({ analysisId, runId, requestId, branch, maxAttempts });
+}
+
+function readDnsAttemptLimit(value) {
+  if (typeof value !== "string" || !/^[1-9]\d*$/u.test(value)) {
+    throw new Error("privacy_proxy_public_capture_config_invalid");
+  }
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1 || parsed > PUBLIC_AUDIT_CAPTURE_PROXY_DNS_CONTROL_MAX_ATTEMPTS_V1) {
+    throw new Error("privacy_proxy_public_capture_config_invalid");
+  }
+  return parsed;
 }
 
 function readRunId(value) {

@@ -14,6 +14,7 @@ FROM ${DS_LAB_PRIVACY_EGRESS_BASE_IMAGE} AS public-audit-lab-privacy-egress
 ARG DS_LAB_RUN_ID
 LABEL com.desarrolloseguro.public-audit-lab.run=${DS_LAB_RUN_ID}
 COPY --chown=node:node lab-privacy-egress-entrypoint.mjs egress-adapters.mjs /workspace/apps/desarrollo-seguro/worker/scripts/public-audit-lab/
+COPY --chown=node:node dist/ /workspace/apps/desarrollo-seguro/worker/dist/
 COPY --chown=node:node fixture.pem /run/public-audit-lab/fixture.pem
 ENTRYPOINT ["node", "apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-privacy-egress-entrypoint.mjs"]
 
