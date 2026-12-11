@@ -5,10 +5,19 @@
 Implementa el port concreto que satisface `open()` de
 `createPublicAuditCaptureSessionV2`: dos contexts de rama secuenciales, browser
 Chromium en red interna por análisis y proxy fijo como único egress. Devuelve
-solo snapshots validados V2. No cambia, llama ni comparte protocolo/DTOs con
+solo snapshots validados por contratos V2 versionados. El contrato metadata V2
+actual continúa describiendo los hechos de red, DNS, TLS, cabeceras y
+navegación ya implementados. Para cuerpos/payloads, cookies/storage, frames,
+beacon, subframes, scripts diferidos y visión se aplica la ampliación aprobada
+en [`public-audit-observation-expansion-v2.md`](public-audit-observation-expansion-v2.md)
+y el canal de interacción definido en
+[`public-audit-capture-executor-protocol-v2.md`](public-audit-capture-executor-protocol-v2.md);
+esas fuentes usan contratos nuevos separados, no campos añadidos a los parsers
+metadata actuales. No cambia, llama ni comparte protocolo/DTOs con
 el opener, bridge, browser session o resultado V1. No modifica la auditoría
 privada, entrypoints/queues, API, persistencia, scoring, scheduler o sello. El
-runtime sigue sin wiring de producción hasta que su LAB Chromium V2 real pase.
+runtime sigue sin wiring de producción hasta que sus gates Chromium V2 reales,
+incluida la cobertura adicional de la expansión, pasen.
 
 Puede reutilizar primitivas neutrales de proceso Docker, validación de red,
 labels/cleanup y arranque Playwright cuando sus contratos sean verificados;
@@ -33,8 +42,15 @@ ports, mounts, env o selector.
 - Usar el proxy egress existente con la política SSRF y resolver que fija IPv4.
   Redirects vuelven a autorizarse antes de conectar. Loopback, privado,
   link-local, reservado, IP literal, DNS mixto/rebind, esquema/puerto fuera de
-  política y egress directo se bloquean. La captura no solicita body, postData,
-  cookies/storage values, WebSocket frames, beacon payloads ni formularios.
+  política y egress directo se bloquean. La decisión posterior que excluía
+  cuerpos, postData, valores de cookies/storage, frames WebSocket, beacon,
+  subframes y scripts diferidos queda supersedida por la expansión aprobada.
+  Su observación solo se permite mediante lectores V2 acotados, allowlisted y
+  efímeros según esa especificación; no relaja el proxy único, la autorización
+  de destinos, la prohibición de persistir brutos ni la restricción de no enviar
+  formularios de sitios auditados o solicitudes de escritura. Si un lector no
+  existe, no puede acotar la fuente o no pasa su LAB, esa fuente se informa
+  incompleta; no se presenta la ausencia de eventos como resultado negativo.
 
 ## Sesión y checkpoints
 
@@ -50,10 +66,13 @@ canónica de esa rama:
 Cada checkpoint fija el contexto DNS antes de observar, establece observer
 CDP V2 nuevo para una única navegación/ventana, navega o realiza solo la acción
 de consentimiento ya contratada, toma una instantánea con un `observedAt` host
-común, valida hechos de red/navegación/TLS/cabeceras y DNS disponible, reserva
-el resultado allowlisted en el ledger global y destruye todos los mapas crudos
-antes del siguiente checkpoint. No hace clic si el control no se identifica de
-forma inequívoca. No envía solicitudes de escritura ni formularios reales. El
+común, valida cada fuente disponible con su contrato versionado, reserva el
+resultado allowlisted en el ledger global y destruye los mapas crudos antes del
+siguiente checkpoint. La captura de frames, cuerpos, cookies/storage y otros
+payloads sigue las cotas y proyecciones de la expansión; su consumo no crea
+presupuesto adicional. No hace clic si el control no se identifica de forma
+inequívoca. No envía solicitudes de escritura ni formularios de sitios
+auditados; datos sintéticos solo se ejercitan en fixtures locales del LAB. El
 primer GET/HTTPS se mantiene bajo la URL válida entregada; el redirect sigue la
 política por salto existente.
 
@@ -80,10 +99,26 @@ Compartir el único árbitro C3 de 16 MiB por análisis entre ambas ramas,
 checkpoints, navegación, hechos deterministas, DNS, objetos retenidos y
 serialización; no crear contadores locales. Reservar antes de copiar o retener
 cualquier snapshot en chunks de máximo 512 KiB. Mantener el límite de filas
-Core de 400 hechos por fuente y rama; al alcanzarse no aceptar otra fila y
-marcar cobertura incompleta. No almacenar originales en disco. La excepción
-aprobada de un WebSocket frame materializado transitoriamente por Chromium no
-convierte el payload en evidencia permitida.
+Core de 400 hechos por fuente y rama; además, máximo 400 eventos NavigationFacts
+por análisis y 400 filas por `(branch, phase, source)` a través de checkpoints,
+conforme al protocolo executor. Los parsers/agregador FactsV2 actuales también
+rechazan más de 400 filas por fuente y rama al combinar fases; mientras ese
+contrato siga vigente, el límite agregado más estricto de 400 por fuente y rama
+prevalece y evita producir un bundle inválido. El presupuesto de filas es
+compartido por los observers del análisis: actualizaciones de una fila existente
+no incrementan el contador, aunque su representación actualizada consume bytes
+del ledger. La expansión añade límites por fuente: postData solicitado a
+Chromium ≤512 KiB; body de respuesta ≤1 MiB por recurso en chunks ≤512 KiB;
+valores raw de cookie/storage ≤16 KiB, con hasta 400 filas por origen y
+checkpoint, nombre/clave ≤256 caracteres y facts saneados ≤16 KiB; el resto de
+la cuota puede usarse para frames WebSocket bajo chunks ≤512 KiB. Se aplican
+también los límites de frames, reservas y control headers definidos en
+[`public-audit-capture-executor-protocol-v2.md`](public-audit-capture-executor-protocol-v2.md),
+que es su única fuente de verdad. Estas cotas no autorizan lecturas sin alcance acotado: si la API
+materializa un lote sin un límite previo viable, la fuente queda incompleta y
+no se invoca esa API. No almacenar originales en disco. La excepción aprobada
+de un WebSocket frame materializado transitoriamente por Chromium no convierte
+el payload en evidencia permitida ni aumenta los 16 MiB.
 
 ## LAB obligatorio antes de cualquier wiring
 
@@ -98,7 +133,13 @@ convierte el payload en evidencia permitida.
    cabeceras, request/resourceTypes, consent/rechazo/aceptación/retirada,
    destinos privados/loopback rechazados, egress directo denegado, DNS A/AAAA
    por contexto, cancelación, cuota, cleanup terminal y preservación de sentinel
-   externo. La salida carece de canaries URL/raw/IP/cookies/body.
+   externo. También deben pasar los contratos y casos LAB de la expansión:
+   payloads/cookies/storage saneados, WebSocket bidireccional, atribución de
+   beacon o unknown, subframes/OOPIF con cobertura incompleta ante falta de
+   sesión, scripts diferidos con evidencia de ejecución o unknown, formulario
+   sintético solo en fixture local, screenshot de consentimiento con máscara
+   garantizada o sin envío a Luna, prompt injection y límites por fuente. La
+   salida carece de canaries URL/raw/IP/cookies/body.
 4. Verificación completa con `pnpm --filter @desarrolloseguro/worker test`,
    suites de contrato/integración y LAB real local. Los 37 tests contractuales
    existentes son requisitos adicionales, pero no sustituyen Chromium V2 real.
