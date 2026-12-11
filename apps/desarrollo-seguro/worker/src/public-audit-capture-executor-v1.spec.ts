@@ -6,11 +6,18 @@ import {
   type PublicAuditCaptureResponseV1,
 } from "./public-audit-capture-executor-v1.js";
 
-const request = { protocolVersion: 1, requestId: "123e4567-e89b-42d3-a456-426614174000", hostname: "example.org" } as const;
+const request = {
+  protocolVersion: 1,
+  requestId: "123e4567-e89b-42d3-a456-426614174000",
+  hostname: "example.org",
+  targetUrl: "https://example.org/privacy",
+} as const;
 
 describe("public audit capture executor v1 protocol", () => {
-  it("parses a minimal request with only a normalized hostname and UUID", () => {
+  it("requires and preserves the exact validated target URL", () => {
     expect(parsePublicAuditCaptureRequestV1(request)).toEqual(request);
+    expect(() => parsePublicAuditCaptureRequestV1({ ...request, targetUrl: undefined }))
+      .toThrow("public_audit_capture_request_invalid");
   });
 
   it.each([

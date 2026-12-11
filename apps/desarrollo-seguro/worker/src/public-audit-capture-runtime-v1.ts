@@ -21,6 +21,7 @@ const ROLE_LABEL = "io.desarrolloseguro.role";
 export type PublicAuditCaptureRuntimeConfigurationV1 = {
   runId: string;
   hostname: string;
+  targetUrl: string;
   dockerBinary: string;
   dockerSocketPath: string;
   egressNetwork: string;
@@ -56,6 +57,7 @@ export async function publicAuditCaptureRuntimeV1(
     protocolVersion: 1,
     requestId: configuration.runId,
     hostname: configuration.hostname,
+    targetUrl: configuration.targetUrl,
   });
   const names = resourceNames(configuration.runId);
   const diagnostic = options.diagnostic ?? (() => undefined);

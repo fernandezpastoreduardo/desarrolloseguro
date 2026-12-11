@@ -8,6 +8,7 @@ const runId = "123e4567-e89b-42d3-a456-426614174000";
 const configuration: PublicAuditCaptureRuntimeConfigurationV1 = {
   runId,
   hostname: "example.org",
+  targetUrl: "https://example.org/privacy",
   dockerBinary: "/usr/bin/docker",
   dockerSocketPath: "/var/run/docker.sock",
   egressNetwork: "development-security-controlled-egress",

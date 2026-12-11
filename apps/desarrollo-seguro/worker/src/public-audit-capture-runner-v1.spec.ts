@@ -12,14 +12,16 @@ const request = {
   protocolVersion: 1,
   requestId: "123e4567-e89b-42d3-a456-426614174000",
   hostname: "example.org",
+  targetUrl: "https://example.org/privacy",
 };
 
 describe("public audit capture runner v1", () => {
   it("uses only the fixed proxy and returns a partial run without raw traffic", async () => {
     let launchOptions: unknown;
+    let navigatedUrl: string | undefined;
     const launch = vi.fn(async (options) => {
       launchOptions = options;
-      return fakeBrowser();
+      return fakeBrowser(new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), (url) => { navigatedUrl = url; });
     }) as unknown as PublicAuditCaptureLauncherV1;
 
     const output = await handlePublicAuditCaptureLineV1(JSON.stringify(request), PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, launch);
@@ -32,6 +34,7 @@ describe("public audit capture runner v1", () => {
       args: ["--disable-background-networking", "--no-first-run", "--no-default-browser-check"],
     });
     expect(response.captureStatus).toBe("complete");
+    expect(navigatedUrl).toBe(request.targetUrl);
     expect(response.consentUiCapture.status).toBe("complete");
     expect(Buffer.from(response.consentUiCapture.screenshotBase64 ?? "", "base64").subarray(0, 8))
       .toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
@@ -90,13 +93,17 @@ describe("public audit capture runner v1", () => {
   });
 });
 
-function fakeBrowser(screenshotBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])) {
+function fakeBrowser(
+  screenshotBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]),
+  onNavigate?: (url: string) => void,
+) {
   const session = {
     send: async (method: string) => method === "Accessibility.getFullAXTree" ? { nodes: [] } : {},
     on: () => undefined, off: () => undefined, detach: async () => undefined,
   };
   const page = {
-    goto: async () => ({}), url: () => "https://example.org/", waitForTimeout: async () => undefined,
+    goto: async (url: string) => { onNavigate?.(url); return {}; },
+    url: () => request.targetUrl, waitForTimeout: async () => undefined,
     locator: () => ({}), screenshot: async () => screenshotBytes,
     viewportSize: () => ({ width: 1280, height: 800 }),
   };

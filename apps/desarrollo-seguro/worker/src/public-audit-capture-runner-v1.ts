@@ -81,6 +81,7 @@ export async function runPublicAuditCaptureV1(
     const session = await context.newCDPSession(page);
     const navigation = await capturePublicAuditBrowserNavigationV1({
       hostname: request.hostname,
+      targetUrl: request.targetUrl,
       page,
       session,
       gate: new PublicAuditRequestGateV1(),

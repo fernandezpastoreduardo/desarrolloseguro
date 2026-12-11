@@ -23,7 +23,9 @@ afterEach(async () => { await Promise.all(closers.splice(0).map((close) => close
 describe("public capture runner with synthetic local proxy", () => {
   it("captures a TLS redirect through Chromium's configured proxy without exposing page content", async () => {
     const tls = createEphemeralHttpsFixture();
+    const visitedPaths: string[] = [];
     const site = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (request, response) => {
+      visitedPaths.push(request.url ?? "");
       if (request.url === "/landing") {
         response.writeHead(200, { "content-type": "text/html" });
         response.end("<html><body>SYNTHETIC_HTML_CANARY</body></html>");
@@ -67,6 +69,7 @@ describe("public capture runner with synthetic local proxy", () => {
       protocolVersion: 1,
       requestId: "123e4567-e89b-42d3-a456-426614174000",
       hostname: fixtureHost,
+      targetUrl: `https://${fixtureHost}/start`,
     }), PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1, launch);
     const response = JSON.parse(output) as PublicAuditCaptureResponseV1;
 
@@ -77,6 +80,7 @@ describe("public capture runner with synthetic local proxy", () => {
     expect(Buffer.from(response.consentUiCapture.screenshotBase64 ?? "", "base64").subarray(0, 8))
       .toEqual(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
     expect(response.run.status).toBe("incomplete");
+    expect(visitedPaths).toEqual(["/start", "/landing"]);
     expect(response.run.redirectChain).toEqual([{ fromHostname: fixtureHost, toHostname: fixtureHost, statusCode: 302 }]);
     expect(JSON.stringify(response)).not.toMatch(/SYNTHETIC_HTML_CANARY|landing/iu);
   }, 30_000);

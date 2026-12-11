@@ -25,6 +25,7 @@ export type PublicAuditCaptureRequestV1 = {
   protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_EXECUTOR_PROTOCOL_V1;
   requestId: string;
   hostname: string;
+  targetUrl: string;
 };
 
 export type PublicAuditCaptureStatusV1 = "complete" | "incomplete" | "failed";
@@ -41,19 +42,34 @@ export type PublicAuditCaptureResponseV1 = {
 
 export function parsePublicAuditCaptureRequestV1(input: unknown): PublicAuditCaptureRequestV1 {
   try {
-    if (!isRecord(input) || !hasExactKeys(input, ["protocolVersion", "requestId", "hostname"]) ||
+    if (!isRecord(input) || !hasExactKeys(input, ["protocolVersion", "requestId", "hostname", "targetUrl"]) ||
         input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_EXECUTOR_PROTOCOL_V1 ||
         typeof input.requestId !== "string" || !UUID.test(input.requestId) ||
-        typeof input.hostname !== "string" || normalizeHostname(input.hostname) !== input.hostname) {
+        typeof input.hostname !== "string" || normalizeHostname(input.hostname) !== input.hostname ||
+        !isCanonicalTargetUrl(input.targetUrl, input.hostname)) {
       invalid("public_audit_capture_request_invalid");
     }
     return {
       protocolVersion: PUBLIC_AUDIT_CAPTURE_EXECUTOR_PROTOCOL_V1,
       requestId: input.requestId as string,
       hostname: input.hostname as string,
+      targetUrl: input.targetUrl,
     };
   } catch {
     throw new Error("public_audit_capture_request_invalid");
+  }
+}
+
+function isCanonicalTargetUrl(value: unknown, hostname: string): value is string {
+  if (typeof value !== "string" || Buffer.byteLength(value, "utf8") < 1 ||
+      Buffer.byteLength(value, "utf8") > 2_048) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      url.username === "" && url.password === "" && url.search === "" && url.hash === "" &&
+      url.hostname === hostname && url.href === value;
+  } catch {
+    return false;
   }
 }
 
