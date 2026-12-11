@@ -287,8 +287,9 @@ internas de cada módulo.
   captura y Luna, espera cleanup y no entrega un resultado publicable ni
   termina la lease perdida.
 - `analysisId` identifica el job; `runId` identifica un intento; `requestId`
-  identifica la interacción del transporte/captura; `reportId` se asigna al
-  resultado terminal en C4. Ningún ID se deriva de otro ni del hostname.
+  identifica la interacción del transporte/captura. El processor asigna
+  `reportId` al construir y validar el candidato ReportV2; C4 persiste ese UUID
+  sin reemplazarlo ni derivarlo. Ningún ID se deriva de otro ni del hostname.
 - Readiness duplicado, señal tardía, frame/snapshot/acción duplicada o IDs
   cruzados fallan cerrado con `capture_protocol_failed`. La sesión no se
   reutiliza en otro job ni se reintenta con IDs anteriores.
