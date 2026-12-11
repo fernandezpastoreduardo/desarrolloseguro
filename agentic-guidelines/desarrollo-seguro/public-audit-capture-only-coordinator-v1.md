@@ -70,6 +70,13 @@ adicionales ni evidencia no allowlisted.
 - Un único deadline limita resolución, navegación, decisiones, sesiones y
   limpieza. Cancelación, expiración o pérdida de lease abortan ambos sockets,
   cierran Chromium y esperan la limpieza.
+- El runtime reserva su gracia de cleanup existente de 5 s después del deadline
+  de ejecución (`RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS -
+  RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS`). Cierre de sesión, cierre del
+  servidor y callback del worker quedan acotados por esa gracia. Al vencer,
+  se cancela el callback, el socket y la sesión; no se envía ni acepta un
+  resultado tardío. Un cleanup que no termina produce diagnóstico
+  `capture_cleanup_failed` y libera el slot activo.
 - El límite agregado efímero es 16 MiB por análisis, compartido por ambas
   ramas y todo el transporte. Al excederlo, se detiene la captura y se devuelve
   cobertura incompleta con causa; no se guarda ningún byte bruto.
@@ -106,8 +113,10 @@ adicionales ni evidencia no allowlisted.
    terminal saneado, con una cuota compartida. Los dos contextos se agregan en
    el orden definido y sus checkpoints conservan cobertura/causas reales.
 3. Pruebas de cancelación, vencimiento, lease perdida, desconexión del cliente,
-   cleanup fallido, falta de bridge, resultado duplicado y exceso de cuota
-   confirman cierre, estado terminal y diagnóstico seguros.
+   cleanup fallido o colgado, cierre del servidor con trabajo activo, callback
+   de captura colgado, falta de bridge, resultado duplicado y exceso de cuota
+   confirman cierre dentro de la gracia máxima de 5 s, estado terminal,
+   liberación del slot y diagnóstico seguro.
 4. Una prueba verifica que la ruta capture-only no invoca el runner legacy ni
    importa/llama a sus evaluadores; prueba separada demuestra que requests y
    comportamiento del worker privado no cambian.
