@@ -28,6 +28,31 @@ La envoltura estricta tiene exactamente `contractVersion: 2`, `analysisId`, `run
 
 El módulo nuevo se mantiene al lado de FactsV2 actual y no altera `PublicAuditCaptureSessionSnapshotV1`, su transporte, ni el productor V1. Un adaptador versionado producirá los hechos V2 sanitizados y un proyector separado los convertirá a `PublicAuditNavigationEventsV1`. El RunV2 solo recibe el DTO validado; no recibe identificadores CDP ni material crudo.
 
+La proyección crea un `navigationId` UUIDv4 por cada evento observado
+`requested_document`; todas las redirecciones y navegaciones documentales de la
+misma atribución quedan en ese intento. Conserva `sequence`,
+`sourceSequence` y `destinationSequence` como secuencias locales de la
+atribución, sin renumerar. Los dos intentos `before_consent:initial` son
+obligatorios para el parser de navegación. Si falta su evento base por captura
+incompleta, el proyector conserva únicamente el intento conocido por el
+contrato de apertura (hostname solicitado, HTTPS, status/hora/destino nulos);
+esto expresa una solicitud sin respuesta observada, no un hecho HTTP ni una
+respuesta inferida. Un checkpoint posterior sin evento `requested_document` no
+crea un intento: puede representar una acción de consentimiento que no
+navegó. Una transición sin un evento base correlacionable se rechaza.
+
+La proyección copia cada status y hora de respuesta medidos. Una redirección
+sin status/hora de respuesta destino conserva ambos nulos; no afirma que el
+destino haya respondido ni fija `finalHostname`/`finalScheme`. El destino final
+solo se publica si la respuesta inicial y todas las transiciones correlacionadas
+hasta el destino terminal tienen status y hora. Si cualquier salto queda sin
+respuesta o la cadena no se puede representar con el parser v1, el destino
+final queda nulo (o se rechaza la proyección ante contradicción); no se elige
+el último hostname solicitado como sustituto. La salida completa se valida con
+`parsePublicAuditNavigationEventsV1` y los timestamps se acotan al intervalo
+Run. Un fallo del parser o un ID no UUIDv4 hace fallar cerrado; no se omiten
+transiciones para forzar la validación.
+
 ## Gate
 
 El límite de captura debe comprobarse con casos de Chromium real además de fixtures CDP. Si el entorno no demuestra la correlación top-level, redirect y nueva navegación documental, se limita el resultado a cobertura incompleta y se registra la limitación; nunca se rellena con inferencias. La inferencia visual de Luna permanece desactivada hasta verificar recorte/máscara de píxeles y el presupuesto global de bytes y tiempo; el viewport entero sin sanear no puede enviarse.
