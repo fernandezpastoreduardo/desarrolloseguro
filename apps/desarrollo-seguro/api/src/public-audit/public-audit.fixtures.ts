@@ -1,0 +1,39 @@
+import { calculatePublicAuditRubricV1 } from "@desarrolloseguro/core";
+
+const stages = ["target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "persistence"] as const;
+
+export function publicAuditReportFixture(): Record<string, unknown> {
+  const reportId = "123e4567-e89b-42d3-a456-426614174200";
+  const rubric = calculatePublicAuditRubricV1({ essentialObservationStatus: "complete", findings: [], factGroups: [], evidenceRefs: [], sourceRefs: [] });
+  return {
+    policyVersion: "public-audit-published-report-v1",
+    reportId,
+    runId: reportId,
+    hostname: "example.org",
+    finalHostname: "example.org",
+    profileVersion: "public-audit-v1",
+    deterministicRulesVersion: "public-audit-rules-v1",
+    rubricVersion: rubric.rubricVersion,
+    presentationCatalogVersion: "public-audit-published-copy-v1",
+    summaryCode: "audit_complete",
+    status: "complete",
+    startedAt: "2026-12-10T12:00:00.000Z",
+    completedAt: "2026-12-10T12:00:00.000Z",
+    redirectChain: [],
+    timeline: stages.map((stage, index) => ({ stage, state: "complete", ...(index === 0 ? { startedAt: "2026-12-10T12:00:00.000Z", completedAt: "2026-12-10T12:00:00.000Z" } : {}) })),
+    consentStates: { before_consent: "observed", rejected: "observed", accepted: "observed", withdrawn: "observed" },
+    observations: [],
+    findings: [],
+    factGroups: [],
+    score: { policyVersion: "public-audit-score-v1", rubricVersion: rubric.rubricVersion, state: "scored", value: rubric.score, reasonCodes: [], severityCaps: [] },
+    rubric,
+    sources: [],
+    evidence: [],
+    recipientObservationStatus: "none_observed",
+    dataFlows: [],
+    legalConsequences: [],
+    coverage: { observedControlCount: 0, unobserved: [], essentialObservationStatus: "complete" },
+    diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
+    limitations: [],
+  };
+}
