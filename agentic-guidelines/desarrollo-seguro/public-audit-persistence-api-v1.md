@@ -191,3 +191,25 @@ si está aprobada por su proyección pública saneada.
 5. Ejecutar suites de persistencia, parser publicado, typecheck/lint y recorrido
    PostgreSQL aplicable; documentar comportamiento y límites en `doc/` al
    completar el incremento.
+
+## T12-B2 — Publicar para dominios ya registrados
+
+El alcance aprobado cubre toda solicitud pública iniciada por usuario. El
+escritor de informes debe aceptar un hostname existente con cualquier
+`enrollment` siempre que no esté excluido. Esta ampliación se entrega en una
+migración aditiva posterior; no se edita ni se vuelve a ejecutar la migración
+085.
+
+### Aceptación previa para T12-B2
+
+1. Añadir una migración consecutiva que reemplace únicamente
+   `ds_store_public_audit_report(jsonb)` para exigir que el hostname exista y
+   tenga `opted_out_at IS NULL`, sin filtrar por `enrollment`.
+2. No cambiar `enrollment`, `profile_version`, filas legacy, certificaciones,
+   sellos, ni la política de purga: 30 días por inactividad solo para
+   `on_demand`; purga general al superar 90 días para los informes nuevos.
+3. Pruebas PostgreSQL demuestran escritura/lectura de informe para un dominio
+   `on_demand` y otro `monitored`, rechazo de dominio inexistente y excluido,
+   y ausencia de cambios en sus metadatos/filas legacy.
+4. Ejecutar suites de persistencia y PostgreSQL, ACL, typecheck/lint y
+   `git diff --check`; documentar el resultado terminado en `doc/`.
