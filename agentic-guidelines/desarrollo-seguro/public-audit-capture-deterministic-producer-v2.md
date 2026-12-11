@@ -57,6 +57,13 @@ hay escritura de tráfico original a disco, logs, base de datos, API o Luna.
   DNS es incompleta/unknown, no `all_public`. La autorización de conexión
   actual es IPv4; no se permite egress IPv6 hasta que exista una política
   explícita de pinning y filtrado IPv6.
+- El proxy V1 actual registra contexto de branch/phase/checkpoint y hostname
+  antes de resolver, pero su respuesta DNS agrupada no comparte una clave de
+  conexión/request CDP; además solo conecta por IPv4. Ese resultado no basta
+  por sí solo para afirmar la vinculación exacta requerida por V2 ni que la
+  familia AAAA fue autorizada para egress. El adaptador debe dejar DNS
+  incompleto hasta que una implementación LAB demuestre correlación con la
+  conexión y política segura para todas las familias usadas.
 - DNS/IP solo describe resolución y clase de seguridad. No acredita empresa,
   producto, servicio ni jurisdicción; ninguna unión por IP puede atribuirlos.
 - TLS se atribuye a la conexión real de Chromium y a su hostname mediante
@@ -127,8 +134,9 @@ stack externo ni datos crudos.
    Incluyen redirect correlacionado, iframe excluido, request huérfano,
    respuesta tardía, 404/5xx y orden no monotónico.
 2. Pruebas DNS demuestran que la respuesta del resolver que fijó el socket es
-   la proyectada, con A y AAAA; DNS fallido, AAAA no observado, mezcla pública/
-   privada, mismatch de contexto o límite de respuestas nunca queda completo.
+   la proyectada, con A y AAAA; la prueba cubre correlación request/socket y
+   permiso de egress de cada familia. DNS fallido, AAAA no observado, mezcla
+   pública/privada, mismatch de contexto o límite de respuestas nunca queda completo.
    Canary IP/CNAME no aparece en salida ni logs.
 3. Pruebas TLS usan `securityDetails` ligado a conexión/hostname; certificado
    válido, hostname distinto y certificado no confiable se distinguen sin

@@ -9,8 +9,10 @@ permitidas y conserva las secuencias locales de network y DNS.
 La cobertura solo queda completa cuando hay evidencia concreta: respuesta del
 documento principal para red; señales de cabecera medidas para cabeceras; DNS
 con A/AAAA observado y host relacionado con las solicitudes; y evidencia TLS
-correlacionada con la conexión HTTPS. Si faltan observaciones, el checkpoint
-conserva causas por fuente y queda incompleto. La cuota pasa por el árbitro
+correlacionada con la conexión HTTPS. Si no se observaron ambas familias DNS,
+la fuente queda incompleta y no se representa una resolución parcial como un
+hecho resuelto V2. Si faltan otras observaciones, el checkpoint conserva causas
+por fuente y queda incompleto. La cuota pasa por el árbitro
 compartido antes de asignar el resultado, en chunks de hasta 512 KiB.
 
 Este módulo no abre Chromium, consulta DNS, observa sockets TLS ni arranca el
