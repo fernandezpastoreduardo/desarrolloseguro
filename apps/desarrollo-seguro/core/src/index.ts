@@ -15,6 +15,7 @@ export * from "./public-audit-api-v1.js";
 export * from "./public-audit-contract-v1.js";
 export * from "./public-audit-capture-deterministic-facts-v2.js";
 export * from "./public-audit-navigation-events-v1.js";
+export * from "./public-audit-deterministic-measurements-v1.js";
 export * from "./public-audit-findings-v1.js";
 export * from "./public-audit-evidence-projections-v1.js";
 export * from "./public-audit-diagnostics-v1.js";
