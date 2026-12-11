@@ -58,6 +58,10 @@ const MIME_TYPES = new Map([
   [".woff2", "font/woff2"],
 ]);
 
+export const LIGHTHOUSE_REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
+export const LIGHTHOUSE_REPORT_HOST = "example.org";
+const PUBLIC_AUDIT_API_ROOT = "/api/desarrollo-seguro/v1/public-audit";
+
 export function resolveLighthouseAssetPath(distDirectory, requestPath) {
   if (typeof requestPath !== "string") return null;
 
@@ -82,13 +86,63 @@ export function lighthouseMimeType(path) {
   return MIME_TYPES.get(extname(path).toLowerCase()) ?? "application/octet-stream";
 }
 
-export function createLighthouseStaticServer({ distDirectory, key, cert }) {
+export function resolveLighthouseFixtureResponse(requestPath, reportFixture) {
+  if (!reportFixture || reportFixture.policyVersion !== "public-audit-published-report-v2" ||
+      reportFixture.reportId !== LIGHTHOUSE_REPORT_ID || reportFixture.hostname !== LIGHTHOUSE_REPORT_HOST) return null;
+
+  let url;
+  try {
+    url = new URL(requestPath, "https://127.0.0.1");
+  } catch {
+    return null;
+  }
+  if (url.origin !== "https://127.0.0.1" || url.search || url.hash) return null;
+
+  const reportPath = `${PUBLIC_AUDIT_API_ROOT}/reports/${LIGHTHOUSE_REPORT_ID}`;
+  if (url.pathname === reportPath) {
+    return {
+      statusCode: 200,
+      contentType: "application/json; charset=utf-8",
+      body: Buffer.from(JSON.stringify(reportFixture)),
+    };
+  }
+
+  if (url.pathname === `${PUBLIC_AUDIT_API_ROOT}/domains/${LIGHTHOUSE_REPORT_HOST}/history`) {
+    return {
+      statusCode: 200,
+      contentType: "application/json; charset=utf-8",
+      body: Buffer.from("[]"),
+    };
+  }
+  return null;
+}
+
+export function createLighthouseStaticServer({ distDirectory, key, cert, publicAuditReportFixture }) {
   const root = resolve(distDirectory);
 
   return createServer({ key, cert }, async (request, response) => {
     if (request.method !== "GET" && request.method !== "HEAD") {
       response.writeHead(405, { Allow: "GET, HEAD" });
       response.end();
+      return;
+    }
+
+    const fixtureResponse = resolveLighthouseFixtureResponse(request.url ?? "", publicAuditReportFixture);
+    if (fixtureResponse) {
+      const encoded = await encodeLighthouseResponse(
+        fixtureResponse.contentType,
+        request.headers["accept-encoding"],
+        fixtureResponse.body,
+      );
+      const headers = {
+        "Cache-Control": "no-store",
+        "Content-Length": encoded.contentLength,
+        "Content-Type": fixtureResponse.contentType,
+        Vary: encoded.vary,
+      };
+      if (encoded.contentEncoding) headers["Content-Encoding"] = encoded.contentEncoding;
+      response.writeHead(fixtureResponse.statusCode, headers);
+      response.end(request.method === "HEAD" ? undefined : encoded.body);
       return;
     }
 

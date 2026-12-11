@@ -1,6 +1,14 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { INFORMATIONAL_CATEGORIES, inspectLighthouseReport, lighthouseChromeFlags, REQUIRED_CATEGORIES } from "./lighthouse-lab.mjs";
+import {
+  createLighthouseAuditTargets,
+  getBlockingAuditDiagnostics,
+  INFORMATIONAL_CATEGORIES,
+  inspectLighthouseReport,
+  lighthouseChromeFlags,
+  REQUIRED_CATEGORIES,
+} from "./lighthouse-lab.mjs";
+import { LIGHTHOUSE_REPORT_ID } from "./lighthouse-static-server.mjs";
 
 function makeReport(scores = {}) {
   return {
@@ -12,6 +20,17 @@ function makeReport(scores = {}) {
     },
   };
 }
+
+test("measures the app entry and the loaded V2 report with a fixed local fixture ID", () => {
+  assert.deepEqual(createLighthouseAuditTargets("https://127.0.0.1:4173/app/"), [
+    { label: "app", url: "https://127.0.0.1:4173/app/", publicReport: false },
+    {
+      label: "public-report",
+      url: `https://127.0.0.1:4173/app/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=example.org`,
+      publicReport: true,
+    },
+  ]);
+});
 
 test("requires each gating Lighthouse category to meet the minimum", () => {
   const result = inspectLighthouseReport(makeReport({ performance: 95 }), "https://127.0.0.1:4173");
@@ -37,6 +56,32 @@ test("reports missing SEO score without blocking the other categories", () => {
   const result = inspectLighthouseReport(report, "https://127.0.0.1:4173");
   assert.equal(result.categories.seo, null);
   assert.deepEqual(result.failures, []);
+});
+
+test("lists weighted failed audits without exposing raw audit detail", () => {
+  const report = makeReport();
+  report.categories.performance.auditRefs = [
+    { id: "largest-contentful-paint", weight: 10 },
+    { id: "not-applicable", weight: 0 },
+  ];
+  report.audits = {
+    "largest-contentful-paint": {
+      score: 0.5,
+      title: "Largest Contentful Paint",
+      displayValue: "3.4 s",
+      numericValue: 3400,
+      details: { items: [{ url: "https://sensitive.example/private" }] },
+    },
+    "not-applicable": { score: null, title: "Not applicable" },
+  };
+
+  assert.deepEqual(getBlockingAuditDiagnostics(report, "performance"), [{
+    id: "largest-contentful-paint",
+    title: "Largest Contentful Paint",
+    score: 0.5,
+    displayValue: "3.4 s",
+    numericValue: 3400,
+  }]);
 });
 
 test("rejects Lighthouse reports that show a third-party request", () => {

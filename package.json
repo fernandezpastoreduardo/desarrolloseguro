@@ -11,7 +11,7 @@
     "build": "pnpm -r build",
     "test": "pnpm --workspace-concurrency=1 -r test",
     "test:e2e": "pnpm --filter @desarrolloseguro/web test:e2e",
-    "test:lighthouse": "node scripts/lighthouse-lab.mjs",
+    "test:lighthouse": "pnpm --filter @desarrolloseguro/core build && node --test scripts/lighthouse-public-audit-fixture.spec.mjs scripts/lighthouse-lab.spec.mjs scripts/lighthouse-static-server.spec.mjs && node scripts/lighthouse-lab.mjs",
     "test:coverage": "pnpm -r build && pnpm --workspace-concurrency=1 -r test:coverage",
     "test:postgres": "pnpm --filter @desarrolloseguro/persistence test:postgres && pnpm --filter @desarrolloseguro/worker test:postgres",
     "typecheck": "pnpm -r typecheck",

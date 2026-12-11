@@ -1,13 +1,51 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { gunzipSync } from "node:zlib";
+import reportFixture from "./fixtures/public-audit-report-v2.json" with { type: "json" };
 import {
   encodeLighthouseResponse,
   resolveLighthouseAssetPath,
   lighthouseMimeType,
+  resolveLighthouseFixtureResponse,
 } from "./lighthouse-static-server.mjs";
 
 const DIST_DIRECTORY = "/workspace/apps/desarrollo-seguro/web/dist";
+test("serves only the fixed synthetic public report and its empty history", () => {
+  const report = resolveLighthouseFixtureResponse(
+    "/api/desarrollo-seguro/v1/public-audit/reports/123e4567-e89b-42d3-a456-426614174200",
+    reportFixture,
+  );
+  assert.equal(report?.statusCode, 200);
+  assert.equal(report?.contentType, "application/json; charset=utf-8");
+  assert.deepEqual(JSON.parse(report.body.toString("utf8")), reportFixture);
+
+  const history = resolveLighthouseFixtureResponse(
+    "/api/desarrollo-seguro/v1/public-audit/domains/example.org/history",
+    reportFixture,
+  );
+  assert.equal(history?.statusCode, 200);
+  assert.deepEqual(JSON.parse(history.body.toString("utf8")), []);
+});
+
+test("does not emulate arbitrary reports, hostnames, or API paths", () => {
+  assert.equal(resolveLighthouseFixtureResponse(
+    "/api/desarrollo-seguro/v1/public-audit/reports/123e4567-e89b-42d3-a456-426614174201",
+    reportFixture,
+  ), null);
+  assert.equal(resolveLighthouseFixtureResponse(
+    "/api/desarrollo-seguro/v1/public-audit/domains/other.example/history",
+    reportFixture,
+  ), null);
+  assert.equal(resolveLighthouseFixtureResponse("/api/health", reportFixture), null);
+  assert.equal(resolveLighthouseFixtureResponse(
+    "https://external.example/api/desarrollo-seguro/v1/public-audit/reports/123e4567-e89b-42d3-a456-426614174200",
+    reportFixture,
+  ), null);
+  assert.equal(resolveLighthouseFixtureResponse(
+    "/api/desarrollo-seguro/v1/public-audit/reports/123e4567-e89b-42d3-a456-426614174200?debug=true",
+    reportFixture,
+  ), null);
+});
 
 test("maps the app root and public assets to the built distribution", () => {
   assert.equal(resolveLighthouseAssetPath(DIST_DIRECTORY, "/app/"), `${DIST_DIRECTORY}/index.html`);
