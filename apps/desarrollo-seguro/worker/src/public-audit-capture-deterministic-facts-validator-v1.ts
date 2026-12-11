@@ -18,6 +18,7 @@ const CAPTURE_CAUSES: readonly PublicAuditCaptureCaptureCauseV1[] = [
 const SOURCE_CAUSES: readonly PublicAuditCaptureSourceCauseV1[] = [
   ...CAPTURE_CAUSES,
   "dns_metadata_unavailable",
+  "dns_observation_limit_exceeded",
   "dns_resolution_blocked",
   "tls_metadata_unavailable",
   "tls_validation_failed",
@@ -136,7 +137,9 @@ function validateDnsFact(dns: unknown, phase: PublicAuditCapturePhaseFactsV1, st
   if (!hasExactKeys(dns, ["sequence", "branch", "checkpoint", "hostname", "status", "aRecordCount", "aaaaRecordCount", "addressClass", "authorization"])) return false;
   if (!isIntegerInRange(dns.sequence, 1, 400) || dns.sequence <= state.dns || !phase.checkpoints.some((row) => row.checkpoint === dns.checkpoint && row.branch === dns.branch) || !isHostname(dns.hostname) || !isOneOf(dns.branch, ["reject", "accept_withdraw"]) || !isOneOf(dns.status, ["resolved", "resolution_failed"]) || !isOneOf(dns.addressClass, ["all_public", "contains_non_public", "unknown"]) || !isOneOf(dns.authorization, ["authorized", "blocked", "unknown"])) return false;
   state.dns = dns.sequence;
-  if (dns.status === "resolved") return isIntegerInRange(dns.aRecordCount, 0, 32) && isIntegerInRange(dns.aaaaRecordCount, 0, 32) && dns.aRecordCount + dns.aaaaRecordCount >= 1 && dns.addressClass !== "unknown";
+  if (dns.status === "resolved") return isIntegerInRange(dns.aRecordCount, 0, 32) &&
+    isIntegerInRange(dns.aaaaRecordCount, 0, 32) && dns.aRecordCount + dns.aaaaRecordCount >= 1 &&
+    dns.authorization !== "unknown";
   return dns.aRecordCount === null && dns.aaaaRecordCount === null && dns.addressClass === "unknown" && dns.authorization !== "authorized";
 }
 

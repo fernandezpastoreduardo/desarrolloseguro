@@ -536,6 +536,26 @@ describe("public audit capture deterministic observations v1", () => {
     expect(() => projectPublicAuditCaptureDeterministicObservationsV1(contradictoryCause)).toThrow("public_audit_capture_deterministic_facts_invalid");
   });
 
+  it("accepts a resolved DNS fact with unknown classification when answer counts are valid", () => {
+    const dualStack = completeFacts();
+    const fact = dualStack.phases[0]!.dnsResolutions[0]!;
+    fact.aRecordCount = 1;
+    fact.aaaaRecordCount = 1;
+    fact.addressClass = "unknown";
+    expect(() => projectPublicAuditCaptureDeterministicObservationsV1(dualStack)).not.toThrow();
+
+    const emptyAnswers = structuredClone(dualStack);
+    emptyAnswers.phases[0]!.dnsResolutions[0]!.aRecordCount = 0;
+    emptyAnswers.phases[0]!.dnsResolutions[0]!.aaaaRecordCount = 0;
+    expect(() => projectPublicAuditCaptureDeterministicObservationsV1(emptyAnswers))
+      .toThrow("public_audit_capture_deterministic_facts_invalid");
+
+    const unknownAuthorization = structuredClone(dualStack);
+    unknownAuthorization.phases[0]!.dnsResolutions[0]!.authorization = "unknown";
+    expect(() => projectPublicAuditCaptureDeterministicObservationsV1(unknownAuthorization))
+      .toThrow("public_audit_capture_deterministic_facts_invalid");
+  });
+
   it("rejects raw location, IP, cookie, payload, and error values instead of reflecting them", () => {
     const facts = completeFacts() as unknown as Record<string, unknown>;
     facts.rawLocation = "https://audit.example/?token=secret";

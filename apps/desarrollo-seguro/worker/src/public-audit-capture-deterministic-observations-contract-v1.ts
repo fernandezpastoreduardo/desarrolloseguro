@@ -32,6 +32,7 @@ export type PublicAuditCaptureCaptureCauseV1 =
   | "capture_budget_exceeded";
 export type PublicAuditCaptureSourceCauseV1 = PublicAuditCaptureCaptureCauseV1
   | "dns_metadata_unavailable"
+  | "dns_observation_limit_exceeded"
   | "dns_resolution_blocked"
   | "tls_metadata_unavailable"
   | "tls_validation_failed"

@@ -1,6 +1,6 @@
 import { createServer, connect as netConnect, type AddressInfo, type Server, type Socket } from "node:net";
 import { request as httpRequest } from "node:http";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPrivacyEgressProxy } from "./privacy-egress-proxy.js";
 
 const proxies: Array<ReturnType<typeof createPrivacyEgressProxy>> = [];
@@ -103,6 +103,206 @@ describe("privacy egress proxy", () => {
 
     expect(response.statusCode).toBe(502);
     expect(connected).toBe(false);
+  });
+
+  it("uses one DNS lookup for CONNECT and reports only the sanitized public-capture observation", async () => {
+    const target = createServer((socket) => socket.on("data", (chunk) => socket.write(chunk)));
+    servers.push(target);
+    const targetAddress = await listen(target);
+    const attempt = {
+      localSequence: 1, contextSequence: 1, branch: "reject" as const,
+      phase: "before_consent" as const, checkpoint: "initial" as const, hostname: "public.example.net",
+    };
+    const completeResolution = vi.fn();
+    const beginResolution = vi.fn(() => attempt);
+    const lookup = vi.fn(async () => [
+      { address: "8.8.8.8", family: 4 },
+      { address: "2001:4860:4860::8888", family: 6 },
+    ]);
+    const connectPinned = vi.fn(() => connectLocal(targetAddress.port));
+    const proxy = createPrivacyEgressProxy({
+      host: "127.0.0.1",
+      maxReceivedBytes: 64,
+      lookup,
+      connectPinned,
+      dnsObserver: { beginResolution, completeResolution },
+    });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const response = await connectThroughProxy(proxyAddress, "public.example.net:443", "hello");
+
+    expect(response.statusCode).toBe(200);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(beginResolution).toHaveBeenCalledOnce();
+    expect(beginResolution).toHaveBeenCalledWith("public.example.net");
+    expect(completeResolution).toHaveBeenCalledOnce();
+    expect(completeResolution).toHaveBeenCalledWith(attempt, {
+      hostname: "public.example.net",
+      status: "resolved",
+      aRecordCount: 1,
+      aaaaRecordCount: 1,
+      addressClass: "unknown",
+      authorization: "authorized",
+    });
+    expect(JSON.stringify(completeResolution.mock.calls)).not.toContain("8.8.8.8");
+    expect(JSON.stringify(completeResolution.mock.calls)).not.toContain("2001:4860:4860::8888");
+    expect(connectPinned).toHaveBeenCalledWith("8.8.8.8", 443);
+  });
+
+  it("reports a blocked HTTP DNS result without changing the existing deny decision", async () => {
+    const attempt = {
+      localSequence: 1, contextSequence: 1, branch: "reject" as const,
+      phase: "before_consent" as const, checkpoint: "initial" as const, hostname: "private.example.net",
+    };
+    const completeResolution = vi.fn();
+    const beginResolution = vi.fn(() => attempt);
+    const lookup = vi.fn(async () => [{ address: "10.20.30.40", family: 4 }]);
+    const connectPinned = vi.fn(() => { throw new Error("must_not_connect"); });
+    const proxy = createPrivacyEgressProxy({
+      host: "127.0.0.1",
+      maxReceivedBytes: 64,
+      lookup,
+      connectPinned,
+      dnsObserver: { beginResolution, completeResolution },
+    });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const statusCode = await new Promise<number>((resolve, reject) => {
+      const request = httpRequest({
+        host: "127.0.0.1",
+        port: proxyAddress.port,
+        method: "GET",
+        path: "http://private.example.net/robots.txt",
+        headers: { Host: "private.example.net" },
+      }, (response) => {
+        response.resume();
+        response.on("end", () => resolve(response.statusCode ?? 0));
+      });
+      request.once("error", reject);
+      request.end();
+    });
+
+    expect(statusCode).toBe(502);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(beginResolution).toHaveBeenCalledWith("private.example.net");
+    expect(completeResolution).toHaveBeenCalledWith(attempt, {
+      hostname: "private.example.net",
+      status: "resolved",
+      aRecordCount: 1,
+      aaaaRecordCount: 0,
+      addressClass: "contains_non_public",
+      authorization: "blocked",
+    });
+    expect(connectPinned).not.toHaveBeenCalled();
+  });
+
+  it("reports DNS lookup failures with a sanitized observation and still rejects CONNECT", async () => {
+    const attempt = {
+      localSequence: 1, contextSequence: 1, branch: "reject" as const,
+      phase: "before_consent" as const, checkpoint: "initial" as const, hostname: "failure.example.net",
+    };
+    const completeResolution = vi.fn();
+    const beginResolution = vi.fn(() => attempt);
+    const lookup = vi.fn(async () => { throw new Error("secret resolver detail"); });
+    const proxy = createPrivacyEgressProxy({
+      host: "127.0.0.1",
+      maxReceivedBytes: 64,
+      lookup,
+      dnsObserver: { beginResolution, completeResolution },
+    });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const response = await connectThroughProxy(proxyAddress, "failure.example.net:443", "unused");
+
+    expect(response.statusCode).toBe(502);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(completeResolution).toHaveBeenCalledWith(attempt, {
+      hostname: "failure.example.net",
+      status: "resolution_failed",
+      aRecordCount: null,
+      aaaaRecordCount: null,
+      addressClass: "unknown",
+      authorization: "unknown",
+    });
+    expect(JSON.stringify(completeResolution.mock.calls)).not.toContain("secret resolver detail");
+  });
+
+  it("keeps the existing pinned connection when DNS metadata exceeds the observation answer cap", async () => {
+    const target = createServer((socket) => socket.on("data", (chunk) => socket.write(chunk)));
+    servers.push(target);
+    const targetAddress = await listen(target);
+    const attempt = {
+      localSequence: 1, contextSequence: 1, branch: "reject" as const,
+      phase: "before_consent" as const, checkpoint: "initial" as const, hostname: "many.example.net",
+    };
+    const completeResolution = vi.fn(() => false);
+    const beginResolution = vi.fn(() => attempt);
+    const lookup = vi.fn(async () => Array.from({ length: 33 }, (_, index) => ({
+      address: `8.8.8.${index + 1}`,
+      family: 4,
+    })));
+    const connectPinned = vi.fn(() => connectLocal(targetAddress.port));
+    const proxy = createPrivacyEgressProxy({
+      host: "127.0.0.1",
+      maxReceivedBytes: 64,
+      lookup,
+      connectPinned,
+      dnsObserver: { beginResolution, completeResolution },
+    });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const response = await connectThroughProxy(proxyAddress, "many.example.net:443", "hello");
+
+    expect(response.statusCode).toBe(200);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(completeResolution).toHaveBeenCalledWith(attempt, {
+      hostname: "many.example.net",
+      status: "incomplete",
+      causeCode: "dns_observation_limit_exceeded",
+    });
+    expect(connectPinned).toHaveBeenCalledWith("8.8.8.1", 443);
+  });
+
+  it("fails closed before DNS when the public-capture observer has no valid context or quota", async () => {
+    const completeResolution = vi.fn();
+    const beginResolution = vi.fn(() => null);
+    const lookup = vi.fn(async () => [{ address: "8.8.8.8", family: 4 }]);
+    const proxy = createPrivacyEgressProxy({
+      host: "127.0.0.1",
+      maxReceivedBytes: 64,
+      lookup,
+      dnsObserver: { beginResolution, completeResolution },
+    });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const response = await connectThroughProxy(proxyAddress, "uncaptured.example.net:443", "unused");
+
+    expect(response.statusCode).toBe(502);
+    expect(beginResolution).toHaveBeenCalledWith("uncaptured.example.net");
+    expect(lookup).not.toHaveBeenCalled();
+    expect(completeResolution).not.toHaveBeenCalled();
+  });
+
+  it("preserves legacy lookup behavior and never calls an observer when the opt-in is absent", async () => {
+    const target = createServer((socket) => socket.on("data", (chunk) => socket.write(chunk)));
+    servers.push(target);
+    const targetAddress = await listen(target);
+    const lookup = vi.fn(async () => [{ address: "8.8.8.8", family: 4 }]);
+    const connectPinned = vi.fn(() => connectLocal(targetAddress.port));
+    const proxy = createPrivacyEgressProxy({ host: "127.0.0.1", maxReceivedBytes: 64, lookup, connectPinned });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const response = await connectThroughProxy(proxyAddress, "legacy.example.net:443", "hello");
+
+    expect(response.statusCode).toBe(200);
+    expect(lookup).toHaveBeenCalledTimes(1);
+    expect(connectPinned).toHaveBeenCalledWith("8.8.8.8", 443);
   });
 
   it("blocks non-read methods on clear HTTP proxy requests", async () => {

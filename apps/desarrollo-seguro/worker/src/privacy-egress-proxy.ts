@@ -1,7 +1,13 @@
 import { createServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import { connect as tcpConnect, type Socket } from "node:net";
 import type { AddressInfo } from "node:net";
-import { resolvePinnedPublicIpv4, type PrivacyDnsLookup } from "./privacy-egress-policy.js";
+import {
+  resolvePinnedPublicIpv4,
+  resolvePublicCapturePinnedIpv4WithObservationV1,
+  type PrivacyDnsLookup,
+  type PublicCaptureDnsResolutionV1,
+} from "./privacy-egress-policy.js";
+import type { PublicAuditCaptureProxyDnsResolutionAttemptV1 } from "./public-audit-capture-proxy-dns-collector-v1.js";
 
 const MAX_AUTHORITY_BYTES = 512;
 const MAX_ACTIVE_TUNNELS = 32;
@@ -27,6 +33,13 @@ export type PrivacyEgressProxyOptions = {
   maxTotalConnections?: number;
   lookup?: PrivacyDnsLookup;
   connectPinned?: (address: string, port: number) => Socket;
+  /** Explicit public-capture-only opt-in. Omit for the unchanged shared proxy behavior. */
+  dnsObserver?: PrivacyEgressProxyDnsObserverV1;
+};
+
+export type PrivacyEgressProxyDnsObserverV1 = {
+  beginResolution(hostname: string): PublicAuditCaptureProxyDnsResolutionAttemptV1 | null;
+  completeResolution(attempt: PublicAuditCaptureProxyDnsResolutionAttemptV1, observation: unknown): boolean;
 };
 
 /** A per-analysis forward proxy: pinned public IPv4 only, web ports, GET/HEAD cleartext, capped download bytes. */
@@ -59,7 +72,7 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
     const endpoint = parseAuthority(request.url, 443);
     if (!endpoint || !admitConnection(client)) return;
     try {
-      const address = await resolvePinnedPublicIpv4(endpoint.hostname, options.lookup);
+      const address = await resolvePinnedAddress(endpoint.hostname);
       const upstream = connect(endpoint.port, address);
       clients.add(upstream);
       upstream.once("close", () => clients.delete(upstream));
@@ -103,7 +116,7 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
     }
     let address: string;
     try {
-      address = await resolvePinnedPublicIpv4(target.hostname, options.lookup);
+      address = await resolvePinnedAddress(target.hostname);
     } catch {
       rejectResponse(response, 502);
       return;
@@ -163,6 +176,32 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
 
   function connect(port: number, address: string): Socket {
     return options.connectPinned?.(address, port) ?? tcpConnect({ host: address, port, family: 4 });
+  }
+
+  async function resolvePinnedAddress(hostname: string): Promise<string> {
+    const observer = options.dnsObserver;
+    if (!observer) return resolvePinnedPublicIpv4(hostname, options.lookup);
+
+    let attempt: PublicAuditCaptureProxyDnsResolutionAttemptV1 | null;
+    try {
+      attempt = observer.beginResolution(hostname);
+    } catch {
+      throw new Error("privacy_dns_observation_unavailable");
+    }
+    if (!attempt) throw new Error("privacy_dns_observation_unavailable");
+
+    let resolution: PublicCaptureDnsResolutionV1;
+    try {
+      resolution = await resolvePublicCapturePinnedIpv4WithObservationV1(hostname, options.lookup);
+    } catch {
+      completeObservation(observer, attempt, null);
+      throw new Error("privacy_dns_lookup_failed");
+    }
+
+    completeObservation(observer, attempt, { hostname, ...resolution.observation });
+    if (resolution.connection.status === "authorized") return resolution.connection.address;
+    if (resolution.connection.status === "blocked") throw new Error("privacy_dns_address_blocked");
+    throw new Error("privacy_dns_lookup_failed");
   }
 
   function tunnel(client: Socket, upstream: Socket) {
@@ -235,6 +274,19 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
   function rejectResponse(response: ServerResponse, statusCode: number) {
     if (response.headersSent) response.destroy();
     else response.writeHead(statusCode, { Connection: "close", "Content-Length": "0" }).end();
+  }
+}
+
+function completeObservation(
+  observer: PrivacyEgressProxyDnsObserverV1,
+  attempt: PublicAuditCaptureProxyDnsResolutionAttemptV1,
+  observation: unknown,
+): void {
+  try {
+    observer.completeResolution(attempt, observation);
+  } catch {
+    // Observation delivery must not change the existing DNS authorization decision.
+    // The collector's one-shot read marks an unresolved attempt as incomplete.
   }
 }
 
