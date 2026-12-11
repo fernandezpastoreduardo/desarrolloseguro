@@ -14,7 +14,10 @@ canónicas y orden descendente, y solo contiene resumen de estado y nota
 numérica opcional. Los parsers rechazan campos desconocidos para impedir que
 datos brutos o secretos se incorporen accidentalmente.
 
-Este incremento define y valida los contratos. Todavía no registra rutas,
+Este incremento define y valida los mensajes de admisión, estado e historial.
+La respuesta final usará el contrato compuesto
+`PublicAuditPublishedReportV1`, definido por separado para incluir cronología,
+fuentes resolubles y evidencias públicas saneadas. Todavía no registra rutas,
 admite trabajos, escribe en PostgreSQL ni presenta un informe en el portal. La
 integración debe conservar aislado el API legacy y mantener la retención
 vigente: máximo doce resultados en historial, purga pública de inactividad a
