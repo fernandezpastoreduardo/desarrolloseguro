@@ -556,6 +556,11 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_purge_inactive_public_reports(timestamptz),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_store_public_audit_report(jsonb)
+      TO ${WORKER_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
+      public.ds_read_public_audit_history(text, integer)
+      TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_scan(text)

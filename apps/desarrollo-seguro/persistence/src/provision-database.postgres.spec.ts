@@ -352,6 +352,36 @@ describePostgres.sequential(
       });
     });
 
+    it("grants public-audit storage only through its dedicated role functions", async () => {
+      const access = await targetAdminPool?.query(
+        `SELECT
+         has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_can_store,
+         NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
+         NOT (has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'SELECT')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'DELETE')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'TRUNCATE')) AS worker_cannot_access_table,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_history(text,integer)', 'EXECUTE') AS api_can_read_history,
+         NOT has_function_privilege('ds_api', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS api_cannot_store,
+         NOT (has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'SELECT')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'INSERT')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'UPDATE')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'DELETE')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'TRUNCATE')) AS api_cannot_access_table`,
+      );
+      expect(access?.rows[0]).toEqual({
+        worker_can_store: true,
+        worker_cannot_read: true,
+        worker_cannot_access_table: true,
+        api_can_read: true,
+        api_can_read_history: true,
+        api_cannot_store: true,
+        api_cannot_access_table: true,
+      });
+    });
+
     it("marks managed roles and keeps memberships limited to the reader role", async () => {
       const roleComments = await adminPool?.query<{
         rolname: string;

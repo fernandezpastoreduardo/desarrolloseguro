@@ -404,6 +404,53 @@ describePostgres.sequential(
       });
     });
 
+    it("isolates public-audit storage behind worker, API and retention functions", async () => {
+      const access = await targetAdminPool?.query(
+        `SELECT
+         has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_can_store,
+         NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
+         NOT (has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'SELECT')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'DELETE')
+           OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'TRUNCATE')) AS worker_cannot_access_table,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_history(text,integer)', 'EXECUTE') AS api_can_read_history,
+         NOT has_function_privilege('ds_api', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS api_cannot_store,
+         NOT (has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'SELECT')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'INSERT')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'UPDATE')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'DELETE')
+           OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'TRUNCATE')) AS api_cannot_access_table,
+         has_function_privilege('ds_retention', 'public.ds_purge_inactive_public_reports(timestamptz)', 'EXECUTE') AS retention_can_purge,
+         NOT (has_table_privilege('ds_retention', 'public.ds_public_audit_reports', 'SELECT')
+           OR has_table_privilege('ds_retention', 'public.ds_public_audit_reports', 'INSERT')
+           OR has_table_privilege('ds_retention', 'public.ds_public_audit_reports', 'UPDATE')
+           OR has_table_privilege('ds_retention', 'public.ds_public_audit_reports', 'DELETE')
+           OR has_table_privilege('ds_retention', 'public.ds_public_audit_reports', 'TRUNCATE')) AS retention_cannot_access_table,
+         NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
+           WHERE p.oid = 'public.ds_store_public_audit_report(jsonb)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_store,
+         NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
+           WHERE p.oid = 'public.ds_read_public_audit_report(uuid)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_read,
+         NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
+           WHERE p.oid = 'public.ds_read_public_audit_history(text,integer)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_read_history`,
+      );
+      expect(access?.rows[0]).toEqual({
+        worker_can_store: true,
+        worker_cannot_read: true,
+        worker_cannot_access_table: true,
+        api_can_read: true,
+        api_can_read_history: true,
+        api_cannot_store: true,
+        api_cannot_access_table: true,
+        retention_can_purge: true,
+        retention_cannot_access_table: true,
+        public_cannot_store: true,
+        public_cannot_read: true,
+        public_cannot_read_history: true,
+      });
+    });
+
     it("is idempotent and leaves the expected migration state", async () => {
       if (!ADMIN_DATABASE_URL) return;
       const epochBefore = await targetAdminPool?.query<{ advanced_at: Date }>(

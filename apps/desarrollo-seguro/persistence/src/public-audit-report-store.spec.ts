@@ -1,0 +1,77 @@
+import { describe, expect, it, vi } from "vitest";
+import { parsePublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import { publicAuditPublishedReportFixture } from "./public-audit-published-report-fixture.js";
+import { PostgresPublicAuditReportStore } from "./public-audit-report-store.js";
+
+const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
+
+function poolReturning(rows: Record<string, unknown>[]) {
+  return { query: vi.fn().mockResolvedValue({ rows }) };
+}
+
+function reportRow(report: Record<string, unknown>) {
+  return {
+    report_id: report.reportId,
+    hostname: report.hostname,
+    profile_version: report.profileVersion,
+    status: report.status,
+    completed_at: report.completedAt,
+    score_value: 100,
+    report_json: report,
+  };
+}
+
+describe("PostgresPublicAuditReportStore", () => {
+  it("parses the complete published DTO before writing only through its database function", async () => {
+    const report = publicAuditPublishedReportFixture();
+    const parsed = parsePublicAuditPublishedReportV1(report);
+    const pool = poolReturning([{ report_id: REPORT_ID }]);
+    const store = new PostgresPublicAuditReportStore(pool);
+
+    await expect(store.write({ ...report, rawPayload: "sensitive" })).rejects.toThrow("public_audit_published_report_invalid");
+    await expect(store.write({ ...report, reportId: parsed.reportId.toUpperCase() })).rejects.toThrow("public_audit_published_report_invalid");
+    expect(pool.query).not.toHaveBeenCalled();
+
+    await expect(store.write(report)).resolves.toBe(REPORT_ID);
+    expect(pool.query).toHaveBeenCalledWith(
+      "SELECT public.ds_store_public_audit_report($1::jsonb) AS report_id",
+      [JSON.stringify(parsed)],
+    );
+    expect(JSON.stringify(pool.query.mock.calls)).not.toContain("rawPayload");
+  });
+
+  it("parses rows and rejects divergence between indexed columns and the published JSON", async () => {
+    const report = publicAuditPublishedReportFixture();
+    const store = new PostgresPublicAuditReportStore(poolReturning([reportRow(report)]));
+
+    await expect(store.readById(REPORT_ID)).resolves.toEqual(parsePublicAuditPublishedReportV1(report));
+
+    const mismatched = new PostgresPublicAuditReportStore(poolReturning([{
+      ...reportRow(report),
+      hostname: "other.example.com",
+    }]));
+    await expect(mismatched.readById(REPORT_ID)).rejects.toThrow("public_audit_report_row_invalid");
+
+    const invalidTimestamp = new PostgresPublicAuditReportStore(poolReturning([{
+      ...reportRow(report), completed_at: "not-a-date",
+    }]));
+    await expect(invalidTimestamp.readById(REPORT_ID)).rejects.toThrow("public_audit_report_row_invalid");
+  });
+
+  it("uses the dedicated history function and rejects invalid hostname or limits before querying", async () => {
+    const report = publicAuditPublishedReportFixture();
+    const pool = poolReturning([reportRow(report)]);
+    const store = new PostgresPublicAuditReportStore(pool);
+
+    await expect(store.readHistory("audit.example.org")).resolves.toEqual([parsePublicAuditPublishedReportV1(report)]);
+    expect(pool.query).toHaveBeenCalledWith(
+      "SELECT * FROM public.ds_read_public_audit_history($1, $2)",
+      ["audit.example.org", 12],
+    );
+    await expect(store.readHistory("Audit.example.org")).rejects.toThrow("invalid_public_audit_hostname");
+    await expect(store.readHistory("singlelabel")).rejects.toThrow("invalid_public_audit_hostname");
+    await expect(store.readHistory("audit.example.org", 13)).rejects.toThrow("invalid_public_audit_history_limit");
+    expect(pool.query).toHaveBeenCalledTimes(1);
+    expect(pool.query.mock.calls.join(" ")).not.toMatch(/ds_scan_jobs|ds_claim_next_scan|ds_complete_scan/iu);
+  });
+});
