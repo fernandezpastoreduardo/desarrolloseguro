@@ -20,6 +20,13 @@ puede ocultar bajo el resumen genérico de hallazgos acreditados. El catálogo
 `public-audit-published-copy-v1` resuelve códigos a texto revisado y sustituye
 códigos de hallazgo desconocidos por una descripción fija.
 
+Un informe publicado tiene estado `complete` o `incomplete`. Si el trabajo
+termina técnicamente como `failed`, no crea un informe ni una entrada de
+historial; su diagnóstico seguro se presenta en el estado del trabajo. Un
+informe `incomplete` puede conservar las etapas fallidas y sus causas
+concretas, pero muestra la nota como no evaluable cuando falta evidencia
+esencial.
+
 El informe publica `factGroups` y el resultado íntegro de la rúbrica. Core lo
 recalcula con los hallazgos, evidencia y fuentes del mismo informe y compara el
 resultado con la nota visible, incluidos los topes. Por ello, grupos o
