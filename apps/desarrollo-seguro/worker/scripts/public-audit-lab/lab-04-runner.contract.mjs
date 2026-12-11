@@ -6,9 +6,11 @@ import { URL } from "node:url";
 
 const RUNNER_PATH = new URL("../../../../../scripts/run-development-security-public-audit-lab-04.sh", import.meta.url);
 const CONTAINER_STATE_PATH = new URL("../../../../../scripts/lab-04-container-state.sh", import.meta.url);
+const RESOURCE_CLEANUP_PATH = new URL("../../../../../scripts/lab-04-resource-cleanup.sh", import.meta.url);
 const PRIVACY_PROXY_PATH = new URL("./lab-privacy-egress-entrypoint.mjs", import.meta.url);
 const FIXTURE_CONTAINER_PATH = new URL("./fixture-container.mjs", import.meta.url);
 const runner = await readFile(RUNNER_PATH, "utf8");
+const resourceCleanup = await readFile(RESOURCE_CLEANUP_PATH, "utf8");
 const privacyProxy = await readFile(PRIVACY_PROXY_PATH, "utf8");
 const fixtureContainer = await readFile(FIXTURE_CONTAINER_PATH, "utf8");
 
@@ -151,13 +153,14 @@ test("LAB-04 privacy proxy keeps the production readiness and stats protocol", (
 });
 
 test("cleanup removes only this run's labeled resources and the exact Compose project", () => {
-  assert.match(runner, /docker ps -aq --filter "label=\$\{LABEL_KEY\}=\$\{RUN_ID\}"/u);
-  assert.match(runner, /docker network ls -q --filter "label=\$\{LABEL_KEY\}=\$\{RUN_ID\}"/u);
-  assert.match(runner, /docker volume ls -q --filter "label=\$\{LABEL_KEY\}=\$\{RUN_ID\}"/u);
+  assert.match(runner, /lab-04-resource-cleanup\.sh/u);
+  assert.match(resourceCleanup, /docker ps -aq --filter "label=\$\{LABEL_KEY\}=\$\{RUN_ID\}"/u);
+  assert.match(resourceCleanup, /docker network ls -q --filter "label=\$\{LABEL_KEY\}=\$\{RUN_ID\}"/u);
+  assert.match(resourceCleanup, /docker volume ls -q --filter "label=\$\{LABEL_KEY\}=\$\{RUN_ID\}"/u);
   assert.match(runner, /compose down --volumes --remove-orphans/u);
-  assert.match(runner, /Refusing to remove unexpected labeled container/u);
-  assert.match(runner, /Refusing to remove unexpected labeled network/u);
-  assert.match(runner, /Refusing to remove unexpected labeled volume/u);
+  assert.match(resourceCleanup, /Refusing to remove unexpected labeled container/u);
+  assert.match(resourceCleanup, /Refusing to remove unexpected labeled network/u);
+  assert.match(resourceCleanup, /Refusing to remove unexpected labeled volume/u);
   assert.equal((runner.match(/docker network connect --alias "\$FIXTURE_ALIAS"/gu) ?? []).length, 1);
   assert.ok(runner.indexOf("compose stop --timeout 30 development-security-worker") < runner.indexOf("cleanup_labeled_runtime_resources || status=1"));
   assert.ok(runner.lastIndexOf("compose down --volumes --remove-orphans") < runner.lastIndexOf("cleanup_labeled_runtime_resources || status=1"));

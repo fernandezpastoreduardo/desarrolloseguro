@@ -137,6 +137,14 @@ contenido de stderr; stderr se descarta con límite duro. Una línea final
 truncada, exceso, error/exit prematuro, backpressure fallida, timeout,
 desconexión o respuesta inválida aborta la sesión con código categórico.
 
+El `stdin` del entrypoint de sesión acepta como máximo seis líneas de comando:
+`start`, `accept`, `reload-after-accept`, `withdraw`,
+`reload-after-withdrawal` y `close`. Cada línea conserva su límite de 4 KiB;
+el límite agregado es seis veces el máximo de línea más dos delimitadores por
+línea para cubrir LF/CRLF: **24 588 bytes** en total. Un séptimo mensaje o el
+exceso agregado falla cerrado. Este límite de entrada no altera las cuotas de
+captura ni el límite de salida del proceso duplex.
+
 ## Red y egress
 
 - El coordinador continúa con `network_mode: none` y es el único que monta el
