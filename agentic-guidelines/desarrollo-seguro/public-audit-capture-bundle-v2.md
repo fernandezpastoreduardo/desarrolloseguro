@@ -77,6 +77,17 @@ bundle. No son 16 MiB para Facts y otros 16 MiB para Navigation, ni se
 reinicia el contador al cambiar de rama o reintentar un envío. Un ledger único
 de la sesión se crea antes de la primera rama y se pasa a cada componente que
 retenga o serialice evidencia; la reserva se hace antes de añadir al buffer.
+La API del ledger es `createPublicAuditCaptureBudgetLedgerV2(analysisId)` y
+`reserve(byteLength)`: acepta enteros seguros no negativos, permite exactamente
+16 MiB, y al primer byte que excede lanza un error tipado con
+`code: "capture_budget_exceeded"`. El total no cambia ante una reserva
+rechazada. No expone `reset`, `release` ni reserva por rama; todos los
+consumidores reciben la misma instancia de análisis. El caller debe reservar
+antes de materializar/copyar bytes retenidos. Para serializar, el port siguiente
+debe producir chunks acotados y reservar cada chunk antes de incorporarlo al
+buffer de transporte; no debe crear primero una copia completa para calcular
+su tamaño. Cualquier retry que vuelva a materializar/serializar bytes reserva
+ese nuevo consumo en el mismo ledger.
 Al agotarlo, se aborta la captura de forma controlada, se marca cobertura
 incompleta con `capture_budget_exceeded`, se limpian bridge y Chromium y no se
 devuelve evidencia parcial como completa. La materialización transitoria por

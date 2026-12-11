@@ -12,8 +12,12 @@ inferir observaciones. La validación no abre Chromium, no realiza conexiones y
 no persiste datos.
 
 Este módulo valida el agregado en memoria. El bridge de captura V2 que lo
-producirá y su ledger de cuota global de 16 MiB todavía no están conectados a
-la ejecución productiva. La cuota corresponde a toda la captura por análisis,
-incluidos hechos deterministas y de navegación; nunca se duplica por DTO o
-rama. El processor V1 sigue atendiendo el flujo actual hasta un corte posterior
-validado.
+producirá todavía no está conectado a la ejecución productiva. El worker ya
+incluye `PublicAuditCaptureBudgetLedgerV2`: una instancia monotónica por
+análisis comparte 16 MiB entre hechos deterministas, navegación, ramas,
+checkpoints y reintentos que vuelvan a materializar bytes. Se reserva antes de
+añadir bytes a un buffer; el límite exacto se acepta y el byte adicional falla
+con `capture_budget_exceeded`. No hay operaciones para liberar o reiniciar
+cuota. El futuro bridge debe serializar por chunks y reservar cada chunk antes
+de retenerlo; el ledger aún no está conectado a ese port. El processor V1
+sigue atendiendo el flujo actual hasta un corte posterior validado.
