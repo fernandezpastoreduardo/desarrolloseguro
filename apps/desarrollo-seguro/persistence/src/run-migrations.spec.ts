@@ -35,7 +35,7 @@ describe("runDevelopmentSecurityMigrations", () => {
     expect(migrationChecks).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords.at(-1)?.[1]).toEqual([
-      "087_allow_public_reports_for_monitored_domains",
+      "088_bind_public_audit_report_to_run",
     ]);
     expect(query).toHaveBeenCalledWith("BEGIN");
     expect(query).toHaveBeenCalledWith("COMMIT");

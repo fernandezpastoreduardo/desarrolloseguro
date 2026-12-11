@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { DEVELOPMENT_SECURITY_MIGRATION_COUNT } from "./run-migrations.js";
+import { publicAuditPublishedReportFixture } from "./public-audit-published-report-fixture.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   provisionProductionDevelopmentSecurityDatabase,
@@ -455,6 +456,60 @@ describePostgres.sequential(
         [optedOutHost, `https://${optedOutHost}/`],
       )).rejects.toThrow("public_audit_domain_unavailable");
       await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = $1", [optedOutHost]);
+    });
+
+    it("binds a successful terminal job to the runId in its persisted report", async () => {
+      if (!targetAdminPool || !targetPool) return;
+      const hostname = `run-binding-${randomUUID().replaceAll("-", "")}.example.org`;
+      await targetAdminPool.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
+        [hostname],
+      );
+      const admission = await targetPool.query<{ job_id: string }>(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [hostname, `https://${hostname}/`],
+      );
+      await targetAdminPool.query("SET ROLE ds_public_worker");
+      const claim = await targetAdminPool.query<{ job_id: string; lease_token: string }>(
+        "SELECT * FROM public.ds_claim_next_public_audit(30000)",
+      );
+      const claimedJob = claim.rows.find((row) => row.job_id === admission.rows[0]?.job_id);
+      expect(claimedJob?.lease_token).toBeTruthy();
+
+      const reportId = randomUUID();
+      const report = publicAuditPublishedReportFixture({ reportId, hostname });
+      await targetAdminPool.query(
+        "SELECT public.ds_store_public_audit_report($1::jsonb)",
+        [JSON.stringify(report)],
+      );
+      try {
+        await expect(targetAdminPool.query(
+          "SELECT public.ds_finish_public_audit($1, $2, 'complete', NULL, $3, $4)",
+          [admission.rows[0]?.job_id, claimedJob?.lease_token, randomUUID(), reportId],
+        )).rejects.toThrow("public_audit_report_not_persisted");
+        const matchingRunId = report.runId as string;
+        const finished = await targetAdminPool.query<{ ds_finish_public_audit: boolean }>(
+          "SELECT public.ds_finish_public_audit($1, $2, 'complete', NULL, $3, $4)",
+          [admission.rows[0]?.job_id, claimedJob?.lease_token, matchingRunId, reportId],
+        );
+        expect(finished.rows[0]?.ds_finish_public_audit).toBe(true);
+      } finally {
+        await targetAdminPool.query("RESET ROLE");
+      }
+
+      const terminal = await targetAdminPool.query<{ state: string; report_id: string; run_id: string }>(
+        "SELECT state, report_id, run_id FROM public.ds_public_audit_jobs WHERE hostname = $1 AND id = $2",
+        [hostname, admission.rows[0]?.job_id],
+      );
+      expect(terminal.rows[0]).toMatchObject({
+        state: "complete",
+        report_id: reportId,
+      });
+      const storedReport = await targetPool.query<{ report_json: { runId: string } }>(
+        "SELECT report_json FROM public.ds_read_public_audit_report($1)",
+        [reportId],
+      );
+      expect(terminal.rows[0]?.run_id).toBe(storedReport.rows[0]?.report_json.runId);
     });
 
     it("applies column-scoped runtime grants and does not grant schema ownership to the API", async () => {

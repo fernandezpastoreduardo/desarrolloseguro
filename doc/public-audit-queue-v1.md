@@ -12,10 +12,14 @@ Los estados visibles son `queued`, `running`, `complete`, `incomplete` y
 `failed`. Los trabajos en ejecución usan una lease con token para que un worker
 obsoleto no pueda renovar el trabajo o publicar su resultado. El estado terminal
 incluye el código público de error cuando corresponda y las referencias al run
-y al informe cuando se generen. Solo los estados `complete` e `incomplete`
+y al informe cuando se generen. Para `complete` e `incomplete`, el run asociado
+al trabajo debe coincidir con `runId` del informe persistido. Solo esos estados
 pueden exponer `reportId`; `failed` conserva causa y etapa sin informe.
 `startedAt` permanece vacío mientras está en cola, se fija al primer claim y
-se conserva al completar o fallar el análisis.
+se conserva al completar o fallar el análisis y también mientras una lease
+expirada devuelve el trabajo a `queued` para reintento. Durante esa espera no
+hay progreso activo; el siguiente claim reanuda el mismo análisis con un run
+nuevo.
 
 La API solo puede admitir solicitudes y consultar estado mediante un lector que
 requiere hostname e id y devuelve progreso filtrado a etapa/código. No tiene
