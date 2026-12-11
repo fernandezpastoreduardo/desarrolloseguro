@@ -77,6 +77,35 @@ describe("aggregatePublicAuditCaptureCheckpointsV2", () => {
     expect(result.navigationFacts.events).toEqual([]);
   });
 
+  it("rejects a seven-checkpoint bundle whose navigation events exceed the analysis-wide cap", () => {
+    const results = completeResults();
+    const first = results[0]!;
+    const base = first.navigation.events[0]!;
+    const chainedEvents = Array.from({ length: 399 }, (_, offset) => {
+      const sequence = offset + 2;
+      return {
+        ...base,
+        sequence,
+        kind: "document_navigation" as const,
+        responseObservedAt: base.observedAt,
+        destinationStatusCode: null,
+        destinationObservedAt: null,
+        fromHostname: identity.requestedHostname,
+        fromScheme: "https" as const,
+        toHostname: identity.requestedHostname,
+        toScheme: "https" as const,
+        statusCode: 200,
+        initiatorType: "parser" as const,
+        sourceSequence: sequence - 1,
+        destinationSequence: sequence,
+      };
+    });
+    first.navigation.events = [base, ...chainedEvents];
+
+    expect(() => aggregatePublicAuditCaptureCheckpointsV2(results, dependencies()))
+      .toThrow("public_audit_capture_checkpoints_v2_invalid");
+  });
+
   it("rejects missing, duplicate, reordered, cross-identity, extra-key, and cross-checkpoint inputs", () => {
     const base = completeResults();
     expect(() => aggregatePublicAuditCaptureCheckpointsV2(base.slice(0, 6), dependencies())).toThrow("public_audit_capture_checkpoints_v2_invalid");

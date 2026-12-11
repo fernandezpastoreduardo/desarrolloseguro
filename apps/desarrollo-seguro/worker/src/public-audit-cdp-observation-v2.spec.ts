@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { PublicAuditCdpObservationV2, type PublicAuditCdpObservationSessionV2 } from "./public-audit-cdp-observation-v2.js";
+import { createPublicAuditCaptureFactsRowBudgetV2 } from "./public-audit-capture-facts-row-budget-v2.js";
+import type { PublicAuditCdpObservationOptionsV2 } from "./public-audit-cdp-observation-v2.js";
 
 const IDs = {
   analysisId: "11111111-1111-4111-8111-111111111111",
@@ -24,14 +26,17 @@ class FakeSession implements PublicAuditCdpObservationSessionV2 {
   emit(name: string, payload: unknown): void { for (const listener of this.listeners.get(name) ?? []) listener(payload); }
 }
 
-function makeObserver(session = new FakeSession(), overrides: Record<string, unknown> = {}) {
+function makeObserver(session = new FakeSession(), overrides: Partial<PublicAuditCdpObservationOptionsV2> = {}) {
   let time = Date.parse("2026-01-01T00:00:00.000Z");
+  let reservedByteCount = 0;
+  const rowBudget = overrides.rowBudget ?? createPublicAuditCaptureFactsRowBudgetV2(IDs.analysisId);
   const observer = new PublicAuditCdpObservationV2({
     ...IDs, requestedHostname: "example.com", branch: "reject", phase: "before_consent", checkpoint: "initial",
-    session, tlsVerificationEnabled: true, reserve: (bytes) => { if (bytes < 1) throw new Error("invalid reserve"); },
+    session, tlsVerificationEnabled: true, rowBudget,
+    reserve: (bytes) => { if (bytes < 1) throw new Error("invalid reserve"); reservedByteCount += bytes; },
     now: () => new Date(time++), ...overrides,
-  } as ConstructorParameters<typeof PublicAuditCdpObservationV2>[0]);
-  return { observer, session };
+  });
+  return { observer, session, rowBudget, get reservedByteCount() { return reservedByteCount; } };
 }
 
 function request(requestId: string, url: string, type = "Document", frameId = "main-frame-secret", extra: Record<string, unknown> = {}) {
@@ -115,6 +120,24 @@ describe("PublicAuditCdpObservationV2", () => {
     expect(snapshot.network.coverage).toMatchObject({ status: "incomplete", causeCode: "http_metadata_unavailable" });
   });
 
+  it("reserves response updates without consuming additional fact rows", async () => {
+    const observed = makeObserver();
+    const { observer, session, rowBudget } = observed;
+    await observer.start();
+    session.emit("Network.requestWillBeSent", request("req-main", "https://example.com/"));
+    const beforeResponseBytes = rowBudget.snapshot();
+    const bytesBeforeResponse = observed.reservedByteCount;
+    session.emit("Network.responseReceived", response("req-main"));
+    const afterResponseRows = rowBudget.snapshot();
+    const snapshot = await observer.snapshot();
+    expect(beforeResponseBytes.rows.network.reject).toBe(1);
+    expect(afterResponseRows.rows.network.reject).toBe(1);
+    expect(afterResponseRows.navigationEvents).toBe(1);
+    expect(afterResponseRows.rows.tls.reject).toBe(1);
+    expect(snapshot.network.events[0]?.statusCode).toBe(200);
+    expect(observed.reservedByteCount).toBeGreaterThan(bytesBeforeResponse);
+  });
+
   it("marks duplicate response events incomplete instead of overwriting evidence", async () => {
     const { observer, session } = makeObserver();
     await observer.start();
@@ -135,6 +158,64 @@ describe("PublicAuditCdpObservationV2", () => {
     const snapshot = await observer.snapshot();
     expect(snapshot.network.events).toHaveLength(400);
     expect(snapshot.network.coverage).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+  });
+
+  it("shares network row limits across checkpoint observers in one branch", async () => {
+    const rowBudget = createPublicAuditCaptureFactsRowBudgetV2(IDs.analysisId);
+    const first = makeObserver(new FakeSession(), { rowBudget });
+    await first.observer.start();
+    for (let index = 0; index < 400; index += 1) {
+      first.session.emit("Network.requestWillBeSent", request(`first-${index}`, `https://example.com/${index}`, "Fetch", "iframe-secret"));
+    }
+    const firstSnapshot = await first.observer.snapshot();
+    expect(firstSnapshot.network.events).toHaveLength(400);
+
+    const second = makeObserver(new FakeSession(), { rowBudget, phase: "rejected", checkpoint: "after_action" });
+    await second.observer.start();
+    second.session.emit("Network.requestWillBeSent", request("second-1", "https://example.com/next", "Fetch", "iframe-secret"));
+    const secondSnapshot = await second.observer.snapshot();
+    expect(secondSnapshot.network.events).toEqual([]);
+    expect(secondSnapshot.network.coverage).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+    expect(rowBudget.snapshot().rows.network.reject).toBe(400);
+  });
+
+  it("marks TLS incomplete when the shared TLS row limit is already exhausted", async () => {
+    const rowBudget = createPublicAuditCaptureFactsRowBudgetV2(IDs.analysisId);
+    for (let index = 0; index < 400; index += 1) {
+      expect(rowBudget.reserveSourceRow("tls", "reject", "before_consent")).toBe(true);
+    }
+    const { observer, session } = makeObserver(new FakeSession(), {
+      rowBudget, phase: "rejected", checkpoint: "after_action",
+    });
+    await observer.start();
+    session.emit("Network.requestWillBeSent", request("tls-request", "https://cdn.example.com/asset.js", "Fetch", "iframe-secret"));
+    session.emit("Network.responseReceived", response("tls-request"));
+    const snapshot = await observer.snapshot();
+    expect(snapshot.network.events).toHaveLength(1);
+    expect(snapshot.network.events[0]?.connectionSequence).toBeNull();
+    expect(snapshot.tls.facts).toEqual([]);
+    expect(snapshot.tls.coverage).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+  });
+
+  it("shares the navigation event limit across branches and checkpoints", async () => {
+    const rowBudget = createPublicAuditCaptureFactsRowBudgetV2(IDs.analysisId);
+    const first = makeObserver(new FakeSession(), { rowBudget });
+    await first.observer.start();
+    for (let index = 0; index < 400; index += 1) {
+      first.session.emit("Network.requestWillBeSent", request(`document-${index}`, `https://example.com/${index}`));
+    }
+    expect((await first.observer.snapshot()).navigationFacts.events).toHaveLength(400);
+
+    const second = makeObserver(new FakeSession(), {
+      rowBudget, branch: "accept_withdraw", phase: "before_consent", checkpoint: "initial",
+    });
+    await second.observer.start();
+    second.session.emit("Network.requestWillBeSent", request("other-branch-document", "https://example.com/next"));
+    const secondSnapshot = await second.observer.snapshot();
+    expect(secondSnapshot.navigationFacts.events).toEqual([]);
+    expect(secondSnapshot.navigationFacts.coverage[0]).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+    expect(secondSnapshot.network.events).toHaveLength(1);
+    expect(rowBudget.snapshot().navigationEvents).toBe(400);
   });
 
   it("rejects a second terminal snapshot", async () => {

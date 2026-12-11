@@ -9,6 +9,7 @@ import {
   type PublicAuditCaptureCheckpointV2,
 } from "@desarrolloseguro/core";
 import { parsePublicAuditNavigationFactsV2, type PublicAuditNavigationFactsV2 } from "./public-audit-navigation-facts-capture-v2.js";
+import type { PublicAuditCaptureFactsRowBudgetV2 } from "./public-audit-capture-facts-row-budget-v2.js";
 
 export interface PublicAuditCdpObservationSessionV2 {
   send(method: string, params: Record<string, unknown>): Promise<unknown>;
@@ -43,6 +44,8 @@ export type PublicAuditCdpObservationOptionsV2 = PublicAuditCdpObservationAttrib
   session: PublicAuditCdpObservationSessionV2;
   /** True only when the browser adapter launches Chromium with certificate verification enabled. */
   tlsVerificationEnabled: boolean;
+  /** One analysis-scoped instance shared across every checkpoint observer. */
+  rowBudget: PublicAuditCaptureFactsRowBudgetV2;
   reserve(byteLength: number): void;
   now?: () => Date;
 };
@@ -356,7 +359,10 @@ export class PublicAuditCdpObservationV2 {
     }
     const factIndex = this.tlsFacts.findIndex(({ connectionSequence }) => connectionSequence === sequence);
     if (factIndex < 0) {
-      if (!this.reserveFact(fact)) { this.tlsCause ??= "capture_budget_exceeded"; return null; }
+      if (!this.reserveFact(fact) || !this.options.rowBudget.reserveSourceRow("tls", this.options.branch, this.options.phase)) {
+        this.tlsCause ??= "capture_budget_exceeded";
+        return null;
+      }
       this.tlsFacts.push(fact);
       this.connections.set(connectionId, hostname);
       this.connectionSequences.set(connectionId, sequence);
@@ -392,7 +398,7 @@ export class PublicAuditCdpObservationV2 {
         fromHostname: state.hostname, fromScheme: state.scheme, toHostname: null, toScheme: null,
         statusCode: null, initiatorType: null, sourceSequence: null, destinationSequence: null,
       };
-      if (this.reserveFact(fact)) {
+      if (this.retainNavigation(fact)) {
         this.navigationEvents.push(fact);
         state.navigationSequence = 1;
         this.navigationBySequence.set(1, fact);
@@ -415,7 +421,7 @@ export class PublicAuditCdpObservationV2 {
         statusCode: redirectStatus, initiatorType: null,
         sourceSequence: previous.navigationSequence, destinationSequence: nextSequence,
       };
-      if (!this.reserveFact(fact)) { this.markNavigation("capture_budget_exceeded"); return; }
+      if (!this.retainNavigation(fact)) { this.markNavigation("capture_budget_exceeded"); return; }
       this.navigationEvents.push(fact);
       state.navigationSequence = nextSequence;
       this.navigationSequence = nextSequence;
@@ -430,7 +436,7 @@ export class PublicAuditCdpObservationV2 {
       statusCode: null, initiatorType: state.initiatorType,
       sourceSequence: previous.navigationSequence, destinationSequence: nextSequence,
     };
-    if (!this.reserveFact(fact)) { this.markNavigation("capture_budget_exceeded"); return; }
+    if (!this.retainNavigation(fact)) { this.markNavigation("capture_budget_exceeded"); return; }
     this.navigationEvents.push(fact);
     state.navigationSequence = nextSequence;
     this.navigationSequence = nextSequence;
@@ -469,7 +475,20 @@ export class PublicAuditCdpObservationV2 {
 
   private retain(row: PublicAuditCaptureNetworkFactV2): boolean {
     if (!this.reserveFact(row)) { this.markNetwork("capture_budget_exceeded"); return false; }
+    if (!this.options.rowBudget.reserveSourceRow("network", this.options.branch, this.options.phase)) {
+      this.markNetwork("capture_budget_exceeded");
+      if (row.isMainDocument) this.markNavigation("capture_budget_exceeded");
+      return false;
+    }
     this.networkEvents.push(row);
+    return true;
+  }
+
+  private retainNavigation(row: NavigationFact): boolean {
+    if (!this.reserveFact(row) || !this.options.rowBudget.reserveNavigationEvent()) {
+      this.markNavigation("capture_budget_exceeded");
+      return false;
+    }
     return true;
   }
 
@@ -515,6 +534,9 @@ function validateOptions(options: PublicAuditCdpObservationOptionsV2): void {
       !options.session || typeof options.session.send !== "function" || typeof options.session.on !== "function" ||
       typeof options.session.off !== "function" || typeof options.reserve !== "function" ||
       typeof options.tlsVerificationEnabled !== "boolean" ||
+      !options.rowBudget || options.rowBudget.analysisId !== options.analysisId ||
+      typeof options.rowBudget.reserveNavigationEvent !== "function" ||
+      typeof options.rowBudget.reserveSourceRow !== "function" ||
       options.phase === "before_consent" && options.checkpoint !== "initial" ||
       options.phase !== "before_consent" && options.checkpoint === "initial" ||
       options.branch === "reject" && !["before_consent", "rejected"].includes(options.phase) ||
