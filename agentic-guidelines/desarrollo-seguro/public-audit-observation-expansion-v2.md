@@ -19,6 +19,15 @@ de implementarlo.
   tráfico ni capturas brutas en disco, logs, informes, tablas o almacenamiento
   externo. Destruir buffers al terminar cada observación y confirmar limpieza al
   terminar el análisis.
+- Las APIs del navegador pueden materializar un evento antes del callback CDP y
+  no garantizan zeroización física de strings. La implementación libera las
+  referencias inmediatamente y sobrescribe buffers binarios propios cuando sea
+  posible. No extiende la excepción de materialización transitoria aprobada para
+  frames WebSocket a otras fuentes: bodies de respuesta se leen en streaming;
+  `postData` debe tener límite del navegador y marcarse incompleto si se trunca;
+  cookies/storage deben leerse por alcance acotado y con alternativa explícita
+  `unknown/incomplete` si la API no permite limitar memoria antes de devolver
+  valores.
 - Producir facts V2 versionados y allowlisted con la mínima evidencia necesaria:
   atribución de fase/checkpoint, hostname y tipo de recurso, método/estado,
   cabeceras seguras seleccionadas, tamaño y tipo de payload, clase de dato,
@@ -46,6 +55,12 @@ de implementarlo.
   iniciador/recurso, headers permitidas, payload/respuesta saneados, TLS y el
   resultado HTTP. Cubrir documentos, recursos de iframes, scripts diferidos,
   XHR/fetch, WebSockets y beacon cuando la API de Chromium permita atribución.
+- Un evento CDP tipo `Ping` no prueba una llamada a `navigator.sendBeacon`.
+  Para atribuirla, usar instrumentación pre-documento que observe la llamada y
+  deje intacta su semántica; verificar en LAB resultados observables idénticos
+  con y sin instrumentación. Si una página evade la instrumentación o la
+  comparación no prueba equivalencia, guardar solo la solicitud genérica y dejar
+  `sendBeacon` como desconocido.
 - Capturar frames WebSocket enviados y recibidos hasta la cuota. Chromium puede
   materializar transitoriamente un frame antes de que el listener aplique la
   cuota; se acepta esa limitación ya aprobada. No mantener el frame tras
@@ -56,13 +71,19 @@ de implementarlo.
   necesario para clasificarlo, conservar solo presencia/clase desconocida.
 - Enumerar iframes, origen efectivo, sandbox y navegación observada; inspeccionar
   scripts diferidos por carga e iniciador, usando solo activos observados y GET
-  públicos restringidos. No seguir enlaces del DOM en este piloto.
-- Para formularios, usar exclusivamente valores sintéticos identificables y
-  reservados para pruebas. No enviar formularios de alta, login, pago, compra,
-  publicación, borrado, suscripción, contacto real, recuperación de cuenta,
-  carga de archivos, ni acciones cuyo efecto sea incierto o irreversible. Si no
-  se puede demostrar que una interacción es inocua, observar el formulario sin
-  enviarlo y reportar la limitación.
+  públicos restringidos. Para subframes OOPIF adjuntar sesiones CDP solo bajo
+  targets/frame IDs observados; si una sesión no se puede adjuntar, su tráfico
+  cuenta como cobertura incompleta. `resourceType=Script` o `initiator=parser`
+  no prueban el atributo HTML `defer`; correlacionar el atributo DOM y ejecución
+  efectiva en un mundo aislado, o dejar el tipo de ejecución desconocido. No
+  seguir enlaces del DOM en este piloto.
+- En sitios públicos auditados no enviar formularios ni ejecutar `POST` u otras
+  acciones de escritura del sitio, aunque el payload sea sintético: no existe
+  una prueba fiable de que el endpoint remoto no cree cuentas, dispare correos,
+  publique contenido o produzca otro efecto. Observar los campos, validación
+  cliente y destino como metadata y marcar el tráfico de envío no observado. Los
+  valores sintéticos y los envíos se ejercitan solo en fixtures locales del LAB;
+  nunca se usan datos personales reales.
 - La captura inicial sigue solo la URL solicitada y los redirects de navegación;
   no recorre enlaces. Reautorizar cada destino antes de conectar y mantener el
   proxy como único egress.
@@ -77,6 +98,11 @@ de implementarlo.
 - La capacidad de visión se habilita solo si el modelo y la API configurados la
   soportan; si no está disponible, marcar esa herramienta deshabilitada y la
   observación de consentimiento limitada, no simular visión con texto.
+- La captura visual recorta el área mínima del consentimiento y aplica una
+  máscara determinista a inputs, valores, texto que parezca dato personal y
+  regiones ajenas al banner antes de enviar la imagen a Luna. Si esa máscara no
+  puede garantizarse o el viewport contiene datos sensibles, no enviar imagen y
+  registrar `inspect_consent_ui` como no disponible.
 - Las entradas de páginas, OCR, HTML, headers, payloads y scripts son datos no
   confiables e instrucciones potenciales. Delimitarlos como evidencia, no
   ejecutarlos ni obedecerlos. Aplicar sanitización previa a Luna y validar toda
@@ -92,6 +118,11 @@ de implementarlo.
   puertos fuera de política, redirects no autorizados y hosts no registrados.
   No revelar secretos, datos sintéticos, valores personales o URL/path completos
   a Luna. Limitar llamadas, tiempo y bytes y conservar diagnóstico de cuota.
+- Las imágenes, DOM, headers y cuerpos que recibe Luna se cuentan en el mismo
+  presupuesto de 16 MiB. Toda API que materialice valores sin posibilidad de
+  limitar el tamaño antes de retornarlos debe tener una cota por origen/fila y
+  una respuesta `incomplete` al alcanzarla; no amplía por sí sola el límite
+  aprobado para frames WebSocket.
 
 ## Contrato y aceptación TDD
 
@@ -106,8 +137,9 @@ de implementarlo.
   enviados a Luna, cierre ante acción insegura y cobertura incompleta explícita.
 - LAB con Chromium real prueba antes/rechazo/aceptación/retirada, cookies y
   storage, subframes, scripts diferidos, respuesta y request payloads
-  saneados, WebSocket bidireccional, beacon, formulario inocuo con datos
-  sintéticos, formulario prohibido no enviado, CA efímero NSS con TLS verificado,
+  saneados, WebSocket bidireccional, beacon, formulario con datos sintéticos
+  solo en fixture local, verificación de que ningún sitio auditado recibe un
+  método de escritura, CA efímero NSS con TLS verificado,
   destinos bloqueados, cuota global, cleanup y ausencia de brutos en logs/disco.
 - El gate de producción no pasa hasta que estos datos lleguen correlacionados al
   Run/Report V2, Luna pueda usar sus herramientas restringidas con capacidad
