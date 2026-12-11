@@ -27,9 +27,11 @@ admisión HTTP; T12-C2 añadirá el worker público.
   terminales; reportId solo en terminal válido persistido.
 
 Solo puede existir un trabajo activo por hostname. Reintento conserva el UUID
-de análisis, incrementa intentos y emite un lease token nuevo. La lease se
-limita a 30 segundos–10 minutos y los reintentos a 3. `complete`, `incomplete`
-y `failed` son terminales e inmutables.
+de análisis, incrementa intentos y emite un lease token nuevo. `started_at`
+conserva la hora del primer claim y sigue presente si un lease vencido devuelve
+el trabajo a `queued`; `finished_at` vuelve a NULL mientras espera el siguiente
+claim. La lease se limita a 30 segundos–10 minutos y los reintentos a 3.
+`complete`, `incomplete` y `failed` son terminales e inmutables.
 
 ## Operaciones PostgreSQL
 
@@ -55,14 +57,16 @@ y `failed` son terminales e inmutables.
 - `ds_recover_expired_public_audits(integer)` devuelve vencidos a la cola hasta
   3 intentos; luego los marca `failed` con código `lease_expired`.
 - `ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)` marca terminal
-  bajo lease vigente, valida relaciones entre status, error, run y report, y
-  no almacena evidencia. Solo `complete`/`incomplete` pueden incluir `report_id`
-  y requieren el informe validado y persistido; `failed` requiere causa
-  allowlisted y no puede incluir `report_id`.
+  bajo lease vigente, valida relaciones entre status, error, run y report,
+  incluido `report_json.runId = p_run_id`, y no almacena evidencia. Solo
+  `complete`/`incomplete` pueden incluir `report_id` y requieren el informe
+  validado y persistido; `failed` requiere causa allowlisted y no puede incluir
+  `report_id`.
 - `ds_read_public_audit_job(text, uuid)` filtra por hostname e id y devuelve
-  estado/progreso seguro con `stage`/`code` allowlisted, además de `started_at`
-  y `finished_at`; solo `ds_api` puede ejecutarla. `started_at` es nulo en
-  cola y queda fijado al primer claim. La API y `ds_read` carecen de SELECT
+estado/progreso seguro con `stage`/`code` allowlisted, además de `started_at`
+  y `finished_at`; solo `ds_api` puede ejecutarla. `started_at` es nulo antes
+  del primer claim y queda fijado al primer claim incluso durante un retry en
+  `queued`. La API y `ds_read` carecen de SELECT
   directo sobre la tabla.
 
 Todas las funciones son `SECURITY DEFINER`, tienen `search_path` fijo, revocan
@@ -81,9 +85,12 @@ permisos sobre la tabla o funciones públicas nuevas.
 
 ## Criterios de aceptación
 
-1. Migración 086 aditiva; la migración 085 y migraciones legacy no se editan.
+1. Migraciones 086 y 088 aditivas; la 088 sustituye solo
+   `ds_finish_public_audit` para verificar que `report_json.runId` coincide con
+   `p_run_id`. La migración 085 y migraciones legacy no se editan.
 2. PostgreSQL real prueba admisión válida, duplicado activo, capacidad, baja,
-   estados, leases vencidos y fencing por token antiguo.
+   estados, leases vencidos, `started_at` conservado al reencolar, rechazo de
+   `run_id/report_id` cruzados y fencing por token antiguo.
 3. Roles API, worker legacy, read y public worker prueban su matriz de
    privilegios. Ninguno salvo `ds_public_worker` ejecuta funciones de claim;
    `ds_worker` no reclama trabajos públicos. Ningún rol de runtime tiene DML

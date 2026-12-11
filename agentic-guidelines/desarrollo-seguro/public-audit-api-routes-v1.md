@@ -95,9 +95,15 @@ hostname solicitado, con este esquema cerrado:
 validado esté persistido. `errorCode` solo aparece para `failed` y es un código
 cerrado; no contiene mensajes ni trazas.
 
+`startedAt` es nulo antes del primer claim; después conserva el timestamp del
+primer claim incluso si un lease vencido devuelve el job a `queued`.
+`checkedAt` lo genera el API en el instante de lectura; no se deriva de
+`finishedAt`.
+
 Transiciones admitidas: `queued -> running`; `running -> queued` al recuperar
-un intento reintentable; `running -> complete | incomplete | failed` al
-terminar. Los estados terminales son inmutables. Una etapa esencial incompleta
+un intento reintentable, conservando el `startedAt` del primer claim; `running
+-> complete | incomplete | failed` al terminar. Los estados terminales son
+inmutables. Una etapa esencial incompleta
 produce `incomplete`, sin cifra insuficientemente fundamentada. La API no
 convierte `failed` en un informe sintético ni presenta un informe anterior
 como si perteneciera a este job.

@@ -19,7 +19,9 @@ un proceso público podrá usar lease/progreso/finalización con su propio rol.
   `ds_read_public_audit_job(text,uuid)`. Devuelve `null` si no existe/no está
   visible; si hay fila, comprueba los campos indexados, el perfil fijo, estados,
   timestamps, progreso allowlisted y referencia terminal antes de proyectar un
-  snapshot seguro. No devuelve URL, lease token, número de intentos ni evidencia.
+  snapshot seguro. En `queued`, `startedAt` es null antes del primer claim y
+  conserva la hora del primer claim después de un retry; `finishedAt` es null
+  mientras espera. No devuelve URL, lease token, número de intentos ni evidencia.
 - `claimNext(leaseDurationMs)` valida el rango 30 000–600 000 y llama solo a
   `ds_claim_next_public_audit(integer)`. Convierte la fila a
   `ClaimedPublicAuditJobV1` (`jobId`, `hostname`, perfil fijo, `targetUrl`,
@@ -61,7 +63,8 @@ un proceso público podrá usar lease/progreso/finalización con su propio rol.
 
 1. Pruebas unitarias fijan la función y parámetros exactos de los seis métodos
    de worker/lectura, las validaciones previas, el mapeo estricto de filas y el
-   rechazo de perfiles, estados, fechas, UUID o progreso divergentes.
+   rechazo de perfiles, estados, fechas, UUID o progreso divergentes; queued
+   tras retry conserva `startedAt` y `finishedAt` permanece nulo.
 2. Ningún test/mock demuestra por sí solo ACL. El test PostgreSQL opt-in aplica
    la migración 086 mediante la provisión en base temporal y ejercita lectura
    con `ds_api` y las cinco operaciones worker con `ds_public_worker`, además
