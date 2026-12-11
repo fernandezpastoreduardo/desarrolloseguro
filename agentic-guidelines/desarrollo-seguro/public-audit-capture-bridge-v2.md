@@ -26,9 +26,14 @@ aceptan como evidencia V2.
 El bridge recibe una identidad generada por el processor (`analysisId`,
 `runId`, `requestId`, `requestedHostname`), la URL objetivo ya validada para
 esta ejecución, un deadline monotónico, señal de cancelación, el árbitro
-compartido de cuota y un port de runtime. La URL completa solo puede permanecer
-en el contexto efímero de admisión/captura que necesita seguir redirecciones;
-no se incluye en mensajes de bridge, resultados, logs ni errores.
+compartido de cuota y un port de runtime. Antes de abrir cualquier recurso,
+valida la URL con Core `parseScanTargetUrl`, exige que el hostname normalizado
+sea exactamente `requestedHostname` y que `targetUrl` ya esté en su forma
+canónica exacta. La forma canónica validada se pasa a `open`; no se reconstruye
+desde el hostname. Un rechazo solo expone etapa/código cerrado, nunca la URL.
+La URL completa solo puede permanecer en el contexto efímero de admisión/
+captura que necesita seguir redirecciones; no se incluye en resultados, logs ni
+errores.
 
 El port de runtime tiene estas responsabilidades separadas:
 
