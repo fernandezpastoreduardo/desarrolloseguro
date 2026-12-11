@@ -102,7 +102,8 @@ type PublicAuditDeterministicEvidenceV1 =
       scheme: "http" | "https"; resourceType: ResourceType;
       responseOutcome: "completed" | "failed" | "blocked" | "pending";
       statusCode: number | null;
-      transition: "initial" | "http_redirect" | "document_navigation";
+      transition: "initial" | "http_redirect" | "redirect_destination" | "document_navigation";
+      redirectSourceSequence: number | null;
       toHostname: string | null; toScheme: "http" | "https" | null;
       initiator: "script" | "unknown" | null }
   | { evidenceRef: string; kind: "headers"; phase: Phase; observedAt: string;
@@ -188,6 +189,18 @@ un checkpoint/evidencia de la misma captura. Una referencia no puede cruzar
   puede distinguir, queda desconocida o como navegación observada con
   iniciador `unknown`, según
   [`public-audit-requested-navigation-http-outcomes-v1.md`](public-audit-requested-navigation-http-outcomes-v1.md).
+- La respuesta HTTP del destino de un redirect se representa como un registro
+  `http` independiente con `transition: "redirect_destination"` y
+  `redirectSourceSequence` igual a la secuencia del hecho 3xx precedente. El
+  parser exige que ambos hechos sean del mismo branch, fase, checkpoint y
+  `documentSequence`, que el hecho fuente sea una respuesta del documento
+  principal completada con estado 3xx y redirect seguido hacia el hostname y
+  esquema exactos del hecho destino, y que el destino sea una respuesta
+  completada del documento principal con estado correlacionado. La secuencia
+  del destino debe ser mayor que la fuente. En todas las demás transiciones,
+  `redirectSourceSequence` es `null`. Esta referencia expresa la relación
+  exacta entre dos hechos de captura con secuencias globales por rama; no se
+  deduce por proximidad temporal ni por hostname solamente.
 - Un 404 de la URL solicitada permanece visible como respuesta y puede
   respaldar el perjuicio de disponibilidad/calidad puntuado por la rúbrica;
   no se afirma que proceda de un enlace interno. No hay crawl, extracción de
@@ -233,7 +246,10 @@ modelo.
 3. Pruebas de fase preservan ambas ramas basales, timestamps por checkpoint,
    aceptación y retirada con recarga; la omisión de una rama/checkpoint deja
    cobertura desconocida con su causa.
-4. Fixtures HTTP prueban 200, 404, 5xx, 3xx y navegación de documento. El 404
+4. Fixtures HTTP prueban 200, 404, 5xx, 3xx y navegación de documento, además
+   de la respuesta terminal de destino ligada al 3xx mediante
+   `redirectSourceSequence`; se rechazan referencias a otro documento, rama,
+   fase, checkpoint, host/esquema, respuesta no seguida o estado no completado. El 404
    solicitado sigue siendo un hecho completo y puede acreditar
    indisponibilidad de la URL solicitada para una regla de perjuicio; no se
    denomina enlace interno roto ni infracción legal automáticamente. No hay

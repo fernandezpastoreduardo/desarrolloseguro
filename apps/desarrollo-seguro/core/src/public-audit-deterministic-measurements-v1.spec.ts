@@ -108,6 +108,7 @@ describe("public audit deterministic measurements v1", () => {
       branch: "reject", checkpoint: "initial", documentSequence: 2, requestSequence: 2,
       hostname: "landing.example.org", scheme: "https", resourceType: "document",
       responseOutcome: "completed", statusCode: 200, transition: "document_navigation",
+      redirectSourceSequence: null,
       toHostname: "landing.example.org", toScheme: "https", initiator: "script",
     });
     input.observations.find((item) => item.controlId === "DS-HTTP-01")!.evidenceRefs.push(
@@ -134,6 +135,51 @@ describe("public audit deterministic measurements v1", () => {
     });
 
     expect(parsePublicAuditDeterministicMeasurementsV1(input, context).evidence.at(-1)?.kind).toBe("http");
+  });
+
+  it("binds redirect destination evidence to its exact followed source response", () => {
+    const { input, context } = validMeasurement();
+    const source = networkEvent({ branch: "reject", sequence: 2, phase: "before_consent", checkpoint: "initial",
+      hostname: "example.org", statusCode: 302, observedAt: START, documentSequence: 1 });
+    source.redirect = { toHostname: "landing.example.org", toScheme: "https", followed: true };
+    const destination = networkEvent({ branch: "reject", sequence: 3, phase: "before_consent", checkpoint: "initial",
+      hostname: "landing.example.org", statusCode: 404, observedAt: START, documentSequence: 1 });
+    const facts = context.facts as PublicAuditCaptureDeterministicFactsV2;
+    facts.branches[0].phases[0]!.events.push(source, destination);
+    input.evidence.push({
+      evidenceRef: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "http", phase: "before_consent",
+      observedAt: START, branch: "reject", checkpoint: "initial", hostname: "example.org",
+      documentSequence: 1, requestSequence: 2, scheme: "https", resourceType: "document",
+      responseOutcome: "completed", statusCode: 302, transition: "http_redirect",
+      redirectSourceSequence: null, toHostname: "landing.example.org", toScheme: "https", initiator: null,
+    }, {
+      evidenceRef: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", kind: "http", phase: "before_consent",
+      observedAt: START, branch: "reject", checkpoint: "initial", hostname: "landing.example.org",
+      documentSequence: 1, requestSequence: 3, scheme: "https", resourceType: "document",
+      responseOutcome: "completed", statusCode: 404, transition: "redirect_destination",
+      redirectSourceSequence: 2, toHostname: null, toScheme: null, initiator: null,
+    });
+    expect(parsePublicAuditDeterministicMeasurementsV1(input, context).evidence.at(-1)).toMatchObject({
+      transition: "redirect_destination", requestSequence: 3, redirectSourceSequence: 2, statusCode: 404,
+    });
+  });
+
+  it("rejects redirect destination evidence bound to a different source or destination", () => {
+    const { input, context } = validMeasurement();
+    const source = networkEvent({ branch: "reject", sequence: 2, phase: "before_consent", checkpoint: "initial",
+      hostname: "example.org", statusCode: 302, observedAt: START, documentSequence: 1 });
+    source.redirect = { toHostname: "landing.example.org", toScheme: "https", followed: true };
+    const destination = networkEvent({ branch: "reject", sequence: 3, phase: "before_consent", checkpoint: "initial",
+      hostname: "landing.example.org", statusCode: 404, observedAt: START, documentSequence: 1 });
+    (context.facts as PublicAuditCaptureDeterministicFactsV2).branches[0].phases[0]!.events.push(source, destination);
+    input.evidence.push({
+      evidenceRef: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", kind: "http", phase: "before_consent",
+      observedAt: START, branch: "reject", checkpoint: "initial", hostname: "landing.example.org",
+      documentSequence: 1, requestSequence: 3, scheme: "https", resourceType: "document",
+      responseOutcome: "completed", statusCode: 404, transition: "redirect_destination",
+      redirectSourceSequence: 1, toHostname: null, toScheme: null, initiator: null,
+    });
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(input, context)).toThrow();
   });
 
   it.each([
@@ -180,7 +226,7 @@ function validMeasurement(): {
       kind: "http" as const, phase: "before_consent" as const, observedAt: START, branch, checkpoint: "initial" as const,
       documentSequence: 1, requestSequence: 1, hostname: "example.org", scheme: "https" as const,
       resourceType: "document" as const, responseOutcome: "completed" as const, statusCode: 404,
-      transition: "initial" as const, toHostname: null, toScheme: null, initiator: null,
+      transition: "initial" as const, redirectSourceSequence: null, toHostname: null, toScheme: null, initiator: null,
     })),
     ...(["reject", "accept_withdraw"] as const).map((branch, index) => ({
       evidenceRef: index === 0 ? "40000000-0000-4000-8000-000000000001" : "40000000-0000-4000-8000-000000000002",

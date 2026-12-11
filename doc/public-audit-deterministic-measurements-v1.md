@@ -23,6 +23,14 @@ Puede apoyar una regla versionada de perjuicio de disponibilidad/calidad; por
 sí solo no acredita una infracción legal, intención de engaño ni un enlace
 interno roto. El piloto no rastrea enlaces del DOM.
 
+La respuesta terminal recibida tras un redirect HTTP se publica como evidencia
+separada `redirect_destination`; su campo `redirectSourceSequence` identifica
+el hecho 3xx seguido que apunta al mismo host y esquema. Ambas respuestas deben
+pertenecer al mismo documento, rama y checkpoint, y el destino debe ser una
+respuesta completada. La evidencia del redirect conserva el status 3xx; la
+evidencia de destino conserva el status final (por ejemplo, 404) y su propia
+secuencia.
+
 No se incluyen URL completas, rutas, queries, fragmentos, direcciones IP,
 payloads, cookies, valores de almacenamiento, cabeceras arbitrarias,
 identificadores CDP ni texto libre del sitio o del modelo. Los hostnames se

@@ -100,7 +100,8 @@ export type PublicAuditDeterministicEvidenceV1 =
       resourceType: PublicAuditMeasurementResourceTypeV1;
       responseOutcome: "completed" | "failed" | "blocked" | "pending";
       statusCode: number | null;
-      transition: "initial" | "http_redirect" | "document_navigation";
+      transition: "initial" | "http_redirect" | "redirect_destination" | "document_navigation";
+      redirectSourceSequence: number | null;
       toHostname: string | null;
       toScheme: "http" | "https" | null;
       initiator: "script" | "unknown" | null;
@@ -296,11 +297,12 @@ function parseHttpEvidence(
   baseKeys: readonly string[],
   context: ParsedContext,
 ): PublicAuditDeterministicEvidenceV1 {
-  if (!hasExactKeys(input, [...baseKeys, "documentSequence", "requestSequence", "scheme", "resourceType", "responseOutcome", "statusCode", "transition", "toHostname", "toScheme", "initiator"]) ||
+  if (!hasExactKeys(input, [...baseKeys, "documentSequence", "requestSequence", "scheme", "resourceType", "responseOutcome", "statusCode", "transition", "redirectSourceSequence", "toHostname", "toScheme", "initiator"]) ||
       !isIntegerInRange(input.documentSequence, 1, 400) || !isIntegerInRange(input.requestSequence, 1, 400) ||
       !isOneOf(["http", "https"] as const, input.scheme) || !isOneOf(RESOURCE_TYPES, input.resourceType) ||
       !isOneOf(["completed", "failed", "blocked", "pending"] as const, input.responseOutcome) ||
-      !isNullableStatus(input.statusCode) || !isOneOf(["initial", "http_redirect", "document_navigation"] as const, input.transition) ||
+      !isNullableStatus(input.statusCode) || !isOneOf(["initial", "http_redirect", "redirect_destination", "document_navigation"] as const, input.transition) ||
+      !isNullableInteger(input.redirectSourceSequence) ||
       input.toHostname !== null && !isHostname(input.toHostname) ||
       input.toScheme !== null && !isOneOf(["http", "https"] as const, input.toScheme) ||
       !isOneOf(["script", "unknown"] as const, input.initiator) && input.initiator !== null ||
@@ -315,11 +317,16 @@ function parseHttpEvidence(
 
   if (input.transition === "initial") {
     if (input.phase !== "before_consent" || input.checkpoint !== "initial" ||
-        input.hostname !== context.facts.requestedHostname || input.toHostname !== null || input.initiator !== null) invalid();
+        input.hostname !== context.facts.requestedHostname || input.toHostname !== null || input.initiator !== null ||
+        input.redirectSourceSequence !== null) invalid();
   } else if (input.transition === "http_redirect") {
     if (event.redirect === null || input.toHostname !== event.redirect.toHostname ||
-        input.toScheme !== event.redirect.toScheme || input.initiator !== null) invalid();
+        input.toScheme !== event.redirect.toScheme || input.initiator !== null ||
+        input.redirectSourceSequence !== null) invalid();
+  } else if (input.transition === "redirect_destination") {
+    validateRedirectDestinationEvidence(input, event, context);
   } else {
+    if (input.redirectSourceSequence !== null) invalid();
     validateDocumentNavigationEvidence(input, context);
   }
 
@@ -337,11 +344,36 @@ function parseHttpEvidence(
     resourceType: input.resourceType as PublicAuditMeasurementResourceTypeV1,
     responseOutcome: input.responseOutcome as "completed" | "failed" | "blocked" | "pending",
     statusCode: input.statusCode as number | null,
-    transition: input.transition as "initial" | "http_redirect" | "document_navigation",
+    transition: input.transition as "initial" | "http_redirect" | "redirect_destination" | "document_navigation",
+    redirectSourceSequence: input.redirectSourceSequence as number | null,
     toHostname: input.toHostname as string | null,
     toScheme: input.toScheme as "http" | "https" | null,
     initiator: input.initiator as "script" | "unknown" | null,
   };
+}
+
+function validateRedirectDestinationEvidence(
+  input: Record<string, unknown>,
+  destination: ReturnType<typeof captureFacts>["network"][number],
+  context: ParsedContext,
+): void {
+  if (input.redirectSourceSequence === null || (input.redirectSourceSequence as number) >= (input.requestSequence as number) ||
+      input.toHostname !== null || input.toScheme !== null || input.initiator !== null ||
+      destination.redirect !== null || destination.outcome !== "completed" || destination.statusCode === null ||
+      destination.resourceType !== "document" || !destination.isMainDocument ||
+      destination.responsePhase === null || phaseToPublic(destination.responsePhase) !== input.phase ||
+      destination.hostname !== input.hostname || destination.scheme !== input.scheme) invalid();
+
+  const source = captureFacts(context).network.find((candidate) =>
+    candidate.branch === input.branch && candidate.phase === input.phase &&
+    candidate.checkpoint === input.checkpoint && candidate.sequence === input.redirectSourceSequence &&
+    candidate.documentSequence === destination.documentSequence && candidate.isMainDocument &&
+    candidate.responsePhase !== null && phaseToPublic(candidate.responsePhase) === input.phase &&
+    candidate.resourceType === "document" && candidate.outcome === "completed" &&
+    candidate.statusCode !== null && [301, 302, 303, 307, 308].includes(candidate.statusCode) &&
+    candidate.redirect !== null && candidate.redirect.followed &&
+    candidate.redirect.toHostname === destination.hostname && candidate.redirect.toScheme === destination.scheme);
+  if (!source) invalid();
 }
 
 function validateDocumentNavigationEvidence(input: Record<string, unknown>, context: ParsedContext): void {
@@ -529,7 +561,7 @@ function indexEvidence(evidence: PublicAuditDeterministicEvidenceV1[]): Map<stri
 function captureFacts(context: ParsedContext): {
   dns: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; status: string; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: string; authorization: string }>;
   tls: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; protocol: string | null; certificate: string; hostnameMatch: string }>;
-  network: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; sequence: number; documentSequence: number | null; scheme: string; resourceType: string; outcome: string; statusCode: number | null; isMainDocument: boolean; redirect: { toHostname: string; toScheme: string; followed: boolean } | null; securityHeaders: { hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean } | null }>;
+  network: Array<{ branch: PublicAuditCaptureBranchV2; phase: PublicAuditMeasurementPhaseV1; responsePhase: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number]["events"][number]["responsePhase"]; checkpoint: PublicAuditCaptureCheckpointV2; hostname: string; observedAt: string; sequence: number; documentSequence: number | null; scheme: string; resourceType: string; outcome: string; statusCode: number | null; isMainDocument: boolean; redirect: { toHostname: string; toScheme: string; followed: boolean } | null; securityHeaders: { hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean } | null }>;
 } {
   const dns: ReturnType<typeof captureFacts>["dns"] = [];
   const tls: ReturnType<typeof captureFacts>["tls"] = [];
@@ -546,6 +578,7 @@ function captureFacts(context: ParsedContext): {
       for (const fact of phase.events) network.push({
         branch: branch.branch, phase: phaseName, checkpoint: fact.checkpoint, hostname: fact.hostname,
         observedAt: fact.observedAt, sequence: fact.sequence, documentSequence: fact.documentSequence,
+        responsePhase: fact.responsePhase,
         scheme: fact.scheme, resourceType: fact.resourceType, outcome: fact.outcome, statusCode: fact.statusCode,
         isMainDocument: fact.isMainDocument, redirect: fact.redirect, securityHeaders: fact.securityHeaders,
       });
@@ -603,6 +636,10 @@ function isNullableCount(value: unknown): value is number | null {
 
 function isNullableStatus(value: unknown): value is number | null {
   return value === null || isIntegerInRange(value, 100, 599);
+}
+
+function isNullableInteger(value: unknown): value is number | null {
+  return value === null || isIntegerInRange(value, 1, 400);
 }
 
 function isOneOf<const Values extends readonly string[]>(values: Values, value: unknown): value is Values[number] {
