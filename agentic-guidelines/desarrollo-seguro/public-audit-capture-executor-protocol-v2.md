@@ -53,11 +53,12 @@ No modifica su shim NSS ni su protocolo.
   opcionales se representan como null explícito si el schema del kind lo indica;
   no se aceptan variantes implícitas. Las secuencias de grant apuntan a una única
   reserva pendiente concordante.
-- Kinds y payloads: `start` (sin payload; incluye URL ≤2048), `ready`,
+- Kinds y payloads: `start` (sin payload; `targetUrl` va solo en metadata y
+  queda limitado a 2048 bytes UTF-8), `ready`,
   `capture_checkpoint`, `budget_reserve`, `budget_grant`, `consent_prompt`
   (payload JSON de controles saneados), `consent_image` (PNG del `promptId`,
   ≤512 KiB), `consent_decision`, `checkpoint_fact` (un fact JSON),
-  `checkpoint_complete`, `close`, `closed`, `abort`, `error`. Solo `start`,
+  `checkpoint_complete`, `close`, `closed`, `abort`, `error`. Solo
   `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload; cada
   kind tiene un schema exacto de claves, identidad, secuencia y atribución.
 - Límite por análisis: máximo 140.000 frames en ambas direcciones, 65.536
