@@ -42,7 +42,9 @@ export async function resolveLabPrivacyEgressConfiguration(environment = process
   if (new Set([proxyPort, httpsPort, httpPort]).size !== 3) {
     throw new Error("lab_ports_conflict");
   }
-  const maxReceivedBytes = readByteLimit(environment.DS_LAB_PRIVACY_MAX_RECEIVED_BYTES);
+  const maxReceivedBytes = readByteLimit(
+    environment.DS_LAB_PRIVACY_MAX_RECEIVED_BYTES ?? environment.DS_PRIVACY_MAX_RECEIVED_BYTES,
+  );
   const certificatePem = await readFixtureCertificate(environment.DS_LAB_FIXTURE_CA_FILE, hostname);
 
   return Object.freeze({

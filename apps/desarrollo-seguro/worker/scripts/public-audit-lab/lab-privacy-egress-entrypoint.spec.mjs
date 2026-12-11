@@ -67,6 +67,26 @@ describe("public audit lab privacy egress entrypoint", () => {
     await proxy.close();
   });
 
+  it("applies the production opener byte limit when the test-only cap is absent", async () => {
+    const { configuration, proxy } = await createLabPrivacyEgress(validEnvironment({
+      DS_LAB_PRIVACY_MAX_RECEIVED_BYTES: undefined,
+      DS_PRIVACY_MAX_RECEIVED_BYTES: "8388608",
+    }));
+    try {
+      expect(configuration.maxReceivedBytes).toBe(8_388_608);
+      expect(proxy.stats()).toMatchObject({ receivedBytes: 0, budgetExceeded: false });
+    } finally {
+      await proxy.close();
+    }
+  });
+
+  it("rejects an opener byte limit outside the production privacy budget", async () => {
+    await expect(resolveLabPrivacyEgressConfiguration(validEnvironment({
+      DS_LAB_PRIVACY_MAX_RECEIVED_BYTES: undefined,
+      DS_PRIVACY_MAX_RECEIVED_BYTES: String(PRIVACY_BROWSER_BUDGET.receivedBytes + 1),
+    }))).rejects.toThrow("lab_byte_limit_invalid");
+  });
+
   it("rejects run ids, hostnames, aliases, and CA files outside this lab run", async () => {
     await expect(resolveLabPrivacyEgressConfiguration(validEnvironment({
       DS_LAB_RUN_ID: "bad.run",

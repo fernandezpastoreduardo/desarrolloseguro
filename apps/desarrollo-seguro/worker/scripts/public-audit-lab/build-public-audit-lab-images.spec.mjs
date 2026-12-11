@@ -1,8 +1,9 @@
-import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { URL } from "node:url";
 import {
   DEFAULT_BROKER_BASE_IMAGE,
   DEFAULT_PRIVACY_BROWSER_BASE_IMAGE,
@@ -14,12 +15,15 @@ import {
   LAB_PRIVACY_EGRESS_IMAGE_REPOSITORY,
   createLabImageBuildArguments,
   createLabImageSmokeArguments,
+  createCurrentWorkerBuildArguments,
+  copyWorkerDist,
   normalizeLabImageBuildArguments,
   readPublicFixtureCertificate,
   resolveLabImageBuildConfiguration,
 } from "./build-public-audit-lab-images.mjs";
 
 const { createEphemeralHttpsFixture } = createRequire(import.meta.url)("../../test/fixtures/https-fixture.cjs");
+const LAB_DOCKERFILE = await readFile(new URL("./images/Dockerfile", import.meta.url), "utf8");
 const RUN_ID = "fixture";
 let temporaryDirectory;
 let certificatePem;
@@ -101,13 +105,45 @@ describe("public audit lab test image builder", () => {
       .toThrow("lab_image_build_arguments_invalid");
   });
 
-  it("runs broker and proxy configuration/certificate smoke with no network or certificate mount", () => {
+  it("compiles the current worker package before packaging its runtime dist", () => {
+    expect(createCurrentWorkerBuildArguments()).toEqual(["--filter", "@desarrolloseguro/worker", "build"]);
+    expect(LAB_DOCKERFILE).toMatch(/COPY --chown=pwuser:pwuser dist\/ \/workspace\/apps\/desarrollo-seguro\/worker\/dist\//u);
+  });
+
+  it("copies only compiled runtime JavaScript and hashes the current capture reader", async () => {
+    const source = join(temporaryDirectory, "worker-dist-source");
+    const destination = join(temporaryDirectory, "worker-dist-context");
+    await mkdir(source, { recursive: true });
+    await writeFile(join(source, "capture-entrypoint.js"), "export {};\n");
+    await writeFile(join(source, "public-audit-capture-session-line-reader-v1.js"),
+      "export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 = 6;\n");
+    await writeFile(join(source, "capture-entrypoint.spec.js"), "test secret must not ship\n");
+    await writeFile(join(source, ".env"), "SECRET=must-not-ship\n");
+
+    const artifact = await copyWorkerDist(source, destination);
+    expect(artifact.fileCount).toBe(2);
+    expect(artifact.byteCount).toBeGreaterThan(0);
+    expect(artifact.captureReaderSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect((await readdir(destination)).sort()).toEqual([
+      "capture-entrypoint.js", "public-audit-capture-session-line-reader-v1.js",
+    ]);
+    expect(await readFile(join(destination, "capture-entrypoint.spec.js"), "utf8").catch(() => null)).toBeNull();
+    expect(await readFile(join(destination, ".env"), "utf8").catch(() => null)).toBeNull();
+  });
+
+  it("runs broker, proxy and NSS trust smoke with no network or certificate mount", () => {
     const brokerImage = `${LAB_BROKER_IMAGE_REPOSITORY}:${RUN_ID}`;
     const proxyImage = `${LAB_PRIVACY_EGRESS_IMAGE_REPOSITORY}:${RUN_ID}`;
     const browserImage = `${LAB_PRIVACY_BROWSER_IMAGE_REPOSITORY}:${RUN_ID}`;
     const brokerArgs = createLabImageSmokeArguments({ image: brokerImage, runId: RUN_ID, kind: "broker" });
     const proxyArgs = createLabImageSmokeArguments({ image: proxyImage, runId: RUN_ID, kind: "privacy-egress" });
-    const browserArgs = createLabImageSmokeArguments({ image: browserImage, runId: RUN_ID, kind: "privacy-browser" });
+    const captureReaderSha256 = "a".repeat(64);
+    const browserArgs = createLabImageSmokeArguments({
+      image: browserImage,
+      runId: RUN_ID,
+      kind: "privacy-browser",
+      captureReaderSha256,
+    });
     for (const args of [brokerArgs, proxyArgs, browserArgs]) {
       expect(args).toContain("--network");
       expect(args).toContain("none");
@@ -122,10 +158,22 @@ describe("public audit lab test image builder", () => {
     expect(proxyArgs).toContain(`DS_LAB_FIXTURE_ALIAS=public-audit-fixture-${RUN_ID}`);
     expect(proxyArgs).toContain("DS_LAB_FIXTURE_ADDRESS=172.28.0.4");
     expect(browserArgs).toContain(`DS_LAB_RUN_ID=${RUN_ID}`);
-    expect(browserArgs).not.toContain("--user");
+    expect(browserArgs).toContain(`DS_LAB_CAPTURE_READER_SHA256=${captureReaderSha256}`);
+    expect(browserArgs).toContain("--user");
+    expect(browserArgs).toContain("1001:1001");
+    expect(browserArgs).toContain("HOME=/tmp");
     expect(browserArgs).toContain("/tmp:rw,noexec,nosuid,size=64m,uid=1001,gid=1001");
-    expect(browserArgs.at(-1)).toContain("--ignore-certificate-errors");
+    expect(browserArgs.at(-1)).toContain("runLabCaptureNssBootstrap");
+    expect(browserArgs.at(-1)).toContain("PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1!==6");
+    expect(browserArgs.at(-1)).toContain("DS_LAB_CAPTURE_READER_SHA256");
+    expect(() => createLabImageSmokeArguments({ image: browserImage, runId: RUN_ID, kind: "privacy-browser" }))
+      .toThrow("lab_image_smoke_arguments_invalid");
+    expect(browserArgs.at(-1)).toContain("lab-capture-nss-entrypoint.mjs");
+    expect(browserArgs.at(-1)).not.toContain("--ignore-certificate-errors");
     expect(browserArgs.at(-1)).toContain("new X509Certificate(cert)");
+    expect(LAB_DOCKERFILE).toMatch(/apt-get install -y --no-install-recommends libnss3-tools/u);
+    expect(LAB_DOCKERFILE).toMatch(/RUN apt-get update/u);
+    expect(LAB_DOCKERFILE).toMatch(/USER pwuser\s+ENTRYPOINT/u);
     expect(() => createLabImageSmokeArguments({ image: "desarrolloseguro-egress-broker:local", runId: RUN_ID, kind: "broker" }))
       .toThrow("lab_image_smoke_arguments_invalid");
     expect(LAB_IMAGE_RUN_LABEL).toBe("com.desarrolloseguro.public-audit-lab.run");

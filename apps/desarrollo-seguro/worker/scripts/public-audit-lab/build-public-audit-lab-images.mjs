@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import { spawn } from "node:child_process";
 import { Buffer } from "node:buffer";
-import { lstat, mkdtemp, readFile, rm, writeFile, chmod } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rm, writeFile, chmod, copyFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import process from "node:process";
@@ -16,6 +17,10 @@ export const LAB_IMAGE_RUN_LABEL = "com.desarrolloseguro.public-audit-lab.run";
 export const DEFAULT_BROKER_BASE_IMAGE = "desarrolloseguro-egress-broker:local";
 export const DEFAULT_PRIVACY_EGRESS_BASE_IMAGE = "desarrolloseguro-privacy-egress:local";
 export const DEFAULT_PRIVACY_BROWSER_BASE_IMAGE = "desarrolloseguro-privacy-browser:local";
+export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES = 6;
+const MAX_WORKER_DIST_FILES = 2_000;
+const MAX_WORKER_DIST_BYTES = 50 * 1024 * 1024;
+const CAPTURE_READER_DIST_PATH = "public-audit-capture-session-line-reader-v1.js";
 
 /** Removes pnpm's script-argument separator while retaining direct node invocation. */
 export function normalizeLabImageBuildArguments(args) {
@@ -29,6 +34,7 @@ const REQUIRED_BUILD_FILES = [
   "lab-egress-broker.mjs",
   "lab-privacy-egress-entrypoint.mjs",
   "lab-privacy-browser-entrypoint.mjs",
+  "lab-capture-nss-entrypoint.mjs",
   "egress-adapters.mjs",
 ];
 
@@ -97,7 +103,6 @@ export async function readPublicFixtureCertificate(certificatePath, runId) {
     if (certificate.checkHost(hostname) !== hostname) {
       throw new Error("lab_image_build_certificate_hostname_mismatch");
     }
-    if (certificate.ca) throw new Error("lab_image_build_certificate_invalid");
   } catch (error) {
     if (error instanceof Error && error.message === "lab_image_build_certificate_hostname_mismatch") throw error;
     if (error instanceof Error && error.message === "lab_image_build_certificate_invalid") throw error;
@@ -143,7 +148,7 @@ export function createLabImageBuildArguments({
   ];
 }
 
-export function createLabImageSmokeArguments({ image, runId, kind }) {
+export function createLabImageSmokeArguments({ image, runId, kind, captureReaderSha256 }) {
   const imageRepository = kind === "broker"
     ? LAB_BROKER_IMAGE_REPOSITORY
     : kind === "privacy-egress"
@@ -151,7 +156,8 @@ export function createLabImageSmokeArguments({ image, runId, kind }) {
       : LAB_PRIVACY_BROWSER_IMAGE_REPOSITORY;
   if (!RUN_ID_PATTERN.test(runId) ||
       !new Set(["broker", "privacy-egress", "privacy-browser"]).has(kind) ||
-      image !== `${imageRepository}:${runId}`) {
+      image !== `${imageRepository}:${runId}` ||
+      (kind === "privacy-browser" && (typeof captureReaderSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(captureReaderSha256)))) {
     throw new Error("lab_image_smoke_arguments_invalid");
   }
   const hostname = `scan-${runId}.example.net`;
@@ -166,16 +172,20 @@ export function createLabImageSmokeArguments({ image, runId, kind }) {
       ? `const {resolveLabPrivacyEgressConfiguration}=await import("${modulePath}/lab-privacy-egress-entrypoint.mjs");
       const config=await resolveLabPrivacyEgressConfiguration(process.env);
       if(config.runId!==${JSON.stringify(runId)}||config.hostname!==${JSON.stringify(hostname)}||config.fixtureAlias!==${JSON.stringify(fixtureAlias)}||config.fixtureAddress!=="172.28.0.4"||new X509Certificate(config.certificatePem).checkHost(config.hostname)!==config.hostname||config.certificatePem.includes("PRIVATE KEY"))process.exit(1);`
-      : `const {createLabBrowserLaunchers,parseLabPrivacyBrowserInput}=await import("${modulePath}/lab-privacy-browser-entrypoint.mjs");
+      : `const {execFileSync}=await import("node:child_process");
+      const {createHash}=await import("node:crypto");
+      const {readFile}=await import("node:fs/promises");
+      const {resolveLabCaptureNssConfiguration,runLabCaptureNssBootstrap}=await import("${modulePath}/lab-capture-nss-entrypoint.mjs");
       const configuredRunId=process.env.DS_LAB_RUN_ID;
       const configuredHostname="scan-"+configuredRunId+".example.net";
-      const input=parseLabPrivacyBrowserInput({protocolVersion:1,requestId:"00000000-0000-4000-8000-000000000001",hostname:configuredHostname,targetUrl:"https://"+configuredHostname+"/?lab="+configuredRunId});
-      const options={args:["--disable-background-networking"]};
-      let launchOptions;const launch=async(value)=>{launchOptions=value;return {};};
-      const launchers=createLabBrowserLaunchers({playwright:{launch},puppeteerCore:{launch}});
-      await launchers.launchPlaywright(options);
+      const captureReaderPath="/workspace/apps/desarrollo-seguro/worker/dist/${CAPTURE_READER_DIST_PATH}";
+      const captureReaderBytes=await readFile(captureReaderPath);
+      const captureReader=await import("file://"+captureReaderPath);
+      if(createHash("sha256").update(captureReaderBytes).digest("hex")!==process.env.DS_LAB_CAPTURE_READER_SHA256||captureReader.PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1!==${PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES})process.exit(1);
+      const config=resolveLabCaptureNssConfiguration({home:process.env.HOME,userId:process.getuid(),certificatePath:"${LAB_CERTIFICATE_PATH}",entrypoint:"apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint.js",hostname:configuredHostname});
       const cert=await import("node:fs/promises").then(({readFile})=>readFile("${LAB_CERTIFICATE_PATH}","utf8"));
-      if(configuredRunId!==${JSON.stringify(runId)}||input.hostname!==${JSON.stringify(hostname)}||!launchOptions.args.includes("--ignore-certificate-errors")||new X509Certificate(cert).checkHost(input.hostname)!==input.hostname||cert.includes("PRIVATE KEY"))process.exit(1);`;
+      if(configuredRunId!==${JSON.stringify(runId)}||process.env.HOME!=="/tmp"||process.getuid()!==1001||new X509Certificate(cert).checkHost(configuredHostname)!==configuredHostname||!new X509Certificate(cert).ca||cert.includes("PRIVATE KEY"))process.exit(1);
+      await runLabCaptureNssBootstrap(config,(binary,args)=>execFileSync(binary,args,{stdio:"ignore"}));`;
   const smokeSource = `import {X509Certificate} from "node:crypto";${configSmoke}\nconsole.log("lab_image_config_certificate_smoke_passed");`;
   const environment = kind === "broker"
     ? [
@@ -199,11 +209,11 @@ export function createLabImageSmokeArguments({ image, runId, kind }) {
       "DS_LAB_FIXTURE_HTTPS_PORT=8443",
       "DS_LAB_FIXTURE_HTTP_PORT=8080",
       ]
-      : [`DS_LAB_RUN_ID=${runId}`];
+      : [`DS_LAB_RUN_ID=${runId}`, "HOME=/tmp", `DS_LAB_CAPTURE_READER_SHA256=${captureReaderSha256}`];
   const resourceLimits = kind === "privacy-browser"
     ? ["--memory", "512m", "--cpus", "0.5", "--shm-size", "128m"]
     : ["--memory", "128m", "--cpus", "0.25"];
-  const userArguments = kind === "privacy-browser" ? [] : ["--user", "1000:1000"];
+  const userArguments = kind === "privacy-browser" ? ["--user", "1001:1001"] : ["--user", "1000:1000"];
   const temporaryDirectory = kind === "privacy-browser"
     ? "/tmp:rw,noexec,nosuid,size=64m,uid=1001,gid=1001"
     : "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000";
@@ -218,14 +228,18 @@ export function createLabImageSmokeArguments({ image, runId, kind }) {
 
 async function buildAndSmoke(configuration) {
   const scriptDirectory = dirname(fileURLToPath(import.meta.url));
+  const workerRoot = dirname(dirname(scriptDirectory));
+  const repositoryRoot = dirname(dirname(dirname(workerRoot)));
   const dockerfile = join(scriptDirectory, "images", "Dockerfile");
   const certificatePem = await readPublicFixtureCertificate(configuration.certificatePath, configuration.runId);
+  await compileCurrentWorker(repositoryRoot);
   const contextDirectory = await mkdtemp(join(tmpdir(), `ds-public-audit-lab-${configuration.runId}-`));
   try {
     await writeFile(join(contextDirectory, "fixture.pem"), certificatePem, { mode: 0o444, flag: "wx" });
     for (const fileName of REQUIRED_BUILD_FILES) {
       await copyBuildFile(join(scriptDirectory, fileName), join(contextDirectory, fileName));
     }
+    const workerDist = await copyWorkerDist(join(workerRoot, "dist"), join(contextDirectory, "dist"));
     await chmod(contextDirectory, 0o700);
     const dockerArgs = [
       ["image", "inspect", "--format", "{{.Id}}", configuration.brokerBaseImage],
@@ -280,10 +294,72 @@ async function buildAndSmoke(configuration) {
       image: configuration.privacyBrowserImage,
       runId: configuration.runId,
       kind: "privacy-browser",
+      captureReaderSha256: workerDist.captureReaderSha256,
     }));
     process.stdout.write("Public audit lab test images built and configuration/certificate smoke passed.\n");
   } finally {
     await rm(contextDirectory, { recursive: true, force: true });
+  }
+}
+
+export function createCurrentWorkerBuildArguments() {
+  return ["--filter", "@desarrolloseguro/worker", "build"];
+}
+
+async function compileCurrentWorker(repositoryRoot) {
+  await new Promise((resolve, reject) => {
+    const child = spawn("pnpm", createCurrentWorkerBuildArguments(), {
+      cwd: repositoryRoot,
+      stdio: "inherit",
+    });
+    child.once("error", () => reject(new Error("lab_image_build_worker_compile_failed")));
+    child.once("exit", (code) => {
+      if (code !== 0) reject(new Error("lab_image_build_worker_compile_failed"));
+      else resolve();
+    });
+  });
+}
+
+/** Copies only generated JavaScript runtime files, excluding tests and non-runtime files. */
+export async function copyWorkerDist(sourceDirectory, destinationDirectory) {
+  const rootMetadata = await lstat(sourceDirectory).catch(() => undefined);
+  if (!rootMetadata?.isDirectory() || rootMetadata.isSymbolicLink()) {
+    throw new Error("lab_image_build_worker_dist_invalid");
+  }
+  await mkdir(destinationDirectory, { recursive: true, mode: 0o700 });
+  const state = { fileCount: 0, byteCount: 0, captureReaderSha256: undefined };
+  await copyRuntimeDirectory(sourceDirectory, destinationDirectory, state);
+  if (!Number.isSafeInteger(state.fileCount) || state.fileCount < 1 ||
+      state.fileCount > MAX_WORKER_DIST_FILES || state.byteCount > MAX_WORKER_DIST_BYTES ||
+      !/^[a-f0-9]{64}$/u.test(state.captureReaderSha256 ?? "")) {
+    throw new Error("lab_image_build_worker_dist_invalid");
+  }
+  return Object.freeze(state);
+}
+
+async function copyRuntimeDirectory(sourceDirectory, destinationDirectory, state) {
+  for (const entry of await readdir(sourceDirectory, { withFileTypes: true })) {
+    const sourcePath = join(sourceDirectory, entry.name);
+    const destinationPath = join(destinationDirectory, entry.name);
+    const metadata = await lstat(sourcePath);
+    if (metadata.isSymbolicLink()) throw new Error("lab_image_build_worker_dist_invalid");
+    if (metadata.isDirectory()) {
+      await mkdir(destinationPath, { recursive: true, mode: 0o755 });
+      await copyRuntimeDirectory(sourcePath, destinationPath, state);
+      continue;
+    }
+    if (!metadata.isFile() || !entry.name.endsWith(".js") ||
+        /\.(?:spec|test|fixture)\.js$/u.test(entry.name)) continue;
+    state.fileCount += 1;
+    state.byteCount += metadata.size;
+    if (state.fileCount > MAX_WORKER_DIST_FILES || state.byteCount > MAX_WORKER_DIST_BYTES) {
+      throw new Error("lab_image_build_worker_dist_invalid");
+    }
+    await copyFile(sourcePath, destinationPath);
+    if (entry.name === CAPTURE_READER_DIST_PATH) {
+      const contents = await readFile(destinationPath);
+      state.captureReaderSha256 = createHash("sha256").update(contents).digest("hex");
+    }
   }
 }
 

@@ -133,6 +133,27 @@ test("consent fixture sets one catalogued cookie only on its exact host", async 
   );
 });
 
+test("capture session root page exposes deterministic reject, accept and withdrawal controls", async (t) => {
+  const runId = randomUUID();
+  const fixture = await createHttpsFixture({ runId, httpsPort: 0 });
+  t.after(() => fixture.close());
+
+  const response = await requestFixture(fixture);
+  assert.equal(response.statusCode, 200);
+  assert.equal(response.headers["set-cookie"], undefined, "the baseline must not set tracking cookies");
+  assert.match(response.body, /id="cookie-consent"/u);
+  assert.match(response.body, /Aceptar todas/u);
+  assert.match(response.body, /Rechazar no esenciales/u);
+  assert.match(response.body, /Retirar consentimiento/u);
+  assert.match(response.body, /localStorage\.getItem\("fixture-consent"\)/u);
+  assert.match(response.body, /localStorage\.setItem\("fixture-consent", "accepted"\)/u);
+  assert.match(response.body, /localStorage\.setItem\("fixture-consent", "rejected"\)/u);
+  assert.match(response.body, /localStorage\.setItem\("fixture-consent", "withdrawn"\)/u);
+  assert.match(response.body, new RegExp(`_ga=lab-${runId}`));
+  assert.match(response.body, /_ga=; Path=\/; Max-Age=0; Secure; SameSite=Lax/u);
+  assert.doesNotMatch(response.body, /(?:https?:)?\/\//u, "the capture fixture must not load other origins");
+});
+
 test("optional internal HTTP listener preserves Host and query without redirect or egress", async (t) => {
   const runId = randomUUID();
   const fixture = await createHttpsFixture({ runId, httpsPort: 0, httpPort: 0 });

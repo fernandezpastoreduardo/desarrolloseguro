@@ -196,6 +196,17 @@ function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
       return;
     }
 
+    if (parsedUrl.pathname === "/") {
+      htmlResponse(
+        response,
+        captureSessionConsentPage(hostname),
+        requestTarget,
+        {},
+        request.method,
+      );
+      return;
+    }
+
     htmlResponse(
       response,
       `<!doctype html><html lang="es"><meta charset="utf-8"><title>Laboratorio público</title><body><main><h1>Página de prueba</h1><p data-run-id="${hostname.slice(5, -12)}">Respuesta normal del fixture.</p></main></body></html>`,
@@ -204,6 +215,44 @@ function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
       request.method,
     );
   };
+}
+
+function captureSessionConsentPage(hostname) {
+  const runId = hostname.slice(5, -12);
+  return `<!doctype html><html lang="es"><meta charset="utf-8"><title>Preferencias de cookies</title><body><main id="cookie-consent" class="cookie-consent" aria-live="polite"></main><script>
+    const root = document.querySelector("#cookie-consent");
+    const show = (state) => {
+      if (state === "accepted") {
+        root.innerHTML = '<h1>Consentimiento aceptado</h1><p>Preferencias guardadas para esta sesión sintética.</p><button id="withdraw" type="button">Retirar consentimiento</button>';
+        document.querySelector("#withdraw").addEventListener("click", () => {
+          localStorage.setItem("fixture-consent", "withdrawn");
+          document.cookie = "_ga=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+          show("withdrawn");
+        });
+        return;
+      }
+      if (state === "withdrawn") {
+        root.innerHTML = '<h1>Consentimiento retirado</h1><p>La retirada sigue activa después de recargar.</p>';
+        return;
+      }
+      if (state === "rejected") {
+        root.innerHTML = '<h1>Consentimiento rechazado</h1><p>No se habilitaron cookies opcionales.</p>';
+        return;
+      }
+      root.innerHTML = '<h1>Preferencias de cookies</h1><p>Elige una opción para esta página sintética.</p><button id="accept" type="button">Aceptar todas</button><button id="reject" type="button">Rechazar no esenciales</button>';
+      document.querySelector("#accept").addEventListener("click", () => {
+        localStorage.setItem("fixture-consent", "accepted");
+        document.cookie = "_ga=lab-${runId}; Path=/; Max-Age=3600; Secure; SameSite=Lax";
+        show("accepted");
+      });
+      document.querySelector("#reject").addEventListener("click", () => {
+        localStorage.setItem("fixture-consent", "rejected");
+        document.cookie = "_ga=; Path=/; Max-Age=0; Secure; SameSite=Lax";
+        show("rejected");
+      });
+    };
+    show(localStorage.getItem("fixture-consent"));
+  </script></body></html>`;
 }
 
 function parseDelay(value) {

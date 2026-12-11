@@ -61,6 +61,19 @@ deterministas, interpretación por Luna, estados de rechazo/aceptación/retirada
 y persistencia quedan fuera de estos incrementos. La auditoría privada no usa
 este proceso.
 
+La cronología CDP registra también nombres de cookies enviadas. Chromium puede
+omitir la cabecera `Cookie` del evento principal de solicitud; el interceptor
+usa `Network.requestWillBeSentExtraInfo` y descarta los valores inmediatamente.
+En redirects Chromium reutiliza el ID y el evento extra puede llegar antes o
+después del evento principal de su salto. Por eso el capturador espera a que la
+cadena termine y exige una proyección por cada petición de red no bloqueada.
+Si una cadena tiene varios saltos y aparece una cookie, omite los nombres y
+marca la cronología incompleta porque CDP no permite identificar con certeza el
+salto de `ExtraInfo`; los nombres leídos directamente en las cabeceras del
+evento de cada petición sí se conservan. En una petición única puede atribuir
+los nombres extraídos de `ExtraInfo`. Las observaciones vacías no se publican;
+un conteo que no coincide con la cadena también deja la cronología incompleta.
+
 Las pruebas del runner verifican el proxy fijo, el límite de entrada, el
 protocolo de una línea, el parser de la imagen acotada y el carácter parcial
 del run. Una integración local ejecuta Chromium real a través de un proxy
@@ -70,10 +83,14 @@ sigue sin integrarse con la cola, Luna, la persistencia ni el informe.
 
 El adaptador `openPublicAuditCaptureDuplexProcessV1` mantiene una única sesión
 Docker interactiva para intercambiar mensajes JSONL acotados por stdin/stdout.
-Acepta hasta 4 KiB al enviar, 1 MiB por frame recibido, 16 MiB de salida y 16
-frames por proceso, con límites de tiempo y cancelación. Descarta stderr y no
-registra el contenido transportado. El proceso Docker permanece fuera de la
-red interna del análisis: conserva únicamente los pipes de su proceso local.
+El `stdin` del capturador admite hasta seis líneas de comando (`start`,
+`accept`, recarga, retirada, recarga y `close`), con máximo 4 KiB por línea y
+un límite agregado de 24 588 bytes, derivado de seis líneas más sus
+delimitadores LF/CRLF. El transporte
+mantiene además el límite de salida de 16 MiB y hasta 16 frames de salida por
+proceso, con límites de tiempo y cancelación. Descarta stderr y no registra el
+contenido transportado. El proceso Docker permanece fuera de la red interna
+del análisis: conserva únicamente los pipes de su proceso local.
 
 `publicAuditCaptureSessionWorkerRuntimeV1` conecta ese proceso con la topología
 aislada. Valida el snapshot inicial antes de entregarlo al callback del host;
