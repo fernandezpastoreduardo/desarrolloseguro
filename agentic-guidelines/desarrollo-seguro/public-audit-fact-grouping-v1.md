@@ -134,6 +134,26 @@ coincidencia de refs, host o código basta para aprobarlas.
 
 ## Aceptación TDD
 
+### Parser estructural V2 (incremento aislado de Core)
+
+El parser estructural recibe explícitamente los `findingIds` y `evidenceRefs`
+existentes en el informe y el catálogo de `causalRuleRef` activo. Rechaza
+claves desconocidas, objetos no planos, cardinalidades fuera de límites,
+referencias mal formadas o huérfanas, grupos repetidos, IDs de finding
+repetidos entre grupos y grupos vacíos. Un finding acreditado debe aparecer en
+exactamente un grupo. No determina si la regla registrada prueba la relación
+causal: esa decisión pertenece al validador de dominio obligatorio del
+constructor C3. El parser estructural por sí solo no autoriza a marcar findings
+como acreditados ni a calcular/publicar una nota.
+
+Los datos de escala son una pareja opcional: si aparecen, `scaleBasis` debe ser
+`tracking_or_data_distribution` y debe haber al menos una organización
+verificada y al menos un finding acreditado de privacidad en el grupo.
+`organizationRef` es opaco, único dentro del grupo y no contiene identidad
+inferida; cada organización necesita al menos una ref de evidencia
+existente dentro de las refs del grupo. Los IDs de findings y de evidencia son
+únicos en sus listas y limitados por cardinalidad.
+
 1. Dos interpretaciones del mismo acto y evidencia causal comparten un grupo;
    la rúbrica cobra una sola base y usa la consecuencia más grave.
 2. Un acto independiente con evidencia causal distinta solo forma otro grupo
