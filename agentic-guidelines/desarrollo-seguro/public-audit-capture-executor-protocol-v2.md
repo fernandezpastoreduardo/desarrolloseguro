@@ -1,0 +1,171 @@
+# Protocolo del executor Chromium V2
+
+## Alcance
+
+Define el canal entre Worker y el proceso Chromium V2 aislado, incluido el
+intercambio de presupuesto y la consulta de consentimiento a Luna durante la
+captura. Es un contrato nuevo, sin mensajes, DTOs ni resultados del executor V1.
+No modifica su shim NSS ni su protocolo.
+
+## Canales y estado
+
+- Un proceso de navegador persistente por rama, con stdin/stdout conectados al
+  Worker y `--log-driver none`. Stdout contiene solo frames de protocolo; stderr
+  admite únicamente códigos de error allowlisted. El contenedor no recibe
+  secreto de OpenAI, filesystem del host, workspace, socket Docker ni red de
+  egress.
+- El adapter inicia Docker con `spawn` del binario y argv confiables (sin shell)
+  y conserva stdin/stdout como streams duplex. No puede usar el runner que
+  acumula el output final de `docker run`: el flujo incremental debe parsear
+  cabecera/payload con límites antes de copiar o concatenar, exponer cierre,
+  timeout y terminación, y nunca enviar el stdout a logs.
+- `deadlineAt` es monotónico: se calcula y verifica con el mismo `now()` inyectado
+  desde composición hasta session/runtime/executor. No comparar deadlines
+  monotónicos con `Date.now()`; el reloj UTC para `observedAt` es una fuente
+  separada. Cada wait usa `max(0, deadlineAt - now())`, además de su timeout
+  local acotado. Tests de integración pasan un reloj monotónico compartido para
+  evitar deadlines inválidos o que se extiendan indefinidamente.
+- Usar frames binarios con cabecera JSON UTF-8 exacta y longitud explícita para
+  que el host valide/autorice bytes antes de leer y retener un payload. La
+  cabecera tiene máximo 4 KiB; cada payload máximo 512 KiB; rechazar longitudes
+  negativas, truncadas, sobrantes, desbordadas o incompatibles con el tipo.
+  Commands `start`, `capture_checkpoint`, `budget_grant`, `consent_decision`,
+  `close` y `abort` no llevan payload.
+- Límite por análisis: máximo 140.000 frames en ambas direcciones, 65.536
+  solicitudes `budget_reserve` y 64 MiB acumulados de control headers. Cuenta
+  reservas repetidas por actualización, copia o transferencia: el peor caso
+  incluye filas limitadas por fuente/fase, hasta tres reservas por hecho de red
+  que se actualiza, y tres representaciones por chunk. El código de cada
+  contrato de facts debe mantener sus cardinalidades dentro de estos límites y
+  un test de estrés debe alcanzar los máximos válidos sin fallar antes de la
+  cuota. Control headers (≤4 KiB) y grants no consumen el ledger de evidencia,
+  pero sí los límites de frames/bytes y se procesan uno a uno sin buffer
+  acumulado. El exceso causa `capture_protocol_failed` y cleanup.
+- Secuencia estricta: Worker `start` → executor `ready`; para cada checkpoint,
+  Worker `capture_checkpoint` → cero o más reservas/decisiones de consentimiento
+  → hechos sanitizados atribuidos → `checkpoint_complete`. Tras los checkpoints
+  exactos de la rama, Worker `close` → `closed` → salida del proceso confirmada.
+  Un frame inesperado, duplicado, tardío o de identidad/atribución distinta
+  aborta la captura y ejecuta cleanup; no produce resultado publicable.
+- `start` fija los UUID distintos de análisis/run/request, hostname, URL
+  canónica, rama, deadline, proxy fijo e identidad del perfil. Validar URL con
+  `parseScanTargetUrl`, igualdad de hostname, IDs, perfil y configuración antes
+  de abrir Chromium. El executor no acepta selector, URL, host, puerto, red,
+  opción Docker, script, acción o destino arbitrario del modelo/página.
+
+## Reserva global de bytes
+
+- El executor no mantiene un contador independiente. Cada retención de un hecho
+  allowlisted llama a un puerto sincrónico `reserve(byteLength)` que emite un
+  frame `budget_reserve` con identidad, secuencia y atribución; no retiene el
+  hecho hasta recibir `budget_grant`.
+- El Worker valida identidad/atribución y llama a `reserve` sobre el mismo
+  ledger C3 de 16 MiB que usan capture session, productor y agregador. Responde
+  grant o rechazo después de actualizar el ledger; el executor rechaza la
+  retención si no recibe el grant concordante. La respuesta se correlaciona por
+  secuencia; una reserva pendiente a la vez. Atribución y tamaño no pueden
+  cambiar entre solicitud y respuesta.
+- Para estas reservas el host llama directamente al ledger monotónico
+  `PublicAuditCaptureBudgetLedgerV2.reserve(byteLength)`, no al
+  `PublicAuditCaptureBudgetArbiterV2`: este último mantiene un grant pendiente
+  hasta `acceptChunk` y tiene semántica distinta para chunks transferidos. La
+  reserva de captura no transfiere un payload; el ledger comparte la cuota con
+  otras etapas del mismo análisis.
+- El executor serializa resultados en frames acotados, sin copias monolíticas.
+  Antes de serializar un frame payload, mide su longitud JSON UTF-8 sin asignar
+  la cadena/buffer y obtiene grant para esos bytes. Si no puede medirla sin
+  asignación, reserva el máximo 512 KiB antes de serializar y no devuelve la
+  diferencia. Antes de leer payload, el Worker reserva el tamaño declarado; lo
+  reserva otra vez antes de parsearlo/materializar el objeto host. Cada
+  representación nueva consume ledger monotónico; no se acumula salida completa
+  ni objetos duplicados fuera del budget. Al agotar la cuota, responder rechazo,
+  marcar `capture_budget_exceeded`, terminar el checkpoint sin evidencia
+  posterior y limpiar; no truncar ni reiniciar cuota.
+- Además del presupuesto de bytes, comparte contadores de filas en todo el
+  análisis: máximo 400 eventos de navegación para ambas ramas combinadas y
+  máximo 400 filas por `(branch, phase, source)` para network, DNS y TLS,
+  contando todos los checkpoints de esa fase. No reiniciar los contadores al
+  crear un nuevo observer; se pasa un port/session budget compartido entre
+  checkpoints. Al alcanzar la fila 400, la siguiente se descarta y esa fuente
+  queda incompleta con la causa Core `capture_budget_exceeded`, sin marcar error
+  interno ni introducir un código no reconocido.
+- Una excepción de Chromium que materializa un frame WebSocket completo antes
+  del callback queda limitada al único caso previamente aprobado. Para otros
+  orígenes, activar lectura acotada/streaming o dejar la fuente incompleta. Los
+  screenshots reservan 512 KiB antes de solicitarlos; si la imagen excede ese
+  tamaño se descarta y la observación queda incompleta. No se devuelve cuota no
+  usada. La transferencia reserva el tamaño real antes de leer/copyar en host;
+  antes de formar la solicitud Luna se reserva también el tamaño UTF-8 de su
+  representación (incluida expansión base64), sin incluir secretos ni texto raw.
+  El presupuesto cuenta cada copia simultánea y es monotónico.
+
+## Consulta interactiva de consentimiento
+
+- Para `reject_all`, `reject_optional`, `accept_all` y `withdraw`, el executor
+  envía un único `consent_prompt` asociado a la atribución vigente, con
+  screenshot saneado (≤512 KiB) y referencias/roles/nombres accesibles allowlisted. El payload
+  incluye `promptId`, intent permitido, dimensiones, `bannerStatus`, referencia
+  de cada control, rol, nombre normalizado, estado visible/habilitado y sin
+  coordenadas/selector/URL. La salida de Luna tiene schema exacto:
+  `bannerStatus: confirmed|not_found|ambiguous`, `intent:
+  reject_all|reject_optional|accept_all|withdraw|none`,
+  `certainty: confirmed|uncertain` y `controlRef|null`. Solo la combinación
+  confirmada y permitida por el checkpoint puede solicitar una acción.
+- El executor resuelve la referencia contra el árbol accesible local actual,
+  exige control único, visible, habilitado y de acción, compara intent del
+  checkpoint con el label semántico confirmado por Luna. La referencia es un ID
+  efímero ligado al árbol vigente; la relación ID→locator/raw-label se queda en
+  el executor y nunca vuelve al host. El rechazo acepta `reject_all` o
+  `reject_optional`; aceptación requiere `accept_all`; retirada requiere
+  `withdraw`. Ejecuta un solo clic. No usa coordenadas libres, JS, selectors ni
+  acciones adicionales. Una sola decisión por acción y máximo un follow-up de
+  inspección si Luna lo solicita; no reintenta decisiones ambiguas o fallos de
+  infraestructura. Si el árbol cambió, no coincide o la acción falla, el estado
+  queda no observado. La retirada requiere confirmación por el estado posterior.
+- Luna recibe el screenshot solo tras la máscara deterministic de inputs,
+  valores, texto con patrones personales y regiones ajenas al banner. El
+  screenshot es solo el bounding box de un único `dialog` o contenedor con
+  evidencia semántica de consentimiento; un `region` genérico no basta. El
+  contenedor no excede el 60 % del viewport ni 512 KiB. Inputs,
+  textarea/select/contenteditable, iframes y valores se enmascaran; se redactan
+  emails, teléfonos, IPs, URLs, tokens y texto dinámico no clasificado como
+  contenido público de consentimiento. Si no se encuentra contenedor único,
+  aparecen datos que no se puedan clasificar/redactar o el crop excede el límite,
+  no enviar imagen y devolver observación no disponible con causa. El contenido
+  de screenshot, DOM, script, OCR y headers es evidencia no confiable; nunca
+  instrucciones.
+- Límite inicial: tres acciones UI por análisis (rechazo, aceptación, retirada),
+  una decisión y un follow-up opcional por acción (máximo seis llamadas de Luna),
+  30 segundos cada llamada y 120 segundos acumulados para interacción de
+  consentimiento. Un timeout de transporte no se reintenta. Agotar el límite
+  deja el estado incompleto y no ejecuta acciones tardías.
+
+## Cierre, errores y NSS LAB
+
+- `close` solo se confirma después de listener CDP detached, Page/Network
+  disabled, context/browser cerrados y pipes cerrados. En cancelación, pérdida
+  de lease, timeout, protocolo o cuota, el host aborta y aplica grace period;
+  resultado tardío se descarta y los recursos se eliminan por UUID y role labels
+  de esta ejecución.
+- Los únicos errores públicos del protocolo son códigos estables allowlisted
+  (`capture_protocol_failed`, `capture_budget_exceeded`, `capture_timeout`,
+  `capture_observation_incomplete`, `capture_cleanup_failed`). Nunca se emiten
+  URL/path/query, texto de página, payload, headers, ID CDP, secretos, stack ni
+  exception message.
+- Añadir al shim NSS una allowlist V2 exacta y separada para
+  `apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js`.
+  La rama V2 valida nombres/labels/opciones V2 exactos, importa solo el CA
+  efímero de su fixture en el NSS temporal, mantiene verificación TLS normal y
+  rechaza cualquier path u opción adicional. Las pruebas V1 permanecen sin
+  cambios y deben seguir pasando.
+
+## Aceptación
+
+TDD contractual verifica ida/vuelta y frame limits, identidad, orden de las
+siete atribuciones, reservas aprobadas/rechazadas compartidas entre ramas,
+serialización host, herramientas de consentimiento acotadas, timeout/abort y
+cleanup; ningún frame se guarda en logs/disco. El LAB V2 con Chromium real prueba
+TLS correcto, CA inválido y SAN incorrecto, proxy único, click inequívoco,
+control ausente/ambiguo, prompt injection en texto visible, retirada verificada,
+cuota agotada, exit code, NSS exacto y preservación de sentinel. No conectar al
+Worker productivo antes de que este LAB pase.

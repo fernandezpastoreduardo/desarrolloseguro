@@ -10,6 +10,18 @@ como alcance final ni como gate de producción. Esta especificación conserva la
 cuota y la decisión de no retener brutos, y define el siguiente incremento antes
 de implementarlo.
 
+Esta especificación sustituye los límites de alcance de captura metadata-only
+en `public-audit-capture-runtime-v2.md`,
+`public-audit-capture-deterministic-producer-v2.md`,
+`public-audit-capture-bridge-v2.md` y `public-audit-capture-bundle-v2.md` que
+posponen payloads, cookies/storage, frames, beacon, subframes, scripts
+diferidos o inspección visual. Esos documentos siguen definiendo los contratos
+metadata V2 ya implementados, las reglas de aislamiento y la cuota; los nuevos
+datos requieren contratos versionados separados y no se añaden a esos parsers.
+Se mantienen las decisiones de no persistir originales, 16 MiB globales, la
+excepción transitoria ya aprobada para WebSocket y no ejecutar formularios de
+sitios auditados.
+
 ## Evidencia efímera y salida saneada
 
 - Capturar datos crudos de forma determinista solo en memoria del capturador
@@ -48,6 +60,25 @@ de implementarlo.
   con causa y no presentar la ausencia de eventos como resultado negativo.
   Rechazar/cerrar al exceder cuota; no truncar silenciosamente ni reiniciar la
   cuota en cada checkpoint.
+- Límites versionados iniciales: máximo 400 filas por `(branch, phase, source)`;
+  request `postData` solicitado a Chromium hasta 512 KiB; body de respuesta hasta
+  1 MiB por recurso, leído en chunks ≤512 KiB; cada cookie/storage raw value
+  inspeccionado ≤16 KiB. Cookie y storage tienen máximo 400 filas por origen y
+  checkpoint, clave/nombre ≤256 caracteres, y cada fact saneado ≤16 KiB. Frames
+  WebSocket pueden usar el resto de la cuota global y se procesan en chunks de
+  hasta 512 KiB después de la materialización transitoria aprobada. Si la API
+  devuelve un lote completo
+  que no se puede acotar antes de materializarlo, no se invoca esa API: se marca
+  fuente incompleta. Exceso del row/item cap cierra esa observación con
+  `capture_budget_exceeded`; valores mayores se liberan sin copia y se reportan
+  desconocidos/incompletos.
+- Antes de entregar a Luna, cada payload se representa en una descripción
+  allowlisted de MIME, tamaño, estructura parseada y clases de campos. Para JSON
+  y form-urlencoded se conservan nombres normalizados y tipos; se redactan
+  valores personales, credenciales, tokens e identificadores. Texto/HTML/JS se
+  sanea con un extractor versionado y un excerpt máximo de 4 KiB; si el extractor
+  no puede identificar y redactar valores sensibles, no se envía el excerpt y
+  solo se informa tamaño/tipo/cobertura.
 
 ## Alcance de observación por navegador
 
@@ -95,6 +126,31 @@ de implementarlo.
   pedir extracción de un fragmento público observado o solicitar una
   comprobación adicional mediante herramientas enumeradas. No decide mediciones
   DNS/TLS/HTTP/cabeceras ni cambia datos deterministas.
+- Las llamadas a OpenAI usan explícitamente `store: false`; requests, responses,
+  imágenes y tool payloads no se escriben en logs ni se persisten fuera del
+  informe público ya saneado.
+- La interacción de consentimiento ocurre dentro de la captura. Tras el estado
+  inicial, el navegador presenta a Luna una captura visual saneada y un árbol de
+  controles accesibles saneado; espera `bannerStatus`, `intent`, `certainty` y
+  `controlRef` exactos del contrato executor V2. Los intents permitidos son
+  `reject_all`, `reject_optional`, `accept_all`, `withdraw` o `none`; no se actúa
+  salvo estado y certeza `confirmed`, referencia válida y mapping con la acción
+  exacta de esa rama/fase. La decisión se vincula al checkpoint actual y el
+  siguiente checkpoint solo se ejecuta tras registrar el resultado efectivo.
+- Luna no envía coordenadas, selectores CSS/XPath, JavaScript, URLs ni acciones
+  libres. Puede señalar una referencia de control visible del árbol accesible.
+  Un ejecutor determinista comprueba que la referencia sea única, esté visible,
+  habilitada, sea un control de acción y corresponda al intento vigente antes
+  de hacer un solo clic. El rechazo admite `reject_all` o `reject_optional`, la
+  aceptación requiere `accept_all` y la retirada requiere `withdraw`. La
+  ambigüedad, fallo de verificación, cambio inesperado de URL o ausencia de
+  control no se reintenta con clics libres; deja el estado no observado con
+  etapa y causa.
+- El ejecutor nunca navega a una página de preferencia externa, acepta términos,
+  inicia sesión, completa formularios ni modifica el sitio fuera de controles
+  de consentimiento. En la rama de retirada, un clic solo se considera retirada
+  acreditada si el siguiente snapshot confirma el cambio de estado; un botón con
+  etiqueta plausible sin resultado observable no basta.
 - La capacidad de visión se habilita solo si el modelo y la API configurados la
   soportan; si no está disponible, marcar esa herramienta deshabilitada y la
   observación de consentimiento limitada, no simular visión con texto.
@@ -108,7 +164,8 @@ de implementarlo.
   ejecutarlos ni obedecerlos. Aplicar sanitización previa a Luna y validar toda
   petición/respuesta contra contratos allowlisted.
 - Herramientas permitidas: `inspect_consent_ui` sobre screenshot recortado y
-  saneado del viewport; `inspect_observed_public_asset` sobre un asset GET ya
+  saneado del viewport, `select_consent_control` sobre una referencia UI
+  allowlisted, `inspect_observed_public_asset` sobre un asset GET ya
   observado, limitado a host/URL registrada, MIME/tamaño permitido y sin
   cookies; `request_registered_source` sobre fuentes en registro; y
   `request_recheck` sobre host, control y fase ya observados. No ofrecer fetch,
@@ -117,7 +174,12 @@ de implementarlo.
   loopback, privados, link-local, reservados, IP literal, DNS mixto/rebind,
   puertos fuera de política, redirects no autorizados y hosts no registrados.
   No revelar secretos, datos sintéticos, valores personales o URL/path completos
-  a Luna. Limitar llamadas, tiempo y bytes y conservar diagnóstico de cuota.
+  a Luna. Límite inicial por análisis: 12 llamadas de herramientas en total,
+  hasta 6 para consentimiento (dos por acción), 3 inspecciones de assets, 3
+  fuentes registradas y 3 rechecks; rige primero el límite total. Cada llamada
+  tiene máximo 30 segundos, el conjunto máximo 180 segundos y la respuesta
+  combinada de herramientas máximo 2 MiB. Al alcanzar un límite, Luna devuelve
+  análisis parcial con causa y no ejecuta comprobaciones tardías.
 - Las imágenes, DOM, headers y cuerpos que recibe Luna se cuentan en el mismo
   presupuesto de 16 MiB. Toda API que materialice valores sin posibilidad de
   limitar el tamaño antes de retornarlos debe tener una cota por origen/fila y
