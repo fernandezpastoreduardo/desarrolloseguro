@@ -1,9 +1,13 @@
-import { normalizeHostname, type PublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit";
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const HISTORY_LIMIT = 12;
+const MAX_REPORT_RESPONSE_BYTES = 16 * 1024 * 1024;
+const MAX_HISTORY_RESPONSE_BYTES = 64 * 1024;
 
 export type PublicAuditHistoryEntry = {
   reportId: string;
@@ -25,19 +29,58 @@ export class PublicAuditApiError extends Error {
 }
 
 export function createPublicAuditApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)) {
-  async function readJson(response: Response): Promise<unknown> {
-    if (!response.ok) throw new PublicAuditApiError("public_audit_http_error", response.status);
+  async function readJson(response: Response, maxBytes: number): Promise<unknown> {
+    if (!response.ok) {
+      try {
+        await response.body?.cancel();
+      } catch {
+        // Preserve the HTTP status even when a locked/failed body cannot cancel.
+      }
+      throw new PublicAuditApiError("public_audit_http_error", response.status);
+    }
     try {
-      return await response.json() as unknown;
+      const body = response.body;
+      if (body === null) throw new Error("public_audit_empty_body");
+      const reader = body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          totalBytes += value.byteLength;
+          if (totalBytes > maxBytes) {
+            await reader.cancel();
+            throw new Error("public_audit_response_too_large");
+          }
+          chunks.push(value);
+        }
+      } finally {
+        reader.releaseLock();
+      }
+
+      const bytes = new Uint8Array(totalBytes);
+      let offset = 0;
+      for (const chunk of chunks) {
+        bytes.set(chunk, offset);
+        offset += chunk.byteLength;
+      }
+      const text = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+      return JSON.parse(text) as unknown;
     } catch {
       throw new PublicAuditApiError("public_audit_invalid_response");
     }
   }
 
   return {
-    async loadReport(reportIdInput: string, hostnameInput: string): Promise<PublicAuditPublishedReportV1> {
+    async loadReport(
+      reportIdInput: string,
+      expectedHostnameInput?: string,
+    ): Promise<PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2> {
       const reportId = normalizeReportId(reportIdInput);
-      const hostname = normalizeHostnameSafe(hostnameInput);
+      const expectedHostname = expectedHostnameInput === undefined
+        ? undefined
+        : normalizeHostnameSafe(expectedHostnameInput);
       const response = await fetchImpl(`${API_ROOT}/reports/${encodeURIComponent(reportId)}`, {
         method: "GET",
         headers: { Accept: "application/json" },
@@ -45,7 +88,11 @@ export function createPublicAuditApi(fetchImpl: typeof fetch = (...args) => glob
         cache: "no-store",
       });
       try {
-        return parsePublicAuditReportResponse(await readJson(response), reportId, hostname);
+        return parsePublicAuditReportResponse(
+          await readJson(response, MAX_REPORT_RESPONSE_BYTES),
+          reportId,
+          expectedHostname,
+        );
       } catch (error) {
         if (error instanceof PublicAuditApiError) throw error;
         throw new PublicAuditApiError("public_audit_invalid_response");
@@ -60,7 +107,7 @@ export function createPublicAuditApi(fetchImpl: typeof fetch = (...args) => glob
         credentials: "omit",
         cache: "no-store",
       });
-      const payload = await readJson(response);
+      const payload = await readJson(response, MAX_HISTORY_RESPONSE_BYTES);
       try {
         return parseHistory(payload, hostname);
       } catch {
@@ -101,7 +148,7 @@ function normalizeReportId(input: unknown): string {
 
 function normalizeHostnameSafe(input: unknown): string {
   try {
-    return normalizeHostname(input);
+      return normalizePublicAuditHostname(input);
   } catch {
     throw new PublicAuditApiError("public_audit_invalid_response");
   }

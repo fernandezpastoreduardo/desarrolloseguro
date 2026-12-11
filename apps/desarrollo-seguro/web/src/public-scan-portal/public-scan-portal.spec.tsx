@@ -1,12 +1,14 @@
-import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assessPrivacy, parsePublicServiceComparison, PRIVACY_CRITERIA, projectPublicEvidence } from "@desarrolloseguro/core";
 import { PublicScanPortal } from "../index.js";
 import { PUBLIC_REPORT, REPORT_ID, REPORT_SUMMARY } from "./public-scan-portal.fixtures.js";
+import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 const DOMAIN_INPUT_NAME = "URL HTTPS que quieres auditar";
 const SEARCH_BUTTON_NAME = "Consultar informe";
+const PUBLIC_AUDIT_REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 const STATUS_ENDPOINT = "/api/desarrollo-seguro/v1/domains/example.com/status?targetUrl=https%3A%2F%2Fexample.com%2F";
 const ANALYSIS_REQUEST_ENDPOINT =
   "/api/desarrollo-seguro/v1/domains/example.com/analysis-requests";
@@ -87,6 +89,148 @@ describe("PublicScanPortal", () => {
     window.history.replaceState({}, "", "/");
     vi.unstubAllGlobals();
     vi.useRealTimers();
+  });
+
+  it("loads a dedicated public audit report by report id and reads its matching history", async () => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const requestUrl = String(input);
+      if (requestUrl.includes("/public-audit/reports/")) return Response.json(publicAuditReportFixture());
+      if (requestUrl.includes("/public-audit/domains/example.org/history")) {
+        return Response.json([{
+          reportId: PUBLIC_AUDIT_REPORT_ID,
+          hostname: "example.org",
+          profileVersion: "public-audit-v1",
+          status: "complete",
+          completedAt: "2026-12-10T12:00:00.000Z",
+          score: 92,
+        }]);
+      }
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?audit-report=${PUBLIC_AUDIT_REPORT_ID}&audit-host=example.org`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/desarrollo-seguro/v1/public-audit/reports/${PUBLIC_AUDIT_REPORT_ID}`,
+      expect.objectContaining({ credentials: "omit", cache: "no-store" }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      "/api/desarrollo-seguro/v1/public-audit/domains/example.org/history",
+      expect.objectContaining({ credentials: "omit", cache: "no-store" }),
+    );
+  });
+
+  it("loads and renders a V2 report through the dedicated public audit path", async () => {
+    const report = publicAuditReportV2Fixture();
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const requestUrl = String(input);
+      if (requestUrl.includes("/public-audit/reports/")) return Response.json(report);
+      if (requestUrl.includes("/public-audit/domains/example.org/history")) return Response.json([{
+        reportId: report.reportId,
+        hostname: report.hostname,
+        profileVersion: "public-audit-v1",
+        status: "complete",
+        completedAt: report.completedAt,
+        score: report.score.value,
+      }]);
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?audit-report=${report.reportId}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Navegaciones observadas" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
+    expect(fetchMock).toHaveBeenCalledWith(
+      `/api/desarrollo-seguro/v1/public-audit/reports/${report.reportId}`,
+      expect.objectContaining({ credentials: "omit", cache: "no-store" }),
+    );
+  });
+
+  it("renders the validated report while optional history is pending or fails", async () => {
+    const report = publicAuditReportV2Fixture();
+    let rejectHistory!: (reason: unknown) => void;
+    const historyResponse = new Promise<Response>((_resolve, reject) => { rejectHistory = reject; });
+    const fetchMock = vi.fn((input: RequestInfo | URL): Promise<Response> => {
+      const requestUrl = String(input);
+      if (requestUrl.includes("/public-audit/reports/")) return Promise.resolve(Response.json(report));
+      if (requestUrl.includes("/public-audit/domains/example.org/history")) return historyResponse;
+      return Promise.resolve(new Response(null, { status: 404 }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?audit-report=${report.reportId}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Informe público: example.org" }))
+      .toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Otros informes de este dominio" })).not.toBeInTheDocument();
+
+    await act(async () => { rejectHistory(new Error("optional history unavailable")); });
+
+    expect(screen.getByRole("heading", { level: 1, name: "Informe público: example.org" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
+  });
+
+  it("keeps the legacy report query separate from the dedicated audit read API", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(Response.json(PUBLIC_REPORT));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
+      expect.stringContaining("/api/desarrollo-seguro/v1/reports/"),
+      expect.any(Object),
+    ));
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining("/public-audit/reports/"),
+      expect.any(Object),
+    );
+  });
+
+  it("rejects an audit-host history context that does not match the report DTO", async () => {
+    const fetchMock = vi.fn(async () => Response.json(publicAuditReportFixture()));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?audit-report=${PUBLIC_AUDIT_REPORT_ID}&audit-host=other.example.org`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("El informe no es compatible o no se pudo validar");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("heading", { name: /example\.org/u })).not.toBeInTheDocument();
+  });
+
+  it("shows a safe error for an unknown public policy without falling back to legacy", async () => {
+    const fetchMock = vi.fn(async (_input: RequestInfo | URL) => Response.json({ policyVersion: "future-policy-v9" }));
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?audit-report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("El informe no es compatible o no se pudo validar");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toContain("/public-audit/reports/");
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.stringContaining("/v1/reports/"), expect.any(Object));
+    expect(screen.queryByText("future-policy-v9")).not.toBeInTheDocument();
+  });
+
+  it("claims malformed audit-report query values and does not fall through to a legacy report", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    window.history.replaceState({}, "", `/app/?audit-report=bad&report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("El informe no es compatible o no se pudo validar");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(screen.queryByRole("button", { name: SEARCH_BUTTON_NAME })).not.toBeInTheDocument();
   });
 
   it("shows cookie counts and catalog matches for initial, rejection and acceptance states", async () => {

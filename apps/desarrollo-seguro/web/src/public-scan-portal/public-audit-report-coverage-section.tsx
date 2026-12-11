@@ -1,7 +1,8 @@
-import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { getCauseLabel, getLimitationLabel, getLimitationScopeLabel, getStageLabel } from "./public-audit-report-copy.js";
 
-export function PublicAuditReportCoverageSection({ report }: { report: PublicAuditPublishedReportV1 }) {
+export function PublicAuditReportCoverageSection({ report }: { report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   const causeEntries = report.coverage.unobserved.map((item) => ({ stage: item.stage, causeCode: item.causeCode, controlId: item.controlId }));
   for (const stage of report.timeline) {
     if (stage.state !== "complete" && stage.causeCode && !causeEntries.some((item) => item.stage === stage.stage && item.causeCode === stage.causeCode)) {

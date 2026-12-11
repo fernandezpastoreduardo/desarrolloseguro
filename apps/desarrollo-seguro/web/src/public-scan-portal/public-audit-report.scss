@@ -263,6 +263,17 @@ $audit-error-bg: #fff0ef;
   color: $audit-warn;
 }
 
+.ds-audit-report__score-caps {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-left: 4px solid $audit-error;
+  background: $audit-error-bg;
+
+  h3 { margin-bottom: 8px; }
+  ul { margin: 0; padding-left: 20px; }
+  li + li { margin-top: 8px; }
+}
+
 .ds-audit-report__columns {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -348,6 +359,76 @@ $audit-error-bg: #fff0ef;
   p {
     margin-bottom: 5px;
   }
+}
+
+.ds-audit-report__navigation-events {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+
+  li {
+    min-width: 0;
+    padding: 12px 14px;
+    border-left: 3px solid var(--audit-accent);
+    background: var(--audit-canvas);
+  }
+
+  span,
+  time {
+    display: block;
+    color: var(--audit-muted);
+  }
+}
+
+.ds-audit-report__measurements > p:not(.ds-audit-report__eyebrow) {
+  max-width: 75ch;
+}
+
+.ds-audit-report__measurement-phases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ds-audit-report__measurement-phase {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--audit-line);
+  border-radius: 10px;
+  background: var(--audit-canvas);
+
+  h3 { font-size: 1.05rem; }
+}
+
+.ds-audit-report__measurement-list,
+.ds-audit-report__measurement-evidence {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.ds-audit-report__measurement-list > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-audit-report__measurement-list h4,
+.ds-audit-report__measurement-list p {
+  margin-bottom: 4px;
+}
+
+.ds-audit-report__measurement-evidence {
+  color: var(--audit-muted);
+  font-size: 0.94rem;
+}
+
+.ds-audit-report__measurement-provenance {
+  display: block;
+  margin-top: 2px;
+  color: var(--audit-muted);
+  font-size: 0.9rem;
 }
 
 .ds-audit-report__cause {
@@ -592,7 +673,8 @@ $audit-error-bg: #fff0ef;
   }
 
   .ds-audit-report__columns,
-  .ds-audit-report__consent-grid {
+  .ds-audit-report__consent-grid,
+  .ds-audit-report__measurement-phases {
     grid-template-columns: 1fr;
   }
 
@@ -609,6 +691,17 @@ $audit-error-bg: #fff0ef;
 
   .ds-audit-report__footer {
     padding: 22px 18px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .ds-audit-report__main {
+    width: min(100% - 36px, 960px);
+  }
+
+  .ds-audit-report__summary {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 210px);
+    gap: 20px;
   }
 }
 

@@ -1,22 +1,22 @@
-import {
-  resolvePublicAuditFindingCopyV1,
-  resolvePublicAuditSummaryCopyV1,
-  type PublicAuditPublishedReportV1,
-} from "@desarrolloseguro/core";
+import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
 import { PublicAuditReportConsentSection } from "./public-audit-report-consent-section.js";
 import { PublicAuditReportCoverageSection } from "./public-audit-report-coverage-section.js";
 import { PublicAuditReportDataSection } from "./public-audit-report-data-section.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { PublicAuditReportMeasurementsSection } from "./public-audit-report-measurements-section.js";
 import { PublicAuditReportSourcesSection } from "./public-audit-report-sources-section.js";
 import { PublicAuditReportTimeline } from "./public-audit-report-timeline.js";
 import { formatAuditDate, getCauseLabel, getFindingSeverityLabel, getPhaseLabel, getStageLabel } from "./public-audit-report-copy.js";
 import "./public-audit-report.scss";
 
 const SEVERITY_ORDER = { critical: 4, grave: 3, moderate: 2, low: 1 } as const;
+type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
 
 export function PublicAuditReportView({ report: input }: { report: unknown }) {
-  let report: PublicAuditPublishedReportV1;
+  let report: PublicAuditReport;
   try {
     report = parsePublicAuditReportResponse(input);
   } catch {
@@ -34,7 +34,7 @@ export function PublicAuditReportView({ report: input }: { report: unknown }) {
   return <ValidatedPublicAuditReport report={report} />;
 }
 
-function ValidatedPublicAuditReport({ report }: { report: PublicAuditPublishedReportV1 }) {
+function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
   const summary = resolvePublicAuditSummaryCopyV1(report.summaryCode);
   const canShowScore = report.score.state === "scored" &&
     typeof report.score.value === "number" && report.coverage.essentialObservationStatus === "complete";
@@ -64,6 +64,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditPublishedRe
         <a href="#public-audit-findings">Hallazgos</a>
         <a href="#public-audit-sources">Fuentes</a>
         <a href="#public-audit-coverage">Cobertura y límites</a>
+        {report.policyVersion === "public-audit-published-report-v2" && <a href="#public-audit-measurements">Mediciones</a>}
       </nav>
 
       <main className="ds-audit-report__main" id="public-audit-content" aria-label="Informe público de auditoría">
@@ -71,8 +72,11 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditPublishedRe
           <div>
             <p className="ds-audit-report__eyebrow">Informe ético · Perfil {report.profileVersion}</p>
             <h1>Informe público: {report.hostname}</h1>
-            {report.finalHostname !== report.hostname && (
+            {report.finalHostname !== null && report.finalHostname !== report.hostname && (
               <p className="ds-audit-report__destination">Destino final observado: <strong>{report.finalHostname}</strong>. Pertenece a este mismo informe.</p>
+            )}
+            {report.policyVersion === "public-audit-published-report-v2" && report.finalHostname === null && (
+              <p className="ds-audit-report__destination">No se pudo determinar el destino final de forma suficiente.</p>
             )}
           </div>
           <div className="ds-audit-report__status-pill" data-state={report.status}>
@@ -100,9 +104,29 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditPublishedRe
                 <p>{getScoreReasonLabel(report.score.reasonCodes[0], report.coverage.essentialObservationStatus)}</p>
               </div>
             )}
+            {report.policyVersion === "public-audit-published-report-v2" && report.score.severityCaps.length > 0 && (
+              <div className="ds-audit-report__score-caps" role="group" aria-label="Límites de nota por gravedad acreditada">
+                <h3>Límites aplicados por hechos acreditados</h3>
+                <ul>
+                  {report.score.severityCaps.map((cap) => {
+                    const group = report.rubric.groups.find(({ factGroupRef }) => factGroupRef === cap.factGroupRef);
+                    const findings = group?.findingIds
+                      .map((findingId) => report.findings.find((finding) => finding.findingId === findingId))
+                      .filter((finding) => finding !== undefined);
+                    return (
+                      <li key={cap.factGroupRef}>
+                        <strong>Gravedad {cap.severity === "critical" ? "crítica" : "grave"}: máximo {cap.maximum}/100.</strong>
+                        {findings && findings.length > 0 && <span> Grupo causal: {findings.map((finding) => resolvePublicAuditFindingCopyV1(finding.findingCode).title).join("; ")}.</span>}
+                        {!findings?.length && <span> Grupo causal acreditado en la rúbrica.</span>}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            )}
           </div>
           {canShowScore && (
-            <div className="ds-audit-report__score" aria-label={`Evaluación ética: ${report.score.value} de 100`}>
+            <div className="ds-audit-report__score" role="group" aria-label={`Evaluación ética: ${report.score.value} de 100`}>
               <strong>{report.score.value} <span>de 100</span></strong>
               <p>La cifra resume los perjuicios acreditados según una rúbrica versionada; no es certificación.</p>
             </div>
@@ -117,6 +141,9 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditPublishedRe
           <PublicAuditReportFindingsSection report={report} />
           <PublicAuditReportSourcesSection report={report} />
           <PublicAuditReportCoverageSection report={report} />
+          {report.policyVersion === "public-audit-published-report-v2" && (
+            <PublicAuditReportMeasurementsSection report={report} />
+          )}
         </div>
       </main>
       <footer className="ds-audit-report__footer">
@@ -127,13 +154,13 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditPublishedRe
   );
 }
 
-function getReportStatusLabel(status: PublicAuditPublishedReportV1["status"]): string {
+function getReportStatusLabel(status: PublicAuditReport["status"]): string {
   return { complete: "Completo", incomplete: "Incompleto", failed: "Fallido" }[status];
 }
 
 export function getScoreReasonLabel(
-  reason: PublicAuditPublishedReportV1["score"]["reasonCodes"][number] | undefined,
-  observationStatus: PublicAuditPublishedReportV1["coverage"]["essentialObservationStatus"],
+  reason: PublicAuditReport["score"]["reasonCodes"][number] | undefined,
+  observationStatus: PublicAuditReport["coverage"]["essentialObservationStatus"],
 ): string {
   if (reason === "essential_observation_incomplete") {
     return observationStatus === "failed"

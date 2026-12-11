@@ -1,7 +1,6 @@
-import {
-  resolvePublicAuditFindingCopyV1,
-  type PublicAuditPublishedReportV1,
-} from "@desarrolloseguro/core";
+import { resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import {
   formatAuditDate,
   getCertaintyLabel,
@@ -11,7 +10,9 @@ import {
   getLegalConditionLabel,
 } from "./public-audit-report-copy.js";
 
-export function PublicAuditReportFindingsSection({ report }: { report: PublicAuditPublishedReportV1 }) {
+type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
+
+export function PublicAuditReportFindingsSection({ report }: { report: PublicAuditReport }) {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const candidates = report.findings.filter(({ status }) => status === "candidate");
   return (
@@ -82,7 +83,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
   );
 }
 
-function LegalConsequences({ report }: { report: PublicAuditPublishedReportV1 }) {
+function LegalConsequences({ report }: { report: PublicAuditReport }) {
   if (report.legalConsequences.length === 0) return null;
   const findings = new Map(report.findings.map((finding) => [finding.findingId, finding]));
   return (
@@ -117,7 +118,7 @@ function LegalConsequences({ report }: { report: PublicAuditPublishedReportV1 })
   );
 }
 
-function SourceLinks({ sourceRefs, report }: { sourceRefs: string[]; report: PublicAuditPublishedReportV1 }) {
+function SourceLinks({ sourceRefs, report }: { sourceRefs: string[]; report: PublicAuditReport }) {
   const sources = sourceRefs.map((ref) => report.sources.find(({ sourceRef }) => sourceRef === ref)).filter((source) => source !== undefined);
   if (sources.length === 0) return null;
   return (

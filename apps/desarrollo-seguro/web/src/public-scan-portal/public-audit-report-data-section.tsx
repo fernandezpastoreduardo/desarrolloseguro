@@ -1,7 +1,8 @@
-import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { getCertaintyLabel, getDataCategoryLabel, getEvidenceTypeLabel, getPhaseLabel, getRecipientObservationLabel } from "./public-audit-report-copy.js";
 
-export function PublicAuditReportDataSection({ report }: { report: PublicAuditPublishedReportV1 }) {
+export function PublicAuditReportDataSection({ report }: { report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   return (
     <section className="ds-audit-report__section" id="public-audit-data" aria-labelledby="public-audit-data-heading">
       <p className="ds-audit-report__eyebrow">Qué se observó en la navegación</p>
@@ -57,7 +58,7 @@ export function PublicAuditReportDataSection({ report }: { report: PublicAuditPu
   );
 }
 
-function SourceCitations({ sourceRefs, report }: { sourceRefs: string[]; report: PublicAuditPublishedReportV1 }) {
+function SourceCitations({ sourceRefs, report }: { sourceRefs: string[]; report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   const sources = sourceRefs
     .map((sourceRef) => report.sources.find((source) => source.sourceRef === sourceRef))
     .filter((source) => source !== undefined);

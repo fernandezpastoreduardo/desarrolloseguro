@@ -1,4 +1,4 @@
-import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 
 export const AUDIT_PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 

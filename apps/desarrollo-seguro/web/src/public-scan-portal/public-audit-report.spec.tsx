@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
-import { publicAuditReportFixture } from "./public-audit-report-test-fixture.js";
+import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 describe("PublicAuditReportView", () => {
   afterEach(cleanup);
@@ -73,5 +73,36 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cobertura y límites" })).toBeInTheDocument();
+  });
+
+  it("renders V2 navigation, deterministic measurements, caps and nullable final host without a V1 cast", () => {
+    render(<PublicAuditReportView report={publicAuditReportV2Fixture("grave-cap")} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Mediciones" })).toHaveAttribute("href", "#public-audit-measurements");
+    expect(screen.getByRole("heading", { name: "Navegaciones observadas" })).toBeInTheDocument();
+    expect(screen.getAllByText(/Documento solicitado: example\.org \(HTTPS\)/u)).toHaveLength(2);
+    expect(screen.getAllByText(/example\.org \(HTTPS\) → www\.example\.org \(HTTPS\)/u)).toHaveLength(2);
+    expect(screen.getAllByText(/rama de rechazo · Antes de elegir · carga inicial/u)).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
+    expect(screen.getByText("Resolución DNS")).toBeInTheDocument();
+    expect(screen.getByText(/Host observado: example\.org; estado DNS: resuelto/u)).toBeInTheDocument();
+    expect(screen.getByText(/Gravedad grave: máximo 50\/100/u)).toBeInTheDocument();
+  });
+
+  it("shows a critical score cap of 39 without implying certification", () => {
+    render(<PublicAuditReportView report={publicAuditReportV2Fixture("critical-cap")} />);
+    expect(screen.getByLabelText("Evaluación ética: 39 de 100")).toBeInTheDocument();
+    expect(screen.getByText(/Gravedad crítica: máximo 39\/100/u)).toBeInTheDocument();
+    expect(screen.getByText(/no es certificación/u)).toBeInTheDocument();
+  });
+
+  it("does not render a number for not_evaluable and names an unknown final destination accurately", () => {
+    const report = publicAuditReportV2Fixture("unknown-destination");
+    render(<PublicAuditReportView report={report} />);
+    expect(screen.getByText("Nota no disponible con la evidencia actual")).toBeInTheDocument();
+    expect(screen.getByText(/No se pudo determinar el destino final/u)).toBeInTheDocument();
+    expect(screen.queryByText(/\d+ de 100/u)).not.toBeInTheDocument();
+    expect(screen.queryByText("Destino final observado: example.org")).not.toBeInTheDocument();
   });
 });

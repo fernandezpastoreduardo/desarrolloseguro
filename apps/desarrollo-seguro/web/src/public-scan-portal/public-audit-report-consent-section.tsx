@@ -1,7 +1,8 @@
-import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { AUDIT_PHASES, getCauseLabel, getObservationStatusLabel, getOutcomeLabel, getPhaseLabel, getPhaseStateLabel } from "./public-audit-report-copy.js";
 
-export function PublicAuditReportConsentSection({ report }: { report: PublicAuditPublishedReportV1 }) {
+export function PublicAuditReportConsentSection({ report }: { report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   return (
     <section className="ds-audit-report__section" id="public-audit-consent" aria-labelledby="public-audit-consent-heading">
       <p className="ds-audit-report__eyebrow">Cuatro estados comparados</p>

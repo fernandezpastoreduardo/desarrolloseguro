@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
-import { publicAuditReportFixture } from "./public-audit-report-test-fixture.js";
+import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 
@@ -15,6 +15,18 @@ describe("public audit report parser", () => {
     const report = parsePublicAuditReportResponse(publicAuditReportFixture(mode), REPORT_ID, "example.org");
     expect(report.status).toBe(mode);
     expect(report.score).toMatchObject({ state: "not_evaluable", value: null });
+  });
+
+  it("dispatches V2 by policyVersion while retaining the shared V1 profile and route binding", () => {
+    const report = publicAuditReportV2Fixture();
+    expect(parsePublicAuditReportResponse(report, REPORT_ID, "EXAMPLE.ORG.")).toMatchObject({
+      reportId: REPORT_ID,
+      hostname: "example.org",
+      profileVersion: "public-audit-v1",
+      policyVersion: "public-audit-published-report-v2",
+    });
+    expect(() => parsePublicAuditReportResponse({ ...report, run: {} })).toThrow("public_audit_report_invalid");
+    expect(() => parsePublicAuditReportResponse(report, "123e4567-e89b-42d3-a456-426614174201")).toThrow("public_audit_report_invalid");
   });
 
   it("rejects a raw field, report id mismatch, or exact-host mismatch", () => {

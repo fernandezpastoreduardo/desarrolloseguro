@@ -50,6 +50,7 @@ import {
   getEvidenceLabel,
 } from "./report-evidence-format.js";
 import { getEmptyStateMessage, getScanFailureMessage } from "./scan-state-copy.js";
+import { PublicAuditReportPage } from "./public-audit-report-page.js";
 import { addDefaultHttpsScheme } from "./target-url-input.js";
 import {
   getPublicPolicyTransparencySummary,
@@ -95,6 +96,12 @@ const STATE_LABELS: Record<string, string> = {
 };
 
 export function PublicScanPortal() {
+  const publicAuditRequest = getPublicAuditReportRequestFromLocation();
+  if (publicAuditRequest.requested) return <PublicAuditReportPage reportId={publicAuditRequest.reportId} />;
+  return <LegacyPublicScanPortal />;
+}
+
+function LegacyPublicScanPortal() {
   const reportId = getReportIdFromLocation();
   const targetUrl = getTargetUrlFromLocation();
   const [domain, setDomain] = useState("");
@@ -522,6 +529,17 @@ export function PublicScanPortal() {
       </footer>
     </main>
   );
+}
+
+function getPublicAuditReportRequestFromLocation(): { requested: boolean; reportId: string } {
+  if (typeof window === "undefined") return { requested: false, reportId: "" };
+  const params = new URLSearchParams(window.location.search);
+  if (!params.has("audit-report")) return { requested: false, reportId: "" };
+  const reportId = params.get("audit-report");
+  return {
+    requested: true,
+    reportId: isUuid(reportId) ? reportId.toLowerCase() : "",
+  };
 }
 
 function DomainResult({

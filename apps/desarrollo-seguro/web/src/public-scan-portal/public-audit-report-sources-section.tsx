@@ -1,4 +1,5 @@
-import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { formatAuditDate } from "./public-audit-report-copy.js";
 
 const sourceKindLabel: Record<PublicAuditPublishedReportV1["sources"][number]["kind"], string> = {
@@ -11,7 +12,7 @@ const sourceKindLabel: Record<PublicAuditPublishedReportV1["sources"][number]["k
   auditor_measurement: "Medición del auditor",
 };
 
-export function PublicAuditReportSourcesSection({ report }: { report: PublicAuditPublishedReportV1 }) {
+export function PublicAuditReportSourcesSection({ report }: { report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   return (
     <section className="ds-audit-report__section" id="public-audit-sources" aria-labelledby="public-audit-sources-heading">
       <p className="ds-audit-report__eyebrow">Procedencia</p>

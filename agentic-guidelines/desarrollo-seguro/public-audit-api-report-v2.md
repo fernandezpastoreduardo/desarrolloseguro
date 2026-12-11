@@ -25,6 +25,19 @@ por el cambio de formato.
 
 ## Dispatch de informe individual
 
+El cliente Web limita el cuerpo HTTP decodificado antes de parsearlo: máximo
+16 MiB para `GET /public-audit/reports/:reportId` y 64 KiB para el historial
+(hasta 12 summaries). El límite se aplica a los bytes recibidos del stream,
+con `Content-Length` presente, ausente o incorrecto; no se confía en esa
+cabecera como control único. Al superar el límite, cancela la lectura y falla
+la respuesta completa con el error estable de respuesta inválida. El máximo
+es inclusivo: un cuerpo de exactamente el límite se puede procesar.
+
+La respuesta se decodifica como UTF-8 estricto y luego se parsea como JSON.
+UTF-8 inválido, JSON inválido o un stream ilegible falla de manera cerrada sin
+mostrar el cuerpo. Los errores HTTP siguen conservando su status y no necesitan
+parsear el cuerpo de error. Los límites no cambian rutas ni contratos del API.
+
 `PublicAuditReportReader` recupera la fila pública por UUID. V1 permanece
 validado con `parsePublicAuditPublishedReportV1` y sus bytes/forma de respuesta
 no cambian. Para V2, Persistence valida la fila y el agregado privado completo
@@ -110,6 +123,10 @@ y V2, incluyendo sidecar ausente/corrupto, opt-out y purga en la retención
 actual.
 5. Regresiones verifican que admisión, análisis en curso, API privada,
 certificación, scheduler, sellos, certificados y formato de filas V1 no cambian.
+6. Pruebas del cliente cubren longitudes conocidas/desconocidas, cuerpo exacto
+al máximo y máximo más un byte, cancelación al exceder, UTF-8/JSON inválidos,
+y preservación del status HTTP; las lecturas de informe e historial usan sus
+límites respectivos.
 
 ## Documentación humana
 

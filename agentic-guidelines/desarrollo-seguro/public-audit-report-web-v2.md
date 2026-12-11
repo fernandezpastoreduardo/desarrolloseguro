@@ -70,6 +70,13 @@ el DTO público de auditoría y el informe legacy.
   `reportId` a la vista dedicada; la vista carga el informe y usa su hostname
   validado, comparándolo con el historial de origen cuando corresponda. Nunca
   convertirlo a `PublicReport`.
+- Después de validar el DTO de informe, renderizarlo sin esperar la consulta de
+  historial, que es opcional. Cargar el historial en segundo plano y actualizar
+  solo su sección cuando haya respuesta. Una consulta pendiente o fallida no
+  puede retrasar, ocultar ni invalidar el informe ya validado; tampoco cambia
+  su nota o cobertura. Si la página se desmonta o cambia el `reportId`,
+  descartar ambos resultados tardíos y enlazar el historial únicamente al
+  hostname canónico del informe vigente.
 - No interpretar una versión desconocida como V1 ni volver al informe legacy.
   Mostrar un estado local de informe no compatible y una navegación de regreso.
 

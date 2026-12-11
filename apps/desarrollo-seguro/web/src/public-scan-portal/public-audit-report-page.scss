@@ -1,0 +1,55 @@
+.ds-audit-report-page {
+  --audit-ink: #182b2a;
+  --audit-muted: #526461;
+  --audit-paper: #ffffff;
+  --audit-canvas: #f2f6f5;
+  --audit-accent: #004b49;
+  min-height: 100vh;
+  color: var(--audit-ink);
+  background: var(--audit-canvas);
+  font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  overflow-wrap: anywhere;
+
+  * { box-sizing: border-box; }
+  a { color: var(--audit-accent); text-underline-offset: 0.18em; }
+  a:focus-visible { outline: 3px solid var(--audit-accent); outline-offset: 4px; }
+
+  &__skip {
+    position: absolute;
+    top: 0.5rem;
+    left: 0.5rem;
+    z-index: 1;
+    padding: 0.5rem 0.75rem;
+    transform: translateY(-180%);
+    background: var(--audit-paper);
+  }
+  &__skip:focus { transform: translateY(0); }
+
+  &__header,
+  &__content {
+    width: min(100% - 2rem, 72rem);
+    margin-inline: auto;
+  }
+  &__header { padding-block: 1.25rem; }
+  &__header img { display: block; width: min(13rem, 60vw); height: auto; }
+  &__content {
+    min-height: 55vh;
+    padding: clamp(1rem, 4vw, 3rem);
+    border-radius: 1rem;
+    background: var(--audit-paper);
+  }
+}
+
+.ds-audit-history {
+  width: min(100% - 2rem, 72rem);
+  margin: 2rem auto;
+  padding: clamp(1rem, 4vw, 2rem);
+  border: 1px solid #b8c8c5;
+  border-radius: 1rem;
+  color: #182b2a;
+  background: #fff;
+
+  ol { display: grid; gap: 0.75rem; padding-left: 1.5rem; }
+  li { display: flex; flex-wrap: wrap; gap: 0.35rem 1rem; align-items: baseline; }
+  a { color: #004b49; }
+}
