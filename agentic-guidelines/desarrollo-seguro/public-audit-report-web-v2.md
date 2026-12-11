@@ -36,6 +36,13 @@ el DTO público de auditoría y el informe legacy.
   canónico del historial que originó el enlace. El hostname del informe es la
   identidad autoritativa para mostrar el dominio; nunca aceptar un hostname
   arbitrario del navegador como evidencia de binding.
+- En el portal, usar el parámetro frontend diferenciado
+  `?audit-report=<reportId>` para entrar en la vista dedicada. No reutilizar
+  `?report`, que pertenece al flujo de informes legacy. Los enlaces generados
+  desde el historial pueden añadir `audit-host=<hostname>` exclusivamente
+  como contexto esperado para cotejar el resultado. Nunca usar ese parámetro
+  para decidir qué dominio cargar, identificar o mostrar; si no coincide con
+  el hostname canónico del informe, rechazar la navegación.
 - La respuesta V2 es únicamente el informe público. Rechazar campos laterales
   como `run`, `captureFacts` u otros artefactos internos; nunca solicitarlos ni
   representarlos. El cliente no recibe originales de tráfico.
@@ -168,10 +175,13 @@ las puertas vigentes de `AGENTS.md`.
 - Seguridad de vista: canarios de payload/cookie/token/header/URL/HTML en
   campos no permitidos no aparecen en texto, atributos ni DOM; `run` y
   `captureFacts` no son aceptados por la respuesta pública.
-- Integración: recorrido desde query/ruta pública del portal hasta API,
+- Integración: recorrido desde `?audit-report=<uuid>` hasta API,
   validación, informe, histórico y navegación de regreso; confirmar que ningún
   camino público V2 pasa por `PublicReport`, `ReportResult` o contratos de
   certificación y que los informes legacy y auditoría privada no cambian.
+  Una URL `?report=<uuid>` debe seguir en el flujo legacy, y un error de API o
+  `policyVersion` desconocido bajo `?audit-report` muestra error seguro sin
+  fallback silencioso al legacy.
 - Accesibilidad/responsive: pruebas de roles/nombres, jerarquía, orden de
   teclado y estados; comprobar móvil, escritorio, zoom y ausencia de overflow.
   Ejecutar Lighthouse local de laboratorio según la puerta de `AGENTS.md`.
@@ -196,10 +206,11 @@ las puertas vigentes de `AGENTS.md`.
 - Adaptar `public-audit-report.tsx` y componentes compartidos a la unión de
   DTOs o crear componentes V2 pequeños; no alterar `PublicReport`.
 - Integrar el flujo en `public-scan-portal.tsx` y su suite de recorrido para
-  que `?report=<uuid>` cargue la API pública dedicada por `reportId` y el
-  historial pueda suministrar contexto de hostname únicamente para la
-  comparación posterior. No añadir hostname confiable a ruta/query ni una ruta
-  de API nueva. Aplicar el nuevo patrón SCSS al informe V1 y V2.
+  que `?audit-report=<uuid>` cargue la API pública dedicada por `reportId` y el
+  historial pueda suministrar `audit-host` únicamente para la comparación
+  posterior. `audit-host` nunca es fuente de identidad. Mantener `?report`
+  legacy sin cambios. No añadir hostname confiable a ruta de API ni una ruta de
+  API nueva. Aplicar el nuevo patrón SCSS al informe V1 y V2.
 - Actualizar `public-audit-report.spec.tsx`,
   `public-audit-report-parser.spec.ts`, `public-audit-api.spec.ts` y
   `public-scan-portal.spec.tsx` con fixtures y pruebas de aceptación arriba.
