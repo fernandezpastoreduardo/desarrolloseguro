@@ -1,0 +1,517 @@
+import { normalizeHostname } from "./scan-policy.js";
+
+export const PUBLIC_AUDIT_CAPTURE_FACTS_VERSION_V2 = 2 as const;
+export const PUBLIC_AUDIT_CAPTURE_BRANCHES_V2 = ["reject", "accept_withdraw"] as const;
+export const PUBLIC_AUDIT_CAPTURE_PHASES_V2 = [
+  "before_consent", "rejected", "accepted", "after_withdrawal",
+] as const;
+export const PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2 = ["initial", "after_action", "after_reload"] as const;
+
+export type PublicAuditCaptureBranchV2 = (typeof PUBLIC_AUDIT_CAPTURE_BRANCHES_V2)[number];
+export type PublicAuditCapturePhaseV2 = (typeof PUBLIC_AUDIT_CAPTURE_PHASES_V2)[number];
+export type PublicAuditCaptureCheckpointV2 = (typeof PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2)[number];
+export type PublicAuditCaptureCaptureCauseV2 =
+  | "capture_observation_incomplete"
+  | "capture_timeout"
+  | "capture_protocol_failed"
+  | "capture_budget_exceeded";
+export type PublicAuditCaptureSourceCauseV2 = PublicAuditCaptureCaptureCauseV2
+  | "dns_metadata_unavailable"
+  | "dns_observation_limit_exceeded"
+  | "dns_resolution_blocked"
+  | "tls_metadata_unavailable"
+  | "tls_validation_failed"
+  | "http_metadata_unavailable"
+  | "redirect_metadata_inconsistent"
+  | "headers_metadata_unavailable";
+
+export type PublicAuditCaptureCheckpointFactV2 = {
+  checkpoint: PublicAuditCaptureCheckpointV2;
+  status: "complete" | "incomplete";
+  observedAt: string | null;
+  causeCode: PublicAuditCaptureCaptureCauseV2 | null;
+};
+
+export type PublicAuditCaptureNetworkFactV2 = {
+  branch: PublicAuditCaptureBranchV2;
+  sequence: number;
+  documentSequence: number | null;
+  connectionSequence: number | null;
+  phaseAtStart: PublicAuditCapturePhaseV2;
+  checkpoint: PublicAuditCaptureCheckpointV2;
+  responsePhase: PublicAuditCapturePhaseV2 | null;
+  hostname: string;
+  scheme: "http" | "https";
+  resourceType: "document" | "stylesheet" | "image" | "media" | "font" | "script"
+    | "texttrack" | "xhr" | "fetch" | "eventsource" | "websocket" | "manifest" | "other";
+  isMainDocument: boolean;
+  outcome: "completed" | "failed" | "blocked" | "pending";
+  statusCode: number | null;
+  redirect: null | { toHostname: string; toScheme: "http" | "https"; followed: boolean };
+  securityHeaders: null | {
+    hsts: boolean;
+    nosniff: boolean;
+    frameProtection: boolean;
+    referrerPolicy: boolean;
+    csp: boolean;
+  };
+  observedAt: string;
+};
+
+export type PublicAuditCaptureDnsFactV2 = {
+  branch: PublicAuditCaptureBranchV2;
+  sequence: number;
+  checkpoint: PublicAuditCaptureCheckpointV2;
+  hostname: string;
+  status: "resolved" | "resolution_failed";
+  aRecordCount: number | null;
+  aaaaRecordCount: number | null;
+  addressClass: "all_public" | "contains_non_public" | "unknown";
+  authorization: "authorized" | "blocked" | "unknown";
+  observedAt: string;
+};
+
+export type PublicAuditCaptureTlsFactV2 = {
+  branch: PublicAuditCaptureBranchV2;
+  connectionSequence: number;
+  hostname: string;
+  observedPhase: PublicAuditCapturePhaseV2;
+  checkpoint: PublicAuditCaptureCheckpointV2;
+  protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
+  certificate: "valid" | "invalid" | "unknown";
+  hostnameMatch: "match" | "mismatch" | "unknown";
+  observedAt: string;
+};
+
+export type PublicAuditCapturePhaseFactsV2 = {
+  phase: PublicAuditCapturePhaseV2;
+  checkpoints: PublicAuditCaptureCheckpointFactV2[];
+  sources: Record<"network" | "dns" | "tls" | "headers", "complete" | "incomplete">;
+  causes: Record<"network" | "dns" | "tls" | "headers", PublicAuditCaptureSourceCauseV2 | null>;
+  events: PublicAuditCaptureNetworkFactV2[];
+  dnsResolutions: PublicAuditCaptureDnsFactV2[];
+  tlsConnections: PublicAuditCaptureTlsFactV2[];
+};
+
+export type PublicAuditCaptureBranchFactsV2<B extends PublicAuditCaptureBranchV2 = PublicAuditCaptureBranchV2> = {
+  branch: B;
+  phases: PublicAuditCapturePhaseFactsV2[];
+};
+
+export type PublicAuditCaptureDeterministicFactsV2 = {
+  contractVersion: typeof PUBLIC_AUDIT_CAPTURE_FACTS_VERSION_V2;
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  requestedHostname: string;
+  captureComplete: boolean;
+  captureCauseCode: PublicAuditCaptureCaptureCauseV2 | null;
+  branches: [
+    PublicAuditCaptureBranchFactsV2<"reject">,
+    PublicAuditCaptureBranchFactsV2<"accept_withdraw">,
+  ];
+};
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const MAX_SOURCE_FACTS_PER_BRANCH = 400;
+const SOURCES = ["network", "dns", "tls", "headers"] as const;
+const PHASE_CHECKPOINTS: Readonly<Record<PublicAuditCapturePhaseV2, readonly PublicAuditCaptureCheckpointV2[]>> = {
+  before_consent: ["initial"],
+  rejected: ["after_action"],
+  accepted: ["after_action", "after_reload"],
+  after_withdrawal: ["after_action", "after_reload"],
+};
+const BRANCH_PHASES: Readonly<Record<PublicAuditCaptureBranchV2, readonly PublicAuditCapturePhaseV2[]>> = {
+  reject: ["before_consent", "rejected"],
+  accept_withdraw: ["before_consent", "accepted", "after_withdrawal"],
+};
+const CAPTURE_CAUSES = [
+  "capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
+] as const satisfies readonly PublicAuditCaptureCaptureCauseV2[];
+const SOURCE_CAUSES: readonly PublicAuditCaptureSourceCauseV2[] = [
+  ...CAPTURE_CAUSES,
+  "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked",
+  "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
+  "redirect_metadata_inconsistent", "headers_metadata_unavailable",
+];
+const RESOURCE_TYPES = [
+  "document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch",
+  "eventsource", "websocket", "manifest", "other",
+] as const;
+const TLS_PROTOCOLS = ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const;
+
+/** Parses the exact, sanitized V2 capture facts envelope and reconstructs its allowlist. */
+export function parsePublicAuditCaptureDeterministicFactsV2(input: unknown): PublicAuditCaptureDeterministicFactsV2 {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, [
+      "contractVersion", "analysisId", "runId", "requestId", "requestedHostname",
+      "captureComplete", "captureCauseCode", "branches",
+    ]) || input.contractVersion !== PUBLIC_AUDIT_CAPTURE_FACTS_VERSION_V2 ||
+        !isUuid(input.analysisId) || !isUuid(input.runId) || !isUuid(input.requestId) ||
+        input.analysisId === input.runId || input.analysisId === input.requestId || input.runId === input.requestId ||
+        !isCanonicalHostname(input.requestedHostname) || typeof input.captureComplete !== "boolean" ||
+        !isOneOf(CAPTURE_CAUSES, input.captureCauseCode) && input.captureCauseCode !== null ||
+        (input.captureComplete ? input.captureCauseCode !== null : input.captureCauseCode === null) ||
+        !Array.isArray(input.branches) || input.branches.length !== 2) invalid();
+
+    const branches = [
+      parseBranch(input.branches[0], "reject"),
+      parseBranch(input.branches[1], "accept_withdraw"),
+    ] as const;
+    validateTimeline(branches);
+    if (input.captureComplete && branches.some((branch) => branch.phases.some((phase) =>
+      phase.checkpoints.some(({ status }) => status !== "complete") ||
+      SOURCES.some((source) => phase.sources[source] !== "complete")))) invalid();
+
+    return {
+      contractVersion: PUBLIC_AUDIT_CAPTURE_FACTS_VERSION_V2,
+      analysisId: input.analysisId,
+      runId: input.runId,
+      requestId: input.requestId,
+      requestedHostname: input.requestedHostname,
+      captureComplete: input.captureComplete,
+      captureCauseCode: input.captureCauseCode as PublicAuditCaptureCaptureCauseV2 | null,
+      branches: [branches[0], branches[1]],
+    };
+  } catch {
+    throw new Error("public_audit_capture_deterministic_facts_v2_invalid");
+  }
+}
+
+function parseBranch<B extends PublicAuditCaptureBranchV2>(
+  input: unknown,
+  expectedBranch: B,
+): PublicAuditCaptureBranchFactsV2<B> {
+  if (!isRecord(input) || !hasExactKeys(input, ["branch", "phases"]) || input.branch !== expectedBranch ||
+      !Array.isArray(input.phases) || input.phases.length !== BRANCH_PHASES[expectedBranch].length) invalid();
+  const phases = input.phases.map((phase, index) => parsePhase(phase, expectedBranch, BRANCH_PHASES[expectedBranch][index]!));
+  return { branch: expectedBranch, phases };
+}
+
+function parsePhase(
+  input: unknown,
+  branch: PublicAuditCaptureBranchV2,
+  expectedPhase: PublicAuditCapturePhaseV2,
+): PublicAuditCapturePhaseFactsV2 {
+  if (!isRecord(input) || !hasExactKeys(input, [
+    "phase", "checkpoints", "sources", "causes", "events", "dnsResolutions", "tlsConnections",
+  ]) || input.phase !== expectedPhase || !Array.isArray(input.checkpoints) ||
+      !Array.isArray(input.events) || !Array.isArray(input.dnsResolutions) || !Array.isArray(input.tlsConnections) ||
+      input.events.length > MAX_SOURCE_FACTS_PER_BRANCH || input.dnsResolutions.length > MAX_SOURCE_FACTS_PER_BRANCH ||
+      input.tlsConnections.length > MAX_SOURCE_FACTS_PER_BRANCH) invalid();
+
+  const checkpoints = parseCheckpoints(input.checkpoints, expectedPhase);
+  const sources = parseSources(input.sources);
+  const causes = parseCauses(input.causes, sources);
+  const checkpointByName = new Map(checkpoints.map((checkpoint) => [checkpoint.checkpoint, checkpoint]));
+  const events = input.events.map((event) => parseNetworkFact(event, branch, expectedPhase, checkpointByName));
+  const dnsResolutions = input.dnsResolutions.map((dns) => parseDnsFact(dns, branch, checkpointByName));
+  const tlsConnections = input.tlsConnections.map((tls) => parseTlsFact(tls, branch, expectedPhase, checkpointByName));
+  if (sources.network === "complete" && events.some(({ outcome }) => outcome === "pending")) invalid();
+  return { phase: expectedPhase, checkpoints, sources, causes, events, dnsResolutions, tlsConnections };
+}
+
+function parseCheckpoints(input: unknown[], phase: PublicAuditCapturePhaseV2): PublicAuditCaptureCheckpointFactV2[] {
+  const expected = PHASE_CHECKPOINTS[phase];
+  if (input.length !== expected.length) invalid();
+  return input.map((item, index) => {
+    if (!isRecord(item) || !hasExactKeys(item, ["checkpoint", "status", "observedAt", "causeCode"]) ||
+        item.checkpoint !== expected[index] || !isOneOf(["complete", "incomplete"] as const, item.status) ||
+        item.observedAt !== null && !isCanonicalUtc(item.observedAt) ||
+        !isOneOf(CAPTURE_CAUSES, item.causeCode) && item.causeCode !== null ||
+        (item.status === "complete" ? item.observedAt === null || item.causeCode !== null : item.causeCode === null)) invalid();
+    return {
+      checkpoint: item.checkpoint as PublicAuditCaptureCheckpointV2,
+      status: item.status as PublicAuditCaptureCheckpointFactV2["status"],
+      observedAt: item.observedAt as string | null,
+      causeCode: item.causeCode as PublicAuditCaptureCaptureCauseV2 | null,
+    };
+  });
+}
+
+function parseSources(input: unknown): PublicAuditCapturePhaseFactsV2["sources"] {
+  if (!isRecord(input) || !hasExactKeys(input, SOURCES) || SOURCES.some((source) =>
+    !isOneOf(["complete", "incomplete"] as const, input[source]))) invalid();
+  return {
+    network: input.network as "complete" | "incomplete",
+    dns: input.dns as "complete" | "incomplete",
+    tls: input.tls as "complete" | "incomplete",
+    headers: input.headers as "complete" | "incomplete",
+  };
+}
+
+function parseCauses(
+  input: unknown,
+  sources: PublicAuditCapturePhaseFactsV2["sources"],
+): PublicAuditCapturePhaseFactsV2["causes"] {
+  if (!isRecord(input) || !hasExactKeys(input, SOURCES)) invalid();
+  for (const source of SOURCES) {
+    const cause = input[source];
+    if (!isSourceCause(source, cause) || (sources[source] === "complete" ? cause !== null : cause === null)) invalid();
+  }
+  return {
+    network: input.network as PublicAuditCaptureSourceCauseV2 | null,
+    dns: input.dns as PublicAuditCaptureSourceCauseV2 | null,
+    tls: input.tls as PublicAuditCaptureSourceCauseV2 | null,
+    headers: input.headers as PublicAuditCaptureSourceCauseV2 | null,
+  };
+}
+
+function parseNetworkFact(
+  input: unknown,
+  branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditCapturePhaseV2,
+  checkpoints: ReadonlyMap<PublicAuditCaptureCheckpointV2, PublicAuditCaptureCheckpointFactV2>,
+): PublicAuditCaptureNetworkFactV2 {
+  if (!isRecord(input) || !hasExactKeys(input, [
+    "branch", "sequence", "documentSequence", "connectionSequence", "phaseAtStart", "checkpoint",
+    "responsePhase", "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode",
+    "redirect", "securityHeaders", "observedAt",
+  ]) || input.branch !== branch || input.phaseAtStart !== phase ||
+      !isIntegerInRange(input.sequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
+      !isNullableIntegerInRange(input.documentSequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
+      !isNullableIntegerInRange(input.connectionSequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
+      !isOneOf(PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2, input.checkpoint) ||
+      !isOneOf(PUBLIC_AUDIT_CAPTURE_PHASES_V2, input.responsePhase) && input.responsePhase !== null ||
+      !isResponsePhaseAllowed(branch, phase, input.responsePhase) ||
+      !isCanonicalHostname(input.hostname) || !isOneOf(["http", "https"] as const, input.scheme) ||
+      !isOneOf(RESOURCE_TYPES, input.resourceType) || typeof input.isMainDocument !== "boolean" ||
+      !isOneOf(["completed", "failed", "blocked", "pending"] as const, input.outcome) ||
+      !isNullableIntegerInRange(input.statusCode, 100, 599) || !isCanonicalUtc(input.observedAt)) invalid();
+  const checkpoint = checkpoints.get(input.checkpoint as PublicAuditCaptureCheckpointV2);
+  if (!checkpoint || checkpoint.observedAt === null || checkpoint.observedAt !== input.observedAt ||
+      (input.isMainDocument ? input.documentSequence === null || input.resourceType !== "document" : input.documentSequence !== null)) invalid();
+  if (input.scheme === "http" ? input.connectionSequence !== null : input.connectionSequence !== null && !isIntegerInRange(input.connectionSequence, 1, MAX_SOURCE_FACTS_PER_BRANCH)) invalid();
+  if (input.responsePhase === null ? input.statusCode !== null || input.redirect !== null || input.securityHeaders !== null : input.statusCode === null) invalid();
+
+  const redirect = parseRedirect(input.redirect, input.statusCode);
+  const securityHeaders = parseSecurityHeaders(input.securityHeaders, input.isMainDocument, input.scheme, input.statusCode);
+  return {
+    branch,
+    sequence: input.sequence as number,
+    documentSequence: input.documentSequence as number | null,
+    connectionSequence: input.connectionSequence as number | null,
+    phaseAtStart: phase,
+    checkpoint: input.checkpoint as PublicAuditCaptureCheckpointV2,
+    responsePhase: input.responsePhase as PublicAuditCapturePhaseV2 | null,
+    hostname: input.hostname as string,
+    scheme: input.scheme as "http" | "https",
+    resourceType: input.resourceType as PublicAuditCaptureNetworkFactV2["resourceType"],
+    isMainDocument: input.isMainDocument,
+    outcome: input.outcome as PublicAuditCaptureNetworkFactV2["outcome"],
+    statusCode: input.statusCode as number | null,
+    redirect,
+    securityHeaders,
+    observedAt: input.observedAt,
+  };
+}
+
+function parseRedirect(input: unknown, statusCode: unknown): PublicAuditCaptureNetworkFactV2["redirect"] {
+  if (input === null) return null;
+  if (!isRecord(input) || !hasExactKeys(input, ["toHostname", "toScheme", "followed"]) ||
+      !isCanonicalHostname(input.toHostname) || !isOneOf(["http", "https"] as const, input.toScheme) ||
+      typeof input.followed !== "boolean" || ![301, 302, 303, 307, 308].includes(statusCode as number)) invalid();
+  return {
+    toHostname: input.toHostname as string,
+    toScheme: input.toScheme as "http" | "https",
+    followed: input.followed,
+  };
+}
+
+function parseSecurityHeaders(
+  input: unknown,
+  isMainDocument: unknown,
+  scheme: unknown,
+  statusCode: unknown,
+): PublicAuditCaptureNetworkFactV2["securityHeaders"] {
+  if (input === null) return null;
+  if (!isMainDocument || scheme !== "https" || statusCode === null || !isRecord(input) ||
+      !hasExactKeys(input, ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]) ||
+      Object.values(input).some((value) => typeof value !== "boolean")) invalid();
+  return {
+    hsts: input.hsts as boolean,
+    nosniff: input.nosniff as boolean,
+    frameProtection: input.frameProtection as boolean,
+    referrerPolicy: input.referrerPolicy as boolean,
+    csp: input.csp as boolean,
+  };
+}
+
+function parseDnsFact(
+  input: unknown,
+  branch: PublicAuditCaptureBranchV2,
+  checkpoints: ReadonlyMap<PublicAuditCaptureCheckpointV2, PublicAuditCaptureCheckpointFactV2>,
+): PublicAuditCaptureDnsFactV2 {
+  if (!isRecord(input) || !hasExactKeys(input, [
+    "branch", "sequence", "checkpoint", "hostname", "status", "aRecordCount", "aaaaRecordCount",
+    "addressClass", "authorization", "observedAt",
+  ]) || input.branch !== branch || !isIntegerInRange(input.sequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
+      !isOneOf(PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2, input.checkpoint) || !isCanonicalHostname(input.hostname) ||
+      !isOneOf(["resolved", "resolution_failed"] as const, input.status) ||
+      !isNullableIntegerInRange(input.aRecordCount, 0, 32) || !isNullableIntegerInRange(input.aaaaRecordCount, 0, 32) ||
+      !isOneOf(["all_public", "contains_non_public", "unknown"] as const, input.addressClass) ||
+      !isOneOf(["authorized", "blocked", "unknown"] as const, input.authorization) || !isCanonicalUtc(input.observedAt)) invalid();
+  const checkpoint = checkpoints.get(input.checkpoint as PublicAuditCaptureCheckpointV2);
+  if (!checkpoint || checkpoint.observedAt === null || checkpoint.observedAt !== input.observedAt) invalid();
+  if (input.status === "resolved") {
+    if (input.aRecordCount === null || input.aaaaRecordCount === null ||
+        input.aRecordCount + input.aaaaRecordCount < 1 || input.authorization === "unknown") invalid();
+  } else if (input.aRecordCount !== null || input.aaaaRecordCount !== null || input.addressClass !== "unknown" || input.authorization === "authorized") {
+    invalid();
+  }
+  return {
+    branch,
+    sequence: input.sequence as number,
+    checkpoint: input.checkpoint as PublicAuditCaptureCheckpointV2,
+    hostname: input.hostname as string,
+    status: input.status as PublicAuditCaptureDnsFactV2["status"],
+    aRecordCount: input.aRecordCount as number | null,
+    aaaaRecordCount: input.aaaaRecordCount as number | null,
+    addressClass: input.addressClass as PublicAuditCaptureDnsFactV2["addressClass"],
+    authorization: input.authorization as PublicAuditCaptureDnsFactV2["authorization"],
+    observedAt: input.observedAt,
+  };
+}
+
+function parseTlsFact(
+  input: unknown,
+  branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditCapturePhaseV2,
+  checkpoints: ReadonlyMap<PublicAuditCaptureCheckpointV2, PublicAuditCaptureCheckpointFactV2>,
+): PublicAuditCaptureTlsFactV2 {
+  if (!isRecord(input) || !hasExactKeys(input, [
+    "branch", "connectionSequence", "hostname", "observedPhase", "checkpoint", "protocol",
+    "certificate", "hostnameMatch", "observedAt",
+  ]) || input.branch !== branch || !isIntegerInRange(input.connectionSequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
+      !isCanonicalHostname(input.hostname) || input.observedPhase !== phase ||
+      !isOneOf(PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2, input.checkpoint) ||
+      !isOneOf(TLS_PROTOCOLS, input.protocol) && input.protocol !== null ||
+      !isOneOf(["valid", "invalid", "unknown"] as const, input.certificate) ||
+      !isOneOf(["match", "mismatch", "unknown"] as const, input.hostnameMatch) || !isCanonicalUtc(input.observedAt)) invalid();
+  const checkpoint = checkpoints.get(input.checkpoint as PublicAuditCaptureCheckpointV2);
+  if (!checkpoint || checkpoint.status !== "complete" || checkpoint.observedAt !== input.observedAt) invalid();
+  return {
+    branch,
+    connectionSequence: input.connectionSequence as number,
+    hostname: input.hostname as string,
+    observedPhase: phase,
+    checkpoint: input.checkpoint as PublicAuditCaptureCheckpointV2,
+    protocol: input.protocol as PublicAuditCaptureTlsFactV2["protocol"],
+    certificate: input.certificate as PublicAuditCaptureTlsFactV2["certificate"],
+    hostnameMatch: input.hostnameMatch as PublicAuditCaptureTlsFactV2["hostnameMatch"],
+    observedAt: input.observedAt,
+  };
+}
+
+function validateTimeline(branches: readonly PublicAuditCaptureBranchFactsV2[]): void {
+  let previousTimestamp = Number.NEGATIVE_INFINITY;
+  for (const branch of branches) {
+    const eventSequences = new Set<number>();
+    const dnsSequences = new Set<number>();
+    let previousEventSequence = 0;
+    let previousDnsSequence = 0;
+    let eventCount = 0;
+    let dnsCount = 0;
+    const tlsPairs = new Set<string>();
+    let previousTlsSequence = 0;
+    let previousTlsHostname = "";
+    let tlsCount = 0;
+    for (const phase of branch.phases) {
+      for (const checkpoint of phase.checkpoints) {
+        if (checkpoint.observedAt === null) continue;
+        const timestamp = Date.parse(checkpoint.observedAt);
+        if (timestamp < previousTimestamp) invalid();
+        previousTimestamp = timestamp;
+      }
+      if (phase.events.length > MAX_SOURCE_FACTS_PER_BRANCH || phase.dnsResolutions.length > MAX_SOURCE_FACTS_PER_BRANCH ||
+          phase.tlsConnections.length > MAX_SOURCE_FACTS_PER_BRANCH) invalid();
+      eventCount += phase.events.length;
+      dnsCount += phase.dnsResolutions.length;
+      tlsCount += phase.tlsConnections.length;
+      for (const event of phase.events) {
+        if (eventSequences.has(event.sequence) || event.sequence <= previousEventSequence) invalid();
+        eventSequences.add(event.sequence);
+        previousEventSequence = event.sequence;
+      }
+      for (const dns of phase.dnsResolutions) {
+        if (dnsSequences.has(dns.sequence) || dns.sequence <= previousDnsSequence) invalid();
+        dnsSequences.add(dns.sequence);
+        previousDnsSequence = dns.sequence;
+      }
+      for (const tls of phase.tlsConnections) {
+        const pair = `${tls.connectionSequence}\u0000${tls.hostname}`;
+        if (tlsPairs.has(pair) || tls.connectionSequence < previousTlsSequence ||
+            tls.connectionSequence === previousTlsSequence && tls.hostname <= previousTlsHostname) invalid();
+        tlsPairs.add(pair);
+        previousTlsSequence = tls.connectionSequence;
+        previousTlsHostname = tls.hostname;
+      }
+    }
+    if (eventCount > MAX_SOURCE_FACTS_PER_BRANCH || dnsCount > MAX_SOURCE_FACTS_PER_BRANCH ||
+        tlsCount > MAX_SOURCE_FACTS_PER_BRANCH) invalid();
+  }
+}
+
+function isSourceCause(source: (typeof SOURCES)[number], cause: unknown): boolean {
+  if (cause === null) return true;
+  if (!isOneOf(SOURCE_CAUSES, cause)) return false;
+  if (cause.startsWith("capture_")) return true;
+  if (source === "dns") return cause.startsWith("dns_");
+  if (source === "tls") return cause.startsWith("tls_");
+  if (source === "network") return cause === "http_metadata_unavailable" || cause === "redirect_metadata_inconsistent";
+  return source === "headers" && cause === "headers_metadata_unavailable";
+}
+
+function isResponsePhaseAllowed(
+  branch: PublicAuditCaptureBranchV2,
+  phaseAtStart: PublicAuditCapturePhaseV2,
+  responsePhase: unknown,
+): boolean {
+  if (responsePhase === null) return true;
+  if (!isOneOf(BRANCH_PHASES[branch], responsePhase)) return false;
+  const phases = BRANCH_PHASES[branch];
+  return phases.indexOf(responsePhase as PublicAuditCapturePhaseV2) >= phases.indexOf(phaseAtStart);
+}
+
+function isCanonicalHostname(input: unknown): input is string {
+  if (typeof input !== "string") return false;
+  try { return normalizeHostname(input) === input; } catch { return false; }
+}
+
+function isCanonicalUtc(input: unknown): input is string {
+  if (typeof input !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(input)) return false;
+  const timestamp = Date.parse(input);
+  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === input;
+}
+
+function isUuid(input: unknown): input is string {
+  return typeof input === "string" && UUID.test(input) && input === input.toLowerCase();
+}
+
+function isIntegerInRange(input: unknown, minimum: number, maximum: number): input is number {
+  return Number.isSafeInteger(input) && (input as number) >= minimum && (input as number) <= maximum;
+}
+
+function isNullableIntegerInRange(input: unknown, minimum: number, maximum: number): input is number | null {
+  return input === null || isIntegerInRange(input, minimum, maximum);
+}
+
+function isOneOf<const Values extends readonly unknown[]>(values: Values, input: unknown): input is Values[number] {
+  return values.includes(input);
+}
+
+function isRecord(input: unknown): input is Record<string, unknown> {
+  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
+  const prototype = Object.getPrototypeOf(input);
+  return prototype === Object.prototype || prototype === null;
+}
+
+function hasExactKeys(input: unknown, expected: readonly string[]): input is Record<string, unknown> {
+  if (!isRecord(input)) return false;
+  const actual = Reflect.ownKeys(input);
+  return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key));
+}
+
+function invalid(): never {
+  throw new Error("public_audit_capture_deterministic_facts_v2_invalid");
+}

@@ -163,6 +163,18 @@ tener timestamps iguales; el orden temporal es no decreciente. Un snapshot
 terminal o de error no recibe la hora de cierre como si fuera la hora de cada
 evento. Los timestamps de navegador, servidor auditado y Luna no se aceptan.
 
+`phaseAtStart` atribuye la solicitud a la fase en que comenzó. `responsePhase`
+puede ser esa misma fase o una fase posterior de la misma rama si la respuesta
+llega tras un cambio de consentimiento; no puede señalar una fase anterior ni
+una fase que no exista en la rama (`rejected` en `reject`; `accepted` y
+`after_withdrawal` en `accept_withdraw`). La captura conserva ese cruce como
+evidencia incompleta para los controles afectados, según el protocolo de
+observaciones. La relación entre `outcome` y `statusCode` se limita al contrato
+de observaciones vigente: `responsePhase=null` exige status, redirect y
+cabeceras nulos; un status exige `responsePhase`; `pending` exige fuente de red
+incompleta. No se deducen reglas adicionales entre `completed`, `failed`,
+`blocked` y la presencia de status.
+
 ## Cardinalidad de ramas, fases y checkpoints
 
 - `branches` contiene exactamente dos entradas en orden fijo: `reject`, luego

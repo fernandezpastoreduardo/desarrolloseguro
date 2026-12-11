@@ -1,0 +1,306 @@
+import { describe, expect, it } from "vitest";
+import {
+  parsePublicAuditCaptureDeterministicFactsV2,
+  type PublicAuditCaptureDeterministicFactsV2,
+  type PublicAuditCapturePhaseFactsV2,
+} from "./public-audit-capture-deterministic-facts-v2.js";
+
+const ANALYSIS_ID = "123e4567-e89b-42d3-a456-426614174220";
+const RUN_ID = "123e4567-e89b-42d3-a456-426614174221";
+const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174222";
+const BASE_TIME = "2026-12-11T10:00:00.000Z";
+
+describe("public audit capture deterministic facts v2", () => {
+  it("parses an exact two-branch capture with separated baselines and checkpoint-linked timestamps", () => {
+    const input = validFacts();
+
+    expect(parsePublicAuditCaptureDeterministicFactsV2(input)).toEqual(input);
+  });
+
+  it.each([
+    { contractVersion: 1 },
+    { analysisId: "not-a-uuid" },
+    { runId: ANALYSIS_ID },
+    { requestId: RUN_ID },
+    { requestedHostname: "https://example.org/path" },
+    { requestedHostname: "127.1" },
+    { unexpectedPayload: "cookie=secret" },
+    { captureComplete: true, captureCauseCode: "capture_timeout" },
+    { captureComplete: false, captureCauseCode: null },
+  ])("rejects malformed, crossed, or sensitive root data: %o", (override) => {
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2({ ...validFacts(), ...override }))
+      .toThrow("public_audit_capture_deterministic_facts_v2_invalid");
+  });
+
+  it("requires both branches in their fixed order and rejects crossed phases", () => {
+    const missingBranch = validFacts();
+    missingBranch.branches.pop();
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(missingBranch)).toThrow();
+
+    const duplicateBranch = validFacts();
+    duplicateBranch.branches[1] = { ...duplicateBranch.branches[0] } as unknown as typeof duplicateBranch.branches[1];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(duplicateBranch)).toThrow();
+
+    const crossedPhase = validFacts();
+    crossedPhase.branches[0].phases.push(emptyPhase("accepted", "10:00:09.000Z", "10:00:10.000Z"));
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(crossedPhase)).toThrow();
+  });
+
+  it("requires each branch's exact phase and checkpoint matrix", () => {
+    const omittedCheckpoint = validFacts();
+    omittedCheckpoint.branches[1].phases[2]!.checkpoints.pop();
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(omittedCheckpoint)).toThrow();
+
+    const wrongCheckpoint = validFacts();
+    wrongCheckpoint.branches[0].phases[1]!.checkpoints[0]!.checkpoint = "after_reload";
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongCheckpoint)).toThrow();
+
+    const otherBranchPlaceholder = validFacts();
+    otherBranchPlaceholder.branches[0].phases.push(emptyPhase("after_withdrawal", "10:00:09.000Z", "10:00:10.000Z"));
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(otherBranchPlaceholder)).toThrow();
+  });
+
+  it("requires canonical timestamps and a nondecreasing sequential timeline", () => {
+    const invalidDate = validFacts();
+    invalidDate.branches[0].phases[0]!.checkpoints[0]!.observedAt = "2026-02-31T10:00:00.000Z";
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(invalidDate)).toThrow();
+
+    const reversedBranches = validFacts();
+    reversedBranches.branches[1].phases[0]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:00.000Z";
+    reversedBranches.branches[1].phases[1]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:01.000Z";
+    reversedBranches.branches[1].phases[2]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:02.000Z";
+    reversedBranches.branches[1].phases[2]!.checkpoints[1]!.observedAt = "2026-12-11T09:00:03.000Z";
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(reversedBranches)).toThrow();
+
+    const sameSnapshotEvents = validFacts();
+    sameSnapshotEvents.branches[0].phases[0]!.events = [networkEvent(1), networkEvent(2)];
+    expect(parsePublicAuditCaptureDeterministicFactsV2(sameSnapshotEvents).branches[0].phases[0]!.events)
+      .toHaveLength(2);
+  });
+
+  it("binds events, DNS and TLS evidence to the enclosing branch, phase, checkpoint, and time", () => {
+    const wrongBranchEvent = validFacts();
+    wrongBranchEvent.branches[0].phases[0]!.events = [{ ...networkEvent(1), branch: "accept_withdraw" }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongBranchEvent)).toThrow();
+
+    const wrongPhaseEvent = validFacts();
+    wrongPhaseEvent.branches[0].phases[0]!.events = [{ ...networkEvent(1), phaseAtStart: "accepted" }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongPhaseEvent)).toThrow();
+
+    const wrongTimeEvent = validFacts();
+    wrongTimeEvent.branches[0].phases[0]!.events = [{ ...networkEvent(1), observedAt: "2026-12-11T10:00:00.001Z" }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongTimeEvent)).toThrow();
+
+    const wrongDnsTime = validFacts();
+    wrongDnsTime.branches[0].phases[0]!.dnsResolutions = [{ ...dnsFact(1), observedAt: "2026-12-11T10:00:00.001Z" }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongDnsTime)).toThrow();
+
+    const wrongTlsCheckpoint = validFacts();
+    wrongTlsCheckpoint.branches[0].phases[0]!.tlsConnections = [{ ...tlsFact(1), checkpoint: "after_action" }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongTlsCheckpoint)).toThrow();
+  });
+
+  it("allows a delayed response only in the same or a later phase of its branch", () => {
+    const laterResponse = validFacts();
+    laterResponse.branches[1].phases[1]!.events = [{
+      ...networkEvent(1),
+      branch: "accept_withdraw",
+      phaseAtStart: "accepted",
+      checkpoint: "after_action",
+      responsePhase: "after_withdrawal",
+      observedAt: "2026-12-11T10:00:03.000Z",
+    }];
+    expect(parsePublicAuditCaptureDeterministicFactsV2(laterResponse).branches[1].phases[1]!.events)
+      .toHaveLength(1);
+
+    const wrongBranchPhase = validFacts();
+    wrongBranchPhase.branches[0].phases[0]!.events = [{
+      ...networkEvent(1), responsePhase: "after_withdrawal",
+    }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongBranchPhase)).toThrow();
+
+    const earlierPhase = validFacts();
+    earlierPhase.branches[1].phases[2]!.events = [{
+      ...networkEvent(1, "rejected", "after_action"),
+      branch: "accept_withdraw",
+      phaseAtStart: "after_withdrawal",
+      responsePhase: "accepted",
+      observedAt: "2026-12-11T10:00:05.000Z",
+    }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(earlierPhase)).toThrow();
+  });
+
+  it("enforces bounded, strictly increasing per-branch network and DNS sequences", () => {
+    const duplicateNetworkSequence = validFacts();
+    duplicateNetworkSequence.branches[0].phases[0]!.events = [networkEvent(1), networkEvent(1)];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(duplicateNetworkSequence)).toThrow();
+
+    const resetNetworkSequence = validFacts();
+    resetNetworkSequence.branches[0].phases[0]!.events = [networkEvent(2)];
+    resetNetworkSequence.branches[0].phases[1]!.events = [networkEvent(1, "rejected", "after_action")];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(resetNetworkSequence)).toThrow();
+
+    const duplicateDnsSequence = validFacts();
+    duplicateDnsSequence.branches[0].phases[0]!.dnsResolutions = [dnsFact(3), dnsFact(3)];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(duplicateDnsSequence)).toThrow();
+
+    const overBudget = validFacts();
+    overBudget.branches[0].phases[0]!.events = Array.from({ length: 401 }, (_, index) => networkEvent(index + 1));
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(overBudget)).toThrow();
+  });
+
+  it("validates DNS answer bounds and failure nullability", () => {
+    const noAddresses = validFacts();
+    noAddresses.branches[0].phases[0]!.dnsResolutions = [{ ...dnsFact(1), aRecordCount: 0, aaaaRecordCount: 0 }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(noAddresses)).toThrow();
+
+    const oversizedAnswers = validFacts();
+    oversizedAnswers.branches[0].phases[0]!.dnsResolutions = [{ ...dnsFact(1), aRecordCount: 33 }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(oversizedAnswers)).toThrow();
+
+    const failedWithCounts = validFacts();
+    failedWithCounts.branches[0].phases[0]!.dnsResolutions = [{
+      ...dnsFact(1), status: "resolution_failed", aRecordCount: 1, aaaaRecordCount: 0,
+      addressClass: "unknown", authorization: "blocked",
+    }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(failedWithCounts)).toThrow();
+  });
+
+  it("rejects unsupported status codes, malformed redirects, and sensitive fields or values", () => {
+    const badStatus = validFacts();
+    badStatus.branches[0].phases[0]!.events = [{ ...networkEvent(1), statusCode: 99 }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(badStatus)).toThrow();
+
+    const badRedirect = validFacts();
+    badRedirect.branches[0].phases[0]!.events = [{
+      ...networkEvent(1), statusCode: 302,
+      redirect: { toHostname: "example.net", toScheme: "https", followed: true, location: "/?token=x" },
+    } as never];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(badRedirect)).toThrow();
+
+    const rawPayload = validFacts();
+    rawPayload.branches[0].phases[0]!.events = [{ ...networkEvent(1), body: "cookie=secret" } as never];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(rawPayload)).toThrow();
+
+    const urlInHostname = validFacts();
+    urlInHostname.branches[0].phases[0]!.events = [{ ...networkEvent(1), hostname: "example.org/path" }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(urlInHostname)).toThrow();
+  });
+
+  it("accepts source-incomplete coverage with an allowlisted cause but never a free-form cause", () => {
+    const incomplete = validFacts();
+    incomplete.captureComplete = false;
+    incomplete.captureCauseCode = "capture_budget_exceeded";
+    incomplete.branches[0].phases[0]!.checkpoints[0] = {
+      checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded",
+    };
+    incomplete.branches[0].phases[0]!.sources.network = "incomplete";
+    incomplete.branches[0].phases[0]!.causes.network = "capture_budget_exceeded";
+    expect(parsePublicAuditCaptureDeterministicFactsV2(incomplete).captureComplete).toBe(false);
+
+    incomplete.branches[0].phases[0]!.causes.network = "capture failed: body contained token" as never;
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(incomplete)).toThrow();
+  });
+});
+
+function validFacts(): PublicAuditCaptureDeterministicFactsV2 {
+  const rejectPhases = [
+    emptyPhase("before_consent", BASE_TIME, BASE_TIME),
+    emptyPhase("rejected", "2026-12-11T10:00:01.000Z", "2026-12-11T10:00:01.000Z"),
+  ];
+  const acceptWithdrawPhases = [
+    emptyPhase("before_consent", "2026-12-11T10:00:02.000Z", "2026-12-11T10:00:02.000Z"),
+    emptyPhase("accepted", "2026-12-11T10:00:03.000Z", "2026-12-11T10:00:04.000Z"),
+    emptyPhase("after_withdrawal", "2026-12-11T10:00:05.000Z", "2026-12-11T10:00:06.000Z"),
+  ];
+  return {
+    contractVersion: 2,
+    analysisId: ANALYSIS_ID,
+    runId: RUN_ID,
+    requestId: REQUEST_ID,
+    requestedHostname: "example.org",
+    captureComplete: true,
+    captureCauseCode: null,
+    branches: [
+      { branch: "reject", phases: rejectPhases },
+      { branch: "accept_withdraw", phases: acceptWithdrawPhases },
+    ],
+  };
+}
+
+function emptyPhase(
+  phase: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number]["phase"],
+  ...times: string[]
+): PublicAuditCapturePhaseFactsV2 {
+  const checkpointNames: readonly PublicAuditCapturePhaseFactsV2["checkpoints"][number]["checkpoint"][] = phase === "before_consent" ? ["initial"]
+    : phase === "rejected" ? ["after_action"]
+      : ["after_action", "after_reload"];
+  return {
+    phase,
+    checkpoints: checkpointNames.map((checkpoint, index) => ({
+      checkpoint,
+      status: "complete" as const,
+      observedAt: times[index]!,
+      causeCode: null,
+    })),
+    sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
+    causes: { network: null, dns: null, tls: null, headers: null },
+    events: [],
+    dnsResolutions: [],
+    tlsConnections: [],
+  };
+}
+
+function networkEvent(
+  sequence: number,
+  phaseAtStart: "before_consent" | "rejected" = "before_consent",
+  checkpoint: "initial" | "after_action" = "initial",
+) {
+  return {
+    branch: "reject" as const,
+    sequence,
+    documentSequence: sequence,
+    connectionSequence: 1,
+    phaseAtStart,
+    checkpoint,
+    responsePhase: phaseAtStart,
+    hostname: "example.org",
+    scheme: "https" as const,
+    resourceType: "document" as const,
+    isMainDocument: true,
+    outcome: "completed" as const,
+    statusCode: 200,
+    redirect: null,
+    securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
+    observedAt: phaseAtStart === "before_consent" ? BASE_TIME : "2026-12-11T10:00:01.000Z",
+  };
+}
+
+function dnsFact(sequence: number) {
+  return {
+    branch: "reject" as const,
+    sequence,
+    checkpoint: "initial" as const,
+    hostname: "example.org",
+    status: "resolved" as const,
+    aRecordCount: 1,
+    aaaaRecordCount: 0,
+    addressClass: "all_public" as const,
+    authorization: "authorized" as const,
+    observedAt: BASE_TIME,
+  };
+}
+
+function tlsFact(connectionSequence: number) {
+  return {
+    branch: "reject" as const,
+    connectionSequence,
+    hostname: "example.org",
+    observedPhase: "before_consent" as const,
+    checkpoint: "initial" as const,
+    protocol: "TLSv1.3" as const,
+    certificate: "valid" as const,
+    hostnameMatch: "match" as const,
+    observedAt: BASE_TIME,
+  };
+}
