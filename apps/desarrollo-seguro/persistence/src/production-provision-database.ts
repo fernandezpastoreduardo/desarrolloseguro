@@ -22,6 +22,7 @@ const MIGRATOR_ROLE = "ds_migrator";
 const API_ROLE = "ds_api";
 const READ_ROLE = "ds_read";
 const WORKER_ROLE = "ds_worker";
+const PUBLIC_WORKER_ROLE = "ds_public_worker";
 const RETENTION_ROLE = "ds_retention";
 const PRODUCTION_OPT_IN_ERROR = "DS_PRODUCTION_BOOTSTRAP_ENABLED_required";
 const SETTINGS_ERROR = "DS_PRODUCTION_PROVISION_SETTINGS_invalid";
@@ -180,11 +181,12 @@ export async function provisionProductionDevelopmentSecurityDatabase(
     await ensureRole(adminPool, MIGRATOR_ROLE, settings.migratorPassword, true);
     await ensureRole(adminPool, API_ROLE, apiPassword, true);
     await ensureRole(adminPool, WORKER_ROLE, workerPassword, true);
+    await ensureRole(adminPool, PUBLIC_WORKER_ROLE, null, false);
     await ensureRole(adminPool, RETENTION_ROLE, retentionPassword, true);
     await ensureDatabase(adminPool, settings.databaseName);
     await adminPool.query(
       `GRANT CONNECT ON DATABASE ${quoteIdentifier(settings.databaseName)}
-       TO ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${RETENTION_ROLE}, ${MIGRATOR_ROLE}`,
+       TO ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE}, ${RETENTION_ROLE}, ${MIGRATOR_ROLE}`,
     );
     await adminPool.query(
       `REVOKE ALL ON DATABASE ${quoteIdentifier(settings.databaseName)} FROM PUBLIC`,
@@ -304,6 +306,7 @@ function parseRuntimeDatabaseUrl(
   expectedRole:
     | typeof API_ROLE
     | typeof WORKER_ROLE
+    | typeof PUBLIC_WORKER_ROLE
     | typeof RETENTION_ROLE,
   invalidUrlCode: string,
   databaseName: string,
@@ -374,6 +377,7 @@ async function ensureRole(
     | typeof MIGRATOR_ROLE
     | typeof API_ROLE
     | typeof WORKER_ROLE
+    | typeof PUBLIC_WORKER_ROLE
     | typeof RETENTION_ROLE,
   password: string | null,
   login: boolean,
@@ -430,7 +434,7 @@ async function assertManagedRoleMemberships(pool: Pool): Promise<void> {
      WHERE member.rolname = ANY($1) OR granted.rolname = $2
      ORDER BY member.rolname, granted.rolname`,
     [
-      [READ_ROLE, MIGRATOR_ROLE, API_ROLE, WORKER_ROLE, RETENTION_ROLE],
+      [READ_ROLE, MIGRATOR_ROLE, API_ROLE, WORKER_ROLE, PUBLIC_WORKER_ROLE, RETENTION_ROLE],
       READ_ROLE,
     ],
   );
@@ -466,10 +470,10 @@ async function ensureDatabase(pool: Pool, databaseName: string): Promise<void> {
 
 async function applyRuntimeGrants(pool: Pool): Promise<void> {
   await pool.query(`
-    GRANT USAGE ON SCHEMA public TO ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE},
+    GRANT USAGE ON SCHEMA public TO ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE},
       ${RETENTION_ROLE};
     REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public
-      FROM ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${RETENTION_ROLE};
+      FROM ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE}, ${RETENTION_ROLE};
     GRANT SELECT (hostname, enrollment, profile_version, opted_out_at)
       ON public.ds_domains TO ${READ_ROLE};
     GRANT SELECT (
@@ -557,9 +561,18 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_store_public_audit_report(jsonb)
-      TO ${WORKER_ROLE};
+      TO ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_enqueue_public_audit(text, text)
+      TO ${API_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_claim_next_public_audit(integer),
+      public.ds_renew_public_audit_lease(uuid, uuid, integer),
+      public.ds_update_public_audit_progress(uuid, uuid, jsonb),
+      public.ds_recover_expired_public_audits(integer),
+      public.ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)
+      TO ${PUBLIC_WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
-      public.ds_read_public_audit_history(text, integer)
+      public.ds_read_public_audit_history(text, integer),
+      public.ds_read_public_audit_job(text, uuid)
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_ensure_fresh_scan(text, text, text)
       TO ${API_ROLE};

@@ -49,10 +49,11 @@ export async function provisionDevelopmentSecurityDatabase(
     await ensureRole(adminPool, "ds_migrator", settings.migratorPassword);
     await ensureRole(adminPool, "ds_api", settings.apiPassword);
     await ensureRole(adminPool, "ds_worker", settings.workerPassword);
+    await ensureRole(adminPool, "ds_public_worker", null);
     await ensureDatabase(adminPool, settings.databaseName);
     await adminPool.query(
       `GRANT CONNECT ON DATABASE ${quoteIdentifier(settings.databaseName)}
-       TO ds_read, ds_api, ds_worker, ds_migrator`,
+       TO ds_read, ds_api, ds_worker, ds_public_worker, ds_migrator`,
     );
     await adminPool.query(
       `REVOKE ALL ON DATABASE ${quoteIdentifier(settings.databaseName)} FROM PUBLIC`,
@@ -162,7 +163,7 @@ function isNonEmptyString(value: unknown): value is string {
 
 async function ensureRole(
   pool: Pool,
-  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker",
+  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker" | "ds_public_worker",
   password: string | null,
 ): Promise<void> {
   const existing = await pool.query<{
@@ -183,7 +184,7 @@ async function ensureRole(
   if (existing.rows[0]?.role_exists) {
     await assertExpectedRoleMemberships(pool, roleName);
   }
-  if (roleName === "ds_read") {
+  if (roleName === "ds_read" || roleName === "ds_public_worker") {
     if (!existing.rows[0]?.role_exists) {
       await pool.query(
         `CREATE ROLE ${quoteIdentifier(roleName)} NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS`,
@@ -218,7 +219,7 @@ async function ensureRole(
 
 async function assertExpectedRoleMemberships(
   pool: Pool,
-  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker",
+  roleName: "ds_read" | "ds_migrator" | "ds_api" | "ds_worker" | "ds_public_worker",
 ): Promise<void> {
   const expected = roleName === "ds_api" ? ["ds_read"] : [];
   const memberships = await pool.query<{
@@ -295,9 +296,9 @@ async function ensureDatabase(pool: Pool, databaseName: string): Promise<void> {
 
 async function applyRuntimeGrants(pool: Pool): Promise<void> {
   await pool.query(`
-    GRANT USAGE ON SCHEMA public TO ds_read, ds_api, ds_worker;
+    GRANT USAGE ON SCHEMA public TO ds_read, ds_api, ds_worker, ds_public_worker;
     REVOKE ALL PRIVILEGES ON ALL TABLES IN SCHEMA public
-      FROM ds_read, ds_api, ds_worker;
+      FROM ds_read, ds_api, ds_worker, ds_public_worker;
     GRANT SELECT (hostname, enrollment, profile_version, opted_out_at)
       ON public.ds_domains TO ds_read;
     GRANT SELECT (
@@ -346,12 +347,21 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
       TO ds_api;
     GRANT EXECUTE ON FUNCTION public.ds_store_public_audit_report(jsonb)
-      TO ds_worker;
+      TO ds_worker, ds_public_worker;
+    GRANT EXECUTE ON FUNCTION public.ds_enqueue_public_audit(text, text)
+      TO ds_api;
+    GRANT EXECUTE ON FUNCTION public.ds_claim_next_public_audit(integer),
+      public.ds_renew_public_audit_lease(uuid, uuid, integer),
+      public.ds_update_public_audit_progress(uuid, uuid, jsonb),
+      public.ds_recover_expired_public_audits(integer),
+      public.ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)
+      TO ds_public_worker;
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
-      public.ds_read_public_audit_history(text, integer)
+      public.ds_read_public_audit_history(text, integer),
+      public.ds_read_public_audit_job(text, uuid)
       TO ds_api;
     REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public
-      FROM ds_read, ds_api, ds_worker;
+      FROM ds_read, ds_api, ds_worker, ds_public_worker;
     GRANT UPDATE (revoked_at) ON public.ds_report_badges TO ds_api;
     REVOKE INSERT ON ds_scan_runs, ds_check_results, ds_scan_metrics FROM ds_worker;
     REVOKE UPDATE (state, lease_until, lease_token, attempts, available_at,

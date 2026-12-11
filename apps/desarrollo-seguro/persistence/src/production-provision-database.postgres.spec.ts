@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { DEVELOPMENT_SECURITY_MIGRATION_COUNT } from "./run-migrations.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
@@ -17,7 +18,7 @@ const MIGRATOR_PASSWORD = "development-security-production-migrator-test-only";
 const API_PASSWORD = "development-security-production-api-test-only";
 const WORKER_PASSWORD = "development-security-production-worker-test-only";
 const RETENTION_PASSWORD = "development-security-production-retention-test-only";
-const ROLE_NAMES = ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_retention"];
+const ROLE_NAMES = ["ds_read", "ds_migrator", "ds_api", "ds_worker", "ds_public_worker", "ds_retention"];
 const TEST_CA = `-----BEGIN CERTIFICATE-----
 MIICujCCAaKgAwIBAgIJAOGFXHsIB3TxMA0GCSqGSIb3DQEBCwUAMBIxEDAOBgNV
 BAMMB3Rlc3QtY2EwHhcNMjYxMTAzMTUwOTEyWhcNMjYxMTA0MTUwOTEyWjASMRAw
@@ -126,7 +127,7 @@ describePostgres.sequential(
         if (rolesWereAbsent) {
           await adminPool.query("REVOKE ds_read FROM ds_api");
           await adminPool.query(
-            "DROP ROLE IF EXISTS ds_retention, ds_worker, ds_api, ds_read, ds_migrator",
+            "DROP ROLE IF EXISTS ds_retention, ds_public_worker, ds_worker, ds_api, ds_read, ds_migrator",
           );
         }
       } finally {
@@ -195,6 +196,265 @@ describePostgres.sequential(
         "SELECT count(*)::integer AS count FROM public.ds_schema_migrations",
       );
       expect(migrationCount?.rows[0]?.count).toBe(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
+    });
+
+    it("isolates public-audit admission and leases from the legacy worker", async () => {
+      if (!targetAdminPool || !workerPool || !targetPool) return;
+      const hostname = `queue-${randomUUID().replaceAll("-", "")}.example.org`;
+
+      const privileges = await targetAdminPool.query<{
+        public_worker_login: boolean;
+        api_enqueue: boolean;
+        legacy_enqueue: boolean;
+        legacy_public_claim: boolean;
+        public_worker_claim: boolean;
+        public_worker_store_report: boolean;
+        api_read_status: boolean;
+        reader_read_status: boolean;
+        api_direct_select: boolean;
+        reader_direct_select: boolean;
+        public_worker_direct_select: boolean;
+        public_worker_direct_insert: boolean;
+        public_worker_direct_mutation: boolean;
+        api_can_select_public_target_url: boolean;
+        public_worker_is_read_member: boolean;
+      }>(`SELECT
+        (SELECT rolcanlogin FROM pg_roles WHERE rolname = 'ds_public_worker') AS public_worker_login,
+        has_function_privilege('ds_api', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS api_enqueue,
+        has_function_privilege('ds_worker', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS legacy_enqueue,
+        has_function_privilege('ds_worker', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS legacy_public_claim,
+        has_function_privilege('ds_public_worker', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS public_worker_claim,
+        has_function_privilege('ds_public_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS public_worker_store_report,
+        has_function_privilege('ds_api', 'public.ds_read_public_audit_job(text,uuid)', 'EXECUTE') AS api_read_status,
+        has_function_privilege('ds_read', 'public.ds_read_public_audit_job(text,uuid)', 'EXECUTE') AS reader_read_status,
+        has_table_privilege('ds_api', 'public.ds_public_audit_jobs', 'SELECT') AS api_direct_select,
+        has_table_privilege('ds_read', 'public.ds_public_audit_jobs', 'SELECT') AS reader_direct_select,
+        has_table_privilege('ds_public_worker', 'public.ds_public_audit_jobs', 'SELECT') AS public_worker_direct_select,
+        has_table_privilege('ds_public_worker', 'public.ds_public_audit_jobs', 'INSERT') AS public_worker_direct_insert,
+        (has_table_privilege('ds_public_worker', 'public.ds_public_audit_jobs', 'UPDATE')
+          OR has_table_privilege('ds_public_worker', 'public.ds_public_audit_jobs', 'DELETE')
+          OR has_table_privilege('ds_public_worker', 'public.ds_public_audit_jobs', 'TRUNCATE')) AS public_worker_direct_mutation,
+        has_column_privilege('ds_api', 'public.ds_public_audit_jobs', 'target_url', 'SELECT') AS api_can_select_public_target_url,
+        pg_has_role('ds_public_worker', 'ds_read', 'MEMBER') AS public_worker_is_read_member`);
+      expect(privileges.rows[0]).toEqual({
+        public_worker_login: false,
+        api_enqueue: true,
+        legacy_enqueue: false,
+        legacy_public_claim: false,
+        public_worker_claim: true,
+        public_worker_store_report: true,
+        api_read_status: true,
+        reader_read_status: false,
+        api_direct_select: false,
+        reader_direct_select: false,
+        public_worker_direct_select: false,
+        public_worker_direct_insert: false,
+        public_worker_direct_mutation: false,
+        api_can_select_public_target_url: false,
+        public_worker_is_read_member: false,
+      });
+
+      const admitted = await targetPool.query<{ outcome: string; job_id: string }>(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [hostname, `https://${hostname}/`],
+      );
+      const duplicate = await targetPool.query<{ outcome: string; job_id: string }>(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [hostname, `https://${hostname}/path`],
+      );
+      expect(admitted.rows[0]?.outcome).toBe("queued");
+      expect(duplicate.rows[0]).toEqual({ outcome: "queued", job_id: admitted.rows[0]?.job_id });
+      const newDomain = await targetAdminPool.query<{ enrollment: string; profile_version: string }>(
+        "SELECT enrollment, profile_version FROM public.ds_domains WHERE hostname = $1",
+        [hostname],
+      );
+      expect(newDomain.rows[0]).toEqual({ enrollment: "on_demand", profile_version: "public-audit-v1" });
+      const publicStatus = await targetPool.query<{ job_id: string; state: string; started_at: Date | null; progress_json: unknown }>(
+        "SELECT job_id, state, started_at, progress_json FROM public.ds_read_public_audit_job($1, $2)",
+        [hostname, admitted.rows[0]?.job_id],
+      );
+      expect(publicStatus.rows[0]).toMatchObject({
+        job_id: admitted.rows[0]?.job_id,
+        state: "queued",
+        started_at: null,
+        progress_json: null,
+      });
+      await expect(targetPool.query("SELECT * FROM public.ds_public_audit_jobs WHERE hostname = $1", [hostname])).rejects.toThrow();
+      const wrongHostStatus = await targetPool.query(
+        "SELECT * FROM public.ds_read_public_audit_job($1, $2)",
+        ["wrong.example.org", admitted.rows[0]?.job_id],
+      );
+      expect(wrongHostStatus.rows).toHaveLength(0);
+
+      await expect(targetPool.query(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [hostname, `https://other.example.org/`],
+      )).rejects.toThrow("invalid_public_audit_admission");
+      await expect(targetPool.query(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [hostname, `https://${hostname}/?token=redacted`],
+      )).rejects.toThrow("invalid_public_audit_admission");
+      await expect(workerPool.query(
+        "SELECT * FROM public.ds_claim_next_public_audit(30000)",
+      )).rejects.toThrow();
+      const legacyClaim = await workerPool.query("SELECT * FROM public.ds_claim_next_scan(30000)");
+      expect(legacyClaim.rows).toHaveLength(0);
+
+      await targetAdminPool.query("SET ROLE ds_public_worker");
+      const claimed = await targetAdminPool.query<{
+        job_id: string;
+        lease_token: string;
+        profile_version: string;
+        target_url: string;
+      }>("SELECT * FROM public.ds_claim_next_public_audit(30000)");
+      expect(claimed.rows[0]).toMatchObject({
+        job_id: admitted.rows[0]?.job_id,
+        profile_version: "public-audit-v1",
+        target_url: `https://${hostname}/`,
+      });
+      const leaseToken = claimed.rows[0]?.lease_token;
+      expect(leaseToken).toBeTruthy();
+      await targetAdminPool.query("RESET ROLE");
+      const claimedStatus = await targetPool.query<{ state: string; started_at: Date | null; progress_json: unknown }>(
+        "SELECT state, started_at, progress_json FROM public.ds_read_public_audit_job($1, $2)",
+        [hostname, admitted.rows[0]?.job_id],
+      );
+      expect(claimedStatus.rows[0]).toEqual({
+        state: "running",
+        started_at: expect.any(Date),
+        progress_json: { stage: "target_resolution", code: "started" },
+      });
+
+      await targetAdminPool.query("SET ROLE ds_public_worker");
+      const progress = await targetAdminPool.query<{ ds_update_public_audit_progress: boolean }>(
+        "SELECT public.ds_update_public_audit_progress($1, $2, $3::jsonb)",
+        [admitted.rows[0]?.job_id, leaseToken, JSON.stringify({ stage: "capture", code: "started" })],
+      );
+      const rejectedProgress = await targetAdminPool.query<{ ds_update_public_audit_progress: boolean }>(
+        "SELECT public.ds_update_public_audit_progress($1, $2, $3::jsonb)",
+        [admitted.rows[0]?.job_id, randomUUID(), JSON.stringify({ stage: "capture", code: "started" })],
+      );
+      expect(progress.rows[0]?.ds_update_public_audit_progress).toBe(true);
+      expect(rejectedProgress.rows[0]?.ds_update_public_audit_progress).toBe(false);
+      const progressStatus = await targetPool.query<{ progress_json: unknown }>(
+        "SELECT progress_json FROM public.ds_read_public_audit_job($1, $2)",
+        [hostname, admitted.rows[0]?.job_id],
+      );
+      expect(progressStatus.rows[0]?.progress_json).toEqual({ stage: "capture", code: "started" });
+      await expect(targetAdminPool.query(
+        "SELECT public.ds_update_public_audit_progress($1, $2, $3::jsonb)",
+        [admitted.rows[0]?.job_id, leaseToken, JSON.stringify({ stage: "capture", code: "started", text: "secret" })],
+      )).rejects.toThrow("invalid_public_audit_progress");
+      await expect(targetAdminPool.query(
+        "SELECT public.ds_finish_public_audit($1, $2, $3::text, NULL, NULL, NULL)",
+        [admitted.rows[0]?.job_id, leaseToken, null],
+      )).rejects.toThrow("invalid_public_audit_terminal_state");
+      await expect(targetAdminPool.query(
+        "SELECT public.ds_finish_public_audit($1, $2, 'unknown', NULL, NULL, NULL)",
+        [admitted.rows[0]?.job_id, leaseToken],
+      )).rejects.toThrow("invalid_public_audit_terminal_state");
+      await expect(targetAdminPool.query(
+        "SELECT public.ds_finish_public_audit($1, $2, 'failed', 'capture_failed', NULL, $3)",
+        [admitted.rows[0]?.job_id, leaseToken, randomUUID()],
+      )).rejects.toThrow("invalid_public_audit_terminal_state");
+      const finished = await targetAdminPool.query<{ ds_finish_public_audit: boolean }>(
+        "SELECT public.ds_finish_public_audit($1, $2, 'failed', 'capture_failed', NULL, NULL)",
+        [admitted.rows[0]?.job_id, leaseToken],
+      );
+      expect(finished.rows[0]?.ds_finish_public_audit).toBe(true);
+      const staleFinish = await targetAdminPool.query<{ ds_finish_public_audit: boolean }>(
+        "SELECT public.ds_finish_public_audit($1, $2, 'failed', 'capture_failed', NULL, NULL)",
+        [admitted.rows[0]?.job_id, leaseToken],
+      );
+      expect(staleFinish.rows[0]?.ds_finish_public_audit).toBe(false);
+      await targetAdminPool.query("RESET ROLE");
+      const terminalStatus = await targetPool.query<{ state: string; started_at: Date | null; finished_at: Date | null }>(
+        "SELECT state, started_at, finished_at FROM public.ds_read_public_audit_job($1, $2)",
+        [hostname, admitted.rows[0]?.job_id],
+      );
+      expect(terminalStatus.rows[0]).toMatchObject({
+        state: "failed",
+        started_at: expect.any(Date),
+        finished_at: expect.any(Date),
+      });
+      await targetAdminPool.query("DELETE FROM public.ds_public_audit_jobs WHERE hostname = $1", [hostname]);
+      await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = $1", [hostname]);
+
+      const monitoredHost = `monitored-${randomUUID().replaceAll("-", "")}.example.org`;
+      await targetAdminPool.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'monitored', 'domain-v5')",
+        [monitoredHost],
+      );
+      const monitoredAdmission = await targetPool.query<{ outcome: string; job_id: string }>(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [monitoredHost, `https://${monitoredHost}/`],
+      );
+      const monitoredDomain = await targetAdminPool.query<{ enrollment: string; profile_version: string }>(
+        "SELECT enrollment, profile_version FROM public.ds_domains WHERE hostname = $1",
+        [monitoredHost],
+      );
+      expect(monitoredAdmission.rows[0]?.outcome).toBe("queued");
+      expect(monitoredDomain.rows[0]).toEqual({ enrollment: "monitored", profile_version: "domain-v5" });
+      await targetAdminPool.query("DELETE FROM public.ds_public_audit_jobs WHERE hostname = $1", [monitoredHost]);
+      await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = $1", [monitoredHost]);
+
+      const recoveryHost = `recover-${randomUUID().replaceAll("-", "")}.example.org`;
+      await targetAdminPool.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
+        [recoveryHost],
+      );
+      const recoveryAdmission = await targetPool.query<{ job_id: string }>(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [recoveryHost, `https://${recoveryHost}/`],
+      );
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        await targetAdminPool.query("SET ROLE ds_public_worker");
+        const lease = await targetAdminPool.query<{ lease_token: string }>(
+          "SELECT * FROM public.ds_claim_next_public_audit(30000)",
+        );
+        const token = lease.rows.find((row) => row.lease_token)?.lease_token;
+        expect(token).toBeTruthy();
+        await targetAdminPool.query("RESET ROLE");
+        await targetAdminPool.query(
+          "UPDATE public.ds_public_audit_jobs SET lease_until = now() - interval '1 second' WHERE id = $1",
+          [recoveryAdmission.rows[0]?.job_id],
+        );
+        await targetAdminPool.query("SET ROLE ds_public_worker");
+        const recovered = await targetAdminPool.query<{ ds_recover_expired_public_audits: number }>(
+          "SELECT public.ds_recover_expired_public_audits(1)",
+        );
+        expect(recovered.rows[0]?.ds_recover_expired_public_audits).toBe(1);
+        await targetAdminPool.query("RESET ROLE");
+      }
+      const terminal = await targetAdminPool.query<{ state: string; public_error_code: string }>(
+        "SELECT state, public_error_code FROM public.ds_public_audit_jobs WHERE id = $1",
+        [recoveryAdmission.rows[0]?.job_id],
+      );
+      expect(terminal.rows[0]).toEqual({ state: "failed", public_error_code: "lease_expired" });
+      await targetAdminPool.query("DELETE FROM public.ds_public_audit_jobs WHERE hostname = $1", [recoveryHost]);
+      await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = $1", [recoveryHost]);
+
+      const capacityHosts = Array.from({ length: 11 }, () => `capacity-${randomUUID().replaceAll("-", "")}.example.org`);
+      for (const host of capacityHosts) {
+        const admission = await targetPool.query<{ outcome: string }>(
+          "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+          [host, `https://${host}/`],
+        );
+        expect(admission.rows[0]?.outcome).toBe(host === capacityHosts[10] ? "capacity_reached" : "queued");
+      }
+      await targetAdminPool.query("DELETE FROM public.ds_public_audit_jobs WHERE hostname = ANY($1::text[])", [capacityHosts]);
+      await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = ANY($1::text[])", [capacityHosts]);
+
+      const optedOutHost = `excluded-${randomUUID().replaceAll("-", "")}.example.org`;
+      await targetAdminPool.query(
+        "INSERT INTO public.ds_domains(hostname, enrollment, profile_version, opted_out_at) VALUES ($1, 'on_demand', 'public-audit-v1', now())",
+        [optedOutHost],
+      );
+      await expect(targetPool.query(
+        "SELECT * FROM public.ds_enqueue_public_audit($1, $2)",
+        [optedOutHost, `https://${optedOutHost}/`],
+      )).rejects.toThrow("public_audit_domain_unavailable");
+      await targetAdminPool.query("DELETE FROM public.ds_domains WHERE hostname = $1", [optedOutHost]);
     });
 
     it("applies column-scoped runtime grants and does not grant schema ownership to the API", async () => {
