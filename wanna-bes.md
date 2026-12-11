@@ -2,6 +2,20 @@
 
 Añade aquí solo cambios o features que el usuario haya decidido expresamente posponer. Al implementar una idea, elimínala de esta lista y documenta el resultado para personas en `doc/`.
 
+## Rastreo acotado de enlaces internos rotos y redirecciones JavaScript
+
+Pospuesto expresamente para una fase posterior al piloto. El piloto evalúa la
+URL pública solicitada y las navegaciones/redirecciones que ocurren durante esa
+captura; no extrae ni sigue en lote los enlaces `<a>` del DOM.
+
+Una fase futura podrá correlacionar enlaces internos con respuestas 404 y
+redirecciones JavaScript. Un vínculo interno confirmado que termina en 404 es
+un perjuicio de navegación/calidad y debe poder producir un hallazgo puntuable;
+no se trata como inocuo ni hace falta probar intención. La hipótesis de cebo de
+indexación es una afirmación separada que requiere evidencia adicional. La
+implementación futura debe definir alcance, límites, seguridad del seguimiento
+y evidencia pública antes de rastrear rutas.
+
 ## Custodia cifrada de tráfico bruto de auditorías públicas
 
 Se aplaza hasta una fase posterior al piloto. El piloto solo procesa los bytes
