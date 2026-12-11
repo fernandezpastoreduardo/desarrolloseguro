@@ -1,11 +1,12 @@
-# Ejecución y ensamblaje del worker público v1
+# Ejecución y ensamblaje del worker público (DTO v2)
 
 ## Alcance
 
 Define el incremento T12-C3 para conectar, dentro de un processor público
 aislado, los contratos de captura de consentimiento, rendezvous, observaciones
-deterministas, fuentes y Luna. El resultado de este incremento es un
-`PublicAuditRunV1` y un `PublicAuditPublishedReportV1` validados en memoria,
+deterministas, fuentes y Luna. El perfil se mantiene como `public-audit-v1`;
+el resultado de este incremento es un `PublicAuditRunV2` y un
+`PublicAuditPublishedReportV2` validados en memoria,
 listos para el límite de persistencia T12-C4.
 
 El trabajo se aplica solo al perfil `public-audit-v1`. No activa el perfil en
@@ -20,53 +21,99 @@ Las interfaces actuales a integrar son:
 
 - `PublicAuditCaptureBridgeSessionV1` y
   `openPublicAuditCaptureBridgeSessionAdapterV1`.
-- `PublicAuditCaptureSessionDriverV1`, que mantiene una sola sesión de
-  navegador para `before_consent`, `rejected`, `accepted` y
-  `after_withdrawal`/recarga.
+- El protocolo bridge público que ejecuta dos sesiones Chromium independientes
+  y secuenciales: `reject` y `accept_withdraw`. El driver Chromium actual abre
+  una sesión/contexto y no implementa por sí solo ambas ramas. C3 debe
+  orquestar dos invocaciones branch-scoped conforme a
+  `public-audit-capture-coordinator-worker-bridge-v1.md`; no debe presentar el
+  driver actual como una sesión comparativa ya integrada.
 - `PublicAuditCaptureDeterministicFactsV1` y
   `projectPublicAuditCaptureDeterministicObservationsV1`.
+- El contrato de salida agregado
+  [`public-audit-capture-deterministic-facts-v2.md`](public-audit-capture-deterministic-facts-v2.md).
+  Facts V1 y sus parsers permanecen intactos; el ensamblador produce facts V2
+  desde los resultados validados de ambas ramas.
 - `PublicAuditSourceRegistryV1`, los validadores de respuesta Luna y
   `createPublicAuditLunaInvestigationFlowV1`.
-- `parsePublicAuditRunV1` y
-  `parsePublicAuditPublishedReportV1`.
+- Las interfaces de captura/protocolo v1 que producen evidencia interna. El
+  ensamblador convierte su salida validada al contrato Run v2 y no publica
+  directamente Run v1.
+- `parsePublicAuditRunV2` y `parsePublicAuditPublishedReportV2`, que se crean
+  en el incremento Core previo según
+  [`public-audit-run-report-v2.md`](public-audit-run-report-v2.md). Los parsers
+  v1 permanecen estrictos e inalterados para lectura histórica y contratos ya
+  publicados.
+
+## Versionado y compatibilidad
+
+La versión del perfil de producto/API no fija la versión de sus DTOs. Run v2
+añade `navigationEventsVersion` para redirecciones HTTP y navegaciones de
+documento observadas, además de `deterministicMeasurements`. Report v2 conserva
+la proyección verificada ligada al Run v2 y la versión de rúbrica aplicada.
+La fase interna `after_withdrawal` y su checkpoint de recarga se proyectan
+explícitamente al estado de consentimiento `withdrawn` de Run/Report,
+preservando fase interna, rama, checkpoint y timestamp como procedencia.
+Esta especificación no habilita todavía escritura persistente ni despacho
+API/Web por versión. La migración se ejecuta en este orden, antes del corte
+público:
+
+1. **Contrato Core previo a C3:** especificar e implementar parsers/tipos
+   estrictos RunV2 y ReportV2, y tests de compatibilidad que mantengan RunV1 y
+   ReportV1 sin cambios. C3 depende de esos parsers; no se asume que ya existen.
+2. **T12-C3:** el processor crea RunV2 y ReportV2 candidatos en memoria y
+   valida solo con sus parsers V2. No cambia stores, migraciones, rutas ni UI.
+3. **T12-C4:** mediante migración forward-only, persistencia conserva filas
+   históricas V1 intactas, las lee con el parser V1 y lee informes nuevos con
+   dispatch explícito. Solo nuevos análisis públicos escriben ReportV2; no se
+   reinterpreta ni recalcula una fila histórica ni se modifica migration 086
+   para cambiar su significado.
+4. **T12-D:** API y Web hacen dispatch por la versión persistida y sirven/
+   presentan cada DTO con su parser y vista compatibles. La ruta legacy y sus
+   consumidores no cambian por este dispatch.
+5. **T12-E/corte:** el recorrido PostgreSQL/LAB prueba escritura y lectura V2,
+   lectura histórica V1, historial y presentación antes de dirigir solicitudes
+   públicas al flujo nuevo.
 
 ## Resultado saneado de la sesión de captura
 
-Hoy el bridge devuelve la vista y captura visual saneadas por snapshot, pero el
-adaptador guarda el snapshot completo de navegación solo en memoria y
-`PublicAuditCaptureBridgeSessionV1.close()` devuelve `void`. Por ello se
-pierden los hechos de red necesarios para producir el contrato ya existente
-`PublicAuditCaptureDeterministicFactsV1`. C3 debe cerrar esta brecha con
-resultados explícitos por rama y un resultado terminal agregado, separados del
+Hoy cada conexión branch-scoped del bridge devuelve snapshots visuales
+saneados, pero no entrega los hechos de red agregados al caller terminal;
+`PublicAuditCaptureBridgeSessionV1.close()` devuelve `void`. Los snapshots de
+navegación completos permanecen en memoria del adaptador. Por ello se pierden
+los hechos necesarios para construir facts. C3 debe cerrar esta brecha con un
+resultado terminal explícito por rama y un agregado validado, separados del
 protocolo de acciones de consentimiento.
 
-El flujo tiene dos contextos Chromium secuenciales e independientes: `reject`
-y `accept_withdraw`. Ambos visitan la página antes del consentimiento, por lo
-que hay dos baselines `before_consent`. El agregado conserva ambos con su rama;
-no los deduplica ni descarta uno para ajustarse al esquema.
+El protocolo aprobado tiene dos contextos Chromium secuenciales e
+independientes: `reject` y `accept_withdraw`. Ambos visitan la página antes del
+consentimiento, por lo que hay dos baselines `before_consent`. El agregado
+conserva ambos con su rama; no los deduplica ni descarta uno para ajustarse al
+esquema. El driver actual que mantiene una sola sesión por llamada puede ser
+reutilizado únicamente como implementación interna de una rama, tras adaptar
+su interfaz y asegurar que cada rama abre y limpia su propio contexto.
 
 El resultado terminal incluye como mínimo:
 
 ```ts
-type PublicAuditCaptureSessionResultV1 = {
-  contractVersion: 1;
+type PublicAuditCaptureSessionResultV2 = {
+  contractVersion: 2;
   analysisId: string;
   runId: string;
   requestId: string;
   requestedHostname: string;
-  deterministicFacts: PublicAuditCaptureDeterministicFactsV1;
+  deterministicFacts: PublicAuditCaptureDeterministicFactsV2;
   captureComplete: boolean;
   captureCauseCode: PublicAuditCaptureCaptureCauseV1 | null;
 };
 ```
 
-La conexión Chromium devuelve primero un resultado interno por rama con los
-mismos identificadores más `branch: "reject" | "accept_withdraw"`. Sus hechos
-solo acreditan los checkpoints de esa rama; los placeholders de otras fases
-no se interpretan como evidencia. El agregador valida ambos resultados y
-construye el `PublicAuditCaptureSessionResultV1` terminal. Los metadatos de red
-incluyen `branch` para conservar los dos baselines `before_consent` y
-atribuirlos sin ambigüedad.
+Cada conexión Chromium devuelve primero un resultado interno branch-scoped con
+los mismos identificadores y su `branch`. Sus hechos solo acreditan las fases y
+checkpoints de esa rama; no se fabrican placeholders para la otra rama. El
+agregador valida las dos respuestas y construye el
+`PublicAuditCaptureSessionResultV2` terminal según
+`public-audit-capture-deterministic-facts-v2.md`. La cuota, el deadline y la
+correlación se mantienen a nivel de análisis durante ambas conexiones.
 
 La interfaz debe separar la finalización que entrega hechos del cierre
 cancelado/de descarte (por ejemplo, `finish(): Promise<Result>` y
@@ -76,22 +123,21 @@ cleanup terminó con éxito. `close()` sin `finish()` descarta las referencias y
 no produce resultado publicable. Un fallo de cleanup hace fallar `finish()`;
 no se reporta captura completa. Se cumplen además estas reglas:
 
-- El resultado se produce una sola vez, después del cierre y cleanup de la
-  sesión. El caller no puede observar un resultado exitoso antes de que el
-  driver, Chromium y el observador de red hayan terminado de cerrar.
+- El resultado se produce una sola vez, después del cierre y cleanup de ambas
+  sesiones. El caller no puede observar un resultado exitoso antes de que el
+  driver, Chromium y el observador de red de ambas ramas hayan terminado de
+  cerrar.
 - `analysisId`, `runId`, `requestId` y `requestedHostname` deben coincidir con
   los valores inmutables de la solicitud reclamada. El parser rechaza
   correlaciones cruzadas, versiones inesperadas, claves adicionales y hechos
   malformados.
-- Las cuatro fases llevan checkpoints según
-  `PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1`: captura inicial; resultado
-  tras rechazo; resultado y recarga tras aceptación; resultado y recarga tras
-  retirada. `before_consent:initial` representa dos observaciones, una por
-  rama, y solo es completo si ambas terminaron. Cada evento, resolución DNS y
-  conexión TLS conserva `branch` (`reject` o `accept_withdraw`). El agregador
-  valida la secuencia, renumera eventos/conexiones de forma estable y no
-  colapsa las dos visitas. Un checkpoint no observado queda incompleto con
-  causa, nunca se fabrica como vacío/completo.
+- Las fases y checkpoints de cada rama siguen
+  `PUBLIC_AUDIT_CAPTURE_EXPECTED_CHECKPOINTS_V1` y el desglose de V2 facts. La
+  observación agregada `before_consent` requiere ambos checkpoints `initial`;
+  cada uno conserva su propio timestamp y hechos. Los eventos, DNS y TLS
+  mantienen sus secuencias originales dentro de la rama; la serialización se
+  ordena determinísticamente sin sobreescribirlas. Un checkpoint no observado
+  queda incompleto con causa, nunca se fabrica como vacío/completo.
 - La captura proyecta solo metadatos allowlisted del observador: hostname,
   esquema, tipo de recurso, secuencia, estado HTTP, destino de redirección,
   cabeceras de seguridad resumidas, resultados/cantidades/clases de DNS y
@@ -122,14 +168,11 @@ se ejecutan después de validar los hechos. Una violación del contrato produce
 `failed` con causa de protocolo; un hecho ausente permitido produce
 `incomplete`/`unknown` y diagnóstico seguro.
 
-El contrato de hechos deterministas actual no contiene timestamps de pared por
-evento, DNS, TLS o checkpoint. El assembler no puede asignarles `startedAt`,
-`completedAt`, la hora final ni una hora estimada. Antes de ensamblar
-observaciones publicables, el productor debe extenderse aditivamente para
-conservar instantes UTC realmente medidos por evento/checkpoint, validarlos y
-mantener su correlación con la evidencia saneada. La especificación de esa
-extensión precede a su código y conserva compatibilidad solo dentro del
-contrato nuevo versionado.
+Facts V1 no contiene timestamps por evento, DNS o TLS. Facts V2 añade timestamps
+UTC medidos por el host a cada hecho observado y conserva los timestamps de los
+checkpoints; sus reglas exactas y parser independiente están en
+`public-audit-capture-deterministic-facts-v2.md`. El assembler nunca sintetiza
+una hora a partir de `startedAt`, `completedAt`, navegador, página o Luna.
 
 El processor fija una sola marca UTC `startedAt` para el intento antes de
 iniciar resolución/captura y la reutiliza en su Run previo a Luna y en el Run
@@ -203,9 +246,9 @@ Secuencia obligatoria:
    presupuestos y cobertura.
 4. Proyectar DNS, TLS, HTTP y cabeceras en código determinista. No llamar a
    Luna para rellenar esas observaciones. Conservar causas por etapa/control.
-5. Construir el `PublicAuditRunV1` saneado con las etapas medidas, cadena de
+5. Construir el `PublicAuditRunV2` saneado con las etapas medidas, cadena de
    redirecciones, estados de consentimiento, fuentes y observaciones. Validar
-   el objeto con `parsePublicAuditRunV1` antes de Luna.
+   el objeto con `parsePublicAuditRunV2` antes de Luna.
 6. Si la cobertura permite interpretación, formar la entrada Luna con la
    proyección allowlisted existente y ejecutar
    `createPublicAuditLunaInvestigationFlowV1` usando el único modelo de
@@ -219,7 +262,7 @@ Secuencia obligatoria:
    y fuentes compatibles; una IP o texto del sitio por sí solos no la acreditan.
 8. Ensamblar candidato de informe a partir de run validado, observaciones,
    propuestas Luna validadas, evidencias saneadas y fuentes; pasar
-   `parsePublicAuditPublishedReportV1`. Entregarlo al límite C4 junto con la
+   `parsePublicAuditPublishedReportV2`. Entregarlo al límite C4 junto con la
    tupla y lease vigente; no escribir ni finalizar directamente desde C3.
 
 Los módulos separan al menos: ciclo de vida/lease, invocación de captura,

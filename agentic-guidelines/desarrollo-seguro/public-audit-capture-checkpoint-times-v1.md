@@ -10,24 +10,35 @@ contratos históricos.
 
 ## Fuente y forma
 
-- El proceso coordinador del host asigna `observedAt` al recibir cada snapshot
-  de navegación ya correlacionado con `requestId`, `snapshotId`, fase y turno.
-  Usa su reloj UTC inyectable (`Date`) para pruebas reproducibles. No acepta
-  tiempo suministrado por la página, Chromium ni Luna.
+- El Worker de confianza asigna `observedAt` inmediatamente al recibir y
+  validar cada snapshot de navegación correlacionado con `requestId`,
+  `runId`, `snapshotId`, rama, fase, checkpoint y turno. Usa su reloj UTC
+  inyectable (`Date`) para pruebas reproducibles. No acepta tiempo suministrado
+  por la página, Chromium ni Luna.
 - El snapshot retenido en memoria se representa como
   `{ snapshot, observedAt }`. La marca se conserva junto al checkpoint hasta
   que se proyectan los hechos y se descarta la captura.
+- Todos los hechos correlacionados con ese snapshot/checkpoint comparten por
+  defecto ese mismo `observedAt` del host. No se asigna una hora diferente a
+  cada evento solo al proyectarlo o al recorrer arrays en Worker. Solo se usa
+  una marca individual distinta si el productor tiene un reloj confiable en la
+  frontera real de captura y la conserva correlacionada con ese hecho; en
+  ausencia de ello, la hora compartida del snapshot es la hora contractual.
 - Cada `PublicAuditCaptureCheckpointFactV1` incluye `observedAt: string | null`
   en UTC canónico. Un checkpoint `complete` requiere una marca válida; un
   checkpoint ausente/incompleto puede llevar `null` y conserva su causa.
-- El parser rechaza marcas no canónicas, duplicadas o fuera del intervalo
-  medido de captura. No expone valores monotónicos, offsets, datos del host ni
-  tiempos crudos del navegador.
+- El parser rechaza marcas no canónicas o fuera del intervalo medido de
+  captura. Marcas iguales en varios hechos son válidas cuando comparten el
+  mismo snapshot/checkpoint; el orden temporal se valida como no decreciente.
+  No expone valores monotónicos, offsets, datos del host ni tiempos crudos del
+  navegador.
 
 ## Proyección
 
 - La marca de una observación de fase/control corresponde al instante en que
-  se recibió el checkpoint que completó la evidencia determinista necesaria.
+  se recibió el checkpoint que completó la evidencia determinista necesaria;
+  los hechos asociados heredan esa marca compartida salvo que exista una hora
+  medida en la frontera de captura de un hecho individual.
 - En `before_consent`, que contiene dos baselines, la observación agregada usa
   la marca posterior solo cuando ambas ramas (`reject` y `accept_withdraw`)
   están completas; así no presenta como disponible la comparación antes de

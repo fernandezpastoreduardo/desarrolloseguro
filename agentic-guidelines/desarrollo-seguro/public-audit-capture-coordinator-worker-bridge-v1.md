@@ -100,6 +100,13 @@ protocolo genérico permanecen separados e intactos.
   no es canónico o falla el setup, se cierra con error categórico y se limpian
   los recursos que pudieron crearse; nunca se inicia navegación con entrada
   inválida.
+- El snapshot del bridge no es fuente de una hora de pared confiable. Al
+  recibir y validar cada snapshot, Worker lo envuelve en memoria con su hora UTC
+  `observedAt`, usando reloj inyectable y correlación con
+  `requestId`/`runId`/`snapshotId`/rama/fase/checkpoint/turno. Todos los hechos
+  que ese snapshot acredita comparten esa hora; solo un reloj confiable en la
+  frontera real de captura puede aportar una hora individual distinta. La hora
+  no se añade como dato proveniente del navegador ni se copia desde el bridge.
 - Después del primer snapshot, el flujo es alternado y de un solo turno
   pendiente: worker `decision`/`close` para el snapshot exacto; coordinador
   `action_result`; si la sesión sigue, el snapshot siguiente permitido. El

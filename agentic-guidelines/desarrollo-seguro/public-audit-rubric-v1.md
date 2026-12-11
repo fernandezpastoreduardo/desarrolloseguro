@@ -21,7 +21,9 @@ ni programaciones. El cálculo es determinista y no depende de Luna.
   identidad.
 - El cálculo recibe grupos y referencias tipadas a hallazgos y evidencias
   existentes. No acepta explicación libre de Luna como dato de cálculo. La
-  producción de grupos y atribuciones es una integración posterior y debe
+  producción de grupos y atribuciones es una integración posterior: antes de
+  escribir informes V2 debe seguir
+  [`public-audit-fact-grouping-v1.md`](public-audit-fact-grouping-v1.md) y
   validar identidad y conteo antes de publicar la nota.
 - Pesos iniciales (versión `public-audit-rubric-v1`): consecuencia leve 3,
   moderada 8, grave 50 y crítica 61 puntos; cada organización receptora distinta
@@ -57,7 +59,8 @@ ausentes y severidad legal menor que grave.
 4. TDD: grupos legales acreditados son al menos graves y se aplican los topes
    50/39; esenciales incompletas no producen valor numérico.
 5. TDD: refs desconocidas, datos repetidos o entradas ambiguas se rechazan.
-6. La rúbrica es módulo independiente; la conexión con el productor de grupos,
-   la API y el informe queda pendiente hasta que esos contratos aporten escala
-   verificada sin alterar consumidores privados.
+6. La rúbrica es módulo independiente; el productor de grupos de informes V2
+   sigue pendiente y debe cumplir
+   [`public-audit-fact-grouping-v1.md`](public-audit-fact-grouping-v1.md).
+   Conectarlo no altera consumidores privados ni informes históricos.
 

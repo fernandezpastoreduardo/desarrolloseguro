@@ -310,11 +310,12 @@ con acceso a la secuencia completa saneada.
    cabeceras arbitrarias/Location, body, stack, IDs CDP internos, HTML y
    secretos no aparecen en informe, logs, errores, fixtures publicados ni
    mensajes a Luna. El informe muestra el hostname final del mismo análisis.
-6. Tests de scoring: el status 404 aislado no crea hallazgo legal ni
-   afirmación de “cebo”; los eventos de disponibilidad y transición pueden ser
-   evidencia de una regla versionada de perjuicio; candidato/sospecha no
-   penaliza; el mismo hecho correlacionado aplica solo la consecuencia más
-   grave y la escala solo cuenta redundancia independiente acreditada.
+6. Tests de scoring: un 404 de la URL solicitada acredita que ese recurso no
+   está disponible y puede activar una penalización versionada de
+   disponibilidad/calidad; por sí solo no prueba una infracción legal ni una
+   afirmación de “cebo”. Candidato/sospecha sobre intención SEO no penaliza;
+   el mismo hecho correlacionado aplica solo la consecuencia más grave y la
+   escala solo cuenta redundancia independiente acreditada.
 7. El recorrido integrado cubre redirects y navegaciones observadas en los
    checkpoints disponibles de `before_consent`, `rejected`, `accepted` y
    `after_withdrawal`, sin inventar navegación cuando no la hubo. Chromium
@@ -333,5 +334,6 @@ con acceso a la secuencia completa saneada.
 Esta entrega no detecta enlaces internos rotos, no determina si Google indexó
 una URL, no simula un crawler de buscador y no acredita intención. Esas
 capacidades quedan fuera mientras siga aplazado el rastreo de enlaces DOM.
-Puede demostrar la respuesta de la URL solicitada y una navegación de
-documento posterior que Chromium alcanzó dentro de la captura acotada.
+Puede demostrar la respuesta —incluida la indisponibilidad HTTP 404— de la URL
+solicitada y una navegación de documento posterior que Chromium alcanzó dentro
+de la captura acotada.

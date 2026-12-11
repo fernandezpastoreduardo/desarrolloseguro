@@ -3,15 +3,22 @@
 ## Alcance
 
 Define el incremento T12-C3-D para trasladar los hechos deterministas de DNS,
-TLS, HTTP y cabeceras desde Worker hasta `PublicAuditRunV1`, la entrada
+TLS, HTTP y cabeceras desde Worker hasta `PublicAuditRunV2`, la entrada
 allowlisted de Luna y el informe público. Los registros describen mediciones;
-no son hallazgos, gravedad, infracciones ni penalizaciones.
+no son hallazgos, gravedad, infracciones ni penalizaciones. RunV2 consume la
+captura agregada `PublicAuditCaptureDeterministicFactsV2` definida en
+[`public-audit-capture-deterministic-facts-v2.md`](public-audit-capture-deterministic-facts-v2.md);
+el sufijo V1 de esta especificación identifica el contrato propio de mediciones,
+no un permiso para pasarle hechos v1 sin timestamps.
 
 La captura y sus proyectores siguen siendo deterministas y no dependen de Luna.
 El piloto evalúa únicamente la URL solicitada y las navegaciones de documento
 principal que Chromium observe durante esa navegación. No rastrea enlaces del
 DOM. Una respuesta 404 se conserva como hecho HTTP; el capturador no la
-convierte en error interno ni en perjuicio por sí solo. Un enlace interno roto
+convierte en error interno. Al acreditar que la URL solicitada no está
+disponible, puede respaldar un perjuicio de disponibilidad/calidad penalizable
+según rúbrica versionada. No acredita por sí sola infracción legal, engaño,
+intención de indexación ni fallo de un enlace interno. Un enlace interno roto
 no puede afirmarse mientras no exista rastreo de enlaces.
 
 No modifica auditoría privada, scheduler, certificación, sello, reglas
@@ -31,9 +38,13 @@ almacenamiento, cabeceras arbitrarias ni identificadores CDP.
   con el resto de la evidencia saneada; cualquier hallazgo puntuable debe
   satisfacer por separado la regla de perjuicio versionada y sus requisitos
   probatorios.
-- La respuesta HTTP 404 de la URL solicitada se conserva. No prueba infracción
-  legal, engaño, intención de indexación ni fallo de un enlace interno. El
-  rastreo de enlaces queda aplazado.
+- La respuesta HTTP 404 de la URL solicitada se conserva y puede acreditar un
+  perjuicio de disponibilidad/calidad de esa URL: el recurso solicitado no
+  está disponible. La rúbrica versionada determina la penalización y gravedad
+  por su alcance y consecuencia. No prueba por sí sola infracción legal,
+  engaño, intención de indexación ni fallo de un enlace interno. El rastreo de
+  enlaces queda aplazado y la sospecha de cebo SEO no se penaliza sin evidencia
+  independiente suficiente.
 - Una respuesta de sitio (incluido 4xx/5xx) es distinta de un fallo de
   observación del auditor. El estado HTTP nunca cambia retroactivamente la
   integridad de la captura.
@@ -110,13 +121,24 @@ Si un campo de evidencia no fue observado,
 se expresa mediante el estado/código de causa y el campo nullable permitido; no
 se sustituye por `false`, cero, host solicitado ni `completedAt`.
 
-Run agrega `deterministicMeasurements` versionado, con `requestId` igual al de
-la captura que produjo los datos. Luna recibe el mismo objeto tipado y saneado,
-validado junto con el Run; no recibe los originales. El informe conserva el
-mismo DTO (o una proyección equivalente que preserve exactamente todos sus
-campos y referencias) además de las referencias que usen hallazgos. No se
-publica evidencia que no supere el parser. Los informes legacy se leen sin esta
-propiedad mediante sus parsers actuales.
+El Run v2 agrega `deterministicMeasurements` versionado, con `requestId` igual
+al de la captura que produjo los datos. Luna recibe el mismo objeto tipado y
+saneado, validado junto con el Run v2; no recibe los originales. El informe
+público nuevo es `PublicAuditPublishedReportV2` y conserva este DTO (o una
+proyección equivalente que preserve exactamente todos sus campos y
+referencias) ligado al Run v2. No se publica evidencia que no supere el parser.
+Los informes legacy se leen sin esta propiedad mediante sus parsers v1
+actuales; estos parsers siguen estrictos y no aceptan claves nuevas.
+
+La medición se proyecta desde hechos V2: cada DNS, TLS y evento de red
+observado conserva su `observedAt` del host, además de la rama y checkpoint de
+origen. Los dos registros `before_consent:initial` permanecen distinguibles
+por rama; una observación basal agregada solo es completa si ambos checkpoints
+lo son. Un parser de medición no inventa la segunda rama, ni agrega un timestamp
+de evento a partir del instante de un checkpoint. Run/Report V2 y sus parsers
+son prerequisito Core definido en
+[`public-audit-run-report-v2.md`](public-audit-run-report-v2.md); V1 histórico
+permanece sin cambios.
 
 ## Significado de estado y resultado
 
@@ -134,9 +156,11 @@ propiedad mediante sus parsers actuales.
   `outcome: observed` y `statusCode: 404`. `failed` de transporte/captura no
   puede usar un status HTTP inventado.
 - `observedAt` y timestamps de evidencias proceden del reloj UTC inyectable del
-  host al recibir el snapshot/checkpoint, conforme a
-  [`public-audit-capture-checkpoint-times-v1.md`](public-audit-capture-checkpoint-times-v1.md).
-  No se derivan de tiempos de Luna, página, navegador, inicio ni fin del Run.
+  host al recibir el evento/checkpoint, conforme a
+  [`public-audit-capture-checkpoint-times-v1.md`](public-audit-capture-checkpoint-times-v1.md)
+  y al facts v2. No se derivan de tiempos de Luna, página, navegador, inicio ni
+  fin del Run. Los timestamps de eventos vienen de la captura facts v2; los de
+  checkpoints, de la marca del host al recibir el snapshot.
 
 ## Integridad y referencias
 
@@ -164,9 +188,10 @@ un checkpoint/evidencia de la misma captura. Una referencia no puede cruzar
   puede distinguir, queda desconocida o como navegación observada con
   iniciador `unknown`, según
   [`public-audit-requested-navigation-http-outcomes-v1.md`](public-audit-requested-navigation-http-outcomes-v1.md).
-- Un 404 de la URL solicitada permanece visible como respuesta; no se afirma
-  que proceda de un enlace interno. No hay crawl, extracción de enlaces ni
-  clicks sobre enlaces en esta versión.
+- Un 404 de la URL solicitada permanece visible como respuesta y puede
+  respaldar el perjuicio de disponibilidad/calidad puntuado por la rúbrica;
+  no se afirma que proceda de un enlace interno. No hay crawl, extracción de
+  enlaces ni clicks sobre enlaces en esta versión.
 - Los hechos DNS no publican direcciones IP. `addressClass` no demuestra quién
   opera un host ni su jurisdicción. La identidad necesita evidencia de
   atribución independiente y fuentes registradas.
@@ -209,8 +234,10 @@ modelo.
    aceptación y retirada con recarga; la omisión de una rama/checkpoint deja
    cobertura desconocida con su causa.
 4. Fixtures HTTP prueban 200, 404, 5xx, 3xx y navegación de documento. El 404
-   solicitado sigue siendo un hecho completo; no se denomina enlace roto ni
-   causa hallazgo/penalización automáticamente. No hay rastreo de enlaces.
+   solicitado sigue siendo un hecho completo y puede acreditar
+   indisponibilidad de la URL solicitada para una regla de perjuicio; no se
+   denomina enlace interno roto ni infracción legal automáticamente. No hay
+   rastreo de enlaces.
 5. Pruebas de cabeceras separan respuesta HTTPS medida con ausencia de una
    cabecera de falta/desconocimiento de respuesta. Pruebas DNS no exponen IP ni
    atribuyen empresa o jurisdicción. Pruebas TLS conservan `unknown` ante
