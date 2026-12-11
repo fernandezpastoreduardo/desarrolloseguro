@@ -35,9 +35,11 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
       close: vi.fn(async () => { calls.push("browser:close"); }),
     };
     const dependencies = makeDependencies(calls, dockerArgs, browser);
+    dependencies.now = () => 100;
     const session = await openDockerPublicAuditCaptureSessionV2({
       configuration, identity, targetUrl: "https://example.org/", branch: "reject",
-      deadlineAt: Date.now() + 30_000, signal: new AbortController().signal, reserve: vi.fn(),
+      // This monotonic deadline is deliberately far behind Unix time.
+      deadlineAt: 200, signal: new AbortController().signal, reserve: vi.fn(),
     }, dependencies);
 
     const first = { branch: "reject", phase: "before_consent", checkpoint: "initial" } as const;
@@ -103,6 +105,44 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
     expect(dockerArgs.slice(-3).map((args) => args.slice(0, 2))).toEqual([
       ["rm", "--force"], ["rm", "--force"], ["network", "rm"],
     ]);
+  });
+
+  it("rejects an expired monotonic deadline before creating Docker resources", async () => {
+    const dockerArgs: string[][] = [];
+    const dependencies = makeDependencies([], dockerArgs, {
+      captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
+    });
+    dependencies.now = () => 200;
+    await expect(openDockerPublicAuditCaptureSessionV2({
+      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
+      deadlineAt: 199, signal: new AbortController().signal, reserve: vi.fn(),
+    }, dependencies)).rejects.toThrow("public_audit_capture_runtime_v2_config_invalid");
+    expect(dockerArgs).toEqual([]);
+  });
+
+  it("bounds proxy readiness by the monotonic session deadline", async () => {
+    vi.useFakeTimers();
+    const dockerArgs: string[][] = [];
+    const dependencies = makeDependencies([], dockerArgs, {
+      captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
+    });
+    let time = 100;
+    dependencies.now = () => { const current = time; time += 10; return current; };
+    dependencies.runDocker = vi.fn(async (_binary, args) => {
+      dockerArgs.push(args);
+      return "";
+    });
+    const pending = openDockerPublicAuditCaptureSessionV2({
+      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
+      deadlineAt: 180, signal: new AbortController().signal, reserve: vi.fn(),
+    }, dependencies);
+    const observed = pending.then(() => null, (error: unknown) => error);
+    await vi.advanceTimersByTimeAsync(50);
+    await expect(observed).resolves.toMatchObject({ message: "public_audit_capture_runtime_v2_open_failed" });
+    expect(dockerArgs.filter((args) => args[0] === "exec")).toHaveLength(2);
+    expect(vi.mocked(dependencies.runDocker).mock.calls.filter(([, args]) => args[0] === "exec")
+      .every(([, , , , , , timeoutMs]) => timeoutMs !== undefined && timeoutMs <= 50)).toBe(true);
+    expect(vi.mocked(dependencies.openBrowser)).not.toHaveBeenCalled();
   });
 });
 

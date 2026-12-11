@@ -70,6 +70,8 @@ export type PublicAuditCaptureSessionOpenV2 = {
 
 export type PublicAuditCaptureSessionOpenerDependenciesV2 = {
   runDocker: PublicAuditCaptureRuntimeDockerV2;
+  /** Shared monotonic clock; composition passes the same source used to create `deadlineAt`. */
+  now?: () => number;
   createDnsContext(input: {
     configuration: PublicAuditCaptureRuntimeConfigurationV2;
     identity: PublicAuditCaptureSessionIdentityV2;
@@ -93,7 +95,8 @@ export type PublicAuditCaptureSessionOpenerDependenciesV2 = {
     dockerSocketPath: string;
     containerName: string;
     signal: AbortSignal;
-  }, runDocker: PublicAuditCaptureRuntimeDockerV2): Promise<void>;
+    deadlineAt: number;
+  }, runDocker: PublicAuditCaptureRuntimeDockerV2, now: () => number): Promise<void>;
 };
 
 const CHECKPOINTS: Readonly<Record<PublicAuditCaptureBranchV2, readonly PublicAuditCaptureAttributionV2[]>> = {
@@ -115,7 +118,8 @@ export async function openDockerPublicAuditCaptureSessionV2(
   input: PublicAuditCaptureSessionOpenV2,
   dependencies: PublicAuditCaptureSessionOpenerDependenciesV2,
 ): Promise<PublicAuditCaptureSessionPortV2> {
-  validateInput(input, dependencies);
+  const now = createMonotonicClock(dependencies.now ?? (() => performance.now()));
+  validateInput(input, dependencies, now);
   const { configuration, identity, branch, signal } = input;
   const names = resourceNames(identity.runId);
   const internalNetwork = names.internalNetwork;
@@ -185,7 +189,8 @@ export async function openDockerPublicAuditCaptureSessionV2(
       dockerSocketPath: configuration.dockerSocketPath,
       containerName: names.proxy,
       signal,
-    }, dependencies.runDocker);
+      deadlineAt: input.deadlineAt,
+    }, dependencies.runDocker, now);
 
     dns = dependencies.createDnsContext({ configuration, identity, branch, containerName: names.proxy, signal });
     throwIfAborted(signal);
@@ -250,20 +255,25 @@ function proxyArguments(input: PublicAuditCaptureSessionOpenV2, proxyName: strin
 }
 
 async function waitForPrivacyProxyV2(
-  input: { dockerBinary: string; dockerSocketPath: string; containerName: string; signal: AbortSignal },
+  input: { dockerBinary: string; dockerSocketPath: string; containerName: string; signal: AbortSignal; deadlineAt: number },
   runDocker: PublicAuditCaptureRuntimeDockerV2,
+  now: () => number,
 ): Promise<void> {
-  const timeoutAt = Date.now() + 5_000;
-  while (Date.now() < timeoutAt) {
+  const timeoutAt = Math.min(input.deadlineAt, now() + 5_000);
+  while (now() < timeoutAt) {
     throwIfAborted(input.signal);
+    const remainingBeforeProbe = timeoutAt - now();
+    if (remainingBeforeProbe <= 0) break;
     try {
       const output = await runDocker(input.dockerBinary, [
         "exec", input.containerName, "node", "-e",
         "const net=require('node:net');const s=net.connect(3128,'127.0.0.1');s.setTimeout(500);s.once('connect',()=>{process.stdout.write('ready\\n');s.destroy()});s.once('error',()=>process.exitCode=1);s.once('timeout',()=>{s.destroy();process.exitCode=1});",
-      ], undefined, input.signal, 1_024, true, 1_000, input.dockerSocketPath);
+      ], undefined, input.signal, 1_024, true, Math.min(1_000, remainingBeforeProbe), input.dockerSocketPath);
       if (output.trim() === "ready") return;
     } catch { /* The proxy may still be starting; only bounded diagnostics are observed. */ }
-    await new Promise((resolve) => setTimeout(resolve, 100));
+    const remainingMs = timeoutAt - now();
+    if (remainingMs <= 0) break;
+    await new Promise((resolve) => setTimeout(resolve, Math.min(100, remainingMs)));
   }
   throw new Error("public_audit_capture_runtime_v2_proxy_timeout");
 }
@@ -287,20 +297,35 @@ async function removeDockerResource(
   return false;
 }
 
-function validateInput(input: PublicAuditCaptureSessionOpenV2, dependencies: PublicAuditCaptureSessionOpenerDependenciesV2): void {
+function validateInput(
+  input: PublicAuditCaptureSessionOpenV2,
+  dependencies: PublicAuditCaptureSessionOpenerDependenciesV2,
+  now: () => number,
+): void {
   const { configuration, identity } = input;
   let parsedTarget: ReturnType<typeof parseScanTargetUrl>;
   try { parsedTarget = parseScanTargetUrl(input.targetUrl); } catch { return invalid(); }
   if (!UUID.test(identity.analysisId) || !UUID.test(identity.runId) || !UUID.test(identity.requestId) ||
       new Set([identity.analysisId, identity.runId, identity.requestId]).size !== 3 ||
       parsedTarget.targetUrl !== input.targetUrl || parsedTarget.hostname !== identity.requestedHostname ||
-      !["reject", "accept_withdraw"].includes(input.branch) || !Number.isSafeInteger(input.deadlineAt) ||
-      input.deadlineAt <= Date.now() || input.signal.aborted || typeof input.reserve !== "function" ||
+      !["reject", "accept_withdraw"].includes(input.branch) || !Number.isFinite(input.deadlineAt) ||
+      input.deadlineAt <= now() || input.signal.aborted || typeof input.reserve !== "function" ||
       !configuration.dockerBinary.startsWith("/") || !configuration.dockerSocketPath.startsWith("/") ||
       !DOCKER_NAME.test(configuration.egressNetwork) || ["host", "none"].includes(configuration.egressNetwork) ||
       !IMAGE_DIGEST.test(configuration.captureImage) || !IMAGE_DIGEST.test(configuration.proxyImage) ||
       typeof dependencies.runDocker !== "function" || typeof dependencies.createDnsContext !== "function" ||
       typeof dependencies.openBrowser !== "function") invalid();
+}
+
+function createMonotonicClock(now: () => number): () => number {
+  let lastValue = Number.NEGATIVE_INFINITY;
+  return () => {
+    let value: number;
+    try { value = now(); } catch { return invalid(); }
+    if (!Number.isFinite(value) || value < lastValue) return invalid();
+    lastValue = value;
+    return value;
+  };
 }
 
 function resourceNames(runId: string) {
