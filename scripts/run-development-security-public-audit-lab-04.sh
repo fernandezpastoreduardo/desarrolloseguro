@@ -17,6 +17,7 @@ readonly PRIVACY_EGRESS_BASE_IMAGE=${8:?privacy egress base image required}
 readonly PRIVACY_BROWSER_BASE_IMAGE=${9:?privacy browser base image required}
 readonly RUN_ID="$(openssl rand -hex 16)"
 readonly PROJECT="ds-public-audit-lab-${RUN_ID}"
+readonly SENTINEL_NETWORK="${PROJECT}-sentinel"
 readonly LABEL_KEY='com.desarrolloseguro.public-audit-lab.run'
 readonly HOSTNAME="scan-${RUN_ID}.example.net"
 readonly FIXTURE_ALIAS="public-audit-fixture-${RUN_ID}"
@@ -30,9 +31,13 @@ readonly RUNTIME_EGRESS_OVERRIDE_FILE="${TEMP_ROOT}/runtime-egress.override.yaml
 readonly ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 source "${ROOT}/scripts/lab-04-container-state.sh"
 readonly SHIM_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-docker-cli.mjs"
+readonly NSS_SHIM_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-capture-nss-entrypoint.mjs"
 readonly FIXTURE_ENTRYPOINT="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/fixture-container.mjs"
 readonly FIXTURE_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/https-fixture.mjs"
 readonly SUBNET_ALLOCATOR="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/allocate-lab-subnets.mjs"
+readonly CAPTURE_SESSION_RUNNER_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/docker-session-opener-runner.mjs"
+readonly CAPTURE_SESSION_RUNNER_CONTAINER="/run/public-audit-lab/docker-session-opener-runner.mjs"
+readonly CAPTURE_DIAGNOSTICS_SOURCE="${ROOT}/apps/desarrollo-seguro/worker/scripts/public-audit-lab/lab-capture-diagnostics.mjs"
 readonly WORKER_DIR="/workspace/apps/desarrollo-seguro/worker/scripts/public-audit-lab"
 readonly OVERRIDE_FILE="${TEMP_ROOT}/compose.override.yaml"
 readonly COMPOSE_CONFIG="${TEMP_ROOT}/compose.rendered.json"
@@ -43,6 +48,7 @@ readonly FIXTURE_UID="$(id -u)"
 readonly FIXTURE_GID="$(id -g)"
 readonly POSTGRES_HOST='development-security-database'
 readonly POSTGRES_DB='desarrollo_seguro'
+source "${ROOT}/scripts/lab-04-resource-cleanup.sh"
 
 compose() {
   local -a files=(--file "$ROOT/compose.production.yaml" --file "$OVERRIDE_FILE")
@@ -50,62 +56,6 @@ compose() {
     files+=(--file "$RUNTIME_EGRESS_OVERRIDE_FILE")
   fi
   docker compose --project-name "$PROJECT" "${files[@]}" "$@"
-}
-
-assert_absent() {
-  local label_filter="${LABEL_KEY}=${RUN_ID}"
-  [[ -z "$(docker ps -aq --filter "label=${label_filter}")" ]] || return 1
-  [[ -z "$(docker network ls -q --filter "label=${label_filter}")" ]] || return 1
-  [[ -z "$(docker volume ls -q --filter "label=${label_filter}")" ]] || return 1
-  [[ -z "$(docker ps -aq --filter "label=com.docker.compose.project=${PROJECT}")" ]] || return 1
-  [[ -z "$(docker network ls -q --filter "name=^${PROJECT}-")" ]] || return 1
-  [[ -z "$(docker volume ls -q --filter "name=^${PROJECT}-")" ]] || return 1
-}
-
-cleanup_labeled_runtime_resources() {
-  local id name kind
-  while IFS= read -r id; do
-    [[ -n $id ]] || continue
-    name="$(docker inspect --format '{{.Name}}' "$id" 2>/dev/null | sed 's#^/##')" || continue
-    case "$name" in
-      development-security-job-*|development-security-broker-*|development-security-executor-*|development-security-privacy-proxy-*|development-security-privacy-browser-*|"$FIXTURE_CONTAINER"|"$UI_CONTAINER"|"$EGRESS_PROBE_CONTAINER")
-        docker rm --force "$id" >/dev/null 2>&1 || true
-        ;;
-      *) printf 'Refusing to remove unexpected labeled container: %s\n' "$name" >&2; return 1 ;;
-    esac
-  done < <(docker ps -aq --filter "label=${LABEL_KEY}=${RUN_ID}" 2>/dev/null || true)
-
-  while IFS= read -r id; do
-    [[ -n $id ]] || continue
-    name="$(docker network inspect --format '{{.Name}}' "$id" 2>/dev/null)" || continue
-    case "$name" in
-      development-security-privacy-*|"${PROJECT}-"*) docker network rm "$id" >/dev/null 2>&1 || true ;;
-      *) printf 'Refusing to remove unexpected labeled network: %s\n' "$name" >&2; return 1 ;;
-    esac
-  done < <(docker network ls -q --filter "label=${LABEL_KEY}=${RUN_ID}" 2>/dev/null || true)
-
-  while IFS= read -r id; do
-    [[ -n $id ]] || continue
-    name="$(docker volume inspect --format '{{.Name}}' "$id" 2>/dev/null)" || continue
-    case "$name" in
-      development-security-job-*|"${PROJECT}-"*) docker volume rm "$id" >/dev/null 2>&1 || true ;;
-      *) printf 'Refusing to remove unexpected labeled volume: %s\n' "$name" >&2; return 1 ;;
-    esac
-  done < <(docker volume ls -q --filter "label=${LABEL_KEY}=${RUN_ID}" 2>/dev/null || true)
-
-  local image
-  for image in \
-    "desarrolloseguro-public-audit-lab-broker:${RUN_ID}" \
-    "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}" \
-    "desarrolloseguro-public-audit-lab-privacy-browser:${RUN_ID}"; do
-    if docker image inspect "$image" >/dev/null 2>&1; then
-      [[ "$(docker image inspect --format '{{ index .Config.Labels "com.desarrolloseguro.public-audit-lab.run" }}' "$image")" == "$RUN_ID" ]] || {
-        printf 'Refusing to remove unowned laboratory image: %s\n' "$image" >&2
-        return 1
-      }
-      docker image rm "$image" >/dev/null || return 1
-    fi
-  done
 }
 
 cleanup() {
@@ -144,12 +94,22 @@ cleanup() {
       compose stop --timeout 30 development-security-worker >/dev/null 2>&1 || status=1
       compose stop --timeout 10 development-security-runtime-coordinator >/dev/null 2>&1 || status=1
     fi
-    cleanup_labeled_runtime_resources || status=1
+    cleanup_labeled_containers || status=1
     if [[ -f $OVERRIDE_FILE ]]; then
       compose down --volumes --remove-orphans >/dev/null 2>&1 || status=1
       # Compose owns attached service containers, so remove external, run-labeled
       # networks only after those containers have detached during `down`.
       cleanup_labeled_runtime_resources || status=1
+    fi
+    if docker network inspect "$SENTINEL_NETWORK" >/dev/null; then
+      docker network rm "$SENTINEL_NETWORK" >/dev/null || status=1
+    else
+      printf 'LAB-04 sentinel network could not be inspected before controlled cleanup.\n' >&2
+      status=1
+    fi
+    if ! assert_absent; then
+      printf 'LAB-04 cleanup left resources for run %s.\n' "$RUN_ID" >&2
+      status=1
     fi
   else
     printf 'Docker unavailable during cleanup; run %s resources remain labeled for manual inspection.\n' "$RUN_ID" >&2
@@ -161,8 +121,11 @@ cleanup() {
 trap cleanup EXIT INT TERM
 
 [[ -f $SHIM_SOURCE && -f $FIXTURE_ENTRYPOINT && -f $FIXTURE_SOURCE ]] || { printf 'Laboratory sources are missing.\n' >&2; exit 1; }
+[[ -f $CAPTURE_SESSION_RUNNER_SOURCE ]] || { printf 'Docker capture session runner is missing.\n' >&2; exit 1; }
+[[ -f $CAPTURE_DIAGNOSTICS_SOURCE ]] || { printf 'Docker capture diagnostics module is missing.\n' >&2; exit 1; }
 docker info >/dev/null
 assert_absent || { printf 'Unique project preflight collided with existing Docker resources; aborting.\n' >&2; exit 1; }
+docker network create --internal "$SENTINEL_NETWORK" >/dev/null
 docker network ls -q | xargs docker network inspect > "$TEMP_ROOT/network-inventory.json"
 readonly LAB_SUBNETS="$(node "$SUBNET_ALLOCATOR" "$RUN_ID" < "$TEMP_ROOT/network-inventory.json")"
 readonly LAB_SUBNET_BACKEND="$(node -e 'process.stdout.write(JSON.parse(process.argv[1]).backend)' "$LAB_SUBNETS")"
@@ -214,7 +177,9 @@ create_leaf api development-security-api 'DNS:development-security-api,DNS:local
 # This exact keypair is used for both the isolated fixture and test images.
 openssl req -x509 -newkey rsa:2048 -nodes -days 1 \
   -subj "/CN=${HOSTNAME}" -addext "subjectAltName=DNS:${HOSTNAME}" \
-  -addext 'basicConstraints=critical,CA:FALSE' \
+  -addext 'basicConstraints=critical,CA:TRUE' \
+  -addext 'keyUsage=critical,digitalSignature,keyEncipherment,keyCertSign,cRLSign' \
+  -addext 'extendedKeyUsage=serverAuth' \
   -keyout "$FIXTURE_KEY" -out "$FIXTURE_CERT" >/dev/null 2>&1
 chmod 0600 "$FIXTURE_KEY"
 chmod 0444 "$FIXTURE_CERT" "$TEMP_ROOT/secrets/internal_tls_ca.crt"
@@ -235,6 +200,10 @@ cp "$TEMP_ROOT/tls/database.key" "$TEMP_ROOT/secrets/development_security_databa
 chmod 0444 "$TEMP_ROOT/secrets/development_security_database_tls.crt" "$TEMP_ROOT/secrets/development_security_database_tls.key"
 
 pnpm lab:build-images -- "$RUN_ID" "$FIXTURE_CERT" "$BROKER_BASE_IMAGE" "$PRIVACY_EGRESS_BASE_IMAGE" "$PRIVACY_BROWSER_BASE_IMAGE"
+readonly PRIVACY_EGRESS_LAB_IMAGE_ID="$(docker image inspect --format '{{.Id}}' "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}")"
+[[ $PRIVACY_EGRESS_LAB_IMAGE_ID =~ ^sha256:[a-f0-9]{64}$ ]] || { printf 'LAB proxy image identity is invalid.\n' >&2; exit 1; }
+readonly PRIVACY_BROWSER_LAB_IMAGE_ID="$(docker image inspect --format '{{.Id}}' "desarrolloseguro-public-audit-lab-privacy-browser:${RUN_ID}")"
+[[ $PRIVACY_BROWSER_LAB_IMAGE_ID =~ ^sha256:[a-f0-9]{64}$ ]] || { printf 'LAB browser image identity is invalid.\n' >&2; exit 1; }
 
 # Allocate disjoint laboratory-only subnets, then trust exactly the edge CIDR in
 # the test API. This works even when Docker's default address pools are full.
@@ -262,16 +231,31 @@ services:
       DS_RUNTIME_BROKER_IMAGE: "desarrolloseguro-public-audit-lab-broker:${RUN_ID}"
       DS_RUNTIME_PRIVACY_BROWSER_IMAGE: "desarrolloseguro-public-audit-lab-privacy-browser:${RUN_ID}"
       DS_RUNTIME_PRIVACY_EGRESS_IMAGE: "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}"
+      DS_LAB_PRIVACY_BROWSER_IMAGE: "desarrolloseguro-public-audit-lab-privacy-browser:${RUN_ID}"
+      DS_LAB_PRIVACY_BROWSER_IMAGE_ID: "${PRIVACY_BROWSER_LAB_IMAGE_ID}"
       DS_RUNTIME_DOCKER_BINARY: /run/public-audit-lab/lab-docker-cli.mjs
       DS_RUNTIME_EGRESS_NETWORK: "${PROJECT}-retry-egress"
       DS_LAB_RUN_ID: "${RUN_ID}"
       DS_LAB_BROKER_IMAGE: "desarrolloseguro-public-audit-lab-broker:${RUN_ID}"
       DS_LAB_PRIVACY_EGRESS_IMAGE: "desarrolloseguro-public-audit-lab-privacy-egress:${RUN_ID}"
+      DS_LAB_PRIVACY_EGRESS_IMAGE_ID: "${PRIVACY_EGRESS_LAB_IMAGE_ID}"
       DS_LAB_DOCKER_REAL_BIN: /usr/bin/docker
     volumes:
       - type: bind
         source: "${SHIM_SOURCE}"
         target: /run/public-audit-lab/lab-docker-cli.mjs
+        read_only: true
+      - type: bind
+        source: "${NSS_SHIM_SOURCE}"
+        target: /run/public-audit-lab/lab-capture-nss-entrypoint.mjs
+        read_only: true
+      - type: bind
+        source: "${CAPTURE_SESSION_RUNNER_SOURCE}"
+        target: "${CAPTURE_SESSION_RUNNER_CONTAINER}"
+        read_only: true
+      - type: bind
+        source: "${CAPTURE_DIAGNOSTICS_SOURCE}"
+        target: /run/public-audit-lab/lab-capture-diagnostics.mjs
         read_only: true
   development-security-worker:
     environment:
@@ -734,6 +718,17 @@ services:
       DS_LAB_FIXTURE_ADDRESS: "${FIXTURE_EGRESS_IP}"
 EOF
 compose up --detach --force-recreate --wait development-security-runtime-coordinator
+printf 'LAB-04_STAGE stage=docker_session_opener phase=starting\n'
+if ! compose exec --no-TTY --env "DS_LAB_SESSION_RUN_ID=${RUN_ID}" \
+  development-security-runtime-coordinator node "$CAPTURE_SESSION_RUNNER_CONTAINER" >"${TEMP_ROOT}/capture-session-opener.log" 2>&1; then
+  cat "${TEMP_ROOT}/capture-session-opener.log" >&2
+  printf 'LAB-04 Docker session opener failed.\n' >&2
+  exit 1
+fi
+cat "${TEMP_ROOT}/capture-session-opener.log"
+grep -Fq '"event":"lab_docker_session_opener_passed"' "${TEMP_ROOT}/capture-session-opener.log"
+docker network inspect "$SENTINEL_NETWORK" >/dev/null || { printf 'LAB-04 sentinel network disappeared during opener exercise.\n' >&2; exit 1; }
+printf 'LAB-04_STAGE stage=docker_session_opener phase=passed\n'
 # Make an outbound TCP attempt from inside the same internal network used by
 # scanner egress. Any HTTP response means the lab has an unexpected route out.
 docker run --rm --name "$EGRESS_PROBE_CONTAINER" --network "${PROJECT}-egress" \
