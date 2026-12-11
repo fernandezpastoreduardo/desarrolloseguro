@@ -224,6 +224,42 @@ captura se transforma en un fallo del dominio.
 
 ## Aceptación documental para implementación
 
+### Adaptador Worker de ramas V1 a captura agregada V2
+
+Mientras el bridge de captura aún emita resultados terminales por rama V1,
+Worker puede usar un adaptador explícito como frontera de compatibilidad para
+producir FactsV2. La entrada es una tupla ordenada de exactamente dos
+`PublicAuditCaptureSessionBranchResultV1`: primero `reject`, luego
+`accept_withdraw`. Se validan ambas ramas, identidad compartida
+(`analysisId`, `runId`, `requestId`, hostname), presupuesto DNS agregado y el
+resultado terminal V1 con sus validadores existentes; el adaptador proyecta
+los hechos desde los resultados originales por rama y no desde el agregado
+V1, porque este renumera eventos y colapsa su procedencia de rama.
+
+El adaptador incluye solo las fases admitidas por cada rama y sus checkpoints
+reales; no crea placeholders para fases ajenas. Elimina `branch` de cada
+checkpoint y conserva las secuencias originales de eventos HTTP, DNS y TLS
+dentro de cada rama. Los códigos de causa y el estado de cada fuente se
+copian sin traducir a un resultado del dominio. `captureComplete` solo puede
+ser `true` si el resultado V1 agregado declara captura completa; si no, se
+conserva su causa, o se usa la causa cerrada
+`capture_observation_incomplete` cuando falta una causa específica.
+
+Los eventos de red y resoluciones DNS V1 no incluyen hora individual. En V2
+se les asigna exclusivamente el `observedAt` del checkpoint exacto con el
+mismo `branch + phase + checkpoint`; si ese checkpoint no tiene hora no se
+fabrica evidencia con `completedAt` y la entrada se rechaza. Las conexiones
+TLS existentes usan el timestamp del checkpoint exacto de su `observedPhase`.
+Una fuente TLS incompleta con cero hechos se conserva incompleta con su causa;
+el adaptador no declara TLS completo ni inventa conexiones para suplirlas.
+
+Las pruebas validan ambas baselines sin deduplicarlas, secuencias conservadas
+por rama, tiempos copiados de checkpoint, proyección de fases y causas, TLS
+incompleto, y rechazo de rama/orden/identidad/hostname/shape/correlación
+incorrectos. La salida completa se vuelve a validar con el parser Core
+`parsePublicAuditCaptureDeterministicFactsV2`; los contratos V1 permanecen
+estrictos e inalterados.
+
 1. Core ofrece tipos y parser V2 separados de los parsers estrictos V1, con
    fixtures válidos de las dos ramas, ambos baselines y timestamps de hechos
    ligados a su snapshot correlacionado (compartidos salvo un reloj confiable
