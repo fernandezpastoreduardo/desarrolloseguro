@@ -193,6 +193,7 @@ describe("public audit capture deterministic facts v2", () => {
     incomplete.captureCauseCode = "capture_budget_exceeded";
     incomplete.branches[0].phases[0]!.checkpoints[0] = {
       checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_budget_exceeded",
+      sourceCauses: { network: "capture_budget_exceeded", dns: null, tls: null, headers: null },
     };
     incomplete.branches[0].phases[0]!.sources.network = "incomplete";
     incomplete.branches[0].phases[0]!.causes.network = "capture_budget_exceeded";
@@ -200,6 +201,26 @@ describe("public audit capture deterministic facts v2", () => {
 
     incomplete.branches[0].phases[0]!.causes.network = "capture failed: body contained token" as never;
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(incomplete)).toThrow();
+  });
+
+  it("preserves distinct per-checkpoint source causes and validates the generic phase summary", () => {
+    const facts = validFacts();
+    const accepted = facts.branches[1].phases[1]!;
+    accepted.checkpoints[0]!.sourceCauses.dns = "dns_metadata_unavailable";
+    accepted.checkpoints[1]!.sourceCauses.dns = "dns_observation_limit_exceeded";
+    accepted.sources.dns = "incomplete";
+    accepted.causes.dns = "capture_observation_incomplete";
+    facts.captureComplete = false;
+    facts.captureCauseCode = "capture_observation_incomplete";
+
+    const parsed = parsePublicAuditCaptureDeterministicFactsV2(facts);
+    expect(parsed.branches[1].phases[1]?.checkpoints.map(({ sourceCauses }) => sourceCauses.dns)).toEqual([
+      "dns_metadata_unavailable", "dns_observation_limit_exceeded",
+    ]);
+    expect(parsed.branches[1].phases[1]?.causes.dns).toBe("capture_observation_incomplete");
+
+    accepted.causes.dns = "dns_metadata_unavailable";
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(facts)).toThrow();
   });
 });
 
@@ -242,6 +263,7 @@ function emptyPhase(
       status: "complete" as const,
       observedAt: times[index]!,
       causeCode: null,
+      sourceCauses: { network: null, dns: null, tls: null, headers: null },
     })),
     sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
     causes: { network: null, dns: null, tls: null, headers: null },

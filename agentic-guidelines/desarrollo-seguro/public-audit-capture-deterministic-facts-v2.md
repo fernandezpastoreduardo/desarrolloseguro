@@ -78,6 +78,8 @@ type PublicAuditCapturePhaseFactsV2 = {
     status: "complete" | "incomplete";
     observedAt: string | null;
     causeCode: PublicAuditCaptureCaptureCauseV2 | null;
+    // Per-source cause at this checkpoint; null means that source completed.
+    sourceCauses: Record<"network" | "dns" | "tls" | "headers", PublicAuditCaptureSourceCauseV2 | null>;
   }>;
   sources: Record<"network" | "dns" | "tls" | "headers", "complete" | "incomplete">;
   causes: Record<"network" | "dns" | "tls" | "headers", PublicAuditCaptureSourceCauseV2 | null>;
@@ -141,6 +143,17 @@ Each analysis allows at most 400 TLS connections per branch. DNS answer counts
 are null on resolution failure; on success each family count is 0–32 and their
 sum is at least one. Integer status codes are 100–599. No IP or address string
 is part of these V2 evidence objects.
+
+`checkpoint.sourceCauses` conserva el estado causal de network, DNS, TLS y
+headers en ese checkpoint: `null` significa que la observación de esa fuente
+completó; un código concreto significa incompleta y se conserva aunque otra
+observación de la misma fase tenga un código distinto. `phase.sources` es
+`complete` solo si todos sus checkpoints tienen `sourceCauses[source] === null`.
+`phase.causes` repite el código cuando todas las causas incompletas coinciden;
+si hay códigos diferentes, usa únicamente el resumen genérico
+`capture_observation_incomplete`. No sustituye ni elimina los códigos
+concretos que siguen guardados por checkpoint. La combinación de cobertura
+completa con causa, o incompleta sin causa, es inválida.
 
 Los tipos de evidencia conservan las propiedades allowlisted de sus homólogos
 V1 y llevan `observedAt` UTC. Su valor por defecto es la hora del host que

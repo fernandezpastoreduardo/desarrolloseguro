@@ -30,6 +30,7 @@ export type PublicAuditCaptureCheckpointFactV2 = {
   status: "complete" | "incomplete";
   observedAt: string | null;
   causeCode: PublicAuditCaptureCaptureCauseV2 | null;
+  sourceCauses: Record<"network" | "dns" | "tls" | "headers", PublicAuditCaptureSourceCauseV2 | null>;
 };
 
 export type PublicAuditCaptureNetworkFactV2 = {
@@ -203,6 +204,7 @@ function parsePhase(
   const checkpoints = parseCheckpoints(input.checkpoints, expectedPhase);
   const sources = parseSources(input.sources);
   const causes = parseCauses(input.causes, sources);
+  validateCheckpointSourceSummaries(checkpoints, sources, causes);
   const checkpointByName = new Map(checkpoints.map((checkpoint) => [checkpoint.checkpoint, checkpoint]));
   const events = input.events.map((event) => parseNetworkFact(event, branch, expectedPhase, checkpointByName));
   const dnsResolutions = input.dnsResolutions.map((dns) => parseDnsFact(dns, branch, checkpointByName));
@@ -215,18 +217,48 @@ function parseCheckpoints(input: unknown[], phase: PublicAuditCapturePhaseV2): P
   const expected = PHASE_CHECKPOINTS[phase];
   if (input.length !== expected.length) invalid();
   return input.map((item, index) => {
-    if (!isRecord(item) || !hasExactKeys(item, ["checkpoint", "status", "observedAt", "causeCode"]) ||
+    if (!isRecord(item) || !hasExactKeys(item, ["checkpoint", "status", "observedAt", "causeCode", "sourceCauses"]) ||
         item.checkpoint !== expected[index] || !isOneOf(["complete", "incomplete"] as const, item.status) ||
         item.observedAt !== null && !isCanonicalUtc(item.observedAt) ||
         !isOneOf(CAPTURE_CAUSES, item.causeCode) && item.causeCode !== null ||
         (item.status === "complete" ? item.observedAt === null || item.causeCode !== null : item.causeCode === null)) invalid();
+    const sourceCauses = parseCheckpointSourceCauses(item.sourceCauses);
     return {
       checkpoint: item.checkpoint as PublicAuditCaptureCheckpointV2,
       status: item.status as PublicAuditCaptureCheckpointFactV2["status"],
       observedAt: item.observedAt as string | null,
       causeCode: item.causeCode as PublicAuditCaptureCaptureCauseV2 | null,
+      sourceCauses,
     };
   });
+}
+
+function parseCheckpointSourceCauses(input: unknown): PublicAuditCaptureCheckpointFactV2["sourceCauses"] {
+  if (!isRecord(input) || !hasExactKeys(input, SOURCES)) invalid();
+  for (const source of SOURCES) {
+    if (!isSourceCause(source, input[source])) invalid();
+  }
+  return {
+    network: input.network as PublicAuditCaptureSourceCauseV2 | null,
+    dns: input.dns as PublicAuditCaptureSourceCauseV2 | null,
+    tls: input.tls as PublicAuditCaptureSourceCauseV2 | null,
+    headers: input.headers as PublicAuditCaptureSourceCauseV2 | null,
+  };
+}
+
+function validateCheckpointSourceSummaries(
+  checkpoints: readonly PublicAuditCaptureCheckpointFactV2[],
+  sources: PublicAuditCapturePhaseFactsV2["sources"],
+  causes: PublicAuditCapturePhaseFactsV2["causes"],
+): void {
+  for (const source of SOURCES) {
+    const checkpointCauses = checkpoints.map(({ sourceCauses }) => sourceCauses[source]);
+    const allComplete = checkpointCauses.every((cause) => cause === null);
+    const expectedCause = allComplete ? null : new Set(checkpointCauses.filter((cause) => cause !== null)).size === 1
+      ? checkpointCauses.find((cause) => cause !== null)!
+      : "capture_observation_incomplete";
+    if (sources[source] !== (allComplete ? "complete" : "incomplete") || causes[source] !== expectedCause) invalid();
+  }
 }
 
 function parseSources(input: unknown): PublicAuditCapturePhaseFactsV2["sources"] {

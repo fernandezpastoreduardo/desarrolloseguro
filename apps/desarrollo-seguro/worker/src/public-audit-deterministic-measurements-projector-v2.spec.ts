@@ -27,6 +27,7 @@ describe("public audit deterministic measurements projector v2", () => {
     facts.branches[0].phases[0]!.dnsResolutions = [];
     facts.branches[0].phases[0]!.sources.dns = "incomplete";
     facts.branches[0].phases[0]!.causes.dns = "dns_metadata_unavailable";
+    facts.branches[0].phases[0]!.checkpoints[0]!.sourceCauses.dns = "dns_metadata_unavailable";
     facts.captureComplete = false;
     facts.captureCauseCode = "capture_observation_incomplete";
 
@@ -88,7 +89,8 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
   const phases = (branch: "reject" | "accept_withdraw") => {
     const baseline = {
       phase: "before_consent",
-      checkpoints: [{ checkpoint: "initial", status: "complete", observedAt: START, causeCode: null }],
+      checkpoints: [{ checkpoint: "initial", status: "complete", observedAt: START, causeCode: null,
+        sourceCauses: { network: null, dns: null, tls: null, headers: null } }],
       sources: { network: "complete", dns: "complete", tls: "complete", headers: "complete" },
       causes: { network: null, dns: null, tls: null, headers: null },
       events: [{
@@ -111,7 +113,8 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
     return [baseline, ...remaining.map((phase) => ({
       phase,
       checkpoints: (phase === "rejected" ? ["after_action"] : ["after_action", "after_reload"])
-        .map((checkpoint) => ({ checkpoint, status: "complete", observedAt: START, causeCode: null })),
+        .map((checkpoint) => ({ checkpoint, status: "complete", observedAt: START, causeCode: null,
+          sourceCauses: { network: null, dns: null, tls: null, headers: null } })),
       sources: { network: "complete", dns: "complete", tls: "complete", headers: "complete" },
       causes: { network: null, dns: null, tls: null, headers: null }, events: [], dnsResolutions: [], tlsConnections: [],
     }))];

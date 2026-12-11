@@ -40,8 +40,84 @@ este processor. No se debe añadir a esa función una inferencia de redirects o
 navegación JS. La composición productiva de C3 queda pendiente hasta que el
 capturador/bridge V2 pueda emitir el bundle correlacionado.
 
+### Agregador de resultados por checkpoint V2
+
+El módulo puro `aggregatePublicAuditCaptureCheckpointsV2` recibe exactamente
+siete resultados checkpoint V2, en este orden fijo:
+
+1. `reject / before_consent / initial`
+2. `reject / rejected / after_action`
+3. `accept_withdraw / before_consent / initial`
+4. `accept_withdraw / accepted / after_action`
+5. `accept_withdraw / accepted / after_reload`
+6. `accept_withdraw / after_withdrawal / after_action`
+7. `accept_withdraw / after_withdrawal / after_reload`
+
+Cada resultado es un objeto de clave cerrada con `contractVersion: 2`, la
+identidad común `analysisId`, `runId`, `requestId`, `requestedHostname`, la
+atribución `branch/phase/checkpoint`, `deterministic` (el checkpoint fact con
+`sourceCauses` por fuente y arrays de eventos, DNS y TLS de ese checkpoint) y
+`navigation` (una única fila de coverage y los navigation events de ese
+checkpoint). Los DTO de filas conservan los contratos y campos allowlisted de
+FactsV2 y NavigationFactsV2. No se aceptan dos checkpoints con la misma
+atribución, una atribución desconocida/faltante, identidad distinta ni campos
+extra.
+
+El agregador copia únicamente las filas recibidas. Exige que branch/phase/
+checkpoint de cada fila concuerden con su resultado y el timestamp de cada
+fila determinista concuerde con el checkpoint observado. Conserva el orden
+canónico de fases y checkpoints; dentro de una fase con dos checkpoints
+concatena filas en orden de checkpoint y mantiene su timestamp. Las secuencias
+de eventos, DNS y conexiones TLS que sean locales al checkpoint se rebasan a
+secuencias monótonas de rama para satisfacer FactsV2; `documentSequence` y
+`connectionSequence` mantienen sus relaciones dentro de cada checkpoint al
+aplicar el mismo offset correspondiente. Las secuencias y referencias de
+NavigationFactsV2 permanecen locales a su atribución, tal como valida su
+parser. Ninguna fila, redirect, respuesta, cobertura o timestamp se sintetiza.
+
+Para cada fase/fuente, la salida es `complete` solo si todos los
+`checkpoint.sourceCauses[source]` son `null`. Si una observación es
+`incomplete`, el DTO conserva su causa concreta por checkpoint. `phase.causes`
+repite la causa cuando las incompletas coinciden y usa
+`capture_observation_incomplete` como resumen cuando son distintas; nunca
+descarta las causas concretas. El capture global
+solo es completo si todas las siete observaciones checkpoint, las fuentes
+deterministas requeridas y la navegación son completas; de lo contrario queda
+incompleto y conserva una causa capturada, o usa el código genérico permitido
+`capture_observation_incomplete` cuando la causa disponible describe una
+fuente incompleta y no un fallo de captura. El agregador valida ambos DTO
+finales con sus parsers estrictos y devuelve solo el `PublicAuditCaptureBundleV2`
+correlacionado.
+
+Aceptación: pruebas TDD cubren entrada válida completa e incompleta, merge de
+fases de dos checkpoints, conservación de filas/timestamps/orden, renumeración
+sin colisiones, causas incompatibles, ausencia/duplicación/cambio de orden de
+atribución, identidad cruzada, campos extra, filas fuera del checkpoint,
+secuencias/correlaciones inválidas y rechazo de cualquier intento de elevar
+cobertura incompleta. Este módulo no usa `aggregatePublicAuditCaptureSessionBranchResultsV2`
+ni V1; no se conecta a browser, API, Luna, storage, composición o fallback.
+
+El agregador recibe el arbiter monotónico del coordinator mediante un port
+inyectado `reserve(byteLength)`, enlazado al mismo análisis y ledger usado por
+el bridge. Un sizing pass schema-specific mide los bytes UTF-8 allowlisted de
+la representación combinada sin `JSON.stringify`, clones ni arrays de DTO de
+salida; solo usa contadores/transitorios de control acotados. Antes de crear DTOs/arrays de salida reserva todos los chunks
+exactos de hasta 512 KiB en el ledger global compartido. Si cualquier reserva
+falla, no crea ni publica el agregado; la cuota ya consumida no se libera y el
+caller termina la captura como incompleta. La operación cobra la nueva
+representación intermedia combinada más la salida inmutable: el parser estricto
+crea una copia de hechos deterministas y navegación, y la factory correlaciona
+esa salida sin reparse ni copiar sus arrays. La fórmula cobra exactamente
+`JSON bytes(bundle final) + JSON bytes(deterministicFacts) + JSON bytes(navigationFacts)`;
+las siete entradas existentes y sus filas son referencias ya retenidas/cargadas
+y no se copian ni vuelven a cobrar aquí. La posterior serialización del bundle
+reserva su propia representación según el contrato de byte credits C3. Pruebas
+comprueban `reserve → allocate/append`, fallo de cuota antes de mutar entrada
+o salida y carga en el mismo ledger (sin contador local).
+
 Este contrato se apoya en
 [`public-audit-execution-admission-v1.md`](public-audit-execution-admission-v1.md),
+[`public-audit-capture-bridge-v2.md`](public-audit-capture-bridge-v2.md),
 [`public-audit-capture-deterministic-facts-v2.md`](public-audit-capture-deterministic-facts-v2.md),
 [`public-audit-capture-bundle-v2.md`](public-audit-capture-bundle-v2.md),
 [`public-audit-deterministic-observation-transport-v1.md`](public-audit-deterministic-observation-transport-v1.md),

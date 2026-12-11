@@ -208,6 +208,10 @@ function validBundle(): PublicAuditCaptureBundleV2 {
       phase,
       checkpoints: (checkpoints as string[]).map((checkpoint) => ({
         checkpoint, status: "incomplete", observedAt: null, causeCode: "capture_timeout",
+        sourceCauses: {
+          network: "capture_observation_incomplete", dns: "dns_metadata_unavailable",
+          tls: "tls_metadata_unavailable", headers: "headers_metadata_unavailable",
+        },
       })),
       sources: { network: "incomplete", dns: "incomplete", tls: "incomplete", headers: "incomplete" },
       causes: {
@@ -257,7 +261,10 @@ function maximumEvidenceBundle() {
   const at = "2026-12-10T12:00:00.000Z";
   for (const [branchIndex, branch] of input.deterministicFacts.branches.entries()) {
     const baseline = branch.phases[0]!;
-    baseline.checkpoints[0] = { checkpoint: "initial", status: "complete", observedAt: at, causeCode: null };
+    baseline.checkpoints[0] = {
+      checkpoint: "initial", status: "complete", observedAt: at, causeCode: null,
+      sourceCauses: { network: null, dns: null, tls: null, headers: "headers_metadata_unavailable" },
+    };
     baseline.sources = { network: "complete", dns: "complete", tls: "complete", headers: "incomplete" };
     baseline.causes = {
       network: null, dns: null, tls: null, headers: "headers_metadata_unavailable",

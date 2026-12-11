@@ -53,6 +53,7 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV2(
           status: checkpoint.status,
           observedAt: checkpoint.observedAt,
           causeCode: checkpoint.causeCode,
+          sourceCauses: { ...source.causes },
         }));
         const checkpointTime = (phase: string, checkpoint: string): string => {
           if (phase !== phaseName) invalid();

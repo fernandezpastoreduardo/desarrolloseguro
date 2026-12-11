@@ -267,6 +267,7 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
     const names = phase === "before_consent" ? ["initial"] : phase === "rejected" ? ["after_action"] : ["after_action", "after_reload"];
     return names.map((checkpoint) => ({
       checkpoint, status: "complete", observedAt: START, causeCode: null,
+      sourceCauses: { network: null, dns: null, tls: null, headers: null },
     }));
   };
   const makePhase = (phase: string, branch: "reject" | "accept_withdraw") => ({

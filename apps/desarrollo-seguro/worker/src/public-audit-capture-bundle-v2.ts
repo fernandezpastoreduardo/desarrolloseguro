@@ -32,33 +32,50 @@ export function createPublicAuditCaptureBundleV2(input: unknown): PublicAuditCap
 
     const deterministicFacts = parsePublicAuditCaptureDeterministicFactsV2(input.deterministicFacts);
     const navigationFacts = parsePublicAuditNavigationFactsV2(input.navigationFacts);
-    const identity = [input.analysisId, input.runId, input.requestId, input.requestedHostname];
-    const deterministicIdentity = [deterministicFacts.analysisId, deterministicFacts.runId,
-      deterministicFacts.requestId, deterministicFacts.requestedHostname];
-    const navigationIdentity = [navigationFacts.analysisId, navigationFacts.runId,
-      navigationFacts.requestId, navigationFacts.requestedHostname];
-    if (!sameValues(identity, deterministicIdentity) || !sameValues(identity, navigationIdentity)) invalid();
-
-    const expectedAttributions = deterministicFacts.branches.flatMap(({ branch, phases }) =>
-      phases.flatMap(({ phase, checkpoints }) => checkpoints.map(({ checkpoint }) => ({ branch, phase, checkpoint }))));
-    if (expectedAttributions.length !== 7 || navigationFacts.coverage.length !== expectedAttributions.length ||
-        expectedAttributions.some((expected, index) => !sameAttribution(expected, navigationFacts.coverage[index]))) invalid();
-
-    const bundle: PublicAuditCaptureBundleV2 = {
-      contractVersion: 2,
-      analysisId: input.analysisId,
-      runId: input.runId,
-      requestId: input.requestId,
-      requestedHostname: input.requestedHostname,
+    return createPublicAuditCaptureBundleFromParsedFactsV2(
+      { analysisId: input.analysisId, runId: input.runId, requestId: input.requestId,
+        requestedHostname: input.requestedHostname },
       deterministicFacts,
       navigationFacts,
-    };
-    freezeBundle(bundle);
-    VALIDATED_BUNDLES_V2.set(bundle, bundle);
-    return bundle;
+    );
   } catch {
     throw new Error("public_audit_capture_bundle_v2_invalid");
   }
+}
+
+/** Combines parser outputs without reparsing or copying their DTO arrays. */
+export function createPublicAuditCaptureBundleFromParsedFactsV2(
+  identity: Pick<PublicAuditCaptureBundleV2, "analysisId" | "runId" | "requestId" | "requestedHostname">,
+  deterministicFacts: PublicAuditCaptureDeterministicFactsV2,
+  navigationFacts: PublicAuditNavigationFactsV2,
+): PublicAuditCaptureBundleV2 {
+  if (identity.analysisId !== deterministicFacts.analysisId || identity.runId !== deterministicFacts.runId ||
+      identity.requestId !== deterministicFacts.requestId || identity.requestedHostname !== deterministicFacts.requestedHostname ||
+      identity.analysisId !== navigationFacts.analysisId || identity.runId !== navigationFacts.runId ||
+      identity.requestId !== navigationFacts.requestId || identity.requestedHostname !== navigationFacts.requestedHostname) invalid();
+  let attributionIndex = 0;
+  for (const branch of deterministicFacts.branches) {
+    for (const phase of branch.phases) {
+      for (const checkpoint of phase.checkpoints) {
+        if (!sameAttribution({ branch: branch.branch, phase: phase.phase, checkpoint: checkpoint.checkpoint },
+          navigationFacts.coverage[attributionIndex])) invalid();
+        attributionIndex += 1;
+      }
+    }
+  }
+  if (attributionIndex !== 7 || navigationFacts.coverage.length !== 7) invalid();
+  const bundle: PublicAuditCaptureBundleV2 = {
+    contractVersion: 2,
+    analysisId: identity.analysisId,
+    runId: identity.runId,
+    requestId: identity.requestId,
+    requestedHostname: identity.requestedHostname,
+    deterministicFacts,
+    navigationFacts,
+  };
+  freezeBundle(bundle);
+  VALIDATED_BUNDLES_V2.set(bundle, bundle);
+  return bundle;
 }
 
 /** Returns the original already-parsed bundle; it never reparses or clones the DTO. */
@@ -72,7 +89,10 @@ export function requireValidatedPublicAuditCaptureBundleV2(input: unknown): Publ
 function freezeBundle(bundle: PublicAuditCaptureBundleV2): void {
   for (const branch of bundle.deterministicFacts.branches) {
     for (const phase of branch.phases) {
-      for (const checkpoint of phase.checkpoints) Object.freeze(checkpoint);
+      for (const checkpoint of phase.checkpoints) {
+        Object.freeze(checkpoint.sourceCauses);
+        Object.freeze(checkpoint);
+      }
       Object.freeze(phase.checkpoints);
       for (const row of phase.events) {
         if (row.redirect) Object.freeze(row.redirect);
@@ -99,10 +119,6 @@ function freezeBundle(bundle: PublicAuditCaptureBundleV2): void {
   Object.freeze(bundle.deterministicFacts);
   Object.freeze(bundle.navigationFacts);
   Object.freeze(bundle);
-}
-
-function sameValues(left: readonly string[], right: readonly string[]): boolean {
-  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 function sameAttribution(left: Attribution, right: Attribution | undefined): boolean {

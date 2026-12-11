@@ -234,6 +234,7 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
         status: "complete" as const,
         observedAt: observedAt[index]!,
         causeCode: null,
+        sourceCauses: { network: null, dns: null, tls: null, headers: null },
       })),
       sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
       causes: { network: null, dns: null, tls: null, headers: null },

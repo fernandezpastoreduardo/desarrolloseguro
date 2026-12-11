@@ -33,9 +33,11 @@ describe("public audit capture session facts v2 assembly", () => {
     expect(facts.branches.map(({ branch }) => branch)).toEqual(["reject", "accept_withdraw"]);
     expect(facts.branches[0].phases[0]?.checkpoints).toEqual([{
       checkpoint: "initial", status: "complete", observedAt: at(100), causeCode: null,
+      sourceCauses: { network: null, dns: "dns_metadata_unavailable", tls: "tls_metadata_unavailable", headers: null },
     }]);
     expect(facts.branches[1].phases[0]?.checkpoints).toEqual([{
       checkpoint: "initial", status: "complete", observedAt: at(300), causeCode: null,
+      sourceCauses: { network: null, dns: "dns_metadata_unavailable", tls: "tls_metadata_unavailable", headers: null },
     }]);
     expect(facts.branches[0].phases[0]?.events).toMatchObject([{
       branch: "reject", sequence: 1, documentSequence: 1, observedAt: at(100),
@@ -120,6 +122,9 @@ describe("public audit capture session facts v2 assembly", () => {
     expect(facts.captureCauseCode).toBe("capture_timeout");
     expect(facts.branches[0].phases[0]?.checkpoints).toEqual([{
       checkpoint: "initial", status: "incomplete", observedAt: null, causeCode: "capture_timeout",
+      sourceCauses: {
+        network: "capture_timeout", dns: "capture_timeout", tls: "capture_timeout", headers: "capture_timeout",
+      },
     }]);
     expect(facts.branches.flatMap(({ phases }) => phases.flatMap(({ events, dnsResolutions, tlsConnections }) =>
       [...events, ...dnsResolutions, ...tlsConnections]))).toEqual([]);

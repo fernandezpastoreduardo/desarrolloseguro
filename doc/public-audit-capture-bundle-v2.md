@@ -11,6 +11,19 @@ describen la misma ejecución o checkpoint, se rechaza; no intenta completar ni
 inferir observaciones. La validación no abre Chromium, no realiza conexiones y
 no persiste datos.
 
+El agregador reúne las siete observaciones en su orden esperado. Cada
+checkpoint conserva las causas concretas de network, DNS, TLS y cabeceras; si
+una fase tiene causas diferentes, su resumen muestra
+`capture_observation_incomplete` y mantiene los códigos originales por
+checkpoint. Los eventos deterministas se ordenan dentro de la rama y conservan
+su checkpoint y hora. Las filas de navegación mantienen sus secuencias y
+correlaciones locales a cada atribución.
+
+Antes de crear el agregado, el worker mide la representación allowlisted y
+solicita al coordinator los chunks necesarios, de hasta 512 KiB, en el ledger
+global del análisis. La cuota cubre el agregado intermedio y los DTO
+inmutables validados. Si una reserva falla, no devuelve un bundle parcial.
+
 Este módulo valida el agregado en memoria. El worker incluye
 `PublicAuditCaptureBudgetLedgerV2` y un árbitro V2 que asigna una secuencia
 global a cada grant. Un reintento idéntico mientras el grant sigue pendiente
