@@ -1,0 +1,245 @@
+import { createHash } from "node:crypto";
+import {
+  parsePublicAuditCaptureDeterministicFactsV2,
+  parsePublicAuditDeterministicMeasurementsV1,
+  type PublicAuditCaptureBranchV2,
+  type PublicAuditCaptureDeterministicFactsV2,
+  type PublicAuditCapturePhaseV2,
+  type PublicAuditDeterministicEvidenceV1,
+  type PublicAuditDeterministicMeasurementsV1,
+  type PublicAuditMeasurementControlV1,
+  type PublicAuditMeasurementPhaseV1,
+  type PublicAuditMeasurementCauseV1,
+  type PublicAuditNavigationEventsV1,
+  parsePublicAuditNavigationEventsV1,
+} from "@desarrolloseguro/core";
+
+const MEASUREMENT_VERSION = "public-audit-deterministic-measurements-v1" as const;
+const OBSERVATION_VERSION = "public-audit-deterministic-observation-v1" as const;
+const CONTROLS: readonly PublicAuditMeasurementControlV1[] = ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"];
+const PHASES: readonly PublicAuditMeasurementPhaseV1[] = ["before_consent", "rejected", "accepted", "withdrawn"];
+const NAMESPACE = "public-audit-measurements-projector-v2";
+
+export type PublicAuditMeasurementsProjectorContextV2 = {
+  startedAt: string;
+  completedAt: string;
+  facts: unknown;
+  navigationEvents: unknown;
+};
+
+/** Projects validated capture facts into the strict Core measurement DTO without observing anything. */
+export function projectPublicAuditDeterministicMeasurementsV2(
+  contextInput: PublicAuditMeasurementsProjectorContextV2,
+): PublicAuditDeterministicMeasurementsV1 {
+  try {
+    const facts = parsePublicAuditCaptureDeterministicFactsV2(contextInput.facts);
+    const navigationEvents = parsePublicAuditNavigationEventsV1(contextInput.navigationEvents, {
+      requestedHostname: facts.requestedHostname,
+      startedAt: contextInput.startedAt,
+      completedAt: contextInput.completedAt,
+    });
+    const context = { ...contextInput, facts, navigationEvents };
+    const evidence = projectEvidence(facts, navigationEvents);
+    const observations = CONTROLS.flatMap((controlId) => PHASES.map((phase) => {
+      const refs = evidence.filter((row) => row.kind === evidenceKind(controlId) && row.phase === phase)
+        .map((row) => row.evidenceRef);
+      const required = requiredCoverage(phase);
+      const complete = required.every(({ branch, checkpoint }) => {
+        const phaseFacts = findPhase(facts, branch, phase);
+        const checkpointFact = phaseFacts?.checkpoints.find((row) => row.checkpoint === checkpoint);
+        return checkpointFact?.status === "complete" && phaseFacts?.sources[sourceFor(controlId)] === "complete" &&
+          hasCheckpointEvidence(phaseFacts, evidence, controlId, branch, phase, checkpoint);
+      });
+      const observationTime = complete
+        ? latestEvidenceTime(evidence.filter((row) => refs.includes(row.evidenceRef)))
+        : latestRequiredCheckpointTime(facts, phase);
+      return {
+        policyVersion: OBSERVATION_VERSION,
+        observationRef: deterministicUuid(`${controlId}:${phase}:observation`),
+        controlId,
+        phase,
+        status: complete ? "observed" as const : "unknown" as const,
+        outcome: complete ? "observed" as const : "inconclusive" as const,
+        causeCode: complete ? null : causeFor(facts, phase, controlId),
+        observedAt: observationTime,
+        evidenceRefs: refs,
+      };
+    }));
+    return parsePublicAuditDeterministicMeasurementsV1({
+      policyVersion: MEASUREMENT_VERSION,
+      requestId: facts.requestId,
+      observations,
+      evidence,
+    }, context);
+  } catch {
+    throw new Error("public_audit_deterministic_measurements_projector_v2_invalid");
+  }
+}
+
+function hasCheckpointEvidence(
+  phaseFacts: NonNullable<ReturnType<typeof findPhase>>,
+  evidence: PublicAuditDeterministicEvidenceV1[],
+  control: PublicAuditMeasurementControlV1,
+  branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditMeasurementPhaseV1,
+  checkpoint: "initial" | "after_action" | "after_reload",
+): boolean {
+  const rows = evidence.filter((row) => row.kind === evidenceKind(control) && row.phase === phase &&
+    row.branch === branch && row.checkpoint === checkpoint);
+  if (control === "DS-DNS-01") {
+    const expected = new Set(phaseFacts.events.filter((event) => event.checkpoint === checkpoint)
+      .flatMap((event) => [event.hostname, ...(event.redirect?.followed ? [event.redirect.toHostname] : [])]));
+    return expected.size > 0 && [...expected].every((hostname) =>
+      rows.some((row) => row.kind === "dns" && row.hostname === hostname));
+  }
+  if (control === "DS-TLS-01") {
+    const expected = new Set(phaseFacts.events.filter((event) => event.checkpoint === checkpoint && event.scheme === "https")
+      .flatMap((event) => [event.hostname, ...(event.redirect?.followed && event.redirect.toScheme === "https"
+        ? [event.redirect.toHostname] : [])]));
+    return expected.size > 0 && [...expected].every((hostname) =>
+      rows.some((row) => row.kind === "tls" && row.hostname === hostname));
+  }
+  return rows.length > 0;
+}
+
+function projectEvidence(
+  facts: PublicAuditCaptureDeterministicFactsV2,
+  navigationEvents: PublicAuditNavigationEventsV1,
+): PublicAuditDeterministicEvidenceV1[] {
+  const rows: PublicAuditDeterministicEvidenceV1[] = [];
+  for (const branch of facts.branches) {
+    for (const phaseFacts of branch.phases) {
+      const phase = publicPhase(phaseFacts.phase);
+      for (const fact of phaseFacts.dnsResolutions) rows.push({
+        evidenceRef: deterministicUuid(`dns:${branch.branch}:${phase}:${fact.checkpoint}:${fact.sequence}`),
+        kind: "dns", phase, observedAt: fact.observedAt, branch: branch.branch,
+        checkpoint: fact.checkpoint, hostname: fact.hostname, status: fact.status,
+        aRecordCount: fact.aRecordCount, aaaaRecordCount: fact.aaaaRecordCount,
+        addressClass: fact.addressClass, authorization: fact.authorization,
+      });
+      for (const fact of phaseFacts.tlsConnections) rows.push({
+        evidenceRef: deterministicUuid(`tls:${branch.branch}:${phase}:${fact.checkpoint}:${fact.connectionSequence}`),
+        kind: "tls", phase, observedAt: fact.observedAt, branch: branch.branch,
+        checkpoint: fact.checkpoint, hostname: fact.hostname, protocol: fact.protocol,
+        certificate: fact.certificate, hostnameMatch: fact.hostnameMatch,
+      });
+      for (const fact of phaseFacts.events) {
+        if (!fact.isMainDocument || fact.documentSequence === null) continue;
+        const nav = navigationEvents.documentNavigations.find((event) => event.branch === branch.branch &&
+          event.phase === phaseFacts.phase && event.checkpoint === fact.checkpoint &&
+          event.sequence === fact.sequence && event.toHostname === fact.hostname && event.toScheme === fact.scheme);
+        const requested = navigationEvents.requestedNavigations.find((event) => event.branch === branch.branch &&
+          event.phase === phaseFacts.phase && event.checkpoint === fact.checkpoint);
+        const source = phaseFacts.events.find((candidate) => candidate.isMainDocument &&
+          candidate.documentSequence === fact.documentSequence && candidate.sequence < fact.sequence &&
+          candidate.redirect?.followed && candidate.redirect.toHostname === fact.hostname &&
+          candidate.redirect.toScheme === fact.scheme && candidate.outcome === "completed" &&
+          candidate.statusCode !== null && [301, 302, 303, 307, 308].includes(candidate.statusCode));
+        let transition: "initial" | "http_redirect" | "redirect_destination" | "document_navigation" | null = null;
+        let redirectSourceSequence: number | null = null;
+        let toHostname: string | null = null;
+        let toScheme: "http" | "https" | null = null;
+        let initiator: "script" | "unknown" | null = null;
+        if (fact.redirect !== null) {
+          transition = "http_redirect";
+          toHostname = fact.redirect.toHostname;
+          toScheme = fact.redirect.toScheme;
+        } else if (source) {
+          transition = "redirect_destination";
+          redirectSourceSequence = source.sequence;
+        } else if (nav) {
+          transition = "document_navigation";
+          toHostname = nav.toHostname;
+          toScheme = nav.toScheme;
+          initiator = nav.initiatorType === "script" ? "script" : "unknown";
+        } else if (phaseFacts.phase === "before_consent" && fact.hostname === facts.requestedHostname && requested) {
+          transition = "initial";
+        }
+        if (transition) rows.push({
+          evidenceRef: deterministicUuid(`http:${branch.branch}:${phase}:${fact.checkpoint}:${fact.sequence}`),
+          kind: "http", phase, observedAt: fact.observedAt, branch: branch.branch,
+          checkpoint: fact.checkpoint, hostname: fact.hostname, documentSequence: fact.documentSequence,
+          requestSequence: fact.sequence, scheme: fact.scheme, resourceType: fact.resourceType,
+          responseOutcome: fact.outcome, statusCode: fact.statusCode, transition,
+          redirectSourceSequence, toHostname, toScheme, initiator,
+        });
+        if (fact.scheme === "https" && fact.securityHeaders !== null && fact.statusCode !== null) rows.push({
+          evidenceRef: deterministicUuid(`headers:${branch.branch}:${phase}:${fact.checkpoint}:${fact.sequence}`),
+          kind: "headers", phase, observedAt: fact.observedAt, branch: branch.branch,
+          checkpoint: fact.checkpoint, hostname: fact.hostname, requestSequence: fact.sequence,
+          statusCode: fact.statusCode, ...fact.securityHeaders,
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+function requiredCoverage(phase: PublicAuditMeasurementPhaseV1): Array<{
+  branch: PublicAuditCaptureBranchV2; checkpoint: "initial" | "after_action" | "after_reload";
+}> {
+  if (phase === "before_consent") return [
+    { branch: "reject", checkpoint: "initial" },
+    { branch: "accept_withdraw", checkpoint: "initial" },
+  ];
+  if (phase === "rejected") return [{ branch: "reject", checkpoint: "after_action" }];
+  return [
+    { branch: "accept_withdraw", checkpoint: "after_action" },
+    { branch: "accept_withdraw", checkpoint: "after_reload" },
+  ];
+}
+
+function findPhase(facts: PublicAuditCaptureDeterministicFactsV2, branch: PublicAuditCaptureBranchV2,
+  phase: PublicAuditMeasurementPhaseV1) {
+  return facts.branches.find((row) => row.branch === branch)?.phases.find((row) => publicPhase(row.phase) === phase);
+}
+
+function latestRequiredCheckpointTime(facts: PublicAuditCaptureDeterministicFactsV2,
+  phase: PublicAuditMeasurementPhaseV1): string | null {
+  const times = requiredCoverage(phase).map(({ branch, checkpoint }) =>
+    findPhase(facts, branch, phase)?.checkpoints.find((row) => row.checkpoint === checkpoint)?.observedAt ?? null);
+  return times.some((time) => time === null) ? null : times.sort().at(-1) ?? null;
+}
+
+function causeFor(facts: PublicAuditCaptureDeterministicFactsV2, phase: PublicAuditMeasurementPhaseV1,
+  control: PublicAuditMeasurementControlV1): PublicAuditMeasurementCauseV1 {
+  const source = sourceFor(control);
+  for (const { branch, checkpoint } of requiredCoverage(phase)) {
+    const phaseFacts = findPhase(facts, branch, phase);
+    const checkpointCause = phaseFacts?.checkpoints.find((row) => row.checkpoint === checkpoint)?.causeCode;
+    if (checkpointCause) return checkpointCause;
+    const cause = phaseFacts?.causes[source];
+    if (cause) return cause;
+  }
+  return "required_evidence_missing";
+}
+
+function sourceFor(control: PublicAuditMeasurementControlV1): "network" | "dns" | "tls" | "headers" {
+  if (control === "DS-DNS-01") return "dns";
+  if (control === "DS-TLS-01") return "tls";
+  if (control === "DS-HTTP-01") return "network";
+  return "headers";
+}
+
+function evidenceKind(control: PublicAuditMeasurementControlV1): PublicAuditDeterministicEvidenceV1["kind"] {
+  if (control === "DS-DNS-01") return "dns";
+  if (control === "DS-TLS-01") return "tls";
+  if (control === "DS-HTTP-01") return "http";
+  return "headers";
+}
+
+function publicPhase(phase: PublicAuditCapturePhaseV2): PublicAuditMeasurementPhaseV1 {
+  return phase === "after_withdrawal" ? "withdrawn" : phase;
+}
+
+function latestEvidenceTime(rows: PublicAuditDeterministicEvidenceV1[]): string | null {
+  return rows.map(({ observedAt }) => observedAt).sort().at(-1) ?? null;
+}
+
+function deterministicUuid(identity: string): string {
+  const bytes = createHash("sha256").update(`${NAMESPACE}:${identity}`).digest().subarray(0, 16);
+  bytes[6] = (bytes[6]! & 0x0f) | 0x50;
+  bytes[8] = (bytes[8]! & 0x3f) | 0x80;
+  const hex = bytes.toString("hex");
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
