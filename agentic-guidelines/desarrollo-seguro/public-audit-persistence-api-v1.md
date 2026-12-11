@@ -200,6 +200,11 @@ escritor de informes debe aceptar un hostname existente con cualquier
 migración aditiva posterior; no se edita ni se vuelve a ejecutar la migración
 085.
 
+La implementación del store se publica mediante la subruta
+`@desarrolloseguro/persistence/public-audit-reports`, para que API y Worker la
+importen sin depender de rutas internas del paquete ni del store legacy de
+`scan-store`.
+
 ### Aceptación previa para T12-B2
 
 1. Añadir una migración consecutiva que reemplace únicamente
@@ -211,5 +216,7 @@ migración aditiva posterior; no se edita ni se vuelve a ejecutar la migración
 3. Pruebas PostgreSQL demuestran escritura/lectura de informe para un dominio
    `on_demand` y otro `monitored`, rechazo de dominio inexistente y excluido,
    y ausencia de cambios en sus metadatos/filas legacy.
-4. Ejecutar suites de persistencia y PostgreSQL, ACL, typecheck/lint y
+4. Exportar el store mediante la subruta dedicada del paquete y comprobar su
+   import desde consumidores workspace sin ampliar exports legacy.
+5. Ejecutar suites de persistencia y PostgreSQL, ACL, typecheck/lint y
    `git diff --check`; documentar el resultado terminado en `doc/`.
