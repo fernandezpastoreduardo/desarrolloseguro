@@ -46,8 +46,12 @@ resto queda desconocido o incompleto. La semántica real de CDP detrás del prox
 requiere todavía el LAB Chromium V2 con CA confiado por NSS y fixtures de
 certificado no confiable y SAN incorrecto.
 
-El observador reserva cada hecho antes de retenerlo y limita las filas por
-checkpoint. `snapshot()` es terminal: elimina listeners, deshabilita Page y
+El observador reserva cada hecho antes de retenerlo. Un presupuesto compartido
+por análisis limita la navegación a 400 eventos entre ambas ramas y los hechos
+de red y TLS a 400 por rama y fuente; además, Core exige un máximo agregado de
+400 filas por fuente y rama entre todas las fases. Las actualizaciones de un
+hecho existente consumen bytes adicionales, pero no una fila nueva.
+`snapshot()` es terminal: elimina listeners, deshabilita Page y
 Network y borra los mapas de correlación; un error de cleanup impide entregar
 un resultado. Esta pieza aún no está conectada al executor Docker ni al Worker
 productivo, y no reemplaza DNS del proxy, inspección de cuerpos, cookies,
@@ -67,6 +71,8 @@ identidad de análisis, ejecución y solicitud. Durante una rama solo acepta sus
 checkpoints canónicos y fija el contexto DNS correspondiente antes de delegar
 la observación al adaptador V2. El cierre elimina los contenedores y la red de
 esa ejecución; si no confirma el cleanup, falla sin entregar un resultado.
+Los plazos del runtime usan un reloj monotónico compartido desde la composición;
+la espera del proxy y cada sondeo se acotan al deadline restante de la sesión.
 Tras la captura, lee los hechos DNS de esa atribución y los entrega al adaptador
 para componer el checkpoint. Comprueba que el proxy escucha mediante una
 conexión TCP local ejecutada dentro del contenedor, sin leer logs de navegación.
