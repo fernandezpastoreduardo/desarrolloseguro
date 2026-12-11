@@ -11,13 +11,20 @@ describen la misma ejecución o checkpoint, se rechaza; no intenta completar ni
 inferir observaciones. La validación no abre Chromium, no realiza conexiones y
 no persiste datos.
 
-Este módulo valida el agregado en memoria. El bridge de captura V2 que lo
-producirá todavía no está conectado a la ejecución productiva. El worker ya
-incluye `PublicAuditCaptureBudgetLedgerV2`: una instancia monotónica por
-análisis comparte 16 MiB entre hechos deterministas, navegación, ramas,
-checkpoints y reintentos que vuelvan a materializar bytes. Se reserva antes de
-añadir bytes a un buffer; el límite exacto se acepta y el byte adicional falla
-con `capture_budget_exceeded`. No hay operaciones para liberar o reiniciar
-cuota. El futuro bridge debe serializar por chunks y reservar cada chunk antes
-de retenerlo; el ledger aún no está conectado a ese port. El processor V1
-sigue atendiendo el flujo actual hasta un corte posterior validado.
+Este módulo valida el agregado en memoria. El worker incluye
+`PublicAuditCaptureBudgetLedgerV2` y un árbitro V2 que asigna una secuencia
+global a cada grant. Un reintento idéntico mientras el grant sigue pendiente
+recibe el mismo grant; un chunk exacto repetido recibe su ack anterior sin
+volver a retener ni cargar bytes. El serializer mide el JSON canónico con una
+pasada sin crear el payload, solicita crédito antes de asignar cada buffer de
+hasta 512 KiB y espera el ack antes de continuar. El catálogo de valores
+permite ASCII seguro, incluido `_`, sin comillas, barras invertidas ni
+caracteres de control.
+
+El ledger comparte 16 MiB entre hechos deterministas, navegación, ramas,
+checkpoints y reintentos que vuelvan a materializar bytes. El límite exacto se
+acepta y el byte adicional falla con `capture_budget_exceeded`; no hay
+operaciones para liberar o reiniciar cuota. El agregador, árbitro y serializer
+son módulos probados, pero el bridge de captura V2 aún no está conectado a la
+ejecución productiva. No cambian el transporte ni el processor V1; ese flujo
+sigue atendiendo las solicitudes actuales hasta un corte posterior validado.
