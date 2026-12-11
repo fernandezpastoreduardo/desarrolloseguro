@@ -66,14 +66,17 @@ principal y escucha `Network.requestWillBeSent`, `Network.responseReceived`,
   si la respuesta corresponde a ese hop. Eventos huérfanos, duplicados,
   contradictorios o tardíos marcan la fuente incompleta con causa; no se
   correlacionan por orden o IP.
-- `Network.responseReceived.securityDetails` se lee del mismo response y se
-  enlaza al `connectionSequence` local del request que lo recibió, conservando
-  también el hostname validado por Core. Protocol, certificate status y
+- `Network.responseReceived.response.connectionId` se mantiene efímero y se
+  mapea a un ordinal local `connectionSequence`; los eventos de red mantienen
+  el mismo ordinal aunque Chromium reutilice una conexión. El ID CDP no se
+  emite. `securityDetails` se lee del mismo response y se enlaza a ese ordinal,
+  conservando también el hostname validado por Core. Protocol, certificate status y
   hostname match solo se proyectan si Chromium expone campos verificables y el
   LAB confirma su semántica. Falta, conflicto, certificado inválido o
   validación TLS deshabilitada nunca produce `valid`; evidencia no interpretable
   queda `unknown` e incompleta. No se hace conexión TLS paralela ni se usa
-  CONNECT o IP como sustituto.
+  CONNECT o IP como sustituto. La equivalencia de `connectionId` a la sesión TLS
+  de destino debe probarse en LAB a través del proxy configurado.
 - En memoria, para respuesta del documento principal se inspeccionan solo las
   cinco familias de cabecera reconocidas con Core `assessSecurityHeaders`
   (rúbrica versionada). El DTO lleva cinco booleanos, nunca claves o valores
