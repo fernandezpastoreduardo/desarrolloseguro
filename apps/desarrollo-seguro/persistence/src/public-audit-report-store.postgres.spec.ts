@@ -19,6 +19,7 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
   const retentionHost = `retention-${randomUUID().replaceAll("-", "")}.example.org`;
   const certifiedHost = `certified-${randomUUID().replaceAll("-", "")}.example.org`;
   const rollbackHost = `rollback-${randomUUID().replaceAll("-", "")}.example.org`;
+  const duplicateIdentityHost = `identity-${randomUUID().replaceAll("-", "")}.example.org`;
   const monitoredHost = `monitored-${randomUUID().replaceAll("-", "")}.example.org`;
   const optedOutHost = `excluded-${randomUUID().replaceAll("-", "")}.example.org`;
   const nonexistentHost = `missing-${randomUUID().replaceAll("-", "")}.example.org`;
@@ -28,6 +29,8 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
   const v2LeaseToken = randomUUID();
   const oversizedV2JobId = randomUUID();
   const oversizedV2LeaseToken = randomUUID();
+  const duplicateIdentityV2JobId = randomUUID();
+  const duplicateIdentityV2LeaseToken = randomUUID();
   const roundTripJobId = randomUUID();
   const roundTripLeaseToken = randomUUID();
   const incompleteJobId = randomUUID();
@@ -54,8 +57,8 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
       [hostname],
     );
     await pool.query(
-      "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1'), ($2, 'on_demand', 'public-audit-v1'), ($3, 'on_demand', 'public-audit-v1')",
-      [historyHost, retentionHost, rollbackHost],
+      "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1'), ($2, 'on_demand', 'public-audit-v1'), ($3, 'on_demand', 'public-audit-v1'), ($4, 'on_demand', 'public-audit-v1')",
+      [historyHost, retentionHost, rollbackHost, duplicateIdentityHost],
     );
     await pool.query(
       "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
@@ -74,13 +77,13 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
 
   afterAll(async () => {
     if (!pool) return;
-    await pool.query("DELETE FROM public.ds_public_audit_jobs WHERE id = ANY($1::uuid[])", [[roundTripJobId, incompleteJobId, rollbackJobId, v2JobId, oversizedV2JobId]]);
+    await pool.query("DELETE FROM public.ds_public_audit_jobs WHERE id = ANY($1::uuid[])", [[roundTripJobId, incompleteJobId, rollbackJobId, v2JobId, oversizedV2JobId, duplicateIdentityV2JobId]]);
     await pool.query("DELETE FROM public.ds_public_audit_reports WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost, monitoredHost, optedOutHost, rollbackHost]]);
     await pool.query("DELETE FROM public.ds_beta_certifications WHERE hostname = $1", [certifiedHost]);
     await pool.query("DELETE FROM public.ds_scan_jobs WHERE id = $1", [monitoredLegacyJobId]);
     await pool.query("DELETE FROM public.ds_scan_runs WHERE id = $1", [certifiedLegacyRunId]);
     await pool.query("DELETE FROM public.ds_scan_jobs WHERE id = $1", [certifiedLegacyJobId]);
-    await pool.query("DELETE FROM public.ds_domains WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost, monitoredHost, optedOutHost, rollbackHost]]);
+    await pool.query("DELETE FROM public.ds_domains WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost, monitoredHost, optedOutHost, rollbackHost, duplicateIdentityHost]]);
     await pool.end();
   });
 
@@ -233,6 +236,28 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
       [oversizedV2JobId],
     );
     expect(job.rows[0]).toEqual({ state: "running" });
+  });
+
+  it("rejects V2 publication when reportId equals runId without changing the row or job", async () => {
+    if (!pool) return;
+    const aggregate = publicAuditV2PersistenceFixture({ hostname: duplicateIdentityHost });
+    aggregate.report.reportId = aggregate.run.runId;
+    await insertRunningJob(pool, duplicateIdentityV2JobId, duplicateIdentityHost, duplicateIdentityV2LeaseToken);
+
+    await expect(pool.query(
+      "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb)",
+      [duplicateIdentityV2JobId, duplicateIdentityV2LeaseToken, JSON.stringify(aggregate)],
+    )).rejects.toThrow("ds_public_audit_reports_v2_distinct_report_id_check");
+    const report = await pool.query(
+      "SELECT id FROM public.ds_public_audit_reports WHERE id = $1",
+      [aggregate.report.reportId],
+    );
+    expect(report.rows).toHaveLength(0);
+    const job = await pool.query<{ state: string; report_id: string | null; run_id: string | null }>(
+      "SELECT state, report_id, run_id FROM public.ds_public_audit_jobs WHERE id = $1",
+      [duplicateIdentityV2JobId],
+    );
+    expect(job.rows[0]).toEqual({ state: "running", report_id: null, run_id: null });
   });
 
   it("rejects malformed indexed fields at the SQL boundary", async () => {

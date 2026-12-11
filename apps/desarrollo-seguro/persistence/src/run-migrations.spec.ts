@@ -34,8 +34,9 @@ describe("runDevelopmentSecurityMigrations", () => {
 
     expect(migrationChecks).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
     expect(migrationRecords).toHaveLength(DEVELOPMENT_SECURITY_MIGRATION_COUNT);
-    expect(migrationRecords.at(-1)?.[1]).toEqual([
-      "090_public_audit_report_v2",
+    expect(migrationRecords.slice(-2).map(([, values]) => values)).toEqual([
+      ["090_public_audit_report_v2"],
+      ["091_distinct_public_audit_v2_report_id"],
     ]);
     expect(query).toHaveBeenCalledWith("BEGIN");
     expect(query).toHaveBeenCalledWith("COMMIT");

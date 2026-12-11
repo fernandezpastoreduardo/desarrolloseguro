@@ -205,6 +205,13 @@ El informe público y su historial conservan las reglas actuales (límite visibl
 de 12 y purgas existentes); no se purga ni reescribe ningún informe V1,
 certificado o sello por esta migración.
 
+La migración forward-only `091_distinct_public_audit_v2_report_id.sql` protege
+también el contrato de identidad en PostgreSQL: en filas V2,
+`report_json.reportId` debe ser distinto de `report_json.runId`; para filas V1
+la constraint evalúa a verdadero y conserva su comportamiento. El publisher
+SQL directo que intente igualarlos debe fallar dentro de la transacción, sin
+insertar informe ni finalizar el job. No se modifica la migración 090 aplicada.
+
 Antes de persistir, el store mide la serialización UTF-8 compacta de las tres
 partes juntas y rechaza el agregado si supera 16 MiB. SQL mantiene un guard de
 16 MiB sobre la representación de JSONB, incluso para llamadas directas al
@@ -232,7 +239,8 @@ error de persistencia controlado y sin cifra no sustentada.
 3. Las lecturas de informe individual e historial validan fila y agregado,
    devuelven solo ReportV2 y preservan el formato público V1; comprueban además
    que API no expone los sidecars.
-4. Pruebas de límites verifican el máximo UTF-8 de 16 MiB y que el límite no
+4. Pruebas de límites verifican el máximo UTF-8 de 16 MiB, el rechazo SQL de
+   `reportId == runId` y que no cambien informe/job, y que el límite no
    permite campos prohibidos; los datos persistidos permanecen bajo la política
    de retención del informe y no sobreviven a su purga.
 5. Pruebas de regresión prueban que rutas, DTO, certificados, sellos,

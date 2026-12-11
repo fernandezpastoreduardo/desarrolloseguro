@@ -8,6 +8,12 @@ lectores siguen validándolas con el parser V1. Los informes nuevos V2 requieren
 las tres partes y se validan de forma estricta antes de escribir y después de
 leer.
 
+La migración forward-only `091_distinct_public_audit_v2_report_id.sql` añade
+una constraint que exige `reportId` distinto de `runId` para los informes V2.
+Los informes V1 mantienen su regla anterior. Un intento de publicación SQL que
+iguale ambos identificadores falla atómicamente y deja sin cambios el informe
+y el job.
+
 El processor genera `reportId` antes de validar el informe. Persistencia guarda
 ese mismo UUID como clave de fila y mantiene separado el `runId` correlacionado
 con RunV2 y FactsV2. El public worker publica el agregado mediante una operación
