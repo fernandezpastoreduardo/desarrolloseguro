@@ -13,6 +13,9 @@ const EGRESS_NETWORK = "DS_RUNTIME_EGRESS_NETWORK";
 const PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET = "DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET";
 const PUBLIC_AUDIT_CAPTURE_BRIDGE_UID = "DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID";
 const PUBLIC_AUDIT_CAPTURE_BRIDGE_GID = "DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID";
+const PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET = "DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET";
+const PUBLIC_AUDIT_CAPTURE_ONLY_UID = "DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID";
+const PUBLIC_AUDIT_CAPTURE_ONLY_GID = "DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID";
 const DEFAULT_DOCKER_BINARY = "/usr/bin/docker";
 const DEFAULT_DOCKER_SOCKET = "/var/run/docker.sock";
 const DEFAULT_EGRESS_NETWORK = "none";
@@ -31,11 +34,23 @@ export type RuntimeCoordinatorConfiguration = {
   dockerSocketPath: string;
   egressNetwork: string;
   publicAuditCaptureBridge: PublicAuditCaptureBridgeConfiguration;
+  publicAuditCaptureOnly: PublicAuditCaptureOnlyConfiguration;
 };
 
 export type PublicAuditCaptureBridgeConfiguration =
   | { status: "disabled"; diagnosticCode: null }
   | { status: "invalid"; diagnosticCode: "public_audit_capture_bridge_configuration_invalid" }
+  | {
+    status: "configured";
+    diagnosticCode: null;
+    socketPath: string;
+    socketUid: number;
+    socketGid: number;
+  };
+
+export type PublicAuditCaptureOnlyConfiguration =
+  | { status: "disabled"; diagnosticCode: null }
+  | { status: "invalid"; diagnosticCode: "public_audit_capture_only_configuration_invalid" }
   | {
     status: "configured";
     diagnosticCode: null;
@@ -79,6 +94,11 @@ export function resolveRuntimeCoordinatorConfiguration(
   }
 
   const publicAuditCaptureBridge = resolvePublicAuditCaptureBridgeConfiguration(environment, socketPath);
+  const publicAuditCaptureOnly = resolvePublicAuditCaptureOnlyConfiguration(
+    environment,
+    socketPath,
+    publicAuditCaptureBridge,
+  );
 
   return {
     socketPath,
@@ -92,6 +112,50 @@ export function resolveRuntimeCoordinatorConfiguration(
     dockerSocketPath,
     egressNetwork,
     publicAuditCaptureBridge,
+    publicAuditCaptureOnly,
+  };
+}
+
+function resolvePublicAuditCaptureOnlyConfiguration(
+  environment: NodeJS.ProcessEnv,
+  genericSocketPath: string,
+  bridgeConfiguration: PublicAuditCaptureBridgeConfiguration,
+): PublicAuditCaptureOnlyConfiguration {
+  const socketPath = environment[PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET];
+  const socketUidValue = environment[PUBLIC_AUDIT_CAPTURE_ONLY_UID];
+  const socketGidValue = environment[PUBLIC_AUDIT_CAPTURE_ONLY_GID];
+  const values = [socketPath, socketUidValue, socketGidValue];
+
+  if (values.every((value) => value === undefined)) {
+    return { status: "disabled", diagnosticCode: null };
+  }
+
+  const socketUid = parseNonNegativeInteger(socketUidValue);
+  const socketGid = parseNonNegativeInteger(socketGidValue);
+  const bridgeSocketPath = bridgeConfiguration.status === "configured"
+    ? bridgeConfiguration.socketPath
+    : environment[PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET];
+  if (
+    !socketPath ||
+    !isAbsolute(socketPath) ||
+    resolve(socketPath) === resolve(genericSocketPath) ||
+    (bridgeSocketPath !== undefined && isAbsolute(bridgeSocketPath) &&
+      resolve(socketPath) === resolve(bridgeSocketPath)) ||
+    socketUid === null ||
+    socketGid === null
+  ) {
+    return {
+      status: "invalid",
+      diagnosticCode: "public_audit_capture_only_configuration_invalid",
+    };
+  }
+
+  return {
+    status: "configured",
+    diagnosticCode: null,
+    socketPath,
+    socketUid,
+    socketGid,
   };
 }
 

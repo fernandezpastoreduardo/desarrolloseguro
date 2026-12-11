@@ -25,6 +25,7 @@ describe("resolveRuntimeCoordinatorConfiguration", () => {
       dockerSocketPath: "/var/run/docker.sock",
       egressNetwork: "none",
       publicAuditCaptureBridge: { status: "disabled", diagnosticCode: null },
+      publicAuditCaptureOnly: { status: "disabled", diagnosticCode: null },
     });
   });
 
@@ -40,6 +41,71 @@ describe("resolveRuntimeCoordinatorConfiguration", () => {
       socketPath: "/run/desarrollo-seguro/capture-bridge.sock",
       socketUid: 0,
       socketGid: 1000,
+    });
+  });
+
+  it("enables capture-only when its socket and identity are fully configured", () => {
+    expect(resolveRuntimeCoordinatorConfiguration({
+      ...BASE_ENVIRONMENT,
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/desarrollo-seguro/capture-bridge.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "0",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/desarrollo-seguro/capture-only.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }).publicAuditCaptureOnly).toEqual({
+      status: "configured",
+      diagnosticCode: null,
+      socketPath: "/run/desarrollo-seguro/capture-only.sock",
+      socketUid: 1000,
+      socketGid: 1000,
+    });
+  });
+
+  it.each([
+    ["partial path configuration", { DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/capture-only.sock" }],
+    ["relative path", {
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "capture-only.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }],
+    ["generic socket collision", {
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/desarrollo-seguro/coordinator.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }],
+    ["normalized generic socket collision", {
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/desarrollo-seguro/../desarrollo-seguro/coordinator.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }],
+    ["bridge socket collision", {
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/desarrollo-seguro/capture.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "0",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/desarrollo-seguro/capture.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }],
+    ["negative UID", {
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/capture-only.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "-1",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }],
+    ["negative GID", {
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/capture-only.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "1000",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "-1",
+    }],
+    ["unsafe UID", {
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: "/run/capture-only.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: "9007199254740992",
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: "1000",
+    }],
+  ])("rejects capture-only configuration with %s", (_label, overrides) => {
+    expect(resolveRuntimeCoordinatorConfiguration({ ...BASE_ENVIRONMENT, ...overrides }).publicAuditCaptureOnly).toEqual({
+      status: "invalid",
+      diagnosticCode: "public_audit_capture_only_configuration_invalid",
     });
   });
 
