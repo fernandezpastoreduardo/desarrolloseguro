@@ -95,6 +95,12 @@ se puede distinguir o atribuir, no se inventa una entidad: el receptor queda
 sin acreditar y no aumenta el componente de distribución. Las regiones o
 jurisdicciones requieren evidencia propia y no se infieren del país de una IP.
 
+El límite de entrada es de 2.000 grupos por informe, findings y referencias de
+evidencia por grupo, organizaciones verificadas por grupo y referencias de
+evidencia por organización. Estos límites son estructurales del parser; no
+cambian el cap de 30 puntos del componente de distribución. Se rechazan arrays
+que excedan los límites antes de recorrer o materializar sus elementos.
+
 La rúbrica no establece por sí sola que un grupo admita distribución. La regla
 causal allowlisted debe autorizar `scaleBasis`, declarar la clave causal,
 demostrar que los receptores pertenecen al mismo hecho y verificar cada
@@ -158,6 +164,8 @@ no con score recalculado bajo otra política.
 5. Un grupo de distribución con 1, 2, 20 y más de 16 organizaciones verificadas
    produce 0, 2, 30 y 30 puntos adicionales respectivamente; 16 MiB de captura
    no cambia los límites de conteo ni permite evidencia bruta en el informe.
+   Se rechazan grupos con más de 2.000 organizaciones antes de recorrer sus
+   elementos.
 6. Varias referencias al mismo `organizationRef` son rechazadas o deduplicadas
    de forma canónica antes del cálculo, nunca cuentan varias veces. Distintos
    hosts de la misma organización suman una; una IP o hostname sin atribución

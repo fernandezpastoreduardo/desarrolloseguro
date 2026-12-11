@@ -24,6 +24,7 @@ export * from "./public-audit-diagnostics-v1.js";
 export * from "./public-audit-score-v1.js";
 export * from "./public-audit-score-v2.js";
 export * from "./public-audit-rubric-v1.js";
+export * from "./public-audit-rubric-v2.js";
 export * from "./public-audit-fact-groups-v2.js";
 export * from "./public-audit-causal-rule-catalog-v1.js";
 export * from "./public-audit-requested-url-404-v1.js";

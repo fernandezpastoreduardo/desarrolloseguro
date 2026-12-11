@@ -20,3 +20,24 @@ certificación.
 El parser de ReportV1 y los informes históricos permanecen estrictos y sin
 cambios. Los informes v2 no incluyen originales de captura, payloads, cookies,
 URLs completas ni cabeceras arbitrarias.
+
+## Cálculo de rúbrica V2
+
+Core dispone ahora de `calculatePublicAuditRubricV2`, un cálculo puro separado
+de la rúbrica V1. Por cada grupo causal validado aplica una sola base por la
+consecuencia acreditada más grave: 3 puntos para gravedad baja, 8 moderada, 50
+grave y 61 crítica. Un hallazgo legal conserva gravedad crítica si está
+acreditada y tiene como mínimo gravedad grave. Los topes por grupo son 50 para
+grave y 39 para crítica.
+
+La distribución añade 2 puntos por cada organización receptora distinta
+acreditada después de la primera, con un máximo de 30 por grupo. Hosts,
+solicitudes y cookies de una misma organización cuentan una sola vez; una IP o
+hostname sin atribución sustentada no basta. El volumen de requests o cookies
+no penaliza por sí solo.
+
+Este incremento deja el módulo de cálculo independiente; el parser de
+`PublicAuditPublishedReportV2` todavía no está conectado a `public-audit-rubric-v2`
+y continúa usando el cálculo V1 existente hasta completar esa integración en
+un cambio posterior. Los informes históricos V1 siguen leyéndose y puntuándose
+con su comportamiento original, sin recálculo ni reescritura.
