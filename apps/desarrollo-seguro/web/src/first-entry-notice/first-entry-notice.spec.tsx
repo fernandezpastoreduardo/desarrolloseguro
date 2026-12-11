@@ -5,8 +5,14 @@ import { FirstEntryNotice } from "./first-entry-notice.js";
 const originalShowModal = HTMLDialogElement.prototype.showModal;
 const originalClose = HTMLDialogElement.prototype.close;
 const originalLocalStorage = Object.getOwnPropertyDescriptor(window, "localStorage");
+const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
+
+function clearNoticeCookie(): void {
+  document.cookie = `${NOTICE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
 
 beforeEach(() => {
+  clearNoticeCookie();
   const entries = new Map<string, string>();
   Object.defineProperty(window, "localStorage", {
     configurable: true,
@@ -21,6 +27,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  clearNoticeCookie();
   vi.restoreAllMocks();
   if (originalShowModal) {
     Object.defineProperty(HTMLDialogElement.prototype, "showModal", {
@@ -52,7 +59,7 @@ describe("FirstEntryNotice", () => {
     const dialog = screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
     expect(dialog).toHaveAttribute("open");
     expect(dialog).toHaveAccessibleDescription(
-      "No usamos cookies que envíen o vendan información a nadie en esta web.",
+      "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.",
     );
     expect(screen.getByRole("img", { name: "DesarrolloSeguro.org" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
@@ -113,26 +120,23 @@ describe("FirstEntryNotice", () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it("remains available if storage reads fail and dismisses for the current visit if writes fail", () => {
-    vi.spyOn(window.localStorage, "getItem").mockImplementation(() => {
-      throw new Error("storage_unavailable");
-    });
-    vi.spyOn(window.localStorage, "setItem").mockImplementation(() => {
-      throw new Error("storage_unavailable");
-    });
-
+  it("migrates the old localStorage acknowledgement and persists dismissal in a technical cookie", () => {
+    window.localStorage.setItem(NOTICE_COOKIE, "1");
     const { unmount } = render(<FirstEntryNotice />);
     const dialog = screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
     expect(dialog).toHaveAttribute("open");
+    expect(window.localStorage.getItem(NOTICE_COOKIE)).toBeNull();
 
     fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
 
     expect(screen.queryByRole("dialog", { name: "Aviso informativo sobre cookies" }))
       .not.toBeInTheDocument();
+    expect(document.cookie).toContain(`${NOTICE_COOKIE}=1`);
+    expect(window.localStorage.getItem(NOTICE_COOKIE)).toBeNull();
     unmount();
     render(<FirstEntryNotice />);
-    expect(screen.getByRole("dialog", { name: "Aviso informativo sobre cookies" }))
-      .toBeInTheDocument();
+    expect(screen.queryByRole("dialog", { name: "Aviso informativo sobre cookies" }))
+      .not.toBeInTheDocument();
   });
 
   it("keeps the notice dismissed after an accepted visit", () => {
@@ -140,7 +144,8 @@ describe("FirstEntryNotice", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Entendido" }));
 
-    expect(window.localStorage.getItem("ds-first-entry-notice-dismissed")).toBe("1");
+    expect(document.cookie).toContain(`${NOTICE_COOKIE}=1`);
+    expect(window.localStorage.getItem(NOTICE_COOKIE)).toBeNull();
     expect(screen.queryByRole("dialog", { name: "Aviso informativo sobre cookies" }))
       .not.toBeInTheDocument();
     unmount();

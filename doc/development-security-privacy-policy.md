@@ -41,16 +41,34 @@ clientes.
 
 ## Aviso inicial
 
-El aviso aparece en las páginas públicas y en `/app/` mientras no exista el
-marcador `ds-first-entry-notice-dismissed` en `localStorage`. Muestra el logo,
-el texto «No usamos cookies que envíen o vendan información a nadie en esta
-web.», el enlace a la política y el botón «Entendido». Solo este botón guarda
-el marcador; no se instalan cookies ni se almacena una elección de cookies.
-El marcador es local al navegador y puede borrarse desde su configuración. En
-`/app/`, el aviso usa una superficie blanca con texto oscuro para que el
-logotipo corporativo y los controles mantengan contraste. El botón sigue el
-estilo rectangular de los CTA principales: fondo oscuro y texto claro, con
-turquesa oscuro al pasar el puntero.
+El aviso aparece en las trece páginas estáticas de `/desarrollo-seguro/` y en
+`/app/` mientras no exista la cookie propia `ds-first-entry-notice-dismissed`
+con valor `1`. Muestra el logo, el enlace a la política y el botón
+«Entendido», junto con este texto:
+
+> Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro
+> u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros,
+> publicidad ni analítica. No guardan datos sensibles y no vendemos datos
+> personales.
+
+Solo «Entendido» crea esa cookie: `Max-Age=31536000` (un año), `Path=/`,
+`SameSite=Lax` y `Secure` cuando la página se sirve por HTTPS. El aviso y su
+estado compartido son iguales en las páginas estáticas y en `/app/`. Borrar la
+cookie desde la configuración del navegador hace que el diálogo vuelva a
+aparecer. El almacenamiento local ya no es el mecanismo vigente para esta
+preferencia.
+
+Las páginas estáticas abren en modo claro sin crear una cookie ni seguir la
+preferencia del sistema operativo. Cuando la persona elige un tema, se escribe
+la cookie propia `ds-theme` con el valor `light` o `dark`, durante un año
+(`Max-Age=31536000`), con `Path=/desarrollo-seguro`, `SameSite=Lax` y `Secure`
+cuando la página se sirve por HTTPS. La selección se restaura entre las páginas
+estáticas; `/app/` conserva su tema independiente.
+
+El diálogo usa una superficie compatible con el tema activo, presenta foco en
+«Entendido» y enlaza a la política de privacidad. No pide permiso para cookies
+opcionales ni muestra controles de aceptar/rechazar porque este aviso solo
+informa del uso de preferencias técnicas propias.
 
 La política vincula las fuentes oficiales del RGPD, LOPDGDD, LSSI y guía de
 cookies de AEPD. No se usa analítica, publicidad ni recursos remotos incrustados

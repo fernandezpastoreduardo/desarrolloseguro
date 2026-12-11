@@ -15,8 +15,8 @@ editoriales forman una retícula de hasta cuatro columnas en escritorio; sus
 imágenes ocupan el ancho completo. Actualidad usa fotos editoriales locales
 para las seis tarjetas de artículo y comparte con la portada la imagen a sangre
 y el cuerpo marfil. La retícula se presenta sobre un campo carbón a ancho
-completo. Las fotos se sirven con un ancho máximo de 960 px y compresión JPEG
-para limitar las descargas en móvil. Las acciones de todas las tarjetas, el
+completo. Las fotos usan variantes WebP con JPEG de respaldo y un ancho máximo
+de 960 px para limitar las descargas en móvil. Las acciones de todas las tarjetas, el
 hero y el resto de llamadas a la acción son botones visuales coral con texto
 blanco centrado. Conservan semántica de enlace porque llevan a otras secciones
 o páginas. El
@@ -25,18 +25,51 @@ sombra suave. Las cards de Actualidad usan el mismo fondo marfil sobre campo
 carbón que las cards de áreas de la portada, para conservar el patrón y darles
 separación visual.
 
+En las tarjetas de Actualidad, el título aparece primero, seguido de su etiqueta
+editorial, el resumen y el botón. Se omiten las fechas y líneas secundarias de
+las tarjetas y las páginas de detalle.
+En cada detalle, la foto editorial correspondiente abre la página con el título
+superpuesto sobre un degradado oscuro. En escritorio, una columna lateral reúne
+cinco artículos enlazados con miniatura; en móvil aparece después del artículo.
+No se muestra debajo de la portada la categoría editorial ni la línea de autor
+y fecha.
+
 La navegación queda sticky y comunica la sección actual con `aria-current` y
 un subrayado. En los artículos, Actualidad es la sección actual. Los estados
 de foco siguen visibles y las animaciones de entrada se desactivan cuando se
 solicita movimiento reducido. Las hojas se mantienen en SCSS, usan recursos
-locales y no incorporan dependencias, fuentes remotas, cookies ni analítica.
+locales y no incorporan dependencias, fuentes remotas ni analítica. El logo usa
+un SVG local con solo el isotipo y el nombre a su derecha: «Desarrollo» en el
+negro del isotipo y «Seguro» en su turquesa oscuro. El mismo formato aparece en
+el encabezado y el pie, en escritorio y móvil. En escritorio los enlaces del
+menú se alinean a la derecha; en móvil se ocultan junto con la acción del
+encabezado y quedan el logo y el botón de menú. El menú móvil ocupa la pantalla,
+usa fondo blanco y se cierra con su aspa. Los contenedores principales dejan
+12 px de margen interior a cada lado en móvil.
+
+La navegación incluye un selector de tema accesible. Las páginas estáticas
+abren en claro sin crear una cookie ni seguir la preferencia del sistema; la
+elección explícita de tema se recuerda con una cookie técnica propia. El tema
+oscuro actualiza las superficies, textos, navegación, tarjetas, estados y aviso
+informativo sin cargar estilos o recursos externos. Los detalles de persistencia
+y el copy del aviso están en la [documentación de privacidad](development-security-privacy-policy.md).
 
 La portada usa seis fotografías locales optimizadas y texto provisional basado
 en la lámina; su revisión editorial queda pendiente. Conserva la navegación
-principal actual. Este sistema se aplica también a las páginas públicas de contenido,
-Actualidad y sus artículos, política de privacidad y verificación del sello.
-No modifica `/app/`, el motor de análisis ni las vistas de informes de
-dominios.
+principal actual. Las imágenes de home y Actualidad se sirven como WebP con el
+JPEG original como fallback, sin cambiar sus dimensiones ni sus recortes. El
+hero y la noticia principal conservan prioridad de carga; el resto usa carga
+diferida. El ancho y alto declarados en HTML corresponden a las dimensiones
+reales de cada archivo. La conversión redujo en conjunto los bytes servidos a
+navegadores compatibles con WebP un 37,2 % (de 1.158.822 a 728.180 bytes), sin
+cambios perceptibles al revisar las fotografías.
+
+En las páginas de detalle, la imagen de portada también tiene prioridad alta y
+las miniaturas del widget de artículos se cargan de forma diferida.
+
+Este sistema se aplica también a las páginas públicas de contenido, Actualidad
+y sus artículos, política de privacidad y verificación del sello. No modifica
+`/app/`, el motor de análisis ni las vistas de informes de dominios.
 
 Para cambiar sus tokens o anatomía compartida, consulta la especificación de
 agente [Renovación visual de las páginas estáticas](../agentic-guidelines/desarrollo-seguro/static-pages-visual-refresh.md).

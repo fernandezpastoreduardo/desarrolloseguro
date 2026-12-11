@@ -23,22 +23,35 @@ const htmlPages = [
   "sello.html",
   "verificar.html",
 ];
-const publicScripts = ["badge-widget.js", "first-entry-notice.js", "verificar.js"];
+const publicScripts = ["badge-widget.js", "first-entry-notice.js", "navigation.js", "theme.js", "verificar.js"];
 const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
+  "assets/desarrollo-seguro-isotype-v1.svg",
   "assets/grumphya-mascot-isotype.svg",
   "assets/home/home-hero.jpg",
+  "assets/home/home-hero.webp",
   "assets/home/area-initiative.jpg",
+  "assets/home/area-initiative.webp",
   "assets/home/area-analysis.jpg",
+  "assets/home/area-analysis.webp",
   "assets/home/area-method.jpg",
+  "assets/home/area-method.webp",
   "assets/home/area-community.jpg",
+  "assets/home/area-community.webp",
   "assets/home/community-band.jpg",
+  "assets/home/community-band.webp",
   "assets/actualidad/brechas-2026.jpg",
+  "assets/actualidad/brechas-2026.webp",
   "assets/actualidad/aviso-brecha.jpg",
+  "assets/actualidad/aviso-brecha.webp",
   "assets/actualidad/servicios-externos.jpg",
+  "assets/actualidad/servicios-externos.webp",
   "assets/actualidad/vias-legales-brecha.jpg",
+  "assets/actualidad/vias-legales-brecha.webp",
   "assets/actualidad/cookies-rastreo.jpg",
+  "assets/actualidad/cookies-rastreo.webp",
   "assets/actualidad/consentimiento-cookies.jpg",
+  "assets/actualidad/consentimiento-cookies.webp",
 ];
 const badgeWidgetStylesPath = resolve(repositoryRoot, "desarrollo-seguro/badge-widget.scss");
 const badgeWidgetLogoPath = resolve(repositoryRoot, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg");

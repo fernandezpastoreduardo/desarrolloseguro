@@ -12,6 +12,11 @@ const ANALYSIS_REQUEST_ENDPOINT =
   "/api/desarrollo-seguro/v1/domains/example.com/analysis-requests";
 const RATE_LIMIT_MESSAGE = "Espera un minuto y vuelve a intentarlo.";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174123";
+const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
+
+function clearNoticeCookie(): void {
+  document.cookie = `${NOTICE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
 
 function queuedAnalysisResponse(
   hostname = "example.com",
@@ -66,6 +71,8 @@ const SCORED_PUBLIC_REPORT = {
 
 describe("PublicScanPortal", () => {
   beforeEach(() => {
+    clearNoticeCookie();
+    document.cookie = `${NOTICE_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax`;
     vi.stubGlobal("localStorage", {
       getItem: () => "1",
       setItem: vi.fn(),
@@ -76,6 +83,7 @@ describe("PublicScanPortal", () => {
 
   afterEach(() => {
     cleanup();
+    clearNoticeCookie();
     window.history.replaceState({}, "", "/");
     vi.unstubAllGlobals();
     vi.useRealTimers();

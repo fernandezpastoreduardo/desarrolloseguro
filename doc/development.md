@@ -54,6 +54,8 @@ El transporte Unix local del auditor de processor está aislado en `worker/src/p
 
 El gate Lighthouse reproducible se ejecuta con `docker build --target development-security-lighthouse -t desarrolloseguro-lighthouse:local .` y `docker run --rm --network none desarrolloseguro-lighthouse:local`. Sirve `/app/` por HTTPS local con un certificado efímero. Chromium solo omite el error de confianza para la huella de ese certificado; las comprobaciones HTTPS siguen activas y cualquier solicitud de página a otro origen bloquea el gate.
 
+El servidor local del laboratorio reproduce la negociación gzip que ofrece Caddy en producción para HTML, JavaScript, CSS y otros tipos de texto; deja intactos los recursos binarios. Así el umbral móvil mide bytes comparables con producción sin permitir tráfico externo.
+
 Los errores del observador de Rendimiento dentro del contenedor Chromium se escriben como JSON Lines en `stderr`. LAB-04 y el coordinador reenvían únicamente registros con campos allowlisted (perfil, etapa, clase de error, métricas ausentes y forma del resultado Lighthouse); los mensajes crudos de error y datos de la página se descartan.
 
 Las auditorías `domain-v5` conservan la ruta y la query elegidas, sin fragmento. El worker y el coordinador validan el resultado contra esa misma ruta exacta; un resultado de otra ruta se rechaza. El POST de análisis devuelve el UUID del job y el navegador lo conserva en memoria mientras consulta su estado. El polling usa solo `hostname + jobId`; los informes se leen por `ds_scan_runs.job_id`, sin asociar fallos ni resultados de otra ruta. El identificador no contiene la URL ni la huella de esta.
@@ -140,6 +142,14 @@ los tokens Sass de color, tipografía y espaciado, y no cargan recursos de
 terceros. El portal mantiene su modo oscuro y sus estados de análisis, pero su
 encabezado enlaza con la misma navegación pública. Las transiciones se
 desactivan cuando el navegador solicita movimiento reducido.
+
+Las trece páginas estáticas ofrecen en la navegación un selector accesible de
+tema claro/oscuro. El modo claro es el predeterminado y no crea una cookie; una
+elección explícita se conserva entre páginas mediante `ds-theme`. El aviso
+informativo de cookies se comparte entre las páginas estáticas y `/app/`, con
+persistencia en la cookie propia `ds-first-entry-notice-dismissed`. Los
+atributos y finalidades de ambas cookies se detallan en la [política de
+privacidad y aviso inicial](development-security-privacy-policy.md).
 
 La finalización de informes PostgreSQL está aislada en `persistence/src/scan-report-writer.ts`. El adaptador valida y sanea el resultado, y llama a la misma función atómica de base de datos; conserva los campos, el orden y la serialización, y traduce la pérdida de lease al mismo error que consume el Worker. `PostgresScanStore.completeScan` conserva su firma y delega en el escritor. Las pruebas directas verifican la llamada SQL y sus parámetros, los rechazos previos a escritura, el identificador generado y el error de lease; las pruebas PostgreSQL siguen verificando la persistencia integrada de informe y evidencias.
 
