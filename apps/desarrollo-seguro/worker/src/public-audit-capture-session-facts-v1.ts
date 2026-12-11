@@ -12,6 +12,12 @@ import {
 } from "./public-audit-capture-deterministic-observations-contract-v1.js";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
 import { validatePublicAuditCaptureDeterministicFactsV1 } from "./public-audit-capture-deterministic-facts-validator-v1.js";
+import {
+  parsePublicAuditCaptureProxyDnsControlResponseLineV1,
+  type PublicAuditCaptureProxyDnsFactsResponseV1,
+  type PublicAuditCaptureProxyDnsReadFactsRequestV1,
+  type PublicAuditCaptureProxyDnsControlStateV1,
+} from "./public-audit-capture-proxy-dns-control-protocol-v1.js";
 
 export type PublicAuditCaptureSessionFactsIdentityV1 = {
   analysisId: string;
@@ -42,6 +48,7 @@ export type PublicAuditCaptureSessionBranchResultV1 = {
   requestId: string;
   requestedHostname: string;
   branch: PublicAuditCaptureBranchV1;
+  dnsAttemptsConsumed: number;
   deterministicFacts: PublicAuditCaptureSessionBranchFactsV1;
 };
 
@@ -60,9 +67,17 @@ export function createPublicAuditCaptureSessionBranchResultV1(
   identityInput: PublicAuditCaptureSessionFactsIdentityV1,
   branch: PublicAuditCaptureBranchV1,
   snapshots: readonly PublicAuditCaptureSessionSnapshotV1[],
+  terminalCauseCodeOrDnsResponse?: PublicAuditCaptureCaptureCauseV1 | PublicAuditCaptureProxyDnsFactsResponseV1,
+  dnsResponseInput?: PublicAuditCaptureProxyDnsFactsResponseV1,
 ): PublicAuditCaptureSessionBranchResultV1 {
   const identity = parseIdentity(identityInput);
-  if (!BRANCHES.includes(branch)) invalid();
+  const terminalCauseCode = typeof terminalCauseCodeOrDnsResponse === "string" ? terminalCauseCodeOrDnsResponse : undefined;
+  const inlineDnsResponse = typeof terminalCauseCodeOrDnsResponse === "object" ? terminalCauseCodeOrDnsResponse : undefined;
+  if (inlineDnsResponse !== undefined && dnsResponseInput !== undefined) invalid();
+  dnsResponseInput ??= inlineDnsResponse;
+  if (!BRANCHES.includes(branch) || terminalCauseCode !== undefined && !CAPTURE_CAUSES.has(terminalCauseCode)) invalid();
+  const dnsResponse = dnsResponseInput === undefined ? null : validateBranchDnsResponse(dnsResponseInput, identity, branch);
+  const dnsAttemptsConsumed = dnsResponse?.attemptsConsumed ?? 0;
   const byCheckpoint = collectSnapshots(identity, snapshots);
   const allowedCheckpoints = new Set(PUBLIC_AUDIT_CAPTURE_PHASES_V1.flatMap((phase) =>
     expectedCheckpointsForBranch(phase, branch).map((checkpoint) => `${phase}:${checkpoint}`)));
@@ -78,10 +93,13 @@ export function createPublicAuditCaptureSessionBranchResultV1(
       const capture = captures[index];
       const complete = capture !== undefined && capture.snapshot.navigation.status === "complete" &&
         capture.snapshot.navigation.timeline.complete;
-      const causeCode = complete ? null : captureCause(capture?.snapshot.navigation.causeCode);
+      const causeCode = complete ? null : captureCause(capture?.snapshot.navigation.causeCode ?? terminalCauseCode);
       if (!complete) captureIncomplete = true;
       return { branch, checkpoint, status: complete ? "complete" as const : "incomplete" as const, causeCode };
     });
+    const phaseTerminalCause = checkpointRows
+      .map(({ status, causeCode }) => status === "incomplete" && isCaptureTerminalCause(causeCode) ? causeCode : null)
+      .find((causeCode): causeCode is PublicAuditCaptureCaptureCauseV1 => causeCode !== null) ?? null;
 
     let networkCause: PublicAuditCaptureSourceCauseV1 | null = null;
     let headersCause: PublicAuditCaptureSourceCauseV1 | null = null;
@@ -142,31 +160,49 @@ export function createPublicAuditCaptureSessionBranchResultV1(
     const checkpointsComplete = checkpointRows.every(({ status }) => status === "complete");
     const networkComplete = checkpointsComplete && networkCause === null;
     const headersComplete = checkpointsComplete && headersCause === null;
+    const dnsFacts = dnsResponse?.observations
+      .filter((observation) => observation.phase === phase)
+      .slice()
+      .sort((left, right) => left.localSequence - right.localSequence)
+      .map((observation) => ({
+        branch,
+        sequence: observation.localSequence,
+        checkpoint: observation.checkpoint,
+        hostname: observation.hostname,
+        status: observation.status,
+        aRecordCount: observation.aRecordCount,
+        aaaaRecordCount: observation.aaaaRecordCount,
+        addressClass: observation.addressClass,
+        authorization: observation.authorization,
+      })) ?? [];
+    const dnsComplete = dnsResponse !== null && dnsResponse.status === "complete" && checkpointsComplete;
+    const dnsCause = dnsComplete ? null : phaseTerminalCause ?? dnsResponse?.causeCode ?? "dns_metadata_unavailable";
+    const causes: PublicAuditCaptureDeterministicFactsV1["phases"][number]["causes"] = {
+      network: networkComplete ? null : phaseTerminalCause ?? networkCause ?? "http_metadata_unavailable",
+      dns: dnsCause,
+      tls: phaseTerminalCause ?? "tls_metadata_unavailable",
+      headers: headersComplete ? null : phaseTerminalCause ?? headersCause ?? "headers_metadata_unavailable",
+    };
     return {
       phase,
       checkpoints: checkpointRows,
       sources: {
         network: networkComplete ? "complete" as const : "incomplete" as const,
-        dns: "incomplete" as const,
+        dns: dnsComplete ? "complete" as const : "incomplete" as const,
         tls: "incomplete" as const,
         headers: headersComplete ? "complete" as const : "incomplete" as const,
       },
-      causes: {
-        network: networkComplete ? null : networkCause ?? "http_metadata_unavailable",
-        dns: "dns_metadata_unavailable" as const,
-        tls: "tls_metadata_unavailable" as const,
-        headers: headersComplete ? null : headersCause ?? "headers_metadata_unavailable",
-      },
+      causes,
       events,
-      dnsResolutions: [],
+      dnsResolutions: dnsFacts,
     };
   });
 
   const captureComplete = false;
-  const captureCauseCode = captureIncomplete
+  const captureCauseCode = terminalCauseCode ?? (captureIncomplete
     ? phases.flatMap((phase) => phase.checkpoints.map(({ causeCode }) => causeCode)).find((causeCode) => causeCode !== null) ??
       "capture_observation_incomplete"
-    : "capture_observation_incomplete";
+    : "capture_observation_incomplete");
   const deterministicFacts: PublicAuditCaptureSessionBranchFactsV1 = {
     contractVersion: 1,
     branch,
@@ -185,6 +221,7 @@ export function createPublicAuditCaptureSessionBranchResultV1(
     requestId: identity.requestId,
     requestedHostname: identity.hostname,
     branch,
+    dnsAttemptsConsumed,
     deterministicFacts,
   };
   validatePublicAuditCaptureSessionBranchResultV1(result, identity);
@@ -203,6 +240,7 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV1(
   if (reject.branch !== "reject" || acceptWithdraw.branch !== "accept_withdraw" ||
       reject.analysisId !== acceptWithdraw.analysisId || reject.runId !== acceptWithdraw.runId ||
       reject.requestId !== acceptWithdraw.requestId || reject.requestedHostname !== acceptWithdraw.requestedHostname) invalid();
+  if (reject.dnsAttemptsConsumed + acceptWithdraw.dnsAttemptsConsumed > 400) invalid();
 
   const ordered = [reject, acceptWithdraw] as const;
   let eventSequence = 0;
@@ -229,7 +267,9 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV1(
     })) as Record<(typeof sourceNames)[number], "complete" | "incomplete">;
     const causes = Object.fromEntries(sourceNames.map((source) => {
       if (sources[source] === "complete") return [source, null];
-      const cause = branchPhases.map((row) => row.causes[source]).find((value) => value !== null) ??
+      const phaseCauses = branchPhases.map((row) => row.causes[source]);
+      const cause = phaseCauses.find((value) => value?.startsWith("capture_")) ??
+        phaseCauses.find((value) => value !== null) ??
         "capture_observation_incomplete";
       return [source, cause];
     })) as Record<(typeof sourceNames)[number], PublicAuditCaptureSourceCauseV1 | null>;
@@ -267,8 +307,9 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV1(
   const captureComplete = ordered.every(({ deterministicFacts }) => deterministicFacts.captureComplete) &&
     phases.every((phase) => Object.values(phase.sources).every((status) => status === "complete") &&
       phase.checkpoints.every(({ status }) => status === "complete"));
-  const captureCauseCode = captureComplete ? null : ordered.map(({ deterministicFacts }) => deterministicFacts.captureCauseCode)
-    .find((cause): cause is PublicAuditCaptureCaptureCauseV1 => cause !== null) ?? "capture_observation_incomplete";
+  const branchCaptureCauses = ordered.map(({ deterministicFacts }) => deterministicFacts.captureCauseCode);
+  const captureCauseCode = captureComplete ? null : branchCaptureCauses.find((cause) => cause === "capture_budget_exceeded") ??
+    branchCaptureCauses.find((cause): cause is PublicAuditCaptureCaptureCauseV1 => cause !== null) ?? "capture_observation_incomplete";
   const deterministicFacts: PublicAuditCaptureDeterministicFactsV1 = {
     contractVersion: 1,
     requestId: reject.requestId,
@@ -339,13 +380,15 @@ export function validatePublicAuditCaptureSessionBranchResultV1(
     requestId: input.requestId,
     hostname: input.requestedHostname,
   });
-  if (!hasExactKeys(input, ["contractVersion", "analysisId", "runId", "requestId", "requestedHostname", "branch", "deterministicFacts"]) ||
+  if (!hasExactKeys(input, ["contractVersion", "analysisId", "runId", "requestId", "requestedHostname", "branch", "dnsAttemptsConsumed", "deterministicFacts"]) ||
       input.contractVersion !== 1 || input.analysisId !== expected.analysisId || input.runId !== expected.runId ||
       input.requestId !== expected.requestId || input.requestedHostname !== expected.hostname ||
       !BRANCHES.includes(input.branch as PublicAuditCaptureBranchV1) || !isRecord(input.deterministicFacts) ||
       !hasExactKeys(input.deterministicFacts, ["contractVersion", "requestId", "requestedHostname", "branch", "captureComplete", "captureCauseCode", "phases", "tlsConnections"]) ||
       input.deterministicFacts.branch !== input.branch || input.deterministicFacts.requestId !== expected.requestId ||
       input.deterministicFacts.requestedHostname !== expected.hostname) invalid();
+  const dnsAttemptsConsumed = input.dnsAttemptsConsumed;
+  if (!isIntegerInRange(dnsAttemptsConsumed, 0, 300)) invalid();
   const aggregateFactsShape = { ...input.deterministicFacts };
   delete aggregateFactsShape.branch;
   validatePublicAuditCaptureDeterministicFactsV1(aggregateFactsShape);
@@ -356,7 +399,7 @@ export function validatePublicAuditCaptureSessionBranchResultV1(
       const actual = phase.checkpoints[index];
       return actual?.checkpoint !== checkpoint || actual.branch !== typedFacts.branch;
     }) || phase.events.some((event) => event.branch !== typedFacts.branch) ||
-        phase.dnsResolutions.some((dns) => dns.branch !== typedFacts.branch)) invalid();
+        phase.dnsResolutions.some((dns) => dns.branch !== typedFacts.branch || dns.sequence > dnsAttemptsConsumed)) invalid();
   }
   if (typedFacts.tlsConnections.some((connection) => connection.branch !== typedFacts.branch)) invalid();
 }
@@ -372,6 +415,35 @@ function parseIdentity(input: unknown): PublicAuditCaptureSessionFactsIdentityV1
     invalid();
   }
   return { analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname };
+}
+
+function validateBranchDnsResponse(
+  response: PublicAuditCaptureProxyDnsFactsResponseV1,
+  identity: PublicAuditCaptureSessionFactsIdentityV1,
+  branch: PublicAuditCaptureBranchV1,
+): PublicAuditCaptureProxyDnsFactsResponseV1 {
+  const request: PublicAuditCaptureProxyDnsReadFactsRequestV1 = {
+    protocolVersion: 1,
+    kind: "read_dns_facts",
+    analysisId: identity.analysisId,
+    runId: identity.runId,
+    requestId: identity.requestId,
+  };
+  const state: PublicAuditCaptureProxyDnsControlStateV1 = {
+    analysisId: identity.analysisId,
+    runId: identity.runId,
+    requestId: identity.requestId,
+    branch,
+    phase: branch === "reject" ? "rejected" : "after_withdrawal",
+    checkpoint: branch === "reject" ? "after_action" : "after_reload",
+    contextSequence: branch === "reject" ? 2 : 5,
+    factsRead: true,
+  };
+  try {
+    return parsePublicAuditCaptureProxyDnsControlResponseLineV1(`${JSON.stringify(response)}\n`, request, state) as PublicAuditCaptureProxyDnsFactsResponseV1;
+  } catch {
+    invalid();
+  }
 }
 
 function validateBranchFacts(
@@ -473,6 +545,11 @@ function captureCause(value: string | null | undefined): PublicAuditCaptureCaptu
     : "capture_observation_incomplete";
 }
 
+function isCaptureTerminalCause(value: string | null): value is PublicAuditCaptureCaptureCauseV1 {
+  return value === "capture_observation_incomplete" || value === "capture_timeout" ||
+    value === "capture_protocol_failed" || value === "capture_budget_exceeded";
+}
+
 function timelineCause(value: string | null): PublicAuditCaptureSourceCauseV1 {
   return value === "request_budget_exceeded" ? "capture_budget_exceeded" : "http_metadata_unavailable";
 }
@@ -483,6 +560,10 @@ function isUuid(value: unknown): value is string {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function isIntegerInRange(value: unknown, min: number, max: number): value is number {
+  return Number.isSafeInteger(value) && (value as number) >= min && (value as number) <= max;
 }
 
 function hasExactKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {

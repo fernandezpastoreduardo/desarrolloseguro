@@ -7,7 +7,12 @@ import {
   type PublicAuditCaptureSessionDriverV1,
 } from "./public-audit-capture-session-runner-v1.js";
 
-const request = { protocolVersion: 1, requestId: "123e4567-e89b-42d3-a456-426614174000", hostname: "example.org" };
+const request = {
+  protocolVersion: 1,
+  requestId: "123e4567-e89b-42d3-a456-426614174000",
+  hostname: "example.org",
+  targetUrl: "https://example.org/",
+};
 const startLine = JSON.stringify({ protocolVersion: 1, kind: "start", request });
 const selection = { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 2 };
 const acceptance = { intent: "accept_all" as const, role: "button" as const, label: "Accept all cookies", nodeIndex: 3 };
@@ -79,13 +84,13 @@ function driverWith(options: {
       }
       return { status: "applied", phase: "accepted", causeCode: null };
     }),
-    setRejectedPhase: vi.fn(() => { calls.push("phase:rejected"); }),
+    setRejectedPhase: vi.fn(async () => { calls.push("phase:rejected"); }),
     rejectedSnapshot: vi.fn(async () => { calls.push("snapshot:rejected"); return options.rejectedSnapshot ?? rejected; }),
-    setAcceptedPhase: vi.fn(() => { calls.push("phase:accepted"); }),
+    setAcceptedPhase: vi.fn(async () => { calls.push("phase:accepted"); }),
     acceptedSnapshot: vi.fn(async () => { calls.push("snapshot:accepted"); return accepted; }),
     reloadAfterAccept: vi.fn(async () => { calls.push("reload:accepted"); return options.reloadedSnapshot ?? acceptedAfterReload; }),
     withdraw: vi.fn(async () => { calls.push("withdraw"); return { status: "applied" as const, causeCode: null }; }),
-    setWithdrawnPhase: vi.fn(() => { calls.push("phase:withdrawn"); }),
+    setWithdrawnPhase: vi.fn(async () => { calls.push("phase:withdrawn"); }),
     withdrawnSnapshot: vi.fn(async () => { calls.push("snapshot:withdrawn"); return afterWithdrawal; }),
     reloadAfterWithdrawal: vi.fn(async () => { calls.push("reload:withdrawal"); return afterWithdrawalReload; }),
     close: vi.fn(async () => { calls.push("close"); }),
@@ -145,6 +150,36 @@ describe("public audit capture session runner v1", () => {
     ]);
     expect(driver.accept).toHaveBeenCalledWith(acceptance, baseline.consentUi);
     expect(driver.setRejectedPhase).not.toHaveBeenCalled();
+  });
+
+  it("waits for the proxy phase acknowledgement before capturing the next snapshot", async () => {
+    const { driver, calls } = driverWith();
+    let markPhaseStarted!: () => void;
+    let releasePhase!: () => void;
+    const phaseStarted = new Promise<void>((resolve) => { markPhaseStarted = resolve; });
+    const phaseGate = new Promise<void>((resolve) => { releasePhase = resolve; });
+    driver.setAcceptedPhase = vi.fn(async () => {
+      markPhaseStarted();
+      await phaseGate;
+      calls.push("phase:accepted:acknowledged");
+    });
+    const commands = [{
+      protocolVersion: 1, kind: "accept", requestId: request.requestId, turnId: 1,
+      snapshotId: baseline.snapshotId, phase: "before_consent", selection: acceptance,
+    }, { protocolVersion: 1, kind: "close", requestId: request.requestId, turnId: 3 }];
+    const result = runPublicAuditCaptureSessionProtocolV1({
+      startLine,
+      receiveLine: async () => JSON.stringify(commands.shift()),
+      sendLine: async () => undefined,
+      openDriver: async () => driver,
+      signal: new AbortController().signal,
+    });
+
+    await phaseStarted;
+    expect(driver.acceptedSnapshot).not.toHaveBeenCalled();
+    releasePhase();
+    await result;
+    expect(calls.indexOf("phase:accepted:acknowledged")).toBeLessThan(calls.indexOf("snapshot:accepted"));
   });
 
   it("reloads once after an applied withdrawal and captures a distinct turn-five phase", async () => {

@@ -167,7 +167,7 @@ export async function openPublicAuditCaptureSessionDriverHostV1(
       return acceptanceAction(actionResult);
     }),
 
-    setRejectedPhase: () => {
+    setRejectedPhase: async () => {
       if (rejectedPhase || acceptedPhase || !actionResult || actionResult.phase !== "rejected") invalidState();
       rejectedPhase = true;
     },
@@ -177,7 +177,7 @@ export async function openPublicAuditCaptureSessionDriverHostV1(
       return actionResult.snapshot;
     },
 
-    setAcceptedPhase: () => {
+    setAcceptedPhase: async () => {
       if (acceptedPhase || rejectedPhase || !actionResult || actionResult.phase !== "accepted") invalidState();
       acceptedPhase = true;
     },
@@ -220,7 +220,7 @@ export async function openPublicAuditCaptureSessionDriverHostV1(
       return withdrawalAction(withdrawalResult);
     }),
 
-    setWithdrawnPhase: () => {
+    setWithdrawnPhase: async () => {
       if (!acceptedPhase || withdrawnPhase || withdrawalResult?.status !== "applied") invalidState();
       withdrawnPhase = true;
     },

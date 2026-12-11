@@ -18,6 +18,7 @@ import type { PublicAuditConsentRejectionActionResultV1 } from "./public-audit-c
 import type { PublicAuditConsentAcceptanceActionResultV1 } from "./public-audit-consent-acceptance-action-v1.js";
 import type { PublicAuditConsentWithdrawalActionResultV1 } from "./public-audit-consent-withdrawal-action-v1.js";
 import type { PublicAuditConsentUiSessionWireV1 } from "./public-audit-consent-ui-wire-v1.js";
+import type { PublicAuditCaptureProxyDnsFactsResponseV1 } from "./public-audit-capture-proxy-dns-control-protocol-v1.js";
 
 const MAX_START_LINE_BYTES = 4 * 1024;
 
@@ -31,15 +32,16 @@ export type PublicAuditCaptureSessionDriverV1 = {
     selection: PublicAuditCaptureSessionAcceptanceSelectionV1,
     currentCapture: PublicAuditConsentUiSessionWireV1,
   ): Promise<PublicAuditConsentAcceptanceActionResultV1>;
-  setRejectedPhase(): void;
+  setRejectedPhase(): Promise<void>;
   rejectedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
-  setAcceptedPhase(): void;
+  setAcceptedPhase(): Promise<void>;
   acceptedSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   reloadAfterAccept(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   withdraw(selection: PublicAuditCaptureSessionWithdrawalSelectionV1, currentCapture: PublicAuditConsentUiSessionWireV1): Promise<PublicAuditConsentWithdrawalActionResultV1>;
-  setWithdrawnPhase(): void;
+  setWithdrawnPhase(): Promise<void>;
   withdrawnSnapshot(): Promise<PublicAuditCaptureSessionSnapshotV1>;
   reloadAfterWithdrawal(): Promise<PublicAuditCaptureSessionSnapshotV1>;
+  closeAndReadDnsFacts?(): Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined>;
   close(): Promise<void>;
 };
 
@@ -136,8 +138,8 @@ async function runSessionTurns(
   }
 
   const isAcceptance = command.kind === "accept";
-  if (isAcceptance) driver.setAcceptedPhase();
-  else driver.setRejectedPhase();
+  if (isAcceptance) await driver.setAcceptedPhase();
+  else await driver.setRejectedPhase();
   const after = parsePublicAuditCaptureSessionSnapshotV1(
     await (isAcceptance ? driver.acceptedSnapshot() : driver.rejectedSnapshot()),
     request,
@@ -193,7 +195,7 @@ async function runSessionTurns(
       ? { status: "withdrawal_not_applied", causeCode: withdrawalAction.causeCode }
       : { status: "withdrawal_uncertain", causeCode: withdrawalAction.causeCode };
   }
-  driver.setWithdrawnPhase();
+  await driver.setWithdrawnPhase();
   const afterWithdrawal = parsePublicAuditCaptureSessionSnapshotV1(await driver.withdrawnSnapshot(), request);
   if (afterWithdrawal.phase !== "after_withdrawal" || afterWithdrawal.turnId !== 4 ||
       afterWithdrawal.navigation.status !== "complete" || afterWithdrawal.consentUi.status !== "complete") {

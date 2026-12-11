@@ -3,7 +3,12 @@ import type { PublicAuditCaptureLauncherV1 } from "./public-audit-capture-runner
 import { PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1 } from "./public-audit-capture-runner-v1.js";
 import { openPublicAuditCaptureSessionBrowserV1 } from "./public-audit-capture-session-browser-v1.js";
 
-const request = { protocolVersion: 1 as const, requestId: "123e4567-e89b-42d3-a456-426614174000", hostname: "example.org" };
+const request = {
+  protocolVersion: 1 as const,
+  requestId: "123e4567-e89b-42d3-a456-426614174000",
+  hostname: "example.org",
+  targetUrl: "https://example.org/",
+};
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
 
 describe("public audit capture session browser v1", () => {

@@ -5,6 +5,7 @@ import {
   validatePublicAuditCaptureSessionBranchResultV1,
 } from "./public-audit-capture-session-facts-v1.js";
 import type { PublicAuditCaptureSessionSnapshotV1 } from "./public-audit-capture-session-protocol-v1.js";
+import type { PublicAuditCaptureProxyDnsFactsResponseV1 } from "./public-audit-capture-proxy-dns-control-protocol-v1.js";
 
 const identity = {
   analysisId: "123e4567-e89b-42d3-a456-426614174030",
@@ -40,6 +41,135 @@ describe("public audit capture session branch facts v1", () => {
     expect(aggregate.deterministicFacts.phases[0]?.events.map(({ documentSequence }) => documentSequence)).toEqual([1, 2]);
   });
 
+  it("preserves real snapshots and marks quota-terminal and unstarted checkpoints incomplete", () => {
+    const reject = createPublicAuditCaptureSessionBranchResultV1(
+      identity,
+      "reject",
+      [snapshot("before_consent", 1, 100)],
+      "capture_budget_exceeded",
+    );
+    const acceptWithdraw = createPublicAuditCaptureSessionBranchResultV1(
+      identity,
+      "accept_withdraw",
+      [],
+      "capture_budget_exceeded",
+    );
+
+    expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "before_consent")?.checkpoints)
+      .toEqual([{ branch: "reject", checkpoint: "initial", status: "complete", causeCode: null }]);
+    expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "rejected")?.checkpoints)
+      .toEqual([{ branch: "reject", checkpoint: "after_action", status: "incomplete", causeCode: "capture_budget_exceeded" }]);
+    expect(reject.deterministicFacts.phases.flatMap(({ events }) => events)).toHaveLength(1);
+    expect(reject.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
+
+    expect(acceptWithdraw.deterministicFacts.phases.flatMap(({ events, dnsResolutions }) => [...events, ...dnsResolutions]))
+      .toEqual([]);
+    expect(acceptWithdraw.deterministicFacts.tlsConnections).toEqual([]);
+    expect(acceptWithdraw.deterministicFacts.phases.find(({ phase }) => phase === "before_consent")?.checkpoints)
+      .toEqual([{ branch: "accept_withdraw", checkpoint: "initial", status: "incomplete", causeCode: "capture_budget_exceeded" }]);
+    validatePublicAuditCaptureSessionBranchResultV1(reject, identity);
+    validatePublicAuditCaptureSessionBranchResultV1(acceptWithdraw, identity);
+
+    const aggregate = aggregatePublicAuditCaptureSessionBranchResultsV1([reject, acceptWithdraw]);
+    expect(aggregate.captureComplete).toBe(false);
+    expect(aggregate.captureCauseCode).toBe("capture_budget_exceeded");
+    expect(aggregate.deterministicFacts.captureCauseCode).toBe("capture_budget_exceeded");
+    expect(aggregate.deterministicFacts.phases[0]?.checkpoints).toEqual([
+      { branch: "reject", checkpoint: "initial", status: "complete", causeCode: null },
+      { branch: "accept_withdraw", checkpoint: "initial", status: "incomplete", causeCode: "capture_budget_exceeded" },
+    ]);
+    expect(aggregate.deterministicFacts.phases[0]?.causes.network).toBe("capture_budget_exceeded");
+    expect(aggregate.deterministicFacts.phases[0]?.events).toMatchObject([
+      { branch: "reject", hostname: identity.hostname, phaseAtStart: "before_consent" },
+    ]);
+  });
+
+  it("projects branch DNS observations to their captured phase and checkpoint", () => {
+    const reject = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [
+      snapshot("before_consent", 1, 100), snapshot("rejected", 2, 200),
+    ], dnsResponse("reject", [
+      dnsObservation(1, 1, "before_consent", "initial", identity.hostname),
+      dnsObservation(2, 2, "rejected", "after_action", "tracker.example.org"),
+    ], 2));
+
+    expect(reject.dnsAttemptsConsumed).toBe(2);
+    expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "before_consent")?.dnsResolutions)
+      .toMatchObject([{ sequence: 1, branch: "reject", checkpoint: "initial", hostname: identity.hostname }]);
+    expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "rejected")?.dnsResolutions)
+      .toMatchObject([{ sequence: 2, branch: "reject", checkpoint: "after_action", hostname: "tracker.example.org" }]);
+    expect(reject.deterministicFacts.phases.find(({ phase }) => phase === "before_consent")?.sources.dns).toBe("complete");
+  });
+
+  it("keeps IPv4 plus AAAA classification unknown through branch and aggregate facts", () => {
+    const reject = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [
+      snapshot("before_consent", 1, 100), snapshot("rejected", 2, 200),
+    ], dnsResponse("reject", [
+      {
+        ...dnsObservation(1, 1, "before_consent", "initial", identity.hostname),
+        aRecordCount: 1,
+        aaaaRecordCount: 1,
+        addressClass: "unknown",
+      },
+    ], 1));
+    const acceptWithdraw = createPublicAuditCaptureSessionBranchResultV1(identity, "accept_withdraw", [
+      snapshot("before_consent", 1, 300), snapshot("accepted", 2, 400), snapshot("accepted", 3, 500),
+      snapshot("after_withdrawal", 4, 600), snapshot("after_withdrawal_reload", 5, 700),
+    ], dnsResponse("accept_withdraw", [], 0));
+
+    const aggregate = aggregatePublicAuditCaptureSessionBranchResultsV1([reject, acceptWithdraw]);
+    expect(aggregate.deterministicFacts.phases[0]?.dnsResolutions).toMatchObject([{
+      sequence: 1,
+      branch: "reject",
+      hostname: identity.hostname,
+      status: "resolved",
+      aRecordCount: 1,
+      aaaaRecordCount: 1,
+      addressClass: "unknown",
+      authorization: "authorized",
+    }]);
+  });
+
+  it("keeps DNS incomplete without a branch response and counts zero attempts", () => {
+    const result = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [
+      snapshot("before_consent", 1, 100), snapshot("rejected", 2, 200),
+    ]);
+    expect(result.dnsAttemptsConsumed).toBe(0);
+    expect(result.deterministicFacts.phases.every(({ sources, causes, dnsResolutions }) =>
+      sources.dns === "incomplete" && causes.dns === "dns_metadata_unavailable" && dnsResolutions.length === 0)).toBe(true);
+  });
+
+  it("validates DNS response identity and branch, rejects raw IP and extra fields", () => {
+    const snapshots = [snapshot("before_consent", 1, 100), snapshot("rejected", 2, 200)];
+    expect(() => createPublicAuditCaptureSessionBranchResultV1(identity, "reject", snapshots, undefined,
+      dnsResponse("accept_withdraw", [], 0)))
+      .toThrow("public_audit_capture_session_facts_invalid");
+    expect(() => createPublicAuditCaptureSessionBranchResultV1(identity, "reject", snapshots, undefined,
+      dnsResponse("reject", [], 0, { analysisId: "123e4567-e89b-42d3-a456-426614174099" })))
+      .toThrow("public_audit_capture_session_facts_invalid");
+    const responseWithRawIp = dnsResponse("reject", [
+      { ...dnsObservation(1, 1, "before_consent", "initial", identity.hostname), address: "203.0.113.8" },
+    ], 1);
+    expect(() => createPublicAuditCaptureSessionBranchResultV1(identity, "reject", snapshots, undefined, responseWithRawIp))
+      .toThrow("public_audit_capture_session_facts_invalid");
+  });
+
+  it("carries per-branch attempt counts and rejects aggregate DNS usage over 400", () => {
+    const reject = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [], undefined,
+      dnsResponse("reject", [], 300, { status: "incomplete", causeCode: "dns_observation_limit_exceeded" }));
+    const acceptWithdraw = createPublicAuditCaptureSessionBranchResultV1(identity, "accept_withdraw", [], undefined,
+      dnsResponse("accept_withdraw", [], 100, { status: "incomplete", causeCode: "dns_observation_limit_exceeded" }));
+    expect(reject.dnsAttemptsConsumed).toBe(300);
+    expect(acceptWithdraw.dnsAttemptsConsumed).toBe(100);
+    expect(() => aggregatePublicAuditCaptureSessionBranchResultsV1([reject, {
+      ...acceptWithdraw,
+      dnsAttemptsConsumed: 101,
+    }])).toThrow("public_audit_capture_session_facts_invalid");
+    expect(aggregatePublicAuditCaptureSessionBranchResultsV1([reject, acceptWithdraw]).deterministicFacts.phases)
+      .toBeDefined();
+    expect(() => validatePublicAuditCaptureSessionBranchResultV1({ ...acceptWithdraw, dnsAttemptsConsumed: 301 }))
+      .toThrow("public_audit_capture_session_facts_invalid");
+  });
+
   it("renumbers branch DNS and TLS sequences deterministically and rejects cross-branch identity or order", () => {
     const reject = createPublicAuditCaptureSessionBranchResultV1(identity, "reject", [
       snapshot("before_consent", 1, 100), snapshot("rejected", 2, 200),
@@ -56,6 +186,7 @@ describe("public audit capture session branch facts v1", () => {
         branch, sequence: 1, checkpoint: "initial", hostname: "example.org", status: "resolution_failed",
         aRecordCount: null, aaaaRecordCount: null, addressClass: "unknown", authorization: "blocked",
       });
+      result.dnsAttemptsConsumed = 1;
       result.deterministicFacts.tlsConnections.push({
         branch, connectionSequence: 1, hostname: "example.org", observedPhase: "before_consent", checkpoint: "initial",
         protocol: null, certificate: "unknown", hostnameMatch: "unknown",
@@ -130,5 +261,47 @@ function snapshot(
       },
     },
     consentUi: {} as PublicAuditCaptureSessionSnapshotV1["consentUi"],
+  };
+}
+
+function dnsResponse(
+  branch: "reject" | "accept_withdraw",
+  observations: Array<Record<string, unknown>>,
+  attemptsConsumed: number,
+  overrides: Record<string, unknown> = {},
+): PublicAuditCaptureProxyDnsFactsResponseV1 {
+  return {
+    protocolVersion: 1,
+    kind: "dns_facts",
+    analysisId: identity.analysisId,
+    runId: identity.runId,
+    requestId: identity.requestId,
+    branch,
+    status: "complete",
+    causeCode: null,
+    attemptsConsumed,
+    observations,
+    ...overrides,
+  } as PublicAuditCaptureProxyDnsFactsResponseV1;
+}
+
+function dnsObservation(
+  localSequence: number,
+  contextSequence: number,
+  phase: string,
+  checkpoint: string,
+  hostname: string,
+) {
+  return {
+    localSequence,
+    contextSequence,
+    phase,
+    checkpoint,
+    hostname,
+    status: "resolved",
+    aRecordCount: 1,
+    aaaaRecordCount: 0,
+    addressClass: "all_public",
+    authorization: "authorized",
   };
 }

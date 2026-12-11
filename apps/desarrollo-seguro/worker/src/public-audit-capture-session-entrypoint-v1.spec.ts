@@ -5,7 +5,12 @@ import type { PublicAuditConsentAcceptanceActionResultV1 } from "./public-audit-
 import { runPublicAuditCaptureSessionEntrypointV1 } from "./public-audit-capture-session-entrypoint-v1.js";
 import type { PublicAuditCaptureSessionDriverV1 } from "./public-audit-capture-session-runner-v1.js";
 
-const request = { protocolVersion: 1, requestId: "123e4567-e89b-42d3-a456-426614174000", hostname: "example.org" };
+const request = {
+  protocolVersion: 1,
+  requestId: "123e4567-e89b-42d3-a456-426614174000",
+  hostname: "example.org",
+  targetUrl: "https://example.org/",
+};
 const snapshot: PublicAuditCaptureSessionSnapshotV1 = {
   protocolVersion: 1,
   kind: "snapshot",

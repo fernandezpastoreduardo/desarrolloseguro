@@ -161,7 +161,7 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
   expectedInput: unknown,
 ): PublicAuditCaptureSessionSnapshotV1 {
   try {
-    const expected = parsePublicAuditCaptureRequestV1(expectedInput);
+    const expected = parsePublicAuditCaptureSessionSnapshotExpectationV1(expectedInput);
     if (!isRecord(input) || !hasExactKeys(input, [
       "protocolVersion", "kind", "requestId", "turnId", "snapshotId", "phase", "navigation", "consentUi",
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_SESSION_PROTOCOL_VERSION_V1 || input.kind !== "snapshot" ||
@@ -189,6 +189,16 @@ export function parsePublicAuditCaptureSessionSnapshotV1(
   } catch {
     return invalid("public_audit_capture_session_event_invalid");
   }
+}
+
+function parsePublicAuditCaptureSessionSnapshotExpectationV1(
+  input: unknown,
+): { requestId: string; hostname: string } {
+  if (!isRecord(input) || typeof input.requestId !== "string" || !UUID.test(input.requestId) ||
+      typeof input.hostname !== "string" || !isNormalizedHostname(input.hostname)) {
+    invalid("public_audit_capture_session_event_invalid");
+  }
+  return { requestId: input.requestId, hostname: input.hostname };
 }
 
 /** Parses the bounded result of one withdrawal click and its immediate after-action capture. */

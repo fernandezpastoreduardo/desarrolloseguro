@@ -25,6 +25,7 @@ describe("public audit consent session browser integration", () => {
         protocolVersion: 1,
         requestId: "123e4567-e89b-42d3-a456-426614174099",
         hostname: fixtureHost,
+        targetUrl: `https://${fixtureHost}/privacy`,
       },
       proxyUrl: PUBLIC_AUDIT_CAPTURE_PROXY_URL_V1,
       signal: new AbortController().signal,
@@ -149,6 +150,7 @@ describe("public audit consent session browser integration", () => {
       protocolVersion: 1 as const,
       requestId: "123e4567-e89b-42d3-a456-426614174000",
       hostname: fixtureHost,
+      targetUrl: `https://${fixtureHost}/privacy`,
     };
     const startLine = JSON.stringify({ protocolVersion: 1, kind: "start", request });
     const outputs: Array<Record<string, unknown>> = [];

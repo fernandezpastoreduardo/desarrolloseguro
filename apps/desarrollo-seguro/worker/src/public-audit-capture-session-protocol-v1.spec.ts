@@ -16,6 +16,7 @@ const request = {
   protocolVersion: 1,
   requestId: "123e4567-e89b-42d3-a456-426614174000",
   hostname: "example.org",
+  targetUrl: "https://example.org/privacy",
 };
 const snapshot = {
   requestId: request.requestId,

@@ -140,9 +140,9 @@ function failedCapture(): PublicAuditConsentUiCaptureV1 {
   };
 }
 
-function readCaptureRequest(value: unknown): { protocolVersion: 1; requestId: string; hostname: string } | null {
+function readCaptureRequest(value: unknown): { requestId: string; hostname: string } | null {
   if (!isRecord(value) || typeof value.runId !== "string" || typeof value.hostname !== "string") return null;
-  return { protocolVersion: 1, requestId: value.runId, hostname: value.hostname };
+  return { requestId: value.runId, hostname: value.hostname };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

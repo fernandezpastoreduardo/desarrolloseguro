@@ -77,6 +77,7 @@ export async function publicAuditCaptureSessionWorkerRuntimeV1(
     protocolVersion: 1,
     requestId: configuration.runId,
     hostname: configuration.hostname,
+    targetUrl: configuration.targetUrl,
   });
   const names = resourceNames(configuration.runId);
   const diagnostic = options.diagnostic ?? (() => undefined);

@@ -7,6 +7,7 @@ const request = {
   protocolVersion: 1 as const,
   requestId: "123e4567-e89b-42d3-a456-426614174000",
   hostname: "example.org",
+  targetUrl: "https://example.org/privacy",
 };
 const screenshotBase64 = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).toString("base64");
 const snapshot: PublicAuditCaptureSessionSnapshotV1 = {

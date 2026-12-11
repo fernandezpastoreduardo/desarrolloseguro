@@ -144,6 +144,7 @@ describe("public audit live session consent decision v1", () => {
       configuration: {
         runId: run().runId,
         hostname: "example.org",
+        targetUrl: "https://example.org/privacy",
         dockerBinary: "/usr/bin/docker",
         dockerSocketPath: "/var/run/docker.sock",
         egressNetwork: "public-egress",

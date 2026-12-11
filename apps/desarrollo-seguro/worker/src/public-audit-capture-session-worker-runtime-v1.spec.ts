@@ -7,6 +7,7 @@ import { publicAuditCaptureSessionWorkerRuntimeV1 } from "./public-audit-capture
 const configuration = {
   runId: "123e4567-e89b-42d3-a456-426614174000",
   hostname: "example.org",
+  targetUrl: "https://example.org/privacy",
   dockerBinary: "/usr/bin/docker",
   dockerSocketPath: "/var/run/docker.sock",
   egressNetwork: "public-egress",
@@ -99,6 +100,10 @@ describe("public audit capture session Worker runtime v1", () => {
 
     expect(result).toEqual({ baseline: expect.objectContaining({ phase: "before_consent" }), action: null });
     expect(duplex.sendLine.mock.calls.map(([line]) => JSON.parse(line as string).kind)).toEqual(["start", "close"]);
+    expect(JSON.parse(duplex.sendLine.mock.calls[0]?.[0] as string)).toMatchObject({
+      kind: "start",
+      request: { hostname: configuration.hostname, targetUrl: configuration.targetUrl },
+    });
     expect(calls.some((args) => args[0] === "network" && args[1] === "create" && args.includes("--internal"))).toBe(true);
     expect(calls.some((args) => args[0] === "run" && args.includes("--network") &&
       args.includes(`development-security-public-${configuration.runId}`))).toBe(true);

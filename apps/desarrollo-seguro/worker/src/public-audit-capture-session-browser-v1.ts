@@ -75,6 +75,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
     startupStage = "network_observer";
     observer = await openPublicAuditBrowserNavigationSessionV1({
       hostname: request.hostname,
+      targetUrl: request.targetUrl,
       page,
       session: cdp,
       gate: new PublicAuditRequestGateV1(),
@@ -130,7 +131,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
         signal: options.signal,
       });
     },
-    setRejectedPhase() {
+    async setRejectedPhase() {
       if (closed || !baselineNavigation || rejectedPhase || acceptedPhase) invalidState();
       activeObserver.setPhase("rejected");
       rejectedPhase = true;
@@ -141,7 +142,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
       currentCapture = await capturePublicAuditConsentUiV1({ page: activePage, session: activeCdp });
       return makeSnapshot(request, navigation, currentCapture, "rejected", 2);
     },
-    setAcceptedPhase() {
+    async setAcceptedPhase() {
       if (closed || !baselineNavigation || acceptedPhase || rejectedPhase) invalidState();
       activeObserver.setPhase("accepted");
       acceptedPhase = true;
@@ -175,7 +176,7 @@ export async function openPublicAuditCaptureSessionBrowserV1(options: {
         signal: options.signal,
       });
     },
-    setWithdrawnPhase() {
+    async setWithdrawnPhase() {
       if (closed || !acceptanceReloaded || withdrawalPhase) invalidState();
       activeObserver.setPhase("withdrawn");
       withdrawalPhase = true;
