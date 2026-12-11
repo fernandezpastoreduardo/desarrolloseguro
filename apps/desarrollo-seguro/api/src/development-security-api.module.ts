@@ -23,10 +23,12 @@ import { PublicAuditController } from "./public-audit/public-audit.controller.js
 import { PublicAuditService } from "./public-audit/public-audit.service.js";
 import {
   PUBLIC_AUDIT_JOB_READER,
+  PUBLIC_AUDIT_CAUSAL_RULE_CATALOG,
   PUBLIC_AUDIT_REPORT_READER,
   PUBLIC_AUDIT_REQUEST_QUEUE,
   PUBLIC_AUDIT_TARGET_VALIDATOR,
 } from "./public-audit/public-audit.tokens.js";
+import { UnconfiguredPublicAuditCausalRuleCatalog } from "./public-audit/public-audit-causal-rule-catalog.js";
 import {
   PostgresPublicAuditJobReaderAdapter,
   PostgresPublicAuditReportReaderAdapter,
@@ -111,6 +113,7 @@ export class DevelopmentSecurityApiModule {
       module: DevelopmentSecurityApiModule,
       controllers: [PublicAuditController],
       providers: [
+        { provide: PUBLIC_AUDIT_CAUSAL_RULE_CATALOG, useClass: UnconfiguredPublicAuditCausalRuleCatalog },
         {
           provide: PUBLIC_AUDIT_REQUEST_QUEUE,
           inject: [DevelopmentSecurityDatabase],
@@ -132,13 +135,14 @@ export class DevelopmentSecurityApiModule {
         { provide: PUBLIC_AUDIT_TARGET_VALIDATOR, useClass: PublicAuditTargetUrlValidator },
         {
           provide: PublicAuditService,
-          inject: [PUBLIC_AUDIT_REQUEST_QUEUE, PUBLIC_AUDIT_JOB_READER, PUBLIC_AUDIT_REPORT_READER, PUBLIC_AUDIT_TARGET_VALIDATOR],
+          inject: [PUBLIC_AUDIT_REQUEST_QUEUE, PUBLIC_AUDIT_JOB_READER, PUBLIC_AUDIT_REPORT_READER, PUBLIC_AUDIT_TARGET_VALIDATOR, PUBLIC_AUDIT_CAUSAL_RULE_CATALOG],
           useFactory: (
             queue: ConstructorParameters<typeof PublicAuditService>[0],
             jobs: ConstructorParameters<typeof PublicAuditService>[1],
             reports: ConstructorParameters<typeof PublicAuditService>[2],
             targets: ConstructorParameters<typeof PublicAuditService>[3],
-          ) => new PublicAuditService(queue, jobs, reports, targets),
+            causalRules: ConstructorParameters<typeof PublicAuditService>[4],
+          ) => new PublicAuditService(queue, jobs, reports, targets, causalRules),
         },
       ],
     };

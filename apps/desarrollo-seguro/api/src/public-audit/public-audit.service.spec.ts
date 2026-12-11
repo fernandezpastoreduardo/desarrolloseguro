@@ -1,7 +1,9 @@
 import { BadRequestException, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
+import { parsePublicAuditCaptureDeterministicFactsV2, parsePublicAuditRunV2, parsePublicAuditStoredReportV2 } from "@desarrolloseguro/core";
 import { describe, expect, it, vi } from "vitest";
 import { PublicAuditService, type PublicAuditJobReader, type PublicAuditJobSnapshot, type PublicAuditReportReader, type PublicAuditRequestQueue, type PublicAuditTargetValidator } from "./public-audit.service.js";
 import { publicAuditReportFixture } from "./public-audit.fixtures.js";
+import { publicAuditStoredAggregateV2Fixture } from "./public-audit-v2-read-fixture.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174123";
@@ -72,7 +74,54 @@ describe("PublicAuditService", () => {
   it("reads and validates the dedicated published report", async () => {
     const { service: subject, reports } = service();
     await expect(subject.getReport(REPORT_ID)).resolves.toMatchObject({ reportId: REPORT_ID, hostname: "example.org" });
-    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID);
+    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID, []);
+  });
+
+  it("returns only the validated V2 report from its internal stored aggregate", async () => {
+    const aggregate = publicAuditStoredAggregateV2Fixture();
+    const captureFacts = parsePublicAuditCaptureDeterministicFactsV2(aggregate.captureFacts);
+    const run = parsePublicAuditRunV2(aggregate.run, { facts: captureFacts });
+    parsePublicAuditStoredReportV2(aggregate.report, { run, causalRuleRefs: [] });
+    const { service: subject, reports } = service({
+      reports: { readPublicAuditReport: vi.fn().mockResolvedValue(aggregate) },
+    });
+
+    const response = await subject.getReport(REPORT_ID);
+    expect(response).toMatchObject({
+      policyVersion: "public-audit-published-report-v2",
+      reportId: REPORT_ID,
+      profileVersion: "public-audit-v1",
+    });
+    expect(response).not.toHaveProperty("run");
+    expect(response).not.toHaveProperty("captureFacts");
+    expect(reports.readPublicAuditReport).toHaveBeenCalledWith(REPORT_ID, []);
+  });
+
+  it("projects mixed V1 and V2 history into the same bounded summary contract", async () => {
+    const v2 = publicAuditStoredAggregateV2Fixture("123e4567-e89b-42d3-a456-426614174201");
+    const v1 = publicAuditReportFixture();
+    const { service: subject } = service({
+      reports: { readPublicAuditHistory: vi.fn().mockResolvedValue([v1, v2]) },
+    });
+
+    await expect(subject.getHistory("example.org")).resolves.toEqual([
+      {
+        reportId: REPORT_ID,
+        hostname: "example.org",
+        profileVersion: "public-audit-v1",
+        status: "complete",
+        completedAt: "2026-12-10T12:00:00.000Z",
+        score: 100,
+      },
+      {
+        reportId: "123e4567-e89b-42d3-a456-426614174201",
+        hostname: "example.org",
+        profileVersion: "public-audit-v1",
+        status: "complete",
+        completedAt: "2026-12-11T10:01:00.000Z",
+        score: 100,
+      },
+    ]);
   });
 
   it("projects up to twelve exact-host reports as history summaries", async () => {
@@ -82,7 +131,7 @@ describe("PublicAuditService", () => {
       reportId: REPORT_ID, hostname: "example.org", profileVersion: "public-audit-v1", status: "complete",
       completedAt: "2026-12-10T12:00:00.000Z", score: 100,
     }]);
-    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith("example.org", 12);
+    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith("example.org", 12, []);
   });
 
   it("maps storage and invalid stored reports to stable unavailable errors", async () => {

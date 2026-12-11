@@ -60,10 +60,11 @@ describe("public audit PostgreSQL adapters", () => {
     const store = { readById: vi.fn().mockResolvedValue({ reportId: REPORT_ID }), readHistory: vi.fn().mockResolvedValue([]) };
     const reports = new PostgresPublicAuditReportReaderAdapter(store as never);
 
-    await expect(reports.readPublicAuditReport(REPORT_ID)).resolves.toEqual({ reportId: REPORT_ID });
-    await expect(reports.readPublicAuditHistory("example.org", 12)).resolves.toEqual([]);
-    expect(store.readById).toHaveBeenCalledWith(REPORT_ID);
-    expect(store.readHistory).toHaveBeenCalledWith("example.org", 12);
+    const causalRuleRefs = ["catalogued-rule-v1"];
+    await expect(reports.readPublicAuditReport(REPORT_ID, causalRuleRefs)).resolves.toEqual({ reportId: REPORT_ID });
+    await expect(reports.readPublicAuditHistory("example.org", 12, causalRuleRefs)).resolves.toEqual([]);
+    expect(store.readById).toHaveBeenCalledWith(REPORT_ID, causalRuleRefs);
+    expect(store.readHistory).toHaveBeenCalledWith("example.org", 12, causalRuleRefs);
   });
 
   it("canonicalizes the domain root and rejects path, query, fragment, and mismatched hosts", () => {

@@ -66,12 +66,12 @@ export class PostgresPublicAuditJobReaderAdapter implements PublicAuditJobReader
 export class PostgresPublicAuditReportReaderAdapter implements PublicAuditReportReader {
   constructor(private readonly store: PostgresPublicAuditReportStore) {}
 
-  readPublicAuditReport(reportId: string): Promise<unknown | null> {
-    return this.store.readById(reportId);
+  readPublicAuditReport(reportId: string, causalRuleRefs: readonly string[] = []): Promise<unknown | null> {
+    return this.store.readById(reportId, causalRuleRefs);
   }
 
-  readPublicAuditHistory(hostname: string, limit: number): Promise<unknown[]> {
-    return this.store.readHistory(hostname, limit);
+  readPublicAuditHistory(hostname: string, limit: number, causalRuleRefs: readonly string[] = []): Promise<unknown[]> {
+    return this.store.readHistory(hostname, limit, causalRuleRefs);
   }
 }
 

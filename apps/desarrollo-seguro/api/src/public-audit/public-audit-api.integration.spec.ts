@@ -11,6 +11,7 @@ import {
   type PublicAuditJobSnapshot,
 } from "./public-audit.service.js";
 import { publicAuditReportFixture } from "./public-audit.fixtures.js";
+import { publicAuditStoredAggregateV2Fixture } from "./public-audit-v2-read-fixture.js";
 
 const PREFIX = "api/desarrollo-seguro/v1/public-audit";
 const HOST = "example.org";
@@ -79,8 +80,47 @@ describe("public audit API over HTTP", () => {
       reportId: REPORT_ID, hostname: HOST, profileVersion: "public-audit-v1",
       status: "complete", completedAt: timestamp, score: 100,
     }]);
-    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith(HOST, 12);
+    expect(reports.readPublicAuditHistory).toHaveBeenCalledWith(HOST, 12, []);
     expect(targets.validate).toHaveBeenCalledWith(TARGET_URL, HOST);
+  });
+
+  it("serves V2 at the existing report route and never exposes its stored aggregate", async () => {
+    const aggregate = publicAuditStoredAggregateV2Fixture();
+    const reports = {
+      readPublicAuditReport: vi.fn(async () => aggregate),
+      readPublicAuditHistory: vi.fn(async () => [aggregate]),
+    };
+    app = await createApp({
+      queue: { enqueue: vi.fn().mockResolvedValue({ outcome: "queued", jobId: JOB_ID }) },
+      jobs: { readJob: vi.fn(async () => null) },
+      reports,
+      targets: { validate: vi.fn(() => TARGET_URL) },
+    });
+    const base = await app.getUrl();
+
+    const reportResponse = await fetch(`${base}/${PREFIX}/reports/${REPORT_ID}`);
+    expect(reportResponse.status).toBe(200);
+    expect(reportResponse.headers.get("cache-control")).toBe("no-store");
+    const report = await reportResponse.json() as Record<string, unknown>;
+    expect(report).toMatchObject({
+      policyVersion: "public-audit-published-report-v2",
+      reportId: REPORT_ID,
+      profileVersion: "public-audit-v1",
+    });
+    expect(report).not.toHaveProperty("run");
+    expect(report).not.toHaveProperty("captureFacts");
+
+    const historyResponse = await fetch(`${base}/${PREFIX}/domains/${HOST}/history`);
+    expect(historyResponse.status).toBe(200);
+    expect(historyResponse.headers.get("cache-control")).toBe("no-store");
+    await expect(historyResponse.json()).resolves.toEqual([{
+      reportId: REPORT_ID,
+      hostname: HOST,
+      profileVersion: "public-audit-v1",
+      status: "complete",
+      completedAt: "2026-12-11T10:01:00.000Z",
+      score: 100,
+    }]);
   });
 
   it("returns the existing origin-window 429 contract on the dedicated API", async () => {

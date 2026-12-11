@@ -1,10 +1,9 @@
 # API público de auditoría v1
 
-El núcleo valida los mensajes del futuro API dedicado en
-`public-audit-api-v1.ts`. Las solicitudes exigen autorización expresa y una
-URL HTTP(S) sin credenciales ni fragmentos; el controlador deberá validar que
-su hostname corresponde al dominio de la ruta. El cliente no puede escoger
-perfil u opciones de captura.
+El API dedicado admite análisis públicos con autorización expresa y una URL
+HTTP(S) sin credenciales ni fragmentos. Valida que el hostname de la URL
+corresponda al dominio de la ruta; el cliente no puede escoger perfil u
+opciones de captura.
 
 Las respuestas de admisión llevan el dominio normalizado, UUID de trabajo y
 estado `queued` o `running`. La consulta del trabajo limita su progreso al
@@ -14,12 +13,12 @@ canónicas y orden descendente, y solo contiene resumen de estado y nota
 numérica opcional. Los parsers rechazan campos desconocidos para impedir que
 datos brutos o secretos se incorporen accidentalmente.
 
-El controller HTTP y sus adaptadores PostgreSQL dedicados ya están compuestos
-en `DevelopmentSecurityApiModule`, pero permanecen desactivados de forma
-predeterminada. Para inspeccionar el cableado en un entorno de desarrollo se
-puede arrancar el API con `DS_PUBLIC_AUDIT_V1_ENABLED=true`; solo entonces se
-monta `/api/desarrollo-seguro/v1/public-audit`. El flag ausente o `false` deja
-esas rutas fuera del módulo. Otro valor detiene el arranque con un error de
+El controller HTTP y sus adaptadores PostgreSQL dedicados están compuestos en
+`DevelopmentSecurityApiModule`, pero permanecen desactivados de forma
+predeterminada. Para habilitarlos en un entorno de desarrollo se puede arrancar
+el API con `DS_PUBLIC_AUDIT_V1_ENABLED=true`; solo entonces se monta
+`/api/desarrollo-seguro/v1/public-audit`. El flag ausente o `false` deja esas
+rutas fuera del módulo. Otro valor detiene el arranque con un error de
 configuración estable.
 
 La admisión usa la función `ds_enqueue_public_audit` y las lecturas usan los
@@ -38,8 +37,30 @@ amplíe el objetivo de captura.
 Los informes nuevos usan la retención pública vigente: purga por inactividad a
 30 días y purga general a 90 días. El tráfico bruto no se guarda.
 
+## Lectura de informes V1 y V2
+
+`GET /public-audit/reports/:reportId` conserva la respuesta completa de los
+informes V1 históricos. Para un informe nuevo V2 devuelve el DTO `report`
+validado; el Run y los hechos de captura guardados para verificación interna no
+forman parte de la respuesta. Ambas versiones usan `Cache-Control: no-store` y
+el mismo guard de rate limit.
+
+`GET /public-audit/domains/:hostname/history` mantiene hasta doce filas del
+hostname exacto, ordenadas por fecha descendente. V1 y V2 se resumen con los
+mismos campos: `reportId`, `hostname`, `profileVersion`, `status`,
+`completedAt` y `score`. No se devuelve el documento completo ni el agregado
+de persistencia en esta ruta.
+
+La allowlist causal V2 todavía no está conectada al catálogo versionado del
+productor. El provider actual reconoce la versión `public-audit-fact-grouping-v1`
+con una lista vacía: conserva la lectura de V1 y admite V2 sin grupos, pero un
+V2 con grupos no registrados falla de forma cerrada y el API responde con
+`public_audit_storage_unavailable`. Las versiones desconocidas también fallan
+cerradas. El flag debe seguir desactivado hasta completar el recorrido público
+de extremo a extremo y conectar el catálogo de reglas.
+
 Prueba del contrato:
 
 ```sh
-pnpm --filter @desarrolloseguro/core exec vitest run src/public-audit-api-v1.spec.ts
+pnpm --filter @desarrolloseguro/api test
 ```

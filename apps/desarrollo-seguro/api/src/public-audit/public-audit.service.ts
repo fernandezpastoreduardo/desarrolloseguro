@@ -6,16 +6,26 @@ import {
   ServiceUnavailableException,
 } from "@nestjs/common";
 import {
+  PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
   normalizeHostname,
+  parsePublicAuditCaptureDeterministicFactsV2,
   parsePublicAuditPublishedReportV1,
+  parsePublicAuditRunV2,
+  parsePublicAuditStoredReportV2,
   type PublicAuditPublishedReportV1,
+  type PublicAuditPublishedReportV2,
 } from "@desarrolloseguro/core";
 import {
+  PUBLIC_AUDIT_CAUSAL_RULE_CATALOG,
   PUBLIC_AUDIT_JOB_READER,
   PUBLIC_AUDIT_REPORT_READER,
   PUBLIC_AUDIT_REQUEST_QUEUE,
   PUBLIC_AUDIT_TARGET_VALIDATOR,
 } from "./public-audit.tokens.js";
+import {
+  UnconfiguredPublicAuditCausalRuleCatalog,
+  type PublicAuditCausalRuleCatalog,
+} from "./public-audit-causal-rule-catalog.js";
 
 const HISTORY_LIMIT = 12;
 const STORAGE_UNAVAILABLE = "public_audit_storage_unavailable";
@@ -58,8 +68,8 @@ export type PublicAuditJobReader = {
 };
 
 export type PublicAuditReportReader = {
-  readPublicAuditReport(reportId: string): Promise<unknown | null>;
-  readPublicAuditHistory(hostname: string, limit: number): Promise<unknown[]>;
+  readPublicAuditReport(reportId: string, causalRuleRefs?: readonly string[]): Promise<unknown | null>;
+  readPublicAuditHistory(hostname: string, limit: number, causalRuleRefs?: readonly string[]): Promise<unknown[]>;
 };
 
 export type PublicAuditTargetValidator = {
@@ -87,6 +97,8 @@ export class PublicAuditService {
     private readonly reports: PublicAuditReportReader,
     @Inject(PUBLIC_AUDIT_TARGET_VALIDATOR)
     private readonly targets: PublicAuditTargetValidator,
+    @Inject(PUBLIC_AUDIT_CAUSAL_RULE_CATALOG)
+    private readonly causalRules: PublicAuditCausalRuleCatalog = new UnconfiguredPublicAuditCausalRuleCatalog(),
   ) {}
 
   async requestAnalysis(hostInput: unknown, body: unknown): Promise<{
@@ -123,12 +135,13 @@ export class PublicAuditService {
     }
   }
 
-  async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV1> {
+  async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2> {
     const reportId = normalizeId(reportIdInput);
     try {
-      const input = await this.reports.readPublicAuditReport(reportId);
+      const causalRuleRefs = this.causalRules.getRuleRefs(PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1);
+      const input = await this.reports.readPublicAuditReport(reportId, causalRuleRefs);
       if (input === null) throw new NotFoundException(REPORT_NOT_FOUND);
-      const report = parsePublicAuditPublishedReportV1(input);
+      const report = parseStoredReport(input, causalRuleRefs);
       if (report.reportId !== reportId || report.profileVersion !== "public-audit-v1") {
         throw new Error("public_audit_report_row_invalid");
       }
@@ -142,10 +155,11 @@ export class PublicAuditService {
   async getHistory(hostInput: unknown): Promise<PublicAuditHistoryEntry[]> {
     const hostname = normalizeRequestHostname(hostInput);
     try {
-      const records = await this.reports.readPublicAuditHistory(hostname, HISTORY_LIMIT);
+      const causalRuleRefs = this.causalRules.getRuleRefs(PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1);
+      const records = await this.reports.readPublicAuditHistory(hostname, HISTORY_LIMIT, causalRuleRefs);
       if (records.length > HISTORY_LIMIT) throw new Error("public_audit_history_limit_exceeded");
       return records.map((record) => {
-        const report = parsePublicAuditPublishedReportV1(record);
+        const report = parseStoredReport(record, causalRuleRefs);
         if (report.hostname !== hostname || report.profileVersion !== "public-audit-v1") {
           throw new Error("public_audit_history_scope_invalid");
         }
@@ -162,6 +176,21 @@ export class PublicAuditService {
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
     }
   }
+}
+
+function parseStoredReport(
+  input: unknown,
+  causalRuleRefs: readonly string[],
+): PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 {
+  if (!isRecord(input) || input.contractVersion !== "public-audit-stored-aggregate-v2") {
+    return parsePublicAuditPublishedReportV1(input);
+  }
+  if (!hasExactKeys(input, ["contractVersion", "run", "captureFacts", "report"])) {
+    throw new Error("public_audit_report_aggregate_invalid");
+  }
+  const captureFacts = parsePublicAuditCaptureDeterministicFactsV2(input.captureFacts);
+  const run = parsePublicAuditRunV2(input.run, { facts: captureFacts });
+  return parsePublicAuditStoredReportV2(input.report, { run, causalRuleRefs });
 }
 
 function parseJobSnapshot(input: unknown, hostname: string, jobId: string): PublicAuditJobSnapshot {
