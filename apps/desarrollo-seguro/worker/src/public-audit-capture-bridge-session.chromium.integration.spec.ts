@@ -140,7 +140,7 @@ describe("public audit capture bridge Chromium integration", () => {
       expectedSocketUid: process.getuid?.() ?? 0,
       expectedSocketGid: directoryStat.gid,
       analysisId,
-      runId: "123e4567-e89b-42d3-a456-426614174220",
+      runId: "123e4567-e89b-42d3-a456-426614174222",
       requestId: "123e4567-e89b-42d3-a456-426614174221",
       hostname: fixtureHost,
       signal: new AbortController().signal,
