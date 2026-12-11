@@ -141,6 +141,10 @@ assert.match(navigationStyles, /\.header-cta:hover,\s*\.button:hover\s*\{[^}]*bo
 assert.match(navigationStyles, /\.header-cta,\s*\.button\s*\{[^}]*border:\s*1px solid transparent/su, "buttons reserve a 1px border so hover does not shift their size");
 assert.match(editorialStyles, /\.news-grid\s*\{[^}]*background:\s*var\(--ink\)/su, "Actualidad cards sit on the same theme ink field as the home cards");
 assert.match(editorialStyles, /\.news-card\s*\{[^}]*background:\s*var\(--paper\)/su, "Actualidad cards use the same theme paper fill as the home cards");
+assert.match(actuality, /<section class="news-grid page-shell"[^>]*>\s*<h1 class="news-grid__title">Actualidad, guías e información<\/h1>/u, "Actualidad has its requested H1 inside the dark card block");
+assert.equal((actuality.match(/<h1\b/gu) ?? []).length, 1, "Actualidad has one H1");
+assert.doesNotMatch(actuality, /news-masthead|news-deck|news-edition|Lo que pasa|CUADERNO DE ACTUALIDAD|EDICIÓN DIGITAL|INFORMACIÓN Y CONTEXTO/u, "the former Actualidad masthead is removed");
+assert.match(editorialStyles, /\.news-grid__title\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*color:\s*#ffffff;[^}]*font-size:\s*t\.\$type-section;/su, "the Actualidad H1 spans the full grid at the normal section-title size in white");
 const newsCards = [...actuality.matchAll(/<article class="news-card[^"]*">([\s\S]*?)<\/article>/gu)];
 assert.equal(newsCards.length, 6, "Actualidad contains six article cards");
 for (const [, card] of newsCards) {
