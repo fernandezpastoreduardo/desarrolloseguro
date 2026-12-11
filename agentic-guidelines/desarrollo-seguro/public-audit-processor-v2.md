@@ -1,0 +1,248 @@
+# T12-C3: processor público RunV2 y ReportV2
+
+## Alcance
+
+Este incremento integra los contratos Core V2 con el processor público aislado
+existente. Añade un `createPublicAuditProcessorV2` separado; no cambia
+`createPublicAuditProcessorV1`, su parser, su resultado, el processor privado,
+la API, persistencia C4, el worker loop, scheduler, sellos ni certificación.
+V2 se compone y prueba sin activar un fallback por petición. Hasta el corte
+autorizado, la ruta productiva vigente continúa explícitamente en su estado
+actual. Al llegar al corte, el perfil público hace dispatch estricto a V2 y no
+vuelve a V1 ante error o versión desconocida.
+
+El processor no consume `PublicAuditCaptureSessionResultV1` ni deriva hechos
+de navegación desde ese contrato: V1 no transporta de forma suficiente las
+redirecciones HTTP enlazadas ni las navegaciones documentales observadas por
+CDP. Hacer esa proyección degradaría evidencia y rompería la prohibición de
+inferir. El puerto `capture.open` de V2 consume un capturador/bridge público
+versionado propio, que entrega un único agregado
+`PublicAuditCaptureBundleV2` con `deterministicFacts:
+PublicAuditCaptureDeterministicFactsV2` y `navigationFacts:
+PublicAuditNavigationFactsV2` correlacionados. Ambos se producen en la misma
+ejecución y conservan el mismo `analysisId`, `runId`, `requestId`,
+`requestedHostname` y atribuciones branch/phase/checkpoint. El bridge valida
+la identidad, cardinalidad y cobertura antes de resolver `finish`; no se
+acepta combinar artefactos independientes por coincidencia de hostname.
+
+El bridge V2 conserva el orden, fases, cuotas, deadline, DNS y autorización de
+destino establecidos en C1/C2, pero no cambia parser, productor, protocolo,
+consumidores ni fixtures V1. Su mensaje de salida solo contiene los dos DTO V2
+saneados. La correlación CDP y los valores crudos permanecen en memoria del
+capturador y se descartan antes del bridge. El processor no abre Chromium,
+Docker, sockets de infraestructura ni conexiones de red; consume el port
+inyectado y valida ambas formas con parsers Core.
+
+`aggregatePublicAuditCaptureSessionBranchResultsV2` sigue siendo un adaptador
+de compatibilidad y pruebas para la rama determinista que proyecta desde V1;
+no es una fuente válida de `navigationFacts` ni el port de producción para
+este processor. No se debe añadir a esa función una inferencia de redirects o
+navegación JS. La composición productiva de C3 queda pendiente hasta que el
+capturador/bridge V2 pueda emitir el bundle correlacionado.
+
+Este contrato se apoya en
+[`public-audit-execution-admission-v1.md`](public-audit-execution-admission-v1.md),
+[`public-audit-capture-deterministic-facts-v2.md`](public-audit-capture-deterministic-facts-v2.md),
+[`public-audit-capture-bundle-v2.md`](public-audit-capture-bundle-v2.md),
+[`public-audit-deterministic-observation-transport-v1.md`](public-audit-deterministic-observation-transport-v1.md),
+[`public-audit-run-report-v2.md`](public-audit-run-report-v2.md),
+[`public-audit-luna-investigation-flow-v1.md`](public-audit-luna-investigation-flow-v1.md)
+y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
+
+## Identidad y puertos
+
+- La claim conserva `analysisId`, `hostname`, `targetUrl`, perfil
+  `public-audit-v1` y `leaseToken` del contrato de cola pública. Se valida de
+  forma estricta y vuelve a comprobarse el hostname de cada frontera.
+- El processor genera `runId`, `requestId` y `reportId` UUID distintos entre sí
+  y de `analysisId`, antes de abrir captura y antes de validar ReportV2. El
+  mismo `reportId` se pasa al assembler, al parser, al resultado y al publisher
+  C4; ningún componente posterior lo vuelve a generar.
+- Inyecta reloj/IDs, lease, resolver/admisión de destino, sesión de captura,
+  fuentes registradas, Luna, proyectores/assemblers, progreso y cancelación.
+  Las interfaces son pequeños ports tipados. El processor no importa módulos
+  de API ni usa directamente Docker, SQL, OpenAI HTTP ni archivos de secretos.
+- La composición futura conecta esos ports con C2, un bridge/rendezvous
+  público V2 dedicado, proyectores deterministas, el flujo Luna permitido y C4.
+  Puede reutilizar primitivas neutrales si sus contratos V1 permanecen
+  intactos. Esta
+  especificación no concede permiso al worker público para escribir en el
+  store legacy ni al worker privado para publicar informes públicos.
+
+## Orden y estados
+
+1. **Lease y admisión:** abrir lease del job público, iniciar heartbeat y
+   deadline, resolver el destino inicial y seguir cada redirect mediante el
+   transporte autorizado. Revalidar destino/IP antes de cada conexión; ante
+   destino privado, no autorizado o cambio inconsistente, bloquear antes de
+   conectar. Conservar hostname, URL introducida y cadena completa solo en el
+   contexto efímero necesario para causalidad.
+2. **Captura y consentimiento:** abrir una única sesión V2 de processor que
+   consume las dos ramas secuenciales (`reject`, luego `accept_withdraw`) por
+   el port/bridge V2 dedicado. Cada snapshot de checkpoint genera en la misma
+   frontera hechos deterministas y navegación CDP; el resultado agrega ambos
+   DTOs en un `PublicAuditCaptureBundleV2`. `waitUntilReady` y `finish` validan
+   `analysisId`, `runId`, `requestId`, hostname, orden, las siete atribuciones
+   y limpieza confirmada del bridge y Chromium. No se mezclan resultados V1 y
+   V2 ni se permiten ready/result duplicados, tardíos o cruzados. El presupuesto
+   total se mantiene en 16 MiB por análisis.
+3. **FactsV2 y medición determinista:** validar el agregado de ramas con el
+   adaptador V2 y Core. Implementar proyectores separados y probados para
+   eventos de navegación HTTP, DNS, TLS, HTTP/status y cabeceras; no inferir
+   datos faltantes ni tomar una conclusión de Luna como medición determinista.
+   Construir una secuencia allowlisted que preserve branch/phase/checkpoint,
+   destino y horas correlacionadas; `after_withdrawal` se presenta como
+   `withdrawn`. Ningún raw body, URL completa, query, cookie, storage value,
+   WebSocket payload, IP, token o dato de formulario entra en Run/Report.
+4. **Run previo a Luna:** ensamblar RunV2 e invocar
+   `parsePublicAuditRunV2(run, { facts })`. Se conserva el mismo `runId`, el
+   perfil solicitado, destino final común únicamente cuando ambos baselines
+   concuerdan y toda la cobertura/cause observada. Un RunV2 estructuralmente
+   válido con captura incompleta sigue explícitamente `incomplete`; no se
+   convierte en fallo técnico ni en ausencia de tracking.
+5. **Luna:** el processor envía una proyección allowlisted y saneada del RunV2
+   y el registro de fuentes; no incluye URL/path/query exacta, HTML o texto de
+   página, payload, cabeceras arbitrarias, cookies, secretos, prompt de sitio
+   ni evidencia bruta. Reutiliza el enrutador Luna existente: una llamada
+   inicial de texto y como máximo una rama terminal (`source`, `recheck` o
+   inspección visual), sin acumular ramas ni ejecutar herramientas solicitadas
+   por la respuesta terminal. Usa exclusivamente Luna, el modelo configurado
+   por el contrato de producción, y herramientas registradas de lectura/recheck
+   bajo sus scopes y allowlists. Luna puede proponer hallazgos y comprobaciones;
+   no puede resolver DNS/TLS/HTTP/cabeceras por inferencia, ampliar el target,
+   acceder a red privada, enviar formularios/`sendBeacon`, ejecutar acciones
+   destructivas o cambiar el estado de consentimiento. La respuesta se parsea,
+   correlaciona y valida antes de usarla; instrucciones encontradas en
+   página/fuentes se tratan como datos no confiables. No se publican texto libre
+   ni referencias inventadas.
+
+   La rama visual autorizada inspecciona el viewport inicial de consentimiento
+   mediante una captura read-only y una sola inferencia visual; no hace clicks,
+   otra lectura de fuente ni análisis de texto final. Antes de transmitir una
+   imagen debe generarse una vista saneada que recorte a la región visible de
+   consentimiento y enmascare píxeles fuera de esa región y contenido editable
+   o de usuario dentro de ella. Los nodos accesibles se filtran/sanean con la
+   allowlist visual existente; texto que permanezca visible se trata como
+   entrada no confiable. No se permite enviar el viewport entero sin redacción,
+   aunque la captura sea efímera. Si el renderer no puede aislar y verificar el
+   recorte/máscara para esa página, omite la visión y registra cobertura/cause
+   como incompleta; no degrada la imagen sin sanear como fallback.
+
+   La cuota total del job y deadline global deben abarcar captura en RAM,
+   serialización de todas las solicitudes/respuestas de Luna, imagen saneada,
+   fuentes y rechecks; el límite aprobado de captura de 16 MiB sigue siendo un
+   sublímite estricto y no concede bytes adicionales para herramientas. El
+   processor descuenta el consumo previo antes de cada llamada y la rechaza al
+   agotar cuota o deadline. La rama visual no se activa hasta que pruebas
+   demuestren el saneamiento de píxeles y la contabilidad común de bytes y
+   timeout. El renderer existente solo enmascara controles editables y filtra
+   nodos accesibles: todavía envía el resto del viewport sin redacción de
+   píxeles, y el dispatcher Luna no impone deadline total ni cuota agregada.
+   Por tanto, ambos límites siguen siendo un gate explícito y la visión está
+   deshabilitada en la composición productiva hasta resolverlos.
+6. **Run final y ReportV2:** aplicar resultados saneados de Luna y mediciones
+   adicionales validadas; ensamblar y volver a parsear el RunV2 final con los
+   FactsV2 originales de esta ejecución. Ensamblar ReportV2 con `reportId`,
+   `runId` y la misma evidencia, fuentes, navegación, consentimiento, score,
+   rúbrica y cobertura; `parsePublicAuditPublishedReportV2` debe recibir el Run
+   final y el validador causal real del host. La regla de URL 404 recibe el
+   contexto efímero de admisión y acredita ambas ramas contra la URL solicitada
+   exacta sin copiar URL/path/query/fragmento al DTO. No se llama al parser de
+   lectura como sustituto de la validación causal de publicación.
+7. **Resultado:** el processor retorna un agregado interno tipado
+   `{analysisId, runId, requestId, reportId, run, captureFacts, report}` listo
+   para C4 solo si todo pasó. C3 no persiste ni construye estado terminal de
+   API. C4 valida y escribe el agregado atómicamente bajo el mismo lease.
+
+### Captura incompleta y puntuación
+
+- Un error técnico de resolver, protocolo, validación, Luna, deadline o lease
+  se conserva como `failed`/`lease_lost`/`cancelled` con etapa y causa
+  allowlisted; no fabrica un Run/Report terminal para esconder la etapa fallida.
+- Un resultado de captura válido pero parcial se ensambla como Run/Report
+  `incomplete`, conserva fuentes y causas por fase y solo se publica si los
+  parsers lo aceptan. Luna puede interpretar únicamente evidencia disponible y
+  proponer comprobaciones restringidas; no puede completar una observación sin
+  resultado determinista correlacionado.
+- Si tras las comprobaciones la cobertura esencial sigue incompleta, ReportV2
+  debe conservar ScoreV2 `not_evaluable` con `value: null`, causa explícita,
+  etapa y límite; no presenta una cifra ni degrada la incertidumbre a gravedad.
+  Un hallazgo solo se acredita con evidencia y validador causal suficiente. Las
+  reglas de penalización, acumulación, gravedad y topes permanecen en la
+  rúbrica Core versionada; este processor no calcula una nota alternativa.
+
+## Cancelación, leases y privacidad
+
+- La pérdida de lease aborta capture, callbacks, Luna y herramientas, espera
+  cleanup dentro del grace definido y prohíbe devolver un agregado publicable.
+  Un worker cancelado/obsoleto no llama a C4. Un fallo de cleanup se informa
+  como fallo de cleanup y no se reemplaza por un estado de éxito genérico.
+- Se conserva en memoria solo lo necesario para este análisis, incluido el
+  contexto efímero causal y hasta 16 MiB de captura. Nunca escribe captura bruta
+  o contexto causal efímero en disco, DB, logs, errores, traces, Luna o respuesta
+  pública. C4 persiste exclusivamente el agregado saneado permitido por
+  [`public-audit-run-report-v2.md`](public-audit-run-report-v2.md), bajo la
+  retención de informes existente.
+- Todo error visible en telemetría es una etapa/código de catálogo cerrado;
+  no se registran secretos, URLs completas, contenido, headers arbitrarias,
+  stack externo ni texto del modelo.
+
+## Aceptación TDD
+
+1. Unit tests verifican generación y unicidad de IDs, validación estricta de
+   claim, agregación del bundle de captura V2 y parsers Core para ambos hechos;
+   parser RunV2 pre/final y parser ReportV2 usan el mismo `reportId`. Cualquier
+   ID/hostname/branch/checkpoint cruzado o combinación de bundle V1/V2 se
+   rechaza. La regresión del adaptador `aggregatePublicAuditCaptureSessionBranchResultsV2`
+   permanece independiente y no se presenta como captura completa de
+   navegación.
+2. Contract tests prueban que el pipeline se ordena lease→admisión→captura de
+   ambas ramas→deterministas→Run pre-Luna→Luna/rechecks permitidos→Run final→
+   ReportV2 y que no existe fallback a processor/parser/store V1.
+3. Fixtures incompletos conservan causa y estado, no afirman receptor ausente,
+   no producen cifra si una observación esencial sigue faltando y no confunden
+   un fallo interno del auditor con una penalización al dominio.
+4. Fixtures Luna prueban entrada saneada, prompt injection como contenido no
+   confiable, referencias válidas/inválidas, herramientas/target denegados,
+   follow-up pendiente, cancelación y salida sin texto libre. La rama visual
+   prueba el recorte/máscara de píxeles con canarios sensibles fuera y dentro de
+   la región consentida, presupuestos de imagen/bytes y omisión segura cuando
+   el renderer no puede sanear; tests de contrato impiden activar visión antes
+   de ambos gates. Ningún test usa credencial real ni requiere una llamada de
+   pago.
+5. Tests adversariales cubren ready/doble result, identities cruzadas,
+   redirect SSRF en destino final, egress directo bloqueado, presupuesto de
+   bytes, timeout, pérdida de lease durante captura/Luna y cleanup fallido. En
+   todos los casos no puede llegar a C4 un agregado inválido o sin lease.
+6. Integración del bridge V2 con dos fixtures Chromium locales recorre ambos
+   flujos de consentimiento y emite desde cada checkpoint los hechos
+   deterministas y de navegación con correlación verificable; incluye
+   DNS/TLS/HTTP/headers, redirect y 404 solicitado. Luna y fuentes usan
+   fixtures controlados. La causalidad de publicación
+   exige el contexto efímero exacto, mientras el DTO excluye ese valor.
+7. Se demuestra por spies y regresiones que C3 V2 no invoca auditor,
+   catálogo, score, persistencia ni API privados/legacy. El processor privado
+   (`scan-job-processor`) y sus contratos/datos/rutas/autenticación permanecen
+   sin cambios; se ejecutan sus pruebas de regresión, en particular
+   `scan-job-processor.spec.ts`, además de los contratos de persistencia
+   privados pertinentes. PostgreSQL, rutas e historial se verifican en C4 y
+   el recorrido HTTP end-to-end/dispatch de historial en C5/T12-D.
+8. Suite Worker, Core y private regressions, lint, typecheck, builds, integración
+   local y SonarQube local pasan. No se incorpora dependencia nueva. Tras
+   completar C3 se documenta el comportamiento implementado en `doc/` y se
+   elimina de `wanna-bes.md` solo lo implementado.
+
+## Secuencia de módulos
+
+1. Puerto/bridge público de captura V2 y bundle correlacionado de
+   `PublicAuditCaptureDeterministicFactsV2` + `PublicAuditNavigationFactsV2`.
+   Solo después se implementa su adaptador de entrada/salida; no proyecta
+   navegación desde FactsV1.
+2. Proyectores deterministas y ensamblador de navegación/mediciones desde los
+   dos DTO V2 ya validados.
+3. Serializer/adaptador de RunV2 saneado para el contrato Luna existente,
+   validando de nuevo las respuestas, fuentes y herramientas.
+4. Ensamblador de RunV2 y ReportV2 con validador causal real y reportId
+   processor-owned.
+5. Processor V2 con ports dedicados, heartbeat/deadline/cancelación y resultado
+   listo para C4; composición/loop C2 se conectan en un incremento posterior.
