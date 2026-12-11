@@ -15,6 +15,10 @@
     "./provider-catalog-scheduler": {
       "types": "./dist/provider-catalog-scheduler.d.ts",
       "import": "./dist/provider-catalog-scheduler.js"
+    },
+    "./public-audit-reports": {
+      "types": "./dist/public-audit-report-store.d.ts",
+      "import": "./dist/public-audit-report-store.js"
     }
   },
   "scripts": {

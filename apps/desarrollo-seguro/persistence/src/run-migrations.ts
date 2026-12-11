@@ -192,6 +192,7 @@ const MIGRATIONS = [
   { version: "084_allow_partial_public_service_evidence", file: "084_allow_partial_public_service_evidence.sql" },
   { version: "085_public_audit_published_reports", file: "085_public_audit_published_reports.sql" },
   { version: "086_public_audit_jobs", file: "086_public_audit_jobs.sql" },
+  { version: "087_allow_public_reports_for_monitored_domains", file: "087_allow_public_reports_for_monitored_domains.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

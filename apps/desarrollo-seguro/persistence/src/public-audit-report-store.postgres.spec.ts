@@ -17,7 +17,14 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
   const historyHost = `history-${randomUUID().replaceAll("-", "")}.example.org`;
   const retentionHost = `retention-${randomUUID().replaceAll("-", "")}.example.org`;
   const certifiedHost = `certified-${randomUUID().replaceAll("-", "")}.example.org`;
+  const monitoredHost = `monitored-${randomUUID().replaceAll("-", "")}.example.org`;
+  const optedOutHost = `excluded-${randomUUID().replaceAll("-", "")}.example.org`;
+  const nonexistentHost = `missing-${randomUUID().replaceAll("-", "")}.example.org`;
   const roundTripId = randomUUID();
+  const monitoredReportId = randomUUID();
+  const monitoredLegacyJobId = randomUUID();
+  const optedOutReportId = randomUUID();
+  const missingReportId = randomUUID();
   const historyIds = Array.from({ length: 13 }, () => randomUUID());
   const retentionIds = [randomUUID(), randomUUID(), randomUUID(), randomUUID()];
   const certifiedLegacyRunId = randomUUID();
@@ -40,16 +47,25 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
       "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'on_demand', 'public-audit-v1')",
       [certifiedHost],
     );
+    await pool.query(
+      "INSERT INTO public.ds_domains(hostname, enrollment, profile_version) VALUES ($1, 'monitored', 'domain-v5'), ($2, 'on_demand', 'public-audit-v1')",
+      [monitoredHost, optedOutHost],
+    );
+    await pool.query(
+      "UPDATE public.ds_domains SET opted_out_at = now() WHERE hostname = $1",
+      [optedOutHost],
+    );
     store = new PostgresPublicAuditReportStore(pool);
   });
 
   afterAll(async () => {
     if (!pool) return;
-    await pool.query("DELETE FROM public.ds_public_audit_reports WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost]]);
+    await pool.query("DELETE FROM public.ds_public_audit_reports WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost, monitoredHost, optedOutHost]]);
     await pool.query("DELETE FROM public.ds_beta_certifications WHERE hostname = $1", [certifiedHost]);
+    await pool.query("DELETE FROM public.ds_scan_jobs WHERE id = $1", [monitoredLegacyJobId]);
     await pool.query("DELETE FROM public.ds_scan_runs WHERE id = $1", [certifiedLegacyRunId]);
     await pool.query("DELETE FROM public.ds_scan_jobs WHERE id = $1", [certifiedLegacyJobId]);
-    await pool.query("DELETE FROM public.ds_domains WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost]]);
+    await pool.query("DELETE FROM public.ds_domains WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost, monitoredHost, optedOutHost]]);
     await pool.end();
   });
 
@@ -75,6 +91,46 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
       "SELECT * FROM public.ds_read_public_audit_history($1, $2)",
       ["singlelabel", 12],
     )).rejects.toThrow("invalid_public_audit_hostname");
+  });
+
+  it("publishes for monitored domains without changing metadata or legacy jobs and rejects missing or excluded domains", async () => {
+    if (!pool) return;
+    const metadataBefore = await pool.query(
+      "SELECT hostname, enrollment, profile_version, opted_out_at FROM public.ds_domains WHERE hostname = $1",
+      [monitoredHost],
+    );
+    await pool.query(
+      `INSERT INTO public.ds_scan_jobs(id, hostname, profile_version, trigger, state, queued_at, finished_at)
+       VALUES ($1, $2, 'domain-v5', 'requested', 'completed', now(), now())`,
+      [monitoredLegacyJobId, monitoredHost],
+    );
+    const legacyBefore = await pool.query(
+      "SELECT id, hostname, profile_version, trigger, state, queued_at, finished_at FROM public.ds_scan_jobs WHERE id = $1",
+      [monitoredLegacyJobId],
+    );
+
+    const monitoredReport = publicAuditPublishedReportFixture({ reportId: monitoredReportId, hostname: monitoredHost });
+    await expect(store.write(monitoredReport)).resolves.toBe(monitoredReportId);
+    await expect(store.readById(monitoredReportId)).resolves.toMatchObject(monitoredReport);
+    await expect(store.readHistory(monitoredHost)).resolves.toEqual([monitoredReport]);
+
+    await expect(store.write(publicAuditPublishedReportFixture({
+      reportId: optedOutReportId, hostname: optedOutHost,
+    }))).rejects.toThrow("public_audit_domain_unavailable");
+    await expect(store.write(publicAuditPublishedReportFixture({
+      reportId: missingReportId, hostname: nonexistentHost,
+    }))).rejects.toThrow("public_audit_domain_unavailable");
+
+    const metadataAfter = await pool.query(
+      "SELECT hostname, enrollment, profile_version, opted_out_at FROM public.ds_domains WHERE hostname = $1",
+      [monitoredHost],
+    );
+    const legacyAfter = await pool.query(
+      "SELECT id, hostname, profile_version, trigger, state, queued_at, finished_at FROM public.ds_scan_jobs WHERE id = $1",
+      [monitoredLegacyJobId],
+    );
+    expect(metadataAfter.rows).toEqual(metadataBefore.rows);
+    expect(legacyAfter.rows).toEqual(legacyBefore.rows);
   });
 
   it("returns exact-host history newest first, capped at twelve, and hides opted-out domains", async () => {
