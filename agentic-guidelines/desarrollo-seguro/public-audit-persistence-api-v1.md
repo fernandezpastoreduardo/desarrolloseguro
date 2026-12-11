@@ -135,9 +135,10 @@ si está aprobada por su proyección pública saneada.
 
 - `ds_store_public_audit_report(jsonb) RETURNS uuid`: función `SECURITY
   DEFINER`, idempotente para contenido idéntico y error seguro si existe el
-  UUID con distinto contenido. Requiere dominio `on_demand` no excluido. Solo
-  `ds_worker` recibe EXECUTE; no obtiene privilegios DML/SELECT directos sobre
-  la tabla.
+  UUID con distinto contenido. Requiere un dominio existente no excluido,
+  cualquiera que sea su `enrollment`; no cambia ni el alta ni la clasificación
+  de dominios existentes. Solo `ds_worker` recibe EXECUTE; no obtiene
+  privilegios DML/SELECT directos sobre la tabla.
 - `ds_read_public_audit_report(uuid) RETURNS TABLE(...)`: devuelve solo la
   fila cuyo dominio no esté excluido. Solo `ds_api` puede ejecutarla.
 - `ds_read_public_audit_history(text, integer) RETURNS SETOF ...`: admite
@@ -161,6 +162,13 @@ si está aprobada por su proyección pública saneada.
 - Extender `ds_purge_expired_reports(cutoff)` con un DELETE separado de la
   tabla nueva para `completed_at < cutoff`; conservar la guarda de 90 días y
   todo el comportamiento legacy.
+- Las solicitudes públicas pueden crear solo el registro de un hostname nuevo
+  como `on_demand`, con el límite vigente de 1000 dominios públicos. Si el
+  hostname ya existe y no está excluido, la cola dedicada puede admitirlo sin
+  cambiar `enrollment`, `profile_version`, certificación ni filas legacy. Un
+  hostname excluido no se admite. La purga por inactividad de 30 días se aplica
+  a los informes de dominios `on_demand`; los demás informes públicos siguen
+  sujetos a la purga general de 90 días.
 - Las filas eliminadas por ambas funciones se incluyen una sola vez en el
   total devuelto. No crear un scheduler o política adicional.
 

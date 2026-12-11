@@ -61,6 +61,14 @@ un trabajo nuevo o un duplicado activo devuelve `202 Accepted`, `no-store` y
 activo conserva el mismo `jobId`. La API no devuelve `capacity_reached` como si
 el trabajo estuviera admitido.
 
+La admisión puede registrar un hostname nuevo como `on_demand` si no existe,
+sujeto al límite público vigente de 1000 dominios. Para un hostname ya
+registrado y no excluido, admite el análisis sin cambiar su `enrollment`,
+`profile_version`, certificación o trabajos legacy. Un hostname con baja
+vigente responde como no disponible sin revelar su estado interno. La purga de
+30 días por inactividad solo corresponde a dominios `on_demand`; todos los
+informes nuevos conservan la purga general máxima de 90 días.
+
 ### `GET /domains/:hostname/analyses/:jobId`
 
 El `jobId` debe ser UUID canónico. El lector devuelve solo un trabajo del
@@ -150,6 +158,8 @@ convierten en resultados vacíos ni en un `failed` generado por el API.
 2. Pruebas del service validan body cerrado, autorización, host/path/URL,
    deduplicación del job activo, estados y respuestas de capacidad/storage.
    Las lecturas de job comprueban que hostname y UUID coinciden.
+   Pruebas PostgreSQL verifican registro acotado de hostname nuevo, rechazo de
+   dominio excluido y admisión de un dominio existente sin mutar sus metadatos.
 3. Pruebas de contrato API→persistencia verifican que el store nuevo se usa
    para informes/historial, hasta 12 resultados exact-host, y que solo
    `parsePublicAuditPublishedReportV1` valida el DTO del informe. Ningún acceso
