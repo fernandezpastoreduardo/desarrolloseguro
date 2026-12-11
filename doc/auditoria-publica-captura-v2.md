@@ -84,3 +84,19 @@ Worker. El path reservado para ese executor es
 necesita permitir ese path de manera exacta en su shim NSS V2, manteniendo
 intacto el allowlist V1. Hasta completar ambas piezas y superar el LAB real,
 este runtime no está habilitado para producción.
+
+## Codec de frames del executor V2
+
+Existe ahora un codec binario puro para el canal del executor. Codifica y lee
+un frame por llamada, valida el header antes de reservar/copiar el payload,
+conserva el remainder como vista para procesarlo solo tras autorizar el frame,
+y rechaza truncamientos, bytes inválidos, claves duplicadas y metadata fuera de
+la allowlist. Transporta 14 sources versionadas de hechos, incluidos payload,
+cookies/storage, WebSocket, beacon, iframes, scripts diferidos y metadata de
+formularios.
+
+El codec no valida por sí solo el significado o la privacidad de cada fact, ni
+orquesta secuencias, cuotas, consentimiento, procesos o cleanup. El host debe
+validar el schema del source antes de usarlo. Pasan sus 12 pruebas focalizadas y
+el typecheck de Worker, pero el codec no tiene aún un executor/entrypoint,
+adaptador Playwright o LAB Chromium V2 que lo use.

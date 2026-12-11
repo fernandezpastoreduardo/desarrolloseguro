@@ -8,7 +8,7 @@ Define exclusivamente la codificación binaria de un frame V2 y su lector increm
 
 - El wire format es `uint32` big-endian con bytes de cabecera JSON UTF-8, cabecera exacta y payload exacto según `payloadBytes`. La longitud de cabecera debe ser 1..4096 bytes; el payload, 0..524288 bytes.
 - El objeto JSON exterior tiene solo `protocolVersion`, `kind`, `sequence`, `payloadBytes`, `identity`, `attribution` y `metadata`. No admite claves extra ni duplicadas. `protocolVersion` es 2; `sequence` es entero seguro ≥1; el state machine verifica el orden creciente entre mensajes.
-- `identity` contiene solo `analysisId`, `runId`, `requestId`, UUID válidos y distintos. `attribution` es null para `start`, `ready`, `close`, `closed`, `abort`, `error`; en otros kinds es el objeto exacto `{branch, phase, checkpoint}` dentro del calendario de siete checkpoints V2.
+- `identity` contiene solo `analysisId`, `runId`, `requestId`, UUID válidos y distintos. `attribution` es null para `start`, `ready`, `close`, `closed`, `abort`, `error`; en otros kinds es el objeto exacto `{branch, phase, checkpoint}` dentro del calendario de siete checkpoints V2. `capture_checkpoint.metadata.checkpointIndex` debe coincidir con la posición de su attribution en ese calendario (0..6).
 - Metadata exacta y tipos:
   - `start` = `{requestedHostname:string, targetUrl:string UTF-8 ≤2048 bytes,
     deadlineAt:number finito ≥0, proxyUrl:string, profileVersion:string, branch}`.
@@ -32,13 +32,20 @@ Define exclusivamente la codificación binaria de un frame V2 y su lector increm
     `storage`, `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o
     `consent`.
   - `checkpoint_complete` =
-    `{status:complete|incomplete, causeCode:cause allowlisted|null, counts}`;
-    `counts` contiene exactamente una cuenta entera ≥0 para cada source del
-    enum anterior; causa null solo en estado complete.
+    `{status:complete|incomplete, causeCode:cause|null, counts}`. Las causas
+    admitidas son `capture_observation_incomplete`, `capture_timeout`,
+    `capture_protocol_failed`, `capture_budget_exceeded`,
+    `dns_metadata_unavailable`, `dns_observation_limit_exceeded`,
+    `dns_resolution_blocked`, `tls_metadata_unavailable`,
+    `tls_validation_failed`, `http_metadata_unavailable`,
+    `redirect_metadata_inconsistent`, `headers_metadata_unavailable`,
+    `required_evidence_missing`, `observer_result_invalid` y
+    `capture_cleanup_failed`. `counts` contiene exactamente una cuenta entera
+    ≥0 para cada source del enum anterior; causa null solo en estado complete.
   - `abort`, `error` = `{causeCode:capture_protocol_failed|
     capture_budget_exceeded|capture_timeout|
     capture_observation_incomplete|capture_cleanup_failed}`.
-- Solo `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload, y esos payloads deben tener longitud positiva. `consent_image` debe tener firma PNG; los dos payloads JSON deben ser UTF-8 válido y representar un objeto JSON. Los demás kinds, incluido `start`, llevan exactamente cero bytes de payload. `targetUrl` solo aparece en metadata.
+- Solo `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload, y esos payloads deben tener longitud positiva. `consent_image` debe tener firma PNG; los dos payloads JSON deben ser UTF-8 válido, representar un objeto JSON y tener profundidad máxima 16. Los demás kinds, incluido `start`, llevan exactamente cero bytes de payload. `targetUrl` solo aparece en metadata.
 - El codec trata los payloads como bytes opacos salvo firma PNG o validez estructural JSON. El caller valida el schema versionado exacto del source antes de interpretar una fact o enviar controles a Luna; el codec no convierte un JSON sintácticamente válido en evidencia confiable ni permite fields libres en facts saneados.
 - El encoder rechaza payload cuya longitud contradiga el header y devuelve un solo frame. El decoder incremental limita la copia de cabecera, valida y autoriza el header antes de asignar/copiar el payload, y entrega como máximo un frame por llamada. Devuelve los bytes sobrantes como una vista del chunk de entrada, sin copiarlos ni procesarlos; el llamador solo puede volver a entregarlos después de autorizar/procesar el frame devuelto.
 - EOF sin bytes pendientes entre frames es válido. EOF durante prefijo, cabecera o payload es truncamiento y falla con un código estable. El prefijo desbordado, cero o mayor de 4096, JSON inválido, UTF-8 inválido, frame/metadata inválidos y payload incompleto fallan cerrados sin exponer contenido.
