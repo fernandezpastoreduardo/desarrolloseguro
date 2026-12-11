@@ -7,6 +7,12 @@ import {
   type PublicAuditCaptureBridgeServerV1Options,
   type PublicAuditCaptureSessionOpenInputV1,
 } from "./public-audit-capture-bridge-server-v1.js";
+import {
+  listenPublicAuditCaptureOnlyCoordinatorV1,
+  type PublicAuditCaptureOnlyCoordinatorServerOptionsV1,
+} from "./public-audit-capture-only-coordinator-server-v1.js";
+import { createPublicAuditCaptureOnlyResultRendezvousV1 } from "./public-audit-capture-only-result-rendezvous-v1.js";
+import type { PublicAuditCaptureSessionResultV1 } from "./public-audit-capture-session-facts-v1.js";
 import { PublicAuditCaptureRendezvousRegistryV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import { openPublicAuditCaptureBridgeSessionAdapterV1 } from "./public-audit-capture-bridge-session-adapter-v1.js";
 import {
@@ -26,10 +32,13 @@ import {
 } from "./runtime-coordinator-configuration.js";
 
 type RuntimeCoordinatorServer = Awaited<ReturnType<typeof listenRuntimeCoordinator>>;
+type CaptureOnlyCoordinatorServer = Awaited<ReturnType<typeof listenPublicAuditCaptureOnlyCoordinatorV1>>;
+type CaptureOnlyResultRendezvous = ReturnType<typeof createPublicAuditCaptureOnlyResultRendezvousV1>;
 
 type RuntimeCoordinatorStartupDependencies = {
   listen?: typeof listenRuntimeCoordinator;
   listenCaptureBridge?: typeof listenPublicAuditCaptureBridgeServerV1;
+  listenCaptureOnly?: typeof listenPublicAuditCaptureOnlyCoordinatorV1;
   createRunner?: (configuration: RuntimeCoordinatorConfiguration) => RuntimeCoordinatorRunner;
   openCaptureSessionDriver?: typeof openDockerPublicAuditCaptureSessionDriverV1;
   runCaptureDocker?: PublicAuditCaptureRuntimeDockerV1;
@@ -41,6 +50,9 @@ export async function startRuntimeCoordinator(
   dependencies: RuntimeCoordinatorStartupDependencies = {},
 ): Promise<RuntimeCoordinatorServer> {
   const configuration = resolveRuntimeCoordinatorConfiguration(environment);
+  if (configuration.publicAuditCaptureOnly.status === "invalid") {
+    throw new Error(configuration.publicAuditCaptureOnly.diagnosticCode);
+  }
   const runner = dependencies.createRunner?.(configuration) ??
     createDockerRuntimeCoordinatorRunner(
       createDockerRuntimeSessionFactory({
@@ -55,7 +67,11 @@ export async function startRuntimeCoordinator(
     );
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   let bridgeServer: Awaited<ReturnType<typeof listenPublicAuditCaptureBridgeServerV1>> | undefined;
+  let captureOnlyServer: CaptureOnlyCoordinatorServer | undefined;
   let rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1 | undefined;
+  const pendingCaptureOnlyResults = configuration.publicAuditCaptureOnly.status === "configured"
+    ? new Map<string, CaptureOnlyResultRendezvous>()
+    : undefined;
   if (configuration.publicAuditCaptureBridge.status === "configured") {
     rendezvousRegistry = new PublicAuditCaptureRendezvousRegistryV1();
     const listenBridge = dependencies.listenCaptureBridge ?? listenPublicAuditCaptureBridgeServerV1;
@@ -64,6 +80,7 @@ export async function startRuntimeCoordinator(
         configuration,
         rendezvousRegistry,
         dependencies,
+        pendingCaptureOnlyResults,
       ));
     } catch {
       rendezvousRegistry = undefined;
@@ -72,6 +89,26 @@ export async function startRuntimeCoordinator(
   }
 
   try {
+    if (
+      configuration.publicAuditCaptureOnly.status === "configured" &&
+      configuration.publicAuditCaptureBridge.status === "configured" &&
+      bridgeServer && rendezvousRegistry && pendingCaptureOnlyResults
+    ) {
+      const listenCaptureOnly = dependencies.listenCaptureOnly ?? listenPublicAuditCaptureOnlyCoordinatorV1;
+      try {
+        captureOnlyServer = await listenCaptureOnly(createPublicAuditCaptureOnlyCoordinatorOptions(
+          configuration,
+          rendezvousRegistry,
+          pendingCaptureOnlyResults,
+        ));
+      } catch {
+        await bridgeServer.close().catch(() => undefined);
+        bridgeServer = undefined;
+        rendezvousRegistry = undefined;
+        pendingCaptureOnlyResults.clear();
+        throw new Error("public_audit_capture_only_startup_failed");
+      }
+    }
     const genericServer = await listen(
       {
         socketPath: configuration.socketPath,
@@ -92,11 +129,12 @@ export async function startRuntimeCoordinator(
     let closePromise: Promise<void> | undefined;
     return {
       close: () => {
-        closePromise ??= closeCoordinatorServers(genericServer, bridgeServer);
+        closePromise ??= closeCoordinatorServers(genericServer, bridgeServer, captureOnlyServer);
         return closePromise;
       },
     };
   } catch (error) {
+    await captureOnlyServer?.close().catch(() => undefined);
     await bridgeServer?.close().catch(() => undefined);
     throw error;
   }
@@ -106,6 +144,7 @@ function createPublicAuditCaptureBridgeOptions(
   configuration: RuntimeCoordinatorConfiguration,
   rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1,
   dependencies: RuntimeCoordinatorStartupDependencies,
+  pendingCaptureOnlyResults?: Map<string, CaptureOnlyResultRendezvous>,
 ): PublicAuditCaptureBridgeServerV1Options {
   if (configuration.publicAuditCaptureBridge.status !== "configured") {
     throw new Error("public_audit_capture_bridge_configuration_invalid");
@@ -119,6 +158,9 @@ function createPublicAuditCaptureBridgeOptions(
     socketGid: bridgeConfiguration.socketGid,
     rendezvousRegistry,
     authorizeHostname: dependencies.authorizeCaptureHostname ?? authorizePublicHostname,
+    ...(pendingCaptureOnlyResults ? {
+      onCaptureResult: (result) => resolveCaptureOnlyResult(pendingCaptureOnlyResults, result),
+    } : {}),
     createSession: async (input: PublicAuditCaptureSessionOpenInputV1) => {
       const driver = await openCaptureSessionDriver({
         configuration: {
@@ -146,6 +188,59 @@ function createPublicAuditCaptureBridgeOptions(
       );
     },
   };
+}
+
+function createPublicAuditCaptureOnlyCoordinatorOptions(
+  configuration: RuntimeCoordinatorConfiguration,
+  rendezvousRegistry: PublicAuditCaptureRendezvousRegistryV1,
+  pendingResults: Map<string, CaptureOnlyResultRendezvous>,
+): PublicAuditCaptureOnlyCoordinatorServerOptionsV1 {
+  if (configuration.publicAuditCaptureOnly.status !== "configured") {
+    throw new Error("public_audit_capture_only_configuration_invalid");
+  }
+  return {
+    socketPath: configuration.publicAuditCaptureOnly.socketPath,
+    socketUid: configuration.publicAuditCaptureOnly.socketUid,
+    socketGid: configuration.publicAuditCaptureOnly.socketGid,
+    createSession: async (request, signal) => {
+      const key = captureOnlyIdentityKey(request);
+      if (pendingResults.has(key)) throw new Error("public_audit_capture_only_request_reused");
+      const rendezvous = createPublicAuditCaptureOnlyResultRendezvousV1({
+        request,
+        signal,
+        rendezvousRegistry,
+      });
+      pendingResults.set(key, rendezvous);
+      return {
+        waitForResult: rendezvous.session.waitForResult,
+        close: async () => {
+          try {
+            await rendezvous.session.close();
+          } finally {
+            if (pendingResults.get(key) === rendezvous) pendingResults.delete(key);
+          }
+        },
+      };
+    },
+  };
+}
+
+async function resolveCaptureOnlyResult(
+  pendingResults: Map<string, CaptureOnlyResultRendezvous>,
+  result: PublicAuditCaptureSessionResultV1,
+): Promise<void> {
+  const rendezvous = pendingResults.get(captureOnlyIdentityKey(result));
+  if (!rendezvous) throw new Error("public_audit_capture_only_result_unexpected");
+  await rendezvous.resolveCaptureResult(result);
+}
+
+function captureOnlyIdentityKey(input: {
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  requestedHostname: string;
+}): string {
+  return JSON.stringify([input.analysisId, input.runId, input.requestId, input.requestedHostname]);
 }
 
 async function authorizePublicHostname(hostname: string, signal: AbortSignal): Promise<void> {
@@ -182,10 +277,17 @@ function runCaptureDockerProcess(
 async function closeCoordinatorServers(
   genericServer: RuntimeCoordinatorServer,
   bridgeServer: Awaited<ReturnType<typeof listenPublicAuditCaptureBridgeServerV1>> | undefined,
+  captureOnlyServer: CaptureOnlyCoordinatorServer | undefined,
 ): Promise<void> {
   let failed = false;
-  try { await genericServer.close(); } catch { failed = true; }
-  try { await bridgeServer?.close(); } catch { failed = true; }
+  if (captureOnlyServer) {
+    try { await captureOnlyServer.close(); } catch { failed = true; }
+    try { await bridgeServer?.close(); } catch { failed = true; }
+    try { await genericServer.close(); } catch { failed = true; }
+  } else {
+    try { await genericServer.close(); } catch { failed = true; }
+    try { await bridgeServer?.close(); } catch { failed = true; }
+  }
   if (failed) throw new Error("runtime_coordinator_shutdown_failed");
 }
 
