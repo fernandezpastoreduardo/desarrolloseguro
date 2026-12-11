@@ -71,6 +71,12 @@ separada de la certeza. Cada hecho se penaliza una vez; el grupo de escala
 penaliza la multiplicidad acreditada; los topes aplican grave ≤ 50 y crítico ≤
 39. La nota ética no se presenta como certificación.
 
+La comparación de la rúbrica recalculada usa JSON canónico: los nombres de
+propiedades de objetos se ordenan recursivamente con `String.localeCompare` y
+locale fijo `en`, mientras que el orden de elementos de cada array se conserva.
+Así la igualdad no depende del orden de inserción de las propiedades ni del
+locale configurado en la máquina.
+
 La composición del resumen exige que toda infracción legal acreditada y
 confirmada use `summaryCode: "confirmed_legal_violation"`; el resumen genérico
 `accredited_findings` no puede ocultarla. Esta precedencia deriva de la política

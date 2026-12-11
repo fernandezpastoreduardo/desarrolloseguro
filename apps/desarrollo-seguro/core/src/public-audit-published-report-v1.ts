@@ -349,7 +349,9 @@ function sameJson(left: unknown, right: unknown): boolean {
 function canonicalJson(input: unknown): string {
   if (Array.isArray(input)) return `[${input.map(canonicalJson).join(",")}]`;
   if (isRecord(input)) {
-    return `{${Object.keys(input).sort().map((key) => `${JSON.stringify(key)}:${canonicalJson(input[key])}`).join(",")}}`;
+    const keys = Object.keys(input).sort((left, right) => left.localeCompare(right, "en"));
+    const entries = keys.map((key) => `${JSON.stringify(key)}:${canonicalJson(input[key])}`);
+    return `{${entries.join(",")}}`;
   }
   return JSON.stringify(input);
 }

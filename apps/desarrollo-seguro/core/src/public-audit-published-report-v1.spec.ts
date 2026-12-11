@@ -64,6 +64,13 @@ describe("public audit published report v1", () => {
     expect(() => parsePublicAuditPublishedReportV1(input)).toThrow("public_audit_published_report_invalid");
   });
 
+  it("compares the recalculated rubric independently of object property insertion order", () => {
+    const input = validReport();
+    input.rubric = reverseObjectKeys(input.rubric) as Record<string, unknown>;
+
+    expect(parsePublicAuditPublishedReportV1(input).rubric).toEqual(validReport().rubric);
+  });
+
   it("requires the report, visible score, and calculated rubric to name the same version", () => {
     const input = validReport();
     input.rubricVersion = "public-audit-rubric-v2";
@@ -288,4 +295,12 @@ function validReport(): TestReport {
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
   };
+}
+
+function reverseObjectKeys(input: unknown): unknown {
+  if (Array.isArray(input)) return input.map(reverseObjectKeys);
+  if (input === null || typeof input !== "object") return input;
+  return Object.fromEntries(
+    Object.entries(input).reverse().map(([key, value]) => [key, reverseObjectKeys(value)]),
+  );
 }
