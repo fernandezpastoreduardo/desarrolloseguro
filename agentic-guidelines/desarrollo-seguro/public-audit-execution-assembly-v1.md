@@ -122,6 +122,38 @@ se ejecutan después de validar los hechos. Una violación del contrato produce
 `failed` con causa de protocolo; un hecho ausente permitido produce
 `incomplete`/`unknown` y diagnóstico seguro.
 
+El contrato de hechos deterministas actual no contiene timestamps de pared por
+evento, DNS, TLS o checkpoint. El assembler no puede asignarles `startedAt`,
+`completedAt`, la hora final ni una hora estimada. Antes de ensamblar
+observaciones publicables, el productor debe extenderse aditivamente para
+conservar instantes UTC realmente medidos por evento/checkpoint, validarlos y
+mantener su correlación con la evidencia saneada. La especificación de esa
+extensión precede a su código y conserva compatibilidad solo dentro del
+contrato nuevo versionado.
+
+Los ensambladores reciben el resultado tipado de
+`PublicAuditLunaInvestigationFlowV1`, no `unknown`. Solo se incorporan
+propuestas que ya pasaron sus parsers y validación de referencias contra el
+run/registro; los resultados de herramientas (incluida inspección visual de
+consentimiento) no se convierten en hechos si no aportan evidencia tipada y
+correlacionada.
+
+El processor posee el asignador de IDs del intento. Genera un `reportId`
+UUIDv4 cuando construye el candidato y ese mismo ID queda en el informe que C4
+valida y persiste atómicamente. C4 no reemplaza ni deriva el identificador.
+Cada referencia de evidencia y hallazgo se genera de forma única y el
+assembler valida que no queden referencias huérfanas.
+
+Los controles deterministas DNS/TLS/HTTP/cabeceras reportan observaciones
+técnicas con sus estados, evidencia y causa, pero no producen por sí solos un
+hallazgo ni una penalización. En particular, un `fail` aislado no afecta la
+nota: el informe conserva el dato técnico y la causa. Solo una regla separada,
+versionada y respaldada por evidencia suficiente puede convertir una conducta
+observada en hallazgo puntuable. Un problema del capturador o de la fuente se
+representa como `unknown`/incompleto con su causa, nunca como `fail` del
+dominio. Un incumplimiento legal requiere evidencia y fuentes jurídicas según
+el contrato legal; no se infiere de un fallo técnico.
+
 ## Processor público y composición
 
 La composición construye un processor, store de jobs, runtime de captura,
@@ -140,9 +172,11 @@ terminar. No copia el token a navegador, Luna, informe, logs o diagnósticos.
 
 Secuencia obligatoria:
 
-1. Validar la claim y registrar `target_resolution`; resolver y autorizar
-   destinos mediante el componente restringido antes de conectar. Revalidar
-   cada destino redirigido antes de seguirlo.
+1. Validar la claim y registrar `target_resolution`; normalizar el hostname
+   inicial y resolverlo con el componente restringido antes de conectar. La
+   resolución inicial no sigue redirects ni predice el destino del navegador.
+   La política de egress valida cada hostname de destino dentro del proxy antes
+   de permitir la petición redirigida.
 2. Abrir la captura aislada con deadline y señal combinada de cancelación por
    expiración y pérdida de lease. Correlacionar la señal de readiness del
    rendezvous una vez con `analysisId` y el requestId esperado.
