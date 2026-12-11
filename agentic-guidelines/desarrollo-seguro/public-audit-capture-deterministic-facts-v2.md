@@ -90,9 +90,9 @@ type PublicAuditCapturePhaseFactsV2 = {
 
 type PublicAuditCaptureNetworkFactV2 = {
   branch: "reject" | "accept_withdraw";
-  sequence: number; // 1..400, strictly increasing within a branch across phases
-  documentSequence: number | null;
-  connectionSequence: number | null;
+  sequence: number; // 1..400, strictly increasing within (branch, phase, checkpoint)
+  documentSequence: number | null; // document ordinals use the same local scope
+  connectionSequence: number | null; // connection ordinals use the same local scope
   phaseAtStart: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
   checkpoint: "initial" | "after_action" | "after_reload";
   responsePhase: "before_consent" | "rejected" | "accepted" | "after_withdrawal" | null;
@@ -113,7 +113,7 @@ type PublicAuditCaptureNetworkFactV2 = {
 
 type PublicAuditCaptureDnsFactV2 = {
   branch: "reject" | "accept_withdraw";
-  sequence: number; // 1..400, strictly increasing within a branch across phases
+  sequence: number; // 1..400, strictly increasing within (branch, phase, checkpoint)
   checkpoint: "initial" | "after_action" | "after_reload";
   hostname: string;
   status: "resolved" | "resolution_failed";
@@ -126,7 +126,7 @@ type PublicAuditCaptureDnsFactV2 = {
 
 type PublicAuditCaptureTlsFactV2 = {
   branch: "reject" | "accept_withdraw";
-  connectionSequence: number; // 1..400 within a branch
+  connectionSequence: number; // 1..400, strictly increasing within (branch, phase, checkpoint)
   hostname: string;
   observedPhase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
   checkpoint: "initial" | "after_action" | "after_reload";
@@ -137,9 +137,12 @@ type PublicAuditCaptureTlsFactV2 = {
 };
 ```
 
-Each phase allows at most 400 network events and 400 DNS results; branch
-sequences are unique/increasing and cap each source at 400 across all phases.
-Each analysis allows at most 400 TLS connections per branch. DNS answer counts
+Each phase allows at most 400 network events and 400 DNS results; each source
+is capped at 400 facts per branch across all phases/checkpoints. Sequences are
+local to `(branch, phase, checkpoint)`, strictly increasing and unique within
+that attribution; each `documentSequence` and `connectionSequence` reference
+is likewise interpreted locally there. The cap remains 400 facts per source
+per branch, not 400 per checkpoint. DNS answer counts
 are null on resolution failure; on success each family count is 0–32 and their
 sum is at least one. Integer status codes are 100–599. No IP or address string
 is part of these V2 evidence objects.
@@ -163,10 +166,15 @@ hora individual distinta si la fuente de captura posee un reloj confiable en
 la frontera real de observación y conserva su correlación end-to-end con el
 hecho; no se inventa una hora al proyectar. `phase` y `checkpoint` identifican
 el contexto medido; `branch` se fija desde la conexión validada, no desde texto
-de página o Luna. TLS mantiene su `connectionSequence`; DNS conserva secuencia
-local a la rama; las peticiones conservan sus secuencias de navegación. La
-secuencia local puede reiniciarse en la segunda sesión. La combinación
-`branch + phase + checkpoint + sequence` debe ser única en el análisis.
+de página o Luna. Los hechos de red, DNS y TLS conservan sus ordinales dentro
+de `(branch, phase, checkpoint)`; las referencias a documento/conexión también
+usan ese contexto. Los ordinales pueden reiniciarse en el checkpoint siguiente.
+La combinación
+`branch + phase + checkpoint + sequence` debe ser única en el análisis; los
+ordinales de documento/conexión también se interpretan en ese ámbito. La
+agregación de checkpoints conserva estos ordinales locales para mantener la
+correlación con NavigationFacts; cualquier ordinal global derivado, si se
+necesita, se añade en otro campo explícito y no sustituye al original.
 
 Los eventos observados llevan timestamp obligatorio, igual al checkpoint que
 los acredita salvo que exista el reloj confiable de captura individual. Hechos

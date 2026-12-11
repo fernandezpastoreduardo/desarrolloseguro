@@ -130,19 +130,40 @@ describe("public audit capture deterministic facts v2", () => {
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(earlierPhase)).toThrow();
   });
 
-  it("enforces bounded, strictly increasing per-branch network and DNS sequences", () => {
+  it("enforces branch-wide source caps and strictly increasing sequences per checkpoint", () => {
     const duplicateNetworkSequence = validFacts();
     duplicateNetworkSequence.branches[0].phases[0]!.events = [networkEvent(1), networkEvent(1)];
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(duplicateNetworkSequence)).toThrow();
 
     const resetNetworkSequence = validFacts();
-    resetNetworkSequence.branches[0].phases[0]!.events = [networkEvent(2)];
+    resetNetworkSequence.branches[0].phases[0]!.events = [networkEvent(1)];
     resetNetworkSequence.branches[0].phases[1]!.events = [networkEvent(1, "rejected", "after_action")];
-    expect(() => parsePublicAuditCaptureDeterministicFactsV2(resetNetworkSequence)).toThrow();
+    expect(parsePublicAuditCaptureDeterministicFactsV2(resetNetworkSequence).branches[0].phases
+      .flatMap(({ events }) => events).map(({ sequence }) => sequence)).toEqual([1, 1]);
+
+    const resetAcrossCheckpoints = validFacts();
+    const accepted = resetAcrossCheckpoints.branches[1].phases[1]!;
+    accepted.events = [
+      { ...networkEvent(1), branch: "accept_withdraw", phaseAtStart: "accepted", responsePhase: "accepted",
+        checkpoint: "after_action", observedAt: "2026-12-11T10:00:03.000Z" },
+      { ...networkEvent(1), branch: "accept_withdraw", phaseAtStart: "accepted", responsePhase: "accepted",
+        checkpoint: "after_reload", observedAt: "2026-12-11T10:00:04.000Z" },
+    ];
+    expect(parsePublicAuditCaptureDeterministicFactsV2(resetAcrossCheckpoints).branches[1].phases[1]!.events
+      .map(({ sequence, documentSequence, connectionSequence }) => [sequence, documentSequence, connectionSequence]))
+      .toEqual([[1, 1, 1], [1, 1, 1]]);
 
     const duplicateDnsSequence = validFacts();
     duplicateDnsSequence.branches[0].phases[0]!.dnsResolutions = [dnsFact(3), dnsFact(3)];
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(duplicateDnsSequence)).toThrow();
+
+    const resetDnsSequence = validFacts();
+    resetDnsSequence.branches[0].phases[0]!.dnsResolutions = [dnsFact(1)];
+    resetDnsSequence.branches[0].phases[1]!.dnsResolutions = [{
+      ...dnsFact(1), checkpoint: "after_action", observedAt: "2026-12-11T10:00:01.000Z",
+    }];
+    expect(parsePublicAuditCaptureDeterministicFactsV2(resetDnsSequence).branches[0].phases
+      .flatMap(({ dnsResolutions }) => dnsResolutions).map(({ sequence }) => sequence)).toEqual([1, 1]);
 
     const overBudget = validFacts();
     overBudget.branches[0].phases[0]!.events = Array.from({ length: 401 }, (_, index) => networkEvent(index + 1));

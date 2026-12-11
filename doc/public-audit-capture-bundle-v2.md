@@ -16,8 +16,11 @@ checkpoint conserva las causas concretas de network, DNS, TLS y cabeceras; si
 una fase tiene causas diferentes, su resumen muestra
 `capture_observation_incomplete` y mantiene los códigos originales por
 checkpoint. Los eventos deterministas se ordenan dentro de la rama y conservan
-su checkpoint y hora. Las filas de navegación mantienen sus secuencias y
-correlaciones locales a cada atribución.
+su checkpoint y hora. Los ordinales de red, DNS, documento y conexión se
+mantienen locales a `(branch, phase, checkpoint)`, igual que las secuencias y
+correlaciones de navegación. Reiniciar en 1 en otro checkpoint es válido; el
+agregador no rebasa los números ni pierde su correlación de origen. El límite
+de 400 hechos por fuente continúa aplicándose al total de cada rama.
 
 Antes de crear el agregado, el worker mide la representación allowlisted y
 solicita al coordinator los chunks necesarios, de hasta 512 KiB, en el ledger

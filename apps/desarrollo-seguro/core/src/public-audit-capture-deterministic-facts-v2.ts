@@ -438,15 +438,15 @@ function parseTlsFact(
 function validateTimeline(branches: readonly PublicAuditCaptureBranchFactsV2[]): void {
   let previousTimestamp = Number.NEGATIVE_INFINITY;
   for (const branch of branches) {
-    const eventSequences = new Set<number>();
-    const dnsSequences = new Set<number>();
-    let previousEventSequence = 0;
-    let previousDnsSequence = 0;
+    const eventSequences = new Map<string, Set<number>>();
+    const dnsSequences = new Map<string, Set<number>>();
+    const previousEventSequence = new Map<string, number>();
+    const previousDnsSequence = new Map<string, number>();
     let eventCount = 0;
     let dnsCount = 0;
-    const tlsPairs = new Set<string>();
-    let previousTlsSequence = 0;
-    let previousTlsHostname = "";
+    const tlsPairs = new Map<string, Set<string>>();
+    const previousTlsSequence = new Map<string, number>();
+    const previousTlsHostname = new Map<string, string>();
     let tlsCount = 0;
     for (const phase of branch.phases) {
       for (const checkpoint of phase.checkpoints) {
@@ -461,22 +461,35 @@ function validateTimeline(branches: readonly PublicAuditCaptureBranchFactsV2[]):
       dnsCount += phase.dnsResolutions.length;
       tlsCount += phase.tlsConnections.length;
       for (const event of phase.events) {
-        if (eventSequences.has(event.sequence) || event.sequence <= previousEventSequence) invalid();
-        eventSequences.add(event.sequence);
-        previousEventSequence = event.sequence;
+        const scope = `${phase.phase}\u0000${event.checkpoint}`;
+        const sequences = eventSequences.get(scope) ?? new Set<number>();
+        const previous = previousEventSequence.get(scope) ?? 0;
+        if (sequences.has(event.sequence) || event.sequence <= previous) invalid();
+        sequences.add(event.sequence);
+        eventSequences.set(scope, sequences);
+        previousEventSequence.set(scope, event.sequence);
       }
       for (const dns of phase.dnsResolutions) {
-        if (dnsSequences.has(dns.sequence) || dns.sequence <= previousDnsSequence) invalid();
-        dnsSequences.add(dns.sequence);
-        previousDnsSequence = dns.sequence;
+        const scope = `${phase.phase}\u0000${dns.checkpoint}`;
+        const sequences = dnsSequences.get(scope) ?? new Set<number>();
+        const previous = previousDnsSequence.get(scope) ?? 0;
+        if (sequences.has(dns.sequence) || dns.sequence <= previous) invalid();
+        sequences.add(dns.sequence);
+        dnsSequences.set(scope, sequences);
+        previousDnsSequence.set(scope, dns.sequence);
       }
       for (const tls of phase.tlsConnections) {
+        const scope = `${phase.phase}\u0000${tls.checkpoint}`;
         const pair = `${tls.connectionSequence}\u0000${tls.hostname}`;
-        if (tlsPairs.has(pair) || tls.connectionSequence < previousTlsSequence ||
-            tls.connectionSequence === previousTlsSequence && tls.hostname <= previousTlsHostname) invalid();
-        tlsPairs.add(pair);
-        previousTlsSequence = tls.connectionSequence;
-        previousTlsHostname = tls.hostname;
+        const pairs = tlsPairs.get(scope) ?? new Set<string>();
+        const priorSequence = previousTlsSequence.get(scope) ?? 0;
+        const priorHostname = previousTlsHostname.get(scope) ?? "";
+        if (pairs.has(pair) || tls.connectionSequence < priorSequence ||
+            tls.connectionSequence === priorSequence && tls.hostname <= priorHostname) invalid();
+        pairs.add(pair);
+        tlsPairs.set(scope, pairs);
+        previousTlsSequence.set(scope, tls.connectionSequence);
+        previousTlsHostname.set(scope, tls.hostname);
       }
     }
     if (eventCount > MAX_SOURCE_FACTS_PER_BRANCH || dnsCount > MAX_SOURCE_FACTS_PER_BRANCH ||

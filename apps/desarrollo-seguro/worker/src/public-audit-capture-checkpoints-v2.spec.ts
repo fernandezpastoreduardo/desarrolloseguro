@@ -40,12 +40,14 @@ describe("aggregatePublicAuditCaptureCheckpointsV2", () => {
       JSON.stringify(result.deterministicFacts).length + JSON.stringify(result.navigationFacts).length);
   });
 
-  it("merges multi-checkpoint phases in order and rebases local deterministic sequences without losing timestamps", () => {
+  it("merges multi-checkpoint phases in order and preserves checkpoint-local sequences and timestamps", () => {
     const results = completeResults();
     const first = results[3]!;
     const second = results[4]!;
     first.deterministic.dnsResolutions.push(dnsFact("after_action", at(4), 1));
     second.deterministic.dnsResolutions.push(dnsFact("after_reload", at(5), 1));
+    first.deterministic.events.push(networkFact("after_action", at(4), 1));
+    second.deterministic.events.push(networkFact("after_reload", at(5), 1));
 
     const result = aggregatePublicAuditCaptureCheckpointsV2(results, dependencies());
     const accepted = result.deterministicFacts.branches[1].phases[1]!;
@@ -53,7 +55,11 @@ describe("aggregatePublicAuditCaptureCheckpointsV2", () => {
     expect(accepted.checkpoints.map(({ checkpoint }) => checkpoint)).toEqual(["after_action", "after_reload"]);
     expect(accepted.dnsResolutions).toMatchObject([
       { sequence: 1, checkpoint: "after_action", observedAt: at(4) },
-      { sequence: 2, checkpoint: "after_reload", observedAt: at(5) },
+      { sequence: 1, checkpoint: "after_reload", observedAt: at(5) },
+    ]);
+    expect(accepted.events).toMatchObject([
+      { sequence: 1, documentSequence: 1, connectionSequence: 1, checkpoint: "after_action" },
+      { sequence: 1, documentSequence: 1, connectionSequence: 1, checkpoint: "after_reload" },
     ]);
   });
 
@@ -255,6 +261,16 @@ function dnsFact(checkpoint: string, observedAt: string, sequence: number): Publ
     status: "resolved", aRecordCount: 1, aaaaRecordCount: 0, addressClass: "all_public",
     authorization: "authorized", observedAt,
   } as PublicAuditCaptureDnsFactV2;
+}
+
+function networkFact(checkpoint: "after_action" | "after_reload", observedAt: string, sequence: number) {
+  return {
+    branch: "accept_withdraw", sequence, documentSequence: 1, connectionSequence: 1,
+    phaseAtStart: "accepted", checkpoint, responsePhase: "accepted", hostname: identity.requestedHostname,
+    scheme: "https", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 200,
+    redirect: null, securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
+    observedAt,
+  } as PublicAuditCaptureCheckpointResultV2["deterministic"]["events"][number];
 }
 
 function at(seconds: number): string {

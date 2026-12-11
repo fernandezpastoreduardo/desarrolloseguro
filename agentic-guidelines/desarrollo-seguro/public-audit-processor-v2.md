@@ -68,12 +68,14 @@ checkpoint de cada fila concuerden con su resultado y el timestamp de cada
 fila determinista concuerde con el checkpoint observado. Conserva el orden
 canónico de fases y checkpoints; dentro de una fase con dos checkpoints
 concatena filas en orden de checkpoint y mantiene su timestamp. Las secuencias
-de eventos, DNS y conexiones TLS que sean locales al checkpoint se rebasan a
-secuencias monótonas de rama para satisfacer FactsV2; `documentSequence` y
-`connectionSequence` mantienen sus relaciones dentro de cada checkpoint al
-aplicar el mismo offset correspondiente. Las secuencias y referencias de
-NavigationFactsV2 permanecen locales a su atribución, tal como valida su
-parser. Ninguna fila, redirect, respuesta, cobertura o timestamp se sintetiza.
+de eventos, DNS, documentos y conexiones TLS permanecen locales a
+`(branch, phase, checkpoint)`, tal como las produjo cada fuente y como las
+valida NavigationFactsV2. El parser aplica el máximo de 400 hechos por fuente
+y rama en total, con secuencias estrictamente crecientes dentro de cada
+atribución. Referencias `documentSequence` y `connectionSequence` pueden
+repetirse entre peticiones que pertenecen al mismo documento/conexión; se
+validan en su ámbito local y no se renumeran al agregar. Ninguna fila,
+redirect, respuesta, cobertura o timestamp se sintetiza.
 
 Para cada fase/fuente, la salida es `complete` solo si todos los
 `checkpoint.sourceCauses[source]` son `null`. Si una observación es
@@ -90,8 +92,8 @@ finales con sus parsers estrictos y devuelve solo el `PublicAuditCaptureBundleV2
 correlacionado.
 
 Aceptación: pruebas TDD cubren entrada válida completa e incompleta, merge de
-fases de dos checkpoints, conservación de filas/timestamps/orden, renumeración
-sin colisiones, causas incompatibles, ausencia/duplicación/cambio de orden de
+fases de dos checkpoints, conservación de filas/timestamps/orden y secuencias
+locales reiniciadas en 1, causas incompatibles, ausencia/duplicación/cambio de orden de
 atribución, identidad cruzada, campos extra, filas fuera del checkpoint,
 secuencias/correlaciones inválidas y rechazo de cualquier intento de elevar
 cobertura incompleta. Este módulo no usa `aggregatePublicAuditCaptureSessionBranchResultsV2`

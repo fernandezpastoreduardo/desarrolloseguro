@@ -126,7 +126,6 @@ function aggregateBranch<B extends PublicAuditCaptureBranchV2>(
 ): PublicAuditCaptureBranchFactsV2<B> {
   const selected = results.filter((result) => result.branch === branch);
   const phases = [...new Set(selected.map(({ phase }) => phase))];
-  const sequenceOffsets = { network: 0, document: 0, dns: 0, connection: 0 };
   const output = phases.map((phase) => {
     const checkpoints = selected.filter((result) => result.phase === phase);
     const sources = {} as SourceCoverage;
@@ -141,22 +140,21 @@ function aggregateBranch<B extends PublicAuditCaptureBranchV2>(
         : "capture_observation_incomplete";
     }
 
-    const rebased = rebasePhase(checkpoints, sequenceOffsets);
+    const aggregated = copyPhaseRows(checkpoints);
     const phaseFacts: PublicAuditCapturePhaseFactsV2 = {
       phase,
       checkpoints: checkpoints.map(({ deterministic }) => deterministic.checkpoint),
       sources,
       causes,
-      events: rebased.events,
-      dnsResolutions: rebased.dnsResolutions,
-      tlsConnections: rebased.tlsConnections,
+      events: aggregated.events,
+      dnsResolutions: aggregated.dnsResolutions,
+      tlsConnections: aggregated.tlsConnections,
     };
     return phaseFacts;
   });
   return { branch, phases: output } as PublicAuditCaptureBranchFactsV2<B>;
 }
 
-type SequenceOffsets = { network: number; document: number; dns: number; connection: number };
 
 function measureAggregatedBundleBytes(input: readonly unknown[]): number {
   const first = requireRecord(input[0]);
@@ -233,7 +231,6 @@ function measurePhase(
   branch: PublicAuditCaptureBranchV2,
   phase: PublicAuditCapturePhaseV2,
 ): number {
-  const offsets: SequenceOffsets = phaseOffsetsBefore(input, branch, phase);
   const checkpoints = measureArray(ATTRIBUTIONS, (attribution, index) => {
     const candidate = attribution as (typeof ATTRIBUTIONS)[number];
     if (candidate.branch !== branch || candidate.phase !== phase) return null;
@@ -244,7 +241,7 @@ function measurePhase(
   )] as const));
   const causes = measureObject(SOURCE_NAMES.map((source) => [source,
     measureJsonValue(phaseCause(input, branch, phase, source))] as const));
-  const { events, dns, tls } = measurePhaseRows(input, branch, phase, offsets);
+  const { events, dns, tls } = measurePhaseRows(input, branch, phase);
   return measureObject([
     ["phase", measureJsonValue(phase)], ["checkpoints", checkpoints], ["sources", sources],
     ["causes", causes], ["events", events], ["dnsResolutions", dns], ["tlsConnections", tls],
@@ -252,7 +249,7 @@ function measurePhase(
 }
 
 function measurePhaseRows(input: readonly unknown[], branch: PublicAuditCaptureBranchV2,
-  phase: PublicAuditCapturePhaseV2, offsets: SequenceOffsets): { events: number; dns: number; tls: number } {
+  phase: PublicAuditCapturePhaseV2): { events: number; dns: number; tls: number } {
   const events = new JsonArraySizer();
   const dns = new JsonArraySizer();
   const tls = new JsonArraySizer();
@@ -260,36 +257,15 @@ function measurePhaseRows(input: readonly unknown[], branch: PublicAuditCaptureB
     const attribution = ATTRIBUTIONS[index]!;
     if (attribution.branch !== branch || attribution.phase !== phase) continue;
     const deterministic = requireRecord(requireRecord(input[index]).deterministic);
-    let localNetworkMaximum = 0;
-    let localDocumentMaximum = 0;
-    let localDnsMaximum = 0;
-    let localConnectionMaximum = 0;
     for (const raw of deterministic.events as unknown[]) {
-      const event = requireRecord(raw);
-      const encoded = measureAdjustedNumber(measureJsonValue(event), event, "sequence",
-        offsets.network + numberField(event, "sequence"));
-      const withDocument = measureAdjustedNullableNumber(encoded, event, "documentSequence", offsets.document);
-      events.add(measureAdjustedNullableNumber(withDocument, event, "connectionSequence", offsets.connection));
-      localNetworkMaximum = Math.max(localNetworkMaximum, numberField(event, "sequence"));
-      localDocumentMaximum = Math.max(localDocumentMaximum, nullableNumber(event, "documentSequence"));
-      localConnectionMaximum = Math.max(localConnectionMaximum, nullableNumber(event, "connectionSequence"));
+      events.add(measureJsonValue(raw));
     }
     for (const raw of deterministic.dnsResolutions as unknown[]) {
-      const fact = requireRecord(raw);
-      dns.add(measureAdjustedNumber(measureJsonValue(fact), fact, "sequence",
-        offsets.dns + numberField(fact, "sequence")));
-      localDnsMaximum = Math.max(localDnsMaximum, numberField(fact, "sequence"));
+      dns.add(measureJsonValue(raw));
     }
     for (const raw of deterministic.tlsConnections as unknown[]) {
-      const fact = requireRecord(raw);
-      tls.add(measureAdjustedNumber(measureJsonValue(fact), fact, "connectionSequence",
-        offsets.connection + numberField(fact, "connectionSequence")));
-      localConnectionMaximum = Math.max(localConnectionMaximum, numberField(fact, "connectionSequence"));
+      tls.add(measureJsonValue(raw));
     }
-    offsets.network += localNetworkMaximum;
-    offsets.document += localDocumentMaximum;
-    offsets.dns += localDnsMaximum;
-    offsets.connection += localConnectionMaximum;
   }
   return { events: events.finish(), dns: dns.finish(), tls: tls.finish() };
 }
@@ -309,35 +285,6 @@ function measureNavigationEvents(input: readonly unknown[]): number {
   return events.finish();
 }
 
-function phaseOffsetsBefore(input: readonly unknown[], branch: PublicAuditCaptureBranchV2,
-  phase: PublicAuditCapturePhaseV2): SequenceOffsets {
-  const offsets: SequenceOffsets = { network: 0, document: 0, dns: 0, connection: 0 };
-  for (let index = 0; index < input.length; index += 1) {
-    const attribution = ATTRIBUTIONS[index]!;
-    if (attribution.branch !== branch || attributionIndex(branch, phase) <= index) continue;
-    const deterministic = requireRecord(requireRecord(input[index]).deterministic);
-    offsets.network += maxSequence(deterministic.events, "sequence");
-    offsets.document += maxSequence(deterministic.events, "documentSequence");
-    offsets.dns += maxSequence(deterministic.dnsResolutions, "sequence");
-    offsets.connection += Math.max(maxSequence(deterministic.events, "connectionSequence"),
-      maxSequence(deterministic.tlsConnections, "connectionSequence"));
-  }
-  return offsets;
-}
-
-function attributionIndex(branch: PublicAuditCaptureBranchV2, phase: PublicAuditCapturePhaseV2): number {
-  return ATTRIBUTIONS.findIndex((row) => row.branch === branch && row.phase === phase);
-}
-
-function maxSequence(rows: unknown, key: string): number {
-  if (!Array.isArray(rows)) invalid();
-  let maximum = 0;
-  for (const row of rows) {
-    const record = requireRecord(row);
-    if (typeof record[key] === "number") maximum = Math.max(maximum, record[key] as number);
-  }
-  return maximum;
-}
 
 function phaseCause(input: readonly unknown[], branch: PublicAuditCaptureBranchV2,
   phase: PublicAuditCapturePhaseV2, source: SourceName): string | null {
@@ -402,26 +349,6 @@ function measureObject(fields: readonly (readonly [string, number])[]): number {
   return counter.finish();
 }
 
-function measureAdjustedNullableNumber(currentBytes: number, row: Record<string, unknown>, key: string, offset: number): number {
-  const original = row[key];
-  if (original === null) return currentBytes;
-  if (typeof original !== "number") invalid();
-  if (offset + original > 400) invalid();
-  return currentBytes + measureNumber(offset + original) - measureNumber(original);
-}
-
-function numberField(row: Record<string, unknown>, key: string): number {
-  if (typeof row[key] !== "number") invalid();
-  return row[key] as number;
-}
-
-function nullableNumber(row: Record<string, unknown>, key: string): number {
-  const value = row[key];
-  if (value === null) return 0;
-  if (typeof value !== "number") invalid();
-  return value;
-}
-
 function measureJsonValue(value: unknown, depth = 0): number {
   if (depth > 16) invalid();
   if (value === null) return 4;
@@ -445,12 +372,6 @@ function measureJsonValue(value: unknown, depth = 0): number {
     counter.add(key, measureJsonValue(descriptor.value, depth + 1));
   }
   return counter.finish();
-}
-
-function measureAdjustedNumber(currentBytes: number, row: Record<string, unknown>, key: string, value: number): number {
-  const original = row[key];
-  if (typeof original !== "number" || value > 400) invalid();
-  return currentBytes + measureNumber(value) - measureNumber(original);
 }
 
 function measureNumber(value: number): number {
@@ -490,46 +411,28 @@ function requireRecord(value: unknown): Record<string, unknown> {
   return value;
 }
 
-type SequenceCounters = { network: number; document: number; dns: number; connection: number };
-
-function rebasePhase(
+function copyPhaseRows(
   checkpoints: readonly PublicAuditCaptureCheckpointResultV2[],
-  counters: SequenceCounters,
 ): Pick<PublicAuditCapturePhaseFactsV2, "events" | "dnsResolutions" | "tlsConnections"> {
   const events: PublicAuditCaptureNetworkFactV2[] = [];
   const dnsResolutions: PublicAuditCaptureDnsFactV2[] = [];
   const tlsConnections: PublicAuditCaptureTlsFactV2[] = [];
   for (const result of checkpoints) {
-    let localNetworkMaximum = 0;
-    let localDocumentMaximum = 0;
-    let localConnectionMaximum = 0;
-    let localDnsMaximum = 0;
     let previousNetwork = 0;
     let previousDns = 0;
     for (const event of result.deterministic.events) {
       if (event.sequence <= previousNetwork) invalid();
       previousNetwork = event.sequence;
-      localNetworkMaximum = Math.max(localNetworkMaximum, event.sequence);
-      localDocumentMaximum = Math.max(localDocumentMaximum, event.documentSequence ?? 0);
-      localConnectionMaximum = Math.max(localConnectionMaximum, event.connectionSequence ?? 0);
-      events.push({ ...event, sequence: counters.network + event.sequence,
-        documentSequence: event.documentSequence === null ? null : counters.document + event.documentSequence,
-        connectionSequence: event.connectionSequence === null ? null : counters.connection + event.connectionSequence });
+      events.push({ ...event });
     }
     for (const dns of result.deterministic.dnsResolutions) {
       if (dns.sequence <= previousDns) invalid();
       previousDns = dns.sequence;
-      localDnsMaximum = Math.max(localDnsMaximum, dns.sequence);
-      dnsResolutions.push({ ...dns, sequence: counters.dns + dns.sequence });
+      dnsResolutions.push({ ...dns });
     }
     for (const tls of result.deterministic.tlsConnections) {
-      localConnectionMaximum = Math.max(localConnectionMaximum, tls.connectionSequence);
-      tlsConnections.push({ ...tls, connectionSequence: counters.connection + tls.connectionSequence });
+      tlsConnections.push({ ...tls });
     }
-    counters.network += localNetworkMaximum;
-    counters.document += localDocumentMaximum;
-    counters.dns += localDnsMaximum;
-    counters.connection += localConnectionMaximum;
   }
   return { events, dnsResolutions, tlsConnections };
 }
