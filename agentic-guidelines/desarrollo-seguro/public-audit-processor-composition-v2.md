@@ -109,3 +109,16 @@ Capturar o enviar formularios de sitios auditados, navegación por enlaces DOM,
 persistencia de tráfico bruto, inspección visual no saneada, habilitar egress
 IPv6, migrar la API privada o cambiar certificación/scheduler. Esas capacidades
 requieren contratos/versiones y gates propios.
+
+## Ensamblaje RunV2
+
+- El ensamblador es una función pura del Worker, sin IO, reloj, UUID, Luna ni acceso a stores. Recibe el bundle V2 validado, los eventos de navegación y mediciones deterministas ya proyectados, y los campos explícitos `runId`, `hostname`, `startedAt`, `completedAt`, estado, versiones y metadatos de etapas/cobertura/fuentes/observaciones.
+- Solo construye las claves admitidas por `PublicAuditRunV2`; no acepta un objeto RunV1 arbitrario ni hace spread de entradas externas. `runId` y `hostname` deben coincidir con `bundle.deterministicFacts`; `navigationEvents.requestId` y `deterministicMeasurements.requestId` deben coincidir también.
+- La navegación se valida como `PublicAuditNavigationEventsV1` y las mediciones como `PublicAuditDeterministicMeasurementsV1`. El objeto final se valida mediante `parsePublicAuditRunV2(run, { facts: bundle.deterministicFacts })`; FactsV2 son contexto transitorio y nunca se incluyen en el resultado.
+- `finalHostname` y `finalScheme` proceden únicamente del destino común completo de los dos baselines `reject` y `accept_withdraw` antes del consentimiento. Si no concuerdan o falta evidencia, ambos son `null`, el run es `incomplete`, la etapa `navigation` y cobertura `unobserved` explican la causa concreta y `essentialObservationStatus` no puede ser `complete`.
+- Errores HTTP observados, incluidos 404 y 5xx, permanecen hechos de navegación y no se convierten en errores internos del ensamblador. La nota de disponibilidad solicitada se evalúa después como hallazgo acreditado por la regla versionada propia.
+- La función devuelve exclusivamente el RunV2 parseado o un error allowlisted estable. Rechaza identidades cruzadas, versiones incompatibles y evidencia incompleta presentada como completa.
+
+### Aceptación específica
+
+Tests TDD cubren proyección de campos permitidos, identidad y requestId cruzados, destino baseline completo/incompleto, 404/5xx observados, FactsV2 ausente del resultado, mutaciones y claves extra, y verificación final del parser Core. La suite del Worker y los consumidores privados siguen siendo gates de regresión; el ensamblador no modifica contracts V1 ni la cola privada.
