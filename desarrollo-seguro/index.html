@@ -7,20 +7,17 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'" />
     <meta name="description" content="DesarrolloSeguro.org es una iniciativa abierta para promover experiencias web más seguras, claras y respetuosas." />
     <title>Desarrollo Seguro · Una web más segura para todas las personas</title>
-    <link rel="stylesheet" href="/app/site.css" />
+    <script src="/desarrollo-seguro/theme.js"></script><link rel="stylesheet" href="/app/site.css" />
   </head>
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
-    <header class="site-header">
-      <a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-logo" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" /></a>
-      <nav class="main-nav" aria-label="Navegación principal"><a aria-current="page" href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav>
-      <a class="header-cta" href="/app/">Abrir el buscador</a>
-    </header>
+    <header class="site-header"><a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a><nav class="main-nav" aria-label="Navegación principal"><a aria-current="page" href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo oscuro">Modo oscuro</button><a class="header-cta" href="/app/">Abrir el buscador</a><button class="mobile-nav-toggle" type="button" aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-navigation"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button><dialog class="mobile-nav" id="mobile-navigation" aria-label="Navegación principal"><button class="mobile-nav__close" type="button" aria-label="Cerrar menú" autofocus><span aria-hidden="true">×</span></button><nav class="mobile-nav__links" aria-label="Navegación principal"><a aria-current="page" href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo oscuro">Modo oscuro</button></dialog></header>
     <main id="contenido">
       <section class="home-hero" aria-labelledby="home-hero-title">
-        <div class="home-hero__media">
-          <img src="/desarrollo-seguro/assets/home/home-hero.jpg" alt="Una persona consulta una web en su portátil." width="1536" height="1024" fetchpriority="high" />
-        </div>
+        <picture class="home-hero__media">
+          <source srcset="/desarrollo-seguro/assets/home/home-hero.webp" type="image/webp" />
+          <img src="/desarrollo-seguro/assets/home/home-hero.jpg" alt="Una persona consulta una web en su portátil." width="960" height="640" fetchpriority="high" />
+        </picture>
         <div class="page-shell home-hero__content">
           <h1 id="home-hero-title"><span class="home-hero__line">Experiencias web</span> <span class="home-hero__line">más seguras</span> <em><span class="home-hero__line">para todas</span> <span class="home-hero__line">las personas.</span></em></h1>
           <p class="home-hero__summary">DesarrolloSeguro.org es una iniciativa de interés público que promueve una web más segura, clara y respetuosa, con conocimiento abierto y colaboración ciudadana.</p>
@@ -57,7 +54,7 @@
           </div>
           <div class="home-area-grid">
             <article class="home-area-card" id="iniciativa">
-              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-initiative.jpg" alt="Dos personas revisan juntas una web en un portátil." width="1536" height="1024" loading="lazy" />
+              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-initiative.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-initiative.jpg" alt="Dos personas revisan juntas una web en un portátil." width="960" height="640" loading="lazy" decoding="async" /></picture>
               <div class="home-area-card__body">
                 <h3>La iniciativa</h3>
                 <p>Un proyecto público y colaborativo para promover una web más segura y respetuosa.</p>
@@ -65,7 +62,7 @@
               </div>
             </article>
             <article class="home-area-card" id="analisis">
-              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-analysis.jpg" alt="Vista de una web abierta en el navegador de un portátil." width="1536" height="1024" loading="lazy" />
+              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-analysis.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-analysis.jpg" alt="Vista de una web abierta en el navegador de un portátil." width="960" height="640" loading="lazy" decoding="async" /></picture>
               <div class="home-area-card__body">
                 <h3>Análisis de sitios web</h3>
                 <p>Explora un sitio y comprende, de forma clara, posibles riesgos que pueden afectar a tu experiencia y seguridad.</p>
@@ -73,7 +70,7 @@
               </div>
             </article>
             <article class="home-area-card" id="metodo">
-              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-method.jpg" alt="Una persona trabaja en su portátil junto a un cuaderno." width="1536" height="1024" loading="lazy" />
+              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-method.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-method.jpg" alt="Una persona trabaja en su portátil junto a un cuaderno." width="960" height="640" loading="lazy" decoding="async" /></picture>
               <div class="home-area-card__body">
                 <h3>Método y evidencia</h3>
                 <p>Usamos criterios técnicos reconocidos y explicados de forma sencilla y transparente.</p>
@@ -81,7 +78,7 @@
               </div>
             </article>
             <article class="home-area-card" id="comunidad">
-              <img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-community.jpg" alt="Un grupo comparte ideas alrededor de una mesa." width="1536" height="1024" loading="lazy" />
+              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-community.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-community.jpg" alt="Un grupo comparte ideas alrededor de una mesa." width="960" height="640" loading="lazy" decoding="async" /></picture>
               <div class="home-area-card__body">
                 <h3>Comunidad y participación</h3>
                 <p>Queremos escuchar tus ideas, dudas y propuestas, y construir juntos una web más segura y abierta.</p>
@@ -93,7 +90,7 @@
       </section>
 
       <section class="home-community-band" aria-label="Nuestro propósito">
-        <img class="home-community-band__image" src="/desarrollo-seguro/assets/home/community-band.jpg" alt="Personas conversan alrededor de una mesa." width="1672" height="941" loading="lazy" />
+        <picture class="home-community-band__media"><source srcset="/desarrollo-seguro/assets/home/community-band.webp" type="image/webp" /><img class="home-community-band__image" src="/desarrollo-seguro/assets/home/community-band.jpg" alt="Personas conversan alrededor de una mesa." width="960" height="540" loading="lazy" decoding="async" /></picture>
         <div class="home-community-band__content">
           <p>Es valioso contar con un espacio que explica la seguridad en la web de forma clara y cercana.</p>
         </div>
@@ -110,6 +107,6 @@
         </div>
       </section>
     </main>
-    <footer class="site-footer"><div class="page-shell footer-main"><a class="brand brand-footer" href="/desarrollo-seguro/"><img class="brand-logo brand-logo--footer" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" /></a><nav aria-label="Navegación del pie"><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a><a href="/app/">Buscador</a><a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a></nav><a data-ds-verified-badge data-hostname="desarrolloseguro.org" data-token="" hidden></a><script src="/desarrollo-seguro/badge-widget.js" defer></script></div><div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
-  <script src="/desarrollo-seguro/first-entry-notice.js" defer></script></body>
+    <footer class="site-footer"><div class="page-shell footer-main"><a class="brand brand-footer" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a><nav aria-label="Navegación del pie"><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a><a href="/app/">Buscador</a><a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a></nav><a data-ds-verified-badge data-hostname="desarrolloseguro.org" data-token="" hidden></a><script src="/desarrollo-seguro/badge-widget.js" defer></script></div><div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
+  <script src="/desarrollo-seguro/first-entry-notice.js" defer></script><script src="/desarrollo-seguro/navigation.js" defer></script></body>
 </html>

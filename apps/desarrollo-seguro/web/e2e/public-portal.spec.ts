@@ -3,9 +3,12 @@ import { expect, test } from "@playwright/test";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("ds-first-entry-notice-dismissed", "1");
-  });
+  await page.context().addCookies([{
+    name: "ds-first-entry-notice-dismissed",
+    value: "1",
+    url: "http://127.0.0.1:4173/",
+    sameSite: "Lax",
+  }]);
 });
 
 test("shows the first-entry notice once and stores only its acknowledgement", async ({ browser }) => {
@@ -17,7 +20,7 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
   await expect(notice).toBeVisible();
   await expect(notice.getByRole("img", { name: "DesarrolloSeguro.org" })).toBeVisible();
   await expect(notice).toContainText(
-    "No usamos cookies que envíen o vendan información a nadie en esta web.",
+    "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.",
   );
   await expect(notice.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
     "href",
@@ -28,9 +31,15 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
 
   await notice.getByRole("button", { name: "Entendido" }).click();
   await expect(notice).toHaveCount(0);
-  expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([
-    "ds-first-entry-notice-dismissed",
-  ]);
+  expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([]);
+  expect(await page.evaluate(() => document.cookie)).toBe("ds-first-entry-notice-dismissed=1");
+  const acknowledgementCookie = (await context.cookies()).find(
+    ({ name }) => name === "ds-first-entry-notice-dismissed",
+  );
+  expect(acknowledgementCookie?.path).toBe("/");
+  expect(acknowledgementCookie?.sameSite).toBe("Lax");
+  expect(acknowledgementCookie?.secure).toBe(false);
+  expect(acknowledgementCookie?.expires).toBeGreaterThan(Date.now() / 1000 + 364 * 24 * 60 * 60);
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await context.close();

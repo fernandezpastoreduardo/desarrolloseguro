@@ -1,0 +1,58 @@
+# Optimización de imágenes públicas de home y Actualidad
+
+## Objetivo
+
+Reducir el peso de descarga de las imágenes de home y Actualidad sin alterar su
+composición ni sus dimensiones en píxeles y sin degradación visual perceptible.
+
+## Alcance
+
+- Seis imágenes de home en `desarrollo-seguro/assets/home/`.
+- Seis imágenes editoriales en `desarrollo-seguro/assets/actualidad/`.
+- Referencias HTML, dimensiones intrínsecas declaradas y lista de activos
+  incluidos por `apps/desarrollo-seguro/web/scripts/build-public-site-assets.mjs`.
+- No se cambia el contenido, el recorte, la posición CSS, las rutas, ni la
+  presentación del analizador o informe de dominios.
+
+## Requisitos
+
+1. Usar Squoosh.app mediante Computer Use o un conector válido cuando esté
+   disponible. Si no está disponible, usar una herramienta local adecuada, de
+   acuerdo con `AGENTS.md`. No enviar las imágenes a otros servicios externos.
+2. Conservar exactamente las dimensiones originales y los JPEG fuente:
+   - Las cinco fotos de tarjetas de home y las seis imágenes editoriales: 960 ×
+     640 px.
+   - La banda fotográfica de home: 960 × 540 px.
+3. Generar variantes WebP locales de las mismas dimensiones y comparar peso y
+   calidad con el JPEG fuente. No subir de escala las imágenes ni cambiar su
+   relación de aspecto.
+4. Servir WebP cuando el navegador lo acepte y conservar el JPEG como respaldo
+   mediante `<picture>`.
+5. Declarar en HTML el ancho y alto reales de cada recurso. Mantener prioridad
+   alta para el hero y la tarjeta editorial principal; cargar de forma diferida
+   las imágenes que no aparecen al inicio de su página.
+6. La carga no debe introducir saltos de layout, errores en los recursos ni
+   cambios visibles de color, encuadre o detalle. No añadir dependencias,
+   fuentes, solicitudes externas o código de terceros.
+
+## Criterios de aceptación
+
+- Las doce imágenes WebP conservan las dimensiones exactas de su original.
+- Los archivos WebP reducen el total de bytes descargados en navegadores con
+  soporte WebP, sin artefactos perceptibles al compararlos a su tamaño de
+  presentación.
+- Los JPEG originales siguen disponibles como fallback.
+- El generador público incluye todos los recursos referenciados y compila las
+  trece páginas estáticas.
+- La carga inicial da prioridad al hero y a la imagen principal de Actualidad;
+  el resto conserva carga diferida.
+- No se modifica `/app/`, el motor, los informes o cualquier otro servicio.
+
+## Verificación y documentación
+
+- Registrar dimensiones y bytes antes y después por imagen.
+- Inspeccionar visualmente los WebP y las páginas de home y Actualidad en
+  escritorio y móvil.
+- Verificar rutas, fallback, prioridad y carga diferida en el build público.
+- Tras verificar, resumir el cambio en `doc/` y conservar esta especificación
+  como procedimiento para las imágenes públicas.

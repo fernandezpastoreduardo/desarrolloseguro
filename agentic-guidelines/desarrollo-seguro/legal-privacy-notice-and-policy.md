@@ -56,23 +56,29 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
    recursos externos, potencialmente fuera del EEE; son conexiones de la
    auditoría solicitada, separadas del alojamiento y del tratamiento de datos
    alojados.
-7. **Aviso de primera visita:** no se usan cookies de analítica o publicidad ni
-   se envían datos de navegación a servicios de analítica. El aviso se recuerda
-   una sola vez por navegador mediante un único booleano en `localStorage` tras
-   pulsar «Entendido». La política identifica esa clave y su finalidad; no la
-   denomina cookie. No se introduce ningún otro almacenamiento de preferencias
-   para este aviso.
+7. **Aviso y tema:** no se usan cookies de terceros, publicidad o analítica.
+   Las páginas estáticas abren en modo claro sin crear una cookie. Una elección
+   explícita de tema crea `ds-theme` con valor `light` o `dark`, duración de un
+   año (`Max-Age=31536000`), `Path=/desarrollo-seguro`, `SameSite=Lax` y
+   `Secure` únicamente sobre HTTPS. Tras pulsar «Entendido», el aviso se
+   recuerda mediante `ds-first-entry-notice-dismissed=1` durante un año, con
+   `Path=/`, `SameSite=Lax` y `Secure` sobre HTTPS. No contiene datos personales
+   o sensibles y se comparte entre las trece páginas estáticas y `/app/`.
 
 ## Comportamiento del aviso
 
-- Se presenta al primer acceso a las páginas públicas y a `/app/` cuando no
-  existe el marcador de reconocimiento.
-- Contiene el logotipo oficial, el texto exacto «No usamos cookies que envíen o
-  vendan información a nadie en esta web.», enlace directo a la política y el
-  botón «Entendido».
-- «Entendido» cierra el diálogo y persiste únicamente el marcador de
-  reconocimiento en `localStorage`; ninguna elección de cookies ni perfil se
-  guarda.
+- Se presenta en las trece páginas estáticas y `/app/` cuando no existe la
+  cookie de reconocimiento; «Entendido» escribe el valor `1` por un año.
+- Contiene el logotipo oficial, el texto «Solo usamos cookies propias técnicas:
+  una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este
+  aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan
+  datos sensibles y no vendemos datos personales.», enlace directo a la política
+  y el botón «Entendido».
+- El cambio de tema se persiste solo tras una elección explícita y solo en las
+  páginas estáticas. El tema inicial es claro y no crea una cookie. La cookie
+  del tema usa `Path=/desarrollo-seguro`; la del aviso usa `Path=/` para que su
+  estado cubra también `/app/`. Ambas duran un año y usan `SameSite=Lax` y
+  `Secure` cuando la conexión es HTTPS.
 - El enlace a la política permanece visible y operativo dentro del diálogo.
 - Implementación accesible, teclado y móvil; no bloquea ni oculta contenido de
   fondo más allá del diálogo modal.
@@ -101,9 +107,11 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
 - El responsable ha elegido interés legítimo (art. 6.1.f RGPD) para el
   tratamiento de auditorías e informes públicos de dominios ajenos y para
   seguridad operativa. La política describe expresamente esos intereses.
-- El portal y las páginas públicas exponen el aviso y el enlace a política en la
-  primera visita; «Entendido» lo cierra y evita que reaparezca en ese navegador.
-- El aviso no instala cookies y solo guarda una clave local de reconocimiento.
+- Las trece páginas estáticas y `/app/` muestran el aviso antes de la cookie de
+  reconocimiento; «Entendido» lo cierra y evita que reaparezca durante un año.
+- No se crea cookie de tema en la primera visita ni antes de una elección
+  explícita. Los dos nombres, valores, rutas, duración y atributos están
+  declarados en la política.
 - La ruta de política se sirve desde el artefacto de producción y enlaza desde
   footer y aviso.
 - Se verifica build, pruebas de páginas públicas y flujo del diálogo; se
@@ -117,5 +125,5 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
   derechos digitales.
 - Ley 34/2002, de servicios de la sociedad de la información y de comercio
   electrónico, especialmente artículos 10 y 22.2.
-- Guía de cookies de la AEPD, para describir de forma precisa el almacenamiento
-  local del aviso y no confundirlo con una cookie.
+- Guía de cookies de la AEPD, para describir de forma precisa las cookies
+  propias técnicas y no confundirlas con cookies de terceros o de seguimiento.

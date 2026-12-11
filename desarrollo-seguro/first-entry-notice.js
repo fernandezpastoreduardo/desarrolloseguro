@@ -1,20 +1,25 @@
-const NOTICE_STORAGE_KEY = "ds-first-entry-notice-dismissed";
+const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
+const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 const PRIVACY_POLICY_PATH = "/desarrollo-seguro/politica-de-privacidad.html";
 
-function hasDismissedNotice() {
+function removeLegacyDismissal() {
   try {
-    return window.localStorage.getItem(NOTICE_STORAGE_KEY) === "1";
+    window.localStorage.removeItem(NOTICE_COOKIE);
   } catch {
-    return false;
+    // The preference cookie remains the source of truth when storage is disabled.
   }
 }
 
+function hasDismissedNotice() {
+  return document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .includes(`${NOTICE_COOKIE}=1`);
+}
+
 function rememberDismissal() {
-  try {
-    window.localStorage.setItem(NOTICE_STORAGE_KEY, "1");
-  } catch {
-    // If storage is unavailable, the notice remains available on later visits.
-  }
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${NOTICE_COOKIE}=1; Path=/; Max-Age=${ONE_YEAR_IN_SECONDS}; SameSite=Lax${secure}`;
 }
 
 function createNotice() {
@@ -34,7 +39,7 @@ function createNotice() {
   const copy = document.createElement("p");
   copy.id = "ds-first-entry-copy";
   copy.className = "ds-first-entry-notice__copy";
-  copy.textContent = "No usamos cookies que envíen o vendan información a nadie en esta web.";
+  copy.textContent = "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.";
 
   const policyLink = document.createElement("a");
   policyLink.className = "ds-first-entry-notice__policy-link";
@@ -60,6 +65,8 @@ function createNotice() {
   dialog.showModal();
   button.focus();
 }
+
+removeLegacyDismissal();
 
 if (!hasDismissedNotice()) {
   if (document.readyState === "loading") {

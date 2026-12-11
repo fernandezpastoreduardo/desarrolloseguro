@@ -6,21 +6,17 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; base-uri 'self'; object-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; connect-src 'self'; form-action 'none'" />
     <meta name="description" content="Política de privacidad de DesarrolloSeguro.org: responsable, datos, auditorías públicas, conservación y derechos." />
     <title>Política de privacidad · DesarrolloSeguro.org</title>
-    <link rel="stylesheet" href="/app/site.css" />
+    <script src="/desarrollo-seguro/theme.js"></script><link rel="stylesheet" href="/app/site.css" />
   </head>
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
-    <header class="site-header">
-      <a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-logo" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" /></a>
-      <nav class="main-nav" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a aria-current="page" href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav>
-      <a class="header-cta" href="/app/">Abrir el buscador</a>
-    </header>
+    <header class="site-header"><a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a><nav class="main-nav" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a aria-current="page" href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo oscuro">Modo oscuro</button><a class="header-cta" href="/app/">Abrir el buscador</a><button class="mobile-nav-toggle" type="button" aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-navigation"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button><dialog class="mobile-nav" id="mobile-navigation" aria-label="Navegación principal"><button class="mobile-nav__close" type="button" aria-label="Cerrar menú" autofocus><span aria-hidden="true">×</span></button><nav class="mobile-nav__links" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/desarrollo-seguro/metodologia.html">Metodología</a><a aria-current="page" href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a><a href="/desarrollo-seguro/sello.html">Sello e informes</a></nav><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo oscuro">Modo oscuro</button></dialog></header>
     <main id="contenido">
       <section class="inner-hero page-shell">
         <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> INFORMACIÓN LEGAL · PROTECCIÓN DE DATOS</p>
         <h1>Política de <em>privacidad.</em></h1>
         <p class="inner-lead">Qué datos trata DesarrolloSeguro.org, para qué, durante cuánto tiempo y cómo ejercer tus derechos.</p>
-        <p class="privacy-small">Actualizada el 27 de noviembre de 2026.</p>
+        <p class="privacy-small">Actualizada el 11 de diciembre de 2026.</p>
       </section>
       <section class="privacy-content page-shell" aria-label="Política de privacidad">
         <section class="scope-panel" aria-labelledby="privacy-controller-title">
@@ -52,7 +48,12 @@
         <section class="scope-panel" aria-labelledby="privacy-storage-title">
           <p class="eyebrow">04 · ALMACENAMIENTO Y CONSERVACIÓN</p>
           <h2 id="privacy-storage-title">Qué queda en el navegador y en el servidor</h2>
-          <p>Esta web no utiliza cookies de analítica o publicidad ni cookies de terceros. El aviso de primera visita guarda en el almacenamiento local del navegador una única clave, <code>ds-first-entry-notice-dismissed</code>, cuando pulsas «Entendido», para no volver a mostrarlo en ese navegador. No guarda una elección de cookies, un perfil ni otros datos. Puedes borrar esta clave desde la configuración del navegador.</p>
+          <p>Esta web no utiliza cookies de terceros, de publicidad ni de analítica. Utiliza únicamente estas cookies propias de carácter técnico:</p>
+          <ul>
+            <li><code>ds-theme</code>: guarda el tema claro u oscuro que eliges. Su duración es de un año y su alcance es `/desarrollo-seguro`.</li>
+            <li><code>ds-first-entry-notice-dismissed</code>: recuerda que cerraste el aviso informativo para no volver a mostrarlo en las siguientes páginas, incluida `/app/`. Su duración es de un año y su alcance es `/`.</li>
+          </ul>
+          <p>Ambas usan <code>SameSite=Lax</code> y, al servir la web por HTTPS, el atributo <code>Secure</code>. No contienen datos personales ni sensibles. Puedes eliminarlas desde la configuración del navegador; al borrar la cookie del aviso, volverá a aparecer el diálogo informativo.</p>
           <p>Un informe conserva su vigencia durante 60 minutos. Al vencer, deja de ser el informe vigente, pero el enlace público sigue disponible. En producción, los informes se eliminan tras superar 90 días desde su finalización, en un ciclo diario de purga; por ello, pueden permanecer algo más de 90 días.</p>
           <p>Los logs de acceso de Nginx se envían a stdout y los errores de nivel warning o superior a stderr; Docker los guarda en el VPS. En la configuración comprobada no hay rotación ni plazo de borrado automático: permanecen hasta que se eliminen manualmente o se sustituya/elimine el contenedor que los contiene.</p>
         </section>
@@ -94,7 +95,7 @@
     </main>
     <footer class="site-footer">
       <div class="page-shell footer-main">
-        <a class="brand brand-footer" href="/desarrollo-seguro/"><img class="brand-logo brand-logo--footer" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" /></a>
+        <a class="brand brand-footer" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a>
         <nav aria-label="Navegación del pie">
           <a href="/desarrollo-seguro/">Inicio</a>
           <a href="/desarrollo-seguro/metodologia.html">Metodología</a>
@@ -109,5 +110,5 @@
       <div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div>
     </footer>
     <script src="/desarrollo-seguro/first-entry-notice.js" defer></script>
-  </body>
+  <script src="/desarrollo-seguro/navigation.js" defer></script></body>
 </html>

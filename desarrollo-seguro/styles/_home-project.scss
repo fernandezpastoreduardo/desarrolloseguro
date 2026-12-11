@@ -1,7 +1,7 @@
 @use "tokens" as t;
 
 .home-project {
-  background: t.$paper;
+  background: var(--paper);
 }
 
 .home-project__content {
@@ -29,7 +29,7 @@
 }
 
 .home-project__description {
-  border-left: 1px solid t.$ink;
+  border-left: 1px solid var(--ink);
   padding-left: t.$space-large;
   font-size: t.$type-small;
 }
@@ -48,7 +48,7 @@
   right: 0;
   left: 0;
   height: 1px;
-  background: t.$ink;
+  background: var(--ink);
   content: "";
 }
 
@@ -58,7 +58,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: t.$space-small;
-  color: t.$ink;
+  color: var(--ink);
   font-size: t.$type-small;
   font-weight: 700;
   line-height: 1.2;
@@ -67,7 +67,7 @@
 
 .home-chapter__number {
   position: relative;
-  color: t.$turquoise;
+  color: var(--turquoise);
   font-size: t.$type-section;
   line-height: 1;
 }
@@ -78,15 +78,15 @@
   left: 0;
   width: 14px;
   height: 14px;
-  border: 2px solid t.$ink;
+  border: 2px solid var(--ink);
   border-radius: 50%;
-  background: t.$paper;
+  background: var(--paper);
   content: "";
 }
 
 .home-chapter:first-child .home-chapter__number::before {
-  border-color: t.$turquoise;
-  background: t.$turquoise;
+  border-color: var(--turquoise);
+  background: var(--turquoise);
 }
 
 .home-chapter:hover > span:last-child {
@@ -100,7 +100,7 @@
   }
 
   .home-project__description {
-    border-top: 1px solid t.$ink;
+    border-top: 1px solid var(--ink);
     border-left: 0;
     padding-top: t.$space-medium;
     padding-left: 0;
