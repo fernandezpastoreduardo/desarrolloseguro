@@ -46,6 +46,20 @@ versión; nunca intenta V2 y después relaja el parser a V1.
   el RunV2, y la proyección saneada de `deterministicMeasurements` (o una
   proyección que preserve campos, referencias, fase, rama, checkpoint y horas
   sin pérdida). Debe vincular su `runId` al RunV2 de la misma ejecución.
+- **ScoreV2** es un DTO propio, no una ampliación permisiva de ScoreV1:
+  `policyVersion: "public-audit-score-v2"`, `rubricVersion`, `state`, `value`,
+  `reasonCodes` y `severityCaps`. Cada tope identifica `factGroupRef`,
+  `severity: "grave" | "critical"` y `maximum: 50 | 39`; existe exactamente
+  un tope por cada grupo que contenga hallazgo acreditado confirmado de esa
+  gravedad. Se deriva del grupo rubricado, de modo que duplicar findings del
+  mismo hecho no multiplica topes. Un grupo crítico usa 39; cualquier grupo
+  grave usa 50; si existen ambos, se aplican los dos y gana el menor. `scored`
+  exige `essentialObservationStatus: complete`, `value` entero 0–100, cero
+  causas y cumplimiento de todos los topes. `not_evaluable` exige `value: null`,
+  al menos una causa cerrada y el estado esencial no completo incluye
+  `essential_observation_incomplete`. Los códigos de causa se conservan del
+  ScoreV1. El parser V2 calcula los topes desde grupos/hallazgos y rechaza
+  cualquier resumen que no coincida con ellos y con la rúbrica recalculada.
 - ReportV2 incluye `causalGroupingVersion:
   "public-audit-fact-grouping-v1"`, grupos con `factGroupRef`, `causalRuleRef`,
   `findingIds` y `evidenceRefs`, y solo para escala de seguimiento/distribución

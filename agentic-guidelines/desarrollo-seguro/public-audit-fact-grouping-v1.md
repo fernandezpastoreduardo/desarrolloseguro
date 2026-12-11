@@ -31,6 +31,9 @@ implementación de C3 debe cubrir al menos el perjuicio de disponibilidad de la
 URL solicitada que responde 404 y la diferencia entre un receptor y veinte
 organizaciones atribuidas por evidencia; el 404 no prueba por sí solo engaño o
 infracción legal.
+La afirmación, evidencia terminal y gravedad del 404 de la URL solicitada se
+definen en [`public-audit-domain-rules-v1.md`](public-audit-domain-rules-v1.md);
+no se extiende esa regla a enlaces del DOM ni rutas internas.
 
 La regla de agrupación declara de forma determinista:
 
