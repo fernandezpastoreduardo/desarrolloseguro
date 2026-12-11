@@ -814,7 +814,9 @@ describePostgres.sequential(
         `SELECT
          NOT has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_cannot_store,
          NOT has_function_privilege('ds_public_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS public_worker_cannot_store,
+         NOT has_function_privilege('ds_public_worker', 'public.ds_store_public_audit_report_v2(jsonb)', 'EXECUTE') AS public_worker_cannot_store_v2,
          has_function_privilege('ds_public_worker', 'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_worker_can_publish,
+         has_function_privilege('ds_public_worker', 'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_worker_can_publish_v2,
          has_function_privilege('ds_public_worker', 'public.ds_fail_public_audit(uuid,uuid,text)', 'EXECUTE') AS public_worker_can_fail,
          NOT has_function_privilege('ds_public_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS public_worker_cannot_generic_finish,
          NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_generic_finish,
@@ -822,6 +824,7 @@ describePostgres.sequential(
          NOT EXISTS (SELECT 1 FROM pg_proc AS p
            WHERE p.oid IN (
              'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)'::regprocedure,
+             'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)'::regprocedure,
              'public.ds_fail_public_audit(uuid,uuid,text)'::regprocedure
            ) AND pg_get_userbyid(p.proowner) <> 'ds_migrator') AS atomic_functions_owned_by_migrator,
          NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
@@ -833,6 +836,7 @@ describePostgres.sequential(
          has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_history(text,integer)', 'EXECUTE') AS api_can_read_history,
          NOT has_function_privilege('ds_api', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS api_cannot_store,
+         NOT has_function_privilege('ds_api', 'public.ds_store_public_audit_report_v2(jsonb)', 'EXECUTE') AS api_cannot_store_v2,
          NOT (has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'SELECT')
            OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'INSERT')
            OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'UPDATE')
@@ -847,6 +851,8 @@ describePostgres.sequential(
          NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
            WHERE p.oid = 'public.ds_store_public_audit_report(jsonb)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_store,
          NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
+           WHERE p.oid = 'public.ds_store_public_audit_report_v2(jsonb)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_store_v2,
+         NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
            WHERE p.oid = 'public.ds_read_public_audit_report(uuid)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_read,
          NOT EXISTS (SELECT 1 FROM pg_proc AS p CROSS JOIN LATERAL aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) AS a
            WHERE p.oid = 'public.ds_read_public_audit_history(text,integer)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_read_history`,
@@ -854,7 +860,9 @@ describePostgres.sequential(
       expect(access?.rows[0]).toEqual({
         worker_cannot_store: true,
         public_worker_cannot_store: true,
+        public_worker_cannot_store_v2: true,
         public_worker_can_publish: true,
+        public_worker_can_publish_v2: true,
         public_worker_can_fail: true,
         public_worker_cannot_generic_finish: true,
         worker_cannot_generic_finish: true,
@@ -865,10 +873,12 @@ describePostgres.sequential(
         api_can_read: true,
         api_can_read_history: true,
         api_cannot_store: true,
+        api_cannot_store_v2: true,
         api_cannot_access_table: true,
         retention_can_purge: true,
         retention_cannot_access_table: true,
         public_cannot_store: true,
+        public_cannot_store_v2: true,
         public_cannot_read: true,
         public_cannot_read_history: true,
       });

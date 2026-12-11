@@ -596,6 +596,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       TO ${RETENTION_ROLE};
     REVOKE EXECUTE ON FUNCTION public.ds_store_public_audit_report(jsonb)
       FROM PUBLIC, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
+    REVOKE EXECUTE ON FUNCTION public.ds_store_public_audit_report_v2(jsonb)
+      FROM PUBLIC, ${READ_ROLE}, ${API_ROLE}, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
     REVOKE EXECUTE ON FUNCTION public.ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)
       FROM PUBLIC, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_enqueue_public_audit(text, text)
@@ -605,6 +607,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_update_public_audit_progress(uuid, uuid, jsonb),
       public.ds_recover_expired_public_audits(integer),
       public.ds_publish_public_audit_report_under_lease(uuid, uuid, jsonb),
+      public.ds_publish_public_audit_report_v2_under_lease(uuid, uuid, jsonb),
       public.ds_fail_public_audit(uuid, uuid, text)
       TO ${PUBLIC_WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),

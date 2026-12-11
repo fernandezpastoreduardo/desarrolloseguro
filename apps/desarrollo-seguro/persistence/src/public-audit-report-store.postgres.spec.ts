@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { publicAuditPublishedReportFixture } from "./public-audit-published-report-fixture.js";
+import { publicAuditV2PersistenceFixture } from "./public-audit-v2-persistence-fixture.js";
 import { PostgresPublicAuditReportStore } from "./public-audit-report-store.js";
 import { runDevelopmentSecurityMigrations } from "./run-migrations.js";
 import { isSafePostgresTestTarget, POSTGRES_TEST_OPT_IN } from "./postgres-test-safety.js";
@@ -22,6 +23,11 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
   const optedOutHost = `excluded-${randomUUID().replaceAll("-", "")}.example.org`;
   const nonexistentHost = `missing-${randomUUID().replaceAll("-", "")}.example.org`;
   const roundTripId = randomUUID();
+  const v2ReportId = randomUUID();
+  const v2JobId = randomUUID();
+  const v2LeaseToken = randomUUID();
+  const oversizedV2JobId = randomUUID();
+  const oversizedV2LeaseToken = randomUUID();
   const roundTripJobId = randomUUID();
   const roundTripLeaseToken = randomUUID();
   const incompleteJobId = randomUUID();
@@ -68,7 +74,7 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
 
   afterAll(async () => {
     if (!pool) return;
-    await pool.query("DELETE FROM public.ds_public_audit_jobs WHERE id = ANY($1::uuid[])", [[roundTripJobId, incompleteJobId, rollbackJobId]]);
+    await pool.query("DELETE FROM public.ds_public_audit_jobs WHERE id = ANY($1::uuid[])", [[roundTripJobId, incompleteJobId, rollbackJobId, v2JobId, oversizedV2JobId]]);
     await pool.query("DELETE FROM public.ds_public_audit_reports WHERE hostname = ANY($1::text[])", [[hostname, historyHost, retentionHost, certifiedHost, monitoredHost, optedOutHost, rollbackHost]]);
     await pool.query("DELETE FROM public.ds_beta_certifications WHERE hostname = $1", [certifiedHost]);
     await pool.query("DELETE FROM public.ds_scan_jobs WHERE id = $1", [monitoredLegacyJobId]);
@@ -126,6 +132,107 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
     await expect(store.publishUnderLease(rollbackJobId, rollbackLeaseToken, crossedHostReport)).rejects.toThrow("public_audit_publish_host_mismatch");
     const crossedHostRow = await pool.query("SELECT id FROM public.ds_public_audit_reports WHERE id = $1", [crossedHostReport.reportId]);
     expect(crossedHostRow.rows).toHaveLength(0);
+  });
+
+  it("publishes and reads V2 sidecars atomically without equating processor reportId to runId", async () => {
+    if (!pool) return;
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: v2ReportId, hostname });
+    await insertRunningJob(pool, v2JobId, hostname, v2LeaseToken);
+
+    await expect(store.publishV2UnderLease(v2JobId, v2LeaseToken, aggregate, {
+      causalRuleRefs: [],
+      validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
+    })).resolves.toBe(v2ReportId);
+    expect(aggregate.report.reportId).not.toBe(aggregate.run.runId);
+    const persisted = await pool.query<{
+      report_id: string;
+      run_id: string;
+      report_json: { reportId: string; runId: string };
+      run_json: { runId: string };
+      capture_facts_json: { runId: string };
+    }>(
+      `SELECT id AS report_id, report_json->>'runId' AS run_id, report_json,
+              run_json, capture_facts_json
+       FROM public.ds_public_audit_reports WHERE id = $1`,
+      [v2ReportId],
+    );
+    expect(persisted.rows[0]).toMatchObject({
+      report_id: v2ReportId,
+      run_id: aggregate.run.runId,
+      report_json: { reportId: v2ReportId, runId: aggregate.run.runId },
+      run_json: { runId: aggregate.run.runId },
+      capture_facts_json: { runId: aggregate.run.runId },
+    });
+    await expect(store.readById(v2ReportId)).resolves.toMatchObject({
+      contractVersion: "public-audit-stored-aggregate-v2",
+      report: aggregate.report,
+      run: aggregate.run,
+      captureFacts: aggregate.captureFacts,
+    });
+    await expect(store.publishV2UnderLease(v2JobId, v2LeaseToken, aggregate, {
+      causalRuleRefs: [],
+      validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
+    })).resolves.toBe(v2ReportId);
+    await expect(pool.query(
+      "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb)",
+      [v2JobId, v2LeaseToken, JSON.stringify({ ...aggregate, unexpected: "ignored key" })],
+    )).rejects.toThrow("public_audit_publish_invalid");
+
+    const changed = structuredClone(aggregate);
+    changed.run.deterministicRulesVersion = "changed-rules-v2";
+    changed.report.deterministicRulesVersion = "changed-rules-v2";
+    await expect(store.publishV2UnderLease(v2JobId, v2LeaseToken, changed, {
+      causalRuleRefs: [],
+      validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
+    })).rejects.toThrow("public_audit_publish_replay_conflict");
+  });
+
+  it("rejects V2 row constraints when sidecars are missing or identities diverge", async () => {
+    if (!pool) return;
+    const aggregate = publicAuditV2PersistenceFixture({ hostname });
+    for (const broken of [
+      { run_json: null, capture_facts_json: aggregate.captureFacts },
+      { run_json: aggregate.run, capture_facts_json: null },
+      { run_json: { ...aggregate.run, runId: randomUUID() }, capture_facts_json: aggregate.captureFacts },
+      { run_json: aggregate.run, capture_facts_json: { ...aggregate.captureFacts, requestedHostname: "other.example.org" } },
+    ]) {
+      const reportId = randomUUID();
+      const report = { ...aggregate.report, reportId };
+      await expect(pool.query(
+        `INSERT INTO public.ds_public_audit_reports(
+           id, hostname, profile_version, status, completed_at, score_value,
+           report_json, run_json, capture_facts_json
+         ) VALUES ($1, $2, 'public-audit-v1', 'complete', $3, 100, $4::jsonb, $5::jsonb, $6::jsonb)`,
+        [reportId, hostname, aggregate.report["completedAt"] as string, JSON.stringify(report),
+          broken.run_json === null ? null : JSON.stringify(broken.run_json),
+          broken.capture_facts_json === null ? null : JSON.stringify(broken.capture_facts_json)],
+      )).rejects.toThrow();
+    }
+  });
+
+  it("rejects aggregates over 16 MiB when SQL is called directly", async () => {
+    if (!pool) return;
+    const aggregate = publicAuditV2PersistenceFixture({ hostname });
+    await insertRunningJob(pool, oversizedV2JobId, hostname, oversizedV2LeaseToken);
+    const oversizedAggregate = {
+      ...aggregate,
+      report: { ...aggregate.report, directSqlLimitProbe: "x".repeat(16 * 1024 * 1024) },
+    };
+
+    await expect(pool.query(
+      "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb)",
+      [oversizedV2JobId, oversizedV2LeaseToken, JSON.stringify(oversizedAggregate)],
+    )).rejects.toThrow("public_audit_report_aggregate_too_large");
+    const persisted = await pool.query(
+      "SELECT id FROM public.ds_public_audit_reports WHERE id = $1",
+      [aggregate.report.reportId],
+    );
+    expect(persisted.rows).toHaveLength(0);
+    const job = await pool.query<{ state: string }>(
+      "SELECT state FROM public.ds_public_audit_jobs WHERE id = $1",
+      [oversizedV2JobId],
+    );
+    expect(job.rows[0]).toEqual({ state: "running" });
   });
 
   it("rejects malformed indexed fields at the SQL boundary", async () => {
@@ -271,7 +378,8 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
       await persistReportForHistory(pool, publicAuditPublishedReportFixture({ reportId: id!, hostname: historyHost, completedAt }));
     }
     const history = await store.readHistory(historyHost, 12);
-    expect(history.map((report) => report.reportId)).toEqual(historyIds.slice(0, 12));
+    expect(history.map((report) => "contractVersion" in report ? report.report.reportId : report.reportId))
+      .toEqual(historyIds.slice(0, 12));
     await pool.query("UPDATE public.ds_domains SET opted_out_at = now() WHERE hostname = $1", [historyHost]);
     await expect(store.readById(historyIds[0]!)).resolves.toBeNull();
     await expect(store.readHistory(historyHost)).resolves.toEqual([]);

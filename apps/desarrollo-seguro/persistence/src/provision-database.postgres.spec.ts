@@ -359,6 +359,7 @@ describePostgres.sequential(
       const access = await targetAdminPool?.query(
         `SELECT
          NOT has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_cannot_store,
+         NOT has_function_privilege('ds_worker', 'public.ds_store_public_audit_report_v2(jsonb)', 'EXECUTE') AS worker_cannot_store_v2,
          has_function_privilege('ds_worker', 'public.ds_complete_scan_with_privacy(uuid,uuid,timestamptz,text,timestamptz,text,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_complete_private,
          NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_generic_finish_public,
          NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
@@ -369,6 +370,8 @@ describePostgres.sequential(
          pg_has_role('ds_public_worker_login', 'ds_read', 'MEMBER') AS public_login_in_reader_group,
          has_function_privilege('ds_public_worker_login', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS public_login_can_claim,
          has_function_privilege('ds_public_worker_login', 'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_login_can_publish,
+         has_function_privilege('ds_public_worker_login', 'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_login_can_publish_v2,
+         NOT has_function_privilege('ds_public_worker_login', 'public.ds_store_public_audit_report_v2(jsonb)', 'EXECUTE') AS public_login_cannot_store_v2,
          NOT has_function_privilege('ds_public_worker_login', 'public.ds_claim_next_scan(integer)', 'EXECUTE') AS public_login_cannot_claim_private,
          NOT (has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'SELECT')
            OR has_table_privilege('ds_public_worker_login', 'public.ds_public_audit_jobs', 'INSERT')
@@ -383,6 +386,7 @@ describePostgres.sequential(
          has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_history(text,integer)', 'EXECUTE') AS api_can_read_history,
          NOT has_function_privilege('ds_api', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS api_cannot_store,
+         NOT has_function_privilege('ds_api', 'public.ds_store_public_audit_report_v2(jsonb)', 'EXECUTE') AS api_cannot_store_v2,
          NOT (has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'SELECT')
            OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'INSERT')
            OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'UPDATE')
@@ -391,6 +395,7 @@ describePostgres.sequential(
       );
       expect(access?.rows[0]).toEqual({
         worker_cannot_store: true,
+        worker_cannot_store_v2: true,
         worker_can_complete_private: true,
         worker_cannot_generic_finish_public: true,
         worker_cannot_read: true,
@@ -401,12 +406,15 @@ describePostgres.sequential(
         public_login_in_reader_group: false,
         public_login_can_claim: true,
         public_login_can_publish: true,
+        public_login_can_publish_v2: true,
+        public_login_cannot_store_v2: true,
         public_login_cannot_claim_private: true,
         public_login_cannot_access_table: true,
         worker_cannot_access_table: true,
         api_can_read: true,
         api_can_read_history: true,
         api_cannot_store: true,
+        api_cannot_store_v2: true,
         api_cannot_access_table: true,
       });
     });

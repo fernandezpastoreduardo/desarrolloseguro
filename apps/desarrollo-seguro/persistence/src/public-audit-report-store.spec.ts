@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { parsePublicAuditPublishedReportV1 } from "@desarrolloseguro/core";
 import { publicAuditPublishedReportFixture } from "./public-audit-published-report-fixture.js";
+import { publicAuditV2PersistenceFixture } from "./public-audit-v2-persistence-fixture.js";
 import { PostgresPublicAuditReportStore } from "./public-audit-report-store.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
@@ -20,6 +21,8 @@ function reportRow(report: Record<string, unknown>) {
     completed_at: report.completedAt,
     score_value: 100,
     report_json: report,
+    run_json: null,
+    capture_facts_json: null,
   };
 }
 
@@ -44,6 +47,37 @@ describe("PostgresPublicAuditReportStore", () => {
     expect(JSON.stringify(pool.query.mock.calls)).not.toContain("rawPayload");
   });
 
+  it("publishes a validated V2 aggregate using the processor-owned report UUID", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const pool = poolReturning([{ report_id: REPORT_ID }]);
+    const store = new PostgresPublicAuditReportStore(pool);
+
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, {
+      causalRuleRefs: [],
+      validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
+    })).resolves.toBe(REPORT_ID);
+
+    expect(pool.query).toHaveBeenCalledWith(
+      "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
+      [JOB_ID, LEASE_TOKEN, expect.any(String)],
+    );
+    expect(JSON.parse(pool.query.mock.calls[0]?.[1]?.[2] as string)).toEqual(aggregate);
+    expect(aggregate.report.reportId).not.toBe(aggregate.run.runId);
+  });
+
+  it("rejects an inconsistent V2 aggregate before issuing SQL", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const pool = poolReturning([]);
+    const store = new PostgresPublicAuditReportStore(pool);
+    aggregate.report.runId = "123e4567-e89b-42d3-a456-426614174299";
+
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, {
+      causalRuleRefs: [],
+      validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
+    })).rejects.toThrow("public_audit_published_report_v2_invalid");
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
   it("parses rows and rejects divergence between indexed columns and the published JSON", async () => {
     const report = publicAuditPublishedReportFixture();
     const store = new PostgresPublicAuditReportStore(poolReturning([reportRow(report)]));
@@ -60,6 +94,38 @@ describe("PostgresPublicAuditReportStore", () => {
       ...reportRow(report), completed_at: "not-a-date",
     }]));
     await expect(invalidTimestamp.readById(REPORT_ID)).rejects.toThrow("public_audit_report_row_invalid");
+  });
+
+  it("returns a privately revalidated V2 aggregate while rejecting missing or inconsistent sidecars", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const row = {
+      report_id: REPORT_ID,
+      hostname: aggregate.report.hostname,
+      profile_version: "public-audit-v1",
+      status: aggregate.report.status,
+      completed_at: aggregate.report.completedAt,
+      score_value: 100,
+      report_json: aggregate.report,
+      run_json: aggregate.run,
+      capture_facts_json: aggregate.captureFacts,
+    };
+    const store = new PostgresPublicAuditReportStore(poolReturning([row]));
+
+    await expect(store.readById(REPORT_ID)).resolves.toMatchObject({
+      contractVersion: "public-audit-stored-aggregate-v2",
+      run: aggregate.run,
+      captureFacts: aggregate.captureFacts,
+      report: aggregate.report,
+    });
+
+    const missingFacts = new PostgresPublicAuditReportStore(poolReturning([{ ...row, capture_facts_json: null }]));
+    await expect(missingFacts.readById(REPORT_ID)).rejects.toThrow("public_audit_report_row_invalid");
+
+    const wrongRun = new PostgresPublicAuditReportStore(poolReturning([{
+      ...row,
+      run_json: { ...aggregate.run, runId: "123e4567-e89b-42d3-a456-426614174299" },
+    }]));
+    await expect(wrongRun.readById(REPORT_ID)).rejects.toThrow("public_audit_report_row_invalid");
   });
 
   it("uses the dedicated history function and rejects invalid hostname or limits before querying", async () => {
