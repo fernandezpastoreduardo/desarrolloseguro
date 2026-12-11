@@ -560,15 +560,18 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_purge_inactive_public_reports(timestamptz),
       public.ds_enqueue_due_certification_scans(timestamptz)
       TO ${RETENTION_ROLE};
-    GRANT EXECUTE ON FUNCTION public.ds_store_public_audit_report(jsonb)
-      TO ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
+    REVOKE EXECUTE ON FUNCTION public.ds_store_public_audit_report(jsonb)
+      FROM PUBLIC, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
+    REVOKE EXECUTE ON FUNCTION public.ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)
+      FROM PUBLIC, ${WORKER_ROLE}, ${PUBLIC_WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_enqueue_public_audit(text, text)
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_claim_next_public_audit(integer),
       public.ds_renew_public_audit_lease(uuid, uuid, integer),
       public.ds_update_public_audit_progress(uuid, uuid, jsonb),
       public.ds_recover_expired_public_audits(integer),
-      public.ds_finish_public_audit(uuid, uuid, text, text, uuid, uuid)
+      public.ds_publish_public_audit_report_under_lease(uuid, uuid, jsonb),
+      public.ds_fail_public_audit(uuid, uuid, text)
       TO ${PUBLIC_WORKER_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
       public.ds_read_public_audit_history(text, integer),

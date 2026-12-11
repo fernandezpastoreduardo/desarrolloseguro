@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { DEVELOPMENT_SECURITY_MIGRATION_COUNT } from "./run-migrations.js";
 import { publicAuditPublishedReportFixture } from "./public-audit-published-report-fixture.js";
+import { PostgresPublicAuditReportStore } from "./public-audit-report-store.js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   provisionProductionDevelopmentSecurityDatabase,
@@ -210,6 +211,12 @@ describePostgres.sequential(
         legacy_public_claim: boolean;
         public_worker_claim: boolean;
         public_worker_store_report: boolean;
+        public_worker_publish_report: boolean;
+        public_worker_fail: boolean;
+        public_worker_generic_finish_denied: boolean;
+        legacy_worker_store_denied: boolean;
+        legacy_worker_generic_finish_denied: boolean;
+        legacy_worker_private_complete: boolean;
         api_read_status: boolean;
         reader_read_status: boolean;
         api_direct_select: boolean;
@@ -226,6 +233,12 @@ describePostgres.sequential(
         has_function_privilege('ds_worker', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS legacy_public_claim,
         has_function_privilege('ds_public_worker', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS public_worker_claim,
         has_function_privilege('ds_public_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS public_worker_store_report,
+        has_function_privilege('ds_public_worker', 'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_worker_publish_report,
+        has_function_privilege('ds_public_worker', 'public.ds_fail_public_audit(uuid,uuid,text)', 'EXECUTE') AS public_worker_fail,
+        NOT has_function_privilege('ds_public_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS public_worker_generic_finish_denied,
+        NOT has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS legacy_worker_store_denied,
+        NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS legacy_worker_generic_finish_denied,
+        has_function_privilege('ds_worker', 'public.ds_complete_scan_with_privacy(uuid,uuid,timestamptz,text,timestamptz,text,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS legacy_worker_private_complete,
         has_function_privilege('ds_api', 'public.ds_read_public_audit_job(text,uuid)', 'EXECUTE') AS api_read_status,
         has_function_privilege('ds_read', 'public.ds_read_public_audit_job(text,uuid)', 'EXECUTE') AS reader_read_status,
         has_table_privilege('ds_api', 'public.ds_public_audit_jobs', 'SELECT') AS api_direct_select,
@@ -243,7 +256,13 @@ describePostgres.sequential(
         legacy_enqueue: false,
         legacy_public_claim: false,
         public_worker_claim: true,
-        public_worker_store_report: true,
+        public_worker_store_report: false,
+        public_worker_publish_report: true,
+        public_worker_fail: true,
+        public_worker_generic_finish_denied: true,
+        legacy_worker_store_denied: true,
+        legacy_worker_generic_finish_denied: true,
+        legacy_worker_private_complete: true,
         api_read_status: true,
         reader_read_status: false,
         api_direct_select: false,
@@ -346,28 +365,28 @@ describePostgres.sequential(
         "SELECT public.ds_update_public_audit_progress($1, $2, $3::jsonb)",
         [admitted.rows[0]?.job_id, leaseToken, JSON.stringify({ stage: "capture", code: "started", text: "secret" })],
       )).rejects.toThrow("invalid_public_audit_progress");
+      await targetAdminPool.query("RESET ROLE");
+      await targetAdminPool.query("SET SESSION AUTHORIZATION ds_public_worker");
       await expect(targetAdminPool.query(
         "SELECT public.ds_finish_public_audit($1, $2, $3::text, NULL, NULL, NULL)",
         [admitted.rows[0]?.job_id, leaseToken, null],
-      )).rejects.toThrow("invalid_public_audit_terminal_state");
+      )).rejects.toThrow(/permission denied/u);
+      await targetAdminPool.query("RESET SESSION AUTHORIZATION");
+      await targetAdminPool.query("SET ROLE ds_public_worker");
       await expect(targetAdminPool.query(
-        "SELECT public.ds_finish_public_audit($1, $2, 'unknown', NULL, NULL, NULL)",
-        [admitted.rows[0]?.job_id, leaseToken],
-      )).rejects.toThrow("invalid_public_audit_terminal_state");
-      await expect(targetAdminPool.query(
-        "SELECT public.ds_finish_public_audit($1, $2, 'failed', 'capture_failed', NULL, $3)",
-        [admitted.rows[0]?.job_id, leaseToken, randomUUID()],
-      )).rejects.toThrow("invalid_public_audit_terminal_state");
-      const finished = await targetAdminPool.query<{ ds_finish_public_audit: boolean }>(
-        "SELECT public.ds_finish_public_audit($1, $2, 'failed', 'capture_failed', NULL, NULL)",
-        [admitted.rows[0]?.job_id, leaseToken],
+        "SELECT public.ds_fail_public_audit($1, $2, $3)",
+        [admitted.rows[0]?.job_id, leaseToken, "raw exception"],
+      )).rejects.toThrow("invalid_public_audit_failure_code");
+      const finished = await targetAdminPool.query<{ ds_fail_public_audit: boolean }>(
+        "SELECT public.ds_fail_public_audit($1, $2, $3)",
+        [admitted.rows[0]?.job_id, leaseToken, "capture_failed"],
       );
-      expect(finished.rows[0]?.ds_finish_public_audit).toBe(true);
-      const staleFinish = await targetAdminPool.query<{ ds_finish_public_audit: boolean }>(
-        "SELECT public.ds_finish_public_audit($1, $2, 'failed', 'capture_failed', NULL, NULL)",
-        [admitted.rows[0]?.job_id, leaseToken],
+      expect(finished.rows[0]?.ds_fail_public_audit).toBe(true);
+      const staleFinish = await targetAdminPool.query<{ ds_fail_public_audit: boolean }>(
+        "SELECT public.ds_fail_public_audit($1, $2, $3)",
+        [admitted.rows[0]?.job_id, leaseToken, "capture_failed"],
       );
-      expect(staleFinish.rows[0]?.ds_finish_public_audit).toBe(false);
+      expect(staleFinish.rows[0]?.ds_fail_public_audit).toBe(false);
       await targetAdminPool.query("RESET ROLE");
       const terminalStatus = await targetPool.query<{ state: string; started_at: Date | null; finished_at: Date | null }>(
         "SELECT state, started_at, finished_at FROM public.ds_read_public_audit_job($1, $2)",
@@ -478,21 +497,28 @@ describePostgres.sequential(
 
       const reportId = randomUUID();
       const report = publicAuditPublishedReportFixture({ reportId, hostname });
-      await targetAdminPool.query(
-        "SELECT public.ds_store_public_audit_report($1::jsonb)",
-        [JSON.stringify(report)],
-      );
+      const reportStore = new PostgresPublicAuditReportStore(targetAdminPool);
       try {
+        await targetAdminPool.query("RESET ROLE");
+        await targetAdminPool.query("SET SESSION AUTHORIZATION ds_public_worker");
         await expect(targetAdminPool.query(
-          "SELECT public.ds_finish_public_audit($1, $2, 'complete', NULL, $3, $4)",
-          [admission.rows[0]?.job_id, claimedJob?.lease_token, randomUUID(), reportId],
-        )).rejects.toThrow("public_audit_report_not_persisted");
-        const matchingRunId = report.runId as string;
-        const finished = await targetAdminPool.query<{ ds_finish_public_audit: boolean }>(
-          "SELECT public.ds_finish_public_audit($1, $2, 'complete', NULL, $3, $4)",
-          [admission.rows[0]?.job_id, claimedJob?.lease_token, matchingRunId, reportId],
+          "SELECT public.ds_store_public_audit_report($1::jsonb)",
+          [JSON.stringify(report)],
+        )).rejects.toThrow(/permission denied/u);
+        const genericFinishAcl = await targetAdminPool.query<{ can_finish: boolean }>(
+          `SELECT has_function_privilege('ds_public_worker',
+             'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS can_finish`,
         );
-        expect(finished.rows[0]?.ds_finish_public_audit).toBe(true);
+        expect(genericFinishAcl.rows[0]?.can_finish).toBe(false);
+        await targetAdminPool.query("RESET SESSION AUTHORIZATION");
+        await targetAdminPool.query("SET ROLE ds_public_worker");
+        await expect(reportStore.publishUnderLease(admission.rows[0]!.job_id, claimedJob!.lease_token, {
+          ...publicAuditPublishedReportFixture({ reportId: randomUUID(), hostname: "other.example.org" }),
+        })).rejects.toThrow("public_audit_publish_host_mismatch");
+        await expect(reportStore.publishUnderLease(admission.rows[0]!.job_id, claimedJob!.lease_token, report))
+          .resolves.toBe(reportId);
+        await expect(reportStore.publishUnderLease(admission.rows[0]!.job_id, claimedJob!.lease_token, report))
+          .resolves.toBe(reportId);
       } finally {
         await targetAdminPool.query("RESET ROLE");
       }
@@ -722,7 +748,18 @@ describePostgres.sequential(
     it("isolates public-audit storage behind worker, API and retention functions", async () => {
       const access = await targetAdminPool?.query(
         `SELECT
-         has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_can_store,
+         NOT has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_cannot_store,
+         NOT has_function_privilege('ds_public_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS public_worker_cannot_store,
+         has_function_privilege('ds_public_worker', 'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS public_worker_can_publish,
+         has_function_privilege('ds_public_worker', 'public.ds_fail_public_audit(uuid,uuid,text)', 'EXECUTE') AS public_worker_can_fail,
+         NOT has_function_privilege('ds_public_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS public_worker_cannot_generic_finish,
+         NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_generic_finish,
+         has_function_privilege('ds_worker', 'public.ds_complete_scan_with_privacy(uuid,uuid,timestamptz,text,timestamptz,text,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_complete_private,
+         NOT EXISTS (SELECT 1 FROM pg_proc AS p
+           WHERE p.oid IN (
+             'public.ds_publish_public_audit_report_under_lease(uuid,uuid,jsonb)'::regprocedure,
+             'public.ds_fail_public_audit(uuid,uuid,text)'::regprocedure
+           ) AND pg_get_userbyid(p.proowner) <> 'ds_migrator') AS atomic_functions_owned_by_migrator,
          NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
          NOT (has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'SELECT')
            OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT')
@@ -751,7 +788,14 @@ describePostgres.sequential(
            WHERE p.oid = 'public.ds_read_public_audit_history(text,integer)'::regprocedure AND a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_cannot_read_history`,
       );
       expect(access?.rows[0]).toEqual({
-        worker_can_store: true,
+        worker_cannot_store: true,
+        public_worker_cannot_store: true,
+        public_worker_can_publish: true,
+        public_worker_can_fail: true,
+        public_worker_cannot_generic_finish: true,
+        worker_cannot_generic_finish: true,
+        worker_can_complete_private: true,
+        atomic_functions_owned_by_migrator: true,
         worker_cannot_read: true,
         worker_cannot_access_table: true,
         api_can_read: true,

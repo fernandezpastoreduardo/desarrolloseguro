@@ -7,8 +7,7 @@ export const PUBLIC_AUDIT_API_HISTORY_LIMIT_V1 = 12;
 const MAX_TARGET_URL_LENGTH = 2_048;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
-const TERMINAL_STATES = ["complete", "incomplete", "failed"] as const;
-const REPORT_STATES = ["complete", "incomplete", "failed"] as const;
+const REPORT_STATES = ["complete", "incomplete"] as const;
 
 export type PublicAuditAdmissionRequestV1 = {
   authorized: true;
@@ -74,7 +73,7 @@ export function parsePublicAuditJobStatusV1(input: unknown): PublicAuditJobStatu
         !isOneOf(JOB_STATES, input.state) ||
         input.reportId !== null && (typeof input.reportId !== "string" || !UUID.test(input.reportId))) invalid();
     const progress = parsePublicAuditProgress(input.progress);
-    if (!progress || (isOneOf(TERMINAL_STATES, input.state) !== (input.reportId !== null))) invalid();
+    if (!progress || ((input.state === "complete" || input.state === "incomplete") !== (input.reportId !== null))) invalid();
     return {
       hostname: input.hostname,
       jobId: input.jobId,

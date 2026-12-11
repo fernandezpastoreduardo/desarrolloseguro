@@ -4,6 +4,8 @@ import { publicAuditPublishedReportFixture } from "./public-audit-published-repo
 import { PostgresPublicAuditReportStore } from "./public-audit-report-store.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
+const JOB_ID = "123e4567-e89b-42d3-a456-426614174201";
+const LEASE_TOKEN = "123e4567-e89b-42d3-a456-426614174202";
 
 function poolReturning(rows: Record<string, unknown>[]) {
   return { query: vi.fn().mockResolvedValue({ rows }) };
@@ -22,20 +24,22 @@ function reportRow(report: Record<string, unknown>) {
 }
 
 describe("PostgresPublicAuditReportStore", () => {
-  it("parses the complete published DTO before writing only through its database function", async () => {
+  it("parses the report before publishing once through the lease-fenced SQL operation", async () => {
     const report = publicAuditPublishedReportFixture();
     const parsed = parsePublicAuditPublishedReportV1(report);
     const pool = poolReturning([{ report_id: REPORT_ID }]);
     const store = new PostgresPublicAuditReportStore(pool);
 
-    await expect(store.write({ ...report, rawPayload: "sensitive" })).rejects.toThrow("public_audit_published_report_invalid");
-    await expect(store.write({ ...report, reportId: parsed.reportId.toUpperCase() })).rejects.toThrow("public_audit_published_report_invalid");
+    await expect(store.publishUnderLease(JOB_ID, LEASE_TOKEN, { ...report, rawPayload: "sensitive" }))
+      .rejects.toThrow("public_audit_published_report_invalid");
+    await expect(store.publishUnderLease(JOB_ID, LEASE_TOKEN, { ...report, reportId: parsed.reportId.toUpperCase() }))
+      .rejects.toThrow("public_audit_published_report_invalid");
     expect(pool.query).not.toHaveBeenCalled();
 
-    await expect(store.write(report)).resolves.toBe(REPORT_ID);
+    await expect(store.publishUnderLease(JOB_ID, LEASE_TOKEN, report)).resolves.toBe(REPORT_ID);
     expect(pool.query).toHaveBeenCalledWith(
-      "SELECT public.ds_store_public_audit_report($1::jsonb) AS report_id",
-      [JSON.stringify(parsed)],
+      "SELECT public.ds_publish_public_audit_report_under_lease($1, $2, $3::jsonb) AS report_id",
+      [JOB_ID, LEASE_TOKEN, JSON.stringify(parsed)],
     );
     expect(JSON.stringify(pool.query.mock.calls)).not.toContain("rawPayload");
   });

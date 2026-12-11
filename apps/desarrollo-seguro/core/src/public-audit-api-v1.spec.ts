@@ -50,6 +50,10 @@ describe("public audit API v1 contracts", () => {
       .toThrow("public_audit_api_status_invalid");
     expect(() => parsePublicAuditJobStatusV1({ hostname: "example.com", jobId: JOB_ID, state: "running", progress: { ...PROGRESS, secret: "raw" }, reportId: null }))
       .toThrow("public_audit_api_status_invalid");
+    expect(parsePublicAuditJobStatusV1({ hostname: "example.com", jobId: JOB_ID, state: "failed", progress: PROGRESS, reportId: null }))
+      .toMatchObject({ state: "failed", reportId: null });
+    expect(() => parsePublicAuditJobStatusV1({ hostname: "example.com", jobId: JOB_ID, state: "failed", progress: PROGRESS, reportId: REPORT_ID }))
+      .toThrow("public_audit_api_status_invalid");
   });
 
   it("returns at most twelve reports from only the requested domain in descending order", () => {
@@ -72,6 +76,8 @@ describe("public audit API v1 contracts", () => {
     expect(() => parsePublicAuditHistoryV1({ hostname: "example.com", reports: [{ ...report, hostname: "other.example" }] }))
       .toThrow("public_audit_api_history_invalid");
     expect(() => parsePublicAuditHistoryV1({ hostname: "example.com", reports: [{ ...report, scoreValue: 101 }] }))
+      .toThrow("public_audit_api_history_invalid");
+    expect(() => parsePublicAuditHistoryV1({ hostname: "example.com", reports: [{ ...report, status: "failed" }] }))
       .toThrow("public_audit_api_history_invalid");
   });
 });

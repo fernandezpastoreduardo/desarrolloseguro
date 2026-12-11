@@ -4,8 +4,7 @@ import { PostgresPublicAuditJobStore } from "./public-audit-job-store.js";
 const HOSTNAME = "audit.example.org";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174200";
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174201";
-const RUN_ID = "123e4567-e89b-42d3-a456-426614174202";
-const LEASE_TOKEN = "123e4567-e89b-42d3-a456-426614174203";
+const LEASE_TOKEN = "123e4567-e89b-42d3-a456-426614174202";
 const TARGET_URL = "https://audit.example.org/privacy";
 const QUEUED_AT = new Date("2026-12-10T12:00:00.000Z");
 
@@ -175,30 +174,20 @@ describe("PostgresPublicAuditJobStore", () => {
     expect(pool.query).toHaveBeenCalledTimes(3);
   });
 
-  it("finishes only valid terminal combinations through the fenced public function", async () => {
-    const pool = poolReturning([{ ds_finish_public_audit: true }]);
+  it("fails a public job only through the restricted failure function", async () => {
+    const pool = poolReturning([{ ds_fail_public_audit: true }]);
     const store = new PostgresPublicAuditJobStore(pool);
 
-    await expect(store.finish(JOB_ID, LEASE_TOKEN, {
-      state: "complete",
-      errorCode: null,
-      runId: RUN_ID,
-      reportId: REPORT_ID,
-    })).resolves.toBe(true);
+    await expect(store.fail(JOB_ID, LEASE_TOKEN, "capture_failed")).resolves.toBe(true);
     expect(pool.query).toHaveBeenCalledWith(
-      "SELECT public.ds_finish_public_audit($1, $2, $3, $4, $5, $6)",
-      [JOB_ID, LEASE_TOKEN, "complete", null, RUN_ID, REPORT_ID],
+      "SELECT public.ds_fail_public_audit($1, $2, $3)",
+      [JOB_ID, LEASE_TOKEN, "capture_failed"],
     );
 
-    for (const terminal of [
-      { state: "completed", errorCode: null, runId: RUN_ID, reportId: REPORT_ID },
-      { state: "failed", errorCode: null, runId: RUN_ID, reportId: null },
-      { state: "failed", errorCode: "capture_failed", runId: RUN_ID, reportId: REPORT_ID },
-      { state: "incomplete", errorCode: null, runId: null, reportId: REPORT_ID },
-      { state: "failed", errorCode: "raw exception", runId: null, reportId: null },
-    ]) {
-      await expect(store.finish(JOB_ID, LEASE_TOKEN, terminal as never)).rejects.toThrow("invalid_public_audit_terminal_state");
-    }
+    await expect(store.fail(JOB_ID, LEASE_TOKEN, "raw exception" as never))
+      .rejects.toThrow("invalid_public_audit_failure_code");
+    await expect(store.fail("invalid", LEASE_TOKEN, "capture_failed"))
+      .rejects.toThrow("invalid_public_audit_lease_identity");
     expect(pool.query).toHaveBeenCalledOnce();
   });
 });

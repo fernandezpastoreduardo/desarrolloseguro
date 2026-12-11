@@ -355,7 +355,9 @@ describePostgres.sequential(
     it("grants public-audit storage only through its dedicated role functions", async () => {
       const access = await targetAdminPool?.query(
         `SELECT
-         has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_can_store,
+         NOT has_function_privilege('ds_worker', 'public.ds_store_public_audit_report(jsonb)', 'EXECUTE') AS worker_cannot_store,
+         has_function_privilege('ds_worker', 'public.ds_complete_scan_with_privacy(uuid,uuid,timestamptz,text,timestamptz,text,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_complete_private,
+         NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_generic_finish_public,
          NOT has_function_privilege('ds_worker', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS worker_cannot_read,
          NOT (has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'SELECT')
            OR has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT')
@@ -372,7 +374,9 @@ describePostgres.sequential(
            OR has_table_privilege('ds_api', 'public.ds_public_audit_reports', 'TRUNCATE')) AS api_cannot_access_table`,
       );
       expect(access?.rows[0]).toEqual({
-        worker_can_store: true,
+        worker_cannot_store: true,
+        worker_can_complete_private: true,
+        worker_cannot_generic_finish_public: true,
         worker_cannot_read: true,
         worker_cannot_access_table: true,
         api_can_read: true,

@@ -49,6 +49,13 @@ describe("public audit published report v1", () => {
     });
   });
 
+  it("rejects failed job results as published reports", () => {
+    const report = validReport();
+    report.status = "failed";
+
+    expect(() => parsePublicAuditPublishedReportV1(report)).toThrow("public_audit_published_report_invalid");
+  });
+
   it("requires the legal summary when a legal infringement is accredited and confirmed", () => {
     const input = validReport();
     input.summaryCode = "accredited_findings";

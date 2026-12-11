@@ -6,14 +6,17 @@ const HISTORY_LIMIT = 12;
 export class PostgresPublicAuditReportStore {
   constructor(private readonly pool: Pick<Pool, "query">) {}
 
-  async write(input: unknown): Promise<string> {
+  async publishUnderLease(jobId: string, leaseToken: string, input: unknown): Promise<string> {
+    if (!isUuid(jobId) || !isUuid(leaseToken)) {
+      throw new Error("invalid_public_audit_lease_identity");
+    }
     const report = parsePublicAuditPublishedReportV1(input);
     if (!isUuid(report.reportId) || report.reportId !== report.reportId.toLowerCase()) {
       throw new Error("public_audit_published_report_invalid");
     }
     const result = await this.pool.query<{ report_id: string }>(
-      "SELECT public.ds_store_public_audit_report($1::jsonb) AS report_id",
-      [JSON.stringify(report)],
+      "SELECT public.ds_publish_public_audit_report_under_lease($1, $2, $3::jsonb) AS report_id",
+      [jobId, leaseToken, JSON.stringify(report)],
     );
     const reportId = result.rows[0]?.report_id;
     if (reportId !== report.reportId) throw new Error("public_audit_report_write_failed");

@@ -54,17 +54,7 @@ export type PublicAuditJobSnapshotV1 = {
   reportId: string | null;
 };
 
-export type PublicAuditTerminalInputV1 = {
-  state: "complete" | "incomplete";
-  errorCode: null;
-  runId: string;
-  reportId: string;
-} | {
-  state: "failed";
-  errorCode: (typeof FAILURE_CODES)[number];
-  runId: string | null;
-  reportId: null;
-};
+export type PublicAuditFailureCodeV1 = (typeof FAILURE_CODES)[number];
 
 /** Calls only the dedicated SQL functions for the public-audit job queue. */
 export class PostgresPublicAuditJobStore {
@@ -136,21 +126,14 @@ export class PostgresPublicAuditJobStore {
     return recovered;
   }
 
-  async finish(jobId: string, leaseToken: string, terminal: PublicAuditTerminalInputV1): Promise<boolean> {
+  async fail(jobId: string, leaseToken: string, errorCode: PublicAuditFailureCodeV1): Promise<boolean> {
     assertLeaseIdentity(jobId, leaseToken);
-    const safeTerminal = parseTerminalInput(terminal);
-    const result = await this.pool.query<{ ds_finish_public_audit: unknown }>(
-      "SELECT public.ds_finish_public_audit($1, $2, $3, $4, $5, $6)",
-      [
-        jobId,
-        leaseToken,
-        safeTerminal.state,
-        safeTerminal.errorCode,
-        safeTerminal.runId,
-        safeTerminal.reportId,
-      ],
+    const safeErrorCode = parseFailureCode(errorCode);
+    const result = await this.pool.query<{ ds_fail_public_audit: unknown }>(
+      "SELECT public.ds_fail_public_audit($1, $2, $3)",
+      [jobId, leaseToken, safeErrorCode],
     );
-    return parseBooleanResult(result.rows[0]?.ds_finish_public_audit, "public_audit_finish_response_invalid");
+    return parseBooleanResult(result.rows[0]?.ds_fail_public_audit, "public_audit_finish_response_invalid");
   }
 }
 
@@ -301,34 +284,6 @@ function parseProgress(input: unknown): PublicAuditJobProgressV1 {
   };
 }
 
-function parseTerminalInput(input: PublicAuditTerminalInputV1): PublicAuditTerminalInputV1 {
-  if (!isRecord(input) ||
-      input.state !== "complete" && input.state !== "incomplete" && input.state !== "failed") {
-    throw new Error("invalid_public_audit_terminal_state");
-  }
-  if (input.state === "failed") {
-    if (input.reportId !== null || !FAILURE_CODES.includes(input.errorCode as (typeof FAILURE_CODES)[number]) ||
-        input.runId !== null && !isUuid(input.runId)) {
-      throw new Error("invalid_public_audit_terminal_state");
-    }
-    return {
-      state: "failed",
-      errorCode: input.errorCode as (typeof FAILURE_CODES)[number],
-      runId: input.runId as string | null,
-      reportId: null,
-    };
-  }
-  if (input.errorCode !== null || !isUuid(input.runId) || !isUuid(input.reportId)) {
-    throw new Error("invalid_public_audit_terminal_state");
-  }
-  return {
-    state: input.state,
-    errorCode: null,
-    runId: input.runId,
-    reportId: input.reportId,
-  };
-}
-
 function assertLeaseIdentity(jobId: string, leaseToken: string): void {
   if (!isUuid(jobId) || !isUuid(leaseToken)) throw new Error("invalid_public_audit_lease_identity");
 }
@@ -354,7 +309,7 @@ function isJobState(input: unknown): input is PublicAuditJobStateV1 {
 
 function parseFailureCode(input: unknown): (typeof FAILURE_CODES)[number] {
   if (typeof input !== "string" || !FAILURE_CODES.includes(input as (typeof FAILURE_CODES)[number])) {
-    throw new Error("public_audit_job_row_invalid");
+    throw new Error("invalid_public_audit_failure_code");
   }
   return input as (typeof FAILURE_CODES)[number];
 }

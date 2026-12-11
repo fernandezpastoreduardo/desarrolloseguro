@@ -19,7 +19,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const CONTROL_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){1,5}$/u;
 const REASON_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+){0,15}$/u;
 const PHASE_STATES = ["observed", "unavailable", "blocked", "failed"] as const;
-const RUN_STATES = ["complete", "incomplete", "failed"] as const;
+const RUN_STATES = ["complete", "incomplete"] as const;
 const STAGE_STATES = ["complete", "incomplete", "failed", "skipped"] as const;
 const OBSERVATION_STATES = ["observed", "unknown", "failed"] as const;
 const OUTCOMES = ["pass", "fail", "inconclusive", "not_observed"] as const;
@@ -320,7 +320,6 @@ function validateComposition(input: {
   }
   if (input.status === "complete" && (input.timeline.length !== PUBLIC_AUDIT_PUBLISHED_STAGES_V1.length ||
       input.timeline.some(({ state }) => state !== "complete") || input.coverage.essentialObservationStatus !== "complete")) invalid();
-  if (input.status === "failed" && !input.timeline.some(({ state }) => state === "failed")) invalid();
   if (input.status === "incomplete" && input.timeline.every(({ state }) => state === "complete") &&
       input.coverage.essentialObservationStatus === "complete" && input.coverage.unobserved.length === 0) invalid();
   if (input.score.state === "scored" && input.coverage.essentialObservationStatus !== "complete") invalid();
@@ -328,7 +327,7 @@ function validateComposition(input: {
   const hasConfirmedLegalViolation = input.findings.some(({ classification, status, certainty }) => classification === "legal" && status === "accredited" && certainty === "confirmed");
   if (input.summaryCode === "audit_complete" && (input.status !== "complete" || hasAccreditedFindings) ||
       input.summaryCode === "audit_incomplete" && input.status !== "incomplete" ||
-      input.summaryCode === "audit_failed" && (input.status !== "failed" || hasAccreditedFindings) ||
+      input.summaryCode === "audit_failed" ||
       input.summaryCode === "audit_incomplete" && hasAccreditedFindings ||
       input.summaryCode === "accredited_findings" && (!hasAccreditedFindings || hasConfirmedLegalViolation) ||
       input.summaryCode !== "confirmed_legal_violation" &&

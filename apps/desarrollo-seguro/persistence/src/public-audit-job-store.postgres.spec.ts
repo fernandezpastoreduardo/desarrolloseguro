@@ -142,12 +142,7 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
         stage: "luna_analysis",
         code: "completed",
       })).resolves.toBe(false);
-      await expect(workerStore.finish(jobId, claimed.leaseToken, {
-        state: "failed",
-        errorCode: "capture_failed",
-        runId: null,
-        reportId: null,
-      })).resolves.toBe(false);
+      await expect(workerStore.fail(jobId, claimed.leaseToken, "capture_failed")).resolves.toBe(false);
 
       await expect(apiStore.readJob(hostname, jobId)).resolves.toMatchObject({
         state: "queued",
@@ -160,12 +155,7 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
       expect(retriedClaim).toMatchObject({ jobId, hostname, profileVersion: "public-audit-v1" });
       if (!retriedClaim) throw new Error("public_audit_job_retry_claim_missing");
       expect(retriedClaim.leaseToken).not.toBe(claimed.leaseToken);
-      await expect(workerStore.finish(jobId, retriedClaim.leaseToken, {
-        state: "failed",
-        errorCode: "capture_failed",
-        runId: null,
-        reportId: null,
-      })).resolves.toBe(true);
+      await expect(workerStore.fail(jobId, retriedClaim.leaseToken, "capture_failed")).resolves.toBe(true);
     } finally {
       await targetAdminPool.query("RESET ROLE").catch(() => undefined);
     }
@@ -175,5 +165,10 @@ describePostgres.sequential("public audit job store PostgreSQL contract", () => 
       errorCode: "capture_failed",
       reportId: null,
     });
+    const failedHistory = await targetAdminPool.query(
+      "SELECT * FROM public.ds_read_public_audit_history($1, 12)",
+      [hostname],
+    );
+    expect(failedHistory.rows).toHaveLength(0);
   }, 60_000);
 });
