@@ -61,6 +61,13 @@ presentación puede agrupar saltos habituales conforme a
 `public-audit-report-presentation-v1.md`, pero no los elimina de los datos
 validados del informe.
 
+Cada `navigationId` es un UUIDv4 asignado por el host para un intento dentro
+del análisis; nunca reutiliza un ID CDP. Las colecciones admiten como máximo
+400 intentos, 400 redirects y 400 navegaciones de documento por análisis.
+`sequence` es un entero positivo de hasta 400, único y creciente dentro de
+cada `navigationId` al combinar ambas colecciones. El parser reconstruye solo
+las claves permitidas y rechaza IDs/refs duplicados y cardinalidad superior.
+
 ## Distinguir redirects HTTP de navegación JavaScript
 
 - En el límite del capturador, un redirect HTTP se acredita únicamente cuando
