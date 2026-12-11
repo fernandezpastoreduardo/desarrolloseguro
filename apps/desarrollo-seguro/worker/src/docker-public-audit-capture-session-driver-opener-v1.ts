@@ -27,6 +27,12 @@ import type {
   PublicAuditCaptureRuntimeDockerV1,
 } from "./public-audit-capture-runtime-v1.js";
 import type { RuntimeDiagnosticWriter } from "./runtime-diagnostics.js";
+import {
+  createPublicAuditCaptureProxyDnsDockerControlV1,
+  type PublicAuditCaptureProxyDnsDockerControlV1,
+} from "./public-audit-capture-proxy-dns-docker-control-v1.js";
+import type { PublicAuditCaptureProxyDnsFactsResponseV1 } from "./public-audit-capture-proxy-dns-control-protocol-v1.js";
+import type { PublicAuditCaptureBranchV1 } from "./public-audit-capture-deterministic-observations-contract-v1.js";
 
 const RUN_LABEL = "io.desarrolloseguro.runId";
 const ANALYSIS_LABEL = "io.desarrolloseguro.analysisId";
@@ -39,7 +45,7 @@ const MAX_TIMEOUT_MS = 300_000;
 
 export type DockerPublicAuditCaptureSessionDriverConfigurationV1 = Omit<
   PublicAuditCaptureRuntimeConfigurationV1,
-  "runId" | "hostname"
+  "runId" | "hostname" | "targetUrl"
 >;
 
 export type DockerPublicAuditCaptureSessionDriverOpenOptionsV1 = {
@@ -48,13 +54,17 @@ export type DockerPublicAuditCaptureSessionDriverOpenOptionsV1 = {
   analysisId: string;
   runId: string;
   requestId: string;
+  branch: PublicAuditCaptureBranchV1;
+  maxAttempts: number;
   hostname: string;
+  targetUrl: string;
   deadlineAt: number;
   signal: AbortSignal;
   captureBudget: Pick<PublicAuditCaptureBridgeByteBudgetV1, "remainingBytes" | "charge" | "reserve">;
   diagnostic?: RuntimeDiagnosticWriter;
   openDuplex?: (options: PublicAuditCaptureDuplexProcessOptionsV1) => Promise<PublicAuditCaptureDuplexProcessV1>;
   openDriver?: typeof openPublicAuditCaptureSessionDriverHostV1;
+  createDnsControl?: typeof createPublicAuditCaptureProxyDnsDockerControlV1;
 };
 
 type SessionDriver = PublicAuditCaptureSessionDriverV1;
@@ -73,10 +83,12 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
   const docker = options.runDocker;
   const openDuplex = options.openDuplex ?? openPublicAuditCaptureDuplexProcessV1;
   const openDriver = options.openDriver ?? openPublicAuditCaptureSessionDriverHostV1;
+  const createDnsControl = options.createDnsControl ?? createPublicAuditCaptureProxyDnsDockerControlV1;
   const request = parsePublicAuditCaptureRequestV1({
     protocolVersion: 1,
     requestId: options.requestId,
     hostname: options.hostname,
+    targetUrl: options.targetUrl,
   });
   let reservation: PublicAuditCaptureBridgeByteReservationV1 | undefined;
   let internalNetworkMayExist = false;
@@ -84,9 +96,10 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
   let browserMayExist = false;
   let duplex: PublicAuditCaptureDuplexProcessV1 | undefined;
   let driver: SessionDriver | undefined;
-  let closePromise: Promise<void> | undefined;
+  let dnsControl: PublicAuditCaptureProxyDnsDockerControlV1 | undefined;
+  let closePromise: Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined> | undefined;
 
-  const closeResources = (): Promise<void> => {
+  const closeResources = (exportDnsFacts = false): Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined> => {
     closePromise ??= cleanupResources({
       configuration,
       names,
@@ -96,6 +109,10 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
       getReservation: () => reservation,
       getDuplex: () => duplex,
       getDriver: () => driver,
+      dnsControl,
+      exportDnsFacts,
+      maxAttempts: options.maxAttempts,
+      signal: operationSignal,
       browserMayExist,
       proxyMayExist,
       internalNetworkMayExist,
@@ -124,7 +141,7 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
     throwIfAborted(operationSignal);
     proxyMayExist = true;
     await docker(configuration.dockerBinary, proxyArguments(configuration, names.proxy, options.analysisId,
-      runId, proxyImage, reservation.limitBytes),
+      runId, options.requestId, options.branch, options.maxAttempts, proxyImage, reservation.limitBytes),
       undefined, operationSignal, 4_096, false, 15_000, configuration.dockerSocketPath);
     await docker(configuration.dockerBinary, [
       "network", "connect", "--alias", "public-capture-proxy", names.internalNetwork, names.proxy,
@@ -135,6 +152,18 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
       containerName: names.proxy,
       signal: operationSignal,
     }, docker);
+
+    dnsControl = createDnsControl({
+      dockerBinary: configuration.dockerBinary,
+      dockerSocketPath: configuration.dockerSocketPath,
+      analysisId: options.analysisId,
+      runId: options.runId,
+      requestId: options.requestId,
+      branch: options.branch,
+      maxAttempts: options.maxAttempts,
+      signal: operationSignal,
+    }, docker);
+    await dnsControl.setContext("before_consent", "initial");
 
     throwIfAborted(operationSignal);
     browserMayExist = true;
@@ -153,23 +182,48 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
     driver = await openDriver({ request, duplex: meteredDuplex, signal: operationSignal });
     throwIfAborted(operationSignal);
 
-    let driverClosePromise: Promise<void> | undefined;
+    let driverClosePromise: Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined> | undefined;
     return {
       navigate: () => driver!.navigate(),
       reject: (selection, capture) => driver!.reject(selection, capture),
       accept: (selection, capture) => driver!.accept(selection, capture),
-      setRejectedPhase: () => driver!.setRejectedPhase(),
+      setRejectedPhase: async () => {
+        await dnsControl!.setContext("rejected", "after_action");
+        await driver!.setRejectedPhase();
+      },
       rejectedSnapshot: () => driver!.rejectedSnapshot(),
-      setAcceptedPhase: () => driver!.setAcceptedPhase(),
+      setAcceptedPhase: async () => {
+        await dnsControl!.setContext("accepted", "after_action");
+        await driver!.setAcceptedPhase();
+      },
       acceptedSnapshot: () => driver!.acceptedSnapshot(),
-      reloadAfterAccept: () => driver!.reloadAfterAccept(),
+      reloadAfterAccept: async () => {
+        await dnsControl!.setContext("accepted", "after_reload");
+        return driver!.reloadAfterAccept();
+      },
       withdraw: (selection, capture) => driver!.withdraw(selection, capture),
-      setWithdrawnPhase: () => driver!.setWithdrawnPhase(),
+      setWithdrawnPhase: async () => {
+        await dnsControl!.setContext("after_withdrawal", "after_action");
+        await driver!.setWithdrawnPhase();
+      },
       withdrawnSnapshot: () => driver!.withdrawnSnapshot(),
-      reloadAfterWithdrawal: () => driver!.reloadAfterWithdrawal(),
+      reloadAfterWithdrawal: async () => {
+        await dnsControl!.setContext("after_withdrawal", "after_reload");
+        return driver!.reloadAfterWithdrawal();
+      },
       close: async () => {
         driverClosePromise ??= (async () => {
-          try { await closeResources(); } finally {
+          try { await closeResources(false); } finally {
+            deadline.dispose();
+            driver = undefined;
+            duplex = undefined;
+          }
+        })();
+        await driverClosePromise;
+      },
+      closeAndReadDnsFacts: async () => {
+        driverClosePromise ??= (async () => {
+          try { return await closeResources(!operationSignal.aborted); } finally {
             deadline.dispose();
             driver = undefined;
             duplex = undefined;
@@ -195,6 +249,8 @@ export async function openDockerPublicAuditCaptureSessionDriverV1(
 function validateOptions(options: DockerPublicAuditCaptureSessionDriverOpenOptionsV1): void {
   const { configuration, captureBudget } = options;
   if (!UUID.test(options.analysisId) || !UUID.test(options.runId) || !UUID.test(options.requestId) ||
+      !["reject", "accept_withdraw"].includes(options.branch) ||
+      !Number.isSafeInteger(options.maxAttempts) || options.maxAttempts < 1 || options.maxAttempts > 300 ||
       !Number.isSafeInteger(options.deadlineAt) || options.deadlineAt <= Date.now() ||
       options.signal.aborted ||
       !DOCKER_NAME.test(configuration.egressNetwork) || configuration.egressNetwork === "host" ||
@@ -208,7 +264,12 @@ function validateOptions(options: DockerPublicAuditCaptureSessionDriverOpenOptio
       typeof options.runDocker !== "function") {
     throw new Error("public_audit_capture_session_driver_config_invalid");
   }
-  parsePublicAuditCaptureRequestV1({ protocolVersion: 1, requestId: options.requestId, hostname: options.hostname });
+  parsePublicAuditCaptureRequestV1({
+    protocolVersion: 1,
+    requestId: options.requestId,
+    hostname: options.hostname,
+    targetUrl: options.targetUrl,
+  });
 }
 
 function resourceNames(runId: string): { internalNetwork: string; proxy: string; browser: string } {
@@ -224,6 +285,9 @@ function proxyArguments(
   proxyName: string,
   analysisId: string,
   runId: string,
+  requestId: string,
+  branch: PublicAuditCaptureBranchV1,
+  maxAttempts: number,
   proxyImage: string,
   remainingBytes: number,
 ): string[] {
@@ -239,6 +303,12 @@ function proxyArguments(
     "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000",
     "--log-driver", "local", "--log-opt", "max-size=1m", "--log-opt", "max-file=2",
     "--env", `DS_PRIVACY_MAX_RECEIVED_BYTES=${remainingBytes}`,
+    "--env", "DS_PUBLIC_AUDIT_CAPTURE_DNS_ENABLED=1",
+    "--env", `DS_PUBLIC_AUDIT_CAPTURE_DNS_ANALYSIS_ID=${analysisId}`,
+    "--env", `DS_PUBLIC_AUDIT_CAPTURE_DNS_RUN_ID=${runId}`,
+    "--env", `DS_PUBLIC_AUDIT_CAPTURE_DNS_REQUEST_ID=${requestId}`,
+    "--env", `DS_PUBLIC_AUDIT_CAPTURE_DNS_BRANCH=${branch}`,
+    "--env", `DS_PUBLIC_AUDIT_CAPTURE_DNS_MAX_ATTEMPTS=${maxAttempts}`,
     proxyImage,
   ];
 }
@@ -272,12 +342,19 @@ async function cleanupResources(options: {
   getReservation: () => PublicAuditCaptureBridgeByteReservationV1 | undefined;
   getDuplex: () => PublicAuditCaptureDuplexProcessV1 | undefined;
   getDriver: () => SessionDriver | undefined;
+  dnsControl: PublicAuditCaptureProxyDnsDockerControlV1 | undefined;
+  exportDnsFacts: boolean;
+  maxAttempts: number;
+  signal: AbortSignal;
   browserMayExist: boolean;
   proxyMayExist: boolean;
   internalNetworkMayExist: boolean;
-}): Promise<void> {
+}): Promise<PublicAuditCaptureProxyDnsFactsResponseV1 | undefined> {
   const { configuration, names, runDocker, diagnostic } = options;
   let failed = false;
+  let budgetExceeded = false;
+  let dnsReadFailed = false;
+  let dnsResponse: PublicAuditCaptureProxyDnsFactsResponseV1 | undefined;
   const driver = options.getDriver();
   const duplex = options.getDuplex();
   if (driver) {
@@ -289,8 +366,26 @@ async function cleanupResources(options: {
     try { await duplex.terminate(); } catch { failed = true; }
   }
   if (options.browserMayExist) {
-    failed = !await removeContainer(configuration.dockerBinary, names.browser, configuration.dockerSocketPath,
-      "executor_container_cleanup", diagnostic, runDocker) || failed;
+    const browserRemoved = await removeContainer(configuration.dockerBinary, names.browser, configuration.dockerSocketPath,
+      "executor_container_cleanup", diagnostic, runDocker);
+    failed = !browserRemoved || failed;
+    if (options.exportDnsFacts && !options.signal.aborted) {
+      if (!browserRemoved || !options.dnsControl) dnsReadFailed = true;
+      else {
+        try {
+          dnsResponse = await options.dnsControl.readFacts();
+          if (dnsResponse.attemptsConsumed > options.maxAttempts) dnsReadFailed = true;
+        } catch { dnsReadFailed = true; }
+      }
+    }
+  } else if (options.exportDnsFacts && !options.signal.aborted) {
+    if (!options.dnsControl) dnsReadFailed = true;
+    else {
+      try {
+        dnsResponse = await options.dnsControl.readFacts();
+        if (dnsResponse.attemptsConsumed > options.maxAttempts) dnsReadFailed = true;
+      } catch { dnsReadFailed = true; }
+    }
   }
   if (options.proxyMayExist) {
     const cleanupSignal = new AbortController().signal;
@@ -303,8 +398,11 @@ async function cleanupResources(options: {
     const reservation = options.getReservation();
     if (!stats || !reservation) failed = true;
     else {
-      try { reservation.settle(stats.receivedBytes); } catch { failed = true; }
-      if (stats.budgetExceeded) failed = true;
+      try {
+        const receivedBytes = Math.min(stats.receivedBytes, reservation.limitBytes);
+        reservation.settle(receivedBytes);
+        if (stats.budgetExceeded || stats.receivedBytes > reservation.limitBytes) budgetExceeded = true;
+      } catch { failed = true; }
     }
     failed = !await removeContainer(configuration.dockerBinary, names.proxy, configuration.dockerSocketPath,
       "executor_container_cleanup", diagnostic, runDocker) || failed;
@@ -321,6 +419,9 @@ async function cleanupResources(options: {
   }
   options.disposeDeadline();
   if (failed) throw new Error("public_audit_capture_session_driver_cleanup_failed");
+  if (dnsReadFailed) throw new Error("public_audit_capture_proxy_dns_facts_read_failed");
+  if (budgetExceeded) throw new Error("public_audit_capture_bridge_budget_exceeded");
+  return dnsResponse;
 }
 
 function createMeteredDuplex(

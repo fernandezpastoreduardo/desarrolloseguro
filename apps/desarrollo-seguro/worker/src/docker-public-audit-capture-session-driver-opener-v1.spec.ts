@@ -11,6 +11,7 @@ const RUN_ID = "123e4567-e89b-42d3-a456-426614174210";
 const ANALYSIS_ID = "123e4567-e89b-42d3-a456-426614174211";
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174212";
 const HOSTNAME = "scan-fixture.example.net";
+const TARGET_URL = `https://${HOSTNAME}/privacy`;
 const IMAGE = `desarrolloseguro-browser@sha256:${"a".repeat(64)}`;
 const PROXY_IMAGE = `desarrolloseguro-proxy@sha256:${"b".repeat(64)}`;
 const IMAGE_ID = `sha256:${"c".repeat(64)}`;
@@ -60,10 +61,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 10_000,
       signal: new AbortController().signal,
       captureBudget: budget,
+      createDnsControl: fakeDnsControlFactory as never,
       openDuplex,
       openDriver: openDriver as never,
     });
@@ -106,7 +111,7 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
     expect(duplexOptions?.maxTotalOutputBytes).toBe(8 * 1024 * 1024);
     expect(budget.bytesUsed).toBeGreaterThan(100);
     expect(openDriver).toHaveBeenCalledWith(expect.objectContaining({
-      request: { protocolVersion: 1, requestId: REQUEST_ID, hostname: HOSTNAME },
+      request: { protocolVersion: 1, requestId: REQUEST_ID, hostname: HOSTNAME, targetUrl: TARGET_URL },
       signal: expect.any(AbortSignal),
     }));
     expect(meteredDuplex).toBeDefined();
@@ -127,6 +132,71 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
     expect(budget.bytesUsed).toBeGreaterThan(300);
   });
 
+  it("acknowledges each DNS checkpoint and exports facts between browser and proxy cleanup", async () => {
+    const events: string[] = [];
+    const contexts: Array<[string, string]> = [];
+    const facts = {
+      protocolVersion: 1 as const, kind: "dns_facts" as const, analysisId: ANALYSIS_ID, runId: RUN_ID,
+      requestId: REQUEST_ID, branch: "accept_withdraw" as const, status: "complete" as const,
+      causeCode: null, attemptsConsumed: 4, observations: [],
+    };
+    const dnsControl = {
+      setContext: vi.fn(async (phase: string, checkpoint: string) => {
+        contexts.push([phase, checkpoint]);
+        events.push(`context:${phase}:${checkpoint}`);
+      }),
+      readFacts: vi.fn(async () => { events.push("dns:read"); return facts; }),
+    };
+    let proxyStopped = false;
+    const runDocker = vi.fn(async (_binary: string, args: string[]) => {
+      if (args[0] === "image") return args.at(-1) === IMAGE ? `${IMAGE_ID}\n` : `${PROXY_IMAGE_ID}\n`;
+      if (args[0] === "rm" && args[2]?.includes("capture-")) events.push("browser:remove");
+      if (args[0] === "stop") { proxyStopped = true; events.push("proxy:stop"); }
+      if (args[0] === "logs" && proxyStopped) {
+        return '{"event":"privacy_proxy_stats","openedConnections":1,"receivedBytes":4,"budgetExceeded":false}\n';
+      }
+      if (args[0] === "logs") return '{"event":"privacy_proxy_ready","port":3128}\n';
+      return "";
+    });
+    const driver = makeDriver();
+    driver.close = vi.fn(async () => { events.push("browser:close"); });
+    driver.reloadAfterAccept = vi.fn(async () => ({} as never));
+    driver.reloadAfterWithdrawal = vi.fn(async () => ({} as never));
+    const opened = await openDockerPublicAuditCaptureSessionDriverV1({
+      configuration: CONFIGURATION,
+      runDocker,
+      analysisId: ANALYSIS_ID,
+      runId: RUN_ID,
+      requestId: REQUEST_ID,
+      branch: "accept_withdraw",
+      maxAttempts: 3,
+      hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
+      deadlineAt: Date.now() + 10_000,
+      signal: new AbortController().signal,
+      captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      openDuplex: vi.fn(async () => { events.push("browser:create"); return makeDuplex(); }),
+      openDriver: vi.fn().mockResolvedValue(driver) as never,
+      createDnsControl: vi.fn(() => dnsControl) as never,
+    });
+    await opened.setAcceptedPhase();
+    await opened.reloadAfterAccept();
+    await opened.setWithdrawnPhase();
+    await opened.reloadAfterWithdrawal();
+    await expect(opened.closeAndReadDnsFacts?.()).rejects.toThrow("public_audit_capture_proxy_dns_facts_read_failed");
+
+    expect(contexts).toEqual([
+      ["before_consent", "initial"], ["accepted", "after_action"], ["accepted", "after_reload"],
+      ["after_withdrawal", "after_action"], ["after_withdrawal", "after_reload"],
+    ]);
+    expect(dnsControl.readFacts).toHaveBeenCalledOnce();
+    expect(events.indexOf("context:before_consent:initial")).toBeLessThan(events.indexOf("browser:create"));
+    expect(events.indexOf("browser:close")).toBeLessThan(events.indexOf("browser:remove"));
+    expect(events.indexOf("browser:remove")).toBeLessThan(events.indexOf("dns:read"));
+    expect(events.indexOf("dns:read")).toBeLessThan(events.indexOf("proxy:stop"));
+    expect(driver.close).toHaveBeenCalledOnce();
+  });
+
   it("validates all caller-controlled runtime inputs before Docker", async () => {
     const runDocker = vi.fn(async () => "");
     const common = {
@@ -135,10 +205,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 10_000,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
     };
 
     await expect(openDockerPublicAuditCaptureSessionDriverV1({
@@ -181,10 +255,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 10_000,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
       openDuplex: vi.fn().mockResolvedValue(rawDuplex),
       openDriver: vi.fn().mockRejectedValue(new Error("untrusted process output")) as never,
     })).rejects.toThrow("public_audit_capture_session_driver_open_failed");
@@ -221,10 +299,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 10_000,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
       openDuplex: vi.fn().mockResolvedValue(makeDuplex()),
       openDriver: vi.fn().mockResolvedValue(makeDriver()) as never,
     });
@@ -251,10 +333,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 10_000,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
     })).rejects.toThrow("public_audit_capture_session_driver_image_invalid");
 
     expect(calls.some((args) => args[0] === "network" || args[0] === "run")).toBe(false);
@@ -272,10 +358,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 25,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
     })).rejects.toThrow("request_aborted");
     expect(runDocker).toHaveBeenCalledOnce();
   });
@@ -308,10 +398,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 25,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
     })).rejects.toThrow("request_aborted");
 
     expect(connectSignal?.aborted).toBe(true);
@@ -336,10 +430,14 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 40,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
       openDuplex: vi.fn().mockResolvedValue(makeDuplex()),
       openDriver: vi.fn(async ({ signal }: { signal: AbortSignal }) => {
         sessionSignal = signal;
@@ -367,15 +465,55 @@ describe("openDockerPublicAuditCaptureSessionDriverV1", () => {
       analysisId: ANALYSIS_ID,
       runId: RUN_ID,
       requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
       hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
       deadlineAt: Date.now() + 10_000,
       signal: new AbortController().signal,
       captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
       openDuplex: vi.fn().mockResolvedValue(makeDuplex()),
       openDriver: vi.fn().mockResolvedValue(makeDriver()) as never,
     });
 
     await expect(opened.close()).rejects.toThrow("public_audit_capture_session_driver_cleanup_failed");
+  });
+
+  it("reports a measured proxy budget overrun only after removing its resources", async () => {
+    const calls: string[][] = [];
+    let proxyStopped = false;
+    const runDocker = vi.fn(async (_binary: string, args: string[]) => {
+      calls.push(args);
+      if (args[0] === "image") return args.at(-1) === IMAGE ? `${IMAGE_ID}\n` : `${PROXY_IMAGE_ID}\n`;
+      if (args[0] === "stop") proxyStopped = true;
+      if (args[0] === "logs" && proxyStopped) {
+        return '{"event":"privacy_proxy_stats","openedConnections":1,"receivedBytes":8388609,"budgetExceeded":true}\n';
+      }
+      if (args[0] === "logs") return '{"event":"privacy_proxy_ready","port":3128}\n';
+      return "";
+    });
+    const opened = await openDockerPublicAuditCaptureSessionDriverV1({
+      configuration: CONFIGURATION,
+      runDocker,
+      analysisId: ANALYSIS_ID,
+      runId: RUN_ID,
+      requestId: REQUEST_ID,
+      branch: "reject" as const,
+      maxAttempts: 300,
+      hostname: HOSTNAME,
+      targetUrl: TARGET_URL,
+      deadlineAt: Date.now() + 10_000,
+      signal: new AbortController().signal,
+      captureBudget: createPublicAuditCaptureBridgeByteBudgetV1(),
+      createDnsControl: fakeDnsControlFactory as never,
+      openDuplex: vi.fn().mockResolvedValue(makeDuplex()),
+      openDriver: vi.fn().mockResolvedValue(makeDriver()) as never,
+    });
+
+    await expect(opened.close()).rejects.toThrow("public_audit_capture_bridge_budget_exceeded");
+    expect(calls.some(([command, subcommand]) => command === "rm" && subcommand === "--force")).toBe(true);
+    expect(calls.at(-1)?.slice(0, 2)).toEqual(["network", "rm"]);
   });
 });
 
@@ -405,5 +543,12 @@ function makeDriver(): PublicAuditCaptureSessionDriverV1 {
     withdrawnSnapshot: snapshot,
     reloadAfterWithdrawal: snapshot,
     close: vi.fn(async () => undefined),
+  };
+}
+
+function fakeDnsControlFactory() {
+  return {
+    setContext: vi.fn(async () => undefined),
+    readFacts: vi.fn(async () => ({} as never)),
   };
 }

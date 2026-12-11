@@ -162,6 +162,8 @@ function createPublicAuditCaptureBridgeOptions(
       onCaptureResult: (result) => resolveCaptureOnlyResult(pendingCaptureOnlyResults, result),
     } : {}),
     createSession: async (input: PublicAuditCaptureSessionOpenInputV1) => {
+      const maxAttempts = input.dnsMaxAttempts;
+      if (maxAttempts < 1) throw new Error("public_audit_capture_session_facts_invalid");
       const driver = await openCaptureSessionDriver({
         configuration: {
           egressNetwork: configuration.egressNetwork,
@@ -174,18 +176,27 @@ function createPublicAuditCaptureBridgeOptions(
         analysisId: input.analysisId,
         runId: input.runId,
         requestId: input.requestId,
+        branch: input.scenario,
+        maxAttempts,
         hostname: input.hostname,
+        targetUrl: input.targetUrl,
         deadlineAt: input.deadlineAt,
         signal: input.signal,
         captureBudget: input.byteBudget,
       });
-      return openPublicAuditCaptureBridgeSessionAdapterV1(
+      const session = await openPublicAuditCaptureBridgeSessionAdapterV1(
         input.hostname,
+        input.targetUrl,
         input.signal,
-        async () => driver,
+        async (_hostname, _targetUrl, _signal, branch, attempts) => {
+          if (branch !== input.scenario || attempts !== maxAttempts) throw new Error("public_audit_capture_session_facts_invalid");
+          return driver;
+        },
         { analysisId: input.analysisId, runId: input.runId, requestId: input.requestId, hostname: input.hostname },
         input.scenario,
+        maxAttempts,
       );
+      return session;
     },
   };
 }

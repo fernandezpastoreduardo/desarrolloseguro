@@ -148,9 +148,11 @@ describe("startRuntimeCoordinator", () => {
     const openInput: PublicAuditCaptureSessionOpenInputV1 = {
       analysisId,
       hostname: "example.com",
+      targetUrl: "https://example.com/privacy",
       runId: "123e4567-e89b-42d3-a456-426614174102",
       requestId: "123e4567-e89b-42d3-a456-426614174103",
       scenario: "reject",
+      dnsMaxAttempts: 300,
       deadlineAt: Date.now() + 5_000,
       signal,
       byteBudget,
@@ -170,7 +172,10 @@ describe("startRuntimeCoordinator", () => {
       analysisId,
       runId: openInput.runId,
       requestId: openInput.requestId,
+      branch: "reject",
+      maxAttempts: 300,
       hostname: openInput.hostname,
+      targetUrl: openInput.targetUrl,
       deadlineAt: openInput.deadlineAt,
       signal,
       captureBudget: byteBudget,
@@ -268,19 +273,19 @@ describe("startRuntimeCoordinator", () => {
   });
 
   it("round-trips the capture-only socket through the composed bridge result callback", async () => {
-    const directory = await mkdtemp(join(tmpdir(), "runtime-capture-only-composition-"));
+    const directory = await mkdtemp(join(tmpdir(), "rt-cap-"));
     const socketUid = process.getuid?.() ?? 0;
     const socketGid = process.getgid?.() ?? 0;
     let bridgeOptions: PublicAuditCaptureBridgeServerV1Options | undefined;
     const coordinator = await startRuntimeCoordinator({
       ...ENVIRONMENT,
-      DS_RUNTIME_COORDINATOR_SOCKET: join(directory, "generic.sock"),
+      DS_RUNTIME_COORDINATOR_SOCKET: join(directory, "g.sock"),
       DS_RUNTIME_COORDINATOR_UID: String(socketUid),
       DS_RUNTIME_COORDINATOR_GID: String(socketGid),
-      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: join(directory, "bridge.sock"),
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: join(directory, "b.sock"),
       DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: String(socketUid),
       DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: String(socketGid),
-      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: join(directory, "capture-only.sock"),
+      DS_PUBLIC_AUDIT_CAPTURE_ONLY_SOCKET: join(directory, "c.sock"),
       DS_PUBLIC_AUDIT_CAPTURE_ONLY_UID: String(socketUid),
       DS_PUBLIC_AUDIT_CAPTURE_ONLY_GID: String(socketGid),
     }, {
@@ -319,7 +324,7 @@ describe("startRuntimeCoordinator", () => {
         }, "accept_withdraw", []),
       ]);
       const response = await executePublicAuditCaptureOnlyWorkerClientV1({
-        socketPath: join(directory, "capture-only.sock"),
+        socketPath: join(directory, "c.sock"),
         expectedSocketUid: socketUid,
         expectedSocketGid: socketGid,
         request,
