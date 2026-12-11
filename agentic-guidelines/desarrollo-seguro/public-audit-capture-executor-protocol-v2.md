@@ -31,10 +31,28 @@ No modifica su shim NSS ni su protocolo.
   negativas, truncadas, sobrantes, desbordadas o incompatibles con el tipo.
 - Prefijo: uint32 big-endian con el largo de cabecera JSON, luego esa cabecera
   UTF-8 exacta, luego exactamente `payloadBytes` bytes. EOF solo vale entre
-  frames. Todas las cabeceras incluyen `protocolVersion: 2`, `kind`, secuencia
-  direccional única y claves de identidad/attribution requeridas por el tipo.
-  `payloadBytes` es entero 0..524288; con cero no sigue payload. No concatenar
-  más de un frame sin procesar/autorizar el anterior.
+  frames. El objeto exterior tiene claves exactas `protocolVersion`, `kind`,
+  `sequence`, `payloadBytes`, `identity`, `attribution` y `metadata`; no admite
+  claves desconocidas. `protocolVersion` es 2; `sequence` es entero seguro
+  creciente por emisor, iniciado en 1; `payloadBytes` es entero 0..524288.
+  `identity` contiene exactamente `{analysisId, runId, requestId}`, tres UUID
+  distintos fijados por Worker. `attribution` es null solo en `start`, `ready`,
+  `close`, `closed`, `abort` y `error`; en los demás kinds contiene exactamente
+  `{branch, phase, checkpoint}` del plan de checkpoints. Con payloadBytes 0 no
+  sigue payload. No concatenar más de un frame sin procesar/autorizar el anterior.
+- `metadata` también es un objeto exacto por kind: `start` =
+  `{requestedHostname, targetUrl, deadlineAt, proxyUrl, profileVersion, branch}`;
+  `ready`, `close`, `closed` = `{}`; `capture_checkpoint` = `{checkpointIndex}`;
+  `budget_reserve` = `{byteLength, purpose}`; `budget_grant` =
+  `{requestSequence, decision, causeCode}`; `consent_prompt` =
+  `{promptId, requiredIntent, width, height, controlCount}`; `consent_image` =
+  `{promptId, mediaType}`; `consent_decision` =
+  `{promptId, bannerStatus, intent, certainty, controlRef}`;
+  `checkpoint_fact` = `{source, factSequence}`; `checkpoint_complete` =
+  `{status, causeCode, counts}`; `abort` y `error` = `{causeCode}`. Los campos
+  opcionales se representan como null explícito si el schema del kind lo indica;
+  no se aceptan variantes implícitas. Las secuencias de grant apuntan a una única
+  reserva pendiente concordante.
 - Kinds y payloads: `start` (sin payload; incluye URL ≤2048), `ready`,
   `capture_checkpoint`, `budget_reserve`, `budget_grant`, `consent_prompt`
   (payload JSON de controles saneados), `consent_image` (PNG del `promptId`,
@@ -43,15 +61,13 @@ No modifica su shim NSS ni su protocolo.
   `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload; cada
   kind tiene un schema exacto de claves, identidad, secuencia y atribución.
 - Límite por análisis: máximo 140.000 frames en ambas direcciones, 65.536
-  solicitudes `budget_reserve` y 64 MiB acumulados de control headers. Cuenta
-  reservas repetidas por actualización, copia o transferencia: el peor caso
-  incluye filas limitadas por fuente/fase, hasta tres reservas por hecho de red
-  que se actualiza, y tres representaciones por chunk. El código de cada
-  contrato de facts debe mantener sus cardinalidades dentro de estos límites y
-  un test de estrés debe alcanzar los máximos válidos sin fallar antes de la
-  cuota. Control headers (≤4 KiB) y grants no consumen el ledger de evidencia,
-  pero sí los límites de frames/bytes y se procesan uno a uno sin buffer
-  acumulado. El exceso causa `capture_protocol_failed` y cleanup.
+  solicitudes `budget_reserve` y 64 MiB acumulados de control headers. Estos
+  topes deben derivarse del peor caso permitido por los contratos FactsV2 y sus
+  actualizaciones, y cubrirse con un test de estrés que alcance los máximos
+  válidos sin fallar antes de la cuota. Control headers (≤4 KiB) y grants no
+  consumen el ledger de evidencia, pero sí los límites de frames/bytes y se
+  procesan uno a uno sin buffer acumulado. El exceso causa
+  `capture_protocol_failed` y cleanup.
 - Secuencia estricta: Worker `start` → executor `ready`; para cada checkpoint,
   Worker `capture_checkpoint` → cero o más reservas/decisiones de consentimiento
   → hechos sanitizados atribuidos → `checkpoint_complete`. Tras los checkpoints
