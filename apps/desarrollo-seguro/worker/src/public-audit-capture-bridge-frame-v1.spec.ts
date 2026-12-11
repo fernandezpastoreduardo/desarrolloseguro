@@ -3,6 +3,7 @@ import {
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
+  encodePublicAuditCaptureBridgeTerminalFrameV1,
   PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1,
   PUBLIC_AUDIT_CAPTURE_BRIDGE_CONTROL_FRAME_MAX_BYTES_V1,
   PUBLIC_AUDIT_CAPTURE_BRIDGE_PNG_FRAME_MAX_BYTES_V1,
@@ -48,6 +49,105 @@ describe("public audit capture bridge frame v1", () => {
     const workerToCoordinator = encodePublicAuditCaptureBridgeFrameV1("control", Buffer.from("{}"), budget);
 
     expect(budget.bytesUsed).toBe(coordinatorToWorker.byteLength + workerToCoordinator.byteLength);
+  });
+
+  it("keeps bounded terminal frames inside the existing analysis limit", () => {
+    const sender = createPublicAuditCaptureBridgeByteBudgetV1();
+    sender.enableTerminalReserve();
+    sender.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024);
+    const payload = Buffer.from(JSON.stringify({
+      protocolVersion: 1,
+      kind: "capture_incomplete",
+      analysisId: "123e4567-e89b-42d3-a456-426614174000",
+      runId: "123e4567-e89b-42d3-a456-426614174010",
+      requestId: "123e4567-e89b-42d3-a456-426614174011",
+      scenario: "reject",
+      causeCode: "capture_budget_exceeded",
+      blockedFrameBytes: 1,
+    }));
+    const terminal = encodePublicAuditCaptureBridgeTerminalFrameV1(payload, "worker", sender);
+    expect(terminal.byteLength).toBeLessThanOrEqual(512);
+    expect(sender.bytesUsed).toBeLessThanOrEqual(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
+    expect(() => encodePublicAuditCaptureBridgeTerminalFrameV1(payload, "worker", sender))
+      .toThrow("public_audit_capture_bridge_budget_exceeded");
+
+    const receiver = createPublicAuditCaptureBridgeByteBudgetV1();
+    receiver.enableTerminalReserve();
+    receiver.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024);
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(receiver, "worker");
+    expect(decoder.feed(terminal)).toEqual([{ type: "control", payload, reserved: true }]);
+    decoder.finish();
+    expect(receiver.bytesUsed).toBeLessThanOrEqual(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
+    const duplicateDecoder = createPublicAuditCaptureBridgeFrameDecoderV1(receiver, "worker");
+    expect(() => duplicateDecoder.feed(terminal)).toThrow("public_audit_capture_bridge_budget_exceeded");
+  });
+
+  it("rejects a premature terminal before charging or using its reserve", () => {
+    const payload = Buffer.from(JSON.stringify({
+      protocolVersion: 1,
+      kind: "capture_incomplete",
+      analysisId: "123e4567-e89b-42d3-a456-426614174000",
+      runId: "123e4567-e89b-42d3-a456-426614174010",
+      requestId: "123e4567-e89b-42d3-a456-426614174011",
+      scenario: "reject",
+      causeCode: "capture_budget_exceeded",
+      blockedFrameBytes: 1,
+    }));
+    const terminal = encodePublicAuditCaptureBridgeFrameV1("control", payload,
+      createPublicAuditCaptureBridgeByteBudgetV1());
+    const receiver = createPublicAuditCaptureBridgeByteBudgetV1();
+    receiver.enableTerminalReserve();
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(receiver, "worker");
+
+    expect(() => decoder.feed(terminal)).toThrow("public_audit_capture_bridge_frame_invalid");
+    expect(receiver.bytesUsed).toBe(0);
+    expect(() => encodePublicAuditCaptureBridgeTerminalFrameV1(payload, "worker", receiver))
+      .toThrow("public_audit_capture_bridge_frame_invalid");
+  });
+
+  it("accepts a worker terminal when its blocked frame exceeds positive remaining capacity", () => {
+    const receiver = createPublicAuditCaptureBridgeByteBudgetV1();
+    receiver.enableTerminalReserve();
+    receiver.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024 - 20);
+    const blockedFrameBytes = receiver.remainingBytes + 1;
+    const payload = createTerminalPayload(blockedFrameBytes);
+    const terminal = encodePublicAuditCaptureBridgeTerminalFrameV1(
+      payload,
+      "worker",
+      createExhaustedTerminalBudget(),
+    );
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(receiver, "worker");
+
+    expect(decoder.feed(terminal)).toEqual([{ type: "control", payload, reserved: true }]);
+    expect(receiver.remainingBytes).toBe(20);
+  });
+
+  it("accepts a coordinator-authoritative terminal with remaining worker bridge capacity", () => {
+    const receiver = createPublicAuditCaptureBridgeByteBudgetV1();
+    receiver.enableTerminalReserve();
+    const payload = createCoordinatorTerminalPayload();
+    const coordinatorBudget = createPublicAuditCaptureBridgeByteBudgetV1();
+    coordinatorBudget.enableTerminalReserve();
+    const terminal = encodePublicAuditCaptureBridgeTerminalFrameV1(payload, "coordinator", coordinatorBudget);
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(receiver, "coordinator");
+
+    expect(decoder.feed(terminal)).toEqual([{ type: "control", payload, reserved: true }]);
+    expect(receiver.remainingBytes).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024);
+  });
+
+  it("does not spend terminal reserve on a non-terminal control frame", () => {
+    const receiver = createPublicAuditCaptureBridgeByteBudgetV1();
+    receiver.enableTerminalReserve();
+    receiver.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024);
+    const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(receiver, "coordinator");
+    const snapshot = encodePublicAuditCaptureBridgeFrameV1(
+      "control",
+      Buffer.from('{"kind":"snapshot"}'),
+      createPublicAuditCaptureBridgeByteBudgetV1(),
+    );
+
+    expect(() => decoder.feed(snapshot)).toThrow("public_audit_capture_bridge_budget_exceeded");
+    expect(receiver.bytesUsed).toBe(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024);
   });
 
   it("reports remaining bytes and permits an exact charge up to the analysis limit", () => {
@@ -151,7 +251,12 @@ describe("public audit capture bridge frame v1", () => {
     const incoming = encodePublicAuditCaptureBridgeFrameV1("png", pngFrame,
       createPublicAuditCaptureBridgeByteBudgetV1());
 
-    expect(() => decoder.feed(incoming)).toThrow("public_audit_capture_bridge_budget_exceeded");
+    let quotaFailure: unknown;
+    try { decoder.feed(incoming); } catch (error) { quotaFailure = error; }
+    expect(quotaFailure).toMatchObject({
+      message: "public_audit_capture_bridge_budget_exceeded",
+      blockedFrameBytes: incoming.byteLength,
+    });
     expect(budget.bytesUsed).toBeLessThanOrEqual(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
     expect(budget.bytesUsed + incoming.byteLength).toBeGreaterThan(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1);
   });
@@ -167,3 +272,35 @@ describe("public audit capture bridge frame v1", () => {
     expect(budget.bytesUsed).toBe(encoded.byteLength);
   });
 });
+
+function createTerminalPayload(blockedFrameBytes: number): Buffer {
+  return Buffer.from(JSON.stringify({
+    protocolVersion: 1,
+    kind: "capture_incomplete",
+    analysisId: "123e4567-e89b-42d3-a456-426614174000",
+    runId: "123e4567-e89b-42d3-a456-426614174010",
+    requestId: "123e4567-e89b-42d3-a456-426614174011",
+    scenario: "reject",
+    causeCode: "capture_budget_exceeded",
+    blockedFrameBytes,
+  }));
+}
+
+function createCoordinatorTerminalPayload(): Buffer {
+  return Buffer.from(JSON.stringify({
+    protocolVersion: 1,
+    kind: "capture_incomplete",
+    analysisId: "123e4567-e89b-42d3-a456-426614174000",
+    runId: "123e4567-e89b-42d3-a456-426614174010",
+    requestId: "123e4567-e89b-42d3-a456-426614174011",
+    scenario: "reject",
+    causeCode: "capture_budget_exceeded",
+  }));
+}
+
+function createExhaustedTerminalBudget() {
+  const budget = createPublicAuditCaptureBridgeByteBudgetV1();
+  budget.enableTerminalReserve();
+  budget.charge(PUBLIC_AUDIT_CAPTURE_BRIDGE_ANALYSIS_BYTE_LIMIT_V1 - 1_024);
+  return budget;
+}

@@ -8,12 +8,16 @@ import {
   PublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
+  encodePublicAuditCaptureBridgeTerminalFrameV1,
   encodePublicAuditCaptureBridgeFrameV1,
   type PublicAuditCaptureBridgeFrameV1,
 } from "./public-audit-capture-bridge-frame-v1.js";
 import { runPublicAuditCaptureBridgeClientV1 } from "./public-audit-capture-bridge-client-v1.js";
 
 const analysisId = "123e4567-e89b-42d3-a456-426614174000";
+const runId = "123e4567-e89b-42d3-a456-426614174010";
+const requestId = "123e4567-e89b-42d3-a456-426614174011";
+const targetUrl = "https://example.com/privacy";
 const snapshotId1 = "123e4567-e89b-42d3-a456-426614174001";
 const snapshotId2 = "123e4567-e89b-42d3-a456-426614174002";
 const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
@@ -37,7 +41,7 @@ describe("public audit capture bridge client v1", () => {
       const reader = new TestFrameReader(socket);
       void (async () => {
         const start = parseControl(await reader.read());
-        expect(start).toMatchObject({ kind: "start", analysisId, hostname: "example.com" });
+        expect(start).toMatchObject({ kind: "start", analysisId, runId, requestId, hostname: "example.com", targetUrl });
         await sendSnapshot(socket, start, 1, "before_consent", snapshotId1);
         expect(parseControl(await reader.read())).toMatchObject({
           kind: "close", analysisId, runId: start.runId, requestId: start.requestId, snapshotId: snapshotId1,
@@ -50,7 +54,10 @@ describe("public audit capture bridge client v1", () => {
     const result = await runPublicAuditCaptureBridgeClientV1({
       ...endpoint,
       analysisId,
+      runId,
+      requestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async (_snapshot, image) => { observed.push(image); return { kind: "close" }; },
@@ -59,6 +66,11 @@ describe("public audit capture bridge client v1", () => {
     expect(result).toEqual({ status: "closed" });
     expect(observed).toEqual([png]);
   });
+
+  it.each([false, true])(
+    "acknowledges client-side quota exhaustion and rejects extra traffic while awaiting the ACK (extra=%s)",
+    async (sendExtraTraffic) => runQuotaTerminalClient(sendExtraTraffic),
+  );
 
   it("follows only the accepted action transition after an applied rejection", async () => {
     const endpoint = await startEndpoint((socket) => {
@@ -82,7 +94,10 @@ describe("public audit capture bridge client v1", () => {
     await expect(runPublicAuditCaptureBridgeClientV1({
       ...endpoint,
       analysisId,
+      runId,
+      requestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async (snapshot) => {
@@ -116,7 +131,10 @@ describe("public audit capture bridge client v1", () => {
     await expect(runPublicAuditCaptureBridgeClientV1({
       ...endpoint,
       analysisId,
+      runId,
+      requestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),
@@ -129,7 +147,10 @@ describe("public audit capture bridge client v1", () => {
       ...endpoint,
       expectedSocketUid: endpoint.expectedSocketUid + 1,
       analysisId,
+      runId,
+      requestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject",
       signal: new AbortController().signal,
       onSnapshot: async () => ({ kind: "close" }),
@@ -148,7 +169,10 @@ describe("public audit capture bridge client v1", () => {
     await expect(runPublicAuditCaptureBridgeClientV1({
       ...endpoint,
       analysisId,
+      runId,
+      requestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "reject",
       signal: new AbortController().signal,
       timeoutMs: 20,
@@ -169,15 +193,24 @@ describe("public audit capture bridge client v1", () => {
       })().catch((error: unknown) => socket.destroy(error instanceof Error ? error : undefined));
     });
     const byteBudget = new PublicAuditCaptureBridgeByteBudgetV1();
-    const run = () => runPublicAuditCaptureBridgeClientV1({
+    let runNumber = 0;
+    const run = () => {
+      runNumber += 1;
+      const currentRunId = runNumber === 1 ? runId : "123e4567-e89b-42d3-a456-426614174012";
+      const currentRequestId = runNumber === 1 ? requestId : "123e4567-e89b-42d3-a456-426614174013";
+      return runPublicAuditCaptureBridgeClientV1({
       ...endpoint,
       analysisId,
+      runId: currentRunId,
+      requestId: currentRequestId,
       hostname: "example.com",
+      targetUrl,
       scenario: "accept_withdraw",
       signal: new AbortController().signal,
       byteBudget,
       onSnapshot: async () => ({ kind: "close" }),
-    });
+      });
+    };
 
     await expect(run()).resolves.toEqual({ status: "closed" });
     const firstSessionBytes = byteBudget.bytesUsed;
@@ -186,8 +219,10 @@ describe("public audit capture bridge client v1", () => {
     expect(firstSessionBytes).toBeGreaterThan(0);
     expect(byteBudget.bytesUsed).toBeGreaterThan(firstSessionBytes);
     expect(starts).toHaveLength(2);
-    expect(starts[0]?.runId).not.toBe(starts[1]?.runId);
-    expect(starts[0]?.requestId).not.toBe(starts[1]?.requestId);
+    expect(starts[0]?.runId).toBe(runId);
+    expect(starts[0]?.requestId).toBe(requestId);
+    expect(starts[1]?.runId).toBe("123e4567-e89b-42d3-a456-426614174012");
+    expect(starts[1]?.requestId).toBe("123e4567-e89b-42d3-a456-426614174013");
     expect(starts.map((start) => start.scenario)).toEqual(["accept_withdraw", "accept_withdraw"]);
   });
 
@@ -209,6 +244,90 @@ describe("public audit capture bridge client v1", () => {
       expectedSocketUid: socketStats.uid,
       expectedSocketGid: socketStats.gid,
     };
+  }
+
+  async function runQuotaTerminalClient(sendExtraTraffic: boolean): Promise<void> {
+    let serverTask: Promise<void> = Promise.resolve();
+    const endpoint = await startEndpoint((socket) => {
+      const coordinatorBudget = createPublicAuditCaptureBridgeByteBudgetV1();
+      coordinatorBudget.enableTerminalReserve();
+      const reader = new TestFrameReader(socket, coordinatorBudget, "worker");
+      serverTask = (async () => {
+        const start = parseControl(await reader.read());
+        coordinatorBudget.charge(coordinatorBudget.remainingBytes - 1);
+        await sendSnapshot(socket, start, 1, "before_consent", snapshotId1);
+        const workerTerminal = parseControl(await reader.read());
+        expect(workerTerminal).toMatchObject({
+          protocolVersion: 1,
+          kind: "capture_incomplete",
+          analysisId,
+          runId,
+          requestId,
+          scenario: "reject",
+          causeCode: "capture_budget_exceeded",
+        });
+
+        if (sendExtraTraffic) {
+          await sendControl(socket, {
+            protocolVersion: 1, kind: "action_result", analysisId, runId, requestId,
+            turnId: 1, snapshotId: snapshotId1, phase: "before_consent", commandKind: "reject",
+            status: "applied", causeCode: null,
+          });
+          await new Promise<void>((resolve) => socket.once("close", () => resolve()));
+          return;
+        }
+        const acknowledgement = Buffer.from(JSON.stringify({
+          protocolVersion: 1,
+          kind: "capture_incomplete",
+          analysisId,
+          runId,
+          requestId,
+          scenario: "reject",
+          causeCode: "capture_budget_exceeded",
+          blockedFrameBytes: workerTerminal.blockedFrameBytes,
+        }), "utf8");
+        const frame = encodePublicAuditCaptureBridgeTerminalFrameV1(acknowledgement, "coordinator", coordinatorBudget);
+        await new Promise<void>((resolve, reject) => {
+          socket.write(frame, (error?: Error | null) => error ? reject(error) : resolve());
+        });
+        socket.end();
+      })();
+      void serverTask.catch((error: unknown) => socket.destroy(error instanceof Error ? error : undefined));
+    });
+
+    const budgetWithNoCaptureCapacity = new class extends PublicAuditCaptureBridgeByteBudgetV1 {
+      private primed = false;
+
+      override charge(bytes: number): void {
+        super.charge(bytes);
+        if (!this.primed) {
+          this.primed = true;
+          super.charge(this.remainingBytes);
+        }
+      }
+    }();
+    budgetWithNoCaptureCapacity.enableTerminalReserve();
+
+    const clientPromise = runPublicAuditCaptureBridgeClientV1({
+      ...endpoint,
+      analysisId,
+      runId,
+      requestId,
+      hostname: "example.com",
+      targetUrl,
+      scenario: "reject",
+      signal: new AbortController().signal,
+      byteBudget: budgetWithNoCaptureCapacity,
+      timeoutMs: 1_000,
+      onSnapshot: async () => { throw new Error("must_not_reach_luna"); },
+    });
+
+    if (sendExtraTraffic) {
+      await expect(clientPromise).rejects.toThrow("capture_protocol_failed");
+    } else {
+      await expect(clientPromise).resolves.toEqual({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+    }
+    await serverTask;
   }
 });
 
@@ -241,10 +360,15 @@ function parseControl(frame: PublicAuditCaptureBridgeFrameV1): Record<string, un
 
 class TestFrameReader {
   private readonly queue: PublicAuditCaptureBridgeFrameV1[] = [];
-  private readonly decoder = createPublicAuditCaptureBridgeFrameDecoderV1(createPublicAuditCaptureBridgeByteBudgetV1());
+  private readonly decoder: ReturnType<typeof createPublicAuditCaptureBridgeFrameDecoderV1>;
   private waiter: (() => void) | undefined;
 
-  constructor(socket: Socket) {
+  constructor(
+    socket: Socket,
+    budget = createPublicAuditCaptureBridgeByteBudgetV1(),
+    terminalDirection: "worker" | "coordinator" = "coordinator",
+  ) {
+    this.decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget, terminalDirection);
     socket.on("data", (chunk: Buffer | string) => {
       this.queue.push(...this.decoder.feed(typeof chunk === "string" ? Buffer.from(chunk, "utf8") : chunk));
       this.waiter?.();

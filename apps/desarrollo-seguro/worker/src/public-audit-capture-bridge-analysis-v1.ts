@@ -39,7 +39,10 @@ export type PublicAuditCaptureBridgeAnalysisDecisionV1 = (
 export type PublicAuditCaptureBridgeAnalysisSessionOptionsV1 = {
   scenario: PublicAuditCaptureBridgeScenarioV1;
   analysisId: string;
+  runId: string;
+  requestId: string;
   hostname: string;
+  targetUrl: string;
   signal: AbortSignal;
   timeoutMs: number;
   byteBudget: PublicAuditCaptureBridgeByteBudgetV1;
@@ -48,7 +51,8 @@ export type PublicAuditCaptureBridgeAnalysisSessionOptionsV1 = {
 
 export type PublicAuditCaptureBridgeAnalysisOptionsV1 = Pick<
   PublicAuditCaptureBridgeClientOptionsV1,
-  "socketPath" | "expectedSocketUid" | "expectedSocketGid" | "analysisId" | "hostname" | "signal" | "timeoutMs"
+  "socketPath" | "expectedSocketUid" | "expectedSocketGid" | "analysisId" | "runId" | "requestId" |
+  "hostname" | "targetUrl" | "signal" | "timeoutMs"
 > & {
   onSnapshot: PublicAuditCaptureBridgeAnalysisDecisionV1;
   /** Test seam for deterministic session ordering and failure injection. */
@@ -89,6 +93,7 @@ export async function runPublicAuditCaptureBridgeAnalysisV1(
 ): Promise<PublicAuditCaptureBridgeAnalysisResultV1> {
   validateOptions(options);
   const byteBudget = options.byteBudget ?? createPublicAuditCaptureBridgeByteBudgetV1();
+  if (byteBudget.bytesUsed === 0) byteBudget.enableTerminalReserve();
   const now = options.now ?? Date.now;
   const analysisTimeoutMs = options.timeoutMs ?? DEFAULT_ANALYSIS_TIMEOUT_MS;
   const deadlineAt = now() + analysisTimeoutMs;
@@ -98,7 +103,10 @@ export async function runPublicAuditCaptureBridgeAnalysisV1(
       expectedSocketUid: options.expectedSocketUid,
       expectedSocketGid: options.expectedSocketGid,
       analysisId: options.analysisId,
+      runId: options.runId,
+      requestId: options.requestId,
       hostname: options.hostname,
+      targetUrl: options.targetUrl,
       scenario: sessionOptions.scenario,
       signal: options.signal,
       byteBudget: sessionOptions.byteBudget,
@@ -113,7 +121,10 @@ export async function runPublicAuditCaptureBridgeAnalysisV1(
       scenarios[scenario] = await runScenario({
         scenario,
         analysisId: options.analysisId,
+        runId: options.runId,
+        requestId: options.requestId,
         hostname: options.hostname,
+        targetUrl: options.targetUrl,
         signal: options.signal,
         byteBudget,
         onDecision: options.onSnapshot,
@@ -121,6 +132,12 @@ export async function runPublicAuditCaptureBridgeAnalysisV1(
         now,
         deadlineAt,
       });
+      if (scenarios[scenario].status === "incomplete" && scenarios[scenario].causeCode === "capture_budget_exceeded") {
+        if (scenario === "reject") {
+          scenarios.accept_withdraw = { scenario: "accept_withdraw", status: "incomplete", causeCode: "capture_budget_exceeded" };
+        }
+        break;
+      }
     } catch (error) {
       const causeCode = safeCauseCode(error);
       if (FATAL_CAUSES.has(causeCode)) throw new Error(causeCode, { cause: error });
@@ -143,7 +160,10 @@ export async function runPublicAuditCaptureBridgeAnalysisV1(
 async function runScenario(options: {
   scenario: PublicAuditCaptureBridgeScenarioV1;
   analysisId: string;
+  runId: string;
+  requestId: string;
   hostname: string;
+  targetUrl: string;
   signal: AbortSignal;
   byteBudget: PublicAuditCaptureBridgeByteBudgetV1;
   onDecision: PublicAuditCaptureBridgeAnalysisDecisionV1;
@@ -157,7 +177,10 @@ async function runScenario(options: {
   const clientResult = await options.runSession({
     scenario: options.scenario,
     analysisId: options.analysisId,
+    runId: options.runId,
+    requestId: options.requestId,
     hostname: options.hostname,
+    targetUrl: options.targetUrl,
     signal: options.signal,
     timeoutMs: remainingTime(options.deadlineAt, options.now),
     byteBudget: options.byteBudget,
@@ -288,7 +311,8 @@ function remainingTime(deadlineAt: number, now: () => number): number {
 }
 
 function validateOptions(options: PublicAuditCaptureBridgeAnalysisOptionsV1): void {
-  if (!options || typeof options.analysisId !== "string" || typeof options.hostname !== "string" ||
+  if (!options || typeof options.analysisId !== "string" || typeof options.runId !== "string" ||
+      typeof options.requestId !== "string" || typeof options.hostname !== "string" || typeof options.targetUrl !== "string" ||
       !(options.signal instanceof AbortSignal) || typeof options.onSnapshot !== "function" ||
       typeof options.socketPath !== "string" || options.socketPath.length === 0 ||
       !Number.isSafeInteger(options.expectedSocketUid) || options.expectedSocketUid < 0 ||

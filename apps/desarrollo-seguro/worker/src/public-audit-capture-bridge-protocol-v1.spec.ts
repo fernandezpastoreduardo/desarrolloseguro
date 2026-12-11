@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   parsePublicAuditCaptureBridgeCloseV1,
   parsePublicAuditCaptureBridgeDecisionV1,
+  parsePublicAuditCaptureBridgeIncompleteV1,
   parsePublicAuditCaptureBridgeStartV1,
   parsePublicAuditCaptureBridgeActionResultV1,
   parsePublicAuditCaptureBridgeSnapshotV1,
@@ -11,6 +12,7 @@ const analysisId = "123e4567-e89b-42d3-a456-426614174000";
 const runId = "123e4567-e89b-42d3-a456-426614174001";
 const requestId = "123e4567-e89b-42d3-a456-426614174002";
 const snapshotId = "123e4567-e89b-42d3-a456-426614174003";
+const targetUrl = "https://example.com/privacy";
 const selection = { intent: "reject_optional", role: "button", label: "Reject optional cookies", nodeIndex: 0 };
 
 function rawSnapshot(overrides: Record<string, unknown> = {}) {
@@ -46,15 +48,53 @@ function pendingReject() {
 }
 
 describe("public audit capture bridge control protocol v1", () => {
+  it("parses only the correlated capture budget terminal", () => {
+    const coordinatorTerminal = {
+      protocolVersion: 1,
+      kind: "capture_incomplete",
+      ...expected,
+      scenario: "reject",
+      causeCode: "capture_budget_exceeded",
+    };
+    const workerTerminal = { ...coordinatorTerminal, blockedFrameBytes: 512 };
+    expect(parsePublicAuditCaptureBridgeIncompleteV1(coordinatorTerminal, expected, "reject", {
+      source: "coordinator",
+    })).toEqual(coordinatorTerminal);
+    expect(parsePublicAuditCaptureBridgeIncompleteV1(workerTerminal, expected, "reject", {
+      source: "worker", coordinatorRemainingBytes: 511,
+    })).toEqual(workerTerminal);
+    expect(parsePublicAuditCaptureBridgeIncompleteV1(workerTerminal, expected, "reject", {
+      source: "coordinator", expectedBlockedFrameBytes: 512,
+    })).toEqual(workerTerminal);
+    expect(() => parsePublicAuditCaptureBridgeIncompleteV1(workerTerminal, expected, "reject", {
+      source: "worker", coordinatorRemainingBytes: 512,
+    })).toThrow("public_audit_capture_bridge_protocol_invalid");
+    expect(() => parsePublicAuditCaptureBridgeIncompleteV1({ ...workerTerminal, blockedFrameBytes: 513 }, expected, "reject", {
+      source: "coordinator", expectedBlockedFrameBytes: 512,
+    })).toThrow("public_audit_capture_bridge_protocol_invalid");
+    expect(() => parsePublicAuditCaptureBridgeIncompleteV1({ ...coordinatorTerminal, causeCode: "capture_timeout" }, expected, "reject", {
+      source: "coordinator",
+    }))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+    expect(() => parsePublicAuditCaptureBridgeIncompleteV1({ ...coordinatorTerminal, scenario: "accept_withdraw" }, expected, "reject", {
+      source: "coordinator",
+    }))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+    expect(() => parsePublicAuditCaptureBridgeIncompleteV1({ ...coordinatorTerminal, rawBody: "secret" }, expected, "reject", {
+      source: "coordinator",
+    }))
+      .toThrow("public_audit_capture_bridge_protocol_invalid");
+  });
+
   it("parses a worker start bound to the claimed analysis and canonical hostname", () => {
     const start = parsePublicAuditCaptureBridgeStartV1({
       protocolVersion: 1, kind: "start", analysisId,
       scenario: "reject",
       runId: "123e4567-e89b-42d3-a456-426614174010",
       requestId: "123e4567-e89b-42d3-a456-426614174011",
-      hostname: "example.com",
+      hostname: "example.com", targetUrl,
     }, analysisId);
-    expect(start).toMatchObject({ analysisId, hostname: "example.com", scenario: "reject" });
+    expect(start).toMatchObject({ analysisId, hostname: "example.com", targetUrl, scenario: "reject" });
   });
 
   it("accepts the combined accept-and-withdraw scenario", () => {
@@ -62,22 +102,28 @@ describe("public audit capture bridge control protocol v1", () => {
       protocolVersion: 1, kind: "start", scenario: "accept_withdraw", analysisId,
       runId: "123e4567-e89b-42d3-a456-426614174010",
       requestId: "123e4567-e89b-42d3-a456-426614174011",
-      hostname: "example.com",
+      hostname: "example.com", targetUrl,
     }, analysisId).scenario).toBe("accept_withdraw");
   });
 
   it.each([
     ["extra key", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", extra: true }],
-    ["missing scenario", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com" }],
-    ["invalid scenario", { protocolVersion: 1, kind: "start", scenario: "both", analysisId, runId, requestId, hostname: "example.com" }],
-    ["wrong analysis", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId: "123e4567-e89b-42d3-a456-426614174099", runId, requestId, hostname: "example.com" }],
-    ["reused analysis as run", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId: analysisId, requestId, hostname: "example.com" }],
-    ["reused run as request", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId: runId, hostname: "example.com" }],
-    ["URL", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "https://example.com" }],
-    ["port", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com:443" }],
-    ["path", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com/path" }],
-    ["query", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com?x=1" }],
-    ["noncanonical hostname", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "Example.COM" }],
+    ["missing target URL", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com" }],
+    ["missing scenario", { protocolVersion: 1, kind: "start", analysisId, runId, requestId, hostname: "example.com", targetUrl }],
+    ["invalid scenario", { protocolVersion: 1, kind: "start", scenario: "both", analysisId, runId, requestId, hostname: "example.com", targetUrl }],
+    ["wrong analysis", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId: "123e4567-e89b-42d3-a456-426614174099", runId, requestId, hostname: "example.com", targetUrl }],
+    ["reused analysis as run", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId: analysisId, requestId, hostname: "example.com", targetUrl }],
+    ["reused run as request", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId: runId, hostname: "example.com", targetUrl }],
+    ["URL", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "https://example.com", targetUrl }],
+    ["port", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com:443", targetUrl }],
+    ["path", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com/path", targetUrl }],
+    ["query", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com?x=1", targetUrl }],
+    ["noncanonical hostname", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "Example.COM", targetUrl }],
+    ["malformed target URL", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl: "not a URL" }],
+    ["target credentials", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl: "https://user:pass@example.com/privacy" }],
+    ["target hostname mismatch", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl: "https://other.example.com/privacy" }],
+    ["query policy unchanged", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl: "https://example.com/privacy?campaign=test" }],
+    ["fragment policy unchanged", { protocolVersion: 1, kind: "start", scenario: "reject", analysisId, runId, requestId, hostname: "example.com", targetUrl: "https://example.com/privacy#section" }],
   ])("rejects start with %s", (_label, input) => {
     expect(() => parsePublicAuditCaptureBridgeStartV1(input, analysisId))
       .toThrow("public_audit_capture_bridge_protocol_invalid");

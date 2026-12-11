@@ -1,4 +1,5 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
+import { PUBLIC_AUDIT_CAPTURE_BRIDGE_MAX_FRAME_WIRE_BYTES_V1 } from "./public-audit-capture-bridge-frame-v1.js";
 import {
   parsePublicAuditCaptureSessionAcceptV1,
   parsePublicAuditCaptureSessionRejectV1,
@@ -77,9 +78,66 @@ export type PublicAuditCaptureBridgeStartV1 = {
   runId: string;
   requestId: string;
   hostname: string;
+  targetUrl: string;
 };
 
+export type PublicAuditCaptureBridgeIncompleteV1 = {
+  protocolVersion: typeof PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1;
+  kind: "capture_incomplete";
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  scenario: PublicAuditCaptureBridgeScenarioV1;
+  causeCode: "capture_budget_exceeded";
+  blockedFrameBytes?: number;
+};
+
+export type PublicAuditCaptureBridgeTerminalParseContextV1 =
+  | { source: "worker"; coordinatorRemainingBytes: number }
+  | { source: "coordinator"; expectedBlockedFrameBytes?: number };
+
 export type PublicAuditCaptureBridgeScenarioV1 = "reject" | "accept_withdraw";
+
+/** Parses the only allowed terminal frame for a recognized capture budget exhaustion. */
+export function parsePublicAuditCaptureBridgeIncompleteV1(
+  input: unknown,
+  expected: PublicAuditCaptureBridgeExpectedIdsV1,
+  scenario: PublicAuditCaptureBridgeScenarioV1,
+  context: PublicAuditCaptureBridgeTerminalParseContextV1,
+): PublicAuditCaptureBridgeIncompleteV1 {
+  try {
+    assertExpectedIds(expected);
+    const baseKeys = ["protocolVersion", "kind", "analysisId", "runId", "requestId", "scenario", "causeCode"];
+    const blockedKeys = [...baseKeys, "blockedFrameBytes"];
+    const requiresBlockedSize = context.source === "worker" || context.expectedBlockedFrameBytes !== undefined;
+    if (!isRecord(input) || !hasExactKeys(input, requiresBlockedSize ? blockedKeys : baseKeys) ||
+        input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1 ||
+        input.kind !== "capture_incomplete" || input.analysisId !== expected.analysisId ||
+        input.runId !== expected.runId || input.requestId !== expected.requestId ||
+        input.scenario !== scenario || input.causeCode !== "capture_budget_exceeded") invalid();
+    if (requiresBlockedSize) {
+      const blockedFrameBytes = input.blockedFrameBytes;
+      if (typeof blockedFrameBytes !== "number" || !Number.isSafeInteger(blockedFrameBytes) || blockedFrameBytes < 1 ||
+          blockedFrameBytes > PUBLIC_AUDIT_CAPTURE_BRIDGE_MAX_FRAME_WIRE_BYTES_V1) invalid();
+      if (context.source === "worker") {
+        if (blockedFrameBytes <= context.coordinatorRemainingBytes) invalid();
+      } else if (blockedFrameBytes !== context.expectedBlockedFrameBytes) invalid();
+    }
+    assertControlBudget(input);
+    return {
+      protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
+      kind: "capture_incomplete",
+      analysisId: expected.analysisId,
+      runId: expected.runId,
+      requestId: expected.requestId,
+      scenario,
+      causeCode: "capture_budget_exceeded",
+      ...(requiresBlockedSize ? { blockedFrameBytes: input.blockedFrameBytes as number } : {}),
+    };
+  } catch {
+    return invalid();
+  }
+}
 
 export type PublicAuditCaptureBridgeSessionCommandV1 =
   | PublicAuditCaptureSessionAcceptCommandV1
@@ -132,13 +190,14 @@ export function parsePublicAuditCaptureBridgeStartV1(
 ): PublicAuditCaptureBridgeStartV1 {
   try {
     if (!UUID.test(expectedAnalysisId) || !isRecord(input) || !hasExactKeys(input, [
-      "protocolVersion", "kind", "scenario", "analysisId", "runId", "requestId", "hostname",
+      "protocolVersion", "kind", "scenario", "analysisId", "runId", "requestId", "hostname", "targetUrl",
     ]) || input.protocolVersion !== PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1 || input.kind !== "start" ||
         input.scenario !== "reject" && input.scenario !== "accept_withdraw" ||
         input.analysisId !== expectedAnalysisId || typeof input.runId !== "string" || !UUID.test(input.runId) ||
         typeof input.requestId !== "string" || !UUID.test(input.requestId) ||
         input.runId === expectedAnalysisId || input.requestId === expectedAnalysisId || input.runId === input.requestId ||
-        typeof input.hostname !== "string" || normalizeHostname(input.hostname) !== input.hostname) invalid();
+        typeof input.hostname !== "string" || normalizeHostname(input.hostname) !== input.hostname ||
+        !isCanonicalTargetUrl(input.targetUrl, input.hostname)) invalid();
     assertControlBudget(input);
     return {
       protocolVersion: PUBLIC_AUDIT_CAPTURE_BRIDGE_PROTOCOL_VERSION_V1,
@@ -148,9 +207,23 @@ export function parsePublicAuditCaptureBridgeStartV1(
       runId: input.runId,
       requestId: input.requestId,
       hostname: input.hostname,
+      targetUrl: input.targetUrl,
     };
   } catch {
     return invalid();
+  }
+}
+
+function isCanonicalTargetUrl(value: unknown, hostname: string): value is string {
+  if (typeof value !== "string" || Buffer.byteLength(value, "utf8") < 1 ||
+      Buffer.byteLength(value, "utf8") > 2_048) return false;
+  try {
+    const url = new URL(value);
+    return (url.protocol === "http:" || url.protocol === "https:") &&
+      url.username === "" && url.password === "" && url.search === "" && url.hash === "" &&
+      url.hostname === hostname && url.href === value;
+  } catch {
+    return false;
   }
 }
 

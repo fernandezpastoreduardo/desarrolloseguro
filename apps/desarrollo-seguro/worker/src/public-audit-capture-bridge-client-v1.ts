@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash } from "node:crypto";
 import { lstat } from "node:fs/promises";
 import { createConnection, type Socket } from "node:net";
 import { dirname } from "node:path";
@@ -6,6 +6,8 @@ import {
   createPublicAuditCaptureBridgeByteBudgetV1,
   createPublicAuditCaptureBridgeFrameDecoderV1,
   encodePublicAuditCaptureBridgeFrameV1,
+  encodePublicAuditCaptureBridgeTerminalFrameV1,
+  PublicAuditCaptureBridgeBudgetExceededErrorV1,
   type PublicAuditCaptureBridgeByteBudgetV1,
   type PublicAuditCaptureBridgeFrameV1,
 } from "./public-audit-capture-bridge-frame-v1.js";
@@ -13,6 +15,7 @@ import {
   parsePublicAuditCaptureBridgeActionResultV1,
   parsePublicAuditCaptureBridgeCloseV1,
   parsePublicAuditCaptureBridgeDecisionV1,
+  parsePublicAuditCaptureBridgeIncompleteV1,
   parsePublicAuditCaptureBridgeSnapshotV1,
   parsePublicAuditCaptureBridgeStartV1,
   type PublicAuditCaptureBridgeSessionCommandV1,
@@ -28,9 +31,10 @@ export type PublicAuditCaptureBridgeClientOptionsV1 = {
   expectedSocketUid: number;
   expectedSocketGid: number;
   analysisId: string;
-  runId?: string;
-  requestId?: string;
+  runId: string;
+  requestId: string;
   hostname: string;
+  targetUrl: string;
   scenario: PublicAuditCaptureBridgeScenarioV1;
   signal: AbortSignal;
   onSnapshot: (snapshot: PublicAuditCaptureBridgeSnapshotV1, png: Buffer, signal: AbortSignal) => Promise<unknown>;
@@ -41,6 +45,7 @@ export type PublicAuditCaptureBridgeClientOptionsV1 = {
 
 export type PublicAuditCaptureBridgeClientResultV1 =
   | { status: "closed" }
+  | { status: "incomplete"; causeCode: "capture_budget_exceeded" }
   | { status: "not_applied" | "uncertain"; causeCode: string };
 
 /** Connects to the pre-created coordinator socket and exchanges only bounded session frames. */
@@ -57,9 +62,10 @@ export async function runPublicAuditCaptureBridgeClientV1(
     kind: "start",
     scenario: options.scenario,
     analysisId: options.analysisId,
-    runId: options.runId ?? randomUUID(),
-    requestId: options.requestId ?? randomUUID(),
+    runId: options.runId,
+    requestId: options.requestId,
     hostname: options.hostname,
+    targetUrl: options.targetUrl,
   }, options.analysisId);
 
   const socket = createConnection(options.socketPath);
@@ -84,18 +90,25 @@ export async function runPublicAuditCaptureBridgeClientV1(
   if (options.signal.aborted) onAbort();
   const budget = options.byteBudget ?? createPublicAuditCaptureBridgeByteBudgetV1();
   const decoder = createPublicAuditCaptureBridgeFrameDecoderV1(budget);
-  const reader = new BridgeFrameReaderV1(socket, decoder);
+  const reader = new BridgeFrameReaderV1(socket, decoder, budget);
+  const ids = { analysisId: start.analysisId, runId: start.runId, requestId: start.requestId };
 
   try {
     await waitForConnect(socket);
-    const ids = { analysisId: start.analysisId, runId: start.runId, requestId: start.requestId };
     await writeFrame(socket, "control", Buffer.from(JSON.stringify(start), "utf8"), budget);
 
     let previous: { snapshot: PublicAuditCaptureBridgeSnapshotV1; command: PublicAuditCaptureBridgeSessionCommandV1 } | undefined;
     while (true) {
       const snapshotFrame = await reader.readFrame();
       if (snapshotFrame.type !== "control") throw protocolFailure();
-      const snapshot = parsePublicAuditCaptureBridgeSnapshotV1(parseJson(snapshotFrame), ids);
+      const snapshotInput = parseJson(snapshotFrame);
+      if (isCaptureIncomplete(snapshotInput)) {
+        parsePublicAuditCaptureBridgeIncompleteV1(snapshotInput, ids, options.scenario, { source: "coordinator" });
+        socket.end();
+        await reader.expectEnd();
+        return { status: "incomplete", causeCode: "capture_budget_exceeded" };
+      }
+      const snapshot = parsePublicAuditCaptureBridgeSnapshotV1(snapshotInput, ids);
       if (previous !== undefined) assertNextSnapshot(previous.snapshot, snapshot, previous.command);
 
       const imageFrame = await reader.readFrame();
@@ -120,7 +133,13 @@ export async function runPublicAuditCaptureBridgeClientV1(
         }, snapshot);
         await writeFrame(socket, "control", Buffer.from(JSON.stringify(close), "utf8"), budget);
         socket.end();
-        await reader.expectEnd();
+        const terminal = await reader.readFrameOrEnd();
+        if (terminal) {
+          if (terminal.type !== "control") throw protocolFailure();
+          parsePublicAuditCaptureBridgeIncompleteV1(parseJson(terminal), ids, options.scenario, { source: "coordinator" });
+          await reader.expectEnd();
+          return { status: "incomplete", causeCode: "capture_budget_exceeded" };
+        }
         return { status: "closed" };
       }
 
@@ -139,8 +158,15 @@ export async function runPublicAuditCaptureBridgeClientV1(
 
       const resultFrame = await reader.readFrame();
       if (resultFrame.type !== "control") throw protocolFailure();
+      const resultInput = parseJson(resultFrame);
+      if (isCaptureIncomplete(resultInput)) {
+        parsePublicAuditCaptureBridgeIncompleteV1(resultInput, ids, options.scenario, { source: "coordinator" });
+        socket.end();
+        await reader.expectEnd();
+        return { status: "incomplete", causeCode: "capture_budget_exceeded" };
+      }
       const actionResult = parsePublicAuditCaptureBridgeActionResultV1(
-        parseJson(resultFrame), snapshot, decision.command,
+        resultInput, snapshot, decision.command,
       );
       if (actionResult.status !== "applied") {
         socket.end();
@@ -150,6 +176,37 @@ export async function runPublicAuditCaptureBridgeClientV1(
       previous = { snapshot, command: decision.command };
     }
   } catch (error) {
+    if (error instanceof PublicAuditCaptureBridgeBudgetExceededErrorV1) {
+      try {
+        const blockedFrameBytes = error.blockedFrameBytes;
+        const terminal = {
+          protocolVersion: 1,
+          kind: "capture_incomplete",
+          analysisId: start.analysisId,
+          runId: start.runId,
+          requestId: start.requestId,
+          scenario: start.scenario,
+          causeCode: "capture_budget_exceeded",
+          blockedFrameBytes,
+        } as const;
+        const payload = Buffer.from(JSON.stringify(terminal), "utf8");
+        const frame = encodePublicAuditCaptureBridgeTerminalFrameV1(payload, "worker", budget);
+        reader.prepareForTerminalAcknowledgement();
+        await writeBuffer(socket, frame);
+        const acknowledgement = await reader.readFrame();
+        if (acknowledgement.type !== "control") throw protocolFailure();
+        parsePublicAuditCaptureBridgeIncompleteV1(parseJson(acknowledgement), ids, options.scenario, {
+          source: "coordinator",
+          expectedBlockedFrameBytes: blockedFrameBytes,
+        });
+        socket.end();
+        await reader.expectEnd();
+        return { status: "incomplete", causeCode: "capture_budget_exceeded" };
+      } catch {
+        socket.destroy();
+        throw protocolFailure();
+      }
+    }
     socket.destroy();
     throw interruption ?? safeFailure(error);
   } finally {
@@ -212,6 +269,10 @@ function writeFrame(
   budget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1>,
 ): Promise<void> {
   const frame = encodePublicAuditCaptureBridgeFrameV1(type, payload, budget);
+  return writeBuffer(socket, frame);
+}
+
+function writeBuffer(socket: Socket, frame: Buffer): Promise<void> {
   return new Promise((resolve, reject) => {
     socket.write(frame, (error?: Error | null) => {
       if (error) reject(new Error("capture_socket_unavailable"));
@@ -227,6 +288,11 @@ function parseJson(frame: PublicAuditCaptureBridgeFrameV1): unknown {
   } catch {
     throw protocolFailure();
   }
+}
+
+function isCaptureIncomplete(value: unknown): boolean {
+  return typeof value === "object" && value !== null && !Array.isArray(value) &&
+    (value as { kind?: unknown }).kind === "capture_incomplete";
 }
 
 function assertPng(snapshot: PublicAuditCaptureBridgeSnapshotV1, png: Buffer): void {
@@ -278,14 +344,17 @@ class BridgeFrameReaderV1 {
 
   constructor(
     socket: Socket,
-    private readonly decoder: ReturnType<typeof createPublicAuditCaptureBridgeFrameDecoderV1>,
+    private decoder: ReturnType<typeof createPublicAuditCaptureBridgeFrameDecoderV1>,
+    private readonly decoderBudget: ReturnType<typeof createPublicAuditCaptureBridgeByteBudgetV1>,
   ) {
     socket.on("data", (chunk: Buffer) => {
       try {
         this.frames.push(...this.decoder.feed(chunk));
       } catch (error) {
         this.failure = error instanceof Error ? error : protocolFailure();
-        socket.destroy();
+        if (!(this.failure instanceof PublicAuditCaptureBridgeBudgetExceededErrorV1)) {
+          socket.destroy();
+        }
       }
       this.wake();
     });
@@ -309,6 +378,19 @@ class BridgeFrameReaderV1 {
     if (this.failure) throw this.failure;
     if (this.frames.length === 0) throw new Error("capture_socket_unavailable");
     return this.frames.shift() as PublicAuditCaptureBridgeFrameV1;
+  }
+
+  async readFrameOrEnd(): Promise<PublicAuditCaptureBridgeFrameV1 | null> {
+    while (this.frames.length === 0 && !this.ended && !this.failure) await this.wait();
+    if (this.failure) throw this.failure;
+    return this.frames.shift() ?? null;
+  }
+
+  prepareForTerminalAcknowledgement(): void {
+    if (this.failure && !(this.failure instanceof PublicAuditCaptureBridgeBudgetExceededErrorV1)) throw this.failure;
+    if (this.frames.length > 0) throw protocolFailure();
+    this.failure = undefined;
+    this.decoder = createPublicAuditCaptureBridgeFrameDecoderV1(this.decoderBudget, "coordinator");
   }
 
   async expectEnd(): Promise<void> {
