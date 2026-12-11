@@ -40,3 +40,16 @@ un socket, una captura, una ruta HTTP ni una composición desplegable; esos
 componentes se incorporan en incrementos posteriores antes de habilitar el
 transporte en producción. Este contrato tampoco afirma que la ruta de admisión,
 la persistencia o el informe estén conectados.
+
+El processor interno `createPublicAuditProcessorV1` recibe una claim pública y
+coordina resolución del destino, captura, proyección determinista, análisis con
+Luna cuando la cobertura lo permite y ensamblado/validación del run y del
+informe. Devuelve un resultado en memoria; no accede a stores ni finaliza la
+cola. La lease se renueva durante el trabajo y la pérdida, deadline, cancelación
+o fallo de cleanup impiden publicar un resultado tardío. El loop público será
+el único que persista el resultado mediante la operación atómica aprobada.
+
+El processor y su loop todavía no están registrados en el entrypoint de
+producción y el parser capture-only todavía no tiene un socket. La auditoría
+pública existente sigue siendo la ruta activa hasta completar transporte,
+captura, API e informe y ejecutar el corte aprobado.
