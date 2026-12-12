@@ -134,8 +134,28 @@ describe("public audit capture frame codec v2", () => {
 
     expect(() => decoder.push(wire)).toThrow("public_audit_capture_frame_v2_invalid");
     expect(authorize).toHaveBeenCalledOnce();
-    expect(authorize).toHaveBeenCalledWith(expect.objectContaining({ kind: "checkpoint_fact", payloadBytes: frame.payloadBytes }));
+    expect(authorize).toHaveBeenCalledWith(expect.objectContaining({ kind: "checkpoint_fact", payloadBytes: frame.payloadBytes }),
+      wire.readUInt32BE(0));
     decoder.finish();
+  });
+
+  it("reports the actual UTF-8 header wire length, including harmless JSON whitespace", () => {
+    const frame = validFrames().find(({ kind }) => kind === "checkpoint_fact")!;
+    const wire = encodePublicAuditCaptureFrameV2(frame);
+    const compactHeaderLength = wire.readUInt32BE(0);
+    const header = wire.subarray(4, 4 + compactHeaderLength).toString("utf8");
+    const spacedHeader = Buffer.from(header.replace(/,/gu, ", "), "utf8");
+    const spacedWire = Buffer.concat([
+      Buffer.from([spacedHeader.byteLength >>> 24, spacedHeader.byteLength >>> 16,
+        spacedHeader.byteLength >>> 8, spacedHeader.byteLength]),
+      spacedHeader,
+      wire.subarray(4 + compactHeaderLength),
+    ]);
+    const authorize = vi.fn(() => false);
+    const decoder = createPublicAuditCaptureFrameDecoderV2({ authorize });
+
+    expect(() => decoder.push(spacedWire)).toThrow("public_audit_capture_frame_v2_invalid");
+    expect(authorize).toHaveBeenCalledWith(expect.objectContaining({ kind: "checkpoint_fact" }), spacedHeader.byteLength);
   });
 
   it("accepts EOF only between frames and rejects truncated prefix, header, or payload", () => {

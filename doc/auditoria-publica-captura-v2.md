@@ -96,7 +96,57 @@ cookies/storage, WebSocket, beacon, iframes, scripts diferidos y metadata de
 formularios.
 
 El codec no valida por sí solo el significado o la privacidad de cada fact, ni
-orquesta secuencias, cuotas, consentimiento, procesos o cleanup. El host debe
-validar el schema del source antes de usarlo. Pasan sus 12 pruebas focalizadas y
-el typecheck de Worker, pero el codec no tiene aún un executor/entrypoint,
-adaptador Playwright o LAB Chromium V2 que lo use.
+orquesta secuencias, cuotas, consentimiento, procesos o cleanup. El decoder
+entrega al autorizador los bytes UTF-8 reales de la cabecera del wire antes de
+asignar el payload, para aplicar el límite acumulado sin reserializar el JSON.
+El host debe validar el schema del source antes de usarlo.
+
+## State machine del host executor V2
+
+El módulo puro `public-audit-capture-executor-host-v2.ts` coordina cada rama
+secuencialmente sobre el codec: fija identidad y branch en `start`, exige
+secuencias crecientes en ambas direcciones, aplica el calendario canónico de
+checkpoints, correlaciona reservas/grants de un solo payload y vincula prompts,
+imagen y decisión de consentimiento. Verifica los conteos de hechos al cerrar
+cada checkpoint y comparte topes de frames, reservas, bytes de cabecera y filas
+entre las ramas del análisis. El presupuesto compartido admite hasta 400 hechos
+`navigation` por análisis y hasta 400 filas por combinación de rama, fase y
+fuente para `network`, `dns` y `tls`; los contadores de fase sobreviven a los
+checkpoints sucesivos. Si una fila ya no cabe, `receive()` devuelve
+`discarded_row_limit`; el llamador debe descartarla sin reenviarla ni persistirla.
+El host marca la fuente y el checkpoint incompletos con
+`capture_budget_exceeded`, en vez de tratar el exceso como error de protocolo.
+Una decisión de consentimiento no confirmada impide atribuir checkpoints
+posteriores; el cierre solo se considera exitoso con `closed`, EOF entre
+frames, salida cero y cleanup confirmado.
+
+El host valida cada payload de controles contra un esquema acotado y devuelve
+solo una proyección marcada como contenido de página no confiable; nunca
+devuelve el JSON original como evidencia confiable. La acción permitida depende
+del checkpoint: rechazo en el inicial de la rama reject, aceptación en el
+inicial de accept/withdraw y retirada en el último checkpoint de aceptación.
+Una discrepancia de intent o referencia produce una respuesta sin acción y
+marca consentimiento incompleto. Tras `closed`, cualquier error del executor
+impide el éxito; una cancelación explícita del Worker termina como abortada.
+
+Esta pieza es únicamente la máquina de estados y su presupuesto de transporte;
+no crea procesos, streams, Docker, Chromium, llamadas a Luna ni composición con
+el Worker. No sustituye la validación del schema versionado de cada fact ni el
+ledger C3 de evidencia. El adapter debe pasar `authorizeIncomingHeader` como
+callback `authorize(header, encodedHeaderBytes)` del decoder: el host valida
+estado, dirección, identidad, secuencia, atribución y tamaño permitido antes
+de que el codec asigne el payload. `receive(frame, encodedHeaderBytes)` consume
+esa única admisión correlacionada y no vuelve a cobrar el frame/cabecera. Si el
+header pasa pero su fila rebasa el límite, el codec completa la lectura
+acotada para que `receive()` devuelva `discarded_row_limit`; el adapter no debe
+reenviar ni persistir ese fact.
+
+El proceso Chromium aislado aún no recibe una interfaz de presupuesto de filas.
+La composición debe suministrar a su productor el estado/cuota vigente antes de
+la serialización para que reclame filas antes de emitirlas; tras cada rama el
+estado actualizado debe alimentar la siguiente. La state machine host vuelve a
+comprobar la cuota al recibir los frames, como autoridad final. Hasta conectar
+esa interfaz de preemisión, el host puede descartar el hecho tras recibirlo,
+pero no evita que Chromium lo haya materializado temporalmente. Las pruebas
+focalizadas cubren los calendarios, orden, identidad, atribución, cuotas,
+consentimiento, preadmisión de cabeceras y condiciones de terminación.

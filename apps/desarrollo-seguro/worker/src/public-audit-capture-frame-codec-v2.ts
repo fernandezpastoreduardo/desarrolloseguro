@@ -108,7 +108,7 @@ export function encodePublicAuditCaptureFrameV2(input: PublicAuditCaptureFrameV2
 
 /** Creates an incremental decoder that authorizes a validated header before payload allocation/copy. */
 export function createPublicAuditCaptureFrameDecoderV2(options: {
-  authorize(header: PublicAuditCaptureFrameHeaderV2): boolean;
+  authorize(header: PublicAuditCaptureFrameHeaderV2, encodedHeaderBytes: number): boolean;
 }): PublicAuditCaptureFrameDecoderV2 {
   if (!options || typeof options.authorize !== "function") invalid();
   let prefix = Buffer.alloc(4);
@@ -162,7 +162,7 @@ export function createPublicAuditCaptureFrameDecoderV2(options: {
             offset += count;
             if (headerOffset < headerLength) continue;
             pendingHeader = parseFrameHeader(parseHeaderJson(headerBytes!));
-            if (!options.authorize(deepFreeze(pendingHeader))) invalid();
+            if (!options.authorize(deepFreeze(pendingHeader), headerLength)) invalid();
             payload = Buffer.alloc(pendingHeader.payloadBytes);
             if (pendingHeader.payloadBytes === 0) {
               validatePayload(pendingHeader, payload);

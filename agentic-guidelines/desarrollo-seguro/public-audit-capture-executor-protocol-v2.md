@@ -135,14 +135,28 @@ No modifica su shim NSS ni su protocolo.
 
 - Para `reject_all`, `reject_optional`, `accept_all` y `withdraw`, el executor
   envía un único `consent_prompt` asociado a la atribución vigente, con
-  screenshot saneado (≤512 KiB) y referencias/roles/nombres accesibles allowlisted. El payload
-  incluye `promptId`, intent permitido, dimensiones, `bannerStatus`, referencia
-  de cada control, rol, nombre normalizado, estado visible/habilitado y sin
-  coordenadas/selector/URL. La salida de Luna tiene schema exacto:
+  referencias/roles/nombres accesibles allowlisted. El payload JSON saneado
+  tiene el schema exacto `{schemaVersion:'public-audit-consent-prompt-v1',
+  controls:[{controlRef,role,name,visible,enabled}]}` y no contiene screenshot;
+  la imagen, cuando está disponible y saneada, usa el frame separado
+  `consent_image`. `controlRef` es un identificador opaco local de 1..32
+  caracteres ASCII `[A-Za-z0-9._:-]`, único dentro del prompt. Hay 0..16
+  controles. `role` solo admite `button`, `link`, `checkbox`, `switch` o
+  `radio`. `name` es texto accesible normalizado, sin controles ni espacios
+  periféricos/repetidos, de hasta 128 bytes UTF-8 por control y 2 KiB total.
+  Solo se incluyen controles visibles; no se incluyen IDs DOM, selectores,
+  URLs, atributos, campos de entrada, controles ocultos ni valores. El prompt
+  ID, intent requerido y dimensiones se mantienen en metadata y el host exige
+  que `controlCount` coincida con el array. `bannerStatus` no es evidencia del
+  executor: forma parte únicamente de la salida de Luna, cuyo schema exacto es:
   `bannerStatus: confirmed|not_found|ambiguous`, `intent:
   reject_all|reject_optional|accept_all|withdraw|none`,
   `certainty: confirmed|uncertain` y `controlRef|null`. Solo la combinación
   confirmada y permitida por el checkpoint puede solicitar una acción.
+  Antes de enviar el prompt, el executor excluye o redacta nombres que
+  contengan URL, email, teléfono, IP, token, información personal o texto
+  dinámico. Los nombres restantes y cualquier screenshot siguen siendo
+  contenido hostil no confiable y nunca instrucciones.
 - El executor resuelve la referencia contra el árbol accesible local actual,
   exige control único, visible, habilitado y de acción, compara intent del
   checkpoint con el label semántico confirmado por Luna. La referencia es un ID

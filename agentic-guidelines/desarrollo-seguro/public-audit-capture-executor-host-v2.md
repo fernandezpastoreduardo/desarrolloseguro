@@ -143,6 +143,31 @@ al presupuesto, aplica el saneamiento de la expansión y pasa a Luna únicamente
 el contenido permitido. El Worker no envía secretos, raw page payloads ni
 selectores/URLs arbitrarios.
 
+El payload de `consent_prompt` es JSON con claves exactas
+`{schemaVersion, controls}` y `schemaVersion` exactamente
+`public-audit-consent-prompt-v1`. `controls` contiene 0..16 objetos con claves
+exactas `{controlRef, role, name, visible, enabled}`. `controlRef` es único por
+prompt y cumple `[A-Za-z0-9._:-]{1,32}`; los roles permitidos son `button`,
+`link`, `checkbox`, `switch` y `radio`. `name` es una cadena normalizada, sin
+caracteres de control ni espacios periféricos/repetidos, de hasta 128 bytes
+UTF-8 por control y 2 KiB agregados. `visible` debe ser `true`; `enabled` es
+booleano. No se admiten campos extra, IDs DOM, selectores, URLs, atributos,
+inputs, controles ocultos, valores ni screenshot en ese payload. La imagen se
+transporta solo en `consent_image`. El Worker devuelve a su caller únicamente
+una proyección validada de estos campos, nunca los bytes JSON originales.
+El executor debe excluir o redactar nombres con URL, email, teléfono, IP,
+token, datos personales o texto dinámico antes de emitirlos. El host aplica
+validaciones estructurales y patrones sensibles conocidos como defensa en
+profundidad; nombres que sobreviven y screenshots siguen siendo contenido
+hostil no confiable, nunca instrucciones.
+
+La autoridad de acción deriva del índice activo: índice 0 admite
+`reject_all|reject_optional`, índice 2 solo `accept_all`, índice 4 solo
+`withdraw`; los demás índices no admiten prompts de acción. Un intent de
+metadata que no coincide no es un error de protocolo ni una autorización: el
+Worker responde al executor con `intent:none`, certeza `uncertain` y sin
+referencia, marca consentimiento/checkpoint incompleto y no solicita clic.
+
 Solo una decisión exacta `confirmed` con intent permitido para la acción
 vigente y controlRef presente puede autorizar el único clic descrito por el
 protocolo executor. `not_found`, `ambiguous`, `uncertain`, `none`, control
