@@ -1,18 +1,22 @@
 # Punto de continuación: transición de auditoría pública
 
-## Estado al pausar
+## Estado al reanudar
 
-- Fecha de registro: 2026-12-11.
-- Goal: transición completa de auditoría pública V2; permanece **paused** por
-  solicitud del desarrollador mientras no haya usage disponible.
-- Rama: `main`; HEAD: `a594fc3` (`feat(worker): add V2 capture frame codec`).
-- `origin/main` es ancestro de HEAD; HEAD está 145 commits por delante. No se ha
-  hecho push, CI ni deploy de esta transición.
-- Working tree limpio salvo `.pnpm-store/` y
-  `apps/desarrolloseguro.worktrees/`, que son contenido sin seguimiento previo
-  y se deben conservar sin añadir a commits.
+- Fecha de registro: 2026-12-12.
+- Goal: transición completa de auditoría pública V2; reanudado para continuar
+  con el módulo de transporte de proceso y la integración host.
+- Rama: `main`; HEAD: pendiente de actualizar tras el commit del transporte
+  duplex (`feat(worker): add binary Docker duplex process v2`).
+- Última comprobación local: antes de este bloque `origin/main` era ancestro de
+  HEAD y HEAD estaba 152 commits por delante. No se ha hecho push, CI ni deploy
+  de esta transición.
+- Working tree: este handoff tiene la actualización de estado sin commit;
+  `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan sin seguimiento
+  y se conservan intactos, fuera de commits.
 - No se ha modificado la auditoría privada, Grumphya, los contratos V1, sello,
   certificación ni scheduler.
+- No había contenedores Docker en ejecución en la comprobación de reanudación.
+  No se arrancó ninguno para este bloque.
 
 ## Decisiones de producto vigentes
 
@@ -58,39 +62,44 @@
   Incluye framing incremental, 14 sources allowlisted, autorización antes de
   asignar payload, un frame por llamada, remainder como vista y rechazo de
   truncamiento/UTF-8 inválido/JSON duplicado/metadata inválida.
+- `128a017` conecta el parser/assembler publicado ReportV2 con la rúbrica V2,
+  incluyendo penalización por distribución acreditada y topes de gravedad.
+- `15a0242` especifica el transporte duplex de streams Docker para V2.
+- `bbbbed6` añade la state machine del host executor, admisión de cabecera
+  antes de materializar payload, contadores compartidos de filas y codec de
+  consentimiento/decisiones estructuradas.
 
 ## Qué está implementado y qué no
 
 Existe assembler RunV2, observador CDP metadata, apertura de topología Docker
-V2 con `openBrowser` inyectado, presupuesto de filas y codec de transporte. La
-rúbrica Core V2 es pura y tiene pruebas. Ninguno de estos componentes constituye
-todavía una auditoría V2 ejecutable de extremo a extremo.
+V2 con `openBrowser` inyectado, codec de transporte, state machine host y
+rúbrica ReportV2. Son módulos aislados y no constituyen todavía una auditoría
+V2 ejecutable de extremo a extremo.
 
-Faltan el state machine host ↔ executor, spawn/duplex Docker funcional, entrypoint
-V2, adaptador Playwright/CDP que use el codec y observador, allowlist NSS V2,
-runner e imagen LAB V2, y una ejecución Chromium V2 real. El Runner/NSS y las
-imágenes LAB actuales son V1; no se activó ni modificó ningún container LAB.
-Docker tenía activos SonarQube y su Postgres, sin LAB en ejecución. No hay
-captura V2 conectada al Worker, persistencia/API/Informe web V2, ni producto
-publicable en producción.
-
-El parser de ReportV2 todavía calcula usando la rúbrica V1. La siguiente tarea
-Core de integración debe actualizar ReportV2 para llamar a
-`calculatePublicAuditRubricV2`, conforme a
-`public-audit-run-report-v2.md`, sin alterar dispatch ni informes V1.
+Faltan el proceso duplex Docker real conectado a la state machine, la capa
+bridge entre streams/codec/host, el adaptador Playwright/CDP que use el codec y
+observador, entrypoint público V2, allowlist NSS V2, runner e imagen LAB V2, y
+una ejecución Chromium V2 real. El Runner/NSS y las imágenes LAB actuales son
+V1. No hay captura V2 conectada al Worker, persistencia/API/informe Web V2
+completos, ni producto publicable en producción.
 
 ## Comprobaciones conocidas
 
-- Desde los cambios anteriores de Worker: suite completa Worker **2.034 passed,
-  2 skipped** y LAB contractual **37/37**. Este resultado es anterior a los
-  commits recientes de presupuesto/deadline/codec; hay que volver a ejecutar la
-  suite completa tras el siguiente bloque de integración.
+- Worker: suite completa **2.089 passed, 2 skipped** y LAB contractual
+  **37/37** tras integrar el proceso duplex.
+- Las pruebas y contratos de auditoría privada/V1 permanecen sin cambios; no se
+  modificó código privado ni se detectó una regresión en esos contratos durante
+  este bloque.
 - Después del presupuesto de filas/deadline: suites focalizadas **30/30**,
   Worker typecheck y lint focalizado pasaron.
-- Rúbrica V2: módulo focalizado **9/9**, Core completo **919/919 en 73
-  archivos**, typecheck y lint focalizado pasaron.
-- Codec V2: suite focalizada **12/12**, Worker typecheck (incluidos builds de
-  Core y Persistencia), ESLint focalizado y `git diff --check` pasaron.
+- Rúbrica V2: módulo focalizado **9/9**; Core completo **921/921**, typecheck y
+  lint pasaron.
+- Host state machine + codec V2: suite focalizada **34/34**, Worker typecheck y
+  lint completos pasaron.
+- Proceso Docker duplex V2: suite Worker completa **2.089/2.089 ejecutadas**, 2
+  skipped; LAB contractual **37/37**; typecheck, lint y `git diff --check`
+  pasaron. La primera ejecución sandboxed falló en 163 pruebas por `EPERM` al
+  abrir sockets Unix; la repetición autorizada con acceso local pasó.
 - No ejecutar push hasta reproducir localmente Worker/API/persistencia/privado,
   LAB real, SonarQube local y gates Lighthouse que correspondan. AGENTS.md
   exige SonarQube local desde Docker/dev image, nunca Java del host; Lighthouse
@@ -99,29 +108,24 @@ Core de integración debe actualizar ReportV2 para llamar a
 
 ## Próximas tareas ordenadas
 
-1. Reanudar con `AGENTS.md` y este handoff; conservar las dos carpetas sin
-   seguimiento indicadas y comprobar de nuevo rama/HEAD.
-2. Revisar y validar el borrador sin commit
-   `public-audit-capture-executor-host-v2.md`, creado justo antes de pausar.
-   Si se acepta, guardarlo en un commit de spec antes del código. No empezar
-   wiring de executor antes de fijar direcciones, reservas/grants, secuencias,
-   deadlines, cleanup y límites compartidos.
-3. Implementar host state machine y adaptador `spawn`/duplex incremental sobre
-   el codec a594fc3; respetar límites globales del protocolo y probar stress
-   hasta máximos válidos.
-4. Conectar adaptador Playwright/CDP con observer V2 y row budget compartido;
+1. Implementar el host bridge que conecta el proceso duplex
+   `public-audit-capture-duplex-process-v2.ts` con el codec y la state machine
+   host de `bbbbed6`, incluyendo admisión previa al payload, deadlines,
+   cancelación, cleanup y discard sin retener filas fuera de cuota. Preservar el
+   protocolo V1 sin cambios.
+2. Conectar adaptador Playwright/CDP con observer V2 y row budget compartido;
    tratar OOPIF, script diferido y beacon como incompletos si no se pueden
    probar sin ambigüedad.
-5. Añadir allowlist NSS V2 separada y LAB V2 aislado. Reutilizar solo paquetes
+3. Añadir allowlist NSS V2 separada y LAB V2 aislado. Reutilizar solo paquetes
    ya autorizados/fijados; no cambiar el shim V1. Correr Chromium real con TLS
    válido, CA inválido y SAN incorrecto, redirects, consent, egress/SSRF,
    límites y cleanup.
-6. Integrar fuentes expandidas efímeras y consulta interactiva Luna con
+4. Integrar fuentes expandidas efímeras y consulta interactiva Luna con
    evidencia saneada, `store:false`, sin secretos en el contenedor. No accionar
    formularios reales; no persistir originales.
-7. Conectar ensamblado/score V2, persistencia C4, API dedicada y vista web;
+5. Conectar ensamblado/score V2, persistencia C4, API dedicada y vista web;
    añadir regresiones de historial V1, auditoría privada y rutas/certificación.
-8. Ejecutar recorrido integrado local, pruebas Worker/API/Postgres/privado,
+6. Ejecutar recorrido integrado local, pruebas Worker/API/Postgres/privado,
    Sonar local, Lighthouse y medición de coste con fixtures reales. Solo tras
    gates verdes continuar con push, CI y deploy autorizados, comprobarlos y
    documentar resultado post-deploy.

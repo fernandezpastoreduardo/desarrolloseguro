@@ -150,3 +150,17 @@ esa interfaz de preemisión, el host puede descartar el hecho tras recibirlo,
 pero no evita que Chromium lo haya materializado temporalmente. Las pruebas
 focalizadas cubren los calendarios, orden, identidad, atribución, cuotas,
 consentimiento, preadmisión de cabeceras y condiciones de terminación.
+
+## Transporte duplex Docker V2
+
+El Worker cuenta ahora con un transporte binario duplex reutilizable para
+ejecutar un proceso Docker con stdin y stdout como pipes. Autoriza la cabecera
+antes de que el codec copie el payload, entrega un frame por lectura, conserva
+el resto para la siguiente petición y espera el cierre del stream y del proceso
+con límites de tiempo. Los bytes de stderr se descartan; los fallos se exponen
+solo como códigos seguros.
+
+Este módulo transporta frames, pero no interpreta hallazgos, ejecuta acciones
+de consentimiento ni captura tráfico con Chromium. Todavía no existe un
+entrypoint Chromium V2 conectado al contenedor ni una integración LAB V2; el
+transporte por sí solo no habilita la captura real ni el Worker productivo.
