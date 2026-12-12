@@ -295,7 +295,10 @@ function parseMetadata(
     case "checkpoint_complete":
       if (!isOneOf(["complete", "incomplete"] as const, input.status) ||
           !(input.causeCode === null || isOneOf([...CAUSE_CODES] as const, input.causeCode)) ||
-          (input.status === "complete") !== (input.causeCode === null) || !isCounts(input.counts)) invalid();
+          (input.status === "complete") !== (input.causeCode === null) || !isCounts(input.counts) ||
+          !isSourceCoverage(input.sourceCoverage)) invalid();
+      if (input.status === "complete" && [...SOURCES].some((source) =>
+        (input.sourceCoverage as Record<string, { status: "complete" | "incomplete" }>)[source]!.status !== "complete")) invalid();
       break;
     case "abort":
     case "error":
@@ -321,7 +324,7 @@ function metadataKeys(kind: PublicAuditCaptureFrameKindV2): readonly string[] {
     case "consent_image": return ["promptId", "mediaType"];
     case "consent_decision": return ["promptId", "bannerStatus", "intent", "certainty", "controlRef"];
     case "checkpoint_fact": return ["source", "factSequence"];
-    case "checkpoint_complete": return ["status", "causeCode", "counts"];
+    case "checkpoint_complete": return ["status", "causeCode", "counts", "sourceCoverage"];
     case "abort":
     case "error": return ["causeCode"];
   }
@@ -448,6 +451,17 @@ function viewRemainder(chunk: Uint8Array, offset: number): Uint8Array {
 function isCounts(value: unknown): boolean {
   if (!isPlainRecord(value) || !hasExactKeys(value, [...SOURCES])) return false;
   return Object.values(value).every((count) => isSafeIntegerInRange(count, 0, Number.MAX_SAFE_INTEGER));
+}
+
+function isSourceCoverage(value: unknown): value is Record<string, { status: "complete" | "incomplete"; causeCode: string | null }> {
+  if (!isPlainRecord(value) || !hasExactKeys(value, [...SOURCES])) return false;
+  return [...SOURCES].every((source) => {
+    const coverage = value[source];
+    if (!isPlainRecord(coverage) || !hasExactKeys(coverage, ["status", "causeCode"]) ||
+        !isOneOf(["complete", "incomplete"] as const, coverage.status)) return false;
+    if (coverage.status === "complete") return coverage.causeCode === null;
+    return typeof coverage.causeCode === "string" && CAUSE_CODES.has(coverage.causeCode);
+  });
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {

@@ -23,6 +23,9 @@ const SOURCES = [
   "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket", "beacon",
   "iframe", "deferred_script", "form", "consent",
 ] as const;
+const SOURCES_WITHOUT_COMPLETION_EVIDENCE = [
+  "dns", "payload", "cookie", "storage", "websocket", "beacon", "iframe", "deferred_script", "form", "consent",
+] as const satisfies readonly (typeof SOURCES)[number][];
 type Source = (typeof SOURCES)[number];
 type Direction = "worker_to_executor" | "executor_to_worker";
 type ProcessResult = "succeeded" | "failed" | "aborted";
@@ -235,11 +238,19 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
           header.payloadBytes > 0 && header.payloadBytes <= grantedPayload.remaining;
       }
       case "checkpoint_complete":
-        return state === "checkpoint_active" && !pendingReserve && !grantedPayload && prompt === null &&
-          header.payloadBytes === 0 && isRecord(header.metadata.counts) &&
-          sameCounts(header.metadata.counts, receivedCounts) &&
-          (header.metadata.status === "complete" || header.metadata.status === "incomplete") &&
-          ((header.metadata.status === "complete") === (header.metadata.causeCode === null));
+        {
+          const sourceCoverage = header.metadata.sourceCoverage;
+          return state === "checkpoint_active" && !pendingReserve && !grantedPayload && prompt === null &&
+            header.payloadBytes === 0 && isRecord(header.metadata.counts) &&
+            sameCounts(header.metadata.counts, receivedCounts) &&
+            isSourceCoverage(sourceCoverage) &&
+            SOURCES_WITHOUT_COMPLETION_EVIDENCE.every((source) => sourceCoverage[source].status === "incomplete") &&
+            SOURCES.every((source) => !incompleteSources.has(source) || sourceCoverage[source].status === "incomplete") &&
+            (header.metadata.status !== "complete" ||
+              SOURCES.every((source) => sourceCoverage[source].status === "complete")) &&
+            (header.metadata.status === "complete" || header.metadata.status === "incomplete") &&
+            ((header.metadata.status === "complete") === (header.metadata.causeCode === null));
+        }
       default:
         return false;
     }
@@ -349,14 +360,23 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
           : { status: "discarded_row_limit", checkpointIndex: activeIndex!, source, causeCode: "capture_budget_exceeded" };
       }
       if (frame.kind === "checkpoint_complete") {
+        const sourceCoverage = frame.metadata.sourceCoverage;
         if (state !== "checkpoint_active" || pendingReserve || grantedPayload || prompt || !isRecord(frame.metadata) ||
             !isRecord(frame.metadata.counts) || !sameCounts(frame.metadata.counts, receivedCounts) ||
+            !isSourceCoverage(sourceCoverage) ||
             (frame.metadata.status !== "complete" && frame.metadata.status !== "incomplete") ||
             ((frame.metadata.status === "complete") !== (frame.metadata.causeCode === null))) return failProtocol();
+        const incompleteCoverage = SOURCES.filter((source) => sourceCoverage[source].status === "incomplete");
+        if ([...incompleteSources].some((source) => sourceCoverage[source].status !== "incomplete") ||
+            SOURCES_WITHOUT_COMPLETION_EVIDENCE.some((source) => sourceCoverage[source].status !== "incomplete") ||
+            (frame.metadata.status === "complete" && incompleteCoverage.length > 0) ||
+            (rowLimitOccurred && incompleteCoverage.length === 0)) return failProtocol();
+        for (const source of incompleteCoverage) incompleteSources.add(source);
+        if (sourceCoverage.consent.status === "incomplete") consentStopped = true;
         const rowLimited = rowLimitOccurred;
         checkpointOutcomes.push({
           checkpointIndex: activeIndex!,
-          status: rowLimited || forcedIncompleteCause !== null || frame.metadata.status === "incomplete"
+          status: rowLimited || forcedIncompleteCause !== null || incompleteCoverage.length > 0 || frame.metadata.status === "incomplete"
             ? "incomplete" : "complete",
           causeCode: rowLimited ? "capture_budget_exceeded" :
             forcedIncompleteCause ?? frame.metadata.causeCode as string | null,
@@ -496,6 +516,26 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
 
 function sameCounts(actual: Record<string, unknown>, expected: Map<Source, number>): boolean {
   return Object.keys(actual).length === SOURCES.length && SOURCES.every((source) => actual[source] === expected.get(source));
+}
+function isSourceCoverage(
+  value: unknown,
+): value is Record<Source, { status: "complete" | "incomplete"; causeCode: string | null }> {
+  if (!isRecord(value) || Object.keys(value).length !== SOURCES.length ||
+      !SOURCES.every((source) => Object.hasOwn(value, source))) return false;
+  return SOURCES.every((source) => {
+    const coverage = value[source];
+    if (!isRecord(coverage) || Object.keys(coverage).length !== 2 ||
+        !Object.hasOwn(coverage, "status") || !Object.hasOwn(coverage, "causeCode") ||
+        (coverage.status !== "complete" && coverage.status !== "incomplete")) return false;
+    if (coverage.status === "complete") return coverage.causeCode === null;
+    return typeof coverage.causeCode === "string" && [
+      "capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
+      "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked",
+      "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
+      "redirect_metadata_inconsistent", "headers_metadata_unavailable", "required_evidence_missing",
+      "observer_result_invalid", "capture_cleanup_failed",
+    ].includes(coverage.causeCode);
+  });
 }
 function parseConsentPromptPayload(
   payload: Uint8Array,

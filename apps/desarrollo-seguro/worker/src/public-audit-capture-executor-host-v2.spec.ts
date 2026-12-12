@@ -41,7 +41,7 @@ const SOURCES = [
 ] as const;
 
 describe("public audit capture executor host state machine V2", () => {
-  it("runs a reject branch through two exact checkpoints and confirms clean exit", () => {
+  it("stops a reject branch when consent action evidence is missing, then closes cleanly", () => {
     const host = makeHost("reject");
     const start = host.start();
     expect(start.kind).toBe("start");
@@ -49,39 +49,69 @@ describe("public audit capture executor host state machine V2", () => {
     expect(start.metadata).toMatchObject({ ...TARGET, branch: "reject" });
     receiveFrame(host, executorFrame("ready", 1, null, {}), 128);
 
-    for (const index of [0, 1]) {
-      const capture = host.captureCheckpoint(index);
-      expect(capture.metadata.checkpointIndex).toBe(index);
-      const attribution = ATTRIBUTIONS[index]!;
-      receiveFrame(host, executorFrame("budget_reserve", index * 3 + 2, attribution, {
-        byteLength: 64, purpose: "captured_evidence",
-      }), 180);
-      const grant = host.grantBudget(true);
-      expect(grant.metadata).toMatchObject({ decision: "granted", causeCode: null });
-      receiveFrame(host, executorFrame("checkpoint_fact", index * 3 + 3, attribution,
-        { source: "network", factSequence: 1 }, Buffer.from("{}")), 160);
-      receiveFrame(host, executorFrame("checkpoint_complete", index * 3 + 4, attribution, {
-        status: "complete", causeCode: null, counts: sourceCounts({ network: 1 }),
-      }), 190);
-    }
+    const attribution = ATTRIBUTIONS[0]!;
+    const capture = host.captureCheckpoint(0);
+    expect(capture.metadata.checkpointIndex).toBe(0);
+    receiveFrame(host, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: 64, purpose: "captured_evidence",
+    }), 180);
+    const grant = host.grantBudget(true);
+    expect(grant.metadata).toMatchObject({ decision: "granted", causeCode: null });
+    receiveFrame(host, executorFrame("checkpoint_fact", 3, attribution,
+      { source: "network", factSequence: 1 }, Buffer.from("{}")), 160);
+    receiveFrame(host, executorFrame("checkpoint_complete", 4, attribution, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts({ network: 1 }),
+      sourceCoverage: sourceCoverage({ network: { status: "complete", causeCode: null } }),
+    }), 190);
+    expect(host.checkpointOutcomes()[0]).toMatchObject({ status: "incomplete", incompleteSources: UNSUPPORTED_SOURCES });
+    expect(() => host.captureCheckpoint(1)).toThrow("capture_checkpoint_invalid");
 
     const close = host.close();
     expect(close.kind).toBe("close");
-    receiveFrame(host, executorFrame("closed", 8, null, {}), 128);
+    receiveFrame(host, executorFrame("closed", 5, null, {}), 128);
     expect(host.completeProcess({ eofAtFrameBoundary: true, exitCode: 0, cleanupConfirmed: true }))
       .toBe("succeeded");
   });
 
-  it("enforces the accept-withdraw branch's exact 2..6 checkpoint calendar", () => {
+  it("stops accept-withdraw at its first checkpoint until action evidence is implemented", () => {
     const host = readyHost("accept_withdraw");
     expect(() => host.captureCheckpoint(3)).toThrow("capture_checkpoint_invalid");
-    for (let index = 2; index <= 6; index += 1) {
-      expect(host.captureCheckpoint(index).metadata.checkpointIndex).toBe(index);
-      receiveFrame(host, executorFrame("checkpoint_complete", index, ATTRIBUTIONS[index]!, {
-        status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
-      }), 190);
-    }
+    expect(host.captureCheckpoint(2).metadata.checkpointIndex).toBe(2);
+    receiveFrame(host, executorFrame("checkpoint_complete", 2, ATTRIBUTIONS[2]!, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage(),
+    }), 190);
+    expect(host.checkpointOutcomes()[0]).toMatchObject({ status: "incomplete" });
+    expect(() => host.captureCheckpoint(3)).toThrow("capture_checkpoint_invalid");
     expect(host.close().kind).toBe("close");
+  });
+
+  it("requires per-source coverage and carries incomplete sources into checkpoint outcomes", () => {
+    const missingCoverage = readyCheckpointHost("reject", 0);
+    const missing = executorFrame("checkpoint_complete", 2, ATTRIBUTIONS[0]!, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(), sourceCoverage: {},
+    });
+    expect(missingCoverage.authorizeIncomingHeader(headerOf(missing), 190)).toBe(false);
+
+    const partial = readyCheckpointHost("reject", 0);
+    receiveFrame(partial, executorFrame("checkpoint_complete", 2, ATTRIBUTIONS[0]!, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage({ websocket: {
+        status: "incomplete", causeCode: "capture_observation_incomplete",
+      } }),
+    }), 190);
+    expect(partial.checkpointOutcomes()[0]).toMatchObject({
+      status: "incomplete", incompleteSources: expect.arrayContaining(["websocket", ...UNSUPPORTED_SOURCES]),
+    });
+
+    const contradictory = readyCheckpointHost("reject", 0);
+    const completeWithPartialSource = executorFrame("checkpoint_complete", 2, ATTRIBUTIONS[0]!, {
+      status: "complete", causeCode: null, counts: sourceCounts(),
+      sourceCoverage: sourceCoverage({ websocket: {
+        status: "incomplete", causeCode: "capture_observation_incomplete",
+      } }),
+    });
+    expect(contradictory.authorizeIncomingHeader(headerOf(completeWithPartialSource), 190)).toBe(false);
   });
 
   it("shares row caps across branch instances and repeated phase checkpoints", () => {
@@ -121,13 +151,14 @@ describe("public audit capture executor host state machine V2", () => {
       causeCode: "capture_budget_exceeded",
     });
     expect(receiveFrame(host, executorFrame("checkpoint_complete", 4, ATTRIBUTIONS[0]!, {
-      status: "complete", causeCode: null, counts: sourceCounts({ navigation: 1 }),
+      status: "incomplete", causeCode: "capture_budget_exceeded", counts: sourceCounts({ navigation: 1 }),
+      sourceCoverage: sourceCoverage({ navigation: { status: "incomplete", causeCode: "capture_budget_exceeded" } }),
     }), 190)).toEqual({ status: "accepted" });
     expect(host.checkpointOutcomes()).toEqual([{
       checkpointIndex: 0,
       status: "incomplete",
       causeCode: "capture_budget_exceeded",
-      incompleteSources: ["navigation"],
+      incompleteSources: expect.arrayContaining(["navigation", ...UNSUPPORTED_SOURCES]),
       acceptedCounts: sourceCounts(),
     }]);
   });
@@ -214,10 +245,12 @@ describe("public audit capture executor host state machine V2", () => {
     });
     expect(denied.metadata).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
     receiveFrame(noImageHost, executorFrame("checkpoint_complete", 4, attribution, {
-      status: "complete", causeCode: null, counts: sourceCounts(),
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "capture_observation_incomplete" } }),
     }), 190);
     expect(noImageHost.checkpointOutcomes()[0]).toMatchObject({
-      status: "incomplete", causeCode: "capture_observation_incomplete", incompleteSources: ["consent"],
+      status: "incomplete", causeCode: "capture_observation_incomplete",
+      incompleteSources: expect.arrayContaining(["consent", ...UNSUPPORTED_SOURCES]),
     });
   });
 
@@ -325,18 +358,19 @@ describe("public audit capture executor host state machine V2", () => {
     if (mismatch.status !== "consent_action_mismatch") throw new Error("expected consent action mismatch");
     expect(mismatch.reply.metadata).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
     receiveFrame(host, executorFrame("checkpoint_complete", 4, attribution, {
-      status: "complete", causeCode: null, counts: sourceCounts(),
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "capture_observation_incomplete" } }),
     }), 190);
     expect(host.checkpointOutcomes()[0]).toMatchObject({
-      status: "incomplete", causeCode: "capture_observation_incomplete", incompleteSources: ["consent"],
+      status: "incomplete", causeCode: "capture_observation_incomplete",
+      incompleteSources: expect.arrayContaining(["consent", ...UNSUPPORTED_SOURCES]),
     });
     expect(() => host.captureCheckpoint(1)).toThrow("capture_checkpoint_invalid");
   });
 
   it.each([
     ["accept_withdraw", 2, "withdraw"],
-    ["reject", 1, "reject_all"],
-    ["accept_withdraw", 3, "accept_all"],
+    ["reject", 0, "accept_all"],
   ] as const)("does not authorize %s checkpoint %i to perform %s", (branch, checkpointIndex, intent) => {
     const host = readyCheckpointHost(branch, checkpointIndex);
     const attribution = ATTRIBUTIONS[checkpointIndex]!;
@@ -355,10 +389,12 @@ describe("public audit capture executor host state machine V2", () => {
     if (result.status !== "consent_action_mismatch") throw new Error("expected consent action mismatch");
     expect(result.reply.metadata).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
     receiveFrame(host, executorFrame("checkpoint_complete", reserveSequence + 2, attribution, {
-      status: "complete", causeCode: null, counts: sourceCounts(),
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "capture_observation_incomplete" } }),
     }), 190);
     expect(host.checkpointOutcomes().at(-1)).toMatchObject({
-      status: "incomplete", causeCode: "capture_observation_incomplete", incompleteSources: ["consent"],
+      status: "incomplete", causeCode: "capture_observation_incomplete",
+      incompleteSources: expect.arrayContaining(["consent", ...UNSUPPORTED_SOURCES]),
     });
     expect(() => host.captureCheckpoint(checkpointIndex + 1)).toThrow("capture_checkpoint_invalid");
   });
@@ -527,7 +563,7 @@ describe("public audit capture executor host state machine V2", () => {
 
   it("keeps close→closed→executor error failed and distinguishes a clean Worker abort", () => {
     const afterError = closedRejectHost();
-    expect(receiveFrame(afterError, executorFrame("error", 5, null, {
+    expect(receiveFrame(afterError, executorFrame("error", 4, null, {
       causeCode: "capture_protocol_failed",
     }), 150)).toEqual({ status: "executor_error" });
     expect(afterError.completeProcess({ eofAtFrameBoundary: true, exitCode: 0, cleanupConfirmed: true }))
@@ -563,14 +599,13 @@ function closedRejectHost() {
   const host = makeHost("reject");
   host.start();
   receiveFrame(host, executorFrame("ready", 1, null, {}), 128);
-  for (const [checkpointIndex, sequence] of [[0, 2], [1, 3]] as const) {
-    host.captureCheckpoint(checkpointIndex);
-    receiveFrame(host, executorFrame("checkpoint_complete", sequence, ATTRIBUTIONS[checkpointIndex]!, {
-      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
-    }), 190);
-  }
+  host.captureCheckpoint(0);
+  receiveFrame(host, executorFrame("checkpoint_complete", 2, ATTRIBUTIONS[0]!, {
+    status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+    sourceCoverage: sourceCoverage(),
+  }), 190);
   host.close();
-  receiveFrame(host, executorFrame("closed", 4, null, {}), 128);
+  receiveFrame(host, executorFrame("closed", 3, null, {}), 128);
   return host;
 }
 
@@ -595,6 +630,13 @@ function executorFrame(
   metadata: Record<string, unknown>,
   payload: Uint8Array = new Uint8Array(),
 ): PublicAuditCaptureFrameV2 {
+  const completedMetadata = kind === "checkpoint_complete" && !Object.hasOwn(metadata, "sourceCoverage")
+    ? {
+      ...metadata,
+      ...(metadata.status === "complete" ? { status: "incomplete", causeCode: "capture_observation_incomplete" } : {}),
+      sourceCoverage: sourceCoverage(),
+    }
+    : metadata;
   return {
     protocolVersion: 2,
     kind,
@@ -602,7 +644,7 @@ function executorFrame(
     payloadBytes: payload.byteLength,
     identity: IDENTITY,
     attribution,
-    metadata,
+    metadata: completedMetadata,
     payload,
   };
 }
@@ -627,6 +669,20 @@ function headerOf(frame: PublicAuditCaptureFrameV2) {
 function sourceCounts(overrides: Partial<Record<(typeof SOURCES)[number], number>> = {}) {
   return Object.fromEntries(SOURCES.map((source) => [source, overrides[source] ?? 0])) as Record<typeof SOURCES[number], number>;
 }
+
+function sourceCoverage(
+  overrides: Partial<Record<(typeof SOURCES)[number], { status: "complete" | "incomplete"; causeCode: string | null }>> = {},
+) {
+  return Object.fromEntries(SOURCES.map((source) => [source,
+    overrides[source] ?? (UNSUPPORTED_SOURCES.includes(source as (typeof UNSUPPORTED_SOURCES)[number])
+      ? { status: "incomplete", causeCode: "capture_observation_incomplete" }
+      : { status: "complete", causeCode: null }),
+  ])) as Record<typeof SOURCES[number], { status: "complete" | "incomplete"; causeCode: string | null }>;
+}
+
+const UNSUPPORTED_SOURCES = [
+  "dns", "payload", "cookie", "storage", "websocket", "beacon", "iframe", "deferred_script", "form", "consent",
+] as const;
 
 function consentPromptPayload(
   controls: readonly Record<string, unknown>[] = [{

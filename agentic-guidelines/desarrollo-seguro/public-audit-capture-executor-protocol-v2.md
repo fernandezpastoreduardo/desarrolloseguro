@@ -54,8 +54,23 @@ No modifica su shim NSS ni su protocolo.
   `checkpoint_fact` = `{source, factSequence}`; source es uno de `network`,
   `dns`, `tls`, `headers`, `navigation`, `payload`, `cookie`, `storage`,
   `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o `consent`.
-  `checkpoint_complete` = `{status, causeCode, counts}`; `counts` tiene
-  exactamente una cuenta entera no negativa para cada source del enum anterior.
+  `checkpoint_complete` = `{status, causeCode, counts, sourceCoverage}`;
+  `counts` tiene exactamente una cuenta entera no negativa para cada source del
+  enum anterior. `sourceCoverage` contiene exactamente las mismas claves y cada
+  valor tiene `{status:complete|incomplete, causeCode}`. `causeCode` es null
+  únicamente cuando ese source está completo; para cobertura incompleta usa
+  una causa existente y allowlisted, preferentemente
+  `capture_observation_incomplete` o `capture_budget_exceeded`. El checkpoint
+  total `complete` exige todos los sources completos y `causeCode:null`; el
+  checkpoint `incomplete` exige una causa total no nula. El Worker comprueba
+  que las cuentas coinciden con hechos recibidos y que la cobertura concuerda
+  con pérdidas conocidas por límites o acciones de consentimiento. Las 14
+  fuentes del enum son requeridas para cobertura total del producto. Mientras
+  una fuente carezca de productor y validador de evidencia en esta versión,
+  debe declararse `incomplete` con `capture_observation_incomplete`; el runtime
+  no puede declarar `complete` una fuente por falta de soporte. `dns` es
+  host-only: el executor debe marcarlo incompleto y solo el futuro proyector
+  podrá completar su cobertura con facts DNS del host y la misma atribución.
   `abort` y `error` = `{causeCode}`. Los campos
   opcionales se representan como null explícito si el schema del kind lo indica;
   no se aceptan variantes implícitas. Las secuencias de grant apuntan a una única

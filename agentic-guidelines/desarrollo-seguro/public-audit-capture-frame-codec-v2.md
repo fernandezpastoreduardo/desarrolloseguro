@@ -32,7 +32,7 @@ Define exclusivamente la codificación binaria de un frame V2 y su lector increm
     `storage`, `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o
     `consent`.
   - `checkpoint_complete` =
-    `{status:complete|incomplete, causeCode:cause|null, counts}`. Las causas
+    `{status:complete|incomplete, causeCode:cause|null, counts, sourceCoverage}`. Las causas
     admitidas son `capture_observation_incomplete`, `capture_timeout`,
     `capture_protocol_failed`, `capture_budget_exceeded`,
     `dns_metadata_unavailable`, `dns_observation_limit_exceeded`,
@@ -41,7 +41,16 @@ Define exclusivamente la codificación binaria de un frame V2 y su lector increm
     `redirect_metadata_inconsistent`, `headers_metadata_unavailable`,
     `required_evidence_missing`, `observer_result_invalid` y
     `capture_cleanup_failed`. `counts` contiene exactamente una cuenta entera
-    ≥0 para cada source del enum anterior; causa null solo en estado complete.
+    ≥0 para cada source del enum anterior. `sourceCoverage` contiene
+    exactamente las mismas claves; cada valor es el objeto exacto
+    `{status:complete|incomplete, causeCode}`. La causa es null exactamente
+    para status complete y, en los demás casos, una causa de la lista
+    allowlisted de este protocolo; se recomienda la causa genérica
+    `capture_observation_incomplete` salvo que exista una causa concreta
+    aplicable, como `capture_budget_exceeded`. `status:complete` exige todas
+    las fuentes completas y causa total null. `status:incomplete` requiere
+    causa total no nula. El codec valida forma, claves y relación estado/causa;
+    la máquina host contrasta counts, hechos recibidos y pérdidas conocidas.
   - `abort`, `error` = `{causeCode:capture_protocol_failed|
     capture_budget_exceeded|capture_timeout|
     capture_observation_incomplete|capture_cleanup_failed}`.

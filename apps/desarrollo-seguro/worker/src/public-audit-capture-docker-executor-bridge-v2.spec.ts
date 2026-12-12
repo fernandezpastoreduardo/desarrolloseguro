@@ -31,23 +31,20 @@ describe("public audit Docker executor bridge V2", () => {
     const bridge = createBridge(process);
     await bridge.start();
 
-    for (let checkpointIndex = 0; checkpointIndex < CHECKPOINTS.length; checkpointIndex += 1) {
-      await bridge.captureCheckpoint(checkpointIndex);
-      const event = await bridge.receiveNext();
-      expect(event).toMatchObject({ kind: "checkpoint_complete", checkpoint: { checkpointIndex, status: "complete" } });
-    }
-
+    await bridge.captureCheckpoint(0);
+    const event = await bridge.receiveNext();
+    expect(event).toMatchObject({ kind: "checkpoint_complete", checkpoint: { checkpointIndex: 0, status: "incomplete" } });
     let cleanupConfirmedAfterExit = false;
     await bridge.close(async () => {
       cleanupConfirmedAfterExit = process.closed;
       return true;
     });
     expect(process.sent.map(({ kind }) => kind)).toEqual([
-      "start", "capture_checkpoint", "capture_checkpoint", "close",
+      "start", "capture_checkpoint", "close",
     ]);
     expect(process.closed).toBe(true);
     expect(cleanupConfirmedAfterExit).toBe(true);
-    expect(bridge.checkpointOutcomes()).toHaveLength(2);
+    expect(bridge.checkpointOutcomes()).toHaveLength(1);
   });
 
   it("reserves incoming bytes before decode and again before host JSON parsing, then hides ledger-control frames", async () => {
@@ -59,12 +56,14 @@ describe("public audit Docker executor bridge V2", () => {
           frame("budget_reserve", 2, attribution, { byteLength: 2, purpose: "captured_evidence" }),
           frame("checkpoint_fact", 3, attribution, { source: "network", factSequence: 1 }, Buffer.from("{}")),
           frame("checkpoint_complete", 4, attribution, {
-            status: "complete", causeCode: null, counts: sourceCounts({ network: 1 }),
+            status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts({ network: 1 }),
+            sourceCoverage: sourceCoverage({ network: { status: "complete", causeCode: null } }),
           }),
         );
       } else {
         process.queue.push(frame("checkpoint_complete", 5, attribution, {
-          status: "complete", causeCode: null, counts: sourceCounts(),
+          status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+          sourceCoverage: sourceCoverage(),
         }));
       }
     };
@@ -75,7 +74,7 @@ describe("public audit Docker executor bridge V2", () => {
 
     await expect(bridge.receiveNext()).resolves.toMatchObject({ kind: "checkpoint_fact", frame: { kind: "checkpoint_fact" } });
     await expect(bridge.receiveNext()).resolves.toMatchObject({
-      kind: "checkpoint_complete", checkpoint: { status: "complete", acceptedCounts: { network: 1 } },
+      kind: "checkpoint_complete", checkpoint: { status: "incomplete", acceptedCounts: { network: 1 } },
     });
     expect(reserves).toEqual([2, 2, 2]);
     expect(process.sent.map(({ kind }) => kind)).toEqual(["start", "capture_checkpoint", "budget_grant"]);
@@ -87,7 +86,8 @@ describe("public audit Docker executor bridge V2", () => {
     process.actualHeaderBytes = 2_013;
     process.respondToCheckpoint = (checkpointIndex) => {
       process.queue.push(frame("checkpoint_complete", 2, CHECKPOINTS[checkpointIndex]!, {
-        status: "complete", causeCode: null, counts: sourceCounts(),
+        status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+        sourceCoverage: sourceCoverage(),
       }));
     };
     const bridge = createBridge(process);
@@ -116,10 +116,8 @@ describe("public audit Docker executor bridge V2", () => {
     const process = new FakeProcess();
     const bridge = createBridge(process);
     await bridge.start();
-    for (let checkpointIndex = 0; checkpointIndex < CHECKPOINTS.length; checkpointIndex += 1) {
-      await bridge.captureCheckpoint(checkpointIndex);
-      await bridge.receiveNext();
-    }
+    await bridge.captureCheckpoint(0);
+    await bridge.receiveNext();
     await expect(bridge.close(async () => false)).rejects.toThrow("capture_cleanup_failed");
   });
 
@@ -175,7 +173,8 @@ class FakeProcess implements PublicAuditCaptureDuplexProcessV2 {
   terminated = false;
   respondToCheckpoint: (checkpointIndex: number) => void = (checkpointIndex) => {
     this.queue.push(frame("checkpoint_complete", this.incomingSequence + 1, CHECKPOINTS[checkpointIndex]!, {
-      status: "complete", causeCode: null, counts: sourceCounts(),
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage(),
     }));
   };
 
@@ -234,6 +233,19 @@ function frame(
 
 function sourceCounts(overrides: Partial<Record<(typeof SOURCES)[number], number>> = {}): Record<(typeof SOURCES)[number], number> {
   return Object.fromEntries(SOURCES.map((source) => [source, overrides[source] ?? 0])) as Record<(typeof SOURCES)[number], number>;
+}
+
+function sourceCoverage(
+  overrides: Partial<Record<(typeof SOURCES)[number], { status: "complete" | "incomplete"; causeCode: string | null }>> = {},
+): Record<(typeof SOURCES)[number], { status: "complete" | "incomplete"; causeCode: string | null }> {
+  const unsupportedSources = [
+    "dns", "payload", "cookie", "storage", "websocket", "beacon", "iframe", "deferred_script", "form", "consent",
+  ];
+  return Object.fromEntries(SOURCES.map((source) => [source,
+    overrides[source] ?? (unsupportedSources.includes(source)
+      ? { status: "incomplete", causeCode: "capture_observation_incomplete" }
+      : { status: "complete", causeCode: null }),
+  ])) as Record<(typeof SOURCES)[number], { status: "complete" | "incomplete"; causeCode: string | null }>;
 }
 
 function headerOf(input: PublicAuditCaptureFrameV2): PublicAuditCaptureFrameHeaderV2 {

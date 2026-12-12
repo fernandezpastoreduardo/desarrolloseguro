@@ -112,6 +112,16 @@ La tabla no cambia los schemas por kind del codec. Un kind válido en otro estad
 es protocolo inválido. El Worker no acepta facts fuera de un checkpoint activo
 ni resultados posteriores a `checkpoint_complete` para su atribución.
 
+En `checkpoint_complete`, el Worker valida el mapa exacto `sourceCoverage`
+contra los counts recibidos, las fuentes incompletas observadas localmente y la
+lista de causas allowlisted. Ninguna de las fuentes sin productor y validador
+actual (`dns`, `payload`, `cookie`, `storage`, `websocket`, `beacon`, `iframe`,
+`deferred_script`, `form`, `consent`) puede declararse completa. `dns` pertenece
+al host y solo se completa posteriormente desde facts DNS de la misma
+atribución. Las 14 fuentes son requeridas para cobertura total del producto;
+las aún no implementadas se representan como incompletas con
+`capture_observation_incomplete`.
+
 ### Reserva y transporte
 
 Cada `budget_reserve` debe declarar purpose, tamaño y atribución correctos antes

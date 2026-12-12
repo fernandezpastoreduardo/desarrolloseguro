@@ -40,7 +40,8 @@ const CHECKPOINTS = [
 describe("public audit capture frame codec v2", () => {
   it("round-trips every kind with its exact metadata and payload policy", () => {
     for (const frame of validFrames()) {
-      const encoded = encodePublicAuditCaptureFrameV2(frame);
+      let encoded: Buffer;
+      try { encoded = encodePublicAuditCaptureFrameV2(frame); } catch { throw new Error(`bad_fixture_${frame.kind}`); }
       const decoded = readSingle(encoded);
       expectFrameEqual(decoded, frame);
       expect(encoded.readUInt32BE(0)).toBe(Buffer.byteLength(JSON.stringify(headerOf(frame)), "utf8"));
@@ -54,7 +55,7 @@ describe("public audit capture frame codec v2", () => {
     }
     for (const causeCode of CAUSES) {
       const complete = validFrame("checkpoint_complete", {
-        status: "incomplete", causeCode, counts: sourceCounts(),
+        status: "incomplete", causeCode, counts: sourceCounts(), sourceCoverage: sourceCoverage(),
       });
       expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(complete)), complete);
     }
@@ -88,6 +89,29 @@ describe("public audit capture frame codec v2", () => {
     expect(() => encodePublicAuditCaptureFrameV2(invalidCounts)).toThrow("public_audit_capture_frame_v2_invalid");
     const invalidCause = validFrame("abort", { causeCode: "arbitrary_error_text" }, new Uint8Array(), null);
     expect(() => encodePublicAuditCaptureFrameV2(invalidCause)).toThrow("public_audit_capture_frame_v2_invalid");
+  });
+
+  it("requires exact source coverage and coherent complete status", () => {
+    const base = { status: "complete", causeCode: null, counts: sourceCounts(), sourceCoverage: sourceCoverage() };
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame("checkpoint_complete", {
+      ...base, sourceCoverage: { ...sourceCoverage(), unknown: { status: "complete", causeCode: null } },
+    }))).toThrow("public_audit_capture_frame_v2_invalid");
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame("checkpoint_complete", {
+      ...base, sourceCoverage: { ...sourceCoverage(), dns: { status: "incomplete", causeCode: null } },
+    }))).toThrow("public_audit_capture_frame_v2_invalid");
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame("checkpoint_complete", {
+      ...base, sourceCoverage: { ...sourceCoverage(), dns: { status: "incomplete", causeCode: "not_allowlisted" } },
+    }))).toThrow("public_audit_capture_frame_v2_invalid");
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame("checkpoint_complete", {
+      ...base, sourceCoverage: { ...sourceCoverage(), dns: { status: "incomplete", causeCode: "capture_observation_incomplete" } },
+    }))).toThrow("public_audit_capture_frame_v2_invalid");
+    expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(validFrame("checkpoint_complete", {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: { ...sourceCoverage(), dns: { status: "incomplete", causeCode: "capture_observation_incomplete" } },
+    }))), validFrame("checkpoint_complete", {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: { ...sourceCoverage(), dns: { status: "incomplete", causeCode: "capture_observation_incomplete" } },
+    }));
   });
 
   it("requires a boolean image-availability signal on consent prompts", () => {
@@ -369,7 +393,7 @@ function validFrames(): PublicAuditCaptureFrameV2[] {
     }),
     frame("checkpoint_fact", { source: "navigation", factSequence: 1 }, json({ kind: "requested_document" })),
     frame("checkpoint_complete", {
-      status: "complete", causeCode: null, counts: sourceCounts(),
+      status: "complete", causeCode: null, counts: sourceCounts(), sourceCoverage: sourceCoverage(),
     }),
     frame("close", {}, new Uint8Array(), nullAttribution),
     frame("closed", {}, new Uint8Array(), nullAttribution),
@@ -392,4 +416,9 @@ function validFrame(
 
 function sourceCounts(): Record<(typeof SOURCES)[number], number> {
   return Object.fromEntries(SOURCES.map((source) => [source, 1])) as Record<(typeof SOURCES)[number], number>;
+}
+
+function sourceCoverage(): Record<(typeof SOURCES)[number], { status: "complete"; causeCode: null }> {
+  return Object.fromEntries(SOURCES.map((source) => [source, { status: "complete", causeCode: null }])) as
+    Record<(typeof SOURCES)[number], { status: "complete"; causeCode: null }>;
 }
