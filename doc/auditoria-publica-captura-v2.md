@@ -42,9 +42,40 @@ cabecera. Los datos TLS proceden del mismo response CDP y asocian el
 `connectionId` efímero a un ordinal, sin exportarlo. Solo declara certificado
 válido cuando el adaptador afirma que Chromium mantuvo la verificación TLS
 activa y CDP reporta respuesta aceptada, estado seguro y SAN compatible. El
-resto queda desconocido o incompleto. La semántica real de CDP detrás del proxy
-requiere todavía el LAB Chromium V2 con CA confiado por NSS y fixtures de
-certificado no confiable y SAN incorrecto.
+resto queda desconocido o incompleto. El smoke LAB Chromium V2 ya carga este
+adaptador en Chromium real y comprobó una navegación sintética 302→200 por CDP,
+con TLS validado y cleanup aislado. Todavía no conecta el adaptador al opener ni
+valida el recorrido completo de captura del producto.
+
+El runner clasifica la salida JSONL adjunta como vacía, JSON inválido o
+diagnóstico fuera del esquema, conserva las líneas seguras anteriores y no
+retiene texto bruto. También reduce Docker Inspect y stderr a booleanos y
+clases allowlisted (`oomKilled`, presencia de error runtime, clase de salida y
+clase de stderr); nunca incluye textos de error ni códigos numéricos.
+
+Durante el desarrollo se corrigieron fallos de resolución del bundle y la
+correlación TLS del redirect: CDP entrega los datos de esa respuesta en
+`redirectResponse`, que el observador antes usaba solo para estado y destino.
+Ahora registra su ordinal de conexión si hay metadatos suficientes; si faltan,
+deja cobertura TLS incompleta en vez de fabricar evidencia. Los errores
+observados en esas ejecuciones se redujeron a clases seguras y los recursos del
+LAB se limpiaron.
+
+El validador del snapshot CDP ya sustituye el booleano opaco por una clase
+allowlisted del primer criterio fallido —identidad, documentos, secuencias,
+destino/redirect, TLS, cobertura, navegación, cabeceras o saneamiento—. Una
+excepción de `snapshot()` tiene un código separado. El validador admite
+únicamente las claves exactas del contrato V2, de forma recursiva; campos
+adicionales como URL, cabeceras completas o IP rechazan el snapshot antes de
+serializar o inspeccionar el valor añadido. El smoke real ya pasó con el
+redirect capturado y TLS correlacionado.
+
+La validación topológica del runner emite un código allowlisted separado para
+la red, identidad de contenedor, membresía de cada servicio, bind del proxy,
+puertos publicados, estados de ciclo de vida e identidad de imagen. Los valores
+de Docker Inspect solo se comparan en memoria; los códigos no incluyen IPs,
+nombres, labels, IDs ni texto del daemon. Los contratos ejercitan cada caso con
+inspecciones simuladas y el smoke real confirmó `topology_valid`.
 
 El observador reserva cada hecho antes de retenerlo. Un presupuesto compartido
 por análisis limita la navegación a 400 eventos entre ambas ramas y los hechos
@@ -53,9 +84,44 @@ de red y TLS a 400 por rama y fuente; además, Core exige un máximo agregado de
 hecho existente consumen bytes adicionales, pero no una fila nueva.
 `snapshot()` es terminal: elimina listeners, deshabilita Page y
 Network y borra los mapas de correlación; un error de cleanup impide entregar
-un resultado. Esta pieza aún no está conectada al executor Docker ni al Worker
-productivo, y no reemplaza DNS del proxy, inspección de cuerpos, cookies,
-almacenamiento, formularios o captura de frames.
+un resultado. El adaptador se ejercitó en el LAB con el executor Docker, pero
+este incremento no lo conecta al Worker productivo ni reemplaza DNS del proxy,
+inspección de cuerpos, cookies, almacenamiento, formularios o captura de
+frames.
+
+## Adaptador Playwright/CDP V2
+
+`createPublicAuditCapturePlaywrightCdpAdapterV2` abre una sesión CDP para una
+`Page` ya creada y expone ventanas `begin()` / `snapshot()` de un solo uso. Cada
+ventana valida la atribución de rama y checkpoint, comparte el presupuesto de
+filas y bytes del análisis y entrega un DTO con atribución allowlisted y hechos
+saneados, sin exponer la sesión CDP ni opciones internas. Antes de materializar
+el DTO final reserva 8 KiB para wrappers/metadatos del parser y 64 bytes por
+evento de navegación para sus referencias/listas temporales; transfiere los
+arrays de red/TLS ya reservados sin copiarlos. El parser valida y conserva por
+referencia cada objeto de evento. No serializa toda la proyección para calcular
+la cuota. `close()` y la cancelación limpian sin generar un snapshot; al
+terminar se eliminan
+listeners, mapas de correlación, frame IDs y referencias al observer/sesión.
+Un fallo de cleanup no produce snapshot.
+
+La atribución acepta solo `branch`, `phase` y `checkpoint`; no conserva claves
+extra del caller. Si se cancela la apertura mientras Playwright crea la sesión,
+la operación no devuelve ventana y desconecta cualquier sesión tardía.
+Un `close()` durante una creación aún pendiente informa que no se ha podido
+confirmar la limpieza, en vez de esperar indefinidamente.
+Si la cancelación ocurre mientras inicia el observer, el cierre espera su
+cleanup terminal; un fallo al retirar listeners o deshabilitar CDP se informa
+como error de limpieza y no como cierre correcto.
+
+El adaptador no crea Chromium, pulsa controles ni cambia el estado de
+consentimiento. Tampoco captura bodies, cookies, almacenamiento, frames de
+WebSocket, beacon, iframes o scripts diferidos. No está conectado al opener:
+el caller actual usa una llamada atómica `captureCheckpoint()` y todavía debe
+definirse en un incremento posterior cómo delimita una ventana de observación
+alrededor del estímulo. El smoke ahora valida que este seam observa una
+navegación real sintética de Chromium; no constituye evidencia de captura
+completa ni de integración de producción.
 
 ## Runtime Docker V2 aislado
 
