@@ -5,10 +5,11 @@
 - Fecha de registro: 2026-12-12.
 - Goal: transición completa de auditoría pública V2. El smoke LAB V2 con
   Chromium real ya completó su recorrido sintético y cleanup.
-- Rama: `main`, HEAD `0ab3a91` (`docs(spec): define Chromium LAB V2 smoke`).
-  `origin/main` sigue siendo ancestro de HEAD; no se ha hecho push, CI ni
-  deploy de esta transición. El árbol contiene los cambios locales no
-  comprometidos del LAB V2 y documentación relacionada.
+- Rama: `main`. El último fetch confirma `FETCH_HEAD`=`f581764` como ancestro
+  de HEAD; no hay commits nuevos de `main` pendientes de reconciliar. Los
+  cambios estáticos de ese main ya están incluidos. No se ha hecho push, CI ni
+  deploy de esta transición. Los cambios rastreados de este bloque están en
+  cinco commits locales pequeños; el worktree no conserva cambios rastreados.
 - `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen sin seguimiento
   e intactos; no incluirlos en commits.
 - No se ha modificado la auditoría privada, Grumphya, los contratos V1, sello,
@@ -73,8 +74,17 @@
   handoff/documentación.
 - `0ab3a91` define la especificación del smoke LAB Chromium V2. La
   implementación del runner, imagen curada, fixture HTTPS, proxy allowlist y
-  contratos está en el árbol local sin commit. Playwright gestiona el perfil
+  contratos se completó después en commits LAB. Playwright gestiona el perfil
   temporal; no se añade `--user-data-dir` manualmente.
+- `4f0d62e` comparte row-budget, reserva, asignador y reloj monotónico entre
+  ramas de la sesión.
+- `292972d` añade el puente Playwright/CDP que compone el checkpoint inicial y
+  falla cerrado por abort/deadline antes de producir el DTO.
+- `dc2bbb7` integra el puente y Producer V2 en el smoke real Chromium LAB con
+  módulos y hashes allowlisted y proxy sintético `:443`→fixture `:8443`.
+- `0d5e2f1` alinea el fixture de lectura V2 del API con causas por checkpoint y
+  la rúbrica V2.
+- `7a1a3e8` documenta el alcance, el resultado del smoke y sus límites.
 
 ## Qué está implementado y qué no
 
@@ -136,6 +146,12 @@ contratos V1, certificación y scheduler no se modificaron.
   conjunto focal **32/32**, typecheck y lint pasaron. El fixture de lectura V2
   del API se actualizó con `sourceCauses` por checkpoint y la rúbrica V2 que
   exige el parser; la suite completa pasó con esa corrección.
+- Tras añadir las dos regresiones de abort/plazo entre snapshot y composición,
+  Worker volvió a pasar **2.131 passed, 2 skipped**, LAB **74/74**, conjunto
+  enfocado **32/32**, typecheck y lint. El smoke real se repitió sobre este
+  estado y devolvió `capture_checkpoint_produced`, redirect 302→200, TLS válido,
+  CA/SAN rechazados, proxy y egress bloqueados, `topology_valid`,
+  `sentinel_survived` y `cleanup_complete`. `docker ps` quedó vacío.
 - El smoke real `pnpm --filter @desarrolloseguro/worker lab:chromium-smoke-v2`
   ejecutó el puente y Producer V2 en Chromium: `capture_checkpoint_produced`,
   302→200, TLS válido, rechazos de CA/SAN, proxy denegado, egress directo
