@@ -1,4 +1,5 @@
 import {
+  calculatePublicAuditRubricV2,
   parsePublicAuditCaptureDeterministicFactsV2,
   parsePublicAuditRunV2,
 } from "@desarrolloseguro/core";
@@ -91,6 +92,13 @@ export function publicAuditStoredAggregateV2Fixture(
     observations: [],
     coverage: { observedControlIds: [], unobserved: [], essentialObservationStatus: "complete" },
   }, { facts: captureFacts });
+  const rubric = calculatePublicAuditRubricV2({
+    essentialObservationStatus: "complete",
+    findings: [],
+    factGroups: [],
+    evidenceRefs: [],
+    sourceRefs: [],
+  });
   const report = {
     ...reportV1,
     policyVersion: "public-audit-published-report-v2",
@@ -103,9 +111,11 @@ export function publicAuditStoredAggregateV2Fixture(
     finalScheme: "https",
     causalGroupingVersion: "public-audit-fact-grouping-v1",
     factGroups: [],
+    rubricVersion: rubric.rubricVersion,
+    rubric,
     score: {
       policyVersion: "public-audit-score-v2",
-      rubricVersion: reportV1.rubricVersion,
+      rubricVersion: rubric.rubricVersion,
       state: "scored",
       value: 100,
       reasonCodes: [],
@@ -137,6 +147,7 @@ function phase(
       status: "complete" as const,
       observedAt: observedAt[index],
       causeCode: null,
+      sourceCauses: { network: null, dns: null, tls: null, headers: null },
     })),
     sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
     causes: { network: null, dns: null, tls: null, headers: null },
