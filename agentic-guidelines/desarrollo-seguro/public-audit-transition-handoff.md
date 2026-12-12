@@ -115,11 +115,13 @@ producción.
 
 ## Próximas tareas ordenadas
 
-1. Construir el primer LAB V2 independiente del producto: fixture HTTPS
+1. Implementar la especificación revisada
+   `public-audit-capture-chromium-smoke-lab-v2.md`: LAB independiente con fixture HTTPS
    sintético, proxy limitado al fixture y Chromium efímero en red interna. Probar
-   redirect, TLS válido y CA inválido sin desactivar validación, egress directo
-   denegado y cleanup con centinela. La topología mínima requiere tres
-   contenedores efímeros. Reutilizar Playwright y dependencias ya fijadas; usar
+   redirect, TLS válido, CA inválido y SAN incorrecto mientras el CA es
+   confiado, sin desactivar validación, egress directo denegado y cleanup con
+   centinela. La topología mínima requiere tres contenedores efímeros. Reutilizar
+   Playwright y dependencias ya fijadas; usar
    `libnss3-tools` solo en imagen LAB según la autorización previa. Mantener el
    LAB V1 intacto.
 2. Conectar luego el opener V2 y el bridge con cleanup comprobado en éxito,
