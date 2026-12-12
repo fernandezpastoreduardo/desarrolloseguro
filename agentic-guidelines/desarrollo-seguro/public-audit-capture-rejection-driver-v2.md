@@ -72,6 +72,37 @@ producir la imagen saneada y cambiar esa señal a true solo cuando esté lista.
 - Cerrar Page, ventanas CDP, adapter y contexto una sola vez en todos los
   caminos. Nunca persistir evidencia bruta ni escribirla en stdout/stderr.
 
+## Orquestación de la rama reject
+
+- Un único BrowserContext y una única Page permanecen vivos desde el checkpoint
+  inicial hasta el checkpoint posterior al rechazo. El executor no vuelve a
+  navegar entre esos estados ni abre una segunda sesión para la misma rama.
+- El checkpoint inicial termina y se compone antes de consultar a Luna. Después
+  se obtiene el prompt accesible y la captura visual saneada según el contrato
+  de screenshot de `public-audit-capture-executor-protocol-v2.md`. Si no hay un
+  contenedor de consentimiento único y saneable, se cierra sin solicitar una
+  decisión ni hacer clic.
+- La ventana CDP que observará la consecuencia se inicia en la misma Page antes
+  del único clic. Su atribución es provisional mientras el resultado del clic
+  no se conozca; el executor solo emite los hechos como fase `rejected` después
+  de confirmar `applied`. Si el clic es stale, semánticamente incompatible,
+  incierto, abortado o vence el deadline, descarta esa ventana sin componer ni
+  emitir el checkpoint `after_action`.
+- Tras un clic aplicado, el executor mantiene la observación hasta el snapshot
+  posterior, desactiva y desprende CDP, compone el checkpoint `rejected`, y solo
+  entonces responde `checkpoint_complete`. Esto atribuye únicamente actividad
+  observada en esa ventana; no demuestra que el sitio haya cumplido la elección.
+- El host espera el prompt y exactamente una imagen correlacionada cuando
+  `imageAvailable:true`, llama a Luna una vez y envía una decisión estructurada
+  por el canal duplex. No mantiene una Page paralela ni recibe selectores,
+  coordenadas o referencias DOM del modelo. La revalidación accesible y el clic
+  ocurren dentro del executor que conserva el mapa opaco de controles.
+- No se permite continuar al checkpoint `after_action` si la imagen falta, el
+  prompt no corresponde a la rama/checkpoint vigente, la respuesta de Luna no
+  autoriza el intent o la referencia, o la respuesta duplex no puede
+  correlacionarse. Se conserva la etapa y causa estable y se ejecuta cleanup de
+  la rama completa.
+
 ## Criterios de aceptación
 
 1. Pruebas de contrato para las combinaciones de intent, certainty, controlRef,
@@ -80,11 +111,16 @@ producir la imagen saneada y cambiar esa señal a true solo cuando esté lista.
 2. Pruebas negativas para ausencia/ambigüedad, intent incorrecto, certeza
    incierta, control stale/duplicado/oculto/deshabilitado, click incierto,
    aborto, deadline, cuota y fallo de cleanup. Ninguno emite checkpoint 1.
-3. La prueba de revalidación del navegador y recorrido Chromium quedan como
-   aceptación obligatoria del incremento posterior de orquestación; no declarar
-   este módulo como flujo completo de rechazo.
-4. Completar pruebas Worker afectadas, typecheck, lint y `git diff --check`.
-   Mantener la integración con Luna/cola/API/persistencia y aceptación/retirada
-   fuera del alcance de este incremento.
-5. Documentar para agentes aquí y el comportamiento terminado en `doc/`; no
+3. Pruebas de integración verifican una Page/contexto estable, una navegación
+   inicial, prompt e imagen correlacionados, interpretación Luna simulada,
+   decisión duplex, revalidación local, una sola acción y observación CDP que
+   incluye el clic y el checkpoint posterior. Comprueban además que ninguna
+   ruta de fallo emite `rejected/after_action` y que todo camino cierra recursos.
+4. El LAB V2 con Chromium real prueba rechazo inequívoco, control ausente o
+   ambiguo, prompt injection en texto visible, respuesta tardía y cleanup; no
+   declarar el flujo completo de rechazo antes de que este LAB pase.
+5. Completar pruebas Worker afectadas, typecheck, lint y `git diff --check`.
+   Mantener aceptación/retirada, cola/API, persistencia e informe fuera del
+   alcance de este incremento.
+6. Documentar para agentes aquí y el comportamiento terminado en `doc/`; no
    declarar cobertura completa de consentimiento ni modificar reglas de nota.
