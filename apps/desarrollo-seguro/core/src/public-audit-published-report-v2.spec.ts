@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
+import { calculatePublicAuditRubricV2 } from "./public-audit-rubric-v2.js";
 import {
   parsePublicAuditPublicReportV2,
   parsePublicAuditPublishedReportV2,
@@ -37,6 +37,8 @@ describe("public audit published report v2", () => {
     const parsed = parsePublicAuditPublicReportV2(report);
 
     expect(parsed.reportId).toBe(REPORT_ID);
+    expect(parsed.rubricVersion).toBe("public-audit-rubric-v2");
+    expect(parsed.rubric.rubricVersion).toBe("public-audit-rubric-v2");
     expect(parsed.factGroups[0]?.causalRuleRef).toBe(RULE);
     expect(parsed.score).toMatchObject({ state: "scored", value: 92 });
     expect(() => parsePublicAuditPublicReportV2({ ...report, run: {} })).toThrow();
@@ -81,6 +83,8 @@ describe("public audit published report v2", () => {
   it("rejects V1 payloads, extra fields, and nonmatching Run identifiers or target", () => {
     const { report, run } = validReport();
     expect(() => parsePublicAuditPublishedReportV2({ ...report, policyVersion: "public-audit-published-report-v1" }, context(run))).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...report, rubricVersion: "public-audit-rubric-v1" })).toThrow();
+    expect(() => parsePublicAuditPublishedReportV2({ ...report, rubricVersion: "public-audit-rubric-v1" }, context(run))).toThrow();
     expect(() => parsePublicAuditPublishedReportV2({ ...report, rawEvidence: "secret" }, context(run))).toThrow();
     expect(() => parsePublicAuditPublishedReportV2({ ...report, runId: "123e4567-e89b-42d3-a456-426614174299" }, context(run))).toThrow();
     expect(() => parsePublicAuditPublishedReportV2({ ...report, finalHostname: "other.example.org" }, context(run))).toThrow();
@@ -116,6 +120,80 @@ describe("public audit published report v2", () => {
     expect(() => parsePublicAuditPublishedReportV2(wrongRubric, context(run))).toThrow();
   });
 
+  it("recalculates the distribution penalty and rejects a tampered distribution result", () => {
+    const { report, run } = validReport();
+    (report.findings[0] as unknown as PublicAuditFindingV1).classification = "privacy";
+    report.factGroups[0]!.scaleBasis = "tracking_or_data_distribution";
+    report.factGroups[0]!.verifiedOrganizations = [
+      { organizationRef: "org-a", evidenceRefs: [EVIDENCE_ID] },
+      { organizationRef: "org-b", evidenceRefs: [EVIDENCE_ID] },
+    ];
+    const rubric = calculatePublicAuditRubricV2({
+      essentialObservationStatus: "complete",
+      findings: report.findings as unknown as PublicAuditFindingV1[],
+      factGroups: report.factGroups.map((group) => {
+        const { causalRuleRef, ...arithmeticGroup } = group;
+        void causalRuleRef;
+        return arithmeticGroup;
+      }) as never,
+      evidenceRefs: [EVIDENCE_ID], sourceRefs: [],
+    });
+    report.rubric = rubric;
+    report.score.value = rubric.score;
+    expect(rubric.groups[0]).toMatchObject({ distributionPenalty: 2, verifiedOrganizationCount: 2 });
+    expect(parsePublicAuditPublishedReportV2(report, context(run)).rubric.groups[0]?.distributionPenalty).toBe(2);
+
+    const tampered = structuredClone(report);
+    (tampered.rubric as unknown as { groups: Array<Record<string, unknown>> }).groups[0]!.distributionPenalty = 0;
+    expect(() => parsePublicAuditPublishedReportV2(tampered, context(run))).toThrow();
+  });
+
+  it("preserves accredited legal critical severity and the 39-point cap in both parsers", () => {
+    const { report, run } = validReport();
+    const finding = report.findings[0] as unknown as PublicAuditFindingV1;
+    finding.findingCode = "tracking_before_consent";
+    finding.classification = "legal";
+    finding.severity = "critical";
+    finding.sourceRefs = ["eu-gdpr"];
+    finding.legalBasisRefs = ["eu-gdpr"];
+    report.summaryCode = "confirmed_legal_violation";
+    const source = {
+      sourceRef: "eu-gdpr", version: "eu-gdpr-v1", kind: "legal_primary", issuer: "European Union",
+      title: "General Data Protection Regulation", url: "https://eur-lex.europa.eu/eli/reg/2016/679/oj",
+      jurisdiction: "EU", language: "en", revision: "2016-05-04", license: "Official publication",
+      retrievedAt: AT, reviewedAt: AT,
+    };
+    (report.sources as unknown[]).push(source);
+    run.sources = [{ sourceRef: "eu-gdpr", version: "eu-gdpr-v1" }];
+    report.legalConsequences = [{
+      findingId: FINDING_ID, conductCode: "tracking_without_valid_consent", provisions: [{
+        lawCode: "eu-gdpr", version: "eu-gdpr-v1", article: "6.1.a", classification: "infringement",
+        competentAuthority: { code: "aepd", sourceRefs: ["eu-gdpr"] },
+        actionRouteCode: "ex_officio_or_complaint",
+        sanction: { currency: "EUR", minimumAmount: 0, maximumAmount: 20_000_000, percentageOfTurnover: 4,
+          conditionCodes: ["greater_of_fixed_or_turnover"] },
+        sourceRefs: ["eu-gdpr"], reviewedAt: AT,
+      }],
+    }];
+    const rubric = calculatePublicAuditRubricV2({
+      essentialObservationStatus: "complete", findings: [finding],
+      factGroups: [{ factGroupRef: "fact-group-404", findingIds: [FINDING_ID], evidenceRefs: [EVIDENCE_ID] }],
+      evidenceRefs: [EVIDENCE_ID], sourceRefs: ["eu-gdpr"],
+    });
+    report.rubric = rubric;
+    report.score.value = rubric.score;
+    report.score.severityCaps = [{ factGroupRef: "fact-group-404", severity: "critical", maximum: 39 }];
+
+    const fromPublicDto = parsePublicAuditPublicReportV2(report);
+    const fromRun = parsePublicAuditPublishedReportV2(report, context(run));
+    for (const parsed of [fromPublicDto, fromRun]) {
+      expect(parsed.findings[0]).toMatchObject({ classification: "legal", severity: "critical" });
+      expect(parsed.rubric.groups[0]).toMatchObject({ severity: "critical", consequencePenalty: 61 });
+      expect(parsed.score).toMatchObject({ state: "scored", value: 39,
+        severityCaps: [{ factGroupRef: "fact-group-404", severity: "critical", maximum: 39 }] });
+    }
+  });
+
   it("fails closed when the injected causal validator rejects an accredited group", () => {
     const { report, run } = validReport();
     expect(() => parsePublicAuditPublishedReportV2(report, context(run, () => false))).toThrow();
@@ -139,13 +217,13 @@ describe("public audit published report v2", () => {
     }];
     report.score = {
       policyVersion: "public-audit-score-v2",
-      rubricVersion: "public-audit-rubric-v1",
+      rubricVersion: "public-audit-rubric-v2",
       state: "not_evaluable",
       value: null,
       reasonCodes: ["essential_observation_incomplete"],
       severityCaps: [],
     };
-    report.rubric = calculatePublicAuditRubricV1({
+    report.rubric = calculatePublicAuditRubricV2({
       essentialObservationStatus: "incomplete", findings: [], factGroups: [], evidenceRefs: [EVIDENCE_ID], sourceRefs: [],
     });
     run.status = "incomplete";
@@ -270,7 +348,7 @@ function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
     findingIds: [FINDING_ID],
     evidenceRefs: [EVIDENCE_ID],
   }];
-  const rubric = calculatePublicAuditRubricV1({
+  const rubric = calculatePublicAuditRubricV2({
     essentialObservationStatus: "complete",
     findings,
     factGroups: groups.map((group) => {
@@ -290,7 +368,7 @@ function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
     finalScheme: "https",
     profileVersion: "public-audit-v1",
     deterministicRulesVersion: "public-deterministic-rules-v1",
-    rubricVersion: "public-audit-rubric-v1",
+    rubricVersion: "public-audit-rubric-v2",
     presentationCatalogVersion: "public-audit-published-copy-v1",
     summaryCode: "accredited_findings",
     status: "complete",
@@ -305,7 +383,7 @@ function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
     factGroups: groups,
     score: {
       policyVersion: "public-audit-score-v2",
-      rubricVersion: "public-audit-rubric-v1",
+      rubricVersion: "public-audit-rubric-v2",
       state: "scored",
       value: 92,
       reasonCodes: [],

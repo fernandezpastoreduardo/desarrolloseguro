@@ -1,4 +1,3 @@
-import type { PublicAuditRubricGroupResultV1 } from "./public-audit-rubric-v1.js";
 
 export const PUBLIC_AUDIT_SCORE_VERSION_V2 = "public-audit-score-v2" as const;
 
@@ -11,6 +10,11 @@ const REASON_CODES = [
   "source_unavailable",
   "assessment_incomplete",
 ] as const;
+
+type RubricGroupCapInputV2 = Readonly<{
+  factGroupRef: string;
+  severity: "none" | "low" | "moderate" | "grave" | "critical";
+}>;
 
 export type PublicAuditScoreCapV2 = {
   factGroupRef: string;
@@ -40,7 +44,7 @@ export type PublicAuditScoreV2 =
 export function parsePublicAuditScoreV2(
   input: unknown,
   essentialObservationStatus: "complete" | "incomplete" | "failed",
-  rubricGroups: readonly PublicAuditRubricGroupResultV1[],
+  rubricGroups: readonly RubricGroupCapInputV2[],
 ): PublicAuditScoreV2 {
   try {
     if (!isPlainRecord(input) || !hasExactKeys(input, [
@@ -85,7 +89,7 @@ export function parsePublicAuditScoreV2(
 }
 
 function capsFromRubricGroups(
-  groups: readonly PublicAuditRubricGroupResultV1[],
+  groups: readonly RubricGroupCapInputV2[],
 ): PublicAuditScoreCapV2[] {
   const refs = new Set<string>();
   const caps: PublicAuditScoreCapV2[] = [];

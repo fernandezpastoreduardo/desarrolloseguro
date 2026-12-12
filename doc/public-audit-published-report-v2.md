@@ -17,9 +17,9 @@ vincula los topes de gravedad al grupo causal y debe coincidir con la rúbrica
 recalculada. La nota expresa una valoración ética y no constituye una
 certificación.
 
-El parser de ReportV1 y los informes históricos permanecen estrictos y sin
-cambios. Los informes v2 no incluyen originales de captura, payloads, cookies,
-URLs completas ni cabeceras arbitrarias.
+El parser y el cálculo de ReportV1, así como los informes históricos,
+permanecen estrictos y sin cambios. Los informes v2 no incluyen originales de
+captura, payloads, cookies, URLs completas ni cabeceras arbitrarias.
 
 ## Cálculo de rúbrica V2
 
@@ -36,8 +36,17 @@ solicitudes y cookies de una misma organización cuentan una sola vez; una IP o
 hostname sin atribución sustentada no basta. El volumen de requests o cookies
 no penaliza por sí solo.
 
-Este incremento deja el módulo de cálculo independiente; el parser de
-`PublicAuditPublishedReportV2` todavía no está conectado a `public-audit-rubric-v2`
-y continúa usando el cálculo V1 existente hasta completar esa integración en
-un cambio posterior. Los informes históricos V1 siguen leyéndose y puntuándose
-con su comportamiento original, sin recálculo ni reescritura.
+`PublicAuditPublishedReportV2` recalcula y compara esta rúbrica tanto al
+validar el DTO público como al validar informes asociados a un Run y al
+revalidar informes almacenados. También contrasta ScoreV2 con la versión, cifra,
+estado y topes derivados de la rúbrica. La comparación canónica de objetos no
+depende del orden de sus claves.
+
+La validación compartida de campos estructurales usa una proyección temporal
+para el parser V1 sin devolver su rúbrica ni su puntuación en el informe V2.
+En esa proyección, un hallazgo legal crítico se representa como grave para
+ajustarse únicamente al límite histórico de V1; el informe V2 se calcula con
+el hallazgo original y mantiene su tope crítico de 39. Los datos publicados
+siempre conservan `public-audit-rubric-v2`. ReportV1 mantiene su parser,
+contratos y cálculo originales; no se recalculan ni reescriben informes
+históricos.

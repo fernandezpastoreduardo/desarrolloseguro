@@ -6,8 +6,9 @@ import type {
   PublicAuditPublishedDataFlowV1,
   PublicAuditPublishedEvidenceV1,
 } from "./public-audit-published-report-evidence-v1.js";
-import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
+import { parsePublicAuditFindingsV1, type PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import { calculatePublicAuditRubricV1 } from "./public-audit-rubric-v1.js";
+import { calculatePublicAuditRubricV2, type PublicAuditRubricResultV2 } from "./public-audit-rubric-v2.js";
 import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import type { PublicAuditFactGroupV2 } from "./public-audit-fact-groups-v2.js";
 import { parsePublicAuditFactGroupsV2 } from "./public-audit-fact-groups-v2.js";
@@ -26,7 +27,7 @@ export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-groupi
 
 export type PublicAuditPublishedReportV2 = Omit<
   PublicAuditPublishedReportV1,
-  "policyVersion" | "finalHostname" | "score" | "factGroups"
+  "policyVersion" | "finalHostname" | "score" | "factGroups" | "rubricVersion" | "rubric"
 > & {
   policyVersion: typeof PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2;
   finalHostname: string | null;
@@ -36,6 +37,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   navigationEvents: PublicAuditNavigationEventsV1;
   deterministicMeasurements: PublicAuditDeterministicMeasurementsV1;
   factGroups: PublicAuditFactGroupV2[];
+  rubricVersion: PublicAuditRubricResultV2["rubricVersion"];
+  rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
 };
 
@@ -78,6 +81,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
     if (!hasExactKeys(input, keys) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+        input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
         input.profileVersion !== "public-audit-v1" ||
@@ -97,17 +101,21 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
     });
     validatePublicDestination(input, navigationEvents);
     validatePublicMeasurements(input.deterministicMeasurements);
-    const v1Input = makePublicV1Projection(input);
+    const v1Input = makeV1CompatibilityProjection(makePublicV1Projection(input));
     const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
-    const factGroups = parsePublicFactGroups(input.factGroups, parsedV1.findings, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef));
+    const findings = parsePublicAuditFindingsV1(input.findings, {
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+      sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
+    });
+    const factGroups = parsePublicFactGroups(input.factGroups, findings, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef));
     const arithmeticGroups = factGroups.map((group) => {
       const { causalRuleRef, ...arithmeticGroup } = group;
       void causalRuleRef;
       return arithmeticGroup;
     });
-    const rubric = calculatePublicAuditRubricV1({
+    const rubric = calculatePublicAuditRubricV2({
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
-      findings: parsedV1.findings,
+      findings,
       factGroups: arithmeticGroups,
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
@@ -120,9 +128,12 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
 
     return {
       ...parsedV1,
+      findings,
       policyVersion: PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2,
       finalHostname: input.finalHostname as string | null,
       finalScheme: input.finalScheme as "http" | "https" | null,
+      rubricVersion: rubric.rubricVersion,
+      rubric,
       causalGroupingVersion: PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
       navigationEventsVersion: input.navigationEventsVersion as PublicAuditRunV2["navigationEventsVersion"],
       navigationEvents,
@@ -172,6 +183,7 @@ function parseReport(
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
     if (!hasExactKeys(input, v2Keys) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+        input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
 
@@ -187,10 +199,14 @@ function parseReport(
         !sameStages(input.timeline, run.stages) || !sameJson(input.consentStates, run.consentStates) ||
         !sameCoverage(input.coverage, run.coverage) || !sameSources(input.sources, run.sources)) invalid();
 
-    const v1Input = makeV1Projection(input, run);
+    const v1Input = makeV1CompatibilityProjection(makeV1Projection(input, run));
     const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
+    const findings = parsePublicAuditFindingsV1(input.findings, {
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+      sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
+    });
     const factGroups = parsePublicAuditFactGroupsV2(input.factGroups, {
-      findings: parsedV1.findings.map(({ findingId, status, classification, evidenceRefs }) => ({
+      findings: findings.map(({ findingId, status, classification, evidenceRefs }) => ({
         findingId, status, classification, evidenceRefs,
       })),
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
@@ -198,7 +214,7 @@ function parseReport(
     });
     const validationContext: PublicAuditCausalGroupValidationContextV2 = {
       run,
-      findings: parsedV1.findings,
+      findings,
       evidence: parsedV1.evidence,
       dataFlows: parsedV1.dataFlows,
       sources: parsedV1.sources,
@@ -212,7 +228,7 @@ function parseReport(
         invalid();
       }
       if (!verified && group.findingIds.some((findingId) =>
-        parsedV1.findings.some((finding) => finding.findingId === findingId && finding.status === "accredited"))) invalid();
+        findings.some((finding) => finding.findingId === findingId && finding.status === "accredited"))) invalid();
     }
 
     const factGroupsV1 = factGroups.map((group) => {
@@ -220,9 +236,9 @@ function parseReport(
       void causalRuleRef;
       return arithmeticGroup;
     });
-    const rubric = calculatePublicAuditRubricV1({
+    const rubric = calculatePublicAuditRubricV2({
       essentialObservationStatus: parsedV1.coverage.essentialObservationStatus,
-      findings: parsedV1.findings,
+      findings,
       factGroups: factGroupsV1,
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
@@ -235,9 +251,12 @@ function parseReport(
 
     return {
       ...parsedV1,
+      findings,
       policyVersion: PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2,
       finalHostname: run.finalHostname,
       finalScheme: run.finalScheme,
+      rubricVersion: rubric.rubricVersion,
+      rubric,
       causalGroupingVersion: PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
       navigationEventsVersion: run.navigationEventsVersion,
       navigationEvents: run.navigationEvents,
@@ -327,6 +346,46 @@ function makePublicV1Projection(input: Record<string, unknown>): Record<string, 
         maximum: finding.severity === "critical" ? 39 : 50,
       }];
     }) : [],
+  };
+  return result;
+}
+
+/** Supplies internally consistent V1-only arithmetic so the unchanged V1 parser can validate shared structure. */
+function makeV1CompatibilityProjection(projection: Record<string, unknown>): Record<string, unknown> {
+  const findings = parseFindingProjection(projection.findings).map((finding) =>
+    finding.classification === "legal" && finding.severity === "critical" ? { ...finding, severity: "grave" } : finding);
+  const factGroups = parseStructuralGroupsForProjection(projection.factGroups);
+  const evidenceRefs = Array.isArray(projection.evidence)
+    ? projection.evidence.flatMap((item) => isPlainRecord(item) && typeof item.evidenceRef === "string" ? [item.evidenceRef] : [])
+    : [];
+  const sourceRefs = Array.isArray(projection.sources)
+    ? projection.sources.flatMap((item) => isPlainRecord(item) && typeof item.sourceRef === "string" ? [item.sourceRef] : [])
+    : [];
+  const essentialObservationStatus = isPlainRecord(projection.coverage)
+    ? projection.coverage.essentialObservationStatus
+    : null;
+  if (essentialObservationStatus !== "complete" && essentialObservationStatus !== "incomplete" &&
+      essentialObservationStatus !== "failed") invalid();
+  const rubric = calculatePublicAuditRubricV1({
+    essentialObservationStatus,
+    findings: findings as unknown as PublicAuditFindingV1[],
+    factGroups: factGroups as never,
+    evidenceRefs,
+    sourceRefs,
+  });
+  const result: Record<string, unknown> = { ...projection, rubricVersion: rubric.rubricVersion, rubric };
+  result.findings = findings;
+  result.score = {
+    policyVersion: "public-audit-score-v1",
+    rubricVersion: rubric.rubricVersion,
+    state: rubric.score === null ? "not_evaluable" : "scored",
+    value: rubric.score,
+    reasonCodes: rubric.score === null ? ["essential_observation_incomplete"] : [],
+    severityCaps: findings.flatMap((finding) => finding.status === "accredited" &&
+      (finding.severity === "grave" || finding.severity === "critical")
+      ? [{ findingId: finding.findingId, severity: finding.severity,
+        maximum: finding.severity === "critical" ? 39 : 50 }]
+      : []),
   };
   return result;
 }
@@ -523,7 +582,7 @@ function parseStructuralGroupsForProjection(input: unknown): Array<Record<string
   return input.map((item) => {
     if (!isPlainRecord(item)) invalid();
     const projected: Record<string, unknown> = {};
-    for (const key of ["factGroupRef", "findingIds", "evidenceRefs", "scaleBasis", "verifiedOrganizations"]) {
+    for (const key of ["factGroupRef", "findingIds", "evidenceRefs"]) {
       if (Object.hasOwn(item, key)) projected[key] = item[key];
     }
     return projected;
