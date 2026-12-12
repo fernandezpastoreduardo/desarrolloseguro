@@ -35,6 +35,36 @@ La ejecución usa un UUID aleatorio y únicamente estos recursos efímeros:
    debe sobrevivir a la eliminación de los recursos LAB. Solo el runner la
    elimina después de confirmar que sobrevivió.
 
+Antes de ejecutar los escenarios, Chromium hace una sonda TCP acotada al alias
+fijo del proxy. Envía un único CONNECT al hostname sintético y puerto 8443
+permitidos, reintenta como máximo 8 segundos y exige `200 Connection
+Established`. La sonda no envía HTTP/TLS ni datos de usuario; solo entonces
+emite `proxy_ready` y `fixture_ready`. No crea una ruta de egress adicional.
+Si el proxy o el fixture no responden, informa `proxy_unavailable` y/o
+`fixture_unavailable` en el informe sintético, omite navegación Chromium y
+conserva cleanup completo; no usa logs Docker brutos para el diagnóstico.
+El runner lee la salida JSONL saneada del browser antes de evaluar su exit code,
+para conservar diagnósticos de etapa cuando el proceso termina con error. El
+browser clasifica únicamente fallos conocidos como `playwright_bundle_invalid`,
+`nss_import_failed`, `browser_launch_failed` o `browser_context_failed`; nunca
+incluye mensajes, stderr, stack, rutas ni URLs. Un fallo sin clasificación
+permanece como `capture_failed`.
+La excepción de `chromium.launch` se clasifica solo en memoria mediante patrones
+allowlisted: sandbox/user namespace no disponible, ejecutable ausente,
+permisos de perfil/filesystem, librería compartida ausente, agotamiento de
+recursos, fallo de arranque del proceso Chromium, o desconocido. Solo se emite
+el código de clase; no se conserva ni muestra el texto del error, comando,
+ruta o stack. La clasificación nunca cambia flags de sandbox ni límites de
+recursos. Para reducir la clase se pueden consultar en memoria `error.name`,
+`error.code` y patrones conocidos del mensaje; estos campos nunca se escriben
+en logs ni en el diagnóstico.
+Para el diagnóstico de LAB se permite únicamente una proyección cerrada:
+clase de `name` (`Error`, `TypeError`, `TimeoutError`, `RangeError`, `Other`),
+clase de `code` (enum de códigos Node conocidos, `Other`, `none`) y booleanos
+para firmas de sandbox, namespace, failed launch, browser closed, executable,
+permission, shared library, resource y DevToolsActivePort. No se serializa el
+mensaje, stack, argv ni valores de campos.
+
 Las redes y contenedores llevan UUID y rol exactos. La imagen V2 construida para
 el smoke también lleva esas etiquetas; la imagen base fijada es compartida y
 nunca se elimina en cleanup. El browser y el proxy usan UID no privilegiado,
@@ -44,6 +74,13 @@ recursos y tmpfs acotado. No se publican puertos host ni se usan redes
 y certificado se generan dentro de un directorio temporal con permisos
 restrictivos; la clave hoja se monta de solo lectura solo en el fixture.
 Ninguna clave se incluye en imágenes, argumentos, logs o salida.
+
+El fixture también usa UID/GID no-root: ambos coinciden con la identidad
+efectiva del host que genera la clave temporal. Así conserva el modo `0400`
+sin requerir `chown` privilegiado ni habilitar lectura global. El runner valida
+UID y GID como enteros seguros en el rango `1..65534` y falla cerrado si el
+host no ofrece una identidad compatible. Solo el fixture recibe el montaje de
+la clave hoja.
 
 ## Certificados y navegador
 
@@ -57,12 +94,22 @@ Ninguna clave se incluye en imágenes, argumentos, logs o salida.
 - Instalar `libnss3-tools` solo en una imagen efímera específica de LAB V2,
   según la autorización previa limitada al LAB. No cambiar la imagen de
   producción, el host ni la imagen/entrypoint V1.
-- Fijar `HOME=/tmp/public-audit-lab-v2` y
-  `NSS_DB=$HOME/.local/share/pki/nssdb`; crear la base SQL ahí e importar el CA
-  usando `certutil -d sql:$NSS_DB`. Chromium hereda exactamente ese `HOME`. El
+- El build LAB puede contactar los repositorios Ubuntu configurados para
+  obtener únicamente `libnss3-tools` y sus dependencias del sistema. El digest
+  base debe existir localmente antes de crear sentinel/redes; `--pull=false`
+  prohíbe descargar la imagen base. Una vez construida, el runtime del smoke
+  no tiene egress externo.
+- Aislar el estado NSS por escenario en
+  `HOME=/tmp/public-audit-lab-v2/scenario-{trusted-ca,no-ca,wrong-san}` y
+  `NSS_DB=$HOME/.local/share/pki/nssdb`; crear la base SQL de cada escenario
+  ahí e importar el CA solo en `trusted-ca` y `wrong-san` con
+  `certutil -d sql:$NSS_DB`. Cada proceso Chromium hereda exactamente el HOME y
+  NSS_DB de su escenario, se cierra antes de continuar y elimina su HOME al
+  terminar. Así los estados de confianza no comparten una base ni perfil. El
   contrato comprueba las rutas/env/argv y el handshake positivo con Chromium
   demuestra que consulta esa misma base; `certutil -V` por sí solo no acredita
-  que Chromium confíe en ella.
+  que Chromium confíe en ella. Playwright administra su perfil temporal; no se
+  añade `--user-data-dir` manualmente a los argumentos de lanzamiento.
 - Ejecutar tres procesos Chromium separados y cerrar cada uno antes de cambiar
   la base NSS: (a) con CA importado, `/redirect` llega a `/final` y TLS se
   valida; (b) con una base nueva sin CA, el mismo destino falla TLS; (c) con
@@ -142,8 +189,11 @@ instalar software no autorizado.
    de cleanup fallan el runner sin afectar recursos ajenos.
 6. La salida completa no incluye URL/hostname, IP, payload, claves,
    certificados raw, stderr libre, stack ni texto de página.
-7. El recorrido no importa módulos del capturador de producto ni V1 y no
-   contacta servicios externos. La regresión contractual LAB V1 sigue pasando.
+7. El recorrido no importa módulos del capturador de producto ni V1. La única
+   excepción de red permitida es el build efímero de LAB, que puede consultar
+   los repositorios Ubuntu configurados para instalar `libnss3-tools` y sus
+   dependencias de sistema. El fixture, el proxy y Chromium del smoke no
+   contactan servicios externos; la regresión contractual LAB V1 sigue pasando.
 
 ## Verificación esperada al implementar
 

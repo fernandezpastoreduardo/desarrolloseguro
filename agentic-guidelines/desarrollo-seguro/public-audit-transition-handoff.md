@@ -3,18 +3,19 @@
 ## Estado al reanudar
 
 - Fecha de registro: 2026-12-12.
-- Goal: transición completa de auditoría pública V2; reanudado para continuar
-  con el primer LAB V2 Chromium aislado.
-- Rama: `main`; los incrementos de transporte y bridge están comprometidos
-  localmente. `origin/main` es ancestro de HEAD. No se ha hecho push, CI ni
-  deploy de esta transición.
-- Working tree limpio salvo `.pnpm-store/` y
-  `apps/desarrolloseguro.worktrees/`, que continúan sin seguimiento y se
-  conservan intactos, fuera de commits.
+- Goal: transición completa de auditoría pública V2. El smoke LAB V2 con
+  Chromium real ya completó su recorrido sintético y cleanup.
+- Rama: `main`, HEAD `0ab3a91` (`docs(spec): define Chromium LAB V2 smoke`).
+  `origin/main` sigue siendo ancestro de HEAD; no se ha hecho push, CI ni
+  deploy de esta transición. El árbol contiene los cambios locales no
+  comprometidos del LAB V2 y documentación relacionada.
+- `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen sin seguimiento
+  e intactos; no incluirlos en commits.
 - No se ha modificado la auditoría privada, Grumphya, los contratos V1, sello,
   certificación ni scheduler.
-- No había contenedores Docker en ejecución en la comprobación de reanudación.
-  No se arrancó ninguno para este bloque.
+- El último smoke creó recursos efímeros y los eliminó; verificación posterior
+  confirmó cero containers, networks e imágenes run-owned y sentinel ausente.
+  No se dejó ningún contenedor activo.
 
 ## Decisiones de producto vigentes
 
@@ -37,8 +38,9 @@
 - Diseño de red ya autorizado: navegador aislado conectado solo a red interna,
   proxy fijo como único egress, reglas SSRF actuales. Para Chromium LAB se
   autorizó `libnss3-tools` solo en la imagen efímera LAB.
-- No añadir dependencias externas sin autorización explícita; ninguna se ha
-  añadido en el bloque documentado aquí.
+- No se añadieron dependencias npm. `libnss3-tools` solo está en la imagen LAB
+  efímera bajo la autorización previa; el build puede contactar repositorios
+  Ubuntu configurados.
 
 ## Cambios locales completados y commits recientes
 
@@ -69,6 +71,10 @@
 - `26b8cae` añade el proceso Docker duplex binario V2.
 - `0959277` añade el bridge host V2, las pruebas de contrato y actualiza este
   handoff/documentación.
+- `0ab3a91` define la especificación del smoke LAB Chromium V2. La
+  implementación del runner, imagen curada, fixture HTTPS, proxy allowlist y
+  contratos está en el árbol local sin commit. Playwright gestiona el perfil
+  temporal; no se añade `--user-data-dir` manualmente.
 
 ## Qué está implementado y qué no
 
@@ -77,17 +83,24 @@ V2 con `openBrowser` inyectado, codec de transporte, state machine host y
 rúbrica ReportV2. Son módulos aislados y no constituyen todavía una auditoría
 V2 ejecutable de extremo a extremo.
 
-Existe el proceso Docker duplex y el bridge host como módulos aislados. Faltan
-un adaptador Playwright/CDP que use el codec y observer V2, entrypoint público
-V2, allowlist NSS V2, runner e imagen LAB V2, y una ejecución Chromium V2 real.
-El Runner/NSS y las imágenes LAB actuales son V1. No hay captura V2 conectada
-al Worker, persistencia/API/informe Web V2 completos, ni producto publicable en
-producción.
+Existe el proceso Docker duplex, el bridge host y el smoke LAB Chromium V2. El
+smoke real pasó: bundle y CA verificados; proxy/fixture listos; redirect HTTPS
+302→200; rechazo de CA no confiable; rechazo de SAN incorrecto con CA confiada;
+CONNECT no allowlisted denegado; egress directo bloqueado; topología y sentinel
+comprobados; cleanup completo. Es una prueba sintética del seam Docker/Chromium,
+no una auditoría de sitios públicos ni una captura completa.
+
+No hay todavía captura pública V2 integrada con Worker/cola, persistencia, API
+o vista de informe. El smoke no prueba estados de consentimiento, formularios,
+payloads, cookies/storage, WebSockets, sendBeacon, iframes, scripts diferidos,
+fuentes/Luna ni ejecución en producción. No se ha hecho push, CI ni deploy; no
+hay nada de esta transición desplegado en producción. Auditoría privada V1,
+contratos V1, certificación y scheduler no se modificaron.
 
 ## Comprobaciones conocidas
 
-- Worker: suite completa **2.096 passed, 2 skipped** y LAB contractual
-  **37/37** tras integrar el bridge.
+- Worker: suite completa repetida tras los últimos ajustes **2.096 passed, 2
+  skipped**; la suite LAB contractual actual **63/63**.
 - Las pruebas y contratos de auditoría privada/V1 permanecen sin cambios; no se
   modificó código privado ni se detectó una regresión en esos contratos durante
   este bloque.
@@ -107,39 +120,53 @@ producción.
   bloqueos. El opener externo sigue siendo dueño del cleanup Docker; la
   integración debe confirmar cleanup también tras error/abort, no solo cierre
   exitoso.
+- Smoke LAB V2: contratos focales **49/49**, suite LAB completa **63/63**,
+  lint completo y `git diff --check` pasaron. Run Docker real pasó redirect,
+  TLS/CA/SAN, proxy, egress, topología y cleanup. Verificación posterior:
+  cero containers/networks/images run-owned y sentinel ausente. Comando:
+  `sh scripts/run-public-audit-capture-chromium-smoke-lab-v2.sh`. Diagnósticos:
+  `playwright_bundle_verified`, `ca_valid`, `proxy_ready`, `fixture_ready`,
+  `redirect_302_final_200`, `tls_untrusted_ca`, `tls_hostname_mismatch`,
+  `proxy_denied`, `egress_blocked`, `topology_valid`, `sentinel_survived`,
+  `cleanup_complete`.
+- La ejecución sandboxed anterior de `test:lab` dio **56/62** porque seis
+  fixtures HTTPS V1 no pueden bindear `127.0.0.1` bajo `EPERM`; la repetición
+  con permisos locales tras los ajustes pasó **63/63**. La suite Worker
+  completa y `pnpm lint` completo también pasaron con permisos locales.
+- Cobertura de este smoke no implica captura completa ni integración con
+  Worker/producción. No cubre navegación pública, consentimiento, formularios,
+  APIs expandidas, WebSockets, beacon, storage, OOPIF ni scripts diferidos.
 - No ejecutar push hasta reproducir localmente Worker/API/persistencia/privado,
-  LAB real, SonarQube local y gates Lighthouse que correspondan. AGENTS.md
+  el recorrido integrado de captura (el smoke sintético ya pasó), SonarQube
+  local y gates Lighthouse que correspondan. AGENTS.md
   exige SonarQube local desde Docker/dev image, nunca Java del host; Lighthouse
   mínimo 96 en Performance, Accessibility y Best Practices en escritorio y
   móvil. CI/deploy quedan para el gate final.
 
 ## Próximas tareas ordenadas
 
-1. Implementar la especificación revisada
-   `public-audit-capture-chromium-smoke-lab-v2.md`: LAB independiente con fixture HTTPS
-   sintético, proxy limitado al fixture y Chromium efímero en red interna. Probar
-   redirect, TLS válido, CA inválido y SAN incorrecto mientras el CA es
-   confiado, sin desactivar validación, egress directo denegado y cleanup con
-   centinela. La topología mínima requiere tres contenedores efímeros. Reutilizar
-   Playwright y dependencias ya fijadas; usar
-   `libnss3-tools` solo en imagen LAB según la autorización previa. Mantener el
-   LAB V1 intacto.
-2. Conectar luego el opener V2 y el bridge con cleanup comprobado en éxito,
-   error y abort; hacer que el executor Chromium V2 use Playwright/CDP,
-   observer V2 y row budget compartido. Tratar OOPIF, script diferido y beacon
-   como incompletos si no se prueban sin ambigüedad.
-3. Completar cobertura de TLS/SAN, redirects, consentimiento, egress/SSRF,
-   límites y cleanup en LAB V2; no conectar producción hasta que el recorrido
-   real pase.
-4. Integrar fuentes expandidas efímeras y consulta interactiva Luna con
-   evidencia saneada, `store:false`, sin secretos en el contenedor. No accionar
-   formularios reales; no persistir originales.
-5. Conectar ensamblado/score V2, persistencia C4, API dedicada y vista web;
-   añadir regresiones de historial V1, auditoría privada y rutas/certificación.
+1. **Siguiente tarea exacta:** implementar el adaptador aislado Playwright/CDP
+   especificado en
+   `public-audit-capture-playwright-cdp-adapter-v2.md`, con API
+   `begin()/snapshot()`, el observer/codec y budgets compartidos. La
+   especificación ya existe; por ahora no cambiar el opener ni conectar el
+   adapter a Worker/producción. El caller deberá coordinar el estímulo entre
+   inicio y snapshot en una tarea posterior, sin callback arbitrario.
+2. Conectar opener/executor y demostrar cleanup en éxito, error y abort dentro
+   del LAB V2. Añadir pruebas acotadas para peticiones/respuestas, cookies,
+   storage, WebSockets, sendBeacon, iframes y scripts diferidos. Declarar
+   cobertura incompleta donde no haya prueba inequívoca.
+3. Implementar estados de consentimiento y formularios con datos sintéticos y
+   acciones seguras; no enviar registros, pagos ni acciones reales.
+4. Integrar custodia efímera y fuentes saneadas, luego Luna con herramientas
+   restringidas y sin secretos. En este piloto no persistir tráfico bruto.
+5. Completar assembler/score V2, persistencia C4, API dedicada e informe web;
+   añadir regresiones de historial V1, auditoría privada, certificación y
+   scheduler.
 6. Ejecutar recorrido integrado local, pruebas Worker/API/Postgres/privado,
-   Sonar local, Lighthouse y medición de coste con fixtures reales. Solo tras
-   gates verdes continuar con push, CI y deploy autorizados, comprobarlos y
-   documentar resultado post-deploy.
+   SonarQube local, Lighthouse y medición de coste con fixtures reales. Solo
+   después de gates verdes continuar con push, CI y deploy autorizados y
+   verificar por separado resultados post-deploy.
 
 No queda una pregunta de producto bloqueante conocida. Si aparece una
 ambigüedad nueva, continuar tareas independientes y formular una sola pregunta
