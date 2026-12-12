@@ -275,3 +275,15 @@ Esta pieza aún no ejecuta Chromium ni conecta el prompt a Luna o al executor
 duplex. Un resultado `applied` significa que el puerto local terminó el clic;
 no demuestra que el sitio respetó el rechazo ni permite atribuir el checkpoint
 posterior sin la observación integrada de la misma sesión.
+
+`createPublicAuditCaptureConsentPromptV2` convierte candidatos de controles
+accesibles a la proyección saneada del protocolo. Limita la entrada, los roles,
+las dimensiones, los nombres y los controles; excluye nombres con patrones
+directos de URL, correo, teléfono, IP o token. Los nombres visibles que exceden
+el límite hacen que la proyección quede incompleta en vez de truncarse. Las
+referencias `c1`…`c16` solo se resuelven mediante un cierre local del executor;
+no se generan selectores ni se devuelven atributos DOM. El builder reserva
+estimaciones de sus asignaciones con el ledger compartido antes de crear la
+proyección. Los patrones no garantizan la detección de toda información
+personal. El builder todavía no captura ni enmascara una imagen, consulta el
+árbol real del navegador o integra los controles con Luna.

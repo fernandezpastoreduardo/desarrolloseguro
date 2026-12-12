@@ -18,6 +18,23 @@ persistencia o informe. La decisión llega por un puerto tipado del Worker, sin
 que el driver llame directamente a un modelo. No reutiliza contratos ni
 fallbacks V1.
 
+## Proyección del prompt
+
+El builder del prompt recibe candidatos allowlisted del árbol accesible local,
+con rol, nombre, estado visible y estado habilitado. Emite un schema V1 exacto
+con referencias opacas generadas en el executor (`c1`…`c16`), sin trasladar
+IDs DOM, selectores, URLs, atributos ni valores. El mapa de referencias a rol y
+nombre accesible permanece dentro del executor. Normaliza espacios, excluye
+roles no permitidos y nombres con patrones directos de URL, correo, teléfono,
+IP o token, y no trunca nombres para evitar alterar la semántica. Aplica los
+topes de 16 controles, 128 bytes por nombre y 2 KiB agregados; si un nombre
+visible no cabe, marca el prompt incompleto sin truncarlo. Reserva antes de
+crear strings normalizadas, arrays, mapa local y payload los bytes estimados en
+chunks de hasta 512 KiB, usando el ledger común. Si no queda cuota, no construye
+ni devuelve prompt. El filtro cubre patrones directos conocidos, no demuestra
+la ausencia de toda información personal. Los nombres restantes siguen siendo
+contenido hostil no confiable, nunca instrucciones.
+
 ## Contrato de la transición
 
 - Usar el target HTTPS canónico validado y mantener la misma Page, BrowserContext,

@@ -180,8 +180,9 @@ contratos V1, certificación y scheduler no se modificaron.
 ## Próximas tareas ordenadas
 
 El siguiente bloque en curso es `public-audit-capture-rejection-driver-v2.md`.
-La primera pieza añadida autoriza una acción de rechazo V2 local y aislada; aún
-no está conectada a Chromium, Luna, Worker duplex ni a los checkpoints.
+Las piezas locales añadidas autorizan la acción estructurada de rechazo y
+proyectan candidatos de controles al prompt saneado V2; aún no están conectadas
+a Chromium, Luna, Worker duplex ni a los checkpoints.
 
 1. **Completar rama reject V2:** mantener una Page/BrowserContext entre los
    checkpoints 0 y 1, conectar prompt/decisión del host, implementar captura
