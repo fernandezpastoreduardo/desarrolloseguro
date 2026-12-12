@@ -18,20 +18,40 @@ de siete checkpoints ni se declara completa la cobertura de consentimiento.
 
 ## Puerto e identidad
 
-La factory recibe únicamente la Page Playwright y adapter CDP de esta
-ejecución, la identidad canónica, el `targetUrl` canónico validado, el deadline
-monotónico, el ledger `reserve/allocate` compartido y el límite de navegación.
-No acepta URL de controles, comandos, selectores, headers, scripts, proxy,
-contenedores, red, flags, mounts ni datos controlables por página o Luna.
+La factory recibe únicamente la Page Playwright que aún no navegó y que queda
+bajo su propiedad durante este checkpoint, la identidad canónica, el
+`targetUrl` canónico validado, el deadline monotónico, el `now` monotónico
+compartido, el ledger `reserve/allocate` compartido y el row-budget de toda la
+sesión. No acepta URL de controles, comandos, selectores, headers, scripts,
+proxy, contenedores, red, flags, mounts ni datos controlables por página o
+Luna.
+
+`createPublicAuditCaptureSessionV2` crea un solo row-budget con el `analysisId`
+validado y lo pasa a las dos aperturas de rama. Propaga también el mismo
+`reserve`, `allocate` y reloj monotónico; `openDockerPublicAuditCaptureSessionV2`
+los entrega al `openBrowser`. Ninguna rama o checkpoint crea presupuestos
+paralelos. El opener compara `rowBudget.analysisId` con la identidad y rechaza
+una discrepancia antes de crear recursos Docker.
 
 `captureCheckpoint(attribution, context)` admite exactamente
-`reject / before_consent / initial`, una sola vez. Comprueba señal/deadline,
-abre CDP antes de llamar `page.goto(targetUrl, { waitUntil: "domcontentloaded" })`
-y después llama a `snapshot()`. La URL solo existe en memoria para el GET; no
-aparece en errores, DTOs o diagnósticos. No espera `networkidle`, que no es
-determinista ante conexiones persistentes. Un error/timeout de navegación,
-aborto o fallo de cleanup no produce checkpoint; el caller cierra la Page y
-los recursos de runtime.
+`reject / before_consent / initial`, una sola vez. Comprueba que
+`context.reserve` es el mismo `reserve` de sesión y que `rowBudget` pertenece al
+`analysisId`. Abre CDP antes de llamar a
+`page.goto(targetUrl, { waitUntil: "domcontentloaded", timeout })`, donde
+`timeout = min(12 s, deadlineAt - now())`. La señal de aborto cierra la Page
+propiedad de este checkpoint para interrumpir una navegación pendiente; el
+cleanup espera el resultado terminal de CDP, Page y promesa de navegación.
+Tras navegación normal o error de red observable intenta `snapshot()` y deja
+que el observer/Producer expresen cobertura incompleta. Si se abortó, expiró el
+deadline o falló el cleanup/protocolo, no produce checkpoint. No espera
+`networkidle`, que no es determinista ante conexiones persistentes.
+
+Una respuesta HTTP 404/5xx de la navegación solicitada no es excepción de
+captura: si Playwright devuelve la respuesta y CDP observa el documento, se
+conserva su status en el hecho. El Producer determina la cobertura de transporte;
+la severidad de ese status pertenece a una regla posterior, no a este puente.
+La URL solo existe en memoria para el GET; no aparece en errores, DTOs o
+diagnósticos.
 
 `composeCheckpoint(attribution, observation, dnsFacts)` exige identidad,
 atribución y claves exactas coincidentes. Convierte la proyección CDP a la
@@ -41,9 +61,10 @@ no se sintetiza ni se resuelve de nuevo. La ausencia o cobertura incompleta de
 DNS queda incompleta en el checkpoint. La salida es exactamente
 `PublicAuditCaptureCheckpointResultV2` ya validado por el producer.
 
-El adapter CDP queda como propiedad de la factory: `close(signal)` lo cierra
-una sola vez y espera el cleanup terminal. No cierra la Page/Browser; el opener
-que crea esos recursos conserva la responsabilidad de destruirlos.
+El adapter CDP y la Page quedan como propiedad de la factory: `close(signal)`
+los cierra una sola vez y espera el cleanup terminal. No cierra el
+Browser/Context; el runtime que los crea conserva la responsabilidad de
+destruirlos.
 
 ## Límites de memoria y privacidad
 
@@ -62,7 +83,8 @@ que crea esos recursos conserva la responsabilidad de destruirlos.
 ## Criterios de aceptación
 
 1. Pruebas de contrato para atribución exacta, llamada única, orden begin →
-   navegación → snapshot, URL canónica fija, timeout/cancelación y cleanup.
+   navegación → snapshot, URL canónica fija, respuesta 404/5xx, timeout/
+   cancelación y cleanup; el deadline y clock son compartidos con la sesión.
 2. Pruebas del producer con una captura CDP saneada y DNS de la misma
    atribución; identidades cruzadas, claves extra y DNS faltante rechazan o
    devuelven cobertura incompleta según contrato, sin filtrar valores.
