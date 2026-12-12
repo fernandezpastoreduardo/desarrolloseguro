@@ -195,8 +195,11 @@ ni a Luna.
 
 También existe un cliente Luna V2 stateless para la decisión de consentimiento,
 con JSON Schema estricto, `store:false`, límites y `imageAvailable:true`
-obligatorio para autorizar. Está probado con `fetch` simulado y tampoco está
-integrado con el bridge; las pruebas no consumen la API ni confirman tarifas.
+obligatorio para autorizar. Un coordinador host V2 ya empareja prompt e imagen,
+invoca ese cliente una vez, envía una decisión cerrada y borra el buffer
+transferido al terminar. Las pruebas usan dobles y `fetch` simulado; ninguna
+llama la API real ni confirma tarifas. El coordinador aún no está integrado en
+la sesión de captura ni en el driver Chromium.
 
 1. **Completar rama reject V2:** mantener una Page/BrowserContext entre los
    checkpoints 0 y 1, conectar prompt/decisión del host, implementar captura

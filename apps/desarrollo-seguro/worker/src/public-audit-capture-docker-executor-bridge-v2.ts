@@ -23,6 +23,7 @@ import type {
 export type PublicAuditCaptureDockerExecutorBridgeEventV2 =
   | { kind: "checkpoint_fact"; frame: PublicAuditCaptureFrameV2 }
   | { kind: "consent_prompt"; prompt: PublicAuditCaptureUntrustedConsentPromptV1 }
+  /** `receiveNext()` transfers exclusive ownership of the decoder-owned bytes to its caller. */
   | { kind: "consent_image"; promptId: string; payload: Uint8Array }
   | { kind: "consent_action_mismatch" }
   | { kind: "checkpoint_complete"; checkpoint: PublicAuditCaptureCheckpointOutcomeV2 }

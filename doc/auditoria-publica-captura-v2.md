@@ -291,11 +291,20 @@ V2; una decisión incierta, contradictoria o con una referencia que no pertenece
 a un botón/enlace habilitado no autoriza acción. La API key solo se usa en la
 cabecera de autorización y no se incluye en el cuerpo.
 
-El cliente aún no está conectado al executor duplex ni al navegador; las
+El cliente aún no está integrado en una sesión de captura productiva; las
 pruebas usan `fetch` simulado y no hacen llamadas reales a OpenAI. La
 disponibilidad de imagen sigue siendo obligatoria para cualquier acción. La
 interpretación de Luna no prueba que una elección se aplique ni que el sitio
 respete el rechazo.
+
+`coordinatePublicAuditCaptureConsentDecisionV2` implementa el intercambio host
+de un prompt con su imagen correlacionada, una llamada a ese cliente y una
+decisión cerrada devuelta al executor. Si falta imagen, Luna falla o su
+respuesta no confirma un control permitido, el coordinador envía una decisión
+sin acción. Borra el buffer transferido al terminar. Un evento de imagen
+ausente o no correlacionado aborta la captura por error de protocolo. Este
+coordinador aún no está conectado a `PublicAuditCaptureSessionV2`, al driver de
+la Page persistente ni al flujo de producción; no autoriza por sí solo un clic.
 
 `createPublicAuditCaptureConsentPromptV2` convierte candidatos de controles
 accesibles a la proyección saneada del protocolo. Limita la entrada, los roles,
