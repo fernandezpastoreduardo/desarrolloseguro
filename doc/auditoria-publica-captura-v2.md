@@ -89,6 +89,41 @@ este incremento no lo conecta al Worker productivo ni reemplaza DNS del proxy,
 inspección de cuerpos, cookies, almacenamiento, formularios o captura de
 frames.
 
+## Captura visual de consentimiento (helper V2, sin integración productiva)
+
+El helper executor-side `capturePublicAuditConsentEvidenceV2` acepta un único
+`dialog`/`alertdialog` con semántica accesible de consentimiento y rechazo; si
+no existe, puede aceptar una sola `region` cuyo nombre identifique
+explícitamente cookies/privacidad. Requiere caja íntegra en viewport y no mayor
+al 60 % del área. No navega ni interactúa. Reserva 512 KiB antes de pedir el AX
+tree; CDP ya materializó la respuesta cuando se aplica el límite local de
+4.096 nodos/512 KiB copiados. La reserva contable no impide que esa respuesta
+transitoria supere 512 KiB (ni pone un límite previo a la memoria que use
+Playwright); si supera los topes, se rechaza antes de proyectar o fotografiar.
+Esa reserva no se libera. La inspección DOM se
+limita a 2.048 elementos y 4.096 nodos de texto/256 KiB; reserva otros 512 KiB
+antes del screenshot. Los campos, iframes, canvas, multimedia, imágenes y contenido
+dinámico o con patrones directos de PII se enmascaran. También requiere un
+fondo sólido opaco sin composición/transparencia, pseudo-contenido o imágenes
+CSS, para no incluir píxeles de la página subyacente en las esquinas o a través
+del panel.
+
+Si la proyección textual está saneada pero la reserva, inspección o imagen
+falla, devuelve el prompt con `imageAvailable:false` y causa estable. El caller
+lo conserva para diagnóstico, marca cobertura incompleta y no invoca Luna ni
+ejecuta una acción. Si no hay un contenedor/control seguro devuelve solo causa
+y el caller marca cobertura incompleta.
+El patrón de saneamiento es acotado y no demuestra ausencia universal de PII.
+Playwright puede asignar transitoriamente el PNG antes de verificar su tamaño;
+el helper borra y descarta resultados por encima de 512 KiB, pero esa
+asignación transitoria no está acotada por la API de Playwright. El caller debe
+limpiar sus salidas downstream.
+
+Este helper vive del lado executor porque requiere el `Page` y la sesión CDP
+activa del mismo contexto. Sigue aislado y no está agregado al bundle ni al
+allowlist de producción; el contrato de integración que entregue esos dos
+handles es una tarea posterior. No se abre una sesión CDP paralela.
+
 ## Adaptador Playwright/CDP V2
 
 `createPublicAuditCapturePlaywrightCdpAdapterV2` abre una sesión CDP para una

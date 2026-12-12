@@ -9,7 +9,7 @@ export type PublicAuditCaptureConsentPromptV2 = {
   schemaVersion: "public-audit-consent-prompt-v1";
   promptId: string;
   requiredIntent: "reject_all" | "reject_optional";
-  imageAvailable: false;
+  imageAvailable: boolean;
   width: number;
   height: number;
   controls: readonly {
