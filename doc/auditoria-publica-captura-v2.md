@@ -256,3 +256,22 @@ Chromium, no realiza observaciones del navegador y no está conectado al Worker
 productivo. El LAB Chromium prueba el seam de navegación/Producer, pero no este
 recorrido duplex; requiere el entrypoint, su cleanup Docker y la integración
 con el Worker antes de probar una auditoría V2 de extremo a extremo.
+
+## Autorización local de rechazo V2
+
+`authorizePublicAuditConsentRejectActionV2` valida el prompt saneado y la
+decisión estructurada antes de delegar al executor la revalidación local de una
+referencia accesible. Solo permite `reject_all` o `reject_optional` confirmados
+en el índice inicial de la rama reject, con certeza confirmada y referencia
+presente. Rechaza prompts malformados, referencias duplicadas, fases distintas,
+cancelación y deadline vencido antes de pedir la operación local. El seam de
+revalidación recibe solo referencia opaca, rol, nombre, intent esperado,
+deadline y señal; nunca selectores ni coordenadas. También debe comparar la
+semántica del nombre accesible actual; si no concuerda, devuelve
+`semantic_mismatch` sin clicar. El helper no reintenta y conserva los resultados
+aplicado, no accionable, stale, semánticamente incompatible e incierto.
+
+Esta pieza aún no ejecuta Chromium ni conecta el prompt a Luna o al executor
+duplex. Un resultado `applied` significa que el puerto local terminó el clic;
+no demuestra que el sitio respetó el rechazo ni permite atribuir el checkpoint
+posterior sin la observación integrada de la misma sesión.

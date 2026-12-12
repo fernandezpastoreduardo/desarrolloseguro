@@ -179,24 +179,31 @@ contratos V1, certificación y scheduler no se modificaron.
 
 ## Próximas tareas ordenadas
 
-1. **Siguiente tarea:** extender el capturador seguro a los estados de
-   consentimiento (rechazo, aceptación y retirada), demostrando cleanup en
-   éxito, error y abort en el LAB V2. Mantener el alcance de navegación en la
-   URL solicitada; el rastreo de enlaces quedó aplazado. Añadir pruebas acotadas
-   para peticiones/respuestas, cookies, storage, WebSockets, sendBeacon, iframes
-   y scripts diferidos; declarar cobertura incompleta donde no haya prueba
-   inequívoca.
-2. Implementar captura de formularios con datos sintéticos y acciones seguras;
+El siguiente bloque en curso es `public-audit-capture-rejection-driver-v2.md`.
+La primera pieza añadida autoriza una acción de rechazo V2 local y aislada; aún
+no está conectada a Chromium, Luna, Worker duplex ni a los checkpoints.
+
+1. **Completar rama reject V2:** mantener una Page/BrowserContext entre los
+   checkpoints 0 y 1, conectar prompt/decisión del host, implementar captura
+   saneada y revalidación accesible, y emitir el checkpoint 1 solo si un clic
+   único se aplicó y la observación posterior cerró correctamente. Añadir LAB
+   HTTPS sintético sin tolerar certificados inválidos ni tráfico externo.
+2. Extender luego el driver a aceptación y retirada solo dentro de la
+   especificación aprobada; mantener alcance en la URL solicitada, sin rastreo
+   de enlaces. Añadir pruebas acotadas para peticiones/respuestas, cookies,
+   storage, WebSockets, sendBeacon, iframes y scripts diferidos; declarar
+   cobertura incompleta donde no haya prueba inequívoca.
+3. Implementar captura de formularios con datos sintéticos y acciones seguras;
    no enviar registros, pagos ni acciones reales.
-3. Conectar el opener/executor duplex del Worker con el mismo runtime validado
+4. Conectar el opener/executor duplex del Worker con el mismo runtime validado
    en LAB y probar el recorrido completo hasta persistencia, sin producción
    todavía.
-4. Integrar custodia efímera y fuentes saneadas, luego Luna con herramientas
+5. Integrar custodia efímera y fuentes saneadas, luego Luna con herramientas
    restringidas y sin secretos. En este piloto no persistir tráfico bruto.
-5. Completar assembler/score V2, persistencia C4, API dedicada e informe web;
+6. Completar assembler/score V2, persistencia C4, API dedicada e informe web;
    añadir regresiones de historial V1, auditoría privada, certificación y
    scheduler.
-6. Ejecutar recorrido integrado local, pruebas Worker/API/Postgres/privado,
+7. Ejecutar recorrido integrado local, pruebas Worker/API/Postgres/privado,
    SonarQube local, Lighthouse y medición de coste con fixtures reales. Solo
    después de gates verdes continuar con push, CI y deploy autorizados y
    verificar por separado resultados post-deploy.
