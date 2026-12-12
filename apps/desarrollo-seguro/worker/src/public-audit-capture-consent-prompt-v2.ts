@@ -9,6 +9,7 @@ export type PublicAuditCaptureConsentPromptV2 = {
   schemaVersion: "public-audit-consent-prompt-v1";
   promptId: string;
   requiredIntent: "reject_all" | "reject_optional";
+  imageAvailable: false;
   width: number;
   height: number;
   controls: readonly {
@@ -95,6 +96,7 @@ export function createPublicAuditCaptureConsentPromptV2(input: {
     schemaVersion: "public-audit-consent-prompt-v1",
     promptId: input.promptId,
     requiredIntent: input.requiredIntent,
+    imageAvailable: false,
     width: input.width,
     height: input.height,
     controls: Object.freeze(controls.map((control) => Object.freeze(control))),

@@ -33,7 +33,10 @@ crear strings normalizadas, arrays, mapa local y payload los bytes estimados en
 chunks de hasta 512 KiB, usando el ledger común. Si no queda cuota, no construye
 ni devuelve prompt. El filtro cubre patrones directos conocidos, no demuestra
 la ausencia de toda información personal. Los nombres restantes siguen siendo
-contenido hostil no confiable, nunca instrucciones.
+contenido hostil no confiable, nunca instrucciones. Como este builder no
+captura una imagen, declara `imageAvailable:false`; por la política del
+protocolo no puede autorizar una acción. El capturador visual posterior debe
+producir la imagen saneada y cambiar esa señal a true solo cuando esté lista.
 
 ## Contrato de la transición
 

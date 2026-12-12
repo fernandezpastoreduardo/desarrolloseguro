@@ -276,7 +276,8 @@ function parseMetadata(
       if (!isUuid(input.promptId) ||
           !isOneOf(["reject_all", "reject_optional", "accept_all", "withdraw"] as const, input.requiredIntent) ||
           !isPositiveSafeInteger(input.width) || !isPositiveSafeInteger(input.height) ||
-          !isSafeIntegerInRange(input.controlCount, 0, Number.MAX_SAFE_INTEGER)) invalid();
+          !isSafeIntegerInRange(input.controlCount, 0, Number.MAX_SAFE_INTEGER) ||
+          typeof input.imageAvailable !== "boolean") invalid();
       break;
     case "consent_image":
       if (!isUuid(input.promptId) || input.mediaType !== "image/png") invalid();
@@ -316,7 +317,7 @@ function metadataKeys(kind: PublicAuditCaptureFrameKindV2): readonly string[] {
     case "capture_checkpoint": return ["checkpointIndex"];
     case "budget_reserve": return ["byteLength", "purpose"];
     case "budget_grant": return ["requestSequence", "decision", "causeCode"];
-    case "consent_prompt": return ["promptId", "requiredIntent", "width", "height", "controlCount"];
+    case "consent_prompt": return ["promptId", "requiredIntent", "width", "height", "controlCount", "imageAvailable"];
     case "consent_image": return ["promptId", "mediaType"];
     case "consent_decision": return ["promptId", "bannerStatus", "intent", "certainty", "controlRef"];
     case "checkpoint_fact": return ["source", "factSequence"];

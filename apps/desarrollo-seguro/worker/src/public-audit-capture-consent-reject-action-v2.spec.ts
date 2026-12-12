@@ -5,6 +5,7 @@ const prompt = {
   schemaVersion: "public-audit-consent-prompt-v1" as const,
   promptId: "123e4567-e89b-42d3-a456-426614174000",
   requiredIntent: "reject_all" as const,
+  imageAvailable: true,
   width: 800,
   height: 600,
   controls: [{ controlRef: "reject-1", role: "button" as const, name: "Reject all", visible: true as const, enabled: true }],
@@ -72,6 +73,12 @@ describe("authorizePublicAuditConsentRejectActionV2", () => {
     await expect(authorizePublicAuditConsentRejectActionV2(expired.options)).resolves.toMatchObject({ status: "not_applied", causeCode: "consent_action_timeout" });
     expect(cancelled.click).not.toHaveBeenCalled();
     expect(expired.click).not.toHaveBeenCalled();
+  });
+
+  it("does not authorize an action when the prompt has no visual evidence", async () => {
+    const { options, click } = setup({ prompt: { ...prompt, imageAvailable: false } });
+    await expect(authorizePublicAuditConsentRejectActionV2(options)).resolves.toMatchObject({ status: "not_applied" });
+    expect(click).not.toHaveBeenCalled();
   });
 
   it("preserves uncertain and infrastructure click outcomes without retry", async () => {

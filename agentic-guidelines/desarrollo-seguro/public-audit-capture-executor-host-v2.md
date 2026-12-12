@@ -143,6 +143,13 @@ al presupuesto, aplica el saneamiento de la expansión y pasa a Luna únicamente
 el contenido permitido. El Worker no envía secretos, raw page payloads ni
 selectores/URLs arbitrarios.
 
+La metadata de `consent_prompt` incluye `imageAvailable:boolean`. Si es `true`,
+el executor debe enviar una sola imagen PNG correlacionada inmediatamente
+después del prompt; el host no admite una decisión hasta recibirla. Si es
+`false`, no se admite imagen ni una decisión que autorice clic; el Worker debe
+resolver el prompt con `intent:none`, certeza incierta y referencia null. Así
+el consumidor no espera una imagen opcional sin saber si llegará.
+
 El payload de `consent_prompt` es JSON con claves exactas
 `{schemaVersion, controls}` y `schemaVersion` exactamente
 `public-audit-consent-prompt-v1`. `controls` contiene 0..16 objetos con claves

@@ -45,7 +45,7 @@ No modifica su shim NSS ni su protocolo.
   `ready`, `close`, `closed` = `{}`; `capture_checkpoint` = `{checkpointIndex}`;
   `budget_reserve` = `{byteLength, purpose}`; `budget_grant` =
   `{requestSequence, decision, causeCode}`; `consent_prompt` =
-  `{promptId, requiredIntent, width, height, controlCount}`; `consent_image` =
+  `{promptId, requiredIntent, width, height, controlCount, imageAvailable}`; `consent_image` =
   `{promptId, mediaType}`; `consent_decision` =
   `{promptId, bannerStatus, intent, certainty, controlRef}`;
   `checkpoint_fact` = `{source, factSequence}`; source es uno de `network`,
@@ -138,8 +138,11 @@ No modifica su shim NSS ni su protocolo.
   referencias/roles/nombres accesibles allowlisted. El payload JSON saneado
   tiene el schema exacto `{schemaVersion:'public-audit-consent-prompt-v1',
   controls:[{controlRef,role,name,visible,enabled}]}` y no contiene screenshot;
-  la imagen, cuando está disponible y saneada, usa el frame separado
-  `consent_image`. `controlRef` es un identificador opaco local de 1..32
+  `imageAvailable` indica en metadata si seguirá una imagen en el frame separado
+  `consent_image`. Si vale `true`, el executor envía exactamente una imagen
+  correlacionada inmediatamente después del prompt y antes de aceptar una
+  decisión. Si vale `false`, no envía imagen y no se autoriza clic: la fuente
+  consentimiento queda incompleta. `controlRef` es un identificador opaco local de 1..32
   caracteres ASCII `[A-Za-z0-9._:-]`, único dentro del prompt. Hay 0..16
   controles. `role` solo admite `button`, `link`, `checkbox`, `switch` o
   `radio`. `name` es texto accesible normalizado, sin controles ni espacios

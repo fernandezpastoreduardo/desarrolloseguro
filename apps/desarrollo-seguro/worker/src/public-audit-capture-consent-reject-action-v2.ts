@@ -37,6 +37,7 @@ export async function authorizePublicAuditConsentRejectActionV2(input: {
     return notApplied("consent_action_timeout");
   }
   if (!isRejectPrompt(input.prompt) || input.checkpointIndex !== 0 || !isDecision(input.decision) ||
+      input.prompt.imageAvailable !== true ||
       input.prompt.requiredIntent !== input.decision.intent || input.decision.promptId !== input.prompt.promptId ||
       input.decision.bannerStatus !== "confirmed" || input.decision.certainty !== "confirmed" ||
       input.decision.controlRef === null) return notApplied("consent_decision_invalid");
@@ -73,8 +74,9 @@ export async function authorizePublicAuditConsentRejectActionV2(input: {
 }
 
 function isRejectPrompt(input: unknown): input is PublicAuditCaptureUntrustedConsentPromptV1 {
-  if (!isRecord(input) || !exactKeys(input, ["schemaVersion", "promptId", "requiredIntent", "width", "height", "controls"]) ||
+  if (!isRecord(input) || !exactKeys(input, ["schemaVersion", "promptId", "requiredIntent", "imageAvailable", "width", "height", "controls"]) ||
       input.schemaVersion !== "public-audit-consent-prompt-v1" ||
+      input.imageAvailable !== true ||
       !isUuid(input.promptId) || !["reject_all", "reject_optional"].includes(String(input.requiredIntent)) ||
       typeof input.width !== "number" || !Number.isSafeInteger(input.width) || input.width < 1 || input.width > 4_096 ||
       typeof input.height !== "number" || !Number.isSafeInteger(input.height) || input.height < 1 || input.height > 4_096 ||

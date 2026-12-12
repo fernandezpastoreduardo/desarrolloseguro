@@ -22,6 +22,7 @@ describe("createPublicAuditCaptureConsentPromptV2", () => {
       schemaVersion: "public-audit-consent-prompt-v1",
       promptId: INPUT.promptId,
       requiredIntent: "reject_all",
+      imageAvailable: false,
       width: 1280,
       height: 720,
       controls: [

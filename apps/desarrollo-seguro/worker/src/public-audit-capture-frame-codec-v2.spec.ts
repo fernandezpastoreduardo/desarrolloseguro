@@ -90,6 +90,20 @@ describe("public audit capture frame codec v2", () => {
     expect(() => encodePublicAuditCaptureFrameV2(invalidCause)).toThrow("public_audit_capture_frame_v2_invalid");
   });
 
+  it("requires a boolean image-availability signal on consent prompts", () => {
+    const base = {
+      promptId: IDENTITY.requestId, requiredIntent: "reject_all", width: 1, height: 1, controlCount: 0,
+    };
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame("consent_prompt", base, Buffer.from('{"controls":[]}'))))
+      .toThrow("public_audit_capture_frame_v2_invalid");
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame("consent_prompt", { ...base, imageAvailable: "false" }, Buffer.from('{"controls":[]}'))))
+      .toThrow("public_audit_capture_frame_v2_invalid");
+    for (const imageAvailable of [false, true]) {
+      const prompt = validFrame("consent_prompt", { ...base, imageAvailable }, Buffer.from('{"controls":[]}'));
+      expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(prompt)), prompt);
+    }
+  });
+
   it("decodes a prefix, header, and payload split at arbitrary byte boundaries", () => {
     const frame = validFrames().find(({ kind }) => kind === "consent_prompt")!;
     const wire = encodePublicAuditCaptureFrameV2(frame);
@@ -229,7 +243,7 @@ describe("public audit capture frame codec v2", () => {
       ...valid,
       kind: "consent_prompt",
       attribution: ATTRIBUTION,
-      metadata: { promptId: IDENTITY.requestId, requiredIntent: "reject_all", width: 1, height: 1, controlCount: 0 },
+      metadata: { promptId: IDENTITY.requestId, requiredIntent: "reject_all", width: 1, height: 1, controlCount: 0, imageAvailable: true },
       payload: new Uint8Array(524_289),
       payloadBytes: 524_289,
     })).toThrow("public_audit_capture_frame_v2_invalid");
@@ -347,7 +361,7 @@ function validFrames(): PublicAuditCaptureFrameV2[] {
     frame("budget_reserve", { byteLength: 64, purpose: "captured_evidence" }),
     frame("budget_grant", { requestSequence: 1, decision: "granted", causeCode: null }),
     frame("consent_prompt", {
-      promptId: IDENTITY.requestId, requiredIntent: "reject_all", width: 1280, height: 800, controlCount: 1,
+      promptId: IDENTITY.requestId, requiredIntent: "reject_all", width: 1280, height: 800, controlCount: 1, imageAvailable: true,
     }, json({ controls: [] })),
     frame("consent_image", { promptId: IDENTITY.requestId, mediaType: "image/png" }, PNG),
     frame("consent_decision", {

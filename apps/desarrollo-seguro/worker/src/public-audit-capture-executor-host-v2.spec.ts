@@ -142,13 +142,13 @@ describe("public audit capture executor host state machine V2", () => {
     }), 180);
     host.grantBudget(true);
     const promptResult = receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
-      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1,
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: true,
     }, promptPayload), 200);
     expect(promptResult).toEqual({
       status: "consent_prompt",
       untrustedPrompt: {
         schemaVersion: "public-audit-consent-prompt-v1", promptId, requiredIntent: "reject_all",
-        width: 320, height: 180,
+        imageAvailable: true, width: 320, height: 180,
         controls: [{ controlRef: "r1", role: "button", name: "Reject all", visible: true, enabled: true }],
       },
     });
@@ -174,6 +174,53 @@ describe("public audit capture executor host state machine V2", () => {
     })).toThrow("consent_decision_invalid");
   });
 
+  it("requires an announced image before a consent decision and never authorizes without visual evidence", () => {
+    const host = readyCheckpointHost("reject", 0);
+    const attribution = ATTRIBUTIONS[0]!;
+    const promptId = "44444444-4444-4444-8444-444444444444";
+    const payload = consentPromptPayload();
+    receiveFrame(host, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: payload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    host.grantBudget(true);
+    receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: true,
+    }, payload), 200);
+    expect(() => host.decideConsent({
+      promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "r1",
+    })).toThrow("consent_decision_invalid");
+
+    const noImageHost = readyCheckpointHost("reject", 0);
+    receiveFrame(noImageHost, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: payload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    noImageHost.grantBudget(true);
+    receiveFrame(noImageHost, executorFrame("consent_prompt", 3, attribution, {
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, payload), 200);
+    const unexpectedImageHost = readyCheckpointHost("reject", 0);
+    receiveFrame(unexpectedImageHost, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: payload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    unexpectedImageHost.grantBudget(true);
+    receiveFrame(unexpectedImageHost, executorFrame("consent_prompt", 3, attribution, {
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, payload), 200);
+    expect(() => receiveFrame(unexpectedImageHost, executorFrame("consent_image", 4, attribution, {
+      promptId, mediaType: "image/png",
+    }, pngPayload()), 180)).toThrow("capture_protocol_failed");
+    const denied = noImageHost.decideConsent({
+      promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "r1",
+    });
+    expect(denied.metadata).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
+    receiveFrame(noImageHost, executorFrame("checkpoint_complete", 4, attribution, {
+      status: "complete", causeCode: null, counts: sourceCounts(),
+    }), 190);
+    expect(noImageHost.checkpointOutcomes()[0]).toMatchObject({
+      status: "incomplete", causeCode: "capture_observation_incomplete", incompleteSources: ["consent"],
+    });
+  });
+
   it("rejects extra decision fields, malformed enums, and unbounded control references", () => {
     const host = readyCheckpointHost("reject", 0);
     const attribution = ATTRIBUTIONS[0]!;
@@ -184,8 +231,15 @@ describe("public audit capture executor host state machine V2", () => {
     }), 180);
     host.grantBudget(true);
     receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
-      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1,
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: true,
     }, promptPayload), 200);
+    receiveFrame(host, executorFrame("budget_reserve", 4, attribution, {
+      byteLength: 8, purpose: "captured_evidence",
+    }), 180);
+    host.grantBudget(true);
+    receiveFrame(host, executorFrame("consent_image", 5, attribution, {
+      promptId, mediaType: "image/png",
+    }, pngPayload()), 180);
 
     const decision = {
       promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "r1",
@@ -233,7 +287,7 @@ describe("public audit capture executor host state machine V2", () => {
       host.grantBudget(true);
       expect(() => receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
         promptId: "44444444-4444-4444-8444-444444444444", requiredIntent: "reject_all",
-        width: 320, height: 180, controlCount: JSON.parse(payload.toString("utf8")).controls.length,
+        width: 320, height: 180, controlCount: JSON.parse(payload.toString("utf8")).controls.length, imageAvailable: false,
       }, payload), 200)).toThrow("capture_protocol_failed");
     }
     const canary = "person@example.org";
@@ -246,7 +300,7 @@ describe("public audit capture executor host state machine V2", () => {
     try {
       receiveFrame(canaryHost, executorFrame("consent_prompt", 3, ATTRIBUTIONS[0]!, {
         promptId: "44444444-4444-4444-8444-444444444444", requiredIntent: "reject_all",
-        width: 320, height: 180, controlCount: 1,
+        width: 320, height: 180, controlCount: 1, imageAvailable: false,
       }, canaryPayload), 200);
       throw new Error("expected sanitized schema rejection");
     } catch (error) {
@@ -265,7 +319,7 @@ describe("public audit capture executor host state machine V2", () => {
     }), 180);
     host.grantBudget(true);
     const mismatch = receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
-      promptId, requiredIntent: "accept_all", width: 320, height: 180, controlCount: 1,
+      promptId, requiredIntent: "accept_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
     }, payload), 200);
     expect(mismatch.status).toBe("consent_action_mismatch");
     if (mismatch.status !== "consent_action_mismatch") throw new Error("expected consent action mismatch");
@@ -295,7 +349,7 @@ describe("public audit capture executor host state machine V2", () => {
     }), 180);
     host.grantBudget(true);
     const result = receiveFrame(host, executorFrame("consent_prompt", reserveSequence + 1, attribution, {
-      promptId, requiredIntent: intent, width: 320, height: 180, controlCount: 1,
+      promptId, requiredIntent: intent, width: 320, height: 180, controlCount: 1, imageAvailable: false,
     }, payload), 200);
     expect(result.status).toBe("consent_action_mismatch");
     if (result.status !== "consent_action_mismatch") throw new Error("expected consent action mismatch");
@@ -319,7 +373,7 @@ describe("public audit capture executor host state machine V2", () => {
     }), 180);
     host.grantBudget(true);
     receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
-      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1,
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
     }, payload), 200);
     const decision = host.decideConsent({
       promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "stale-ref",
@@ -337,7 +391,7 @@ describe("public audit capture executor host state machine V2", () => {
     }), 180);
     host.grantBudget(true);
     receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
-      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 0,
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 0, imageAvailable: false,
     }, promptPayload), 200);
     host.decideConsent({
       promptId, bannerStatus: "not_found", intent: "none", certainty: "uncertain", controlRef: null,

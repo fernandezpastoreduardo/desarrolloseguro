@@ -207,6 +207,11 @@ Una discrepancia de intent o referencia produce una respuesta sin acción y
 marca consentimiento incompleto. Tras `closed`, cualquier error del executor
 impide el éxito; una cancelación explícita del Worker termina como abortada.
 
+El metadata del prompt declara `imageAvailable`. Si anuncia imagen, el host exige
+una imagen correlacionada antes de aceptar la decisión. Si no anuncia una, no
+acepta imagen ni autoriza clic y deja la cobertura de consentimiento incompleta.
+Así el consumidor puede decidir si debe esperar exactamente un frame de imagen.
+
 Esta pieza es únicamente la máquina de estados y su presupuesto de transporte;
 no crea procesos, streams, Docker, Chromium, llamadas a Luna ni composición con
 el Worker. No sustituye la validación del schema versionado de cada fact ni el
@@ -286,4 +291,6 @@ no se generan selectores ni se devuelven atributos DOM. El builder reserva
 estimaciones de sus asignaciones con el ledger compartido antes de crear la
 proyección. Los patrones no garantizan la detección de toda información
 personal. El builder todavía no captura ni enmascara una imagen, consulta el
-árbol real del navegador o integra los controles con Luna.
+árbol real del navegador o integra los controles con Luna. Por eso declara
+`imageAvailable:false`, que el host interpreta como cobertura incompleta y
+nunca como autorización para actuar.

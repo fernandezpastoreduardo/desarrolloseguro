@@ -184,6 +184,15 @@ Las piezas locales añadidas autorizan la acción estructurada de rechazo y
 proyectan candidatos de controles al prompt saneado V2; aún no están conectadas
 a Chromium, Luna, Worker duplex ni a los checkpoints.
 
+La revisión del seam duplex descubrió que el consumidor no podía saber si un
+`consent_prompt` iría seguido por `consent_image`. El protocolo ahora define
+metadata explícita `imageAvailable`, y el host exige la imagen correlacionada
+antes de aceptar una decisión cuando el flag es true. Si es false, solo permite
+la respuesta sin acción y marca consentimiento incompleto. La proyección local
+actual declara `false` porque todavía no captura imagen. El
+bridge duplex tampoco está conectado todavía a `PublicAuditCaptureSessionV2`
+ni a Luna.
+
 1. **Completar rama reject V2:** mantener una Page/BrowserContext entre los
    checkpoints 0 y 1, conectar prompt/decisión del host, implementar captura
    saneada y revalidación accesible, y emitir el checkpoint 1 solo si un clic

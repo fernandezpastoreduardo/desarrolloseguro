@@ -37,6 +37,7 @@ export type PublicAuditCaptureUntrustedConsentPromptV1 = {
   schemaVersion: "public-audit-consent-prompt-v1";
   promptId: string;
   requiredIntent: "reject_all" | "reject_optional" | "accept_all" | "withdraw";
+  imageAvailable: boolean;
   width: number;
   height: number;
   controls: readonly {
@@ -165,6 +166,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
   let prompt: {
     promptId: string;
     requiredIntent: string;
+    imageAvailable: boolean;
     attribution: PublicAuditCaptureFrameAttributionV2;
     controls: PublicAuditCaptureUntrustedConsentPromptV1["controls"];
     imageReceived: boolean;
@@ -223,7 +225,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         return state === "checkpoint_active" && grantedPayload?.purpose === "captured_evidence" && prompt === null &&
           header.payloadBytes > 0 && header.payloadBytes <= grantedPayload.remaining;
       case "consent_image":
-        return state === "await_consent" && prompt !== null && !prompt.imageReceived &&
+        return state === "await_consent" && prompt !== null && prompt.imageAvailable && !prompt.imageReceived &&
           header.metadata.promptId === prompt.promptId && grantedPayload?.purpose === "captured_evidence" &&
           header.payloadBytes > 0 && header.payloadBytes <= grantedPayload.remaining;
       case "checkpoint_fact": {
@@ -298,6 +300,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         if (state !== "checkpoint_active" || grantedPayload?.purpose !== "captured_evidence" || prompt ||
             !isRecord(frame.metadata) || !isUuid(frame.metadata.promptId) ||
             !["reject_all", "reject_optional", "accept_all", "withdraw"].includes(String(frame.metadata.requiredIntent)) ||
+            typeof frame.metadata.imageAvailable !== "boolean" ||
             frame.payloadBytes > grantedPayload.remaining) return failProtocol();
         const untrustedPrompt = parseConsentPromptPayload(frame.payload, frame.metadata);
         if (!untrustedPrompt) return failProtocol();
@@ -314,13 +317,14 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         }
         prompt = {
           promptId: String(frame.metadata.promptId), requiredIntent: String(frame.metadata.requiredIntent),
-          attribution: currentAttribution, controls: untrustedPrompt.controls, imageReceived: false,
+          imageAvailable: frame.metadata.imageAvailable, attribution: currentAttribution,
+          controls: untrustedPrompt.controls, imageReceived: false,
         };
         state = "await_consent";
         return { status: "consent_prompt", untrustedPrompt };
       }
       if (frame.kind === "consent_image") {
-        if (state !== "await_consent" || !prompt || prompt.imageReceived ||
+        if (state !== "await_consent" || !prompt || !prompt.imageAvailable || prompt.imageReceived ||
             grantedPayload?.purpose !== "captured_evidence" || !isRecord(frame.metadata) ||
             frame.metadata.promptId !== prompt.promptId || frame.payloadBytes > grantedPayload.remaining) return failProtocol();
         consumeGrant(frame.payloadBytes);
@@ -422,6 +426,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
     },
     decideConsent(decision) {
       if (state !== "await_consent" || !prompt || !isRecord(decision) ||
+          (prompt.imageAvailable && !prompt.imageReceived) ||
           !hasExactKeys(decision, ["promptId", "bannerStatus", "intent", "certainty", "controlRef"]) ||
           !isUuid(decision.promptId) || decision.promptId !== prompt.promptId ||
           !["confirmed", "not_found", "ambiguous"].includes(String(decision.bannerStatus)) ||
@@ -432,6 +437,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         throw new Error("consent_decision_invalid");
       }
       const resolved = decision.bannerStatus === "confirmed" && decision.certainty === "confirmed" &&
+        prompt.imageAvailable && prompt.imageReceived &&
         decision.intent === prompt.requiredIntent && decision.controlRef !== null &&
         prompt.controls.some((control) => control.controlRef === decision.controlRef && control.visible && control.enabled);
       const result = emit("consent_decision", {
@@ -503,6 +509,7 @@ function parseConsentPromptPayload(
         value.controls.length > 16 || value.controls.length !== metadata.controlCount ||
         !isUuid(metadata.promptId) || !isSafePositiveInteger(metadata.width) ||
         !isSafePositiveInteger(metadata.height) ||
+      typeof metadata.imageAvailable !== "boolean" ||
         !["reject_all", "reject_optional", "accept_all", "withdraw"].includes(String(metadata.requiredIntent))) return null;
     const controlRefs = new Set<string>();
     let totalNameBytes = 0;
@@ -532,6 +539,7 @@ function parseConsentPromptPayload(
       schemaVersion: "public-audit-consent-prompt-v1",
       promptId: metadata.promptId,
       requiredIntent: metadata.requiredIntent as PublicAuditCaptureUntrustedConsentPromptV1["requiredIntent"],
+      imageAvailable: metadata.imageAvailable,
       width: metadata.width,
       height: metadata.height,
       controls,
