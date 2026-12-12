@@ -39,6 +39,7 @@ que entregue bytes restantes o leer el siguiente frame.
 | `consent_prompt` | executor → Worker | Durante el checkpoint y acción autorizados; datos JSON saneados. |
 | `consent_image` | executor → Worker | Opcional para el mismo `promptId` y atribución; imagen PNG ya saneada. |
 | `consent_decision` | Worker → executor | Respuesta única al prompt pendiente; solo intents del schema y checkpoint. |
+| `consent_action_result` | executor → Worker | Resultado único del intento para el prompt decidido, correlacionado por `promptId`, intent y atribución; sin payload. |
 | `checkpoint_fact` | executor → Worker | Hecho saneado del checkpoint activo, después del grant de los bytes que se transportan. |
 | `checkpoint_complete` | executor → Worker | Único terminal del checkpoint, después de hechos/reservas/decisiones pendientes. |
 | `close` | Worker → executor | Cierre normal solo tras todos los checkpoints requeridos y sin transacciones pendientes. |
@@ -98,7 +99,8 @@ cancelado.
 | `AwaitGrant` | Worker acepta o rechaza `budget_grant` | Grant: `CheckpointActive`; rechazo: `BudgetExhausted` terminal. |
 | `CheckpointActive` | `consent_prompt` | Validar payload y reserva; `AwaitConsentImage` si se ofrece imagen o `AwaitConsentDecision` si el contrato permite texto solamente. |
 | `AwaitConsentImage` | `consent_image` con mismo prompt/atribución y PNG válido | Entregar solo el input permitido a Luna; `AwaitConsentDecision`. |
-| `AwaitConsentDecision` | `consent_decision` única, referida al mismo prompt | Validar intent, certeza y checkpoint; volver a `CheckpointActive` solo si la decisión está resuelta. |
+| `AwaitConsentDecision` | `consent_decision` única, referida al mismo prompt | Validar intent, certeza y checkpoint; mantener el prompt correlacionado hasta aceptar `consent_action_result`. |
+| `CheckpointActive` con resultado pendiente | `consent_action_result` correlacionado | Validar promptId, intent, atribución, outcome y causa; contar una observación `consent`, limpiar correlación y detener reject si no fue aplicado. |
 | `CheckpointActive` | `checkpoint_fact` con source/schema allowlisted y reserva concordante | Validar JSON, bytes, `factSequence` y cuenta source; aceptar el hecho y volver a `CheckpointActive`. |
 | `CheckpointActive` | `checkpoint_complete` con counts exactos | Comparar counts con los hechos aceptados; completar o registrar cobertura incompleta y avanzar al siguiente índice válido. |
 | `Ready` después del último checkpoint | `close` | `Closing`; prohibido si quedan grants, prompts o checkpoints abiertos. |
@@ -121,6 +123,17 @@ al host y solo se completa posteriormente desde facts DNS de la misma
 atribución. Las 14 fuentes son requeridas para cobertura total del producto;
 las aún no implementadas se representan como incompletas con
 `capture_observation_incomplete`.
+
+El host rechaza `checkpoint_complete` mientras la decisión del prompt tenga un
+resultado pendiente, `counts.consent` distinto de 1 tras aceptar el único
+`consent_action_result`, resultado duplicado/sin decisión, correlación o
+atribución distinta, `applied` sin decisión autorizante, causa no permitida o
+pareja outcome/causa incoherente. `not_applied` y `uncertain` marcan consent
+incompleto y detienen la rama reject tras el checkpoint 0; `applied` habilita
+el índice 1 solo si el checkpoint termina con cobertura y conteos coherentes.
+Si nunca hubo prompt/decisión, `counts.consent` es 0 y `sourceCoverage.consent`
+debe ser incompleto. `checkpoint_fact` con source `consent` se rechaza; el
+frame dedicado no consume una reserva de payload.
 
 ### Reserva y transporte
 

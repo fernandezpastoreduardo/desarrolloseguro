@@ -51,6 +51,13 @@ No modifica su shim NSS ni su protocolo.
   `{promptId, requiredIntent, width, height, controlCount, imageAvailable}`; `consent_image` =
   `{promptId, mediaType}`; `consent_decision` =
   `{promptId, bannerStatus, intent, certainty, controlRef}`;
+  `consent_action_result` = `{promptId, requiredIntent, outcome, causeCode}`;
+  `requiredIntent` is `reject_all|reject_optional`; `outcome` is
+  `applied|not_applied|uncertain`. `causeCode` uses the consent-action cause
+  allowlist in [`public-audit-capture-host-session-projection-v2.md`](public-audit-capture-host-session-projection-v2.md),
+  and is null exactly for `applied`. The frame has zero payload bytes, requires
+  the active prompt and decision correlation, and is emitted once before
+  `checkpoint_complete`.
   `checkpoint_fact` = `{source, factSequence}`; source es uno de `network`,
   `dns`, `tls`, `headers`, `navigation`, `payload`, `cookie`, `storage`,
   `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o `consent`.
@@ -71,6 +78,8 @@ No modifica su shim NSS ni su protocolo.
   no puede declarar `complete` una fuente por falta de soporte. `dns` es
   host-only: el executor debe marcarlo incompleto y solo el futuro proyector
   podrá completar su cobertura con facts DNS del host y la misma atribución.
+  En el checkpoint inicial reject, `counts.consent` cuenta el único
+  `consent_action_result` aceptado, no un `checkpoint_fact` ni bytes de payload.
   `abort` y `error` = `{causeCode}`. Los campos
   opcionales se representan como null explícito si el schema del kind lo indica;
   no se aceptan variantes implícitas. Las secuencias de grant apuntan a una única
@@ -79,7 +88,7 @@ No modifica su shim NSS ni su protocolo.
   queda limitado a 2048 bytes UTF-8), `ready`,
   `capture_checkpoint`, `budget_reserve`, `budget_grant`, `consent_prompt`
   (payload JSON de controles saneados), `consent_image` (PNG del `promptId`,
-  ≤512 KiB), `consent_decision`, `checkpoint_fact` (un fact JSON),
+  ≤512 KiB), `consent_decision`, `consent_action_result`, `checkpoint_fact` (un fact JSON),
   `checkpoint_complete`, `close`, `closed`, `abort`, `error`. Solo
   `consent_prompt`, `consent_image` y `checkpoint_fact` llevan payload; cada
   kind tiene un schema exacto de claves, identidad, secuencia y atribución.

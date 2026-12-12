@@ -139,9 +139,14 @@ ambos checkpoints. No ejecuta navegación entre el clic y el checkpoint 1.
 
 ### Hecho tipado de resultado del consentimiento
 
-El executor emite exactamente un `checkpoint_fact` con source `consent` para el
-checkpoint 0, después de procesar la respuesta del Worker y antes de
-`checkpoint_complete(0)`. Su payload UTF-8 JSON tiene este schema exacto:
+Después de recibir la única `consent_decision` del Worker para el prompt del
+checkpoint inicial reject, el executor emite exactamente un frame
+`consent_action_result` antes de `checkpoint_complete(0)`. No lleva payload; la
+metadata exacta del frame es `{promptId, requiredIntent, outcome, causeCode}`.
+`promptId` y `requiredIntent` deben coincidir con el prompt pendiente, la
+decisión autorizada y la atribución activa. Este frame es la única evidencia
+wire de source `consent`; no se admite `checkpoint_fact` con source `consent`.
+El Worker proyecta su metadata validada al DTO tipado de sesión:
 
 ```ts
 type PublicAuditCaptureConsentActionFactV2 = {
@@ -176,11 +181,36 @@ Luna se proyectan a `consent_decision_unavailable` o
 `consent_decision_unconfirmed`; no se envía el mensaje ni el código del
 proveedor.
 
-El Worker valida claves exactas, schema, atribución, secuencia y enum. El hecho
-no incluye `promptId`, screenshot, nombre de control, selector, texto UI,
-respuesta original de Luna ni información personal. El Worker no interpreta
-`consent_decision` enviado como autorización suficiente: solo el hecho de
-resultado del executor confirma que el clic se aplicó.
+El enum de causas de acción es el allowlist de este frame y del DTO de sesión:
+`consent_capture_unavailable`, `consent_capture_budget_exceeded`,
+`consent_capture_image_invalid`, `consent_capture_ax_limit`,
+`consent_prompt_candidate_limit`, `consent_prompt_control_limit`,
+`consent_prompt_name_limit`, `consent_prompt_bytes_limit`,
+`consent_prompt_control_character`, `consent_decision_unavailable`,
+`consent_decision_unconfirmed`, `consent_decision_invalid`,
+`consent_control_stale`, `consent_control_not_actionable`,
+`consent_action_cancelled`, `consent_action_timeout`,
+`consent_action_outcome_uncertain`, `capture_budget_exceeded`, `capture_timeout`
+o `capture_observation_incomplete`. No se añaden causas libres ni texto de
+excepción.
+
+El host acepta este frame solo después de haber emitido la decisión de ese
+prompt y antes del terminal del mismo checkpoint. Rechaza promptId/intención o
+atribución cruzados, resultado duplicado, resultado sin decisión, una decisión
+pendiente al llegar `checkpoint_complete`, y `applied` tras una decisión que no
+autorizaba el clic. `applied` exige `causeCode:null`; `not_applied` y
+`uncertain` exigen causa no nula. El resultado aceptado cuenta como la única
+fila de `consent` en `counts` aunque no lleve payload. Su cobertura es completa
+solo para `applied`; para los demás resultados queda incompleta con la misma
+causa. Si no hubo prompt/decisión ni frame de resultado, `counts.consent` es 0
+y la cobertura debe indicar incompleta con causa allowlisted. Toda incoherencia
+es `capture_protocol_failed` y cierra la rama sin checkpoint 1.
+
+El Worker valida claves exactas, schema, atribución, secuencia y enum. El DTO
+de sesión no incluye `promptId`, screenshot, nombre de control, selector, texto
+UI, respuesta original de Luna ni información personal. El Worker no interpreta
+`consent_decision` enviado como autorización suficiente: solo el frame de
+resultado correlacionado confirma el desenlace del clic.
 
 Para `not_applied` o `uncertain`, el estado de host registra source `consent`
 incompleta y detiene la rama `reject` después del checkpoint 0. Se permite

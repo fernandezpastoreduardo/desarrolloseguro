@@ -27,6 +27,13 @@ Define exclusivamente la codificación binaria de un frame V2 y su lector increm
     bannerStatus:confirmed|not_found|ambiguous,
     intent:reject_all|reject_optional|accept_all|withdraw|none,
     certainty:confirmed|uncertain, controlRef:string|null}`.
+  - `consent_action_result` = `{promptId:UUID,
+    requiredIntent:reject_all|reject_optional,
+    outcome:applied|not_applied|uncertain, causeCode}`. Cause is null only
+    for `applied`; otherwise it is one of the consent-action causes listed in
+    [`public-audit-capture-host-session-projection-v2.md`](public-audit-capture-host-session-projection-v2.md).
+    The frame requires non-null attribution and has zero payload bytes. The
+    consent-action causes are also permitted for `sourceCoverage.consent`.
   - `checkpoint_fact` = `{source, factSequence:entero ≥1}`. `source` es uno
     de `network`, `dns`, `tls`, `headers`, `navigation`, `payload`, `cookie`,
     `storage`, `websocket`, `beacon`, `iframe`, `deferred_script`, `form` o
