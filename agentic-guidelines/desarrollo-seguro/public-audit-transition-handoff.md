@@ -7,9 +7,9 @@
   Chromium real ya completó su recorrido sintético y cleanup.
 - Rama: `main`. El último fetch confirma `FETCH_HEAD`=`f581764` como ancestro
   de HEAD; no hay commits nuevos de `main` pendientes de reconciliar. Los
-  cambios estáticos de ese main ya están incluidos. No se ha hecho push, CI ni
-  deploy de esta transición. Los cambios rastreados de este bloque están en
-  cinco commits locales pequeños; el worktree no conserva cambios rastreados.
+  cambios estáticos de ese main ya están incluidos. Los cambios rastreados de
+  esta reanudación quedaron en commits locales pequeños; no se ha hecho push,
+  CI ni deploy de esta transición. El worktree no conserva cambios rastreados.
 - `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen sin seguimiento
   e intactos; no incluirlos en commits.
 - No se ha modificado la auditoría privada, Grumphya, los contratos V1, sello,
@@ -152,6 +152,13 @@ contratos V1, certificación y scheduler no se modificaron.
   estado y devolvió `capture_checkpoint_produced`, redirect 302→200, TLS válido,
   CA/SAN rechazados, proxy y egress bloqueados, `topology_valid`,
   `sentinel_survived` y `cleanup_complete`. `docker ps` quedó vacío.
+- Reanudación actual del 12 de diciembre: cliente Luna V2 y coordinador host
+  V2 siguen probados solo con API simulada. Coordinador + host/bridge/action y
+  cliente: **56/56** pruebas; Worker completo: **2.169 passed, 2 skipped**;
+  LAB contractual **74/74**, Worker typecheck y lint pasaron. API completa:
+  **231/231** con sockets locales autorizados. No se inició ningún contenedor
+  persistente y `docker ps` permanece vacío. Commits de esta reanudación:
+  `aac65a6`, `6360c68` y `2eac64d`.
 - El smoke real `pnpm --filter @desarrolloseguro/worker lab:chromium-smoke-v2`
   ejecutó el puente y Producer V2 en Chromium: `capture_checkpoint_produced`,
   302→200, TLS válido, rechazos de CA/SAN, proxy denegado, egress directo
@@ -179,19 +186,20 @@ contratos V1, certificación y scheduler no se modificaron.
 
 ## Próximas tareas ordenadas
 
-El siguiente bloque en curso es `public-audit-capture-rejection-driver-v2.md`.
-Las piezas locales añadidas autorizan la acción estructurada de rechazo y
-proyectan candidatos de controles al prompt saneado V2; aún no están conectadas
-a Chromium, Luna, Worker duplex ni a los checkpoints.
+El siguiente bloque en curso es completar la rama reject descrita en
+`public-audit-capture-rejection-driver-v2.md`. El cliente de Luna y el
+coordinador host ya se conectan por una interfaz probada; aún falta capturar y
+saneada la imagen en Chromium, conservar la Page entre checkpoints y conectar
+el intercambio a la sesión Worker/duplex y al checkpoint posterior.
 
 La revisión del seam duplex descubrió que el consumidor no podía saber si un
 `consent_prompt` iría seguido por `consent_image`. El protocolo ahora define
 metadata explícita `imageAvailable`, y el host exige la imagen correlacionada
 antes de aceptar una decisión cuando el flag es true. Si es false, solo permite
 la respuesta sin acción y marca consentimiento incompleto. La proyección local
-actual declara `false` porque todavía no captura imagen. El
-bridge duplex tampoco está conectado todavía a `PublicAuditCaptureSessionV2`
-ni a Luna.
+actual declara `false` porque todavía no captura imagen. El bridge duplex aún
+no está conectado a `PublicAuditCaptureSessionV2` ni a Chromium; el coordinador
+Luna no es todavía parte de una ejecución productiva.
 
 También existe un cliente Luna V2 stateless para la decisión de consentimiento,
 con JSON Schema estricto, `store:false`, límites y `imageAvailable:true`
