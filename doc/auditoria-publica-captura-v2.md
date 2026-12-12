@@ -281,6 +281,22 @@ duplex. Un resultado `applied` significa que el puerto local terminó el clic;
 no demuestra que el sitio respetó el rechazo ni permite atribuir el checkpoint
 posterior sin la observación integrada de la misma sesión.
 
+## Interpretación de consentimiento con Luna V2
+
+`createPublicAuditLunaConsentDecisionClientV2` acepta solo el prompt saneado de
+rechazo y una imagen PNG saneada marcada como disponible. Envía una solicitud
+stateless a la Responses API con `store:false`, sin herramientas, límites de
+bytes y deadline, usando el ledger común. El resultado se normaliza al contrato
+V2; una decisión incierta, contradictoria o con una referencia que no pertenece
+a un botón/enlace habilitado no autoriza acción. La API key solo se usa en la
+cabecera de autorización y no se incluye en el cuerpo.
+
+El cliente aún no está conectado al executor duplex ni al navegador; las
+pruebas usan `fetch` simulado y no hacen llamadas reales a OpenAI. La
+disponibilidad de imagen sigue siendo obligatoria para cualquier acción. La
+interpretación de Luna no prueba que una elección se aplique ni que el sitio
+respete el rechazo.
+
 `createPublicAuditCaptureConsentPromptV2` convierte candidatos de controles
 accesibles a la proyección saneada del protocolo. Limita la entrada, los roles,
 las dimensiones, los nombres y los controles; excluye nombres con patrones

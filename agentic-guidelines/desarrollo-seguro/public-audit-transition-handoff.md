@@ -193,6 +193,11 @@ actual declara `false` porque todavía no captura imagen. El
 bridge duplex tampoco está conectado todavía a `PublicAuditCaptureSessionV2`
 ni a Luna.
 
+También existe un cliente Luna V2 stateless para la decisión de consentimiento,
+con JSON Schema estricto, `store:false`, límites y `imageAvailable:true`
+obligatorio para autorizar. Está probado con `fetch` simulado y tampoco está
+integrado con el bridge; las pruebas no consumen la API ni confirman tarifas.
+
 1. **Completar rama reject V2:** mantener una Page/BrowserContext entre los
    checkpoints 0 y 1, conectar prompt/decisión del host, implementar captura
    saneada y revalidación accesible, y emitir el checkpoint 1 solo si un clic
