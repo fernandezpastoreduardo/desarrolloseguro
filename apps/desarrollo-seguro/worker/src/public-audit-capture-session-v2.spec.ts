@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createPublicAuditCaptureBudgetLedgerV2 } from "./public-audit-capture-budget-ledger-v2.js";
+import type { PublicAuditCaptureFactsRowBudgetV2 } from "./public-audit-capture-facts-row-budget-v2.js";
 import type { PublicAuditCaptureCheckpointResultV2 } from "./public-audit-capture-checkpoints-v2.js";
 import {
   createPublicAuditCaptureSessionV2,
@@ -25,7 +26,8 @@ describe("public audit capture session V2", () => {
   it("runs seven checkpoints in order and closes between consent branches before aggregating", async () => {
     const calls: string[] = [];
     const openedTargets: string[] = [];
-    const { dependencies, ledger } = setup((branch) => ({
+    const monotonicNow = vi.fn(() => 10_000);
+    const { dependencies, ledger, openedInputs } = setup((branch) => ({
       async captureCheckpoint(attribution) {
         // A checkpoint producer bills retained evidence to the same analysis ledger.
         dependencies.reserve(5);
@@ -33,7 +35,7 @@ describe("public audit capture session V2", () => {
         return completeCheckpoint(attribution);
       },
       async close() { calls.push(`close:${branch}`); },
-    }), calls, { openedTargets });
+    }), calls, { openedTargets, now: monotonicNow });
 
     const result = await createPublicAuditCaptureSessionV2({
       ...identity, targetUrl: "https://example.org/", deadlineAt: 50_000, signal: new AbortController().signal,
@@ -50,6 +52,12 @@ describe("public audit capture session V2", () => {
     ]);
     expect(ledger.snapshot().consumedBytes).toBeGreaterThan(0);
     expect(openedTargets).toEqual(["https://example.org/", "https://example.org/"]);
+    expect(openedInputs).toHaveLength(2);
+    expect(openedInputs[0]?.rowBudget.analysisId).toBe(identity.analysisId);
+    expect(openedInputs[1]?.rowBudget).toBe(openedInputs[0]?.rowBudget);
+    expect(openedInputs.every((input) => input.reserve === dependencies.reserve)).toBe(true);
+    expect(openedInputs.every((input) => input.allocate === dependencies.allocate)).toBe(true);
+    expect(openedInputs.every((input) => input.now === monotonicNow)).toBe(true);
   });
 
   it("preserves valid incomplete checkpoint coverage in the aggregated bundle", async () => {
@@ -211,12 +219,28 @@ function setup(
   options: { now?: () => number; openedTargets?: string[] } = {},
 ) {
   const ledger = createPublicAuditCaptureBudgetLedgerV2(identity.analysisId);
+  const openedInputs: Array<{
+    rowBudget: PublicAuditCaptureFactsRowBudgetV2;
+    reserve: (byteLength: number) => void;
+    allocate: <T>(factory: () => T) => T;
+    now: () => number;
+  }> = [];
   return {
     ledger,
+    openedInputs,
     dependencies: {
-      open: vi.fn(async ({ branch, targetUrl }: { branch: "reject" | "accept_withdraw"; targetUrl: string }) => {
+      open: vi.fn(async (input: {
+        branch: "reject" | "accept_withdraw";
+        targetUrl: string;
+        rowBudget: typeof openedInputs[number]["rowBudget"];
+        reserve: typeof openedInputs[number]["reserve"];
+        allocate: typeof openedInputs[number]["allocate"];
+        now: typeof openedInputs[number]["now"];
+      }) => {
+        const { branch, targetUrl } = input;
         calls.push(`open:${branch}`);
         options.openedTargets?.push(targetUrl);
+        openedInputs.push(input);
         return makeSession(branch);
       }),
       reserve(byteLength: number) { ledger.reserve(byteLength); },

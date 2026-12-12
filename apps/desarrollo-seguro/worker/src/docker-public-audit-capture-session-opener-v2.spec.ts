@@ -2,8 +2,10 @@ import { describe, expect, it, vi } from "vitest";
 import {
   openDockerPublicAuditCaptureSessionV2,
   type PublicAuditCaptureRuntimeDockerV2,
+  type PublicAuditCaptureSessionOpenV2,
   type PublicAuditCaptureSessionOpenerDependenciesV2,
 } from "./docker-public-audit-capture-session-opener-v2.js";
+import { createPublicAuditCaptureFactsRowBudgetV2 } from "./public-audit-capture-facts-row-budget-v2.js";
 
 const identity = {
   analysisId: "123e4567-e89b-42d3-a456-426614174000",
@@ -35,12 +37,9 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
       close: vi.fn(async () => { calls.push("browser:close"); }),
     };
     const dependencies = makeDependencies(calls, dockerArgs, browser);
-    dependencies.now = () => 100;
-    const session = await openDockerPublicAuditCaptureSessionV2({
-      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
-      // This monotonic deadline is deliberately far behind Unix time.
-      deadlineAt: 200, signal: new AbortController().signal, reserve: vi.fn(),
-    }, dependencies);
+    const input = sessionInput({ deadlineAt: 200 });
+    dependencies.now = input.now;
+    const session = await openDockerPublicAuditCaptureSessionV2(input, dependencies);
 
     const first = { branch: "reject", phase: "before_consent", checkpoint: "initial" } as const;
     const second = { branch: "reject", phase: "rejected", checkpoint: "after_action" } as const;
@@ -69,6 +68,11 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
       "development-security-public-v2-123e4567-e89b-42d3-a456-426614174001",
     );
     expect(vi.mocked(dependencies.openBrowser).mock.calls[0]?.[0].dockerArgs).not.toContain("public-egress");
+    const browserInput = vi.mocked(dependencies.openBrowser).mock.calls[0]?.[0];
+    expect(browserInput?.rowBudget).toBe(input.rowBudget);
+    expect(browserInput?.reserve).toBe(input.reserve);
+    expect(browserInput?.allocate).toBe(input.allocate);
+    expect(browserInput?.now).toBe(input.now);
     expect(dockerArgs.slice(-3).map((args) => args.slice(0, 3))).toEqual([
       ["rm", "--force", "development-security-public-capture-v2-123e4567-e89b-42d3-a456-426614174001"],
       ["rm", "--force", "development-security-public-proxy-v2-123e4567-e89b-42d3-a456-426614174001"],
@@ -80,10 +84,7 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
     const calls: string[] = [];
     const browser = { captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(async () => undefined) };
     const dependencies = makeDependencies(calls, [], browser);
-    const session = await openDockerPublicAuditCaptureSessionV2({
-      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
-      deadlineAt: Date.now() + 30_000, signal: new AbortController().signal, reserve: vi.fn(),
-    }, dependencies);
+    const session = await openDockerPublicAuditCaptureSessionV2(sessionInput(), dependencies);
     await expect(session.captureCheckpoint(
       { branch: "reject", phase: "rejected", checkpoint: "after_action" },
       { signal: new AbortController().signal, reserve: vi.fn() },
@@ -92,16 +93,37 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
     await session.close(new AbortController().signal);
   });
 
+  it("rejects a row-budget identity mismatch before creating Docker resources", async () => {
+    const dockerArgs: string[][] = [];
+    const dependencies = makeDependencies([], dockerArgs, {
+      captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
+    });
+    await expect(openDockerPublicAuditCaptureSessionV2(sessionInput({
+      rowBudget: createPublicAuditCaptureFactsRowBudgetV2(identity.runId),
+    }), dependencies)).rejects.toThrow("public_audit_capture_runtime_v2_config_invalid");
+    expect(dockerArgs).toEqual([]);
+  });
+
+  it("rejects a malformed row-budget port before creating Docker resources", async () => {
+    const dockerArgs: string[][] = [];
+    const dependencies = makeDependencies([], dockerArgs, {
+      captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
+    });
+    await expect(openDockerPublicAuditCaptureSessionV2(sessionInput({
+      rowBudget: { analysisId: identity.analysisId },
+    } as Partial<PublicAuditCaptureSessionOpenV2>), dependencies))
+      .rejects.toThrow("public_audit_capture_runtime_v2_config_invalid");
+    expect(dockerArgs).toEqual([]);
+  });
+
   it("cleans up partially created Docker resources when browser startup fails", async () => {
     const dockerArgs: string[][] = [];
     const dependencies = makeDependencies([], dockerArgs, {
       captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
     });
     dependencies.openBrowser = vi.fn(async () => { throw new Error("sensitive detail"); });
-    await expect(openDockerPublicAuditCaptureSessionV2({
-      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
-      deadlineAt: Date.now() + 30_000, signal: new AbortController().signal, reserve: vi.fn(),
-    }, dependencies)).rejects.toThrow("public_audit_capture_runtime_v2_open_failed");
+    await expect(openDockerPublicAuditCaptureSessionV2(sessionInput(), dependencies))
+      .rejects.toThrow("public_audit_capture_runtime_v2_open_failed");
     expect(dockerArgs.slice(-3).map((args) => args.slice(0, 2))).toEqual([
       ["rm", "--force"], ["rm", "--force"], ["network", "rm"],
     ]);
@@ -112,11 +134,8 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
     const dependencies = makeDependencies([], dockerArgs, {
       captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
     });
-    dependencies.now = () => 200;
-    await expect(openDockerPublicAuditCaptureSessionV2({
-      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
-      deadlineAt: 199, signal: new AbortController().signal, reserve: vi.fn(),
-    }, dependencies)).rejects.toThrow("public_audit_capture_runtime_v2_config_invalid");
+    await expect(openDockerPublicAuditCaptureSessionV2(sessionInput({ deadlineAt: 199, now: () => 200 }), dependencies))
+      .rejects.toThrow("public_audit_capture_runtime_v2_config_invalid");
     expect(dockerArgs).toEqual([]);
   });
 
@@ -127,15 +146,12 @@ describe("openDockerPublicAuditCaptureSessionV2", () => {
       captureCheckpoint: vi.fn(), composeCheckpoint: vi.fn(), close: vi.fn(),
     });
     let time = 100;
-    dependencies.now = () => { const current = time; time += 10; return current; };
+    const now = () => { const current = time; time += 10; return current; };
     dependencies.runDocker = vi.fn(async (_binary, args) => {
       dockerArgs.push(args);
       return "";
     });
-    const pending = openDockerPublicAuditCaptureSessionV2({
-      configuration, identity, targetUrl: "https://example.org/", branch: "reject",
-      deadlineAt: 180, signal: new AbortController().signal, reserve: vi.fn(),
-    }, dependencies);
+    const pending = openDockerPublicAuditCaptureSessionV2(sessionInput({ deadlineAt: 180, now }), dependencies);
     const observed = pending.then(() => null, (error: unknown) => error);
     await vi.advanceTimersByTimeAsync(50);
     await expect(observed).resolves.toMatchObject({ message: "public_audit_capture_runtime_v2_open_failed" });
@@ -171,5 +187,24 @@ function makeDependencies(
       async close() { calls.push("dns:close"); },
     }),
     openBrowser: vi.fn(async (input) => { void input; return browser; }),
+  };
+}
+
+function sessionInput(overrides: Partial<PublicAuditCaptureSessionOpenV2> = {}): PublicAuditCaptureSessionOpenV2 {
+  const now = () => 100;
+  const reserve = vi.fn(() => {});
+  const allocate = <T>(factory: () => T): T => factory();
+  return {
+    configuration,
+    identity,
+    targetUrl: "https://example.org/",
+    branch: "reject" as const,
+    deadlineAt: 50_000,
+    signal: new AbortController().signal,
+    rowBudget: createPublicAuditCaptureFactsRowBudgetV2(identity.analysisId),
+    reserve,
+    allocate,
+    now,
+    ...overrides,
   };
 }

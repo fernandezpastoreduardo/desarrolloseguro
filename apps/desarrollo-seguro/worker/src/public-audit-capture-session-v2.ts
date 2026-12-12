@@ -4,6 +4,10 @@ import {
   type PublicAuditCaptureCheckpointResultV2,
   type PublicAuditCaptureCheckpointAggregationDependenciesV2,
 } from "./public-audit-capture-checkpoints-v2.js";
+import {
+  createPublicAuditCaptureFactsRowBudgetV2,
+  type PublicAuditCaptureFactsRowBudgetV2,
+} from "./public-audit-capture-facts-row-budget-v2.js";
 
 export type PublicAuditCaptureBranchV2 = "reject" | "accept_withdraw";
 export type PublicAuditCapturePhaseV2 = "before_consent" | "rejected" | "accepted" | "after_withdrawal";
@@ -39,7 +43,10 @@ export type PublicAuditCaptureSessionDependenciesV2 =
       branch: PublicAuditCaptureBranchV2;
       deadlineAt: number;
       signal: AbortSignal;
+      rowBudget: PublicAuditCaptureFactsRowBudgetV2;
       reserve(byteLength: number): void;
+      allocate<T>(factory: () => T): T;
+      now(): number;
     }): Promise<PublicAuditCaptureSessionPortV2>;
     now?: () => number;
     cleanupGraceMs: number;
@@ -97,6 +104,7 @@ export async function createPublicAuditCaptureSessionV2(
 ) {
   const now = dependencies.now ?? (() => performance.now());
   const targetUrl = validateAdmission(request, dependencies, now);
+  const rowBudget = createPublicAuditCaptureFactsRowBudgetV2(request.analysisId);
   const interruption = createInterruption(request, dependencies.cleanupGraceMs, now);
   const results: unknown[] = [];
   let active: PublicAuditCaptureSessionPortV2 | undefined;
@@ -111,7 +119,8 @@ export async function createPublicAuditCaptureSessionV2(
       pendingOpen = Promise.resolve().then(() => dependencies.open({
         identity: identityOf(request), targetUrl,
         branch, deadlineAt: request.deadlineAt,
-        signal: interruption.signal, reserve: dependencies.reserve,
+        signal: interruption.signal, rowBudget, reserve: dependencies.reserve,
+        allocate: dependencies.allocate, now,
       }));
       try {
         active = await interruption.wait(pendingOpen, "open");

@@ -9,6 +9,8 @@ import type {
   PublicAuditCaptureSessionIdentityV2,
   PublicAuditCaptureSessionPortV2,
 } from "./public-audit-capture-session-v2.js";
+import type { PublicAuditCaptureFactsRowBudgetV2 } from "./public-audit-capture-facts-row-budget-v2.js";
+import type { PublicAuditCaptureCheckpointAggregationDependenciesV2 } from "./public-audit-capture-checkpoints-v2.js";
 
 const RUN_LABEL = "io.desarrolloseguro.runId";
 const ANALYSIS_LABEL = "io.desarrolloseguro.analysisId";
@@ -65,7 +67,10 @@ export type PublicAuditCaptureSessionOpenV2 = {
   branch: PublicAuditCaptureBranchV2;
   deadlineAt: number;
   signal: AbortSignal;
+  rowBudget: PublicAuditCaptureFactsRowBudgetV2;
   reserve(byteLength: number): void;
+  allocate: PublicAuditCaptureCheckpointAggregationDependenciesV2["allocate"];
+  now: () => number;
 };
 
 export type PublicAuditCaptureSessionOpenerDependenciesV2 = {
@@ -89,6 +94,9 @@ export type PublicAuditCaptureSessionOpenerDependenciesV2 = {
     signal: AbortSignal;
     deadlineAt: number;
     reserve(byteLength: number): void;
+    rowBudget: PublicAuditCaptureFactsRowBudgetV2;
+    allocate: PublicAuditCaptureCheckpointAggregationDependenciesV2["allocate"];
+    now: () => number;
   }): Promise<PublicAuditCaptureBrowserAdapterV2>;
   waitForProxy?(input: {
     dockerBinary: string;
@@ -118,7 +126,7 @@ export async function openDockerPublicAuditCaptureSessionV2(
   input: PublicAuditCaptureSessionOpenV2,
   dependencies: PublicAuditCaptureSessionOpenerDependenciesV2,
 ): Promise<PublicAuditCaptureSessionPortV2> {
-  const now = createMonotonicClock(dependencies.now ?? (() => performance.now()));
+  const now = createMonotonicClock(input.now);
   validateInput(input, dependencies, now);
   const { configuration, identity, branch, signal } = input;
   const names = resourceNames(identity.runId);
@@ -198,7 +206,8 @@ export async function openDockerPublicAuditCaptureSessionV2(
     browser = await dependencies.openBrowser({
       configuration, identity, targetUrl: input.targetUrl, branch, container,
       dockerArgs: publicAuditCaptureContainerArgumentsV2(container), signal,
-      deadlineAt: input.deadlineAt, reserve: input.reserve,
+      deadlineAt: input.deadlineAt, rowBudget: input.rowBudget, reserve: input.reserve,
+      allocate: input.allocate, now: input.now,
     });
     throwIfAborted(signal);
   } catch {
@@ -310,6 +319,10 @@ function validateInput(
       parsedTarget.targetUrl !== input.targetUrl || parsedTarget.hostname !== identity.requestedHostname ||
       !["reject", "accept_withdraw"].includes(input.branch) || !Number.isFinite(input.deadlineAt) ||
       input.deadlineAt <= now() || input.signal.aborted || typeof input.reserve !== "function" ||
+      typeof input.allocate !== "function" || typeof input.now !== "function" ||
+      !input.rowBudget || input.rowBudget.analysisId !== identity.analysisId ||
+      typeof input.rowBudget.reserveNavigationEvent !== "function" ||
+      typeof input.rowBudget.reserveSourceRow !== "function" || typeof input.rowBudget.snapshot !== "function" ||
       !configuration.dockerBinary.startsWith("/") || !configuration.dockerSocketPath.startsWith("/") ||
       !DOCKER_NAME.test(configuration.egressNetwork) || ["host", "none"].includes(configuration.egressNetwork) ||
       !IMAGE_DIGEST.test(configuration.captureImage) || !IMAGE_DIGEST.test(configuration.proxyImage) ||
