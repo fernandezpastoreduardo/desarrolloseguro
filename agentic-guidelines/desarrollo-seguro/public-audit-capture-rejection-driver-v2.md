@@ -1,22 +1,30 @@
 # Driver V2 de rechazo de consentimiento
 
-## Alcance
+## Alcance del incremento de integración
 
-Definir e implementar primero el validador de autorización y la acción de
-rechazo V2 como módulo comprobable por separado. Su seam acepta la decisión
-estructurada del host, la evidencia saneada del prompt inicial y una operación
-local que resuelve/revalida la referencia contra la interfaz actual. El módulo
-solo autoriza un clic si se cumplen todas las precondiciones V2 y no reintenta.
-La orquestación de rama que mantiene la Page entre checkpoint 0 y 1 se
-implementará en un incremento posterior que conecte este módulo al navegador.
+Conectar la rama de rechazo al executor Chromium V2 y al Worker duplex, usando
+los módulos de decisión, evidencia visual y autorización ya definidos. El
+executor mantiene una Page, BrowserContext y sesión CDP para capturar y
+componer el checkpoint inicial, producir prompt e imagen saneados, recibir una
+decisión estructurada y, solo tras un clic de rechazo aplicado y observado,
+componer `rejected/after_action`. El Worker correlaciona el intercambio, llama
+a Luna como máximo una vez y nunca recibe referencias DOM utilizables fuera del
+protocolo. La especificación cubre este seam de ejecución; no incluye aún
+aceptación, retirada, API pública, persistencia, informe ni producción.
 
-Este incremento no ejecuta todavía el navegador ni compone checkpoint 0/1; no
-acepta cookies, no retira consentimiento, no recarga,
-rellena ni envía formularios, no recorre enlaces, no ejecuta acciones de
-escritura y no integra el recorrido con Luna, la cola pública, API,
-persistencia o informe. La decisión llega por un puerto tipado del Worker, sin
-que el driver llame directamente a un modelo. No reutiliza contratos ni
-fallbacks V1.
+No se aceptan cookies, no se retira consentimiento, no se recarga ni se
+rellenan/envían formularios, no se recorren enlaces ni se ejecutan otras
+acciones de escritura. No se reutiliza el executor V1 como fallback. Esta
+integración no modifica reglas de nota ni certificación.
+
+Los hechos saneados iniciales deben emitirse antes del frame de prompt. El
+`checkpoint_complete` inicial se emite después de resolver el intercambio de
+consentimiento para respetar el protocolo duplex activo. El prompt y exactamente
+una imagen se correlacionan por prompt ID y atribución. Antes del único clic el
+executor abre la observación CDP posterior en la misma Page; solo entonces
+puede atribuir hechos a `rejected/after_action`. Decisión no autorizante,
+observación incompleta o cualquier error terminan la rama sin fabricar
+checkpoint posterior y con cleanup de recursos.
 
 ## Proyección del prompt
 
