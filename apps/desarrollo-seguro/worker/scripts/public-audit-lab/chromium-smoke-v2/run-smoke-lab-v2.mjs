@@ -298,7 +298,7 @@ export async function runChromiumSmokeLabV2({
       { stage: "proxy", code: "proxy_ready" },
       { stage: "fixture", code: "fixture_ready" },
       { stage: "tls_positive", code: "redirect_302_final_200" },
-      { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed" },
+      { stage: "capture_bridge", code: "capture_checkpoint_produced" },
       { stage: "tls_untrusted", code: "tls_untrusted_ca" },
       { stage: "tls_san", code: "tls_hostname_mismatch" },
       { stage: "proxy", code: "proxy_denied" },

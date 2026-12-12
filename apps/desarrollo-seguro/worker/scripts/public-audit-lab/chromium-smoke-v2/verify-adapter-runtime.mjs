@@ -6,6 +6,8 @@ import { URL } from "node:url";
 import process from "node:process";
 
 const EXPECTED_WORKER_MODULES = Object.freeze([
+  "public-audit-capture-playwright-checkpoint-bridge-v2.js",
+  "public-audit-capture-producer-v2.js",
   "public-audit-capture-playwright-cdp-adapter-v2.js",
   "public-audit-cdp-observation-v2.js",
   "public-audit-navigation-facts-capture-v2.js",
@@ -16,7 +18,7 @@ const EXPECTED_RUNTIME_SCRIPTS = Object.freeze([
   "browser-entrypoint.mjs", "build-stage.mjs", "chromium-scenarios.mjs", "fixture-entrypoint.mjs", "https-fixture.mjs", "nss-bootstrap.mjs",
   "playwright-package-tree-hash.mjs", "proxy-entrypoint.mjs", "proxy-policy.mjs", "proxy-server.mjs", "diagnostic-contract.mjs", "verify-adapter-runtime.mjs", "verify-playwright-bundle.mjs",
 ]);
-const EXPECTED_CORE_FILES = Object.freeze(["dist/lab-entry.js", "dist/scan-policy.js", "dist/security-header-evidence.js"]);
+const EXPECTED_CORE_FILES = Object.freeze(["dist/lab-entry.js", "dist/scan-policy.js", "dist/scan-target-url.js", "dist/security-header-evidence.js"]);
 const SAFE_FAILURE_CODES = new Set([
   "chromium_smoke_adapter_runtime_manifest_invalid",
   "chromium_smoke_adapter_runtime_inventory_invalid",
@@ -99,13 +101,18 @@ export async function verifyChromiumSmokeAdapterRuntime(root = new URL(".", impo
   const coreStats = await stat(resolve(coreRoot, "dist/lab-entry.js"));
   if (!coreStats.isFile()) throw new Error("chromium_smoke_adapter_core_entry_invalid");
   // Hash and inventory checks intentionally finish before importing worker/Core code.
-  const [adapterModule, rowBudgetModule, ledgerModule, coreModule] = await Promise.all([
+  const [bridgeModule, producerModule, adapterModule, rowBudgetModule, ledgerModule, coreModule] = await Promise.all([
     import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[0])).href),
-    import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[3])).href),
-    import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[4])).href),
+    import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[1])).href),
+    import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[2])).href),
+    import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[5])).href),
+    import(pathToFileURL(resolve(workerDirectory, EXPECTED_WORKER_MODULES[6])).href),
     import(pathToFileURL(resolve(coreRoot, "dist/lab-entry.js")).href),
   ]);
-  if (typeof coreModule.normalizeHostname !== "function" || typeof coreModule.assessSecurityHeaders !== "function" ||
+  if (typeof coreModule.normalizeHostname !== "function" || typeof coreModule.parseScanTargetUrl !== "function" ||
+      typeof coreModule.assessSecurityHeaders !== "function" ||
+      typeof bridgeModule.createPublicAuditCapturePlaywrightCheckpointBridgeV2 !== "function" ||
+      typeof producerModule.producePublicAuditCaptureCheckpointV2 !== "function" ||
       typeof adapterModule.createPublicAuditCapturePlaywrightCdpAdapterV2 !== "function" ||
       typeof rowBudgetModule.createPublicAuditCaptureFactsRowBudgetV2 !== "function" ||
       typeof ledgerModule.createPublicAuditCaptureBudgetLedgerV2 !== "function") throw new Error("chromium_smoke_adapter_runtime_import_invalid");

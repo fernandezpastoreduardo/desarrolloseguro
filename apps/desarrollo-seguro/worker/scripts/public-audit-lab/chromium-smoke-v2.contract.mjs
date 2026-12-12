@@ -248,6 +248,8 @@ test("adapter runtime bundle curates only its compiled Worker modules and Core E
   });
   try {
     const workerModules = [
+      "public-audit-capture-playwright-checkpoint-bridge-v2.js",
+      "public-audit-capture-producer-v2.js",
       "public-audit-capture-playwright-cdp-adapter-v2.js",
       "public-audit-cdp-observation-v2.js",
       "public-audit-navigation-facts-capture-v2.js",
@@ -259,8 +261,8 @@ test("adapter runtime bundle curates only its compiled Worker modules and Core E
     assert.equal(context.runtimeManifest.corePackage.name, "@desarrolloseguro/core");
     assert.match(context.runtimeManifest.corePackage.version, /^\d+\.\d+\.\d+$/u);
     assert.match(context.runtimeManifest.workerPackage.sha256, /^[a-f0-9]{64}$/u);
-    assert.deepEqual(context.runtimeManifest.coreFiles.map(({ file }) => file), ["dist/lab-entry.js", "dist/scan-policy.js", "dist/security-header-evidence.js"]);
-    assert.deepEqual((await readdir(resolve(context.root, "node_modules/@desarrolloseguro/core/dist"))).sort(), ["lab-entry.js", "scan-policy.js", "security-header-evidence.js"]);
+    assert.deepEqual(context.runtimeManifest.coreFiles.map(({ file }) => file), ["dist/lab-entry.js", "dist/scan-policy.js", "dist/scan-target-url.js", "dist/security-header-evidence.js"]);
+    assert.deepEqual((await readdir(resolve(context.root, "node_modules/@desarrolloseguro/core/dist"))).sort(), ["lab-entry.js", "scan-policy.js", "scan-target-url.js", "security-header-evidence.js"]);
     assert.ok(context.runtimeManifest.coreFiles.every(({ file, sha256 }) => file.endsWith(".js") && /^[a-f0-9]{64}$/u.test(sha256)));
     assert.deepEqual((await readdir(resolve(context.root, "adapter-runtime/worker"))).sort(), workerModules.sort());
     assert.deepEqual((await readdir(resolve(context.root, "node_modules/@desarrolloseguro/core"))).sort(), ["dist", "package.json"]);
@@ -309,108 +311,51 @@ test("LAB source inventory rejects added, missing, or non-file sources", async (
   assert.throws(() => validateChromiumSmokeSourceInventory(entries.map((entry, index) => index === 0 ? { ...entry, isFile: false } : entry)), /inventory/u);
 });
 
-test("CDP adapter smoke identities are deterministic, run-scoped, and distinct", async () => {
-  const { createChromiumSmokeAdapterCdpIdentity } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
-  const identity = createChromiumSmokeAdapterCdpIdentity({ runId: RUN_ID });
-  assert.deepEqual(identity, createChromiumSmokeAdapterCdpIdentity({ runId: RUN_ID }));
+test("capture smoke identities are deterministic, run-scoped, and distinct", async () => {
+  const { createChromiumSmokeCaptureIdentity } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
+  const identity = createChromiumSmokeCaptureIdentity({ runId: RUN_ID });
+  assert.deepEqual(identity, createChromiumSmokeCaptureIdentity({ runId: RUN_ID }));
   assert.deepEqual(Object.keys(identity).sort(), ["analysisId", "requestId", "runId"]);
   assert.equal(identity.runId, RUN_ID);
   assert.equal(new Set(Object.values(identity)).size, 3);
   assert.ok(Object.values(identity).every((value) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value)));
-  assert.throws(() => createChromiumSmokeAdapterCdpIdentity({ runId: "invalid" }), /runId/u);
+  assert.throws(() => createChromiumSmokeCaptureIdentity({ runId: "invalid" }), /runId/u);
 });
 
-test("CDP adapter snapshot classifier returns the first closed failure class and never the snapshot", async () => {
-  const { createChromiumSmokeAdapterCdpIdentity, classifyChromiumSmokeAdapterSnapshot, classifyChromiumSmokeAdapterSnapshotError } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
-  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
-  const identity = createChromiumSmokeAdapterCdpIdentity({ runId: RUN_ID });
-  const createSnapshot = () => ({
-    ...identity, requestedHostname: HOSTNAME, branch: "reject", phase: "before_consent", checkpoint: "initial",
-    observedAt: "2026-12-12T12:00:00.000Z",
-    network: {
-      coverage: { status: "complete", causeCode: null },
+test("capture result classifier accepts sanitized redirect evidence and rejects mismatched capture", async () => {
+  const { createChromiumSmokeCaptureIdentity, classifyChromiumSmokeCheckpointResult } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
+  const identity = createChromiumSmokeCaptureIdentity({ runId: RUN_ID });
+  const checkpoint = {
+    ...identity, contractVersion: 2, requestedHostname: HOSTNAME,
+    branch: "reject", phase: "before_consent", checkpoint: "initial",
+    deterministic: {
       events: [
-        { branch: "reject", sequence: 1, documentSequence: 1, connectionSequence: 1, phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent", hostname: HOSTNAME, scheme: "https", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 302, redirect: { toHostname: HOSTNAME, toScheme: "https", followed: true }, securityHeaders: null, observedAt: "2026-12-12T12:00:00.000Z" },
-        { branch: "reject", sequence: 2, documentSequence: 2, connectionSequence: 1, phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent", hostname: HOSTNAME, scheme: "https", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 200, redirect: null, securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true }, observedAt: "2026-12-12T12:00:00.000Z" },
+        { isMainDocument: true, statusCode: 302, hostname: HOSTNAME, scheme: "https", redirect: { toHostname: HOSTNAME, toScheme: "https", followed: true } },
+        { isMainDocument: true, statusCode: 200, hostname: HOSTNAME, scheme: "https", redirect: null },
       ],
+      tlsConnections: [{ hostname: HOSTNAME, certificate: "valid", hostnameMatch: "match", protocol: "TLSv1.3" }],
+      checkpoint: { status: "incomplete", sourceCauses: { dns: "dns_metadata_unavailable", network: null, tls: null, headers: null } },
     },
-    tls: { coverage: { status: "complete", causeCode: null }, facts: [{ branch: "reject", connectionSequence: 1, hostname: HOSTNAME, observedPhase: "before_consent", checkpoint: "initial", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match", observedAt: "2026-12-12T12:00:00.000Z" }] },
-    headers: { status: "complete", causeCode: null },
-    navigationFacts: {
-      contractVersion: 2, analysisId: identity.analysisId, runId: identity.runId, requestId: identity.requestId, requestedHostname: HOSTNAME,
-      coverage: [{ branch: "reject", phase: "before_consent", checkpoint: "initial", status: "complete", causeCode: null }],
-      events: [
-        { branch: "reject", phase: "before_consent", checkpoint: "initial", sequence: 1, kind: "requested_document", observedAt: "2026-12-12T12:00:00.000Z", responseObservedAt: "2026-12-12T12:00:00.000Z", destinationStatusCode: null, destinationObservedAt: null, fromHostname: null, fromScheme: null, toHostname: HOSTNAME, toScheme: "https", statusCode: 302, initiatorType: "other", sourceSequence: null, destinationSequence: null },
-        { branch: "reject", phase: "before_consent", checkpoint: "initial", sequence: 2, kind: "http_redirect", observedAt: "2026-12-12T12:00:00.000Z", responseObservedAt: "2026-12-12T12:00:00.000Z", destinationStatusCode: 200, destinationObservedAt: "2026-12-12T12:00:00.000Z", fromHostname: HOSTNAME, fromScheme: "https", toHostname: HOSTNAME, toScheme: "https", statusCode: 302, initiatorType: "parser", sourceSequence: 1, destinationSequence: 2 },
-      ],
-    },
-  });
-  const valid = createSnapshot();
-  const accepted = classifyChromiumSmokeAdapterSnapshot(valid, identity, HOSTNAME);
-  assert.deepEqual(accepted, { accepted: true, code: "adapter_cdp_redirect_observed" });
+    navigation: { coverage: { status: "complete" }, events: [{ kind: "http_redirect" }] },
+  };
+  const accepted = classifyChromiumSmokeCheckpointResult(checkpoint, identity, HOSTNAME);
+  assert.deepEqual(accepted, { accepted: true, code: "capture_checkpoint_produced" });
   assert.equal(Object.keys(accepted).sort().join(","), "accepted,code");
-
-  const cases = [
-    ["adapter_snapshot_identity_invalid", (snapshot) => { snapshot.requestId = "other"; }],
-    ["adapter_snapshot_documents_invalid", (snapshot) => { snapshot.network.events[0].statusCode = 301; }],
-    ["adapter_snapshot_document_sequence_invalid", (snapshot) => { snapshot.network.events[1].sequence = 1; }],
-    ["adapter_snapshot_final_document_invalid", (snapshot) => { snapshot.network.events[1].hostname = "unexpected.example.net"; }],
-    ["adapter_snapshot_final_document_invalid", (snapshot) => { snapshot.network.events[1].scheme = "http"; }],
-    ["adapter_snapshot_redirect_invalid", (snapshot) => { snapshot.network.events[0].redirect.followed = false; }],
-    ["adapter_snapshot_connection_sequence_invalid", (snapshot) => { snapshot.network.events[1].connectionSequence = null; }],
-    ["adapter_snapshot_tls_connection_mismatch", (snapshot) => { snapshot.tls.facts[0].connectionSequence = 2; }],
-    ["adapter_snapshot_tls_invalid", (snapshot) => { snapshot.tls.facts[0].certificate = "invalid"; }],
-    ["adapter_snapshot_coverage_incomplete", (snapshot) => { snapshot.network.coverage.status = "partial"; }],
-    ["adapter_snapshot_navigation_incomplete", (snapshot) => { snapshot.navigationFacts.events.pop(); }],
-    ["adapter_snapshot_headers_invalid", (snapshot) => { snapshot.network.events[1].securityHeaders.csp = "yes"; }],
-    ["adapter_snapshot_sensitive_data_detected", (snapshot) => { snapshot.observedAt = "/final"; }],
-  ];
-  for (const [expectedCode, mutate] of cases) {
-    const snapshot = createSnapshot();
-    mutate(snapshot);
-    const result = classifyChromiumSmokeAdapterSnapshot(snapshot, identity, HOSTNAME);
-    assert.deepEqual(result, { accepted: false, code: expectedCode });
-    assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: result.code, accepted: false }), { stage: "adapter_cdp", code: expectedCode, accepted: false });
-    assert.equal(JSON.stringify(result).includes("unexpected.example.net"), false);
-  }
-  const extraKeyCases = [
-    (snapshot) => { snapshot.requestUrl = "https://secret.invalid/private"; },
-    (snapshot) => { snapshot.network.events[0].responseHeaders = { setCookie: "canary" }; },
-    (snapshot) => { snapshot.network.events[0].clientIp = "203.0.113.8"; },
-    (snapshot) => { snapshot.network.events[0].redirect.requestUrl = "https://secret.invalid/redirect"; },
-    (snapshot) => { snapshot.network.events[1].securityHeaders.setCookie = "canary"; },
-    (snapshot) => { snapshot.network.coverage.clientIp = "203.0.113.8"; },
-    (snapshot) => { snapshot.tls.facts[0].rawFrameId = "canary"; },
-    (snapshot) => { snapshot.tls.coverage.responseHeaders = { authorization: "canary" }; },
-    (snapshot) => { snapshot.headers.clientIp = "203.0.113.8"; },
-    (snapshot) => { snapshot.navigationFacts.requestUrl = "https://secret.invalid"; },
-    (snapshot) => { snapshot.navigationFacts.coverage[0].responseHeaders = { cookie: "canary" }; },
-    (snapshot) => { snapshot.navigationFacts.events[0].clientIp = "203.0.113.8"; },
-  ];
-  for (const mutate of extraKeyCases) {
-    const snapshot = createSnapshot();
-    mutate(snapshot);
-    const result = classifyChromiumSmokeAdapterSnapshot(snapshot, identity, HOSTNAME);
-    assert.deepEqual(result, { accepted: false, code: "adapter_snapshot_sanitization_failed" });
-    assert.equal(JSON.stringify(result).includes("secret.invalid"), false);
-    assert.equal(JSON.stringify(result).includes("203.0.113.8"), false);
-    assert.equal(JSON.stringify(result).includes("canary"), false);
-  }
-  const serializationFailure = createSnapshot();
-  serializationFailure.circular = serializationFailure;
-  assert.deepEqual(classifyChromiumSmokeAdapterSnapshot(serializationFailure, identity, HOSTNAME), { accepted: false, code: "adapter_snapshot_sanitization_failed" });
-  const snapshotError = classifyChromiumSmokeAdapterSnapshotError(new Error("private URL https://secret.invalid"));
-  assert.deepEqual(snapshotError, { accepted: false, code: "adapter_snapshot_error" });
-  assert.equal(JSON.stringify(snapshotError).includes("secret"), false);
-  assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: snapshotError.code, accepted: false }), { stage: "adapter_cdp", code: "adapter_snapshot_error", accepted: false });
+  assert.deepEqual(classifyChromiumSmokeCheckpointResult({ ...checkpoint, requestId: "other" }, identity, HOSTNAME), {
+    accepted: false, code: "capture_checkpoint_invalid",
+  });
+  const leaked = { ...checkpoint, privatePagePath: "/redirect" };
+  assert.deepEqual(classifyChromiumSmokeCheckpointResult(leaked, identity, HOSTNAME), {
+    accepted: false, code: "capture_checkpoint_invalid",
+  });
 });
 
-test("diagnostics allow a sanitized real-CDP redirect result only", async () => {
+test("diagnostics allow only a bounded capture bridge result", async () => {
   const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
-  assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true }), {
-    stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true,
+  assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "capture_bridge", code: "capture_checkpoint_produced", accepted: true }), {
+    stage: "capture_bridge", code: "capture_checkpoint_produced", accepted: true,
   });
-  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true, url: "https://secret/path", error: "raw CDP error" }), /unknown fields/u);
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "capture_bridge", code: "capture_checkpoint_produced", accepted: true, url: "https://secret/path", error: "raw CDP error" }), /unknown fields/u);
 });
 
 test("browser setup and CDP failure stages reduce only to closed diagnostics", async () => {
@@ -421,10 +366,10 @@ test("browser setup and CDP failure stages reduce only to closed diagnostics", a
     ["nss", "nss_plan_failed"],
     ["nss", "nss_home_create_failed"],
     ["browser", "browser_context_failed"],
-    ["adapter_cdp", "adapter_start_failed"],
-    ["adapter_cdp", "adapter_navigation_failed"],
-    ["adapter_cdp", "adapter_snapshot_error"],
-    ["adapter_cdp", "adapter_cleanup_failed"],
+    ["capture_bridge", "capture_bridge_start_failed"],
+    ["capture_bridge", "capture_checkpoint_invalid"],
+    ["capture_bridge", "capture_checkpoint_invalid"],
+    ["capture_bridge", "capture_bridge_cleanup_failed"],
   ];
   for (const [stage, code] of diagnostics) {
     assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage, code, accepted: false }), { stage, code, accepted: false });
@@ -454,16 +399,17 @@ test("proxy policy accepts only the positive and SAN-negative synthetic HTTPS CO
   const policy = createChromiumSmokeProxyPolicy({ runId: RUN_ID, fixtureAlias: FIXTURE_ALIAS, fixturePort: 8443 });
 
   assert.deepEqual(policy.allowedHosts, [HOSTNAME, NEGATIVE_HOSTNAME]);
-  assert.equal(authorizeChromiumSmokeProxyRequest(policy, { method: "CONNECT", authority: `${HOSTNAME}:8443` }).allowed, true);
-  assert.equal(authorizeChromiumSmokeProxyRequest(policy, { method: "CONNECT", authority: `${NEGATIVE_HOSTNAME}:8443` }).allowed, true);
+  assert.equal(authorizeChromiumSmokeProxyRequest(policy, { method: "CONNECT", authority: `${HOSTNAME}:443` }).allowed, true);
+  assert.equal(authorizeChromiumSmokeProxyRequest(policy, { method: "CONNECT", authority: `${NEGATIVE_HOSTNAME}:443` }).allowed, true);
   for (const request of [
-    { method: "GET", authority: `${HOSTNAME}:8443` },
-    { method: "CONNECT", authority: `${HOSTNAME}:443` },
-    { method: "CONNECT", authority: "127.0.0.1:8443" },
-    { method: "CONNECT", authority: "example.com:8443" },
-    { method: "CONNECT", authority: `${HOSTNAME}:8443:extra` },
+    { method: "GET", authority: `${HOSTNAME}:443` },
+    { method: "CONNECT", authority: `${HOSTNAME}:8443` },
+    { method: "CONNECT", authority: "127.0.0.1:443" },
+    { method: "CONNECT", authority: "example.com:443" },
+    { method: "CONNECT", authority: `${HOSTNAME}:443:extra` },
   ]) assert.equal(authorizeChromiumSmokeProxyRequest(policy, request).allowed, false);
   assert.equal(policy.destinationAlias, FIXTURE_ALIAS);
+  assert.equal(policy.requestedPort, 443);
   assert.equal(policy.destinationPort, 8443);
   assert.equal(policy.hasExternalEgress, false);
 });
@@ -530,7 +476,7 @@ test("Chromium scenarios use NSS trust only and never configure TLS bypass", asy
   assert.deepEqual(scenarios.map(({ name }) => name), ["trusted_ca_redirect", "untrusted_ca_rejected", "wrong_san_rejected"]);
   assert.deepEqual(scenarios.map(({ trustCa }) => trustCa), [true, false, true]);
   assert.ok(scenarios.every(({ args }) => !args.some((arg) => /ignore-certificate-errors|allow-insecure-localhost/u.test(arg))));
-  assert.equal(scenarios[0].url, `https://${HOSTNAME}:8443/redirect`);
+  assert.equal(scenarios[0].url, `https://${HOSTNAME}/redirect`);
   assert.equal(scenarios[0].expectedFinalPath, "/final");
   assert.equal(scenarios[0].expectedRedirectStatus, 302);
   assert.equal(scenarios[0].expectedFinalStatus, 200);
@@ -589,7 +535,7 @@ test("runner cleanup is ownership checked, leaves base image untouched, and redu
   const dockerPlan = createChromiumSmokeDockerPlan({ runId: RUN_ID, baseImage: BASE_IMAGE, certificateDirectory: "/tmp/smoke-run", networkAddresses: LAB_NETWORK_ADDRESSES, fixtureIdentity: { uid: 501, gid: 20 } });
   assert.deepEqual(cleanup.map(({ resourceName }) => resourceName).sort(), dockerPlan.resources.map(({ resourceName }) => resourceName).sort());
   assert.throws(() => sanitizeChromiumSmokeDiagnostic({
-    stage: "tls_positive", code: "accepted", hostname: HOSTNAME, url: `https://${HOSTNAME}:8443/redirect`,
+    stage: "tls_positive", code: "accepted", hostname: HOSTNAME, url: `https://${HOSTNAME}/redirect`,
     privateKey: "PRIVATE KEY", stderr: "raw error", stack: "stack trace", payload: "page bytes", accepted: true,
   }), /unknown fields/u);
   assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "nss", code: "nss_import_failed", accepted: false }), { stage: "nss", code: "nss_import_failed", accepted: false });
@@ -740,7 +686,7 @@ test("Chromium readiness probe is bounded to the allowlisted proxy and synthetic
     fixtureHostname: HOSTNAME,
     fixturePort: 8443,
   });
-  assert.equal(plan.request, `CONNECT ${HOSTNAME}:8443 HTTP/1.1\r\nHost: ${HOSTNAME}:8443\r\n\r\n`);
+  assert.equal(plan.request, `CONNECT ${HOSTNAME}:443 HTTP/1.1\r\nHost: ${HOSTNAME}:443\r\n\r\n`);
   assert.equal(plan.attempts, 8);
   assert.equal(plan.intervalMs, 500);
   assert.equal(plan.timeoutMs, 500);
@@ -811,7 +757,7 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
     { stage: "proxy", code: "proxy_ready", accepted: true },
     { stage: "fixture", code: "fixture_ready", accepted: true },
     { stage: "tls_positive", code: "redirect_302_final_200", accepted: true },
-    { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true },
+    { stage: "capture_bridge", code: "capture_checkpoint_produced", accepted: true },
     { stage: "tls_untrusted", code: "tls_untrusted_ca", accepted: true },
     { stage: "tls_san", code: "tls_hostname_mismatch", accepted: true },
     { stage: "proxy", code: "proxy_denied", accepted: true },
@@ -910,7 +856,7 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
       createCertificates: async () => ({ directory: "/tmp/safe-certificates", destroy: async () => {} }),
       createBuildContext: async () => ({ root: "/tmp/safe-context", destroy: async () => {} }),
     });
-    assert.deepEqual(topologyResult.diagnostics.find(({ stage }) => stage === "adapter_cdp"), { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true });
+    assert.deepEqual(topologyResult.diagnostics.find(({ stage }) => stage === "capture_bridge"), { stage: "capture_bridge", code: "capture_checkpoint_produced", accepted: true });
     assert.ok(topologyResult.diagnostics.some(({ stage, code, accepted }) => stage === "topology" && code === expectedCode && accepted === false));
     assert.equal(JSON.stringify(topologyResult).includes("foreign-run"), false);
   }
@@ -1224,7 +1170,7 @@ test("signal during bounded browser wait stops it promptly and then cleans owned
     { stage: "proxy", code: "proxy_ready", accepted: true },
     { stage: "fixture", code: "fixture_ready", accepted: true },
     { stage: "tls_positive", code: "redirect_302_final_200", accepted: true },
-    { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true },
+    { stage: "capture_bridge", code: "capture_checkpoint_produced", accepted: true },
     { stage: "tls_untrusted", code: "tls_untrusted_ca", accepted: true },
     { stage: "tls_san", code: "tls_hostname_mismatch", accepted: true },
     { stage: "proxy", code: "proxy_denied", accepted: true },

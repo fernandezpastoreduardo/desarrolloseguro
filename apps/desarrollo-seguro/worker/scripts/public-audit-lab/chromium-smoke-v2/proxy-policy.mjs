@@ -10,6 +10,7 @@ export function createChromiumSmokeProxyPolicy({ runId, fixtureAlias, fixturePor
   if (!Number.isInteger(fixturePort) || fixturePort < 1 || fixturePort > 65535) throw new TypeError("fixturePort must be a valid port");
   return {
     allowedHosts: [`scan-${id}.example.net`, `scan-negative-${id}.example.net`],
+    requestedPort: 443,
     destinationAlias: expectedAlias,
     destinationPort: fixturePort,
     hasExternalEgress: false,
@@ -22,6 +23,6 @@ export function authorizeChromiumSmokeProxyRequest(policy, request) {
   const match = /^(?<host>[a-z0-9.-]+):(?<port>[0-9]{1,5})$/iu.exec(request.authority);
   if (!match) return { allowed: false, code: "proxy_authority_invalid" };
   const port = Number(match.groups.port);
-  if (port !== policy.destinationPort || !policy.allowedHosts.includes(match.groups.host.toLowerCase())) return { allowed: false, code: "proxy_destination_denied" };
+  if (port !== policy.requestedPort || !policy.allowedHosts.includes(match.groups.host.toLowerCase())) return { allowed: false, code: "proxy_destination_denied" };
   return { allowed: true, destinationAlias: policy.destinationAlias, destinationPort: policy.destinationPort };
 }

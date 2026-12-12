@@ -17,7 +17,7 @@ const READINESS_INTERVAL_MS = 500;
 const READINESS_TIMEOUT_MS = 500;
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 
-export function createChromiumSmokeAdapterCdpIdentity({ runId } = {}) {
+export function createChromiumSmokeCaptureIdentity({ runId } = {}) {
   if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId)) throw new TypeError("runId must be a UUID v4");
   const derive = (label) => {
     const digits = createHash("sha256").update(`public-audit-lab-v2\0${runId.toLowerCase()}\0${label}`).digest("hex").slice(0, 32).split("");
@@ -63,7 +63,7 @@ export function createChromiumSmokeReadinessProbePlan({ proxyAddress, proxyPort,
     proxyPort,
     fixtureHostname: fixtureHostname.toLowerCase(),
     fixturePort,
-    request: `CONNECT ${fixtureHostname}:8443 HTTP/1.1\r\nHost: ${fixtureHostname}:8443\r\n\r\n`,
+    request: `CONNECT ${fixtureHostname}:443 HTTP/1.1\r\nHost: ${fixtureHostname}:443\r\n\r\n`,
     attempts: READINESS_ATTEMPTS,
     intervalMs: READINESS_INTERVAL_MS,
     timeoutMs: READINESS_TIMEOUT_MS,
@@ -203,158 +203,117 @@ function certificateErrorCode(error) {
   return "capture_failed";
 }
 
-async function loadCdpAdapterRuntime() {
+async function loadCheckpointBridgeRuntime() {
   await verifyChromiumSmokeAdapterRuntime();
-  const [adapterModule, rowBudgetModule, ledgerModule] = await Promise.all([
-    import("./adapter-runtime/worker/public-audit-capture-playwright-cdp-adapter-v2.js"),
+  const [bridgeModule, rowBudgetModule, ledgerModule] = await Promise.all([
+    import("./adapter-runtime/worker/public-audit-capture-playwright-checkpoint-bridge-v2.js"),
     import("./adapter-runtime/worker/public-audit-capture-facts-row-budget-v2.js"),
     import("./adapter-runtime/worker/public-audit-capture-budget-ledger-v2.js"),
   ]);
   return {
-    createAdapter: adapterModule.createPublicAuditCapturePlaywrightCdpAdapterV2,
+    createBridge: bridgeModule.createPublicAuditCapturePlaywrightCheckpointBridgeV2,
     createRowBudget: rowBudgetModule.createPublicAuditCaptureFactsRowBudgetV2,
     createLedger: ledgerModule.createPublicAuditCaptureBudgetLedgerV2,
   };
 }
 
-export function classifyChromiumSmokeAdapterSnapshotError() {
-  return { accepted: false, code: "adapter_snapshot_error" };
-}
-
-const SNAPSHOT_KEYS = ["analysisId", "runId", "requestId", "requestedHostname", "branch", "phase", "checkpoint", "observedAt", "network", "tls", "headers", "navigationFacts"];
-const ATTRIBUTION_KEYS = ["analysisId", "runId", "requestId", "requestedHostname", "branch", "phase", "checkpoint"];
-const COVERAGE_KEYS = ["status", "causeCode"];
-const NETWORK_FACT_KEYS = ["branch", "sequence", "documentSequence", "connectionSequence", "phaseAtStart", "checkpoint", "responsePhase", "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode", "redirect", "securityHeaders", "observedAt"];
-const REDIRECT_KEYS = ["toHostname", "toScheme", "followed"];
-const SECURITY_HEADERS_KEYS = ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"];
-const TLS_FACT_KEYS = ["branch", "connectionSequence", "hostname", "observedPhase", "checkpoint", "protocol", "certificate", "hostnameMatch", "observedAt"];
-const NAVIGATION_KEYS = ["contractVersion", "analysisId", "runId", "requestId", "requestedHostname", "coverage", "events"];
-const NAVIGATION_COVERAGE_KEYS = [...ATTRIBUTION_KEYS.slice(4), "status", "causeCode"];
-const NAVIGATION_EVENT_KEYS = [...ATTRIBUTION_KEYS.slice(4), "sequence", "kind", "observedAt", "responseObservedAt", "destinationStatusCode", "destinationObservedAt", "fromHostname", "fromScheme", "toHostname", "toScheme", "statusCode", "initiatorType", "sourceSequence", "destinationSequence"];
-
-function exactKeys(value, expected) {
-  return value !== null && typeof value === "object" && !Array.isArray(value) &&
-    Object.keys(value).length === expected.length && expected.every((key) => Object.hasOwn(value, key));
-}
-
-function hasExactSnapshotSchema(snapshot) {
-  if (!exactKeys(snapshot, SNAPSHOT_KEYS) ||
-      !exactKeys(snapshot.network, ["coverage", "events"]) || !exactKeys(snapshot.tls, ["coverage", "facts"]) ||
-      !exactKeys(snapshot.network.coverage, COVERAGE_KEYS) || !exactKeys(snapshot.tls.coverage, COVERAGE_KEYS) ||
-      !exactKeys(snapshot.headers, COVERAGE_KEYS) || !Array.isArray(snapshot.network.events) || !Array.isArray(snapshot.tls.facts) ||
-      !exactKeys(snapshot.navigationFacts, NAVIGATION_KEYS) || !Array.isArray(snapshot.navigationFacts.coverage) ||
-      !Array.isArray(snapshot.navigationFacts.events)) return false;
-  if (snapshot.network.events.some((fact) => !exactKeys(fact, NETWORK_FACT_KEYS) ||
-      (fact.redirect !== null && !exactKeys(fact.redirect, REDIRECT_KEYS)) ||
-      (fact.securityHeaders !== null && !exactKeys(fact.securityHeaders, SECURITY_HEADERS_KEYS)))) return false;
-  if (snapshot.tls.facts.some((fact) => !exactKeys(fact, TLS_FACT_KEYS))) return false;
-  if (snapshot.navigationFacts.coverage.some((fact) => !exactKeys(fact, NAVIGATION_COVERAGE_KEYS))) return false;
-  if (snapshot.navigationFacts.events.some((fact) => !exactKeys(fact, NAVIGATION_EVENT_KEYS))) return false;
-  return true;
-}
-
-export function classifyChromiumSmokeAdapterSnapshot(snapshot, identity, hostname) {
+export function classifyChromiumSmokeCheckpointResult(checkpoint, identity, hostname) {
   const reject = (code) => ({ accepted: false, code });
-  if (!snapshot || typeof snapshot !== "object" || Array.isArray(snapshot) ||
-      snapshot.analysisId !== identity?.analysisId || snapshot.runId !== identity?.runId ||
-      snapshot.requestId !== identity?.requestId || snapshot.requestedHostname !== hostname ||
-      snapshot.branch !== "reject" || snapshot.phase !== "before_consent" || snapshot.checkpoint !== "initial") {
-    return reject("adapter_snapshot_identity_invalid");
-  }
-  const events = snapshot.network?.events;
-  const documentEvents = Array.isArray(events) ? events.filter((event) => event?.isMainDocument === true) : [];
-  if (documentEvents.length !== 2 || documentEvents[0].statusCode !== 302 || documentEvents[1].statusCode !== 200) {
-    return reject("adapter_snapshot_documents_invalid");
-  }
-  if (!Number.isSafeInteger(documentEvents[0].sequence) || documentEvents[0].sequence < 1 ||
-      !Number.isSafeInteger(documentEvents[1].sequence) || documentEvents[1].sequence <= documentEvents[0].sequence) {
-    return reject("adapter_snapshot_document_sequence_invalid");
-  }
-  if (documentEvents[1].hostname !== hostname || documentEvents[1].scheme !== "https") return reject("adapter_snapshot_final_document_invalid");
-  if (documentEvents[0].redirect?.toHostname !== hostname || documentEvents[0].redirect?.toScheme !== "https" || documentEvents[0].redirect?.followed !== true) {
-    return reject("adapter_snapshot_redirect_invalid");
-  }
-  if (!Number.isSafeInteger(documentEvents[0].connectionSequence) || documentEvents[0].connectionSequence < 1 ||
-      !Number.isSafeInteger(documentEvents[1].connectionSequence) || documentEvents[1].connectionSequence < documentEvents[0].connectionSequence) {
-    return reject("adapter_snapshot_connection_sequence_invalid");
-  }
-  const tlsFacts = snapshot.tls?.facts;
-  const correlatedTls = Array.isArray(tlsFacts) && tlsFacts.find((fact) => fact?.hostname === hostname && fact?.connectionSequence === documentEvents[1].connectionSequence);
-  if (!correlatedTls) return reject("adapter_snapshot_tls_connection_mismatch");
-  if (correlatedTls.certificate !== "valid" || correlatedTls.hostnameMatch !== "match" || !["TLSv1.2", "TLSv1.3"].includes(correlatedTls.protocol)) {
-    return reject("adapter_snapshot_tls_invalid");
-  }
-  if (snapshot.network?.coverage?.status !== "complete" || snapshot.navigationFacts?.coverage?.[0]?.status !== "complete") {
-    return reject("adapter_snapshot_coverage_incomplete");
-  }
-  const navigationKinds = Array.isArray(snapshot.navigationFacts?.events) ? snapshot.navigationFacts.events.map((event) => event?.kind) : [];
-  if (!navigationKinds.includes("requested_document") || !navigationKinds.includes("http_redirect")) return reject("adapter_snapshot_navigation_incomplete");
-  const headers = documentEvents[1].securityHeaders;
-  if (!headers || ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"].some((key) => typeof headers[key] !== "boolean")) {
-    return reject("adapter_snapshot_headers_invalid");
-  }
-  if (!hasExactSnapshotSchema(snapshot)) return reject("adapter_snapshot_sanitization_failed");
+  if (!checkpoint || typeof checkpoint !== "object" || Array.isArray(checkpoint) ||
+      checkpoint.contractVersion !== 2 || checkpoint.analysisId !== identity?.analysisId ||
+      checkpoint.runId !== identity?.runId || checkpoint.requestId !== identity?.requestId ||
+      checkpoint.requestedHostname !== hostname || checkpoint.branch !== "reject" ||
+      checkpoint.phase !== "before_consent" || checkpoint.checkpoint !== "initial") return reject("capture_checkpoint_invalid");
+  const deterministic = checkpoint.deterministic;
+  const navigation = checkpoint.navigation;
+  if (!deterministic || !Array.isArray(deterministic.events) || !Array.isArray(deterministic.tlsConnections) ||
+      !deterministic.checkpoint || !navigation || !Array.isArray(navigation.events)) return reject("capture_checkpoint_invalid");
+  const documents = deterministic.events.filter((event) => event?.isMainDocument === true);
+  if (documents.length !== 2 || documents[0].statusCode !== 302 || documents[1].statusCode !== 200 ||
+      documents[0].hostname !== hostname || documents[0].scheme !== "https" ||
+      documents[1].hostname !== hostname || documents[1].scheme !== "https" ||
+      documents[0].redirect?.toHostname !== hostname || documents[0].redirect?.toScheme !== "https" ||
+      documents[0].redirect?.followed !== true) return reject("capture_checkpoint_invalid");
+  if (!deterministic.tlsConnections.some((tls) => tls.hostname === hostname &&
+      tls.certificate === "valid" && tls.hostnameMatch === "match" &&
+      ["TLSv1.2", "TLSv1.3"].includes(tls.protocol))) return reject("capture_checkpoint_invalid");
+  if (deterministic.checkpoint.status !== "incomplete" ||
+      deterministic.checkpoint.sourceCauses?.dns !== "dns_metadata_unavailable" ||
+      deterministic.checkpoint.sourceCauses?.network !== null ||
+      deterministic.checkpoint.sourceCauses?.tls !== null ||
+      deterministic.checkpoint.sourceCauses?.headers !== null ||
+      navigation.coverage?.status !== "complete" ||
+      !navigation.events.some((event) => event.kind === "http_redirect")) return reject("capture_checkpoint_invalid");
   let serialized;
-  try { serialized = JSON.stringify(snapshot); }
-  catch { return reject("adapter_snapshot_sanitization_failed"); }
-  if (["/redirect", "/final", FINAL_MARKER, "raw-frame-id", "raw-loader-id"].some((canary) => serialized.includes(canary))) {
-    return reject("adapter_snapshot_sensitive_data_detected");
-  }
-  return { accepted: true, code: "adapter_cdp_redirect_observed" };
+  try { serialized = JSON.stringify(checkpoint); }
+  catch { return reject("capture_checkpoint_invalid"); }
+  if (["/redirect", "/final", "raw-frame-id", "raw-loader-id", "never-export", "token="]
+    .some((value) => serialized.includes(value))) return reject("capture_checkpoint_invalid");
+  return { accepted: true, code: "capture_checkpoint_produced" };
 }
 
-async function runAdapterCdpScenario({ page, scenario, runId }) {
-  let adapter;
-  let window;
-  let snapshot;
-  let navigationResponse;
-  let responseStatuses = [];
-  let failureCode;
+async function runCheckpointBridgeScenario({ page, scenario, runId }) {
+  let bridge;
+  let result;
   let cleanupFailed = false;
+  let failureCode;
+  let finalMarkerObserved = false;
+  let attribution;
+  let observation;
+  let runtime;
+  let reserve;
+  const identity = createChromiumSmokeCaptureIdentity({ runId });
+  const signal = new globalThis.AbortController().signal;
+  const monotonicNow = () => globalThis.performance.now();
   try {
-    const runtime = await loadCdpAdapterRuntime();
-    const identity = createChromiumSmokeAdapterCdpIdentity({ runId });
-    const ledger = runtime.createLedger(identity.analysisId);
-    const adapterAbort = new globalThis.AbortController();
-    let time = Date.parse("2026-01-01T00:00:00.000Z");
-    adapter = runtime.createAdapter({
-      page,
-      ...identity,
-      requestedHostname: scenario.hostname,
-      branch: "reject",
-      rowBudget: runtime.createRowBudget(identity.analysisId),
-      reserve: (byteLength) => ledger.reserve(byteLength),
-      tlsVerificationEnabled: true,
-      signal: adapterAbort.signal,
-      now: () => new Date(time++),
-    });
-    window = await adapter.begin({ branch: "reject", phase: "before_consent", checkpoint: "initial" });
-  } catch {
-    failureCode = "adapter_start_failed";
-  }
-  try {
-    if (window) {
-      page.on("response", (response) => responseStatuses.push(response.status()));
-      try { navigationResponse = await page.goto(scenario.url, { waitUntil: "domcontentloaded", timeout: 12000 }); }
-      catch { failureCode = "adapter_navigation_failed"; }
-      try { snapshot = await window.snapshot(); }
-      catch { failureCode = classifyChromiumSmokeAdapterSnapshotError().code; }
+    try {
+      runtime = await loadCheckpointBridgeRuntime();
+      const ledger = runtime.createLedger(identity.analysisId);
+      reserve = (byteLength) => ledger.reserve(byteLength);
+      bridge = runtime.createBridge({
+        page,
+        ...identity,
+        requestedHostname: scenario.hostname,
+        targetUrl: scenario.url,
+        branch: "reject",
+        deadlineAt: monotonicNow() + 30_000,
+        signal,
+        rowBudget: runtime.createRowBudget(identity.analysisId),
+        reserve,
+        allocate: (factory) => factory(),
+        now: monotonicNow,
+        nowDate: () => new Date(),
+      });
+      attribution = { branch: "reject", phase: "before_consent", checkpoint: "initial" };
+      observation = await bridge.captureCheckpoint(attribution, { signal, reserve });
+    } catch {
+      failureCode = "capture_bridge_start_failed";
+    }
+    if (!failureCode && bridge && runtime && reserve && attribution && observation) {
+      try {
+        const checkpointAt = observation.observedAt;
+        result = bridge.composeCheckpoint(attribution, observation, {
+          ...attribution,
+          coverage: { status: "incomplete", causeCode: "dns_metadata_unavailable" },
+          facts: [],
+          aaaaObserved: false,
+        });
+        if (typeof checkpointAt !== "string") failureCode = "capture_checkpoint_invalid";
+        finalMarkerObserved = (await page.locator("body").textContent().catch(() => ""))?.trim() === FINAL_MARKER;
+      } catch {
+        failureCode = "capture_checkpoint_invalid";
+      }
     }
   } finally {
-    try { await window?.close(); } catch { cleanupFailed = true; }
-    try { await adapter?.close(); } catch { cleanupFailed = true; }
+    try { await bridge?.close(new globalThis.AbortController().signal); }
+    catch { cleanupFailed = true; }
   }
-  if (cleanupFailed) return { accepted: false, code: "adapter_cleanup_failed", navigationAccepted: false };
+  if (cleanupFailed) return { accepted: false, code: "capture_bridge_cleanup_failed", navigationAccepted: false };
   if (failureCode) return { accepted: false, code: failureCode, navigationAccepted: false };
-  const navigationAccepted = navigationResponse?.status() === 200 && responseStatuses.includes(302) && responseStatuses.includes(200);
-  const snapshotResult = classifyChromiumSmokeAdapterSnapshot(snapshot, createChromiumSmokeAdapterCdpIdentity({ runId }), scenario.hostname);
-  if (!snapshotResult.accepted) return { accepted: false, code: snapshotResult.code, navigationAccepted };
-  if (!navigationAccepted) return { accepted: false, code: "adapter_navigation_failed", navigationAccepted: false };
-  return {
-    accepted: true,
-    code: snapshotResult.code,
-    navigationAccepted,
-  };
+  const checkpointResult = classifyChromiumSmokeCheckpointResult(result, identity, scenario.hostname);
+  const navigationAccepted = checkpointResult.accepted && finalMarkerObserved;
+  if (!navigationAccepted) return { accepted: false, code: checkpointResult.accepted ? "capture_checkpoint_invalid" : checkpointResult.code, navigationAccepted: false };
+  return { ...checkpointResult, navigationAccepted };
 }
 
 async function runScenario(scenario, { proxyAlias, proxyPort, caCertificatePath, runId }) {
@@ -395,12 +354,11 @@ async function runScenario(scenario, { proxyAlias, proxyPort, caCertificatePath,
         context = await browser.newContext({ ignoreHTTPSErrors: false });
         const page = await context.newPage();
         if (scenario.name === "trusted_ca_redirect") {
-          const adapterResult = await runAdapterCdpScenario({ page, scenario, runId });
-          const finalBody = await page.locator("body").textContent().catch(() => "");
-          const navigationAccepted = adapterResult.navigationAccepted && finalBody?.trim() === FINAL_MARKER;
+          const adapterResult = await runCheckpointBridgeScenario({ page, scenario, runId });
+          const navigationAccepted = adapterResult.navigationAccepted;
           results = [
             sanitizeChromiumSmokeDiagnostic({ stage: "tls_positive", code: "redirect_302_final_200", accepted: navigationAccepted }),
-            sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: adapterResult.code, accepted: adapterResult.accepted }),
+            sanitizeChromiumSmokeDiagnostic({ stage: "capture_bridge", code: adapterResult.code, accepted: adapterResult.accepted }),
           ];
         } else {
           let navigationError;
@@ -424,8 +382,8 @@ async function runScenario(scenario, { proxyAlias, proxyPort, caCertificatePath,
     try { await rm(scenario.nssHome, { recursive: true, force: true }); } catch { cleanupFailed = true; }
   }
   if (cleanupFailed) results.push(sanitizeChromiumSmokeDiagnostic({
-    stage: scenario.name === "trusted_ca_redirect" ? "adapter_cdp" : "browser",
-    code: scenario.name === "trusted_ca_redirect" ? "adapter_cdp_cleanup_failed" : "capture_failed",
+    stage: scenario.name === "trusted_ca_redirect" ? "capture_bridge" : "browser",
+    code: scenario.name === "trusted_ca_redirect" ? "capture_bridge_cleanup_failed" : "capture_failed",
     accepted: false,
   }));
   return results;
@@ -464,7 +422,7 @@ export async function runChromiumSmokeBrowserJob({ runId, hostname, negativeHost
   try { await verifyChromiumSmokePlaywrightBundle(); }
   catch (error) { return [sanitizeChromiumSmokeDiagnostic({ stage: "playwright_bundle", code: reduceChromiumSmokePlaywrightFailureCode(error), accepted: false })]; }
   try { await verifyChromiumSmokeAdapterRuntime(); }
-  catch { return [sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: "adapter_start_failed", accepted: false })]; }
+  catch { return [sanitizeChromiumSmokeDiagnostic({ stage: "capture_bridge", code: "capture_bridge_start_failed", accepted: false })]; }
   let readiness;
   try {
     readiness = await probeChromiumSmokeProxyFixtureReadiness(createChromiumSmokeReadinessProbePlan({

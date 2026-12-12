@@ -9,6 +9,8 @@ import { createChromiumSmokePlaywrightBundle } from "./playwright-bundle.mjs";
 const DOCKERFILE_RELATIVE_PATH = "scripts/public-audit-lab/images/Dockerfile.chromium-smoke-v2";
 const SOURCE_RELATIVE_PATH = "scripts/public-audit-lab/chromium-smoke-v2";
 const ADAPTER_WORKER_MODULES = Object.freeze([
+  "public-audit-capture-playwright-checkpoint-bridge-v2.js",
+  "public-audit-capture-producer-v2.js",
   "public-audit-capture-playwright-cdp-adapter-v2.js",
   "public-audit-cdp-observation-v2.js",
   "public-audit-navigation-facts-capture-v2.js",
@@ -77,11 +79,11 @@ async function copyCoreRuntime(sourceDirectory, destinationDirectory) {
   const root = await stat(sourceDirectory);
   if (!root.isDirectory()) throw new Error("chromium_smoke_adapter_runtime_directory_invalid");
   const manifest = [];
-  for (const file of ["scan-policy.js", "security-header-evidence.js"]) {
+  for (const file of ["scan-policy.js", "scan-target-url.js", "security-header-evidence.js"]) {
     const sha256 = await copyHashedFile(resolve(sourceDirectory, file), resolve(destinationDirectory, file), sourceDirectory);
     manifest.push({ file: `dist/${file}`, sha256 });
   }
-  const entryBytes = Buffer.from('export { normalizeHostname } from "./scan-policy.js";\nexport { assessSecurityHeaders } from "./security-header-evidence.js";\n');
+  const entryBytes = Buffer.from('export { normalizeHostname } from "./scan-policy.js";\nexport { parseScanTargetUrl } from "./scan-target-url.js";\nexport { assessSecurityHeaders } from "./security-header-evidence.js";\n');
   const entryPath = resolve(destinationDirectory, "lab-entry.js");
   await writeFile(entryPath, entryBytes, { flag: "wx", mode: 0o600 });
   manifest.push({ file: "dist/lab-entry.js", sha256: createHash("sha256").update(entryBytes).digest("hex") });
