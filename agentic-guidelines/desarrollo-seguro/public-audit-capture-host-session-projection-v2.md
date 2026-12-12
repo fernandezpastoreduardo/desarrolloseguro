@@ -225,10 +225,14 @@ Los códigos se versionan primero en los contratos propietarios y no aceptan
 strings arbitrarios. Cuenta solo filas en `counts`; una cobertura sin filas
 sigue representada explícitamente. El estado total `complete` requiere todas
 las fuentes que este runtime declara requeridas completas y
-`causeCode:null`. Un estado `incomplete` requiere causa no nula. El codec y la
-máquina host validan correspondencia entre conteos, facts realmente aceptados,
-cobertura y consentimiento. El runtime rechaza source no implementada para esta
-versión aunque el transporte común ya reconozca su nombre.
+`causeCode:null`. Un estado `incomplete` requiere causa no nula. Las catorce
+fuentes del contrato son requeridas para declarar captura completa; una fuente
+todavía no implementada se declara `incomplete` con
+`capture_observation_incomplete`, nunca `complete` por ausencia de filas. El
+codec y la máquina host validan correspondencia entre conteos, facts realmente
+aceptados, cobertura y consentimiento. El runtime rechaza source no
+implementada para esta versión aunque el transporte común ya reconozca su
+nombre.
 
 El proyector puro se expone como:
 
