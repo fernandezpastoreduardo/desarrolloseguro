@@ -14,6 +14,7 @@
     "test": "vitest run src scripts && pnpm test:lab",
     "test:lab": "node --test scripts/public-audit-lab/*.contract.mjs",
     "test:coverage": "vitest run src scripts --coverage --coverage.reporter=lcov --coverage.reporter=text",
+    "lab:chromium-smoke-v2": "node scripts/public-audit-lab/chromium-smoke-v2/cli.mjs",
     "test:postgres": "pnpm --filter @desarrolloseguro/core build && pnpm --filter @desarrolloseguro/persistence build && vitest run --config vitest.postgres.config.ts",
     "pretypecheck": "pnpm --filter @desarrolloseguro/core build && pnpm --filter @desarrolloseguro/persistence build",
     "typecheck": "tsc --noEmit -p tsconfig.json",
