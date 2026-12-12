@@ -186,8 +186,11 @@ propietarios enlazados arriba; esta state machine los aplica, pero no crea
 valores alternativos. En particular, los grants/control frames consumen los
 contadores de protocolo aunque no consuman el ledger de evidencia; screenshots,
 facts, representaciones Luna y cada copia consumen el ledger según sus reglas.
-El tamaño total se verifica antes de copiar o parsear; el codec entrega un frame
-por llamada y el host no acumula remainder no autorizado.
+El tamaño total se verifica antes de copiar o parsear. La autorización del codec
+recibe el header validado y la cantidad UTF-8 real de bytes de cabecera leída
+del wire; el host incrementa el acumulado de 64 MiB con ese valor antes de que
+se reserve memoria del payload. El codec entrega un frame por llamada y el host
+no acumula remainder no autorizado.
 
 ## Aceptación TDD e integración
 
