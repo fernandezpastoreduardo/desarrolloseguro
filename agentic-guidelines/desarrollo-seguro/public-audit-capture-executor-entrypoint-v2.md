@@ -59,7 +59,10 @@ No modifica Grumphya, certificación, sello o scheduler y no añade dependencias
 
 1. Leer exactamente un `start`. Validar versión, claves, UUID distintos, rama
    `reject`, URL canónica/hostname, proxy, perfil y deadline monotónico antes
-   de crear Chromium. Un `start` inválido no abre BrowserContext ni Page.
+   de crear Chromium. `deadlineAt` son milisegundos absolutos de
+   `Number(process.hrtime.bigint() / 1_000_000n)`, cuyo origen comparte el
+   kernel entre padre e hijo. No se compara con `performance.now()` ni
+   `Date.now()`. Un `start` inválido no abre BrowserContext ni Page.
 2. Abrir el runtime Chromium con TLS normal, contexto vacío y una sola Page/CDP
    session por rama. Emitir `ready` solo cuando el runtime esté listo.
 3. En `capture_checkpoint` índice 0, invocar el runtime de rechazo. Emitir los

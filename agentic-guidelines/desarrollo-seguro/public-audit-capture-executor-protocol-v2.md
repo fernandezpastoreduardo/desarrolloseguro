@@ -19,12 +19,15 @@ No modifica su shim NSS ni su protocolo.
   acumula el output final de `docker run`: el flujo incremental debe parsear
   cabecera/payload con límites antes de copiar o concatenar, exponer cierre,
   timeout y terminación, y nunca enviar el stdout a logs.
-- `deadlineAt` es monotónico: se calcula y verifica con el mismo `now()` inyectado
-  desde composición hasta session/runtime/executor. No comparar deadlines
-  monotónicos con `Date.now()`; el reloj UTC para `observedAt` es una fuente
-  separada. Cada wait usa `max(0, deadlineAt - now())`, además de su timeout
-  local acotado. Tests de integración pasan un reloj monotónico compartido para
-  evitar deadlines inválidos o que se extiendan indefinidamente.
+- `deadlineAt` es una marca absoluta en milisegundos del reloj monótono común
+  del kernel, calculada y verificada con
+  `Number(process.hrtime.bigint() / 1_000_000n)` tanto en Worker como en el
+  proceso executor. `performance.now()` tiene origen distinto por proceso y
+  `Date.now()` es horario de pared: ninguno sirve para comparar este deadline
+  entre contenedores. El reloj UTC de `observedAt` es una fuente separada. Cada
+  wait usa `max(0, deadlineAt - now())`, además de su timeout local acotado. Las
+  pruebas de proceso comprueban que hijo y padre observan el mismo origen
+  monótono y que timeout/cancelación terminan el proceso hijo.
 - Usar frames binarios con cabecera JSON UTF-8 exacta y longitud explícita para
   que el host valide/autorice bytes antes de leer y retener un payload. La
   cabecera tiene máximo 4 KiB; cada payload máximo 512 KiB; rechazar longitudes
