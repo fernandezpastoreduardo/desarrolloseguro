@@ -32,6 +32,8 @@ validado y lo pasa a las dos aperturas de rama. Propaga también el mismo
 los entrega al `openBrowser`. Ninguna rama o checkpoint crea presupuestos
 paralelos. El opener compara `rowBudget.analysisId` con la identidad y rechaza
 una discrepancia antes de crear recursos Docker.
+`now()` monotónico gobierna el deadline; `nowDate()` es la fuente UTC usada
+exclusivamente para timestamps observados por CDP.
 
 `captureCheckpoint(attribution, context)` admite exactamente
 `reject / before_consent / initial`, una sola vez. Comprueba que
@@ -61,6 +63,13 @@ no se sintetiza ni se resuelve de nuevo. La ausencia o cobertura incompleta de
 DNS queda incompleta en el checkpoint. La salida es exactamente
 `PublicAuditCaptureCheckpointResultV2` ya validado por el producer.
 
+Antes de crear arrays de proyección reserva `2 KiB + 1 KiB` por cada fila
+network, TLS, navegación y DNS, en chunks de máximo 512 KiB. La reserva cubre
+los wrappers temporales de esta conversión y el mapeo previo del Producer; el
+Producer vuelve a reservar la representación del DTO de salida medida por su
+contrato. Las claves de todos los niveles CDP se validan antes de proyectar;
+una clave extra no se descarta silenciosamente.
+
 El adapter CDP y la Page quedan como propiedad de la factory: `close(signal)`
 los cierra una sola vez y espera el cleanup terminal. No cierra el
 Browser/Context; el runtime que los crea conserva la responsabilidad de
@@ -84,7 +93,9 @@ destruirlos.
 
 1. Pruebas de contrato para atribución exacta, llamada única, orden begin →
    navegación → snapshot, URL canónica fija, respuesta 404/5xx, timeout/
-   cancelación y cleanup; el deadline y clock son compartidos con la sesión.
+   cancelación y cleanup; abortar o expirar después del snapshot pero antes de
+   componer tampoco produce checkpoint. El deadline y clock monotónico son
+   compartidos con la sesión y `nowDate()` inyecta timestamps UTC.
 2. Pruebas del producer con una captura CDP saneada y DNS de la misma
    atribución; identidades cruzadas, claves extra y DNS faltante rechazan o
    devuelven cobertura incompleta según contrato, sin filtrar valores.
