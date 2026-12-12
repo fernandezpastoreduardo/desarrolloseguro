@@ -38,7 +38,13 @@ cerrar el actual:
    `accept_withdraw` según calendario actual y devolver un resultado
    `incomplete` sin llamar al agregador/scorer cuando falte cualquier checkpoint.
    Añadir regresiones de contrato/integración antes de cambiar callers.
-5. **Integración y documentación:** conectar el host flow stateful con DNS,
+5. **Evidencia lateral de comportamiento:** definir e implementar por fuente el
+   sidecar versionado para acción de consentimiento, payload, cookies/storage,
+   WebSocket/beacon, iframes/scripts diferidos y metadata de formularios. Cada
+   fuente requiere schema Core, límites, cobertura, proyector y fixtures propios;
+   no se amplían los parsers FactsV2 existentes con campos genéricos.
+6. **Bundle, API e integración:** versionar el vínculo de los sidecars en el
+   bundle/report antes de exponerlos; conectar host flow stateful con DNS,
    bridge, adapter y sesión; verificar cleanup real y recorrido integrado. Solo
    después documentar el comportamiento terminado en `doc/`.
 
@@ -190,33 +196,39 @@ los objetos admiten solo las propiedades de la fuente y checkpoint vigentes.
 No se aceptan objetos JSON genéricos, claves extra, valores raw o frames cuya
 atribución contradiga `capture_checkpoint`.
 
-La definición de cada fila reutiliza los tipos sanitizados ya fijados por los
-productores V2 y `public-audit-observation-expansion-v2.md`. Como mínimo, el
-proyector debe soportar las fuentes necesarias para formar el DTO existente:
+El DTO actual solo representa la evidencia base ya versionada:
 
-- `network`, `tls` y `headers` según `PublicAuditCaptureProducerSnapshotV2`;
-- `navigation` según `PublicAuditNavigationFactsV2`;
-- `consent` según `PublicAuditCaptureConsentActionFactV2`;
-- `dns` exclusivamente desde el contexto DNS host, sin duplicar resultados
-  enviados por Chromium.
+- `network`, `tls` y headers seleccionadas en `PublicAuditCaptureProducerSnapshotV2`;
+- `navigation` en `PublicAuditNavigationFactsV2`;
+- `dns` exclusivamente desde el contexto DNS host, nunca desde Chromium.
 
-Las fuentes adicionales que el executor pueda emitir (`payload`, `cookie`,
-`storage`, `websocket`, `beacon`, `iframe`, `deferred_script` y `form`) deben
-tener DTOs exactos basados en la especificación de expansión y campos de destino
-versionados en `PublicAuditCaptureCheckpointResultV2`. No se permite aceptarlas
-en el protocolo y descartarlas silenciosamente en la proyección.
+`consent` requiere un contrato lateral de acción efectiva: no forma parte del
+FactsV2 actual y no puede sustituirse por la decisión de Luna. El resultado
+host `PublicAuditCaptureRejectInitialResultV2` conserva este hecho tipado hasta
+que el siguiente contrato de bundle/informe lo incorpore explícitamente.
 
-`checkpoint_complete` incluye la cobertura y causa de cada source del enum en
-un mapa exacto `sourceCoverage`; cada valor es
-`{status: "complete"|"incomplete", causeCode: PublicAuditCaptureSourceCauseV2|null}`.
-Para sources adicionales, la implementación primero versiona su causa concreta
-en el contrato fuente correspondiente; no amplía este tipo con strings
-arbitrarios. Cuenta solo filas
-en `counts`; una cobertura sin filas sigue estando representada en
-`sourceCoverage`. El estado total `complete` requiere todas las fuentes
-requeridas completas y `causeCode:null`. Un estado `incomplete` requiere causa
-no nula. El codec y la máquina host validan la correspondencia entre conteos,
-facts realmente aceptados, cobertura y consentimiento.
+`payload`, `cookie`, `storage`, `websocket`, `beacon`, `iframe`,
+`deferred_script` y `form` tampoco tienen campo en el checkpoint, bundle ni
+FactsV2 actual. No se añaden como propiedades genéricas ni se presentan como
+evidencia publicada. Requieren un sidecar de comportamiento con schema/version,
+parser, límites, causas y vínculo de identidad/atribución propios, y después
+una versión explícita del bundle/API/informe. Mientras ese contrato no exista,
+el runtime de este incremento no emite esas fuentes; si recibe una fila de una
+fuente sin destino, el host falla cerrado en vez de descartarla. Se implementan
+en incrementos posteriores siguiendo
+[`public-audit-observation-expansion-v2.md`](public-audit-observation-expansion-v2.md).
+
+`checkpoint_complete` incluye la cobertura y causa de cada source de transporte
+en un mapa exacto `sourceCoverage`; cada valor es
+`{status: "complete"|"incomplete", causeCode: <código allowlisted>|null}`.
+Los códigos se versionan primero en los contratos propietarios y no aceptan
+strings arbitrarios. Cuenta solo filas en `counts`; una cobertura sin filas
+sigue representada explícitamente. El estado total `complete` requiere todas
+las fuentes que este runtime declara requeridas completas y
+`causeCode:null`. Un estado `incomplete` requiere causa no nula. El codec y la
+máquina host validan correspondencia entre conteos, facts realmente aceptados,
+cobertura y consentimiento. El runtime rechaza source no implementada para esta
+versión aunque el transporte común ya reconozca su nombre.
 
 El proyector puro se expone como:
 
