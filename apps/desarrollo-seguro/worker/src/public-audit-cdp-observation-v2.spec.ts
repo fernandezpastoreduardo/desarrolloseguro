@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { PublicAuditCdpObservationV2, type PublicAuditCdpObservationSessionV2 } from "./public-audit-cdp-observation-v2.js";
 import { createPublicAuditCaptureFactsRowBudgetV2 } from "./public-audit-capture-facts-row-budget-v2.js";
 import type { PublicAuditCdpObservationOptionsV2 } from "./public-audit-cdp-observation-v2.js";
@@ -12,8 +12,10 @@ const IDs = {
 class FakeSession implements PublicAuditCdpObservationSessionV2 {
   readonly listeners = new Map<string, Set<(payload: unknown) => void>>();
   readonly commands: string[] = [];
+  beforeSend: ((method: string) => void) | null = null;
   send(method: string): Promise<unknown> {
     this.commands.push(method);
+    this.beforeSend?.(method);
     if (method === "Page.getFrameTree") return Promise.resolve({ frameTree: { frame: { id: "main-frame-secret" } } });
     return Promise.resolve({});
   }
@@ -29,14 +31,15 @@ class FakeSession implements PublicAuditCdpObservationSessionV2 {
 function makeObserver(session = new FakeSession(), overrides: Partial<PublicAuditCdpObservationOptionsV2> = {}) {
   let time = Date.parse("2026-01-01T00:00:00.000Z");
   let reservedByteCount = 0;
+  const reservations: number[] = [];
   const rowBudget = overrides.rowBudget ?? createPublicAuditCaptureFactsRowBudgetV2(IDs.analysisId);
   const observer = new PublicAuditCdpObservationV2({
     ...IDs, requestedHostname: "example.com", branch: "reject", phase: "before_consent", checkpoint: "initial",
     session, tlsVerificationEnabled: true, rowBudget,
-    reserve: (bytes) => { if (bytes < 1) throw new Error("invalid reserve"); reservedByteCount += bytes; },
+    reserve: (bytes) => { if (bytes < 1) throw new Error("invalid reserve"); reservations.push(bytes); reservedByteCount += bytes; },
     now: () => new Date(time++), ...overrides,
   });
-  return { observer, session, rowBudget, get reservedByteCount() { return reservedByteCount; } };
+  return { observer, session, rowBudget, reservations, get reservedByteCount() { return reservedByteCount; } };
 }
 
 function request(requestId: string, url: string, type = "Document", frameId = "main-frame-secret", extra: Record<string, unknown> = {}) {
@@ -69,6 +72,15 @@ describe("PublicAuditCdpObservationV2", () => {
       session.emit("Network.responseReceived", response(id, index === 0 ? 404 : index === 1 ? 503 : 200));
     });
     const snapshot = await observer.snapshot();
+    expect(Object.keys(snapshot).sort()).toEqual([
+      "analysisId", "branch", "checkpoint", "headers", "navigationFacts", "network", "observedAt",
+      "phase", "requestId", "requestedHostname", "runId", "tls",
+    ].sort());
+    expect(snapshot).not.toHaveProperty("session");
+    expect(snapshot).not.toHaveProperty("rowBudget");
+    expect(snapshot).not.toHaveProperty("reserve");
+    expect(snapshot).not.toHaveProperty("tlsVerificationEnabled");
+    expect(snapshot).not.toHaveProperty("now");
     expect(snapshot.network.events).toHaveLength(13);
     expect(snapshot.network.events.map(({ resourceType }) => resourceType)).toEqual([
       "document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch", "eventsource", "websocket", "manifest", "other",
@@ -90,15 +102,34 @@ describe("PublicAuditCdpObservationV2", () => {
     const { observer, session } = makeObserver();
     await observer.start();
     session.emit("Network.requestWillBeSent", request("redirect-id", "https://example.com/start"));
-    session.emit("Network.requestWillBeSent", request("redirect-id", "https://landing.net/final", "Document", "main-frame-secret", {
-      redirectResponse: { status: 302 },
+    session.emit("Network.requestWillBeSent", request("redirect-id", "https://example.com/final", "Document", "main-frame-secret", {
+      redirectResponse: {
+        status: 302, connectionId: 7, securityState: "secure",
+        securityDetails: { protocol: "TLS 1.3", sanList: ["example.com"] },
+      },
     }));
     session.emit("Network.responseReceived", response("redirect-id", 404));
     const snapshot = await observer.snapshot();
     expect(snapshot.network.events).toHaveLength(2);
-    expect(snapshot.network.events[0]).toMatchObject({ statusCode: 302, redirect: { toHostname: "landing.net", toScheme: "https", followed: true } });
-    expect(snapshot.network.events[1]).toMatchObject({ hostname: "landing.net", statusCode: 404, redirect: null });
+    expect(snapshot.network.events[0]).toMatchObject({ statusCode: 302, connectionSequence: 1, redirect: { toHostname: "example.com", toScheme: "https", followed: true } });
+    expect(snapshot.network.events[1]).toMatchObject({ hostname: "example.com", statusCode: 404, connectionSequence: 1, redirect: null });
+    expect(snapshot.tls.facts).toHaveLength(1);
+    expect(snapshot.tls.coverage).toMatchObject({ status: "complete", causeCode: null });
     expect(snapshot.navigationFacts.events.map(({ kind }) => kind)).toEqual(["requested_document", "http_redirect"]);
+  });
+
+  it("marks TLS coverage incomplete when an HTTPS redirect lacks connection metadata", async () => {
+    const { observer, session } = makeObserver();
+    await observer.start();
+    session.emit("Network.requestWillBeSent", request("redirect-id", "https://example.com/start"));
+    session.emit("Network.requestWillBeSent", request("redirect-id", "https://example.com/final", "Document", "main-frame-secret", {
+      redirectResponse: { status: 302 },
+    }));
+    session.emit("Network.responseReceived", response("redirect-id", 200));
+    const snapshot = await observer.snapshot();
+    expect(snapshot.network.events[0]?.connectionSequence).toBeNull();
+    expect(snapshot.network.events[1]?.connectionSequence).toBe(1);
+    expect(snapshot.tls.coverage).toMatchObject({ status: "incomplete", causeCode: "tls_metadata_unavailable" });
   });
 
   it("does not claim TLS validity when verification is disabled or evidence is neutral", async () => {
@@ -136,6 +167,65 @@ describe("PublicAuditCdpObservationV2", () => {
     expect(afterResponseRows.rows.tls.reject).toBe(1);
     expect(snapshot.network.events[0]?.statusCode).toBe(200);
     expect(observed.reservedByteCount).toBeGreaterThan(bytesBeforeResponse);
+  });
+
+  it("reserves new snapshot representations in bounded chunks without stringifying the whole projection", async () => {
+    const observed = makeObserver();
+    await observed.observer.start();
+    observed.session.emit("Network.requestWillBeSent", request("req-main", "https://example.com/"));
+    observed.session.emit("Network.responseReceived", response("req-main"));
+    const bytesBeforeSnapshot = observed.reservedByteCount;
+
+    const stringify = vi.spyOn(JSON, "stringify");
+    const snapshot = await observed.observer.snapshot();
+
+    const projectionStringified = stringify.mock.calls.some(([value]) => isRecord(value) &&
+      (Object.hasOwn(value, "network") || Object.hasOwn(value, "tls") || Object.hasOwn(value, "navigationFacts")));
+    stringify.mockRestore();
+    expect(projectionStringified).toBe(false);
+    expect(observed.reservedByteCount).toBeGreaterThan(bytesBeforeSnapshot);
+    expect(observed.reservations.every((bytes) => bytes <= 512 * 1024)).toBe(true);
+    expect(snapshot.network.events).toHaveLength(1);
+  });
+
+  it("reserves the parser reference allowance before validating max-length host facts", async () => {
+    const hostname = `${"a".repeat(63)}.${"b".repeat(63)}.${"c".repeat(63)}.${"d".repeat(61)}`;
+    expect(Buffer.byteLength(hostname, "utf8")).toBe(253);
+    const rowBudget = createPublicAuditCaptureFactsRowBudgetV2(IDs.analysisId);
+    const reservations: number[] = [];
+    let navigationRowsAtFirstReservation: number | null = null;
+    const observed = makeObserver(new FakeSession(), {
+      requestedHostname: hostname,
+      rowBudget,
+      reserve: (bytes) => {
+        navigationRowsAtFirstReservation ??= rowBudget.snapshot().navigationEvents;
+        reservations.push(bytes);
+      },
+    });
+    await observed.observer.start();
+    observed.session.emit("Network.requestWillBeSent", request("max-host-request", `https://${hostname}/`));
+    expect(navigationRowsAtFirstReservation).toBe(0);
+    expect(rowBudget.snapshot().navigationEvents).toBe(1);
+    const reservationStart = reservations.length;
+
+    const snapshot = await observed.observer.snapshot();
+
+    expect(snapshot.navigationFacts.events).toHaveLength(1);
+    expect(snapshot.navigationFacts.requestedHostname).toBe(hostname);
+    expect(reservations.slice(reservationStart)).toEqual([8 * 1024 + 64]);
+  });
+
+  it("closes without building or reserving a snapshot and removes raw correlation state", async () => {
+    const observed = makeObserver();
+    await observed.observer.start();
+    observed.session.emit("Network.requestWillBeSent", request("raw-request-id", "https://example.com/private?token=secret"));
+    const bytesBeforeClose = observed.reservedByteCount;
+
+    await observed.observer.close();
+
+    expect(observed.reservedByteCount).toBe(bytesBeforeClose);
+    expect(observed.session.commands.slice(-2)).toEqual(["Network.disable", "Page.disable"]);
+    expect([...observed.session.listeners.values()].every((listeners) => listeners.size === 0)).toBe(true);
   });
 
   it("marks duplicate response events incomplete instead of overwriting evidence", async () => {
@@ -234,4 +324,43 @@ describe("PublicAuditCdpObservationV2", () => {
     await expect(observer.snapshot()).rejects.toThrow("public_audit_cdp_observation_cleanup_failed");
     session.off = originalOff;
   });
+
+  it("ignores already queued loading callbacks during terminal cleanup", async () => {
+    const observed = makeObserver();
+    await observed.observer.start();
+    observed.session.emit("Network.requestWillBeSent", request("queued-request", "https://example.com/"));
+    const loadingFinished = [...(observed.session.listeners.get("Network.loadingFinished") ?? [])][0];
+    const loadingFailed = [...(observed.session.listeners.get("Network.loadingFailed") ?? [])][0];
+    const beforeCleanup = observed.reservedByteCount;
+    let reservationsDuringDisable = 0;
+    observed.session.beforeSend = (method) => {
+      if (method !== "Network.disable") return;
+      const before = observed.reservedByteCount;
+      loadingFinished?.({ requestId: "queued-request" });
+      loadingFailed?.({ requestId: "queued-request" });
+      reservationsDuringDisable += observed.reservedByteCount - before;
+    };
+
+    await observed.observer.snapshot();
+
+    expect(beforeCleanup).toBeGreaterThan(0);
+    expect(reservationsDuringDisable).toBe(0);
+  });
+
+  it("ignores stale callbacks invoked after close", async () => {
+    const observed = makeObserver();
+    await observed.observer.start();
+    observed.session.emit("Network.requestWillBeSent", request("stale-request", "https://example.com/"));
+    const staleCallback = [...(observed.session.listeners.get("Network.loadingFailed") ?? [])][0];
+    await observed.observer.close();
+    const bytesAfterClose = observed.reservedByteCount;
+
+    staleCallback?.({ requestId: "stale-request" });
+
+    expect(observed.reservedByteCount).toBe(bytesAfterClose);
+  });
 });
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}

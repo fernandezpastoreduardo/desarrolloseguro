@@ -86,8 +86,11 @@ seam de test. La factory recibe `page`, identidad/hostname canónicos, rama,
 `analysisId` de `rowBudget` debe coincidir con la identidad. No recibe URL,
 selector, comandos, red, proxy o flags controlables por página o Luna.
 
-`begin()` solo admite una atribución del calendario V2 y crea un observer nuevo
-para ese checkpoint. No comparte session/listeners/mapas entre atribuciones.
+`begin()` solo admite exactamente las tres claves `branch`, `phase` y
+`checkpoint`, una tupla del calendario V2, y crea un observer nuevo para ese
+checkpoint. Copia esa atribución allowlisted; no conserva el objeto caller.
+No comparte session/listeners/mapas entre atribuciones. Solo permite una
+apertura pendiente o una ventana activa.
 `snapshot()` es terminal: obtiene el snapshot del observer, que primero quita
 listeners y deshabilita `Network`/`Page`; después hace `CDPSession.detach()` y
 solo entonces resuelve el snapshot. `close()` es idempotente para cleanup y no
@@ -131,8 +134,15 @@ navegar, ejecutar JavaScript o realizar acciones externas.
 - Usar el `reserve(byteLength)` de la ejecución y la misma row-budget de todo el
   análisis. En la callback CDP, reservar la representación allowlisted antes
   de retenerla; al actualizar un hecho con su respuesta, reservar la nueva
-  representación según observer vigente. El producer reserva por chunks de
-  máximo 512 KiB antes de construir DTO. Toda serialización posterior a
+  representación según observer vigente. Para el snapshot, transferir los
+  arrays de hechos ya reservados sin copiarlos; reservar antes de construir sus
+  wrappers, la lista de navegación que valida el parser y las demás estructuras
+  nuevas. El observer carga un margen conservador fijo de 8 KiB para metadatos
+  y estructuras temporales del parser, más 64 bytes por evento de navegación
+  para listas/referencias temporales. El parser valida cada evento y devuelve
+  el mismo objeto por referencia; no copia sus campos. Medir filas por separado; no
+  serializar la proyección completa para calcular su cuota. El producer también
+  reserva antes de construir DTO. Toda serialización posterior a
   `checkpoint_fact` consume de nuevo la cuota conforme al protocolo host.
 - Ningún objeto, string de evidencia retenido ni frame payload supera 512 KiB;
   el payload del codec tiene máximo 524.288 bytes. Si un hecho saneado no cabe
@@ -142,9 +152,11 @@ navegar, ejecutar JavaScript o realizar acciones externas.
   no reinicia cuota al iniciar una ventana nueva o una segunda rama. Al llegar
   al row cap, no conservar la fila siguiente y preservar `capture_budget_exceeded`.
 - La memoria de CDP/Playwright nativa no promete zeroization. El adapter
-  descarta referencias al snapshot/observer al cerrar y nunca serializa raw
-  CDP. No escribe disco, stdout, stderr, logs Docker, traces, base de datos o
-  Luna.
+  descarta referencias al observer, CDPSession y promesa de finalización al
+  cerrar/cancelar; el observer limpia mapas de correlación, frame IDs y arrays
+  internos. El snapshot solo contiene los siete campos de atribución explícitos
+  y sus proyecciones allowlisted. Nunca serializa raw CDP. No escribe disco,
+  stdout, stderr, logs Docker, traces, base de datos o Luna.
 
 ## Ciclo, cancelación y errores
 
@@ -164,6 +176,16 @@ la fijada al abrir.
 - Observar `AbortSignal` durante apertura/ventana; tras abort dejar de retener
   inmediatamente, retirar listeners y detach. Límite de espera y grace period
   vienen del deadline/cleanup del caller; no inventar timers globales paralelos.
+- Si close/abort compite con `newCDPSession`, rechazar begin inmediatamente; si
+  la sesión aparece tarde, detach exactamente una vez en la continuación de
+  cleanup. Si close observa que la creación sigue pendiente y no puede confirmar
+  detach, devolver `capture_cleanup_failed` sin esperar indefinidamente. Una
+  creación tardía después se detach igualmente y nunca produce una ventana.
+- Si close/abort compite con `observer.start`, detach la sesión para desbloquear
+  la operación y no devolver ventana. La finalización de apertura y el cierre
+  esperan la misma promesa terminal de cleanup: listener removal, disable y
+  detach. Un fallo de `off` o de dominios se propaga como
+  `capture_cleanup_failed`; close no se confirma antes de ese resultado.
 - Un error de una source de CDP puede devolver snapshot con esa source
   `incomplete` y causa concreta solo si el observer terminó su cleanup. Un
   fallo de protocolo, presupuesto o detach no se suaviza como una observación

@@ -66,15 +66,17 @@ type NavigationFact = PublicAuditNavigationFactsV2["events"][number];
 
 const MAX_ROWS = 400;
 const MAX_FIELD_BYTES = 16 * 1024;
+const SNAPSHOT_ENVELOPE_BYTES = 8 * 1024;
+const PARSER_REFERENCE_BYTES_PER_EVENT = 64;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 /** Observes one checkpoint through one CDP listener set and returns only allowlisted facts. */
 export class PublicAuditCdpObservationV2 {
   private readonly options: PublicAuditCdpObservationOptionsV2;
   private readonly listeners: Listener[] = [];
   private readonly requests = new Map<string, RequestState>();
-  private readonly networkEvents: PublicAuditCaptureNetworkFactV2[] = [];
-  private readonly tlsFacts: PublicAuditCaptureTlsFactV2[] = [];
-  private readonly navigationEvents: NavigationFact[] = [];
+  private networkEvents: PublicAuditCaptureNetworkFactV2[] = [];
+  private tlsFacts: PublicAuditCaptureTlsFactV2[] = [];
+  private navigationEvents: NavigationFact[] = [];
   private readonly connectionSequences = new Map<number, number>();
   private readonly connections = new Map<number, string>();
   private readonly navigationBySequence = new Map<number, NavigationFact>();
@@ -116,74 +118,80 @@ export class PublicAuditCdpObservationV2 {
       this.terminal = true;
       this.markNetwork("capture_protocol_failed");
       this.markNavigation("capture_protocol_failed");
-      await this.cleanup();
-      throw new Error("public_audit_cdp_observation_start_failed", { cause: error });
+      const cleanupFailed = await this.cleanup();
+      this.clearCapturedEvidence();
+      throw new Error(cleanupFailed ? "public_audit_cdp_observation_cleanup_failed" : "public_audit_cdp_observation_start_failed", { cause: error });
     }
   }
 
   async snapshot(): Promise<PublicAuditCdpObservationSnapshotV2> {
     if (!this.started || this.terminal) invalid("state");
     this.terminal = true;
-    let cleanupFailed = false;
-    for (const listener of this.listeners.splice(0)) {
-      try { this.options.session.off(listener.name, listener.handler); } catch { cleanupFailed = true; }
-    }
-    const outcomes = await Promise.allSettled([
-      this.options.session.send("Network.disable", {}),
-      this.options.session.send("Page.disable", {}),
-    ]);
-    cleanupFailed ||= outcomes.some(({ status }) => status === "rejected");
-    this.requests.clear();
-    this.connections.clear();
-    this.connectionSequences.clear();
-    this.navigationBySequence.clear();
+    const cleanupFailed = await this.cleanup();
     if (cleanupFailed) {
-      this.markNetwork("capture_protocol_failed");
-      this.markNavigation("capture_protocol_failed");
-      this.tlsCause ??= "tls_metadata_unavailable";
-      this.headerCause ??= "headers_metadata_unavailable";
+      this.clearCapturedEvidence();
       throw new Error("public_audit_cdp_observation_cleanup_failed");
     }
-    const observedAt = this.timestamp();
-    if (!observedAt) invalid("clock");
-    const navigationComplete = this.navigationCause === null && this.navigationEvents.length > 0 &&
-      this.navigationEvents.every((event) => event.kind === "http_redirect"
-        ? event.destinationStatusCode !== null
-        : event.statusCode !== null);
-    const navigationFacts = parsePublicAuditNavigationFactsV2({
-      contractVersion: 2,
-      analysisId: this.options.analysisId,
-      runId: this.options.runId,
-      requestId: this.options.requestId,
-      requestedHostname: this.options.requestedHostname,
-      coverage: [{
-        branch: this.options.branch,
-        phase: this.options.phase,
-        checkpoint: this.options.checkpoint,
-        status: navigationComplete ? "complete" : "incomplete",
-        causeCode: navigationComplete ? null : this.navigationCause ?? "capture_observation_incomplete",
-      }],
-      events: this.navigationEvents,
-    });
-    const networkComplete = this.networkCause === null && this.networkEvents.some((event) =>
-      event.isMainDocument && event.statusCode !== null && event.responsePhase === this.options.phase);
-    return {
-      ...attributionOf(this.options),
-      observedAt,
-      network: {
-        coverage: { status: networkComplete ? "complete" : "incomplete", causeCode: networkComplete ? null : this.networkCause ?? "http_metadata_unavailable" },
-        events: [...this.networkEvents],
-      },
-      tls: {
-        coverage: {
-          status: this.tlsCause === null && this.tlsFacts.length > 0 ? "complete" : "incomplete",
-          causeCode: this.tlsCause ?? (this.tlsFacts.length > 0 ? null : "tls_metadata_unavailable"),
-        },
-        facts: [...this.tlsFacts],
-      },
-      headers: { status: this.headerCause === null ? "complete" : "incomplete", causeCode: this.headerCause },
-      navigationFacts,
-    };
+    try {
+      const observedAt = this.timestamp();
+      if (!observedAt) invalid("clock");
+      this.reserveSnapshotBytes(SNAPSHOT_ENVELOPE_BYTES + this.navigationEvents.length * PARSER_REFERENCE_BYTES_PER_EVENT);
+      const navigationComplete = this.navigationCause === null && this.navigationEvents.length > 0 &&
+        this.navigationEvents.every((event) => event.kind === "http_redirect"
+          ? event.destinationStatusCode !== null
+          : event.statusCode !== null);
+      const navigationInput = {
+        contractVersion: 2,
+        analysisId: this.options.analysisId,
+        runId: this.options.runId,
+        requestId: this.options.requestId,
+        requestedHostname: this.options.requestedHostname,
+        coverage: [{
+          branch: this.options.branch,
+          phase: this.options.phase,
+          checkpoint: this.options.checkpoint,
+          status: navigationComplete ? "complete" : "incomplete",
+          causeCode: navigationComplete ? null : this.navigationCause ?? "capture_observation_incomplete",
+        }],
+        events: this.navigationEvents,
+      };
+      const networkCoverage = {
+        status: this.networkCause === null && this.networkEvents.some((event) =>
+          event.isMainDocument && event.statusCode !== null && event.responsePhase === this.options.phase) ? "complete" as const : "incomplete" as const,
+        causeCode: this.networkCause,
+      };
+      if (networkCoverage.status === "incomplete" && networkCoverage.causeCode === null) networkCoverage.causeCode = "http_metadata_unavailable";
+      const tlsCoverage = {
+        status: this.tlsCause === null && this.tlsFacts.length > 0 ? "complete" as const : "incomplete" as const,
+        causeCode: this.tlsCause ?? (this.tlsFacts.length > 0 ? null : "tls_metadata_unavailable"),
+      };
+      const navigationFacts = parsePublicAuditNavigationFactsV2(navigationInput);
+      const snapshot: PublicAuditCdpObservationSnapshotV2 = {
+        ...attributionOf(this.options),
+        observedAt,
+        network: { coverage: networkCoverage, events: this.networkEvents },
+        tls: { coverage: tlsCoverage, facts: this.tlsFacts },
+        headers: { status: this.headerCause === null ? "complete" : "incomplete", causeCode: this.headerCause },
+        navigationFacts,
+      };
+      this.clearRawCorrelationState();
+      this.networkEvents = [];
+      this.tlsFacts = [];
+      this.navigationEvents = [];
+      return snapshot;
+    } catch (error) {
+      this.clearCapturedEvidence();
+      throw error;
+    }
+  }
+
+  async close(): Promise<void> {
+    if (this.terminal) return;
+    if (!this.started) invalid("state");
+    this.terminal = true;
+    const cleanupFailed = await this.cleanup();
+    this.clearCapturedEvidence();
+    if (cleanupFailed) throw new Error("public_audit_cdp_observation_cleanup_failed");
   }
 
   private listen(name: string, handler: (payload: unknown) => void): void {
@@ -220,7 +228,8 @@ export class PublicAuditCdpObservationV2 {
 
     const resourceType = mapResourceType(value.type);
     const mainDocument = value.type === "Document" && value.frameId === this.mainFrameId;
-    const statusCode = existing && isHttpStatusRecord(value.redirectResponse) ? value.redirectResponse.status : null;
+    const redirectResponse = existing && isRecord(value.redirectResponse) ? value.redirectResponse : null;
+    const statusCode = redirectResponse && isHttpStatusRecord(redirectResponse) ? redirectResponse.status : null;
     if (existing && statusCode === null) this.markNetwork("redirect_metadata_inconsistent");
     const sequence = this.requestSequence + 1;
     const documentSeq = mainDocument ? this.documentSequence + 1 : null;
@@ -247,8 +256,12 @@ export class PublicAuditCdpObservationV2 {
     row.observedAt = timestamp;
     if (existing && statusCode !== null) {
       const old = this.networkEvents[existing.networkIndex]!;
+      const connectionSequence = existing.scheme === "https" && redirectResponse
+        ? this.connectionSequence(redirectResponse, existing.hostname)
+        : null;
       if (!this.updateNetwork(existing.networkIndex, {
         ...old, statusCode, responsePhase: this.options.phase,
+        connectionSequence,
         outcome: "completed", redirect: { toHostname: origin.hostname, toScheme: origin.scheme, followed: true },
       })) return;
     }
@@ -310,6 +323,7 @@ export class PublicAuditCdpObservationV2 {
   }
 
   private onLoadingFinished(value: unknown): void {
+    if (this.terminal) return;
     if (!isRecord(value) || typeof value.requestId !== "string") { this.markNetwork("http_metadata_unavailable"); return; }
     const state = this.requests.get(value.requestId);
     if (!state) { this.markNetwork("http_metadata_unavailable"); return; }
@@ -318,6 +332,7 @@ export class PublicAuditCdpObservationV2 {
   }
 
   private onLoadingFailed(value: unknown): void {
+    if (this.terminal) return;
     if (!isRecord(value) || typeof value.requestId !== "string") return;
     const state = this.requests.get(value.requestId);
     if (!state) { this.markNetwork("http_metadata_unavailable"); return; }
@@ -516,12 +531,43 @@ export class PublicAuditCdpObservationV2 {
   private markNetwork(cause: PublicAuditCaptureSourceCauseV2): void { this.networkCause ??= cause; }
   private markNavigation(cause: "capture_observation_incomplete" | "capture_protocol_failed" | "capture_budget_exceeded"): void { this.navigationCause ??= cause; }
   private isStopped(): boolean { return this.terminal || this.networkCause === "capture_budget_exceeded"; }
-  private async cleanup(): Promise<void> {
+  private async cleanup(): Promise<boolean> {
+    let cleanupFailed = false;
     for (const listener of this.listeners.splice(0)) {
-      try { this.options.session.off(listener.name, listener.handler); } catch { /* closed session */ }
+      try { this.options.session.off(listener.name, listener.handler); } catch { cleanupFailed = true; }
     }
-    await Promise.allSettled([this.options.session.send("Network.disable", {}), this.options.session.send("Page.disable", {})]);
+    const outcomes = await Promise.allSettled([this.options.session.send("Network.disable", {}), this.options.session.send("Page.disable", {})]);
+    cleanupFailed ||= outcomes.some(({ status }) => status === "rejected");
+    this.clearRawCorrelationState();
+    return cleanupFailed;
+  }
+
+  private clearRawCorrelationState(): void {
     this.requests.clear();
+    this.connections.clear();
+    this.connectionSequences.clear();
+    this.navigationBySequence.clear();
+    this.mainFrameId = null;
+    this.currentTopLevel = null;
+  }
+
+  private clearCapturedEvidence(): void {
+    this.clearRawCorrelationState();
+    this.networkEvents.length = 0;
+    this.tlsFacts.length = 0;
+    this.navigationEvents.length = 0;
+  }
+
+  private reserveSnapshotBytes(byteLength: number): void {
+    if (!Number.isSafeInteger(byteLength) || byteLength < 1) {
+      throw new Error("capture_budget_exceeded");
+    }
+    let remaining = byteLength;
+    while (remaining > 0) {
+      const chunk = Math.min(remaining, 512 * 1024);
+      try { this.options.reserve(chunk); } catch { throw new Error("capture_budget_exceeded"); }
+      remaining -= chunk;
+    }
   }
 }
 
@@ -620,7 +666,15 @@ function initiator(value: unknown): NonNullable<NavigationFact["initiatorType"]>
 }
 
 function attributionOf(value: PublicAuditCdpObservationAttributionV2) {
-  return { ...value };
+  return {
+    analysisId: value.analysisId,
+    runId: value.runId,
+    requestId: value.requestId,
+    requestedHostname: value.requestedHostname,
+    branch: value.branch,
+    phase: value.phase,
+    checkpoint: value.checkpoint,
+  };
 }
 
 function navigationAttributionOf(value: PublicAuditCdpObservationAttributionV2) {
