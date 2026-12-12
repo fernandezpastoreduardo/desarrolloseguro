@@ -4,14 +4,13 @@
 
 - Fecha de registro: 2026-12-12.
 - Goal: transición completa de auditoría pública V2; reanudado para continuar
-  con el módulo de transporte de proceso y la integración host.
-- Rama: `main`; último commit confirmado `26b8cae` (`feat(worker): add binary
-  Docker duplex process v2`). `origin/main` es ancestro de HEAD; HEAD está 153
-  commits por delante. No se ha hecho push, CI ni deploy de esta transición.
-- Working tree: el bridge host V2 y su documentación están pendientes de un
-  commit local;
-  `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan sin seguimiento
-  y se conservan intactos, fuera de commits.
+  con el primer LAB V2 Chromium aislado.
+- Rama: `main`; los incrementos de transporte y bridge están comprometidos
+  localmente. `origin/main` es ancestro de HEAD. No se ha hecho push, CI ni
+  deploy de esta transición.
+- Working tree limpio salvo `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/`, que continúan sin seguimiento y se
+  conservan intactos, fuera de commits.
 - No se ha modificado la auditoría privada, Grumphya, los contratos V1, sello,
   certificación ni scheduler.
 - No había contenedores Docker en ejecución en la comprobación de reanudación.
@@ -68,6 +67,8 @@
   antes de materializar payload, contadores compartidos de filas y codec de
   consentimiento/decisiones estructuradas.
 - `26b8cae` añade el proceso Docker duplex binario V2.
+- `0959277` añade el bridge host V2, las pruebas de contrato y actualiza este
+  handoff/documentación.
 
 ## Qué está implementado y qué no
 
