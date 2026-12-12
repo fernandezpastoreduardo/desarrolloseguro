@@ -99,6 +99,15 @@ Chromium y runtime de rechazo. Los dobles no deben permitir saltarse validación
 de frames ni la reserva; el contrato binario también debe ejercitarse con un
 proceso Node hijo real. No se agrega paquete para las pruebas.
 
+## Tareas ordenadas
+
+1. Implementar primero el reader/writer síncrono de fd y su handshake de
+   presupuesto como módulo aislado, con pruebas unitarias y de proceso. No crear
+   aún el entrypoint ni abrir Chromium.
+2. Sobre ese contrato probado, conectar los comandos V2 al runtime de rechazo y
+   crear el entrypoint compilado, con pruebas de flujo y cleanup. Mantener el
+   opener/session fuera del alcance de este cambio.
+
 ## Aceptación y pruebas TDD
 
 - Tests de contrato para frames divididos en cada límite, EOF parcial, payload
