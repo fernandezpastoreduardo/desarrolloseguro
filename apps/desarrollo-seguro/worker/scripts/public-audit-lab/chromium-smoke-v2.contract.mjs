@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { Buffer } from "node:buffer";
 import { EventEmitter } from "node:events";
-import { access, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile, mkdir as fsMkdir } from "node:fs/promises";
+import { access, cp, mkdtemp, readFile, readdir, realpath, rm, symlink, writeFile, mkdir as fsMkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -122,7 +122,7 @@ test("Playwright bundle copies only the exact lockfile versions and verifies pac
   }
 });
 
-test("temporary image context contains only the Dockerfile, V2 entrypoints, and verified Playwright packages", async () => {
+test("temporary image context contains only the Dockerfile, V2 entrypoints, verified packages and adapter runtime", async () => {
   const { createChromiumSmokeBuildContext } = await import("./chromium-smoke-v2/build-context.mjs");
   const context = await createChromiumSmokeBuildContext({
     repositoryRoot: REPOSITORY_ROOT,
@@ -130,10 +130,20 @@ test("temporary image context contains only the Dockerfile, V2 entrypoints, and 
     pnpmStoreDirectory: LOCAL_PNPM_STORE,
   });
   try {
-    assert.deepEqual((await readdir(context.root)).sort(), ["Dockerfile.chromium-smoke-v2", "node_modules", "playwright-bundle-manifest.json", "scripts"]);
-    assert.deepEqual((await readdir(resolve(context.root, "node_modules"))).sort(), ["playwright", "playwright-core"]);
+    assert.deepEqual((await readdir(context.root)).sort(), ["Dockerfile.chromium-smoke-v2", "adapter-runtime", "node_modules", "playwright-bundle-manifest.json", "public-audit-adapter-runtime-manifest.json", "scripts"]);
+    assert.deepEqual((await readdir(resolve(context.root, "node_modules"))).sort(), ["@desarrolloseguro", "playwright", "playwright-core"]);
     assert.equal(await readFile(resolve(context.root, "Dockerfile.chromium-smoke-v2"), "utf8"), `${context.dockerfile}\n`);
-    assert.ok(context.sourceFiles > 0);
+    assert.equal(context.sourceFiles, 13);
+    const runtimeScripts = await readdir(resolve(context.root, "scripts/public-audit-lab/chromium-smoke-v2"));
+    assert.deepEqual(runtimeScripts.sort(), [
+      "browser-entrypoint.mjs", "build-stage.mjs", "chromium-scenarios.mjs", "diagnostic-contract.mjs", "fixture-entrypoint.mjs", "https-fixture.mjs", "nss-bootstrap.mjs",
+      "playwright-package-tree-hash.mjs",
+      "proxy-entrypoint.mjs", "proxy-policy.mjs", "proxy-server.mjs", "verify-adapter-runtime.mjs", "verify-playwright-bundle.mjs",
+    ]);
+    assert.deepEqual(context.runtimeManifest.scripts.map(({ file }) => file).sort(), runtimeScripts);
+    assert.equal(runtimeScripts.includes("runner-contract.mjs"), false);
+    const diagnosticContract = await readFile(resolve(context.root, "scripts/public-audit-lab/chromium-smoke-v2/diagnostic-contract.mjs"), "utf8");
+    assert.doesNotMatch(diagnosticContract, /\bimport\b|\bfrom\s+["'](?:node:|\.\/docker-|\.\/runner-contract)/u);
     assert.deepEqual(context.manifest.packageVersions, { playwright: "1.65.0", "playwright-core": "1.65.0" });
     assert.equal(await exists(resolve(context.root, ".env")), false);
     assert.equal(await exists(resolve(context.root, ".pnpm-store")), false);
@@ -143,6 +153,300 @@ test("temporary image context contains only the Dockerfile, V2 entrypoints, and 
   } finally {
     await context.destroy();
   }
+});
+
+test("every Dockerfile RUN is wrapped in a closed build stage marker", async () => {
+  const { createChromiumSmokeImagePlan } = await import("./chromium-smoke-v2/docker-runner.mjs");
+  const dockerfile = createChromiumSmokeImagePlan({ baseImage: BASE_IMAGE, runId: RUN_ID, imageName: `desarrolloseguro-public-audit-smoke-v2:${RUN_ID}` }).dockerfile;
+  const runLines = dockerfile.split("\n").filter((line) => line.startsWith("RUN "));
+  assert.deepEqual(runLines, [
+    "RUN node /tmp/build-stage.mjs os_packages",
+    "RUN node build-stage.mjs playwright_verification",
+    "RUN node build-stage.mjs adapter_verification",
+  ]);
+  assert.ok(dockerfile.indexOf("COPY scripts/public-audit-lab/chromium-smoke-v2/build-stage.mjs /tmp/build-stage.mjs") < dockerfile.indexOf("RUN node /tmp/build-stage.mjs os_packages"));
+  assert.match(dockerfile, /COPY --chown=10001:10001/u);
+  assert.ok(dockerfile.includes("COPY --chown=10001:10001 --chmod=0444 scripts/public-audit-lab/chromium-smoke-v2/*.mjs /opt/public-audit-lab-v2/"));
+});
+
+test("build stage wrapper emits only the fixed marker for its failed operation", async () => {
+  const { runChromiumSmokeBuildStage, reduceChromiumSmokePlaywrightBuildMarker } = await import("./chromium-smoke-v2/build-stage.mjs");
+  const cases = [
+    ["os_packages", "lab_build_os_packages_failed"],
+    ["playwright_verification", "lab_build_playwright_version_invalid"],
+    ["adapter_verification", "lab_build_adapter_verification_failed"],
+  ];
+  for (const [stage, marker] of cases) {
+    const calls = [];
+    const output = [];
+    const result = await runChromiumSmokeBuildStage(stage, {
+      execute: async (binary, args, options) => {
+        calls.push({ binary, args, options });
+        throw Object.assign(new Error("secret path https://private.invalid"), {
+          stderr: "raw secret output",
+          stdout: stage === "playwright_verification" ? '{"stage":"playwright_bundle","code":"playwright_bundle_package_version_invalid","accepted":false}' : "",
+        });
+      },
+      emit: (line) => output.push(line),
+    });
+    assert.deepEqual(result, {
+      accepted: false,
+      code: marker,
+      ...(stage === "playwright_verification" ? { detailCode: "playwright_bundle_package_version_invalid" } : {}),
+    });
+    assert.deepEqual(output, [`${marker}\n`]);
+    assert.equal(JSON.stringify(output).includes("secret"), false);
+    assert.ok(calls.length >= 1);
+    assert.equal(calls.some(({ options }) => options.shell !== false), false);
+  }
+  const playwrightMarkers = new Map([
+    ["playwright_bundle_manifest_invalid", "lab_build_playwright_manifest_invalid"],
+    ["playwright_bundle_import_invalid", "lab_build_playwright_import_invalid"],
+    ["playwright_bundle_package_resolution_invalid", "lab_build_playwright_resolution_invalid"],
+    ["playwright_bundle_package_version_invalid", "lab_build_playwright_version_invalid"],
+    ["playwright_bundle_package_hash_invalid", "lab_build_playwright_hash_invalid"],
+    ["playwright_bundle_verification_invalid", "lab_build_playwright_verification_failed"],
+  ]);
+  for (const [detail, expectedMarker] of playwrightMarkers) {
+    const output = [];
+    const result = await runChromiumSmokeBuildStage("playwright_verification", {
+      execute: async () => { throw Object.assign(new Error("secret"), { stdout: JSON.stringify({ stage: "playwright_bundle", code: detail, accepted: false }), stderr: "raw secret" }); },
+      emit: (line) => output.push(line),
+    });
+    assert.deepEqual(result, { accepted: false, code: expectedMarker, detailCode: detail });
+    assert.deepEqual(output, [`${expectedMarker}\n`]);
+    assert.equal(JSON.stringify(output).includes(detail), false);
+    assert.equal(reduceChromiumSmokePlaywrightBuildMarker(detail), expectedMarker);
+  }
+  assert.equal(reduceChromiumSmokePlaywrightBuildMarker("private raw error"), "lab_build_playwright_verification_failed");
+});
+
+test("Playwright verifier diagnostics reduce only known JSON codes and never raw text", async () => {
+  const { reduceChromiumSmokePlaywrightDiagnostic, reduceChromiumSmokePlaywrightFailureCode } = await import("./chromium-smoke-v2/verify-playwright-bundle.mjs");
+  const expected = [
+    "playwright_bundle_manifest_invalid",
+    "playwright_bundle_import_invalid",
+    "playwright_bundle_package_resolution_invalid",
+    "playwright_bundle_package_version_invalid",
+    "playwright_bundle_package_hash_invalid",
+  ];
+  for (const code of expected) {
+    const raw = `\u001B[31m${JSON.stringify({ stage: "playwright_bundle", code, accepted: false })}\u001B[0m`;
+    assert.equal(reduceChromiumSmokePlaywrightDiagnostic(raw), code);
+  }
+  assert.equal(reduceChromiumSmokePlaywrightDiagnostic("Error: /private/path token=secret"), "playwright_bundle_verification_invalid");
+  for (const code of expected) assert.equal(reduceChromiumSmokePlaywrightFailureCode(new Error(code)), code);
+  assert.equal(reduceChromiumSmokePlaywrightFailureCode(new Error("/private/path token=secret")), "playwright_bundle_verification_invalid");
+});
+
+test("adapter runtime bundle curates only its compiled Worker modules and Core ESM runtime", async () => {
+  const { createChromiumSmokeBuildContext } = await import("./chromium-smoke-v2/build-context.mjs");
+  const context = await createChromiumSmokeBuildContext({
+    repositoryRoot: REPOSITORY_ROOT,
+    workerDirectory: WORKER_DIRECTORY,
+    pnpmStoreDirectory: LOCAL_PNPM_STORE,
+  });
+  try {
+    const workerModules = [
+      "public-audit-capture-playwright-cdp-adapter-v2.js",
+      "public-audit-cdp-observation-v2.js",
+      "public-audit-navigation-facts-capture-v2.js",
+      "public-audit-capture-facts-row-budget-v2.js",
+      "public-audit-capture-budget-ledger-v2.js",
+    ];
+    assert.deepEqual(context.runtimeManifest.workerModules.map(({ file }) => file), workerModules);
+    assert.ok(context.runtimeManifest.workerModules.every(({ sha256 }) => /^[a-f0-9]{64}$/u.test(sha256)));
+    assert.equal(context.runtimeManifest.corePackage.name, "@desarrolloseguro/core");
+    assert.match(context.runtimeManifest.corePackage.version, /^\d+\.\d+\.\d+$/u);
+    assert.match(context.runtimeManifest.workerPackage.sha256, /^[a-f0-9]{64}$/u);
+    assert.deepEqual(context.runtimeManifest.coreFiles.map(({ file }) => file), ["dist/lab-entry.js", "dist/scan-policy.js", "dist/security-header-evidence.js"]);
+    assert.deepEqual((await readdir(resolve(context.root, "node_modules/@desarrolloseguro/core/dist"))).sort(), ["lab-entry.js", "scan-policy.js", "security-header-evidence.js"]);
+    assert.ok(context.runtimeManifest.coreFiles.every(({ file, sha256 }) => file.endsWith(".js") && /^[a-f0-9]{64}$/u.test(sha256)));
+    assert.deepEqual((await readdir(resolve(context.root, "adapter-runtime/worker"))).sort(), workerModules.sort());
+    assert.deepEqual((await readdir(resolve(context.root, "node_modules/@desarrolloseguro/core"))).sort(), ["dist", "package.json"]);
+    const { verifyChromiumSmokeAdapterRuntime } = await import("./chromium-smoke-v2/verify-adapter-runtime.mjs");
+    assert.deepEqual(await verifyChromiumSmokeAdapterRuntime(context.root), { verified: true, code: "adapter_runtime_verified" });
+    const manifestPath = resolve(context.root, "public-audit-adapter-runtime-manifest.json");
+    const originalManifest = await readFile(manifestPath, "utf8");
+    const tamperedManifest = JSON.parse(originalManifest);
+    tamperedManifest.scripts[0].sha256 = "0".repeat(64);
+    await writeFile(manifestPath, JSON.stringify(tamperedManifest));
+    await assert.rejects(verifyChromiumSmokeAdapterRuntime(context.root), /script_hash/u);
+    await writeFile(manifestPath, originalManifest);
+    const imageRoot = await mkdtemp(resolve(tmpdir(), "public-audit-adapter-image-layout-"));
+    try {
+      await cp(resolve(context.root, "adapter-runtime"), resolve(imageRoot, "adapter-runtime"), { recursive: true });
+      await fsMkdir(resolve(imageRoot, "node_modules/@desarrolloseguro"), { recursive: true });
+      await cp(resolve(context.root, "node_modules/@desarrolloseguro/core"), resolve(imageRoot, "node_modules/@desarrolloseguro/core"), { recursive: true });
+      await cp(manifestPath, resolve(imageRoot, "public-audit-adapter-runtime-manifest.json"));
+      for (const script of await readdir(resolve(context.root, "scripts/public-audit-lab/chromium-smoke-v2"))) {
+        await cp(resolve(context.root, "scripts/public-audit-lab/chromium-smoke-v2", script), resolve(imageRoot, script));
+      }
+      assert.deepEqual(await verifyChromiumSmokeAdapterRuntime(imageRoot), { verified: true, code: "adapter_runtime_verified" });
+    } finally {
+      await rm(imageRoot, { recursive: true, force: true });
+    }
+    assert.equal(await exists(resolve(context.root, "adapter-runtime/.env")), false);
+    assert.equal(await exists(resolve(context.root, "node_modules/@desarrolloseguro/core/src")), false);
+    assert.deepEqual((await readdir(context.root)).sort(), [
+      "Dockerfile.chromium-smoke-v2", "adapter-runtime", "node_modules", "playwright-bundle-manifest.json",
+      "public-audit-adapter-runtime-manifest.json", "scripts",
+    ]);
+  } finally {
+    await context.destroy();
+  }
+});
+
+test("LAB source inventory rejects added, missing, or non-file sources", async () => {
+  const { validateChromiumSmokeSourceInventory } = await import("./chromium-smoke-v2/build-context.mjs");
+  const sourceDirectory = resolve(WORKER_DIRECTORY, "scripts/public-audit-lab/chromium-smoke-v2");
+  const entries = (await readdir(sourceDirectory, { withFileTypes: true })).map((entry) => ({
+    name: entry.name, isFile: entry.isFile(), isSymbolicLink: entry.isSymbolicLink(),
+  }));
+  assert.equal(validateChromiumSmokeSourceInventory(entries), true);
+  assert.throws(() => validateChromiumSmokeSourceInventory([...entries, { name: "unexpected.mjs", isFile: true, isSymbolicLink: false }]), /inventory/u);
+  assert.throws(() => validateChromiumSmokeSourceInventory(entries.slice(1)), /inventory/u);
+  assert.throws(() => validateChromiumSmokeSourceInventory(entries.map((entry, index) => index === 0 ? { ...entry, isFile: false } : entry)), /inventory/u);
+});
+
+test("CDP adapter smoke identities are deterministic, run-scoped, and distinct", async () => {
+  const { createChromiumSmokeAdapterCdpIdentity } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
+  const identity = createChromiumSmokeAdapterCdpIdentity({ runId: RUN_ID });
+  assert.deepEqual(identity, createChromiumSmokeAdapterCdpIdentity({ runId: RUN_ID }));
+  assert.deepEqual(Object.keys(identity).sort(), ["analysisId", "requestId", "runId"]);
+  assert.equal(identity.runId, RUN_ID);
+  assert.equal(new Set(Object.values(identity)).size, 3);
+  assert.ok(Object.values(identity).every((value) => /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value)));
+  assert.throws(() => createChromiumSmokeAdapterCdpIdentity({ runId: "invalid" }), /runId/u);
+});
+
+test("CDP adapter snapshot classifier returns the first closed failure class and never the snapshot", async () => {
+  const { createChromiumSmokeAdapterCdpIdentity, classifyChromiumSmokeAdapterSnapshot, classifyChromiumSmokeAdapterSnapshotError } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
+  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
+  const identity = createChromiumSmokeAdapterCdpIdentity({ runId: RUN_ID });
+  const createSnapshot = () => ({
+    ...identity, requestedHostname: HOSTNAME, branch: "reject", phase: "before_consent", checkpoint: "initial",
+    observedAt: "2026-12-12T12:00:00.000Z",
+    network: {
+      coverage: { status: "complete", causeCode: null },
+      events: [
+        { branch: "reject", sequence: 1, documentSequence: 1, connectionSequence: 1, phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent", hostname: HOSTNAME, scheme: "https", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 302, redirect: { toHostname: HOSTNAME, toScheme: "https", followed: true }, securityHeaders: null, observedAt: "2026-12-12T12:00:00.000Z" },
+        { branch: "reject", sequence: 2, documentSequence: 2, connectionSequence: 1, phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent", hostname: HOSTNAME, scheme: "https", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 200, redirect: null, securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true }, observedAt: "2026-12-12T12:00:00.000Z" },
+      ],
+    },
+    tls: { coverage: { status: "complete", causeCode: null }, facts: [{ branch: "reject", connectionSequence: 1, hostname: HOSTNAME, observedPhase: "before_consent", checkpoint: "initial", protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match", observedAt: "2026-12-12T12:00:00.000Z" }] },
+    headers: { status: "complete", causeCode: null },
+    navigationFacts: {
+      contractVersion: 2, analysisId: identity.analysisId, runId: identity.runId, requestId: identity.requestId, requestedHostname: HOSTNAME,
+      coverage: [{ branch: "reject", phase: "before_consent", checkpoint: "initial", status: "complete", causeCode: null }],
+      events: [
+        { branch: "reject", phase: "before_consent", checkpoint: "initial", sequence: 1, kind: "requested_document", observedAt: "2026-12-12T12:00:00.000Z", responseObservedAt: "2026-12-12T12:00:00.000Z", destinationStatusCode: null, destinationObservedAt: null, fromHostname: null, fromScheme: null, toHostname: HOSTNAME, toScheme: "https", statusCode: 302, initiatorType: "other", sourceSequence: null, destinationSequence: null },
+        { branch: "reject", phase: "before_consent", checkpoint: "initial", sequence: 2, kind: "http_redirect", observedAt: "2026-12-12T12:00:00.000Z", responseObservedAt: "2026-12-12T12:00:00.000Z", destinationStatusCode: 200, destinationObservedAt: "2026-12-12T12:00:00.000Z", fromHostname: HOSTNAME, fromScheme: "https", toHostname: HOSTNAME, toScheme: "https", statusCode: 302, initiatorType: "parser", sourceSequence: 1, destinationSequence: 2 },
+      ],
+    },
+  });
+  const valid = createSnapshot();
+  const accepted = classifyChromiumSmokeAdapterSnapshot(valid, identity, HOSTNAME);
+  assert.deepEqual(accepted, { accepted: true, code: "adapter_cdp_redirect_observed" });
+  assert.equal(Object.keys(accepted).sort().join(","), "accepted,code");
+
+  const cases = [
+    ["adapter_snapshot_identity_invalid", (snapshot) => { snapshot.requestId = "other"; }],
+    ["adapter_snapshot_documents_invalid", (snapshot) => { snapshot.network.events[0].statusCode = 301; }],
+    ["adapter_snapshot_document_sequence_invalid", (snapshot) => { snapshot.network.events[1].sequence = 1; }],
+    ["adapter_snapshot_final_document_invalid", (snapshot) => { snapshot.network.events[1].hostname = "unexpected.example.net"; }],
+    ["adapter_snapshot_final_document_invalid", (snapshot) => { snapshot.network.events[1].scheme = "http"; }],
+    ["adapter_snapshot_redirect_invalid", (snapshot) => { snapshot.network.events[0].redirect.followed = false; }],
+    ["adapter_snapshot_connection_sequence_invalid", (snapshot) => { snapshot.network.events[1].connectionSequence = null; }],
+    ["adapter_snapshot_tls_connection_mismatch", (snapshot) => { snapshot.tls.facts[0].connectionSequence = 2; }],
+    ["adapter_snapshot_tls_invalid", (snapshot) => { snapshot.tls.facts[0].certificate = "invalid"; }],
+    ["adapter_snapshot_coverage_incomplete", (snapshot) => { snapshot.network.coverage.status = "partial"; }],
+    ["adapter_snapshot_navigation_incomplete", (snapshot) => { snapshot.navigationFacts.events.pop(); }],
+    ["adapter_snapshot_headers_invalid", (snapshot) => { snapshot.network.events[1].securityHeaders.csp = "yes"; }],
+    ["adapter_snapshot_sensitive_data_detected", (snapshot) => { snapshot.observedAt = "/final"; }],
+  ];
+  for (const [expectedCode, mutate] of cases) {
+    const snapshot = createSnapshot();
+    mutate(snapshot);
+    const result = classifyChromiumSmokeAdapterSnapshot(snapshot, identity, HOSTNAME);
+    assert.deepEqual(result, { accepted: false, code: expectedCode });
+    assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: result.code, accepted: false }), { stage: "adapter_cdp", code: expectedCode, accepted: false });
+    assert.equal(JSON.stringify(result).includes("unexpected.example.net"), false);
+  }
+  const extraKeyCases = [
+    (snapshot) => { snapshot.requestUrl = "https://secret.invalid/private"; },
+    (snapshot) => { snapshot.network.events[0].responseHeaders = { setCookie: "canary" }; },
+    (snapshot) => { snapshot.network.events[0].clientIp = "203.0.113.8"; },
+    (snapshot) => { snapshot.network.events[0].redirect.requestUrl = "https://secret.invalid/redirect"; },
+    (snapshot) => { snapshot.network.events[1].securityHeaders.setCookie = "canary"; },
+    (snapshot) => { snapshot.network.coverage.clientIp = "203.0.113.8"; },
+    (snapshot) => { snapshot.tls.facts[0].rawFrameId = "canary"; },
+    (snapshot) => { snapshot.tls.coverage.responseHeaders = { authorization: "canary" }; },
+    (snapshot) => { snapshot.headers.clientIp = "203.0.113.8"; },
+    (snapshot) => { snapshot.navigationFacts.requestUrl = "https://secret.invalid"; },
+    (snapshot) => { snapshot.navigationFacts.coverage[0].responseHeaders = { cookie: "canary" }; },
+    (snapshot) => { snapshot.navigationFacts.events[0].clientIp = "203.0.113.8"; },
+  ];
+  for (const mutate of extraKeyCases) {
+    const snapshot = createSnapshot();
+    mutate(snapshot);
+    const result = classifyChromiumSmokeAdapterSnapshot(snapshot, identity, HOSTNAME);
+    assert.deepEqual(result, { accepted: false, code: "adapter_snapshot_sanitization_failed" });
+    assert.equal(JSON.stringify(result).includes("secret.invalid"), false);
+    assert.equal(JSON.stringify(result).includes("203.0.113.8"), false);
+    assert.equal(JSON.stringify(result).includes("canary"), false);
+  }
+  const serializationFailure = createSnapshot();
+  serializationFailure.circular = serializationFailure;
+  assert.deepEqual(classifyChromiumSmokeAdapterSnapshot(serializationFailure, identity, HOSTNAME), { accepted: false, code: "adapter_snapshot_sanitization_failed" });
+  const snapshotError = classifyChromiumSmokeAdapterSnapshotError(new Error("private URL https://secret.invalid"));
+  assert.deepEqual(snapshotError, { accepted: false, code: "adapter_snapshot_error" });
+  assert.equal(JSON.stringify(snapshotError).includes("secret"), false);
+  assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: snapshotError.code, accepted: false }), { stage: "adapter_cdp", code: "adapter_snapshot_error", accepted: false });
+});
+
+test("diagnostics allow a sanitized real-CDP redirect result only", async () => {
+  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
+  assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true }), {
+    stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true,
+  });
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true, url: "https://secret/path", error: "raw CDP error" }), /unknown fields/u);
+});
+
+test("browser setup and CDP failure stages reduce only to closed diagnostics", async () => {
+  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
+  const diagnostics = [
+    ["browser_setup", "scenario_plan_failed"],
+    ["browser_setup", "launch_plan_failed"],
+    ["nss", "nss_plan_failed"],
+    ["nss", "nss_home_create_failed"],
+    ["browser", "browser_context_failed"],
+    ["adapter_cdp", "adapter_start_failed"],
+    ["adapter_cdp", "adapter_navigation_failed"],
+    ["adapter_cdp", "adapter_snapshot_error"],
+    ["adapter_cdp", "adapter_cleanup_failed"],
+  ];
+  for (const [stage, code] of diagnostics) {
+    assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage, code, accepted: false }), { stage, code, accepted: false });
+  }
+  const { createChromiumSmokeSetupFailureDiagnostic } = await import("./chromium-smoke-v2/browser-entrypoint.mjs");
+  assert.deepEqual(createChromiumSmokeSetupFailureDiagnostic("scenario_plan"), { stage: "browser_setup", code: "scenario_plan_failed", accepted: false });
+  assert.deepEqual(createChromiumSmokeSetupFailureDiagnostic("launch_plan"), { stage: "browser_setup", code: "launch_plan_failed", accepted: false });
+  assert.deepEqual(createChromiumSmokeSetupFailureDiagnostic("nss_plan"), { stage: "nss", code: "nss_plan_failed", accepted: false });
+  assert.deepEqual(createChromiumSmokeSetupFailureDiagnostic("nss_home_create"), { stage: "nss", code: "nss_home_create_failed", accepted: false });
+  assert.throws(() => createChromiumSmokeSetupFailureDiagnostic("private error"), /stage/u);
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "Error: /private/url" }), /code/u);
+});
+
+test("browser process diagnostic admits only the bounded Docker outcome projection", async () => {
+  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
+  const processOutcome = { oomKilled: true, runtimeErrorPresent: true, exitCodeClass: "killed", stderrClass: "sandbox_failure" };
+  const diagnostic = sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_process_failed", accepted: false, processOutcome });
+  assert.deepEqual(diagnostic, { stage: "browser", code: "browser_process_failed", accepted: false, processOutcome });
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_process_failed", processOutcome: { ...processOutcome, error: "private" } }), /processOutcome/u);
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_process_failed", processOutcome: { ...processOutcome, stderrClass: "private URL" } }), /processOutcome/u);
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_output_empty", processOutcome }), /processOutcome/u);
+  assert.equal(JSON.stringify(diagnostic).includes("private"), false);
 });
 
 test("proxy policy accepts only the positive and SAN-negative synthetic HTTPS CONNECT destinations", async () => {
@@ -273,7 +577,8 @@ test("NSS bootstrap imports the lab CA into Chromium's exact inherited HOME", as
 });
 
 test("runner cleanup is ownership checked, leaves base image untouched, and reduces output to safe fields", async () => {
-  const { createChromiumSmokeCleanupPlan, sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/runner-contract.mjs");
+  const { createChromiumSmokeCleanupPlan } = await import("./chromium-smoke-v2/runner-contract.mjs");
+  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
   const { createChromiumSmokeDockerPlan } = await import("./chromium-smoke-v2/docker-plan.mjs");
   const cleanup = createChromiumSmokeCleanupPlan({ runId: RUN_ID });
 
@@ -283,15 +588,10 @@ test("runner cleanup is ownership checked, leaves base image untouched, and redu
   assert.ok(cleanup.every(({ resourceName }) => !resourceName.includes("prune")));
   const dockerPlan = createChromiumSmokeDockerPlan({ runId: RUN_ID, baseImage: BASE_IMAGE, certificateDirectory: "/tmp/smoke-run", networkAddresses: LAB_NETWORK_ADDRESSES, fixtureIdentity: { uid: 501, gid: 20 } });
   assert.deepEqual(cleanup.map(({ resourceName }) => resourceName).sort(), dockerPlan.resources.map(({ resourceName }) => resourceName).sort());
-  const diagnostic = sanitizeChromiumSmokeDiagnostic({
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({
     stage: "tls_positive", code: "accepted", hostname: HOSTNAME, url: `https://${HOSTNAME}:8443/redirect`,
     privateKey: "PRIVATE KEY", stderr: "raw error", stack: "stack trace", payload: "page bytes", accepted: true,
-  });
-  assert.deepEqual(Object.keys(diagnostic).sort(), ["accepted", "code", "stage"].sort());
-  assert.equal(JSON.stringify(diagnostic).includes(HOSTNAME), false);
-  assert.equal(JSON.stringify(diagnostic).includes("PRIVATE KEY"), false);
-  assert.equal(JSON.stringify(diagnostic).includes("raw error"), false);
-  assert.deepEqual(diagnostic, { stage: "tls_positive", code: "accepted", accepted: true });
+  }), /unknown fields/u);
   assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "nss", code: "nss_import_failed", accepted: false }), { stage: "nss", code: "nss_import_failed", accepted: false });
   assert.deepEqual(sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_launch_failed", accepted: false }), { stage: "browser", code: "browser_launch_failed", accepted: false });
   assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "permission denied: /secret" }), /code/u);
@@ -346,9 +646,12 @@ test("Docker image and runner contracts use only V2 artifacts and explicit senti
   assert.equal(image.labels["org.desarrolloseguro.lab.run"], RUN_ID);
   assert.equal(image.labels["org.desarrolloseguro.lab.role"], "image-v2");
   assert.match(image.dockerfile, /FROM mcr\.microsoft\.com\/playwright:v1\.65\.0-noble@sha256:/u);
-  assert.match(image.dockerfile, /libnss3-tools/u);
-  assert.match(image.dockerfile, /require\.resolve|verify-playwright-bundle/u);
-  assert.match(image.dockerfile, /COPY node_modules\/playwright-core/u);
+  assert.match(image.dockerfile, /COPY scripts\/public-audit-lab\/chromium-smoke-v2\/build-stage\.mjs \/tmp\/build-stage\.mjs[\s\S]*RUN node \/tmp\/build-stage\.mjs os_packages/u);
+  const buildStage = await readFile(resolve(WORKER_DIRECTORY, "scripts/public-audit-lab/chromium-smoke-v2/build-stage.mjs"), "utf8");
+  assert.match(buildStage, /libnss3-tools/u);
+  assert.match(image.dockerfile, /build-stage\.mjs playwright_verification/u);
+  assert.match(image.dockerfile, /build-stage\.mjs adapter_verification/u);
+  assert.match(image.dockerfile, /COPY --chown=10001:10001 node_modules/u);
   assert.doesNotMatch(image.dockerfile, /pnpm install|npm install/u);
   assert.doesNotMatch(image.dockerfile, /--ignore-certificate-errors|curl|wget/u);
   assert.equal(await readFile(resolve(WORKER_DIRECTORY, image.sourceDockerfilePath), "utf8"), `${image.dockerfile}\n`);
@@ -417,13 +720,14 @@ test("Chromium launch errors reduce to safe in-memory classes without retaining 
   const privateCode = new Error("safe");
   privateCode.code = "/private/path";
   assert.equal(summarizeChromiumSmokeLaunchError(privateCode).codeClass, "Other");
-  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/runner-contract.mjs");
-  const projected = sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_launch_failed", accepted: false, launchError: signatures, message: "secret" });
+  const { sanitizeChromiumSmokeDiagnostic } = await import("./chromium-smoke-v2/diagnostic-contract.mjs");
+  const projected = sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_launch_failed", accepted: false, launchError: signatures });
   assert.deepEqual(projected, {
     stage: "browser", code: "browser_launch_failed", accepted: false,
     launchError: { nameClass: "Error", codeClass: "none", signatures: { sandbox: true, namespace: true, failed_launch: true, browser_closed: true, executable: true, permission: true, shared_library: true, resource: true, DevTools: true } },
   });
   assert.equal(JSON.stringify(projected).includes("Failed to launch"), false);
+  assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_launch_failed", accepted: false, launchError: signatures, message: "secret" }), /unknown fields/u);
   assert.throws(() => sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: "browser_launch_failed", launchError: { ...signatures, message: "secret" } }), /fields/u);
   assert.throws(() => classifyChromiumSmokeLaunchError("not an error object"), /error/u);
 });
@@ -507,6 +811,7 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
     { stage: "proxy", code: "proxy_ready", accepted: true },
     { stage: "fixture", code: "fixture_ready", accepted: true },
     { stage: "tls_positive", code: "redirect_302_final_200", accepted: true },
+    { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true },
     { stage: "tls_untrusted", code: "tls_untrusted_ca", accepted: true },
     { stage: "tls_san", code: "tls_hostname_mismatch", accepted: true },
     { stage: "proxy", code: "proxy_denied", accepted: true },
@@ -514,7 +819,11 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
   ];
   let browserExitCode = 0;
   let browserStartsExited = false;
+  let browserFailureStage;
   let browserOutputLines = resultLines;
+  let browserOutputFailureCode;
+  let browserProcessOutcome = { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "0", stderrClass: "empty" };
+  let topologyFailure;
   const cli = {
     sentinelPresent: false,
     async listNetworks() { events.push("listNetworks"); return []; },
@@ -524,22 +833,39 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
     async removeSentinelById(id) { events.push(`sentinel:remove:${id}`); this.sentinelPresent = false; return { removed: true }; },
     async build(image, context) { events.push("image:build"); assert.equal(context, "/tmp/safe-context"); resources.set(image.imageName, { name: image.imageName, runId: RUN_ID, role: "image-v2" }); return { built: true }; },
     async createNetwork(network) { events.push(`network:create:${network.name}`); resources.set(network.name, { ...network, id: network.name, runId: RUN_ID, role: network.name.includes("fixture") ? "fixture-network" : "browser-network", internal: true, subnets: [network.subnet] }); return { created: true, name: network.name }; },
-    async createContainer({ resource }) { events.push(`container:create:${resource.role}`); resources.set(resource.resourceName, { ...resource, id: resource.resourceName, name: resource.resourceName, runId: RUN_ID, image: `desarrolloseguro-public-audit-smoke-v2:${RUN_ID}`, networks: Object.fromEntries(resource.networks.map((name) => [name, { ipAddress: resource.networkAddresses[name] }])), publishedPorts: 0 }); return { created: true, name: resource.resourceName, role: resource.role }; },
+    async createContainer({ resource }) { events.push(`container:create:${resource.role}`); if (resource.role === "browser" && browserFailureStage === "create") throw new Error("private Docker error"); resources.set(resource.resourceName, { ...resource, id: resource.resourceName, name: resource.resourceName, runId: RUN_ID, image: `desarrolloseguro-public-audit-smoke-v2:${RUN_ID}`, networks: Object.fromEntries(resource.networks.map((name) => [name, { ipAddress: resource.networkAddresses[name] }])), publishedPorts: 0 }); return { created: true, name: resource.resourceName, role: resource.role }; },
     async startContainer(resource, options = {}) {
       events.push(`container:start:${resource.role}`);
+      if (resource.role === "browser" && browserFailureStage === "start") throw new Error("private Docker error");
       if (options.attachOutput && browserStartsExited) {
         resources.get(resource.resourceName).state = "exited";
         resources.get(resource.resourceName).browserOutput = true;
-        return { started: false, role: resource.role, state: "exited", exitCode: browserExitCode };
+        return { started: false, role: resource.role, state: "exited", exitCode: browserExitCode, outputFailureCode: browserOutputFailureCode, processOutcome: browserProcessOutcome };
       }
       resources.get(resource.resourceName).state = "running";
       if (options.attachOutput) resources.get(resource.resourceName).browserOutput = true;
       return { started: true, role: resource.role, state: "running" };
     },
     async connectNetwork(networkName, containerName, options) { events.push(`network:connect:${containerName}`); resources.get(containerName).networks[networkName] = { ipAddress: options.ip }; return { connected: true }; },
-    async waitContainer(resource) { events.push(`container:wait:${resource.role}`); resources.get(resource.resourceName).state = "exited"; return { exitCode: browserExitCode, state: "exited", role: resource.role }; },
+    async waitContainer(resource) { events.push(`container:wait:${resource.role}`); if (resource.role === "browser" && browserFailureStage === "wait") throw new Error("private Docker error"); resources.get(resource.resourceName).state = "exited"; return { exitCode: browserExitCode, state: "exited", role: resource.role, processOutcome: { ...browserProcessOutcome, stderrClass: "unavailable" } }; },
     async readContainerOutput(resource) { return resource.role === "browser" ? browserOutputLines : [{ stage: resource.role, code: resource.role === "fixture" ? "fixture_ready" : "proxy_ready", accepted: true }]; },
-    async inspectResource(kind, name) { const resource = resources.get(name); return resource && (kind === "container" || kind === "network" || kind === "image") ? resource : null; },
+    async inspectResource(kind, name) {
+      const resource = resources.get(name);
+      if (!resource || !["container", "network", "image"].includes(kind)) return null;
+      if (topologyFailure === "network_plan_invalid" && kind === "network") return { ...resource, internal: false };
+      if (topologyFailure === "container_identity_invalid" && kind === "container" && resource.role === "fixture") return { ...resource, runId: "foreign-run" };
+      if (topologyFailure === "fixture_membership_invalid" && resource.role === "fixture") return { ...resource, networks: {} };
+      if (topologyFailure === "proxy_membership_invalid" && resource.role === "proxy") return { ...resource, networks: {} };
+      if (topologyFailure === "proxy_bind_invalid" && resource.role === "proxy") {
+        const browserNetwork = Object.keys(resource.networks).find((networkName) => networkName.includes("browser-net"));
+        return { ...resource, networks: { ...resource.networks, [browserNetwork]: { ipAddress: "192.0.2.1" } } };
+      }
+      if (topologyFailure === "browser_membership_invalid" && resource.role === "browser") return { ...resource, networks: {} };
+      if (topologyFailure === "published_ports_detected" && kind === "container") return { ...resource, publishedPorts: 1 };
+      if (topologyFailure === "container_lifecycle_invalid" && resource.role === "fixture") return { ...resource, state: "exited" };
+      if (topologyFailure === "image_ownership_invalid" && kind === "image") return { ...resource, role: "foreign-image" };
+      return resource;
+    },
     async stopContainer(resource) { events.push(`container:stop:${resource.role}`); return { stopped: true }; },
     async removeOwnedResource({ name, role }) { events.push(`remove:${role}`); resources.delete(name); return { removed: true }; },
     async verifyResourceAbsent({ name, role }) {
@@ -567,7 +893,31 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
   assert.ok(events.indexOf("sentinel:remove:sentinel-id") > events.indexOf("remove:fixture-network"));
   assert.ok(events.includes("context:remove") && events.includes("certificates:remove"));
 
+  for (const [failure, expectedCode] of [
+    ["network_plan_invalid", "network_plan_invalid"],
+    ["container_identity_invalid", "container_identity_invalid"],
+    ["fixture_membership_invalid", "fixture_membership_invalid"],
+    ["proxy_membership_invalid", "proxy_membership_invalid"],
+    ["proxy_bind_invalid", "proxy_bind_invalid"],
+    ["browser_membership_invalid", "browser_membership_invalid"],
+    ["published_ports_detected", "published_ports_detected"],
+    ["container_lifecycle_invalid", "container_lifecycle_invalid"],
+    ["image_ownership_invalid", "image_ownership_invalid"],
+  ]) {
+    topologyFailure = failure;
+    const topologyResult = await runChromiumSmokeLabV2({ runId: RUN_ID, baseImage: BASE_IMAGE }, {
+      cli,
+      createCertificates: async () => ({ directory: "/tmp/safe-certificates", destroy: async () => {} }),
+      createBuildContext: async () => ({ root: "/tmp/safe-context", destroy: async () => {} }),
+    });
+    assert.deepEqual(topologyResult.diagnostics.find(({ stage }) => stage === "adapter_cdp"), { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true });
+    assert.ok(topologyResult.diagnostics.some(({ stage, code, accepted }) => stage === "topology" && code === expectedCode && accepted === false));
+    assert.equal(JSON.stringify(topologyResult).includes("foreign-run"), false);
+  }
+  topologyFailure = undefined;
+
   browserExitCode = 1;
+  browserProcessOutcome = { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "other_nonzero", stderrClass: "other_nonempty" };
   browserStartsExited = true;
   browserOutputLines = [{ stage: "nss", code: "nss_import_failed", accepted: false }];
   const failedRunStart = events.length;
@@ -578,9 +928,69 @@ test("Docker composition builds V2, starts fixture/proxy/browser in order, valid
   });
   assert.equal(failedResult.accepted, false);
   assert.deepEqual(failedResult.diagnostics.find(({ stage }) => stage === "nss"), { stage: "nss", code: "nss_import_failed", accepted: false });
+  assert.deepEqual(failedResult.diagnostics.find(({ code }) => code === "browser_process_failed"), {
+    stage: "browser", code: "browser_process_failed", accepted: false,
+    processOutcome: { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "other_nonzero", stderrClass: "other_nonempty" },
+  });
   const failedRunEvents = events.slice(failedRunStart);
   assert.ok(failedRunEvents.includes("remove:browser"));
   assert.equal(failedRunEvents.includes("container:stop:browser"), false);
+
+  browserExitCode = 0;
+  browserStartsExited = false;
+  browserOutputLines = [{ stage: "proxy", code: "proxy_ready", accepted: true }];
+  browserOutputFailureCode = undefined;
+  const incompleteOutputResult = await runChromiumSmokeLabV2({ runId: RUN_ID, baseImage: BASE_IMAGE }, {
+    cli,
+    createCertificates: async () => ({ directory: "/tmp/safe-certificates", destroy: async () => {} }),
+    createBuildContext: async () => ({ root: "/tmp/safe-context", destroy: async () => {} }),
+  });
+  assert.equal(incompleteOutputResult.accepted, false);
+  assert.deepEqual(incompleteOutputResult.diagnostics.find(({ code }) => code === "proxy_ready"), { stage: "proxy", code: "proxy_ready", accepted: true });
+  assert.deepEqual(incompleteOutputResult.diagnostics.find(({ code }) => code === "browser_observations_incomplete"), { stage: "browser", code: "browser_observations_incomplete", accepted: false });
+
+  for (const [failureCode, reportCode] of [
+    ["chromium_smoke_docker_browser_start_output_empty", "browser_output_empty"],
+    ["chromium_smoke_docker_browser_start_output_json_invalid", "browser_output_json_invalid"],
+    ["chromium_smoke_docker_browser_start_output_schema_invalid", "browser_diagnostic_schema_invalid"],
+  ]) {
+    browserExitCode = 137;
+    browserProcessOutcome = { oomKilled: true, runtimeErrorPresent: true, exitCodeClass: "killed", stderrClass: "sandbox_failure" };
+    browserStartsExited = true;
+    browserOutputLines = [{ stage: "proxy", code: "proxy_ready", accepted: true }];
+    browserOutputFailureCode = failureCode;
+    const classifiedResult = await runChromiumSmokeLabV2({ runId: RUN_ID, baseImage: BASE_IMAGE }, {
+      cli,
+      createCertificates: async () => ({ directory: "/tmp/safe-certificates", destroy: async () => {} }),
+      createBuildContext: async () => ({ root: "/tmp/safe-context", destroy: async () => {} }),
+    });
+    assert.deepEqual(classifiedResult.diagnostics.find(({ code }) => code === "proxy_ready"), { stage: "proxy", code: "proxy_ready", accepted: true });
+    assert.deepEqual(classifiedResult.diagnostics.find(({ code }) => code === reportCode), { stage: "browser", code: reportCode, accepted: false });
+    assert.deepEqual(classifiedResult.diagnostics.find(({ code }) => code === "browser_process_failed"), {
+      stage: "browser", code: "browser_process_failed", accepted: false, processOutcome: browserProcessOutcome,
+    });
+    assert.equal(JSON.stringify(classifiedResult).includes(failureCode), false);
+  }
+  browserExitCode = 0;
+  browserProcessOutcome = { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "0", stderrClass: "empty" };
+  browserStartsExited = false;
+  browserOutputFailureCode = undefined;
+
+  for (const [failureStage, expectedCode] of [
+    ["create", "browser_container_create_failed"],
+    ["start", "browser_container_start_failed"],
+    ["wait", "browser_container_wait_failed"],
+  ]) {
+    browserFailureStage = failureStage;
+    const stageFailure = await runChromiumSmokeLabV2({ runId: RUN_ID, baseImage: BASE_IMAGE }, {
+      cli,
+      createCertificates: async () => ({ directory: "/tmp/safe-certificates", destroy: async () => {} }),
+      createBuildContext: async () => ({ root: "/tmp/safe-context", destroy: async () => {} }),
+    });
+    assert.deepEqual(stageFailure.diagnostics.find(({ code }) => code === expectedCode), { stage: "browser", code: expectedCode, accepted: false });
+    assert.equal(JSON.stringify(stageFailure).includes("private Docker error"), false);
+  }
+  browserFailureStage = undefined;
 });
 
 test("container start timeout and output-limit errors map to stable allowlisted diagnostics", async () => {
@@ -763,6 +1173,49 @@ test("Docker build reports only the allowlisted dependency class, never stderr",
   assert.equal(JSON.stringify(result).includes("stderr"), false);
 });
 
+test("Docker build runtime diagnostics stay within adapter and bundle allowlists", async () => {
+  const { runChromiumSmokeLabV2 } = await import("./chromium-smoke-v2/run-smoke-lab-v2.mjs");
+  const cases = [
+    ["chromium_smoke_docker_build_os_packages_failed", "image_build_os_packages_failed"],
+    ["chromium_smoke_docker_build_playwright_manifest_invalid", "image_build_playwright_manifest_invalid"],
+    ["chromium_smoke_docker_build_playwright_import_invalid", "image_build_playwright_import_invalid"],
+    ["chromium_smoke_docker_build_playwright_resolution_invalid", "image_build_playwright_resolution_invalid"],
+    ["chromium_smoke_docker_build_playwright_version_invalid", "image_build_playwright_version_invalid"],
+    ["chromium_smoke_docker_build_playwright_hash_invalid", "image_build_playwright_hash_invalid"],
+    ["chromium_smoke_docker_build_playwright_verification_failed", "image_build_playwright_verification_failed"],
+    ["chromium_smoke_docker_build_adapter_verification_failed", "image_build_adapter_verification_failed"],
+    ["chromium_smoke_docker_build_adapter_manifest_invalid", "image_build_adapter_manifest_invalid"],
+    ["chromium_smoke_docker_build_adapter_script_invalid", "image_build_adapter_script_invalid"],
+    ["chromium_smoke_docker_build_adapter_worker_bundle_invalid", "image_build_adapter_worker_bundle_invalid"],
+    ["chromium_smoke_docker_build_adapter_core_bundle_invalid", "image_build_adapter_core_bundle_invalid"],
+    ["chromium_smoke_docker_build_adapter_import_failed", "image_build_adapter_import_failed"],
+    ["chromium_smoke_docker_build_playwright_bundle_invalid", "image_build_playwright_bundle_invalid"],
+    ["chromium_smoke_docker_build_resource_exhausted", "image_build_resource_exhausted"],
+  ];
+  for (const [dockerFailure, expectedDiagnostic] of cases) {
+    let sentinel = false;
+    const cli = {
+      async listNetworks() { return []; },
+      async verifyBaseImagePresent() { return { present: true }; },
+      async createSentinel() { sentinel = true; return { created: true, name: `public-audit-smoke-sentinel-${RUN_ID}`, id: "sentinel-id" }; },
+      async createNetwork() {},
+      async build() { throw new Error(dockerFailure); },
+      async removeOwnedResource() { return { absent: true }; },
+      async verifyResourceAbsent() { return { absent: true }; },
+      async inspectSentinelById(id) { return sentinel ? { id, name: `public-audit-smoke-sentinel-${RUN_ID}`, sentinel: true } : { absent: true }; },
+      async inspectSentinelByName() { return sentinel ? { id: "sentinel-id", name: `public-audit-smoke-sentinel-${RUN_ID}`, sentinel: true } : { absent: true }; },
+      async removeSentinelById() { sentinel = false; },
+    };
+    const result = await runChromiumSmokeLabV2({ runId: RUN_ID, baseImage: BASE_IMAGE }, {
+      cli,
+      createCertificates: async () => ({ directory: "/tmp/safe-certificates", destroy: async () => {} }),
+      createBuildContext: async () => ({ root: "/tmp/safe-context", destroy: async () => {} }),
+    });
+    assert.deepEqual(result.diagnostics[0], { stage: "image_build", code: expectedDiagnostic, accepted: false });
+    assert.equal(JSON.stringify(result).includes("chromium_smoke_docker_build_"), false);
+  }
+});
+
 test("signal during bounded browser wait stops it promptly and then cleans owned resources", async () => {
   const { runChromiumSmokeLabV2 } = await import("./chromium-smoke-v2/run-smoke-lab-v2.mjs");
   const controller = new globalThis.AbortController();
@@ -771,6 +1224,7 @@ test("signal during bounded browser wait stops it promptly and then cleans owned
     { stage: "proxy", code: "proxy_ready", accepted: true },
     { stage: "fixture", code: "fixture_ready", accepted: true },
     { stage: "tls_positive", code: "redirect_302_final_200", accepted: true },
+    { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed", accepted: true },
     { stage: "tls_untrusted", code: "tls_untrusted_ca", accepted: true },
     { stage: "tls_san", code: "tls_hostname_mismatch", accepted: true },
     { stage: "proxy", code: "proxy_denied", accepted: true },

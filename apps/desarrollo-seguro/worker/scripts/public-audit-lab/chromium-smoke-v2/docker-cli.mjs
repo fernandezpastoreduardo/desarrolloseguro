@@ -5,7 +5,7 @@ import { promisify } from "node:util";
 import { isAbsolute, resolve, sep } from "node:path";
 import { isIPv4 } from "node:net";
 import { createChromiumSmokeResourceNames } from "./docker-plan.mjs";
-import { sanitizeChromiumSmokeDiagnostic } from "./runner-contract.mjs";
+import { sanitizeChromiumSmokeDiagnostic } from "./diagnostic-contract.mjs";
 
 const execFileDefault = promisify(execFileCallback);
 const RUN_LABEL = "org.desarrolloseguro.lab.run";
@@ -45,11 +45,46 @@ function buildFailureCode(error) {
   if (error?.code === "ETIMEDOUT" || error?.killed === true || error?.message === "chromium_smoke_docker_command_timeout") {
     return "chromium_smoke_docker_build_timeout";
   }
-  const stderr = typeof error?.stderr === "string" ? error.stderr : "";
-  if (/(?:unable to locate package|no installation candidate|failed to fetch|temporary failure resolving|could not resolve|repository .* is not signed)/iu.test(stderr)) {
+  // Docker BuildKit may route build-step output to stdout. Inspect both streams
+  // only in memory; callers receive only the stable code below.
+  const buildOutput = [error?.stdout, error?.stderr]
+    .filter((stream) => typeof stream === "string")
+    .join("\n")
+    // eslint-disable-next-line no-control-regex -- Strip terminal escape sequences before matching only safe codes.
+    .replace(/\u001B(?:\[[0-?]*[ -/]*[@-~]|\][^\u0007]*(?:\u0007|\u001B\\))/gu, "");
+  if (/lab_build_os_packages_failed/u.test(buildOutput)) return "chromium_smoke_docker_build_os_packages_failed";
+  if (/lab_build_playwright_manifest_invalid/u.test(buildOutput)) return "chromium_smoke_docker_build_playwright_manifest_invalid";
+  if (/lab_build_playwright_import_invalid/u.test(buildOutput)) return "chromium_smoke_docker_build_playwright_import_invalid";
+  if (/lab_build_playwright_resolution_invalid/u.test(buildOutput)) return "chromium_smoke_docker_build_playwright_resolution_invalid";
+  if (/lab_build_playwright_version_invalid/u.test(buildOutput)) return "chromium_smoke_docker_build_playwright_version_invalid";
+  if (/lab_build_playwright_hash_invalid/u.test(buildOutput)) return "chromium_smoke_docker_build_playwright_hash_invalid";
+  if (/lab_build_playwright_verification_failed/u.test(buildOutput)) return "chromium_smoke_docker_build_playwright_verification_failed";
+  if (/lab_build_adapter_verification_failed/u.test(buildOutput)) return "chromium_smoke_docker_build_adapter_verification_failed";
+  if (/chromium_smoke_adapter_runtime_(?:manifest|inventory|symlink)_invalid/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_adapter_manifest_invalid";
+  }
+  if (/chromium_smoke_adapter_script_(?:inventory|hash)_invalid/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_adapter_script_invalid";
+  }
+  if (/chromium_smoke_adapter_(?:worker_package|worker_inventory|worker_hash)_invalid/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_adapter_worker_bundle_invalid";
+  }
+  if (/chromium_smoke_adapter_(?:core_package|core_entry|core_inventory|core_hash)_invalid/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_adapter_core_bundle_invalid";
+  }
+  if (/chromium_smoke_adapter_runtime_import_invalid|RUN node verify-adapter-runtime\.mjs[\s\S]{0,2048}(?:ERR_MODULE_NOT_FOUND|Cannot find (?:package|module)|SyntaxError|ReferenceError|ERR_UNKNOWN_FILE_EXTENSION)/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_adapter_import_failed";
+  }
+  if (/chromium_smoke_playwright_(?:bundle|package|manifest)_[a-z_]+/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_playwright_bundle_invalid";
+  }
+  if (/(?:no space left on device|not enough disk space|out of disk space|resource temporarily unavailable)/iu.test(buildOutput)) {
+    return "chromium_smoke_docker_build_resource_exhausted";
+  }
+  if (/(?:unable to locate package|no installation candidate|failed to fetch|temporary failure resolving|could not resolve|repository .* is not signed)/iu.test(buildOutput)) {
     return "chromium_smoke_docker_build_dependency_unavailable";
   }
-  if (/(?:failed to calculate checksum|(?:COPY|ADD) failed|failed to read dockerfile|unable to prepare context|no such file or directory)/iu.test(stderr)) {
+  if (/(?:failed to calculate checksum|(?:COPY|ADD) failed|failed to read dockerfile|unable to prepare context|no such file or directory)/iu.test(buildOutput)) {
     return "chromium_smoke_docker_build_context_invalid";
   }
   return "chromium_smoke_docker_build_failed";
@@ -246,13 +281,45 @@ function validateEnvironment(role, environment, runId) {
 
 function sanitizeOutputLines(stdout) {
   const lines = stdout.split(/\r?\n/u).filter(Boolean);
-  if (lines.length === 0 || lines.length > 32) fail("chromium_smoke_docker_output_invalid");
-  return lines.map((line) => {
+  if (lines.length === 0) return { diagnostics: [], failureCode: "chromium_smoke_docker_browser_start_output_empty" };
+  if (lines.length > 32) return { diagnostics: [], failureCode: "chromium_smoke_docker_browser_start_output_json_invalid" };
+  const diagnostics = [];
+  for (const line of lines) {
     let value;
-    try { value = JSON.parse(line); } catch { return fail("chromium_smoke_docker_output_invalid"); }
-    try { return sanitizeChromiumSmokeDiagnostic(value); }
-    catch { return fail("chromium_smoke_docker_output_invalid"); }
-  });
+    try { value = JSON.parse(line); }
+    catch { return { diagnostics, failureCode: "chromium_smoke_docker_browser_start_output_json_invalid" }; }
+    try { diagnostics.push(sanitizeChromiumSmokeDiagnostic(value)); }
+    catch { return { diagnostics, failureCode: "chromium_smoke_docker_browser_start_output_schema_invalid" }; }
+  }
+  return { diagnostics, failureCode: null };
+}
+
+export function summarizeChromiumSmokeProcessOutcome(state) {
+  const oomKilled = state?.OOMKilled === true;
+  const runtimeErrorPresent = typeof state?.Error === "string" && state.Error.length > 0;
+  const exitCode = Number.isSafeInteger(state?.ExitCode) ? state.ExitCode : null;
+  let exitCodeClass = "unavailable";
+  if (exitCode === 0) exitCodeClass = "0";
+  else if (exitCode !== null) {
+    if (oomKilled || exitCode === 137) exitCodeClass = "killed";
+    else if (exitCode === 126) exitCodeClass = "permission_denied";
+    else if (exitCode === 127) exitCodeClass = "command_not_found";
+    else if (exitCode === 130 || exitCode === 143) exitCodeClass = "aborted";
+    else if ([134, 135, 136, 139].includes(exitCode)) exitCodeClass = "crashed";
+    else exitCodeClass = "other_nonzero";
+  }
+  return { oomKilled, runtimeErrorPresent, exitCodeClass, stderrClass: "unavailable" };
+}
+
+export function summarizeChromiumSmokeStderr(stderr) {
+  if (typeof stderr !== "string") return "unavailable";
+  if (stderr.length === 0) return "empty";
+  if (/no usable sandbox|failed to move to new namespace|zygote.*sandbox/iu.test(stderr)) return "sandbox_failure";
+  if (/ERR_MODULE_NOT_FOUND|MODULE_NOT_FOUND|cannot find (?:package|module)|failed to resolve module/iu.test(stderr)) return "module_resolution";
+  if (/SyntaxError|ERR_SYNTAX|unexpected token/iu.test(stderr)) return "syntax_error";
+  if (/error while loading shared libraries|cannot open shared object file|shared library.*missing/iu.test(stderr)) return "shared_library_missing";
+  if (/EACCES|EPERM|permission denied|operation not permitted/iu.test(stderr)) return "permission_denied";
+  return "other_nonempty";
 }
 
 /** A bounded argv-only adapter for run-owned V2 LAB Docker resources. */
@@ -469,9 +536,20 @@ export function createChromiumSmokeDockerCli({
       const state = afterStart?.State?.Status;
       if (state === "exited" || state === "dead") {
         if (owned.role !== "fixture" && owned.role !== "proxy" && !attachOutput) fail("chromium_smoke_docker_container_lifecycle_invalid");
-        if (attachOutput) attachedOutputByContainerId.set(owned.id, sanitizeOutputLines(result.stdout));
+        let outputFailureCode;
+        let processOutcome;
+        if (attachOutput) {
+          const output = sanitizeOutputLines(result.stdout);
+          attachedOutputByContainerId.set(owned.id, output.diagnostics);
+          outputFailureCode = output.failureCode;
+          processOutcome = { ...summarizeChromiumSmokeProcessOutcome(afterStart?.State), stderrClass: summarizeChromiumSmokeStderr(result.stderr) };
+        }
         const exitCode = Number.isSafeInteger(afterStart?.State?.ExitCode) ? afterStart.State.ExitCode : result.exitCode ?? null;
-        return { started: false, role: owned.role, state, exitCode };
+      return {
+        started: false, role: owned.role, state, exitCode,
+        ...(processOutcome ? { processOutcome } : {}),
+        ...(outputFailureCode ? { outputFailureCode } : {}),
+      };
       }
       if (state !== "running") {
         if (result.commandFailed) fail(containerFailureCode({ stderr: result.stderr }));
@@ -513,7 +591,7 @@ export function createChromiumSmokeDockerCli({
           labelsFor("container", afterWait)?.[ROLE_LABEL] !== owned.role || nameFor("container", afterWait) !== owned.resourceName) fail("chromium_smoke_docker_ownership_mismatch");
       const state = afterWait?.State?.Status;
       if (state !== "exited" && state !== "dead") fail("chromium_smoke_docker_wait_invalid");
-      return { exitCode: Number(codeText), state, role: owned.role };
+      return { exitCode: Number(codeText), state, role: owned.role, processOutcome: summarizeChromiumSmokeProcessOutcome(afterWait?.State) };
     },
 
     async readContainerOutput(resource) {

@@ -366,7 +366,7 @@ test("attached browser output is sanitized, and wait/stop verify immutable ident
     if (args[0] === "inspect") return { stdout: containerJson(), stderr: "" };
     if (args[0] === "start") {
       state = "exited";
-      return { stdout: '{"stage":"tls_positive","code":"ca_valid","accepted":true,"secret":"must not escape"}\n', stderr: "secret stderr must not escape" };
+      return { stdout: '{"stage":"tls_positive","code":"ca_valid","accepted":true}\n', stderr: "secret stderr must not escape" };
     }
     if (args[0] === "wait") return { stdout: "0\n", stderr: "" };
     if (args[0] === "stop") { state = "exited"; return { stdout: "", stderr: "" }; }
@@ -374,7 +374,10 @@ test("attached browser output is sanitized, and wait/stop verify immutable ident
   });
   await cli.startContainer(resource, { attachOutput: true });
   assert.deepEqual(await cli.readContainerOutput(resource), [{ stage: "tls_positive", code: "ca_valid", accepted: true }]);
-  assert.deepEqual(await cli.waitContainer(resource), { exitCode: 0, state: "exited", role: "browser" });
+  assert.deepEqual(await cli.waitContainer(resource), {
+    exitCode: 0, state: "exited", role: "browser",
+    processOutcome: { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "unavailable", stderrClass: "unavailable" },
+  });
   assert.deepEqual(await cli.stopContainer(resource), { stopped: true, role: "browser", state: "exited" });
   assert.ok(calls.some(({ args, options }) => args[0] === "start" && args[1] === "--attach" && options.timeout === 120_000));
   assert.ok(!JSON.stringify(await cli.readContainerOutput(resource)).includes("secret"));
@@ -449,6 +452,23 @@ test("build failures reduce timeout, output limit, package, context, and generic
     [{ code: "ERR_CHILD_PROCESS_STDIO_MAXBUFFER", stderr: "secret partial output" }, "chromium_smoke_docker_build_output_limit_exceeded"],
     [{ stderr: "E: Unable to locate package libnss3-tools" }, "chromium_smoke_docker_build_dependency_unavailable"],
     [{ stderr: "failed to calculate checksum of ref: COPY scripts/private.key" }, "chromium_smoke_docker_build_context_invalid"],
+    [{ stderr: "RUN node verify-adapter-runtime.mjs\nchromium_smoke_adapter_runtime_manifest_invalid" }, "chromium_smoke_docker_build_adapter_manifest_invalid"],
+    [{ stdout: "\u001B[31mlab_build_os_packages_failed: private stderr\u001B[0m" }, "chromium_smoke_docker_build_os_packages_failed"],
+    [{ stdout: "\u001B[31mlab_build_playwright_manifest_invalid\u001B[0m" }, "chromium_smoke_docker_build_playwright_manifest_invalid"],
+    [{ stderr: "lab_build_playwright_import_invalid" }, "chromium_smoke_docker_build_playwright_import_invalid"],
+    [{ stdout: "lab_build_playwright_resolution_invalid" }, "chromium_smoke_docker_build_playwright_resolution_invalid"],
+    [{ stderr: "lab_build_playwright_version_invalid" }, "chromium_smoke_docker_build_playwright_version_invalid"],
+    [{ stdout: "lab_build_playwright_hash_invalid" }, "chromium_smoke_docker_build_playwright_hash_invalid"],
+    [{ stderr: "lab_build_playwright_verification_failed: secret message" }, "chromium_smoke_docker_build_playwright_verification_failed"],
+    [{ stdout: "lab_build_adapter_verification_failed\nhttps://private.invalid" }, "chromium_smoke_docker_build_adapter_verification_failed"],
+    [{ stdout: "\u001B[31mRUN node verify-adapter-runtime.mjs\nchromium_smoke_adapter_runtime_manifest_invalid: /private/path\u001B[0m" }, "chromium_smoke_docker_build_adapter_manifest_invalid"],
+    [{ stderr: "RUN node verify-adapter-runtime.mjs\nchromium_smoke_adapter_script_hash_invalid: /tmp/private/path" }, "chromium_smoke_docker_build_adapter_script_invalid"],
+    [{ stderr: "RUN node verify-adapter-runtime.mjs\nchromium_smoke_adapter_worker_hash_invalid" }, "chromium_smoke_docker_build_adapter_worker_bundle_invalid"],
+    [{ stderr: "RUN node verify-adapter-runtime.mjs\nchromium_smoke_adapter_core_hash_invalid" }, "chromium_smoke_docker_build_adapter_core_bundle_invalid"],
+    [{ stderr: "RUN node verify-adapter-runtime.mjs\nchromium_smoke_adapter_runtime_import_invalid" }, "chromium_smoke_docker_build_adapter_import_failed"],
+    [{ stderr: "RUN node verify-playwright-bundle.mjs\nchromium_smoke_playwright_bundle_hash_invalid" }, "chromium_smoke_docker_build_playwright_bundle_invalid"],
+    [{ stderr: "RUN node verify-adapter-runtime.mjs\nError: Cannot find package private dependency at /tmp/secret" }, "chromium_smoke_docker_build_adapter_import_failed"],
+    [{ stderr: "RUN /bin/sh -c build; no space left on device /private/path" }, "chromium_smoke_docker_build_resource_exhausted"],
     [{ stderr: "https://registry.example/private?token=secret failed" }, "chromium_smoke_docker_build_failed"],
   ];
   for (const [failure, expectedCode] of cases) {
@@ -462,6 +482,7 @@ test("build failures reduce timeout, output limit, package, context, and generic
         assert.equal(error.message, expectedCode);
         assert.equal(String(error).includes("secret"), false);
         assert.equal(String(error).includes("registry.example"), false);
+        assert.equal(String(error).includes("/private/path"), false);
         return true;
       });
     });
@@ -529,12 +550,77 @@ test("attached browser returns only terminal state and sanitized evidence after 
     if (args[0] === "inspect") return { stdout: JSON.stringify([{ Id: id, Name: `/${resource.resourceName}`, Config: { Labels: { [LABEL_RUN]: RUN_ID, [LABEL_ROLE]: "browser" } }, State: { Status: "exited", ExitCode: 1 } }]), stderr: "" };
     const error = new Error("private browser failure");
     error.code = 1;
-    error.stdout = '{"stage":"tls_positive","code":"ca_valid","accepted":true,"url":"https://private.example"}\n';
+    error.stdout = '{"stage":"tls_positive","code":"ca_valid","accepted":true}\n';
     error.stderr = "browser process failed with private URL https://private.example";
     throw error;
   });
-  assert.deepEqual(await cli.startContainer(resource, { attachOutput: true }), { started: false, role: "browser", state: "exited", exitCode: 1 });
+  assert.deepEqual(await cli.startContainer(resource, { attachOutput: true }), {
+    started: false, role: "browser", state: "exited", exitCode: 1,
+    processOutcome: { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "other_nonzero", stderrClass: "other_nonempty" },
+  });
   assert.deepEqual(await cli.readContainerOutput(resource), [{ stage: "tls_positive", code: "ca_valid", accepted: true }]);
+});
+
+test("attached browser classifies empty, malformed JSONL and out-of-schema diagnostics while retaining prior safe lines", async () => {
+  const cases = [
+    { stdout: "", code: "chromium_smoke_docker_browser_start_output_empty", lines: [] },
+    { stdout: '{"stage":"proxy","code":"proxy_ready","accepted":true}\n{"stage":', code: "chromium_smoke_docker_browser_start_output_json_invalid", lines: [{ stage: "proxy", code: "proxy_ready", accepted: true }] },
+    {
+      stdout: '{"stage":"proxy","code":"proxy_ready","accepted":true}\n{"stage":"tls_positive","code":"ca_valid","accepted":true,"private":"do-not-retain"}\n',
+      code: "chromium_smoke_docker_browser_start_output_schema_invalid",
+      lines: [{ stage: "proxy", code: "proxy_ready", accepted: true }],
+    },
+  ];
+  for (const [index, scenario] of cases.entries()) {
+    const resource = browserResource();
+    const id = String(index + 6).repeat(64);
+    const cli = await cliWith(async (_binary, args) => {
+      if (args[0] === "inspect") return { stdout: JSON.stringify([{ Id: id, Name: `/${resource.resourceName}`, Config: { Labels: { [LABEL_RUN]: RUN_ID, [LABEL_ROLE]: "browser" } }, State: { Status: "exited", ExitCode: 1 } }]), stderr: "" };
+      const error = new Error("private error details");
+      error.code = 1;
+      error.stdout = scenario.stdout;
+      error.stderr = "secret URL https://private.invalid";
+      throw error;
+    });
+    const start = await cli.startContainer(resource, { attachOutput: true });
+    assert.equal(start.outputFailureCode, scenario.code);
+    assert.deepEqual(await cli.readContainerOutput(resource), scenario.lines);
+    assert.equal(JSON.stringify({ start, lines: scenario.lines }).includes("private"), false);
+    assert.equal(JSON.stringify({ start, lines: scenario.lines }).includes("secret"), false);
+  }
+});
+
+test("Chromium Docker inspect process outcome reduces exit, OOM and runtime error without retaining text", async () => {
+  const { summarizeChromiumSmokeProcessOutcome } = await import("./docker-cli.mjs");
+  const cases = [
+    [{ ExitCode: 0, OOMKilled: false, Error: "" }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "0" }],
+    [{ ExitCode: 126, OOMKilled: false, Error: "private mount path" }, { oomKilled: false, runtimeErrorPresent: true, exitCodeClass: "permission_denied" }],
+    [{ ExitCode: 127, OOMKilled: false, Error: "" }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "command_not_found" }],
+    [{ ExitCode: 130, OOMKilled: false, Error: "" }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "aborted" }],
+    [{ ExitCode: 137, OOMKilled: false, Error: "" }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "killed" }],
+    [{ ExitCode: 137, OOMKilled: true, Error: "private runtime message" }, { oomKilled: true, runtimeErrorPresent: true, exitCodeClass: "killed" }],
+    [{ ExitCode: 139, OOMKilled: false, Error: "" }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "crashed" }],
+    [{ ExitCode: 23, OOMKilled: false, Error: "" }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "other_nonzero" }],
+    [{ OOMKilled: false }, { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "unavailable" }],
+  ];
+  for (const [state, expected] of cases) assert.deepEqual(summarizeChromiumSmokeProcessOutcome(state), { ...expected, stderrClass: "unavailable" });
+  assert.equal(JSON.stringify(cases.map(([state]) => summarizeChromiumSmokeProcessOutcome(state))).includes("private"), false);
+});
+
+test("Chromium stderr reduces only known signatures and never retains private URLs or raw CLI errors", async () => {
+  const { summarizeChromiumSmokeStderr } = await import("./docker-cli.mjs");
+  const cases = [
+    ["", "empty"],
+    ["Error [ERR_MODULE_NOT_FOUND]: Cannot find package", "module_resolution"],
+    ["SyntaxError: Unexpected token", "syntax_error"],
+    ["EACCES: permission denied", "permission_denied"],
+    ["error while loading shared libraries: libnss3.so", "shared_library_missing"],
+    ["No usable sandbox! Failed to move to new namespace", "sandbox_failure"],
+    ["Error response from daemon: no such container https://private.invalid/a", "other_nonempty"],
+    [undefined, "unavailable"],
+  ];
+  for (const [stderr, expected] of cases) assert.equal(summarizeChromiumSmokeStderr(stderr), expected);
+  assert.equal(JSON.stringify(cases.map(([stderr]) => summarizeChromiumSmokeStderr(stderr))).includes("private"), false);
 });
 
 function browserResource() {

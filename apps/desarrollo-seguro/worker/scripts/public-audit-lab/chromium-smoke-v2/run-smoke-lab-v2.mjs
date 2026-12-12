@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import { createChromiumSmokeCertificatePlan, applyChromiumSmokeCertificatePlan } from "./certificates.mjs";
 import { createChromiumSmokeBuildContext } from "./build-context.mjs";
 import { createChromiumSmokeRunnerPlan } from "./docker-runner.mjs";
-import { sanitizeChromiumSmokeDiagnostic } from "./runner-contract.mjs";
+import { sanitizeChromiumSmokeDiagnostic } from "./diagnostic-contract.mjs";
 
 const execFile = promisify(execFileCallback);
 const MODULE_DIRECTORY = dirname(fileURLToPath(import.meta.url));
@@ -53,8 +53,12 @@ function toDockerInventory(networks) {
 }
 
 function assertInspection(inspection, resource, runId) {
-  if (!inspection || inspection.runId !== runId || inspection.role !== resource.role || inspection.name !== resource.resourceName) throw new Error("chromium_smoke_resource_ownership_invalid");
+  if (!inspection || inspection.runId !== runId || inspection.role !== resource.role || inspection.name !== resource.resourceName) throw new Error("chromium_smoke_topology_container_identity_invalid");
   return inspection;
+}
+
+function requireTopology(condition, code) {
+  if (!condition) throw new Error(`chromium_smoke_topology_${code}`);
 }
 
 function expectSafeDiagnostics(output, expected) {
@@ -245,7 +249,7 @@ export async function runChromiumSmokeLabV2({
     await cli.connectNetwork(fixtureConnection.networkName, fixtureConnection.containerName, { aliases: fixtureConnection.aliases, ip: fixtureProxyIp });
     throwIfAborted(signal);
 
-    stage = "browser_start";
+    stage = "browser_create";
     await cli.createContainer({
       resource: browser,
       image: imageName,
@@ -263,29 +267,45 @@ export async function runChromiumSmokeLabV2({
       certificateDirectory: certificates.directory,
     });
     throwIfAborted(signal);
+    stage = "browser_start";
     const browserStart = await cli.startContainer(browser, { attachOutput: true });
     if (browserStart?.started) started.add(browser.resourceName);
     if (browserStart?.state === "exited" || browserStart?.state === "dead") exited.add(browser.resourceName);
     throwIfAborted(signal);
+    stage = "browser_wait";
     const exit = await cli.waitContainer(browser, { signal });
     if (exit?.state === "exited" || exit?.state === "dead") exited.add(browser.resourceName);
     throwIfAborted(signal);
+    stage = "browser_output";
     const rawBrowserOutput = await cli.readContainerOutput(browser);
-    if (exit?.exitCode !== 0 || exit.state !== "exited") {
-      diagnostics.push(...rawBrowserOutput.map((entry) => sanitizeChromiumSmokeDiagnostic(entry)));
-      throw new Error("chromium_smoke_browser_process_failed");
+    diagnostics.push(...rawBrowserOutput.map((entry) => sanitizeChromiumSmokeDiagnostic(entry)));
+    const outputFailureCodes = new Map([
+      ["chromium_smoke_docker_browser_start_output_empty", "browser_output_empty"],
+      ["chromium_smoke_docker_browser_start_output_json_invalid", "browser_output_json_invalid"],
+      ["chromium_smoke_docker_browser_start_output_schema_invalid", "browser_diagnostic_schema_invalid"],
+    ]);
+    const classifiedOutputFailure = outputFailureCodes.get(browserStart?.outputFailureCode);
+    if (classifiedOutputFailure) {
+      diagnostics.push(sanitizeChromiumSmokeDiagnostic({ stage: "browser", code: classifiedOutputFailure, accepted: false }));
     }
-    const observed = expectSafeDiagnostics(rawBrowserOutput, [
+    if (exit?.exitCode !== 0 || exit.state !== "exited") {
+      diagnostics.push(sanitizeChromiumSmokeDiagnostic({
+        stage: "browser", code: "browser_process_failed", accepted: false,
+        processOutcome: browserStart?.processOutcome ?? exit?.processOutcome ?? { oomKilled: false, runtimeErrorPresent: false, exitCodeClass: "unavailable", stderrClass: "unavailable" },
+      }));
+    }
+    const observed = classifiedOutputFailure || exit?.exitCode !== 0 || exit.state !== "exited" ? [] : expectSafeDiagnostics(rawBrowserOutput, [
       { stage: "proxy", code: "proxy_ready" },
       { stage: "fixture", code: "fixture_ready" },
       { stage: "tls_positive", code: "redirect_302_final_200" },
+      { stage: "adapter_cdp", code: "adapter_cdp_redirect_observed" },
       { stage: "tls_untrusted", code: "tls_untrusted_ca" },
       { stage: "tls_san", code: "tls_hostname_mismatch" },
       { stage: "proxy", code: "proxy_denied" },
       { stage: "egress", code: "egress_blocked" },
     ]);
-    diagnostics.push(...observed);
-    observationsAccepted = observed.every(({ accepted: observedAccepted }) => observedAccepted === true);
+    observationsAccepted = !classifiedOutputFailure && exit?.exitCode === 0 && exit.state === "exited" &&
+      observed.every(({ accepted: observedAccepted }) => observedAccepted === true);
     }
 
     if (servicesReady && observationsAccepted) {
@@ -293,19 +313,19 @@ export async function runChromiumSmokeLabV2({
     for (const network of plan.networks) {
       const inspected = await cli.inspectResource("network", network.name);
       const expectedRole = network.name === plan.names.fixtureNetwork ? "fixture-network" : "browser-network";
-      if (!inspected || inspected.internal !== true || inspected.runId !== id || inspected.role !== expectedRole || inspected.name !== network.name) throw new Error("chromium_smoke_network_topology_invalid");
+      requireTopology(inspected && inspected.internal === true && inspected.runId === id && inspected.role === expectedRole && inspected.name === network.name, "network_plan_invalid");
     }
     const inspectedFixture = assertInspection(await cli.inspectResource("container", fixture.resourceName), fixture, id);
     const inspectedProxy = assertInspection(await cli.inspectResource("container", proxy.resourceName), proxy, id);
     const inspectedBrowser = assertInspection(await cli.inspectResource("container", browser.resourceName), browser, id);
-    if (Object.keys(inspectedFixture.networks).join() !== plan.names.fixtureNetwork) throw new Error("chromium_smoke_fixture_network_invalid");
-    if (Object.keys(inspectedProxy.networks).sort().join() !== [plan.names.browserNetwork, plan.names.fixtureNetwork].sort().join()) throw new Error("chromium_smoke_proxy_network_invalid");
-    if (inspectedProxy.networks[plan.names.browserNetwork]?.ipAddress !== proxy.listenHost) throw new Error("chromium_smoke_proxy_bind_invalid");
-    if (Object.keys(inspectedBrowser.networks).join() !== plan.names.browserNetwork) throw new Error("chromium_smoke_browser_network_invalid");
-    if ([inspectedFixture, inspectedProxy, inspectedBrowser].some(({ publishedPorts }) => publishedPorts !== 0)) throw new Error("chromium_smoke_published_port_detected");
-    if (inspectedFixture.state !== "running" || inspectedProxy.state !== "running" || inspectedBrowser.state !== "exited") throw new Error("chromium_smoke_container_lifecycle_invalid");
+    requireTopology(Object.keys(inspectedFixture.networks).join() === plan.names.fixtureNetwork, "fixture_membership_invalid");
+    requireTopology(Object.keys(inspectedProxy.networks).sort().join() === [plan.names.browserNetwork, plan.names.fixtureNetwork].sort().join(), "proxy_membership_invalid");
+    requireTopology(inspectedProxy.networks[plan.names.browserNetwork]?.ipAddress === proxy.listenHost, "proxy_bind_invalid");
+    requireTopology(Object.keys(inspectedBrowser.networks).join() === plan.names.browserNetwork, "browser_membership_invalid");
+    requireTopology(![inspectedFixture, inspectedProxy, inspectedBrowser].some(({ publishedPorts }) => publishedPorts !== 0), "published_ports_detected");
+    requireTopology(inspectedFixture.state === "running" && inspectedProxy.state === "running" && inspectedBrowser.state === "exited", "container_lifecycle_invalid");
     const inspectedImage = await cli.inspectResource("image", imageName);
-    if (!inspectedImage || inspectedImage.runId !== id || inspectedImage.role !== "image-v2" || inspectedImage.name !== imageName) throw new Error("chromium_smoke_image_ownership_invalid");
+    requireTopology(inspectedImage && inspectedImage.runId === id && inspectedImage.role === "image-v2" && inspectedImage.name === imageName, "image_ownership_invalid");
     diagnostics.push(sanitizeChromiumSmokeDiagnostic({ stage: "topology", code: "topology_valid", accepted: true }));
     }
 
@@ -320,6 +340,21 @@ export async function runChromiumSmokeLabV2({
       ["chromium_smoke_docker_build_output_limit_exceeded", "image_build_output_limit"],
       ["chromium_smoke_docker_build_dependency_unavailable", "image_build_dependency_unavailable"],
       ["chromium_smoke_docker_build_context_invalid", "image_build_context_invalid"],
+      ["chromium_smoke_docker_build_os_packages_failed", "image_build_os_packages_failed"],
+      ["chromium_smoke_docker_build_playwright_manifest_invalid", "image_build_playwright_manifest_invalid"],
+      ["chromium_smoke_docker_build_playwright_import_invalid", "image_build_playwright_import_invalid"],
+      ["chromium_smoke_docker_build_playwright_resolution_invalid", "image_build_playwright_resolution_invalid"],
+      ["chromium_smoke_docker_build_playwright_version_invalid", "image_build_playwright_version_invalid"],
+      ["chromium_smoke_docker_build_playwright_hash_invalid", "image_build_playwright_hash_invalid"],
+      ["chromium_smoke_docker_build_playwright_verification_failed", "image_build_playwright_verification_failed"],
+      ["chromium_smoke_docker_build_adapter_verification_failed", "image_build_adapter_verification_failed"],
+      ["chromium_smoke_docker_build_adapter_manifest_invalid", "image_build_adapter_manifest_invalid"],
+      ["chromium_smoke_docker_build_adapter_script_invalid", "image_build_adapter_script_invalid"],
+      ["chromium_smoke_docker_build_adapter_worker_bundle_invalid", "image_build_adapter_worker_bundle_invalid"],
+      ["chromium_smoke_docker_build_adapter_core_bundle_invalid", "image_build_adapter_core_bundle_invalid"],
+      ["chromium_smoke_docker_build_adapter_import_failed", "image_build_adapter_import_failed"],
+      ["chromium_smoke_docker_build_playwright_bundle_invalid", "image_build_playwright_bundle_invalid"],
+      ["chromium_smoke_docker_build_resource_exhausted", "image_build_resource_exhausted"],
       ["chromium_smoke_docker_build_failed", "image_build_failed"],
     ]);
     const containerFailureCodes = new Map([
@@ -339,11 +374,23 @@ export async function runChromiumSmokeLabV2({
       ["chromium_smoke_docker_command_aborted", "capture_failed"],
       ["chromium_smoke_docker_command_timeout", "container_command_timeout"],
       ["chromium_smoke_docker_output_limit_exceeded", "container_output_limit"],
+      ["chromium_smoke_observation_failed", "browser_observations_incomplete"],
     ]);
     const code = stage === "base_image" && error?.message === "chromium_smoke_base_image_missing"
       ? "base_image_missing"
       : stage === "image_build" ? buildFailureCodes.get(error?.message) ?? "image_build_failed"
-        : containerFailureCodes.get(error?.message) ?? "capture_failed";
+        : stage === "topology" ? new Map([
+          ["chromium_smoke_topology_network_plan_invalid", "network_plan_invalid"],
+          ["chromium_smoke_topology_container_identity_invalid", "container_identity_invalid"],
+          ["chromium_smoke_topology_fixture_membership_invalid", "fixture_membership_invalid"],
+          ["chromium_smoke_topology_proxy_membership_invalid", "proxy_membership_invalid"],
+          ["chromium_smoke_topology_proxy_bind_invalid", "proxy_bind_invalid"],
+          ["chromium_smoke_topology_browser_membership_invalid", "browser_membership_invalid"],
+          ["chromium_smoke_topology_published_ports_detected", "published_ports_detected"],
+          ["chromium_smoke_topology_container_lifecycle_invalid", "container_lifecycle_invalid"],
+          ["chromium_smoke_topology_image_ownership_invalid", "image_ownership_invalid"],
+        ]).get(error?.message) ?? "capture_failed"
+          : containerFailureCodes.get(error?.message) ?? (stage === "browser_create" ? "browser_container_create_failed" : stage === "browser_start" ? "browser_container_start_failed" : stage === "browser_wait" ? "browser_container_wait_failed" : stage === "browser_output" ? "browser_output_invalid" : "capture_failed");
     diagnostics.push(sanitizeChromiumSmokeDiagnostic({ stage: safeFailureStage(stage), code, accepted: false }));
   } finally {
     let cleanupSucceeded = true;
