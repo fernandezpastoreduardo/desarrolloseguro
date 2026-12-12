@@ -5,12 +5,11 @@
 - Fecha de registro: 2026-12-12.
 - Goal: transición completa de auditoría pública V2; reanudado para continuar
   con el módulo de transporte de proceso y la integración host.
-- Rama: `main`; HEAD: pendiente de actualizar tras el commit del transporte
-  duplex (`feat(worker): add binary Docker duplex process v2`).
-- Última comprobación local: antes de este bloque `origin/main` era ancestro de
-  HEAD y HEAD estaba 152 commits por delante. No se ha hecho push, CI ni deploy
-  de esta transición.
-- Working tree: este handoff tiene la actualización de estado sin commit;
+- Rama: `main`; último commit confirmado `26b8cae` (`feat(worker): add binary
+  Docker duplex process v2`). `origin/main` es ancestro de HEAD; HEAD está 153
+  commits por delante. No se ha hecho push, CI ni deploy de esta transición.
+- Working tree: el bridge host V2 y su documentación están pendientes de un
+  commit local;
   `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan sin seguimiento
   y se conservan intactos, fuera de commits.
 - No se ha modificado la auditoría privada, Grumphya, los contratos V1, sello,
@@ -68,6 +67,7 @@
 - `bbbbed6` añade la state machine del host executor, admisión de cabecera
   antes de materializar payload, contadores compartidos de filas y codec de
   consentimiento/decisiones estructuradas.
+- `26b8cae` añade el proceso Docker duplex binario V2.
 
 ## Qué está implementado y qué no
 
@@ -76,17 +76,17 @@ V2 con `openBrowser` inyectado, codec de transporte, state machine host y
 rúbrica ReportV2. Son módulos aislados y no constituyen todavía una auditoría
 V2 ejecutable de extremo a extremo.
 
-Faltan el proceso duplex Docker real conectado a la state machine, la capa
-bridge entre streams/codec/host, el adaptador Playwright/CDP que use el codec y
-observador, entrypoint público V2, allowlist NSS V2, runner e imagen LAB V2, y
-una ejecución Chromium V2 real. El Runner/NSS y las imágenes LAB actuales son
-V1. No hay captura V2 conectada al Worker, persistencia/API/informe Web V2
-completos, ni producto publicable en producción.
+Existe el proceso Docker duplex y el bridge host como módulos aislados. Faltan
+un adaptador Playwright/CDP que use el codec y observer V2, entrypoint público
+V2, allowlist NSS V2, runner e imagen LAB V2, y una ejecución Chromium V2 real.
+El Runner/NSS y las imágenes LAB actuales son V1. No hay captura V2 conectada
+al Worker, persistencia/API/informe Web V2 completos, ni producto publicable en
+producción.
 
 ## Comprobaciones conocidas
 
-- Worker: suite completa **2.089 passed, 2 skipped** y LAB contractual
-  **37/37** tras integrar el proceso duplex.
+- Worker: suite completa **2.096 passed, 2 skipped** y LAB contractual
+  **37/37** tras integrar el bridge.
 - Las pruebas y contratos de auditoría privada/V1 permanecen sin cambios; no se
   modificó código privado ni se detectó una regresión en esos contratos durante
   este bloque.
@@ -100,6 +100,12 @@ completos, ni producto publicable en producción.
   skipped; LAB contractual **37/37**; typecheck, lint y `git diff --check`
   pasaron. La primera ejecución sandboxed falló en 163 pruebas por `EPERM` al
   abrir sockets Unix; la repetición autorizada con acceso local pasó.
+- Bridge host V2: codec/host/duplex/bridge focalizados **38/38**, Worker
+  completo **2.096 passed, 2 skipped**, LAB contractual **37/37**, typecheck,
+  lint y `git diff --check` pasaron. Una revisión independiente no detectó
+  bloqueos. El opener externo sigue siendo dueño del cleanup Docker; la
+  integración debe confirmar cleanup también tras error/abort, no solo cierre
+  exitoso.
 - No ejecutar push hasta reproducir localmente Worker/API/persistencia/privado,
   LAB real, SonarQube local y gates Lighthouse que correspondan. AGENTS.md
   exige SonarQube local desde Docker/dev image, nunca Java del host; Lighthouse
@@ -108,18 +114,20 @@ completos, ni producto publicable en producción.
 
 ## Próximas tareas ordenadas
 
-1. Implementar el host bridge que conecta el proceso duplex
-   `public-audit-capture-duplex-process-v2.ts` con el codec y la state machine
-   host de `bbbbed6`, incluyendo admisión previa al payload, deadlines,
-   cancelación, cleanup y discard sin retener filas fuera de cuota. Preservar el
-   protocolo V1 sin cambios.
-2. Conectar adaptador Playwright/CDP con observer V2 y row budget compartido;
-   tratar OOPIF, script diferido y beacon como incompletos si no se pueden
-   probar sin ambigüedad.
-3. Añadir allowlist NSS V2 separada y LAB V2 aislado. Reutilizar solo paquetes
-   ya autorizados/fijados; no cambiar el shim V1. Correr Chromium real con TLS
-   válido, CA inválido y SAN incorrecto, redirects, consent, egress/SSRF,
-   límites y cleanup.
+1. Construir el primer LAB V2 independiente del producto: fixture HTTPS
+   sintético, proxy limitado al fixture y Chromium efímero en red interna. Probar
+   redirect, TLS válido y CA inválido sin desactivar validación, egress directo
+   denegado y cleanup con centinela. La topología mínima requiere tres
+   contenedores efímeros. Reutilizar Playwright y dependencias ya fijadas; usar
+   `libnss3-tools` solo en imagen LAB según la autorización previa. Mantener el
+   LAB V1 intacto.
+2. Conectar luego el opener V2 y el bridge con cleanup comprobado en éxito,
+   error y abort; hacer que el executor Chromium V2 use Playwright/CDP,
+   observer V2 y row budget compartido. Tratar OOPIF, script diferido y beacon
+   como incompletos si no se prueban sin ambigüedad.
+3. Completar cobertura de TLS/SAN, redirects, consentimiento, egress/SSRF,
+   límites y cleanup en LAB V2; no conectar producción hasta que el recorrido
+   real pase.
 4. Integrar fuentes expandidas efímeras y consulta interactiva Luna con
    evidencia saneada, `store:false`, sin secretos en el contenedor. No accionar
    formularios reales; no persistir originales.

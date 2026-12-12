@@ -1,0 +1,249 @@
+import { describe, expect, it } from "vitest";
+import {
+  createPublicAuditCaptureDockerExecutorBridgeV2,
+  type PublicAuditCaptureDockerExecutorBridgeOptionsV2,
+} from "./public-audit-capture-docker-executor-bridge-v2.js";
+import type { PublicAuditCaptureDuplexProcessV2 } from "./public-audit-capture-duplex-process-v2.js";
+import {
+  encodePublicAuditCaptureFrameV2,
+  type PublicAuditCaptureFrameAttributionV2,
+  type PublicAuditCaptureFrameHeaderV2,
+  type PublicAuditCaptureFrameV2,
+} from "./public-audit-capture-frame-codec-v2.js";
+
+const IDENTITY = {
+  analysisId: "11111111-1111-4111-8111-111111111111",
+  runId: "22222222-2222-4222-8222-222222222222",
+  requestId: "33333333-3333-4333-8333-333333333333",
+} as const;
+const CHECKPOINTS: readonly PublicAuditCaptureFrameAttributionV2[] = [
+  { branch: "reject", phase: "before_consent", checkpoint: "initial" },
+  { branch: "reject", phase: "rejected", checkpoint: "after_action" },
+];
+const SOURCES = [
+  "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket", "beacon",
+  "iframe", "deferred_script", "form", "consent",
+] as const;
+
+describe("public audit Docker executor bridge V2", () => {
+  it("drives start, ordered checkpoints, close, and terminal cleanup through the real host state machine", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.start();
+
+    for (let checkpointIndex = 0; checkpointIndex < CHECKPOINTS.length; checkpointIndex += 1) {
+      await bridge.captureCheckpoint(checkpointIndex);
+      const event = await bridge.receiveNext();
+      expect(event).toMatchObject({ kind: "checkpoint_complete", checkpoint: { checkpointIndex, status: "complete" } });
+    }
+
+    let cleanupConfirmedAfterExit = false;
+    await bridge.close(async () => {
+      cleanupConfirmedAfterExit = process.closed;
+      return true;
+    });
+    expect(process.sent.map(({ kind }) => kind)).toEqual([
+      "start", "capture_checkpoint", "capture_checkpoint", "close",
+    ]);
+    expect(process.closed).toBe(true);
+    expect(cleanupConfirmedAfterExit).toBe(true);
+    expect(bridge.checkpointOutcomes()).toHaveLength(2);
+  });
+
+  it("reserves incoming bytes before decode and again before host JSON parsing, then hides ledger-control frames", async () => {
+    const process = new FakeProcess();
+    process.respondToCheckpoint = (checkpointIndex) => {
+      const attribution = CHECKPOINTS[checkpointIndex]!;
+      if (checkpointIndex === 0) {
+        process.queue.push(
+          frame("budget_reserve", 2, attribution, { byteLength: 2, purpose: "captured_evidence" }),
+          frame("checkpoint_fact", 3, attribution, { source: "network", factSequence: 1 }, Buffer.from("{}")),
+          frame("checkpoint_complete", 4, attribution, {
+            status: "complete", causeCode: null, counts: sourceCounts({ network: 1 }),
+          }),
+        );
+      } else {
+        process.queue.push(frame("checkpoint_complete", 5, attribution, {
+          status: "complete", causeCode: null, counts: sourceCounts(),
+        }));
+      }
+    };
+    const reserves: number[] = [];
+    const bridge = createBridge(process, { reserveBytes: (byteLength) => reserves.push(byteLength) });
+    await bridge.start();
+    await bridge.captureCheckpoint(0);
+
+    await expect(bridge.receiveNext()).resolves.toMatchObject({ kind: "checkpoint_fact", frame: { kind: "checkpoint_fact" } });
+    await expect(bridge.receiveNext()).resolves.toMatchObject({
+      kind: "checkpoint_complete", checkpoint: { status: "complete", acceptedCounts: { network: 1 } },
+    });
+    expect(reserves).toEqual([2, 2, 2]);
+    expect(process.sent.map(({ kind }) => kind)).toEqual(["start", "capture_checkpoint", "budget_grant"]);
+    expect(process.sent.at(-1)?.metadata).toMatchObject({ requestSequence: 2, decision: "granted" });
+  });
+
+  it("uses the decoder's actual header byte count and binds one admission to one exact frame", async () => {
+    const process = new FakeProcess();
+    process.actualHeaderBytes = 2_013;
+    process.respondToCheckpoint = (checkpointIndex) => {
+      process.queue.push(frame("checkpoint_complete", 2, CHECKPOINTS[checkpointIndex]!, {
+        status: "complete", causeCode: null, counts: sourceCounts(),
+      }));
+    };
+    const bridge = createBridge(process);
+    await bridge.start();
+    await bridge.captureCheckpoint(0);
+    await bridge.receiveNext();
+    expect(process.authorizedBytes).toContain(2_013);
+  });
+
+  it("maps ledger exhaustion to a stable budget error and terminates without retaining a fact", async () => {
+    const process = new FakeProcess();
+    process.respondToCheckpoint = (checkpointIndex) => {
+      process.queue.push(frame("budget_reserve", 2, CHECKPOINTS[checkpointIndex]!, {
+        byteLength: 8, purpose: "captured_evidence",
+      }));
+    };
+    const bridge = createBridge(process, { reserveBytes: () => { throw new Error("private ledger detail"); } });
+    await bridge.start();
+    await bridge.captureCheckpoint(0);
+    await expect(bridge.receiveNext()).rejects.toThrow("capture_budget_exceeded");
+    expect(process.sent.at(-1)?.metadata).toMatchObject({ decision: "rejected", causeCode: "capture_budget_exceeded" });
+    expect(process.terminated).toBe(true);
+  });
+
+  it("does not report success when the caller has not confirmed runtime cleanup", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.start();
+    for (let checkpointIndex = 0; checkpointIndex < CHECKPOINTS.length; checkpointIndex += 1) {
+      await bridge.captureCheckpoint(checkpointIndex);
+      await bridge.receiveNext();
+    }
+    await expect(bridge.close(async () => false)).rejects.toThrow("capture_cleanup_failed");
+  });
+
+  it("preserves a stable timeout code when a frame write reaches its deadline", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.start();
+    process.writeFailureCode = "capture_timeout";
+    await expect(bridge.captureCheckpoint(0)).rejects.toThrow("capture_timeout");
+  });
+
+  it("preserves a stable timeout code when the executor does not return the next frame", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.start();
+    await bridge.captureCheckpoint(0);
+    process.readFailureCode = "capture_timeout";
+    await expect(bridge.receiveNext()).rejects.toThrow("capture_timeout");
+  });
+});
+
+function createBridge(
+  process: FakeProcess,
+  overrides: Partial<Pick<PublicAuditCaptureDockerExecutorBridgeOptionsV2, "reserveBytes" | "transportBudget">> = {},
+) {
+  return createPublicAuditCaptureDockerExecutorBridgeV2({
+    identity: IDENTITY,
+    requestedHostname: "example.org",
+    targetUrl: "https://example.org/",
+    deadlineAt: 50_000,
+    proxyUrl: "http://public-capture-proxy:3128",
+    profileVersion: "public-audit-v1",
+    branch: "reject",
+    signal: new AbortController().signal,
+    reserveBytes: () => undefined,
+    process: { dockerBinary: "/usr/bin/docker", dockerSocketPath: "/var/run/docker.sock", args: [] },
+    now: () => 10,
+    openProcess: (authorizeHeader) => process.open(authorizeHeader),
+    ...overrides,
+  });
+}
+
+class FakeProcess implements PublicAuditCaptureDuplexProcessV2 {
+  sent: PublicAuditCaptureFrameV2[] = [];
+  queue: PublicAuditCaptureFrameV2[] = [];
+  authorizeHeader: ((header: PublicAuditCaptureFrameHeaderV2, encodedHeaderBytes: number) => boolean) | null = null;
+  authorizedBytes: number[] = [];
+  actualHeaderBytes = 1_000;
+  incomingSequence = 0;
+  writeFailureCode: "capture_timeout" | "capture_protocol_failed" | null = null;
+  readFailureCode: "capture_timeout" | "capture_protocol_failed" | null = null;
+  closed = false;
+  terminated = false;
+  respondToCheckpoint: (checkpointIndex: number) => void = (checkpointIndex) => {
+    this.queue.push(frame("checkpoint_complete", this.incomingSequence + 1, CHECKPOINTS[checkpointIndex]!, {
+      status: "complete", causeCode: null, counts: sourceCounts(),
+    }));
+  };
+
+  async open(authorizeHeader: (header: PublicAuditCaptureFrameHeaderV2, encodedHeaderBytes: number) => boolean) {
+    this.authorizeHeader = authorizeHeader;
+    return this;
+  }
+
+  async sendFrame(value: PublicAuditCaptureFrameV2): Promise<void> {
+    if (this.writeFailureCode) throw new Error(this.writeFailureCode);
+    this.sent.push(value);
+    if (value.kind === "start") this.queue.push(frame("ready", this.incomingSequence + 1));
+    if (value.kind === "capture_checkpoint") this.respondToCheckpoint(Number(value.metadata.checkpointIndex));
+    if (value.kind === "close") this.queue.push(frame("closed", this.incomingSequence + 1));
+  }
+
+  async receiveFrame(): Promise<PublicAuditCaptureFrameV2 | null> {
+    if (this.readFailureCode) throw new Error(this.readFailureCode);
+    const next = this.queue.shift();
+    if (!next || !this.authorizeHeader) return null;
+    const wire = encodePublicAuditCaptureFrameV2(next);
+    const compactLength = wire.readUInt32BE(0);
+    const actualBytes = this.actualHeaderBytes === 1_000 ? compactLength : this.actualHeaderBytes;
+    const headerText = wire.subarray(4, 4 + compactLength).toString("utf8");
+    const paddedHeader = Buffer.from(headerText + " ".repeat(Math.max(0, actualBytes - compactLength)), "utf8");
+    const paddedPrefix = Buffer.alloc(4);
+    paddedPrefix.writeUInt32BE(paddedHeader.byteLength);
+    const paddedWire = Buffer.concat([paddedPrefix, paddedHeader, wire.subarray(4 + compactLength)]);
+    expect(paddedWire.readUInt32BE(0)).toBe(actualBytes);
+    this.authorizedBytes.push(actualBytes);
+    if (!this.authorizeHeader(headerOf(next), actualBytes)) throw new Error("capture_protocol_failed");
+    this.incomingSequence = next.sequence;
+    return next;
+  }
+
+  async close() {
+    this.closed = true;
+    return { exitCode: 0, signal: null, eofAtFrameBoundary: true as const };
+  }
+
+  async terminate(): Promise<void> { this.terminated = true; }
+}
+
+function frame(
+  kind: PublicAuditCaptureFrameV2["kind"],
+  sequence: number,
+  attribution: PublicAuditCaptureFrameAttributionV2 | null = null,
+  metadata: Record<string, unknown> = {},
+  payload: Uint8Array = new Uint8Array(),
+): PublicAuditCaptureFrameV2 {
+  return {
+    protocolVersion: 2, kind, sequence, payloadBytes: payload.byteLength, identity: IDENTITY,
+    attribution, metadata, payload,
+  };
+}
+
+function sourceCounts(overrides: Partial<Record<(typeof SOURCES)[number], number>> = {}): Record<(typeof SOURCES)[number], number> {
+  return Object.fromEntries(SOURCES.map((source) => [source, overrides[source] ?? 0])) as Record<(typeof SOURCES)[number], number>;
+}
+
+function headerOf(input: PublicAuditCaptureFrameV2): PublicAuditCaptureFrameHeaderV2 {
+  return {
+    protocolVersion: input.protocolVersion,
+    kind: input.kind,
+    sequence: input.sequence,
+    payloadBytes: input.payloadBytes,
+    identity: input.identity,
+    attribution: input.attribution,
+    metadata: input.metadata,
+  };
+}
