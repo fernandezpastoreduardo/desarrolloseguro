@@ -129,6 +129,24 @@ contratos V1, certificación y scheduler no se modificaron.
   `redirect_302_final_200`, `tls_untrusted_ca`, `tls_hostname_mismatch`,
   `proxy_denied`, `egress_blocked`, `topology_valid`, `sentinel_survived`,
   `cleanup_complete`.
+- Reanudación del 12 de diciembre de 2026: Worker suite completa **2.129
+  passed, 2 skipped**, contratos LAB **74/74** y API **231/231**. Las primeras
+  ejecuciones sandboxed de las suites con sockets locales dieron `EPERM`; las
+  repeticiones autorizadas pasaron. Puente Playwright + sesión + opener:
+  conjunto focal **32/32**, typecheck y lint pasaron. El fixture de lectura V2
+  del API se actualizó con `sourceCauses` por checkpoint y la rúbrica V2 que
+  exige el parser; la suite completa pasó con esa corrección.
+- El smoke real `pnpm --filter @desarrolloseguro/worker lab:chromium-smoke-v2`
+  ejecutó el puente y Producer V2 en Chromium: `capture_checkpoint_produced`,
+  302→200, TLS válido, rechazos de CA/SAN, proxy denegado, egress directo
+  bloqueado, topología y sentinel válidos y `cleanup_complete`. `docker ps`
+  confirmó que no quedaron contenedores activos. El proxy acepta solo los
+  hosts sintéticos de esta ejecución en `:443` y los conecta al fixture interno
+  en `:8443`. Revisión independiente de seguridad sin hallazgos; la revisión de
+  contrato encontró y se corrigió el guard de abort/deadline antes de componer.
+- Este smoke no prueba el executor duplex del Worker, la secuencia completa de
+  consentimiento, las fuentes ampliadas, persistencia, API o informe; no está
+  desplegado ni conectado a producción.
 - La ejecución sandboxed anterior de `test:lab` dio **56/62** porque seis
   fixtures HTTPS V1 no pueden bindear `127.0.0.1` bajo `EPERM`; la repetición
   con permisos locales tras los ajustes pasó **63/63**. La suite Worker
@@ -145,19 +163,18 @@ contratos V1, certificación y scheduler no se modificaron.
 
 ## Próximas tareas ordenadas
 
-1. **Siguiente tarea exacta:** implementar el adaptador aislado Playwright/CDP
-   especificado en
-   `public-audit-capture-playwright-cdp-adapter-v2.md`, con API
-   `begin()/snapshot()`, el observer/codec y budgets compartidos. La
-   especificación ya existe; por ahora no cambiar el opener ni conectar el
-   adapter a Worker/producción. El caller deberá coordinar el estímulo entre
-   inicio y snapshot en una tarea posterior, sin callback arbitrario.
-2. Conectar opener/executor y demostrar cleanup en éxito, error y abort dentro
-   del LAB V2. Añadir pruebas acotadas para peticiones/respuestas, cookies,
-   storage, WebSockets, sendBeacon, iframes y scripts diferidos. Declarar
-   cobertura incompleta donde no haya prueba inequívoca.
-3. Implementar estados de consentimiento y formularios con datos sintéticos y
-   acciones seguras; no enviar registros, pagos ni acciones reales.
+1. **Siguiente tarea:** extender el capturador seguro a los estados de
+   consentimiento (rechazo, aceptación y retirada), demostrando cleanup en
+   éxito, error y abort en el LAB V2. Mantener el alcance de navegación en la
+   URL solicitada; el rastreo de enlaces quedó aplazado. Añadir pruebas acotadas
+   para peticiones/respuestas, cookies, storage, WebSockets, sendBeacon, iframes
+   y scripts diferidos; declarar cobertura incompleta donde no haya prueba
+   inequívoca.
+2. Implementar captura de formularios con datos sintéticos y acciones seguras;
+   no enviar registros, pagos ni acciones reales.
+3. Conectar el opener/executor duplex del Worker con el mismo runtime validado
+   en LAB y probar el recorrido completo hasta persistencia, sin producción
+   todavía.
 4. Integrar custodia efímera y fuentes saneadas, luego Luna con herramientas
    restringidas y sin secretos. En este piloto no persistir tráfico bruto.
 5. Completar assembler/score V2, persistencia C4, API dedicada e informe web;

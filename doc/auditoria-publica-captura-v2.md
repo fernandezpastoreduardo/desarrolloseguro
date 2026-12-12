@@ -116,12 +116,21 @@ como error de limpieza y no como cierre correcto.
 
 El adaptador no crea Chromium, pulsa controles ni cambia el estado de
 consentimiento. Tampoco captura bodies, cookies, almacenamiento, frames de
-WebSocket, beacon, iframes o scripts diferidos. No está conectado al opener:
-el caller actual usa una llamada atómica `captureCheckpoint()` y todavía debe
-definirse en un incremento posterior cómo delimita una ventana de observación
-alrededor del estímulo. El smoke ahora valida que este seam observa una
-navegación real sintética de Chromium; no constituye evidencia de captura
-completa ni de integración de producción.
+WebSocket, beacon, iframes o scripts diferidos. El puente
+`createPublicAuditCapturePlaywrightCheckpointBridgeV2` coordina únicamente el
+checkpoint `reject / before_consent / initial`: abre CDP antes de navegar a la
+URL HTTPS canónica, espera `domcontentloaded`, compone con DNS de la misma
+atribución y delega el DTO al Producer V2. Comparte el ledger y row-budget,
+falla cerrado por abort/deadline y cierra Page y CDP antes de devolver el
+resultado terminal.
+
+El smoke LAB carga en Chromium real los módulos compilados del puente y
+Producer desde una allowlist con hashes exactos. El fixture HTTPS sintético
+comprueba la cadena 302→200, TLS válido, rechazos de CA/SAN, bloqueo del proxy
+y de egress directo, topología y cleanup. La captura LAB entrega DNS explícito
+como incompleto; así prueba que el Producer conserva esa causa. El smoke no
+prueba aún el executor duplex del Worker, los estados de consentimiento ni la
+integración de producción.
 
 ## Runtime Docker V2 aislado
 
@@ -145,11 +154,14 @@ conexión TCP local ejecutada dentro del contenedor, sin leer logs de navegació
 
 Este incremento contiene el port Docker y pruebas con dobles; todavía no crea
 el contenedor de navegador con un executor V2 funcional ni lo conecta al
-Worker. El path reservado para ese executor es
+Worker productivo. El smoke aislado que ejecuta el puente con Chromium real usa
+su propio runtime de laboratorio y no sustituye esa integración. El path
+reservado para ese executor es
 `public-audit-capture-session-executor-entrypoint-v2.js`. El LAB también
 necesita permitir ese path de manera exacta en su shim NSS V2, manteniendo
-intacto el allowlist V1. Hasta completar ambas piezas y superar el LAB real,
-este runtime no está habilitado para producción.
+intacto el allowlist V1. El smoke real del puente y Producer ya pasa, pero falta
+permitir y probar el entrypoint duplex y conectarlo al Worker. Este runtime no
+está habilitado para producción.
 
 ## Codec de frames del executor V2
 
@@ -227,9 +239,10 @@ con límites de tiempo. Los bytes de stderr se descartan; los fallos se exponen
 solo como códigos seguros.
 
 Este módulo transporta frames, pero no interpreta hallazgos, ejecuta acciones
-de consentimiento ni captura tráfico con Chromium. Todavía no existe un
-entrypoint Chromium V2 conectado al contenedor ni una integración LAB V2; el
-transporte por sí solo no habilita la captura real ni el Worker productivo.
+de consentimiento ni captura tráfico con Chromium. El smoke LAB separado ya
+ejecuta el puente Playwright y Producer V2 dentro de Chromium real, pero el
+entrypoint executor duplex aún no está conectado a ese contenedor ni al Worker
+productivo; el transporte por sí solo no habilita esa captura integral.
 
 El bridge V2 conecta el transporte con la máquina de estados de una rama:
 inicia el proceso, envía checkpoints, aplica el presupuesto compartido antes
@@ -240,5 +253,6 @@ limpieza de contenedor y red. El opener también debe limpiar sus recursos tras
 fallos y cancelaciones; terminar el proceso Docker CLI no equivale a eliminar
 el contenedor, proxy o red. Este módulo todavía no crea el executor
 Chromium, no realiza observaciones del navegador y no está conectado al Worker
-productivo; requiere el entrypoint y el LAB Chromium V2 antes de cualquier
-prueba real de captura.
+productivo. El LAB Chromium prueba el seam de navegación/Producer, pero no este
+recorrido duplex; requiere el entrypoint, su cleanup Docker y la integración
+con el Worker antes de probar una auditoría V2 de extremo a extremo.
