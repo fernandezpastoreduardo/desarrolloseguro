@@ -5,10 +5,12 @@ export type PublicAuditCaptureConsentControlCandidateV2 = {
   enabled: boolean;
 };
 
-export type PublicAuditCaptureConsentPromptV2 = {
+export type PublicAuditCaptureConsentIntentV2 = "reject_all" | "reject_optional" | "accept_all" | "withdraw";
+
+export type PublicAuditCaptureConsentPromptV2<I extends PublicAuditCaptureConsentIntentV2 = PublicAuditCaptureConsentIntentV2> = {
   schemaVersion: "public-audit-consent-prompt-v1";
   promptId: string;
-  requiredIntent: "reject_all" | "reject_optional";
+  requiredIntent: I;
   imageAvailable: boolean;
   width: number;
   height: number;
@@ -21,14 +23,14 @@ export type PublicAuditCaptureConsentPromptV2 = {
   }[];
 };
 
-export type PublicAuditCaptureConsentPromptResultV2 =
+export type PublicAuditCaptureConsentPromptResultV2<I extends PublicAuditCaptureConsentIntentV2 = PublicAuditCaptureConsentIntentV2> =
   | {
       status: "ready";
-      prompt: PublicAuditCaptureConsentPromptV2;
+      prompt: PublicAuditCaptureConsentPromptV2<I>;
       /** Local executor-only lookup; the map itself is never part of the prompt. */
       resolveControl(controlRef: string): { role: string; name: string } | null;
     }
-  | { status: "incomplete"; causeCode: "consent_prompt_candidate_limit" | "consent_prompt_control_limit" | "consent_prompt_name_limit" | "consent_prompt_bytes_limit" | "consent_prompt_control_character" | "capture_budget_exceeded" };
+  | { status: "incomplete"; causeCode: "consent_prompt_candidate_limit" | "consent_prompt_control_limit" | "consent_prompt_name_limit" | "consent_prompt_bytes_limit" | "consent_prompt_control_character" | "consent_capture_unavailable" | "capture_budget_exceeded" };
 
 const ALLOWED_ROLES = new Set(["button", "link", "checkbox", "switch", "radio"]);
 const MAX_CANDIDATES = 256;
@@ -44,14 +46,14 @@ const PHONE = /(?:^|\D)\+?\d(?:[\d ().-]{6,}\d)(?:$|\D)/u;
 const LONG_TOKEN = /\b[A-Z0-9_-]{32,}\b/iu;
 
 /** Projects accessible controls to the exact bounded consent prompt schema. */
-export function createPublicAuditCaptureConsentPromptV2(input: {
+export function createPublicAuditCaptureConsentPromptV2<I extends PublicAuditCaptureConsentIntentV2>(input: {
   promptId: string;
-  requiredIntent: "reject_all" | "reject_optional";
+  requiredIntent: I;
   width: number;
   height: number;
   candidates: readonly PublicAuditCaptureConsentControlCandidateV2[];
   reserve(byteLength: number): void;
-}): PublicAuditCaptureConsentPromptResultV2 {
+}): PublicAuditCaptureConsentPromptResultV2<I> {
   validateInput(input);
   if (input.candidates.length > MAX_CANDIDATES) {
     return { status: "incomplete", causeCode: "consent_prompt_candidate_limit" };
@@ -92,10 +94,14 @@ export function createPublicAuditCaptureConsentPromptV2(input: {
     totalNameBytes += nameBytes;
   }
 
-  const prompt: PublicAuditCaptureConsentPromptV2 = Object.freeze({
+  if (!controls.some(({ name, enabled }) => enabled && matchesPublicAuditConsentIntentV2(input.requiredIntent, name))) {
+    return { status: "incomplete", causeCode: "consent_capture_unavailable" };
+  }
+
+  const prompt: PublicAuditCaptureConsentPromptV2<I> = Object.freeze({
     schemaVersion: "public-audit-consent-prompt-v1",
     promptId: input.promptId,
-    requiredIntent: input.requiredIntent,
+      requiredIntent: input.requiredIntent as I,
     imageAvailable: false,
     width: input.width,
     height: input.height,
@@ -114,17 +120,39 @@ export function createPublicAuditCaptureConsentPromptV2(input: {
 
 function validateInput(input: unknown): asserts input is {
   promptId: string;
-  requiredIntent: "reject_all" | "reject_optional";
+  requiredIntent: PublicAuditCaptureConsentIntentV2;
   width: number;
   height: number;
   candidates: readonly PublicAuditCaptureConsentControlCandidateV2[];
   reserve(byteLength: number): void;
 } {
   if (!isRecord(input) || !exactKeys(input, ["promptId", "requiredIntent", "width", "height", "candidates", "reserve"]) ||
-      !isUuid(input.promptId) || !["reject_all", "reject_optional"].includes(String(input.requiredIntent)) ||
+      !isUuid(input.promptId) || !["reject_all", "reject_optional", "accept_all", "withdraw"].includes(String(input.requiredIntent)) ||
       typeof input.width !== "number" || !Number.isSafeInteger(input.width) || input.width < 1 || input.width > MAX_DIMENSION ||
       typeof input.height !== "number" || !Number.isSafeInteger(input.height) || input.height < 1 || input.height > MAX_DIMENSION ||
       !Array.isArray(input.candidates) || typeof input.reserve !== "function") fail();
+}
+
+export function matchesPublicAuditConsentIntentV2(intent: PublicAuditCaptureConsentIntentV2, name: string): boolean {
+  const normalized = name.normalize("NFKD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  if (intent === "reject_all") {
+    return /\b(reject|decline|refuse|deny|rechaz\w*|deneg\w*)\b/u.test(normalized) &&
+      !/\b(optional|opcional|non[- ]essential|no esencial)\b/u.test(normalized);
+  }
+  if (intent === "reject_optional") {
+    const reject = /\b(reject|decline|refuse|deny|rechaz\w*|deneg\w*)\b/u.test(normalized);
+    const optional = /\b(optional|opcional|non[- ]essential|no esencial)\b/u.test(normalized);
+    const necessaryOnly = /\b(only|solo)\s+(necessary|essential|necesari\w*|esencial\w*)\b/u.test(normalized);
+    return reject && optional || necessaryOnly;
+  }
+  if (intent === "accept_all") {
+    return /\b(accept|allow|agree|acept\w*|permit\w*)\b/u.test(normalized) &&
+      !/\b(optional|opcional|necessary|necesari\w*)\b/u.test(normalized);
+  }
+  return /\b(withdraw\w*|revoke\w*|retir\w*|revoc\w*)\b/u.test(normalized) ||
+    /\bremove\b/u.test(normalized) && /\b(consent|consentimiento)\b/u.test(normalized) ||
+    /\b(reject|decline|refuse|deny|rechaz\w*|deneg\w*)\b/u.test(normalized) &&
+    /\b(all|everything|todas?|todos?|cookies?|consent|consentimiento)\b/u.test(normalized);
 }
 
 function validateCandidate(input: unknown): asserts input is PublicAuditCaptureConsentControlCandidateV2 {

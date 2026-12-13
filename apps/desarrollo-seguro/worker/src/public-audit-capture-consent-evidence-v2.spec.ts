@@ -65,6 +65,43 @@ describe("capturePublicAuditConsentEvidenceV2", () => {
     expect(state.page.screenshot).toHaveBeenCalledWith(expect.objectContaining({ clip: expect.any(Object), fullPage: false }));
   });
 
+  it.each([
+    ["accept_all", "Accept all cookies"],
+    ["withdraw", "Withdraw consent"],
+    ["reject_optional", "Reject optional cookies"],
+  ] as const)("captures a consent panel for the requested %s action", async (requiredIntent, actionName) => {
+    const state = fixture();
+    state.session.send.mockResolvedValue({ nodes: [
+      { nodeId: "1", role: { value: "dialog" }, name: { value: "Cookie consent" }, childIds: ["2"] },
+      { nodeId: "2", role: { value: "button" }, name: { value: actionName }, properties: [{ name: "disabled", value: { value: false } }] },
+    ] });
+
+    const result = await capturePublicAuditConsentEvidenceV2({ ...state, promptId, requiredIntent });
+
+    expect(result.status).toBe("ready");
+    if (result.status === "ready") {
+      expect(result.prompt.requiredIntent).toBe(requiredIntent);
+      expect(result.prompt.controls).toContainEqual(expect.objectContaining({ name: actionName, enabled: true }));
+    }
+  });
+
+  it.each([
+    ["accept_all", "Reject all cookies"],
+    ["withdraw", "Manage preferences"],
+    ["reject_optional", "Accept optional cookies"],
+  ] as const)("does not capture a panel with no enabled control for %s", async (requiredIntent, actionName) => {
+    const state = fixture();
+    state.session.send.mockResolvedValue({ nodes: [
+      { nodeId: "1", role: { value: "dialog" }, name: { value: "Cookie consent" }, childIds: ["2"] },
+      { nodeId: "2", role: { value: "button" }, name: { value: actionName }, properties: [{ name: "disabled", value: { value: false } }] },
+    ] });
+
+    const result = await capturePublicAuditConsentEvidenceV2({ ...state, promptId, requiredIntent });
+
+    expect(result).toMatchObject({ status: "unavailable", causeCode: "consent_capture_unavailable" });
+    expect(state.page.screenshot).not.toHaveBeenCalled();
+  });
+
   it("returns a safe no-image prompt on screenshot failure and does not lose consent context", async () => {
     const state = fixture();
     state.session.send.mockResolvedValue({ nodes: [

@@ -1,6 +1,9 @@
 import {
   createPublicAuditCaptureConsentPromptV2,
+  matchesPublicAuditConsentIntentV2,
   type PublicAuditCaptureConsentPromptV2,
+  type PublicAuditCaptureConsentPromptResultV2,
+  type PublicAuditCaptureConsentIntentV2,
 } from "./public-audit-capture-consent-prompt-v2.js";
 
 const IMAGE_RESERVATION_BYTES = 512 * 1024;
@@ -9,7 +12,7 @@ const MAX_IMAGE_BYTES = 512 * 1024;
 const MAX_AX_NODES = 4_096;
 const MAX_AX_TREE_BYTES = 512 * 1024;
 const CONSENT_LABEL = /\b(cookie|cookies|consent|privacy|privacidad|consentimiento|tracking|preferences|preferencias)\b/iu;
-const CHOICE_LABEL = /\b(reject|decline|refuse|accept|allow|necessary|optional|save|manage|rechaz|deneg|acept|permit|guardar|gestionar|essentiel|essential)\b/iu;
+const CHOICE_LABEL = /\b(reject|decline|refuse|accept|allow|necessary|optional|save|manage|withdraw|revoke|remove|retir\w*|revoc\w*|rechaz\w*|deneg\w*|acept\w*|permit\w*|guardar|gestionar|essentiel|essential)\b/iu;
 const MASK_SELECTOR = "input,textarea,select,[contenteditable=true],form,iframe,canvas,video,audio,img,picture,svg,object,embed,[aria-live],[role=status],[role=alert]";
 
 type BoundingBox = { x: number; y: number; width: number; height: number };
@@ -50,19 +53,19 @@ type AxNode = {
   name: string;
   disabled: boolean;
 };
-type CaptureArgs = {
+type CaptureArgs<I extends PublicAuditCaptureConsentIntentV2 = PublicAuditCaptureConsentIntentV2> = {
   page: PublicAuditConsentCapturePageV2;
   session: PublicAuditConsentCaptureSessionV2;
   promptId: string;
-  requiredIntent: "reject_all" | "reject_optional";
+  requiredIntent: I;
   reserve(byteLength: number): void;
 };
-export type PublicAuditConsentEvidenceV2 =
-  | { status: "ready"; prompt: Omit<PublicAuditCaptureConsentPromptV2, "imageAvailable"> & { imageAvailable: true }; image: Uint8Array; resolveControl(controlRef: string): { role: string; name: string } | null }
-  | { status: "unavailable"; causeCode: "consent_capture_unavailable" | "consent_capture_budget_exceeded" | "consent_capture_image_invalid" | "consent_capture_ax_limit"; prompt?: PublicAuditCaptureConsentPromptV2; resolveControl?(controlRef: string): { role: string; name: string } | null };
+export type PublicAuditConsentEvidenceV2<I extends PublicAuditCaptureConsentIntentV2 = PublicAuditCaptureConsentIntentV2> =
+  | { status: "ready"; prompt: Omit<PublicAuditCaptureConsentPromptV2<I>, "imageAvailable"> & { imageAvailable: true }; image: Uint8Array; resolveControl(controlRef: string): { role: string; name: string } | null }
+  | { status: "unavailable"; causeCode: "consent_capture_unavailable" | "consent_capture_budget_exceeded" | "consent_capture_image_invalid" | "consent_capture_ax_limit"; prompt?: PublicAuditCaptureConsentPromptV2<I>; resolveControl?(controlRef: string): { role: string; name: string } | null };
 
 /** Captures only a unique, semantically consent-labelled viewport region. It never navigates or interacts. */
-export async function capturePublicAuditConsentEvidenceV2(args: CaptureArgs): Promise<PublicAuditConsentEvidenceV2> {
+export async function capturePublicAuditConsentEvidenceV2<I extends PublicAuditCaptureConsentIntentV2>(args: CaptureArgs<I>): Promise<PublicAuditConsentEvidenceV2<I>> {
   const viewport = args.page.viewportSize();
   if (!viewport || !Number.isSafeInteger(viewport.width) || !Number.isSafeInteger(viewport.height) || viewport.width <= 0 || viewport.height <= 0) {
     return unavailable("consent_capture_unavailable");
@@ -80,7 +83,7 @@ export async function capturePublicAuditConsentEvidenceV2(args: CaptureArgs): Pr
   } catch {
     return unavailable("consent_capture_unavailable");
   }
-  const selected = await selectCandidate(args.page, nodes);
+  const selected = await selectCandidate(args.page, nodes, args.requiredIntent);
   if (!selected) return unavailable("consent_capture_unavailable");
   const { locator, controls } = selected;
   const box = await safeCall(() => locator.boundingBox());
@@ -133,7 +136,11 @@ export async function capturePublicAuditConsentEvidenceV2(args: CaptureArgs): Pr
   }
 }
 
-async function selectCandidate(page: PublicAuditConsentCapturePageV2, nodes: AxNode[]): Promise<{ locator: CaptureLocator; controls: { role: string; name: string; visible: boolean; enabled: boolean }[] } | null> {
+async function selectCandidate(
+  page: PublicAuditConsentCapturePageV2,
+  nodes: AxNode[],
+  requiredIntent: PublicAuditCaptureConsentIntentV2,
+): Promise<{ locator: CaptureLocator; controls: { role: string; name: string; visible: boolean; enabled: boolean }[] } | null> {
   const children = new Map<string, AxNode[]>();
   const nodeById = new Map(nodes.flatMap((node) => typeof node.nodeId === "string" ? [[node.nodeId, node] as const] : []));
   for (const node of nodes) for (const childId of node.childIds ?? []) {
@@ -157,7 +164,7 @@ async function selectCandidate(page: PublicAuditConsentCapturePageV2, nodes: AxN
   const eligibleDialogs: { locator: CaptureLocator; controls: { role: string; name: string; visible: boolean; enabled: boolean }[] }[] = [];
   for (const node of nodes) {
     if (!["dialog", "alertdialog"].includes(node.role) || !CONSENT_LABEL.test(node.name)) continue;
-    const candidate = await projectCandidate(page, node, descendants(node));
+    const candidate = await projectCandidate(page, node, descendants(node), requiredIntent);
     if (candidate) eligibleDialogs.push(candidate);
   }
   if (eligibleDialogs.length > 1) return null;
@@ -165,7 +172,7 @@ async function selectCandidate(page: PublicAuditConsentCapturePageV2, nodes: AxN
   const eligibleRegions = [];
   for (const node of nodes) {
     if (node.role !== "region" || !CONSENT_LABEL.test(node.name)) continue;
-    const candidate = await projectCandidate(page, node, descendants(node));
+    const candidate = await projectCandidate(page, node, descendants(node), requiredIntent);
     if (candidate) eligibleRegions.push(candidate);
   }
   return eligibleRegions.length === 1 ? eligibleRegions[0]! : null;
@@ -175,6 +182,7 @@ async function projectCandidate(
   page: PublicAuditConsentCapturePageV2,
   candidate: AxNode,
   subtree: AxNode[],
+  requiredIntent: PublicAuditCaptureConsentIntentV2,
 ): Promise<{ locator: CaptureLocator; controls: { role: string; name: string; visible: boolean; enabled: boolean }[] } | null> {
   const role = candidate.role as "dialog" | "alertdialog" | "region";
   const matches = await safeCall(() => page.getByRole(role, { name: candidate.name, exact: true }).all());
@@ -190,7 +198,7 @@ async function projectCandidate(
     if (enabled === null) continue;
     controls.push({ role: controlRole, name, visible: true, enabled: enabled && !node.disabled });
   }
-  if (!controls.some(({ name, enabled }) => enabled && /\b(reject|decline|refuse|rechaz|deneg)\b/iu.test(name))) return null;
+  if (!controls.some(({ name, enabled }) => enabled && matchesPublicAuditConsentIntentV2(requiredIntent, name))) return null;
   return { locator: matches[0]!, controls };
 }
 
@@ -267,10 +275,10 @@ async function clearMarkers(container: CaptureLocator, markerToken: string): Pro
   if (!cleared) throw new Error("consent_capture_cleanup_failed");
 }
 
-function unavailable(causeCode: "consent_capture_unavailable" | "consent_capture_budget_exceeded" | "consent_capture_image_invalid" | "consent_capture_ax_limit"): PublicAuditConsentEvidenceV2 {
+function unavailable<I extends PublicAuditCaptureConsentIntentV2 = PublicAuditCaptureConsentIntentV2>(causeCode: "consent_capture_unavailable" | "consent_capture_budget_exceeded" | "consent_capture_image_invalid" | "consent_capture_ax_limit"): PublicAuditConsentEvidenceV2<I> {
   return { status: "unavailable", causeCode };
 }
-function unavailableWithPrompt(causeCode: "consent_capture_unavailable" | "consent_capture_budget_exceeded" | "consent_capture_image_invalid", result: Extract<ReturnType<typeof createPublicAuditCaptureConsentPromptV2>, { status: "ready" }>): PublicAuditConsentEvidenceV2 {
+function unavailableWithPrompt<I extends PublicAuditCaptureConsentIntentV2>(causeCode: "consent_capture_unavailable" | "consent_capture_budget_exceeded" | "consent_capture_image_invalid", result: Extract<PublicAuditCaptureConsentPromptResultV2<I>, { status: "ready" }>): PublicAuditConsentEvidenceV2<I> {
   return { status: "unavailable", causeCode, prompt: result.prompt, resolveControl: result.resolveControl };
 }
 function isContained(box: BoundingBox, width: number, height: number): boolean {

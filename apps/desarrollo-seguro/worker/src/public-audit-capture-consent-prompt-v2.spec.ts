@@ -35,6 +35,35 @@ describe("createPublicAuditCaptureConsentPromptV2", () => {
     expect(result.resolveControl("selector-from-page")).toBeNull();
   });
 
+  it.each([
+    ["reject_optional", "Reject optional cookies"],
+    ["accept_all", "Accept all cookies"],
+    ["withdraw", "Withdraw consent"],
+  ] as const)("supports required intent %s only when a matching enabled action exists", (requiredIntent, actionName) => {
+    const result = createPublicAuditCaptureConsentPromptV2({
+      ...INPUT,
+      requiredIntent,
+      candidates: [
+        { role: "button", name: actionName, visible: true, enabled: true },
+        { role: "button", name: "Manage preferences", visible: true, enabled: true },
+      ],
+    });
+    expect(result.status).toBe("ready");
+    if (result.status === "ready") expect(result.prompt.requiredIntent).toBe(requiredIntent);
+  });
+
+  it.each([
+    ["accept_all", "Reject all cookies"],
+    ["withdraw", "Manage preferences"],
+    ["reject_optional", "Accept optional cookies"],
+  ] as const)("fails closed when no enabled control matches %s", (requiredIntent, actionName) => {
+    expect(createPublicAuditCaptureConsentPromptV2({
+      ...INPUT,
+      requiredIntent,
+      candidates: [{ role: "button", name: actionName, visible: true, enabled: true }],
+    })).toEqual({ status: "incomplete", causeCode: "consent_capture_unavailable" });
+  });
+
   it("omits hidden, unsupported, empty and direct-identifier names", () => {
     const result = createPublicAuditCaptureConsentPromptV2({ ...INPUT, candidates: [
       { role: "button", name: "Reject", visible: false, enabled: true },
@@ -57,10 +86,10 @@ describe("createPublicAuditCaptureConsentPromptV2", () => {
       { role: "button", name: "Call +34 612 345 678", visible: true, enabled: true },
       { role: "button", name: "Server 192.0.2.1", visible: true, enabled: true },
       { role: "button", name: `Session ${"A".repeat(36)}`, visible: true, enabled: true },
-      { role: "button", name: "Reject optional", visible: true, enabled: true },
+      { role: "button", name: "Reject all cookies", visible: true, enabled: true },
     ] as never });
     expect(result.status).toBe("ready");
-    if (result.status === "ready") expect(result.prompt.controls.map(({ name }) => name)).toEqual(["Reject optional"]);
+    if (result.status === "ready") expect(result.prompt.controls.map(({ name }) => name)).toEqual(["Reject all cookies"]);
   });
 
   it("fails closed rather than truncating an over-limit prompt", () => {
@@ -108,7 +137,7 @@ describe("createPublicAuditCaptureConsentPromptV2", () => {
   });
 
   it("rejects malformed schemas and never retains extra candidate properties", () => {
-    expect(() => createPublicAuditCaptureConsentPromptV2({ ...INPUT, requiredIntent: "accept_all" } as never))
+    expect(() => createPublicAuditCaptureConsentPromptV2({ ...INPUT, requiredIntent: "unknown" } as never))
       .toThrow("consent_prompt_invalid");
     expect(() => createPublicAuditCaptureConsentPromptV2({ ...INPUT, candidates: [{
       role: "button", name: "Reject", visible: true, enabled: true, selector: "#danger",
