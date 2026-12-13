@@ -12,6 +12,12 @@ const ENVIRONMENT_KEYS = Object.freeze(["PATH", "HOME", "DOCKER_CONFIG", "DOCKER
 const execFileDefault = execFileCallback;
 const spawnDefault = spawnProcess;
 const DOCKER_ID_PATTERN = /^[0-9a-f]{64}$/u;
+const VALIDATED_LOCAL_DOCKER_CLIENTS = new WeakSet();
+
+/** Returns whether this process created the client after local endpoint/API validation. */
+export function isValidatedLabExecutorV2LocalDockerClient(value) {
+  return isRecord(value) && VALIDATED_LOCAL_DOCKER_CLIENTS.has(value);
+}
 
 /** Creates a bounded Docker CLI runner pinned to one validated local endpoint. */
 export async function createLabExecutorV2LocalDockerClient({
@@ -35,7 +41,7 @@ export async function createLabExecutorV2LocalDockerClient({
   await preflightApi(engineEnvironment, environment.DOCKER_API_VERSION, execFile, maxBufferBytes, signal);
   assertNotAborted(signal);
 
-  return Object.freeze({
+  const dockerClient = Object.freeze({
     run: async (args, options = {}) => {
       const checkedArgs = validateArgs(args);
       const timeoutMs = validateTimeout(checkedArgs, options?.timeoutMs);
@@ -67,6 +73,8 @@ export async function createLabExecutorV2LocalDockerClient({
       }
     },
   });
+  VALIDATED_LOCAL_DOCKER_CLIENTS.add(dockerClient);
+  return dockerClient;
 }
 
 function snapshotEnvironment(environment) {

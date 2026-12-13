@@ -114,8 +114,8 @@ test("image inspection uses immutable ID and network IPAM avoids subnet collisio
   const ids = ["a".repeat(64), "b".repeat(64)];
   const client = clientWith((args) => {
     if (args[0] === "image") return { stdout: `${JSON.stringify([{ Id: IMAGE_ID, RepoTags: ["untrusted:tag"] }])}\n`, stderr: "" };
-    if (args[0] === "network" && args[1] === "ls") return { stdout: ids.map((ID, index) => `${JSON.stringify({ ID, Name: `net-${index}` })}\n`).join(""), stderr: "" };
-    if (args[0] === "network" && args[1] === "inspect") return { stdout: `${JSON.stringify(ids.map((Id, index) => ({ Id, Name: `net-${index}`, IPAM: { Config: [{ Subnet: `172.20.${index}.0/24` }] } })))}\n`, stderr: "" };
+    if (args[0] === "network" && args[1] === "ls") return { stdout: ids.map((ID, index) => `${JSON.stringify({ ID, Name: `net-${index}`, Driver: "bridge" })}\n`).join(""), stderr: "" };
+    if (args[0] === "network" && args[1] === "inspect") return { stdout: `${JSON.stringify(ids.map((Id, index) => ({ Id, Name: `net-${index}`, Driver: "bridge", IPAM: { Config: [{ Subnet: `172.20.${index}.0/24` }] } })))}\n`, stderr: "" };
     throw new Error("unexpected command");
   });
   const { operations } = adapter(client);
@@ -132,6 +132,54 @@ test("image inspection uses immutable ID and network IPAM avoids subnet collisio
   assert.equal(client.calls.filter(({ args }) => args[0] === "network" && args[1] === "ls").length, 1);
   assert.equal(client.calls.filter(({ args }) => args[0] === "network" && args[1] === "inspect").length, 1);
   assert.deepEqual(createLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, dockerNetworkInventory: snapshot }), ADDRESSES);
+});
+
+test("accepts only Docker host/host and none/null built-ins with null IPAM config", async () => {
+  const builtIns = [
+    { ID: "d".repeat(64), Name: "host", Driver: "host" },
+    { ID: "e".repeat(64), Name: "none", Driver: "null" },
+  ];
+  const client = clientWith((args) => {
+    if (args[0] === "network" && args[1] === "ls") return { stdout: builtIns.map((row) => `${JSON.stringify(row)}\n`).join(""), stderr: "" };
+    if (args[0] === "network" && args[1] === "inspect") return {
+      stdout: `${JSON.stringify(builtIns.map(({ ID, Name, Driver }) => ({ Id: ID, Name, Driver, IPAM: { Driver: "default", Config: null } })))}\n`,
+      stderr: "",
+    };
+    throw new Error("unexpected command");
+  });
+  const { operations } = adapter(client);
+  assert.deepEqual(await operations.listNetworkIpam({ timeoutMs: TIMEOUT_MS }), [
+    { id: builtIns[0].ID, name: "host", subnets: [] },
+    { id: builtIns[1].ID, name: "none", subnets: [] },
+  ]);
+
+  const unsupportedPairs = [
+    { ID: "f".repeat(64), Name: "host", Driver: "bridge" },
+    { ID: "0".repeat(64), Name: "none", Driver: "host" },
+    { ID: "1".repeat(64), Name: "other", Driver: "bridge" },
+  ];
+  for (const row of unsupportedPairs) {
+    const invalidClient = clientWith((args) => {
+      if (args[0] === "network" && args[1] === "ls") return { stdout: `${JSON.stringify(row)}\n`, stderr: "" };
+      if (args[0] === "network" && args[1] === "inspect") return {
+        stdout: `${JSON.stringify([{ Id: row.ID, Name: row.Name, Driver: row.Driver, IPAM: { Driver: "default", Config: null } }])}\n`,
+        stderr: "",
+      };
+      throw new Error("unexpected command");
+    });
+    await assert.rejects(adapter(invalidClient).operations.listNetworkIpam({ timeoutMs: TIMEOUT_MS }), { message: "support_resource_docker_ipam_invalid" });
+  }
+
+  const mismatchedDriverClient = clientWith((args) => {
+    if (args[0] === "network" && args[1] === "ls") return {
+      stdout: `${JSON.stringify({ ID: "2".repeat(64), Name: "host", Driver: "bridge" })}\n`, stderr: "",
+    };
+    if (args[0] === "network" && args[1] === "inspect") return {
+      stdout: `${JSON.stringify([{ Id: "2".repeat(64), Name: "host", Driver: "host", IPAM: { Driver: "default", Config: null } }])}\n`, stderr: "",
+    };
+    throw new Error("unexpected command");
+  });
+  await assert.rejects(adapter(mismatchedDriverClient).operations.listNetworkIpam({ timeoutMs: TIMEOUT_MS }), { message: "support_resource_docker_ipam_invalid" });
 });
 
 test("creates only canonical sentinel/network/container argv and strictly parses full IDs", async () => {

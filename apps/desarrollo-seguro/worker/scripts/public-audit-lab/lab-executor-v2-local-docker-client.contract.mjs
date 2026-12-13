@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import test from "node:test";
-import { createLabExecutorV2LocalDockerClient } from "./lab-executor-v2-local-docker-client.mjs";
+import {
+  createLabExecutorV2LocalDockerClient,
+  isValidatedLabExecutorV2LocalDockerClient,
+} from "./lab-executor-v2-local-docker-client.mjs";
 
 const ENDPOINT = "unix:///var/run/docker.sock";
 const SECRET = "do-not-forward-this";
@@ -28,6 +31,7 @@ test("explicit Docker context wins over DOCKER_HOST and pins later calls to its 
     execFile: mock.execFile,
     maxBufferBytes: 64 * 1024,
   });
+  assert.equal(isValidatedLabExecutorV2LocalDockerClient(client), true);
   assert.deepEqual(await client.run(["images"]), { stdout: "stdout", stderr: "stderr" });
   const contextInspect = mock.calls.find(({ args }) => args[0] === "context" && args[1] === "inspect");
   assert.deepEqual(contextInspect.args, ["context", "inspect", "desktop-linux", "--format", "{{json .Endpoints.docker.Host}}"]);
@@ -42,6 +46,19 @@ test("explicit Docker context wins over DOCKER_HOST and pins later calls to its 
   assert.equal(command.options.maxBuffer, 64 * 1024);
   assert.equal(command.options.env.LC_ALL, "C");
   assert.equal(command.options.env.OPENAI_API_KEY, undefined);
+});
+
+test("only a client created after local endpoint and API preflight carries private provenance", async () => {
+  const mock = mockExec();
+  const validatedClient = await createLabExecutorV2LocalDockerClient({
+    dockerEnvironment: { PATH: "/bin", DOCKER_HOST: ENDPOINT },
+    execFile: mock.execFile,
+  });
+  assert.equal(isValidatedLabExecutorV2LocalDockerClient(validatedClient), true);
+  assert.equal(isValidatedLabExecutorV2LocalDockerClient({ run: async () => ({ stdout: "", stderr: "" }) }), false);
+  assert.equal(isValidatedLabExecutorV2LocalDockerClient(Object.create(validatedClient)), false);
+  assert.equal(isValidatedLabExecutorV2LocalDockerClient(null), false);
+  assert.equal(mock.calls.some(({ args }) => args[0] === "version"), true);
 });
 
 test("uses DOCKER_HOST when no explicit context and resolves the current context otherwise", async () => {

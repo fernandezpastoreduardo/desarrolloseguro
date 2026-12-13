@@ -117,6 +117,7 @@ async function inspectNetworkIpam(dockerClient) {
   if (rows.length > MAX_NETWORKS) fail("support_resource_docker_ipam_invalid");
   const ids = rows.map((row) => row?.ID);
   if (ids.some((id) => !isDockerId(id)) || new Set(ids).size !== ids.length) fail("support_resource_docker_ipam_invalid");
+  const listedById = new Map(rows.map((row) => [row.ID, row]));
 
   const inspectedRows = [];
   for (let offset = 0; offset < ids.length; offset += 100) {
@@ -129,11 +130,16 @@ async function inspectNetworkIpam(dockerClient) {
   }
   const seen = new Set();
   return inspectedRows.map((raw) => {
+    const listed = isRecord(raw) ? listedById.get(raw.Id) : undefined;
     if (!isRecord(raw) || !isDockerId(raw.Id) || seen.has(raw.Id) || !ids.includes(raw.Id) ||
         typeof raw.Name !== "string" || raw.Name.length < 1 || raw.Name.length > 255 || /[\0\r\n]/u.test(raw.Name) ||
-        !isRecord(raw.IPAM) || !Array.isArray(raw.IPAM.Config) || raw.IPAM.Config.length > 32) fail("support_resource_docker_ipam_invalid");
+        !isRecord(listed) || listed.Name !== raw.Name || typeof listed.Driver !== "string" ||
+        listed.Driver !== raw.Driver || !isRecord(raw.IPAM)) fail("support_resource_docker_ipam_invalid");
     seen.add(raw.Id);
-    const subnets = raw.IPAM.Config.map((entry) => entry?.Subnet);
+    const builtInWithoutIpam = raw.IPAM.Config === null &&
+      (raw.Name === "host" && raw.Driver === "host" || raw.Name === "none" && raw.Driver === "null");
+    if (!builtInWithoutIpam && (!Array.isArray(raw.IPAM.Config) || raw.IPAM.Config.length > 32)) fail("support_resource_docker_ipam_invalid");
+    const subnets = builtInWithoutIpam ? [] : raw.IPAM.Config.map((entry) => entry?.Subnet);
     if (subnets.some((subnet) => typeof subnet !== "string")) fail("support_resource_docker_ipam_invalid");
     return Object.freeze({ id: raw.Id, name: raw.Name, subnets: Object.freeze(subnets) });
   });

@@ -71,7 +71,12 @@ con la misma instancia privada de cliente fijado.
   `{present,id}`. No se resuelve ni acepta tag mutable.
 - `listNetworkIpam` limita JSONL y número de redes/subnets, valida IDs y
   entradas, usa lotes acotados de `network inspect` y devuelve solo la forma que
-  consume el allocator. Si no puede obtener un snapshot completo, no asigna.
+  consume el allocator. Docker devuelve `IPAM.Config: null` en sus redes
+  especiales: solo se proyecta `subnets: []` para la pareja exacta `host` con
+  driver `host` y `none` con driver `null`; cualquier otra ausencia de IPAM es
+  incompleta y falla cerrada. El ID, nombre y driver de cada inspección deben
+  coincidir con la fila de `network ls`. Si no puede obtener un snapshot
+  completo, no asigna.
 - `createSentinel` usa argv cerrado y la única label sentinel acordada.
   `createNetwork` y `createContainer` comparan cada argumento con el planner
   canónico exacto y requieren el snapshot IPAM cacheado; sus salidas se aceptan
@@ -98,10 +103,11 @@ con la misma instancia privada de cliente fijado.
   desde el plan, imagen, certificados, identidad y asignación del snapshot;
   opciones adicionales, direcciones alteradas, roles/nombres ajenos o salida
   truncada/extra se rechazan.
-- Contratos cubren inventario malformado/incompleto, IDs duplicados,
-  subnets inválidas, exceso de redes/configs/salida, errores daemon y ausencia
-  exacta; ningún error devuelve argumentos, inspect raw, stdout/stderr ni rutas
-  de certificados.
+- Contratos cubren las redes especiales `host`/`none` sin IPAM, inventario
+  malformado/incompleto, IDs duplicados, subnets inválidas, exceso de
+  redes/configs/salida, discrepancias entre `network ls` y `network inspect`,
+  errores daemon y ausencia exacta; ningún error devuelve argumentos, inspect
+  raw, stdout/stderr ni rutas de certificados.
 - El cliente pasado permanece idéntico al usado por el cleanup composer; no se
   vuelve a resolver contexto ni endpoint. Contrato focal, LAB, Worker,
   typecheck, lint y `git diff --check` pasan antes de cualquier prueba real.
