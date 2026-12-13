@@ -13,6 +13,16 @@ comprobaciones TLS/CONNECT y el lifecycle forman parte de incrementos
 posteriores, por lo que el marker por sí solo no acredita conectividad ni
 habilita una captura.
 
+## Inspección intermedia del soporte V2
+
+Tras iniciar el fixture y conectar el proxy a la red interna del navegador, una
+inspección de Docker valida que el fixture siga `running`, el proxy siga
+`created`, y que sus endpoints, direcciones estáticas, alias, imágenes y
+configuración coincidan con el plan. La proyección identifica solo los dos
+servicios y no incluye metadata raw, secretos ni rutas locales. Este gate
+topológico no declara que TLS esté listo y no autoriza aún el inicio del proxy,
+Chromium ni una captura; ese flujo integrado sigue pendiente.
+
 La sesión V2 recibe la URL HTTPS validada para el análisis y vuelve a comprobar
 su forma canónica y que su hostname coincide exactamente con el dominio
 solicitado antes de abrir un contexto. La URL se pasa al adaptador efímero de

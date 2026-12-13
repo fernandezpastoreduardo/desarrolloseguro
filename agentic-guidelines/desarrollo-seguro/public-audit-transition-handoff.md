@@ -6,8 +6,8 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
-- `main` contiene el último incremento de implementación en `a01f35a` y está
-  224 commits por delante de `origin/main`
+- `main` contiene los incrementos de inspection/readiness y quedará en 225
+  commits por delante de `origin/main` tras guardar este checkpoint
   (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin commits remotos nuevos
   pendientes. No hay cambios rastreados de implementación sin commit;
   `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen untracked e
@@ -17,7 +17,7 @@
   iniciaron ni modificaron. La imagen V2 identificada en el checkpoint de abajo
   sí existe localmente.
 - En esta reanudación, la suite Worker pasó **2.248 tests, 2 skipped** y los
-  contratos LAB pasaron **198/198**. También pasaron Worker typecheck, lint y
+  contratos LAB pasaron **204/204**. También pasaron Worker typecheck, lint y
   `git diff --check`. La primera ejecución sandboxed falló en pruebas que
   necesitan sockets Unix por `listen EPERM`; la repetición local autorizada
   pasó sin usar egress hacia destinos externos.
@@ -33,6 +33,13 @@
   lifecycle V2, `start --attach --interactive`, readiness de red y cleanup
   siguen pendientes. Con `--log-driver=none`, el stdout adjunto debe drenarse
   hasta el cleanup y cualquier byte posterior al marker debe fallar cerrado.
+- Nuevo gate puro `fixture-running-proxy-connected`: contrasta fixture
+  `running`, proxy `created` ya conectado a sus dos redes, snapshots raw de
+  redes y containers y configuración con el plan. El recibo inmutable no afirma
+  readiness TLS ni autoriza arrancar el proxy. Contrato focal **6/6**, LAB
+  **204/204**, Worker **2.248 passed, 2 skipped**, lint, typecheck y
+  `git diff --check` pasaron. No se hizo probe Docker de este nuevo estado; las
+  pruebas no arrancaron containers y la consulta final `docker ps` quedó vacía.
 - Sigue sin haber push, CI, deploy ni transición en producción. No se modificó
   auditoría privada, Grumphya, sello, certificación ni scheduler.
 
@@ -52,10 +59,10 @@
   una ejecución sandboxed de LAB dio `listen EPERM` en fixtures loopback; la
   ejecución autorizada pasó. Docker no tiene containers activos.
 - El lector streaming, timeouts, cancelación, start/attach, probes sintéticos,
-  red runtime y cleanup siguen pendientes. Próxima unidad: especificar la
-  secuencia ownership-checked de creación/conexión secundaria, start attach,
-  readiness de fixture/proxy y limpieza antes de conectar ese runtime al
-  executor de captura.
+  red runtime y cleanup siguen pendientes. Próxima unidad: lifecycle de attach
+  del fixture con deadline de marker, monitor del proceso y cleanup verificado;
+  requiere diseñar primero una limpieza V2 ownership-checked antes de arrancar
+  cualquier servicio real.
 
 ## Checkpoint histórico: estado al reanudar (12 de diciembre de 2026)
 

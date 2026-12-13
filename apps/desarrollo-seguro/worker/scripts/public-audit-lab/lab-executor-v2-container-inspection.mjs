@@ -3,6 +3,7 @@ import { isAbsolute, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import {
   createLabExecutorV2NetworkPlan,
+  verifyLabExecutorV2PreStartNetworkInspection,
   verifyLabExecutorV2SupportCreatedNetworkInspection,
 } from "./lab-executor-v2-network-plan.mjs";
 import { validateLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
@@ -189,6 +190,55 @@ export function verifyLabExecutorV2SupportPreStartInspection(input = {}) {
   }
 }
 
+/** Validates the running fixture and created proxy after the proxy network attach. */
+export function verifyLabExecutorV2FixtureRuntimeInspection(input = {}) {
+  try {
+    validateFixtureRuntimeEnvelope(input);
+    const { plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections } = input;
+    validateFixtureRuntimeInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections });
+    const networkInspection = verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks, networkAddresses);
+    const inspectedNetworks = validateNetworkInspection(plan, networkInspection, networkAddresses, true);
+    const containers = {};
+    for (const role of ["fixture", "proxy"]) {
+      const expected = plan.containers.find(({ role: expectedRole }) => expectedRole === role);
+      if (!expected) fail();
+      containers[role] = inspectContainer({
+        raw: onlyInspectObject(rawInspections[role]),
+        plan,
+        definition: { key: role, role },
+        expected,
+        runId: plan.runId,
+        imageId: imageIds[role],
+        fixtureIdentity,
+        certificateDirectory: resolve(certificateDirectory),
+        inspectedNetworks,
+        networkAddresses,
+        expectedState: role === "fixture" ? "running" : "created",
+      });
+    }
+    validateObservedTopology(containers);
+    return deepFreeze({
+      valid: true,
+      phase: "fixture-running-proxy-connected",
+      runId: plan.runId,
+      networkAddresses: {
+        runId: networkAddresses.runId,
+        fixtureNetwork: { ...networkAddresses.fixtureNetwork },
+        browserNetwork: { ...networkAddresses.browserNetwork },
+      },
+      networks: networkInspection.networks.map(({ id, name, subnet, gateway, peers }) => ({
+        id, name, subnet, gateway,
+        peers: peers.map(({ name: peerName, containerId, endpointId, ipv4Address, macAddress }) => ({
+          name: peerName, containerId, endpointId, ipv4Address, macAddress,
+        })),
+      })),
+      containers: [containers.fixture.projection, containers.proxy.projection],
+    });
+  } catch {
+    throw new Error("lab_executor_v2_fixture_runtime_inspection_invalid");
+  }
+}
+
 /** Validates the complete Docker state required before attaching the executor wrapper. */
 export function verifyLabExecutorV2PreStartInspections({
   plan,
@@ -279,6 +329,27 @@ function validateSupportPreStartInputs({ plan, imageIds, fixtureIdentity, certif
   try { validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses }); } catch { fail(); }
 }
 
+function validateFixtureRuntimeEnvelope(input) {
+  if (!isRecord(input) || !sameStrings(Object.keys(input).sort(), [
+    "certificateDirectory", "fixtureIdentity", "imageIds", "networkAddresses", "plan", "rawInspections", "rawNetworks",
+  ])) fail();
+}
+
+function validateFixtureRuntimeInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections }) {
+  if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId) ||
+      !isDeepStrictEqual(plan, createLabExecutorV2NetworkPlan({ runId: plan.runId })) ||
+      !isRecord(imageIds) || !sameStrings(Object.keys(imageIds).sort(), ["fixture", "proxy"]) ||
+      Object.values(imageIds).some((imageId) => typeof imageId !== "string" || !IMAGE_ID_PATTERN.test(imageId)) ||
+      imageIds.fixture !== imageIds.proxy ||
+      !isRecord(fixtureIdentity) || !sameStrings(Object.keys(fixtureIdentity).sort(), ["gid", "uid"]) ||
+      !Number.isSafeInteger(fixtureIdentity.uid) || fixtureIdentity.uid < 1 || fixtureIdentity.uid > 65534 ||
+      !Number.isSafeInteger(fixtureIdentity.gid) || fixtureIdentity.gid < 1 || fixtureIdentity.gid > 65534 ||
+      typeof certificateDirectory !== "string" || !isAbsolute(certificateDirectory) || resolve(certificateDirectory) !== certificateDirectory ||
+      /[\0\r\n]/u.test(certificateDirectory) || !Array.isArray(rawNetworks) || !isRecord(rawInspections) ||
+      !sameStrings(Object.keys(rawInspections).sort(), ["fixture", "proxy"])) fail();
+  try { validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses }); } catch { fail(); }
+}
+
 function validateSupportPreStartEnvelope(input) {
   if (!isRecord(input) || !sameStrings(Object.keys(input).sort(), [
     "certificateDirectory", "fixtureIdentity", "imageIds", "networkAddresses", "plan", "rawInspections", "rawNetworks",
@@ -348,10 +419,10 @@ function isStatusProjection(status) {
     Number.isSafeInteger(status.ipsInUse) && status.ipsInUse >= 0;
 }
 
-function inspectContainer({ raw, plan, definition, expected, runId, imageId, fixtureIdentity, certificateDirectory, inspectedNetworks, networkAddresses }) {
+function inspectContainer({ raw, plan, definition, expected, runId, imageId, fixtureIdentity, certificateDirectory, inspectedNetworks, networkAddresses, expectedState = "running" }) {
   const { key, role } = definition;
   const name = expected.name;
-  const state = "running";
+  const state = expectedState;
   if (!isRecord(raw) || !DOCKER_ID_PATTERN.test(raw.Id) || raw.Name !== `/${name}` || raw.Image !== imageId ||
       !stateMatches(raw.State, state) || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
       !exactLabels(raw.Config.Labels, runId, role) || raw.Config.User !== expectedUser(key, fixtureIdentity) ||
