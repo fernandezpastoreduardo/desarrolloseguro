@@ -16,7 +16,7 @@ test("adopts the same child, revalidates runtime, and starts immediately after a
   const state = harness();
   const result = await createLabExecutorV2DuplexStartComposition(input(), state.dependencies);
 
-  assert.equal(result.status, "protocol-ready");
+  assert.equal(result.status, "protocol-ready", JSON.stringify(result));
   assert.deepEqual(state.events, ["runtime", "take-child", "bridge-create", "bridge-attach", "adopt", "runtime-verify", "bridge-start"]);
   assert.equal(state.adoptedChild, state.child);
   assert.deepEqual(state.bridgeOptions.identity, IDENTITY);
@@ -109,6 +109,39 @@ test("snapshots identity before asynchronous runtime setup", async () => {
   assert.equal(Object.isFrozen(state.bridgeOptions.identity), true);
 });
 
+test("runs the reject flow once on the ready bridge and returns only a sanitized checkpoint summary", async () => {
+  const counts = Object.fromEntries([
+    "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket",
+    "beacon", "iframe", "deferred_script", "form", "consent",
+  ].map((source) => [source, 0]));
+  let invocation;
+  const state = harness({ runRejectBranch: async (value) => {
+    invocation = value;
+    return {
+      consent: "not_authorized",
+      initial: { checkpointIndex: 0, status: "incomplete", acceptedCounts: counts, incompleteSources: ["consent"] },
+      afterAction: null,
+      consentActionResult: null,
+      initialFacts: [{ secret: "raw-private-fact" }],
+      prompt: { secret: "private-prompt" },
+    };
+  } });
+  const result = await createLabExecutorV2DuplexStartComposition(input(), state.dependencies);
+  const client = { async interpret() { throw new Error("must be supplied to flow, not called in this contract"); } };
+
+  const summary = await result.handle.runRejectBranch(client);
+  const repeated = await result.handle.runRejectBranch(client);
+
+  assert.equal(summary.status, "completed");
+  assert.equal(summary.consent, "not_authorized");
+  assert.deepEqual(summary.initial.incompleteSources, ["consent"]);
+  assert.equal(JSON.stringify(summary).includes("raw-private-fact"), false);
+  assert.equal(JSON.stringify(summary).includes("private-prompt"), false);
+  assert.equal(typeof invocation.bridge.captureCheckpoint, "function");
+  assert.equal("start" in invocation.bridge, false);
+  assert.equal(repeated.code, "reject_flow_state_invalid");
+});
+
 function input() {
   return {
     runId: RUN_ID,
@@ -121,7 +154,7 @@ function input() {
   };
 }
 
-function harness({ topologyValid = true, failAt, omitCallback = false, cleanupOutcomes = [{ closed: true }], mutateIdentity = false } = {}) {
+function harness({ topologyValid = true, failAt, omitCallback = false, cleanupOutcomes = [{ closed: true }], mutateIdentity = false, runRejectBranch } = {}) {
   const events = [];
   const child = Object.freeze({ kind: "attached-child" });
   const state = { events, child, adoptedChild: undefined, bridgeOptions: undefined, cleanupCalls: 0 };
@@ -165,6 +198,7 @@ function harness({ topologyValid = true, failAt, omitCallback = false, cleanupOu
     async abort() { events.push("bridge-abort"); },
   };
   state.dependencies = {
+    ...(runRejectBranch ? { runRejectBranch } : {}),
     createRuntimeComposition: async (_input, dependencies) => {
       events.push("runtime");
       if (mutateIdentity) state.identityToMutate.requestId = "44444444-4444-4444-8444-444444444444";

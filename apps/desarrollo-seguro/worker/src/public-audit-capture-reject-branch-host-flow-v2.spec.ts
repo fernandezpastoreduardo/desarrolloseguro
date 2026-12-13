@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  runPublicAuditCaptureRejectBranchStartedHostFlowV2,
   runPublicAuditCaptureRejectBranchHostFlowV2,
 } from "./public-audit-capture-reject-branch-host-flow-v2.js";
 import type {
@@ -21,6 +22,23 @@ const ATTRIBUTIONS = [
 const PROMPT_ID = "44444444-4444-4444-8444-444444444444";
 
 describe("public audit reject branch host flow V2", () => {
+  it("continues a prestarted bridge without repeating attach, topology inspection or start", async () => {
+    const bridge = new FakeBridge([completeEvent(0, "incomplete", 0)]);
+    const hostInput = input(bridge, createClient());
+
+    const result = await runPublicAuditCaptureRejectBranchStartedHostFlowV2({
+      client: hostInput.client,
+      signal: hostInput.signal,
+      deadlineAt: hostInput.deadlineAt,
+      now: hostInput.now,
+      bridge: bridge as unknown as Pick<PublicAuditCaptureDockerExecutorBridgeV2,
+        "captureCheckpoint" | "receiveNext" | "decideConsent" | "abort">,
+    });
+
+    expect(result).toMatchObject({ consent: "not_authorized", initial: { checkpointIndex: 0 } });
+    expect(bridge.calls).toEqual(["checkpoint:0"]);
+  });
+
   it("does not send protocol start when runtime topology inspection rejects the attached executor", async () => {
     const bridge = new FakeBridge([]);
 

@@ -22,6 +22,14 @@ import type {
 
 type HostFlowBridgeV2 = Pick<PublicAuditCaptureDockerExecutorBridgeV2,
   "attach" | "verifyRuntimeTopology" | "start" | "captureCheckpoint" | "receiveNext" | "decideConsent" | "abort">;
+type StartedHostFlowBridgeV2 = Pick<PublicAuditCaptureDockerExecutorBridgeV2,
+  "captureCheckpoint" | "receiveNext" | "decideConsent" | "abort">;
+type HostFlowOperationContextV2 = {
+  bridge: HostFlowBridgeV2 | StartedHostFlowBridgeV2;
+  signal: AbortSignal;
+  deadlineAt: number;
+  now(): number;
+};
 type HostFlowClientV2 = {
   interpret(
     prompt: unknown,
@@ -41,6 +49,10 @@ export type PublicAuditCaptureRejectBranchHostFlowInputV2 = {
   now(): number;
 };
 
+export type PublicAuditCaptureRejectBranchStartedHostFlowInputV2 = Omit<
+  PublicAuditCaptureRejectBranchHostFlowInputV2, "bridge" | "inspectRuntimeTopology"
+> & { bridge: StartedHostFlowBridgeV2 };
+
 export type PublicAuditCaptureConsentActionSummaryV2 = {
   outcome: PublicAuditCaptureConsentActionResultMetadataV2["outcome"];
   causeCode: PublicAuditCaptureConsentActionCauseV2 | null;
@@ -59,7 +71,21 @@ export type PublicAuditCaptureRejectBranchHostFlowResultV2 = {
 export async function runPublicAuditCaptureRejectBranchHostFlowV2(
   input: PublicAuditCaptureRejectBranchHostFlowInputV2,
 ): Promise<PublicAuditCaptureRejectBranchHostFlowResultV2> {
-  validateInput(input);
+  return runHostFlow(input, false);
+}
+
+/** Continues the same reject flow after a caller has attached, verified and started the bridge. */
+export async function runPublicAuditCaptureRejectBranchStartedHostFlowV2(
+  input: PublicAuditCaptureRejectBranchStartedHostFlowInputV2,
+): Promise<PublicAuditCaptureRejectBranchHostFlowResultV2> {
+  return runHostFlow(input, true);
+}
+
+async function runHostFlow(
+  input: PublicAuditCaptureRejectBranchHostFlowInputV2 | PublicAuditCaptureRejectBranchStartedHostFlowInputV2,
+  bridgeAlreadyStarted: boolean,
+): Promise<PublicAuditCaptureRejectBranchHostFlowResultV2> {
+  validateInput(input, bridgeAlreadyStarted);
   const initialFacts: FactFrameV2[] = [];
   const afterActionFacts: FactFrameV2[] = [];
   const decision: { result: PublicAuditCaptureConsentDecisionCoordinatorResultV2 | null } = { result: null };
@@ -69,11 +95,14 @@ export async function runPublicAuditCaptureRejectBranchHostFlowV2(
   let coordinatorOwnsFailureCleanup = false;
 
   try {
-    await input.bridge.attach();
-    assertActive(input);
-    await input.bridge.verifyRuntimeTopology(input.inspectRuntimeTopology);
-    assertActive(input);
-    await input.bridge.start();
+    if (!bridgeAlreadyStarted) {
+      const bridge = input.bridge as HostFlowBridgeV2;
+      await bridge.attach();
+      assertActive(input);
+      await bridge.verifyRuntimeTopology((input as PublicAuditCaptureRejectBranchHostFlowInputV2).inspectRuntimeTopology);
+      assertActive(input);
+      await bridge.start();
+    }
     await input.bridge.captureCheckpoint(0);
     const initial = await receiveCheckpoint(input, 0, initialFacts, async (event) => {
       if (event.kind === "consent_prompt") {
@@ -178,7 +207,7 @@ function validateActionResultAgainstCheckpoint(
 }
 
 async function receiveCheckpoint(
-  input: PublicAuditCaptureRejectBranchHostFlowInputV2,
+  input: HostFlowOperationContextV2,
   expectedIndex: 0 | 1,
   facts: FactFrameV2[],
   onEvent: (event: PublicAuditCaptureDockerExecutorBridgeEventV2) => Promise<void>,
@@ -201,10 +230,15 @@ async function receiveCheckpoint(
   }
 }
 
-function validateInput(input: PublicAuditCaptureRejectBranchHostFlowInputV2): void {
-  if (!input || !input.bridge || typeof input.bridge.start !== "function" ||
-      typeof input.bridge.attach !== "function" || typeof input.bridge.verifyRuntimeTopology !== "function" ||
-      typeof input.inspectRuntimeTopology !== "function" ||
+function validateInput(
+  input: PublicAuditCaptureRejectBranchHostFlowInputV2 | PublicAuditCaptureRejectBranchStartedHostFlowInputV2,
+  bridgeAlreadyStarted: boolean,
+): void {
+  if (!input || !input.bridge ||
+      (!bridgeAlreadyStarted && (typeof (input.bridge as HostFlowBridgeV2).start !== "function" ||
+      typeof (input.bridge as HostFlowBridgeV2).attach !== "function" ||
+      typeof (input.bridge as HostFlowBridgeV2).verifyRuntimeTopology !== "function" ||
+      typeof (input as PublicAuditCaptureRejectBranchHostFlowInputV2).inspectRuntimeTopology !== "function")) ||
       typeof input.bridge.captureCheckpoint !== "function" || typeof input.bridge.receiveNext !== "function" ||
       typeof input.bridge.decideConsent !== "function" || typeof input.bridge.abort !== "function" ||
       !input.client || typeof input.client.interpret !== "function" || !isAbortSignal(input.signal) ||
@@ -214,7 +248,7 @@ function validateInput(input: PublicAuditCaptureRejectBranchHostFlowInputV2): vo
   assertActive(input);
 }
 
-function assertActive(input: PublicAuditCaptureRejectBranchHostFlowInputV2): void {
+function assertActive(input: HostFlowOperationContextV2): void {
   if (input.signal.aborted) throw new Error("capture_cancelled");
   let now: number;
   try { now = input.now(); } catch { now = Number.NaN; }
@@ -222,7 +256,7 @@ function assertActive(input: PublicAuditCaptureRejectBranchHostFlowInputV2): voi
   if (now >= input.deadlineAt) throw new Error("capture_timeout");
 }
 
-function errorCode(error: unknown, input: PublicAuditCaptureRejectBranchHostFlowInputV2): string {
+function errorCode(error: unknown, input: HostFlowOperationContextV2): string {
   if (error instanceof Error && [
     "capture_cancelled", "capture_timeout", "capture_budget_exceeded", "capture_cleanup_failed",
     "capture_observation_incomplete", "capture_protocol_failed",

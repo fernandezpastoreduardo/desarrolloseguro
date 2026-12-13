@@ -4,7 +4,7 @@ import { createLabExecutorV2RuntimeComposition } from "./lab-executor-v2-runtime
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const IMAGE_ID_PATTERN = /^sha256:[0-9a-f]{64}$/u;
-const DEPENDENCY_KEYS = Object.freeze(["adoptProcess", "createBridge", "createRuntimeComposition", "runtimeDependencies"]);
+const DEPENDENCY_KEYS = Object.freeze(["adoptProcess", "createBridge", "createRuntimeComposition", "runRejectBranch", "runtimeDependencies"]);
 const SAFE_BRIDGE_FAILURES = new Set(["capture_cancelled", "capture_cleanup_failed", "capture_protocol_failed", "capture_timeout"]);
 const PROXY_URL = "http://public-capture-proxy:3128";
 
@@ -83,7 +83,7 @@ async function startBridge(context, input, dependencies) {
     return Object.freeze({
       status: "protocol-ready",
       runId: input.runId,
-      handle: createBridgeHandle(bridge, context.runtimeHandle),
+      handle: createBridgeHandle(bridge, context.runtimeHandle, input, dependencies),
     });
   } catch (error) {
     const code = safeBridgeCode(error?.message);
@@ -111,32 +111,132 @@ function createAdoptedProcessOpener({ child, input, dependencies }) {
   };
 }
 
-function createBridgeHandle(bridge, runtimeHandle) {
+function createBridgeHandle(bridge, runtimeHandle, input, dependencies) {
   let closed = false;
   let closePromise;
+  let rejectFlowPromise;
+  let rejectFlowStarted = false;
+  const abort = async () => {
+    if (closed) return Object.freeze({ closed: true });
+    try { await bridge.abort("capture_cancelled"); } catch { /* Runtime cleanup remains authoritative. */ }
+    const result = await safeCloseRuntime(runtimeHandle);
+    if (result?.closed === true) closed = true;
+    return result?.closed === true
+      ? Object.freeze({ closed: true })
+      : Object.freeze({ closed: false, code: "capture_cleanup_failed", sentinelPreserved: true });
+  };
   return Object.freeze({
     captureCheckpoint: (checkpointIndex) => bridge.captureCheckpoint(checkpointIndex),
     receiveNext: () => bridge.receiveNext(),
     decideConsent: (decision) => bridge.decideConsent(decision),
     checkpointOutcomes: () => bridge.checkpointOutcomes(),
+    async runRejectBranch(client) {
+      if (closed || closePromise || rejectFlowStarted || !client || typeof client.interpret !== "function") {
+        return Object.freeze({ status: "failed", runId: input.runId, code: "reject_flow_state_invalid" });
+      }
+      rejectFlowStarted = true;
+      const run = dependencies.runRejectBranch ?? runStartedRejectFlow;
+      rejectFlowPromise = (async () => {
+        try {
+          const result = await run({
+          bridge: Object.freeze({
+            captureCheckpoint: (index) => bridge.captureCheckpoint(index),
+            receiveNext: () => bridge.receiveNext(),
+            decideConsent: (decision) => bridge.decideConsent(decision),
+            abort,
+          }),
+          client,
+          signal: input.signal,
+          deadlineAt: input.deadlineAt,
+          now: input.now,
+        });
+          return projectRejectFlowResult(input.runId, result);
+        } catch (error) {
+          const code = SAFE_FLOW_ERRORS.has(error?.message) ? error.message : "capture_protocol_failed";
+          return Object.freeze({ status: "failed", runId: input.runId, code });
+        }
+      })();
+      return rejectFlowPromise;
+    },
     async close() {
       if (closed) return Object.freeze({ closed: true });
-      if (!closePromise) closePromise = closeBridgeAndRuntime(bridge, runtimeHandle).then((result) => {
+      if (!closePromise) closePromise = Promise.resolve(rejectFlowPromise)
+        .then(() => closeBridgeAndRuntime(bridge, runtimeHandle)).then((result) => {
         if (result.closed) closed = true;
         else closePromise = undefined;
         return result;
       });
       return closePromise;
     },
-    async abort() {
-      if (closed) return Object.freeze({ closed: true });
-      try { await bridge.abort("capture_cancelled"); } catch { /* The run-owned handle retries resource cleanup below. */ }
-      const result = await safeCloseRuntime(runtimeHandle);
-      if (result?.closed === true) closed = true;
-      return result?.closed === true
-        ? Object.freeze({ closed: true })
-        : Object.freeze({ closed: false, code: "capture_cleanup_failed", sentinelPreserved: true });
-    },
+    abort,
+  });
+}
+
+const SAFE_FLOW_ERRORS = new Set([
+  "capture_cancelled", "capture_timeout", "capture_budget_exceeded", "capture_cleanup_failed",
+  "capture_observation_incomplete", "capture_protocol_failed",
+]);
+
+async function runStartedRejectFlow(input) {
+  const moduleUrl = new globalThis.URL("../../dist/public-audit-capture-reject-branch-host-flow-v2.js", import.meta.url);
+  const { runPublicAuditCaptureRejectBranchStartedHostFlowV2 } = await import(moduleUrl.href);
+  return runPublicAuditCaptureRejectBranchStartedHostFlowV2(input);
+}
+
+function projectRejectFlowResult(runId, value) {
+  if (!isRecord(value) || !["confirmed", "not_authorized"].includes(value.consent) ||
+      !isCheckpointSummary(value.initial) ||
+      value.afterAction !== null && !isCheckpointSummary(value.afterAction) ||
+      value.consentActionResult !== null && (!isRecord(value.consentActionResult) ||
+        !["applied", "not_applied", "uncertain"].includes(value.consentActionResult.outcome) ||
+        value.consentActionResult.causeCode !== null && !SAFE_CONSENT_CAUSES.has(value.consentActionResult.causeCode) ||
+        (value.consentActionResult.outcome === "applied") !== (value.consentActionResult.causeCode === null))) {
+    return Object.freeze({ status: "failed", runId, code: "capture_protocol_failed" });
+  }
+  return Object.freeze({
+    status: "completed", runId, consent: value.consent,
+    initial: checkpointSummary(value.initial),
+    afterAction: value.afterAction === null ? null : checkpointSummary(value.afterAction),
+    consentActionResult: value.consentActionResult === null ? null : Object.freeze({
+      outcome: value.consentActionResult.outcome,
+      causeCode: value.consentActionResult.causeCode,
+    }),
+  });
+}
+
+const SAFE_CONSENT_CAUSES = new Set([
+  "consent_capture_unavailable", "consent_capture_budget_exceeded", "consent_capture_image_invalid",
+  "consent_capture_ax_limit", "consent_prompt_candidate_limit", "consent_prompt_control_limit",
+  "consent_prompt_name_limit", "consent_prompt_bytes_limit", "consent_prompt_control_character",
+  "consent_decision_unavailable", "consent_decision_unconfirmed", "consent_decision_invalid",
+  "consent_control_stale", "consent_control_not_actionable", "consent_action_cancelled",
+  "consent_action_timeout", "consent_action_outcome_uncertain", "capture_budget_exceeded",
+  "capture_timeout", "capture_observation_incomplete",
+]);
+
+const SAFE_SOURCES = new Set([
+  "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket",
+  "beacon", "iframe", "deferred_script", "form", "consent",
+]);
+
+function isCheckpointSummary(value) {
+  return isRecord(value) && [0, 1].includes(value.checkpointIndex) &&
+    ["complete", "incomplete"].includes(value.status) && isRecord(value.acceptedCounts) &&
+    Object.keys(value.acceptedCounts).length === 14 &&
+    Object.keys(value.acceptedCounts).every((source) => SAFE_SOURCES.has(source)) &&
+    Object.values(value.acceptedCounts).every((count) => Number.isSafeInteger(count) && count >= 0) &&
+    Array.isArray(value.incompleteSources) && new Set(value.incompleteSources).size === value.incompleteSources.length &&
+    value.incompleteSources.every((source) => SAFE_SOURCES.has(source));
+}
+
+function checkpointSummary(value) {
+  const acceptedCounts = {};
+  for (const source of SAFE_SOURCES) acceptedCounts[source] = value.acceptedCounts[source];
+  return Object.freeze({
+    checkpointIndex: value.checkpointIndex,
+    status: value.status,
+    acceptedCounts: Object.freeze(acceptedCounts),
+    incompleteSources: Object.freeze([...value.incompleteSources]),
   });
 }
 
@@ -209,11 +309,13 @@ function validateInput(value) {
 function resolveDependencies(value) {
   if (!isRecord(value) || Object.keys(value).some((key) => !DEPENDENCY_KEYS.includes(key))) return undefined;
   const runtimeDependencies = value.runtimeDependencies ?? {};
-  if (!isRecord(runtimeDependencies)) return undefined;
+  if (!isRecord(runtimeDependencies) ||
+      value.runRejectBranch !== undefined && typeof value.runRejectBranch !== "function") return undefined;
   return {
     createRuntimeComposition: value.createRuntimeComposition ?? createLabExecutorV2RuntimeComposition,
     createBridge: value.createBridge ?? createDefaultBridge,
     adoptProcess: value.adoptProcess ?? adoptDefaultProcess,
+    runRejectBranch: value.runRejectBranch,
     runtimeDependencies,
   };
 }
