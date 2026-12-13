@@ -109,16 +109,18 @@ serializarlas como source independiente.
 - El plan puro V2 reserva exactamente estas redes internas por ejecución:
   `public-audit-v2-fixture-${runId}` y
   `public-audit-v2-browser-${runId}`. Sus labels son exactamente
-  `io.desarrolloseguro.runId=${runId}` y
-  `io.desarrolloseguro.role=fixture-network|browser-network`.
+  `org.desarrolloseguro.lab.run=${runId}` y
+  `org.desarrolloseguro.lab.role=fixture-network|browser-network`.
 - Los containers se llaman `public-audit-v2-fixture-${runId}` (rol `fixture`),
   `public-audit-executor-v2-${runId}` (rol `public-audit-executor-v2`) y
   `public-audit-v2-proxy-${runId}` (rol `proxy`); cada uno usa los mismos dos
-  labels con su rol correspondiente. La fixture pertenece solo a
+  labels con su rol correspondiente (`org.desarrolloseguro.lab.run` y
+  `org.desarrolloseguro.lab.role`). La fixture pertenece solo a
   `fixture-${runId}`, el executor solo a `browser-${runId}` y el proxy a ambas;
   por tanto, el proxy es el único peer compartido. La fixture declara solo el
   alias `public-audit-v2-fixture` en su red y el proxy solo declara
-  `public-audit-v2-proxy` en la red del browser. No se asignan aliases al
+  `public-capture-proxy` en la red del browser, conforme a la URL fija que
+  valida el entrypoint compilado. No se asignan aliases al
   executor ni al proxy en la red de fixture.
 - La política del proxy permite un solo túnel TLS: el hostname
   `scan-${runId}.example.net`, puerto 443, dirigido al alias de fixture en el

@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { URL } from "node:url";
 import {
   createLabExecutorV2NetworkPlan,
   verifyLabExecutorV2NetworkInspection,
@@ -31,18 +33,18 @@ test("V2 plan creates two run-owned internal networks and only proxy is their co
     {
       name: `public-audit-v2-fixture-${RUN_ID}`,
       internal: true,
-      labels: { "io.desarrolloseguro.runId": RUN_ID, "io.desarrolloseguro.role": "fixture-network" },
+      labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": "fixture-network" },
     },
     {
       name: `public-audit-v2-browser-${RUN_ID}`,
       internal: true,
-      labels: { "io.desarrolloseguro.runId": RUN_ID, "io.desarrolloseguro.role": "browser-network" },
+      labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": "browser-network" },
     },
   ]);
   assert.deepEqual(plan.containers.map(({ name, role, networks }) => ({ name, role, networks })), [
     { name: `public-audit-v2-fixture-${RUN_ID}`, role: "fixture", networks: [{ name: plan.networks[0].name, aliases: ["public-audit-v2-fixture"] }] },
     { name: `public-audit-executor-v2-${RUN_ID}`, role: "public-audit-executor-v2", networks: [{ name: plan.networks[1].name, aliases: [] }] },
-    { name: `public-audit-v2-proxy-${RUN_ID}`, role: "proxy", networks: [{ name: plan.networks[0].name, aliases: [] }, { name: plan.networks[1].name, aliases: ["public-audit-v2-proxy"] }] },
+    { name: `public-audit-v2-proxy-${RUN_ID}`, role: "proxy", networks: [{ name: plan.networks[0].name, aliases: [] }, { name: plan.networks[1].name, aliases: ["public-capture-proxy"] }] },
   ]);
   assert.deepEqual(plan.allowedTunnel, {
     hostname: `scan-${RUN_ID}.example.net`,
@@ -58,6 +60,16 @@ test("accepts only exact inspected network, container, peer, alias and port topo
   assert.deepEqual(verifyLabExecutorV2NetworkInspection(plan, inspection(plan)), { valid: true });
 });
 
+test("browser network proxy alias matches the compiled executor proxy URL", async () => {
+  const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
+  const proxyAliases = plan.containers.find(({ role }) => role === "proxy")
+    .networks.find(({ name }) => name === plan.names.browserNetwork).aliases;
+  const executor = await readFile(new URL("../../dist/public-audit-capture-session-executor-entrypoint-v2.js", import.meta.url), "utf8");
+  const proxyUrl = executor.match(/const PROXY_URL = "([^"]+)";/u)?.[1];
+  assert.deepEqual(proxyAliases, ["public-capture-proxy"]);
+  assert.equal(proxyUrl, `http://${proxyAliases[0]}:3128`);
+});
+
 test("rejects extra network, peer, network membership, aliases, host ports or altered run labels", () => {
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
   const mutations = [
@@ -67,7 +79,7 @@ test("rejects extra network, peer, network membership, aliases, host ports or al
     (observed) => observed.containers[0].networks[0].aliases.push("extra-alias"),
     (observed) => observed.networks[1].internal = false,
     (observed) => observed.containers[0].publishedPorts.push("8443/tcp"),
-    (observed) => observed.networks[0].labels["io.desarrolloseguro.runId"] = "other-run",
+    (observed) => observed.networks[0].labels["org.desarrolloseguro.lab.run"] = "other-run",
   ];
   for (const mutate of mutations) {
     const observed = inspection(plan);

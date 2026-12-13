@@ -1,10 +1,10 @@
 import { isDeepStrictEqual } from "node:util";
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-const RUN_LABEL = "io.desarrolloseguro.runId";
-const ROLE_LABEL = "io.desarrolloseguro.role";
+const RUN_LABEL = "org.desarrolloseguro.lab.run";
+const ROLE_LABEL = "org.desarrolloseguro.lab.role";
 const FIXTURE_ALIAS = "public-audit-v2-fixture";
-const PROXY_ALIAS = "public-audit-v2-proxy";
+const PROXY_ALIAS = "public-capture-proxy";
 
 /** Returns the closed, run-scoped V2 network and resource topology. */
 export function createLabExecutorV2NetworkPlan({ runId }) {
