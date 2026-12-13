@@ -1,0 +1,173 @@
+# LAB Chromium del executor público V2
+
+## Objetivo y límites
+
+Añadir un recorrido de laboratorio, reproducible y aislado, que ejecute el
+entrypoint de rechazo V2 real dentro de Chromium y compruebe el protocolo
+duplex desde `start` hasta `closed`, EOF y salida del proceso. Usa el runtime,
+observador CDP y executor compilados de Worker; no sustituye el smoke de
+Chromium/TLS existente, que sigue comprobando su propio seam.
+
+Este incremento no conecta el opener con solicitudes productivas, el Worker
+loop, Luna/API real, persistencia, score ni informe. Las decisiones del host
+son deterministas y solo usan la UI sintética del fixture. No navega a Internet,
+no envía formularios y no realiza altas, compras ni acciones destructivas. No
+cambia la auditoría privada, entrypoints/protocolos V1, Grumphya, históricos,
+sello, certificación o scheduler. No añade dependencias npm.
+
+El LAB debe ejecutar el artefacto exacto
+`apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js`.
+No puede sustituirlo por el smoke browser entrypoint, un mock, un fixture de
+resultado, ni el entrypoint V1.
+
+## Componentes autorizados
+
+- Mantener intactos el smoke `chromium-smoke-v2` y el wrapper NSS usado por
+  V1. Añadir un wrapper NSS específico V2, o una abstracción que siga
+  allowlisteando ambos artefactos por rutas exactas sin cambiar el
+  comportamiento V1.
+- Curar dentro del contexto efímero el entrypoint V2 compilado, todos sus
+  módulos Worker/Core requeridos y los manifiestos de hash correspondientes.
+  El verificador debe rechazar cualquier archivo faltante, adicional o con hash
+  distinto. Copiar solo la lista cerrada requerida; no montar `dist/`, el repo,
+  `node_modules` del host ni secretos.
+- Usar la imagen Chromium/Playwright y versiones ya fijadas y presentes en
+  local. La imagen V2 LAB puede añadir `libnss3-tools` conforme a la
+  autorización ya concedida solo para LAB. No desactivar validación TLS ni usar
+  flags de Chromium que la relajen.
+- La CA y hoja TLS son aleatorias por ejecución; la CA vive solo en el host del
+  LAB y el certificado hoja solo en el fixture. El wrapper crea una base NSS
+  privada a la ejecución, instala únicamente esa CA de LAB y verifica su uso
+  antes de arrancar el entrypoint V2.
+- Reusar las reglas cerradas de redes egress del LAB. Browser únicamente en la
+  red interna autorizada; su único destino de red es el proxy fijo. El proxy
+  permite solo el hostname y puerto TLS sintéticos de esta ejecución hacia el
+  fixture. No abrir puertos al host ni a Internet, no montar Docker socket y no
+  conceder egress directo.
+
+## Fixture y guion determinista
+
+1. Asignar identidad y hostname únicos de la ejecución bajo el namespace
+   sintético ya permitido por los contratos LAB; crear CA/leaf con SAN exacto,
+   fixture HTTPS local y proxy limitado al alias/puerto del fixture. El
+   certificado incorrecto o un CA no confiable deben fallar con TLS normal.
+2. Servir una página accesible y determinista con un banner de consentimiento
+   y un control inequívoco `Reject all`. El control es un botón en un formulario
+   de método `GET` que apunta a la ruta exacta `/consent/reject` del mismo
+   fixture. Esa ruta devuelve una página de confirmación determinista y una
+   cookie opcional, `lab-consent=reject`, marcada `Secure; HttpOnly; SameSite=Lax`
+   y limitada al host/ruta del fixture. El navegador no envía datos del usuario;
+   el GET solo ocurre dentro del LAB y no muta recursos externos. No usar JS,
+   POST, scripts, URLs de terceros, ni navegar a enlaces fuera de la URL inicial
+   salvo ese envío local del formulario sintético autorizado. El caso negativo
+   no confirmado no hace clic ni genera la petición/cookie.
+3. Iniciar el executor como proceso Chromium/NSS, con stdin/stdout binarios
+   duplex, stderr separado y sin logs de aplicación en stdout. El host entrega
+   `start` con target HTTPS del fixture, identidad, deadline monotónico,
+   hostname, proxy, perfil `public-audit-v1` y rama `reject`.
+4. Verificar `ready`; solicitar checkpoint 0; aceptar `budget_reserve` solo
+   mediante el ledger de prueba acotado y devolver `budget_grant` concordante.
+   El host valida identidad, secuencias, atribuciones, correlación y límites de
+   cada frame antes de aceptar payloads.
+5. Leer hechos iniciales saneados y un único prompt. Validar que la imagen
+   correlacionada está disponible y es PNG dentro de límites. Enviar una
+   `consent_decision` determinista, correlacionada con ese prompt, que autorice
+   únicamente el control semántico `Reject all`; no aceptar selector, script,
+   coordenada ni instrucción desde la página.
+6. Exigir exactamente un `consent_action_result` `applied` con `causeCode:null`
+   antes de `checkpoint_complete(0)`, con conteo de consentimiento y cobertura
+   coherentes con el protocolo. El host solo solicita checkpoint 1 después de
+   validar ese resultado. La navegación posterior permanece en la misma Page y
+   BrowserContext.
+7. Solicitar checkpoint 1; validar hechos `reject/rejected/after_action`,
+   continuidad de la observación, conteos y cobertura contra el resultado del
+   fixture. El LAB no convierte fuentes todavía no implementadas en completas.
+   Enviar `close` y exigir `closed`, EOF en frontera de frame, proceso con
+   código 0 y cleanup confirmado. No aceptar bytes o frames posteriores al
+   terminal.
+8. Ejecutar al menos un caso negativo donde la decisión no esté confirmada o
+   no haya imagen: el executor debe informar `not_applied` con causa permitida,
+   completar checkpoint 0 como incompleto, cerrar limpiamente y nunca aceptar
+   índice 1. Añadir casos de TLS host incorrecto y CA no confiable; deben
+   terminar con causa estable y cleanup verificado, sin relajación TLS.
+
+La observación de cabeceras permanece incompleta hasta definir su DTO
+propietario en el contrato de frames. No inferir filas `headers` a partir de
+campos de `network` ni contar filas que no fueron enviadas. El LAB puede
+verificar las cabeceras existentes dentro del checkpoint local, pero no
+serializarlas como source independiente.
+
+## Aislamiento, recursos y diagnóstico
+
+- Crear recursos con `runId` único y labels de propiedad. Cada recurso tiene un
+  único responsable de cleanup. No eliminar imágenes base compartidas.
+- Registrar la identidad de un sentinel ajeno preexistente y no modificarlo ni
+  eliminarlo nunca. Crear además un sentinel temporal con label de propiedad de
+  este `runId`; después de la prueba, comprobar que el cleanup no lo afectó,
+  eliminar exactamente ese sentinel y verificar su ausencia. Inspeccionar que
+  no sobreviven containers, redes ni volúmenes owned por el run, y que no se
+  crearon imágenes run-owned si el contrato no las necesita.
+- Fallo, timeout, abort y fallo de cleanup se distinguen en diagnósticos
+  allowlisted por etapa. No escribir URL, HTML, headers, cookies, payloads,
+  prompt/imagen, errores crudos, variables secretas o salida Docker arbitraria
+  en logs. Limpieza incompleta debe fallar el LAB y conservar suficiente estado
+  seguro para operaciones; no reportar éxito parcial.
+- El ejecutor no recibe `OPENAI_API_KEY`, token, credenciales de aplicación ni
+  acceso de host. No realiza llamadas a Luna ni a ningún servicio externo.
+- Usar `--pull=never` para todas las ejecuciones del test. Comprobar la
+  presencia de las imágenes fijadas antes de mutar recursos; si falta una,
+  terminar antes de iniciar containers y solicitar una preparación explícita
+  fuera de este test. Nunca descargar imágenes implícitamente.
+
+## TDD y artefactos a actualizar
+
+Antes de construir o arrancar Docker, añadir contratos que fallen con la
+implementación actual y cubran:
+
+1. wrapper NSS V2 exacto: usuario no root, `HOME`, certificado, hostname,
+   entrypoint V2, base NSS efímera, cadena certutil y propagación del exit code;
+   entrada V1 no se altera.
+2. manifiesto/contexto de build: inventario cerrado de JS compilado, hashes,
+   ausencia de repo/dependencias/secretos, y rechazo de fuentes extra,
+   faltantes o manipuladas.
+3. argumentos/plan Docker y proxy: imagen digest ya presente, `--pull=never`,
+   dos redes aisladas según roles, opciones de hardening actuales, hostname y
+   destino sintéticos exactos, sin puerto público, socket Docker ni egress
+   directo.
+4. proceso duplex real: frames fragmentados, reserva y grant bloqueantes,
+   prompt/imagen/decisión/resultado/ambos checkpoints/cierre/EOF/exit code,
+   límites y estados de terminal. El test no pasa si usa stubs en lugar del
+   binario compilado.
+5. diagnósticos y lifecycle: TLS inválido, timeout, abort, salida temprana,
+   protocolo inválido y cleanup fallido con códigos cerrados; sentinel
+   preservado y cero recursos run-owned tras los casos limpiables.
+
+Después, actualizar o ampliar los contratos existentes de build de imágenes,
+NSS, docker CLI, manifiesto/contexto de runtime, proxy/runner, diagnósticos y
+limpieza para incluir V2 sin cambiar V1. Añadir un comando dedicado, por
+ejemplo `pnpm --filter @desarrolloseguro/worker lab:chromium-executor-v2`, y su
+contrato. No redefinir el comando smoke actual para que aparente cubrir este
+proceso.
+
+## Criterios de aceptación y comandos
+
+- Especificación previa y contratos nuevos pasan con fixtures antes del código;
+  las fuentes y hashes corresponden al árbol compilado final.
+- `pnpm --filter @desarrolloseguro/worker build`, sus pruebas focalizadas,
+  `pnpm --filter @desarrolloseguro/worker test:lab`, typecheck, lint y
+  `git diff --check` pasan.
+- El comando LAB integrado se ejecuta localmente con Docker Desktop, sin pull,
+  contra el executor compilado real. Prueba el caso positivo de consentimiento,
+  los casos negativos especificados, TLS, proxy, bloqueo de egress, secuencias
+  y cuotas, salida final y cleanup/sentinel.
+- Repetir `docker ps` y la inspección por labels del run para demostrar que no
+  quedan contenedores ni redes; verificar que la base de imagen compartida
+  sigue presente y que el sentinel temporal fue retirado.
+- Correr la suite Worker completa y repetir el LAB real tras cualquier cambio
+  del protocolo, wrapper, artefactos compilados o reglas de cleanup.
+
+Este LAB valida solo el executor de rechazo V2 y su frontera con Chromium.
+No es una auditoría de un dominio público, no valida aceptación/retiro,
+formularios o fuentes extendidas, no conecta el opener/sesión a producción y no
+habilita API, persistencia, publicación de informes, despliegue ni fallback
+V1. Esos pasos requieren especificaciones y gates propios.
