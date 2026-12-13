@@ -1,0 +1,185 @@
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+
+export const AUDIT_PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
+
+const STAGE_LABELS: Record<PublicAuditPublishedReportV1["timeline"][number]["stage"], string> = {
+  target_resolution: "Resolución del destino",
+  navigation: "Navegación pública",
+  capture: "Captura de observaciones",
+  consent: "Interacción de consentimiento",
+  deterministic_checks: "Comprobaciones técnicas",
+  luna_analysis: "Análisis asistido",
+  persistence: "Validación y guardado del informe",
+};
+
+const CAUSE_LABELS: Record<string, string> = {
+  dns_resolution_failed: "No se pudo resolver el DNS.",
+  connection_failed: "No se pudo establecer la conexión.",
+  tls_certificate_invalid: "El certificado TLS no pasó la validación.",
+  tls_handshake_failed: "Falló el inicio de la conexión TLS.",
+  http_request_failed: "La solicitud HTTP no se completó.",
+  invalid_http_response: "La respuesta HTTP no tenía un formato válido.",
+  redirect_limit_exceeded: "Se alcanzó el límite de redirecciones.",
+  redirect_origin_not_allowlisted: "La redirección quedó fuera del alcance permitido.",
+  browser_runtime_unavailable: "El navegador de captura no estuvo disponible.",
+  response_size_limit_exceeded: "La respuesta superó el límite de captura.",
+  cross_origin_frame_unavailable: "No se pudo observar un iframe de otro origen.",
+  consent_control_unavailable: "No se encontró un control de consentimiento utilizable.",
+  essential_control_not_observed: "No se observó un control esencial.",
+  evidence_sanitization_failed: "Fallo de saneamiento de evidencia.",
+  source_unavailable: "Una fuente necesaria no estuvo disponible.",
+  model_unavailable: "El análisis asistido no estuvo disponible.",
+  analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
+  persistence_failed: "No se pudo validar o guardar el informe.",
+};
+
+const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][number], string> = {
+  no_real_submission: "No se realizaron envíos reales.",
+  cross_origin_frame_unavailable: "Algunos iframes de otros orígenes pueden no haberse podido observar.",
+  service_identity_unverified: "La identidad de algunos servicios no se pudo verificar.",
+  jurisdiction_unverified: "La jurisdicción de algunos destinatarios no se pudo verificar.",
+  robots_or_access_policy_blocked: "Una política de acceso limitó la observación.",
+  target_rate_limit: "El sitio limitó la frecuencia de solicitudes.",
+  browser_capability_missing: "El entorno de navegador no pudo observar todas las capacidades.",
+  consent_state_unavailable: "Algún estado de consentimiento no estuvo disponible.",
+  no_destructive_actions_performed: "No se realizaron acciones destructivas.",
+};
+
+const PHASE_LABELS: Record<(typeof AUDIT_PHASES)[number], string> = {
+  before_consent: "Antes de elegir",
+  rejected: "Tras rechazar",
+  accepted: "Tras aceptar",
+  withdrawn: "Tras retirar el consentimiento",
+};
+
+export function getStageLabel(stage: PublicAuditPublishedReportV1["timeline"][number]["stage"]): string {
+  return STAGE_LABELS[stage];
+}
+
+export function getCauseLabel(code: string | null | undefined): string {
+  return code ? CAUSE_LABELS[code] ?? "Causa técnica registrada." : "";
+}
+
+export function getLimitationLabel(code: PublicAuditPublishedReportV1["limitations"][number]): string {
+  return LIMITATION_LABELS[code];
+}
+
+export function getPhaseLabel(phase: (typeof AUDIT_PHASES)[number]): string {
+  return PHASE_LABELS[phase];
+}
+
+export function getPhaseStateLabel(state: PublicAuditPublishedReportV1["consentStates"][keyof PublicAuditPublishedReportV1["consentStates"]]): string {
+  return {
+    observed: "Observado",
+    unavailable: "No disponible",
+    blocked: "Bloqueado",
+    failed: "Falló",
+  }[state];
+}
+
+export function getTimelineStateLabel(state: PublicAuditPublishedReportV1["timeline"][number]["state"]): string {
+  return {
+    complete: "Completada",
+    incomplete: "Incompleta",
+    failed: "Falló",
+    skipped: "No ejecutada",
+  }[state];
+}
+
+export function getOutcomeLabel(outcome: PublicAuditPublishedReportV1["observations"][number]["outcome"]): string {
+  return {
+    pass: "Sin incumplimiento observado",
+    fail: "Observación con perjuicio",
+    inconclusive: "Resultado no concluyente",
+    not_observed: "No observado",
+  }[outcome];
+}
+
+export function getDataCategoryLabel(category: PublicAuditPublishedReportV1["dataFlows"][number]["dataCategory"]): string {
+  return {
+    network_metadata: "Metadatos de red",
+    cookie_identifier: "Identificador en cookie",
+    storage_identifier: "Identificador en almacenamiento",
+    form_field: "Campo de formulario sintético",
+    websocket_payload: "Payload de WebSocket (contenido no publicado)",
+    beacon_payload: "Payload de beacon (contenido no publicado)",
+    unknown: "Categoría desconocida",
+  }[category];
+}
+
+export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidence"][number]["type"]): string {
+  return {
+    network: "Solicitud de red",
+    dns: "Resolución DNS",
+    tls: "Conexión TLS",
+    headers: "Comprobación de cabeceras",
+    storage: "Almacenamiento del navegador",
+    websocket: "WebSocket",
+    send_beacon: "sendBeacon",
+    iframe: "iframe",
+    script: "Script",
+    form: "Formulario sintético",
+    consent: "Control de consentimiento",
+    entity_attribution: "Atribución con fuente",
+  }[type];
+}
+
+export function getFindingSeverityLabel(severity: PublicAuditPublishedReportV1["findings"][number]["severity"]): string {
+  return {
+    low: "Leve",
+    moderate: "Moderada",
+    grave: "Grave",
+    critical: "Crítica",
+  }[severity];
+}
+
+export function getCertaintyLabel(certainty: PublicAuditPublishedReportV1["findings"][number]["certainty"]): string {
+  return {
+    insufficient: "Evidencia insuficiente",
+    possible: "Posible",
+    probable: "Probable",
+    confirmed: "Confirmada",
+  }[certainty];
+}
+
+export function getFindingStatusLabel(status: PublicAuditPublishedReportV1["findings"][number]["status"]): string {
+  return status === "accredited" ? "Acreditado" : "Pendiente de confirmar";
+}
+
+export function getRecipientObservationLabel(status: PublicAuditPublishedReportV1["recipientObservationStatus"]): string {
+  return {
+    observed: "Se observaron uno o más destinos de datos dentro de la cobertura indicada.",
+    none_observed: "No se observaron destinos de datos dentro de la cobertura declarada; esto no demuestra que nunca existan transmisiones.",
+    unknown: "No hay cobertura suficiente para determinar si hubo destinos de datos.",
+  }[status];
+}
+
+export function getObservationStatusLabel(status: PublicAuditPublishedReportV1["observations"][number]["status"]): string {
+  return {
+    observed: "Observada",
+    unknown: "Desconocida",
+    failed: "Fallida",
+  }[status];
+}
+
+export function getLimitationScopeLabel(limitation: PublicAuditPublishedReportV1["diagnostics"]["limitations"][number]): string {
+  if (limitation.scope === "phase") return getPhaseLabel(limitation.phase);
+  if (limitation.scope === "control") return `Control ${limitation.controlId}`;
+  return "Toda la auditoría";
+}
+
+export function getLegalConditionLabel(code: PublicAuditPublishedReportV1["legalConsequences"][number]["provisions"][number]["sanction"]["conditionCodes"][number]): string {
+  return {
+    greater_of_fixed_or_turnover: "Se aplica la mayor cuantía entre importe fijo y porcentaje de facturación.",
+    turnover_based: "La cuantía depende de la facturación.",
+    subject_to_national_law: "La cuantía depende de la legislación nacional.",
+    case_specific_factors: "La cuantía depende de circunstancias del caso.",
+    not_specified_in_source: "La fuente no especifica la condición de cuantía.",
+  }[code];
+}
+
+export function formatAuditDate(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Fecha no disponible";
+  return new Intl.DateTimeFormat("es-ES", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(date);
+}
