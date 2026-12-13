@@ -713,3 +713,36 @@ conexiones.
   allowlists del smoke V2; implementar después readiness attach por markers
   stdout, topología runtime, wrapper/duplex y cleanup probado. Ningún código de
   esta transición está desplegado en producción.
+
+## Reanudación: rama de aceptación y retirada V2 (13 de diciembre de 2026)
+
+- Commits locales añadidos: `7098765` especifica aceptación/retirada;
+  `81ff54a` autoriza las acciones; `10331cd` valida resultados en el host;
+  `bd40b72` captura evidencia para la intención solicitada; `60864ec` prueba el
+  runtime; `6a7de24` prueba el calendario del entrypoint; `f43607b` implementa
+  la rama y la conecta al entrypoint; `8caddaa` añade los módulos al bundle LAB
+  y actualiza la documentación. No hubo push, CI ni deploy.
+- La rama `accept_withdraw` reutiliza Page/contexto/CDP/proxy, ejecuta como
+  máximo un clic accesible confirmado para aceptar y otro para retirar/rechazar
+  globalmente, y captura los cinco checkpoints de su calendario. Si una acción
+  no se aplica o es incierta, se detienen los checkpoints dependientes y queda
+  una causa incompleta. Clic y recarga no acreditan persistencia.
+- Verificación local completa del Worker: **2.282 passed, 2 skipped** en 223
+  archivos Vitest; contratos LAB **362/362**; `lint`, `typecheck` y
+  `git diff --check` pasaron. La primera suite en sandbox chocó con `EPERM` en
+  sockets Unix/Chromium; con permisos locales de prueba ampliados pasó la suite.
+  El primer pase completo de LAB encontró que faltaban dos módulos en el bundle
+  curado; se añadieron y el pase final quedó verde.
+- No se inició Docker ni se ejecutó el smoke real Chromium: el desarrollador
+  eligió continuar con contratos/código puro mientras el acceso al daemon siga
+  bloqueado. Sonar local tampoco se ejecutó en este bloque porque su flujo
+  aprobado necesita el contenedor Linux Docker. El recorrido con Chromium/LAB
+  sigue pendiente y esta rama aún no participa en análisis productivos.
+- Sigue pendiente conectar el lifecycle LAB ownership-checked al executor,
+  comprobar el protocolo duplex Chromium real y cleanup, e integrar opener →
+  sesión → Worker/API/procesador → persistencia → informe. El Worker productivo
+  todavía inicia el loop legacy; no existe recorrido público V2 de extremo a
+  extremo. No hay porcentaje de producción atribuible a este incremento.
+- La auditoría privada, Grumphya, históricos, sello, certificación y scheduler
+  no se tocaron. `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen
+  untracked e intactos.
