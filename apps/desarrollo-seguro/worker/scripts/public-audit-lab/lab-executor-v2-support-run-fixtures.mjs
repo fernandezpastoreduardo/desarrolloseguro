@@ -208,3 +208,35 @@ export function rawCreatedSupportNetworkInspection() {
     network({ id: "b".repeat(64), name: RUN_PLAN.names.browserNetwork, role: "browser-network", subnet: NETWORK_ADDRESSES.browserNetwork.subnet, gateway: NETWORK_ADDRESSES.browserNetwork.gateway }),
   ];
 }
+
+/** Returns a synthetic fixture/proxy Docker snapshot at either verified runtime phase. */
+export function rawFixtureProxyRuntimeInspection({ proxyState = "created" } = {}) {
+  if (proxyState !== "created" && proxyState !== "running") throw new Error("fixture_proxy_runtime_fixture_state_invalid");
+  const fixture = commonContainer("fixture");
+  const proxy = commonContainer("proxy");
+  proxy.Image = IMAGE_IDS.fixture;
+  proxy.State = {
+    ...proxy.State,
+    Status: proxyState,
+    Running: proxyState === "running",
+    ExitCode: 0,
+    Error: "",
+  };
+  const containers = { fixture: [fixture], proxy: [proxy] };
+  const networks = rawCreatedSupportNetworkInspection();
+  for (const network of networks) {
+    for (const role of ["fixture", "proxy"]) {
+      const container = containers[role][0];
+      const endpoint = container.NetworkSettings.Networks[network.Name];
+      if (!endpoint) continue;
+      network.Containers[container.Id] = {
+        Name: container.Name.slice(1),
+        EndpointID: endpoint.EndpointID,
+        MacAddress: endpoint.MacAddress,
+        IPv4Address: `${endpoint.IPAddress}/24`,
+        IPv6Address: "",
+      };
+    }
+  }
+  return { rawNetworks: networks, rawInspections: containers };
+}

@@ -530,6 +530,30 @@ Chromium ni executor. Esa integración queda para el siguiente incremento LAB;
 no está conectada al Worker productivo ni habilita pruebas de auditoría en
 producción.
 
+## Attach/readiness del proxy V2 en LAB
+
+`startLabExecutorV2ProxyReadinessLifecycle` parte del recibo fresco
+`fixture-running-proxy-connected`, arranca solo el proxy por ID completo y
+vuelve a inspeccionar redes y containers. El inspector requiere fixture y proxy
+`running`, memberships, IPs, aliases, command, mounts, environment, puertos e
+hardening acordes al plan. El recibo nuevo `fixture-proxy-ready` procede del
+verificador, no del marker del proceso.
+
+El proxy no emite `DS_LAB_V2_PROXY_READY` hasta que su listener esté activo y
+una sonda run-scoped complete un CONNECT TCP al fixture sintético usando el
+alias fijo `public-audit-v2-fixture:8443`. La sonda acepta solo el status
+`200 Connection Established`, limita el intercambio y cierra el socket sin
+enviar payload TLS. Esto acredita la ruta listener-proxy-fixture desde el
+propio proxy; el executor aún debe comprobar la ruta desde su red y Chromium
+debe validar TLS normalmente con el CA de esta ejecución.
+
+El attach comparte parser por rol, deadline monotónico, cancelación, reducción
+de diagnósticos y cierre condicionado a cleanup ownership-checked. Si el
+cleanup es incierto, el resultado no publica readiness y ofrece un handle
+limitado para reintentar. Contratos sintéticos y lint pasan; Docker Engine real
+no se usó en este incremento. Chromium/executor, captura y Worker productivo
+siguen pendientes.
+
 ## Gate canónico antes de retirar el sentinel
 
 El cleanup ownership-checked vuelve a enumerar los recursos por label y,
