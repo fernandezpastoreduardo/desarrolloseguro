@@ -81,7 +81,12 @@ describe("public audit LAB Chromium executor V2 NSS wrapper", () => {
         stdio: "inherit",
         shell: false,
         cwd: "/workspace",
-        env: { PATH: "/usr/bin:/bin", HOME: configuration.home, NSS_DB: configuration.databaseDirectory },
+        env: {
+          PATH: "/usr/bin:/bin",
+          HOME: configuration.home,
+          NSS_DB: configuration.databaseDirectory,
+          PLAYWRIGHT_BROWSERS_PATH: "/ms-playwright",
+        },
       }),
     );
     child.emit("exit", 17, null);

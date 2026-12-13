@@ -72,7 +72,12 @@ export function runLabCaptureNssV2Session(configuration, dependencies = {}) {
         cwd: "/workspace",
         stdio: "inherit",
         shell: false,
-        env: { PATH: CHILD_PATH, HOME: configuration.home, NSS_DB: configuration.databaseDirectory },
+        env: {
+          PATH: CHILD_PATH,
+          HOME: configuration.home,
+          NSS_DB: configuration.databaseDirectory,
+          PLAYWRIGHT_BROWSERS_PATH: "/ms-playwright",
+        },
       });
     } catch {
       reject(new Error("lab_capture_executor_v2_entrypoint_start_failed"));
