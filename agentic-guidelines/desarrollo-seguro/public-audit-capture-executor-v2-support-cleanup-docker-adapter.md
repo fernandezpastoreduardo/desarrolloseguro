@@ -31,6 +31,13 @@ completos/roles/nombres canónicos antes de poder exponer operaciones.
   valida `ApiVersion` y el override `DOCKER_API_VERSION` con
   `assertLabExecutorV2EngineApiSupported`. API no soportada, endpoint remoto,
   timeout, señal o error cierra la creación sin mutación.
+- La fábrica acepta opcionalmente un `dockerClient` local ya creado y validado
+  por `createLabExecutorV2LocalDockerClient`. Cuando se proporciona, todos los
+  comandos de cleanup reutilizan exactamente ese objeto/endpoint fijado y no
+  resuelven de nuevo el contexto. La inyección es válida solo con el método
+  `run` del contrato local; cualquier objeto inválido falla antes de exponer
+  operaciones. Si no se proporciona, el adapter crea su propio cliente local
+  como hasta ahora.
 - El entorno de hijos se reduce a `PATH`, `HOME`, `DOCKER_CONFIG` y las
   variables Docker necesarias para resolver endpoint/API (`DOCKER_HOST`,
   `DOCKER_CONTEXT`, `DOCKER_API_VERSION`); fuerza

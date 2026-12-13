@@ -18,9 +18,11 @@ coordinador y su contrato pasen validación local.
 ## Precondiciones y fase sin mutaciones
 
 - Recibir un UUID v4 nuevo del caller; validar su forma y no reusar UUIDs.
-- Crear `lab-executor-v2-local-docker-client.mjs`; exigir preflight de endpoint
-  Unix local o npipe y API Engine soportada. Nunca usar Docker remote/contexto
-  remoto ni heredar credenciales externas.
+- Crear una sola instancia de `lab-executor-v2-local-docker-client.mjs`;
+  exigir preflight de endpoint Unix local o npipe y API Engine soportada, y
+  reutilizar ese mismo cliente fijado para creación, reconcile y cleanup. Nunca
+  resolver otro contexto entre esas fases, usar Docker remoto ni heredar
+  credenciales externas.
 - Comprobar antes de mutar que el inventario de containers/redes con el label
   exacto de run está vacío y que no existe el nombre del sentinel. Fallar si
   alguno aparece; no adoptar estado previo.
