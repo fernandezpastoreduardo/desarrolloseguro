@@ -241,6 +241,38 @@ test("resolves DOCKER_HOST directly and validates Engine API before exposing ope
   assert.equal(fixture.calls.every(({ settings }) => settings.env.OPENAI_API_KEY === undefined && settings.env.LC_ALL === "C"), true);
 });
 
+test("reuses a supplied pinned Docker client without resolving context or rechecking Engine version", async () => {
+  const calls = [];
+  const dockerClient = Object.freeze({
+    run: async (args, options) => {
+      calls.push({ args: [...args], options });
+      if (args[0] === "container" && args[1] === "inspect") return { stdout: JSON.stringify([rawContainer(IDS.fixture, "fixture")]), stderr: "" };
+      throw new Error("unexpected command");
+    },
+  });
+  let execFileCalls = 0;
+  const adapter = await createLabExecutorV2SupportCleanupDockerAdapter({
+    ...factoryInput({ execFile: () => { execFileCalls += 1; } }),
+    dockerClient,
+  });
+  assert.equal(calls.length, 0, "adapter construction does not re-resolve or preflight the pinned client");
+  assert.equal(execFileCalls, 0);
+  assert.deepEqual(await adapter.inspectContainer({ id: IDS.fixture, timeoutMs: 15000 }), {
+    id: IDS.fixture, name: PLAN.names.fixture, runId: RUN_ID, role: "fixture", state: "created",
+  });
+  assert.deepEqual(calls, [{ args: ["container", "inspect", IDS.fixture], options: undefined }]);
+  assert.equal(calls.some(({ args }) => args[0] === "context" || args[0] === "version"), false);
+});
+
+test("rejects an invalid supplied pinned Docker client before exposing the adapter", async () => {
+  let execFileCalls = 0;
+  await assert.rejects(createLabExecutorV2SupportCleanupDockerAdapter({
+    ...factoryInput({ execFile: () => { execFileCalls += 1; } }),
+    dockerClient: { run: "not a function" },
+  }), { message: "support_cleanup_docker_executor_invalid" });
+  assert.equal(execFileCalls, 0);
+});
+
 test("uses the current context when neither DOCKER_CONTEXT nor DOCKER_HOST is set", async () => {
   const fixture = fixtureExec();
   await adapterFor({ fixture, environment: { PATH: "/usr/bin:/bin" } });

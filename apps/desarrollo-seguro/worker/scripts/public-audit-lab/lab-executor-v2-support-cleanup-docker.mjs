@@ -24,14 +24,20 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
   resources,
   dockerEnvironment = process.env,
   execFile = execFileCallback,
+  dockerClient: pinnedDockerClient,
 } = {}) {
   const manifest = validateManifest(plan, resources);
-  if (typeof execFile !== "function") fail("support_cleanup_docker_executor_invalid");
   let dockerClient;
-  try {
-    dockerClient = await createLabExecutorV2LocalDockerClient({ dockerEnvironment, execFile, maxBufferBytes: MAX_BUFFER });
-  } catch (error) {
-    throw mapClientCreationError(error);
+  if (pinnedDockerClient !== undefined) {
+    if (!isRecord(pinnedDockerClient) || typeof pinnedDockerClient.run !== "function") fail("support_cleanup_docker_executor_invalid");
+    dockerClient = pinnedDockerClient;
+  } else {
+    if (typeof execFile !== "function") fail("support_cleanup_docker_executor_invalid");
+    try {
+      dockerClient = await createLabExecutorV2LocalDockerClient({ dockerEnvironment, execFile, maxBufferBytes: MAX_BUFFER });
+    } catch (error) {
+      throw mapClientCreationError(error);
+    }
   }
   const execute = async (args) => runDocker(dockerClient, args);
   const inspectContainer = async (id) => inspectContainerDto(id, manifest, execute);
