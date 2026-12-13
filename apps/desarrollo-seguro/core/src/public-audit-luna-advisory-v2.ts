@@ -200,7 +200,14 @@ export function parsePublicAuditLunaAdvisoryV2(input: unknown, inputManifest: un
       ...(manifest.run.finalHostname === null ? [] : [manifest.run.finalHostname]),
       ...manifest.evidence.flatMap((evidence) => [evidence.hostname, typeof evidence.toHostname === "string" ? evidence.toHostname : null]),
     ].filter((hostname): hostname is string => hostname !== null));
-    const terminal = parseTerminal(input.terminal, evidenceRefs, sourceByRef, observedHostnames);
+    const authorizedNetworkHostnames = new Set<string>();
+    for (const evidence of manifest.evidence) {
+      if (evidence.kind === "dns" && evidence.status === "resolved" && evidence.addressClass === "all_public" &&
+          evidence.authorization === "authorized" && typeof evidence.hostname === "string") {
+        authorizedNetworkHostnames.add(evidence.hostname);
+      }
+    }
+    const terminal = parseTerminal(input.terminal, evidenceRefs, sourceByRef, observedHostnames, authorizedNetworkHostnames);
     return { policyVersion: PUBLIC_AUDIT_LUNA_ADVISORY_VERSION_V2, terminal };
   } catch {
     throw new Error("public_audit_luna_advisory_v2_invalid");
@@ -212,6 +219,7 @@ function parseTerminal(
   evidenceRefs: ReadonlySet<string>,
   sourceVersions: ReadonlyMap<string, string>,
   observedHostnames: ReadonlySet<string>,
+  authorizedNetworkHostnames: ReadonlySet<string>,
 ): PublicAuditLunaAdvisoryV2["terminal"] {
   if (input.kind === "candidate_report") {
     if (!exactKeys(input, ["kind", "state", "reasonCode", "candidates"]) ||
@@ -243,6 +251,7 @@ function parseTerminal(
     if (!exactKeys(input, ["kind", "controlId", "hostname", "phase", "evidenceRefs"]) ||
         !isOneOf(RECHECK_CONTROLS, input.controlId) || typeof input.hostname !== "string" ||
         !observedHostnames.has(input.hostname) || !isOneOf(RECHECK_PHASES, input.phase) ||
+        input.controlId !== "DS-DNS-01" && !authorizedNetworkHostnames.has(input.hostname) ||
         !validBoundReferences(input.evidenceRefs, evidenceRefs, true)) invalid();
     return { kind: "request_recheck", controlId: input.controlId, hostname: input.hostname,
       phase: input.phase, evidenceRefs: [...input.evidenceRefs as string[]] };

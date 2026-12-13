@@ -39,6 +39,7 @@ export * from "./public-audit-source-catalog-v2.js";
 export * from "./public-audit-luna-response-v1.js";
 export * from "./public-audit-luna-input-v1.js";
 export * from "./public-audit-luna-advisory-v2.js";
+export * from "./public-audit-luna-followup-v2.js";
 export * from "./public-audit-consent-ui-interpretation-v1.js";
 export * from "./public-audit-evidence-manifest-v1.js";
 export * from "./scan-failure-diagnostic.js";

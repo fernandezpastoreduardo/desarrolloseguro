@@ -115,6 +115,17 @@ describe("public audit Luna advisory v2", () => {
     expect(parsePublicAuditLunaAdvisoryV2(request, input)).toEqual(request);
   });
 
+  it("rejects network rechecks when observed DNS did not authorize a public destination", () => {
+    const unsafeInput = { ...input, evidence: input.evidence.map((evidence) => evidence.kind === "dns"
+      ? { ...evidence, authorization: "blocked", addressClass: "contains_non_public" }
+      : evidence) };
+    const request = { policyVersion: response.policyVersion, terminal: {
+      kind: "request_recheck", controlId: "DS-HDR-01", hostname: "example.org", phase: "accepted",
+      evidenceRefs: [input.evidence[0].evidenceRef],
+    } };
+    expect(() => parsePublicAuditLunaAdvisoryV2(request, unsafeInput)).toThrow("public_audit_luna_advisory_v2_invalid");
+  });
+
   it("rejects V1, unknown keys, unbound refs, assessment fields, chaining and invalid tool args", () => {
     for (const invalid of [
       { ...response, policyVersion: "public-audit-luna-response-v1" },
