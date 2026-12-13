@@ -1184,3 +1184,34 @@ conexiones.
   pero aún no hay salida del Processor V2 que la alimente. Siguen pendientes
   Processor integrado, LAB real, recorrido completo, Sonar/Lighthouse,
   benchmark/coste, corte, CI, despliegue y comprobaciones post-deploy.
+
+## Reanudación: revisión del contrato causal de 404 (13 de diciembre de 2026)
+
+- Confirmado en este checkout: `main` está en `cb8ee42`; los únicos cambios
+  locales ajenos a la transición siguen siendo `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/`, ambos sin tocar. Docker continúa
+  devolviendo `permission denied` en `docker.sock`; se respeta la decisión de
+  avanzar con código puro y no se intenta iniciar ni modificar Docker.
+- Al preparar el Processor V2 apareció una incompatibilidad que habría hecho
+  fallar informes legítimos: el evaluador de URL 404 acepta el documento
+  terminal tras redirects/navegación documental y evidencia de ambas ramas,
+  pero el validador causal acepta solo la primera respuesta directa de `reject`.
+  También difieren el código de finding (`requested_url_unavailable_404`) y el
+  identificador de regla (`requested_url_final_http_404_v1` frente al catálogo
+  `requested_url_unavailable_404_v1`).
+- Se actualizó `public-audit-causal-validation-v1.md` antes de cambiar código:
+  la validación deberá recibir el contexto exacto de admisión por un canal
+  efímero bajo lease, correlacionar el terminal 404 con navegación y mediciones
+  de ambas ramas, agrupar corroboración en un solo hecho, y descartar el
+  contexto antes de persistir. Ninguna URL completa se agrega al DTO ni al
+  histórico. Todavía no hay implementación ni pruebas de esta alineación.
+- El último bloque implementado está en los cinco commits
+  `8b0f184`–`cb8ee42`, no en `bd90bd5` como indicaba el checkpoint anterior.
+  Core/Web/Persistencia/API y pruebas focales Worker pasan según la validación
+  del bloque previo; no se repitieron aquí. No se repitieron suites completas,
+  LAB, Sonar ni validaciones dependientes de Docker en esta reanudación.
+- El avance hacia una primera prueba productiva continúa aproximadamente en
+  **30%** (25–35%). Nada nuevo está desplegado. Siguiente: cerrar esta
+  especificación de extremo a extremo y alinear Core→Processor→Worker→C4 con
+  prueba de que el contexto no se almacena; después seguir con el Processor y
+  el recorrido completo.
