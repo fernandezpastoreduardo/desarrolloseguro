@@ -6,12 +6,12 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
-- `main` está en `df68d49`, 222 commits por delante de `origin/main`
+- `main` contiene el último incremento de implementación en `a01f35a` y está
+  224 commits por delante de `origin/main`
   (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin commits remotos nuevos
-  pendientes. Hay cambios rastreados sin commit en el parser de readiness, su
-  especificación y contrato, `doc/auditoria-publica-captura-v2.md` y este
-  handoff; `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen
-  untracked e intactos.
+  pendientes. No hay cambios rastreados de implementación sin commit;
+  `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen untracked e
+  intactos.
 - Docker Engine 29.8.2 responde. No hay containers activos. Hay containers
   detenidos de LAB, SonarQube y Grumphya, además de otros proyectos; no se
   iniciaron ni modificaron. La imagen V2 identificada en el checkpoint de abajo
@@ -38,13 +38,12 @@
 
 ## Incremento: readiness de fixture/proxy V2 (13 de diciembre de 2026)
 
-- El commit anterior `78052eb` guarda la puerta `support-created`; `df68d49`
-  guarda los markers emitidos por fixture/proxy después del bind. Este cambio
-  sin commit añade
+- `78052eb` guarda la puerta `support-created`; `df68d49` guarda los markers
+  emitidos por fixture/proxy después del bind; `a01f35a` añade
   `lab-executor-v2-readiness-parser.mjs`, que reconoce el marker esperado
   byte a byte, sin materializar strings ni conservar stdout. El parser rechaza
   bytes posteriores al marker, rol/run incorrectos, CRLF y EOF parcial.
-- El incremento `df68d49` cambió fixture/proxy para emitir
+- `df68d49` cambió fixture/proxy para emitir
   `DS_LAB_V2_FIXTURE_READY <runId>` y
   `DS_LAB_V2_PROXY_READY <runId>` después del bind, con LF y sin contenido raw.
 - Los contratos de markers fixture/proxy pasaron **17/17**; el parser, **9/9**.
