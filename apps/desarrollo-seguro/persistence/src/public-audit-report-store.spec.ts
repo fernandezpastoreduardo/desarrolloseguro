@@ -55,13 +55,15 @@ describe("PostgresPublicAuditReportStore", () => {
     await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, {
       causalRuleRefs: [],
       validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
-    })).resolves.toBe(REPORT_ID);
+    }, admissionContext(aggregate.run.deterministicMeasurements.requestId, aggregate.run.hostname)))
+      .resolves.toBe(REPORT_ID);
 
     expect(pool.query).toHaveBeenCalledWith(
       "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
       [JOB_ID, LEASE_TOKEN, expect.any(String)],
     );
     expect(JSON.parse(pool.query.mock.calls[0]?.[1]?.[2] as string)).toEqual(aggregate);
+    expect(pool.query.mock.calls[0]?.[1]?.[2]).not.toContain("/requested");
     expect(aggregate.report.reportId).not.toBe(aggregate.run.runId);
   });
 
@@ -74,7 +76,8 @@ describe("PostgresPublicAuditReportStore", () => {
     await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, {
       causalRuleRefs: [],
       validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
-    })).rejects.toThrow("public_audit_published_report_v2_invalid");
+    }, admissionContext(aggregate.run.deterministicMeasurements.requestId, aggregate.run.hostname)))
+      .rejects.toThrow("public_audit_published_report_v2_invalid");
     expect(pool.query).not.toHaveBeenCalled();
   });
 
@@ -145,3 +148,8 @@ describe("PostgresPublicAuditReportStore", () => {
     expect(pool.query.mock.calls.join(" ")).not.toMatch(/ds_scan_jobs|ds_claim_next_scan|ds_complete_scan/iu);
   });
 });
+
+function admissionContext(requestId: string, hostname: string) {
+  const targetUrl = `https://${hostname}/requested`;
+  return { requestId, targetUrl, openedTargetUrls: { reject: targetUrl, accept_withdraw: targetUrl } };
+}

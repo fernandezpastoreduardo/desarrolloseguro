@@ -145,7 +145,7 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
     await expect(store.publishV2UnderLease(v2JobId, v2LeaseToken, aggregate, {
       causalRuleRefs: [],
       validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
-    })).resolves.toBe(v2ReportId);
+    }, admissionContext(aggregate.run.deterministicMeasurements.requestId, hostname))).resolves.toBe(v2ReportId);
     expect(aggregate.report.reportId).not.toBe(aggregate.run.runId);
     const persisted = await pool.query<{
       report_id: string;
@@ -175,7 +175,7 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
     await expect(store.publishV2UnderLease(v2JobId, v2LeaseToken, aggregate, {
       causalRuleRefs: [],
       validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
-    })).resolves.toBe(v2ReportId);
+    }, admissionContext(aggregate.run.deterministicMeasurements.requestId, hostname))).resolves.toBe(v2ReportId);
     await expect(pool.query(
       "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb)",
       [v2JobId, v2LeaseToken, JSON.stringify({ ...aggregate, unexpected: "ignored key" })],
@@ -187,7 +187,8 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
     await expect(store.publishV2UnderLease(v2JobId, v2LeaseToken, changed, {
       causalRuleRefs: [],
       validateCausalGroup: () => { throw new Error("unexpected_causal_group"); },
-    })).rejects.toThrow("public_audit_publish_replay_conflict");
+    }, admissionContext(changed.run.deterministicMeasurements.requestId, hostname)))
+      .rejects.toThrow("public_audit_publish_replay_conflict");
   });
 
   it("rejects V2 row constraints when sidecars are missing or identities diverge", async () => {
@@ -490,6 +491,11 @@ describePostgres.sequential("public audit report persistence PostgreSQL", () => 
     expect(after90.rows.map((row) => row.id)).toEqual([retentionIds[2]]);
   });
 });
+
+function admissionContext(requestId: string, host: string) {
+  const targetUrl = `https://${host}/requested`;
+  return { requestId, targetUrl, openedTargetUrls: { reject: targetUrl, accept_withdraw: targetUrl } };
+}
 
 async function insertRunningJob(pool: Pool, jobId: string, hostname: string, leaseToken: string): Promise<void> {
   await pool.query(

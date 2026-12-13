@@ -9,6 +9,7 @@ import {
   type PublicAuditCausalGroupValidationContextV2,
   type PublicAuditFactGroupV2,
   type PublicAuditPublishedReportV2,
+  type PublicAuditRequestedUrl404AdmissionContextV1,
   type PublicAuditRunV2,
 } from "@desarrolloseguro/core";
 
@@ -59,11 +60,12 @@ export class PostgresPublicAuditReportStore {
     leaseToken: string,
     input: unknown,
     causalValidation: PublicAuditCausalValidationV2,
+    requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
   ): Promise<string> {
     if (!isUuid(jobId) || !isUuid(leaseToken)) {
       throw new Error("invalid_public_audit_lease_identity");
     }
-    const aggregate = parseInputAggregate(input, causalValidation);
+    const aggregate = parseInputAggregate(input, causalValidation, requestedUrl404Context);
     assertAggregateSize(aggregate);
     const result = await this.pool.query<{ report_id: string }>(
       "SELECT public.ds_publish_public_audit_report_v2_under_lease($1, $2, $3::jsonb) AS report_id",
@@ -152,7 +154,11 @@ function parseRow(row: ReportRow, causalRuleRefs: readonly string[]): PublicAudi
   return report;
 }
 
-function parseInputAggregate(input: unknown, causalValidation: PublicAuditCausalValidationV2): {
+function parseInputAggregate(
+  input: unknown,
+  causalValidation: PublicAuditCausalValidationV2,
+  requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
+): {
   run: PublicAuditRunV2;
   captureFacts: ReturnType<typeof parsePublicAuditCaptureDeterministicFactsV2>;
   report: PublicAuditPublishedReportV2;
@@ -163,15 +169,39 @@ function parseInputAggregate(input: unknown, causalValidation: PublicAuditCausal
         typeof causalValidation.validateCausalGroup !== "function") invalidAggregate();
     const captureFacts = parsePublicAuditCaptureDeterministicFactsV2(input.captureFacts);
     const run = parsePublicAuditRunV2(input.run, { facts: captureFacts });
+    if (!isRequestedUrl404AdmissionContext(requestedUrl404Context, run.hostname,
+      run.deterministicMeasurements.requestId)) invalidAggregate();
     const report = parsePublicAuditPublishedReportV2(input.report, {
       run,
       causalRuleRefs: causalValidation.causalRuleRefs,
       validateCausalGroup: causalValidation.validateCausalGroup,
+      requestedUrl404Context,
     });
     if (report.runId !== run.runId) invalidAggregate();
     return { run, captureFacts, report };
   } catch {
     throw new Error("public_audit_published_report_v2_invalid");
+  }
+}
+
+function isRequestedUrl404AdmissionContext(
+  input: PublicAuditRequestedUrl404AdmissionContextV1,
+  hostname: string,
+  requestId: string,
+): boolean {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, ["requestId", "targetUrl", "openedTargetUrls"]) ||
+        input.requestId !== requestId || typeof input.targetUrl !== "string" || !isRecord(input.openedTargetUrls) ||
+        !hasExactKeys(input.openedTargetUrls, ["reject", "accept_withdraw"]) ||
+        input.openedTargetUrls.reject !== input.targetUrl || input.openedTargetUrls.accept_withdraw !== input.targetUrl) {
+      return false;
+    }
+    const target = new URL(input.targetUrl);
+    return (target.protocol === "http:" || target.protocol === "https:") && target.username === "" &&
+      target.password === "" && target.hash === "" && target.toString() === input.targetUrl &&
+      normalizeHostname(target.hostname) === hostname;
+  } catch {
+    return false;
   }
 }
 

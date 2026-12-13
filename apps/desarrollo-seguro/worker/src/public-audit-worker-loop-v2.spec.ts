@@ -45,6 +45,9 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(ports.publish).toHaveBeenCalledOnce();
+    expect(ports.publish).toHaveBeenCalledWith(claim.jobId, claim.leaseToken,
+      { run: aggregate.run, captureFacts: aggregate.captureFacts, report: aggregate.report },
+      expect.any(Object), aggregate.requestedUrl404Context);
     expect(ports.fail).not.toHaveBeenCalled();
     expect(calls).toEqual(["publish"]);
   });
@@ -90,6 +93,30 @@ describe("public audit worker loop V2", () => {
   it("fails a malformed result under the confirmed lease without publishing", async () => {
     const controller = new AbortController();
     const bad = { ...successResult(), reportId: "123e4567-e89b-42d3-a456-426614174035" };
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => bad),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.publish).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+  });
+
+  it("rejects an admission context that differs from the claimed target", async () => {
+    const controller = new AbortController();
+    const bad = {
+      ...successResult(),
+      requestedUrl404Context: {
+        requestId: ids.requestId,
+        targetUrl: "https://example.org/other",
+        openedTargetUrls: { reject: "https://example.org/other", accept_withdraw: "https://example.org/other" },
+      },
+    };
     const ports = dependencies(controller, {
       claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
         controller.abort();
@@ -305,7 +332,12 @@ function successResult(status: "complete" | "incomplete" = "complete") {
     completedAt: at,
   };
   return { outcome: status === "complete" ? "ready_for_persistence" as const : "incomplete" as const,
-    analysisId, runId: ids.runId, requestId: ids.requestId, reportId: ids.reportId, run, captureFacts, report };
+    analysisId, runId: ids.runId, requestId: ids.requestId, reportId: ids.reportId, run, captureFacts, report,
+    requestedUrl404Context: {
+      requestId: ids.requestId,
+      targetUrl: claim.targetUrl,
+      openedTargetUrls: { reject: claim.targetUrl, accept_withdraw: claim.targetUrl },
+    } };
 }
 
 function dependencies(controller: AbortController, overrides: Record<string, unknown> = {}) {

@@ -1195,10 +1195,11 @@ conexiones.
 - Al preparar el Processor V2 apareció una incompatibilidad que habría hecho
   fallar informes legítimos: el evaluador de URL 404 acepta el documento
   terminal tras redirects/navegación documental y evidencia de ambas ramas,
-  pero el validador causal acepta solo la primera respuesta directa de `reject`.
-  También difieren el código de finding (`requested_url_unavailable_404`) y el
-  identificador de regla (`requested_url_final_http_404_v1` frente al catálogo
-  `requested_url_unavailable_404_v1`).
+  pero el validador causal aceptaba solo la primera respuesta directa de
+  `reject`. La revisión confirmó que `requested_url_final_http_404_v1` (regla
+  de disponibilidad) y `requested_url_unavailable_404_v1` (regla de agrupación
+  causal) identifican responsabilidades separadas; no se deben renombrar para
+  hacerlos coincidir.
 - Se actualizó `public-audit-causal-validation-v1.md` antes de cambiar código:
   la validación deberá recibir el contexto exacto de admisión por un canal
   efímero bajo lease, correlacionar el terminal 404 con navegación y mediciones
@@ -1215,3 +1216,31 @@ conexiones.
   especificación de extremo a extremo y alinear Core→Processor→Worker→C4 con
   prueba de que el contexto no se almacena; después seguir con el Processor y
   el recorrido completo.
+
+## Delta: contexto de admisión efímero hasta C4 (13 de diciembre de 2026)
+
+- Core expone el contexto interno `PublicAuditRequestedUrl404AdmissionContextV1`
+  y lo pasa al validador causal solo durante la validación del agregado. El
+  validador reutiliza el evaluador de respuesta terminal: exige URL canónica
+  introducida y abierta sin divergencias; correlaciona evidencia publicada con
+  medición determinista; y acepta una sola referencia causal que puede cubrir
+  una o ambas ramas. Se ajustó el caso directo para exigir secuencias iniciales
+  1/1; no permite atribuir una respuesta posterior al documento solicitado.
+- El resultado interno del Processor V2 ahora exige el contexto de admisión;
+  el Worker lo compara con la claim y requestId antes de publicar. C4 lo recibe
+  como argumento transitorio, valida hostname/requestId/URLs y lo entrega al
+  parser causal. La serialización SQL sigue incluyendo solo Run, Facts y
+  Report; prueba de persistencia confirma que `/requested` no se envía a SQL.
+  ReportAssembler admite el contexto como argumento y no lo agrega al DTO.
+- Verificación focal: Core **42/42**, Persistencia **6/6**, Worker **17/17**;
+  typecheck y lint pasan en Core, Persistencia y Worker. Suites completas:
+  Core **947/947**; Persistencia **319 pasaron, 229 omitidas** por configuración
+  PostgreSQL; Worker **2.190 pasaron, 168 fallaron, 3 omitidas**. Los fallos
+  observados incluyen `EPERM` al abrir sockets Unix y Chromium/red local en el
+  sandbox; no se atribuyen al cambio sin poder reproducirlos en runtime. LAB
+  Docker, Sonar y runtime real no se ejecutaron.
+- Límite: no existe aún el Processor V2 que genere este contexto y componga el
+  evaluador con captura, hallazgos y ensamblado. C4 solo valida el contexto
+  recibido; su obtención bajo el mismo lease y el recorrido de publicación no
+  están integrados. No hay despliegue. El avance se mantiene aproximadamente
+  **30%** (25–35%).

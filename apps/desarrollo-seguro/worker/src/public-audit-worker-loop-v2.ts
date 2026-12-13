@@ -1,5 +1,6 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditCausalValidationV2 } from "@desarrolloseguro/persistence/public-audit-reports";
+import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-jobs";
 import {
   RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS,
@@ -45,6 +46,7 @@ export type PublicAuditProcessorSuccessV2 = {
   run: Record<string, unknown>;
   captureFacts: Record<string, unknown>;
   report: Record<string, unknown>;
+  requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1;
 };
 
 export type PublicAuditProcessorFailureV2 = {
@@ -76,6 +78,7 @@ type PublicAuditReportPublisherPortV2 = {
     leaseToken: string,
     aggregate: { run: unknown; captureFacts: unknown; report: unknown },
     causalValidation: PublicAuditCausalValidationV2,
+    requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
   ): Promise<string>;
 };
 
@@ -371,6 +374,7 @@ async function publishResult(
       claim.leaseToken,
       { run: result.run, captureFacts: result.captureFacts, report: result.report },
       dependencies.causalValidation,
+      result.requestedUrl404Context,
     );
     if (reportId !== result.reportId) diagnose(dependencies, { stage: "publish", code: "public_publish_failed" });
   } catch {
@@ -426,10 +430,12 @@ function parseClaim(input: unknown): PublicAuditJobClaimV2 | null {
 function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): PublicAuditProcessorResultV2 | null {
   if (!isPlainRecord(input) || input.analysisId !== claim.jobId) return null;
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
-    if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report"]) ||
+    if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
+      "requestedUrl404Context"]) ||
         !isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||
         new Set([claim.jobId, input.runId, input.requestId, input.reportId]).size !== 4 ||
-        !isPlainRecord(input.captureFacts) || !isPlainRecord(input.run) || !isPlainRecord(input.report)) return null;
+        !isPlainRecord(input.captureFacts) || !isPlainRecord(input.run) || !isPlainRecord(input.report) ||
+        !isRequestedUrl404Context(input.requestedUrl404Context, input.requestId, claim.targetUrl)) return null;
     const status = input.outcome === "incomplete" ? "incomplete" : "complete";
     const facts = input.captureFacts;
     const run = input.run;
@@ -452,6 +458,17 @@ function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): Pub
     return input as unknown as PublicAuditProcessorFailureV2;
   }
   return null;
+}
+
+function isRequestedUrl404Context(
+  input: unknown,
+  requestId: string,
+  targetUrl: string,
+): input is PublicAuditRequestedUrl404AdmissionContextV1 {
+  if (!isPlainRecord(input) || !exactKeys(input, ["requestId", "targetUrl", "openedTargetUrls"]) ||
+      input.requestId !== requestId || input.targetUrl !== targetUrl || !isPlainRecord(input.openedTargetUrls) ||
+      !exactKeys(input.openedTargetUrls, ["reject", "accept_withdraw"])) return false;
+  return input.openedTargetUrls.reject === targetUrl && input.openedTargetUrls.accept_withdraw === targetUrl;
 }
 
 function parseProgress(input: unknown): PublicAuditJobProgressV2 {

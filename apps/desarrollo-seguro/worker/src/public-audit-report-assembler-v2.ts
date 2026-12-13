@@ -12,6 +12,7 @@ import {
   type PublicAuditSourceV1,
   type PublicAuditPublishedLegalConsequenceV1,
   type PublicAuditModelAdvisoryV2,
+  type PublicAuditRequestedUrl404AdmissionContextV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 
@@ -42,6 +43,7 @@ export type PublicAuditReportAssemblerV2Input = {
 export function assemblePublicAuditReportV2(
   input: PublicAuditReportAssemblerV2Input,
   causalValidation: PublicAuditCausalValidationV1,
+  requestedUrl404Context?: PublicAuditRequestedUrl404AdmissionContextV1,
 ): PublicAuditPublishedReportV2 {
   try {
     if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS) || !UUID.test(input.reportId) ||
@@ -112,6 +114,7 @@ export function assemblePublicAuditReportV2(
       run,
       causalRuleRefs: causalValidation.causalRuleRefs,
       validateCausalGroup: causalValidation.validateCausalGroup,
+      ...(requestedUrl404Context === undefined ? {} : { requestedUrl404Context }),
     };
     return parsePublicAuditPublishedReportV2(candidate, context);
   } catch {
