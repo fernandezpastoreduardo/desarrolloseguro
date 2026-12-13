@@ -169,6 +169,12 @@ La invocación causal para el hallazgo 404 permanece cubierta por las pruebas
 específicas del assessment y ensamblador; la composition todavía no tiene una
 fixture de extremo a extremo con esa finding y no afirma cubrirla.
 
+La integración focal del Processor ejecuta `Processor.execute` con la admisión
+V2 y los adapters Run/assessment/Report reales. Solo capture, Luna, Run final y
+cleanup son puertos controlados. La ejecución debe devolver un aggregate
+`incomplete` con nota nula, `reportId` correlacionado y cleanup completado; no
+habilita el runtime ni valida captura, Luna, persistencia o C4 de producción.
+
 ## Retención y privacidad
 
 No se almacenan brutos ni tráfico original. Las capturas efímeras se destruyen

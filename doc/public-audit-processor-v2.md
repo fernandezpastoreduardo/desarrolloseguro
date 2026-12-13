@@ -44,12 +44,19 @@ contiene un hallazgo y no invoca `validateCausalGroup`; la evaluación causal
 404 se cubre en sus pruebas específicas. El publisher C4 de integración sigue
 siendo un doble, no verifica la transacción SQL.
 
+Otra prueba ejecuta `Processor.execute` a través del adapter real de admisión y
+los composers reales de Run, assessment y Report. Capture, Luna, Run final y
+cleanup son controlados por la prueba. Comprueba el contexto inicial exacto,
+correlación de IDs, resultado incompleto con score nulo y cleanup. Luna devuelve
+advisories vacíos en esta fixture, así que no cubre la propagación de advisories.
+
 Estos componentes todavía no procesan análisis en producción ni son un
-fallback para auditorías legacy. Permanecen pendientes la composición de
-admisión, captura Chromium, Luna, fuentes y cleanup reales, así como la
-integración del Processor con PostgreSQL/API y el informe presentado. Las rutas
-V2 de lectura API están implementadas y tienen pruebas de proyección; no están
-conectadas de extremo a extremo con una ejecución del Processor. El entrypoint público
+fallback para auditorías legacy. La admisión y composers están conectados en
+una prueba controlada, pero siguen pendientes su composición de entrypoint y
+las conexiones reales de captura Chromium, Luna, fuentes y cleanup. También
+falta integrar el Processor con PostgreSQL/API y presentar el informe. Las
+rutas V2 de lectura API tienen pruebas de proyección, pero no están conectadas
+de extremo a extremo con una ejecución del Processor. El entrypoint público
 permanece deshabilitado hasta que los runtime y gates necesarios estén
 verificados.
 

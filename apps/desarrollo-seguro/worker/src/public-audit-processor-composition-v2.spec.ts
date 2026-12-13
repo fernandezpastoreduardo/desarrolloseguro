@@ -1,7 +1,9 @@
 import { createPublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createPublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
+import { createPublicAuditProcessorAdmissionV2 } from "./public-audit-processor-admission-v2.js";
 import { createPublicAuditProcessorCompositionV2 } from "./public-audit-processor-composition-v2.js";
+import { createPublicAuditProcessorV2 } from "./public-audit-processor-v2.js";
 import type { PublicAuditRunLunaAnalysisResultV2 } from "./public-audit-run-luna-analysis-v2.js";
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
 
@@ -23,6 +25,66 @@ const startedAt = "2026-12-13T10:00:00.000Z";
 const completedAt = "2026-12-13T10:01:00.000Z";
 
 describe("public audit processor pure composition V2", () => {
+  it("executes Processor through real admission and Run/assessment/Report adapters, then cleans up", async () => {
+    const generated = [ids.runId, ids.requestId, ids.reportId, ids.findingId];
+    let generatedIndex = 0;
+    let navigationId = 80;
+    const cleanup = vi.fn(async () => {});
+    const signal = new AbortController().signal;
+    const composition = createPublicAuditProcessorCompositionV2({
+      ...injectedPorts(),
+      now: () => 10,
+      timeoutMs: 1000,
+      admission: createPublicAuditProcessorAdmissionV2({ now: () => 10 }),
+      capture: { execute: async ({ ids: actualIds }) => ({ bundle: makeBundle(actualIds) }) },
+      luna: { execute: async () => ({ status: "completed", manifest: {},
+        investigation: { action: "no_request", initialAdvisory: null, finalAdvisory: null,
+          followupStatus: "not_requested", requestPending: false }, modelAdvisories: [] }) as never },
+      finalRunComposer: { execute: async ({ initialRunComposition }) => initialRunComposition },
+      cleanup: { execute: cleanup },
+      causalValidation: createPublicAuditCausalValidationV1(),
+      runInput: { execute: async ({ claim: actualClaim, ids: actualIds, bundle: actualBundle }) => ({
+        bundle: actualBundle,
+        navigationEvents: projectPublicAuditNavigationFactsToEventsV1({
+          facts: actualBundle.navigationFacts, startedAt, completedAt,
+          createId: () => `123e4567-e89b-42d3-a456-${String(navigationId++).padStart(12, "0")}`,
+        }),
+        runId: actualIds.runId, hostname: actualClaim.hostname, startedAt, completedAt,
+        status: "incomplete", profileVersion: actualClaim.profileVersion,
+        deterministicRulesVersion: "public-deterministic-rules-v1", lunaModelVersion: "gpt-6-luna",
+        stages: [
+          { stage: "target_resolution", state: "complete" },
+          { stage: "navigation", state: "incomplete", causeCode: "baseline_response_missing" },
+          { stage: "capture", state: "incomplete", causeCode: "capture_observation_incomplete" },
+          { stage: "consent", state: "incomplete", causeCode: "capture_observation_incomplete" },
+          { stage: "deterministic_checks", state: "incomplete", causeCode: "capture_observation_incomplete" },
+          { stage: "luna_analysis", state: "skipped", causeCode: "capture_observation_incomplete" },
+          { stage: "persistence", state: "skipped", causeCode: "capture_observation_incomplete" },
+        ],
+        consentStates: { before_consent: "unavailable", rejected: "unavailable", accepted: "unavailable", withdrawn: "unavailable" },
+        sources: [], observations: [],
+        coverage: { observedControlIds: [], unobserved: [], essentialObservationStatus: "incomplete" },
+      }) },
+    });
+    const processor = createPublicAuditProcessorV2({
+      ...composition,
+      createId: () => generated[generatedIndex++]!,
+      now: () => 10,
+      nowDate: () => new Date(startedAt),
+    }, () => {});
+
+    const result = await processor.execute(claim, signal);
+
+    if (result.outcome === "failed") throw new Error("processor_integration_unexpected_failure");
+    expect(result).toMatchObject({
+      outcome: "incomplete", analysisId: claim.analysisId, runId: ids.runId, requestId: ids.requestId,
+      reportId: ids.reportId, requestedUrl404Context,
+      report: { reportId: ids.reportId, runId: ids.runId, status: "incomplete", score: { state: "not_evaluable", value: null } },
+    });
+    expect(cleanup).toHaveBeenCalledOnce();
+    expect(result.reportId).not.toBe(result.runId);
+  });
+
   it("runs real Run, assessment and Report composers with correlated IDs, context and shared validator", async () => {
     const bundle = makeBundle();
     let navigationId = 40;
@@ -97,7 +159,7 @@ function injectedPorts(): Omit<Parameters<typeof createPublicAuditProcessorCompo
   } as never;
 }
 
-function makeBundle() {
+function makeBundle(bundleIds: { analysisId: string; runId: string; requestId: string } = ids) {
   const attributions = [
     ["reject", "before_consent", "initial"], ["reject", "rejected", "after_action"],
     ["accept_withdraw", "before_consent", "initial"], ["accept_withdraw", "accepted", "after_action"],
@@ -113,16 +175,16 @@ function makeBundle() {
     causes: { network: cause, dns: cause, tls: cause, headers: cause }, events: [], dnsResolutions: [], tlsConnections: [],
   });
   return createPublicAuditCaptureBundleV2({
-    contractVersion: 2, analysisId: claim.analysisId, runId: ids.runId, requestId: ids.requestId,
+    contractVersion: 2, analysisId: bundleIds.analysisId, runId: bundleIds.runId, requestId: bundleIds.requestId,
     requestedHostname: claim.hostname,
-    deterministicFacts: { contractVersion: 2, analysisId: claim.analysisId, runId: ids.runId,
-      requestId: ids.requestId, requestedHostname: claim.hostname, captureComplete: false, captureCauseCode: cause,
+    deterministicFacts: { contractVersion: 2, analysisId: bundleIds.analysisId, runId: bundleIds.runId,
+      requestId: bundleIds.requestId, requestedHostname: claim.hostname, captureComplete: false, captureCauseCode: cause,
       branches: [
         { branch: "reject", phases: [phase("before_consent", ["initial"]), phase("rejected", ["after_action"])] },
         { branch: "accept_withdraw", phases: [phase("before_consent", ["initial"]),
           phase("accepted", ["after_action", "after_reload"]), phase("after_withdrawal", ["after_action", "after_reload"])] },
       ] },
-    navigationFacts: { contractVersion: 2, analysisId: claim.analysisId, runId: ids.runId, requestId: ids.requestId,
+    navigationFacts: { contractVersion: 2, analysisId: bundleIds.analysisId, runId: bundleIds.runId, requestId: bundleIds.requestId,
       requestedHostname: claim.hostname,
       coverage: attributions.map(([branch, phaseName, checkpoint]) => ({ branch, phase: phaseName,
         checkpoint, status: "incomplete", causeCode: cause })), events: [] },
