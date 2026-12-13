@@ -21,7 +21,7 @@ import type {
 } from "./public-audit-luna-consent-decision-client-v2.js";
 
 type HostFlowBridgeV2 = Pick<PublicAuditCaptureDockerExecutorBridgeV2,
-  "start" | "captureCheckpoint" | "receiveNext" | "decideConsent" | "abort">;
+  "attach" | "verifyRuntimeTopology" | "start" | "captureCheckpoint" | "receiveNext" | "decideConsent" | "abort">;
 type HostFlowClientV2 = {
   interpret(
     prompt: unknown,
@@ -33,6 +33,8 @@ type FactFrameV2 = Extract<PublicAuditCaptureDockerExecutorBridgeEventV2, { kind
 
 export type PublicAuditCaptureRejectBranchHostFlowInputV2 = {
   bridge: HostFlowBridgeV2;
+  /** Inspects the attached executor/network endpoints; false blocks protocol start. */
+  inspectRuntimeTopology(): Promise<boolean>;
   client: HostFlowClientV2;
   signal: AbortSignal;
   deadlineAt: number;
@@ -67,6 +69,10 @@ export async function runPublicAuditCaptureRejectBranchHostFlowV2(
   let coordinatorOwnsFailureCleanup = false;
 
   try {
+    await input.bridge.attach();
+    assertActive(input);
+    await input.bridge.verifyRuntimeTopology(input.inspectRuntimeTopology);
+    assertActive(input);
     await input.bridge.start();
     await input.bridge.captureCheckpoint(0);
     const initial = await receiveCheckpoint(input, 0, initialFacts, async (event) => {
@@ -197,6 +203,8 @@ async function receiveCheckpoint(
 
 function validateInput(input: PublicAuditCaptureRejectBranchHostFlowInputV2): void {
   if (!input || !input.bridge || typeof input.bridge.start !== "function" ||
+      typeof input.bridge.attach !== "function" || typeof input.bridge.verifyRuntimeTopology !== "function" ||
+      typeof input.inspectRuntimeTopology !== "function" ||
       typeof input.bridge.captureCheckpoint !== "function" || typeof input.bridge.receiveNext !== "function" ||
       typeof input.bridge.decideConsent !== "function" || typeof input.bridge.abort !== "function" ||
       !input.client || typeof input.client.interpret !== "function" || !isAbortSignal(input.signal) ||

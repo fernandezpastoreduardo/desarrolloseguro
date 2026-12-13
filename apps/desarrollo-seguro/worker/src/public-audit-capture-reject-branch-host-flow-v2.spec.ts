@@ -21,6 +21,15 @@ const ATTRIBUTIONS = [
 const PROMPT_ID = "44444444-4444-4444-8444-444444444444";
 
 describe("public audit reject branch host flow V2", () => {
+  it("does not send protocol start when runtime topology inspection rejects the attached executor", async () => {
+    const bridge = new FakeBridge([]);
+
+    await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient(), async () => false)))
+      .rejects.toThrow("capture_protocol_failed");
+
+    expect(bridge.calls).toEqual(["attach", "inspect", "abort"]);
+    expect(bridge.aborts).toBe(1);
+  });
   it("retains only the sanitized applied outcome and then requests checkpoint 1", async () => {
     const bridge = new FakeBridge([
       factEvent(ATTRIBUTIONS[0]), promptEvent(true), imageEvent(), actionResultEvent("applied", null),
@@ -30,7 +39,7 @@ describe("public audit reject branch host flow V2", () => {
 
     const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, client));
 
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision", "checkpoint:1"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0", "decision", "checkpoint:1"]);
     expect(client.calls).toBe(1);
     expect(result).toMatchObject({
       consent: "confirmed", initial: { checkpointIndex: 0, status: "incomplete" }, afterAction: { checkpointIndex: 1 },
@@ -50,7 +59,7 @@ describe("public audit reject branch host flow V2", () => {
 
     const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, client));
 
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0", "decision"]);
     expect(bridge.decisions[0]).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
     expect(client.calls).toBe(0);
     expect(result).toMatchObject({ consent: "not_authorized", afterAction: null, initial: { status: "incomplete" } });
@@ -67,7 +76,7 @@ describe("public audit reject branch host flow V2", () => {
 
     const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, client));
 
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0", "decision"]);
     expect(client.calls).toBe(1);
     expect(result.consentActionResult).toEqual({ outcome: "not_applied", causeCode: "consent_decision_unconfirmed" });
     expect(result.consent).toBe("not_authorized");
@@ -81,7 +90,7 @@ describe("public audit reject branch host flow V2", () => {
 
     const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient()));
 
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0", "decision"]);
     expect(result).toMatchObject({
       consent: "not_authorized", afterAction: null,
       consentActionResult: { outcome: "uncertain", causeCode: "consent_action_outcome_uncertain" },
@@ -98,7 +107,7 @@ describe("public audit reject branch host flow V2", () => {
 
     expect(result.consent).toBe("not_authorized");
     expect(result.consentActionResult).toEqual({ outcome: "not_applied", causeCode: "consent_control_stale" });
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0", "decision"]);
   });
 
   it("rejects noAction when the executor claims applied or completes the consent source", async () => {
@@ -129,7 +138,7 @@ describe("public audit reject branch host flow V2", () => {
     await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
       .rejects.toThrow("capture_protocol_failed");
 
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision", "abort"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0", "decision", "abort"]);
     expect(bridge.aborts).toBe(1);
   });
 
@@ -189,14 +198,15 @@ describe("public audit reject branch host flow V2", () => {
       initial: { status: "incomplete", acceptedCounts: { consent: 0 } },
       consentActionResult: null, consent: "not_authorized", afterAction: null,
     });
-    expect(bridge.calls).toEqual(["start", "checkpoint:0"]);
+    expect(bridge.calls).toEqual(["attach", "inspect", "start", "checkpoint:0"]);
     expect(bridge.aborts).toBe(0);
   });
 });
 
-function input(bridge: FakeBridge, client: ReturnType<typeof createClient>) {
+function input(bridge: FakeBridge, client: ReturnType<typeof createClient>, inspectRuntimeTopology: () => Promise<boolean> = async () => true) {
   return {
     bridge: bridge as unknown as PublicAuditCaptureDockerExecutorBridgeV2,
+    inspectRuntimeTopology: async () => { bridge.calls.push("inspect"); return inspectRuntimeTopology(); },
     client,
     signal: new AbortController().signal,
     deadlineAt: 1_000,
@@ -224,6 +234,10 @@ class FakeBridge {
 
   constructor(private readonly events: PublicAuditCaptureDockerExecutorBridgeEventV2[]) {}
 
+  async attach(): Promise<void> { this.calls.push("attach"); }
+  async verifyRuntimeTopology(verify: () => Promise<boolean>): Promise<void> {
+    if (!await verify()) throw new Error("capture_protocol_failed");
+  }
   async start(): Promise<void> { this.calls.push("start"); }
   async captureCheckpoint(index: number): Promise<void> { this.calls.push(`checkpoint:${index}`); }
   async receiveNext(): Promise<PublicAuditCaptureDockerExecutorBridgeEventV2> {

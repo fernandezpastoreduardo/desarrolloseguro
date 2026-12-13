@@ -198,6 +198,13 @@ intacto el allowlist V1. El smoke real del puente y Producer ya pasa, pero falta
 permitir y probar el entrypoint duplex y conectarlo al Worker. Este runtime no
 está habilitado para producción.
 
+El LAB V2 ya cuenta con un asignador determinista de subnets/IPs privadas y un
+planner puro que proyecta la topología aprobada a argumentos Docker: creación
+de las dos redes internas, red primaria de cada container y conexión secundaria
+del proxy. El planner no ejecuta esos argumentos ni inicia containers. Aún hay
+que integrarlo en el runner y cotejar las direcciones con las inspecciones
+pre-start y runtime antes de enviar el frame `start` al executor.
+
 ## Codec de frames del executor V2
 
 Existe ahora un codec binario puro para el canal del executor. Codifica y lee
@@ -285,13 +292,18 @@ entrypoint executor duplex aún no está conectado a ese contenedor ni al Worker
 productivo; el transporte por sí solo no habilita esa captura integral.
 
 El bridge V2 conecta el transporte con la máquina de estados de una rama:
-inicia el proceso, envía checkpoints, aplica el presupuesto compartido antes
-de admitir payloads y deriva los frames ya validados a su consumidor. Una fila
-que supera el límite se descarta y deja la cobertura incompleta. El bridge
-confirma el cierre del proceso, pero el runtime debe confirmar aparte la
-limpieza de contenedor y red. El opener también debe limpiar sus recursos tras
-fallos y cancelaciones; terminar el proceso Docker CLI no equivale a eliminar
-el contenedor, proxy o red. Este módulo todavía no crea el executor
+adjunta primero el proceso Docker sin escribir frames. `start()` queda
+bloqueado hasta que `verifyRuntimeTopology()` ejecute con éxito la inspección
+de endpoints runtime que entrega el caller. Esa función debe rechazar
+topologías incompletas o incoherentes; el bridge impide omitir la verificación,
+pero no consulta Docker ni puede validar que un callback haya leído el Engine.
+El runner debe pasar el inspector contractual V2 como callback. Después aplica el
+presupuesto compartido antes de admitir payloads y deriva los frames ya
+validados a su consumidor. Una fila que supera el límite se descarta y deja la
+cobertura incompleta. El bridge confirma el cierre del proceso, pero el runtime
+debe confirmar aparte la limpieza de contenedor y red. El opener también debe
+limpiar sus recursos tras fallos y cancelaciones; terminar el proceso Docker
+CLI no equivale a eliminar el contenedor, proxy o red. Este módulo todavía no crea el executor
 Chromium, no realiza observaciones del navegador y no está conectado al Worker
 productivo. El LAB Chromium prueba el seam de navegación/Producer, pero no este
 recorrido duplex; requiere el entrypoint, su cleanup Docker y la integración

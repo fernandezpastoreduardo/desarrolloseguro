@@ -26,9 +26,83 @@ const SOURCES = [
 ] as const;
 
 describe("public audit Docker executor bridge V2", () => {
+  it("keeps the executor attached but idle until runtime topology has been inspected", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    const stages: string[] = [];
+    await bridge.attach();
+    stages.push("attached");
+
+    expect(process.sent).toEqual([]);
+    await bridge.verifyRuntimeTopology(async () => true);
+    stages.push("runtime_inspected");
+    expect(process.sent).toEqual([]);
+
+    await bridge.start();
+    stages.push("started");
+    expect(stages).toEqual(["attached", "runtime_inspected", "started"]);
+    expect(process.sent.map(({ kind }) => kind)).toEqual(["start"]);
+  });
+
+  it("does not open a process or send start when start is called before attach", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+
+    await expect(bridge.start()).rejects.toThrow("capture_protocol_failed");
+    expect(process.authorizeHeader).toBeNull();
+    expect(process.sent).toEqual([]);
+  });
+
+  it("does not send start after attach until the runtime inspection receipt is recorded", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.attach();
+
+    await expect(bridge.start()).rejects.toThrow("capture_protocol_failed");
+
+    expect(process.sent).toEqual([]);
+    expect(process.terminated).toBe(false);
+  });
+
+  it("terminates without protocol bytes when runtime topology inspection rejects", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.attach();
+
+    await expect(bridge.verifyRuntimeTopology(async () => false)).rejects.toThrow("capture_protocol_failed");
+
+    expect(process.sent).toEqual([]);
+    expect(process.terminated).toBe(true);
+    await expect(bridge.start()).rejects.toThrow("capture_protocol_failed");
+  });
+
+  it("terminates an attached but unstarted process on abort without sending protocol bytes", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.attach();
+
+    await bridge.abort();
+
+    expect(process.terminated).toBe(true);
+    expect(process.sent).toEqual([]);
+    await expect(bridge.start()).rejects.toThrow("capture_protocol_failed");
+  });
+
+  it("rejects a second attach without opening another Docker process", async () => {
+    const process = new FakeProcess();
+    const bridge = createBridge(process);
+    await bridge.attach();
+
+    await expect(bridge.attach()).rejects.toThrow("capture_protocol_failed");
+    expect(process.authorizeHeader).not.toBeNull();
+    expect(process.sent).toEqual([]);
+  });
+
   it("drives start, ordered checkpoints, close, and terminal cleanup through the real host state machine", async () => {
     const process = new FakeProcess();
     const bridge = createBridge(process);
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
 
     await bridge.captureCheckpoint(0);
@@ -69,6 +143,8 @@ describe("public audit Docker executor bridge V2", () => {
     };
     const reserves: number[] = [];
     const bridge = createBridge(process, { reserveBytes: (byteLength) => reserves.push(byteLength) });
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     await bridge.captureCheckpoint(0);
 
@@ -91,6 +167,8 @@ describe("public audit Docker executor bridge V2", () => {
       }));
     };
     const bridge = createBridge(process);
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     await bridge.captureCheckpoint(0);
     await bridge.receiveNext();
@@ -111,6 +189,8 @@ describe("public audit Docker executor bridge V2", () => {
     };
     const reservedBytes: number[] = [];
     const bridge = createBridge(process, { reserveBytes: (byteLength) => reservedBytes.push(byteLength) });
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     await bridge.captureCheckpoint(0);
     const prompt = await bridge.receiveNext();
@@ -134,6 +214,8 @@ describe("public audit Docker executor bridge V2", () => {
       }));
     };
     const bridge = createBridge(process, { reserveBytes: () => { throw new Error("private ledger detail"); } });
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     await bridge.captureCheckpoint(0);
     await expect(bridge.receiveNext()).rejects.toThrow("capture_budget_exceeded");
@@ -144,6 +226,8 @@ describe("public audit Docker executor bridge V2", () => {
   it("does not report success when the caller has not confirmed runtime cleanup", async () => {
     const process = new FakeProcess();
     const bridge = createBridge(process);
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     await bridge.captureCheckpoint(0);
     await bridge.receiveNext();
@@ -153,6 +237,8 @@ describe("public audit Docker executor bridge V2", () => {
   it("preserves a stable timeout code when a frame write reaches its deadline", async () => {
     const process = new FakeProcess();
     const bridge = createBridge(process);
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     process.writeFailureCode = "capture_timeout";
     await expect(bridge.captureCheckpoint(0)).rejects.toThrow("capture_timeout");
@@ -161,6 +247,8 @@ describe("public audit Docker executor bridge V2", () => {
   it("preserves a stable timeout code when the executor does not return the next frame", async () => {
     const process = new FakeProcess();
     const bridge = createBridge(process);
+    await bridge.attach();
+    await bridge.verifyRuntimeTopology(async () => true);
     await bridge.start();
     await bridge.captureCheckpoint(0);
     process.readFailureCode = "capture_timeout";

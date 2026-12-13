@@ -54,6 +54,11 @@ export type PublicAuditCaptureDockerExecutorBridgeOptionsV2 = {
 };
 
 export type PublicAuditCaptureDockerExecutorBridgeV2 = {
+  /** Opens/attaches the Docker CLI process without sending protocol bytes. */
+  attach(): Promise<void>;
+  /** Executes the caller-owned Docker inspection and records its successful authorization. */
+  verifyRuntimeTopology(verify: () => Promise<boolean>): Promise<void>;
+  /** Sends protocol start only after `verifyRuntimeTopology` succeeds. */
   start(): Promise<void>;
   captureCheckpoint(checkpointIndex: number): Promise<void>;
   receiveNext(): Promise<PublicAuditCaptureDockerExecutorBridgeEventV2>;
@@ -81,6 +86,8 @@ export function createPublicAuditCaptureDockerExecutorBridgeV2(
     transportBudget,
   });
   let process: PublicAuditCaptureDuplexProcessV2 | null = null;
+  let attached = false;
+  let runtimeTopologyVerified = false;
   let started = false;
   let terminal = false;
   let admissionFailure: "capture_budget_exceeded" | null = null;
@@ -211,10 +218,35 @@ export function createPublicAuditCaptureDockerExecutorBridgeV2(
   };
 
   return {
-    async start() {
-      if (started || terminal || options.signal.aborted) throw new Error("capture_protocol_failed");
+    async attach() {
+      if (attached || started || terminal || options.signal.aborted) throw new Error("capture_protocol_failed");
       try {
         process = await openProcess(authorizeHeader);
+        attached = true;
+      } catch (error) {
+        return failAndTerminate(errorCode(error, admissionFailure, options.signal));
+      }
+    },
+    async verifyRuntimeTopology(verify) {
+      if (!attached || runtimeTopologyVerified || started || terminal || typeof verify !== "function" || options.signal.aborted) {
+        throw new Error("capture_protocol_failed");
+      }
+      try {
+        if (!await verify()) return failAndTerminate("capture_protocol_failed");
+        if (options.signal.aborted || (options.now?.() ?? performance.now()) >= options.deadlineAt) {
+          return failAndTerminate(options.signal.aborted ? "capture_cancelled" : "capture_timeout");
+        }
+        runtimeTopologyVerified = true;
+      } catch (error) {
+        if (terminal) throw error;
+        return failAndTerminate(errorCode(error, admissionFailure, options.signal));
+      }
+    },
+    async start() {
+      if (!attached || !runtimeTopologyVerified || started || terminal || options.signal.aborted) {
+        throw new Error("capture_protocol_failed");
+      }
+      try {
         started = true;
         await send(machine.start());
         const { frame, encodedHeaderBytes } = await receiveFrame();
@@ -266,7 +298,9 @@ export function createPublicAuditCaptureDockerExecutorBridgeV2(
       if (terminal) return;
       terminal = true;
       if (!process) return;
-      try { await process.sendFrame(machine.abort(causeCode)); } catch { /* Process termination is the fallback. */ }
+      if (started) {
+        try { await process.sendFrame(machine.abort(causeCode)); } catch { /* Process termination is the fallback. */ }
+      }
       try { await process.terminate(); } catch { throw new Error("capture_cleanup_failed"); }
     },
     checkpointOutcomes: () => machine.checkpointOutcomes(),
