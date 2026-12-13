@@ -1,4 +1,7 @@
-import type { PublicAuditCaptureCheckpointOutcomeV2 } from "./public-audit-capture-executor-host-v2.js";
+import type {
+  PublicAuditCaptureCheckpointOutcomeV2,
+  PublicAuditCaptureUntrustedConsentPromptV1,
+} from "./public-audit-capture-executor-host-v2.js";
 import {
   coordinatePublicAuditCaptureConsentDecisionV2,
   type PublicAuditCaptureConsentDecisionCoordinatorResultV2,
@@ -7,6 +10,11 @@ import type {
   PublicAuditCaptureDockerExecutorBridgeEventV2,
   PublicAuditCaptureDockerExecutorBridgeV2,
 } from "./public-audit-capture-docker-executor-bridge-v2.js";
+import {
+  PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2,
+  type PublicAuditCaptureConsentActionCauseV2,
+  type PublicAuditCaptureConsentActionResultMetadataV2,
+} from "./public-audit-capture-frame-codec-v2.js";
 import type {
   PublicAuditLunaConsentDecisionOptionsV2,
   PublicAuditLunaConsentDecisionV2,
@@ -31,11 +39,17 @@ export type PublicAuditCaptureRejectBranchHostFlowInputV2 = {
   now(): number;
 };
 
+export type PublicAuditCaptureConsentActionSummaryV2 = {
+  outcome: PublicAuditCaptureConsentActionResultMetadataV2["outcome"];
+  causeCode: PublicAuditCaptureConsentActionCauseV2 | null;
+};
+
 export type PublicAuditCaptureRejectBranchHostFlowResultV2 = {
   initial: PublicAuditCaptureCheckpointOutcomeV2;
   afterAction: PublicAuditCaptureCheckpointOutcomeV2 | null;
   initialFacts: readonly FactFrameV2[];
   afterActionFacts: readonly FactFrameV2[];
+  consentActionResult: PublicAuditCaptureConsentActionSummaryV2 | null;
   consent: "confirmed" | "not_authorized";
 };
 
@@ -47,46 +61,73 @@ export async function runPublicAuditCaptureRejectBranchHostFlowV2(
   const initialFacts: FactFrameV2[] = [];
   const afterActionFacts: FactFrameV2[] = [];
   const decision: { result: PublicAuditCaptureConsentDecisionCoordinatorResultV2 | null } = { result: null };
+  const promptState: { value: PublicAuditCaptureUntrustedConsentPromptV1 | null } = { value: null };
+  const actionResultState: { value: PublicAuditCaptureConsentActionSummaryV2 | null } = { value: null };
   let promptSeen = false;
-  let actionMismatch = false;
   let coordinatorOwnsFailureCleanup = false;
 
   try {
     await input.bridge.start();
     await input.bridge.captureCheckpoint(0);
     const initial = await receiveCheckpoint(input, 0, initialFacts, async (event) => {
-      if (event.kind === "consent_action_mismatch") {
-        actionMismatch = true;
+      if (event.kind === "consent_prompt") {
+        if (promptSeen || actionResultState.value !== null) throw new Error("capture_protocol_failed");
+        promptSeen = true;
+        promptState.value = event.prompt;
+        try {
+          decision.result = await coordinatePublicAuditCaptureConsentDecisionV2({
+            bridge: input.bridge,
+            prompt: event.prompt,
+            client: input.client,
+            signal: input.signal,
+            deadlineAt: input.deadlineAt,
+            now: input.now,
+          });
+        } catch (error) {
+          // The coordinator aborts the bridge when its own operation fails.
+          coordinatorOwnsFailureCleanup = true;
+          throw error;
+        }
         return;
       }
-      if (event.kind !== "consent_prompt") return;
-      if (promptSeen) throw new Error("capture_protocol_failed");
-      promptSeen = true;
-      coordinatorOwnsFailureCleanup = true;
-      decision.result = await coordinatePublicAuditCaptureConsentDecisionV2({
-        bridge: input.bridge,
-        prompt: event.prompt,
-        client: input.client,
-        signal: input.signal,
-        deadlineAt: input.deadlineAt,
-        now: input.now,
-      });
+      if (event.kind === "consent_action_result") {
+        if (!promptSeen || !promptState.value || !decision.result || actionResultState.value !== null || !isConsentActionResult(event.result) ||
+            event.result.promptId !== promptState.value.promptId || event.result.requiredIntent !== promptState.value.requiredIntent) {
+          throw new Error("capture_protocol_failed");
+        }
+        actionResultState.value = {
+          outcome: event.result.outcome,
+          causeCode: event.result.causeCode,
+        };
+        return;
+      }
+      throw new Error("capture_protocol_failed");
     });
 
-    if (decision.result?.status === "no_action_sent" || actionMismatch) {
-      return { initial, afterAction: null, initialFacts, afterActionFacts, consent: "not_authorized" };
+    if (!promptSeen) {
+      if (initial.status !== "incomplete" || initial.acceptedCounts.consent !== 0 ||
+          !initial.incompleteSources.includes("consent")) throw new Error("capture_protocol_failed");
+      return {
+        initial, afterAction: null, initialFacts, afterActionFacts,
+        consentActionResult: null, consent: "not_authorized",
+      };
     }
-    if (!promptSeen || decision.result?.status !== "decision_sent" || initial.status !== "complete") {
-      throw new Error(initial.status === "incomplete" ? "capture_observation_incomplete" : "capture_protocol_failed");
+    const consentActionResult = actionResultState.value;
+    if (!decision.result || !consentActionResult) throw new Error("capture_protocol_failed");
+    validateActionResultAgainstCheckpoint(consentActionResult, initial, decision.result);
+    if (consentActionResult.outcome !== "applied") {
+      return {
+        initial, afterAction: null, initialFacts, afterActionFacts,
+        consentActionResult, consent: "not_authorized",
+      };
     }
+    if (decision.result.status !== "decision_sent") throw new Error("capture_protocol_failed");
 
     await input.bridge.captureCheckpoint(1);
-    const afterAction = await receiveCheckpoint(input, 1, afterActionFacts, async (event) => {
-      if (event.kind === "consent_prompt" || event.kind === "consent_action_mismatch") {
-        throw new Error("capture_protocol_failed");
-      }
+    const afterAction = await receiveCheckpoint(input, 1, afterActionFacts, async () => {
+      throw new Error("capture_protocol_failed");
     });
-    return { initial, afterAction, initialFacts, afterActionFacts, consent: "confirmed" };
+    return { initial, afterAction, initialFacts, afterActionFacts, consentActionResult, consent: "confirmed" };
   } catch (error) {
     const code = errorCode(error, input);
     // The coordinator owns abort/cleanup after it has accepted a prompt.
@@ -95,6 +136,38 @@ export async function runPublicAuditCaptureRejectBranchHostFlowV2(
       catch { throw new Error("capture_cleanup_failed"); }
     }
     throw new Error(code, { cause: error });
+  }
+}
+
+function isConsentActionResult(
+  value: unknown,
+): value is PublicAuditCaptureConsentActionResultMetadataV2 {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return false;
+  const result = value as Record<string, unknown>;
+  if (
+      Object.keys(result).length !== 4 ||
+      !["promptId", "requiredIntent", "outcome", "causeCode"].every((key) => Object.hasOwn(result, key)) ||
+      !isUuid(result.promptId) || !["reject_all", "reject_optional"].includes(String(result.requiredIntent)) ||
+      !["applied", "not_applied", "uncertain"].includes(String(result.outcome)) ||
+      (result.causeCode !== null && (typeof result.causeCode !== "string" ||
+        !PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2.includes(
+          result.causeCode as PublicAuditCaptureConsentActionCauseV2,
+        ))) ||
+      ((result.outcome === "applied") !== (result.causeCode === null))) return false;
+  return true;
+}
+
+function validateActionResultAgainstCheckpoint(
+  result: PublicAuditCaptureConsentActionSummaryV2,
+  checkpoint: PublicAuditCaptureCheckpointOutcomeV2,
+  decision: PublicAuditCaptureConsentDecisionCoordinatorResultV2,
+): void {
+  const consentIncomplete = checkpoint.incompleteSources.includes("consent");
+  if (checkpoint.acceptedCounts.consent !== 1 ||
+      (result.outcome === "applied" && consentIncomplete) ||
+      (result.outcome !== "applied" && (checkpoint.status !== "incomplete" || !consentIncomplete)) ||
+      (decision.status === "no_action_sent" && result.outcome !== "not_applied")) {
+    throw new Error("capture_protocol_failed");
   }
 }
 
@@ -109,7 +182,11 @@ async function receiveCheckpoint(
     const event = await input.bridge.receiveNext();
     if (event.kind === "executor_error") throw new Error("capture_protocol_failed");
     if (event.kind === "discarded_row_limit") continue;
-    if (event.kind === "checkpoint_fact") facts.push(event.frame);
+    if (event.kind === "checkpoint_fact") {
+      if (event.frame.metadata.source === "consent") throw new Error("capture_protocol_failed");
+      facts.push(event.frame);
+      continue;
+    }
     if (event.kind === "checkpoint_complete") {
       if (event.checkpoint.checkpointIndex !== expectedIndex) throw new Error("capture_protocol_failed");
       return event.checkpoint;
@@ -161,4 +238,8 @@ function isAbortSignal(value: unknown): value is AbortSignal {
     typeof (value as AbortSignal).aborted === "boolean" &&
     typeof (value as AbortSignal).addEventListener === "function" &&
     typeof (value as AbortSignal).removeEventListener === "function";
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu.test(value);
 }

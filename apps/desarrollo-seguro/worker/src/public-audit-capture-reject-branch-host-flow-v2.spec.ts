@@ -18,12 +18,13 @@ const ATTRIBUTIONS = [
   { branch: "reject", phase: "before_consent", checkpoint: "initial" },
   { branch: "reject", phase: "rejected", checkpoint: "after_action" },
 ] as const;
+const PROMPT_ID = "44444444-4444-4444-8444-444444444444";
 
-describe("public audit reject branch runtime V2", () => {
-  it("waits for checkpoint 0 completion, decides once, then requests checkpoint 1", async () => {
+describe("public audit reject branch host flow V2", () => {
+  it("retains only the sanitized applied outcome and then requests checkpoint 1", async () => {
     const bridge = new FakeBridge([
-      factEvent(ATTRIBUTIONS[0]), promptEvent(true), imageEvent(), completeEvent(0),
-      factEvent(ATTRIBUTIONS[1]), completeEvent(1),
+      factEvent(ATTRIBUTIONS[0]), promptEvent(true), imageEvent(), actionResultEvent("applied", null),
+      completeEvent(0, "incomplete", 1, false), factEvent(ATTRIBUTIONS[1]), completeEvent(1),
     ]);
     const client = createClient();
 
@@ -31,13 +32,20 @@ describe("public audit reject branch runtime V2", () => {
 
     expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision", "checkpoint:1"]);
     expect(client.calls).toBe(1);
-    expect(result).toMatchObject({ consent: "confirmed", initial: { checkpointIndex: 0 }, afterAction: { checkpointIndex: 1 } });
+    expect(result).toMatchObject({
+      consent: "confirmed", initial: { checkpointIndex: 0, status: "incomplete" }, afterAction: { checkpointIndex: 1 },
+      consentActionResult: { outcome: "applied", causeCode: null },
+    });
+    if (!result.consentActionResult) throw new Error("expected consent action result");
+    expect(Object.keys(result.consentActionResult).sort()).toEqual(["causeCode", "outcome"]);
     expect(result.initialFacts).toHaveLength(1);
     expect(result.afterActionFacts).toHaveLength(1);
   });
 
-  it("sends noAction without Luna and never requests checkpoint 1 when the image is unavailable", async () => {
-    const bridge = new FakeBridge([promptEvent(false), completeEvent(0, "incomplete")]);
+  it("retains not_applied for noAction, requires incomplete consent, and never requests checkpoint 1", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(false), actionResultEvent("not_applied", "consent_capture_unavailable"), completeEvent(0, "incomplete"),
+    ]);
     const client = createClient();
 
     const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, client));
@@ -46,29 +54,143 @@ describe("public audit reject branch runtime V2", () => {
     expect(bridge.decisions[0]).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
     expect(client.calls).toBe(0);
     expect(result).toMatchObject({ consent: "not_authorized", afterAction: null, initial: { status: "incomplete" } });
+    expect(result.consentActionResult).toEqual({ outcome: "not_applied", causeCode: "consent_capture_unavailable" });
     expect(bridge.aborts).toBe(0);
   });
 
-  it("does not request checkpoint 1 after an uncertain Luna decision", async () => {
-    const bridge = new FakeBridge([promptEvent(true), imageEvent(), completeEvent(0, "incomplete")]);
+  it("retains not_applied when Luna returns an unconfirmed decision", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(true), imageEvent(), actionResultEvent("not_applied", "consent_decision_unconfirmed"),
+      completeEvent(0, "incomplete"),
+    ]);
     const client = createClient({ certainty: "uncertain", bannerStatus: "ambiguous", intent: "none", controlRef: null });
 
     const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, client));
 
     expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
     expect(client.calls).toBe(1);
+    expect(result.consentActionResult).toEqual({ outcome: "not_applied", causeCode: "consent_decision_unconfirmed" });
     expect(result.consent).toBe("not_authorized");
-    expect(result.afterAction).toBeNull();
   });
 
-  it("fails closed and aborts when no correlated prompt is emitted", async () => {
-    const bridge = new FakeBridge([completeEvent(0)]);
+  it("retains an uncertain result after an authorized decision and stops at checkpoint 0", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(true), imageEvent(), actionResultEvent("uncertain", "consent_action_outcome_uncertain"),
+      completeEvent(0, "incomplete"),
+    ]);
+
+    const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient()));
+
+    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
+    expect(result).toMatchObject({
+      consent: "not_authorized", afterAction: null,
+      consentActionResult: { outcome: "uncertain", causeCode: "consent_action_outcome_uncertain" },
+    });
+  });
+
+  it("retains a concrete not_applied action even when Luna authorized the intent", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(true), imageEvent(), actionResultEvent("not_applied", "consent_control_stale"),
+      completeEvent(0, "incomplete"),
+    ]);
+
+    const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient()));
+
+    expect(result.consent).toBe("not_authorized");
+    expect(result.consentActionResult).toEqual({ outcome: "not_applied", causeCode: "consent_control_stale" });
+    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision"]);
+  });
+
+  it("rejects noAction when the executor claims applied or completes the consent source", async () => {
+    for (const events of [
+      [promptEvent(false), actionResultEvent("applied", null), completeEvent(0)],
+      [promptEvent(false), actionResultEvent("not_applied", "consent_capture_unavailable"), completeEvent(0)],
+    ]) {
+      const bridge = new FakeBridge(events);
+      await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
+        .rejects.toThrow("capture_protocol_failed");
+      expect(bridge.aborts).toBe(1);
+    }
+  });
+
+  it("rejects a not_applied result if checkpoint 0 claims consent complete", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(true), imageEvent(), actionResultEvent("not_applied", "consent_control_stale"), completeEvent(0),
+    ]);
+
+    await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
+      .rejects.toThrow("capture_protocol_failed");
+    expect(bridge.aborts).toBe(1);
+  });
+
+  it("fails closed and aborts when the action result is missing", async () => {
+    const bridge = new FakeBridge([promptEvent(true), imageEvent(), completeEvent(0)]);
 
     await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
       .rejects.toThrow("capture_protocol_failed");
 
-    expect(bridge.calls).toEqual(["start", "checkpoint:0", "abort"]);
+    expect(bridge.calls).toEqual(["start", "checkpoint:0", "decision", "abort"]);
     expect(bridge.aborts).toBe(1);
+  });
+
+  it("rejects duplicate action results", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(true), imageEvent(), actionResultEvent("applied", null), actionResultEvent("applied", null), completeEvent(0),
+    ]);
+
+    await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
+      .rejects.toThrow("capture_protocol_failed");
+    expect(bridge.aborts).toBe(1);
+  });
+
+  it("rejects a result correlated to another prompt or intent", async () => {
+    const cases = [
+      actionResultEvent("applied", null, "55555555-5555-4555-8555-555555555555"),
+      actionResultEvent("applied", null, PROMPT_ID, "reject_optional"),
+    ];
+    for (const resultEvent of cases) {
+      const bridge = new FakeBridge([promptEvent(true), imageEvent(), resultEvent, completeEvent(0)]);
+      await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
+        .rejects.toThrow("capture_protocol_failed");
+      expect(bridge.aborts).toBe(1);
+    }
+  });
+
+  it("rejects an action result before its prompt and unexpected consent facts", async () => {
+    const resultBeforePrompt = new FakeBridge([actionResultEvent("applied", null)]);
+    await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(resultBeforePrompt, createClient())))
+      .rejects.toThrow("capture_protocol_failed");
+    expect(resultBeforePrompt.aborts).toBe(1);
+
+    const consentFact = new FakeBridge([
+      { ...factEvent(ATTRIBUTIONS[0]), frame: { ...factEvent(ATTRIBUTIONS[0]).frame, metadata: { source: "consent", factSequence: 1 } } },
+    ]);
+    await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(consentFact, createClient())))
+      .rejects.toThrow("capture_protocol_failed");
+    expect(consentFact.aborts).toBe(1);
+  });
+
+  it("rejects a checkpoint without the expected consent row count", async () => {
+    const bridge = new FakeBridge([
+      promptEvent(true), imageEvent(), actionResultEvent("applied", null), completeEvent(0, "complete", 0),
+    ]);
+
+    await expect(runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient())))
+      .rejects.toThrow("capture_protocol_failed");
+    expect(bridge.aborts).toBe(1);
+  });
+
+  it("returns a no-action partial result when no prompt or action result exists", async () => {
+    const bridge = new FakeBridge([completeEvent(0, "incomplete", 0)]);
+
+    const result = await runPublicAuditCaptureRejectBranchHostFlowV2(input(bridge, createClient()));
+
+    expect(result).toMatchObject({
+      initial: { status: "incomplete", acceptedCounts: { consent: 0 } },
+      consentActionResult: null, consent: "not_authorized", afterAction: null,
+    });
+    expect(bridge.calls).toEqual(["start", "checkpoint:0"]);
+    expect(bridge.aborts).toBe(0);
   });
 });
 
@@ -121,7 +243,7 @@ function promptEvent(imageAvailable: boolean): PublicAuditCaptureDockerExecutorB
     kind: "consent_prompt",
     prompt: {
       schemaVersion: "public-audit-consent-prompt-v1",
-      promptId: "44444444-4444-4444-8444-444444444444",
+      promptId: PROMPT_ID,
       requiredIntent: "reject_all",
       imageAvailable,
       width: 800,
@@ -132,12 +254,24 @@ function promptEvent(imageAvailable: boolean): PublicAuditCaptureDockerExecutorB
 }
 
 function imageEvent(): PublicAuditCaptureDockerExecutorBridgeEventV2 {
-  return { kind: "consent_image", promptId: "44444444-4444-4444-8444-444444444444", payload: new Uint8Array([1]) };
+  return { kind: "consent_image", promptId: PROMPT_ID, payload: new Uint8Array([1]) };
+}
+
+function actionResultEvent(
+  outcome: "applied" | "not_applied" | "uncertain",
+  causeCode: string | null,
+  promptId = PROMPT_ID,
+  requiredIntent: "reject_all" | "reject_optional" = "reject_all",
+): PublicAuditCaptureDockerExecutorBridgeEventV2 {
+  return {
+    kind: "consent_action_result",
+    result: { promptId, requiredIntent, outcome, causeCode } as never,
+  };
 }
 
 function factEvent(
   attribution: (typeof ATTRIBUTIONS)[number],
-): PublicAuditCaptureDockerExecutorBridgeEventV2 {
+): Extract<PublicAuditCaptureDockerExecutorBridgeEventV2, { kind: "checkpoint_fact" }> {
   const frame: PublicAuditCaptureFrameV2 = {
     protocolVersion: 2,
     kind: "checkpoint_fact",
@@ -145,23 +279,27 @@ function factEvent(
     payloadBytes: 2,
     identity: IDENTITY,
     attribution,
-    metadata: { source: "consent", factSequence: 1 },
+    metadata: { source: "network", factSequence: 1 },
     payload: new Uint8Array([123, 125]),
   };
   return { kind: "checkpoint_fact", frame };
 }
 
-function completeEvent(index: 0 | 1, status: "complete" | "incomplete" = "complete"):
-  PublicAuditCaptureDockerExecutorBridgeEventV2 {
+function completeEvent(
+  index: 0 | 1,
+  status: "complete" | "incomplete" = "complete",
+  consentCount = index === 0 ? 1 : 0,
+  consentIncomplete = status === "incomplete",
+): PublicAuditCaptureDockerExecutorBridgeEventV2 {
   return {
     kind: "checkpoint_complete",
     checkpoint: {
       checkpointIndex: index,
       status,
       causeCode: status === "complete" ? null : "capture_observation_incomplete",
-      incompleteSources: status === "complete" ? [] : ["consent"],
+      incompleteSources: status === "complete" ? [] : [consentIncomplete ? "consent" : "dns"],
       acceptedCounts: { network: 0, dns: 0, tls: 0, headers: 0, navigation: 0, payload: 0, cookie: 0,
-        storage: 0, websocket: 0, beacon: 0, iframe: 0, deferred_script: 0, form: 0, consent: 0 },
+        storage: 0, websocket: 0, beacon: 0, iframe: 0, deferred_script: 0, form: 0, consent: consentCount },
     },
   };
 }
