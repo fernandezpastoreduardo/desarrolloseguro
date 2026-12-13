@@ -115,6 +115,13 @@ el coordinador reconcilia antes de cleanup:
   nombre/label. Docker no ofrece una operación atómica que combine la
   inspección con el `network rm` posterior; la revalidación inmediata minimiza,
   pero no elimina, esa ventana TOCTOU.
+- El port de cleanup admite `preserveSentinel` explícito. Ante cualquier
+  incertidumbre detectada durante reconcile (inventario, nombre canónico,
+  identidad o inspección sin validar), el coordinador lo fija en `true`: el
+  cleanup puede retirar únicamente IDs ya validados, omite `cleanSentinel`,
+  conserva los certificados y devuelve siempre `cleanupComplete:false` y
+  `sentinelPreserved:true`. Una respuesta de éxito del port no puede anular
+  esta barrera del coordinador.
 - Una cancelación no interrumpe el cleanup de seguridad. Informar el motivo
   original separado de `cleanupComplete`, `sentinelPreserved`, inventario y
   códigos de cleanup; nunca convertir cleanup incompleto en éxito.
@@ -139,6 +146,28 @@ el coordinador reconcilia antes de cleanup:
   ownership/root y elimina solo los archivos de certificado allowlisted y ese
   directorio; no recorre subdirectorios ni sigue symlinks. Un candidato que no
   cumple el scope se conserva y se devuelve un código seguro.
+- El adapter de certificados usa el área de intercambio local compartida con
+  Docker Desktop `/private/tmp` y un directorio dedicado por ejecución:
+  `/private/tmp/public-audit-v2-<runId>/certificates`. No reutiliza directorios
+  existentes por run. Comprueba con `lstat` el root, run directory,
+  certificate directory y sus propietarios/modos antes de operar; ningún
+  componente de esa ruta puede ser symlink. El root dedicado y cada carpeta de
+  ejecución se crean con modo `0700`. La identidad del fixture sale del UID/GID
+  local no privilegiado válido; si no se puede establecer, falla antes de
+  mutar Docker.
+- OpenSSL se invoca por argv local con `shell:false`, timeout y salida acotada.
+  El SAN contiene exactamente `scan-<runId>.example.net`, y el adapter valida
+  cadena CA, propósito `sslserver` y SAN antes de devolver éxito. La clave CA,
+  CA, CSR, extensiones y serial solo viven durante preparación; se eliminan por
+  nombre allowlisted. El directorio preparado contiene exactamente `leaf.pem`
+  y `leaf.key`, con modos `0444` y `0400`. El modo `0700` de su directorio
+  restringe también los archivos temporales durante la generación.
+- `removeCertificates` y `discardPreparedCertificates` no recursan. Revalidan
+  ownership y cada componente con `lstat`, aceptan solo archivos regulares con
+  nombres de certificado allowlisted, eliminan por `unlink` y retiran solo las
+  carpetas run/certificates vacías del scope exacto. Symlinks, archivos
+  adicionales, subdirectorios o cambios de ownership/mode hacen fallar el
+  cleanup sin seguir ni borrar contenido dudoso.
 - Resultado allowlisted con estado `support-created` o `failed`, receipt
   validado cuando exista, `cleanupComplete`, `sentinelPreserved`, proyección de
   IDs/roles confirmados y códigos de error por etapa. No incluir raw inspect,
