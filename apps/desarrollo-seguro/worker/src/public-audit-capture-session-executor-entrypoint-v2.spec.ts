@@ -12,6 +12,7 @@ import type {
 } from "./public-audit-capture-frame-codec-v2.js";
 import type { PublicAuditCaptureCheckpointResultV2 } from "./public-audit-capture-checkpoints-v2.js";
 import type { PublicAuditCaptureRejectBranchRuntimeOptionsV2 } from "./public-audit-capture-reject-branch-runtime-v2.js";
+import type { PublicAuditCaptureAcceptWithdrawBranchRuntimeOptionsV2 } from "./public-audit-capture-accept-withdraw-branch-runtime-v2.js";
 import type { PublicAuditConsentEvidenceV2 } from "./public-audit-capture-consent-evidence-v2.js";
 
 const IDENTITY: PublicAuditCaptureFrameIdentityV2 = {
@@ -25,11 +26,28 @@ const INITIAL: PublicAuditCaptureFrameAttributionV2 = {
 const AFTER: PublicAuditCaptureFrameAttributionV2 = {
   branch: "reject", phase: "rejected", checkpoint: "after_action",
 };
+const ACCEPT_INITIAL: PublicAuditCaptureFrameAttributionV2 = {
+  branch: "accept_withdraw", phase: "before_consent", checkpoint: "initial",
+};
+const ACCEPT_ACTION: PublicAuditCaptureFrameAttributionV2 = {
+  branch: "accept_withdraw", phase: "accepted", checkpoint: "after_action",
+};
+const ACCEPT_RELOAD: PublicAuditCaptureFrameAttributionV2 = {
+  branch: "accept_withdraw", phase: "accepted", checkpoint: "after_reload",
+};
+const WITHDRAW_ACTION: PublicAuditCaptureFrameAttributionV2 = {
+  branch: "accept_withdraw", phase: "after_withdrawal", checkpoint: "after_action",
+};
+const WITHDRAW_RELOAD: PublicAuditCaptureFrameAttributionV2 = {
+  branch: "accept_withdraw", phase: "after_withdrawal", checkpoint: "after_reload",
+};
 const START = {
   branch: "reject", requestedHostname: "example.org", targetUrl: "https://example.org/",
   deadlineAt: 5_000, proxyUrl: "http://public-capture-proxy:3128", profileVersion: "public-audit-v1",
 };
 const PROMPT_ID = "44444444-4444-4444-8444-444444444444";
+const WITHDRAW_PROMPT_ID = "55555555-5555-4555-8555-555555555555";
+const ACCEPT_START = { ...START, branch: "accept_withdraw" };
 
 describe("public audit session executor entrypoint V2", () => {
   it("keeps checkpoint 0 open through action_result, then captures and closes checkpoint 1", async () => {
@@ -125,7 +143,124 @@ describe("public audit session executor entrypoint V2", () => {
     expect(harness.written.some(({ kind }) => kind === "closed")).toBe(false);
     expect(harness.runtimeCalls.slice(-2)).toEqual(["runtime-close", "browser-close"]);
   });
+
+  it("runs the accept-withdraw calendar with correlated actions only at checkpoints 2 and 4", async () => {
+    const harness = createAcceptHarness([
+      inputFrame("start", null, ACCEPT_START),
+      inputFrame("capture_checkpoint", ACCEPT_INITIAL, { checkpointIndex: 2 }),
+      inputFrame("consent_decision", ACCEPT_INITIAL, decision(PROMPT_ID, "accept_all", "a1")),
+      inputFrame("capture_checkpoint", ACCEPT_ACTION, { checkpointIndex: 3 }),
+      inputFrame("capture_checkpoint", ACCEPT_RELOAD, { checkpointIndex: 4 }),
+      inputFrame("consent_decision", ACCEPT_RELOAD, decision(WITHDRAW_PROMPT_ID, "withdraw", "w1")),
+      inputFrame("capture_checkpoint", WITHDRAW_ACTION, { checkpointIndex: 5 }),
+      inputFrame("capture_checkpoint", WITHDRAW_RELOAD, { checkpointIndex: 6 }),
+      inputFrame("close", null, {}),
+    ]);
+
+    await expect(runPublicAuditCaptureExecutorEntrypointV2(harness.dependencies)).resolves.toBe("closed");
+    const actionFrames = harness.written.filter(({ kind }) => kind === "consent_action_result");
+    expect(actionFrames.map(({ attribution, metadata }) => ({ attribution, metadata }))).toEqual([
+      { attribution: ACCEPT_INITIAL, metadata: { promptId: PROMPT_ID, requiredIntent: "accept_all", outcome: "applied", causeCode: null } },
+      { attribution: ACCEPT_RELOAD, metadata: { promptId: WITHDRAW_PROMPT_ID, requiredIntent: "withdraw", outcome: "applied", causeCode: null } },
+    ]);
+    expect(harness.written.filter(({ kind }) => kind === "checkpoint_complete").map(({ attribution }) => attribution))
+      .toEqual([ACCEPT_INITIAL, ACCEPT_ACTION, ACCEPT_RELOAD, WITHDRAW_ACTION, WITHDRAW_RELOAD]);
+    expect(harness.written.filter(({ kind }) => kind === "checkpoint_fact").map(({ attribution }) => attribution))
+      .toEqual(expect.arrayContaining([ACCEPT_INITIAL, ACCEPT_ACTION, ACCEPT_RELOAD, WITHDRAW_ACTION, WITHDRAW_RELOAD]));
+    expect(harness.runtimeCalls).toEqual([
+      "runInitial", "captureCheckpoint:3", "captureCheckpoint:4", "captureCheckpoint:5", "captureCheckpoint:6",
+      "runtime-close", "browser-close",
+    ]);
+  });
+
+  it("allows clean partial close after acceptance was not applied and does not request later checkpoints", async () => {
+    const harness = createAcceptHarness([
+      inputFrame("start", null, ACCEPT_START),
+      inputFrame("capture_checkpoint", ACCEPT_INITIAL, { checkpointIndex: 2 }),
+      inputFrame("consent_decision", ACCEPT_INITIAL, decision(PROMPT_ID, "accept_all", "a1")),
+      inputFrame("close", null, {}),
+    ], { firstAction: { consentAction: "not_applied", consentCauseCode: "consent_decision_invalid" } });
+
+    await expect(runPublicAuditCaptureExecutorEntrypointV2(harness.dependencies)).resolves.toBe("closed");
+    expect(harness.written.filter(({ kind }) => kind === "checkpoint_complete")).toHaveLength(1);
+    expect(harness.written.find(({ kind }) => kind === "consent_action_result")?.metadata)
+      .toMatchObject({ requiredIntent: "accept_all", outcome: "not_applied", causeCode: "consent_decision_invalid" });
+    expect(harness.runtimeCalls).toEqual(["runInitial", "runtime-close", "browser-close"]);
+  });
+
+  it("stops after withdrawal was not applied and does not request post-withdrawal checkpoints", async () => {
+    const harness = createAcceptHarness([
+      inputFrame("start", null, ACCEPT_START),
+      inputFrame("capture_checkpoint", ACCEPT_INITIAL, { checkpointIndex: 2 }),
+      inputFrame("consent_decision", ACCEPT_INITIAL, decision(PROMPT_ID, "accept_all", "a1")),
+      inputFrame("capture_checkpoint", ACCEPT_ACTION, { checkpointIndex: 3 }),
+      inputFrame("capture_checkpoint", ACCEPT_RELOAD, { checkpointIndex: 4 }),
+      inputFrame("consent_decision", ACCEPT_RELOAD, decision(WITHDRAW_PROMPT_ID, "withdraw", "w1")),
+      inputFrame("close", null, {}),
+    ], { secondAction: { consentAction: "not_applied", consentCauseCode: "consent_control_stale" } });
+
+    await expect(runPublicAuditCaptureExecutorEntrypointV2(harness.dependencies)).resolves.toBe("closed");
+    expect(harness.written.filter(({ kind }) => kind === "checkpoint_complete").map(({ attribution }) => attribution))
+      .toEqual([ACCEPT_INITIAL, ACCEPT_ACTION, ACCEPT_RELOAD]);
+    expect(harness.written.filter(({ kind }) => kind === "consent_action_result").at(-1)?.metadata)
+      .toMatchObject({ requiredIntent: "withdraw", outcome: "not_applied", causeCode: "consent_control_stale" });
+    expect(harness.runtimeCalls).toEqual(["runInitial", "captureCheckpoint:3", "captureCheckpoint:4", "runtime-close", "browser-close"]);
+  });
 });
+
+function createAcceptHarness(
+  frames: PublicAuditCaptureFrameV2[],
+  options: {
+    firstAction?: { consentAction: "applied" | "not_applied" | "uncertain"; consentCauseCode: string | null };
+    secondAction?: { consentAction: "applied" | "not_applied" | "uncertain"; consentCauseCode: string | null };
+  } = {},
+) {
+  const queue = [...frames];
+  const written: PublicAuditCaptureFrameV2[] = [];
+  const runtimeCalls: string[] = [];
+  const io: PublicAuditCaptureExecutorSyncStdioV2 = {
+    readFrame: vi.fn(() => queue.shift() ?? null),
+    writeFrame: vi.fn((kind, attribution, metadata, payload = new Uint8Array()) => {
+      const frame = outputFrame(kind, attribution, metadata, payload, written.length + 1);
+      written.push(frame);
+      return frame;
+    }),
+    reserve: vi.fn(),
+    get identity() { return IDENTITY; },
+  };
+  const browser = { page: {} as never, context: {} as never, close: vi.fn(async () => { runtimeCalls.push("browser-close"); }) };
+  const launchBrowser = vi.fn(async () => browser);
+  const createAcceptWithdrawRuntime = vi.fn((input: PublicAuditCaptureAcceptWithdrawBranchRuntimeOptionsV2) => ({
+    async runInitial() {
+      runtimeCalls.push("runInitial");
+      await input.publishCheckpoint(2, checkpoint(ACCEPT_INITIAL));
+      await input.publishConsent(consentEvidenceForIntent("accept_all", PROMPT_ID));
+      const modelDecision = await input.receiveDecision();
+      expect(modelDecision.promptId).toBe(PROMPT_ID);
+      return options.firstAction ?? { consentAction: "applied" as const, consentCauseCode: null };
+    },
+    async captureCheckpoint(index: 3 | 4 | 5 | 6) {
+      runtimeCalls.push(`captureCheckpoint:${index}`);
+      const attribution = ([ACCEPT_ACTION, ACCEPT_RELOAD, WITHDRAW_ACTION, WITHDRAW_RELOAD] as const)[index - 3]!;
+      await input.publishCheckpoint(index, checkpoint(attribution));
+      if (index === 4) {
+        await input.publishConsent(consentEvidenceForIntent("withdraw", WITHDRAW_PROMPT_ID));
+        const modelDecision = await input.receiveDecision();
+        expect(modelDecision.promptId).toBe(WITHDRAW_PROMPT_ID);
+        return options.secondAction ?? { consentAction: "applied" as const, consentCauseCode: null };
+      }
+      return {};
+    },
+    async close() { runtimeCalls.push("runtime-close"); },
+  } as ReturnType<typeof import("./public-audit-capture-accept-withdraw-branch-runtime-v2.js").createPublicAuditCaptureAcceptWithdrawBranchRuntimeV2>));
+  const dependencies: PublicAuditCaptureExecutorEntrypointV2Dependencies = {
+    io, launchBrowser, createAcceptWithdrawRuntime,
+    signal: new AbortController().signal,
+    now: () => 100,
+    nowDate: () => new Date("2026-12-11T10:00:00.000Z"),
+  };
+  return { dependencies, written, runtimeCalls, launchBrowser };
+}
 
 function createHarness(
   frames: PublicAuditCaptureFrameV2[],
@@ -208,6 +343,24 @@ function consentEvidence(imageAvailable: boolean): PublicAuditConsentEvidenceV2 
   return imageAvailable
     ? { status: "ready", prompt, image: Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]), resolveControl: () => ({ role: "button", name: "Reject all" }) }
     : { status: "unavailable", prompt: { ...prompt, imageAvailable: false }, causeCode: "consent_capture_unavailable" };
+}
+
+function consentEvidenceForIntent(intent: "accept_all" | "withdraw", promptId: string): PublicAuditConsentEvidenceV2 {
+  const name = intent === "accept_all" ? "Accept all cookies" : "Withdraw consent";
+  const prompt = {
+    schemaVersion: "public-audit-consent-prompt-v1" as const, promptId,
+    requiredIntent: intent, imageAvailable: true as const,
+    width: 10, height: 10,
+    controls: [{ controlRef: intent === "accept_all" ? "a1" : "w1", role: "button" as const, name, visible: true as const, enabled: true }],
+  };
+  return {
+    status: "ready", prompt, image: Uint8Array.from([137, 80, 78, 71, 13, 10, 26, 10]),
+    resolveControl: () => ({ role: "button", name }),
+  };
+}
+
+function decision(promptId: string, intent: "accept_all" | "withdraw", controlRef: string) {
+  return { promptId, bannerStatus: "confirmed" as const, intent, certainty: "confirmed" as const, controlRef };
 }
 
 function inputFrame(
