@@ -1,6 +1,7 @@
 import { resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { resolvePublicAuditModelAdvisoryCopyV2 } from "./public-audit-model-advisory-copy-v2.js";
 import {
   formatAuditDate,
   getCertaintyLabel,
@@ -15,6 +16,7 @@ type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedRepo
 export function PublicAuditReportFindingsSection({ report }: { report: PublicAuditReport }) {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
   const candidates = report.findings.filter(({ status }) => status === "candidate");
+  const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories : [];
   return (
     <section className="ds-audit-report__section" id="public-audit-findings" aria-labelledby="public-audit-findings-heading">
       <p className="ds-audit-report__eyebrow">Hechos y evidencia</p>
@@ -61,6 +63,27 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
         </details>
       )}
 
+      {modelAdvisories.length > 0 && (
+        <section className="ds-audit-report__model-advisories" aria-labelledby="public-audit-model-advisories-heading">
+          <p className="ds-audit-report__eyebrow">Lectura asistida</p>
+          <h3 id="public-audit-model-advisories-heading">Interpretaciones pendientes de comprobación</h3>
+          <p>Son pistas de Luna para orientar una revisión. No son hechos acreditados ni modifican la nota.</p>
+          <ul className="ds-audit-report__finding-list">
+            {modelAdvisories.map((advisory) => {
+              const copy = resolvePublicAuditModelAdvisoryCopyV2(advisory.summaryCode);
+              return (
+                <li className="ds-audit-report__finding" key={advisory.advisoryRef}>
+                  <h4>{copy.title}</h4>
+                  <p>{copy.description}</p>
+                  <p className="ds-audit-report__muted">Evidencia relacionada: {advisory.evidenceRefs.length} referencia(s). El contenido bruto no se publica.</p>
+                  <SourceLinks sourceRefs={advisory.sourceRefs} report={report} />
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
       <LegalConsequences report={report} />
       <details className="ds-audit-report__details">
         <summary>Cómo se formó la nota</summary>
@@ -68,16 +91,20 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
           ? <p>La rúbrica no pudo producir una cifra con la cobertura esencial disponible.</p>
           : (
             <ul className="ds-audit-report__rubric-list">
-              {report.rubric.groups.map((group) => (
-                <li key={group.factGroupRef}>
+              {report.rubric.groups.map((group) => {
+                const distributionPenalty = "distributionPenalty" in group ? group.distributionPenalty : group.scalePenalty;
+                const distributionLabel = "distributionPenalty" in group ? "Penalización por distribución acreditada" : "Penalización por escala acreditada";
+                return <li key={group.factGroupRef}>
                   <strong>Grupo de hechos · gravedad {group.severity === "none" ? "ninguna acreditada" : getFindingSeverityLabel(group.severity)}</strong>
                   <span>Penalización por consecuencia: {group.consequencePenalty} puntos.</span>
-                  <span>Penalización por escala acreditada: {group.scalePenalty} puntos.</span>
-                </li>
-              ))}
+                  <span>{distributionLabel}: {distributionPenalty} puntos.</span>
+                </li>;
+              })}
             </ul>
           )}
-        <p>Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La penalización por escala recoge por separado la multiplicidad acreditada.</p>
+        <p>{report.rubricVersion === "public-audit-rubric-v2"
+          ? "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La distribución solo cuenta organizaciones receptoras acreditadas."
+          : "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La escala se contabiliza por separado conforme a la rúbrica V1."}</p>
       </details>
     </section>
   );

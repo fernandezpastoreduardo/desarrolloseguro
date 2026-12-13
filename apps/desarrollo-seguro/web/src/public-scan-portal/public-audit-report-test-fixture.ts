@@ -118,7 +118,7 @@ export function publicAuditReportFixture(
       outcome: "completed",
       statusCode: 200,
       dataCategory: "network_metadata",
-    }, {
+    }, ...(hasFinding ? [{
       evidenceRef: ATTRIBUTION_EVIDENCE_ID,
       type: "entity_attribution",
       phase: "before_consent",
@@ -127,9 +127,9 @@ export function publicAuditReportFixture(
       attribute: "organization",
       value: "Example Analytics Ltd",
       sourceRefs: ["auditor-measurement"],
-    }],
-    recipientObservationStatus: "observed",
-    dataFlows: [{
+    }] : [])],
+    recipientObservationStatus: hasFinding ? "observed" : "unknown",
+    dataFlows: hasFinding ? [{
       phase: "before_consent",
       dataCategory: "network_metadata",
       destinationHostname: "analytics.example.net",
@@ -142,7 +142,7 @@ export function publicAuditReportFixture(
           sourceRefs: ["auditor-measurement"],
         },
       },
-    }],
+    }] : [],
     legalConsequences: [],
     coverage: {
       observedControlCount: hasFinding ? 1 : 0,
@@ -182,11 +182,19 @@ export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode 
     reportId: REPORT_ID,
     runId: RUN_ID,
     findings,
+    modelAdvisories: [],
     factGroups,
     rubricVersion: rubric.rubricVersion,
     rubric,
     profileVersion: "public-audit-v1",
     policyVersion: "public-audit-published-report-v2",
+    timeline: (base.timeline as Array<Record<string, unknown>>).map((stage) => stage.state === "complete"
+      ? stage : { ...stage, diagnosticCode: "assessment_incomplete" }),
+    coverage: {
+      ...(base.coverage as Record<string, unknown>),
+      unobserved: ((base.coverage as { unobserved: Array<Record<string, unknown>> }).unobserved)
+        .map((item) => ({ ...item, diagnosticCode: "assessment_incomplete" })),
+    },
     finalHostname,
     finalScheme: finalHostname === null ? null : "https",
     causalGroupingVersion: "public-audit-fact-grouping-v1",
@@ -207,13 +215,16 @@ export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode 
       status: "incomplete",
       summaryCode: "audit_incomplete",
       timeline: (base.timeline as Array<Record<string, unknown>>).map((stage) => stage.stage === "navigation"
-        ? { ...stage, state: "incomplete", causeCode: "redirect_origin_not_allowlisted" }
-        : stage),
+        ? { ...stage, state: "incomplete", causeCode: "redirect_origin_not_allowlisted", diagnosticCode: "assessment_incomplete" }
+        : stage.state === "complete" ? stage : { ...stage, diagnosticCode: "assessment_incomplete" }),
       coverage: {
         ...(base.coverage as { unobserved: Array<Record<string, unknown>> }),
         essentialObservationStatus: "incomplete",
-        unobserved: [...(base.coverage as { unobserved: Array<Record<string, unknown>> }).unobserved,
-          { controlId: "DS-HTTP-01", stage: "navigation", causeCode: "redirect_origin_not_allowlisted" }],
+        unobserved: [
+          ...(base.coverage as { unobserved: Array<Record<string, unknown>> }).unobserved
+            .map((item) => ({ ...item, diagnosticCode: "assessment_incomplete" })),
+          { controlId: "DS-HTTP-01", stage: "navigation", causeCode: "redirect_origin_not_allowlisted", diagnosticCode: "assessment_incomplete" },
+        ],
       },
       diagnostics: {
         ...(base.diagnostics as { policyVersion: string; diagnostics: Array<Record<string, unknown>>; limitations: unknown[] }),

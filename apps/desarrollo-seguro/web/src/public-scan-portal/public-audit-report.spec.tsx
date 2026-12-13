@@ -97,6 +97,26 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/no es certificación/u)).toBeInTheDocument();
   });
 
+  it("shows Luna interpretations as referenced leads without changing the score", () => {
+    const report = publicAuditReportV2Fixture();
+    report.modelAdvisories = [{
+      advisoryRef: "123e4567-e89b-42d3-a456-426614174206",
+      category: "tracking_after_rejection",
+      summaryCode: "external_request_after_rejection",
+      evidenceRefs: ["123e4567-e89b-42d3-a456-426614174202"],
+      sourceRefs: ["auditor-measurement"],
+    }];
+    render(<PublicAuditReportView report={report} />);
+
+    expect(screen.getByRole("heading", { name: "Interpretaciones pendientes de comprobación" })).toBeInTheDocument();
+    expect(screen.getByText("Solicitud de red tras el rechazo")).toBeInTheDocument();
+    expect(screen.getByText(/Esta pista no acredita seguimiento ni una infracción/u)).toBeInTheDocument();
+    expect(screen.getAllByRole("link", { name: "Registro de observación de red" })).toHaveLength(2);
+    expect(screen.getAllByRole("link", { name: "Registro de observación de red" })[0])
+      .toHaveAttribute("href", "#public-audit-source-auditor-measurement");
+    expect(screen.getByLabelText("Evaluación ética: 92 de 100")).toBeInTheDocument();
+  });
+
   it("does not render a number for not_evaluable and names an unknown final destination accurately", () => {
     const report = publicAuditReportV2Fixture("unknown-destination");
     render(<PublicAuditReportView report={report} />);

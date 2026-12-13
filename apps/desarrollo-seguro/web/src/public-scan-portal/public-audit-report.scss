@@ -577,6 +577,18 @@ $audit-error-bg: #fff0ef;
   }
 }
 
+.ds-audit-report__model-advisories {
+  margin-top: 24px;
+  padding: clamp(16px, 3vw, 22px);
+  border: 1px dashed var(--audit-accent);
+  border-radius: 12px;
+  background: var(--audit-paper);
+
+  > p:last-of-type {
+    color: var(--audit-muted);
+  }
+}
+
 .ds-audit-report__legal-provision {
   margin: 16px 0;
   padding: 16px;
