@@ -1,6 +1,41 @@
 # Punto de continuación: transición de auditoría pública
 
-## Estado al reanudar
+> Este handoff conserva checkpoints cronológicos. Los bloques fechados más
+> recientes prevalecen cuando contradicen un checkpoint anterior; comprobar
+> siempre el bloque de fecha más alta antes de ejecutar sus próximos pasos.
+
+## Estado vigente (13 de diciembre de 2026)
+
+- `main` está en `3bf9b5f95597d7354f5ae60694bc4cd2ae0ebe15`, 220 commits por
+  delante de `origin/main` (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin
+  commits remotos nuevos pendientes. Hay cambios rastreados sin commit en la
+  especificación de inspección, los dos módulos/contratos del inspector y el
+  plan de redes, este handoff y `doc/auditoria-publica-captura-v2.md`;
+  `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/` permanecen untracked e intactos.
+- Docker Engine 29.8.2 responde. No hay containers activos. Hay containers
+  detenidos de LAB, SonarQube y Grumphya, además de otros proyectos; no se
+  iniciaron ni modificaron. La imagen V2 identificada en el checkpoint de abajo
+  sí existe localmente.
+- En esta reanudación, la suite Worker pasó **2.248 tests, 2 skipped** y los
+  contratos LAB pasaron **187/187**. También pasaron Worker typecheck, lint y
+  `git diff --check`. La primera ejecución sandboxed falló en pruebas que
+  necesitan sockets Unix por `listen EPERM`; la repetición local autorizada
+  pasó sin usar egress hacia destinos externos.
+- Nuevo gate puro `support-created`: valida fixture/proxy antes de start con
+  reservas IP, estado, redes internas vacías, comando, entorno, hardening,
+  puertos y mounts; devuelve recibo inmutable sin metadata raw. Contratos
+  focales **32/32** pasaron. El probe con Docker Engine 29.8.2 creó los dos
+  containers V2 solo en estado `created`; el recibo pasó y el cleanup por
+  IDs/labels verificó cero recursos run-owned. No hubo start ni tráfico
+  saliente.
+- El lifecycle V2 y la captura de readiness adjunta aún no existen. Como
+  Docker mantiene `--log-driver=none`, la spec requiere marcadores stdout
+  run-scoped por `start --attach --interactive`, con lectura streaming acotada.
+- Sigue sin haber push, CI, deploy ni transición en producción. No se modificó
+  auditoría privada, Grumphya, sello, certificación ni scheduler.
+
+## Checkpoint histórico: estado al reanudar (12 de diciembre de 2026)
 
 - Fecha de registro: 2026-12-12.
 - Goal: transición completa de auditoría pública V2. El smoke LAB V2 con
@@ -376,3 +411,67 @@ conexiones.
   runner. El smoke real del entrypoint V2 aún no se ha ejecutado.
 - `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan untracked e
   intactos. No iniciar los stacks detenidos de Grumphya ni otros proyectos.
+
+## Incremento LAB V2: IPs y soporte sintético (13 de diciembre de 2026)
+
+- `origin/main` sigue en `f5817641fd18d6c5e34da744e51909795085ac3a`, ancestro de
+  `main`; no aparecieron cambios remotos nuevos.
+- Quedaron implementados y verificados los planners para subnet/IP estática,
+  argumentos Docker de red, IP `--ip` del executor, entorno
+  `DS_LAB_PROXY_HOST`, create args aislados de fixture/proxy y comparación
+  exacta de subnet/gateway/IP/Entrypoint/Cmd/env en inspectores. El inspector
+  pre-start exige `IPAMConfig: { IPv4Address: <IP del executor> }` con los demás
+  campos del endpoint vacíos. Este shape se midió en Docker Engine 29.8.2/API
+  1.56: `--network <red> --ip 10.255.67.3` conserva la reserva antes de start.
+- Fixture y proxy V2 dedicados sirven solo el consentimiento GET local y el
+  túnel `CONNECT` al fixture `public-audit-v2-fixture:8443`. Rechazan Host/SNI,
+  paths, methods y authorities ajenas; los cuatro scripts runtime están
+  allowlisteados y hasheados en el contexto de imagen, sin incluir contratos.
+- Build de la imagen curada pasó localmente con base Playwright fijada y sin
+  pull. Imagen run-owned disponible:
+  `desarrolloseguro-public-audit-executor-v2:527e507f-2f04-4cdd-8075-39f5616316ee`,
+  ID `sha256:d72c49e604b0f62fc392c1f12887bdc0ca6596b53bcb9e2e7768118092ba4fa7`.
+  Se creó para el LAB local; aún no se inició con un container y queda por
+  retirar en el cleanup final de ese run.
+- Validación tras el bloque reunido: suite Worker completa exit 0, contratos
+  LAB **181/181**, typecheck, lint y `git diff --check` pasaron. El probe Docker
+  solo creó una red interna y un container en estado `created`, sin iniciar
+  proceso ni egress; ambos recursos se retiraron por ID. Verificación posterior
+  confirmó filters vacíos para su run ID y `docker ps` vacío. Networks antiguas
+  de otros proyectos se dejaron intactas.
+- Commits locales de este bloque: `04b2fb0` cablea y verifica direcciones
+  estáticas; `2455593` añade fixture/proxy sintéticos; `081bd7f` los incluye en
+  el bundle curado; `3bf9b5f` añade los argumentos de creación de fixture/proxy.
+  No hay push/CI/deploy ni transición pública en producción. Auditoría privada,
+  Grumphya, históricos, sello, certificación y scheduler no se modificaron.
+- Próximo bloque: integrar la invocación Docker restringida, creation/start y
+  readiness de fixture/proxy, topología secundaria del proxy, inspección
+  compuesta, attach del executor, gate runtime real, frame start solo después
+  de esa puerta, y cleanup ownership-checked con sentinel. Ejecutar el Chromium
+  duplex completo y confirmar cero recursos run-owned antes de conectar opener/
+  Worker productivo o avanzar a API/persistencia.
+- `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` siguen untracked e
+  intactos; no incluirlos en commits.
+
+## Incremento: inspección pre-start de soporte V2 (13 de diciembre de 2026)
+
+- Se especificó y revisó la primera puerta antes de arrancar fixture/proxy.
+  Raw Docker puede contener metadata estándar ajena; solo se validan los campos
+  consumidos y el envelope/proyección cerrados, sin conservar metadata.
+- Implementación local pendiente de commit en
+  `lab-executor-v2-container-inspection.mjs` y
+  `lab-executor-v2-network-plan.mjs`. Verifica las dos redes planificadas sin
+  peers y fixture/proxy `created` en su red primaria, con IPAM estático,
+  identidad, imagen compartida, comando, entorno, hardening y mounts exactos.
+  No autoriza network connect, start, readiness ni tráfico.
+- Contratos focales del inspector y plan de red: **32/32**; Worker completo:
+  **2.248 passed, 2 skipped**, LAB **187/187**, typecheck y lint pasaron. El
+  probe real Engine 29.8.2 validó fixture/proxy y redes en estado creado, sin
+  iniciar procesos ni egress; cleanup completo por IDs/labels.
+- Docker heredó las labels OCI source/version de Playwright, añadió opciones
+  IPv4/IPv6 predeterminadas en las redes y omitió `HostConfig.Mounts` para el
+  proxy sin mounts; la spec y los tests ya reflejan esos shapes observados.
+- Próximo paso: lifecycle adapter V2 propio con ownership checks. No reutilizar
+  allowlists del smoke V2; implementar después readiness attach por markers
+  stdout, topología runtime, wrapper/duplex y cleanup probado. Ningún código de
+  esta transición está desplegado en producción.

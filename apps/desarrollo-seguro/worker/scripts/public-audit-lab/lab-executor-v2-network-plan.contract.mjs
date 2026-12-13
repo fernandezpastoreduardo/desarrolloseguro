@@ -33,7 +33,7 @@ function rawNetworkInspection() {
     ConfigFrom: { Network: "" },
     ConfigOnly: false,
     Containers: endpoints,
-    Options: null,
+    Options: { "com.docker.network.enable_ipv4": "true", "com.docker.network.enable_ipv6": "false" },
     Labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": role },
   });
   const endpoint = ({ name, endpointId, mac, ipv4 }) => ({
@@ -200,6 +200,9 @@ test("accepts and normalizes the current Engine IPAM Status schema", () => {
 test("accepts older Engine output with Status omitted and rejects IPv4 or Status drift", () => {
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
   assert.equal(verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection(), NETWORK_ADDRESSES).valid, true);
+  const olderOptions = rawNetworkInspection();
+  for (const network of olderOptions) network.Options = null;
+  assert.equal(verifyLabExecutorV2NetworkInspection(plan, olderOptions, NETWORK_ADDRESSES).valid, true);
   const mutations = [
     (observed) => observed[0].EnableIPv4 = false,
     (observed) => { observed[0].Status = { IPAM: { Subnets: { [NETWORK_ADDRESSES.fixtureNetwork.subnet]: { IPsInUse: 5, DynamicIPsAvailable: 251 } } }, Unexpected: true }; },
@@ -234,6 +237,8 @@ test("rejects extra networks, peers, altered labels, wrong internal flags and un
     (observed) => observed[1].Internal = false,
     (observed) => observed[0].Unexpected = true,
     (observed) => observed[0].Scope = "global",
+    (observed) => { observed[0].Options["com.docker.network.enable_ipv6"] = "true"; },
+    (observed) => { observed[0].Options.unexpected = "value"; },
   ];
   for (const mutate of mutations) {
     const observed = rawNetworkInspection();

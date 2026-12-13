@@ -6,6 +6,7 @@ import {
   verifyLabExecutorV2ContainerInspections,
   verifyLabExecutorV2ExecutorPreStartInspection,
   verifyLabExecutorV2PreStartInspections,
+  verifyLabExecutorV2SupportPreStartInspection,
 } from "./lab-executor-v2-container-inspection.mjs";
 
 const RUN_ID = "7f2e9120-4b6f-4f92-9b25-2b0a1cb4a8f1";
@@ -15,6 +16,10 @@ const IMAGE_IDS = {
   fixture: `sha256:${"a".repeat(64)}`,
   proxy: `sha256:${"b".repeat(64)}`,
   executor: `sha256:${"c".repeat(64)}`,
+};
+const INHERITED_IMAGE_LABELS = {
+  "org.opencontainers.image.source": "https://github.com/microsoft/playwright",
+  "org.opencontainers.image.version": "1.65.0",
 };
 const CONTAINER_IDS = { fixture: "1".repeat(64), proxy: "2".repeat(64), executor: "3".repeat(64) };
 const NETWORK_ADDRESSES = createLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, dockerNetworkInventory: [] });
@@ -59,7 +64,7 @@ function commonContainer(role) {
       Cmd: executor
         ? ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"]
         : [`scripts/public-audit-lab/lab-executor-v2-${role}-entrypoint.mjs`],
-      Labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": expectedRole },
+      Labels: { ...INHERITED_IMAGE_LABELS, "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": expectedRole },
       Env: environment.map(([key, value]) => `${key}=${value}`),
       Volumes: null,
     },
@@ -189,6 +194,71 @@ function createdExecutorSnapshot() {
     DNSNames: null,
   };
   return raw;
+}
+
+function createdSupportSnapshot(role) {
+  const raw = commonContainer(role);
+  raw.Image = IMAGE_IDS.fixture;
+  const reservedIp = role === "fixture" ? FIXTURE_IP : PROXY_FIXTURE_IP;
+  raw.State = { ...raw.State, Status: "created", Running: false };
+  raw.NetworkSettings.Networks = {
+    [RUN_PLAN.names.fixtureNetwork]: {
+      IPAMConfig: { IPv4Address: reservedIp },
+      Links: null,
+      Aliases: role === "fixture" ? ["public-audit-v2-fixture"] : null,
+      DriverOpts: null,
+      GwPriority: 0,
+      NetworkID: "",
+      EndpointID: "",
+      Gateway: "",
+      IPAddress: "",
+      MacAddress: "",
+      IPPrefixLen: 0,
+      IPv6Gateway: "",
+      GlobalIPv6Address: "",
+      GlobalIPv6PrefixLen: 0,
+      DNSNames: null,
+    },
+  };
+  return raw;
+}
+
+function rawCreatedSupportNetworkInspection() {
+  const network = ({ id, name, role, subnet, gateway }) => ({
+    Name: name,
+    Id: id,
+    Created: "2026-12-13T02:00:00.000000000Z",
+    Scope: "local",
+    Driver: "bridge",
+    EnableIPv4: true,
+    EnableIPv6: false,
+    IPAM: { Driver: "default", Options: null, Config: [{ Subnet: subnet, Gateway: gateway }] },
+    Internal: true,
+    Attachable: false,
+    Ingress: false,
+    ConfigFrom: { Network: "" },
+    ConfigOnly: false,
+    Containers: {},
+    Options: { "com.docker.network.enable_ipv4": "true", "com.docker.network.enable_ipv6": "false" },
+    Labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": role },
+  });
+  return [
+    network({ id: "a".repeat(64), name: RUN_PLAN.names.fixtureNetwork, role: "fixture-network", subnet: NETWORK_ADDRESSES.fixtureNetwork.subnet, gateway: NETWORK_ADDRESSES.fixtureNetwork.gateway }),
+    network({ id: "b".repeat(64), name: RUN_PLAN.names.browserNetwork, role: "browser-network", subnet: NETWORK_ADDRESSES.browserNetwork.subnet, gateway: NETWORK_ADDRESSES.browserNetwork.gateway }),
+  ];
+}
+
+function verifySupportCreated(rawInspections = { fixture: [createdSupportSnapshot("fixture")], proxy: [createdSupportSnapshot("proxy")] }, overrides = {}) {
+  return verifyLabExecutorV2SupportPreStartInspection({
+    plan: RUN_PLAN,
+    imageIds: { fixture: IMAGE_IDS.fixture, proxy: IMAGE_IDS.fixture },
+    fixtureIdentity: FIXTURE_IDENTITY,
+    certificateDirectory: CERTIFICATE_DIRECTORY,
+    networkAddresses: NETWORK_ADDRESSES,
+    rawNetworks: rawCreatedSupportNetworkInspection(),
+    rawInspections,
+    ...overrides,
+  });
 }
 
 function normalizedNetworkInspection() {
@@ -509,4 +579,154 @@ test("composite pre-start gate rejects fixture/proxy/network drift before execut
   const allocatedDrift = normalizedPreStartNetworkInspection();
   allocatedDrift.networks[0].gateway = "10.240.0.9";
   assert.throws(() => verifyPreStart(undefined, { networkInspection: allocatedDrift }), { message: "lab_executor_v2_container_inspection_invalid" });
+});
+
+test("support-created gate accepts only empty planned networks and exact created support reservations", () => {
+  const receipt = verifySupportCreated();
+  assert.deepEqual(Object.keys(receipt).sort(), ["containers", "networkAddresses", "networks", "phase", "runId", "valid"]);
+  assert.equal(receipt.valid, true);
+  assert.equal(receipt.phase, "support-created");
+  assert.equal(receipt.runId, RUN_ID);
+  assert.deepEqual(receipt.networks.map(({ name, peers }) => ({ name, peers })), [
+    { name: RUN_PLAN.names.fixtureNetwork, peers: [] },
+    { name: RUN_PLAN.names.browserNetwork, peers: [] },
+  ]);
+  assert.deepEqual(receipt.containers.map(({ role, state, primaryNetwork, reservedIp, endpointAttached }) => ({
+    role, state, primaryNetwork, reservedIp, endpointAttached,
+  })), [
+    { role: "fixture", state: "created", primaryNetwork: RUN_PLAN.names.fixtureNetwork, reservedIp: FIXTURE_IP, endpointAttached: false },
+    { role: "proxy", state: "created", primaryNetwork: RUN_PLAN.names.fixtureNetwork, reservedIp: PROXY_FIXTURE_IP, endpointAttached: false },
+  ]);
+  assert.equal(Object.isFrozen(receipt.networkAddresses.fixtureNetwork), true);
+  assert.equal(Object.isFrozen(receipt.networks[0].peers), true);
+  assert.equal(Object.isFrozen(receipt.containers[0]), true);
+  const serialized = JSON.stringify(receipt);
+  assert.equal(serialized.includes(CERTIFICATE_DIRECTORY), false);
+  assert.equal(serialized.includes("DS_LAB_RUN_ID="), false);
+  assert.equal(serialized.includes("/ms-playwright"), false);
+});
+
+test("support-created gate accepts omitted HostConfig.Mounts only for the mountless proxy", () => {
+  const snapshots = { fixture: [createdSupportSnapshot("fixture")], proxy: [createdSupportSnapshot("proxy")] };
+  delete snapshots.proxy[0].HostConfig.Mounts;
+  assert.equal(verifySupportCreated(snapshots).valid, true);
+
+  const missingFixtureMounts = { fixture: [createdSupportSnapshot("fixture")], proxy: [createdSupportSnapshot("proxy")] };
+  delete missingFixtureMounts.fixture[0].HostConfig.Mounts;
+  assert.throws(() => verifySupportCreated(missingFixtureMounts), {
+    message: "lab_executor_v2_support_pre_start_inspection_invalid",
+  });
+});
+
+test("support-created gate rejects altered role configuration and any attached support endpoint", () => {
+  const mutations = [
+    ["status", (raw) => { raw.State.Status = "running"; raw.State.Running = true; }],
+    ["running flag", (raw) => { raw.State.Running = true; }],
+    ["paused", (raw) => { raw.State.Paused = true; }],
+    ["restarting", (raw) => { raw.State.Restarting = true; }],
+    ["OOM killed", (raw) => { raw.State.OOMKilled = true; }],
+    ["dead", (raw) => { raw.State.Dead = true; }],
+    ["state error", (raw) => { raw.State.Error = "private error"; }],
+    ["id", (raw) => { raw.Id = "bad"; }],
+    ["name", (raw) => { raw.Name = "/wrong"; }],
+    ["image tag", (raw) => { raw.Image = "image:latest"; }],
+    ["run label", (raw) => { raw.Config.Labels["org.desarrolloseguro.lab.run"] = "other"; }],
+    ["role label", (raw) => { raw.Config.Labels["org.desarrolloseguro.lab.role"] = "other"; }],
+    ["extra label", (raw) => { raw.Config.Labels.extra = "unexpected"; }],
+    ["network mode", (raw) => { raw.HostConfig.NetworkMode = "host"; }],
+    ["wrong network", (raw) => { raw.NetworkSettings.Networks.unplanned = {}; }],
+    ["missing network", (raw) => { raw.NetworkSettings.Networks = {}; }],
+    ["reservation absent", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].IPAMConfig = null; }],
+    ["reservation wrong", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].IPAMConfig.IPv4Address = "10.255.67.4"; }],
+    ["reservation extra field", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].IPAMConfig.IPv6Address = "fd00::4"; }],
+    ["connected network id", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].NetworkID = "a".repeat(64); }],
+    ["connected endpoint id", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].EndpointID = "a".repeat(64); }],
+    ["effective address", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].IPAddress = FIXTURE_IP; }],
+    ["extra endpoint field", (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].Unexpected = true; }],
+    ["entrypoint", (raw) => { raw.Config.Entrypoint = ["node", "unexpected.mjs"]; }],
+    ["command", (raw) => { raw.Config.Cmd = ["unexpected.mjs"]; }],
+    ["environment", (raw) => { raw.Config.Env.push("OPENAI_API_KEY=secret-value"); }],
+    ["user", (raw) => { raw.Config.User = "0:0"; }],
+    ["port binding", (raw) => { raw.HostConfig.PortBindings = { "443/tcp": [{ HostPort: "443" }] }; }],
+    ["writable root", (raw) => { raw.HostConfig.ReadonlyRootfs = false; }],
+    ["privileged", (raw) => { raw.HostConfig.Privileged = true; }],
+    ["capability", (raw) => { raw.HostConfig.CapAdd = ["NET_ADMIN"]; }],
+    ["memory", (raw) => { raw.HostConfig.Memory = 1; }],
+    ["mount", (raw) => { raw.HostConfig.Mounts = [...(raw.HostConfig.Mounts ?? []), { Type: "bind", Source: "/secret", Target: "/secret", ReadOnly: false }]; }],
+  ];
+  for (const role of ["fixture", "proxy"]) {
+    for (const [field, mutate] of mutations) {
+      const snapshots = { fixture: [createdSupportSnapshot("fixture")], proxy: [createdSupportSnapshot("proxy")] };
+      mutate(snapshots[role][0]);
+      assert.throws(() => verifySupportCreated(snapshots), {
+        message: "lab_executor_v2_support_pre_start_inspection_invalid",
+      }, `${role}: ${field}`);
+    }
+  }
+});
+
+test("support-created gate checks every reserved endpoint field", () => {
+  const mutations = [
+    (endpoint) => { endpoint.Links = {}; },
+    (endpoint) => { endpoint.Aliases = []; },
+    (endpoint) => { endpoint.DriverOpts = {}; },
+    (endpoint) => { endpoint.GwPriority = 1; },
+    (endpoint) => { endpoint.Gateway = "10.240.0.1"; },
+    (endpoint) => { endpoint.MacAddress = "02:42:ac:1e:00:02"; },
+    (endpoint) => { endpoint.IPPrefixLen = 24; },
+    (endpoint) => { endpoint.IPv6Gateway = "fd00::1"; },
+    (endpoint) => { endpoint.GlobalIPv6Address = "fd00::2"; },
+    (endpoint) => { endpoint.GlobalIPv6PrefixLen = 64; },
+    (endpoint) => { endpoint.DNSNames = []; },
+  ];
+  for (const role of ["fixture", "proxy"]) {
+    for (const mutate of mutations) {
+      const snapshots = { fixture: [createdSupportSnapshot("fixture")], proxy: [createdSupportSnapshot("proxy")] };
+      mutate(snapshots[role][0].NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork]);
+      assert.throws(() => verifySupportCreated(snapshots), { message: "lab_executor_v2_support_pre_start_inspection_invalid" });
+    }
+  }
+});
+
+test("support-created gate rejects non-empty or misconfigured network snapshots and mismatched plans", () => {
+  const cases = [
+    (networks) => { networks[0].Containers["1".repeat(64)] = {}; },
+    (networks) => { networks[1].IPAM.Config[0].Subnet = NETWORK_ADDRESSES.fixtureNetwork.subnet; },
+    (networks) => { networks[0].IPAM.Config[0].Gateway = "10.240.0.9"; },
+    (networks) => { networks[0].Internal = false; },
+    (networks) => { networks[0].EnableIPv6 = true; },
+    (networks) => { networks[0].Options = { "com.docker.network.enable_ipv4": "true", "com.docker.network.enable_ipv6": "false", "unexpected": "value" }; },
+    (networks) => { networks[0].Labels["org.desarrolloseguro.lab.run"] = "other"; },
+    (networks) => { networks.push({ ...networks[0] }); },
+  ];
+  for (const mutate of cases) {
+    const rawNetworks = rawCreatedSupportNetworkInspection();
+    mutate(rawNetworks);
+    assert.throws(() => verifySupportCreated(undefined, { rawNetworks }), {
+      message: "lab_executor_v2_support_pre_start_inspection_invalid",
+    });
+  }
+  assert.throws(() => verifySupportCreated(undefined, { imageIds: { fixture: IMAGE_IDS.fixture, proxy: IMAGE_IDS.proxy } }), {
+    message: "lab_executor_v2_support_pre_start_inspection_invalid",
+  });
+  assert.throws(() => verifySupportCreated(undefined, { imageIds: { fixture: IMAGE_IDS.fixture, proxy: IMAGE_IDS.fixture, extra: "x" } }), {
+    message: "lab_executor_v2_support_pre_start_inspection_invalid",
+  });
+  assert.throws(() => verifySupportCreated(undefined, { unexpected: true }), {
+    message: "lab_executor_v2_support_pre_start_inspection_invalid",
+  });
+});
+
+test("support-created gate ignores unrelated Docker metadata without retaining it", () => {
+  const snapshots = { fixture: [createdSupportSnapshot("fixture")], proxy: [createdSupportSnapshot("proxy")] };
+  for (const raw of [snapshots.fixture[0], snapshots.proxy[0]]) {
+    raw.Created = "2026-12-13T02:00:00.000000000Z";
+    raw.Path = "node";
+    raw.Args = ["private argument" ];
+    raw.GraphDriver = { Data: { private: "value" } };
+  }
+  const receipt = verifySupportCreated(snapshots);
+  const serialized = JSON.stringify(receipt);
+  assert.equal(serialized.includes("private argument"), false);
+  assert.equal(serialized.includes("private"), false);
 });

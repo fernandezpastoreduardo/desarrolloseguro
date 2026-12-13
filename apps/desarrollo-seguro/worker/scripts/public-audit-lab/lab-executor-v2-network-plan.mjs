@@ -12,6 +12,10 @@ const NETWORK_KEYS = Object.freeze([
   "Attachable", "ConfigFrom", "ConfigOnly", "Containers", "Created", "Driver", "EnableIPv4", "EnableIPv6", "Id", "Ingress",
   "Internal", "IPAM", "Labels", "Name", "Options", "Scope",
 ]);
+const DEFAULT_DOCKER_NETWORK_OPTIONS = Object.freeze({
+  "com.docker.network.enable_ipv4": "true",
+  "com.docker.network.enable_ipv6": "false",
+});
 
 /** Returns the closed, run-scoped V2 network and resource topology. */
 export function createLabExecutorV2NetworkPlan({ runId }) {
@@ -71,6 +75,43 @@ export function verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks, 
   return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, true, networkAddresses);
 }
 
+/** Validates the two empty networks before either support container is started. */
+export function verifyLabExecutorV2SupportCreatedNetworkInspection(plan, rawNetworks, networkAddresses) {
+  if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId)) failInspection();
+  const expectedPlan = createLabExecutorV2NetworkPlan({ runId: plan.runId });
+  if (!isDeepStrictEqual(plan, expectedPlan) || !Array.isArray(rawNetworks) || rawNetworks.length !== expectedPlan.networks.length) failInspection();
+  validateNetworkAddressPlan(expectedPlan, networkAddresses);
+
+  const expectedNetworks = expectedPlan.networks.map((network) => ({ ...network, members: [] }));
+  const expectedByName = new Map(expectedNetworks.map((network) => [network.name, network]));
+  const shared = { containerIdsByName: new Map(), containerNamesById: new Map(), endpointIds: new Set() };
+  const normalizedByName = new Map();
+  const networkIds = new Set();
+  for (const raw of rawNetworks) {
+    const expected = expectedByName.get(raw?.Name);
+    if (!expected || normalizedByName.has(raw.Name)) failInspection();
+    const normalized = normalizeRawNetwork(
+      raw,
+      expected,
+      shared,
+      networkAddressForName(expected.name, expectedPlan, networkAddresses),
+    );
+    if (networkIds.has(normalized.id)) failInspection();
+    networkIds.add(normalized.id);
+    normalizedByName.set(raw.Name, normalized);
+  }
+
+  const networks = expectedNetworks.map(({ name }) => normalizedByName.get(name));
+  if (networks.some((network) => !network)) failInspection();
+  if (networks[0].range.start <= networks[1].range.end && networks[1].range.start <= networks[0].range.end) failInspection();
+  return {
+    valid: true,
+    networks: networks.map(({ id, name, driver, internal, enableIPv6, subnet, gateway, peers }) => ({
+      id, name, driver, internal, enableIPv6, subnet, gateway, peers,
+    })),
+  };
+}
+
 function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotConnected, networkAddresses) {
   if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId)) failInspection();
   const expectedPlan = createLabExecutorV2NetworkPlan({ runId: plan.runId });
@@ -117,7 +158,7 @@ function normalizeRawNetwork(raw, expected, shared, plannedAddresses) {
       !Number.isFinite(Date.parse(raw.Created)) || raw.Name !== expected.name || raw.Scope !== "local" || raw.Driver !== "bridge" ||
       raw.EnableIPv4 !== true || raw.EnableIPv6 !== false || raw.Internal !== true || raw.Attachable !== false || raw.Ingress !== false || raw.ConfigOnly !== false ||
       !isRecord(raw.ConfigFrom) || !hasExactKeys(raw.ConfigFrom, ["Network"]) || raw.ConfigFrom.Network !== "" ||
-      !isEmptyOptions(raw.Options) || !isDeepStrictEqual(raw.Labels, expected.labels)) failInspection();
+      !isSupportedNetworkOptions(raw.Options) || !isDeepStrictEqual(raw.Labels, expected.labels)) failInspection();
   if (!isRecord(raw.IPAM) || !hasExactKeys(raw.IPAM, ["Driver", "Options", "Config"]) || raw.IPAM.Driver !== "default" ||
       !isEmptyOptions(raw.IPAM.Options) || !Array.isArray(raw.IPAM.Config) || raw.IPAM.Config.length !== 1) failInspection();
 
@@ -241,6 +282,10 @@ function isLocallyAdministeredUnicastMac(value) {
 
 function isEmptyOptions(value) {
   return value === null || isRecord(value) && Object.keys(value).length === 0;
+}
+
+function isSupportedNetworkOptions(value) {
+  return isEmptyOptions(value) || isDeepStrictEqual(value, DEFAULT_DOCKER_NETWORK_OPTIONS);
 }
 
 function hasExactKeys(record, keys) {

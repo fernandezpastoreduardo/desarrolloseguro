@@ -201,9 +201,34 @@ está habilitado para producción.
 El LAB V2 ya cuenta con un asignador determinista de subnets/IPs privadas y un
 planner puro que proyecta la topología aprobada a argumentos Docker: creación
 de las dos redes internas, red primaria de cada container y conexión secundaria
-del proxy. El planner no ejecuta esos argumentos ni inicia containers. Aún hay
-que integrarlo en el runner y cotejar las direcciones con las inspecciones
-pre-start y runtime antes de enviar el frame `start` al executor.
+del proxy. El planner no ejecuta esos argumentos ni inicia containers. El
+create planner del executor ya fija `--ip` a su dirección asignada de la red
+browser, y los inspectores de red/container más el planner `start` comparan
+subnet, gateway e IPs de fixture/proxy/executor con el mismo plan. El executor
+sigue desconectado en pre-start. El planner de containers fixture/proxy fija
+`DS_LAB_PROXY_HOST` a la IP browser asignada. El runner aún debe pasar ese plan
+por todas las etapas antes de iniciar la captura.
+
+En la lectura pre-start, Docker conserva la IP pedida por `--ip` como una
+reserva en `IPAMConfig: { IPv4Address: "<IP asignada>" }`. Una comprobación
+local con Engine 29.8.2/API 1.56 confirmó que `NetworkID`, `EndpointID`,
+`IPAddress`, gateway y MAC siguen vacíos antes del arranque; aliases y DNSNames
+siguen a `null`. El inspector acepta únicamente esa reserva exacta y exige el
+resto de campos en su estado vacío.
+
+La puerta `support-created` valida por separado el snapshot `created` de
+fixture y proxy antes de permitir cualquier lifecycle futuro. Comprueba las
+reservas IPAM exactas, que ambas redes internas siguen vacías, la imagen curada
+compartida, comando, variables de entorno, hardening, puertos y mounts. El
+recibo es inmutable y no incluye metadata raw, valores de entorno ni rutas del
+host. Esta validación no crea, conecta ni arranca containers. El siguiente
+incremento deberá integrar un lifecycle V2 con ownership y readiness
+acotadas; como el logging Docker está desactivado, la readiness tendrá que leer
+marcadores run-scoped por stdout adjunto, nunca depender de `docker logs`.
+Una prueba local con Docker Engine 29.8.2 creó los dos networks internos y los
+containers fixture/proxy en estado `created`; el inspector aceptó el recibo y
+el cleanup por IDs/labels verificó que no quedaran recursos. No se inició
+ningún proceso ni hubo tráfico saliente.
 
 ## Codec de frames del executor V2
 
@@ -366,3 +391,20 @@ personal. El builder todavía no captura ni enmascara una imagen, consulta el
 árbol real del navegador o integra los controles con Luna. Por eso declara
 `imageAvailable:false`, que el host interpreta como cobertura incompleta y
 nunca como autorización para actuar.
+
+## Runtime fixture/proxy sintético del executor V2
+
+El LAB tiene entrypoints sintéticos V2 dedicados: el fixture solo sirve la
+página de rechazo y su GET local, con Host/SNI exacto; el proxy solo admite
+`CONNECT` al host y puerto TLS de esa ejecución, y se conecta a la dirección fija
+del fixture. Ambos rechazan rutas o destinos no autorizados sin registrar
+requests. El contexto curado de la imagen V2 ahora incluye y hashea exactamente
+los cuatro módulos runtime de fixture/proxy (módulo y entrypoint por rol), y
+excluye sus contratos de prueba. El inspector runtime verifica por rol
+`Entrypoint: ["node"]`, el `Cmd` de entrypoint dedicado y el conjunto cerrado de
+variables de entorno; el proxy ya no acepta alias/puertos heredados. La prueba
+compuesta traslada `commandVerified` para fixture y proxy al gate previo al
+`docker start`. El entrypoint y comando por defecto del executor no cambian.
+El gate puro `support-created` valida su configuración antes de un futuro
+arranque, pero no hay todavía un lifecycle Docker V2 que los cree, conecte o
+arranque; tampoco están conectados a una captura real.

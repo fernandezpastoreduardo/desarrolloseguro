@@ -1,13 +1,164 @@
 # Inspección de containers del LAB V2
 
+## Puerta inicial de fixture/proxy creados
+
+Antes de arrancar cualquiera de los procesos de soporte, el futuro runner debe
+obtener una inspección independiente de los containers fixture y proxy en
+estado `created`. Esta puerta se suma a las puertas de executor y de topología
+runtime descritas abajo; no cambia el recibo compuesto actual, que requiere
+fixture/proxy `running` y autoriza únicamente el arranque del wrapper del
+executor.
+
+El inspector nuevo será puro: recibe el plan V2 canónico, la asignación
+estática de redes, el mismo ID inmutable de la imagen curada para fixture y
+proxy, la identidad UID/GID de fixture, el directorio de certificados efímero y
+un snapshot raw por rol. Solo proyecta los campos que necesita la siguiente
+transición. No llama Docker, no inicia ni conecta containers, no decide
+readiness y no produce argumentos de `start`.
+
+### Estado esperado
+
+- La entrada contiene exactamente `fixture` y `proxy`, ambos con ID Docker
+  completo, nombre e imagen por ID esperados, labels run/role exactos,
+  `State.Status: "created"`, `Running:false`, `Paused:false`,
+  `Restarting:false`, `OOMKilled:false`, `Dead:false` y `Error:""`.
+- Fixture reserva únicamente su IP de `fixtureNetwork`; proxy reserva su IP
+  primaria de `fixtureNetwork`. `HostConfig.NetworkMode` debe ser esa red para
+  los dos roles. No se espera que proxy tenga aún un endpoint efectivo en
+  `browserNetwork`.
+- En `NetworkSettings.Networks` debe aparecer exactamente la red primaria de
+  cada rol. Su `IPAMConfig` debe ser `{ IPv4Address: <IP primaria asignada> }`;
+  `NetworkID`, `EndpointID`, `Gateway`, `IPAddress`, `MacAddress` y demás campos
+  de endpoint deben conservar los valores vacíos, nulos o cero observados en
+  Engine para el estado creado. Un endpoint conectado, otra red o una IP
+  reservada distinta invalida la inspección.
+- La inspección de las dos redes planificadas debe verificar ID, nombre,
+  labels run/role, driver bridge, `Internal:true`, IPv6 deshabilitado, subnet y
+  gateway exactos. `Options` acepta solo `null`/vacío en Engines anteriores o
+  el par autogenerado observado localmente:
+  `com.docker.network.enable_ipv4="true"` y
+  `com.docker.network.enable_ipv6="false"`. Ambas redes deben tener
+  `Containers:{}` en esta puerta. El `Status.IPAM.Subnets[*].IPsInUse` puede
+  contar reservas IPAM del Engine aunque no haya peers; no se interpreta como
+  membresía. Este snapshot no se reutiliza como prueba de membresía runtime.
+- Se validan, para cada rol, `Config.Entrypoint`/`Cmd` exactos, user, entorno
+  cerrado, puertos sin publicar, hardening efectivo y mounts permitidos según
+  este mismo documento. Fixture solo monta `leaf.pem` y `leaf.key` de esa
+  ejecución en modo RO; proxy no monta archivos. La config del fixture conserva
+  el alias explícito `public-audit-v2-fixture` dentro de su reserva `created`,
+  pero sigue sin endpoint efectivo; el proxy no tiene alias en su red primaria.
+  Para el proxy sin mounts, Engine 29.8.2 omite `HostConfig.Mounts`; se acepta
+  esa omisión solo con mounts esperados vacíos, `HostConfig.Binds` y
+  `VolumesFrom` nulos/vacíos, `Config.Volumes` nulo/vacío y `Mounts: []`.
+  Si el fixture omite `HostConfig.Mounts`, la puerta falla porque requiere sus
+  dos bind mounts RO.
+  No se proyectan valores de entorno ni rutas del host.
+- El envelope recibido y las proyecciones normalizadas tienen claves exactas.
+  `Config.Labels` de cada container debe contener los labels de run/role
+  exactos y los dos labels OCI heredados de la imagen V2 fijada:
+  `org.opencontainers.image.source=https://github.com/microsoft/playwright` y
+  `org.opencontainers.image.version=1.65.0`. No se aceptan labels adicionales.
+  En el objeto raw de Docker se validan estrictamente los campos consumidos de
+  identidad, estado, `Config`, `HostConfig`, `NetworkSettings`, mounts y
+  endpoint; el inspector ignora en memoria metadata estándar no consumida como
+  `Created`, `Path`, `Args`, `Driver` o `GraphDriver`. No la conserva ni la
+  proyecta. Cualquier deriva en los campos consumidos, etiqueta extra,
+  configuración de rol, imagen por tag, recurso, montaje, comando, IP o
+  endpoint causa fallo cerrado, sin datos parciales ni error original de
+  Docker.
+
+### Recibo mínimo
+
+La salida tiene claves exactas y no incluye datos raw:
+
+```js
+{
+  valid: true,
+  phase: "support-created",
+  runId,
+  networkAddresses,
+  networks: [
+    { name, id, subnet, gateway, internal: true, enableIPv6: false, peers: [] },
+  ],
+  containers: [
+    {
+      role: "fixture" | "proxy", name, id, imageId, state: "created",
+      primaryNetwork, reservedIp, endpointAttached: false,
+      publishedPorts: false, commandVerified: true,
+      hardeningVerified: true, mountsVerified: true,
+      environmentVerified: true,
+    },
+  ],
+}
+```
+
+`networks` contiene exactamente fixture-network y browser-network; `containers`
+contiene exactamente fixture y proxy, en orden canónico. `networkAddresses` es
+una copia inmutable del plan validado. Este recibo acredita configuración
+creada y reservas IP; por sí solo no permite `network connect`, `docker start`
+ni tráfico. El error estable es
+`lab_executor_v2_support_pre_start_inspection_invalid`.
+
+### Readiness y lifecycle posteriores
+
+La readiness es una etapa posterior y distinta de esta inspección: no puede
+aprobarse mientras el proceso siga en `created`. El lifecycle deberá iniciar
+fixture/proxy solo después de recibir esta proyección y comprobar readiness
+con deadline monotónico acotado y señal de cancelación. Como ambos roles fijan
+`--log-driver=none`, readiness no puede depender de `docker logs`. Los
+entrypoints deben emitir por stdout una única línea completa, exacta y
+run-scoped cuando el listener esté listo: `DS_LAB_V2_FIXTURE_READY <runId>` y
+`DS_LAB_V2_PROXY_READY <runId>`, cada una terminada en LF. El lifecycle debe
+mantener `docker start --attach --interactive <id>` abierto mediante spawn y
+streaming acotado, aceptar solo el marcador exacto correspondiente al rol/run,
+no almacenar ni exponer stdout/stderr raw y conservar el handle del proceso
+hasta cleanup. La prueba de readiness de fixture debe verificar TLS con la
+CA/hostname sintéticos fijados y una respuesta permitida; la del proxy debe
+verificar el listener en la IP/puerto asignados y únicamente el túnel sintético
+allowlisted. No se aceptan certificados inválidos, destinos públicos, egress
+directo, logs raw ni esperas sin límite. El parsing de streams, límites de
+bytes/filas, estados terminales, cleanup y tratamiento de timeout pertenecen
+al contrato de lifecycle, que debe especificarse antes de implementarlo.
+
+Este incremento no cambia los entrypoints para emitir esos marcadores ni
+implementa el proceso adjunto. Los marcadores son un requisito del incremento
+posterior de runtime/readiness.
+
+Esta feature no implementa ni autoriza creación de redes/containers, conexión
+secundaria del proxy, start/readiness, executor duplex, Chromium ni cleanup.
+Esos pasos deben tener su propio contrato de lifecycle y mantener ownership
+por IDs y labels antes de retirar recursos.
+
+### Pruebas requeridas para esta puerta
+
+- Aceptar solo dos snapshots completos y dos redes vacías con direcciones,
+  labels y configuración exactas; comprobar forma exacta, orden e
+  inmutabilidad del recibo.
+- Para fixture y proxy, alterar individualmente `State`, ID, nombre, image ID,
+  labels, `NetworkMode`, nombre de red, `IPAMConfig` y cada campo de endpoint;
+  cada alteración debe fallar sin devolver datos parciales.
+- Probar comando y entorno exactos por rol; rechazo de campo/environment extra,
+  puerto publicado, mount extra o escribible, user/config/hardening alterado.
+- Aceptar `HostConfig.Mounts` omitido para proxy sin mounts y rechazar la misma
+  omisión para fixture, que requiere ambos bind mounts.
+- Rechazar cualquier endpoint de red conectado, peer inesperado, IPv6,
+  subnet/gateway/IP o plan de direcciones discrepante, snapshots duplicados o
+  claves desconocidas en el envelope/proyección normalizados; aceptar metadata
+  raw estándar irrelevante sin conservarla. Comprobar el par `Options` de red
+  autogenerado y el alias reservado del fixture; rechazar cualquier otro valor.
+- Contratos no ejecutan Docker ni abren sockets. No afirman readiness ni
+  simulan que un servicio creado esté escuchando.
+
 ## Objetivo y límites
 
 Antes de enviar el frame de protocolo `start` que lanza Chromium, normalizar la
 salida local de `docker container inspect` de la fixture, el proxy y el
-executor. Hay dos puertas: validar la configuración del executor creado y
+executor. Hay tres puertas separadas: validar fixture/proxy creados antes de
+arrancar procesos de soporte, validar la configuración del executor creado y
 validar la topología real cuando el proceso ya está adjunto y bloqueado a la
-espera de protocolo. Un incumplimiento bloquea el avance. El módulo no ejecuta
-Docker ni elimina recursos, y no modifica el network plan ni el runner.
+espera de protocolo. Un incumplimiento bloquea el avance. Los inspectores no
+ejecutan Docker ni eliminan recursos, y no modifican el network plan ni el
+runner.
 
 El executor se crea con `docker create --interactive --pull=never`. Antes de
 `docker start --attach --interactive <id>`, un recibo compuesto debe validar:
@@ -65,8 +216,11 @@ en cualquiera de los tres roles.
 - `HostConfig.NetworkMode` debe coincidir con la red primaria exacta de cada
   rol. En estado `created`, `NetworkSettings.Networks` contiene el nombre
   `browser-net` con los 15 campos observados de endpoint vacíos, nulos o cero;
-  no representa una conexión efectiva. `docker network inspect` devuelve
-  `Containers: {}` antes del start.
+  para el executor, esto no representa una conexión efectiva. En el recibo
+  compuesto, `docker network inspect` sí debe incluir los endpoints runtime de
+  fixture y proxy ya verificados, y no debe incluir un endpoint efectivo del
+  executor. La puerta inicial `support-created` descrita arriba es la única que
+  espera ambas redes con `Containers: {}`.
 - En la puerta runtime, `NetworkSettings.Networks` debe contener exactamente
   los nombres de redes del plan para cada rol. Cada endpoint debe exponer un ID
   de red/endpoint válido y una IPv4 privada válida. Se cruza por nombre de red `NetworkID`,

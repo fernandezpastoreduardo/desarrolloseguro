@@ -1,7 +1,10 @@
 import { isIPv4 } from "node:net";
 import { isAbsolute, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
-import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
+import {
+  createLabExecutorV2NetworkPlan,
+  verifyLabExecutorV2SupportCreatedNetworkInspection,
+} from "./lab-executor-v2-network-plan.mjs";
 import { validateLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -15,6 +18,10 @@ const EXECUTOR_COMMAND = ["apps/desarrollo-seguro/worker/dist/public-audit-captu
 const SUPPORT_ENTRYPOINT = ["node"];
 const FIXTURE_COMMAND = ["scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs"];
 const PROXY_COMMAND = ["scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs"];
+const INHERITED_IMAGE_LABELS = Object.freeze({
+  "org.opencontainers.image.source": "https://github.com/microsoft/playwright",
+  "org.opencontainers.image.version": "1.65.0",
+});
 
 /** Validates raw Docker inspect snapshots and returns only safe identity/topology flags. */
 export function verifyLabExecutorV2ContainerInspections({
@@ -119,6 +126,69 @@ export function verifyLabExecutorV2ExecutorPreStartInspection({
   }
 }
 
+/** Validates fixture/proxy configuration and IP reservations before either is started. */
+export function verifyLabExecutorV2SupportPreStartInspection(input = {}) {
+  try {
+    validateSupportPreStartEnvelope(input);
+    const { plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections } = input;
+    validateSupportPreStartInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections });
+    const networks = verifyLabExecutorV2SupportCreatedNetworkInspection(plan, rawNetworks, networkAddresses);
+    const containers = [];
+    for (const key of ["fixture", "proxy"]) {
+      const expected = plan.containers.find(({ role }) => role === key);
+      const raw = onlyInspectObject(rawInspections[key]);
+      const imageId = imageIds[key];
+      if (!expected || !isRecord(raw) || !DOCKER_ID_PATTERN.test(raw.Id) || raw.Name !== `/${expected.name}` || raw.Image !== imageId ||
+          !stateMatches(raw.State, "created") || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
+          !exactLabels(raw.Config.Labels, plan.runId, key) || raw.Config.User !== expectedUser(key, fixtureIdentity) ||
+          !portsAreUnpublished(raw.HostConfig.PortBindings, raw.NetworkSettings.Ports)) fail();
+      validateContainerCommand(key, raw.Config);
+      validateHardening(raw.HostConfig, key, expected.networks[0].name);
+      validateUnattachedExecutorNetwork(
+        raw.NetworkSettings.Networks,
+        [expected.networks[0]],
+        expected.name,
+        key === "fixture" ? networkAddresses.fixtureNetwork.fixtureIp : networkAddresses.fixtureNetwork.proxyIp,
+        key === "fixture" ? ["public-audit-v2-fixture"] : null,
+      );
+      validateMounts(raw, expectedBindMounts(key, resolve(certificateDirectory)));
+      const proxyHost = key === "proxy" ? networkAddresses.browserNetwork.proxyIp : undefined;
+      validateEnvironment(raw.Config.Env, key, plan.runId, proxyHost);
+      containers.push({
+        role: key,
+        name: expected.name,
+        id: raw.Id,
+        imageId,
+        state: "created",
+        primaryNetwork: expected.networks[0].name,
+        reservedIp: key === "fixture" ? networkAddresses.fixtureNetwork.fixtureIp : networkAddresses.fixtureNetwork.proxyIp,
+        endpointAttached: false,
+        publishedPorts: false,
+        commandVerified: true,
+        hardeningVerified: true,
+        mountsVerified: true,
+        environmentVerified: true,
+      });
+    }
+    return deepFreeze({
+      valid: true,
+      phase: "support-created",
+      runId: plan.runId,
+      networkAddresses: {
+        runId: networkAddresses.runId,
+        fixtureNetwork: { ...networkAddresses.fixtureNetwork },
+        browserNetwork: { ...networkAddresses.browserNetwork },
+      },
+      networks: networks.networks.map(({ id, name, subnet, gateway, internal, enableIPv6, peers }) => ({
+        id, name, subnet, gateway, internal, enableIPv6, peers,
+      })),
+      containers,
+    });
+  } catch {
+    throw new Error("lab_executor_v2_support_pre_start_inspection_invalid");
+  }
+}
+
 /** Validates the complete Docker state required before attaching the executor wrapper. */
 export function verifyLabExecutorV2PreStartInspections({
   plan,
@@ -192,6 +262,27 @@ function validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory,
       /[\0\r\n]/u.test(certificateDirectory) || !isRecord(networkInspection) || !isRecord(rawInspections) ||
       !sameStrings(Object.keys(rawInspections).sort(), ["executor", "fixture", "proxy"])) fail();
   try { validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses }); } catch { fail(); }
+}
+
+function validateSupportPreStartInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections }) {
+  if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId) ||
+      !isDeepStrictEqual(plan, createLabExecutorV2NetworkPlan({ runId: plan.runId })) ||
+      !isRecord(imageIds) || !sameStrings(Object.keys(imageIds).sort(), ["fixture", "proxy"]) ||
+      Object.values(imageIds).some((imageId) => typeof imageId !== "string" || !IMAGE_ID_PATTERN.test(imageId)) ||
+      imageIds.fixture !== imageIds.proxy ||
+      !isRecord(fixtureIdentity) || !sameStrings(Object.keys(fixtureIdentity).sort(), ["gid", "uid"]) ||
+      !Number.isSafeInteger(fixtureIdentity.uid) || fixtureIdentity.uid < 1 || fixtureIdentity.uid > 65534 ||
+      !Number.isSafeInteger(fixtureIdentity.gid) || fixtureIdentity.gid < 1 || fixtureIdentity.gid > 65534 ||
+      typeof certificateDirectory !== "string" || !isAbsolute(certificateDirectory) || resolve(certificateDirectory) !== certificateDirectory ||
+      /[\0\r\n]/u.test(certificateDirectory) || !Array.isArray(rawNetworks) || !isRecord(rawInspections) ||
+      !sameStrings(Object.keys(rawInspections).sort(), ["fixture", "proxy"])) fail();
+  try { validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses }); } catch { fail(); }
+}
+
+function validateSupportPreStartEnvelope(input) {
+  if (!isRecord(input) || !sameStrings(Object.keys(input).sort(), [
+    "certificateDirectory", "fixtureIdentity", "imageIds", "networkAddresses", "plan", "rawInspections", "rawNetworks",
+  ])) fail();
 }
 
 function validateNetworkInspection(plan, inspection, networkAddresses, executorNotConnected = false) {
@@ -306,7 +397,8 @@ function validateContainerCommand(key, configuration) {
       !isDeepStrictEqual(configuration.Cmd, expectedCommand)) fail();
 }
 
-function validateUnattachedExecutorNetwork(rawNetworks, expectedNetworks, name, reservedExecutorIp) {
+function validateUnattachedExecutorNetwork(rawNetworks, expectedNetworks, name, reservedExecutorIp, expectedAliases = null) {
+  const expectedAliasValue = expectedAliases?.length ? expectedAliases : null;
   if (!isRecord(rawNetworks) || !sameStrings(Object.keys(rawNetworks).sort(), expectedNetworks.map(({ name: networkName }) => networkName).sort())) fail();
   for (const { name: networkName } of expectedNetworks) {
     const endpoint = rawNetworks[networkName];
@@ -314,7 +406,7 @@ function validateUnattachedExecutorNetwork(rawNetworks, expectedNetworks, name, 
       "Aliases", "DNSNames", "DriverOpts", "EndpointID", "Gateway", "GlobalIPv6Address", "GlobalIPv6PrefixLen",
       "IPAMConfig", "IPAddress", "IPPrefixLen", "IPv6Gateway", "Links", "MacAddress", "NetworkID", "GwPriority",
     ].sort()) || !isDeepStrictEqual(endpoint.IPAMConfig, { IPv4Address: reservedExecutorIp }) ||
-        endpoint.Links !== null || endpoint.Aliases !== null || endpoint.DriverOpts !== null ||
+        endpoint.Links !== null || !isDeepStrictEqual(endpoint.Aliases, expectedAliasValue) || endpoint.DriverOpts !== null ||
         endpoint.GwPriority !== 0 || endpoint.NetworkID !== "" || endpoint.EndpointID !== "" || endpoint.Gateway !== "" ||
         endpoint.IPAddress !== "" || endpoint.MacAddress !== "" || endpoint.IPPrefixLen !== 0 || endpoint.IPv6Gateway !== "" ||
         endpoint.GlobalIPv6Address !== "" || endpoint.GlobalIPv6PrefixLen !== 0 || endpoint.DNSNames !== null) fail();
@@ -328,7 +420,11 @@ function expectedUser(key, fixtureIdentity) {
 }
 
 function exactLabels(labels, runId, role) {
-  return isDeepStrictEqual(labels, { [RUN_LABEL]: runId, [ROLE_LABEL]: role });
+  return isDeepStrictEqual(labels, {
+    ...INHERITED_IMAGE_LABELS,
+    [RUN_LABEL]: runId,
+    [ROLE_LABEL]: role,
+  });
 }
 
 function portsAreUnpublished(bindings, ports) {
@@ -515,7 +611,7 @@ function expectedBindMounts(key, certificateDirectory) {
 function validateMounts(raw, expected) {
   const hostMounts = raw.HostConfig.Mounts;
   const actualMounts = raw.Mounts;
-  if (!(hostMounts === null && expected.length === 0 || Array.isArray(hostMounts)) || !Array.isArray(actualMounts) ||
+  if (!((hostMounts === null || hostMounts === undefined) && expected.length === 0 || Array.isArray(hostMounts)) || !Array.isArray(actualMounts) ||
       !(raw.HostConfig.Binds === null || Array.isArray(raw.HostConfig.Binds) && raw.HostConfig.Binds.length === 0) ||
       !(raw.HostConfig.VolumesFrom === null || Array.isArray(raw.HostConfig.VolumesFrom) && raw.HostConfig.VolumesFrom.length === 0) ||
       !(raw.Config.Volumes === null || isRecord(raw.Config.Volumes) && Object.keys(raw.Config.Volumes).length === 0)) fail();
@@ -594,6 +690,14 @@ function isRecord(value) {
 
 function sameStrings(actual, expected) {
   return actual.length === expected.length && actual.every((value, index) => value === expected[index]);
+}
+
+function deepFreeze(value) {
+  if (value !== null && typeof value === "object" && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const nested of Object.values(value)) deepFreeze(nested);
+  }
+  return value;
 }
 
 function fail() {
