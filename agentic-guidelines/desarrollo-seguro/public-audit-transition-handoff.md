@@ -6,6 +6,32 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint actual: seam de composición Worker V2
+
+- HEAD local `ba85b25` sobre `main`; commits de esta secuencia aún no se han
+  enviado a remoto. El worktree de esta tarea contiene cambios nuevos de
+  composición Worker V2 que todavía no están comprometidos. Los directorios
+  untracked preexistentes `.pnpm-store/` y `apps/desarrolloseguro.worktrees/`
+  siguen intactos.
+- `createScanWorker` ahora acepta un tercer argumento interno opcional para
+  enlazar el loop V2. Deshabilitado conserva el arranque previo; habilitado crea
+  stores públicos dedicados, comparte señal y espera los tres loops. Errores V2
+  se propagan y `close` comparte una sola promesa para terminar el Pool.
+- Composición/orquestación: **6/6**; suite Worker: **2.295 passed, 2 skipped**;
+  suite LAB: **422/422**; build, typecheck, lint y diff-check pasan. Las pruebas
+  locales de loopback se ejecutaron con permiso local habilitado.
+- Esta composición no está habilitada por `worker-entrypoint.ts`. Aún faltan
+  `PublicAuditProcessorV2` y el validador causal Core confiable. La evidencia de
+  red publicada no conserva correlación suficiente para acreditar que un 404
+  pertenece a la URL solicitada y no a otra navegación; no inventar esa relación.
+- Docker socket continúa sin acceso; no se lanzó Chromium ni se llamó a Luna
+  real. No hay recorrido Worker→PostgreSQL→API→informe, auditoría V2 de usuario,
+  producción, CI ni deploy.
+- Próximo bloque: especificar y añadir la correlación de navegación/evidencia
+  necesaria para la regla de URL solicitada/404; implementar el Processor V2 y
+  su validador confiable; luego ejecutar el runtime LAB real y seguir con API,
+  informe, benchmark y gates de producción.
+
 ### Checkpoint de proxy V2 y verificación del túnel sintético (13 de diciembre de 2026)
 
 - Partida: commits locales `53aff6a` (topología preconnect) y `f5241f0`
@@ -968,3 +994,27 @@ conexiones.
 - Contratos focales **8/8**, lint y `git diff --check` pasan; suite LAB **422/422**
   pasa con listeners loopback locales. Docker y Luna real no se ejecutaron por
   el bloqueo de acceso al daemon. Producción no cambia.
+
+## Incremento: composición opcional del worker público V2 (13 de diciembre de 2026)
+
+- Se añadió `createPublicAuditWorkerCompositionV2`: en estado deshabilitado no
+  crea stores ni processor; habilitado construye solo los adapters públicos y
+  el loop V2. Exige `causalValidation` confiable y falla cerrado cuando falta.
+- `createScanWorker` acepta el tercer argumento interno opcional. Si recibe la
+  composición habilitada, añade el loop público junto al privado y scheduler.
+  Los tres loops reciben una señal derivada común; una falla aborta esa señal,
+  espera el cierre de todos y se propaga. `close` comparte una sola promesa para
+  terminar el Pool. El comportamiento por defecto permanece privado + scheduler;
+  `worker-entrypoint.ts` no activa aún el loop público.
+- El entrypoint sigue deshabilitado hasta implementar el Processor V2 y el
+  validador causal Core. La evidencia existente no vincula una evidencia de
+  red 404 con la navegación de la URL solicitada (solo conserva host/secuencia
+  por separado); no se inventó esa relación.
+- Contratos focales de composición/orquestación **6/6**; suite Worker **2.295
+  pasadas, 2 omitidas**; LAB **422/422**; build, typecheck, lint y
+  `git diff --check` pasan. Sin Docker ni Luna real. No se conectó PostgreSQL
+  de producción ni se modificó la auditoría privada.
+- Siguiente paso: especificar y añadir correlación de evidencia suficiente para
+  validar la regla de URL solicitada/404; después implementar el Processor V2
+  y solo entonces habilitar la composición desde el entrypoint. El runtime de
+  Chromium y su smoke real siguen pendientes del acceso al daemon.

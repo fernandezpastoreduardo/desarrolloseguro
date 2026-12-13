@@ -46,21 +46,24 @@ para simplificar la composición.
 
 ## Seam de composición
 
-`createScanWorker(environment, writeTelemetry?)` mantiene su firma y
-comportamiento por defecto. Añadir un seam tipado de composición/inyección que
+`createScanWorker(environment, writeTelemetry?)` mantiene su comportamiento por
+defecto. Añadir un tercer argumento tipado opcional de composición/inyección que
 permita probar la conexión sin Docker ni PostgreSQL real:
 
 - factory de `PostgresPublicAuditJobStore` y `PostgresPublicAuditReportStore`
   o sus ports equivalentes;
 - `createProcessor(onProgress)`, que devuelve el executor V2 y se construye
   solo si la configuración pública lo habilita;
-- `causalValidation`, obtenida del catálogo versionado confiable;
+- `causalValidation`, obtenida del catálogo versionado confiable; hasta que el
+  validador causal Core esté implementado, la configuración pública habilitada
+  debe fallar cerrada y el entrypoint normal permanece deshabilitado;
 - factory del loop V2 y opciones de tiempos/sleep de prueba;
 - diagnósticos de telemetría limitados a `stage`/`code`, sin hostname, URL,
   token de lease, texto externo ni stack.
 
-En producción, las factories por defecto construyen los adapters desde el Pool
-y el catálogo Core. En tests, los ports pueden sustituirse por dobles. No
+Las factories por defecto construyen los adapters desde el Pool y el loop; la
+validación causal debe proceder de Core e inyectarse desde una composición
+confiable. En tests, los ports pueden sustituirse por dobles. No
 exponer un seam público HTTP ni permitir que datos del claim, entorno auditado
 o respuesta de Luna reemplacen ports, stores, allowlists o configuración de
 red. Una configuración de worker público ausente/deshabilitada no debe
@@ -76,6 +79,8 @@ apagado. La composición espera a las tres tareas. El cierre debe ser
 idempotente, cerrar el Pool exactamente una vez y esperar cleanup del loop
 público conforme a su contrato antes de resolver. El fallo fatal de cleanup
 público propaga fallo del proceso; no se oculta mediante un valor por defecto.
+Si una tarea falla, se aborta una señal compartida derivada, se espera que todas
+las tareas terminen y solo entonces el entrypoint puede cerrar el Pool.
 
 El loop recibe solo claims del store público y valida
 `profileVersion: "public-audit-v1"`, correlación de hostname/URL e identidad.

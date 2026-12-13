@@ -652,3 +652,18 @@ proceso no recibe bytes antes del gate; el Worker completo y LAB pasan. Esta
 unión está verificada con streams simulados. Falta aún un runner que componga
 resource lifecycle → executor attach → adaptador → captura y falta validarlo en
 Docker/Chromium real.
+
+## Composición opcional del worker público V2
+
+`createScanWorker` admite un tercer argumento interno para componer el loop de
+la cola pública V2. La composición usa el mismo `Pool` y crea los adapters
+dedicados `ds_public_audit_jobs` y `ds_public_audit_reports`; los loops comparten
+una señal derivada de apagado. Si uno falla, la señal común se cancela, se
+espera el cierre de todos y se propaga el error; cerrar el Pool es idempotente.
+
+El argumento está deshabilitado por defecto y no existe una opción HTTP para
+activarlo. El entrypoint de producción todavía no lo habilita: faltan el
+Processor V2 y un validador causal Core confiable que conecte los hallazgos con
+evidencia. La composición habilitada sin ese validador falla cerrada. Las
+pruebas locales validan el seam y la orquestación, no el procesamiento de jobs
+ni el acceso productivo a PostgreSQL.
