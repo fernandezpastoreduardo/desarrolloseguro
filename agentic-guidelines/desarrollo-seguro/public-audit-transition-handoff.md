@@ -1244,3 +1244,38 @@ conexiones.
   recibido; su obtención bajo el mismo lease y el recorrido de publicación no
   están integrados. No hay despliegue. El avance se mantiene aproximadamente
   **30%** (25–35%).
+
+## Siguiente contrato: método HTTP en CaptureFactsV2
+
+- Al iniciar la proyección de evidencia pública se comprobó que ReportV2 exige
+  un método HTTP allowlisted, pero CaptureFactsV2 lo descartaba en CDP. La
+  especificación de Facts/produtor/adaptador ahora conserva un enum normalizado
+  (`GET`, `HEAD`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `OTHER`); el
+  método crudo no cruza el observer. Método ausente o malformed deja network
+  incompleto; no se supone GET ni se publica una cadena libre.
+- El método ya recorre CDP → FactsV2 → producer → bridge Playwright, con verbos
+  de extensión normalizados a `OTHER`; ausente/malformado vuelve incompleta la
+  cobertura de red sin conservar texto libre. Los fixtures y las llaves exactas
+  del bundle V2 están sincronizados.
+- La frontera V1 no inventa `GET`: omite eventos HTTP cuya captura antigua no
+  conservaba método y marca la cobertura de red incompleta. DNS/TLS con hora
+  observada se mantienen como evidencia parcial. El parser Core permite esa
+  evidencia TLS cuando el checkpoint global está incompleto; una regresión
+  cubre que la incertidumbre de red no borre observaciones TLS.
+- Se añadió `projectPublicAuditPublishedEvidenceV2`: correlaciona cada
+  evidencia determinista con exactamente una fila de captura y publica solo
+  campos allowlisted de DNS/TLS/HTTP/cabeceras. Mantiene
+  `recipientObservationStatus: unknown` y no crea flujos de datos ni afirma que
+  no haya receptores; rutas, query y payload no se proyectan. La correlación
+  conserva las referencias deterministas existentes.
+- Verificación de este bloque: Core build y pruebas focales **40/40**; Worker
+  pruebas afectadas **76/76**; Worker typecheck y lint pasan; `git diff --check`
+  pasa. No se repitió la suite Worker completa, LAB/Docker ni Sonar. El socket
+  Docker mantiene `permission denied`, según decisión del usuario se continúa
+  solo con trabajo que no depende de runtime.
+- Este incremento aún no integra la proyección en Processor V2 ni completa las
+  observaciones de consentimiento, cookies, almacenamiento, WebSocket, beacon,
+  iframes, scripts diferidos o formularios. No hay auditoría pública V2
+  desplegada. El progreso para probar en producción sigue cerca de **30%**
+  (estimación 25–35%). Siguiente: contratos y ensamblado del Processor V2,
+  manteniendo `unknown` en toda cobertura que el capturador aún no mide.

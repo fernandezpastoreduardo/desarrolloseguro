@@ -172,6 +172,14 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
    destino y horas correlacionadas; `after_withdrawal` se presenta como
    `withdrawn`. Ningún raw body, URL completa, query, cookie, storage value,
    WebSocket payload, IP, token o dato de formulario entra en Run/Report.
+   Proyectar evidencia pública desde esas mediciones con los mismos
+   `evidenceRef`. Network, DNS, TLS y headers conservan solo los campos de su
+   DTO público allowlisted; el método de network procede del enum normalizado
+   en CaptureFactsV2. La disponibilidad de evidencia de esas cuatro fuentes
+   no implica cobertura de cookies, almacenamiento, WebSocket, beacon, iframe,
+   scripts, formularios ni receptores. Mientras esas fuentes no se observen y
+   validen, `recipientObservationStatus` es `unknown`, sin afirmar
+   `none_observed` ni construir data flows.
 4. **Run previo a Luna:** ensamblar RunV2 e invocar
    `parsePublicAuditRunV2(run, { facts })`. Se conserva el mismo `runId`, el
    perfil solicitado, destino final común únicamente cuando ambos baselines
@@ -274,6 +282,9 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
 3. Fixtures incompletos conservan causa y estado, no afirman receptor ausente,
    no producen cifra si una observación esencial sigue faltando y no confunden
    un fallo interno del auditor con una penalización al dominio.
+   Proyecciones de evidencia preservan refs/horas/campos allowlisted, obtienen
+   method solo del hecho CDP correlacionado, descartan URLs/raw data y no
+   convierten fuentes no instrumentadas en ausencia observada.
 4. Fixtures Luna prueban entrada saneada, prompt injection como contenido no
    confiable, referencias válidas/inválidas, herramientas/target denegados,
    follow-up pendiente, cancelación y salida sin texto libre. La rama visual

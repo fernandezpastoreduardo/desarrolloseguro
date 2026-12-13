@@ -20,6 +20,20 @@ const CONTROLS: readonly PublicAuditMeasurementControlV1[] = ["DS-DNS-01", "DS-T
 const PHASES: readonly PublicAuditMeasurementPhaseV1[] = ["before_consent", "rejected", "accepted", "withdrawn"];
 const NAMESPACE = "public-audit-measurements-projector-v2";
 
+export function createPublicAuditDeterministicEvidenceRefV2(input: {
+  kind: "dns" | "tls" | "http" | "headers";
+  branch: PublicAuditCaptureBranchV2;
+  phase: PublicAuditMeasurementPhaseV1;
+  checkpoint: "initial" | "after_action" | "after_reload";
+  sequence: number;
+}): string {
+  if (!Number.isSafeInteger(input.sequence) || input.sequence < 1) {
+    throw new Error("public_audit_deterministic_evidence_identity_invalid");
+  }
+  const identity = `${input.kind}:${input.branch}:${input.phase}:${input.checkpoint}:${input.sequence}`;
+  return deterministicUuid(identity);
+}
+
 export type PublicAuditMeasurementsProjectorContextV2 = {
   startedAt: string;
   completedAt: string;
@@ -111,14 +125,18 @@ function projectEvidence(
     for (const phaseFacts of branch.phases) {
       const phase = publicPhase(phaseFacts.phase);
       for (const fact of phaseFacts.dnsResolutions) rows.push({
-        evidenceRef: deterministicUuid(`dns:${branch.branch}:${phase}:${fact.checkpoint}:${fact.sequence}`),
+        evidenceRef: createPublicAuditDeterministicEvidenceRefV2({
+          kind: "dns", branch: branch.branch, phase, checkpoint: fact.checkpoint, sequence: fact.sequence,
+        }),
         kind: "dns", phase, observedAt: fact.observedAt, branch: branch.branch,
         checkpoint: fact.checkpoint, hostname: fact.hostname, status: fact.status,
         aRecordCount: fact.aRecordCount, aaaaRecordCount: fact.aaaaRecordCount,
         addressClass: fact.addressClass, authorization: fact.authorization,
       });
       for (const fact of phaseFacts.tlsConnections) rows.push({
-        evidenceRef: deterministicUuid(`tls:${branch.branch}:${phase}:${fact.checkpoint}:${fact.connectionSequence}`),
+        evidenceRef: createPublicAuditDeterministicEvidenceRefV2({
+          kind: "tls", branch: branch.branch, phase, checkpoint: fact.checkpoint, sequence: fact.connectionSequence,
+        }),
         kind: "tls", phase, observedAt: fact.observedAt, branch: branch.branch,
         checkpoint: fact.checkpoint, hostname: fact.hostname, protocol: fact.protocol,
         certificate: fact.certificate, hostnameMatch: fact.hostnameMatch,
@@ -156,7 +174,9 @@ function projectEvidence(
           transition = "initial";
         }
         if (transition) rows.push({
-          evidenceRef: deterministicUuid(`http:${branch.branch}:${phase}:${fact.checkpoint}:${fact.sequence}`),
+          evidenceRef: createPublicAuditDeterministicEvidenceRefV2({
+            kind: "http", branch: branch.branch, phase, checkpoint: fact.checkpoint, sequence: fact.sequence,
+          }),
           kind: "http", phase, observedAt: fact.observedAt, branch: branch.branch,
           checkpoint: fact.checkpoint, hostname: fact.hostname, documentSequence: fact.documentSequence,
           requestSequence: fact.sequence, scheme: fact.scheme, resourceType: fact.resourceType,
@@ -164,7 +184,9 @@ function projectEvidence(
           redirectSourceSequence, toHostname, toScheme, initiator,
         });
         if (fact.scheme === "https" && fact.securityHeaders !== null && fact.statusCode !== null) rows.push({
-          evidenceRef: deterministicUuid(`headers:${branch.branch}:${phase}:${fact.checkpoint}:${fact.sequence}`),
+          evidenceRef: createPublicAuditDeterministicEvidenceRefV2({
+            kind: "headers", branch: branch.branch, phase, checkpoint: fact.checkpoint, sequence: fact.sequence,
+          }),
           kind: "headers", phase, observedAt: fact.observedAt, branch: branch.branch,
           checkpoint: fact.checkpoint, hostname: fact.hostname, requestSequence: fact.sequence,
           statusCode: fact.statusCode, ...fact.securityHeaders,

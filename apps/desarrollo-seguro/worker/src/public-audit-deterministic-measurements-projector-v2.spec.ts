@@ -62,7 +62,7 @@ describe("public audit deterministic measurements projector v2", () => {
     baseline.events.push({
       branch: "reject", sequence: 2, documentSequence: null, connectionSequence: 2,
       phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent",
-      hostname: "tracker.example.net", scheme: "https", resourceType: "script", isMainDocument: false,
+      hostname: "tracker.example.net", scheme: "https", method: "GET", resourceType: "script", isMainDocument: false,
       outcome: "completed", statusCode: 200, redirect: null, securityHeaders: null, observedAt: START,
     });
 
@@ -129,6 +129,7 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
       events: [{
         branch, sequence: 1, documentSequence: 1, connectionSequence: 1, phaseAtStart: "before_consent",
         checkpoint: "initial", responsePhase: "before_consent", hostname: "example.org", scheme: "https",
+        method: "GET",
         resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 404,
         redirect: null, securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
         observedAt: START,
