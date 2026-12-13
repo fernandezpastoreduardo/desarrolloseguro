@@ -72,10 +72,33 @@ describe("createPublicAuditWorkerCompositionV2", () => {
     expect(events.at(-1)).toBe("run");
   });
 
-  it("fails closed when enabled without the trusted causal validator", () => {
-    expect(() => createPublicAuditWorkerCompositionV2({ enabled: true }, {
-      pool: {} as Pool,
+  it("uses the trusted Core causal catalog by default", () => {
+    let composedDependencies: unknown;
+    const composition = createPublicAuditWorkerCompositionV2({ enabled: true }, {
+      pool: { query: vi.fn() },
       createProcessor: () => ({ execute: vi.fn() }),
+      createJobStore: () => ({
+        claimNext: vi.fn(), renewLease: vi.fn(), updateProgress: vi.fn(), fail: vi.fn(),
+      }),
+      createReportStore: () => ({ publishV2UnderLease: vi.fn() }),
+      createLoop: (dependencies) => {
+        composedDependencies = dependencies;
+        return { run: async () => undefined };
+      },
+    });
+
+    expect(composition).not.toBeNull();
+    expect(composedDependencies).toEqual(expect.objectContaining({
+      causalValidation: expect.objectContaining({
+        causalRuleRefs: ["requested_url_unavailable_404_v1"],
+        validateCausalGroup: expect.any(Function),
+      }),
+    }));
+  });
+
+  it("fails closed when enabled without a processor", () => {
+    expect(() => createPublicAuditWorkerCompositionV2({ enabled: true }, {
+      pool: { query: vi.fn() } as unknown as Pool,
     } as PublicAuditWorkerCompositionDependenciesV2)).toThrow("public_audit_worker_composition_v2_configuration_invalid");
   });
 });

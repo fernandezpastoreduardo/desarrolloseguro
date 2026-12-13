@@ -1,4 +1,5 @@
 import type { Pool } from "pg";
+import { createPublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 import { PostgresPublicAuditJobStore } from "@desarrolloseguro/persistence/public-audit-jobs";
 import {
   PostgresPublicAuditReportStore,
@@ -39,11 +40,12 @@ export function createPublicAuditWorkerCompositionV2(
   const pool = dependencies.pool!;
   const jobStore = (dependencies.createJobStore ?? ((value) => new PostgresPublicAuditJobStore(value)))(pool);
   const reportStore = (dependencies.createReportStore ?? ((value) => new PostgresPublicAuditReportStore(value)))(pool);
+  const causalValidation = dependencies.causalValidation ?? createPublicAuditCausalValidationV1();
   const loop = (dependencies.createLoop ?? createPublicAuditWorkerLoopV2)({
     ...dependencies.loopOptions,
     jobStore,
     reportStore,
-    causalValidation: dependencies.causalValidation!,
+    causalValidation,
     createProcessor: dependencies.createProcessor!,
   });
   return Object.freeze({ run: (signal: AbortSignal) => loop.run(signal) });
@@ -58,10 +60,11 @@ function validateConfiguration(
       !hasOnlyKeys(dependencies, ["pool", "causalValidation", "createProcessor", "createJobStore", "createReportStore", "createLoop", "loopOptions"])) invalid();
   if (!configuration.enabled) return;
   if (!dependencies.pool || typeof dependencies.pool.query !== "function" ||
-      !isRecord(dependencies.causalValidation) || !Array.isArray(dependencies.causalValidation.causalRuleRefs) ||
+      dependencies.causalValidation !== undefined && (!isRecord(dependencies.causalValidation) ||
+      !Array.isArray(dependencies.causalValidation.causalRuleRefs) ||
       dependencies.causalValidation.causalRuleRefs.length > 256 ||
       dependencies.causalValidation.causalRuleRefs.some((rule) => typeof rule !== "string") ||
-      typeof dependencies.causalValidation.validateCausalGroup !== "function" ||
+      typeof dependencies.causalValidation.validateCausalGroup !== "function") ||
       typeof dependencies.createProcessor !== "function" ||
       dependencies.createJobStore !== undefined && typeof dependencies.createJobStore !== "function" ||
       dependencies.createReportStore !== undefined && typeof dependencies.createReportStore !== "function" ||

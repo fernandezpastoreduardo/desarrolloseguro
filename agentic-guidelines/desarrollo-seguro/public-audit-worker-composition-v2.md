@@ -54,16 +54,14 @@ permita probar la conexión sin Docker ni PostgreSQL real:
   o sus ports equivalentes;
 - `createProcessor(onProgress)`, que devuelve el executor V2 y se construye
   solo si la configuración pública lo habilita;
-- `causalValidation`, obtenida del catálogo versionado confiable; hasta que el
-  validador causal Core esté implementado, la configuración pública habilitada
-  debe fallar cerrada y el entrypoint normal permanece deshabilitado;
+- `causalValidation` se construye por defecto desde el catálogo versionado
+  confiable de Core; solo tests internos pueden sustituirla;
 - factory del loop V2 y opciones de tiempos/sleep de prueba;
 - diagnósticos de telemetría limitados a `stage`/`code`, sin hostname, URL,
   token de lease, texto externo ni stack.
 
-Las factories por defecto construyen los adapters desde el Pool y el loop; la
-validación causal debe proceder de Core e inyectarse desde una composición
-confiable. En tests, los ports pueden sustituirse por dobles. No
+Las factories por defecto construyen los adapters desde el Pool, el loop y la
+validación causal Core. En tests, los ports pueden sustituirse por dobles. No
 exponer un seam público HTTP ni permitir que datos del claim, entorno auditado
 o respuesta de Luna reemplacen ports, stores, allowlists o configuración de
 red. Una configuración de worker público ausente/deshabilitada no debe
