@@ -133,6 +133,39 @@ test("consent fixture sets one catalogued cookie only on its exact host", async 
   );
 });
 
+test("executor V2 consent fixture rejects through one same-host GET without scripts or third-party requests", async (t) => {
+  const runId = randomUUID();
+  const fixture = await createHttpsFixture({ runId, httpsPort: 0 });
+  t.after(() => fixture.close());
+
+  const requestTarget = "/executor-v2/consent";
+  const page = await requestFixture(fixture, { path: requestTarget });
+  assert.equal(page.statusCode, 200);
+  assert.equal(page.headers["set-cookie"], undefined);
+  assert.match(page.body, /<form[^>]*method="get"[^>]*action="\/executor-v2\/consent\/reject"/iu);
+  assert.match(page.body, /<button[^>]*type="submit"[^>]*>\s*Reject all\s*<\/button>/u);
+  assert.match(page.body, /Cookie preferences/u);
+  assert.doesNotMatch(page.body, /<script\b|\bon(?:click|load)\s*=|https?:\/\//iu);
+
+  const rejected = await requestFixture(fixture, { path: "/executor-v2/consent/reject" });
+  assert.equal(rejected.statusCode, 200);
+  assert.equal(rejected.headers["x-lab-request-target"], "/executor-v2/consent/reject");
+  assert.match(rejected.body, /Consent rejected/u);
+  assert.deepEqual(rejected.headers["set-cookie"], [
+    "lab-consent=reject; Path=/executor-v2; Secure; HttpOnly; SameSite=Lax",
+  ]);
+
+  const posted = await requestFixture(fixture, { path: "/executor-v2/consent/reject", method: "POST" });
+  assert.equal(posted.statusCode, 400);
+  assert.equal(posted.headers["set-cookie"], undefined);
+  const wrongHost = await requestFixture(fixture, {
+    path: "/executor-v2/consent/reject",
+    host: "other.example.net",
+  });
+  assert.equal(wrongHost.statusCode, 421);
+  assert.equal(wrongHost.headers["set-cookie"], undefined);
+});
+
 test("capture-session fixture exposes the full deterministic consent flow outside the root path", async (t) => {
   const fixture = await createHttpsFixture({ runId: randomUUID(), httpsPort: 0 });
   t.after(() => fixture.close());

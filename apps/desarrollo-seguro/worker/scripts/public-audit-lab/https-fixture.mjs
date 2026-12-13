@@ -146,6 +146,24 @@ function fixtureRequestHandler(hostname, pendingTimers, certificatePem) {
       return;
     }
 
+    if (parsedUrl.pathname === "/executor-v2/consent") {
+      const consentPage = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Cookie preferences</title><body><main id="executor-v2-consent"><h1>Cookie preferences</h1><p>Choose whether optional cookies may be used.</p><form method="get" action="/executor-v2/consent/reject"><button type="submit">Reject all</button></form></main></body></html>`;
+      htmlResponse(response, consentPage, requestTarget, {}, request.method);
+      return;
+    }
+
+    if (parsedUrl.pathname === "/executor-v2/consent/reject") {
+      if (request.method !== "GET" || parsedUrl.search !== "") {
+        textResponse(response, 405, "invalid_executor_v2_consent_action", request.method);
+        return;
+      }
+      const confirmation = `<!doctype html><html lang="en"><meta charset="utf-8"><title>Consent rejected</title><body><main><h1>Consent rejected</h1><p>Optional cookies remain disabled for this synthetic session.</p></main></body></html>`;
+      htmlResponse(response, confirmation, requestTarget, {
+        "Set-Cookie": "lab-consent=reject; Path=/executor-v2; Secure; HttpOnly; SameSite=Lax",
+      }, request.method);
+      return;
+    }
+
     if (parsedUrl.pathname === "/privacy-policy") {
       htmlResponse(
         response,
