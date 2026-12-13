@@ -83,6 +83,11 @@ describe("public audit capture frame codec v2", () => {
     });
     expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(applied)), applied);
 
+    for (const requiredIntent of ["accept_all", "withdraw"] as const) {
+      const action = validFrame(kind, { promptId, requiredIntent, outcome: "applied", causeCode: null });
+      expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(action)), action);
+    }
+
     for (const causeCode of CONSENT_ACTION_CAUSES) {
       const notApplied = validFrame(kind, {
         promptId, requiredIntent: "reject_optional", outcome: "not_applied", causeCode,
@@ -90,7 +95,7 @@ describe("public audit capture frame codec v2", () => {
       expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(notApplied)), notApplied);
     }
     for (const metadata of [
-      { promptId, requiredIntent: "accept_all", outcome: "applied", causeCode: null },
+      { promptId, requiredIntent: "accept_all", outcome: "applied", causeCode: "capture_timeout" },
       { promptId, requiredIntent: "reject_all", outcome: "uncertain", causeCode: null },
       { promptId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "free_form_error" },
       { promptId, requiredIntent: "reject_all", outcome: "applied", causeCode: "capture_timeout" },

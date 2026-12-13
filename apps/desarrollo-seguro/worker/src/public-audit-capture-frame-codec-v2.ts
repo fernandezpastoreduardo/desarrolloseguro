@@ -33,7 +33,7 @@ export type PublicAuditCaptureConsentActionCauseV2 =
   (typeof PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2)[number];
 export type PublicAuditCaptureConsentActionResultMetadataV2 = {
   promptId: string;
-  requiredIntent: "reject_all" | "reject_optional";
+  requiredIntent: "reject_all" | "reject_optional" | "accept_all" | "withdraw";
   outcome: "applied" | "not_applied" | "uncertain";
   causeCode: PublicAuditCaptureConsentActionCauseV2 | null;
 };
@@ -308,7 +308,7 @@ function parseMetadata(
           !(input.controlRef === null || isNonEmptyString(input.controlRef))) invalid();
       break;
     case "consent_action_result":
-      if (!isUuid(input.promptId) || !isOneOf(["reject_all", "reject_optional"] as const, input.requiredIntent) ||
+      if (!isUuid(input.promptId) || !isOneOf(["reject_all", "reject_optional", "accept_all", "withdraw"] as const, input.requiredIntent) ||
           !isOneOf(["applied", "not_applied", "uncertain"] as const, input.outcome) ||
           !(input.causeCode === null || isOneOf(PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2, input.causeCode)) ||
           ((input.outcome === "applied") !== (input.causeCode === null))) invalid();

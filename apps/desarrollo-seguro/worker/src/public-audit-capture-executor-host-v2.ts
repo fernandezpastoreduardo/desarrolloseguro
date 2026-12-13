@@ -181,7 +181,11 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
     controls: PublicAuditCaptureUntrustedConsentPromptV1["controls"];
     imageReceived: boolean;
   } | null = null;
-  let pendingConsentAction: { promptId: string; requiredIntent: "reject_all" | "reject_optional"; authorized: boolean } | null = null;
+  let pendingConsentAction: {
+    promptId: string;
+    requiredIntent: "reject_all" | "reject_optional" | "accept_all" | "withdraw";
+    authorized: boolean;
+  } | null = null;
   let consentStopped = false;
   let closedReceived = false;
   let terminalDisposition: "failed" | "aborted" | null = null;
@@ -257,8 +261,8 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
             header.payloadBytes === 0 && isRecord(header.metadata.counts) &&
             sameCounts(header.metadata.counts, receivedCounts) &&
             isSourceCoverage(sourceCoverage) &&
-            SOURCES_WITHOUT_COMPLETION_EVIDENCE.every((source) => source === "consent" && input.branch === "reject" &&
-              activeIndex === 0 && receivedCounts.get("consent") === 1
+            SOURCES_WITHOUT_COMPLETION_EVIDENCE.every((source) => source === "consent" &&
+              isConsentActionCheckpoint(activeIndex!) && receivedCounts.get("consent") === 1
               ? sourceCoverage.consent.status === (incompleteSources.has("consent") ? "incomplete" : "complete") &&
                 sourceCoverage.consent.causeCode === consentResultCause
               : sourceCoverage[source].status === "incomplete") &&
@@ -341,10 +345,11 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
             promptId: String(frame.metadata.promptId), bannerStatus: "ambiguous", intent: "none",
             certainty: "uncertain", controlRef: null,
           }, currentAttribution);
-          if (input.branch === "reject" && activeIndex === 0 &&
-              (frame.metadata.requiredIntent === "reject_all" || frame.metadata.requiredIntent === "reject_optional")) {
+          if (consentIntentAllowed(activeIndex!, frame.metadata.requiredIntent as string)) {
             pendingConsentAction = {
-              promptId: String(frame.metadata.promptId), requiredIntent: frame.metadata.requiredIntent, authorized: false,
+              promptId: String(frame.metadata.promptId),
+              requiredIntent: frame.metadata.requiredIntent as "reject_all" | "reject_optional" | "accept_all" | "withdraw",
+              authorized: false,
             };
           }
           return { status: "consent_action_mismatch", reply };
@@ -366,7 +371,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         return { status: "accepted" };
       }
       if (frame.kind === "consent_action_result") {
-        if (input.branch !== "reject" || activeIndex !== 0 || !pendingConsentAction || prompt ||
+        if (!pendingConsentAction || !consentIntentAllowed(activeIndex!, pendingConsentAction.requiredIntent) || prompt ||
             !isRecord(frame.metadata) || frame.payloadBytes !== 0 ||
             frame.metadata.promptId !== pendingConsentAction.promptId ||
             frame.metadata.requiredIntent !== pendingConsentAction.requiredIntent ||
@@ -413,15 +418,17 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
             ((frame.metadata.status === "complete") !== (frame.metadata.causeCode === null))) return failProtocol();
         const incompleteCoverage = SOURCES.filter((source) => sourceCoverage[source].status === "incomplete");
         if ([...incompleteSources].some((source) => sourceCoverage[source].status !== "incomplete") ||
-            SOURCES_WITHOUT_COMPLETION_EVIDENCE.some((source) => source === "consent" && input.branch === "reject" &&
-              activeIndex === 0 && receivedCounts.get("consent") === 1
+            SOURCES_WITHOUT_COMPLETION_EVIDENCE.some((source) => source === "consent" &&
+              isConsentActionCheckpoint(activeIndex!) && receivedCounts.get("consent") === 1
               ? sourceCoverage.consent.status !== (incompleteSources.has("consent") ? "incomplete" : "complete") ||
                 sourceCoverage.consent.causeCode !== consentResultCause
               : sourceCoverage[source].status !== "incomplete") ||
             (frame.metadata.status === "complete" && incompleteCoverage.length > 0) ||
             (rowLimitOccurred && incompleteCoverage.length === 0)) return failProtocol();
         for (const source of incompleteCoverage) incompleteSources.add(source);
-        if (sourceCoverage.consent.status === "incomplete") consentStopped = true;
+        if (sourceCoverage.consent.status === "incomplete" && isConsentActionCheckpoint(activeIndex!)) {
+          consentStopped = true;
+        }
         const rowLimited = rowLimitOccurred;
         checkpointOutcomes.push({
           checkpointIndex: activeIndex!,
@@ -511,10 +518,10 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         prompt.imageAvailable && prompt.imageReceived &&
         decision.intent === prompt.requiredIntent && decision.controlRef !== null &&
         prompt.controls.some((control) => control.controlRef === decision.controlRef && control.visible && control.enabled);
-      if (input.branch === "reject" && activeIndex === 0) {
+      if (consentIntentAllowed(activeIndex!, prompt.requiredIntent)) {
         pendingConsentAction = {
           promptId: prompt.promptId,
-          requiredIntent: prompt.requiredIntent as "reject_all" | "reject_optional",
+          requiredIntent: prompt.requiredIntent as "reject_all" | "reject_optional" | "accept_all" | "withdraw",
           authorized: resolved,
         };
       }
@@ -654,6 +661,9 @@ function consentIntentAllowed(checkpointIndex: number, requiredIntent: string): 
   if (checkpointIndex === 2) return requiredIntent === "accept_all";
   if (checkpointIndex === 4) return requiredIntent === "withdraw";
   return false;
+}
+function isConsentActionCheckpoint(checkpointIndex: number): boolean {
+  return checkpointIndex === 0 || checkpointIndex === 2 || checkpointIndex === 4;
 }
 function hasControlCharacter(value: string): boolean {
   return /[\p{Cc}\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(value);

@@ -440,6 +440,21 @@ describe("public audit capture executor host state machine V2", () => {
     expect(() => host.captureCheckpoint(checkpointIndex + 1)).toThrow("capture_checkpoint_invalid");
   });
 
+  it("accepts one correlated acceptance action at checkpoint 2 and one withdrawal at checkpoint 4", () => {
+    const host = readyCheckpointHost("accept_withdraw", 2);
+    performAuthorizedAction(host, 2, "accept_all", 2);
+    expect(host.checkpointOutcomes().at(-1)?.acceptedCounts.consent).toBe(1);
+    host.captureCheckpoint(3);
+    receiveFrame(host, executorFrame("checkpoint_complete", 8, ATTRIBUTIONS[3]!, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage(),
+    }), 190);
+    host.captureCheckpoint(4);
+    performAuthorizedAction(host, 4, "withdraw", 9);
+    expect(host.checkpointOutcomes().at(-1)?.acceptedCounts.consent).toBe(1);
+    expect(host.captureCheckpoint(5).metadata.checkpointIndex).toBe(5);
+  });
+
   it("turns an unlisted control reference into a safe no-action decision", () => {
     const host = readyCheckpointHost("reject", 0);
     const attribution = ATTRIBUTIONS[0]!;
@@ -786,6 +801,47 @@ function readyCheckpointHost(branch: "reject" | "accept_withdraw", index: number
   }
   host.captureCheckpoint(index);
   return host;
+}
+
+function performAuthorizedAction(
+  host: PublicAuditCaptureExecutorHostStateMachineV2,
+  checkpointIndex: 2 | 4,
+  requiredIntent: "accept_all" | "withdraw",
+  firstSequence: number,
+): void {
+  const attribution = ATTRIBUTIONS[checkpointIndex]!;
+  const promptId = checkpointIndex === 2
+    ? "88888888-8888-4888-8888-888888888888"
+    : "99999999-9999-4999-8999-999999999999";
+  const payload = consentPromptPayload([{
+    controlRef: "a1", role: "button", name: requiredIntent === "accept_all" ? "Accept all" : "Withdraw consent",
+    visible: true, enabled: true,
+  }]);
+  const image = pngPayload();
+  receiveFrame(host, executorFrame("budget_reserve", firstSequence, attribution, {
+    byteLength: payload.byteLength, purpose: "captured_evidence",
+  }), 180);
+  host.grantBudget(true);
+  receiveFrame(host, executorFrame("consent_prompt", firstSequence + 1, attribution, {
+    promptId, requiredIntent, width: 320, height: 180, controlCount: 1, imageAvailable: true,
+  }, payload), 200);
+  receiveFrame(host, executorFrame("budget_reserve", firstSequence + 2, attribution, {
+    byteLength: image.byteLength, purpose: "captured_evidence",
+  }), 180);
+  host.grantBudget(true);
+  receiveFrame(host, executorFrame("consent_image", firstSequence + 3, attribution, {
+    promptId, mediaType: "image/png",
+  }, image), 180);
+  host.decideConsent({
+    promptId, bannerStatus: "confirmed", intent: requiredIntent, certainty: "confirmed", controlRef: "a1",
+  });
+  receiveFrame(host, executorFrame("consent_action_result", firstSequence + 4, attribution, {
+    promptId, requiredIntent, outcome: "applied", causeCode: null,
+  }), 180);
+  receiveFrame(host, executorFrame("checkpoint_complete", firstSequence + 5, attribution, {
+    status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts({ consent: 1 }),
+    sourceCoverage: sourceCoverage({ consent: { status: "complete", causeCode: null } }),
+  }), 190);
 }
 
 function executorFrame(
