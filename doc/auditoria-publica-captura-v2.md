@@ -7,9 +7,11 @@ entrypoint emite una sola línea ASCII por stdout: `DS_LAB_V2_FIXTURE_READY <run
 para fixture y `DS_LAB_V2_PROXY_READY <runId>` para proxy, terminada
 en LF. La línea identifica el rol y la ejecución para que el lifecycle pueda
 validar la readiness sin guardar logs. Si el bind falla, no se emite el
-marcador. El lector streaming, el arranque Docker y las comprobaciones TLS/
-CONNECT todavía forman parte de incrementos posteriores; este marcador por sí
-solo no acredita conectividad ni habilita una captura.
+marcador. El parser incremental ya compara bytes y rechaza cualquier byte
+adicional sin guardar stdout; todavía no está conectado al arranque Docker. Las
+comprobaciones TLS/CONNECT y el lifecycle forman parte de incrementos
+posteriores, por lo que el marker por sí solo no acredita conectividad ni
+habilita una captura.
 
 La sesión V2 recibe la URL HTTPS validada para el análisis y vuelve a comprobar
 su forma canónica y que su hostname coincide exactamente con el dominio

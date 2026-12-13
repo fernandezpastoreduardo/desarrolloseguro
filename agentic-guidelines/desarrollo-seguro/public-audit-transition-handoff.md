@@ -6,18 +6,18 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
-- `main` está en `78052eb`, 221 commits por delante de `origin/main`
+- `main` está en `df68d49`, 222 commits por delante de `origin/main`
   (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin commits remotos nuevos
-  pendientes. Hay cambios rastreados sin commit en la especificación de
-  readiness, los entrypoints y contratos fixture/proxy y
-  `doc/auditoria-publica-captura-v2.md`; `.pnpm-store/` y
-  `apps/desarrolloseguro.worktrees/` permanecen untracked e intactos.
+  pendientes. Hay cambios rastreados sin commit en el parser de readiness, su
+  especificación y contrato, `doc/auditoria-publica-captura-v2.md` y este
+  handoff; `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen
+  untracked e intactos.
 - Docker Engine 29.8.2 responde. No hay containers activos. Hay containers
   detenidos de LAB, SonarQube y Grumphya, además de otros proyectos; no se
   iniciaron ni modificaron. La imagen V2 identificada en el checkpoint de abajo
   sí existe localmente.
 - En esta reanudación, la suite Worker pasó **2.248 tests, 2 skipped** y los
-  contratos LAB pasaron **189/189**. También pasaron Worker typecheck, lint y
+  contratos LAB pasaron **198/198**. También pasaron Worker typecheck, lint y
   `git diff --check`. La primera ejecución sandboxed falló en pruebas que
   necesitan sockets Unix por `listen EPERM`; la repetición local autorizada
   pasó sin usar egress hacia destinos externos.
@@ -28,25 +28,35 @@
   containers V2 solo en estado `created`; el recibo pasó y el cleanup por
   IDs/labels verificó cero recursos run-owned. No hubo start ni tráfico
   saliente.
-- El lifecycle V2 y la captura de readiness adjunta aún no existen. Como
-  Docker mantiene `--log-driver=none`, la spec requiere marcadores stdout
-  run-scoped por `start --attach --interactive`, con lectura streaming acotada.
+- El parser puro de readiness ya existe y valida bytes incrementales exactos,
+  run/rol, límites y EOF sin conservar stdout. Aún no se conecta a Docker: el
+  lifecycle V2, `start --attach --interactive`, readiness de red y cleanup
+  siguen pendientes. Con `--log-driver=none`, el stdout adjunto debe drenarse
+  hasta el cleanup y cualquier byte posterior al marker debe fallar cerrado.
 - Sigue sin haber push, CI, deploy ni transición en producción. No se modificó
   auditoría privada, Grumphya, sello, certificación ni scheduler.
 
 ## Incremento: readiness de fixture/proxy V2 (13 de diciembre de 2026)
 
-- El commit anterior `78052eb` guarda la puerta `support-created`, validada
-  localmente. Este incremento sin commit cambia fixture/proxy para emitir
+- El commit anterior `78052eb` guarda la puerta `support-created`; `df68d49`
+  guarda los markers emitidos por fixture/proxy después del bind. Este cambio
+  sin commit añade
+  `lab-executor-v2-readiness-parser.mjs`, que reconoce el marker esperado
+  byte a byte, sin materializar strings ni conservar stdout. El parser rechaza
+  bytes posteriores al marker, rol/run incorrectos, CRLF y EOF parcial.
+- El incremento `df68d49` cambió fixture/proxy para emitir
   `DS_LAB_V2_FIXTURE_READY <runId>` y
   `DS_LAB_V2_PROXY_READY <runId>` después del bind, con LF y sin contenido raw.
-- Los contratos focales pasaron **17/17**; Worker completo **2.248 passed,
-  2 skipped**, LAB **189/189** y lint pasaron. Docker no dejó containers
-  activos. `git diff --check` pasó.
+- Los contratos de markers fixture/proxy pasaron **17/17**; el parser, **9/9**.
+  Worker completo pasó **2.248 passed, 2 skipped** y LAB **198/198**; también
+  pasaron typecheck, lint y `git diff --check`. Antes de usar permisos locales,
+  una ejecución sandboxed de LAB dio `listen EPERM` en fixtures loopback; la
+  ejecución autorizada pasó. Docker no tiene containers activos.
 - El lector streaming, timeouts, cancelación, start/attach, probes sintéticos,
-  red runtime y cleanup siguen pendientes. Próxima unidad: definir e
-  implementar parsing incremental acotado del marker, antes de integrar la
-  invocación Docker de lifecycle.
+  red runtime y cleanup siguen pendientes. Próxima unidad: especificar la
+  secuencia ownership-checked de creación/conexión secundaria, start attach,
+  readiness de fixture/proxy y limpieza antes de conectar ese runtime al
+  executor de captura.
 
 ## Checkpoint histórico: estado al reanudar (12 de diciembre de 2026)
 
