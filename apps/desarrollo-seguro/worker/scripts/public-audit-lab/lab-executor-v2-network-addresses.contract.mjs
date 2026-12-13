@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createChromiumSmokeNetworkAddresses } from "./chromium-smoke-v2/network-addresses.mjs";
-import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
+import {
+  createLabExecutorV2NetworkAddressPlan,
+  validateLabExecutorV2NetworkAddressPlan,
+} from "./lab-executor-v2-network-addresses.mjs";
 
 const RUN_ID = "c1d9a019-74f9-4bf8-9dd2-2f46e4fb2810";
 const INVENTORY = [
@@ -121,4 +124,20 @@ test("maps the allocator's reserved-range exhaustion to a stable code", () => {
   assert.throws(() => createLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, dockerNetworkInventory }), {
     message: "lab_executor_v2_network_address_space_exhausted",
   });
+});
+
+test("validates the exact same-run static address plan shape consumed by Docker gates", () => {
+  const networkAddresses = createLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, dockerNetworkInventory: INVENTORY });
+  assert.equal(validateLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, networkAddresses }), true);
+  const invalid = [
+    { ...networkAddresses, runId: "4b30ce5b-1c5a-4ba5-937f-72a7d8f8e131" },
+    { ...networkAddresses, extra: true },
+    { ...networkAddresses, fixtureNetwork: { ...networkAddresses.fixtureNetwork, subnet: "172.30.0.0/24" } },
+    { ...networkAddresses, browserNetwork: { ...networkAddresses.browserNetwork, executorIp: "10.250.1.9" } },
+  ];
+  for (const candidate of invalid) {
+    assert.throws(() => validateLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, networkAddresses: candidate }), {
+      message: "lab_executor_v2_network_addresses_invalid",
+    });
+  }
 });

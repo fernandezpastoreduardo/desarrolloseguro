@@ -57,6 +57,19 @@ export function createLabExecutorV2NetworkAddressPlan({ runId, dockerNetworkInve
   }
 }
 
+/** Validates the closed allocator output shape without access to Docker inventory. */
+export function validateLabExecutorV2NetworkAddressPlan({ runId, networkAddresses } = {}) {
+  try {
+    if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId) || !isRecord(networkAddresses) ||
+        !sameStrings(Object.keys(networkAddresses).sort(), ["browserNetwork", "fixtureNetwork", "runId"]) ||
+        networkAddresses.runId !== runId) failInvalid();
+    validateAllocatedNetwork(networkAddresses.fixtureNetwork, ["fixtureIp", "proxyIp"]);
+    validateAllocatedNetwork(networkAddresses.browserNetwork, ["proxyIp", "executorIp"]);
+    if (rangesOverlap(parseCidr(networkAddresses.fixtureNetwork.subnet), parseCidr(networkAddresses.browserNetwork.subnet))) failInvalid();
+    return true;
+  } catch { failInvalid(); }
+}
+
 function validateInputs(runId, inventory) {
   if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId) || !Array.isArray(inventory) || inventory.length > MAX_NETWORKS) failInvalid();
   const ids = new Set();
@@ -74,14 +87,27 @@ function validateInputs(runId, inventory) {
 }
 
 function validateAllocatedNetwork(network, resourceKeys) {
+  const expectedKeys = resourceKeys.includes("fixtureIp")
+    ? ["gateway", "subnet", "fixtureIp", "proxyIp"]
+    : ["gateway", "subnet", "proxyIp", "executorIp"];
+  if (!isRecord(network) || !sameStrings(Object.keys(network).sort(), [...expectedKeys].sort())) failInvalid();
   const subnet = parseCidr(network.subnet);
-  if (network.subnet !== `${formatIpv4(subnet.start)}/24` || !isUsableHost(parseIpv4(network.gateway), subnet)) failInvalid();
+  const allocatorStart = parseIpv4("10.240.0.0");
+  const allocatorEnd = parseIpv4("10.255.255.255");
+  if (subnet.prefix !== 24 || subnet.start < allocatorStart || subnet.end > allocatorEnd ||
+      network.subnet !== `${formatIpv4(subnet.start)}/24` || network.gateway !== formatIpv4(subnet.start + 1n)) failInvalid();
   const values = [network.gateway, ...resourceKeys.map((key) => network[key])];
   const seen = new Set();
   for (const value of values) {
     const address = parseIpv4(value);
     if (!isUsableHost(address, subnet) || seen.has(address.toString())) failInvalid();
     seen.add(address.toString());
+  }
+  const expectedOffsets = resourceKeys.includes("fixtureIp")
+    ? { fixtureIp: 3n, proxyIp: 2n }
+    : { proxyIp: 2n, executorIp: 3n };
+  for (const [key, offset] of Object.entries(expectedOffsets)) {
+    if (network[key] !== formatIpv4(subnet.start + offset)) failInvalid();
   }
 }
 

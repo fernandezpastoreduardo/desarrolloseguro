@@ -40,11 +40,17 @@ Falta, tipo incorrecto, elemento extra o cualquier desviación invalida la
 inspección.
 
 El recibo del executor y el recibo compuesto pre-start exponen
-`commandVerified: true` únicamente después de verificar ambos campos. El plan
-que genera `docker start --attach --interactive` exige ese flag en el recibo
-compuesto; no confía en un recibo que haya omitido la identidad del proceso.
-La misma comprobación se aplica al inspector runtime. No se fija aquí el
-comando de fixture/proxy: sus contratos se documentarán al integrar el runner.
+`commandVerified: true` únicamente después de verificar ambos campos. Los
+recibos runtime de fixture y proxy también lo exponen después de validar su
+entrypoint y comando dedicados. El plan que genera
+`docker start --attach --interactive` exige ese flag para los tres roles en el
+recibo compuesto; no confía en un recibo que haya omitido la identidad del
+proceso. La misma comprobación se aplica al inspector runtime. Los containers dedicados
+de soporte usan `Entrypoint: ["node"]` y un `Cmd` exacto por rol:
+`scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs` para fixture y
+`scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs` para proxy. Se
+rechaza cualquier valor ausente, tipo incorrecto, elemento extra o desviación
+en cualquiera de los tres roles.
 
 ## Identidad, estado y topología
 
@@ -113,10 +119,10 @@ comando de fixture/proxy: sus contratos se documentarán al integrar el runner.
 - Fixture: `DS_LAB_RUN_ID`, `DS_LAB_HOSTNAME`, `DS_LAB_CERTIFICATE_PATH` y
   `DS_LAB_PRIVATE_KEY_PATH`, con valores derivados del run y destinos internos
   fijados.
-- Proxy: `DS_LAB_RUN_ID`, `DS_LAB_ALLOWED_HOSTS`, `DS_LAB_FIXTURE_ALIAS`,
-  `DS_LAB_FIXTURE_PORT`, `DS_LAB_PROXY_HOST` y `DS_LAB_PROXY_PORT`; los valores
-  corresponden al hostname sintético, alias de fixture, puerto 8443, IP del
-  proxy en browser-net y puerto 3128.
+- Proxy: exactamente `DS_LAB_RUN_ID`, `DS_LAB_HOSTNAME` y
+  `DS_LAB_PROXY_HOST`; los valores corresponden al run, hostname sintético e IP
+  browser asignada. Alias upstream, host allowlist y puertos son constantes del
+  entrypoint V2, no configuración duplicada del container.
 - Executor: solo `DS_LAB_RUN_ID` y `DS_LAB_CAPTURE_HOSTNAME` como variables
   suministradas al container. En los tres roles, la imagen fijada añade
   exactamente `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
@@ -149,6 +155,13 @@ excepciones usan un código estable
   `executor-created` y el compuesto deben incluir `commandVerified: true`; el
   planner debe rechazar un flag ausente o falso antes de generar argumentos
   `start`.
+- Para fixture y proxy, probar por separado `Config.Entrypoint` y `Config.Cmd`
+  exactos y alterados en runtime. Rechazar además cada una de las variables
+  legacy `DS_LAB_ALLOWED_HOSTS`, `DS_LAB_FIXTURE_ALIAS`,
+  `DS_LAB_FIXTURE_PORT` y `DS_LAB_PROXY_PORT` cuando aparezca en el proxy.
+  Las variables permitidas son exactas: fixture usa imagen base, `HOME`, run ID,
+  hostname y rutas de certificado/llave; proxy usa imagen base, `HOME`, run ID,
+  hostname y `DS_LAB_PROXY_HOST`.
 - El builder de `docker start` solo acepta el recibo compuesto pre-start:
   presencia y estado de fixture/proxy, identidad/imagen, membership exacta de
   endpoints, aliases/DNSNames y cross-correlation de ambas redes deben haber

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
+import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 import {
   verifyLabExecutorV2ContainerInspections,
   verifyLabExecutorV2ExecutorPreStartInspection,
@@ -16,10 +17,11 @@ const IMAGE_IDS = {
   executor: `sha256:${"c".repeat(64)}`,
 };
 const CONTAINER_IDS = { fixture: "1".repeat(64), proxy: "2".repeat(64), executor: "3".repeat(64) };
-const FIXTURE_IP = "172.30.0.2";
-const PROXY_FIXTURE_IP = "172.30.0.3";
-const EXECUTOR_IP = "172.31.0.2";
-const PROXY_BROWSER_IP = "172.31.0.3";
+const NETWORK_ADDRESSES = createLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, dockerNetworkInventory: [] });
+const FIXTURE_IP = NETWORK_ADDRESSES.fixtureNetwork.fixtureIp;
+const PROXY_FIXTURE_IP = NETWORK_ADDRESSES.fixtureNetwork.proxyIp;
+const EXECUTOR_IP = NETWORK_ADDRESSES.browserNetwork.executorIp;
+const PROXY_BROWSER_IP = NETWORK_ADDRESSES.browserNetwork.proxyIp;
 
 const RUN_PLAN = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
 
@@ -53,10 +55,10 @@ function commonContainer(role) {
     State: { Status: "running", Running: true, Paused: false, Restarting: false, OOMKilled: false, Dead: false, ExitCode: 0, Error: "" },
     Config: {
       User: user,
-      ...(executor ? {
-        Entrypoint: ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"],
-        Cmd: ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"],
-      } : {}),
+      Entrypoint: executor ? ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"] : ["node"],
+      Cmd: executor
+        ? ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"]
+        : [`scripts/public-audit-lab/lab-executor-v2-${role}-entrypoint.mjs`],
       Labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": expectedRole },
       Env: environment.map(([key, value]) => `${key}=${value}`),
       Volumes: null,
@@ -98,9 +100,9 @@ function endpoint(role, id, networkName, ipAddress, aliases) {
   return {
     NetworkID: networkPart.repeat(64),
     EndpointID: `${containerPart}${suffix}`.repeat(32),
-    Gateway: networkName.includes("fixture") ? "172.30.0.1" : "172.31.0.1",
+    Gateway: networkName.includes("fixture") ? NETWORK_ADDRESSES.fixtureNetwork.gateway : NETWORK_ADDRESSES.browserNetwork.gateway,
     IPAddress: ipAddress,
-    IPPrefixLen: 29,
+    IPPrefixLen: 24,
     IPv6Gateway: "",
     GlobalIPv6Address: "",
     GlobalIPv6PrefixLen: 0,
@@ -148,11 +150,8 @@ function expectedEnvironment(role) {
     ...imageBase,
     ["HOME", "/tmp/public-audit-lab-v2"],
     ["DS_LAB_RUN_ID", RUN_ID],
-    ["DS_LAB_FIXTURE_ALIAS", "public-audit-v2-fixture"],
-    ["DS_LAB_ALLOWED_HOSTS", `scan-${RUN_ID}.example.net`],
-    ["DS_LAB_FIXTURE_PORT", "8443"],
+    ["DS_LAB_HOSTNAME", `scan-${RUN_ID}.example.net`],
     ["DS_LAB_PROXY_HOST", PROXY_BROWSER_IP],
-    ["DS_LAB_PROXY_PORT", "3128"],
   ];
   return [
     ...imageBase,
@@ -173,7 +172,7 @@ function createdExecutorSnapshot() {
   const raw = commonContainer("executor");
   raw.State = { ...raw.State, Status: "created", Running: false };
   raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork] = {
-    IPAMConfig: null,
+    IPAMConfig: { IPv4Address: NETWORK_ADDRESSES.browserNetwork.executorIp },
     Links: null,
     Aliases: null,
     DriverOpts: null,
@@ -210,12 +209,12 @@ function normalizedNetworkInspection() {
     networks: [
       {
         id: "a".repeat(64), name: RUN_PLAN.names.fixtureNetwork, driver: "bridge", internal: true, enableIPv6: false,
-        subnet: "172.30.0.0/29", gateway: "172.30.0.1",
+        subnet: NETWORK_ADDRESSES.fixtureNetwork.subnet, gateway: NETWORK_ADDRESSES.fixtureNetwork.gateway,
         peers: [peer("fixture", RUN_PLAN.names.fixtureNetwork, FIXTURE_IP), peer("proxy", RUN_PLAN.names.fixtureNetwork, PROXY_FIXTURE_IP)], status: null,
       },
       {
         id: "b".repeat(64), name: RUN_PLAN.names.browserNetwork, driver: "bridge", internal: true, enableIPv6: false,
-        subnet: "172.31.0.0/29", gateway: "172.31.0.1",
+        subnet: NETWORK_ADDRESSES.browserNetwork.subnet, gateway: NETWORK_ADDRESSES.browserNetwork.gateway,
         peers: [peer("proxy", RUN_PLAN.names.browserNetwork, PROXY_BROWSER_IP), peer("executor", RUN_PLAN.names.browserNetwork, EXECUTOR_IP)], status: null,
       },
     ],
@@ -235,6 +234,7 @@ function verify(raw = rawInspections(), overrides = {}) {
     fixtureIdentity: FIXTURE_IDENTITY,
     certificateDirectory: CERTIFICATE_DIRECTORY,
     networkInspection: normalizedNetworkInspection(),
+    networkAddresses: NETWORK_ADDRESSES,
     rawInspections: raw,
     ...overrides,
   });
@@ -247,6 +247,7 @@ function verifyPreStart(raw = { fixture: [commonContainer("fixture")], proxy: [c
     fixtureIdentity: FIXTURE_IDENTITY,
     certificateDirectory: CERTIFICATE_DIRECTORY,
     networkInspection: normalizedPreStartNetworkInspection(),
+    networkAddresses: NETWORK_ADDRESSES,
     rawInspections: raw,
     ...overrides,
   });
@@ -336,6 +337,28 @@ test("runtime gate rejects executor entrypoint and command drift independently",
   }
 });
 
+test("runtime gate rejects fixture and proxy entrypoint and command drift independently", () => {
+  for (const role of ["fixture", "proxy"]) {
+    for (const [field, mutate] of [
+      ["entrypoint", (raw) => { raw.Config.Entrypoint = ["node", "unexpected.mjs"]; }],
+      ["command", (raw) => { raw.Config.Cmd = ["unexpected.mjs"]; }],
+    ]) {
+      const observed = rawInspections();
+      mutate(observed[role][0]);
+      assert.throws(() => verify(observed), { message: "lab_executor_v2_container_inspection_invalid" }, `${role}: ${field}`);
+    }
+  }
+});
+
+test("proxy environment rejects legacy or additional configuration keys", () => {
+  const legacyKeys = ["DS_LAB_ALLOWED_HOSTS", "DS_LAB_FIXTURE_ALIAS", "DS_LAB_FIXTURE_PORT", "DS_LAB_PROXY_PORT"];
+  for (const key of legacyKeys) {
+    const observed = rawInspections();
+    observed.proxy[0].Config.Env.push(`${key}=unexpected`);
+    assert.throws(() => verify(observed), { message: "lab_executor_v2_container_inspection_invalid" }, key);
+  }
+});
+
 test("rejects incorrect explicit aliases and required environment values", () => {
   const badFixtureAlias = rawInspections();
   badFixtureAlias.fixture[0].NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].Aliases = ["unexpected"];
@@ -365,6 +388,22 @@ test("cross-correlates every inspected network endpoint against the normalized n
   }
 });
 
+test("rejects address-plan and container-inspect drift even when network snapshots agree with each other", () => {
+  const raw = rawInspections();
+  const networkInspection = normalizedNetworkInspection();
+  const alteredIp = NETWORK_ADDRESSES.fixtureNetwork.subnet.replace(/\.0\/24$/u, ".4");
+  raw.fixture[0].NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].IPAddress = alteredIp;
+  networkInspection.networks[0].peers.find(({ name }) => name === RUN_PLAN.names.fixture).ipv4Address = alteredIp;
+  assert.throws(() => verify(raw, { networkInspection }), { message: "lab_executor_v2_container_inspection_invalid" });
+
+  assert.throws(() => verify(rawInspections(), { networkAddresses: undefined }), {
+    message: "lab_executor_v2_container_inspection_invalid",
+  });
+  assert.throws(() => verify(rawInspections(), { networkAddresses: { ...NETWORK_ADDRESSES, runId: "4b30ce5b-1c5a-4ba5-937f-72a7d8f8e131" } }), {
+    message: "lab_executor_v2_container_inspection_invalid",
+  });
+});
+
 test("accepts Engine-generated local-unicast MACs only when network and container snapshots match", () => {
   const raw = rawInspections();
   const networkInspection = normalizedNetworkInspection();
@@ -381,6 +420,7 @@ test("pre-start gate accepts only the created executor with exact unattached net
     plan: RUN_PLAN,
     imageId: IMAGE_IDS.executor,
     certificateDirectory: CERTIFICATE_DIRECTORY,
+    networkAddresses: NETWORK_ADDRESSES,
     rawInspection: [createdExecutorSnapshot()],
   });
   assert.deepEqual(verified, {
@@ -409,6 +449,10 @@ test("pre-start gate accepts only the created executor with exact unattached net
 
 test("pre-start gate rejects any unexpected attached endpoint field or configuration drift", () => {
   const mutations = [
+    (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork].IPAMConfig = null; },
+    (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork].IPAMConfig = { IPv4Address: "10.255.67.4" }; },
+    (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork].IPAMConfig.IPv6Address = "fd00::4"; },
+    (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork].IPAMConfig.Subnet = NETWORK_ADDRESSES.browserNetwork.subnet; },
     (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork].IPAddress = "172.31.0.2"; },
     (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork].Aliases = []; },
     (raw) => { raw.NetworkSettings.Networks.unplanned = {}; },
@@ -425,6 +469,7 @@ test("pre-start gate rejects any unexpected attached endpoint field or configura
       plan: RUN_PLAN,
       imageId: IMAGE_IDS.executor,
       certificateDirectory: CERTIFICATE_DIRECTORY,
+      networkAddresses: NETWORK_ADDRESSES,
       rawInspection: [raw],
     }), { message: "lab_executor_v2_container_inspection_invalid" });
   }
@@ -440,6 +485,8 @@ test("composite pre-start receipt includes running fixture/proxy, executor confi
   ]);
   assert.equal(receipt.executor.state, "created");
   assert.equal(receipt.executor.commandVerified, true);
+  assert.equal(receipt.containers.find(({ role }) => role === "fixture").commandVerified, true);
+  assert.equal(receipt.containers.find(({ role }) => role === "proxy").commandVerified, true);
   assert.equal(receipt.networkInspection.networks[1].peers.some(({ name }) => name === RUN_PLAN.names.executor), false);
   assert.equal(JSON.stringify(receipt).includes(CERTIFICATE_DIRECTORY), false);
 });
@@ -459,4 +506,7 @@ test("composite pre-start gate rejects fixture/proxy/network drift before execut
   const networkInspection = normalizedPreStartNetworkInspection();
   networkInspection.networks[1].peers.push(networkInspection.networks[0].peers[0]);
   assert.throws(() => verifyPreStart(undefined, { networkInspection }), { message: "lab_executor_v2_container_inspection_invalid" });
+  const allocatedDrift = normalizedPreStartNetworkInspection();
+  allocatedDrift.networks[0].gateway = "10.240.0.9";
+  assert.throws(() => verifyPreStart(undefined, { networkInspection: allocatedDrift }), { message: "lab_executor_v2_container_inspection_invalid" });
 });

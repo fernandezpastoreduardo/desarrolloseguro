@@ -7,8 +7,10 @@ import {
   verifyLabExecutorV2NetworkInspection,
   verifyLabExecutorV2PreStartNetworkInspection,
 } from "./lab-executor-v2-network-plan.mjs";
+import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 
 const RUN_ID = "7f2e9120-4b6f-4f92-9b25-2b0a1cb4a8f1";
+const NETWORK_ADDRESSES = createLabExecutorV2NetworkAddressPlan({ runId: RUN_ID, dockerNetworkInventory: [] });
 
 function rawNetworkInspection() {
   const fixtureNetwork = `public-audit-v2-fixture-${RUN_ID}`;
@@ -42,24 +44,24 @@ function rawNetworkInspection() {
     IPv6Address: "",
   });
   const fixtureContainer = endpoint({
-    name: fixtureName, endpointId: "a".repeat(64), mac: "02:42:ac:1e:00:02", ipv4: "172.30.0.2/29",
+    name: fixtureName, endpointId: "a".repeat(64), mac: "02:42:ac:1e:00:02", ipv4: `${NETWORK_ADDRESSES.fixtureNetwork.fixtureIp}/24`,
   });
   const executorContainer = endpoint({
-    name: executorName, endpointId: "b".repeat(64), mac: "02:42:ac:1f:00:02", ipv4: "172.31.0.2/29",
+    name: executorName, endpointId: "b".repeat(64), mac: "02:42:ac:1f:00:02", ipv4: `${NETWORK_ADDRESSES.browserNetwork.executorIp}/24`,
   });
   const proxyFixtureEndpoint = endpoint({
-    name: proxyName, endpointId: "c".repeat(64), mac: "02:42:ac:1e:00:03", ipv4: "172.30.0.3/29",
+    name: proxyName, endpointId: "c".repeat(64), mac: "02:42:ac:1e:00:03", ipv4: `${NETWORK_ADDRESSES.fixtureNetwork.proxyIp}/24`,
   });
   const proxyBrowserEndpoint = endpoint({
-    name: proxyName, endpointId: "d".repeat(64), mac: "02:42:ac:1f:00:03", ipv4: "172.31.0.3/29",
+    name: proxyName, endpointId: "d".repeat(64), mac: "02:42:ac:1f:00:03", ipv4: `${NETWORK_ADDRESSES.browserNetwork.proxyIp}/24`,
   });
   return [
     network({
-      id: "a".repeat(64), name: fixtureNetwork, role: "fixture-network", subnet: "172.30.0.0/29", gateway: "172.30.0.1",
+      id: "a".repeat(64), name: fixtureNetwork, role: "fixture-network", subnet: NETWORK_ADDRESSES.fixtureNetwork.subnet, gateway: NETWORK_ADDRESSES.fixtureNetwork.gateway,
       endpoints: { ["1".repeat(64)]: fixtureContainer, ["3".repeat(64)]: proxyFixtureEndpoint },
     }),
     network({
-      id: "b".repeat(64), name: browserNetwork, role: "browser-network", subnet: "172.31.0.0/29", gateway: "172.31.0.1",
+      id: "b".repeat(64), name: browserNetwork, role: "browser-network", subnet: NETWORK_ADDRESSES.browserNetwork.subnet, gateway: NETWORK_ADDRESSES.browserNetwork.gateway,
       endpoints: { ["2".repeat(64)]: executorContainer, ["3".repeat(64)]: proxyBrowserEndpoint },
     }),
   ];
@@ -101,29 +103,55 @@ test("V2 plan creates two run-owned internal networks and only proxy is their co
 
 test("normalizes real network inspect output and confirms exact peers with valid IPv4", () => {
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
-  const normalized = verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection());
+  const normalized = verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection(), NETWORK_ADDRESSES);
   assert.equal(normalized.valid, true);
   assert.deepEqual(normalized.networks.map(({ name, subnet, gateway, peers }) => ({ name, subnet, gateway, peers: peers.map(({ name: peerName, ipv4Address }) => ({ name: peerName, ipv4Address })) })), [
     {
       name: plan.names.fixtureNetwork,
-      subnet: "172.30.0.0/29",
-      gateway: "172.30.0.1",
+      subnet: NETWORK_ADDRESSES.fixtureNetwork.subnet,
+      gateway: NETWORK_ADDRESSES.fixtureNetwork.gateway,
       peers: [
-        { name: plan.names.fixture, ipv4Address: "172.30.0.2" },
-        { name: plan.names.proxy, ipv4Address: "172.30.0.3" },
+        { name: plan.names.fixture, ipv4Address: NETWORK_ADDRESSES.fixtureNetwork.fixtureIp },
+        { name: plan.names.proxy, ipv4Address: NETWORK_ADDRESSES.fixtureNetwork.proxyIp },
       ],
     },
     {
       name: plan.names.browserNetwork,
-      subnet: "172.31.0.0/29",
-      gateway: "172.31.0.1",
+      subnet: NETWORK_ADDRESSES.browserNetwork.subnet,
+      gateway: NETWORK_ADDRESSES.browserNetwork.gateway,
       peers: [
-        { name: plan.names.executor, ipv4Address: "172.31.0.2" },
-        { name: plan.names.proxy, ipv4Address: "172.31.0.3" },
+        { name: plan.names.executor, ipv4Address: NETWORK_ADDRESSES.browserNetwork.executorIp },
+        { name: plan.names.proxy, ipv4Address: NETWORK_ADDRESSES.browserNetwork.proxyIp },
       ],
     },
   ]);
   assert.equal(Object.hasOwn(normalized.networks[0].peers[0], "aliases"), false);
+});
+
+test("rejects subnet, gateway and per-role IP drift from the allocated V2 addresses", () => {
+  const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
+  const mutations = [
+    (observed) => { observed[0].IPAM.Config[0].Subnet = "10.250.1.0/24"; observed[0].IPAM.Config[0].Gateway = "10.250.1.1"; },
+    (observed) => { observed[0].IPAM.Config[0].Gateway = "10.240.0.4"; },
+    (observed) => { observed[0].Containers["1".repeat(64)].IPv4Address = `${NETWORK_ADDRESSES.fixtureNetwork.subnet.replace(/\.0\/24$/u, ".4")}/24`; },
+    (observed) => { observed[0].Containers["3".repeat(64)].IPv4Address = `${NETWORK_ADDRESSES.fixtureNetwork.subnet.replace(/\.0\/24$/u, ".5")}/24`; },
+    (observed) => { observed[1].IPAM.Config[0].Subnet = "10.250.2.0/24"; observed[1].IPAM.Config[0].Gateway = "10.250.2.1"; },
+    (observed) => { observed[1].Containers["3".repeat(64)].IPv4Address = `${NETWORK_ADDRESSES.browserNetwork.subnet.replace(/\.0\/24$/u, ".4")}/24`; },
+    (observed) => { observed[1].Containers["2".repeat(64)].IPv4Address = `${NETWORK_ADDRESSES.browserNetwork.subnet.replace(/\.0\/24$/u, ".5")}/24`; },
+  ];
+  for (const mutate of mutations) {
+    const observed = rawNetworkInspection();
+    mutate(observed);
+    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES), {
+      message: "lab_executor_v2_network_inspection_invalid",
+    });
+  }
+  assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection()), {
+    message: "lab_executor_v2_network_inspection_invalid",
+  });
+  assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection(), { ...NETWORK_ADDRESSES, runId: "4b30ce5b-1c5a-4ba5-937f-72a7d8f8e131" }), {
+    message: "lab_executor_v2_network_inspection_invalid",
+  });
 });
 
 test("accepts Engine-generated locally administered unicast MACs", () => {
@@ -131,13 +159,13 @@ test("accepts Engine-generated locally administered unicast MACs", () => {
   const observed = rawNetworkInspection();
   observed[0].Containers["1".repeat(64)].MacAddress = "b6:01:7f:9b:be:ee";
   observed[1].Containers["2".repeat(64)].MacAddress = "a2:22:95:77:96:b4";
-  const result = verifyLabExecutorV2NetworkInspection(plan, observed);
+  const result = verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES);
   assert.equal(result.networks[0].peers.find(({ name }) => name === plan.names.fixture).macAddress, "b6:01:7f:9b:be:ee");
 });
 
 test("pre-start network inspection requires fixture and proxy only on fixture-net and proxy only on browser-net", () => {
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
-  const result = verifyLabExecutorV2PreStartNetworkInspection(plan, rawPreStartNetworkInspection());
+  const result = verifyLabExecutorV2PreStartNetworkInspection(plan, rawPreStartNetworkInspection(), NETWORK_ADDRESSES);
   assert.equal(result.valid, true);
   assert.deepEqual(result.networks.map(({ name, peers }) => ({ name, peers: peers.map(({ name: peerName }) => peerName) })), [
     { name: plan.names.fixtureNetwork, peers: [plan.names.fixture, plan.names.proxy] },
@@ -145,7 +173,7 @@ test("pre-start network inspection requires fixture and proxy only on fixture-ne
   ]);
   const withExecutor = rawPreStartNetworkInspection();
   withExecutor[1].Containers["2".repeat(64)] = rawNetworkInspection()[1].Containers["2".repeat(64)];
-  assert.throws(() => verifyLabExecutorV2PreStartNetworkInspection(plan, withExecutor), {
+  assert.throws(() => verifyLabExecutorV2PreStartNetworkInspection(plan, withExecutor, NETWORK_ADDRESSES), {
     message: "lab_executor_v2_network_inspection_invalid",
   });
 });
@@ -157,31 +185,31 @@ test("accepts and normalizes the current Engine IPAM Status schema", () => {
     network.Status = {
       IPAM: {
         Subnets: {
-          [network.IPAM.Config[0].Subnet]: { IPsInUse: 5, DynamicIPsAvailable: 3 },
+            [network.IPAM.Config[0].Subnet]: { IPsInUse: 5, DynamicIPsAvailable: 251 },
         },
       },
     };
   }
-  const normalized = verifyLabExecutorV2NetworkInspection(plan, observed);
+  const normalized = verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES);
   assert.deepEqual(normalized.networks.map(({ status }) => status), [
-    { ipsInUse: 5, dynamicIpsAvailable: 3 },
-    { ipsInUse: 5, dynamicIpsAvailable: 3 },
+    { ipsInUse: 5, dynamicIpsAvailable: 251 },
+    { ipsInUse: 5, dynamicIpsAvailable: 251 },
   ]);
 });
 
 test("accepts older Engine output with Status omitted and rejects IPv4 or Status drift", () => {
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
-  assert.equal(verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection()).valid, true);
+  assert.equal(verifyLabExecutorV2NetworkInspection(plan, rawNetworkInspection(), NETWORK_ADDRESSES).valid, true);
   const mutations = [
     (observed) => observed[0].EnableIPv4 = false,
-    (observed) => { observed[0].Status = { IPAM: { Subnets: { "172.30.0.0/29": { IPsInUse: 5, DynamicIPsAvailable: 3 } } }, Unexpected: true }; },
-    (observed) => { observed[0].Status = { IPAM: { Subnets: { "172.30.0.0/29": { IPsInUse: 4, DynamicIPsAvailable: 3 } } } }; },
-    (observed) => { observed[0].Status = { IPAM: { Subnets: { "172.30.0.0/28": { IPsInUse: 5, DynamicIPsAvailable: 3 } } } }; },
+    (observed) => { observed[0].Status = { IPAM: { Subnets: { [NETWORK_ADDRESSES.fixtureNetwork.subnet]: { IPsInUse: 5, DynamicIPsAvailable: 251 } } }, Unexpected: true }; },
+    (observed) => { observed[0].Status = { IPAM: { Subnets: { [NETWORK_ADDRESSES.fixtureNetwork.subnet]: { IPsInUse: 4, DynamicIPsAvailable: 250 } } } }; },
+    (observed) => { observed[0].Status = { IPAM: { Subnets: { "10.240.0.0/23": { IPsInUse: 5, DynamicIPsAvailable: 251 } } } }; },
   ];
   for (const mutate of mutations) {
     const observed = rawNetworkInspection();
     mutate(observed);
-    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed), {
+    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES), {
       message: "lab_executor_v2_network_inspection_invalid",
     });
   }
@@ -210,7 +238,7 @@ test("rejects extra networks, peers, altered labels, wrong internal flags and un
   for (const mutate of mutations) {
     const observed = rawNetworkInspection();
     mutate(observed);
-    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed), {
+    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES), {
       message: "lab_executor_v2_network_inspection_invalid",
     });
   }
@@ -221,9 +249,9 @@ test("rejects IPv6, invalid IPv4 endpoints, invalid gateways and overlapping sub
   const mutations = [
     (observed) => observed[0].EnableIPv6 = true,
     (observed) => observed[0].Containers["1".repeat(64)].IPv6Address = "fd00::2/64",
-    (observed) => observed[0].Containers["1".repeat(64)].IPv4Address = "172.30.0.8/29",
-    (observed) => observed[0].IPAM.Config[0].Gateway = "172.30.0.0",
-    (observed) => observed[1].IPAM.Config[0].Subnet = "172.30.0.0/29",
+    (observed) => observed[0].Containers["1".repeat(64)].IPv4Address = "10.240.0.255/24",
+    (observed) => observed[0].IPAM.Config[0].Gateway = NETWORK_ADDRESSES.fixtureNetwork.subnet.replace(/\.0\/24$/u, ".0"),
+    (observed) => observed[1].IPAM.Config[0].Subnet = NETWORK_ADDRESSES.fixtureNetwork.subnet,
     (observed) => observed[0].Containers["1".repeat(64)].MacAddress = "b7:01:7f:9b:be:ee",
     (observed) => observed[0].Containers["1".repeat(64)].MacAddress = "a4:01:7f:9b:be:ee",
     (observed) => observed[0].Containers["1".repeat(64)].MacAddress = "02:42:ac:1e:00:gg",
@@ -231,7 +259,7 @@ test("rejects IPv6, invalid IPv4 endpoints, invalid gateways and overlapping sub
   for (const mutate of mutations) {
     const observed = rawNetworkInspection();
     mutate(observed);
-    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed), {
+    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES), {
       message: "lab_executor_v2_network_inspection_invalid",
     });
   }
@@ -254,7 +282,7 @@ test("rejects non-bridge options, attachable networks, invalid endpoint IDs and 
   for (const mutate of mutations) {
     const observed = rawNetworkInspection();
     mutate(observed);
-    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed), {
+    assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES), {
       message: "lab_executor_v2_network_inspection_invalid",
     });
   }
@@ -267,7 +295,7 @@ test("rejects malformed run IDs and mismatched plans before inspection can autho
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
   const observed = rawNetworkInspection();
   plan.allowedTunnel.hostname = "other.example.net";
-  assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed), {
+  assert.throws(() => verifyLabExecutorV2NetworkInspection(plan, observed, NETWORK_ADDRESSES), {
     message: "lab_executor_v2_network_inspection_invalid",
   });
 });

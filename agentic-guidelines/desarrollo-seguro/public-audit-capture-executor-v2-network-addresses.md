@@ -39,16 +39,20 @@ Este planner no inicia containers, no realiza inspecciones ni autoriza el
 frame `start`. El runner consume sus argumentos después de asignar las redes;
 las barreras existentes de inspección siguen siendo obligatorias.
 
-## Limitaciones downstream pendientes
+## Estado de integración
 
-Este planner de red no actualiza el planner de creación del executor. Hoy
-`createLabExecutorV2DockerCreateArguments` todavía no incluye la IP estática del
-executor en `--ip`, y el entorno del proxy aún no recibe `DS_LAB_PROXY_HOST`
-desde la dirección asignada. Los inspectores pre-start/runtime tampoco comparan
-subnets, gateways y las IPs previstas contra el mismo objeto del allocator.
-Hasta conectar esas tres piezas y probarlas con fixtures Engine, no se puede
-usar este planner para arrancar el executor; el host debe pasar el objeto de
-direcciones del allocator sin volver a derivarlo.
+El create planner del executor consume el mismo objeto y fija
+`--ip=<browserNetwork.executorIp>`. El planner dedicado fixture/proxy fija sus
+IPs primarias y `DS_LAB_PROXY_HOST=<browserNetwork.proxyIp>`. Los inspectores de
+network/container y el planner `start` cotejan subnet, gateway e IP por rol con
+la asignación. En pre-start, Docker conserva esa IP del executor como reserva
+exacta `IPAMConfig: { IPv4Address: <browserNetwork.executorIp> }` mientras el
+resto del endpoint permanece vacío; la observación Engine 29.8.2/API 1.56 se
+documenta en `public-audit-capture-executor-v2-static-address-wiring.md`.
+
+Estos módulos siguen siendo planners/verificadores puros. El runner todavía
+debe pasar el mismo objeto inmutable por creación, inspecciones, apertura
+duplex y cleanup; esta feature no ejecuta Docker ni autoriza el frame `start`.
 
 ## Contrato
 

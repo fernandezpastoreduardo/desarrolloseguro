@@ -2,6 +2,7 @@ import { isIPv4 } from "node:net";
 import { isAbsolute, resolve } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
+import { validateLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const DOCKER_ID_PATTERN = /^[0-9a-f]{64}$/u;
@@ -11,6 +12,9 @@ const ROLE_LABEL = "org.desarrolloseguro.lab.role";
 const EXECUTOR_ROLE = "public-audit-executor-v2";
 const EXECUTOR_ENTRYPOINT = ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"];
 const EXECUTOR_COMMAND = ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"];
+const SUPPORT_ENTRYPOINT = ["node"];
+const FIXTURE_COMMAND = ["scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs"];
+const PROXY_COMMAND = ["scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs"];
 
 /** Validates raw Docker inspect snapshots and returns only safe identity/topology flags. */
 export function verifyLabExecutorV2ContainerInspections({
@@ -19,12 +23,13 @@ export function verifyLabExecutorV2ContainerInspections({
   fixtureIdentity,
   certificateDirectory,
   networkInspection,
+  networkAddresses,
   rawInspections,
 } = {}) {
   try {
-    validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkInspection, rawInspections });
+    validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkInspection, networkAddresses, rawInspections });
     const runId = plan.runId;
-    const inspectedNetworks = validateNetworkInspection(plan, networkInspection);
+    const inspectedNetworks = validateNetworkInspection(plan, networkInspection, networkAddresses);
     const definitions = [
       { key: "fixture", role: "fixture" },
       { key: "proxy", role: "proxy" },
@@ -37,6 +42,7 @@ export function verifyLabExecutorV2ContainerInspections({
       const raw = onlyInspectObject(rawInspections[definition.key]);
       containers[definition.key] = inspectContainer({
         raw,
+        plan,
         definition,
         expected,
         runId,
@@ -44,6 +50,7 @@ export function verifyLabExecutorV2ContainerInspections({
         fixtureIdentity,
         certificateDirectory: resolve(certificateDirectory),
         inspectedNetworks,
+        networkAddresses,
       });
     }
     validateObservedTopology(containers);
@@ -62,6 +69,7 @@ export function verifyLabExecutorV2ExecutorPreStartInspection({
   plan,
   imageId,
   certificateDirectory,
+  networkAddresses,
   rawInspection,
 } = {}) {
   try {
@@ -70,15 +78,21 @@ export function verifyLabExecutorV2ExecutorPreStartInspection({
         typeof imageId !== "string" || !IMAGE_ID_PATTERN.test(imageId) ||
         typeof certificateDirectory !== "string" || !isAbsolute(certificateDirectory) || resolve(certificateDirectory) !== certificateDirectory ||
         /[\0\r\n]/u.test(certificateDirectory)) fail();
+    validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses });
     const raw = onlyInspectObject(rawInspection);
     const expected = plan.containers.find(({ role }) => role === EXECUTOR_ROLE);
     if (!expected || !isRecord(raw) || !DOCKER_ID_PATTERN.test(raw.Id) || raw.Name !== `/${expected.name}` || raw.Image !== imageId ||
         !stateMatches(raw.State, "created") || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
         !exactLabels(raw.Config.Labels, plan.runId, EXECUTOR_ROLE) || raw.Config.User !== "1001:1001" ||
         !portsAreUnpublished(raw.HostConfig.PortBindings, raw.NetworkSettings.Ports)) fail();
-    validateExecutorCommand(raw.Config);
+    validateContainerCommand("executor", raw.Config);
     validateHardening(raw.HostConfig, "executor", expected.networks[0].name);
-    validateUnattachedExecutorNetwork(raw.NetworkSettings.Networks, expected.networks, expected.name);
+    validateUnattachedExecutorNetwork(
+      raw.NetworkSettings.Networks,
+      expected.networks,
+      expected.name,
+      networkAddresses.browserNetwork.executorIp,
+    );
     validateMounts(raw, expectedBindMounts("executor", resolve(certificateDirectory)));
     validateEnvironment(raw.Config.Env, "executor", plan.runId);
     return Object.freeze({
@@ -112,17 +126,19 @@ export function verifyLabExecutorV2PreStartInspections({
   fixtureIdentity,
   certificateDirectory,
   networkInspection,
+  networkAddresses,
   rawInspections,
 } = {}) {
   try {
-    validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkInspection, rawInspections });
-    const inspectedNetworks = validateNetworkInspection(plan, networkInspection, true);
+    validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkInspection, networkAddresses, rawInspections });
+    const inspectedNetworks = validateNetworkInspection(plan, networkInspection, networkAddresses, true);
     const containers = {};
     for (const key of ["fixture", "proxy"]) {
       const expected = plan.containers.find(({ role }) => role === key);
       if (!expected) fail();
       containers[key] = inspectContainer({
         raw: onlyInspectObject(rawInspections[key]),
+        plan,
         definition: { key, role: key },
         expected,
         runId: plan.runId,
@@ -130,6 +146,7 @@ export function verifyLabExecutorV2PreStartInspections({
         fixtureIdentity,
         certificateDirectory: resolve(certificateDirectory),
         inspectedNetworks,
+        networkAddresses,
       });
     }
     validateObservedTopology(containers);
@@ -137,6 +154,7 @@ export function verifyLabExecutorV2PreStartInspections({
       plan,
       imageId: imageIds.executor,
       certificateDirectory,
+      networkAddresses,
       rawInspection: rawInspections.executor,
     });
     return Object.freeze({
@@ -145,6 +163,11 @@ export function verifyLabExecutorV2PreStartInspections({
       runId: plan.runId,
       containers: [containers.fixture.projection, containers.proxy.projection],
       executor: executor.container,
+      networkAddresses: Object.freeze({
+        runId: networkAddresses.runId,
+        fixtureNetwork: Object.freeze({ ...networkAddresses.fixtureNetwork }),
+        browserNetwork: Object.freeze({ ...networkAddresses.browserNetwork }),
+      }),
       networkInspection: {
         valid: true,
         networks: networkInspection.networks.map((network) => ({
@@ -158,7 +181,7 @@ export function verifyLabExecutorV2PreStartInspections({
   }
 }
 
-function validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkInspection, rawInspections }) {
+function validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory, networkInspection, networkAddresses, rawInspections }) {
   if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId) ||
       !isDeepStrictEqual(plan, createLabExecutorV2NetworkPlan({ runId: plan.runId })) ||
       !isRecord(imageIds) || !sameStrings(Object.keys(imageIds).sort(), ["executor", "fixture", "proxy"]) ||
@@ -168,9 +191,10 @@ function validateInputs({ plan, imageIds, fixtureIdentity, certificateDirectory,
       typeof certificateDirectory !== "string" || !isAbsolute(certificateDirectory) || resolve(certificateDirectory) !== certificateDirectory ||
       /[\0\r\n]/u.test(certificateDirectory) || !isRecord(networkInspection) || !isRecord(rawInspections) ||
       !sameStrings(Object.keys(rawInspections).sort(), ["executor", "fixture", "proxy"])) fail();
+  try { validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses }); } catch { fail(); }
 }
 
-function validateNetworkInspection(plan, inspection, executorNotConnected = false) {
+function validateNetworkInspection(plan, inspection, networkAddresses, executorNotConnected = false) {
   if (inspection.valid !== true || !Array.isArray(inspection.networks) || inspection.networks.length !== plan.networks.length) fail();
   const expectedNetworks = new Map(plan.networks.map((network) => [network.name, network]));
   const observedNetworks = new Map();
@@ -185,6 +209,8 @@ function validateNetworkInspection(plan, inspection, executorNotConnected = fals
         typeof network.subnet !== "string" || !isPrivateIPv4(network.subnet.split("/")[0]) ||
         typeof network.gateway !== "string" || !isPrivateIPv4(network.gateway) || !isStatusProjection(network.status) ||
         !Array.isArray(network.peers) || network.peers.length !== expected.members.length) fail();
+    const plannedAddresses = network.name === plan.names.fixtureNetwork ? networkAddresses.fixtureNetwork : networkAddresses.browserNetwork;
+    if (network.subnet !== plannedAddresses.subnet || network.gateway !== plannedAddresses.gateway) fail();
     const expectedPeerNames = expected.members.map(({ name }) => name).sort();
     const names = [];
     const peerIds = new Set();
@@ -194,6 +220,8 @@ function validateNetworkInspection(plan, inspection, executorNotConnected = fals
           !expectedPeerNames.includes(peer.name) || !DOCKER_ID_PATTERN.test(peer.containerId) || !DOCKER_ID_PATTERN.test(peer.endpointId) ||
       !isLocallyAdministeredUnicastMac(peer.macAddress) || !isPrivateIPv4(peer.ipv4Address) ||
           peerIds.has(peer.containerId) || endpointIds.has(peer.endpointId)) fail();
+      const member = expected.members.find(({ name }) => name === peer.name);
+      if (!member || peer.ipv4Address !== plannedIpForMember(member.role, plannedAddresses)) fail();
       names.push(peer.name);
       peerIds.add(peer.containerId);
       endpointIds.add(peer.endpointId);
@@ -205,6 +233,23 @@ function validateNetworkInspection(plan, inspection, executorNotConnected = fals
   return observedNetworks;
 }
 
+function plannedIpForMember(role, plannedAddresses) {
+  if (role === "fixture") return plannedAddresses.fixtureIp;
+  if (role === "proxy") return plannedAddresses.proxyIp;
+  if (role === EXECUTOR_ROLE) return plannedAddresses.executorIp;
+  fail();
+}
+
+function expectedContainerIp(role, networkName, plan, networkAddresses) {
+  const plannedAddresses = networkName === plan.names.fixtureNetwork
+    ? networkAddresses.fixtureNetwork
+    : networkName === plan.names.browserNetwork
+      ? networkAddresses.browserNetwork
+      : null;
+  if (!plannedAddresses) fail();
+  return plannedIpForMember(role, plannedAddresses);
+}
+
 function isStatusProjection(status) {
   if (status === null) return true;
   return isRecord(status) && sameStrings(Object.keys(status).sort(), ["dynamicIpsAvailable", "ipsInUse"]) &&
@@ -212,7 +257,7 @@ function isStatusProjection(status) {
     Number.isSafeInteger(status.ipsInUse) && status.ipsInUse >= 0;
 }
 
-function inspectContainer({ raw, definition, expected, runId, imageId, fixtureIdentity, certificateDirectory, inspectedNetworks }) {
+function inspectContainer({ raw, plan, definition, expected, runId, imageId, fixtureIdentity, certificateDirectory, inspectedNetworks, networkAddresses }) {
   const { key, role } = definition;
   const name = expected.name;
   const state = "running";
@@ -220,10 +265,13 @@ function inspectContainer({ raw, definition, expected, runId, imageId, fixtureId
       !stateMatches(raw.State, state) || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
       !exactLabels(raw.Config.Labels, runId, role) || raw.Config.User !== expectedUser(key, fixtureIdentity) ||
       !portsAreUnpublished(raw.HostConfig.PortBindings, raw.NetworkSettings.Ports)) fail();
-  if (key === "executor") validateExecutorCommand(raw.Config);
+  validateContainerCommand(key, raw.Config);
 
   validateHardening(raw.HostConfig, key, expected.networks[0].name);
   const networks = validateNetworks(raw.NetworkSettings.Networks, expected.networks, inspectedNetworks, name, raw.Id);
+  for (const network of networks) {
+    if (network.ipAddress !== expectedContainerIp(role, network.name, plan, networkAddresses)) fail();
+  }
   const expectedMounts = expectedBindMounts(key, certificateDirectory);
   validateMounts(raw, expectedMounts);
   const proxyHost = key === "proxy" ? networks.find(({ name: networkName }) => networkName === createLabExecutorV2NetworkPlan({ runId }).names.browserNetwork)?.ipAddress : undefined;
@@ -246,24 +294,27 @@ function inspectContainer({ raw, definition, expected, runId, imageId, fixtureId
       hardeningVerified: true,
       mountsVerified: true,
       environmentVerified: true,
-      ...(key === "executor" ? { commandVerified: true } : {}),
+      commandVerified: true,
     },
   };
 }
 
-function validateExecutorCommand(configuration) {
-  if (!isDeepStrictEqual(configuration.Entrypoint, EXECUTOR_ENTRYPOINT) ||
-      !isDeepStrictEqual(configuration.Cmd, EXECUTOR_COMMAND)) fail();
+function validateContainerCommand(key, configuration) {
+  const expectedEntrypoint = key === "executor" ? EXECUTOR_ENTRYPOINT : SUPPORT_ENTRYPOINT;
+  const expectedCommand = key === "executor" ? EXECUTOR_COMMAND : key === "fixture" ? FIXTURE_COMMAND : key === "proxy" ? PROXY_COMMAND : null;
+  if (!expectedCommand || !isDeepStrictEqual(configuration.Entrypoint, expectedEntrypoint) ||
+      !isDeepStrictEqual(configuration.Cmd, expectedCommand)) fail();
 }
 
-function validateUnattachedExecutorNetwork(rawNetworks, expectedNetworks, name) {
+function validateUnattachedExecutorNetwork(rawNetworks, expectedNetworks, name, reservedExecutorIp) {
   if (!isRecord(rawNetworks) || !sameStrings(Object.keys(rawNetworks).sort(), expectedNetworks.map(({ name: networkName }) => networkName).sort())) fail();
   for (const { name: networkName } of expectedNetworks) {
     const endpoint = rawNetworks[networkName];
     if (!isRecord(endpoint) || !isDeepStrictEqual(Object.keys(endpoint).sort(), [
       "Aliases", "DNSNames", "DriverOpts", "EndpointID", "Gateway", "GlobalIPv6Address", "GlobalIPv6PrefixLen",
       "IPAMConfig", "IPAddress", "IPPrefixLen", "IPv6Gateway", "Links", "MacAddress", "NetworkID", "GwPriority",
-    ].sort()) || endpoint.IPAMConfig !== null || endpoint.Links !== null || endpoint.Aliases !== null || endpoint.DriverOpts !== null ||
+    ].sort()) || !isDeepStrictEqual(endpoint.IPAMConfig, { IPv4Address: reservedExecutorIp }) ||
+        endpoint.Links !== null || endpoint.Aliases !== null || endpoint.DriverOpts !== null ||
         endpoint.GwPriority !== 0 || endpoint.NetworkID !== "" || endpoint.EndpointID !== "" || endpoint.Gateway !== "" ||
         endpoint.IPAddress !== "" || endpoint.MacAddress !== "" || endpoint.IPPrefixLen !== 0 || endpoint.IPv6Gateway !== "" ||
         endpoint.GlobalIPv6Address !== "" || endpoint.GlobalIPv6PrefixLen !== 0 || endpoint.DNSNames !== null) fail();
@@ -526,11 +577,8 @@ function expectedEnvironment(key, runId, proxyHost) {
     ...imageBase,
     HOME: "/tmp/public-audit-lab-v2",
     DS_LAB_RUN_ID: runId,
-    DS_LAB_FIXTURE_ALIAS: "public-audit-v2-fixture",
-    DS_LAB_ALLOWED_HOSTS: `scan-${runId}.example.net`,
-    DS_LAB_FIXTURE_PORT: "8443",
+    DS_LAB_HOSTNAME: `scan-${runId}.example.net`,
     DS_LAB_PROXY_HOST: proxyHost,
-    DS_LAB_PROXY_PORT: "3128",
   };
   return { ...imageBase, DS_LAB_RUN_ID: runId, DS_LAB_CAPTURE_HOSTNAME: `scan-${runId}.example.net` };
 }

@@ -1,6 +1,7 @@
 import { isIPv4 } from "node:net";
 import { isAbsolute, normalize } from "node:path";
 import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
+import { validateLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const IMAGE_ID_PATTERN = /^sha256:[0-9a-f]{64}$/u;
@@ -9,7 +10,7 @@ const CERTIFICATE_TARGET = "/run/public-audit-lab/fixture-ca.pem";
 const ENTRYPOINT = "apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js";
 const EXECUTOR_ROLE = "public-audit-executor-v2";
 const CONTAINER_ID_PATTERN = /^[0-9a-f]{64}$/u;
-const ALLOWED_INPUT_KEYS = Object.freeze(["runId", "image", "imageId", "browserNetwork", "certificatePath", "hostname"]);
+const ALLOWED_INPUT_KEYS = Object.freeze(["runId", "image", "imageId", "browserNetwork", "certificatePath", "hostname", "networkAddresses"]);
 
 /** Returns the fixed argv to create, but not start, one run-owned executor container. */
 export function createLabExecutorV2DockerCreateArguments(input) {
@@ -22,6 +23,7 @@ export function createLabExecutorV2DockerCreateArguments(input) {
     "--label", `org.desarrolloseguro.lab.run=${configuration.runId}`,
     "--label", "org.desarrolloseguro.lab.role=public-audit-executor-v2",
     "--network", configuration.browserNetwork,
+    "--ip", configuration.executorIp,
     "--read-only", "--user", "1001:1001", "--cap-drop", "ALL",
     "--security-opt", "no-new-privileges", "--pids-limit", "128",
     "--memory", "1024m", "--memory-swap", "1024m", "--cpus", "1",
@@ -44,9 +46,10 @@ export function createLabExecutorV2DockerStartArguments(inspection) {
 function validatePreStartInspection(inspection) {
   if (!isRecord(inspection) || inspection.valid !== true || inspection.phase !== "pre-start-composite" ||
       typeof inspection.runId !== "string" || !RUN_ID_PATTERN.test(inspection.runId) ||
-      !sameStrings(Object.keys(inspection).sort(), ["containers", "executor", "networkInspection", "phase", "runId", "valid"])) {
+      !sameStrings(Object.keys(inspection).sort(), ["containers", "executor", "networkAddresses", "networkInspection", "phase", "runId", "valid"])) {
     throw new Error("lab_executor_v2_docker_start_plan_invalid");
   }
+  try { validateLabExecutorV2NetworkAddressPlan({ runId: inspection.runId, networkAddresses: inspection.networkAddresses }); } catch { failStart(); }
   const expectedPlan = createLabExecutorV2NetworkPlan({ runId: inspection.runId });
   const expectedNetworks = new Map(expectedPlan.networks.map((network) => [network.name, network]));
   const networkInspection = inspection.networkInspection;
@@ -56,18 +59,24 @@ function validatePreStartInspection(inspection) {
   const networks = new Map();
   for (const network of networkInspection.networks) {
     const expected = expectedNetworks.get(network?.name);
+    const plannedAddresses = network?.name === expectedPlan.names.fixtureNetwork
+      ? inspection.networkAddresses.fixtureNetwork
+      : inspection.networkAddresses.browserNetwork;
     if (!expected || networks.has(network.name) || !isRecord(network) || !sameStrings(Object.keys(network).sort(), [
       "driver", "enableIPv6", "gateway", "id", "internal", "name", "peers", "status", "subnet",
     ]) || !CONTAINER_ID_PATTERN.test(network.id) || network.driver !== "bridge" || network.internal !== true ||
         network.enableIPv6 !== false || !isPrivateIPv4(network.gateway) || !isPrivateSubnet(network.subnet) ||
+        network.gateway !== plannedAddresses.gateway || network.subnet !== plannedAddresses.subnet ||
         !isValidNetworkStatus(network.status) || !Array.isArray(network.peers)) failStart();
     const expectedPeers = expected.members.filter(({ role }) => role !== EXECUTOR_ROLE).map(({ name }) => name).sort();
     if (network.peers.length !== expectedPeers.length) failStart();
     const peers = new Map();
     for (const peer of network.peers) {
+      const member = expected.members.find(({ name }) => name === peer?.name);
       if (!isRecord(peer) || !sameStrings(Object.keys(peer).sort(), ["containerId", "endpointId", "ipv4Address", "macAddress", "name"]) ||
           !expectedPeers.includes(peer.name) || !CONTAINER_ID_PATTERN.test(peer.containerId) || !CONTAINER_ID_PATTERN.test(peer.endpointId) ||
-          !isPrivateIPv4(peer.ipv4Address) || !isLocallyAdministeredUnicastMac(peer.macAddress) || peers.has(peer.name)) failStart();
+          !isPrivateIPv4(peer.ipv4Address) || !isLocallyAdministeredUnicastMac(peer.macAddress) || peers.has(peer.name) ||
+          !member || peer.ipv4Address !== plannedIpForMember(member.role, plannedAddresses)) failStart();
       peers.set(peer.name, peer);
     }
     if (!sameStrings([...peers.keys()].sort(), expectedPeers)) failStart();
@@ -92,9 +101,9 @@ function validatePreStartInspection(inspection) {
     const expectedContainer = expectedPlan.containers.find(({ role: expectedRole }) => expectedRole === role);
     const container = containers.get(role);
     if (!isRecord(container) || !sameStrings(Object.keys(container).sort(), [
-      "environmentVerified", "hardeningVerified", "id", "imageId", "mountsVerified", "name", "networks", "publishedPorts", "role", "state",
+      "commandVerified", "environmentVerified", "hardeningVerified", "id", "imageId", "mountsVerified", "name", "networks", "publishedPorts", "role", "state",
     ]) || container.name !== expectedContainer.name || container.networks.length !== expectedContainer.networks.length ||
-        containerIds.has(container.id)) failStart();
+        container.commandVerified !== true || containerIds.has(container.id)) failStart();
     containerIds.add(container.id);
     for (const expectedMembership of expectedContainer.networks) {
       const observed = container.networks.find((network) => isRecord(network) && network.name === expectedMembership.name);
@@ -129,6 +138,13 @@ function validatePreStartInspection(inspection) {
   return executor.id;
 }
 
+function plannedIpForMember(role, plannedAddresses) {
+  if (role === "fixture") return plannedAddresses.fixtureIp;
+  if (role === "proxy") return plannedAddresses.proxyIp;
+  if (role === EXECUTOR_ROLE) return plannedAddresses.executorIp;
+  failStart();
+}
+
 function isValidNetworkStatus(status) {
   return status === null || isRecord(status) && sameStrings(Object.keys(status).sort(), ["dynamicIpsAvailable", "ipsInUse"]) &&
     Number.isSafeInteger(status.dynamicIpsAvailable) && status.dynamicIpsAvailable >= 0 &&
@@ -157,7 +173,7 @@ function failStart() {
 
 function validateInput(input) {
   if (!isRecord(input) || !sameStrings(Object.keys(input).sort(), [...ALLOWED_INPUT_KEYS].sort())) fail();
-  const { runId, image, imageId, browserNetwork, certificatePath, hostname } = input;
+  const { runId, image, imageId, browserNetwork, certificatePath, hostname, networkAddresses } = input;
   if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId) ||
       image !== `${IMAGE_REPOSITORY}:${runId}` ||
       typeof imageId !== "string" || !IMAGE_ID_PATTERN.test(imageId) ||
@@ -165,8 +181,9 @@ function validateInput(input) {
       hostname !== `scan-${runId}.example.net` ||
       typeof certificatePath !== "string" || !isAbsolute(certificatePath) || normalize(certificatePath) !== certificatePath ||
       /[\0\r\n,\\:]/u.test(certificatePath) || certificatePath === "/") fail();
+  try { validateLabExecutorV2NetworkAddressPlan({ runId, networkAddresses }); } catch { fail(); }
 
-  return { runId, image, imageId, browserNetwork, certificatePath, hostname };
+  return { runId, image, imageId, browserNetwork, certificatePath, hostname, executorIp: networkAddresses.browserNetwork.executorIp, networkAddresses };
 }
 
 function isRecord(value) {

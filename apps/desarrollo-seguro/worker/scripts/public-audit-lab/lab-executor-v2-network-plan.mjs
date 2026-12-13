@@ -1,4 +1,5 @@
 import { isDeepStrictEqual } from "node:util";
+import { validateLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const RUN_LABEL = "org.desarrolloseguro.lab.run";
@@ -61,19 +62,20 @@ export function createLabExecutorV2NetworkPlan({ runId }) {
 }
 
 /** Normalizes raw `docker network inspect` objects; alias validation belongs to container inspect. */
-export function verifyLabExecutorV2NetworkInspection(plan, rawNetworks) {
-  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, false);
+export function verifyLabExecutorV2NetworkInspection(plan, rawNetworks, networkAddresses) {
+  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, false, networkAddresses);
 }
 
 /** Validates the network snapshot before the created executor is connected. */
-export function verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks) {
-  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, true);
+export function verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks, networkAddresses) {
+  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, true, networkAddresses);
 }
 
-function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotConnected) {
+function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotConnected, networkAddresses) {
   if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId)) failInspection();
   const expectedPlan = createLabExecutorV2NetworkPlan({ runId: plan.runId });
   if (!isDeepStrictEqual(plan, expectedPlan)) failInspection();
+  validateNetworkAddressPlan(expectedPlan, networkAddresses);
   if (!Array.isArray(rawNetworks) || rawNetworks.length !== expectedPlan.networks.length) failInspection();
 
   const expectedNetworks = executorNotConnected
@@ -91,7 +93,7 @@ function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotC
   for (const raw of rawNetworks) {
     if (!isRecord(raw) || !expectedByName.has(raw.Name) || normalizedByName.has(raw.Name)) failInspection();
     const expected = expectedByName.get(raw.Name);
-    const normalized = normalizeRawNetwork(raw, expected, { containerIdsByName, containerNamesById, endpointIds });
+    const normalized = normalizeRawNetwork(raw, expected, { containerIdsByName, containerNamesById, endpointIds }, networkAddressForName(expected.name, expectedPlan, networkAddresses));
     if (seenNetworkIds.has(raw.Id)) failInspection();
     seenNetworkIds.add(raw.Id);
     normalizedByName.set(raw.Name, normalized);
@@ -109,7 +111,7 @@ function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotC
   };
 }
 
-function normalizeRawNetwork(raw, expected, shared) {
+function normalizeRawNetwork(raw, expected, shared, plannedAddresses) {
   const allowedNetworkKeys = Object.hasOwn(raw, "Status") ? [...NETWORK_KEYS, "Status"] : NETWORK_KEYS;
   if (!hasExactKeys(raw, allowedNetworkKeys) || !DOCKER_ID_PATTERN.test(raw.Id) || typeof raw.Created !== "string" ||
       !Number.isFinite(Date.parse(raw.Created)) || raw.Name !== expected.name || raw.Scope !== "local" || raw.Driver !== "bridge" ||
@@ -123,7 +125,8 @@ function normalizeRawNetwork(raw, expected, shared) {
   if (!isRecord(config) || !hasExactKeys(config, ["Subnet", "Gateway"])) failInspection();
   const subnet = parseIpv4Cidr(config.Subnet);
   const gateway = parseIpv4(config.Gateway);
-  if (subnet.address !== subnet.network || !isUsableHost(gateway, subnet)) failInspection();
+  if (subnet.address !== subnet.network || !isUsableHost(gateway, subnet) || config.Subnet !== plannedAddresses.subnet ||
+      config.Gateway !== plannedAddresses.gateway) failInspection();
   const status = Object.hasOwn(raw, "Status") ? normalizeNetworkStatus(raw.Status, config.Subnet, subnet, expected.members.length) : null;
 
   const expectedMembers = expected.members.map(({ name }) => name).sort();
@@ -147,7 +150,8 @@ function normalizeRawNetwork(raw, expected, shared) {
 
     const address = parseIpv4Cidr(endpoint.IPv4Address);
     if (address.prefix !== subnet.prefix || address.network !== subnet.network || !isUsableHost(address.address, subnet) ||
-        address.address === gateway || addresses.has(address.address.toString())) failInspection();
+        address.address === gateway || addresses.has(address.address.toString()) ||
+        formatIpv4(address.address) !== plannedIpForMember(endpoint.Name, expected, plannedAddresses)) failInspection();
     addresses.add(address.address.toString());
     peers.push({ name: endpoint.Name, containerId, endpointId: endpoint.EndpointID, macAddress: endpoint.MacAddress, ipv4Address: formatIpv4(address.address) });
   }
@@ -166,6 +170,27 @@ function normalizeRawNetwork(raw, expected, shared) {
     status,
     range: subnet,
   };
+}
+
+function validateNetworkAddressPlan(plan, networkAddresses) {
+  try {
+    validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses });
+  } catch { failInspection(); }
+}
+
+function networkAddressForName(name, plan, networkAddresses) {
+  if (name === plan.names.fixtureNetwork) return networkAddresses.fixtureNetwork;
+  if (name === plan.names.browserNetwork) return networkAddresses.browserNetwork;
+  failInspection();
+}
+
+function plannedIpForMember(name, network, plannedAddresses) {
+  const member = network.members.find(({ name: memberName }) => memberName === name);
+  if (!member) failInspection();
+  if (member.role === "fixture") return plannedAddresses.fixtureIp;
+  if (member.role === "proxy") return plannedAddresses.proxyIp;
+  if (member.role === "public-audit-executor-v2") return plannedAddresses.executorIp;
+  failInspection();
 }
 
 function normalizeNetworkStatus(status, subnetCidr, subnet, expectedEndpointCount) {
