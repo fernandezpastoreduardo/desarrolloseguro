@@ -139,6 +139,15 @@ describe("public audit API over HTTP", () => {
     });
     const base = await app.getUrl();
 
+    const reportResponse = await fetch(`${base}/${PREFIX}/reports/${REPORT_ID}`);
+
+    expect(reportResponse.status).toBe(200);
+    expect(reportResponse.headers.get("cache-control")).toBe("no-store");
+    const report = await reportResponse.json() as Record<string, unknown>;
+    expect(report).toEqual(aggregate.report);
+    expect(report).not.toHaveProperty("run");
+    expect(report).not.toHaveProperty("captureFacts");
+
     const response = await fetch(`${base}/${PREFIX}/domains/EXAMPLE.ORG./history`);
 
     expect(response.status).toBe(200);
@@ -154,7 +163,9 @@ describe("public audit API over HTTP", () => {
     expect(storedReports.readHistory).toHaveBeenCalledWith(
       HOST, 12, ["requested_url_unavailable_404_v1"],
     );
-    expect(storedReports.readById).not.toHaveBeenCalled();
+    expect(storedReports.readById).toHaveBeenCalledWith(
+      REPORT_ID, ["requested_url_unavailable_404_v1"],
+    );
   });
 
   it("returns the existing origin-window 429 contract on the dedicated API", async () => {

@@ -114,7 +114,11 @@ discriminador, rechazo de versión desconocida, sidecar/contexto inválido y
 correlaciones de ID/host/perfil/estado/score/timestamp.
 2. Pruebas HTTP de contrato comprueban las rutas existentes, status/error codes,
 `Cache-Control: no-store`, guard/rate limit y que V2 retorna solo el DTO report
-sin `run`, `captureFacts` ni metadatos de fila.
+sin `run`, `captureFacts` ni metadatos de fila. Un caso V2 de lectura individual
+debe recorrer el `PostgresPublicAuditReportReaderAdapter` real con un store de
+lectura falso y comprobar que el store recibe el `reportId` y las referencias
+causales versionadas, mientras HTTP devuelve exactamente el ReportV2 público
+sin sidecars y con `no-store`.
 3. Las pruebas de historial mezclan V1 y V2, mantienen orden de fecha, hostname
 exacto, máximo 12 y la forma summary; una fila corrupta falla la respuesta
 completa de manera estable.
