@@ -104,6 +104,7 @@ export function publicAuditV2PersistenceFixture(input: {
     rubricVersion: rubric.rubricVersion,
     causalGroupingVersion: "public-audit-fact-grouping-v1",
     factGroups: [],
+    modelAdvisories: [],
     score: {
       policyVersion: "public-audit-score-v2",
       rubricVersion: rubric.rubricVersion,

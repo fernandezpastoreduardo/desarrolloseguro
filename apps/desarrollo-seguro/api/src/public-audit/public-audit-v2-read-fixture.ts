@@ -111,6 +111,7 @@ export function publicAuditStoredAggregateV2Fixture(
     finalScheme: "https",
     causalGroupingVersion: "public-audit-fact-grouping-v1",
     factGroups: [],
+    modelAdvisories: [],
     rubricVersion: rubric.rubricVersion,
     rubric,
     score: {

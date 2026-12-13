@@ -60,3 +60,16 @@ el hallazgo original y mantiene su tope crítico de 39. Los datos publicados
 siempre conservan `public-audit-rubric-v2`. ReportV1 mantiene su parser,
 contratos y cálculo originales; no se recalculan ni reescriben informes
 históricos.
+
+El DTO V2 también transporta `modelAdvisories`: pistas de Luna con categoría,
+código de resumen y referencias a evidencia/fuentes del mismo informe. Los
+nuevos informes incluyen siempre el array, aunque esté vacío. Para preservar
+informes V2 históricos, los lectores normalizan la propiedad ausente a `[]`;
+si está presente y malformada, el informe se rechaza. El proyector Worker las
+convierte únicamente desde un advisory terminal validado `candidate_report`,
+con referencias opacas generadas por el host. No incluyen texto libre, certeza
+ni gravedad y no se convierten en findings, grupos causales o entradas de
+rúbrica; por tanto no alteran score ni topes. La interfaz usa un catálogo
+estático, explica que no son hechos acreditados ni modifican la nota, y enlaza
+las fuentes sin publicar el contenido bruto. La validación y la presentación
+están implementadas; todavía no se conectan a la salida del processor productivo.

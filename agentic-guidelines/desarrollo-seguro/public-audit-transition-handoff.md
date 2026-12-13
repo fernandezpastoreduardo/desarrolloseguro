@@ -1118,3 +1118,69 @@ conexiones.
 - Contratos focales proxy/probe/opener/sesión **36/36**; suite Worker **2.353 passed, 2 skipped** y LAB contractual **422/422**; build, typecheck, lint y `git diff --check` pasan. Tests locales que requieren sockets pasaron al habilitar permisos solo para loopback. No se usó Docker, no hubo egress público ni llamadas reales a Luna.
 - Límite: la sesión aún no está compuesta con el Processor; el smoke Docker importa módulos pero no inicia el control ni ejecuta probes contra la fixture. TLS/HTTP cuentan con fixtures simulados, no hay smoke real de Chromium/egress. Persistencia/API, informe, benchmark/coste, corte y limpieza legacy siguen pendientes.
 - Próximo paso: extender el LAB para ejecutar el control y probes contra fixture sintética (incluidos SSRF, cuota, ownership y cleanup) y correrlo cuando Docker esté accesible. Después conectar la sesión al Processor V2, no a las rutas legacy.
+## Reanudación: Luna V2 y contrato de advisories (13 de diciembre de 2026)
+
+- Confirmado: el checkout `main` está en `bd90bd5` y contiene por ascendencia
+  la punta local conocida `origin/main` (`f581764`); los cambios recientes de
+  contenido estático ya están integrados. No se refrescó la rama desde red.
+- En esta reanudación, Docker devolvió permiso denegado en `docker.sock` y el
+  desarrollador eligió continuar con contratos/código puro. No se ha intentado
+  reiniciar el daemon ni abrir el socket. El smoke LAB real y Sonar local siguen
+  pendientes; no afirmar paridad runtime ni despliegue.
+- Se actualizaron `public-audit-processor-v2.md` y se añadió
+  `public-audit-luna-candidate-advisories-v2.md`. La especificación del
+  processor estaba desfasada: ahora cita Luna Responses V2 text-only, su único
+  follow-up permitido y visión deshabilitada. La nueva especificación mantiene
+  las candidaturas del advisory como pistas no puntuables, referenciadas y
+  separadas de findings/fact groups/rúbrica. Aún no se implementó ese campo ni
+  se integra el processor.
+- El último avance de código confirmado continúa en `bd90bd5`; en ese checkpoint
+  se reportaron Core 943/943, Worker 2353 pasaron y 2 omitidas, LAB contractual
+  422/422 y foco de recheck 36/36. No se han repetido aquí desde entonces.
+- Estado de entrega estimado para piloto desplegable: **aprox. 30%** (rango
+  razonable 25–35%). Ya hay contratos V2 y módulos aislados de captura,
+  proyección, Luna y control de rechecks; falta el processor integrado, runtime
+  LAB real, persistencia/API, presentación y recorrido completo, Sonar/Lighthouse,
+  CI, deploy y comprobaciones post-deploy. **No hay funcionalidad nueva en
+  producción.** Es una estimación de hitos, no una métrica de código.
+- Hueco detectado antes del processor: el advisory Luna V2 contiene candidatos
+  pero no existe traducción definida a findings. No deben convertirse en
+  hallazgos puntuables ni permitir un score 100 por omisión. Se acordó
+  publicarlos como `modelAdvisories` no puntuables, con copia estática y
+  referencias verificadas.
+
+## Delta: contrato Core para pistas no puntuables (13 de diciembre de 2026)
+
+- TDD implementado: `PublicAuditPublishedReportV2` exige ahora
+  `modelAdvisories`; el parser público, el parser con Run y el parser de
+  persistidos verifican UUIDs, categorías/códigos cerrados, referencias locales
+  únicas y límite 100. No incorpora severidad/certeza y la rúbrica no consume
+  este array. Worker tiene un proyector que acepta únicamente un terminal
+  `candidate_report` validado de Luna V2; no reutiliza una petición de
+  herramienta tras unavailable/cancelled ni publica contenido libre.
+- El ReportAssembler V2 copia ese array a DTO, donde Core vuelve a validar
+  referencias. La UI V2 ya representa las pistas en una sección separada, con
+  textos cerrados, citas y una aclaración de que no alteran nota ni acreditan
+  infracción. Persistencia y API mantienen la forma validada; se actualizaron
+  sus fixtures. La ruta completa aún no recibe advisories porque el Processor
+  V2 no está integrado.
+- Verificación final de esta reanudación: Core **945/945**; Web **306/306** y
+  política de páginas estáticas; Persistencia **319 pasaron, 229 omitidos**; API
+  **231/231**, incluidos sus tests HTTP de loopback ejecutados fuera del
+  sandbox; Worker focal de proyector + ReportAssembler **9/9**. Build,
+  typecheck y lint de Core, Web, Worker, Persistencia y API pasan. `git diff
+  --check` pasa. La suite Worker completa no se repitió: el intento previo tuvo
+  **2.189 pasaron, 168 fallaron y 3 omitidos** bajo restricciones de socket,
+  Chromium/runtime y Docker. No se repitieron Sonar ni LAB runtime.
+- La traducción de compatibilidad hacia V1 solo sirve para validar campos
+  compartidos: el DTO V2 publicado conserva causas técnicas y diagnósticos
+  genéricos separados.
+- Los lectores Core aceptan informes históricos V2 sin `modelAdvisories` y los
+  normalizan a una lista vacía. Los escritores nuevos incluyen el array; una
+  propiedad presente pero inválida sigue rechazándose. Hay regresión para
+  lectura pública, publicada y almacenada.
+- La estimación continúa en torno a **30%** (rango 25–35%) hasta una prueba en
+  producción. La UI y los validadores API/persistencia aceptan la forma nueva,
+  pero aún no hay salida del Processor V2 que la alimente. Siguen pendientes
+  Processor integrado, LAB real, recorrido completo, Sonar/Lighthouse,
+  benchmark/coste, corte, CI, despliegue y comprobaciones post-deploy.
