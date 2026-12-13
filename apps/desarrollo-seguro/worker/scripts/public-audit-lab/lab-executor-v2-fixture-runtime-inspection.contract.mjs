@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
 import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
-import { verifyLabExecutorV2FixtureRuntimeInspection } from "./lab-executor-v2-container-inspection.mjs";
+import {
+  verifyLabExecutorV2FixtureProxyReadyInspection,
+  verifyLabExecutorV2FixtureRuntimeInspection,
+} from "./lab-executor-v2-container-inspection.mjs";
 
 const RUN_ID = "7f2e9120-4b6f-4f92-9b25-2b0a1cb4a8f1";
 const CERTIFICATE_DIRECTORY = `/private/tmp/public-audit-v2-${RUN_ID}/certificates`;
@@ -16,6 +19,7 @@ const NETWORK_IDS = { fixture: "a".repeat(64), browser: "b".repeat(64) };
 const ENDPOINT_IDS = { fixture: "c".repeat(64), proxyFixture: "d".repeat(64), proxyBrowser: "e".repeat(64) };
 const MACS = { fixture: "02:42:ac:1e:00:02", proxyFixture: "02:42:ac:1e:00:03", proxyBrowser: "02:42:ac:1f:00:03" };
 const INVALID = { message: "lab_executor_v2_fixture_runtime_inspection_invalid" };
+const PROXY_READY_INVALID = { message: "lab_executor_v2_fixture_proxy_ready_inspection_invalid" };
 const LABELS = {
   "org.opencontainers.image.source": "https://github.com/microsoft/playwright",
   "org.opencontainers.image.version": "1.65.0",
@@ -168,6 +172,24 @@ function verify(input = {}) {
   });
 }
 
+function verifyProxyReady(input = {}) {
+  const inspections = input.rawInspections ?? { fixture: [container("fixture")], proxy: [container("proxy")] };
+  if (!input.rawInspections) {
+    inspections.proxy[0].State.Status = "running";
+    inspections.proxy[0].State.Running = true;
+  }
+  return verifyLabExecutorV2FixtureProxyReadyInspection({
+    plan: PLAN,
+    imageIds: { fixture: IMAGE_ID, proxy: IMAGE_ID },
+    fixtureIdentity: FIXTURE_IDENTITY,
+    certificateDirectory: CERTIFICATE_DIRECTORY,
+    networkAddresses: NETWORK_ADDRESSES,
+    rawNetworks: rawNetworks(),
+    rawInspections: inspections,
+    ...input,
+  });
+}
+
 test("accepts running fixture and created connected proxy against raw Docker network snapshots", () => {
   const receipt = verify();
   assert.deepEqual(Object.keys(receipt).sort(), ["containers", "networkAddresses", "networks", "phase", "runId", "valid"]);
@@ -203,6 +225,43 @@ test("accepts running fixture and created connected proxy against raw Docker net
   assert.equal(Object.isFrozen(receipt), true);
   assert.equal(Object.isFrozen(receipt.containers[1].networks[1].aliases), true);
   assert.equal(Object.isFrozen(receipt.networks[0].peers[0]), true);
+});
+
+test("accepts both fixture and proxy running with the exact connected topology", () => {
+  const receipt = verifyProxyReady();
+  assert.deepEqual(Object.keys(receipt).sort(), ["containers", "networkAddresses", "networks", "phase", "runId", "valid"]);
+  assert.equal(receipt.valid, true);
+  assert.equal(receipt.phase, "fixture-proxy-ready");
+  assert.equal(receipt.runId, RUN_ID);
+  assert.deepEqual(receipt.containers.map(({ role, state }) => ({ role, state })), [
+    { role: "fixture", state: "running" },
+    { role: "proxy", state: "running" },
+  ]);
+  assert.deepEqual(receipt.networks.map(({ name, peers }) => ({ name, peers: peers.map(({ name }) => name) })), [
+    { name: PLAN.names.fixtureNetwork, peers: [PLAN.names.fixture, PLAN.names.proxy] },
+    { name: PLAN.names.browserNetwork, peers: [PLAN.names.proxy] },
+  ]);
+  assert.equal(Object.isFrozen(receipt), true);
+  assert.equal(JSON.stringify(receipt).includes(CERTIFICATE_DIRECTORY), false);
+});
+
+test("proxy-ready inspection rejects created, paused, drifted, or extra-peer snapshots", () => {
+  for (const [name, mutate] of [
+    ["created", (raw) => { raw.State.Status = "created"; raw.State.Running = false; }],
+    ["paused", (raw) => { raw.State.Paused = true; }],
+    ["label", (raw) => { raw.Config.Labels["org.desarrolloseguro.lab.run"] = "foreign"; }],
+    ["hardening", (raw) => { raw.HostConfig.Privileged = true; }],
+    ["alias", (raw) => { raw.NetworkSettings.Networks[PLAN.names.browserNetwork].Aliases = ["foreign-alias"]; }],
+  ]) {
+    const inspections = { fixture: [container("fixture")], proxy: [container("proxy")] };
+    inspections.proxy[0].State.Status = "running";
+    inspections.proxy[0].State.Running = true;
+    mutate(inspections.proxy[0]);
+    assert.throws(() => verifyProxyReady({ rawInspections: inspections }), PROXY_READY_INVALID, name);
+  }
+  const networks = rawNetworks();
+  networks[1].Containers["9".repeat(64)] = { ...networks[1].Containers[PROXY_ID], Name: "foreign-container" };
+  assert.throws(() => verifyProxyReady({ rawNetworks: networks }), PROXY_READY_INVALID);
 });
 
 test("rejects malformed or extra input envelope and noncanonical identity", () => {

@@ -249,6 +249,25 @@ export function verifyLabExecutorV2SupportContainerResourceInspection(input = {}
 
 /** Validates the running fixture and created proxy after the proxy network attach. */
 export function verifyLabExecutorV2FixtureRuntimeInspection(input = {}) {
+  return verifyFixtureProxyRuntimeInspection({
+    input,
+    proxyState: "created",
+    phase: "fixture-running-proxy-connected",
+    errorCode: "lab_executor_v2_fixture_runtime_inspection_invalid",
+  });
+}
+
+/** Validates the fixture and proxy after proxy readiness, using fresh Docker snapshots. */
+export function verifyLabExecutorV2FixtureProxyReadyInspection(input = {}) {
+  return verifyFixtureProxyRuntimeInspection({
+    input,
+    proxyState: "running",
+    phase: "fixture-proxy-ready",
+    errorCode: "lab_executor_v2_fixture_proxy_ready_inspection_invalid",
+  });
+}
+
+function verifyFixtureProxyRuntimeInspection({ input, proxyState, phase, errorCode }) {
   try {
     validateFixtureRuntimeEnvelope(input);
     const { plan, imageIds, fixtureIdentity, certificateDirectory, networkAddresses, rawNetworks, rawInspections } = input;
@@ -270,13 +289,13 @@ export function verifyLabExecutorV2FixtureRuntimeInspection(input = {}) {
         certificateDirectory: resolve(certificateDirectory),
         inspectedNetworks,
         networkAddresses,
-        expectedState: role === "fixture" ? "running" : "created",
+        expectedState: role === "fixture" ? "running" : proxyState,
       });
     }
     validateObservedTopology(containers);
     return deepFreeze({
       valid: true,
-      phase: "fixture-running-proxy-connected",
+      phase,
       runId: plan.runId,
       networkAddresses: {
         runId: networkAddresses.runId,
@@ -292,7 +311,7 @@ export function verifyLabExecutorV2FixtureRuntimeInspection(input = {}) {
       containers: [containers.fixture.projection, containers.proxy.projection],
     });
   } catch {
-    throw new Error("lab_executor_v2_fixture_runtime_inspection_invalid");
+    throw new Error(errorCode);
   }
 }
 

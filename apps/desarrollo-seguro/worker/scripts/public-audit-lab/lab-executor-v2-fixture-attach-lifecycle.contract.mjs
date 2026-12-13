@@ -4,7 +4,10 @@ import { EventEmitter } from "node:events";
 import { setImmediate } from "node:timers";
 import { setTimeout } from "node:timers/promises";
 import test from "node:test";
-import { startLabExecutorV2FixtureAttachUntilReady } from "./lab-executor-v2-fixture-attach-lifecycle.mjs";
+import {
+  startLabExecutorV2ContainerAttachUntilReady,
+  startLabExecutorV2FixtureAttachUntilReady,
+} from "./lab-executor-v2-fixture-attach-lifecycle.mjs";
 
 const RUN_ID = "0d55f8e3-aee3-4d72-9e5b-65c5a772d6a6";
 const FIXTURE_ID = "a".repeat(64);
@@ -12,6 +15,77 @@ const PROXY_ID = "b".repeat(64);
 const SECRET = "synthetic private output";
 const CLEANUP_COMPLETE = Object.freeze({ cleanupComplete: true, inventoryEmpty: true, sentinelPreserved: false });
 const CLEANUP_INCOMPLETE = Object.freeze({ cleanupComplete: false, inventoryEmpty: false, sentinelPreserved: true });
+
+test("shared attach lifecycle starts proxy by full id and consumes the exact proxy marker", async () => {
+  const child = createChild();
+  const events = [];
+  const resultPromise = startLabExecutorV2ContainerAttachUntilReady({
+    dockerClient: { spawnAttached(id) {
+      events.push(`attach:${id}`);
+      globalThis.queueMicrotask(() => {
+        child.stdout.emit("data", Buffer.from(`DS_LAB_V2_PROXY_READY ${RUN_ID}`));
+        child.stdout.emit("data", Buffer.from("\n"));
+      });
+      return child;
+    } },
+    runId: RUN_ID,
+    containerRole: "proxy",
+    containerId: PROXY_ID,
+    inspectBeforeStart: async ({ proxyId, timeoutMs }) => {
+      events.push(`inspect:${proxyId}:${timeoutMs > 0}`);
+      return { valid: true, phase: "fixture-running-proxy-connected", runId: RUN_ID };
+    },
+    validateBeforeStart: (receipt, runId, containerId) => receipt.valid && receipt.runId === runId &&
+      receipt.phase === "fixture-running-proxy-connected" && containerId === PROXY_ID,
+    cleanupOwnedResources: async ({ containerRole, proxyId }) => {
+      assert.equal(containerRole, "proxy");
+      assert.equal(proxyId, PROXY_ID);
+      return CLEANUP_COMPLETE;
+    },
+  });
+  const result = await resultPromise;
+  assert.equal(result.status, "ready");
+  assert.equal(result.handle.containerRole, "proxy");
+  assert.equal(result.handle.containerId, PROXY_ID);
+  assert.equal(result.handle.proxyId, PROXY_ID);
+  assert.equal("fixtureId" in result.handle, false);
+  assert.deepEqual(events, [`inspect:${PROXY_ID}:true`, `attach:${PROXY_ID}`]);
+  assert.deepEqual(await result.handle.closeAfterCleanup(), { closed: true });
+  assert.deepEqual(child.killedSignals, ["SIGTERM"]);
+});
+
+test("shared attach lifecycle fails a proxy readiness mismatch closed", async () => {
+  let spawnCount = 0;
+  const result = await startLabExecutorV2ContainerAttachUntilReady({
+    dockerClient: { spawnAttached() { spawnCount += 1; return createChild(); } },
+    runId: RUN_ID,
+    containerRole: "proxy",
+    containerId: PROXY_ID,
+    inspectBeforeStart: async () => ({ valid: false }),
+    validateBeforeStart: (receipt) => receipt.valid === true,
+    cleanupOwnedResources: async () => CLEANUP_COMPLETE,
+  });
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "proxy_attach_inspection_invalid");
+  assert.equal(result.cleanupRequired, false);
+  assert.equal(spawnCount, 0);
+});
+
+test("shared attach lifecycle reduces a throwing preflight verifier without exposing its error", async () => {
+  let spawnCount = 0;
+  const result = await startLabExecutorV2ContainerAttachUntilReady({
+    dockerClient: { spawnAttached() { spawnCount += 1; return createChild(); } },
+    runId: RUN_ID,
+    containerRole: "proxy",
+    containerId: PROXY_ID,
+    inspectBeforeStart: async () => ({ valid: true }),
+    validateBeforeStart: () => { throw new Error(SECRET); },
+    cleanupOwnedResources: async () => CLEANUP_COMPLETE,
+  });
+  assert.deepEqual(result, { status: "failed", code: "proxy_attach_inspection_invalid", cleanupRequired: false });
+  assert.equal(spawnCount, 0);
+  assert.equal(JSON.stringify(result).includes(SECRET), false);
+});
 
 test("preflights the support-created receipt, streams a fragmented marker and returns a live handle", async () => {
   const child = createChild();

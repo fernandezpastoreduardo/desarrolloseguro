@@ -8,21 +8,32 @@ const MAX_TIMEOUT_MS = 15_000;
 const CLEANUP_OPERATION_TIMEOUT_MS = 15_000;
 const LOCAL_CHILD_TERM_GRACE_MS = 500;
 const LOCAL_CHILD_CLOSE_GRACE_MS = 1_000;
-const FAILURE_CODES = new Set([
-  "fixture_attach_aborted",
-  "fixture_attach_cleanup_failed",
-  "fixture_attach_inspection_invalid",
-  "fixture_attach_marker_invalid",
-  "fixture_attach_process_failed",
-  "fixture_attach_timeout",
+const FAILURE_STAGES = new Set([
+  "aborted", "cleanup_failed", "inspection_invalid", "marker_invalid", "process_failed", "timeout", "input_invalid",
 ]);
 
 /** Starts only the owned fixture and resolves after exact readiness with its live attach handle. */
-export async function startLabExecutorV2FixtureAttachUntilReady({
+export async function startLabExecutorV2FixtureAttachUntilReady(input = {}) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) fail("fixture_attach_input_invalid");
+  const { fixtureId, inspectSupportCreated, ...shared } = input;
+  if (typeof inspectSupportCreated !== "function" || !DOCKER_ID_PATTERN.test(fixtureId ?? "")) fail("fixture_attach_input_invalid");
+  return startLabExecutorV2ContainerAttachUntilReady({
+    ...shared,
+    containerRole: "fixture",
+    containerId: fixtureId,
+    inspectBeforeStart: inspectSupportCreated,
+    validateBeforeStart: (receipt, runId, containerId) => isSupportCreatedReceipt(receipt, runId, containerId),
+  });
+}
+
+/** Starts one owned V2 container and waits for its role-specific readiness marker. */
+export async function startLabExecutorV2ContainerAttachUntilReady({
   dockerClient,
   runId,
-  fixtureId,
-  inspectSupportCreated,
+  containerRole,
+  containerId,
+  inspectBeforeStart,
+  validateBeforeStart,
   cleanupOwnedResources,
   signal,
   timeoutMs = MAX_TIMEOUT_MS,
@@ -30,7 +41,8 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
   setTimer = setTimeout,
   clearTimer = clearTimeout,
 } = {}) {
-  validateInput({ dockerClient, runId, fixtureId, inspectSupportCreated, cleanupOwnedResources, signal, timeoutMs, monotonicNow, setTimer, clearTimer });
+  validateInput({ dockerClient, runId, containerRole, containerId, inspectBeforeStart, validateBeforeStart, cleanupOwnedResources, signal, timeoutMs, monotonicNow, setTimer, clearTimer });
+  const attachCode = (stage) => `${containerRole}_attach_${stage}`;
   const deadline = monotonicNow() + timeoutMs;
   let child;
   let parser;
@@ -55,7 +67,9 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
 
   const handle = Object.freeze({
     runId,
-    fixtureId,
+    containerRole,
+    containerId,
+    ...(containerRole === "fixture" ? { fixtureId: containerId } : { proxyId: containerId }),
     health,
     closed: closedStatus,
     closeAfterCleanup: async () => {
@@ -64,9 +78,11 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
       if (!cleanupPromise) {
         cleanupPromise = Promise.resolve().then(() => cleanupOwnedResources({
           runId,
-          fixtureId,
+          containerRole,
+          containerId,
+          ...(containerRole === "fixture" ? { fixtureId: containerId } : { proxyId: containerId }),
           operationTimeoutMs: CLEANUP_OPERATION_TIMEOUT_MS,
-          reasonCode: "fixture_attach_session_complete",
+          reasonCode: attachCode("session_complete"),
         }));
       }
       const currentCleanup = cleanupPromise;
@@ -77,7 +93,7 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
       }
       if (!validCompleteCleanup(cleanupResult)) {
         if (cleanupPromise === currentCleanup) cleanupPromise = undefined;
-        return { closed: false, code: "fixture_attach_cleanup_failed", sentinelPreserved: cleanupResult?.sentinelPreserved !== false };
+        return { closed: false, code: attachCode("cleanup_failed"), sentinelPreserved: cleanupResult?.sentinelPreserved !== false };
       }
       let closedSuccessfully = closed;
       if (!closed) {
@@ -86,8 +102,8 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
       if (failedCode) {
         settleHealth({ status: "failed", code: failedCode, cleanupComplete: true, sentinelPreserved: false, childClosed: closedSuccessfully });
       } else if (closedSuccessfully) settleHealth({ status: "closed" });
-      else settleHealth({ status: "failed", code: "fixture_attach_process_failed", cleanupComplete: true, sentinelPreserved: false, childClosed: false });
-      return closedSuccessfully ? { closed: true } : { closed: false, code: "fixture_attach_process_failed" };
+      else settleHealth({ status: "failed", code: attachCode("process_failed"), cleanupComplete: true, sentinelPreserved: false, childClosed: false });
+      return closedSuccessfully ? { closed: true } : { closed: false, code: attachCode("process_failed") };
     },
   });
 
@@ -119,7 +135,7 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
 
   async function failLifecycle(code) {
     if (failedCode) return cleanupPromise;
-    failedCode = FAILURE_CODES.has(code) ? code : "fixture_attach_process_failed";
+    failedCode = isAttachFailureCode(containerRole, code) ? code : attachCode("process_failed");
     clearStartupControls();
     if (cleanupPromise) return cleanupPromise;
     cleanupPromise = (async () => {
@@ -131,7 +147,9 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
       }
       let cleanupResult;
       try {
-        cleanupResult = await cleanupOwnedResources({ runId, fixtureId, operationTimeoutMs: CLEANUP_OPERATION_TIMEOUT_MS, reasonCode: failedCode });
+        cleanupResult = await cleanupOwnedResources({ runId, containerRole, containerId,
+          ...(containerRole === "fixture" ? { fixtureId: containerId } : { proxyId: containerId }),
+          operationTimeoutMs: CLEANUP_OPERATION_TIMEOUT_MS, reasonCode: failedCode });
       } catch {
         cleanupResult = undefined;
       }
@@ -140,14 +158,14 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
       if (cleanupComplete && !closed) childClosed = await terminateAfterCleanup(cleanupResult);
       settleHealth({
         status: "failed",
-        code: cleanupComplete ? failedCode : "fixture_attach_cleanup_failed",
+        code: cleanupComplete ? failedCode : attachCode("cleanup_failed"),
         cleanupComplete,
         sentinelPreserved: cleanupResult?.sentinelPreserved !== false,
         childClosed,
       });
       if (!ready) resolveStartup({
         status: "failed",
-        code: cleanupComplete ? failedCode : "fixture_attach_cleanup_failed",
+        code: cleanupComplete ? failedCode : attachCode("cleanup_failed"),
         cleanupRequired: true,
         cleanupComplete,
         sentinelPreserved: cleanupResult?.sentinelPreserved !== false,
@@ -163,23 +181,23 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
   function armTimeout() {
     const remaining = deadline - monotonicNow();
     if (remaining <= 0) {
-      void failLifecycle("fixture_attach_timeout");
+      void failLifecycle(attachCode("timeout"));
       return;
     }
     startupTimer = setTimer(() => {
       if (monotonicNow() < deadline) armTimeout();
-      else void failLifecycle("fixture_attach_timeout");
+      else void failLifecycle(attachCode("timeout"));
     }, remaining);
   }
 
   function onAbort() {
-    void failLifecycle("fixture_attach_aborted");
+    void failLifecycle(attachCode("aborted"));
   }
 
   function attachTerminalListeners(candidate) {
     if (terminalListenersAttached || !isRecord(candidate) || typeof candidate.on !== "function" || typeof candidate.once !== "function") return;
     terminalListenersAttached = true;
-    candidate.on("error", () => { void failLifecycle("fixture_attach_process_failed"); });
+    candidate.on("error", () => { void failLifecycle(attachCode("process_failed")); });
     candidate.on("close", () => {
       closed = true;
       resolveClosed(true);
@@ -188,12 +206,12 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
       } else if (!ready) {
         try {
           parser.finish();
-          void failLifecycle("fixture_attach_process_failed");
+          void failLifecycle(attachCode("process_failed"));
         } catch {
-          void failLifecycle("fixture_attach_marker_invalid");
+          void failLifecycle(attachCode("marker_invalid"));
         }
       } else {
-        void failLifecycle("fixture_attach_process_failed");
+        void failLifecycle(attachCode("process_failed"));
       }
     });
   }
@@ -206,40 +224,44 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
   if (failedCode) return startup;
   armTimeout();
 
-  const inspectPromise = Promise.resolve().then(() => inspectSupportCreated({ runId, fixtureId, timeoutMs: remainingTimeout(deadline, monotonicNow) }));
+  const inspectPromise = Promise.resolve().then(() => inspectBeforeStart({ runId, containerRole, containerId,
+    ...(containerRole === "fixture" ? { fixtureId: containerId } : { proxyId: containerId }),
+    timeoutMs: remainingTimeout(deadline, monotonicNow) }));
   inspectPromise.catch(() => {});
   const inspectionOutcome = await Promise.race([
     inspectPromise.then((receipt) => ({ kind: "receipt", receipt }), () => ({ kind: "invalid" })),
     startup.then((result) => ({ kind: "startup", result })),
   ]);
   if (inspectionOutcome.kind !== "receipt") return inspectionOutcome.result;
-  if (failedCode || !isSupportCreatedReceipt(inspectionOutcome.receipt, runId, fixtureId)) {
-    await failLifecycle(failedCode ?? "fixture_attach_inspection_invalid");
+  let preflightValid = false;
+  try { preflightValid = validateBeforeStart(inspectionOutcome.receipt, runId, containerId) === true; } catch { /* Treat verifier failures as invalid inspection. */ }
+  if (failedCode || !preflightValid) {
+    await failLifecycle(failedCode ?? attachCode("inspection_invalid"));
     return startup;
   }
 
   try {
     const remaining = remainingTimeout(deadline, monotonicNow);
     if (remaining <= 0) {
-      await failLifecycle("fixture_attach_timeout");
+      await failLifecycle(attachCode("timeout"));
       return startup;
     }
-    parser = createLabExecutorV2ReadinessMarkerParser({ role: "fixture", runId });
+    parser = createLabExecutorV2ReadinessMarkerParser({ role: containerRole, runId });
     startAttempted = true;
-    child = dockerClient.spawnAttached(fixtureId);
+    child = dockerClient.spawnAttached(containerId);
     attachTerminalListeners(child);
     if (!isAttachChild(child)) {
-      await failLifecycle("fixture_attach_process_failed");
+      await failLifecycle(attachCode("process_failed"));
       return startup;
     }
-    child.stdin.on("error", () => { void failLifecycle("fixture_attach_process_failed"); });
+    child.stdin.on("error", () => { void failLifecycle(attachCode("process_failed")); });
     child.stdout.on("data", (chunk) => {
       if (!ready && monotonicNow() >= deadline) {
-        void failLifecycle("fixture_attach_timeout");
+        void failLifecycle(attachCode("timeout"));
         return;
       }
       if (failedCode || !isByteChunk(chunk)) {
-        if (!failedCode) void failLifecycle("fixture_attach_marker_invalid");
+        if (!failedCode) void failLifecycle(attachCode("marker_invalid"));
         return;
       }
       try {
@@ -251,31 +273,31 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
           resolveStartup({ status: "ready", handle });
         }
       } catch {
-        void failLifecycle("fixture_attach_marker_invalid");
+        void failLifecycle(attachCode("marker_invalid"));
       }
     });
     child.stderr.on("data", (chunk) => {
       if (stderrEnded) {
-        void failLifecycle("fixture_attach_process_failed");
+        void failLifecycle(attachCode("process_failed"));
         return;
       }
       if (isByteChunk(chunk) && chunk.byteLength === 0) return;
-      void failLifecycle("fixture_attach_process_failed");
+      void failLifecycle(attachCode("process_failed"));
     });
-    child.stdout.on("error", () => { void failLifecycle("fixture_attach_process_failed"); });
-    child.stderr.on("error", () => { void failLifecycle("fixture_attach_process_failed"); });
+    child.stdout.on("error", () => { void failLifecycle(attachCode("process_failed")); });
+    child.stderr.on("error", () => { void failLifecycle(attachCode("process_failed")); });
     child.stderr.on("end", () => { stderrEnded = true; });
     child.stdout.on("end", () => {
       if (expectedClose || failedCode) return;
       if (!ready) {
         try {
           parser.finish();
-          void failLifecycle("fixture_attach_process_failed");
+          void failLifecycle(attachCode("process_failed"));
         } catch {
-          void failLifecycle("fixture_attach_marker_invalid");
+          void failLifecycle(attachCode("marker_invalid"));
         }
       } else {
-        void failLifecycle("fixture_attach_process_failed");
+        void failLifecycle(attachCode("process_failed"));
       }
     });
   } catch (error) {
@@ -283,7 +305,7 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
     // ownership cleanup can stop the container before attempting local kill.
     child ??= error?.unusableChild;
     attachTerminalListeners(child);
-    await failLifecycle("fixture_attach_process_failed");
+    await failLifecycle(attachCode("process_failed"));
   }
 
   const result = await startup;
@@ -295,12 +317,15 @@ export async function startLabExecutorV2FixtureAttachUntilReady({
 }
 
 function validateInput(input) {
-  const { dockerClient, runId, fixtureId, inspectSupportCreated, cleanupOwnedResources, signal, timeoutMs, monotonicNow, setTimer, clearTimer } = input;
+  const { dockerClient, runId, containerRole, containerId, inspectBeforeStart, validateBeforeStart, cleanupOwnedResources,
+    signal, timeoutMs, monotonicNow, setTimer, clearTimer } = input;
+  const invalid = () => fail(attachFailureCode(containerRole === "proxy" ? "proxy" : "fixture", "input_invalid"));
   if (!dockerClient || typeof dockerClient.spawnAttached !== "function" || typeof runId !== "string" || !RUN_ID_PATTERN.test(runId) ||
-      typeof fixtureId !== "string" || !DOCKER_ID_PATTERN.test(fixtureId) || typeof inspectSupportCreated !== "function" ||
+      !["fixture", "proxy"].includes(containerRole) || typeof containerId !== "string" || !DOCKER_ID_PATTERN.test(containerId) ||
+      typeof inspectBeforeStart !== "function" || typeof validateBeforeStart !== "function" ||
       typeof cleanupOwnedResources !== "function" || (signal !== undefined && !isAbortSignal(signal)) ||
       !Number.isSafeInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > MAX_TIMEOUT_MS || typeof monotonicNow !== "function" ||
-      typeof setTimer !== "function" || typeof clearTimer !== "function") fail("fixture_attach_input_invalid");
+      typeof setTimer !== "function" || typeof clearTimer !== "function") invalid();
 }
 
 function isSupportCreatedReceipt(receipt, runId, fixtureId) {
@@ -310,6 +335,15 @@ function isSupportCreatedReceipt(receipt, runId, fixtureId) {
   const proxy = receipt.containers.find((container) => container?.role === "proxy");
   return isRecord(fixture) && fixture.id === fixtureId && fixture.state === "created" &&
     isRecord(proxy) && proxy.state === "created";
+}
+
+function attachFailureCode(role, stage) {
+  if (!FAILURE_STAGES.has(stage)) return `${role}_attach_process_failed`;
+  return `${role}_attach_${stage}`;
+}
+
+function isAttachFailureCode(role, value) {
+  return [...FAILURE_STAGES].some((stage) => value === attachFailureCode(role, stage));
 }
 
 function isAttachChild(child) {
