@@ -22,7 +22,8 @@ import type { PublicAuditCaptureCheckpointResultV2 } from "./public-audit-captur
 import { producePublicAuditCaptureCheckpointV2 } from "./public-audit-capture-producer-v2.js";
 import type { PublicAuditCdpObservationSnapshotV2 } from "./public-audit-cdp-observation-v2.js";
 
-const PROXY_URL = "http://public-capture-proxy:3128";
+// HTTP is intentional IPC on the per-run private capture network; Chromium accepts this fixed alias only.
+const PROXY_URL = "http://public-capture-proxy:3128"; // NOSONAR — private Docker-network proxy IPC; see the capture-runtime network boundary.
 const PROFILE_VERSION = "public-audit-v1";
 const INITIAL: PublicAuditCaptureFrameAttributionV2 = {
   branch: "reject", phase: "before_consent", checkpoint: "initial",

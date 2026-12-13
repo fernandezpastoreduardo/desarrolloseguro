@@ -199,6 +199,11 @@ para el proxy; sus argumentos no publican puertos, no montan el workspace ni el
 socket Docker, y fijan las imágenes por digest. Los nombres y labels V2 son
 distintos de los recursos legacy.
 
+Chromium se comunica con el proxy mediante HTTP sobre esa red privada por
+ejecución; el executor fija el alias `public-capture-proxy:3128` y rechaza
+cualquier destino sustituto. La conexión HTTP es IPC interno y no expone el
+proxy como servicio público.
+
 Antes de crear Chromium, el opener verifica la URL canónica, su hostname y la
 identidad de análisis, ejecución y solicitud. Durante una rama solo acepta sus
 checkpoints canónicos y fija el contexto DNS correspondiente antes de delegar
@@ -270,6 +275,15 @@ Una prueba local con Docker Engine 29.8.2 creó los dos networks internos y los
 containers fixture/proxy en estado `created`; el inspector aceptó el recibo y
 el cleanup por IDs/labels verificó que no quedaran recursos. No se inició
 ningún proceso ni hubo tráfico saliente.
+
+El verificador de red `fixture-ready` cubre el siguiente estado intermedio:
+exige fixture y proxy como únicos peers de `fixture-network`, y una
+`browser-network` vacía, antes de conectar el proxy. Valida contra el plan
+canónico, las direcciones estáticas y el IPAM observado; rechaza un proxy ya
+conectado, un executor prematuro, peers o direcciones extra y cualquier deriva
+de red. El contrato pasa con topología sintética. Todavía falta componer este
+gate con el attach real del fixture, ejecutar `network connect` por ID completo
+y reinspeccionar Docker antes de emitir `fixture-running-proxy-connected`.
 
 ## Coordinador de limpieza del soporte V2
 

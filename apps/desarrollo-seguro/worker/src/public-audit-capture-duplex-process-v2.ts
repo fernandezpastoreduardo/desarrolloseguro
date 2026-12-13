@@ -189,7 +189,7 @@ class DockerCaptureDuplexV2 implements PublicAuditCaptureDuplexProcessV2 {
     let result: { exitCode: number | null; signal: NodeJS.Signals | null };
     try {
       result = await this.withTurnDeadline((resolve) => {
-        this.closed.then(resolve);
+        void this.closed.then(resolve);
       });
     } catch {
       const code = this.failure?.message === "capture_timeout" ? "capture_timeout"
