@@ -746,3 +746,22 @@ conexiones.
 - La auditoría privada, Grumphya, históricos, sello, certificación y scheduler
   no se tocaron. `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` permanecen
   untracked e intactos.
+
+## Incremento: creación inspeccionada del executor V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-executor-v2-executor-create-lifecycle.md`.
+  `createLabExecutorV2ExecutorCreateLifecycle` exige `fixture-proxy-ready`, hace
+  inspección fresca, emite argv fijo de create, y exige una inspección compuesta
+  posterior exacta antes de devolver `executor-created`. No ejecuta start ni
+  attach. Abort, timeout, output ambiguo, drift y cleanup incierto quedan en
+  resultados seguros con retry ownership-checked.
+- Contrato focal: **7/7**. LAB completo: **369/369** bajo permisos locales
+  ampliados, porque siete fixtures loopback fallan con `EPERM` en sandbox.
+  `lint`, `typecheck` y `git diff --check` pasaron. Docker y Chromium real no se
+  ejecutaron, según la restricción vigente de continuar con código/contratos.
+- Aún no se cablea el create lifecycle con el coordinador que genera recursos,
+  no se ha iniciado el executor ni comprobado su protocolo duplex/runtime desde
+  Chromium. No hay integración API → Worker V2 → Luna → persistencia → informe,
+  ni pieza desplegada. Private audit/Grumphya/scheduler/certificación permanecen
+  sin cambios. No incorporar `.pnpm-store/` ni
+  `apps/desarrolloseguro.worktrees/`.

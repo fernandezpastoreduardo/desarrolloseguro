@@ -587,3 +587,17 @@ selector de labels.
 Docker no combina la inspección final y la retirada del sentinel en una
 operación atómica; la consulta inmediatamente anterior minimiza esa ventana de
 carrera, pero no puede eliminarla.
+
+## Creación del executor V2 después de readiness
+
+`createLabExecutorV2ExecutorCreateLifecycle` consume un handle y recibo
+`fixture-proxy-ready`, reinspecciona fixture/proxy/redes, genera argv de create
+desde el plan cerrado y vuelve a inspeccionar el container creado antes de
+devolver `executor-created`. El lifecycle no llama a `start` ni conecta el
+executor; el gate compuesto pre-start existente sigue siendo obligatorio antes
+de iniciar el protocolo.
+
+Los contratos cubren orden, recibo predecesor obsoleto, salida de create
+ambigua, cancelación, deadline, drift posterior y retry de cleanup con sentinel.
+Esta entrega solo tiene validación simulada: el acceso a Docker no se usó, y no
+demuestra creación real, Chromium, captura end-to-end ni integración productiva.
