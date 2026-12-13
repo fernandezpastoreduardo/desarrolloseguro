@@ -1,0 +1,137 @@
+# Inspección de containers del LAB V2
+
+## Objetivo y límites
+
+Antes de enviar el frame de protocolo `start` que lanza Chromium, normalizar la
+salida local de `docker container inspect` de la fixture, el proxy y el
+executor. Hay dos puertas: validar la configuración del executor creado y
+validar la topología real cuando el proceso ya está adjunto y bloqueado a la
+espera de protocolo. Un incumplimiento bloquea el avance. El módulo no ejecuta
+Docker ni elimina recursos, y no modifica el network plan ni el runner.
+
+El executor se crea con `docker create --interactive --pull=never`. Antes de
+`docker start --attach --interactive <id>`, un recibo compuesto debe validar:
+(1) `docker network inspect` sin executor conectado, con solo fixture y proxy
+en fixture-net y solo proxy en browser-net; (2) fixture y proxy `running`, con
+identidad, aliases y endpoints correlacionados con esas redes; (3) executor
+`created`, aún unattached, con hardening, mounts y entorno aprobados. Ese start
+inicia solo el wrapper V2, que espera el frame binario inicial; todavía no
+inicia Chromium. El runner inspecciona de nuevo container y redes, valida los
+endpoints runtime y solo entonces envía el frame binario `start`. Un recibo que
+solo valide al executor no autoriza el start.
+
+El contrato consume el plan V2 canónico, IDs de imagen ya comprobados, UID/GID
+de la fixture, el directorio de certificados de la ejecución y un snapshot raw
+por rol. Solo acepta el formato de `docker container inspect` que devuelve un
+array de un objeto por cada nombre/ID solicitado. Nunca devuelve ni incluye en
+errores los objetos raw, valores de entorno, rutas host, variables secretas o
+errores Docker.
+
+## Identidad, estado y topología
+
+- Cada objeto debe tener el ID completo de 64 hex, `Name` igual a `/${name}`,
+  `Image` igual al ID inmutable entregado para ese rol y exactamente los labels
+  `org.desarrolloseguro.lab.run` y `org.desarrolloseguro.lab.role` del plan.
+- La puerta de configuración exige fixture y proxy `running` y executor
+  `created`. La puerta runtime exige los tres `running`, con
+  `Running`/`Paused`/`Restarting`/`OOMKilled`/`Dead` coherentes con `Status` y
+  `Error` vacío. La inspección de estado terminal posterior corresponde al
+  contrato de lifecycle.
+- `HostConfig.NetworkMode` debe coincidir con la red primaria exacta de cada
+  rol. En estado `created`, `NetworkSettings.Networks` contiene el nombre
+  `browser-net` con los 15 campos observados de endpoint vacíos, nulos o cero;
+  no representa una conexión efectiva. `docker network inspect` devuelve
+  `Containers: {}` antes del start.
+- En la puerta runtime, `NetworkSettings.Networks` debe contener exactamente
+  los nombres de redes del plan para cada rol. Cada endpoint debe exponer un ID
+  de red/endpoint válido y una IPv4 privada válida. Se cruza por nombre de red `NetworkID`,
+  `EndpointID`, `IPAddress`, MAC e ID del container con el resultado normalizado
+  de `docker network inspect`; cualquier discrepancia bloquea el start. Fixture solo está en fixture-net; executor solo en
+  browser-net; proxy está en ambas. IPv6 global y port bindings de host no están
+  permitidos. El Engine local generó MACs `b6:01:7f:9b:be:ee` y
+  `a2:22:95:77:96:b4`; se admite formato de seis octetos hexadecimal con bits
+  local-unicast activos y se exige igualdad exacta entre ambas inspecciones.
+- En la puerta runtime, `Aliases` debe ser exactamente la lista de aliases
+  explícitos del plan, o `null` si no hay ninguno. `DNSNames` debe contener
+  exactamente el nombre de container, el ID corto de 12 caracteres y los
+  aliases explícitos. El Engine local observó `Aliases:null` y
+  `DNSNames:[container-name,shortID]` sin alias; al conectar con alias explícito
+  observó `Aliases:[alias]` y `DNSNames:[container-name,alias,shortID]`.
+  Executor no tiene alias explícitos; proxy no tiene alias explícito en
+  fixture-net y solo `public-capture-proxy` en browser-net. Un extra invalida
+  el resultado.
+
+## Hardening y mounts
+
+- El snapshot local observó `PidMode=""`, `IpcMode="private"`, `UTSMode=""`,
+  `UsernsMode=""`, `Devices=[]`, `DeviceRequests=null` y
+  `LogConfig={Type:"none",Config:{}}`; estos valores se validan exactamente.
+- Fixture usa el UID/GID no root entregado al normalizador; proxy usa
+  `10001:10001` y executor `1001:1001`. `HostConfig.ReadonlyRootfs` debe ser true,
+  `Privileged` false, `CapDrop` exactamente `ALL`, `CapAdd` vacío y la opción
+  `no-new-privileges` efectiva. `Devices` y `DeviceRequests` deben estar vacíos;
+  el `LogConfig.Type` debe ser `none` sin opciones. Se rechazan puertos
+  publicados.
+- Recursos esperados: fixture y proxy, memoria y swap 128 MiB, CPU 0.5,
+  `PidsLimit` 64, `/dev/shm` 64 MiB y `/tmp` tmpfs 16 MiB modo `1777`;
+  executor, memoria y swap 1024 MiB, CPU 1, `PidsLimit` 128, `/dev/shm`
+  128 MiB y `/tmp` tmpfs 64 MiB modo `0700`, UID/GID 1001. La inspección
+  compara valores efectivos del Engine (`Memory`, `MemorySwap`, `NanoCpus`,
+  `PidsLimit`, `ShmSize`, `Tmpfs`) con esos límites.
+- Fixture monta solo `leaf.pem` y `leaf.key` desde el directorio efímero
+  indicado, en `/run/public-audit-lab/leaf.pem` y `.key`, ambas RO; el modo de
+  la key debe ser `0400`. Executor monta solo `fixture-ca.pem` RO en
+  `/run/public-audit-lab/fixture-ca.pem`. Proxy no tiene bind mounts. Los
+  tmpfs permitidos son los anteriores; cualquier volumen, socket, mount extra o
+  bind escribible invalida el snapshot. El Engine local muestra el bind
+  configurado con `ReadOnly:true` y el mount efectivo con `Mode:""`, `RW:false`
+  y `Propagation:"rprivate"`; el modo vacío corresponde a `--mount ...
+  readonly`. La inspección no revela el modo Unix del archivo fuente;
+  la creación de certificados debe comprobar `0400` de la key por separado.
+
+## Entorno de arranque
+
+- Fixture: `DS_LAB_RUN_ID`, `DS_LAB_HOSTNAME`, `DS_LAB_CERTIFICATE_PATH` y
+  `DS_LAB_PRIVATE_KEY_PATH`, con valores derivados del run y destinos internos
+  fijados.
+- Proxy: `DS_LAB_RUN_ID`, `DS_LAB_ALLOWED_HOSTS`, `DS_LAB_FIXTURE_ALIAS`,
+  `DS_LAB_FIXTURE_PORT`, `DS_LAB_PROXY_HOST` y `DS_LAB_PROXY_PORT`; los valores
+  corresponden al hostname sintético, alias de fixture, puerto 8443, IP del
+  proxy en browser-net y puerto 3128.
+- Executor: solo `DS_LAB_RUN_ID` y `DS_LAB_CAPTURE_HOSTNAME` como variables
+  suministradas al container. En los tres roles, la imagen fijada añade
+  exactamente `PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin`,
+  `LANG=C.UTF-8`, `LC_ALL=C.UTF-8` y
+  `PLAYWRIGHT_BROWSERS_PATH=/ms-playwright`; fixture y proxy añaden además
+  `HOME=/tmp/public-audit-lab-v2`. El executor no configura `HOME` en el
+  container; el wrapper lo define solo para su proceso hijo. La lista completa
+  de claves y valores debe coincidir; una clave ajena o de credencial invalida
+  el snapshot. Los valores nunca aparecen en la proyección.
+
+## Proyección y diagnóstico
+
+La respuesta pre-start compuesta contiene únicamente `valid`, fase, runId,
+proyecciones de fixture/proxy con identidad, redes y estado, la inspección
+normalizada de redes, y la proyección del executor creado con nombres de red y
+flags verificados. La respuesta runtime contiene `valid`, runId y por rol el ID,
+estado, image ID, redes con IP y aliases explícitos observados, y flags
+booleanos para puertos, hardening, mounts y entorno verificados. Las
+excepciones usan un código estable
+`lab_executor_v2_container_inspection_invalid`; no conservan errores raw como
+`cause`.
+
+## Contrato y límites de evidencia
+
+- Contratos puros con snapshots independientes para fixture, proxy y executor;
+  probar cada rol/campo alterado, memberships/aliases extra, puertos publicados,
+  identidad/image/labels cruzados, mounts y variables de entorno adicionales.
+- El builder de `docker start` solo acepta el recibo compuesto pre-start:
+  presencia y estado de fixture/proxy, identidad/imagen, membership exacta de
+  endpoints, aliases/DNSNames y cross-correlation de ambas redes deben haber
+  pasado junto a la inspección del executor creado. Probar rechazos por cada
+  omisión o alteración antes de que pueda generar argumentos `start`.
+- Un snapshot local confirmó que `.Mounts` no contiene `/tmp` ni `/dev/shm`:
+  los tmpfs se verifican en `HostConfig.Tmpfs` y `ShmSize`. El contrato de
+  endpoint runtime usa snapshots independientes de la puerta pre-start.
+  Cualquier otro campo que difiera del Engine local bloquea integración hasta
+  actualizar el contrato con evidencia, sin ampliar allowlists por inferencia.
