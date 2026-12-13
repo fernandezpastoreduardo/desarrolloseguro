@@ -22,7 +22,21 @@ const MAX_WORKER_DIST_FILES = 2_000;
 const MAX_WORKER_DIST_BYTES = 50 * 1024 * 1024;
 const CAPTURE_READER_DIST_PATH = "public-audit-capture-session-line-reader-v1.js";
 const PRIVACY_EGRESS_PROXY_DIST_PATH = "privacy-egress-proxy.js";
+const PRIVACY_EGRESS_ENTRYPOINT_DIST_PATH = "privacy-egress-proxy-entrypoint.js";
 const DNS_CONTROL_CLI_DIST_PATH = "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js";
+const RECHECK_CONTROL_CLI_DIST_PATH = "public-audit-luna-recheck-proxy-control-cli-entrypoint-v2.js";
+const RECHECK_CONTROL_SERVER_DIST_PATH = "public-audit-luna-recheck-proxy-control-server-v2.js";
+const RECHECK_PROBE_DIST_PATH = "public-audit-luna-recheck-proxy-probe-v2.js";
+const RECHECK_PROTOCOL_DIST_PATH = "public-audit-luna-recheck-proxy-protocol-v2.js";
+const PRIVACY_EGRESS_ARTIFACT_PATHS = new Map([
+  [PRIVACY_EGRESS_PROXY_DIST_PATH, "privacyEgressProxySha256"],
+  [DNS_CONTROL_CLI_DIST_PATH, "dnsControlCliSha256"],
+  [PRIVACY_EGRESS_ENTRYPOINT_DIST_PATH, "privacyEgressEntrypointSha256"],
+  [RECHECK_CONTROL_CLI_DIST_PATH, "recheckControlCliSha256"],
+  [RECHECK_CONTROL_SERVER_DIST_PATH, "recheckControlServerSha256"],
+  [RECHECK_PROBE_DIST_PATH, "recheckProbeSha256"],
+  [RECHECK_PROTOCOL_DIST_PATH, "recheckProtocolSha256"],
+]);
 
 /** Removes pnpm's script-argument separator while retaining direct node invocation. */
 export function normalizeLabImageBuildArguments(args) {
@@ -153,6 +167,11 @@ export function createLabImageSmokeArguments({
   captureReaderSha256,
   privacyEgressProxySha256,
   dnsControlCliSha256,
+  privacyEgressEntrypointSha256,
+  recheckControlCliSha256,
+  recheckControlServerSha256,
+  recheckProbeSha256,
+  recheckProtocolSha256,
 }) {
   const imageRepository = kind === "broker"
     ? LAB_BROKER_IMAGE_REPOSITORY
@@ -165,7 +184,9 @@ export function createLabImageSmokeArguments({
       (kind === "privacy-browser" && (typeof captureReaderSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(captureReaderSha256))) ||
       (kind === "privacy-egress" && (
         typeof privacyEgressProxySha256 !== "string" || !/^[a-f0-9]{64}$/u.test(privacyEgressProxySha256) ||
-        typeof dnsControlCliSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(dnsControlCliSha256)
+        typeof dnsControlCliSha256 !== "string" || !/^[a-f0-9]{64}$/u.test(dnsControlCliSha256) ||
+        [privacyEgressEntrypointSha256, recheckControlCliSha256, recheckControlServerSha256, recheckProbeSha256, recheckProtocolSha256]
+          .some((value) => typeof value !== "string" || !/^[a-f0-9]{64}$/u.test(value))
       ))) {
     throw new Error("lab_image_smoke_arguments_invalid");
   }
@@ -183,7 +204,8 @@ export function createLabImageSmokeArguments({
       const workerDist="/workspace/apps/desarrollo-seguro/worker/dist";
       const proxyBytes=await readFile(workerDist+"/${PRIVACY_EGRESS_PROXY_DIST_PATH}");
       const cliBytes=await readFile(workerDist+"/${DNS_CONTROL_CLI_DIST_PATH}");
-      if(createHash("sha256").update(proxyBytes).digest("hex")!==process.env.DS_LAB_PRIVACY_EGRESS_PROXY_SHA256||createHash("sha256").update(cliBytes).digest("hex")!==process.env.DS_LAB_DNS_CONTROL_CLI_SHA256)process.exit(1);
+      const artifacts=[[proxyBytes,process.env.DS_LAB_PRIVACY_EGRESS_PROXY_SHA256],[cliBytes,process.env.DS_LAB_DNS_CONTROL_CLI_SHA256],["${PRIVACY_EGRESS_ENTRYPOINT_DIST_PATH}",process.env.DS_LAB_PRIVACY_EGRESS_ENTRYPOINT_SHA256],["${RECHECK_CONTROL_CLI_DIST_PATH}",process.env.DS_LAB_RECHECK_CONTROL_CLI_SHA256],["${RECHECK_CONTROL_SERVER_DIST_PATH}",process.env.DS_LAB_RECHECK_CONTROL_SERVER_SHA256],["${RECHECK_PROBE_DIST_PATH}",process.env.DS_LAB_RECHECK_PROBE_SHA256],["${RECHECK_PROTOCOL_DIST_PATH}",process.env.DS_LAB_RECHECK_PROTOCOL_SHA256]];
+      for(const [artifact,expectedHash] of artifacts){const bytes=Buffer.isBuffer(artifact)?artifact:await readFile(workerDist+"/"+artifact);if(createHash("sha256").update(bytes).digest("hex")!==expectedHash)process.exit(1);if(typeof artifact==="string")await import("file://"+workerDist+"/"+artifact);}
       const {resolveLabPrivacyEgressConfiguration}=await import("${modulePath}/lab-privacy-egress-entrypoint.mjs");
       const config=await resolveLabPrivacyEgressConfiguration(process.env);
       if(config.runId!==${JSON.stringify(runId)}||config.hostname!==${JSON.stringify(hostname)}||config.fixtureAlias!==${JSON.stringify(fixtureAlias)}||config.fixtureAddress!=="172.28.0.4"||!new X509Certificate(config.certificatePem).ca||config.certificatePem.includes("PRIVATE KEY"))process.exit(1);`
@@ -223,6 +245,11 @@ export function createLabImageSmokeArguments({
       `DS_LAB_FIXTURE_CA_FILE=${LAB_CERTIFICATE_PATH}`,
       `DS_LAB_PRIVACY_EGRESS_PROXY_SHA256=${privacyEgressProxySha256}`,
       `DS_LAB_DNS_CONTROL_CLI_SHA256=${dnsControlCliSha256}`,
+      `DS_LAB_PRIVACY_EGRESS_ENTRYPOINT_SHA256=${privacyEgressEntrypointSha256}`,
+      `DS_LAB_RECHECK_CONTROL_CLI_SHA256=${recheckControlCliSha256}`,
+      `DS_LAB_RECHECK_CONTROL_SERVER_SHA256=${recheckControlServerSha256}`,
+      `DS_LAB_RECHECK_PROBE_SHA256=${recheckProbeSha256}`,
+      `DS_LAB_RECHECK_PROTOCOL_SHA256=${recheckProtocolSha256}`,
       "DS_LAB_PRIVACY_PROXY_PORT=3128",
       "DS_LAB_FIXTURE_HTTPS_PORT=8443",
       "DS_LAB_FIXTURE_HTTP_PORT=8080",
@@ -318,6 +345,11 @@ async function buildAndSmoke(configuration) {
       kind: "privacy-egress",
       privacyEgressProxySha256: workerDist.privacyEgressProxySha256,
       dnsControlCliSha256: workerDist.dnsControlCliSha256,
+      privacyEgressEntrypointSha256: workerDist.privacyEgressEntrypointSha256,
+      recheckControlCliSha256: workerDist.recheckControlCliSha256,
+      recheckControlServerSha256: workerDist.recheckControlServerSha256,
+      recheckProbeSha256: workerDist.recheckProbeSha256,
+      recheckProtocolSha256: workerDist.recheckProtocolSha256,
     }), false, "smoke_privacy_egress");
     await runDocker(configuration.dockerBinary, createLabImageSmokeArguments({
       image: configuration.privacyBrowserImage,
@@ -362,13 +394,19 @@ export async function copyWorkerDist(sourceDirectory, destinationDirectory) {
     captureReaderSha256: undefined,
     privacyEgressProxySha256: undefined,
     dnsControlCliSha256: undefined,
+    privacyEgressEntrypointSha256: undefined,
+    recheckControlCliSha256: undefined,
+    recheckControlServerSha256: undefined,
+    recheckProbeSha256: undefined,
+    recheckProtocolSha256: undefined,
   };
   await copyRuntimeDirectory(sourceDirectory, destinationDirectory, state);
   if (!Number.isSafeInteger(state.fileCount) || state.fileCount < 1 ||
       state.fileCount > MAX_WORKER_DIST_FILES || state.byteCount > MAX_WORKER_DIST_BYTES ||
       !/^[a-f0-9]{64}$/u.test(state.captureReaderSha256 ?? "") ||
       !/^[a-f0-9]{64}$/u.test(state.privacyEgressProxySha256 ?? "") ||
-      !/^[a-f0-9]{64}$/u.test(state.dnsControlCliSha256 ?? "")) {
+      !/^[a-f0-9]{64}$/u.test(state.dnsControlCliSha256 ?? "") ||
+      [...PRIVACY_EGRESS_ARTIFACT_PATHS.values()].some((property) => !/^[a-f0-9]{64}$/u.test(state[property] ?? ""))) {
     throw new Error("lab_image_build_worker_dist_invalid");
   }
   return Object.freeze(state);
@@ -393,13 +431,13 @@ async function copyRuntimeDirectory(sourceDirectory, destinationDirectory, state
       throw new Error("lab_image_build_worker_dist_invalid");
     }
     await copyFile(sourcePath, destinationPath);
-    if (entry.name === CAPTURE_READER_DIST_PATH || entry.name === PRIVACY_EGRESS_PROXY_DIST_PATH ||
-        entry.name === DNS_CONTROL_CLI_DIST_PATH) {
+    const artifactStateProperty = entry.name === CAPTURE_READER_DIST_PATH
+      ? "captureReaderSha256"
+      : PRIVACY_EGRESS_ARTIFACT_PATHS.get(entry.name);
+    if (artifactStateProperty) {
       const contents = await readFile(destinationPath);
       const hash = createHash("sha256").update(contents).digest("hex");
-      if (entry.name === CAPTURE_READER_DIST_PATH) state.captureReaderSha256 = hash;
-      if (entry.name === PRIVACY_EGRESS_PROXY_DIST_PATH) state.privacyEgressProxySha256 = hash;
-      if (entry.name === DNS_CONTROL_CLI_DIST_PATH) state.dnsControlCliSha256 = hash;
+      state[artifactStateProperty] = hash;
     }
   }
 }

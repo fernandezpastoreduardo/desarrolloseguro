@@ -129,18 +129,30 @@ describe("public audit lab test image builder", () => {
       "export const PUBLIC_AUDIT_CAPTURE_SESSION_INPUT_MAX_FRAMES_V1 = 6;\n");
     await writeFile(join(source, "privacy-egress-proxy.js"), "export const proxyBuild = 'current';\n");
     await writeFile(join(source, "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js"), "process.exitCode = 0;\n");
+    await writeFile(join(source, "privacy-egress-proxy-entrypoint.js"), "export {};\n");
+    await writeFile(join(source, "public-audit-luna-recheck-proxy-control-cli-entrypoint-v2.js"), "export {};\n");
+    await writeFile(join(source, "public-audit-luna-recheck-proxy-control-server-v2.js"), "export {};\n");
+    await writeFile(join(source, "public-audit-luna-recheck-proxy-probe-v2.js"), "export {};\n");
+    await writeFile(join(source, "public-audit-luna-recheck-proxy-protocol-v2.js"), "export {};\n");
     await writeFile(join(source, "capture-entrypoint.spec.js"), "test secret must not ship\n");
     await writeFile(join(source, ".env"), "SECRET=must-not-ship\n");
 
     const artifact = await copyWorkerDist(source, destination);
-    expect(artifact.fileCount).toBe(4);
+    expect(artifact.fileCount).toBe(9);
     expect(artifact.byteCount).toBeGreaterThan(0);
     expect(artifact.captureReaderSha256).toMatch(/^[a-f0-9]{64}$/u);
     expect(artifact.privacyEgressProxySha256).toMatch(/^[a-f0-9]{64}$/u);
     expect(artifact.dnsControlCliSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.privacyEgressEntrypointSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.recheckControlCliSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.recheckControlServerSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.recheckProbeSha256).toMatch(/^[a-f0-9]{64}$/u);
+    expect(artifact.recheckProtocolSha256).toMatch(/^[a-f0-9]{64}$/u);
     expect((await readdir(destination)).sort()).toEqual([
-      "capture-entrypoint.js", "privacy-egress-proxy.js", "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js",
-      "public-audit-capture-session-line-reader-v1.js",
+      "capture-entrypoint.js", "privacy-egress-proxy-entrypoint.js", "privacy-egress-proxy.js",
+      "public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js", "public-audit-capture-session-line-reader-v1.js",
+      "public-audit-luna-recheck-proxy-control-cli-entrypoint-v2.js", "public-audit-luna-recheck-proxy-control-server-v2.js",
+      "public-audit-luna-recheck-proxy-probe-v2.js", "public-audit-luna-recheck-proxy-protocol-v2.js",
     ]);
     expect(await readFile(join(destination, "capture-entrypoint.spec.js"), "utf8").catch(() => null)).toBeNull();
     expect(await readFile(join(destination, ".env"), "utf8").catch(() => null)).toBeNull();
@@ -153,12 +165,22 @@ describe("public audit lab test image builder", () => {
     const brokerArgs = createLabImageSmokeArguments({ image: brokerImage, runId: RUN_ID, kind: "broker" });
     const privacyEgressProxySha256 = "b".repeat(64);
     const dnsControlCliSha256 = "c".repeat(64);
+    const privacyEgressEntrypointSha256 = "d".repeat(64);
+    const recheckControlCliSha256 = "e".repeat(64);
+    const recheckControlServerSha256 = "f".repeat(64);
+    const recheckProbeSha256 = "1".repeat(64);
+    const recheckProtocolSha256 = "2".repeat(64);
     const proxyArgs = createLabImageSmokeArguments({
       image: proxyImage,
       runId: RUN_ID,
       kind: "privacy-egress",
       privacyEgressProxySha256,
       dnsControlCliSha256,
+      privacyEgressEntrypointSha256,
+      recheckControlCliSha256,
+      recheckControlServerSha256,
+      recheckProbeSha256,
+      recheckProtocolSha256,
     });
     const captureReaderSha256 = "a".repeat(64);
     const browserArgs = createLabImageSmokeArguments({
@@ -182,8 +204,14 @@ describe("public audit lab test image builder", () => {
     expect(proxyArgs).toContain("DS_LAB_FIXTURE_ADDRESS=172.28.0.4");
     expect(proxyArgs).toContain(`DS_LAB_PRIVACY_EGRESS_PROXY_SHA256=${privacyEgressProxySha256}`);
     expect(proxyArgs).toContain(`DS_LAB_DNS_CONTROL_CLI_SHA256=${dnsControlCliSha256}`);
+    expect(proxyArgs).toContain(`DS_LAB_PRIVACY_EGRESS_ENTRYPOINT_SHA256=${privacyEgressEntrypointSha256}`);
+    expect(proxyArgs).toContain(`DS_LAB_RECHECK_CONTROL_CLI_SHA256=${recheckControlCliSha256}`);
+    expect(proxyArgs).toContain(`DS_LAB_RECHECK_CONTROL_SERVER_SHA256=${recheckControlServerSha256}`);
+    expect(proxyArgs).toContain(`DS_LAB_RECHECK_PROBE_SHA256=${recheckProbeSha256}`);
+    expect(proxyArgs).toContain(`DS_LAB_RECHECK_PROTOCOL_SHA256=${recheckProtocolSha256}`);
     expect(proxyArgs.at(-1)).toContain("privacy-egress-proxy.js");
     expect(proxyArgs.at(-1)).toContain("public-audit-capture-proxy-dns-control-cli-entrypoint-v1.js");
+    expect(proxyArgs.at(-1)).toContain("public-audit-luna-recheck-proxy-probe-v2.js");
     expect(browserArgs).toContain(`DS_LAB_RUN_ID=${RUN_ID}`);
     expect(browserArgs).toContain(`DS_LAB_CAPTURE_READER_SHA256=${captureReaderSha256}`);
     expect(browserArgs).toContain("--user");
