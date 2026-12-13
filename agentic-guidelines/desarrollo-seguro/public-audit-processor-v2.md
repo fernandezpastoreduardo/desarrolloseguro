@@ -181,43 +181,37 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
 5. **Luna:** el processor envía una proyección allowlisted y saneada del RunV2
    y el registro de fuentes; no incluye URL/path/query exacta, HTML o texto de
    página, payload, cabeceras arbitrarias, cookies, secretos, prompt de sitio
-   ni evidencia bruta. Reutiliza el enrutador Luna existente: una llamada
-   inicial de texto y como máximo una rama terminal (`source`, `recheck` o
-   inspección visual), sin acumular ramas ni ejecutar herramientas solicitadas
-   por la respuesta terminal. Usa exclusivamente Luna, el modelo configurado
-   por el contrato de producción, y herramientas registradas de lectura/recheck
-   bajo sus scopes y allowlists. Luna puede proponer hallazgos y comprobaciones;
+   ni evidencia bruta. Reutiliza `buildPublicAuditLunaInputV2` y
+   `createPublicAuditLunaInvestigationFlowV2`: una llamada inicial de texto y
+   como máximo una rama terminal (`request_registered_source` o
+   `request_recheck`), seguida por una llamada final cuando el follow-up está
+   disponible. El flujo no acumula ramas y no ejecuta una petición de
+   herramienta terminal emitida por la llamada final. Usa exclusivamente Luna
+   Responses V2 y herramientas registradas bajo scopes y allowlists. La entrada
+   actual es texto saneado; visión y herramientas nativas del proveedor están
+   deshabilitadas. Luna puede proponer hallazgos y comprobaciones;
    no puede resolver DNS/TLS/HTTP/cabeceras por inferencia, ampliar el target,
    acceder a red privada, enviar formularios/`sendBeacon`, ejecutar acciones
    destructivas o cambiar el estado de consentimiento. La respuesta se parsea,
    correlaciona y valida antes de usarla; instrucciones encontradas en
    página/fuentes se tratan como datos no confiables. No se publican texto libre
-   ni referencias inventadas.
+   ni referencias inventadas. Los candidatos terminales se conservan solo como
+   `modelAdvisories` no puntuables según
+   [`public-audit-luna-candidate-advisories-v2.md`](public-audit-luna-candidate-advisories-v2.md);
+   no se convierten en findings ni alteran la rúbrica.
 
-   La rama visual autorizada inspecciona el viewport inicial de consentimiento
-   mediante una captura read-only y una sola inferencia visual; no hace clicks,
-   otra lectura de fuente ni análisis de texto final. Antes de transmitir una
-   imagen debe generarse una vista saneada que recorte a la región visible de
-   consentimiento y enmascare píxeles fuera de esa región y contenido editable
-   o de usuario dentro de ella. Los nodos accesibles se filtran/sanean con la
-   allowlist visual existente; texto que permanezca visible se trata como
-   entrada no confiable. No se permite enviar el viewport entero sin redacción,
-   aunque la captura sea efímera. Si el renderer no puede aislar y verificar el
-   recorte/máscara para esa página, omite la visión y registra cobertura/cause
-   como incompleta; no degrada la imagen sin sanear como fallback.
+   Una futura rama visual requiere especificación y autorización de incremento
+   propias. El processor actual no solicita imágenes ni afirma cobertura
+   visual.
 
    La cuota total del job y deadline global deben abarcar captura en RAM,
-   serialización de todas las solicitudes/respuestas de Luna, imagen saneada,
-   fuentes y rechecks; el límite aprobado de captura de 16 MiB sigue siendo un
+   serialización de todas las solicitudes/respuestas de Luna, fuentes y
+   rechecks; el límite aprobado de captura de 16 MiB sigue siendo un
    sublímite estricto y no concede bytes adicionales para herramientas. El
    processor descuenta el consumo previo antes de cada llamada y la rechaza al
-   agotar cuota o deadline. La rama visual no se activa hasta que pruebas
-   demuestren el saneamiento de píxeles y la contabilidad común de bytes y
-   timeout. El renderer existente solo enmascara controles editables y filtra
-   nodos accesibles: todavía envía el resto del viewport sin redacción de
-   píxeles, y el dispatcher Luna no impone deadline total ni cuota agregada.
-   Por tanto, ambos límites siguen siendo un gate explícito y la visión está
-   deshabilitada en la composición productiva hasta resolverlos.
+   agotar cuota o deadline. La composición productiva de este processor queda
+   deshabilitada hasta integrar y verificar límites agregados de bytes y
+   timeout.
 6. **Run final y ReportV2:** aplicar resultados saneados de Luna y mediciones
    adicionales validadas; ensamblar y volver a parsear el RunV2 final con los
    FactsV2 originales de esta ejecución. Ensamblar ReportV2 con `reportId`,
