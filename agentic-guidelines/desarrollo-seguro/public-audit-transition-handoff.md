@@ -1310,7 +1310,9 @@ conexiones.
   rechazan navegación cruzada y campos extra. Worker `public-audit-run-assembler-v2.spec.ts`:
   **10/10**; typecheck había pasado para el módulo y lint + `git diff --check`
   pasan tras la última edición de tests. No se repitió LAB, Sonar ni suite total.
-- El cambio está sin commit, con especificación actualizada antes de código.
-  Todavía faltan la puntuación/Findings/Luna de C3, el ensamblado ReportV2
+- El cambio está en `4b76e0b`; sus contratos de agente precedieron a la
+  implementación y `doc/public-audit-capture-deterministic-facts-v2.md` y
+  `doc/public-audit-run-assembler-v2.md` describen el comportamiento disponible
+  y sus límites. Todavía faltan Findings/Luna de C3, el ensamblado ReportV2
   integrado, persistencia/API y presentación. No hay deploy; la estimación
   hacia una prueba de producción permanece en **30%** (25–35%).
