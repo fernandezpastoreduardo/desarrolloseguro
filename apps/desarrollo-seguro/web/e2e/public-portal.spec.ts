@@ -119,6 +119,26 @@ test("renders the public portal and allows changing its theme", async ({
   expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
 
+test("opens the V2 history route directly and shows an empty domain history", async ({ page }) => {
+  await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/history", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+
+  await page.goto("/app/v2/");
+  await expect(page.getByRole("heading", { name: "Informes de auditoría pública" })).toBeVisible();
+  await expect(page.getByText("Esta vista solo consulta informes publicados; aquí no se solicita análisis.")).toBeVisible();
+
+  await page.getByLabel("Dominio").fill("example.org");
+  await page.getByRole("button", { name: "Consultar historial" }).click();
+  await expect(page).toHaveURL(/\/app\/v2\/\?audit-host=example\.org$/u);
+  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
+  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
+  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
+});
+
 test("automatically requests an analysis for the exact HTTPS URL when no report exists", async ({
   page,
 }) => {
