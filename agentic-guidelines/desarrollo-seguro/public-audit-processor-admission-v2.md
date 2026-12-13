@@ -48,5 +48,7 @@ políticas DNS, entrypoint o runtime.
   rechazan.
 - UUID inválido, señal con shape inválido o cancelada, deadline no finito,
   vencido o igual al reloj se rechazan.
+- `jobId`, `analysisId` y `leaseToken` deben ser strings primitivos; objetos
+  `String` u otros valores coercibles no satisfacen el contrato UUID.
 - El adapter llama solo a `authorizePrivacyTarget`; no efectúa red ni DNS.
 - El error es allowlisted y no filtra valores de entrada.

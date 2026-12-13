@@ -55,8 +55,10 @@ export function createPublicAuditProcessorAdmissionV2(
 function validateInput(input: unknown): asserts input is PublicAuditProcessorAdmissionV2Input {
   if (!isRecord(input) || !hasExactKeys(input, ["claim", "requestId", "signal", "deadlineAt", "markCleanupRequired"]) ||
       !isRecord(input.claim) || !hasExactKeys(input.claim, CLAIM_KEYS) ||
-      !UUID_V4.test(String(input.claim.jobId)) || input.claim.jobId !== input.claim.analysisId ||
-      !UUID_V4.test(String(input.claim.analysisId)) || !UUID_V4.test(String(input.claim.leaseToken)) ||
+      typeof input.claim.jobId !== "string" || !UUID_V4.test(input.claim.jobId) ||
+      typeof input.claim.analysisId !== "string" || input.claim.jobId !== input.claim.analysisId ||
+      !UUID_V4.test(input.claim.analysisId) || typeof input.claim.leaseToken !== "string" ||
+      !UUID_V4.test(input.claim.leaseToken) ||
       input.claim.profileVersion !== "public-audit-v1" || typeof input.claim.hostname !== "string" ||
       typeof input.claim.targetUrl !== "string" || !isCanonicalHostname(input.claim.hostname) ||
       typeof input.requestId !== "string" || !UUID_V4.test(input.requestId) || !isAbortSignal(input.signal) || input.signal.aborted ||

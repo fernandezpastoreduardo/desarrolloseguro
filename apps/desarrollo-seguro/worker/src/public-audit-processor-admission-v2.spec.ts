@@ -48,6 +48,17 @@ describe("public audit processor admission V2", () => {
       .rejects.toThrow("public_audit_processor_admission_v2_rejected");
   });
 
+  it.each([
+    ["jobId", { ...claim, jobId: new String(claim.jobId) }],
+    ["analysisId", { ...claim, analysisId: new String(claim.analysisId) }],
+    ["leaseToken", { ...claim, leaseToken: new String(claim.leaseToken) }],
+  ])("rejects a non-string %s UUID", async (_field, targetClaim) => {
+    const admission = createPublicAuditProcessorAdmissionV2({ now: () => 10 });
+    await expect(admission.execute({ claim: targetClaim as never, requestId,
+      signal: new AbortController().signal, deadlineAt: 20, markCleanupRequired: () => {} }))
+      .rejects.toThrow("public_audit_processor_admission_v2_rejected");
+  });
+
   it.each([Number.NaN, Number.POSITIVE_INFINITY, 10, 9])("rejects invalid or expired deadline %s", async (deadlineAt) => {
     const admission = createPublicAuditProcessorAdmissionV2({ now: () => 10 });
     await expect(admission.execute({ claim, requestId, signal: new AbortController().signal,
