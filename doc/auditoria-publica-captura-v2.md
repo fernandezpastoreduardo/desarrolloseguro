@@ -239,6 +239,24 @@ local con Engine 29.8.2/API 1.56 confirmó que `NetworkID`, `EndpointID`,
 siguen a `null`. El inspector acepta únicamente esa reserva exacta y exige el
 resto de campos en su estado vacío.
 
+## Cliente local Docker V2
+
+Los comandos acotados del builder de imágenes LAB y del cleanup Docker comparten
+`lab-executor-v2-local-docker-client.mjs`. El cliente resuelve y valida un
+endpoint Unix local o npipe, consulta la versión de API, fija el host validado
+para los comandos posteriores y construye un entorno de proceso reducido. No
+hereda credenciales de aplicación o nube. Usa `execFile` sin shell, limita la
+salida combinada a 64 KiB para el builder y 256 KiB para cleanup, y restringe
+los comandos normales a 15 segundos (el build de imagen tiene un límite propio
+de cinco minutos).
+
+La lectura local de solo consulta se comprobó contra Docker Engine 29.8.2/API
+1.56 mediante `docker ps`; el resultado fue cero containers activos. No se
+inició ningún container en esa comprobación. Este cliente espera la terminación
+del comando y no sirve para `docker start --attach` persistente: el lifecycle
+de readiness requiere un adaptador streaming separado que consuma bytes sin
+retener logs y supervise timeout, cancelación y cleanup.
+
 La puerta `support-created` valida por separado el snapshot `created` de
 fixture y proxy antes de permitir cualquier lifecycle futuro. Comprueba las
 reservas IPAM exactas, que ambas redes internas siguen vacías, la imagen curada

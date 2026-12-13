@@ -6,6 +6,35 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint de cliente local Docker compartido (13 de diciembre de 2026)
+
+- Partida: `707a1aa`, `main`, 229 commits ahead de `origin/main` antes de este
+  incremento. El cliente y sus adaptadores están validados y pendientes de un
+  commit local. La referencia remota no se actualizó.
+- `lab-executor-v2-local-docker-client.mjs` centraliza endpoint/API local,
+  entorno child reducido, `execFile` sin shell, límite combinado de salida y
+  timeout. Se integró en el builder de imágenes (64 KiB) y cleanup (256 KiB),
+  preservando sus interfaces inyectables. No admite el attach persistente, que
+  requiere proceso streaming en una especificación aparte.
+- Contratos focales del cliente/builder/cleanup: **45/45**; Worker completo:
+  **2.248 passed, 2 skipped**; LAB **260/260**; typecheck, lint y
+  `git diff --check` pasaron. Una revisión independiente detectó una regresión
+  de cancelación durante preflight; se corrigió y la revisión final no encontró
+  bloqueos adicionales.
+- Smoke real de solo lectura con Engine **29.8.2/API 1.56**: preflight local
+  correcto y `docker ps` devolvió **0 containers activos**. No se inició ni
+  alteró container alguno. No se tocaron los stacks parados de SonarQube,
+  Grumphya u otros proyectos.
+- Próxima unidad: especificar y revisar el adaptador streaming de
+  `docker start --attach --interactive` para el fixture sintético, con parser
+  byte a byte `DS_LAB_V2_FIXTURE_READY <runId>\n`, deadline/cancelación y
+  cleanup confirmado antes de cerrar el child local. Después conectar el proxy
+  creado a la red del navegador y verificar el gate topológico completo. No
+  iniciar proxy ni Chromium hasta que el fixture y su conectividad pasen esos
+  gates.
+- No se ha hecho push, CI ni deploy; tampoco hay cambio de producción o de
+  auditoría privada, Grumphya, sello, certificación o scheduler.
+
 ### Checkpoint de adaptador Docker V2 (13 de diciembre de 2026)
 
 - Partida: commit `3bc9a96`, `main`, 227 commits ahead de `origin/main` según

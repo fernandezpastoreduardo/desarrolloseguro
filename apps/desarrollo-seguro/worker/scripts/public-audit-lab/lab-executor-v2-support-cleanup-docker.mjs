@@ -1,17 +1,10 @@
 import { Buffer } from "node:buffer";
 import { execFile as execFileCallback } from "node:child_process";
-import { promisify } from "node:util";
 import { isDeepStrictEqual } from "node:util";
 import process from "node:process";
-import {
-  assertLabExecutorV2DockerContextName,
-  assertLabExecutorV2LocalDockerEndpoint,
-  parseLabExecutorV2ContextEndpoint,
-} from "./lab-executor-v2-docker-endpoint.mjs";
-import { assertLabExecutorV2EngineApiSupported } from "./lab-executor-v2-engine-api-support.mjs";
 import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
+import { createLabExecutorV2LocalDockerClient } from "./lab-executor-v2-local-docker-client.mjs";
 
-const execFileDefault = promisify(execFileCallback);
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const DOCKER_ID_PATTERN = /^[0-9a-f]{64}$/u;
 const RUN_LABEL = "org.desarrolloseguro.lab.run";
@@ -30,16 +23,17 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
   plan,
   resources,
   dockerEnvironment = process.env,
-  execFile = execFileDefault,
+  execFile = execFileCallback,
 } = {}) {
   const manifest = validateManifest(plan, resources);
   if (typeof execFile !== "function") fail("support_cleanup_docker_executor_invalid");
-  const environment = snapshotEnvironment(dockerEnvironment);
-  const endpoint = await resolveEndpoint(environment, execFile);
-  const dockerEnv = Object.freeze({ ...withoutDockerContext(environment), DOCKER_HOST: endpoint });
-  await preflightApi(dockerEnv, environment.DOCKER_API_VERSION, execFile);
-
-  const execute = async (args) => runDocker(execFile, args, dockerEnv);
+  let dockerClient;
+  try {
+    dockerClient = await createLabExecutorV2LocalDockerClient({ dockerEnvironment, execFile, maxBufferBytes: MAX_BUFFER });
+  } catch (error) {
+    throw mapClientCreationError(error);
+  }
+  const execute = async (args) => runDocker(dockerClient, args);
   const inspectContainer = async (id) => inspectContainerDto(id, manifest, execute);
   const inspectNetwork = async (id) => inspectNetworkDto(id, manifest, execute);
 
@@ -61,7 +55,7 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
       if (!descriptor || input.stopSeconds !== 3 || input.timeoutMs !== TIMEOUT_MS) fail("support_cleanup_docker_container_id_invalid");
       const current = await inspectContainer(input.id);
       if (current.absent || !containerMatches(current, descriptor, manifest.runId) || !ACTIVE_STATES.has(current.state)) fail("support_cleanup_docker_container_identity_invalid");
-      await runDocker(execFile, ["container", "stop", "--time", "3", input.id], dockerEnv);
+      await runDocker(dockerClient, ["container", "stop", "--time", "3", input.id]);
     },
     removeContainer: async (input) => {
       assertOperationInput(input, ["id", "force", "timeoutMs"]);
@@ -69,7 +63,7 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
       if (!descriptor || input.force !== false || input.timeoutMs !== TIMEOUT_MS) fail("support_cleanup_docker_container_id_invalid");
       const current = await inspectContainer(input.id);
       if (current.absent || !containerMatches(current, descriptor, manifest.runId) || !TERMINAL_STATES.has(current.state)) fail("support_cleanup_docker_container_identity_invalid");
-      await runDocker(execFile, ["container", "rm", input.id], dockerEnv);
+      await runDocker(dockerClient, ["container", "rm", input.id]);
     },
     inspectNetwork: async (input) => {
       assertOperationInput(input, ["id", "timeoutMs"]);
@@ -89,7 +83,7 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
       } else if (!networkMatches(current, descriptor, manifest.runId) || current.containerIds.length !== 0) {
         fail("support_cleanup_docker_network_identity_invalid");
       }
-      await runDocker(execFile, ["network", "rm", input.id], dockerEnv);
+      await runDocker(dockerClient, ["network", "rm", input.id]);
     },
   });
 }
@@ -194,68 +188,36 @@ async function inspectNetworkDto(id, manifest, execute) {
   return { id, name: descriptor.name, runId: manifest.runId, role: descriptor.role, driver: raw.Driver, scope: raw.Scope, internal: true, containerIds };
 }
 
-async function resolveEndpoint(environment, execFile) {
-  if (Object.hasOwn(environment, "DOCKER_CONTEXT")) {
-    let contextName;
-    try { contextName = assertLabExecutorV2DockerContextName(environment.DOCKER_CONTEXT); }
-    catch { fail("support_cleanup_docker_context_invalid"); }
-    return await inspectContextEndpoint(contextName, environment, execFile);
-  }
-  if (Object.hasOwn(environment, "DOCKER_HOST")) return validateEndpoint(environment.DOCKER_HOST);
-  let contextName;
+async function runDocker(dockerClient, args) {
   try {
-    const { stdout } = await callExecFile(execFile, "docker", ["context", "show"], dockerOptions(withoutDockerHost(environment)));
-    contextName = stdout.trim();
-    assertLabExecutorV2DockerContextName(contextName);
-  } catch {
-    fail("support_cleanup_docker_context_invalid");
-  }
-  return inspectContextEndpoint(contextName, environment, execFile);
-}
-
-async function inspectContextEndpoint(contextName, environment, execFile) {
-  try {
-    const env = withoutDockerContext(withoutDockerHost(environment));
-    const { stdout } = await callExecFile(execFile, "docker", ["context", "inspect", contextName, "--format", "{{json .Endpoints.docker.Host}}"], dockerOptions(env));
-    return validateEndpoint(parseLabExecutorV2ContextEndpoint(stdout));
-  } catch {
-    fail("support_cleanup_docker_endpoint_invalid");
-  }
-}
-
-function validateEndpoint(endpoint) {
-  try { return assertLabExecutorV2LocalDockerEndpoint(endpoint).endpoint; }
-  catch { fail("support_cleanup_docker_endpoint_invalid"); }
-}
-
-async function preflightApi(environment, apiOverride, execFile) {
-  let stdout;
-  try {
-    ({ stdout } = await callExecFile(execFile, "docker", ["version", "--format={{json .Server}}"], dockerOptions(environment)));
-  } catch {
-    fail("support_cleanup_docker_api_preflight_failed");
-  }
-  let apiVersion;
-  try { apiVersion = JSON.parse(stdout)?.ApiVersion; }
-  catch { fail("support_cleanup_docker_api_preflight_failed"); }
-  try { assertLabExecutorV2EngineApiSupported(apiVersion, apiOverride); }
-  catch { fail("support_cleanup_docker_api_unsupported"); }
-}
-
-async function runDocker(execFile, args, environment) {
-  try {
-    const { stdout } = await callExecFile(execFile, "docker", args, dockerOptions(environment));
-    if (typeof stdout !== "string" || Buffer.byteLength(stdout, "utf8") > MAX_BUFFER) fail("support_cleanup_docker_output_invalid");
+    const { stdout } = await dockerClient.run(args);
     return stdout;
   } catch (error) {
     if (isAdapterError(error)) throw error;
     const sanitized = new Error("support_cleanup_docker_command_failed");
     Object.defineProperties(sanitized, {
-      dockerExitCode: { value: error?.code },
-      dockerStdout: { value: typeof error?.stdout === "string" ? error.stdout : "" },
-      dockerStderr: { value: typeof error?.stderr === "string" ? error.stderr : "" },
+      dockerExitCode: { value: error?.dockerExitCode },
+      dockerStdout: { value: typeof error?.dockerStdout === "string" ? error.dockerStdout : "" },
+      dockerStderr: { value: typeof error?.dockerStderr === "string" ? error.dockerStderr : "" },
     });
     throw sanitized;
+  }
+}
+
+function mapClientCreationError(error) {
+  switch (error?.message) {
+    case "local_docker_client_executor_invalid": return new Error("support_cleanup_docker_executor_invalid");
+    case "local_docker_client_context_invalid": return new Error("support_cleanup_docker_context_invalid");
+    case "local_docker_client_context_inspection_failed": return new Error("support_cleanup_docker_endpoint_invalid");
+    case "local_docker_client_endpoint_invalid":
+    case "executor_v2_docker_endpoint_not_local":
+      return new Error("support_cleanup_docker_endpoint_invalid");
+    case "local_docker_client_api_invalid":
+    case "local_docker_client_api_unsupported":
+    case "executor_v2_engine_api_invalid":
+    case "executor_v2_engine_api_unsupported": return new Error("support_cleanup_docker_api_unsupported");
+    case "local_docker_client_api_preflight_failed": return new Error("support_cleanup_docker_api_preflight_failed");
+    default: return new Error("support_cleanup_docker_environment_invalid");
   }
 }
 
@@ -363,52 +325,6 @@ function sentinelMatches(value, descriptor) {
   return value.id === descriptor.id && value.name === descriptor.name && value.type === "network" && value.driver === "bridge" &&
     value.scope === "local" && value.internal === true && value.containerIds.length === 0 && value.labelValue === "preserve-until-verified" &&
     !value.hasRunLabel && !value.hasRoleLabel;
-}
-
-function snapshotEnvironment(environment) {
-  if (!isRecord(environment)) fail("support_cleanup_docker_environment_invalid");
-  const allowed = new Set(["PATH", "HOME", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_HOST", "DOCKER_API_VERSION"]);
-  const copy = {};
-  for (const key of allowed) {
-    if (!Object.hasOwn(environment, key)) continue;
-    const value = environment[key];
-    if (typeof value !== "string" || /\0/u.test(value)) fail("support_cleanup_docker_environment_invalid");
-    copy[key] = value;
-  }
-  if (!copy.PATH) copy.PATH = "/usr/bin:/bin";
-  return Object.freeze(copy);
-}
-
-function withoutDockerContext(environment) {
-  const copy = { ...environment };
-  delete copy.DOCKER_CONTEXT;
-  return copy;
-}
-
-function withoutDockerHost(environment) {
-  const copy = { ...environment };
-  delete copy.DOCKER_HOST;
-  return copy;
-}
-
-function dockerOptions(environment) {
-  return { env: { ...environment, LC_ALL: "C" }, shell: false, timeout: TIMEOUT_MS, maxBuffer: MAX_BUFFER, encoding: "utf8", windowsHide: true };
-}
-
-function callExecFile(execFile, binary, args, options) {
-  return new Promise((resolve, reject) => {
-    try {
-      execFile(binary, args, options, (error, stdout, stderr) => {
-        if (error) {
-          error.stdout = typeof error.stdout === "string" ? error.stdout : stdout;
-          error.stderr = typeof error.stderr === "string" ? error.stderr : stderr;
-          reject(error);
-        } else resolve({ stdout: typeof stdout === "string" ? stdout : "", stderr: typeof stderr === "string" ? stderr : "" });
-      });
-    } catch (error) {
-      reject(error);
-    }
-  });
 }
 
 function assertOperationInput(input, keys) {

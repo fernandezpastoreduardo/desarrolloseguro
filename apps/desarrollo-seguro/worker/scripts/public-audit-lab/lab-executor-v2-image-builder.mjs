@@ -5,12 +5,7 @@ import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import process from "node:process";
 import { createLabExecutorV2ImageBuildContext, LAB_EXECUTOR_V2_BASE_IMAGE } from "./lab-executor-v2-image-context.mjs";
-import { assertLabExecutorV2EngineApiSupported } from "./lab-executor-v2-engine-api-support.mjs";
-import {
-  assertLabExecutorV2DockerContextName,
-  assertLabExecutorV2LocalDockerEndpoint,
-  parseLabExecutorV2ContextEndpoint,
-} from "./lab-executor-v2-docker-endpoint.mjs";
+import { createLabExecutorV2LocalDockerClient } from "./lab-executor-v2-local-docker-client.mjs";
 
 const execFile = promisify(execFileCallback);
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -38,20 +33,21 @@ export async function buildLabExecutorV2Image({
   if (!isRecord(dockerEnvironment)) throw new Error("executor_v2_image_build_configuration_invalid");
   const initialDockerEnvironment = Object.freeze({ ...dockerEnvironment });
   assertNotAborted(signal);
-  const dockerApiVersionOverride = initialDockerEnvironment.DOCKER_API_VERSION;
-  if (dockerApiVersionOverride !== undefined) assertLabExecutorV2EngineApiSupported(dockerApiVersionOverride);
-  const dockerContextOverride = initialDockerEnvironment.DOCKER_CONTEXT;
-  const dockerHostOverride = initialDockerEnvironment.DOCKER_HOST;
-  if (dockerContextOverride !== undefined) assertLabExecutorV2DockerContextName(dockerContextOverride);
-  const contextEnvironment = { ...initialDockerEnvironment };
-  delete contextEnvironment.DOCKER_HOST;
-  const contextDocker = (args, options = {}) => executeDocker(args, { ...options, env: Object.freeze(contextEnvironment) });
-  const dockerEndpoint = await preflightDockerEndpoint(contextDocker, signal, dockerHostOverride, dockerContextOverride);
-  const engineEnvironment = { ...initialDockerEnvironment, DOCKER_HOST: dockerEndpoint };
-  delete engineEnvironment.DOCKER_CONTEXT;
-  const effectiveDockerEnvironment = Object.freeze(engineEnvironment);
-  const executeDockerAtLocalEndpoint = (args, options = {}) => executeDocker(args, { ...options, env: effectiveDockerEnvironment });
-  await preflightEngineApi(executeDockerAtLocalEndpoint, signal, dockerApiVersionOverride);
+  let dockerClient;
+  try {
+    dockerClient = await createLabExecutorV2LocalDockerClient({
+      dockerEnvironment: initialDockerEnvironment,
+      execFile: createInjectedExecFile(executeDocker),
+      maxBufferBytes: MAX_BUFFER,
+      signal,
+    });
+  } catch (error) {
+    throw mapDockerClientCreationError(error);
+  }
+  const executeDockerAtLocalEndpoint = (args, options = {}) => dockerClient.run(args, {
+    signal: options.signal,
+    timeoutMs: options.timeout ?? 15_000,
+  });
 
   try {
     const inspection = await executeDockerAtLocalEndpoint(
@@ -142,47 +138,6 @@ export async function buildLabExecutorV2Image({
   return result;
 }
 
-async function preflightDockerEndpoint(executeDocker, signal, dockerHostOverride, dockerContextOverride) {
-  if (dockerContextOverride === undefined && dockerHostOverride !== undefined) {
-    assertLabExecutorV2LocalDockerEndpoint(dockerHostOverride);
-    return dockerHostOverride;
-  }
-
-  const args = ["context", "inspect", "--format={{json .Endpoints.docker.Host}}"];
-  if (dockerContextOverride !== undefined) args.push(dockerContextOverride);
-  let result;
-  try {
-    result = await executeDocker(args, dockerOptions(signal));
-    assertNotAborted(signal);
-  } catch {
-    if (signal?.aborted) throw new Error("executor_v2_image_build_aborted");
-    throw new Error("executor_v2_docker_context_inspection_failed");
-  }
-  return parseLabExecutorV2ContextEndpoint(result?.stdout);
-}
-
-async function preflightEngineApi(executeDocker, signal, dockerApiVersionOverride) {
-  let output;
-  try {
-    output = await executeDocker(["version", "--format={{json .Server}}"], dockerOptions(signal));
-    assertNotAborted(signal);
-  } catch {
-    if (signal?.aborted) throw new Error("executor_v2_image_build_aborted");
-    throw new Error("executor_v2_engine_api_preflight_failed");
-  }
-
-  let server;
-  try {
-    server = JSON.parse(output?.stdout ?? "");
-  } catch {
-    throw new Error("executor_v2_engine_api_invalid");
-  }
-  if (!server || typeof server !== "object" || Array.isArray(server)) {
-    throw new Error("executor_v2_engine_api_invalid");
-  }
-  assertLabExecutorV2EngineApiSupported(server.ApiVersion, dockerApiVersionOverride);
-}
-
 function hasPinnedBaseDigest(stdout) {
   if (typeof stdout !== "string") return false;
   try {
@@ -267,6 +222,32 @@ function dockerOptions(signal) {
     shell: false,
     signal,
   };
+}
+
+function createInjectedExecFile(executeDocker) {
+  return (_binary, args, options, callback) => {
+    const injectedOptions = { ...options, env: Object.freeze({ ...options.env }) };
+    let result;
+    try { result = executeDocker(args, injectedOptions); }
+    catch (error) { callback(error, error?.stdout, error?.stderr); return; }
+    Promise.resolve(result).then(
+      (output) => callback(null, output?.stdout, output?.stderr),
+      (error) => callback(error, error?.stdout, error?.stderr),
+    );
+  };
+}
+
+function mapDockerClientCreationError(error) {
+  switch (error?.message) {
+    case "local_docker_client_aborted": return new Error("executor_v2_image_build_aborted", { cause: error });
+    case "local_docker_client_context_invalid": return new Error("executor_v2_docker_context_invalid");
+    case "local_docker_client_context_inspection_failed": return new Error("executor_v2_docker_context_inspection_failed");
+    case "local_docker_client_api_preflight_failed": return new Error("executor_v2_engine_api_preflight_failed");
+    case "local_docker_client_api_invalid": return new Error("executor_v2_engine_api_invalid");
+    case "local_docker_client_environment_invalid":
+    case "local_docker_client_executor_invalid": return new Error("executor_v2_image_build_configuration_invalid");
+    default: return error;
+  }
 }
 
 async function executeDockerDefault(args, options) {

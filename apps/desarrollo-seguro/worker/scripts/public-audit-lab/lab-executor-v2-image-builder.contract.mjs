@@ -52,6 +52,7 @@ function fakeDocker({
   buildError,
   onBuild,
   tagInitiallyExists = false,
+  onContextShow,
   metadataRunId = RUN_ID,
   metadataId = IMAGE_ID,
   repoTags = [IMAGE],
@@ -64,6 +65,7 @@ function fakeDocker({
   let removed = false;
   const executeDocker = async (args, callOptions) => {
     calls.push({ args, options: callOptions });
+    if (args[0] === "context" && args[1] === "show") { onContextShow?.(); return { stdout: "desktop-linux\n" }; }
     if (args[0] === "context" && args[1] === "inspect") return { stdout: contextEndpointOutput };
     if (args[0] === "version" && args[1] === "--format={{json .Server}}") return { stdout: serverOutput };
     if (args[0] === "image" && args[1] === "inspect" && args.at(-1) === LAB_EXECUTOR_V2_BASE_IMAGE) return { stdout: inspectOutput };
@@ -93,10 +95,11 @@ function fakeDocker({
 test("refuses to build unless the exact pinned base digest is already local", async () => {
   const harness = createHarness({ inspectOutput: "[]" });
   await assert.rejects(harness.run(), /executor_v2_base_image_missing/u);
-  assert.equal(harness.docker.calls.length, 3);
-  assert.deepEqual(harness.docker.calls[0].args, ["context", "inspect", "--format={{json .Endpoints.docker.Host}}"]);
-  assert.deepEqual(harness.docker.calls[1].args, ["version", "--format={{json .Server}}"]);
-  assert.equal(harness.docker.calls[2].args[0], "image");
+  assert.equal(harness.docker.calls.length, 4);
+  assert.deepEqual(harness.docker.calls[0].args, ["context", "show"]);
+  assert.equal(harness.docker.calls[1].args[0], "context");
+  assert.deepEqual(harness.docker.calls[2].args, ["version", "--format={{json .Server}}"]);
+  assert.equal(harness.docker.calls[3].args[0], "image");
   assert.equal(harness.counters.contextCreated, 0);
   assert.equal(harness.counters.iidCreated, 0);
 });
@@ -104,9 +107,10 @@ test("refuses to build unless the exact pinned base digest is already local", as
 test("preflights only Server ApiVersion before inspecting base or preparing a context", async () => {
   const harness = createHarness({ serverOutput: JSON.stringify({ ApiVersion: "1.56", Version: "29.8.2", Platform: { Name: "ignored" } }) });
   await harness.run();
-  assert.deepEqual(harness.docker.calls[0].args, ["context", "inspect", "--format={{json .Endpoints.docker.Host}}"]);
-  assert.deepEqual(harness.docker.calls[1].args, ["version", "--format={{json .Server}}"]);
-  assert.equal(harness.docker.calls[2].args[0], "image");
+  assert.deepEqual(harness.docker.calls[0].args, ["context", "show"]);
+  assert.equal(harness.docker.calls[1].args[0], "context");
+  assert.deepEqual(harness.docker.calls[2].args, ["version", "--format={{json .Server}}"]);
+  assert.equal(harness.docker.calls[3].args[0], "image");
   assert.ok(harness.docker.calls.findIndex(({ args }) => args[0] === "version") < harness.docker.calls.findIndex(({ args }) => args[0] === "build"));
 });
 
@@ -118,9 +122,10 @@ test("rejects unsupported or malformed Server ApiVersion before any image inspec
   ]) {
     const harness = createHarness({ serverOutput });
     await assert.rejects(harness.run(), new RegExp(errorCode, "u"));
-    assert.equal(harness.docker.calls.length, 2);
-    assert.deepEqual(harness.docker.calls[0].args, ["context", "inspect", "--format={{json .Endpoints.docker.Host}}"]);
-    assert.deepEqual(harness.docker.calls[1].args, ["version", "--format={{json .Server}}"]);
+    assert.equal(harness.docker.calls.length, 3);
+    assert.deepEqual(harness.docker.calls[0].args, ["context", "show"]);
+    assert.equal(harness.docker.calls[1].args[0], "context");
+    assert.deepEqual(harness.docker.calls[2].args, ["version", "--format={{json .Server}}"]);
     assert.equal(harness.counters.contextCreated, 0);
     assert.equal(harness.counters.iidCreated, 0);
     assert.equal(harness.docker.calls.some(({ args }) => args[0] === "image" || args[0] === "build" || args[1] === "rm"), false);
@@ -151,7 +156,7 @@ test("resolves DOCKER_CONTEXT metadata and rejects remote context endpoints befo
   const harness = createHarness({ contextEndpointOutput: JSON.stringify("ssh://builder@example.net") });
   await assert.rejects(harness.run({ dockerEnvironment: { DOCKER_CONTEXT: "remote-lab" } }), /executor_v2_docker_endpoint_not_local/u);
   assert.deepEqual(harness.docker.calls.map(({ args }) => args), [
-    ["context", "inspect", "--format={{json .Endpoints.docker.Host}}", "remote-lab"],
+    ["context", "inspect", "remote-lab", "--format", "{{json .Endpoints.docker.Host}}"],
   ]);
   assert.equal(harness.counters.contextCreated, 0);
 });
@@ -160,7 +165,7 @@ test("effective local DOCKER_CONTEXT takes precedence over DOCKER_HOST", async (
   const harness = createHarness();
   await harness.run({ dockerEnvironment: { DOCKER_CONTEXT: "desktop-linux", DOCKER_HOST: "tcp://ignored.example.net:2376" } });
   assert.deepEqual(harness.docker.calls[0].args, [
-    "context", "inspect", "--format={{json .Endpoints.docker.Host}}", "desktop-linux",
+    "context", "inspect", "desktop-linux", "--format", "{{json .Endpoints.docker.Host}}",
   ]);
   assert.deepEqual(harness.docker.calls[1].args, ["version", "--format={{json .Server}}"]);
 });
@@ -187,8 +192,9 @@ test("rejects unsupported or malformed DOCKER_API_VERSION before executing Docke
 test("accepts a supported DOCKER_API_VERSION override against the Server API", async () => {
   const harness = createHarness();
   await harness.run({ dockerEnvironment: { DOCKER_API_VERSION: "1.51" } });
-  assert.deepEqual(harness.docker.calls[0].args, ["context", "inspect", "--format={{json .Endpoints.docker.Host}}"]);
-  assert.deepEqual(harness.docker.calls[1].args, ["version", "--format={{json .Server}}"]);
+  assert.deepEqual(harness.docker.calls[0].args, ["context", "show"]);
+  assert.equal(harness.docker.calls[1].args[0], "context");
+  assert.deepEqual(harness.docker.calls[2].args, ["version", "--format={{json .Server}}"]);
   assert.equal(harness.counters.contextCreated, 1);
 });
 
@@ -202,7 +208,7 @@ test("pins every daemon-capable Docker call to the inspected local endpoint", as
   await harness.run({ dockerEnvironment });
   const [contextInspection, ...engineCalls] = harness.docker.calls;
   assert.deepEqual(contextInspection.args, [
-    "context", "inspect", "--format={{json .Endpoints.docker.Host}}", "desktop-linux",
+    "context", "inspect", "desktop-linux", "--format", "{{json .Endpoints.docker.Host}}",
   ]);
   assert.equal(Object.hasOwn(contextInspection.options.env, "DOCKER_HOST"), false);
   assert.ok(engineCalls.length > 0);
@@ -293,4 +299,13 @@ test("rejects malformed run IDs before Docker or context creation", async () => 
   assert.equal(harness.counters.contextCreated, 0);
   assert.equal(harness.docker.calls.length, 0);
   assert.ok(LAB_EXECUTOR_V2_BASE_IMAGE.includes("@sha256:"));
+});
+
+test("aborts a context preflight without invoking later Docker stages", async () => {
+  const controller = new globalThis.AbortController();
+  const harness = createHarness({ onContextShow: () => controller.abort() });
+  await assert.rejects(harness.run({ signal: controller.signal }), /executor_v2_image_build_aborted/u);
+  assert.equal(harness.docker.calls.length, 1);
+  assert.equal(harness.docker.calls[0].options.signal, controller.signal);
+  assert.equal(harness.counters.contextCreated, 0);
 });
