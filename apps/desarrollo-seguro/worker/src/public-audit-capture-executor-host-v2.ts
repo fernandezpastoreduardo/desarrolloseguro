@@ -29,6 +29,9 @@ const SOURCES = [
 const SOURCES_WITHOUT_COMPLETION_EVIDENCE = [
   "dns", "payload", "cookie", "storage", "websocket", "beacon", "iframe", "deferred_script", "form", "consent",
 ] as const satisfies readonly (typeof SOURCES)[number][];
+const EMAIL_LOCAL_CHARACTER_V2 = /^[A-Z0-9._%+-]$/iu;
+const EMAIL_DOMAIN_CHARACTER_V2 = /^[A-Z0-9.-]$/iu;
+const EMAIL_TLD_CHARACTER_V2 = /^[A-Z]$/iu;
 type Source = (typeof SOURCES)[number];
 type Direction = "worker_to_executor" | "executor_to_worker";
 type ProcessResult = "succeeded" | "failed" | "aborted";
@@ -656,7 +659,66 @@ function hasControlCharacter(value: string): boolean {
   return /[\p{Cc}\u200b-\u200f\u202a-\u202e\u2060-\u206f]/u.test(value);
 }
 function containsSensitiveControlName(value: string): boolean {
-  return /(?:https?:\/\/|www\.)|[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}|\b(?:\d{1,3}\.){3}\d{1,3}\b|\b(?:bearer|api[_ -]?key|access[_ -]?token|refresh[_ -]?token)\b|\+?\d[\d ().-]{5,}\d|\b(?:customer|user|account holder)\s*:|\b(?:your current|current account|welcome back|logged in as)\b/iu.test(value);
+  return /(?:https?:\/\/|www\.)/iu.test(value) ||
+    containsEmailLikeSequence(value) ||
+    /\b(?:\d{1,3}\.){3}\d{1,3}\b/u.test(value) ||
+    /\b(?:bearer|api[_ -]?key|access[_ -]?token|refresh[_ -]?token)\b/iu.test(value) ||
+    containsPhoneLikeSequence(value) ||
+    /\b(?:customer|user|account holder)\s*:/iu.test(value) ||
+    /\b(?:your current|current account|welcome back|logged in as)\b/iu.test(value);
+}
+function containsEmailLikeSequence(value: string): boolean {
+  let localPartActive = false;
+  let domainActive = false;
+  let domainLength = 0;
+  let topLevelDomainLetterCount = 0;
+  let topLevelDomainSuffixActive = false;
+
+  for (const character of value) {
+    if (character === "@") {
+      domainActive = localPartActive;
+      domainLength = 0;
+      topLevelDomainLetterCount = 0;
+      topLevelDomainSuffixActive = false;
+      localPartActive = false;
+      continue;
+    }
+
+    localPartActive = EMAIL_LOCAL_CHARACTER_V2.test(character);
+    if (!domainActive) continue;
+    if (!EMAIL_DOMAIN_CHARACTER_V2.test(character)) {
+      domainActive = false;
+      continue;
+    }
+
+    if (character === ".") {
+      topLevelDomainSuffixActive = domainLength > 0;
+      topLevelDomainLetterCount = 0;
+    } else if (topLevelDomainSuffixActive && EMAIL_TLD_CHARACTER_V2.test(character)) {
+      topLevelDomainLetterCount += 1;
+      if (topLevelDomainLetterCount >= 2) return true;
+    } else if (topLevelDomainSuffixActive) {
+      topLevelDomainSuffixActive = false;
+      topLevelDomainLetterCount = 0;
+    }
+    domainLength += 1;
+  }
+  return false;
+}
+function containsPhoneLikeSequence(value: string): boolean {
+  let firstDigitIndex = -1;
+  for (let index = 0; index < value.length; index += 1) {
+    const code = value.charCodeAt(index);
+    const isDigit = code >= 48 && code <= 57;
+    if (isDigit) {
+      if (firstDigitIndex < 0) firstDigitIndex = index;
+      else if (index - firstDigitIndex >= 6) return true;
+      continue;
+    }
+    const isPhoneSeparator = code === 32 || code === 40 || code === 41 || code === 46 || code === 45;
+    if (!isPhoneSeparator) firstDigitIndex = -1;
+  }
+  return false;
 }
 function headerFromFrame(frame: PublicAuditCaptureFrameV2): PublicAuditCaptureFrameHeaderV2 {
   return {

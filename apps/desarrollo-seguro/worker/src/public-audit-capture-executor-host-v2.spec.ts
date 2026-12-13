@@ -301,6 +301,8 @@ describe("public audit capture executor host state machine V2", () => {
       consentPromptPayload([{ ...validControl, visible: false }]),
       consentPromptPayload([{ ...validControl, name: "Help: https://example.org" }]),
       consentPromptPayload([{ ...validControl, name: "Contact me: person@example.org" }]),
+      consentPromptPayload([{ ...validControl, name: "Contact K@x.co" }]),
+      consentPromptPayload([{ ...validControl, name: "Contact a@b..co" }]),
       consentPromptPayload([{ ...validControl, name: "Call +1 415 555 0199" }]),
       consentPromptPayload([{ ...validControl, name: "Server 192.0.2.10" }]),
       consentPromptPayload([{ ...validControl, name: "Bearer token abc123" }]),
@@ -343,6 +345,42 @@ describe("public audit capture executor host state machine V2", () => {
       expect((error as Error).message).toBe("capture_protocol_failed");
       expect((error as Error).message).not.toContain(canary);
     }
+
+    const nearMatchPayload = consentPromptPayload([{ ...validControl, name: "Reference a@b.c1de" }]);
+    const nearMatchHost = readyCheckpointHost("reject", 0);
+    receiveFrame(nearMatchHost, executorFrame("budget_reserve", 2, ATTRIBUTIONS[0]!, {
+      byteLength: nearMatchPayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    nearMatchHost.grantBudget(true);
+    expect(receiveFrame(nearMatchHost, executorFrame("consent_prompt", 3, ATTRIBUTIONS[0]!, {
+      promptId: "44444444-4444-4444-8444-444444444444", requiredIntent: "reject_all",
+      width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, nearMatchPayload), 200).status).toBe("consent_prompt");
+  });
+
+  it("keeps numeric labels below the phone-like boundary and rejects longer digit sequences", () => {
+    const validControl = { controlRef: "r1", role: "button", name: "Reference 123456", visible: true, enabled: true };
+    const payload = consentPromptPayload([validControl]);
+    const host = readyCheckpointHost("reject", 0);
+    receiveFrame(host, executorFrame("budget_reserve", 2, ATTRIBUTIONS[0]!, {
+      byteLength: payload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    host.grantBudget(true);
+    expect(receiveFrame(host, executorFrame("consent_prompt", 3, ATTRIBUTIONS[0]!, {
+      promptId: "44444444-4444-4444-8444-444444444444", requiredIntent: "reject_all",
+      width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, payload), 200).status).toBe("consent_prompt");
+
+    const phoneLikePayload = consentPromptPayload([{ ...validControl, name: "Reference 1234567" }]);
+    const phoneLikeHost = readyCheckpointHost("reject", 0);
+    receiveFrame(phoneLikeHost, executorFrame("budget_reserve", 2, ATTRIBUTIONS[0]!, {
+      byteLength: phoneLikePayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    phoneLikeHost.grantBudget(true);
+    expect(() => receiveFrame(phoneLikeHost, executorFrame("consent_prompt", 3, ATTRIBUTIONS[0]!, {
+      promptId: "44444444-4444-4444-8444-444444444444", requiredIntent: "reject_all",
+      width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, phoneLikePayload), 200)).toThrow("capture_protocol_failed");
   });
 
   it("does not authorize an intent that conflicts with the active checkpoint", () => {
