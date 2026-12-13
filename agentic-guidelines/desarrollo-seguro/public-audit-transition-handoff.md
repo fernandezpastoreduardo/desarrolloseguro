@@ -916,3 +916,18 @@ conexiones.
   sintética y validar la observación de página antes del flujo de consentimiento.
   Sigue sin Worker/API productivos, Luna integrada, informe o deploy. Auditoría
   privada, Grumphya, históricos, sello, certificación y scheduler intactos.
+
+## Incremento: host-flow de rechazo sobre bridge iniciado V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-reject-branch-ready-flow-v2.md`.
+  Se añadió un entrypoint que reutiliza el host-flow de rechazo sin repetir
+  attach/verify/start. El handle del LAB acepta `runRejectBranch(client)` una
+  vez; recibe el cliente explícitamente y proyecta solo estados y conteos
+  saneados. En errores, el abort del bridge limpia los recursos del mismo run.
+- Host-flow focal **15/15**, contrato duplex **9/9**, build, lint y typecheck
+  pasaron. Suite LAB **411/411** pasó al habilitar listeners loopback locales;
+  no se usó Docker real ni Luna real.
+- Próximo paso: hacer ejecutable este flujo desde la CLI LAB con cliente Luna
+  configurado explícitamente y realizar el smoke contra fixture HTTPS
+  sintética. Sigue sin tráfico de usuario, Worker/API productivos, persistencia,
+  informe ni deploy.

@@ -133,3 +133,19 @@ controladas y cleanup del run.
 Contratos focales del runtime y del duplex: **21/21**; suite LAB **410/410**;
 lint y typecheck pasan. La suite usa adaptadores y snapshots sintéticos; no se
 probó Docker/Chromium real ni se conectó el camino a Worker/API productivos.
+
+## Host-flow de rechazo sobre el mismo bridge
+
+El handle protocol-ready del LAB puede continuar el flujo V2 de rechazo sin
+volver a adjuntar el proceso ni repetir la comprobación de topología y el frame
+`start`. `runRejectBranch(client)` recibe explícitamente el cliente Luna, se
+puede ejecutar una sola vez y devuelve solo el estado de consentimiento, los
+estados/conteos de checkpoints y causas técnicas permitidas. No devuelve
+capturas, prompts, frames ni hechos brutos. El rechazo solo puede actuar sobre
+la interfaz de la fixture sintética.
+
+Las pruebas focales del host-flow pasan **15/15** y las del contrato de
+composición duplex **9/9**; build, lint y typecheck pasan. La suite LAB pasó
+**411/411** al habilitar listeners loopback locales. No se ejecutó
+Docker/Chromium real ni una petición real a Luna, así que el recorrido completo
+sigue pendiente de ese smoke.
