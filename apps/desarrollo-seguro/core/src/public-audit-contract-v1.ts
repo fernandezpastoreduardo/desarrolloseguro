@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
 
 export const PUBLIC_AUDIT_RUN_VERSION = "public-audit-run-v1" as const;
 
@@ -86,8 +86,8 @@ export function parsePublicAuditRunV1(input: unknown): PublicAuditRunV1 {
     if (input.policyVersion !== PUBLIC_AUDIT_RUN_VERSION ||
         typeof input.runId !== "string" || !RUN_ID.test(input.runId) ||
         typeof input.hostname !== "string" || typeof input.finalHostname !== "string" ||
-        normalizeHostname(input.hostname) !== input.hostname ||
-        normalizeHostname(input.finalHostname) !== input.finalHostname ||
+        !isCanonicalPublicAuditHostname(input.hostname) ||
+        !isCanonicalPublicAuditHostname(input.finalHostname) ||
         !isVersion(input.profileVersion) || !isVersion(input.deterministicRulesVersion) ||
         input.lunaModelVersion !== null && !isVersion(input.lunaModelVersion) ||
         typeof input.startedAt !== "string" || !isIsoDate(input.startedAt) ||
@@ -177,8 +177,8 @@ function parseRedirectChain(
   const redirects = input.map((item) => {
     if (!isRecord(item) || !hasExactKeys(item, ["fromHostname", "toHostname", "statusCode"]) ||
         typeof item.fromHostname !== "string" || typeof item.toHostname !== "string" ||
-        normalizeHostname(item.fromHostname) !== item.fromHostname ||
-        normalizeHostname(item.toHostname) !== item.toHostname ||
+        !isCanonicalPublicAuditHostname(item.fromHostname) ||
+        !isCanonicalPublicAuditHostname(item.toHostname) ||
         typeof item.statusCode !== "number" || !Number.isInteger(item.statusCode) ||
         item.statusCode < 300 || item.statusCode > 399) invalid();
     return {
