@@ -1,5 +1,16 @@
 # Sesión de captura pública V2
 
+## Readiness de servicios sintéticos
+
+Cuando fixture y proxy confirman que su listener interno está activo, cada
+entrypoint emite una sola línea ASCII por stdout: `DS_LAB_V2_FIXTURE_READY <runId>`
+para fixture y `DS_LAB_V2_PROXY_READY <runId>` para proxy, terminada
+en LF. La línea identifica el rol y la ejecución para que el lifecycle pueda
+validar la readiness sin guardar logs. Si el bind falla, no se emite el
+marcador. El lector streaming, el arranque Docker y las comprobaciones TLS/
+CONNECT todavía forman parte de incrementos posteriores; este marcador por sí
+solo no acredita conectividad ni habilita una captura.
+
 La sesión V2 recibe la URL HTTPS validada para el análisis y vuelve a comprobar
 su forma canónica y que su hostname coincide exactamente con el dominio
 solicitado antes de abrir un contexto. La URL se pasa al adaptador efímero de

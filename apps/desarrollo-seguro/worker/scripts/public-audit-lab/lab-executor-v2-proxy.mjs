@@ -91,7 +91,7 @@ export async function startLabExecutorV2Proxy(plan, {
   if (typeof serverFactory !== "function" || typeof listen !== "function" || typeof write !== "function") fail();
   const server = await serverFactory(plan);
   await listen(server, plan.listenPort, plan.listenHost);
-  write('{"stage":"proxy","code":"proxy_ready","accepted":true}\n');
+  write(`DS_LAB_V2_PROXY_READY ${plan.runId}\n`);
   return server;
 }
 

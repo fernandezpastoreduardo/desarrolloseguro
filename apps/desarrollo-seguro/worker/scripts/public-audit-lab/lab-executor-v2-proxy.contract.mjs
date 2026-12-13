@@ -153,7 +153,7 @@ test("synchronous upstream connection failure destroys the client without reflec
   assert.equal(browser.endValue, null);
 });
 
-test("proxy startup binds only the allocated address and emits a fixed ready diagnostic", async () => {
+test("proxy startup binds the allocated address before emitting the run-scoped ready marker", async () => {
   const plan = createLabExecutorV2ProxyPlan({ runId: RUN_ID, hostname: HOSTNAME, browserAddress: PROXY_HOST });
   const server = {};
   let listenArgs;
@@ -165,5 +165,16 @@ test("proxy startup binds only the allocated address and emits a fixed ready dia
   });
   assert.equal(started, server);
   assert.deepEqual(listenArgs, [server, 3128, PROXY_HOST]);
-  assert.equal(diagnostic, '{"stage":"proxy","code":"proxy_ready","accepted":true}\n');
+  assert.equal(diagnostic, `DS_LAB_V2_PROXY_READY ${RUN_ID}\n`);
+});
+
+test("proxy startup emits no ready marker when listen fails", async () => {
+  const plan = createLabExecutorV2ProxyPlan({ runId: RUN_ID, hostname: HOSTNAME, browserAddress: PROXY_HOST });
+  let output = "";
+  await assert.rejects(startLabExecutorV2Proxy(plan, {
+    serverFactory: async () => ({}),
+    listen: async () => { throw new Error("private bind diagnostic"); },
+    write: (value) => { output += value; },
+  }));
+  assert.equal(output, "");
 });

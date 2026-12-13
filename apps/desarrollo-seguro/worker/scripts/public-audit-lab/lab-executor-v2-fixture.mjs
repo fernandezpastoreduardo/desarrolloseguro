@@ -100,7 +100,7 @@ export async function startLabExecutorV2Fixture(plan, {
   if (typeof serverFactory !== "function" || typeof listen !== "function" || typeof write !== "function") fail();
   const server = await serverFactory(plan);
   await listen(server, plan.port, plan.listenHost);
-  write('{"stage":"fixture","code":"fixture_ready","accepted":true}\n');
+  write(`DS_LAB_V2_FIXTURE_READY ${plan.runId}\n`);
   return server;
 }
 

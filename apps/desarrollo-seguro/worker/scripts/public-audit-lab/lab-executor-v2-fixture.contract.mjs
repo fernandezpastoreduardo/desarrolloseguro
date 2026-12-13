@@ -148,7 +148,7 @@ test("HTTPS server uses TLS 1.2+, supplied mounted cert, and exact-SNI callback"
   assert.equal(noSniSocket.destroyed, true);
 });
 
-test("fixture startup binds only the planned internal address and emits a fixed ready diagnostic", async () => {
+test("fixture startup binds the planned address before emitting the run-scoped ready marker", async () => {
   const plan = createLabExecutorV2FixturePlan({ runId: RUN_ID, hostname: HOSTNAME, certificatePath: CERTIFICATE_PATH, privateKeyPath: PRIVATE_KEY_PATH });
   const server = {};
   let listenArgs;
@@ -160,5 +160,16 @@ test("fixture startup binds only the planned internal address and emits a fixed 
   });
   assert.equal(started, server);
   assert.deepEqual(listenArgs, [server, 8443, "0.0.0.0"]);
-  assert.equal(diagnostic, '{"stage":"fixture","code":"fixture_ready","accepted":true}\n');
+  assert.equal(diagnostic, `DS_LAB_V2_FIXTURE_READY ${RUN_ID}\n`);
+});
+
+test("fixture startup emits no ready marker when listen fails", async () => {
+  const plan = createLabExecutorV2FixturePlan({ runId: RUN_ID, hostname: HOSTNAME, certificatePath: CERTIFICATE_PATH, privateKeyPath: PRIVATE_KEY_PATH });
+  let output = "";
+  await assert.rejects(startLabExecutorV2Fixture(plan, {
+    serverFactory: async () => ({}),
+    listen: async () => { throw new Error("private bind diagnostic"); },
+    write: (value) => { output += value; },
+  }));
+  assert.equal(output, "");
 });

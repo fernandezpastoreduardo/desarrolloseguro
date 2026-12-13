@@ -69,3 +69,24 @@ entonces no son ejecutables por el runner Docker.
 - Aceptación de este incremento: contratos focales, suite contractual LAB,
   lint Worker y `git diff --check` verdes. No implica build de imagen, inicio de
   container, integración del runner, prueba TLS real o smoke duplex.
+
+## Readiness markers de entrypoint
+
+Los entrypoints fixture/proxy deben emitir al stdout un único marker exacto,
+solo después de que `listen` confirme que el listener correspondiente está
+activo. El fixture emite `DS_LAB_V2_FIXTURE_READY <runId>\n` y el proxy emite
+`DS_LAB_V2_PROXY_READY <runId>\n`; `runId` es el UUID canónico de su plan.
+Cada proceso solo emite el marker de su rol y ejecución. El texto usa ASCII y
+LF, sin CR, JSON, prefijos, sufijos ni otra salida de éxito. Si la creación o
+el bind fallan, no se emite marker; se conserva únicamente el diagnóstico de
+fallo estático ya permitido, sin incluir run ID, entorno, requests ni errores
+raw.
+
+Los productores y contratos de este incremento escriben y comprueban el marker
+exacto después del bind. No implementan el lector de stdout, spawn de Docker,
+deadlines, buffering, cancelación, start/attach, readiness probe de red,
+conexión secundaria ni cleanup; esas responsabilidades tienen sus propios
+contratos antes de integrarse. La aceptación verifica orden listener→marker,
+valor exacto por rol/run, una sola escritura de éxito, LF final y ausencia de
+marker cuando la creación o escucha rechaza; contratos LAB focales, lint
+Worker y `git diff --check` deben pasar.

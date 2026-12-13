@@ -6,19 +6,18 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
-- `main` está en `3bf9b5f95597d7354f5ae60694bc4cd2ae0ebe15`, 220 commits por
-  delante de `origin/main` (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin
-  commits remotos nuevos pendientes. Hay cambios rastreados sin commit en la
-  especificación de inspección, los dos módulos/contratos del inspector y el
-  plan de redes, este handoff y `doc/auditoria-publica-captura-v2.md`;
-  `.pnpm-store/` y
+- `main` está en `78052eb`, 221 commits por delante de `origin/main`
+  (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin commits remotos nuevos
+  pendientes. Hay cambios rastreados sin commit en la especificación de
+  readiness, los entrypoints y contratos fixture/proxy y
+  `doc/auditoria-publica-captura-v2.md`; `.pnpm-store/` y
   `apps/desarrolloseguro.worktrees/` permanecen untracked e intactos.
 - Docker Engine 29.8.2 responde. No hay containers activos. Hay containers
   detenidos de LAB, SonarQube y Grumphya, además de otros proyectos; no se
   iniciaron ni modificaron. La imagen V2 identificada en el checkpoint de abajo
   sí existe localmente.
 - En esta reanudación, la suite Worker pasó **2.248 tests, 2 skipped** y los
-  contratos LAB pasaron **187/187**. También pasaron Worker typecheck, lint y
+  contratos LAB pasaron **189/189**. También pasaron Worker typecheck, lint y
   `git diff --check`. La primera ejecución sandboxed falló en pruebas que
   necesitan sockets Unix por `listen EPERM`; la repetición local autorizada
   pasó sin usar egress hacia destinos externos.
@@ -34,6 +33,20 @@
   run-scoped por `start --attach --interactive`, con lectura streaming acotada.
 - Sigue sin haber push, CI, deploy ni transición en producción. No se modificó
   auditoría privada, Grumphya, sello, certificación ni scheduler.
+
+## Incremento: readiness de fixture/proxy V2 (13 de diciembre de 2026)
+
+- El commit anterior `78052eb` guarda la puerta `support-created`, validada
+  localmente. Este incremento sin commit cambia fixture/proxy para emitir
+  `DS_LAB_V2_FIXTURE_READY <runId>` y
+  `DS_LAB_V2_PROXY_READY <runId>` después del bind, con LF y sin contenido raw.
+- Los contratos focales pasaron **17/17**; Worker completo **2.248 passed,
+  2 skipped**, LAB **189/189** y lint pasaron. Docker no dejó containers
+  activos. `git diff --check` pasó.
+- El lector streaming, timeouts, cancelación, start/attach, probes sintéticos,
+  red runtime y cleanup siguen pendientes. Próxima unidad: definir e
+  implementar parsing incremental acotado del marker, antes de integrar la
+  invocación Docker de lifecycle.
 
 ## Checkpoint histórico: estado al reanudar (12 de diciembre de 2026)
 
