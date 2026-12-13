@@ -41,9 +41,9 @@ completos/roles/nombres canónicos antes de poder exponer operaciones.
 
 ## Operaciones y DTOs
 
-Implementa exactamente el puerto `{listRunInventory, inspectContainer,
-stopContainer, removeContainer, inspectNetwork, removeNetwork}` consumido por
-`cleanupLabExecutorV2Support`.
+Implementa exactamente el puerto `{listRunInventory, inspectCanonicalNames,
+inspectContainer, stopContainer, removeContainer, inspectNetwork,
+removeNetwork}` consumido por `cleanupLabExecutorV2Support`.
 
 - `listRunInventory`: enumera containers en todos los estados con `docker ps
   --all --no-trunc --filter label=org.desarrolloseguro.lab.run=<runId>` y redes
@@ -51,6 +51,13 @@ stopContainer, removeContainer, inspectNetwork, removeNetwork}` consumido por
   (máximo 4 containers y 4 networks; salida máxima 256 KiB por operación),
   valida IDs completos y luego inspecciona cada ID. Devuelve solo las
   proyecciones `{containers:[{id,name,role}],networks:[{id,name,role}]}`.
+- `inspectCanonicalNames({runId})`: inspecciona por nombre exacto, solo lectura,
+  `fixture-network`, `browser-network`, `fixture` y `proxy` del plan canónico.
+  Devuelve por rol `{absent:true}` solo ante el matcher exacto de ausencia
+  existente, o una proyección allowlisted con ID completo, nombre, tipo y
+  labels run/role/sentinel observadas. No adopta ni muta recursos; no acepta
+  alias, prefijos ni nombres de otro run. El coordinador exige los cuatro
+  ausentes inmediatamente antes de permitir que se retire sentinel.
 - `inspectContainer({id})`: acepta solo ID Docker completo. Inspecciona por ID
   (nunca nombre/selector) y proyecta `{id,name,runId,role,state}` tras validar
   estado allowlisted, labels y nombre.
@@ -90,6 +97,10 @@ stopContainer, removeContainer, inspectNetwork, removeNetwork}` consumido por
   `ps --all`, filtros únicamente para enumeración, inspect por ID, stop `3s`,
   remove sin force, límites JSONL, proyecciones sin raw fields y error de
   ausencia/fallo saneado.
+- El contrato de `inspectCanonicalNames` cubre cuatro ausencias exactas,
+  nombre presente con labels exactas run-owned, labels ausentes/erróneas,
+  tipo incorrecto, salida/lista no concluyente y error del daemon; ninguna
+  coincidencia dudosa cuenta como ausente.
 - Matrices negativas cubren endpoint remoto, context/API inválidos, IDs
   abreviados, identity drift entre list e inspect, campos alterados de
   Container/Network/sentinel, colisiones de ID entre tipos, variables secretas

@@ -28,7 +28,9 @@ por su ID exacto si sigue vivo.
   labels run/role. Se crea antes de las primeras mutaciones en el incremento
   lifecycle.
 - El puerto `operations` permite listar containers/redes con el label exacto
-  del `runId` (solo lectura); los containers se enumeran en todos los estados,
+  del `runId` (solo lectura) y verificar por nombre exacto la ausencia de los
+  cuatro recursos canónicos `fixture-network`, `browser-network`, `fixture` y
+  `proxy`; los containers se enumeran en todos los estados,
   incluidos los detenidos (`docker ps -a`). También inspecciona por ID, detiene
   un container por ID exacto con período de gracia de 3 segundos, retira por ID
   exacto sin `--force` y vuelve a inspeccionar para verificar ausencia. Cada
@@ -64,8 +66,12 @@ por su ID exacto si sigue vivo.
    `fixture-network`). Exigir ID/nombre/labels exactos, `internal:true` y
    `containerIds:[]`, retirar por ID, y volver a inspeccionar ausencia. Nunca
    eliminar una red que conserva endpoints.
-4. Verificar de nuevo por label que no quedan containers ni redes del run. Solo
-   con inventario vacío, inspeccionar sentinel por ID, exigir `type: network`,
+4. Verificar de nuevo por label que no quedan containers ni redes del run. Con
+   inventario vacío, comprobar por inspección exacta que los cuatro nombres
+   canónicos estén ausentes. Si alguno existe, tiene identidad/labels dudosas
+   o su ausencia no se confirma, añadir un fallo y preservar sentinel. Solo
+   cuando ambas comprobaciones confirmen ausencia, inspeccionar sentinel por
+   ID, exigir `type: network`,
    nombre/label exactos, `driver: bridge`, `scope: local`, `internal: true`,
    cero `containerIds` y ausencia de labels run/role; retirarlo por ID exacto y
    verificar ausencia.
@@ -94,6 +100,10 @@ por su ID exacto si sigue vivo.
   su retirada; un timeout de stop solo permite seguir si la inspección posterior
   confirma estado terminal. Una red o container que ya estaba ausente cuenta
   como ausente confirmado, no como retirado por esta ejecución.
+- Un recurso creado con el nombre canónico pero sin label run, con label
+  errónea o no inspeccionable impide retirar sentinel aunque el inventario por
+  label aparezca vacío. El contrato comprueba el gate inmediatamente antes de
+  `cleanSentinel`, para que la ausencia no dependa de un preflight externo.
 - No se llaman Docker ni sockets en contratos. Worker completo, lint y
   `git diff --check` verdes. No implica cleanup del image/contexto, spawn de
   attach, arranque de fixture/proxy ni prueba real de Engine.

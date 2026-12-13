@@ -105,7 +105,12 @@ el coordinador reconcilia antes de cleanup:
   inventario run vacío, confirmación por inspección exacta de que los cuatro
   nombres canónicos fixture-network, browser-network, fixture y proxy están
   ausentes, containers/redes registrados ausentes y su propia identidad
-  confirmada. No forzar ni borrar por nombre/label.
+  confirmada. La comprobación de esos cuatro nombres debe ser una operación
+  del puerto de cleanup ejecutada por `cleanupLabExecutorV2Support` justo
+  después de verificar inventario run vacío y justo antes de `cleanSentinel`;
+  una inspección preliminar del coordinador no cierra la carrera. Ampliar el
+  contrato del coordinador/adapter para ese gate. No forzar ni borrar por
+  nombre/label.
 - Una cancelación no interrumpe el cleanup de seguridad. Informar el motivo
   original separado de `cleanupComplete`, `sentinelPreserved`, inventario y
   códigos de cleanup; nunca convertir cleanup incompleto en éxito.
