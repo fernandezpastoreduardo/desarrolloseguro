@@ -290,3 +290,89 @@ existía un entrypoint V2. El host-flow y entrypoint ya están en commits locale
   scheduler.
 - `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan sin seguimiento
   y fuera de estos cambios; no incluirlos en commits.
+
+## Actualización de continuidad: hardening V2 del Engine local (13 dic 2026)
+
+- Commits locales de esta reanudación: `24ab8e1` fija el builder al endpoint
+  Docker local y preflight de Engine API; `a897d79` valida el esquema de
+  redes V2, su topología parcial y MAC locales; `3b1217c` añade el inspector
+  contractual de containers; `18b64b7` exige el recibo compuesto antes de
+  `docker start --attach --interactive`. No se hizo push, CI ni deploy.
+- El builder real construyó localmente la imagen efímera
+  `desarrolloseguro-public-audit-executor-v2:f2e49d54-ffd3-432b-8c5f-62974885c38e`,
+  ID `sha256:a48344d0611255465a03bdc58642b32440bca972b80448832c2ef47fa78af63b`.
+  Usó la base Playwright fijada ya presente, `--pull=false` y la única
+  dependencia OS aprobada para LAB, `libnss3-tools`. La imagen mantiene labels
+  run-scoped y se conserva para el siguiente smoke.
+- Se midió salida real del Engine 29.8.2/API 1.56 mediante containers/redes
+  sintéticas sin tráfico público. Antes del start, Docker deja vacíos los 15
+  campos del endpoint; conectar una red al container `created` no asigna el
+  endpoint. Al iniciar un proceso aparece la asignación IP/ID/MAC; `Aliases`
+  solo contiene aliases explícitos y `DNSNames` incluye nombre, alias e ID
+  corto. Los binds `readonly` reportan `Mode:""`, `RW:false`,
+  `Propagation:"rprivate"`; los tmpfs figuran en `HostConfig.Tmpfs`, no en
+  `.Mounts`. Todos los recursos de esos snapshots se eliminaron.
+- El wrapper NSS V2 arrancó con una CA sintética RO, `network none` y stdin
+  abierto sin enviar bytes del protocolo. Permaneció en `running`, sin stdout,
+  stderr ni procesos Chromium (`docker top`: dos procesos Node), demostrando que
+  el contenedor puede arrancar y esperar en el wrapper antes del frame binario
+  `start`. El container y los certificados de prueba se retiraron. No se
+  inició todavía una captura V2 contra fixture/proxy ni se verificó un frame
+  completo.
+- Validación local final de este bloque: `pnpm --filter
+  @desarrolloseguro/worker test` terminó con exit 0; sus contratos LAB fueron
+  **144/144**. No registrar un total de Vitest: la salida final se truncó.
+  `pnpm --filter @desarrolloseguro/worker lint` pasó. La primera suite LAB en
+  sandbox falló siete fixtures loopback con `EPERM`; la repetición autorizada
+  pasó. No se instalaron dependencias npm.
+- Docker no tiene containers activos. Hay redes Docker de proyectos/LAB previos,
+  pero no se inspeccionó ni eliminó ninguna en esta reanudación. La imagen
+  efímera V2 anterior permanece local. `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/` siguen untracked e intactos.
+- Siguiente paso: conectar el allocator determinista de subnets/IPs estáticas
+  con el plan de redes, argumentos Docker e inspecciones exactas; el módulo
+  aislado ya existe, pero aún no gobierna la creación ni validación de recursos.
+  La identidad exacta `Config.Entrypoint`/`Config.Cmd` ya se valida en las
+  barreras pre-start/runtime y el planner exige `commandVerified: true`.
+  También falta separar la conexión duplex del envío del frame `start`: el
+  wrapper debe quedar bloqueado, inspeccionar sus endpoints runtime y solo
+  entonces iniciar Chromium. Después se implementa el lifecycle con recursos
+  fixture/proxy propios, readiness y cleanup exacto, y se ejecuta el recorrido
+  sintético de consentimiento/checkpoints/cleanup. No conectar opener/Worker ni
+  API/persistencia hasta que ese recorrido Chromium real pase.
+- La imagen build y el smoke de espera son pruebas locales parciales, no una
+  pieza desplegada. En producción sigue sin haber transición pública; no hay
+  tráfico ni impacto en auditoría privada, Grumphya, sello, certificación o
+  scheduler.
+
+## Limitación pendiente del planner de red V2
+
+El asignador y el planner puro generan subnets/IPs y argumentos de creación,
+conexión primaria y conexión secundaria. Todavía no están conectados al runner.
+`createLabExecutorV2DockerCreateArguments` aún no asigna la IP estática del
+executor mediante `--ip`, el entorno del proxy aún no recibe
+`DS_LAB_PROXY_HOST`, y las inspecciones pre-start/runtime aún no comparan
+subnet, gateway y todas las IPs de resources con el mismo resultado del
+allocator. No se debe arrancar el executor hasta cerrar y probar esas tres
+conexiones.
+
+## Reanudación y estado de containers (13 de diciembre de 2026)
+
+- Se refrescó `origin/main`: `f5817641fd18d6c5e34da744e51909795085ac3a`
+  (`feat: simplify Actualidad page heading`) sigue siendo ancestro de HEAD; no
+  hay cambios remotos nuevos que reconciliar.
+- Docker Desktop está disponible, pero no hay containers activos. Hay containers
+  parados de un LAB Compose de hace 11 días y de Sonar local; no se arrancaron:
+  los tests actuales no requieren servicios persistentes. Se iniciarán solo los
+  recursos LAB V2 etiquetados por ejecución cuando el runner esté listo. Sonar
+  local se iniciará únicamente para el gate de calidad final.
+- El bloque de direcciones/inspección/planner tiene contratos **22/22** y el
+  planner de argumentos pasó **4/4**; Worker LAB completo **155/155**; suite
+  completa Worker terminó con exit 0; typecheck y lint pasaron. El bridge ya
+  separa `attach → verifyRuntimeTopology → start` y bloquea `start` sin una
+  autorización de inspección satisfactoria. Estos cambios siguen locales, sin
+  push/CI/deploy. El allocator y planner aún no están integrados a Docker; el
+  callback del bridge todavía debe conectarse al inspector contractual del
+  runner. El smoke real del entrypoint V2 aún no se ha ejecutado.
+- `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan untracked e
+  intactos. No iniciar los stacks detenidos de Grumphya ni otros proyectos.
