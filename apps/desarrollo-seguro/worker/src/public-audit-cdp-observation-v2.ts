@@ -214,6 +214,14 @@ export class PublicAuditCdpObservationV2 {
       if (value.type === "Document" && value.frameId === this.mainFrameId) this.markNavigation("capture_observation_incomplete");
       return;
     }
+    const method = normalizeHttpMethod(value.request.method);
+    if (!method) {
+      this.markNetwork("http_metadata_unavailable");
+      if (value.type === "Document" && value.frameId === this.mainFrameId) {
+        this.markNavigation("capture_observation_incomplete");
+      }
+      return;
+    }
     const existing = this.requests.get(value.requestId);
     if (existing && value.redirectResponse === undefined) {
       this.markNetwork("http_metadata_unavailable");
@@ -243,6 +251,7 @@ export class PublicAuditCdpObservationV2 {
       responsePhase: null,
       hostname: origin.hostname,
       scheme: origin.scheme,
+      method,
       resourceType,
       isMainDocument: mainDocument,
       outcome: "pending",
@@ -603,6 +612,16 @@ function parseOrigin(rawUrl: string): { hostname: string; scheme: "http" | "http
     const hostname = normalizeHostname(url.hostname);
     return { hostname, scheme: url.protocol === "https:" || url.protocol === "wss:" ? "https" : "http" };
   } catch { return null; }
+}
+
+function normalizeHttpMethod(value: unknown): PublicAuditCaptureNetworkFactV2["method"] | null {
+  if (typeof value !== "string" || value.length > 64 || !/^[!#$%&'*+.^_`|~0-9A-Za-z-]+$/u.test(value)) return null;
+  switch (value) {
+    case "GET": case "HEAD": case "POST": case "PUT": case "PATCH": case "DELETE": case "OPTIONS":
+      return value;
+    default:
+      return "OTHER";
+  }
 }
 
 function projectHeaders(raw: unknown, scheme: "http" | "https"): NonNullable<PublicAuditCaptureNetworkFactV2["securityHeaders"]> | null {

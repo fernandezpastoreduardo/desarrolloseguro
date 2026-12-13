@@ -43,6 +43,7 @@ export type PublicAuditCaptureNetworkFactV2 = {
   responsePhase: PublicAuditCapturePhaseV2 | null;
   hostname: string;
   scheme: "http" | "https";
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "OTHER";
   resourceType: "document" | "stylesheet" | "image" | "media" | "font" | "script"
     | "texttrack" | "xhr" | "fetch" | "eventsource" | "websocket" | "manifest" | "other";
   isMainDocument: boolean;
@@ -297,7 +298,7 @@ function parseNetworkFact(
 ): PublicAuditCaptureNetworkFactV2 {
   if (!isRecord(input) || !hasExactKeys(input, [
     "branch", "sequence", "documentSequence", "connectionSequence", "phaseAtStart", "checkpoint",
-    "responsePhase", "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode",
+    "responsePhase", "hostname", "scheme", "method", "resourceType", "isMainDocument", "outcome", "statusCode",
     "redirect", "securityHeaders", "observedAt",
   ]) || input.branch !== branch || input.phaseAtStart !== phase ||
       !isIntegerInRange(input.sequence, 1, MAX_SOURCE_FACTS_PER_BRANCH) ||
@@ -307,6 +308,7 @@ function parseNetworkFact(
       !isOneOf(PUBLIC_AUDIT_CAPTURE_PHASES_V2, input.responsePhase) && input.responsePhase !== null ||
       !isResponsePhaseAllowed(branch, phase, input.responsePhase) ||
       !isCanonicalHostname(input.hostname) || !isOneOf(["http", "https"] as const, input.scheme) ||
+      !isOneOf(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "OTHER"] as const, input.method) ||
       !isOneOf(RESOURCE_TYPES, input.resourceType) || typeof input.isMainDocument !== "boolean" ||
       !isOneOf(["completed", "failed", "blocked", "pending"] as const, input.outcome) ||
       !isNullableIntegerInRange(input.statusCode, 100, 599) || !isCanonicalUtc(input.observedAt)) invalid();
@@ -328,6 +330,7 @@ function parseNetworkFact(
     responsePhase: input.responsePhase as PublicAuditCapturePhaseV2 | null,
     hostname: input.hostname as string,
     scheme: input.scheme as "http" | "https",
+    method: input.method as PublicAuditCaptureNetworkFactV2["method"],
     resourceType: input.resourceType as PublicAuditCaptureNetworkFactV2["resourceType"],
     isMainDocument: input.isMainDocument,
     outcome: input.outcome as PublicAuditCaptureNetworkFactV2["outcome"],
@@ -421,7 +424,7 @@ function parseTlsFact(
       !isOneOf(["valid", "invalid", "unknown"] as const, input.certificate) ||
       !isOneOf(["match", "mismatch", "unknown"] as const, input.hostnameMatch) || !isCanonicalUtc(input.observedAt)) invalid();
   const checkpoint = checkpoints.get(input.checkpoint as PublicAuditCaptureCheckpointV2);
-  if (!checkpoint || checkpoint.status !== "complete" || checkpoint.observedAt !== input.observedAt) invalid();
+  if (!checkpoint || checkpoint.observedAt === null || checkpoint.observedAt !== input.observedAt) invalid();
   return {
     branch,
     connectionSequence: input.connectionSequence as number,

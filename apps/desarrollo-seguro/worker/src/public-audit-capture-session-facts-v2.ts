@@ -50,11 +50,23 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV2(
         if (!source) invalid();
         const checkpoints = source.checkpoints.map((checkpoint) => ({
           checkpoint: checkpoint.checkpoint,
-          status: checkpoint.status,
+          status: "incomplete" as const,
           observedAt: checkpoint.observedAt,
-          causeCode: checkpoint.causeCode,
-          sourceCauses: { ...source.causes },
+          causeCode: checkpoint.causeCode ?? "capture_observation_incomplete" as const,
+          sourceCauses: {
+            ...source.causes,
+            network: isNetworkCause(source.causes.network)
+              ? source.causes.network
+              : checkpoint.status === "complete"
+                ? "http_metadata_unavailable" as const
+                : checkpoint.causeCode ?? "capture_observation_incomplete" as const,
+          },
         }));
+        const networkCheckpointCauses = [...new Set(checkpoints.map(({ sourceCauses }) => sourceCauses.network))];
+        const networkCause = networkCheckpointCauses.every((cause) => cause === null) ? null
+          : networkCheckpointCauses.filter((cause): cause is NonNullable<typeof cause> => cause !== null).length === 1
+            ? networkCheckpointCauses.find((cause) => cause !== null)!
+            : "capture_observation_incomplete" as const;
         const checkpointTime = (phase: string, checkpoint: string): string => {
           if (phase !== phaseName) invalid();
           const row = checkpoints.find((candidate) => candidate.checkpoint === checkpoint);
@@ -64,12 +76,13 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV2(
         return {
           phase: source.phase,
           checkpoints,
-          sources: { ...source.sources },
-          causes: { ...source.causes },
-          events: source.events.map((event) => ({
-            ...event,
-            observedAt: checkpointTime(event.phaseAtStart, event.checkpoint),
-          })),
+          sources: { ...source.sources, network: "incomplete" as const },
+          causes: {
+            ...source.causes,
+            network: networkCause,
+          },
+          // FactsV1 did not carry an HTTP method; omitting those rows avoids inventing one.
+          events: [],
           dnsResolutions: source.dnsResolutions.map((dns) => ({
             ...dns,
             observedAt: checkpointTime(source.phase, dns.checkpoint),
@@ -87,8 +100,8 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV2(
       runId: terminal.runId,
       requestId: terminal.requestId,
       requestedHostname: terminal.requestedHostname,
-      captureComplete: terminal.captureComplete,
-      captureCauseCode: terminal.captureCauseCode,
+      captureComplete: false,
+      captureCauseCode: terminal.captureCauseCode ?? "capture_observation_incomplete",
       branches,
     });
     return {
@@ -98,8 +111,8 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV2(
       requestId: terminal.requestId,
       requestedHostname: terminal.requestedHostname,
       deterministicFacts,
-      captureComplete: terminal.captureComplete,
-      captureCauseCode: terminal.captureCauseCode,
+      captureComplete: false,
+      captureCauseCode: terminal.captureCauseCode ?? "capture_observation_incomplete",
     };
   } catch {
     throw new Error("public_audit_capture_session_facts_v2_invalid");
@@ -108,4 +121,9 @@ export function aggregatePublicAuditCaptureSessionBranchResultsV2(
 
 function invalid(): never {
   throw new Error("public_audit_capture_session_facts_v2_invalid");
+}
+
+function isNetworkCause(value: string | null): value is PublicAuditCaptureCaptureCauseV2 {
+  return value === "http_metadata_unavailable" || value === "redirect_metadata_inconsistent" ||
+    value?.startsWith("capture_") === true;
 }

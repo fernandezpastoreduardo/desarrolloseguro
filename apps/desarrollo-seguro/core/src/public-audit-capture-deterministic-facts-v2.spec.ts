@@ -100,6 +100,41 @@ describe("public audit capture deterministic facts v2", () => {
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongTlsCheckpoint)).toThrow();
   });
 
+  it("requires a closed normalized HTTP method on every network fact", () => {
+    const missingMethod = validFacts();
+    const { method: _method, ...event } = networkEvent(1);
+    missingMethod.branches[0].phases[0]!.events = [event as never];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(missingMethod)).toThrow();
+
+    const invalidMethod = validFacts();
+    invalidMethod.branches[0].phases[0]!.events = [{ ...networkEvent(1), method: "POST /secret?x=1" } as never];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(invalidMethod)).toThrow();
+
+    const otherMethod = validFacts();
+    otherMethod.branches[0].phases[0]!.events = [{ ...networkEvent(1), method: "OTHER" }];
+    expect(parsePublicAuditCaptureDeterministicFactsV2(otherMethod)
+      .branches[0].phases[0]!.events[0]?.method).toBe("OTHER");
+  });
+
+  it("retains source-specific TLS evidence from an incomplete checkpoint when its timestamp is known", () => {
+    const input = validFacts();
+    const baseline = input.branches[0].phases[0]!;
+    baseline.tlsConnections = [tlsFact(1)];
+    baseline.checkpoints[0] = {
+      checkpoint: "initial", status: "incomplete", observedAt: BASE_TIME,
+      causeCode: "capture_observation_incomplete",
+      sourceCauses: { network: "http_metadata_unavailable", dns: null, tls: null, headers: null },
+    };
+    baseline.sources.network = "incomplete";
+    baseline.causes.network = "http_metadata_unavailable";
+    input.captureComplete = false;
+    input.captureCauseCode = "capture_observation_incomplete";
+
+    const parsed = parsePublicAuditCaptureDeterministicFactsV2(input);
+    expect(parsed.branches[0].phases[0]!.tlsConnections).toHaveLength(1);
+    expect(parsed.branches[0].phases[0]!.checkpoints[0]!.status).toBe("incomplete");
+  });
+
   it("allows a delayed response only in the same or a later phase of its branch", () => {
     const laterResponse = validFacts();
     laterResponse.branches[1].phases[1]!.events = [{
@@ -309,6 +344,7 @@ function networkEvent(
     responsePhase: phaseAtStart,
     hostname: "example.org",
     scheme: "https" as const,
+    method: "GET" as const,
     resourceType: "document" as const,
     isMainDocument: true,
     outcome: "completed" as const,

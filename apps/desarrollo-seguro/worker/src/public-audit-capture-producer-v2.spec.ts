@@ -111,7 +111,7 @@ function completeSnapshot(): PublicAuditCaptureProducerSnapshotV2 {
       coverage: { status: "complete", causeCode: null },
       events: [{
         sequence: 1,
-        hostname: "example.org", scheme: "https", resourceType: "document", isMainDocument: true,
+        hostname: "example.org", scheme: "https", method: "GET", resourceType: "document", isMainDocument: true,
         outcome: "completed", statusCode: 200, responsePhase: "before_consent", documentSequence: 1,
         connectionSequence: 1, redirect: null,
         securityHeaders: { hsts: true, nosniff: false, frameProtection: false, referrerPolicy: true, csp: true },

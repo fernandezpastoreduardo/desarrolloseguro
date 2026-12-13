@@ -107,10 +107,12 @@ navegar, ejecutar JavaScript o realizar acciones externas.
   `branch`, `phase` y `checkpoint` provienen del caller confiable. Validar
   UUIDs distintos, hostname normalizado y tupla permitida en Core; nunca
   derivarlos del DOM, URL de redirect o mensaje de sitio.
-- La fuente observed URL se conserva solo en RAM dentro de CDP observer para
-  correlacionar requestId, frameId, loaderId y redirects; esos IDs/URLs se
-  borran en `snapshot()`. DTOs, errors, traces y logs no contienen path/query,
-  URL, IP, método, headers arbitrarias, IDs CDP ni texto de página.
+- La URL observada y el método crudo se conservan solo en RAM dentro del
+  observer CDP para correlacionar requestId, frameId, loaderId y redirects; esos
+  IDs/URLs/método crudo se borran en `snapshot()`. DTOs, errores, traces y logs
+  no contienen path/query, URL, IP, método libre, headers arbitrarias, IDs CDP
+  ni texto de página. El DTO conserva solo el enum HTTP normalizado fijado en
+  `public-audit-capture-deterministic-facts-v2.md`.
 - Evidencia admitida por este adaptador es solo la que ya expresa el snapshot
   CdpObserver: hostname/scheme/resourceType, outcomes/status, redirects
   correlacionados, cinco booleanos de seguridad de cabeceras, protocolo/TLS/

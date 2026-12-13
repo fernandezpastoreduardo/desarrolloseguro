@@ -102,10 +102,11 @@ function validateEnvelope(
 }
 
 function parseNetwork(value: unknown, snapshot: PublicAuditCaptureProducerSnapshotV2): PublicAuditCaptureNetworkFactV2 {
-  const keys = ["sequence", "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode", "responsePhase",
+  const keys = ["sequence", "hostname", "scheme", "method", "resourceType", "isMainDocument", "outcome", "statusCode", "responsePhase",
     "documentSequence", "connectionSequence", "redirect", "securityHeaders"];
   if (!isRecord(value) || !exactKeys(value, keys) || !isHostname(value.hostname) ||
       !oneOf(["http", "https"], value.scheme) ||
+      !oneOf(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "OTHER"], value.method) ||
       !oneOf(["document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch", "eventsource", "websocket", "manifest", "other"], value.resourceType) ||
       !isInteger(value.sequence, 1, MAX_FACTS) || typeof value.isMainDocument !== "boolean" ||
       !oneOf(["completed", "failed", "blocked", "pending"], value.outcome) ||
@@ -126,6 +127,7 @@ function parseNetwork(value: unknown, snapshot: PublicAuditCaptureProducerSnapsh
     phaseAtStart: snapshot.phase, checkpoint: snapshot.checkpoint,
     responsePhase: value.responsePhase as PublicAuditCapturePhaseV2 | null,
     hostname: value.hostname, scheme: value.scheme as "http" | "https",
+    method: value.method as PublicAuditCaptureNetworkFactV2["method"],
     resourceType: value.resourceType as PublicAuditCaptureNetworkFactV2["resourceType"],
     isMainDocument: value.isMainDocument, outcome: value.outcome as PublicAuditCaptureNetworkFactV2["outcome"],
     statusCode: value.statusCode as number | null, redirect: value.redirect as PublicAuditCaptureNetworkFactV2["redirect"],

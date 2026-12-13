@@ -58,9 +58,15 @@ principal y escucha `Network.requestWillBeSent`, `Network.responseReceived`,
 
 - Conserva en memoria `requestId`, `frameId`, `loaderId`, URL, método y campos
   de correlación CDP solo hasta `snapshot()`. La salida transitoria del observer
-  usa una secuencia por request, resourceType cerrado, hostname/scheme,
-  documentSequence y connectionSequence; no incluye URL, path, query, método,
-  headers arbitrarias, dirección de socket ni identificadores CDP.
+  usa una secuencia por request, método HTTP normalizado (`GET`, `HEAD`, `POST`,
+  `PUT`, `PATCH`, `DELETE`, `OPTIONS`, `OTHER`), resourceType cerrado,
+  hostname/scheme, documentSequence y connectionSequence; no incluye URL, path,
+  query, método crudo, headers arbitrarias, dirección de socket ni IDs CDP.
+- El method se proyecta desde `Network.requestWillBeSent.request.method` al
+  enum cerrado antes de retener el evento. Los verbos estándar admitidos
+  conservan su valor; un token válido fuera del enum se convierte en `OTHER`.
+  Si el campo falta o no es un token HTTP válido, network queda incompleto con
+  `http_metadata_unavailable`; no se adivina `GET` ni se filtra la cadena.
 - Cada response se correlaciona por `requestId` con el request actual, incluyendo
   hops de redirects. Status, destino de redirect y timestamp se proyectan solo
   si la respuesta corresponde a ese hop. Eventos huérfanos, duplicados,

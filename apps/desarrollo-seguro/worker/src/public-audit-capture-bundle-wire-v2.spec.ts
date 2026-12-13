@@ -281,6 +281,7 @@ function maximumEvidenceBundle() {
         responsePhase: "before_consent",
         hostname: index === 0 ? "example.org" : longHostname(branchIndex * 400 + index),
         scheme: "https",
+        method: "GET",
         resourceType: mainDocument ? "document" : "fetch",
         isMainDocument: mainDocument,
         outcome: "completed",

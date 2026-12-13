@@ -212,6 +212,7 @@ function maximumEvidenceResults(): PublicAuditCaptureCheckpointResultV2[] {
         responsePhase: result.phase,
         hostname: identity.requestedHostname,
         scheme: "https",
+        method: "GET",
         resourceType: mainDocument ? "document" : "fetch",
         isMainDocument: mainDocument,
         outcome: "completed",
@@ -296,7 +297,7 @@ function networkFact(checkpoint: "after_action" | "after_reload", observedAt: st
   return {
     branch: "accept_withdraw", sequence, documentSequence: 1, connectionSequence: 1,
     phaseAtStart: "accepted", checkpoint, responsePhase: "accepted", hostname: identity.requestedHostname,
-    scheme: "https", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 200,
+    scheme: "https", method: "GET", resourceType: "document", isMainDocument: true, outcome: "completed", statusCode: 200,
     redirect: null, securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
     observedAt,
   } as PublicAuditCaptureCheckpointResultV2["deterministic"]["events"][number];

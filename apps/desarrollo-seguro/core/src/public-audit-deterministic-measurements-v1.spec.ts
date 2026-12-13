@@ -310,7 +310,7 @@ function networkEvent(input: {
   return {
     branch: input.branch, sequence: input.sequence, documentSequence: input.documentSequence,
     connectionSequence: 1, phaseAtStart: input.phase, checkpoint: input.checkpoint,
-    responsePhase: input.phase, hostname: input.hostname, scheme: "https", resourceType: "document",
+    responsePhase: input.phase, hostname: input.hostname, scheme: "https", method: "GET", resourceType: "document",
     isMainDocument: true, outcome: "completed", statusCode: input.statusCode, redirect: null,
     securityHeaders: input.headers ? {
       hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true,

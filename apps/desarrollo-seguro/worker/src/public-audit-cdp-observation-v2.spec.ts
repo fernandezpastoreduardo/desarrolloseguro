@@ -59,6 +59,30 @@ function response(requestId: string, status = 200, extra: Record<string, unknown
 }
 
 describe("PublicAuditCdpObservationV2", () => {
+  it("rejects malformed raw methods without retaining or exposing them", async () => {
+    const { observer, session } = makeObserver();
+    await observer.start();
+    session.emit("Network.requestWillBeSent", request("post-request", "https://example.com/submit", "XHR", "frame", {
+      request: { url: "https://example.com/submit", method: "POST /secret?token=hidden" },
+    }));
+    const snapshot = await observer.snapshot();
+    expect(snapshot.network.coverage).toMatchObject({ status: "incomplete", causeCode: "http_metadata_unavailable" });
+    expect(JSON.stringify(snapshot)).not.toContain("/secret");
+    expect(JSON.stringify(snapshot)).not.toContain("token=hidden");
+  });
+
+  it("maps an unregistered but valid HTTP verb to OTHER", async () => {
+    const { observer, session } = makeObserver();
+    await observer.start();
+    session.emit("Network.requestWillBeSent", request("extension-request", "https://example.com/", "Document", "main-frame-secret", {
+      request: { url: "https://example.com/", method: "PURGE" },
+    }));
+    session.emit("Network.responseReceived", response("extension-request"));
+    const snapshot = await observer.snapshot();
+    expect(snapshot.network.events[0]?.method).toBe("OTHER");
+    expect(JSON.stringify(snapshot)).not.toContain("PURGE");
+  });
+
   it("captures every resource type and emits only sanitized facts from one listener set", async () => {
     const { observer, session } = makeObserver();
     await observer.start();

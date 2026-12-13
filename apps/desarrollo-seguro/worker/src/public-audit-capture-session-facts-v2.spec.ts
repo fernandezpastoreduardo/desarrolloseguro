@@ -32,19 +32,14 @@ describe("public audit capture session facts v2 assembly", () => {
     });
     expect(facts.branches.map(({ branch }) => branch)).toEqual(["reject", "accept_withdraw"]);
     expect(facts.branches[0].phases[0]?.checkpoints).toEqual([{
-      checkpoint: "initial", status: "complete", observedAt: at(100), causeCode: null,
-      sourceCauses: { network: null, dns: "dns_metadata_unavailable", tls: "tls_metadata_unavailable", headers: null },
+      checkpoint: "initial", status: "incomplete", observedAt: at(100), causeCode: "capture_observation_incomplete",
+      sourceCauses: { network: "http_metadata_unavailable", dns: "dns_metadata_unavailable", tls: "tls_metadata_unavailable", headers: null },
     }]);
     expect(facts.branches[1].phases[0]?.checkpoints).toEqual([{
-      checkpoint: "initial", status: "complete", observedAt: at(300), causeCode: null,
-      sourceCauses: { network: null, dns: "dns_metadata_unavailable", tls: "tls_metadata_unavailable", headers: null },
+      checkpoint: "initial", status: "incomplete", observedAt: at(300), causeCode: "capture_observation_incomplete",
+      sourceCauses: { network: "http_metadata_unavailable", dns: "dns_metadata_unavailable", tls: "tls_metadata_unavailable", headers: null },
     }]);
-    expect(facts.branches[0].phases[0]?.events).toMatchObject([{
-      branch: "reject", sequence: 1, documentSequence: 1, observedAt: at(100),
-    }]);
-    expect(facts.branches[1].phases[0]?.events).toMatchObject([{
-      branch: "accept_withdraw", sequence: 1, documentSequence: 1, observedAt: at(300),
-    }]);
+    expect(facts.branches.flatMap(({ phases }) => phases.flatMap(({ events }) => events))).toEqual([]);
     expect(facts.branches[0].phases.map(({ phase }) => phase)).toEqual(["before_consent", "rejected"]);
     expect(facts.branches[1].phases.map(({ phase }) => phase)).toEqual([
       "before_consent", "accepted", "after_withdrawal",

@@ -98,6 +98,7 @@ type PublicAuditCaptureNetworkFactV2 = {
   responsePhase: "before_consent" | "rejected" | "accepted" | "after_withdrawal" | null;
   hostname: string;
   scheme: "http" | "https";
+  method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "OTHER";
   resourceType: "document" | "stylesheet" | "image" | "media" | "font" | "script"
     | "texttrack" | "xhr" | "fetch" | "eventsource" | "websocket" | "manifest" | "other";
   isMainDocument: boolean;
@@ -144,8 +145,12 @@ that attribution; each `documentSequence` and `connectionSequence` reference
 is likewise interpreted locally there. The cap remains 400 facts per source
 per branch, not 400 per checkpoint. DNS answer counts
 are null on resolution failure; on success each family count is 0–32 and their
-sum is at least one. Integer status codes are 100–599. No IP or address string
-is part of these V2 evidence objects.
+sum is at least one. Integer status codes are 100–599. The method is a
+normalized HTTP verb from the closed public-report enum; valid extension/unknown
+verbs map to `OTHER`. The raw method is discarded by CDP and never enters facts,
+errors or logs. A missing or malformed method marks network observation
+incomplete and does not fabricate a verb. No IP or address string is part of
+these V2 evidence objects.
 
 `checkpoint.sourceCauses` conserva el estado causal de network, DNS, TLS y
 headers en ese checkpoint: `null` significa que la observación de esa fuente

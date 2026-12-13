@@ -40,7 +40,7 @@ const DNS_CAUSES = [
 ];
 const NETWORK_FACT_KEYS = [
   "branch", "sequence", "documentSequence", "connectionSequence", "phaseAtStart", "checkpoint", "responsePhase",
-  "hostname", "scheme", "resourceType", "isMainDocument", "outcome", "statusCode", "redirect", "securityHeaders", "observedAt",
+  "hostname", "scheme", "method", "resourceType", "isMainDocument", "outcome", "statusCode", "redirect", "securityHeaders", "observedAt",
 ];
 const REDIRECT_KEYS = ["toHostname", "toScheme", "followed"];
 const SECURITY_HEADERS_KEYS = ["hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"];
@@ -244,6 +244,7 @@ export function createPublicAuditCapturePlaywrightCheckpointBridgeV2(
               sequence: event.sequence,
               hostname: event.hostname,
               scheme: event.scheme,
+              method: event.method,
               resourceType: event.resourceType,
               isMainDocument: event.isMainDocument,
               outcome: event.outcome,
