@@ -5,6 +5,12 @@ import { isAbsolute, join } from "node:path";
 import { promisify } from "node:util";
 import process from "node:process";
 import { createLabExecutorV2ImageBuildContext, LAB_EXECUTOR_V2_BASE_IMAGE } from "./lab-executor-v2-image-context.mjs";
+import { assertLabExecutorV2EngineApiSupported } from "./lab-executor-v2-engine-api-support.mjs";
+import {
+  assertLabExecutorV2DockerContextName,
+  assertLabExecutorV2LocalDockerEndpoint,
+  parseLabExecutorV2ContextEndpoint,
+} from "./lab-executor-v2-docker-endpoint.mjs";
 
 const execFile = promisify(execFileCallback);
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -23,15 +29,32 @@ export async function buildLabExecutorV2Image({
   createContext = createLabExecutorV2ImageBuildContext,
   createIidFile = createTemporaryIidFile,
   executeDocker = executeDockerDefault,
+  dockerEnvironment = process.env,
 } = {}) {
   if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId)) throw new Error("executor_v2_image_build_run_id_invalid");
   if (typeof createContext !== "function" || typeof createIidFile !== "function" || typeof executeDocker !== "function") {
     throw new Error("executor_v2_image_build_configuration_invalid");
   }
+  if (!isRecord(dockerEnvironment)) throw new Error("executor_v2_image_build_configuration_invalid");
+  const initialDockerEnvironment = Object.freeze({ ...dockerEnvironment });
   assertNotAborted(signal);
+  const dockerApiVersionOverride = initialDockerEnvironment.DOCKER_API_VERSION;
+  if (dockerApiVersionOverride !== undefined) assertLabExecutorV2EngineApiSupported(dockerApiVersionOverride);
+  const dockerContextOverride = initialDockerEnvironment.DOCKER_CONTEXT;
+  const dockerHostOverride = initialDockerEnvironment.DOCKER_HOST;
+  if (dockerContextOverride !== undefined) assertLabExecutorV2DockerContextName(dockerContextOverride);
+  const contextEnvironment = { ...initialDockerEnvironment };
+  delete contextEnvironment.DOCKER_HOST;
+  const contextDocker = (args, options = {}) => executeDocker(args, { ...options, env: Object.freeze(contextEnvironment) });
+  const dockerEndpoint = await preflightDockerEndpoint(contextDocker, signal, dockerHostOverride, dockerContextOverride);
+  const engineEnvironment = { ...initialDockerEnvironment, DOCKER_HOST: dockerEndpoint };
+  delete engineEnvironment.DOCKER_CONTEXT;
+  const effectiveDockerEnvironment = Object.freeze(engineEnvironment);
+  const executeDockerAtLocalEndpoint = (args, options = {}) => executeDocker(args, { ...options, env: effectiveDockerEnvironment });
+  await preflightEngineApi(executeDockerAtLocalEndpoint, signal, dockerApiVersionOverride);
 
   try {
-    const inspection = await executeDocker(
+    const inspection = await executeDockerAtLocalEndpoint(
       ["image", "inspect", `--format={{json .RepoDigests}}`, LAB_EXECUTOR_V2_BASE_IMAGE],
       dockerOptions(signal),
     );
@@ -44,7 +67,7 @@ export async function buildLabExecutorV2Image({
 
   const image = `${IMAGE_REPOSITORY}:${runId}`;
   try {
-    const existing = await inspectTaggedImageIds(image, executeDocker, signal);
+    const existing = await inspectTaggedImageIds(image, executeDockerAtLocalEndpoint, signal);
     if (existing.length > 0) throw new Error("executor_v2_image_tag_preexisting");
   } catch (error) {
     if (error?.message === "executor_v2_image_tag_preexisting") throw error;
@@ -69,7 +92,7 @@ export async function buildLabExecutorV2Image({
       throw new Error("executor_v2_iidfile_invalid");
     }
     buildAttempted = true;
-    await executeDocker([
+    await executeDockerAtLocalEndpoint([
       "build", "--quiet", "--pull=false", "--iidfile", iidFile.path, "--tag", image,
       "--label", `org.desarrolloseguro.lab.run=${runId}`,
       "--label", "org.desarrolloseguro.lab.role=image-v2",
@@ -78,7 +101,7 @@ export async function buildLabExecutorV2Image({
     assertNotAborted(signal);
     builtImageId = (await iidFile.read()).trim();
     if (!isImageId(builtImageId)) throw new Error("executor_v2_image_id_invalid");
-    await assertOwnedImage({ image, runId, imageId: builtImageId, executeDocker, signal });
+    await assertOwnedImage({ image, runId, imageId: builtImageId, executeDocker: executeDockerAtLocalEndpoint, signal });
     assertNotAborted(signal);
     result = Object.freeze({ image, imageId: builtImageId, runId });
   } catch (error) {
@@ -110,13 +133,54 @@ export async function buildLabExecutorV2Image({
   }
   if (failure && buildAttempted) {
     try {
-      await removeOwnedImageIfPresent({ image, runId, imageId: builtImageId, executeDocker });
+      await removeOwnedImageIfPresent({ image, runId, imageId: builtImageId, executeDocker: executeDockerAtLocalEndpoint });
     } catch (error) {
       failure = new Error("executor_v2_image_cleanup_failed", { cause: error });
     }
   }
   if (failure) throw failure;
   return result;
+}
+
+async function preflightDockerEndpoint(executeDocker, signal, dockerHostOverride, dockerContextOverride) {
+  if (dockerContextOverride === undefined && dockerHostOverride !== undefined) {
+    assertLabExecutorV2LocalDockerEndpoint(dockerHostOverride);
+    return dockerHostOverride;
+  }
+
+  const args = ["context", "inspect", "--format={{json .Endpoints.docker.Host}}"];
+  if (dockerContextOverride !== undefined) args.push(dockerContextOverride);
+  let result;
+  try {
+    result = await executeDocker(args, dockerOptions(signal));
+    assertNotAborted(signal);
+  } catch {
+    if (signal?.aborted) throw new Error("executor_v2_image_build_aborted");
+    throw new Error("executor_v2_docker_context_inspection_failed");
+  }
+  return parseLabExecutorV2ContextEndpoint(result?.stdout);
+}
+
+async function preflightEngineApi(executeDocker, signal, dockerApiVersionOverride) {
+  let output;
+  try {
+    output = await executeDocker(["version", "--format={{json .Server}}"], dockerOptions(signal));
+    assertNotAborted(signal);
+  } catch {
+    if (signal?.aborted) throw new Error("executor_v2_image_build_aborted");
+    throw new Error("executor_v2_engine_api_preflight_failed");
+  }
+
+  let server;
+  try {
+    server = JSON.parse(output?.stdout ?? "");
+  } catch {
+    throw new Error("executor_v2_engine_api_invalid");
+  }
+  if (!server || typeof server !== "object" || Array.isArray(server)) {
+    throw new Error("executor_v2_engine_api_invalid");
+  }
+  assertLabExecutorV2EngineApiSupported(server.ApiVersion, dockerApiVersionOverride);
 }
 
 function hasPinnedBaseDigest(stdout) {
@@ -208,6 +272,10 @@ function dockerOptions(signal) {
 async function executeDockerDefault(args, options) {
   return execFile("docker", args, {
     ...options,
-    env: process.env,
+    env: options.env,
   });
+}
+
+function isRecord(value) {
+  return value !== null && typeof value === "object" && !Array.isArray(value);
 }
