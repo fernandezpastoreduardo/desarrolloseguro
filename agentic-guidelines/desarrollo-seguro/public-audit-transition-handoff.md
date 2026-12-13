@@ -238,3 +238,55 @@ No queda una pregunta de producto bloqueante conocida. Si aparece una
 ambigüedad nueva, continuar tareas independientes y formular una sola pregunta
 con recomendación; no asumir autorización para dependencias, cambios de Grumphya
 ni acciones de escritura a sitios externos.
+
+## Actualización de continuidad: entrypoint V2 (13 de diciembre de 2026)
+
+Esta actualización prevalece sobre las líneas anteriores que decían que no
+existía un entrypoint V2. El host-flow y entrypoint ya están en commits locales
+`c2ff0a2` y `bb9d841`; no se han publicado:
+
+- Estos commits añaden el host flow de rechazo y el proceso hijo
+  `public-audit-capture-session-executor-entrypoint-v2`. Todavía no se conectó
+  al opener, al Worker productivo ni a API/persistencia. Los archivos incluidos
+  en los commits son:
+  - `agentic-guidelines/desarrollo-seguro/public-audit-capture-executor-entrypoint-v2.md`
+  - `apps/desarrollo-seguro/worker/src/public-audit-capture-reject-branch-host-flow-v2.ts`
+  - `apps/desarrollo-seguro/worker/src/public-audit-capture-reject-branch-host-flow-v2.spec.ts`
+  - `apps/desarrollo-seguro/worker/src/public-audit-capture-session-executor-entrypoint-v2.ts`
+  - `apps/desarrollo-seguro/worker/src/public-audit-capture-session-executor-entrypoint-v2.spec.ts`
+- Existe además la especificación LAB pendiente de revisión/integración:
+  `agentic-guidelines/desarrollo-seguro/public-audit-capture-executor-v2-lab.md`.
+- Los cambios del entrypoint eliminan una espera de EOF que podía bloquear el
+  cierre duplex después de emitir `closed`, validan que el reloj monotónico sea
+  finito/no negativo antes de lanzar Chromium y traducen un resultado inválido
+  a la causa terminal permitida `capture_protocol_failed`.
+- El entrypoint aún no publica filas `headers`: los headers observados no tienen
+  todavía un DTO propietario aprobado para el frame `checkpoint_fact`. Por eso
+  su conteo es 0 y la cobertura queda incompleta (`headers_metadata_unavailable`);
+  no se debe inferir completitud a partir del hecho de que el Producer haya
+  observado headers.
+- Validación más reciente: bloque focal de host-flow y entrypoint **19/19**;
+  suite completa Worker **2.234 passed, 2 skipped** en 219 archivos aprobados y
+  2 omitidos; contratos LAB **74/74**; Worker typecheck, ESLint focalizado y
+  `git diff --check` pasaron. La suite Worker incluye las pruebas LAB
+  contractuales, no un lanzamiento del Docker LAB.
+- No se ha ejecutado Chromium LAB real contra este nuevo entrypoint. Docker está
+  apagado; no se ha hecho push, CI ni deploy y no hay cambio de esta transición
+  en producción. La suite inicial bajo sandbox dio `EPERM` en sockets Unix y
+  runtimes de Docker; la repetición autorizada fuera del sandbox pasó. No se
+  debe presentar ese resultado como prueba LAB real.
+- No iniciar aún la integración API/persistencia ni conectar el opener: la
+  especificación de entrypoint exige primero el recorrido Chromium real del
+  hijo V2 con consentimiento, TLS y cleanup verificados. El siguiente paso es
+  revisar e integrar `public-audit-capture-executor-v2-lab.md` con los contratos
+  LAB existentes y resolver sus límites antes de implementar. Después, aplicar
+  TDD para el proceso real, incluido el caso de reserva bloqueante y cleanup.
+  Las pruebas de reserva y cleanup de este nuevo entrypoint siguen siendo una
+  brecha conocida, no una corrección ya completada. Incorporar el hijo
+  compilado al bundle y shim NSS LAB sin alterar V1, ejecutar el fixture
+  sintético con el runner V2 sin pulls y verificar limpieza exacta. Solo tras
+  ese gate, especificar y conectar opener→sesión→bridge; después integrar
+  API/persistencia y ejecutar regresiones privadas, históricas, certificación y
+  scheduler.
+- `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` continúan sin seguimiento
+  y fuera de estos cambios; no incluirlos en commits.
