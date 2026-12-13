@@ -12,6 +12,7 @@ import {
 } from "./public-audit.service.js";
 import { publicAuditReportFixture } from "./public-audit.fixtures.js";
 import { publicAuditStoredAggregateV2Fixture } from "./public-audit-v2-read-fixture.js";
+import { PostgresPublicAuditReportReaderAdapter } from "./public-audit-postgres-adapters.js";
 
 const PREFIX = "api/desarrollo-seguro/v1/public-audit";
 const HOST = "example.org";
@@ -121,6 +122,39 @@ describe("public audit API over HTTP", () => {
       completedAt: "2026-12-11T10:01:00.000Z",
       score: 100,
     }]);
+  });
+
+  it("projects V2 history from the PostgreSQL reader adapter through HTTP without exposing sidecars", async () => {
+    const aggregate = publicAuditStoredAggregateV2Fixture();
+    const storedReports = {
+      readById: vi.fn(async () => aggregate),
+      readHistory: vi.fn(async () => [aggregate]),
+    };
+    const reports = new PostgresPublicAuditReportReaderAdapter(storedReports as never);
+    app = await createApp({
+      queue: { enqueue: vi.fn().mockResolvedValue({ outcome: "queued", jobId: JOB_ID }) },
+      jobs: { readJob: vi.fn(async () => null) },
+      reports,
+      targets: { validate: vi.fn(() => TARGET_URL) },
+    });
+    const base = await app.getUrl();
+
+    const response = await fetch(`${base}/${PREFIX}/domains/EXAMPLE.ORG./history`);
+
+    expect(response.status).toBe(200);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    await expect(response.json()).resolves.toEqual([{
+      reportId: REPORT_ID,
+      hostname: HOST,
+      profileVersion: "public-audit-v1",
+      status: "complete",
+      completedAt: "2026-12-11T10:01:00.000Z",
+      score: 100,
+    }]);
+    expect(storedReports.readHistory).toHaveBeenCalledWith(
+      HOST, 12, ["requested_url_unavailable_404_v1"],
+    );
+    expect(storedReports.readById).not.toHaveBeenCalled();
   });
 
   it("returns the existing origin-window 429 contract on the dedicated API", async () => {

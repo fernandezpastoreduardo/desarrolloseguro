@@ -118,6 +118,13 @@ sin `run`, `captureFacts` ni metadatos de fila.
 3. Las pruebas de historial mezclan V1 y V2, mantienen orden de fecha, hostname
 exacto, máximo 12 y la forma summary; una fila corrupta falla la respuesta
 completa de manera estable.
+   Al menos un caso de integración HTTP sin base de datos debe recorrer el
+   `PostgresPublicAuditReportReaderAdapter` real, un store de lectura falso que
+   devuelve el agregado V2 interno, el servicio y el controller. Debe solicitar
+   un hostname con mayúsculas/punto final y comprobar que el store recibe el
+   hostname normalizado, límite 12 y referencias causales versionadas; la
+   respuesta HTTP debe conservar `no-store` y ser exactamente el summary
+   público, sin RunV2, FactsV2 ni sidecars.
 4. Pruebas de PostgreSQL cubren lectura individual e historial de V1 intactos
 y V2, incluyendo sidecar ausente/corrupto, opt-out y purga en la retención
 actual.
