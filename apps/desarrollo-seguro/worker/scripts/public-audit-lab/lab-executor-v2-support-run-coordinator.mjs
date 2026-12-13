@@ -29,6 +29,7 @@ const FAILURE_CODES = new Set([
   "support_run_resource_identity_invalid",
   "support_run_sentinel_create_failed",
   "support_run_sentinel_invalid",
+  "support_run_continuation_failed",
   "support_run_support_created_invalid",
 ]);
 
@@ -38,8 +39,9 @@ export async function createLabExecutorV2SupportRunCoordinator({
   imageId,
   operations,
   signal,
+  withSupportCreatedContext,
 } = {}) {
-  validateInput({ runId, imageId, operations, signal });
+  validateInput({ runId, imageId, operations, signal, withSupportCreatedContext });
   const plan = createLabExecutorV2NetworkPlan({ runId });
   const state = {
     runId,
@@ -160,7 +162,28 @@ export async function createLabExecutorV2SupportRunCoordinator({
 
       state.receipt = await buildSupportCreatedReceipt(operations, plan, imageId, state, signal);
       throwIfAborted(signal);
-      return createSuccessHandle(state, operations, plan, runId);
+      const supportRun = createSuccessHandle(state, operations, plan, runId);
+      if (withSupportCreatedContext) {
+        try {
+          await withSupportCreatedContext(Object.freeze({
+            runId,
+            plan,
+            imageId,
+            networkAddresses: state.networkAddresses,
+            fixtureIdentity: state.fixtureIdentity,
+            certificateDirectory: state.certificateDirectory,
+            resources: projectResources(state.resources),
+            supportRun,
+          }));
+          throwIfAborted(signal);
+        } catch {
+          const failureCode = signal?.aborted ? "support_run_aborted" : "support_run_continuation_failed";
+          state.failureCode = failureCode;
+          await reconcileAfterFailure(state, operations, plan, runId, imageId, failureCode);
+          return failureResult(failureCode, state);
+        }
+      }
+      return supportRun;
     } catch {
       const failureCode = state.failureCode ?? "support_run_resource_identity_invalid";
       await reconcileAfterFailure(state, operations, plan, runId, imageId, failureCode);
@@ -628,7 +651,8 @@ function validateInput(input) {
       !isRecord(operations) || ![
         "preflight", "listRunInventory", "inspectCanonicalResource", "inspectResource", "inspectImage", "listNetworkIpam",
         "prepareCertificates", "removeCertificates", "discardPreparedCertificates", "createSentinel", "createNetwork", "createContainer", "cleanup",
-      ].every((name) => typeof operations[name] === "function") || (signal !== undefined && !isAbortSignal(signal))) {
+      ].every((name) => typeof operations[name] === "function") || (signal !== undefined && !isAbortSignal(signal)) ||
+      (input.withSupportCreatedContext !== undefined && typeof input.withSupportCreatedContext !== "function")) {
     fail("support_run_resource_identity_invalid");
   }
 }

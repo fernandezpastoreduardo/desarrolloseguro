@@ -34,11 +34,13 @@ function successfulResourcePorts(events) {
   const rawNetworks = rawCreatedSupportNetworkInspection();
   const rawContainers = { fixture: createdSupportSnapshot("fixture"), proxy: createdSupportSnapshot("proxy") };
   const calls = [];
+  const inventory = { containers: [], networks: [] };
   return {
     calls,
+    inventory,
     operations: {
     preflight: async (input) => { calls.push(["preflight", input]); events.push("preflight"); return { valid: true }; },
-    listRunInventory: async (input) => { calls.push(["inventory", input]); return { containers: [], networks: [] }; },
+    listRunInventory: async (input) => { calls.push(["inventory", input]); return { containers: [...inventory.containers], networks: [...inventory.networks] }; },
     inspectCanonicalResource: async (input) => { calls.push(["canonical", input]); return { absent: true }; },
     inspectResource: async (input) => {
       calls.push(["inspect", input]);
@@ -49,8 +51,21 @@ function successfulResourcePorts(events) {
     inspectImage: async (input) => { calls.push(["image", input]); events.push("image"); return { present: true, id: input.imageId }; },
     listNetworkIpam: async (input) => { calls.push(["ipam", input]); events.push("ipam"); return []; },
     createSentinel: async (input) => { calls.push(["sentinel-create", input]); return "c".repeat(64); },
-    createNetwork: async (input) => { calls.push(["network-create", input]); return input.name === PLAN.names.fixtureNetwork ? "a".repeat(64) : "b".repeat(64); },
-    createContainer: async (input) => { calls.push(["container-create", input]); return input.role === "fixture" ? CONTAINER_IDS.fixture : CONTAINER_IDS.proxy; },
+    createNetwork: async (input) => {
+      calls.push(["network-create", input]);
+      const fixtureNetwork = input.name === PLAN.names.fixtureNetwork;
+      const descriptor = { id: fixtureNetwork ? "a".repeat(64) : "b".repeat(64), name: input.name,
+        role: fixtureNetwork ? "fixture-network" : "browser-network" };
+      inventory.networks.push(descriptor);
+      return descriptor.id;
+    },
+    createContainer: async (input) => {
+      calls.push(["container-create", input]);
+      const descriptor = { id: input.role === "fixture" ? CONTAINER_IDS.fixture : CONTAINER_IDS.proxy,
+        name: PLAN.names[input.role], role: input.role };
+      inventory.containers.push(descriptor);
+      return descriptor.id;
+    },
     },
   };
 }
@@ -115,7 +130,7 @@ function harness(overrides = {}) {
     },
     ...overrides,
   };
-  return { calls, dependencies, get dockerClient() { return dockerClient; }, events, resourceOperations, resourceCalls: resourceFixture.calls };
+  return { calls, dependencies, get dockerClient() { return dockerClient; }, events, resourceOperations, resourceCalls: resourceFixture.calls, inventory: resourceFixture.inventory };
 }
 
 test("wires one local Docker client, defers certificate preparation, returns support-created and cleans with same client", async () => {
@@ -124,6 +139,8 @@ test("wires one local Docker client, defers certificate preparation, returns sup
 
   assert.equal(result.status, "support-created");
   assert.equal(result.receipt.valid, true);
+  assert.deepEqual(Object.keys(result).sort(), ["handle", "receipt", "resources", "status"].sort());
+  assert.deepEqual(Object.keys(result.handle).sort(), ["close", "receipt", "resources", "runId"].sort());
   assert.equal(state.calls.dockerExec.length, 1);
   assert.deepEqual(state.calls.dockerExec[0].args, ["version", "--format={{json .Server}}"]);
   assert.equal(state.calls.dockerExec[0].options.env.DOCKER_HOST, "unix:///var/run/docker.sock");
@@ -151,6 +168,109 @@ test("wires one local Docker client, defers certificate preparation, returns sup
     certificateDirectory: CERTIFICATE_DIRECTORY,
     timeoutMs: 15000,
   });
+});
+
+test("scoped continuation receives frozen same-run context only after the verified support receipt", async () => {
+  let context;
+  let callbackCalls = 0;
+  const state = harness({
+    withSupportCreatedContext: async (value) => {
+      callbackCalls += 1;
+      context = value;
+      assert.equal(value.supportRun.status, "support-created");
+      assert.equal(value.supportRun.receipt.valid, true);
+      state.events.push("scoped-callback");
+    },
+  });
+  const result = await createLabExecutorV2SupportRunComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "support-created");
+  assert.equal(callbackCalls, 1);
+  assert.deepEqual(Object.keys(context).sort(), [
+    "certificateDirectory", "certificatePath", "cleanupOwnedResources", "dockerClient", "fixtureIdentity", "imageId",
+    "imageIds", "inspectResource", "networkAddresses", "plan", "resources", "runId", "supportRun",
+  ].sort());
+  assert.equal(Object.isFrozen(context), true);
+  assert.equal(Object.isFrozen(context.supportRun), true);
+  assert.equal(Object.isFrozen(context.supportRun.receipt), true);
+  assert.equal(Object.isFrozen(context.supportRun.resources), true);
+  assert.equal(Object.isFrozen(context.supportRun.handle), true);
+  assert.equal(Object.isFrozen(context.supportRun.handle.receipt), true);
+  assert.equal(Object.isFrozen(context.supportRun.handle.resources), true);
+  assert.equal(Object.isFrozen(context.imageIds), true);
+  assert.equal(Object.isFrozen(context.resources), true);
+  assert.equal(context.runId, RUN_ID);
+  assert.deepEqual(context.imageIds, { fixture: IMAGE_ID, proxy: IMAGE_ID, executor: IMAGE_ID });
+  assert.equal(context.certificateDirectory, CERTIFICATE_DIRECTORY);
+  assert.equal(context.certificatePath, `${CERTIFICATE_DIRECTORY}/ca.pem`);
+  assert.equal(context.dockerClient, state.dockerClient);
+  assert.equal(isValidatedLabExecutorV2LocalDockerClient(context.dockerClient), true);
+  assert.ok(state.events.indexOf("scoped-callback") > state.events.indexOf("preflight"));
+
+  const raw = await context.inspectResource({ kind: "container", id: CONTAINER_IDS.fixture, timeoutMs: 15000 });
+  assert.deepEqual(raw, createdSupportSnapshot("fixture"));
+  await assert.rejects(context.inspectResource({ kind: "container", id: "9".repeat(64), timeoutMs: 15000 }),
+    { message: "support_run_scoped_inspection_failed" });
+  await assert.rejects(context.cleanupOwnedResources({
+    runId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", plan: PLAN, resources: context.resources,
+    reasonCode: "test_cleanup", timeoutMs: 15000, preserveSentinel: true,
+  }), { message: "support_run_scoped_cleanup_invalid" });
+  assert.equal(JSON.stringify(result).includes(CERTIFICATE_DIRECTORY), false);
+  assert.equal(JSON.stringify(result).includes("fixtureIdentity"), false);
+  await result.handle.close();
+});
+
+test("scoped continuation is skipped on support preflight failure", async () => {
+  let callbackCalls = 0;
+  const state = harness({ withSupportCreatedContext: async () => { callbackCalls += 1; } });
+  state.resourceOperations.preflight = async () => ({ valid: false });
+  const result = await createLabExecutorV2SupportRunComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "failed");
+  assert.equal(callbackCalls, 0);
+  assert.equal(JSON.stringify(result).includes(CERTIFICATE_DIRECTORY), false);
+});
+
+test("scoped continuation is skipped when support receipt validation fails", async () => {
+  let callbackCalls = 0;
+  const state = harness({ withSupportCreatedContext: async () => { callbackCalls += 1; } });
+  state.resourceOperations.inspectImage = async () => ({ present: false });
+  const result = await createLabExecutorV2SupportRunComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "failed");
+  assert.equal(callbackCalls, 0);
+});
+
+test("scoped continuation is skipped when Docker or certificate setup fails", async () => {
+  let callbackCalls = 0;
+  const callback = async () => { callbackCalls += 1; };
+  const dockerFailure = await createLabExecutorV2SupportRunComposition({ runId: RUN_ID, imageId: IMAGE_ID }, {
+    withSupportCreatedContext: callback,
+    dockerEnvironment: { PATH: "/usr/bin", DOCKER_HOST: "unix:///var/run/docker.sock" },
+    dockerExecFile: (_binary, _args, _options, done) => done(Object.assign(new Error("private docker detail"), { code: 1 })),
+  });
+  assert.equal(dockerFailure.failureCode, "support_run_composition_docker_client_failed");
+
+  const certificateFailure = await createLabExecutorV2SupportRunComposition({ runId: RUN_ID, imageId: IMAGE_ID }, {
+    withSupportCreatedContext: callback,
+    ...harness().dependencies,
+    createCertificatesAdapter: async () => { throw new Error("private certificate detail"); },
+  });
+  assert.equal(certificateFailure.failureCode, "support_run_composition_certificates_adapter_failed");
+  assert.equal(callbackCalls, 0);
+});
+
+test("scoped continuation exception is reduced and run-owned resources are cleaned", async () => {
+  const state = harness({ withSupportCreatedContext: async () => { throw new Error("private callback detail"); } });
+  const result = await createLabExecutorV2SupportRunComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "failed");
+  assert.equal(result.failureCode, "support_run_continuation_failed");
+  assert.equal(result.cleanupComplete, true);
+  assert.equal(result.sentinelPreserved, false);
+  assert.equal(state.calls.cleanup.length, 1);
+  assert.equal(JSON.stringify(result).includes("private callback detail"), false);
+  assert.equal(JSON.stringify(result).includes(CERTIFICATE_DIRECTORY), false);
 });
 
 test("invalid input fails before opening Docker or preparing certificates", async () => {
