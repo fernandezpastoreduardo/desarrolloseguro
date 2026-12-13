@@ -276,14 +276,24 @@ containers fixture/proxy en estado `created`; el inspector aceptó el recibo y
 el cleanup por IDs/labels verificó que no quedaran recursos. No se inició
 ningún proceso ni hubo tráfico saliente.
 
-El verificador de red `fixture-ready` cubre el siguiente estado intermedio:
-exige fixture y proxy como únicos peers de `fixture-network`, y una
-`browser-network` vacía, antes de conectar el proxy. Valida contra el plan
-canónico, las direcciones estáticas y el IPAM observado; rechaza un proxy ya
-conectado, un executor prematuro, peers o direcciones extra y cualquier deriva
-de red. El contrato pasa con topología sintética. Todavía falta componer este
-gate con el attach real del fixture, ejecutar `network connect` por ID completo
-y reinspeccionar Docker antes de emitir `fixture-running-proxy-connected`.
+El verificador de red `fixture-ready` exige fixture y proxy como únicos peers de
+`fixture-network`, y una `browser-network` vacía, antes de conectar el proxy.
+Valida el plan canónico, las direcciones estáticas y el IPAM observado; rechaza
+un proxy ya conectado, un executor prematuro, peers o direcciones extra y
+cualquier deriva de red. El lifecycle
+`startLabExecutorV2FixtureProxyAttachLifecycle` ya compone ese gate con el
+attach/readiness del fixture, deriva un único `network connect` con IDs Docker
+completos, reinspecciona ambas redes y containers y devuelve el recibo final
+solo desde `verifyLabExecutorV2FixtureRuntimeInspection`. La limpieza conserva
+el sentinel ante discrepancias; si queda incompleta, devuelve un handle limitado
+para reintentar la reconciliación.
+
+Los contratos sintéticos verifican el orden, la topología previa, la conexión,
+la reinspección, fallos ambiguos y el retry tras cleanup incierto. **Esta
+composición aún no se ha ejecutado contra Docker real en esta sesión.** No inicia
+proxy, Chromium o executor, no genera tráfico externo y no está conectada al
+Worker productivo. La validación del lifecycle con Engine local y el arranque
+del siguiente componente siguen pendientes.
 
 ## Coordinador de limpieza del soporte V2
 
