@@ -924,9 +924,10 @@ conexiones.
   attach/verify/start. El handle del LAB acepta `runRejectBranch(client)` una
   vez; recibe el cliente explícitamente y proyecta solo estados y conteos
   saneados. En errores, el abort del bridge limpia los recursos del mismo run.
-- Host-flow focal **15/15**, contrato duplex **9/9**, build, lint y typecheck
-  pasaron. Suite LAB **411/411** pasó al habilitar listeners loopback locales;
-  no se usó Docker real ni Luna real.
+- Host-flow focal **15/15**, contrato duplex **10/10** (incluye el host-flow
+  compilado con eventos sintéticos), build, lint y typecheck pasaron. Suite LAB
+  **412/412** pasó al habilitar listeners loopback locales; no se usó Docker
+  real ni Luna real.
 - Próximo paso: hacer ejecutable este flujo desde la CLI LAB con cliente Luna
   configurado explícitamente y realizar el smoke contra fixture HTTPS
   sintética. Sigue sin tráfico de usuario, Worker/API productivos, persistencia,

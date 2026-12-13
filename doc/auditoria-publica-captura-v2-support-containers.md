@@ -145,7 +145,8 @@ capturas, prompts, frames ni hechos brutos. El rechazo solo puede actuar sobre
 la interfaz de la fixture sintética.
 
 Las pruebas focales del host-flow pasan **15/15** y las del contrato de
-composición duplex **9/9**; build, lint y typecheck pasan. La suite LAB pasó
-**411/411** al habilitar listeners loopback locales. No se ejecutó
+composición duplex **10/10**, incluida la importación compilada y recorrido del
+host-flow real con eventos sintéticos; build, lint y typecheck pasan. La suite
+LAB pasó **412/412** al habilitar listeners loopback locales. No se ejecutó
 Docker/Chromium real ni una petición real a Luna, así que el recorrido completo
 sigue pendiente de ese smoke.
