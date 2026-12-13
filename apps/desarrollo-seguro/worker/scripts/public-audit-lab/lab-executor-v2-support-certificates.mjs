@@ -11,7 +11,7 @@ const MAX_BUFFER_BYTES = 16 * 1024;
 const DEFAULT_TEMPORARY_ROOT = "/private/tmp";
 const RUN_DIRECTORY_PREFIX = "public-audit-v2-";
 const CERTIFICATE_FILES = new Set(["ca.key", "ca.pem", "ca.srl", "leaf.key", "leaf.pem", "leaf.csr", "leaf.ext"]);
-const PREPARED_FILES = new Set(["leaf.key", "leaf.pem"]);
+const PREPARED_FILES = new Set(["ca.pem", "leaf.key", "leaf.pem"]);
 const defaultExecFile = promisify(execFileCallback);
 const defaultFileSystem = Object.freeze({ chmod, lstat, mkdir, realpath, readdir, rmdir, unlink, writeFile });
 
@@ -172,14 +172,15 @@ async function removeTemporaryCertificateFiles(directory, dependencies, allowedN
 async function assertPreparedDirectory(directory, dependencies) {
   await assertOwnedDirectory(directory, dependencies);
   const entries = (await dependencies.fileSystem.readdir(directory)).sort();
-  if (entries.length !== 2 || !PREPARED_FILES.has(entries[0]) || !PREPARED_FILES.has(entries[1])) {
+  if (entries.length !== PREPARED_FILES.size || entries.some((entry) => !PREPARED_FILES.has(entry))) {
     fail("support_certificates_output_invalid");
   }
+  const caCertificate = await dependencies.fileSystem.lstat(join(directory, "ca.pem"));
   const key = await dependencies.fileSystem.lstat(join(directory, "leaf.key"));
   const certificate = await dependencies.fileSystem.lstat(join(directory, "leaf.pem"));
-  if (![key, certificate].every((stats) => stats.isFile() && !stats.isSymbolicLink() && stats.nlink === 1 &&
+  if (![caCertificate, key, certificate].every((stats) => stats.isFile() && !stats.isSymbolicLink() && stats.nlink === 1 &&
       stats.uid === dependencies.uid) ||
-      (key.mode & 0o777) !== 0o400 || (certificate.mode & 0o777) !== 0o444) {
+      (caCertificate.mode & 0o777) !== 0o444 || (key.mode & 0o777) !== 0o400 || (certificate.mode & 0o777) !== 0o444) {
     fail("support_certificates_output_invalid");
   }
 }

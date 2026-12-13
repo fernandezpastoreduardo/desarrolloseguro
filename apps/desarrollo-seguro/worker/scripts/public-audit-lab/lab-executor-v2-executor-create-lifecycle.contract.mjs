@@ -141,7 +141,7 @@ function inputFor(state, dockerClient, events) {
     imageIds: { fixture: IMAGE_ID, proxy: IMAGE_ID, executor: IMAGE_ID },
     fixtureIdentity: FIXTURE_IDENTITY,
     certificateDirectory: CERTIFICATE_DIRECTORY,
-    certificatePath: `${CERTIFICATE_DIRECTORY}/fixture-ca.pem`,
+    certificatePath: `${CERTIFICATE_DIRECTORY}/ca.pem`,
     image: `desarrolloseguro-public-audit-executor-v2:${RUN_ID}`,
     hostname: `scan-${RUN_ID}.example.net`,
     fixtureProxyStage: state.fixtureProxyStage,
@@ -238,9 +238,9 @@ function createdExecutorSnapshot() {
       Binds: null, VolumesFrom: null, Memory: 1_073_741_824, MemorySwap: 1_073_741_824, NanoCpus: 1_000_000_000,
       PidsLimit: 128, ShmSize: 134_217_728,
       Tmpfs: { "/tmp": "rw,noexec,nosuid,nodev,size=67108864,uid=1001,gid=1001,mode=700" },
-      Mounts: [{ Type: "bind", Source: `${CERTIFICATE_DIRECTORY}/fixture-ca.pem`, Target: "/run/public-audit-lab/fixture-ca.pem", ReadOnly: true }],
+      Mounts: [{ Type: "bind", Source: `${CERTIFICATE_DIRECTORY}/ca.pem`, Target: "/run/public-audit-lab/fixture-ca.pem", ReadOnly: true }],
     },
-    Mounts: [{ Type: "bind", Source: `${CERTIFICATE_DIRECTORY}/fixture-ca.pem`, Destination: "/run/public-audit-lab/fixture-ca.pem", Mode: "", RW: false, Propagation: "rprivate" }],
+    Mounts: [{ Type: "bind", Source: `${CERTIFICATE_DIRECTORY}/ca.pem`, Destination: "/run/public-audit-lab/fixture-ca.pem", Mode: "", RW: false, Propagation: "rprivate" }],
     NetworkSettings: { Networks: {
       [PLAN.names.browserNetwork]: {
         IPAMConfig: { IPv4Address: ip }, Links: null, Aliases: null, DriverOpts: null, GwPriority: 0,

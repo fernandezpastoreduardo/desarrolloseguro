@@ -47,7 +47,12 @@ test("certificate command contract creates a run-scoped CA and TLS server leaf w
   assert.equal(plan.umask, 0o077);
   assert.deepEqual(plan.files.map(({ path }) => path), ["/tmp/smoke-run/leaf.ext"]);
   assert.match(plan.files[0].contents, new RegExp(`subjectAltName=DNS:${HOSTNAME}`));
-  assert.deepEqual(plan.chmod, [{ path: "/tmp/smoke-run/ca.key", mode: 0o600 }, { path: "/tmp/smoke-run/leaf.key", mode: 0o400 }, { path: "/tmp/smoke-run/leaf.pem", mode: 0o444 }]);
+  assert.deepEqual(plan.chmod, [
+    { path: "/tmp/smoke-run/ca.key", mode: 0o600 },
+    { path: "/tmp/smoke-run/ca.pem", mode: 0o444 },
+    { path: "/tmp/smoke-run/leaf.key", mode: 0o400 },
+    { path: "/tmp/smoke-run/leaf.pem", mode: 0o444 },
+  ]);
   assert.equal(plan.chown, undefined);
   const certificateOperations = [];
   const certificateResult = await applyChromiumSmokeCertificatePlan(plan, {

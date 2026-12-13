@@ -14,7 +14,7 @@ const INPUT = {
   image: `desarrolloseguro-public-audit-executor-v2:${RUN_ID}`,
   imageId: IMAGE_ID,
   browserNetwork: `public-audit-v2-browser-${RUN_ID}`,
-  certificatePath: `/private/tmp/public-audit-v2-${RUN_ID}/fixture-ca.pem`,
+  certificatePath: `/private/tmp/public-audit-v2-${RUN_ID}/ca.pem`,
   hostname: `scan-${RUN_ID}.example.net`,
   networkAddresses: NETWORK_ADDRESSES,
 };
@@ -63,7 +63,7 @@ test("rejects malformed or cross-run image, network, CA path and hostname before
     { ...INPUT, imageId: "sha256:abcd" },
     { ...INPUT, imageId: `mcr.microsoft.com/playwright@sha256:${"c".repeat(64)}` },
     { ...INPUT, browserNetwork: "public-audit-v2-browser-other-run" },
-    { ...INPUT, certificatePath: "relative/fixture-ca.pem" },
+    { ...INPUT, certificatePath: "relative/ca.pem" },
     { ...INPUT, certificatePath: "/tmp/ca.pem,readonly,source=/etc/passwd" },
     { ...INPUT, certificatePath: "/tmp/ca.pem\n--env=OPENAI_API_KEY=leak" },
     { ...INPUT, hostname: "scan-other.example.net" },

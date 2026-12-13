@@ -46,7 +46,7 @@ async function dispose(testRoot) {
   await rm(testRoot, { recursive: true, force: true });
 }
 
-test("prepares only the exact synthetic leaf certificate using bounded OpenSSL argv and restrictive modes", async () => {
+test("retains the validated public CA and synthetic leaf with restrictive modes", async () => {
   const state = await setup();
   try {
     const prepared = await state.port.prepareCertificates({ runId: RUN_ID, timeoutMs: TIMEOUT_MS, signal: undefined });
@@ -54,13 +54,17 @@ test("prepares only the exact synthetic leaf certificate using bounded OpenSSL a
       certificateDirectory: state.certificates,
       fixtureIdentity: { uid: UID, gid: GID },
     });
-    assert.deepEqual((await readdir(state.certificates)).sort(), ["leaf.key", "leaf.pem"]);
+    assert.deepEqual((await readdir(state.certificates)).sort(), ["ca.pem", "leaf.key", "leaf.pem"]);
+    const caCertificate = await lstat(join(state.certificates, "ca.pem"));
     const key = await lstat(join(state.certificates, "leaf.key"));
     const certificate = await lstat(join(state.certificates, "leaf.pem"));
+    assert.equal(caCertificate.mode & 0o777, 0o444);
     assert.equal(key.mode & 0o777, 0o400);
     assert.equal(certificate.mode & 0o777, 0o444);
+    assert.equal(caCertificate.uid, UID);
     assert.equal(key.uid, UID);
     assert.equal(certificate.uid, UID);
+    assert.equal(await readFile(join(state.certificates, "ca.pem"), "utf8"), "material for req");
     assert.equal(await readFile(join(state.certificates, "leaf.pem"), "utf8"), "material for x509");
     assert.equal(state.events.length, 7);
     assert.deepEqual(state.events.map(({ args }) => args[0]), ["genpkey", "req", "genpkey", "req", "x509", "verify", "x509"]);
@@ -181,7 +185,7 @@ test("rejects malformed run IDs, wrong timeouts, noncanonical roots, and reused 
       message: "support_certificates_preparation_failed",
     });
     assert.equal(prepared.certificateDirectory, resolve(state.certificates));
-    assert.deepEqual((await readdir(state.certificates)).sort(), ["leaf.key", "leaf.pem"]);
+    assert.deepEqual((await readdir(state.certificates)).sort(), ["ca.pem", "leaf.key", "leaf.pem"]);
   } finally {
     await dispose(state.testRoot);
   }

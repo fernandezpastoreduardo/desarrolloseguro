@@ -124,7 +124,7 @@ function expectedBindMounts(role) {
     bind("leaf.pem", "/run/public-audit-lab/leaf.pem"),
     bind("leaf.key", "/run/public-audit-lab/leaf.key"),
   ];
-  if (role === "executor") return [bind("fixture-ca.pem", "/run/public-audit-lab/fixture-ca.pem")];
+  if (role === "executor") return [bind("ca.pem", "/run/public-audit-lab/fixture-ca.pem")];
   return [];
 }
 

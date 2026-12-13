@@ -751,7 +751,7 @@ function expectedBindMounts(key, certificateDirectory) {
     bind("leaf.pem", "/run/public-audit-lab/leaf.pem"),
     bind("leaf.key", "/run/public-audit-lab/leaf.key"),
   ];
-  if (key === "executor") return [bind("fixture-ca.pem", "/run/public-audit-lab/fixture-ca.pem")];
+  if (key === "executor") return [bind("ca.pem", "/run/public-audit-lab/fixture-ca.pem")];
   return [];
 }
 

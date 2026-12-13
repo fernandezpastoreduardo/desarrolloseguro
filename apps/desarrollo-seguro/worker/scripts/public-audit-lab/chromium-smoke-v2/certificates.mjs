@@ -54,7 +54,12 @@ export function createChromiumSmokeCertificatePlan({ runId, hostname, directory 
     serverPurpose: "sslserver",
     validation: ["ca_chain", "leaf_chain", "server_purpose", "subject_alt_name"],
     privateKeyFileMode: 0o600,
-    chmod: [{ path: caPrivateKeyPath, mode: 0o600 }, { path: leafPrivateKeyPath, mode: 0o400 }, { path: leafCertificatePath, mode: 0o444 }],
+    chmod: [
+      { path: caPrivateKeyPath, mode: 0o600 },
+      { path: caCertificatePath, mode: 0o444 },
+      { path: leafPrivateKeyPath, mode: 0o400 },
+      { path: leafCertificatePath, mode: 0o444 },
+    ],
     umask: 0o077,
   };
 }
