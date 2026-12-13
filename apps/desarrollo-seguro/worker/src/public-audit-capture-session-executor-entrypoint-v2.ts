@@ -14,10 +14,16 @@ import {
   type PublicAuditCaptureFrameV2,
 } from "./public-audit-capture-frame-codec-v2.js";
 import { PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2 } from "./public-audit-capture-frame-codec-v2.js";
+import type { PublicAuditConsentEvidenceV2 } from "./public-audit-capture-consent-evidence-v2.js";
 import {
   createPublicAuditCaptureRejectBranchRuntimeV2,
   type PublicAuditCaptureRejectBranchRuntimeOptionsV2,
 } from "./public-audit-capture-reject-branch-runtime-v2.js";
+import {
+  createPublicAuditCaptureAcceptWithdrawBranchRuntimeV2,
+  type PublicAuditCaptureAcceptWithdrawBranchRuntimeOptionsV2,
+} from "./public-audit-capture-accept-withdraw-branch-runtime-v2.js";
+import type { PublicAuditCaptureConsentIntentV2 } from "./public-audit-capture-consent-prompt-v2.js";
 import type { PublicAuditCaptureCheckpointResultV2 } from "./public-audit-capture-checkpoints-v2.js";
 import { producePublicAuditCaptureCheckpointV2 } from "./public-audit-capture-producer-v2.js";
 import type { PublicAuditCdpObservationSnapshotV2 } from "./public-audit-cdp-observation-v2.js";
@@ -25,12 +31,6 @@ import type { PublicAuditCdpObservationSnapshotV2 } from "./public-audit-cdp-obs
 // HTTP is intentional IPC on the per-run private capture network; Chromium accepts this fixed alias only.
 const PROXY_URL = "http://public-capture-proxy:3128"; // NOSONAR — private Docker-network proxy IPC; see the capture-runtime network boundary.
 const PROFILE_VERSION = "public-audit-v1";
-const INITIAL: PublicAuditCaptureFrameAttributionV2 = {
-  branch: "reject", phase: "before_consent", checkpoint: "initial",
-};
-const AFTER: PublicAuditCaptureFrameAttributionV2 = {
-  branch: "reject", phase: "rejected", checkpoint: "after_action",
-};
 const SOURCES = [
   "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket", "beacon",
   "iframe", "deferred_script", "form", "consent",
@@ -38,12 +38,13 @@ const SOURCES = [
 type Source = (typeof SOURCES)[number];
 type Cause = string | null;
 type SourceCoverage = Record<Source, { status: "complete" | "incomplete"; causeCode: Cause }>;
-type Runtime = ReturnType<typeof createPublicAuditCaptureRejectBranchRuntimeV2>;
 type RuntimePage = PublicAuditCaptureRejectBranchRuntimeOptionsV2["page"];
 type RuntimeContext = PublicAuditCaptureRejectBranchRuntimeOptionsV2["context"];
+type RejectRuntime = ReturnType<typeof createPublicAuditCaptureRejectBranchRuntimeV2>;
+type AcceptWithdrawRuntime = ReturnType<typeof createPublicAuditCaptureAcceptWithdrawBranchRuntimeV2>;
 
 export type PublicAuditCaptureExecutorBrowserV2 = {
-  page: RuntimePage;
+  page: PublicAuditCaptureAcceptWithdrawBranchRuntimeOptionsV2["page"];
   context: RuntimeContext;
   close(): Promise<void>;
 };
@@ -56,10 +57,11 @@ export type PublicAuditCaptureExecutorEntrypointV2Dependencies = {
   now?: () => number;
   nowDate?: () => Date;
   launchBrowser?: (input: { proxyUrl: string; signal: AbortSignal }) => Promise<PublicAuditCaptureExecutorBrowserV2>;
-  createRuntime?: (options: PublicAuditCaptureRejectBranchRuntimeOptionsV2) => Runtime;
+  createRuntime?: (options: PublicAuditCaptureRejectBranchRuntimeOptionsV2) => RejectRuntime;
+  createAcceptWithdrawRuntime?: (options: PublicAuditCaptureAcceptWithdrawBranchRuntimeOptionsV2) => AcceptWithdrawRuntime;
 };
 
-/** Runs the isolated reject-only V2 child protocol. stdout is reserved for frames. */
+/** Runs one isolated V2 consent branch. stdout is reserved for protocol frames. */
 export async function runPublicAuditCaptureExecutorEntrypointV2(
   dependencies: PublicAuditCaptureExecutorEntrypointV2Dependencies = {},
 ): Promise<PublicAuditCaptureExecutorEntrypointV2Result> {
@@ -68,6 +70,7 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
   const nowDate = dependencies.nowDate ?? (() => new Date());
   const launchBrowser = dependencies.launchBrowser ?? launchChromium;
   const createRuntime = dependencies.createRuntime ?? createPublicAuditCaptureRejectBranchRuntimeV2;
+  const createAcceptWithdrawRuntime = dependencies.createAcceptWithdrawRuntime ?? createPublicAuditCaptureAcceptWithdrawBranchRuntimeV2;
   let target: ValidatedStart;
   try {
     const start = io.readFrame();
@@ -88,51 +91,63 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
   if (parentSignal?.aborted) controller.abort();
   const deadlineTimer = setTimeout(() => controller.abort(), Math.max(0, target.deadlineAt - now()));
   let browser: PublicAuditCaptureExecutorBrowserV2 | null = null;
-  let runtime: Runtime | null = null;
-  let currentAttribution = INITIAL;
-  const promptState: { current: { promptId: string; requiredIntent: "reject_all" | "reject_optional" } | null } = { current: null };
-  let latestCheckpoint: PublicAuditCaptureCheckpointResultV2 | null = null;
-  let acceptedAction: PublicAuditCaptureConsentActionResultMetadataV2 | null = null;
-  let checkpointZeroComplete = false;
-  let checkpointOneComplete = false;
+  let rejectRuntime: RejectRuntime | null = null;
+  let acceptWithdrawRuntime: AcceptWithdrawRuntime | null = null;
+  let currentAttribution: PublicAuditCaptureFrameAttributionV2 = initialAttribution(target.branch);
+  const promptState: { current: { promptId: string; requiredIntent: PublicAuditCaptureConsentIntentV2 } | null } = { current: null };
+  let latestCheckpoint: PublicAuditCaptureCheckpointResultV2 | null;
+  let consentAction: PublicAuditCaptureConsentActionResultMetadataV2 | null;
+  const completedCheckpoints = new Set<number>();
+  let nextCheckpoint = target.branch === "reject" ? 0 : 2;
+  const finalCheckpoint = target.branch === "reject" ? 1 : 6;
+  let partialStop = false;
   let cleaned = false;
 
   const closeResources = async (): Promise<void> => {
     if (cleaned) return;
     cleaned = true;
     let failed = false;
-    try { await runtime?.close(); } catch { failed = true; }
+    try { await rejectRuntime?.close(); } catch { failed = true; }
+    try { await acceptWithdrawRuntime?.close(); } catch { failed = true; }
     try { await browser?.close(); } catch { failed = true; }
-    runtime = null;
+    rejectRuntime = null;
+    acceptWithdrawRuntime = null;
     browser = null;
     if (failed) throw new Error("capture_cleanup_failed");
   };
+  const requireRejectRuntime = (): RejectRuntime => {
+    if (!rejectRuntime) fail("capture_protocol_failed");
+    return rejectRuntime;
+  };
+  const requireAcceptWithdrawRuntime = (): AcceptWithdrawRuntime => {
+    if (!acceptWithdrawRuntime) fail("capture_protocol_failed");
+    return acceptWithdrawRuntime;
+  };
+  const getCurrentPrompt = (): { promptId: string; requiredIntent: PublicAuditCaptureConsentIntentV2 } | null => promptState.current;
 
   try {
     throwIfAborted(controller.signal, target.deadlineAt, now);
     browser = await launchBrowser({ proxyUrl: target.proxyUrl, signal: controller.signal });
     throwIfAborted(controller.signal, target.deadlineAt, now);
     const rowBudget = createPublicAuditCaptureFactsRowBudgetV2(target.identity.analysisId);
-    runtime = createRuntime({
-      page: browser.page,
-      context: browser.context,
+    const sharedRuntimeOptions = {
       identity: { ...target.identity },
       targetUrl: target.targetUrl,
       deadlineAt: target.deadlineAt,
       signal: controller.signal,
       rowBudget,
-      reserve: (byteLength) => io.reserve(byteLength, currentAttribution, "captured_evidence"),
-      compose: (snapshot, attribution) => composeCheckpoint(snapshot, attribution, target, io),
-      publishCheckpoint: async (index, checkpoint) => {
+      reserve: (byteLength: number) => io.reserve(byteLength, currentAttribution, "captured_evidence"),
+      compose: (snapshot: PublicAuditCdpObservationSnapshotV2, attribution: PublicAuditCaptureFrameAttributionV2) => composeCheckpoint(snapshot, attribution, target, io),
+      publishCheckpoint: async (_index: number, checkpoint: PublicAuditCaptureCheckpointResultV2) => {
         latestCheckpoint = checkpoint;
-        publishCheckpointFacts(index, checkpoint, io);
+        publishCheckpointFacts(checkpoint, io);
       },
-      publishConsent: async (evidence) => {
+      publishConsent: async (evidence: PublicAuditConsentEvidenceV2) => {
         const prompt = evidence.prompt;
         if (!prompt) return;
         promptState.current = { promptId: prompt.promptId, requiredIntent: prompt.requiredIntent };
         const promptPayload = Buffer.from(JSON.stringify({ schemaVersion: "public-audit-consent-prompt-v1", controls: prompt.controls }), "utf8");
-        try { io.writeFrame("consent_prompt", INITIAL, {
+        try { io.writeFrame("consent_prompt", currentAttribution, {
           promptId: prompt.promptId,
           requiredIntent: prompt.requiredIntent,
           width: prompt.width,
@@ -142,7 +157,7 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
         }, promptPayload); }
         finally { promptPayload.fill(0); }
         if (evidence.status === "ready") {
-          try { io.writeFrame("consent_image", INITIAL, { promptId: prompt.promptId, mediaType: "image/png" }, evidence.image); }
+          try { io.writeFrame("consent_image", currentAttribution, { promptId: prompt.promptId, mediaType: "image/png" }, evidence.image); }
           finally { evidence.image.fill(0); }
         }
       },
@@ -150,7 +165,7 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
         const activePrompt = promptState.current;
         if (!activePrompt) fail("capture_protocol_failed");
         const decision = io.readFrame();
-        if (!decision || decision.kind !== "consent_decision" || !sameAttribution(decision.attribution, INITIAL) ||
+        if (!decision || decision.kind !== "consent_decision" || !sameAttribution(decision.attribution, currentAttribution) ||
             decision.metadata.promptId !== activePrompt.promptId) fail("capture_protocol_failed");
         return {
           promptId: decision.metadata.promptId as string,
@@ -162,7 +177,20 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
       },
       now,
       nowDate,
-    });
+    };
+    if (target.branch === "reject") {
+      rejectRuntime = createRuntime({
+        ...sharedRuntimeOptions,
+        page: browser.page as RuntimePage,
+        context: browser.context as RuntimeContext,
+      });
+    } else {
+      acceptWithdrawRuntime = createAcceptWithdrawRuntime({
+        ...sharedRuntimeOptions,
+        page: browser.page,
+        context: browser.context,
+      });
+    }
     io.writeFrame("ready", null, {});
 
     while (true) {
@@ -176,42 +204,60 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
       }
       if (command.kind === "capture_checkpoint") {
         const index = command.metadata.checkpointIndex;
-        if (index === 0 && !checkpointZeroComplete) {
-          if (!sameAttribution(command.attribution, INITIAL)) fail("capture_protocol_failed");
-          currentAttribution = INITIAL;
-          const action = await runtime.runInitial();
-          const activePrompt = promptState.current;
-          if (activePrompt) {
-            if (!isConsentAction(action, activePrompt)) fail("observer_result_invalid");
-            acceptedAction = {
+        if (index !== nextCheckpoint || index > finalCheckpoint || completedCheckpoints.has(index)) fail("capture_protocol_failed");
+        const attribution = checkpointAttribution(target.branch, index);
+        if (!sameAttribution(command.attribution, attribution)) fail("capture_protocol_failed");
+        currentAttribution = attribution;
+        latestCheckpoint = null;
+        consentAction = null;
+        promptState.current = null;
+
+        let action: { consentAction: "applied" | "not_applied" | "uncertain"; consentCauseCode: string | null } | undefined;
+        if (index === (target.branch === "reject" ? 0 : 2)) {
+          action = target.branch === "reject"
+            ? await requireRejectRuntime().runInitial()
+            : await requireAcceptWithdrawRuntime().runInitial();
+        } else if (target.branch === "reject") {
+          await requireRejectRuntime().captureCheckpoint(1);
+        } else {
+          const result = await requireAcceptWithdrawRuntime().captureCheckpoint(index as 3 | 4 | 5 | 6);
+          if (result.consentAction) action = {
+            consentAction: result.consentAction,
+            consentCauseCode: result.consentCauseCode ?? null,
+          };
+        }
+
+        if (isConsentActionCheckpoint(target.branch, index)) {
+          const activePrompt = getCurrentPrompt();
+          if (!activePrompt) {
+            if (action && action.consentAction !== "not_applied") fail("observer_result_invalid");
+            partialStop = true;
+          } else {
+            if (!action || !isConsentAction(action, activePrompt)) fail("observer_result_invalid");
+            consentAction = {
               promptId: activePrompt.promptId,
               requiredIntent: activePrompt.requiredIntent,
               outcome: action.consentAction,
               causeCode: action.consentCauseCode,
             };
-            io.writeFrame("consent_action_result", INITIAL, acceptedAction);
+            io.writeFrame("consent_action_result", attribution, consentAction);
+            promptState.current = null;
           }
-          if (!latestCheckpoint) fail("capture_protocol_failed");
-          const state = checkpointState(latestCheckpoint, acceptedAction);
-          writeCheckpointComplete(0, state.counts, state.coverage, io);
-          checkpointZeroComplete = true;
-          continue;
+        } else if (action || promptState.current) {
+          fail("capture_protocol_failed");
         }
-        if (index === 1 && checkpointZeroComplete && acceptedAction?.outcome === "applied" && !checkpointOneComplete) {
-          if (!sameAttribution(command.attribution, AFTER)) fail("capture_protocol_failed");
-          currentAttribution = AFTER;
-          const checkpoint = await runtime.captureCheckpoint(1);
-          const state = checkpointState(checkpoint, null);
-          writeCheckpointComplete(1, state.counts, state.coverage, io);
-          checkpointOneComplete = true;
-          continue;
-        }
-        fail("capture_protocol_failed");
+
+        if (!latestCheckpoint || !matchesCheckpointAttribution(latestCheckpoint, attribution)) fail("capture_protocol_failed");
+        const state = checkpointState(latestCheckpoint, consentAction);
+        writeCheckpointComplete(state.counts, state.coverage, io, attribution);
+        completedCheckpoints.add(index);
+        nextCheckpoint += 1;
+        if (isConsentActionCheckpoint(target.branch, index) && consentAction?.outcome !== "applied") partialStop = true;
+        continue;
       }
       if (command.kind === "close") {
         if (command.attribution !== null) fail("capture_protocol_failed");
-        const canClosePartial = checkpointZeroComplete && acceptedAction?.outcome !== "applied";
-        if (!canClosePartial && !checkpointOneComplete) fail("capture_protocol_failed");
+        if (!partialStop && nextCheckpoint <= finalCheckpoint) fail("capture_protocol_failed");
         await closeResources();
         io.writeFrame("closed", null, {});
         return "closed";
@@ -235,7 +281,7 @@ export async function runPublicAuditCaptureExecutorEntrypointV2(
 
 function composeCheckpoint(
   snapshot: PublicAuditCdpObservationSnapshotV2,
-  attribution: { branch: "reject"; phase: "before_consent" | "rejected"; checkpoint: "initial" | "after_action" },
+  attribution: PublicAuditCaptureFrameAttributionV2,
   target: ValidatedStart,
   io: PublicAuditCaptureExecutorSyncStdioV2,
 ): PublicAuditCaptureCheckpointResultV2 {
@@ -260,11 +306,12 @@ function composeCheckpoint(
 }
 
 function publishCheckpointFacts(
-  index: 0 | 1,
   checkpoint: PublicAuditCaptureCheckpointResultV2,
   io: PublicAuditCaptureExecutorSyncStdioV2,
 ): void {
-  const attribution = index === 0 ? INITIAL : AFTER;
+  const attribution: PublicAuditCaptureFrameAttributionV2 = {
+    branch: checkpoint.branch, phase: checkpoint.phase, checkpoint: checkpoint.checkpoint,
+  };
   const rows: { source: Source; values: unknown[] }[] = [
     { source: "network", values: checkpoint.deterministic.events },
     { source: "tls", values: checkpoint.deterministic.tlsConnections },
@@ -314,17 +361,17 @@ function checkpointState(
 }
 
 function writeCheckpointComplete(
-  index: 0 | 1,
   counts: Record<Source, number>,
   sourceCoverage: SourceCoverage,
   io: PublicAuditCaptureExecutorSyncStdioV2,
+  attribution: PublicAuditCaptureFrameAttributionV2,
 ): void {
   const incomplete = SOURCES.some((source) => sourceCoverage[source].status === "incomplete");
   const causeCode = incomplete
     ? SOURCES.map((source) => sourceCoverage[source].status === "incomplete" ? sourceCoverage[source].causeCode : null)
       .find((cause): cause is string => cause !== null) ?? "capture_observation_incomplete"
     : null;
-  io.writeFrame("checkpoint_complete", index === 0 ? INITIAL : AFTER, {
+  io.writeFrame("checkpoint_complete", attribution, {
     status: incomplete ? "incomplete" : "complete",
     causeCode,
     counts,
@@ -343,12 +390,14 @@ type ValidatedStart = {
   targetUrl: string;
   deadlineAt: number;
   proxyUrl: string;
+  branch: "reject" | "accept_withdraw";
 };
 
 function validateStart(frame: PublicAuditCaptureFrameV2, now: number): ValidatedStart {
   const metadata = frame.metadata;
   const deadlineAt = metadata.deadlineAt;
-  if (!Number.isFinite(now) || now < 0 || frame.kind !== "start" || frame.metadata.branch !== "reject" ||
+  if (!Number.isFinite(now) || now < 0 || frame.kind !== "start" ||
+      (frame.metadata.branch !== "reject" && frame.metadata.branch !== "accept_withdraw") ||
       frame.metadata.proxyUrl !== PROXY_URL || frame.metadata.profileVersion !== PROFILE_VERSION ||
       typeof frame.metadata.requestedHostname !== "string" || typeof frame.metadata.targetUrl !== "string" ||
       typeof deadlineAt !== "number" || !Number.isFinite(deadlineAt) || deadlineAt <= now) fail("capture_protocol_failed");
@@ -362,6 +411,7 @@ function validateStart(frame: PublicAuditCaptureFrameV2, now: number): Validated
       targetUrl: parsed.targetUrl,
       deadlineAt,
       proxyUrl: PROXY_URL,
+      branch: metadata.branch as "reject" | "accept_withdraw",
     };
   } catch { fail("capture_protocol_failed"); }
 }
@@ -385,9 +435,46 @@ function sameAttribution(actual: PublicAuditCaptureFrameAttributionV2 | null, ex
     actual.checkpoint === expected.checkpoint;
 }
 
+function initialAttribution(branch: "reject" | "accept_withdraw"): PublicAuditCaptureFrameAttributionV2 {
+  return branch === "reject"
+    ? { branch, phase: "before_consent", checkpoint: "initial" }
+    : { branch, phase: "before_consent", checkpoint: "initial" };
+}
+
+function checkpointAttribution(branch: "reject" | "accept_withdraw", index: number): PublicAuditCaptureFrameAttributionV2 {
+  const calendar: readonly PublicAuditCaptureFrameAttributionV2[] = branch === "reject"
+    ? [
+      { branch, phase: "before_consent", checkpoint: "initial" },
+      { branch, phase: "rejected", checkpoint: "after_action" },
+    ]
+    : [
+      { branch, phase: "before_consent", checkpoint: "initial" },
+      { branch, phase: "accepted", checkpoint: "after_action" },
+      { branch, phase: "accepted", checkpoint: "after_reload" },
+      { branch, phase: "after_withdrawal", checkpoint: "after_action" },
+      { branch, phase: "after_withdrawal", checkpoint: "after_reload" },
+    ];
+  const offset = branch === "reject" ? 0 : 2;
+  const attribution = calendar[index - offset];
+  if (!attribution) fail("capture_protocol_failed");
+  return attribution;
+}
+
+function isConsentActionCheckpoint(branch: "reject" | "accept_withdraw", index: number): boolean {
+  return branch === "reject" ? index === 0 : index === 2 || index === 4;
+}
+
+function matchesCheckpointAttribution(
+  checkpoint: PublicAuditCaptureCheckpointResultV2,
+  attribution: PublicAuditCaptureFrameAttributionV2,
+): boolean {
+  return checkpoint.branch === attribution.branch && checkpoint.phase === attribution.phase &&
+    checkpoint.checkpoint === attribution.checkpoint;
+}
+
 function isConsentAction(
   action: { consentAction: string; consentCauseCode: string | null },
-  prompt: { promptId: string; requiredIntent: "reject_all" | "reject_optional" },
+  prompt: { promptId: string; requiredIntent: PublicAuditCaptureConsentIntentV2 },
 ): action is { consentAction: "applied" | "not_applied" | "uncertain"; consentCauseCode: PublicAuditCaptureConsentActionCauseV2 | null } {
   return Boolean(prompt.promptId) &&
     ["applied", "not_applied", "uncertain"].includes(action.consentAction) &&
@@ -408,7 +495,7 @@ async function launchChromium(input: { proxyUrl: string; signal: AbortSignal }):
     const page: Page = await context.newPage();
     let closed = false;
     return {
-      page: page as unknown as RuntimePage,
+      page: page as unknown as PublicAuditCaptureAcceptWithdrawBranchRuntimeOptionsV2["page"],
       context: context as unknown as RuntimeContext,
       async close() {
         if (closed) return;
