@@ -50,7 +50,9 @@ informes disponibles.
   `public-audit-v2` no expone admisión POST.
 6. Pruebas cubren API de lectura, estado/loading/error/vacío de la vista,
    recorrido historial→informe, acceso directo por URL y regresión de la
-   experiencia legacy.
+   experiencia legacy. La integración V2 conserva además las pruebas de salud
+   existentes del API para verificar disponibilidad y respuesta 503 ante la
+   caída del almacenamiento.
 7. Typecheck, lint, build y pruebas integradas afectadas pasan. El artefacto
    compilado resuelve `/app/v2/` por la política SPA del servidor sin requerir
    dependencias nuevas.
