@@ -109,6 +109,10 @@ No modifica Grumphya, certificación, sello o scheduler y no añade dependencias
    concreta. Las demás fuentes no implementadas se declaran incompletas como
    dicta el protocolo. No declarar completo el checkpoint global si queda una
    fuente incompleta.
+   El entrypoint aún no tiene un DTO de hecho independiente para `headers`;
+   mientras la especificación propietaria de ese DTO no se añada, no emite
+   filas `headers`, su conteo es 0 y la cobertura queda incompleta aunque el
+   productor disponga de cabeceras en una observación `network`.
 7. Solo tras recibir el comando índice 1, permitido después de `applied` y de
    completar índice 0, emitir los hechos compuestos `rejected/after_action`.
    No inventar el checkpoint posterior si faltan consentimiento, observación o
