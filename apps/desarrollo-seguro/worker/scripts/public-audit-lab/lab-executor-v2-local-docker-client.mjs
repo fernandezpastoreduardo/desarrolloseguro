@@ -1,5 +1,5 @@
 import { Buffer } from "node:buffer";
-import { execFile as execFileCallback } from "node:child_process";
+import { execFile as execFileCallback, spawn as spawnProcess } from "node:child_process";
 import process from "node:process";
 import { assertLabExecutorV2DockerContextName, assertLabExecutorV2LocalDockerEndpoint, parseLabExecutorV2ContextEndpoint } from "./lab-executor-v2-docker-endpoint.mjs";
 import { assertLabExecutorV2EngineApiSupported } from "./lab-executor-v2-engine-api-support.mjs";
@@ -10,16 +10,19 @@ const MAX_BUILD_TIMEOUT_MS = 5 * 60 * 1000;
 const MAX_OUTPUT_BYTES = 256 * 1024;
 const ENVIRONMENT_KEYS = Object.freeze(["PATH", "HOME", "DOCKER_CONFIG", "DOCKER_CONTEXT", "DOCKER_HOST", "DOCKER_API_VERSION"]);
 const execFileDefault = execFileCallback;
+const spawnDefault = spawnProcess;
+const DOCKER_ID_PATTERN = /^[0-9a-f]{64}$/u;
 
 /** Creates a bounded Docker CLI runner pinned to one validated local endpoint. */
 export async function createLabExecutorV2LocalDockerClient({
   dockerEnvironment = process.env,
   execFile = execFileDefault,
+  spawn = spawnDefault,
   maxBufferBytes = MAX_OUTPUT_BYTES,
   signal: initializationSignal,
 } = {}) {
   const environment = snapshotEnvironment(dockerEnvironment);
-  if (typeof execFile !== "function") fail("local_docker_client_executor_invalid");
+  if (typeof execFile !== "function" || typeof spawn !== "function") fail("local_docker_client_executor_invalid");
   if (!Number.isSafeInteger(maxBufferBytes) || maxBufferBytes < 1 || maxBufferBytes > MAX_OUTPUT_BYTES) {
     fail("local_docker_client_output_limit_invalid");
   }
@@ -39,6 +42,29 @@ export async function createLabExecutorV2LocalDockerClient({
       const signal = validateSignal(options?.signal);
       const processOptions = commandOptions(engineEnvironment, maxBufferBytes, timeoutMs, signal);
       return callExecFile(execFile, checkedArgs, processOptions);
+    },
+    spawnAttached: (containerId) => {
+      if (typeof containerId !== "string" || !DOCKER_ID_PATTERN.test(containerId)) fail("local_docker_client_argv_invalid");
+      let child;
+      try {
+        child = spawn("docker", ["start", "--attach", "--interactive", containerId], {
+          env: { ...engineEnvironment },
+          shell: false,
+          windowsHide: true,
+          stdio: ["pipe", "pipe", "pipe"],
+        });
+        if (isWritableStream(child?.stdin)) child.stdin.end();
+        if (!isRecord(child) || !isWritableStream(child.stdin) || !isReadableStream(child.stdout) || !isReadableStream(child.stderr) ||
+            typeof child.on !== "function" || typeof child.once !== "function" || typeof child.kill !== "function") {
+          fail("local_docker_client_stream_invalid");
+        }
+        return child;
+      } catch (error) {
+        const code = error?.message === "local_docker_client_stream_invalid" ? error.message : "local_docker_client_spawn_failed";
+        const safeError = new Error(code);
+        if (isRecord(child)) Object.defineProperty(safeError, "unusableChild", { value: child });
+        throw safeError;
+      }
     },
   });
 }
@@ -230,6 +256,14 @@ function toUtf8(value) {
 
 function isRecord(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
+}
+
+function isReadableStream(value) {
+  return value !== null && typeof value === "object" && typeof value.on === "function" && typeof value.once === "function";
+}
+
+function isWritableStream(value) {
+  return isReadableStream(value) && typeof value.end === "function";
 }
 
 function fail(code) {

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { EventEmitter } from "node:events";
 import test from "node:test";
 import { createLabExecutorV2LocalDockerClient } from "./lab-executor-v2-local-docker-client.mjs";
 
@@ -134,3 +135,64 @@ test("command failure exposes only a fixed enumerable error and non-enumerable e
     return true;
   });
 });
+
+test("spawnAttached pins the local environment, uses exact ID argv and closes stdin immediately", async () => {
+  const mock = mockExec();
+  const calls = [];
+  const child = createChild();
+  const client = await createLabExecutorV2LocalDockerClient({
+    dockerEnvironment: { PATH: "/bin", DOCKER_HOST: ENDPOINT, CLOUD_TOKEN: SECRET },
+    execFile: mock.execFile,
+    spawn: (binary, args, options) => { calls.push({ binary, args, options }); return child; },
+  });
+  const id = "a".repeat(64);
+  assert.equal(client.spawnAttached(id), child);
+  assert.deepEqual(calls[0].args, ["start", "--attach", "--interactive", id]);
+  assert.equal(calls[0].binary, "docker");
+  assert.equal(calls[0].options.shell, false);
+  assert.equal(calls[0].options.windowsHide, true);
+  assert.deepEqual(calls[0].options.stdio, ["pipe", "pipe", "pipe"]);
+  assert.deepEqual(calls[0].options.env, { PATH: "/bin", DOCKER_HOST: ENDPOINT, LC_ALL: "C" });
+  assert.equal(child.stdinEnded, true);
+});
+
+test("spawnAttached rejects arbitrary command selectors before spawning", async () => {
+  const mock = mockExec();
+  let spawnCalls = 0;
+  const client = await createLabExecutorV2LocalDockerClient({
+    dockerEnvironment: { PATH: "/bin", DOCKER_HOST: ENDPOINT },
+    execFile: mock.execFile,
+    spawn: () => { spawnCalls += 1; return createChild(); },
+  });
+  for (const id of ["short", "A".repeat(64), "a".repeat(63), "a".repeat(64) + "\n"]) {
+    assert.throws(() => client.spawnAttached(id), { message: "local_docker_client_argv_invalid" });
+  }
+  assert.equal(spawnCalls, 0);
+});
+
+test("spawnAttached preserves an unusable spawned child for ownership reconciliation", async () => {
+  const mock = mockExec();
+  const brokenChild = createChild();
+  brokenChild.stdout = {};
+  const client = await createLabExecutorV2LocalDockerClient({
+    dockerEnvironment: { PATH: "/bin", DOCKER_HOST: ENDPOINT },
+    execFile: mock.execFile,
+    spawn: () => brokenChild,
+  });
+  assert.throws(() => client.spawnAttached("a".repeat(64)), (error) => {
+    assert.equal(error.message, "local_docker_client_stream_invalid");
+    assert.equal(error.unusableChild, brokenChild);
+    assert.equal(JSON.stringify(error).includes(SECRET), false);
+    return true;
+  });
+});
+
+function createChild() {
+  const child = new EventEmitter();
+  child.stdin = new EventEmitter();
+  child.stdin.end = () => { child.stdinEnded = true; };
+  child.stdout = new EventEmitter();
+  child.stderr = new EventEmitter();
+  child.kill = () => true;
+  return child;
+}

@@ -476,3 +476,32 @@ compuesta traslada `commandVerified` para fixture y proxy al gate previo al
 El gate puro `support-created` valida su configuración antes de un futuro
 arranque, pero no hay todavía un lifecycle Docker V2 que los cree, conecte o
 arranque; tampoco están conectados a una captura real.
+
+## Attach/readiness de fixture V2 en LAB
+
+El cliente Docker local compartido añade `spawnAttached`, limitado a
+`docker start --attach --interactive <ID completo>`, con el endpoint local y el
+entorno de proceso que el mismo cliente ya validó. El lifecycle
+`startLabExecutorV2FixtureAttachUntilReady` exige una inspección `support-created`
+con el fixture exacto en estado `created`, cierra stdin y pasa stdout por bytes
+al parser de marker. Drena stderr sin conservarlo y falla si contiene datos,
+si la salida no coincide exactamente o si el proceso termina antes de readiness.
+
+El inicio, preflight y marker comparten un plazo monotónico total de hasta 15
+segundos. Ready devuelve un handle vivo con estado de salud; los bytes
+posteriores, salida del proceso, cancelación y fallos activan cleanup
+ownership-checked. El cierre terminal del handle invoca el cleanup; solo cuando
+Docker confirma inventario vacío y retirada del sentinel termina el proceso
+local attach. Ante cleanup incierto conserva el sentinel y deja el handle
+abierto para permitir reconciliación. Los streams de stdin, stdout, stderr y
+el child observan errores/cierres; los mensajes crudos nunca entran al código
+de diagnóstico. El handle separa un snapshot de salud inmutable de la promesa
+`closed`, que registra incluso la salida local tardía tras vencer el grace period.
+
+Los contratos con procesos simulados cubren fragmentación, salida adicional,
+stderr, EOF, spawn fallido, deadline, cancelación y cleanup incierto. Este
+incremento no se ha probado contra Docker real, no conecta proxy a la red del
+navegador, no produce `fixture-running-proxy-connected` y no inicia proxy,
+Chromium ni executor. Esa integración queda para el siguiente incremento LAB;
+no está conectada al Worker productivo ni habilita pruebas de auditoría en
+producción.

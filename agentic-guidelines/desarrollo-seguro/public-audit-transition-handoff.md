@@ -6,6 +6,51 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint de attach/readiness standalone del fixture (13 de diciembre de 2026)
+
+- Partida: commit `7c41a1d`, `main`, con el spec de lifecycle fixture ya
+  committeado. Implementación, contratos y documentación de este incremento
+  están en el worktree sin commit; no incluir `.pnpm-store/` ni
+  `apps/desarrolloseguro.worktrees/`.
+- `lab-executor-v2-local-docker-client.mjs` ahora expone `spawnAttached(id)`;
+  solo genera `docker start --attach --interactive <64-hex-id>`, usando endpoint
+  local/env ya pinneados, `shell:false`, stdio pipes y stdin cerrado. Los
+  tests cubren argv fijo, env allowlistado y rechazo de selector/ID inválidos.
+- `lab-executor-v2-fixture-attach-lifecycle.mjs` inspecciona el recibo
+  `support-created` inyectado antes de start; solo arranca el fixture por ID
+  completo y resuelve con marker byte-exacto y handle vivo. No compone estado
+  runtime ni conecta el proxy. Observa errores/cierres de stdin/stdout/stderr y
+  del child sin guardar contenido raw. Un deadline monotónico único de hasta
+  15 s cubre inspección/start/readiness; cleanup posterior conserva el límite
+  de 15 s por operación del coordinador y no se cancela con el deadline inicial.
+- Los fallos de stream/process/timeout/abort llaman cleanup ownership-checked.
+  El handle de sesión hace cleanup internamente y no acepta flags del caller
+  como prueba de parada. El child Docker local solo recibe SIGTERM/SIGKILL si
+  el cleanup confirma `cleanupComplete`, inventario vacío y sentinel retirado;
+  incertidumbre mantiene el sentinel y el attach vivo.
+- Contratos focales cliente + lifecycle: **33/33**; typecheck y lint completos
+  del Worker pasaron; `git diff --check` pasó. La última suite completa Worker
+  dio **2.248 passed, 2 skipped** y los contratos LAB **282/282**. El primer
+  intento sandboxed falló en sockets Unix/loopback con `EPERM`; la repetición
+  con permisos locales pasó. No se usó egress externo ni se instalaron
+  dependencias.
+- La revisión encontró y se corrigió la carrera de timer tardío (el handler
+  contrasta el reloj antes de aceptar marker) y el cierre local que vencía su
+  grace period (permite retry). Un fallo de stream durante cleanup de sesión
+  ahora reutiliza la operación de cleanup y la terminación local activa. El
+  snapshot `health` es inmutable; `handle.closed` resuelve aparte ante un close
+  tardío del child.
+- No se ejecutó Docker real: ningún container iniciado, red conectada, tráfico
+  generado o servicio externo usado en este incremento. No hay cambio en
+  producción, auditoría privada, Grumphya, sello, certificación o scheduler;
+  tampoco push, CI o deploy.
+- Próximo paso: revisión final del código y de este contrato; después probar en LAB
+  con run UUID exclusivo: crear manifest/sentinel, start/readiness fixture,
+  conectar proxy a su red browser, validar
+  `verifyLabExecutorV2FixtureRuntimeInspection`, cleanup por ID y verificar
+  inventario vacío/sentinel ausente. El proxy y Chromium permanecen sin start
+  hasta gates propios posteriores.
+
 ### Checkpoint de cliente local Docker compartido (13 de diciembre de 2026)
 
 - Partida: `707a1aa`, `main`, 229 commits ahead de `origin/main` antes de este
