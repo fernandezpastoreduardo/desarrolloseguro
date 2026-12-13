@@ -11,11 +11,12 @@ import {
   type PublicAuditPublishedDataFlowV1,
   type PublicAuditSourceV1,
   type PublicAuditPublishedLegalConsequenceV1,
+  type PublicAuditModelAdvisoryV2,
 } from "@desarrolloseguro/core";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 
 const INPUT_KEYS = [
-  "reportId", "run", "findings", "factGroups", "sources", "evidence", "recipientObservationStatus",
+  "reportId", "run", "findings", "modelAdvisories", "factGroups", "sources", "evidence", "recipientObservationStatus",
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
@@ -24,6 +25,7 @@ export type PublicAuditReportAssemblerV2Input = {
   reportId: string;
   run: PublicAuditRunV2;
   findings: PublicAuditFindingV1[];
+  modelAdvisories: PublicAuditModelAdvisoryV2[];
   factGroups: PublicAuditFactGroupV2[];
   sources: PublicAuditSourceV1[];
   evidence: PublicAuditPublishedEvidenceV1[];
@@ -81,6 +83,7 @@ export function assemblePublicAuditReportV2(
         evidenceRefs: observation.evidenceRefs,
       })),
       findings: input.findings,
+      modelAdvisories: input.modelAdvisories,
       causalGroupingVersion: "public-audit-fact-grouping-v1",
       factGroups: input.factGroups,
       score: rubric.score === null

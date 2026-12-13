@@ -14,7 +14,15 @@ const END = "2026-12-11T10:01:00.000Z";
 
 describe("public audit ReportV2 assembler", () => {
   it("assembles a scored complete report from correlated V2 facts and Run", () => {
-    const report = assemblePublicAuditReportV2(completeInput(), createPublicAuditCausalValidationV1());
+    const input = completeInput();
+    input.modelAdvisories = [{
+      advisoryRef: "123e4567-e89b-42d3-a456-426614174042",
+      category: "technical_behavior",
+      summaryCode: "technical_result_requires_review",
+      evidenceRefs: [EVIDENCE_ID],
+      sourceRefs: [],
+    }];
+    const report = assemblePublicAuditReportV2(input, createPublicAuditCausalValidationV1());
 
     expect(report).toMatchObject({
       reportId: REPORT_ID,
@@ -22,7 +30,7 @@ describe("public audit ReportV2 assembler", () => {
       status: "complete",
       summaryCode: "audit_complete",
       score: { state: "scored", value: 100 },
-      findings: [],
+      findings: [], modelAdvisories: [expect.objectContaining({ advisoryRef: "123e4567-e89b-42d3-a456-426614174042" })],
       coverage: { essentialObservationStatus: "complete", unobserved: [] },
     });
   });
@@ -37,7 +45,7 @@ describe("public audit ReportV2 assembler", () => {
       status: "incomplete",
       summaryCode: "audit_incomplete",
       score: { state: "not_evaluable", value: null },
-      findings: [], evidence: [], dataFlows: [],
+      findings: [], modelAdvisories: [], evidence: [], dataFlows: [],
     });
     expect(JSON.stringify(report)).not.toContain("deterministicFacts");
   });
@@ -156,7 +164,7 @@ function completeInput(): PublicAuditReportAssemblerV2Input {
     coverage: { observedControlIds: ["DS-HTTP-01"], essentialObservationStatus: "complete", unobserved: [] },
   });
   return {
-    reportId: REPORT_ID, run, facts: bundle.deterministicFacts, findings: [], factGroups: [], sources: [],
+    reportId: REPORT_ID, run, facts: bundle.deterministicFacts, findings: [], modelAdvisories: [], factGroups: [], sources: [],
     evidence: [{ evidenceRef: EVIDENCE_ID, type: "network", phase: "before_consent", observedAt: START,
       hostname: "example.org", resourceType: "document", scheme: "https", method: "GET", outcome: "completed",
       statusCode: 200, dataCategory: "network_metadata" }],
@@ -239,7 +247,7 @@ function incompleteInput(): PublicAuditReportAssemblerV2Input {
       unobserved: [{ controlId: "DS-NAV-01", stage: "navigation", causeCode: "baseline_response_missing" }] },
   });
   return {
-    reportId: REPORT_ID, run, facts: bundle.deterministicFacts, findings: [], factGroups: [], sources: [], evidence: [],
+    reportId: REPORT_ID, run, facts: bundle.deterministicFacts, findings: [], modelAdvisories: [], factGroups: [], sources: [], evidence: [],
     recipientObservationStatus: "unknown", dataFlows: [], legalConsequences: [], summaryCode: "audit_incomplete",
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [
       { stage: "navigation", code: "http_request_failed", effect: "coverage_gap", controlId: "DS-NAV-01" },
