@@ -267,9 +267,18 @@ raw. La respuesta distingue recursos retirados durante esta llamada de los que
 ya estaban ausentes.
 
 Este coordinador y su contrato con operaciones simuladas no implementan todavía
-un adaptador Docker ni ejecutan cleanup contra Engine. Antes de iniciar servicios
-reales habrá que integrar el adaptador y comprobar el ciclo completo de creación,
-arranque/attach, cancelación y cleanup verificado en el LAB.
+un ciclo completo del lifecycle. El adaptador
+`lab-executor-v2-support-cleanup-docker.mjs` fija el Engine a un endpoint local,
+comprueba API, mantiene un entorno hijo reducido, enumera por label run-scoped y
+reinspecciona ownership antes de cada stop/remove. Solo devuelve DTOs
+allowlisted y trata como ausencia mensajes Docker exactos para el ID completo.
+
+La integración local con Docker Engine 29.8.2 creó una red interna vacía
+`fixture-network` y su sentinel, llamó al coordinador por el adaptador y
+comprobó la retirada por ID, inventario vacío y sentinel ausente. No creó ni
+arrancó containers ni produjo tráfico. El adapter y la prueba real aún no
+cubren stop/remove de un container contra Engine; ese paso se validará con el
+lifecycle de fixture/proxy antes de arrancar esos servicios.
 
 ## Codec de frames del executor V2
 

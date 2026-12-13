@@ -31,9 +31,13 @@ completos/roles/nombres canónicos antes de poder exponer operaciones.
   valida `ApiVersion` y el override `DOCKER_API_VERSION` con
   `assertLabExecutorV2EngineApiSupported`. API no soportada, endpoint remoto,
   timeout, señal o error cierra la creación sin mutación.
-- Snapshot inmutable del entorno; no se registra ni se devuelve. No instala
-  dependencias ni usa shell, SDK, socket Docker desde dentro de un container,
-  red externa ni servicios ajenos.
+- El entorno de hijos se reduce a `PATH`, `HOME`, `DOCKER_CONFIG` y las
+  variables Docker necesarias para resolver endpoint/API (`DOCKER_HOST`,
+  `DOCKER_CONTEXT`, `DOCKER_API_VERSION`); fuerza
+  `LC_ALL=C`. Nunca pasa variables de aplicación como `OPENAI_API_KEY` o
+  credenciales cloud. El snapshot efectivo no se registra ni se devuelve.
+  No instala dependencias ni usa shell, SDK, socket Docker desde dentro de un
+  container, red externa ni servicios ajenos.
 
 ## Operaciones y DTOs
 
@@ -69,11 +73,13 @@ stopContainer, removeContainer, inspectNetwork, removeNetwork}` consumido por
   nombre únicos, label exacta, bridge/local/internal, sin endpoints ni labels
   run/role; elimina por ID al final. No usa filtros para borrar.
 - Un `inspect` inexistente se representa `{absent:true}` solo cuando el proceso
-  termina con código 1, stdout `[]` y stderr igual al mensaje Docker de ausencia
-  para ese tipo y ese ID completo (`No such container: <id>` para container;
-  `network <id> not found` o `No such network: <id>` para network), o al formato
-  genérico exacto `Error: No such object: <id>`. No se aceptan prefijos/sufijos
-  ni mensajes arbitrarios; otros fallos son códigos fijos.
+  termina con código 1, stdout `[]` y stderr coincide exactamente con una de
+  estas cadenas, para el tipo y el ID completos:
+  `Error response from daemon: No such container: <id>`;
+  `Error response from daemon: network <id> not found`;
+  `Error response from daemon: No such network: <id>`; o
+  `Error: No such object: <id>`. Se permite un LF final (que `execFile` añade),
+  pero no otros prefijos/sufijos ni mensajes arbitrarios.
   Cada método devuelve DTO allowlisted o rechaza con códigos estables sin causa
   raw.
 
@@ -86,7 +92,8 @@ stopContainer, removeContainer, inspectNetwork, removeNetwork}` consumido por
   ausencia/fallo saneado.
 - Matrices negativas cubren endpoint remoto, context/API inválidos, IDs
   abreviados, identity drift entre list e inspect, campos alterados de
-  Container/Network/sentinel, estados desconocidos, exceso de filas/salida,
+  Container/Network/sentinel, colisiones de ID entre tipos, variables secretas
+  excluidas del entorno hijo, estados desconocidos, exceso de filas/salida,
   JSON inválido, errores que no son `not found`, y todo intento de mutación sin
   nueva inspección válida.
 - Ejecutar contrato focal, Worker LAB, Worker completo, typecheck/lint y

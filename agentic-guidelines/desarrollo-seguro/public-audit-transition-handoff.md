@@ -6,7 +6,36 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
-### Checkpoint de limpieza de soporte V2 (13 de diciembre de 2026)
+### Checkpoint de adaptador Docker V2 (13 de diciembre de 2026)
+
+- Partida: commit `3bc9a96`, `main`, 227 commits ahead de `origin/main` según
+  el último conteo local. La referencia remota no se actualizó. El adapter y
+  estas actualizaciones de documentación están pendientes de commit.
+- Docker Engine **29.8.2**, API **1.56**, contexto local `desktop-linux` sobre
+  socket Unix. La consulta normal del sandbox no accede al socket; el preflight
+  elevado del adapter confirma endpoint local y fija `DOCKER_HOST`. No se inició
+  container alguno ni se tocaron los resources detenidos de SonarQube/Grumphya.
+- Adapter `lab-executor-v2-support-cleanup-docker.mjs`: environment child con
+  allowlist, endpoint/API preflight, `execFile` sin shell, inventario limitado
+  `ps --all`/`network ls` por run label, inspect por ID completo, revalidación
+  del ownership antes de mutar y ausencia reconocida solo con mensaje exacto
+  más el LF final que devuelve `execFile`. Requiere `Containers:{}` para probar
+  red vacía. Contrato focal **13/13**.
+- Worker completo: **2.248 passed, 2 skipped**; LAB **248/248**; typecheck,
+  lint y `git diff --check` pasaron. Las ejecuciones sandboxed de suites con
+  loopback/sockets dieron `EPERM`; las repeticiones locales elevadas pasaron.
+- Integración real con UUID `0d55f8e3-aee3-4d72-9e5b-65c5a772d6a6`: creó solo
+  una red interna vacía `fixture-network` y sentinel; cleanup por adapter
+  confirmó la retirada de la red, inventario vacío y sentinel ausente. No
+  arrancó containers ni generó tráfico. No cubre aún removal/stop de container
+  en Engine; ese test se hará integrado con el siguiente lifecycle.
+- Próxima unidad: lifecycle start/attach del fixture, con marker de readiness,
+  timeout, cancelación y cleanup verificado. Mantener el egress cerrado y no
+  arrancar otros stacks del Engine.
+- Sigue sin haber push, CI ni deploy de esta transición; auditoría privada,
+  Grumphya, sello, certificación y scheduler no se modificaron.
+
+### Checkpoint previo al adaptador: cleanup de soporte V2 (13 de diciembre de 2026)
 
 - Partida: commit `45965c8`, `main`, 225 commits ahead de `origin/main` según
   el último conteo local. La referencia remota no se actualizó en esta
