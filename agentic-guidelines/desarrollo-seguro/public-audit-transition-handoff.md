@@ -1348,6 +1348,26 @@ conexiones.
   integration **4/4**; Worker typecheck y lint pasan. El adapter todavía no se
   invoca desde Processor V2 y la suite total, LAB/Docker y Sonar no se han
   ejecutado en este bloque.
-- Pendientes sin commit: adapter, tests, especificación agente y
-  `doc/public-audit-luna-v2.md`. No se ha desplegado nada. Estimación hacia la
-  primera prueba productiva continúa en **30%** (25–35%).
+- El bloque quedó en el commit `5595e70` (`Connect Luna flow to report
+  advisories`). No se ha desplegado nada. Estimación hacia la primera prueba
+  productiva continúa en **30%** (25–35%).
+
+## Delta: verificación de composición V2 y estado de compilación Core (13 de diciembre de 2026)
+
+- Al recoger una ejecución anterior, Worker mostró 3 fallos en dos suites de
+  captura. La causa fue ejecutar Vitest contra `@desarrolloseguro/core/dist`
+  obsoleto; después de `pnpm --filter @desarrolloseguro/core build`, las suites
+  de captura pasaron **17/17**.
+- Con Core recién construido, se ejecutó el bloque integrado de captura,
+  `RunV2`, Luna, Worker loop y composition: seis archivos, **48/48** pruebas.
+  Esta comprobación no incluye suite Worker completa, API, persistencia,
+  Docker/LAB, Sonar, Lighthouse, CI o deploy.
+- El workspace no tiene cambios rastreados pendientes tras este incremento;
+  solo continúan los directorios locales preexistentes `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/` sin seguimiento. Mantener el build Core
+  antes de pruebas Worker que consumen sus artefactos `dist`.
+- Sigue sin haber processor V2 conectado al worker, ejecución de captura real,
+  publicación completa ni informe comprobado en navegador. No hay despliegue;
+  la estimación para una primera prueba productiva permanece en **30%**
+  (25–35%). Docker sigue denegando acceso al socket y, por decisión del usuario,
+  la continuación es solo mediante contratos y código que no dependa de Docker.
