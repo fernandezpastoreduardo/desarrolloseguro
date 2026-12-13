@@ -44,10 +44,11 @@ preparar material al construir el adaptador. El coordinador genera la hoja TLS
 en `/private/tmp/public-audit-v2-<runId>/certificates`, una ubicación local
 compartida con Docker Desktop, solo después de superar los gates de lectura.
 OpenSSL valida la cadena, el uso de servidor TLS y el SAN sintético exacto
-`scan-<runId>.example.net`. Las carpetas tienen modo `0700`; al finalizar, solo
-quedan `leaf.key` (`0400`) y `leaf.pem` (`0444`), que se montan read-only en la
-fixture. La CA privada, CSR y extensiones temporales se eliminan al preparar el
-resultado.
+`scan-<runId>.example.net`. Las carpetas tienen modo `0700`; al finalizar,
+quedan `ca.pem` y `leaf.pem` (`0444`), además de `leaf.key` (`0400`). La fixture
+monta la hoja y su clave read-only; el executor monta solo `ca.pem` read-only
+para importar confianza en NSS. La clave privada CA, CSR, serial y extensiones
+temporales se eliminan al preparar el resultado.
 
 El cleanup vuelve a comprobar ownership, ruta, modos y tipo de cada entrada.
 Elimina únicamente nombres de certificado permitidos, sin recorrer carpetas ni
@@ -94,3 +95,15 @@ inventario y nombres están ausentes, el sentinel. La auditoría de ownership se
 repite durante cada operación de stop/remove. Contratos LAB **384/384**, suite
 Worker completa, lint y typecheck pasan con permisos de loopback; no se ejecutó
 Docker real en este incremento.
+
+## Contexto scoped para continuación interna
+
+La composición puede recibir el callback interno `withSupportCreatedContext`.
+Solo lo invoca después de validar el recibo y handle de soporte. Entrega una
+vista congelada y ligada al run con el cliente Docker local validado, direcciones,
+identidad, ruta de certificados (`ca.pem`), recursos y puertos scoped de lectura
+y cleanup. El contexto no se devuelve ni serializa; sin callback se conserva el
+contrato `support-created` existente. El valor devuelto por el callback se
+ignora, y cualquier excepción se reduce a un código de error mientras el
+coordinator reconcilia el run. Esto habilita una composición posterior, pero no
+ejecuta todavía executor, bridge o captura.

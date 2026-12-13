@@ -44,6 +44,9 @@ Grumphya, históricos, scheduler, sellos o certificación.
 
 - TDD confirma contexto exacto/frozen/one-run y que callback ocurre solo después
   de la inspección/receipt final.
+- El `supportRun` y sus objetos anidados (`receipt`, `resources`, `handle`) también
+  son proyecciones profundamente frozen; el callback conserva `handle.close`
+  como única operación mutable de sesión.
 - Sin callback, contrato de `support-created` conserva forma/handle actuales.
 - Callback no corre si Docker/client/certificates/preflight/support receipt
   falla; callback que lanza produce failure allowlisted y cleanup run-owned con

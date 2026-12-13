@@ -841,3 +841,41 @@ conexiones.
   ejecutar la cadena completa, pero el cierre por run ya incluye executor y
   evita limpiar peers si detecta ownership ambiguo. Sin deploy ni cambios a
   auditoría privada/Grumphya/scheduler/certificación.
+
+## Incremento: retención local del certificado CA V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-executor-v2-ca-certificate-retention.md`.
+  Tras preparar TLS sintético se conservan exactamente `ca.pem` y `leaf.pem`
+  (`0444`) y `leaf.key` (`0400`) dentro del directorio run-scoped `0700`. La
+  clave privada de CA, serial, CSR y extensiones se eliminan. El executor monta
+  host `<certificateDirectory>/ca.pem` readonly al target NSS fijo
+  `/run/public-audit-lab/fixture-ca.pem`; fixture sigue usando hoja/clave.
+- Suite Worker: Vitest **2.288 passed, 2 skipped**; contratos LAB **389/389**;
+  lint, typecheck y `git diff --check` pasaron con permisos locales de loopback.
+  Sin Docker real. La retención del CA corrige la discrepancia de que el executor
+  esperaba importar un archivo que antes se borraba tras generar la hoja.
+
+## Incremento: contexto scoped del support-run V2 (13 de diciembre de 2026)
+
+- Especificación previa:
+  `public-audit-capture-executor-v2-scoped-run-context.md`.
+  `withSupportCreatedContext` se invoca solo después del recibo/handle válido,
+  entrega por callback una proyección frozen del cliente local, plan, direcciones,
+  identidad, rutas CA, resources y puertos acotados de inspección/cleanup. No se
+  serializa ni añade al DTO normal; sin callback se conserva el contrato actual.
+  Una excepción se reduce y el coordinator reconcilia el run.
+- Está probado el callback exacto/frozen/one-shot, su ausencia ante fallos de
+  preflight/recibo/adapters, saneamiento de excepción y que el contexto no sale
+  por JSON. La revisión detectó que el `supportRun` anidado solo estaba frozen
+  superficialmente; se corrigió con una proyección validada y pruebas de
+  inmutabilidad profunda antes de cerrar este incremento. Contrato focal **14/14**,
+  LAB **389/389**, lint y typecheck pasan. Un intento de la suite Worker completa
+  dentro del sandbox produjo **2.124 passed, 163 failed, 3 skipped**; los fallos
+  observados son `EPERM` al crear sockets Unix/loopback y lanzar Chromium. No se
+  repitió con permisos ampliados por el límite vigente de trabajo en contratos y
+  código puro. No se usó Docker.
+- El callback habilita la siguiente composición pero aún no la ejecuta. Sigue
+  pendiente encadenar support → fixture/proxy → executor create/attach → child
+  duplex → bridge, revalidar runtime justo antes de `start` y hacer Chromium
+  real. Todavía no hay worker público V2 en producción, API end-to-end ni informe
+  visual. Grumphya, auditoría privada y certificación/scheduler sin cambios.
