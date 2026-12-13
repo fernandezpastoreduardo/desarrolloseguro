@@ -5,6 +5,12 @@ const RUN_LABEL = "org.desarrolloseguro.lab.run";
 const ROLE_LABEL = "org.desarrolloseguro.lab.role";
 const FIXTURE_ALIAS = "public-audit-v2-fixture";
 const PROXY_ALIAS = "public-capture-proxy";
+const DOCKER_ID_PATTERN = /^[0-9a-f]{64}$/u;
+const ENDPOINT_KEYS = Object.freeze(["EndpointID", "IPv4Address", "IPv6Address", "MacAddress", "Name"]);
+const NETWORK_KEYS = Object.freeze([
+  "Attachable", "ConfigFrom", "ConfigOnly", "Containers", "Created", "Driver", "EnableIPv4", "EnableIPv6", "Id", "Ingress",
+  "Internal", "IPAM", "Labels", "Name", "Options", "Scope",
+]);
 
 /** Returns the closed, run-scoped V2 network and resource topology. */
 export function createLabExecutorV2NetworkPlan({ runId }) {
@@ -54,33 +60,172 @@ export function createLabExecutorV2NetworkPlan({ runId }) {
   };
 }
 
-/**
- * Validates the local, normalized Docker inspection before the runner starts
- * the executor. Exact structural comparison rejects extra resources, peers,
- * network memberships, aliases, labels, fields, and published ports.
- */
-export function verifyLabExecutorV2NetworkInspection(plan, inspection) {
+/** Normalizes raw `docker network inspect` objects; alias validation belongs to container inspect. */
+export function verifyLabExecutorV2NetworkInspection(plan, rawNetworks) {
+  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, false);
+}
+
+/** Validates the network snapshot before the created executor is connected. */
+export function verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks) {
+  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, true);
+}
+
+function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotConnected) {
   if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId)) failInspection();
   const expectedPlan = createLabExecutorV2NetworkPlan({ runId: plan.runId });
   if (!isDeepStrictEqual(plan, expectedPlan)) failInspection();
+  if (!Array.isArray(rawNetworks) || rawNetworks.length !== expectedPlan.networks.length) failInspection();
 
-  const expectedInspection = {
-    networks: expectedPlan.networks.map(({ name, internal, labels, members }) => ({
-      name,
-      internal,
-      labels,
-      peers: members,
-    })),
-    containers: expectedPlan.containers.map(({ name, role, labels, networks }) => ({
-      name,
-      role,
-      labels,
-      networks,
-      publishedPorts: [],
+  const expectedNetworks = executorNotConnected
+    ? expectedPlan.networks.map((network) => ({
+      ...network,
+      members: network.members.filter(({ role }) => role !== "public-audit-executor-v2"),
+    }))
+    : expectedPlan.networks;
+  const expectedByName = new Map(expectedNetworks.map((network) => [network.name, network]));
+  const seenNetworkIds = new Set();
+  const containerIdsByName = new Map();
+  const containerNamesById = new Map();
+  const endpointIds = new Set();
+  const normalizedByName = new Map();
+  for (const raw of rawNetworks) {
+    if (!isRecord(raw) || !expectedByName.has(raw.Name) || normalizedByName.has(raw.Name)) failInspection();
+    const expected = expectedByName.get(raw.Name);
+    const normalized = normalizeRawNetwork(raw, expected, { containerIdsByName, containerNamesById, endpointIds });
+    if (seenNetworkIds.has(raw.Id)) failInspection();
+    seenNetworkIds.add(raw.Id);
+    normalizedByName.set(raw.Name, normalized);
+  }
+
+  const networks = expectedPlan.networks.map(({ name }) => normalizedByName.get(name));
+  if (networks.some((network) => !network)) failInspection();
+  if (networks[0].range.start <= networks[1].range.end && networks[1].range.start <= networks[0].range.end) failInspection();
+
+  return {
+    valid: true,
+    networks: networks.map(({ id, name, driver, internal, enableIPv6, subnet, gateway, peers, status }) => ({
+      id, name, driver, internal, enableIPv6, subnet, gateway, peers, status,
     })),
   };
-  if (!isDeepStrictEqual(inspection, expectedInspection)) failInspection();
-  return { valid: true };
+}
+
+function normalizeRawNetwork(raw, expected, shared) {
+  const allowedNetworkKeys = Object.hasOwn(raw, "Status") ? [...NETWORK_KEYS, "Status"] : NETWORK_KEYS;
+  if (!hasExactKeys(raw, allowedNetworkKeys) || !DOCKER_ID_PATTERN.test(raw.Id) || typeof raw.Created !== "string" ||
+      !Number.isFinite(Date.parse(raw.Created)) || raw.Name !== expected.name || raw.Scope !== "local" || raw.Driver !== "bridge" ||
+      raw.EnableIPv4 !== true || raw.EnableIPv6 !== false || raw.Internal !== true || raw.Attachable !== false || raw.Ingress !== false || raw.ConfigOnly !== false ||
+      !isRecord(raw.ConfigFrom) || !hasExactKeys(raw.ConfigFrom, ["Network"]) || raw.ConfigFrom.Network !== "" ||
+      !isEmptyOptions(raw.Options) || !isDeepStrictEqual(raw.Labels, expected.labels)) failInspection();
+  if (!isRecord(raw.IPAM) || !hasExactKeys(raw.IPAM, ["Driver", "Options", "Config"]) || raw.IPAM.Driver !== "default" ||
+      !isEmptyOptions(raw.IPAM.Options) || !Array.isArray(raw.IPAM.Config) || raw.IPAM.Config.length !== 1) failInspection();
+
+  const config = raw.IPAM.Config[0];
+  if (!isRecord(config) || !hasExactKeys(config, ["Subnet", "Gateway"])) failInspection();
+  const subnet = parseIpv4Cidr(config.Subnet);
+  const gateway = parseIpv4(config.Gateway);
+  if (subnet.address !== subnet.network || !isUsableHost(gateway, subnet)) failInspection();
+  const status = Object.hasOwn(raw, "Status") ? normalizeNetworkStatus(raw.Status, config.Subnet, subnet, expected.members.length) : null;
+
+  const expectedMembers = expected.members.map(({ name }) => name).sort();
+  // Docker keys the Containers map by ID; validate the exact endpoint names separately below.
+  if (!isRecord(raw.Containers) || Object.keys(raw.Containers).length !== expectedMembers.length) failInspection();
+  const peers = [];
+  const actualNames = [];
+  const addresses = new Set();
+  for (const [containerId, endpoint] of Object.entries(raw.Containers)) {
+    if (!DOCKER_ID_PATTERN.test(containerId) || !isRecord(endpoint) || !hasExactKeys(endpoint, ENDPOINT_KEYS) ||
+        !DOCKER_ID_PATTERN.test(endpoint.EndpointID) || !isLocallyAdministeredUnicastMac(endpoint.MacAddress) ||
+        endpoint.IPv6Address !== "" || !expectedMembers.includes(endpoint.Name)) failInspection();
+    actualNames.push(endpoint.Name);
+    const priorContainerId = shared.containerIdsByName.get(endpoint.Name);
+    const priorContainerName = shared.containerNamesById.get(containerId);
+    if ((priorContainerId && priorContainerId !== containerId) ||
+        (priorContainerName && priorContainerName !== endpoint.Name) || shared.endpointIds.has(endpoint.EndpointID)) failInspection();
+    shared.containerIdsByName.set(endpoint.Name, containerId);
+    shared.containerNamesById.set(containerId, endpoint.Name);
+    shared.endpointIds.add(endpoint.EndpointID);
+
+    const address = parseIpv4Cidr(endpoint.IPv4Address);
+    if (address.prefix !== subnet.prefix || address.network !== subnet.network || !isUsableHost(address.address, subnet) ||
+        address.address === gateway || addresses.has(address.address.toString())) failInspection();
+    addresses.add(address.address.toString());
+    peers.push({ name: endpoint.Name, containerId, endpointId: endpoint.EndpointID, macAddress: endpoint.MacAddress, ipv4Address: formatIpv4(address.address) });
+  }
+  if (!sameStrings(actualNames.sort(), expectedMembers, false)) failInspection();
+  peers.sort((left, right) => left.name.localeCompare(right.name));
+
+  return {
+    id: raw.Id,
+    name: raw.Name,
+    driver: raw.Driver,
+    internal: raw.Internal,
+    enableIPv6: raw.EnableIPv6,
+    subnet: config.Subnet,
+    gateway: config.Gateway,
+    peers,
+    status,
+    range: subnet,
+  };
+}
+
+function normalizeNetworkStatus(status, subnetCidr, subnet, expectedEndpointCount) {
+  if (!isRecord(status) || !hasExactKeys(status, ["IPAM"]) || !isRecord(status.IPAM) ||
+      !hasExactKeys(status.IPAM, ["Subnets"]) || !isRecord(status.IPAM.Subnets) ||
+      !hasExactKeys(status.IPAM.Subnets, [subnetCidr])) failInspection();
+  const counts = status.IPAM.Subnets[subnetCidr];
+  if (!isRecord(counts) || !hasExactKeys(counts, ["DynamicIPsAvailable", "IPsInUse"]) ||
+      !Number.isSafeInteger(counts.IPsInUse) || counts.IPsInUse < expectedEndpointCount ||
+      !Number.isSafeInteger(counts.DynamicIPsAvailable) || counts.DynamicIPsAvailable < 0) failInspection();
+  const subnetSize = Number(subnet.broadcast - subnet.network + 1n);
+  if (counts.IPsInUse + counts.DynamicIPsAvailable !== subnetSize) failInspection();
+  return { ipsInUse: counts.IPsInUse, dynamicIpsAvailable: counts.DynamicIPsAvailable };
+}
+
+function parseIpv4Cidr(value) {
+  if (typeof value !== "string") failInspection();
+  const parts = value.split("/");
+  if (parts.length !== 2 || !/^(?:[1-9]|[12][0-9]|30)$/u.test(parts[1])) failInspection();
+  const address = parseIpv4(parts[0]);
+  const prefix = Number(parts[1]);
+  const size = 1n << BigInt(32 - prefix);
+  const network = (address / size) * size;
+  const broadcast = network + size - 1n;
+  return { address, prefix, network, broadcast };
+}
+
+function parseIpv4(value) {
+  if (typeof value !== "string") failInspection();
+  const octets = value.split(".");
+  if (octets.length !== 4 || octets.some((octet) => !/^(?:0|[1-9][0-9]{0,2})$/u.test(octet) || Number(octet) > 255)) failInspection();
+  return octets.reduce((result, octet) => (result << 8n) | BigInt(Number(octet)), 0n);
+}
+
+function formatIpv4(address) {
+  return [24n, 16n, 8n, 0n].map((shift) => Number((address >> shift) & 255n)).join(".");
+}
+
+function isUsableHost(address, subnet) {
+  return address > subnet.network && address < subnet.broadcast;
+}
+
+function isLocallyAdministeredUnicastMac(value) {
+  if (typeof value !== "string" || !/^(?:[0-9a-f]{2}:){5}[0-9a-f]{2}$/u.test(value)) return false;
+  const firstOctet = Number.parseInt(value.slice(0, 2), 16);
+  return (firstOctet & 1) === 0 && (firstOctet & 2) === 2;
+}
+
+function isEmptyOptions(value) {
+  return value === null || isRecord(value) && Object.keys(value).length === 0;
+}
+
+function hasExactKeys(record, keys) {
+  return isRecord(record) && sameStrings(Object.keys(record).sort(), [...keys].sort(), true);
+}
+
+function sameStrings(actual, expected, sort = true) {
+  const left = sort ? [...actual].sort() : [...actual];
+  const right = sort ? [...expected].sort() : [...expected];
+  return left.length === right.length && left.every((value, index) => value === right[index]);
 }
 
 function normalizeRunId(runId) {
