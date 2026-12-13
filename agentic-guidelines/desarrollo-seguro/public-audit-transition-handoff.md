@@ -6,6 +6,53 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint de limpieza de soporte V2 (13 de diciembre de 2026)
+
+- Partida: commit `45965c8`, `main`, 225 commits ahead de `origin/main` según
+  el último conteo local. La referencia remota no se actualizó en esta
+  reanudación. Los cambios de este incremento todavía no están confirmados.
+- Docker Engine **29.8.2** responde mediante consulta elevada de solo lectura;
+  el sandbox ordinario no tiene permiso al socket `~/.docker/run/docker.sock`.
+  `docker ps` no lista containers activos. `docker ps --all` muestra recursos
+  detenidos/developments y un container SonarQube en estado `created`; no se
+  inició ni modificó ninguno. No arranques recursos de Grumphya.
+- El coordinador puro de cleanup ownership-checked ya está implementado con
+  operaciones inyectadas: inventario run-scoped, inspección de identidad antes
+  de mutar, stop por ID, retiro de containers y redes vacías por ID, verificación
+  final y sentinel al final. Los recursos ya ausentes cuentan para idempotencia
+  pero no aparecen como retirados. Un timeout de stop requiere reinspección;
+  solo `exited`/`dead` permite continuar. No incluye adaptador Docker ni prueba
+  contra Engine.
+- Contrato focal final: **31/31**. En la primera suite LAB sandboxed hubo 7
+  fallos `listen EPERM` en fixtures loopback; con permiso local, LAB pasó
+  **217/217**. En la suite Worker sandboxed hubo 163 fallos por loopback/sockets
+  locales; la ejecución autorizada posterior terminó en **2084 passed, 3
+  skipped**, sin fallos. Tras los últimos ajustes, Worker final pasó **2.248
+  tests, 2 skipped**, LAB **235/235**, typecheck, lint y `git diff --check`.
+- La revisión independiente no encontró bloqueos de seguridad. Se ampliaron
+  tests de identidad para cada campo de redes/sentinel y la respuesta ya no
+  etiqueta recursos preexistentes ausentes como retirados.
+- Próxima unidad: adaptar el puerto de cleanup al Docker CLI local y cubrir su
+  contrato con Engine; después integrar el arranque/attach de fixture con
+  deadline/monitor de marker. Mantener el Docker actual sin cambios hasta poder
+  verificar ownership y sentinel de principio a fin.
+
+### Estado de la iteración anterior
+
+- Historial inmediato previo: `main` contenía los incrementos de
+  inspection/readiness y estaba 225 commits por delante de `origin/main`, sin
+  cambios rastreados pendientes; `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/` permanecen untracked e intactos.
+- La ejecución anterior registró la suite Worker **2.248 tests, 2 skipped**,
+  LAB **204/204**, typecheck, lint y `git diff --check`; ese resultado precede a
+  este checkpoint.
+- El gate `support-created` y el gate
+  `fixture-running-proxy-connected` se mantienen descritos debajo como
+  incrementos previos. No implican TLS listo ni autorizan por sí mismos iniciar
+  proxy/Chromium.
+- Sigue sin haber push, CI ni deploy de esta transición. Auditoría privada,
+  Grumphya, sello, certificación y scheduler siguen fuera del alcance.
+
 - `main` contiene los incrementos de inspection/readiness y quedará en 225
   commits por delante de `origin/main` tras guardar este checkpoint
   (`f5817641fd18d6c5e34da744e51909795085ac3a`), sin commits remotos nuevos

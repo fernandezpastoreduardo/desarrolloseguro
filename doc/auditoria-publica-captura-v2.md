@@ -253,6 +253,24 @@ containers fixture/proxy en estado `created`; el inspector aceptó el recibo y
 el cleanup por IDs/labels verificó que no quedaran recursos. No se inició
 ningún proceso ni hubo tráfico saliente.
 
+## Coordinador de limpieza del soporte V2
+
+El cleanup puro recibe un manifest parcial de fixture, proxy y redes de una
+ejecución y un puerto de operaciones con inventario/inspect Docker saneados.
+Revisa el inventario por `runId`, inspecciona cada ID completo antes de
+mutar, detiene containers activos con gracia de 3 segundos y timeout de
+operación de 15 segundos, y solo los retira tras confirmar estado terminal.
+Retira redes internas únicamente vacías, verifica ausencia e inventario final,
+y elimina el sentinel al final. Si hay una discrepancia o incertidumbre,
+conserva el sentinel y devuelve códigos de fallo allowlisted sin salida Docker
+raw. La respuesta distingue recursos retirados durante esta llamada de los que
+ya estaban ausentes.
+
+Este coordinador y su contrato con operaciones simuladas no implementan todavía
+un adaptador Docker ni ejecutan cleanup contra Engine. Antes de iniciar servicios
+reales habrá que integrar el adaptador y comprobar el ciclo completo de creación,
+arranque/attach, cancelación y cleanup verificado en el LAB.
+
 ## Codec de frames del executor V2
 
 Existe ahora un codec binario puro para el canal del executor. Codifica y lee
