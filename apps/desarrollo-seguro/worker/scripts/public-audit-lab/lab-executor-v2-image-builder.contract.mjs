@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { buildLabExecutorV2Image } from "./lab-executor-v2-image-builder.mjs";
+import { buildLabExecutorV2Image, removeLabExecutorV2Image } from "./lab-executor-v2-image-builder.mjs";
 import { LAB_EXECUTOR_V2_BASE_IMAGE } from "./lab-executor-v2-image-context.mjs";
 
 const RUN_ID = "7f2e9120-4b6f-4f92-9b25-2b0a1cb4a8f1";
@@ -91,6 +91,51 @@ function fakeDocker({
   };
   return { calls, executeDocker };
 }
+
+function imageCleanupDocker({ tagId = IMAGE_ID, metadataRunId = RUN_ID, repoTags = [IMAGE] } = {}) {
+  const calls = [];
+  let removed = false;
+  const executeDocker = async (args, options) => {
+    calls.push({ args, options });
+    if (args[0] === "context" && args[1] === "show") return { stdout: "desktop-linux\n" };
+    if (args[0] === "context" && args[1] === "inspect") return { stdout: JSON.stringify("unix:///var/run/docker.sock") };
+    if (args[0] === "version" && args[1] === "--format={{json .Server}}") return { stdout: JSON.stringify({ ApiVersion: "1.56" }) };
+    if (args[0] === "image" && args[1] === "ls" && args.includes(`reference=${IMAGE}`)) return { stdout: removed ? "" : tagId };
+    if (args[0] === "image" && args[1] === "ls" && args.includes(`id=${IMAGE_ID}`)) return { stdout: removed ? "" : IMAGE_ID };
+    if (args[0] === "image" && args[1] === "inspect" && args.at(-1) === IMAGE_ID) return { stdout: JSON.stringify({
+      Id: IMAGE_ID, RepoTags: repoTags,
+      Config: { Labels: { "org.desarrolloseguro.lab.run": metadataRunId, "org.desarrolloseguro.lab.role": "image-v2" } },
+    }) };
+    if (args[0] === "image" && args[1] === "rm") { removed = true; return { stdout: IMAGE_ID }; }
+    throw new Error("unexpected_cleanup_docker_command");
+  };
+  return { calls, executeDocker };
+}
+
+test("removes a run image only after exact ownership and absence verification", async () => {
+  const docker = imageCleanupDocker();
+  const result = await removeLabExecutorV2Image({ runId: RUN_ID, imageId: IMAGE_ID, executeDocker: docker.executeDocker, dockerEnvironment: { PATH: "/bin", OPENAI_API_KEY: "secret-not-forwarded" } });
+
+  assert.deepEqual(result, { removed: true, absent: true });
+  assert.deepEqual(docker.calls.filter(({ args }) => args[0] === "image" && args[1] === "rm").map(({ args }) => args), [
+    ["image", "rm", "--no-prune", IMAGE_ID],
+  ]);
+  assert.equal(docker.calls.every(({ options }) => options.env.OPENAI_API_KEY === undefined), true);
+  assert.equal(docker.calls.some(({ args }) => args[0] === "image" && args[1] === "ls" && args.includes(`id=${IMAGE_ID}`)), true);
+});
+
+test("refuses image cleanup when tag, immutable ID or run labels do not match", async () => {
+  for (const overrides of [
+    { tagId: `sha256:${"c".repeat(64)}` },
+    { metadataRunId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa" },
+    { repoTags: [`${IMAGE}:other`] },
+  ]) {
+    const docker = imageCleanupDocker(overrides);
+    await assert.rejects(removeLabExecutorV2Image({ runId: RUN_ID, imageId: IMAGE_ID, executeDocker: docker.executeDocker, dockerEnvironment: {} }),
+      /executor_v2_image_cleanup_(?:identity|ownership)_invalid/u);
+    assert.equal(docker.calls.some(({ args }) => args[1] === "rm"), false);
+  }
+});
 
 test("refuses to build unless the exact pinned base digest is already local", async () => {
   const harness = createHarness({ inspectOutput: "[]" });

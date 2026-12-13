@@ -138,6 +138,62 @@ export async function buildLabExecutorV2Image({
   return result;
 }
 
+/** Removes one run-tagged image only after proving its immutable ID and ownership labels. */
+export async function removeLabExecutorV2Image({ runId, imageId, signal, executeDocker = executeDockerDefault, dockerEnvironment = process.env } = {}) {
+  if (typeof runId !== "string" || !RUN_ID_PATTERN.test(runId) || !isImageId(imageId) ||
+      typeof executeDocker !== "function" || !isRecord(dockerEnvironment)) {
+    throw new Error("executor_v2_image_cleanup_input_invalid");
+  }
+  let dockerClient;
+  try {
+    dockerClient = await createLabExecutorV2LocalDockerClient({
+      dockerEnvironment: Object.freeze({ ...dockerEnvironment }),
+      execFile: createInjectedExecFile(executeDocker),
+      maxBufferBytes: MAX_BUFFER,
+      signal,
+    });
+  } catch {
+    throw new Error("executor_v2_image_cleanup_client_failed");
+  }
+  const run = (args) => dockerClient.run(args, { signal, timeoutMs: 15_000 });
+  const image = `${IMAGE_REPOSITORY}:${runId}`;
+  let taggedIds;
+  try { taggedIds = await inspectTaggedImageIds(image, run, signal); }
+  catch { throw new Error("executor_v2_image_cleanup_inspection_failed"); }
+  if (taggedIds.length === 0) {
+    if (await hasImageId(imageId, run)) throw new Error("executor_v2_image_cleanup_unowned_id_present");
+    return Object.freeze({ removed: true, absent: true });
+  }
+  if (taggedIds.length !== 1 || taggedIds[0] !== imageId) throw new Error("executor_v2_image_cleanup_identity_invalid");
+  let metadata;
+  try { metadata = await inspectImage({ imageId, executeDocker: run, signal }); }
+  catch { throw new Error("executor_v2_image_cleanup_inspection_failed"); }
+  if (metadata.Id !== imageId || !hasExactRunImageOwnership(metadata, image, runId)) {
+    throw new Error("executor_v2_image_cleanup_ownership_invalid");
+  }
+  try { await run(["image", "rm", "--no-prune", imageId]); }
+  catch { throw new Error("executor_v2_image_cleanup_remove_failed"); }
+  let remainingTags;
+  try { remainingTags = await inspectTaggedImageIds(image, run, signal); }
+  catch { throw new Error("executor_v2_image_cleanup_verification_failed"); }
+  if (remainingTags.length !== 0 || await hasImageId(imageId, run)) {
+    throw new Error("executor_v2_image_cleanup_verification_failed");
+  }
+  return Object.freeze({ removed: true, absent: true });
+}
+
+async function hasImageId(imageId, executeDocker) {
+  let result;
+  try { result = await executeDocker(["image", "ls", "--all", "--quiet", "--no-trunc", "--filter", `id=${imageId}`], dockerOptions()); }
+  catch { throw new Error("executor_v2_image_cleanup_verification_failed"); }
+  if (typeof result?.stdout !== "string") throw new Error("executor_v2_image_cleanup_verification_failed");
+  const ids = result.stdout.trim().split(/\s+/u).filter(Boolean);
+  if (ids.length > 1 || ids.some((id) => !isImageId(id))) {
+    throw new Error("executor_v2_image_cleanup_verification_failed");
+  }
+  return ids.length > 0;
+}
+
 function hasPinnedBaseDigest(stdout) {
   if (typeof stdout !== "string") return false;
   try {
