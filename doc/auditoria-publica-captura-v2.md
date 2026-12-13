@@ -637,3 +637,18 @@ Las pruebas focales duplex+bridge pasan (**30/30**), el `pnpm test` del Worker
 terminó con exit 0 y LAB **378/378**; lint y typecheck pasan. Todo esto usa
 procesos simulados; el attach real, `docker top`, Chromium y captura aún
 requieren el smoke autorizado de Docker.
+
+## Adopción duplex de un child ya attachado
+
+`adoptPublicAuditCaptureDuplexChildV2` adapta los streams del child vivo que
+devuelve el lifecycle LAB después de inspeccionar su topología. A diferencia
+de `openPublicAuditCaptureDuplexProcessV2`, no llama a `spawn`; valida el stdin
+abierto, streams, deadline, cancelación y autorización de headers antes de
+instalar listeners. El bridge puede recibirlo por `openProcess`, manteniendo el
+mismo proceso desde attach hasta el protocolo.
+
+Las pruebas focales de duplex y bridge pasan (**30/30**) y prueban que el
+proceso no recibe bytes antes del gate; el Worker completo y LAB pasan. Esta
+unión está verificada con streams simulados. Falta aún un runner que componga
+resource lifecycle → executor attach → adaptador → captura y falta validarlo en
+Docker/Chromium real.

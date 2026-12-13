@@ -807,3 +807,20 @@ conexiones.
 - El runner aún no compone soporte/create/attach/bridge, no se envió frame en
   Docker y no se probó Chromium. No conecta Worker/API, Processor V2, Luna,
   persistencia ni el informe. Producción sin cambios.
+
+## Incremento: adopción duplex del child ya attachado (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-duplex-attached-child-v2.md`.
+  `adoptPublicAuditCaptureDuplexChildV2` valida y envuelve el child transferido
+  por el lifecycle LAB sin ejecutar otro `spawn`/`docker start`. Comparte
+  decoder, autorización de headers, límites, deadline y abort; no se apropia de
+  cleanup Docker. Los tests del bridge reutilizan ese mismo proceso y mantienen
+  el frame `start` cerrado hasta pasar `verifyRuntimeTopology`.
+- Vitest focal duplex+bridge **30/30**; `pnpm --filter
+  @desarrolloseguro/worker test` terminó exit 0 (incluye LAB **378/378** con
+  permiso local para sockets), lint, typecheck y `git diff --check` pasaron. No
+  se invocó Docker real.
+- La composición real soporte→create→attach→bridge sigue pendiente; no se
+  enviaron frames al Engine ni se lanzó Chromium. API/Worker V2 Processor,
+  agregador Luna/rúbrica e informe integrado y visual no están listos para
+  producción. Ningún cambio privado o de producción.
