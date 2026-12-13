@@ -142,6 +142,25 @@ test("runs the reject flow once on the ready bridge and returns only a sanitized
   assert.equal(repeated.code, "reject_flow_state_invalid");
 });
 
+test("integrates the default compiled host-flow with a synthetic terminal checkpoint", async () => {
+  const acceptedCounts = Object.fromEntries([
+    "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket",
+    "beacon", "iframe", "deferred_script", "form", "consent",
+  ].map((source) => [source, 0]));
+  const state = harness({ bridgeEvents: [{
+    kind: "checkpoint_complete",
+    checkpoint: { checkpointIndex: 0, status: "incomplete", acceptedCounts, incompleteSources: ["consent"] },
+  }] });
+  const result = await createLabExecutorV2DuplexStartComposition(input(), state.dependencies);
+
+  const summary = await result.handle.runRejectBranch({ async interpret() { throw new Error("unexpected_luna_call"); } });
+
+  assert.equal(summary.status, "completed");
+  assert.equal(summary.consent, "not_authorized");
+  assert.equal(summary.initial.status, "incomplete");
+  assert.deepEqual(state.bridgeCalls, ["checkpoint:0", "receive"]);
+});
+
 function input() {
   return {
     runId: RUN_ID,
@@ -154,10 +173,11 @@ function input() {
   };
 }
 
-function harness({ topologyValid = true, failAt, omitCallback = false, cleanupOutcomes = [{ closed: true }], mutateIdentity = false, runRejectBranch } = {}) {
+function harness({ topologyValid = true, failAt, omitCallback = false, cleanupOutcomes = [{ closed: true }], mutateIdentity = false, runRejectBranch, bridgeEvents = [] } = {}) {
   const events = [];
+  const bridgeCalls = [];
   const child = Object.freeze({ kind: "attached-child" });
-  const state = { events, child, adoptedChild: undefined, bridgeOptions: undefined, cleanupCalls: 0 };
+  const state = { events, bridgeCalls, child, adoptedChild: undefined, bridgeOptions: undefined, cleanupCalls: 0 };
   const runtimeHandle = Object.freeze({
     takeAttachedProcess: () => { events.push("take-child"); return child; },
     close: async () => { state.cleanupCalls += 1; return cleanupOutcomes.shift() ?? { closed: false }; },
@@ -188,8 +208,8 @@ function harness({ topologyValid = true, failAt, omitCallback = false, cleanupOu
       if (!topologyValid) throw new Error("capture_protocol_failed");
     },
     async start() { events.push("bridge-start"); },
-    async captureCheckpoint(index) { state.checkpoint = index; },
-    async receiveNext() { return "checkpoint-event"; },
+    async captureCheckpoint(index) { bridgeCalls.push(`checkpoint:${index}`); state.checkpoint = index; },
+    async receiveNext() { bridgeCalls.push("receive"); return bridgeEvents.shift() ?? "checkpoint-event"; },
     async decideConsent(value) { state.decision = value; },
     checkpointOutcomes() { return [{ status: "synthetic" }]; },
     async close(confirmCleanup) {
