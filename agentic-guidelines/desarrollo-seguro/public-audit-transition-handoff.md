@@ -1371,3 +1371,19 @@ conexiones.
   la estimación para una primera prueba productiva permanece en **30%**
   (25–35%). Docker sigue denegando acceso al socket y, por decisión del usuario,
   la continuación es solo mediante contratos y código que no dependa de Docker.
+
+## Verificación local posterior (13 de diciembre de 2026)
+
+- Tras permitir sockets Unix/loopback locales para los tests, el Core completo
+  pasó **949/949**; Worker completo sin ejecutar `test:lab` pasó **2.370**, con
+  **2 omitidas**; API completo pasó **231/231** y su typecheck pasó. Worker
+  typecheck y lint también pasaron. Sin ese permiso local, los fallos observados
+  en Worker/API fueron `EPERM` al crear sockets y listeners locales.
+- En Worker se ejecutó Vitest sobre `src scripts`; no se ejecutó el script
+  separado `test:lab`, ningún contenedor ni tráfico de auditoría real. Los
+  mensajes `docker_runtime_unavailable` observados durante los tests provienen
+  de casos de fallo simulados y no demuestran disponibilidad del runtime.
+- No se ejecutó SonarQube ni Lighthouse. El socket Docker continúa denegado,
+  por lo que faltan LAB Chromium/CDP, validación de aislamiento real, Quality
+  Gate local y umbrales Lighthouse; no se ha hecho push, CI o deploy. La
+  estimación de primera prueba productiva sigue en **30%** (25–35%).
