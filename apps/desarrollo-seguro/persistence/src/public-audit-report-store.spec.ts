@@ -147,6 +147,48 @@ describe("PostgresPublicAuditReportStore", () => {
     expect(pool.query).toHaveBeenCalledTimes(1);
     expect(pool.query.mock.calls.join(" ")).not.toMatch(/ds_scan_jobs|ds_claim_next_scan|ds_complete_scan/iu);
   });
+
+  it("revalidates V2 history rows and rejects inconsistent sidecars or indexed columns", async () => {
+    const aggregate = publicAuditV2PersistenceFixture({ reportId: REPORT_ID });
+    const row = {
+      report_id: REPORT_ID,
+      hostname: aggregate.report.hostname,
+      profile_version: "public-audit-v1",
+      status: aggregate.report.status,
+      completed_at: aggregate.report.completedAt,
+      score_value: 100,
+      report_json: aggregate.report,
+      run_json: aggregate.run,
+      capture_facts_json: aggregate.captureFacts,
+    };
+    const pool = poolReturning([row]);
+    const store = new PostgresPublicAuditReportStore(pool);
+
+    await expect(store.readHistory("audit.example.org")).resolves.toEqual([{
+      contractVersion: "public-audit-stored-aggregate-v2",
+      run: aggregate.run,
+      captureFacts: aggregate.captureFacts,
+      report: aggregate.report,
+    }]);
+    expect(pool.query).toHaveBeenCalledWith(
+      "SELECT * FROM public.ds_read_public_audit_history($1, $2)",
+      ["audit.example.org", 12],
+    );
+
+    const missingFactsStore = new PostgresPublicAuditReportStore(poolReturning([{
+      ...row,
+      capture_facts_json: null,
+    }]));
+    await expect(missingFactsStore.readHistory("audit.example.org"))
+      .rejects.toThrow("public_audit_report_row_invalid");
+
+    const inconsistentColumnsStore = new PostgresPublicAuditReportStore(poolReturning([{
+      ...row,
+      hostname: "other.example.org",
+    }]));
+    await expect(inconsistentColumnsStore.readHistory("audit.example.org"))
+      .rejects.toThrow("public_audit_report_row_invalid");
+  });
 });
 
 function admissionContext(requestId: string, hostname: string) {

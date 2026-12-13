@@ -252,6 +252,12 @@ error de persistencia controlado y sin cifra no sustentada.
 3. Las lecturas de informe individual e historial validan fila y agregado,
    devuelven solo ReportV2 y preservan el formato público V1; comprueban además
    que API no expone los sidecars.
+   Las pruebas de historial con pool falso incluyen una fila V2 completa y
+   verifican que el store devuelve el agregado revalidado con sus sidecars
+   internos, usando la consulta y argumentos de historial existentes. También
+   rechazan filas V2 con sidecar ausente, correlación inválida o columnas
+   indexadas inconsistentes; los sidecars nunca forman parte de la proyección
+   HTTP de historial.
 4. Pruebas de límites verifican el máximo UTF-8 de 16 MiB, el rechazo SQL de
    `reportId == runId` y que no cambien informe/job, y que el límite no
    permite campos prohibidos; los datos persistidos permanecen bajo la política
