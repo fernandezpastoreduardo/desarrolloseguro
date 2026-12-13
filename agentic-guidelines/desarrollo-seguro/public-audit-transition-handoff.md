@@ -1336,3 +1336,18 @@ conexiones.
   ReportV2, pero no existe processor V2 que la invoque con Luna, captura real,
   control de cuota/lease o C4. No hay despliegue. Estimación para empezar QA en
   producción: **30%** (25–35%).
+
+## Delta: enlace Luna a modelAdvisories V2 (13 de diciembre de 2026)
+
+- `createPublicAuditRunLunaAnalysisV2` valida el manifest text-only, ejecuta el
+  flow de investigación inyectado y proyecta solo un advisory terminal
+  `candidate_report` a `modelAdvisories`. Follow-up pendiente/cancelación no
+  crea candidatos. Los errores de manifest, flow y proyección tienen códigos
+  estables sin mensajes externos. No construye findings, score, Run o Report.
+- Especificación de C3 actualizada antes de código. Pruebas focales de Luna
+  integration **4/4**; Worker typecheck y lint pasan. El adapter todavía no se
+  invoca desde Processor V2 y la suite total, LAB/Docker y Sonar no se han
+  ejecutado en este bloque.
+- Pendientes sin commit: adapter, tests, especificación agente y
+  `doc/public-audit-luna-v2.md`. No se ha desplegado nada. Estimación hacia la
+  primera prueba productiva continúa en **30%** (25–35%).

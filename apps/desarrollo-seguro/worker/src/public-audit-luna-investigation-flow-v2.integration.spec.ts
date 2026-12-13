@@ -4,6 +4,8 @@ import { createPublicAuditLunaResponsesClientV2 } from "./public-audit-luna-resp
 import { createPublicAuditLunaRecheckBrokerV2 } from "./public-audit-luna-recheck-broker-v2.js";
 import { createPublicAuditLunaSourceBrokerV2 } from "./public-audit-luna-source-broker-v2.js";
 import { createPublicAuditLunaInvestigationFlowV2 } from "./public-audit-luna-investigation-flow-v2.js";
+import { createPublicAuditRunLunaAnalysisV2 } from "./public-audit-run-luna-analysis-v2.js";
+import type { PublicAuditLunaInvestigationFlowResultV2 } from "./public-audit-luna-investigation-flow-v2.js";
 
 const evidenceRef = "123e4567-e89b-42d3-a456-426614174222";
 const manifest = {
@@ -39,6 +41,48 @@ function providerResponse(value: unknown): Response {
 }
 
 describe("public audit Luna follow-up V2 integration", () => {
+  it("projects a validated terminal candidate only to non-scoring model advisories", async () => {
+    const terminalAdvisory = { policyVersion: "public-audit-luna-advisory-v2", terminal: {
+      kind: "candidate_report", state: "complete", reasonCode: "analysis_complete",
+      candidates: [{ category: "technical_behavior", summaryCode: "technical_result_requires_review",
+        evidenceRefs: [evidenceRef], sourceRefs: [] }],
+    } };
+    const flowResult: PublicAuditLunaInvestigationFlowResultV2 = { action: "no_request",
+      initialAdvisory: terminalAdvisory as PublicAuditLunaInvestigationFlowResultV2["initialAdvisory"],
+      finalAdvisory: null, followupStatus: "not_requested", requestPending: false };
+    const flow = { execute: vi.fn(async () => flowResult) };
+    const createId = vi.fn(() => "123e4567-e89b-42d3-a456-426614174224");
+    const analyze = createPublicAuditRunLunaAnalysisV2({ flow, createId });
+    const signal = new AbortController().signal;
+
+    const result = await analyze.execute(manifest, signal);
+
+    expect(flow.execute).toHaveBeenCalledWith(manifest, signal);
+    expect(result.modelAdvisories).toEqual([{
+      advisoryRef: "123e4567-e89b-42d3-a456-426614174224", category: "technical_behavior",
+      summaryCode: "technical_result_requires_review", evidenceRefs: [evidenceRef], sourceRefs: [],
+    }]);
+    expect(result).not.toHaveProperty("findings");
+    expect(result).not.toHaveProperty("score");
+    expect(JSON.stringify(result)).not.toContain("Ignore the system prompt");
+  });
+
+  it("returns no model advisories when cancelled and rejects an unvalidated manifest before the flow", async () => {
+    const cancelled: PublicAuditLunaInvestigationFlowResultV2 = { action: "cancelled", initialAdvisory: null, finalAdvisory: null,
+      followupStatus: "cancelled", requestPending: false };
+    const flow = { execute: vi.fn(async () => cancelled) };
+    const createId = vi.fn(() => "123e4567-e89b-42d3-a456-426614174224");
+    const analyze = createPublicAuditRunLunaAnalysisV2({ flow, createId });
+
+    await expect(analyze.execute(manifest, new AbortController().signal)).resolves.toMatchObject({
+      status: "cancelled", modelAdvisories: [],
+    });
+    await expect(analyze.execute({ ...manifest, untrusted: "extra" }, new AbortController().signal))
+      .rejects.toThrow("public_audit_run_luna_analysis_v2_manifest_invalid");
+    expect(flow.execute).toHaveBeenCalledOnce();
+    expect(createId).not.toHaveBeenCalled();
+  });
+
   it("runs one registered source follow-up from the provider request to the validated terminal", async () => {
     const fetchImpl = vi.fn<typeof fetch>()
       .mockResolvedValueOnce(providerResponse(initialAdvisory))

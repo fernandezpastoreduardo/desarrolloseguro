@@ -12,4 +12,12 @@ El control de recheck escucha solo en loopback dentro del proxy. El opener V2 de
 
 El processor público V2 y la conexión a su recorrido de captura siguen pendientes. Por ello, este avance no implica una ruta de auditoría ejecutable ni producción.
 
+El Worker incorpora `createPublicAuditRunLunaAnalysisV2` para componer el
+manifest saneado, el flow de investigación V2 y el proyector de
+`modelAdvisories`. Solo un terminal `candidate_report` validado puede producir
+advisories; una solicitud aún pendiente o una cancelación no genera candidatos
+publicables. Los errores se separan por etapa sin reenviar mensajes del
+proveedor. Esta utilidad se verifica con un flow simulado; todavía no está
+conectada al processor público ni a una captura real.
+
 La salida de Luna es asesoramiento para una etapa posterior. No determina por sí sola gravedad, certeza, nota, identidad de una empresa ni infracción legal; tampoco sustituye evidencia determinista o cobertura esencial.

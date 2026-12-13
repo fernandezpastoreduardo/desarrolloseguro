@@ -230,6 +230,17 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
    [`public-audit-luna-candidate-advisories-v2.md`](public-audit-luna-candidate-advisories-v2.md);
    no se convierten en findings ni alteran la rúbrica.
 
+   `createPublicAuditRunLunaAnalysisV2` acepta solo un manifest V2 validado y
+   el signal del processor. Ejecuta una única investigación con el port V2
+   registrado y convierte únicamente un terminal `candidate_report` validado
+   en `modelAdvisories`; conserva el resultado del follow-up disponible,
+   pendiente o cancelado. Errores tienen etapa estable (`manifest`,
+   `investigation`, `advisory_projection`) sin mensajes externos. El adapter
+   no crea findings, grupos causales, score, Run o Report, ni reintenta Luna.
+   Contract tests usan un flow simulado y confirman que el manifest es
+   text-only/saneado, advisories conservan referencias válidas y la salida no
+   contiene candidatos puntuables.
+
    Una futura rama visual requiere especificación y autorización de incremento
    propias. El processor actual no solicita imágenes ni afirma cobertura
    visual.
