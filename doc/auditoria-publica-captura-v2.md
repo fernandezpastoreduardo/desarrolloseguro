@@ -505,3 +505,15 @@ navegador, no produce `fixture-running-proxy-connected` y no inicia proxy,
 Chromium ni executor. Esa integración queda para el siguiente incremento LAB;
 no está conectada al Worker productivo ni habilita pruebas de auditoría en
 producción.
+
+## Gate canónico antes de retirar el sentinel
+
+El cleanup ownership-checked vuelve a enumerar los recursos por label y,
+justo antes de retirar el sentinel, inspecciona por nombre exacto las dos
+networks y ambos containers. Si un nombre canónico sigue presente, las labels
+no coinciden o la inspección no confirma ausencia, el cleanup conserva el
+sentinel para permitir reconciliación segura. No elimina por nombre ni por
+selector de labels.
+Docker no combina la inspección final y la retirada del sentinel en una
+operación atómica; la consulta inmediatamente anterior minimiza esa ventana de
+carrera, pero no puede eliminarla.

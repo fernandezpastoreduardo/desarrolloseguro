@@ -43,6 +43,10 @@ function operationsFor(manifest, overrides = {}) {
   const ops = {
     calls,
     listRunInventory: async ({ runId, timeoutMs }) => { calls.push(["inventory", runId, timeoutMs]); return inv(); },
+    inspectCanonicalNames: async ({ runId, timeoutMs }) => {
+      calls.push(["canonical-names", runId, timeoutMs]);
+      return { containers: { fixture: { absent: true }, proxy: { absent: true } }, networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } } };
+    },
     inspectContainer: async ({ id, timeoutMs }) => { calls.push(["inspect-container", id, timeoutMs]); return goneContainers.has(id) ? { absent: true } : containerProjection(containerMap.get(id)); },
     stopContainer: async ({ id, stopSeconds, timeoutMs }) => { calls.push(["stop", id, stopSeconds, timeoutMs]); const item = containerMap.get(id); if (item) item.state = "exited"; },
     removeContainer: async ({ id, force, timeoutMs }) => { calls.push(["remove-container", id, force, timeoutMs]); goneContainers.add(id); },
@@ -66,6 +70,8 @@ test("cleanup stops/removes by exact ID in reverse creation order, verifies inve
   assert.deepEqual(names.slice(0, 3), ["inventory", "inspect-container", "stop"]);
   assert.ok(names.indexOf("stop") < names.indexOf("remove-container"));
   assert.ok(names.lastIndexOf("inventory") < names.indexOf("inspect-network", names.lastIndexOf("remove-network") + 1));
+  assert.ok(names.indexOf("canonical-names") > names.lastIndexOf("inventory"));
+  assert.ok(names.indexOf("canonical-names") < names.lastIndexOf("inspect-network"));
   for (const call of operations.calls) {
     if (["inventory", "inspect-container", "remove-container", "inspect-network", "remove-network"].includes(call[0])) assert.equal(call.at(-1), 15000);
   }
@@ -250,6 +256,37 @@ test("failed final inventory or sentinel verification preserves sentinel without
       assert.ok(!operations.calls.some((call) => call[0] === "remove-network" && call[1] === IDS.sentinel));
     });
   }
+});
+
+test("canonical names must be confirmed absent immediately before sentinel removal", async (t) => {
+  for (const [name, result] of [
+    ["canonical resource with wrong/missing ownership labels", { containers: { fixture: { absent: false }, proxy: { absent: true } }, networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } } }],
+    ["canonical name inspection with missing role", { containers: { fixture: { absent: true } }, networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } } }],
+  ]) {
+    await t.test(name, async () => {
+      const manifest = resources();
+      const operations = operationsFor(manifest, { inspectCanonicalNames: async ({ runId, timeoutMs }) => {
+        operations.calls.push(["canonical-names", runId, timeoutMs]);
+        return result;
+      } });
+      const cleaned = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations });
+      assert.equal(cleaned.cleanupComplete, false);
+      assert.equal(cleaned.sentinelPreserved, true);
+      assert.ok(cleaned.failures.includes("canonical_name_present"));
+      assert.ok(!operations.calls.some((call) => call[0] === "remove-network" && call[1] === IDS.sentinel));
+    });
+  }
+
+  await t.test("canonical absence inspection error", async () => {
+    const manifest = resources();
+    const operations = operationsFor(manifest, { inspectCanonicalNames: async () => { throw new Error("raw inspection failure"); } });
+    const cleaned = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations });
+    assert.equal(cleaned.cleanupComplete, false);
+    assert.equal(cleaned.sentinelPreserved, true);
+    assert.ok(cleaned.failures.includes("canonical_name_inspection_failed"));
+    assert.ok(!JSON.stringify(cleaned).includes("raw inspection failure"));
+    assert.ok(!operations.calls.some((call) => call[0] === "remove-network" && call[1] === IDS.sentinel));
+  });
 });
 
 test("invalid plan fails closed, while an invalid manifest identity is never mutated", async () => {

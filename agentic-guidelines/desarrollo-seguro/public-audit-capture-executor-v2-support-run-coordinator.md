@@ -110,7 +110,9 @@ el coordinador reconcilia antes de cleanup:
   después de verificar inventario run vacío y justo antes de `cleanSentinel`;
   una inspección preliminar del coordinador no cierra la carrera. Ampliar el
   contrato del coordinador/adapter para ese gate. No forzar ni borrar por
-  nombre/label.
+  nombre/label. Docker no ofrece una operación atómica que combine la
+  inspección con el `network rm` posterior; la revalidación inmediata minimiza,
+  pero no elimina, esa ventana TOCTOU.
 - Una cancelación no interrumpe el cleanup de seguridad. Informar el motivo
   original separado de `cleanupComplete`, `sentinelPreserved`, inventario y
   códigos de cleanup; nunca convertir cleanup incompleto en éxito.

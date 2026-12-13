@@ -65,8 +65,20 @@ export async function cleanupLabExecutorV2Support({ plan, resources, operations 
 
   const allNetworksAbsent = [...manifest.networks.keys()].every((role) => networkOutcomes.get(role)?.absent === true);
   if (failures.length === 0 && inventoryEmpty && allContainersAbsent && allNetworksAbsent) {
-    const sentinelResult = await cleanSentinel(manifest.sentinel, operations, failures);
-    sentinelPreserved = !sentinelResult.absent;
+    let canonicalNamesAbsent = false;
+    try {
+      canonicalNamesAbsent = verifyCanonicalNamesAbsent(
+        await operations.inspectCanonicalNames({ runId: plan.runId, timeoutMs: OPERATION_TIMEOUT_MS }),
+        plan,
+      );
+      if (!canonicalNamesAbsent) addFailure(failures, "canonical_name_present");
+    } catch {
+      addFailure(failures, "canonical_name_inspection_failed");
+    }
+    if (canonicalNamesAbsent && failures.length === 0) {
+      const sentinelResult = await cleanSentinel(manifest.sentinel, operations, failures);
+      sentinelPreserved = !sentinelResult.absent;
+    }
   }
 
   const cleanupComplete = failures.length === 0 && inventoryEmpty && allContainersAbsent && allNetworksAbsent && !sentinelPreserved;
@@ -324,8 +336,21 @@ function sentinelOwned(observed, expected) {
 }
 
 function hasOperations(operations) {
-  return ["listRunInventory", "inspectContainer", "stopContainer", "removeContainer", "inspectNetwork", "removeNetwork"]
+  return ["listRunInventory", "inspectCanonicalNames", "inspectContainer", "stopContainer", "removeContainer", "inspectNetwork", "removeNetwork"]
     .every((name) => typeof operations[name] === "function");
+}
+
+function verifyCanonicalNamesAbsent(value, plan) {
+  if (!isRecord(value) || !hasExactKeys(value, ["containers", "networks"]) ||
+      !isRecord(value.containers) || !hasExactKeys(value.containers, ["fixture", "proxy"]) ||
+      !isRecord(value.networks) || !hasExactKeys(value.networks, ["fixture-network", "browser-network"])) return false;
+  const projections = [
+    [value.containers.fixture, plan.names.fixture],
+    [value.containers.proxy, plan.names.proxy],
+    [value.networks["fixture-network"], plan.names.fixtureNetwork],
+    [value.networks["browser-network"], plan.names.browserNetwork],
+  ];
+  return projections.every(([projection]) => isRecord(projection) && hasExactKeys(projection, ["absent"]) && projection.absent === true);
 }
 
 function validPlan(plan) {

@@ -44,6 +44,12 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
       try { return await listRunInventory(manifest, execute, inspectContainer, inspectNetwork); }
       catch { fail("support_cleanup_docker_inventory_invalid"); }
     },
+    inspectCanonicalNames: async (input) => {
+      assertOperationInput(input, ["runId", "timeoutMs"]);
+      if (input.runId !== manifest.runId || input.timeoutMs !== TIMEOUT_MS) fail("support_cleanup_docker_canonical_names_invalid");
+      try { return await inspectCanonicalNames(manifest, execute); }
+      catch { fail("support_cleanup_docker_canonical_names_invalid"); }
+    },
     inspectContainer: async (input) => {
       assertOperationInput(input, ["id", "timeoutMs"]);
       if (input.timeoutMs !== TIMEOUT_MS) fail("support_cleanup_docker_container_inspect_failed");
@@ -86,6 +92,46 @@ export async function createLabExecutorV2SupportCleanupDockerAdapter({
       await runDocker(dockerClient, ["network", "rm", input.id]);
     },
   });
+}
+
+async function inspectCanonicalNames(manifest, execute) {
+  return {
+    containers: {
+      fixture: await inspectCanonicalName("container", manifest.plan.names.fixture, manifest, execute),
+      proxy: await inspectCanonicalName("container", manifest.plan.names.proxy, manifest, execute),
+    },
+    networks: {
+      "fixture-network": await inspectCanonicalName("network", manifest.plan.names.fixtureNetwork, manifest, execute),
+      "browser-network": await inspectCanonicalName("network", manifest.plan.names.browserNetwork, manifest, execute),
+    },
+  };
+}
+
+async function inspectCanonicalName(kind, name, manifest, execute) {
+  const command = kind === "container" ? ["container", "inspect", name] : ["network", "inspect", name];
+  let raw;
+  try {
+    raw = parseInspectArray(await execute(command));
+  } catch (error) {
+    if (isExactAbsent(error, kind, name)) return { absent: true };
+    fail("support_cleanup_docker_canonical_names_invalid");
+  }
+  const labels = kind === "container" ? raw.Config?.Labels : raw.Labels;
+  const id = raw.Id;
+  const observedName = kind === "container" ? raw.Name?.replace(/^\//u, "") : raw.Name;
+  if (!DOCKER_ID_PATTERN.test(id) || observedName !== name) fail("support_cleanup_docker_canonical_names_invalid");
+  const role = kind === "container"
+    ? name === manifest.plan.names.fixture ? "fixture" : "proxy"
+    : name === manifest.plan.names.fixtureNetwork ? "fixture-network" : "browser-network";
+  return {
+    absent: false,
+    id,
+    name,
+    resourceType: kind,
+    runLabelMatches: isRecord(labels) && labels[RUN_LABEL] === manifest.runId,
+    roleLabelMatches: isRecord(labels) && labels[ROLE_LABEL] === role,
+    sentinelLabelMatches: isRecord(labels) && labels[SENTINEL_LABEL] === "preserve-until-verified",
+  };
 }
 
 async function listRunInventory(manifest, execute, inspectContainer, inspectNetwork) {
@@ -309,7 +355,7 @@ function validateManifest(plan, resources) {
       sentinel.scope !== "local" || sentinel.internal !== true || !Array.isArray(sentinel.containerIds) || sentinel.containerIds.length !== 0 ||
       sentinel.labelValue !== "preserve-until-verified" || sentinel.hasRunLabel !== false || sentinel.hasRoleLabel !== false) fail("support_cleanup_docker_manifest_invalid");
   const sentinelCopy = Object.freeze({ ...sentinel, containerIds: Object.freeze([]) });
-  return Object.freeze({ runId: plan.runId, containersById, networksById, containersByRole, networksByRole, sentinel: sentinelCopy });
+  return Object.freeze({ plan, runId: plan.runId, containersById, networksById, containersByRole, networksByRole, sentinel: sentinelCopy });
 }
 
 function containerMatches(value, descriptor, runId) {

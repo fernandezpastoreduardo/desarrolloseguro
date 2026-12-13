@@ -67,18 +67,21 @@ function fixtureExec(options = {}) {
       return respond(jsonLines(rows));
     }
     if (args[0] === "container" && args[1] === "inspect") {
-      const id = args[2];
-      if (state.removedContainers.has(id)) return respond("[]\n", `Error response from daemon: No such container: ${id}\n`, 1);
-      const role = id === IDS.fixture ? "fixture" : "proxy";
+      const selector = args[2];
+      const role = selector === IDS.fixture || selector === PLAN.names.fixture ? "fixture" : "proxy";
+      const id = IDS[role];
+      if (state.removedContainers.has(id)) return respond("[]\n", `Error response from daemon: No such container: ${selector}\n`, 1);
       const raw = rawContainer(id, role);
       if (state.stoppedContainers.has(id)) raw.State.Status = "exited";
       else if (state.runningContainers.has(id)) raw.State.Status = "running";
       return respond(JSON.stringify([raw]));
     }
     if (args[0] === "network" && args[1] === "inspect") {
-      const id = args[2];
-      if (state.removedNetworks.has(id)) return respond("[]\n", `Error response from daemon: network ${id} not found\n`, 1);
-      const raw = id === IDS.sentinel ? rawSentinel() : rawNetwork(id, id === IDS.fixtureNetwork ? "fixture-network" : "browser-network");
+      const selector = args[2];
+      const role = selector === IDS.fixtureNetwork || selector === PLAN.names.fixtureNetwork ? "fixture-network" : "browser-network";
+      const id = role === "fixture-network" ? IDS.fixtureNetwork : IDS.browserNetwork;
+      if (state.removedNetworks.has(id)) return respond("[]\n", `Error response from daemon: network ${selector} not found\n`, 1);
+      const raw = selector === IDS.sentinel ? rawSentinel() : rawNetwork(id, role);
       return respond(JSON.stringify([raw]));
     }
     if (args[0] === "container" && args[1] === "stop") { state.stoppedContainers.add(args.at(-1)); return respond(`${args.at(-1)}\n`); }
@@ -115,6 +118,16 @@ test("preflights explicit context without DOCKER_HOST, pins local endpoint, and 
   assert.deepEqual(n, { id: IDS.fixtureNetwork, name: PLAN.names.fixtureNetwork, runId: RUN_ID, role: "fixture-network", driver: "bridge", scope: "local", internal: true, containerIds: [] });
   const sentinel = await adapter.inspectNetwork({ id: IDS.sentinel, timeoutMs: 15000 });
   assert.deepEqual(sentinel, { id: IDS.sentinel, name: manifest().sentinel.name, type: "network", driver: "bridge", scope: "local", internal: true, containerIds: [], labelValue: "preserve-until-verified", hasRunLabel: false, hasRoleLabel: false });
+  assert.deepEqual(await adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 }), {
+    containers: {
+      fixture: { absent: false, id: IDS.fixture, name: PLAN.names.fixture, resourceType: "container", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+      proxy: { absent: false, id: IDS.proxy, name: PLAN.names.proxy, resourceType: "container", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+    },
+    networks: {
+      "fixture-network": { absent: false, id: IDS.fixtureNetwork, name: PLAN.names.fixtureNetwork, resourceType: "network", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+      "browser-network": { absent: false, id: IDS.browserNetwork, name: PLAN.names.browserNetwork, resourceType: "network", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+    },
+  });
   assert.equal(JSON.stringify([c, n, sentinel]).includes("Labels"), false);
 
   const contextInspect = fixture.calls.find(({ args }) => args[0] === "context" && args[1] === "inspect");
@@ -130,6 +143,92 @@ test("preflights explicit context without DOCKER_HOST, pins local endpoint, and 
       assert.equal(call.settings.env.DOCKER_HOST, ENDPOINT);
     }
   }
+});
+
+test("canonical names are inspected exactly and only exact not-found replies count as absent", async () => {
+  const { adapter, fixture } = await adapterFor();
+  for (const id of [IDS.fixture, IDS.proxy]) fixture.state.removedContainers.add(id);
+  for (const id of [IDS.fixtureNetwork, IDS.browserNetwork]) fixture.state.removedNetworks.add(id);
+  assert.deepEqual(await adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 }), {
+    containers: { fixture: { absent: true }, proxy: { absent: true } },
+    networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } },
+  });
+  const nameCalls = fixture.calls.filter(({ args }) => args[1] === "inspect" && [PLAN.names.fixture, PLAN.names.proxy, PLAN.names.fixtureNetwork, PLAN.names.browserNetwork].includes(args[2]));
+  assert.deepEqual(nameCalls.map(({ args }) => args), [
+    ["container", "inspect", PLAN.names.fixture],
+    ["container", "inspect", PLAN.names.proxy],
+    ["network", "inspect", PLAN.names.fixtureNetwork],
+    ["network", "inspect", PLAN.names.browserNetwork],
+  ]);
+  assert.ok(nameCalls.every(({ settings }) => settings.shell === false));
+});
+
+test("canonical name inspection rejects malformed identity and non-not-found daemon errors", async (t) => {
+  await t.test("returned name mismatch", async () => {
+    const fixture = fixtureExec();
+    const original = fixture.execFile;
+    const execFile = (binary, args, settings, callback) => {
+      if (args[0] === "container" && args[1] === "inspect" && args[2] === PLAN.names.fixture) {
+        callback(null, JSON.stringify([rawContainer(IDS.fixture, "fixture", "other-name")]), "");
+      } else original(binary, args, settings, callback);
+    };
+    const { adapter } = await adapterFor({ fixture: { ...fixture, execFile } });
+    await assert.rejects(adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 }), { message: "support_cleanup_docker_canonical_names_invalid" });
+  });
+
+  await t.test("arbitrary error does not count as absent", async () => {
+    const fixture = fixtureExec();
+    const original = fixture.execFile;
+    const execFile = (binary, args, settings, callback) => {
+      if (args[0] === "container" && args[1] === "inspect" && args[2] === PLAN.names.fixture) {
+        const error = new Error("hidden raw detail");
+        error.code = 1;
+        error.stdout = "[]\n";
+        error.stderr = "permission denied\n";
+        callback(error, error.stdout, error.stderr);
+      } else original(binary, args, settings, callback);
+    };
+    const { adapter } = await adapterFor({ fixture: { ...fixture, execFile } });
+    await assert.rejects(adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 }), { message: "support_cleanup_docker_canonical_names_invalid" });
+  });
+});
+
+test("canonical resources with absent or incorrect ownership labels are always reported present", async () => {
+  const fixture = fixtureExec();
+  const original = fixture.execFile;
+  const execFile = (binary, args, settings, callback) => {
+    if (args[0] === "container" && args[1] === "inspect" && args[2] === PLAN.names.fixture) {
+      const raw = rawContainer(IDS.fixture, "fixture");
+      raw.Config.Labels = {};
+      return callback(null, JSON.stringify([raw]), "");
+    }
+    if (args[0] === "network" && args[1] === "inspect" && args[2] === PLAN.names.fixtureNetwork) {
+      const raw = rawNetwork(IDS.fixtureNetwork, "fixture-network");
+      raw.Labels[RUN_LABEL] = "different-run";
+      return callback(null, JSON.stringify([raw]), "");
+    }
+    return original(binary, args, settings, callback);
+  };
+  const { adapter } = await adapterFor({ fixture: { ...fixture, execFile } });
+  const observed = await adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 });
+  assert.deepEqual(observed.containers.fixture, {
+    absent: false,
+    id: IDS.fixture,
+    name: PLAN.names.fixture,
+    resourceType: "container",
+    runLabelMatches: false,
+    roleLabelMatches: false,
+    sentinelLabelMatches: false,
+  });
+  assert.deepEqual(observed.networks["fixture-network"], {
+    absent: false,
+    id: IDS.fixtureNetwork,
+    name: PLAN.names.fixtureNetwork,
+    resourceType: "network",
+    runLabelMatches: false,
+    roleLabelMatches: true,
+    sentinelLabelMatches: false,
+  });
 });
 
 test("resolves DOCKER_HOST directly and validates Engine API before exposing operations", async () => {

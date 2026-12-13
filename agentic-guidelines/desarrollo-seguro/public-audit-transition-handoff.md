@@ -6,6 +6,34 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint de validación parcial y gate de nombres (13 de diciembre de 2026)
+
+- Partida: `f8408c1`. Cambios de validadores por recurso y gate de cleanup
+  canónico están en el worktree, aún sin commit. `.pnpm-store/` y
+  `apps/desarrolloseguro.worktrees/` siguen untracked e intactos.
+- `verifyLabExecutorV2SupportNetworkResourceInspection` y
+  `verifyLabExecutorV2SupportContainerResourceInspection` validan un recurso
+  cada vez para recuperar creaciones ambiguas. La proyección exige config
+  estricta contra el plan y no equivale al recibo completo `support-created`.
+- El cleanup ahora requiere que el inventario run-label esté vacío y que las
+  cuatro inspecciones exactas por nombre (dos networks, fixture, proxy)
+  confirmen ausencia justo antes de retirar sentinel. Si un recurso de nombre
+  canónico está presente con label incorrecta/ausente o inspección incierta, se
+  preserva sentinel. No elimina por nombre ni por labels.
+- Contratos focales actuales: validadores **36/36**; cleanup+adapter **53/53**.
+  Suite Worker completa: **2.248 passed, 2 skipped**; LAB **295/295**; lint
+  completo, typecheck y `git diff --check` pasaron. Un intento sandboxed de
+  LAB dio `EPERM` al abrir loopback y se repitió con acceso local.
+- No se ha ejecutado Docker real ni cambiado redes/containers. El siguiente
+  cambio implementará el coordinador que crea sentinel primero, redes internas
+  y fixture/proxy como `created`, recupera respuestas ambiguas y compone
+  `support-created`. No iniciar containers como parte de ese coordinador.
+- La inspección por nombre canónico inmediatamente anterior al sentinel reduce
+  la carrera de Docker, pero no puede eliminarla atómicamente. No se debe
+  presentar esa limitación como ausencia de riesgo de carrera.
+- Sin push/CI/deploy ni cambios en producción, auditoría privada, Grumphya,
+  sello, certificación o scheduler.
+
 ### Checkpoint de attach/readiness standalone del fixture (13 de diciembre de 2026)
 
 - Partida: commit `7c41a1d`, `main`, con el spec de lifecycle fixture ya

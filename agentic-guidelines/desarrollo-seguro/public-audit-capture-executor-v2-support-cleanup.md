@@ -104,6 +104,8 @@ por su ID exacto si sigue vivo.
   errónea o no inspeccionable impide retirar sentinel aunque el inventario por
   label aparezca vacío. El contrato comprueba el gate inmediatamente antes de
   `cleanSentinel`, para que la ausencia no dependa de un preflight externo.
+  Docker no combina esa inspección con `network rm` en una operación atómica;
+  la revalidación inmediata minimiza, pero no elimina, esa ventana TOCTOU.
 - No se llaman Docker ni sockets en contratos. Worker completo, lint y
   `git diff --check` verdes. No implica cleanup del image/contexto, spawn de
   attach, arranque de fixture/proxy ni prueba real de Engine.
