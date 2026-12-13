@@ -824,3 +824,20 @@ conexiones.
   enviaron frames al Engine ni se lanzó Chromium. API/Worker V2 Processor,
   agregador Luna/rúbrica e informe integrado y visual no están listos para
   producción. Ningún cambio privado o de producción.
+
+## Incremento: cleanup ownership-checked del executor V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-executor-v2-owned-cleanup.md`.
+  Los manifests permiten fixture/proxy/executor, incluso subconjuntos para
+  reconciliación parcial. Antes de mutar se validan todos los descriptors,
+  inventario run-labeled y nombres canónicos; ownership desconocido, nombre
+  ocupado, forma malformada o inspección fallida bloquea todas las mutaciones y
+  conserva el sentinel. Con ownership demostrado, cleanup es executor→proxy→
+  fixture→redes vacías→sentinel, con IDs completos y nueva inspección por acción.
+- Tests LAB **384/384**, suite Worker completa, lint, typecheck y
+  `git diff --check` pasaron con permisos locales ampliados. El sandbox normal
+  bloquea 7 sockets loopback con `EPERM`; no hubo llamadas a Docker real.
+- La composición actual aún no comparte el contexto para usar este cleanup al
+  ejecutar la cadena completa, pero el cierre por run ya incluye executor y
+  evita limpiar peers si detecta ownership ambiguo. Sin deploy ni cambios a
+  auditoría privada/Grumphya/scheduler/certificación.

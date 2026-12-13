@@ -59,7 +59,7 @@ function cleanupPorts() {
   return {
     listRunInventory: async () => ({ containers: [], networks: [] }),
     inspectCanonicalNames: async () => ({
-      containers: { fixture: { absent: true }, proxy: { absent: true } },
+      containers: { fixture: { absent: true }, proxy: { absent: true }, executor: { absent: true } },
       networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } },
     }),
     inspectContainer: async () => ({ absent: true }),

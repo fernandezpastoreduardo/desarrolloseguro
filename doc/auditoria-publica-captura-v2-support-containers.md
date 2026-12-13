@@ -78,3 +78,19 @@ y una imagen V2 local por digest. En ambas ejecuciones produjo `support-created`
 los dos containers permanecieron en estado `created`, `close()` confirmó la
 limpieza y el inventario run-scoped final quedó vacío. No se inició ningún
 container del flujo, no se conectó la red secundaria y no se generó tráfico.
+
+## Cleanup ownership-checked del executor
+
+El manifest de cleanup ahora acepta el executor V2 junto a fixture y proxy,
+incluido un subconjunto durante reconciliación de creaciones parciales. Antes
+de la primera mutación verifica inventario por labels y los cinco nombres
+canónicos del run (tres containers y dos redes). Un descriptor inválido, recurso
+run-labeled no registrado, colisión de nombre o inspección incierta bloquea
+todas las mutaciones y conserva el sentinel.
+
+Cuando el ownership está completo, detiene/elimina por ID el executor, luego
+proxy y fixture; después retira las redes vacías y, solo tras comprobar que
+inventario y nombres están ausentes, el sentinel. La auditoría de ownership se
+repite durante cada operación de stop/remove. Contratos LAB **384/384**, suite
+Worker completa, lint y typecheck pasan con permisos de loopback; no se ejecutó
+Docker real en este incremento.

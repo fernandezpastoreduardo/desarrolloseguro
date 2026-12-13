@@ -15,7 +15,7 @@ const MAX_BUFFER = 256 * 1024;
 const STATES = new Set(["created", "running", "paused", "restarting", "exited", "dead"]);
 const ACTIVE_STATES = new Set(["running", "paused", "restarting"]);
 const TERMINAL_STATES = new Set(["created", "exited", "dead"]);
-const CONTAINER_ROLES = Object.freeze(["fixture", "proxy"]);
+const CONTAINER_ROLES = Object.freeze(["fixture", "proxy", "public-audit-executor-v2"]);
 const NETWORK_ROLES = Object.freeze(["fixture-network", "browser-network"]);
 
 /** Creates a local, ownership-checked Docker port for V2 support cleanup. */
@@ -105,6 +105,7 @@ async function inspectCanonicalNames(manifest, execute) {
     containers: {
       fixture: await inspectCanonicalName("container", manifest.plan.names.fixture, manifest, execute),
       proxy: await inspectCanonicalName("container", manifest.plan.names.proxy, manifest, execute),
+      executor: await inspectCanonicalName("container", manifest.plan.names.executor, manifest, execute),
     },
     networks: {
       "fixture-network": await inspectCanonicalName("network", manifest.plan.names.fixtureNetwork, manifest, execute),
@@ -127,7 +128,7 @@ async function inspectCanonicalName(kind, name, manifest, execute) {
   const observedName = kind === "container" ? raw.Name?.replace(/^\//u, "") : raw.Name;
   if (!DOCKER_ID_PATTERN.test(id) || observedName !== name) fail("support_cleanup_docker_canonical_names_invalid");
   const role = kind === "container"
-    ? name === manifest.plan.names.fixture ? "fixture" : "proxy"
+    ? name === manifest.plan.names.fixture ? "fixture" : name === manifest.plan.names.proxy ? "proxy" : "public-audit-executor-v2"
     : name === manifest.plan.names.fixtureNetwork ? "fixture-network" : "browser-network";
   return {
     absent: false,

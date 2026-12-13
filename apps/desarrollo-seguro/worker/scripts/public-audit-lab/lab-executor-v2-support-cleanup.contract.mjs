@@ -5,14 +5,16 @@ import { cleanupLabExecutorV2Support } from "./lab-executor-v2-support-cleanup.m
 
 const RUN_ID = "7f2e9120-4b6f-4f92-9b25-2b0a1cb4a8f1";
 const PLAN = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
-const IDS = { fixture: "1".repeat(64), proxy: "2".repeat(64), fixtureNetwork: "a".repeat(64), browserNetwork: "b".repeat(64), sentinel: "c".repeat(64) };
+const IDS = { fixture: "1".repeat(64), proxy: "2".repeat(64), executor: "3".repeat(64), fixtureNetwork: "a".repeat(64), browserNetwork: "b".repeat(64), sentinel: "c".repeat(64) };
 
-function resources() {
+function resources(includeExecutor = false) {
+  const containers = [
+    { id: IDS.fixture, name: PLAN.names.fixture, runId: RUN_ID, role: "fixture", state: "created" },
+    { id: IDS.proxy, name: PLAN.names.proxy, runId: RUN_ID, role: "proxy", state: "running" },
+  ];
+  if (includeExecutor) containers.push({ id: IDS.executor, name: PLAN.names.executor, runId: RUN_ID, role: "public-audit-executor-v2", state: "running" });
   return {
-    containers: [
-      { id: IDS.fixture, name: PLAN.names.fixture, runId: RUN_ID, role: "fixture", state: "created" },
-      { id: IDS.proxy, name: PLAN.names.proxy, runId: RUN_ID, role: "proxy", state: "running" },
-    ],
+    containers,
     networks: [
       { id: IDS.fixtureNetwork, name: PLAN.names.fixtureNetwork, runId: RUN_ID, role: "fixture-network", driver: "bridge", scope: "local", internal: true, containerIds: [] },
       { id: IDS.browserNetwork, name: PLAN.names.browserNetwork, runId: RUN_ID, role: "browser-network", driver: "bridge", scope: "local", internal: true, containerIds: [] },
@@ -40,12 +42,26 @@ function operationsFor(manifest, overrides = {}) {
   const containerMap = new Map(manifest.containers.map((item) => [item.id, item]));
   const networkMap = new Map(manifest.networks.map((item) => [item.id, item]));
   const inv = () => ({ containers: [...containerMap.values()].filter(({ id }) => !goneContainers.has(id)).map(({ id, name, role }) => ({ id, name, role })), networks: [...networkMap.values()].filter(({ id }) => !goneNetworks.has(id)).map(({ id, name, role }) => ({ id, name, role })) });
+  const canonicalResource = (descriptor, gone, resourceType) => !descriptor || gone.has(descriptor.id)
+    ? { absent: true }
+    : { absent: false, id: descriptor.id, name: descriptor.name, resourceType,
+      runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false };
   const ops = {
     calls,
     listRunInventory: async ({ runId, timeoutMs }) => { calls.push(["inventory", runId, timeoutMs]); return inv(); },
     inspectCanonicalNames: async ({ runId, timeoutMs }) => {
       calls.push(["canonical-names", runId, timeoutMs]);
-      return { containers: { fixture: { absent: true }, proxy: { absent: true } }, networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } } };
+      return {
+        containers: {
+          fixture: canonicalResource(containerMap.get(IDS.fixture), goneContainers, "container"),
+          proxy: canonicalResource(containerMap.get(IDS.proxy), goneContainers, "container"),
+          executor: canonicalResource(containerMap.get(IDS.executor), goneContainers, "container"),
+        },
+        networks: {
+          "fixture-network": canonicalResource(networkMap.get(IDS.fixtureNetwork), goneNetworks, "network"),
+          "browser-network": canonicalResource(networkMap.get(IDS.browserNetwork), goneNetworks, "network"),
+        },
+      };
     },
     inspectContainer: async ({ id, timeoutMs }) => { calls.push(["inspect-container", id, timeoutMs]); return goneContainers.has(id) ? { absent: true } : containerProjection(containerMap.get(id)); },
     stopContainer: async ({ id, stopSeconds, timeoutMs }) => { calls.push(["stop", id, stopSeconds, timeoutMs]); const item = containerMap.get(id); if (item) item.state = "exited"; },
@@ -67,11 +83,12 @@ test("cleanup stops/removes by exact ID in reverse creation order, verifies inve
   assert.deepEqual(result.removedNetworks, [{ id: IDS.browserNetwork, role: "browser-network" }, { id: IDS.fixtureNetwork, role: "fixture-network" }]);
   assert.equal(result.inventoryEmpty, true);
   const names = operations.calls.map(([name]) => name);
-  assert.deepEqual(names.slice(0, 3), ["inventory", "inspect-container", "stop"]);
+  assert.deepEqual(names.slice(0, 2), ["inventory", "canonical-names"]);
   assert.ok(names.indexOf("stop") < names.indexOf("remove-container"));
   assert.ok(names.lastIndexOf("inventory") < names.indexOf("inspect-network", names.lastIndexOf("remove-network") + 1));
-  assert.ok(names.indexOf("canonical-names") > names.lastIndexOf("inventory"));
-  assert.ok(names.indexOf("canonical-names") < names.lastIndexOf("inspect-network"));
+  assert.ok(names.indexOf("canonical-names") < names.indexOf("stop"));
+  assert.ok(names.lastIndexOf("canonical-names") > names.lastIndexOf("inventory"));
+  assert.ok(names.lastIndexOf("canonical-names") < names.lastIndexOf("inspect-network"));
   for (const call of operations.calls) {
     if (["inventory", "inspect-container", "remove-container", "inspect-network", "remove-network"].includes(call[0])) assert.equal(call.at(-1), 15000);
   }
@@ -79,10 +96,86 @@ test("cleanup stops/removes by exact ID in reverse creation order, verifies inve
   assert.ok(operations.calls.filter((call) => call[0] === "remove-container" || call[0] === "remove-network").every((call) => call[1] !== "--filter" && /^[a-f0-9]{64}$/u.test(call[1])));
 });
 
+test("executor cleanup runs before proxy and fixture and removes sentinel only after all run resources are absent", async () => {
+  const manifest = resources(true);
+  const operations = operationsFor(manifest);
+  const result = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations });
+  assert.equal(result.cleanupComplete, true);
+  assert.deepEqual(result.removedContainers, [
+    { id: IDS.executor, role: "public-audit-executor-v2" },
+    { id: IDS.proxy, role: "proxy" },
+    { id: IDS.fixture, role: "fixture" },
+  ]);
+  const removals = operations.calls.filter(([name]) => name === "remove-container").map(([, id]) => id);
+  assert.deepEqual(removals, [IDS.executor, IDS.proxy, IDS.fixture]);
+  const sentinelRemoval = operations.calls.findIndex(([name, id]) => name === "remove-network" && id === IDS.sentinel);
+  assert.ok(sentinelRemoval > operations.calls.findLastIndex(([name]) => name === "remove-network" && name !== "remove-network"));
+  assert.ok(sentinelRemoval > operations.calls.findLastIndex(([name, id]) => name === "remove-network" && id !== IDS.sentinel));
+  assert.ok(operations.calls.slice(sentinelRemoval + 1).some(([name, id]) => name === "inspect-network" && id === IDS.sentinel));
+});
+
+test("run inventory executor without an ownership manifest blocks all cleanup and preserves sentinel", async () => {
+  const manifest = resources();
+  const operations = operationsFor(manifest, {
+    listRunInventory: async () => ({ containers: [{ id: IDS.executor, name: PLAN.names.executor, role: "public-audit-executor-v2" }], networks: [] }),
+  });
+  const result = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations });
+  assert.equal(result.cleanupComplete, false);
+  assert.equal(result.sentinelPreserved, true);
+  assert.ok(result.failures.includes("inventory_unregistered_resource"));
+  assert.equal(operations.calls.some(([name]) => ["stop", "remove-container", "remove-network"].includes(name)), false);
+});
+
+test("malformed manifest blocks every mutation even when inventory omits the malformed descriptor", async () => {
+  const manifest = resources();
+  manifest.containers.push({ ...manifest.containers[0], id: "d".repeat(64), name: "malformed-duplicate-role" });
+  const operations = operationsFor(manifest, {
+    listRunInventory: async () => ({
+      containers: [{ id: IDS.proxy, name: PLAN.names.proxy, role: "proxy" }],
+      networks: manifest.networks.map(({ id, name, role }) => ({ id, name, role })),
+    }),
+  });
+  const result = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations });
+  assert.equal(result.cleanupComplete, false);
+  assert.equal(result.sentinelPreserved, true);
+  assert.ok(result.failures.includes("manifest_invalid"));
+  assert.equal(operations.calls.some(([name]) => ["stop", "remove-container", "remove-network"].includes(name)), false);
+});
+
+test("foreign canonical name fails preflight before any cleanup mutation", async () => {
+  const manifest = resources();
+  const operations = operationsFor(manifest, {
+    inspectCanonicalNames: async ({ runId, timeoutMs }) => {
+      operations.calls.push(["canonical-names", runId, timeoutMs]);
+      return {
+        containers: {
+          fixture: { absent: false, id: "d".repeat(64), name: PLAN.names.fixture, resourceType: "container", runLabelMatches: false, roleLabelMatches: false, sentinelLabelMatches: false },
+          proxy: { absent: false, id: IDS.proxy, name: PLAN.names.proxy, resourceType: "container", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+          executor: { absent: true },
+        },
+        networks: {
+          "fixture-network": { absent: false, id: IDS.fixtureNetwork, name: PLAN.names.fixtureNetwork, resourceType: "network", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+          "browser-network": { absent: false, id: IDS.browserNetwork, name: PLAN.names.browserNetwork, resourceType: "network", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+        },
+      };
+    },
+  });
+  const result = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations });
+  assert.equal(result.cleanupComplete, false);
+  assert.equal(result.sentinelPreserved, true);
+  assert.ok(result.failures.includes("canonical_name_present"));
+  assert.equal(operations.calls.some(([name]) => ["stop", "remove-container", "remove-network"].includes(name)), false);
+});
+
 test("cleanup is idempotent when registered resources are already absent", async () => {
   const manifest = resources();
   let sentinelGone = false;
   const operations = operationsFor(manifest, {
+    inspectCanonicalNames: async ({ runId, timeoutMs }) => {
+      operations.calls.push(["canonical-names", runId, timeoutMs]);
+      return { containers: { fixture: { absent: true }, proxy: { absent: true }, executor: { absent: true } },
+        networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } } };
+    },
     inspectContainer: async () => ({ absent: true }),
     inspectNetwork: async ({ id }) => id === IDS.sentinel ? sentinelGone ? { absent: true } : sentinelProjection(manifest.sentinel) : ({ absent: true }),
     listRunInventory: async () => ({ containers: [], networks: [] }),
@@ -127,6 +220,7 @@ test("unregistered run resources are never deleted and preserve the sentinel", a
   assert.equal(result.cleanupComplete, false);
   assert.equal(result.sentinelPreserved, true);
   assert.ok(result.failures.includes("inventory_unregistered_resource"));
+  assert.ok(!operations.calls.some((call) => call[0] === "remove-container" && [IDS.fixture, IDS.proxy].includes(call[1])));
   assert.ok(!operations.calls.some((call) => call[0] === "remove-container" && call[1] === "d".repeat(64)));
   assert.ok(!operations.calls.some((call) => call[0] === "remove-network" && call[1] === IDS.sentinel));
 });
@@ -324,5 +418,5 @@ test("invalid plan fails closed, while an invalid manifest identity is never mut
   assert.equal(result.cleanupComplete, false);
   assert.equal(result.sentinelPreserved, true);
   assert.ok(!operations.calls.some((call) => (call[0] === "stop" || call[0] === "remove-container") && call[1] === "short-id"));
-  assert.ok(operations.calls.some((call) => call[0] === "remove-container" && call[1] === IDS.proxy));
+  assert.ok(!operations.calls.some((call) => call[0] === "remove-container"));
 });

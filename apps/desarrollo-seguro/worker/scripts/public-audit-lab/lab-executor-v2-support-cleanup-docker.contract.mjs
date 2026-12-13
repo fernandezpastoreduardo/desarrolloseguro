@@ -8,15 +8,17 @@ const PLAN = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
 const RUN_LABEL = "org.desarrolloseguro.lab.run";
 const ROLE_LABEL = "org.desarrolloseguro.lab.role";
 const SENTINEL_LABEL = "org.desarrolloseguro.lab.sentinel";
-const IDS = { fixture: "1".repeat(64), proxy: "2".repeat(64), fixtureNetwork: "a".repeat(64), browserNetwork: "b".repeat(64), sentinel: "c".repeat(64) };
+const IDS = { fixture: "1".repeat(64), proxy: "2".repeat(64), executor: "3".repeat(64), fixtureNetwork: "a".repeat(64), browserNetwork: "b".repeat(64), sentinel: "c".repeat(64) };
 const ENDPOINT = "unix:///var/run/docker.sock";
 
-function manifest() {
+function manifest(includeExecutor = false) {
+  const containers = [
+    { id: IDS.fixture, name: PLAN.names.fixture, runId: RUN_ID, role: "fixture", state: "created" },
+    { id: IDS.proxy, name: PLAN.names.proxy, runId: RUN_ID, role: "proxy", state: "created" },
+  ];
+  if (includeExecutor) containers.push({ id: IDS.executor, name: PLAN.names.executor, runId: RUN_ID, role: "public-audit-executor-v2", state: "created" });
   return {
-    containers: [
-      { id: IDS.fixture, name: PLAN.names.fixture, runId: RUN_ID, role: "fixture", state: "created" },
-      { id: IDS.proxy, name: PLAN.names.proxy, runId: RUN_ID, role: "proxy", state: "created" },
-    ],
+    containers,
     networks: [
       { id: IDS.fixtureNetwork, name: PLAN.names.fixtureNetwork, runId: RUN_ID, role: "fixture-network", driver: "bridge", scope: "local", internal: true, containerIds: [] },
       { id: IDS.browserNetwork, name: PLAN.names.browserNetwork, runId: RUN_ID, role: "browser-network", driver: "bridge", scope: "local", internal: true, containerIds: [] },
@@ -58,7 +60,9 @@ function fixtureExec(options = {}) {
     if (args[0] === "version") return respond(JSON.stringify({ ApiVersion: options.apiVersion ?? "1.53" }));
     if (args[0] === "ps") {
       if (options.containerRows) return respond(options.containerRows);
-      const rows = state.removedContainers.size ? [] : ["fixture", "proxy"].map((role) => ({ ID: IDS[role], Names: PLAN.names[role], Labels: `${RUN_LABEL}=${RUN_ID},${ROLE_LABEL}=${role}` }));
+      const roles = options.includeExecutor ? ["fixture", "proxy", "public-audit-executor-v2"] : ["fixture", "proxy"];
+      const rows = roles.filter((role) => !state.removedContainers.has(IDS[role === "public-audit-executor-v2" ? "executor" : role]))
+        .map((role) => ({ ID: IDS[role === "public-audit-executor-v2" ? "executor" : role], Names: PLAN.names[role === "public-audit-executor-v2" ? "executor" : role], Labels: `${RUN_LABEL}=${RUN_ID},${ROLE_LABEL}=${role}` }));
       return respond(jsonLines(rows));
     }
     if (args[0] === "network" && args[1] === "ls") {
@@ -68,10 +72,13 @@ function fixtureExec(options = {}) {
     }
     if (args[0] === "container" && args[1] === "inspect") {
       const selector = args[2];
-      const role = selector === IDS.fixture || selector === PLAN.names.fixture ? "fixture" : "proxy";
-      const id = IDS[role];
+      if (!options.includeExecutor && selector === PLAN.names.executor) return respond("[]\n", `Error response from daemon: No such container: ${selector}\n`, 1);
+      const role = selector === IDS.executor || selector === PLAN.names.executor ? "public-audit-executor-v2"
+        : selector === IDS.fixture || selector === PLAN.names.fixture ? "fixture" : "proxy";
+      const resourceId = role === "public-audit-executor-v2" ? "executor" : role;
+      const id = IDS[resourceId];
       if (state.removedContainers.has(id)) return respond("[]\n", `Error response from daemon: No such container: ${selector}\n`, 1);
-      const raw = rawContainer(id, role);
+      const raw = rawContainer(id, role, PLAN.names[role === "public-audit-executor-v2" ? "executor" : role]);
       if (state.stoppedContainers.has(id)) raw.State.Status = "exited";
       else if (state.runningContainers.has(id)) raw.State.Status = "running";
       return respond(JSON.stringify([raw]));
@@ -94,7 +101,7 @@ function fixtureExec(options = {}) {
 
 const factoryInput = (options = {}) => ({
   plan: PLAN,
-  resources: manifest(),
+  resources: manifest(options.includeExecutor),
   dockerEnvironment: options.environment ?? { PATH: "/usr/bin:/bin", DOCKER_CONTEXT: "desktop-linux", DOCKER_HOST: "tcp://must-be-ignored" },
   execFile: options.execFile,
 });
@@ -122,6 +129,7 @@ test("preflights explicit context without DOCKER_HOST, pins local endpoint, and 
     containers: {
       fixture: { absent: false, id: IDS.fixture, name: PLAN.names.fixture, resourceType: "container", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
       proxy: { absent: false, id: IDS.proxy, name: PLAN.names.proxy, resourceType: "container", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
+      executor: { absent: true },
     },
     networks: {
       "fixture-network": { absent: false, id: IDS.fixtureNetwork, name: PLAN.names.fixtureNetwork, resourceType: "network", runLabelMatches: true, roleLabelMatches: true, sentinelLabelMatches: false },
@@ -145,18 +153,46 @@ test("preflights explicit context without DOCKER_HOST, pins local endpoint, and 
   }
 });
 
+test("executor manifests support exact ID inspect, stop, remove, inventory and canonical absence", async () => {
+  const { adapter, fixture } = await adapterFor({ includeExecutor: true, runningContainerId: IDS.executor });
+  const inventory = await adapter.listRunInventory({ runId: RUN_ID, timeoutMs: 15000 });
+  assert.ok(inventory.containers.some(({ id, role }) => id === IDS.executor && role === "public-audit-executor-v2"));
+  assert.deepEqual(await adapter.inspectContainer({ id: IDS.executor, timeoutMs: 15000 }), {
+    id: IDS.executor, name: PLAN.names.executor, runId: RUN_ID, role: "public-audit-executor-v2", state: "running",
+  });
+  await adapter.stopContainer({ id: IDS.executor, stopSeconds: 3, timeoutMs: 15000 });
+  await adapter.removeContainer({ id: IDS.executor, force: false, timeoutMs: 15000 });
+  assert.deepEqual(fixture.calls.filter(({ args }) => args[0] === "container" && ["stop", "rm"].includes(args[1])).map(({ args }) => args), [
+    ["container", "stop", "--time", "3", IDS.executor], ["container", "rm", IDS.executor],
+  ]);
+  const names = await adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 });
+  assert.deepEqual(names.containers.executor, { absent: true });
+});
+
+test("partial executor manifest is accepted while unowned role/ID is rejected", async () => {
+  const partial = manifest(true);
+  partial.containers = partial.containers.filter(({ role }) => role === "public-audit-executor-v2");
+  const fixture = fixtureExec({ includeExecutor: true });
+  const adapter = await createLabExecutorV2SupportCleanupDockerAdapter({ ...factoryInput({ includeExecutor: true }), resources: partial, execFile: fixture.execFile });
+  assert.deepEqual((await adapter.inspectContainer({ id: IDS.executor, timeoutMs: 15000 })).role, "public-audit-executor-v2");
+  const invalid = { ...partial, containers: [{ ...partial.containers[0], id: "9".repeat(64), role: "foreign" }] };
+  await assert.rejects(createLabExecutorV2SupportCleanupDockerAdapter({ ...factoryInput({ includeExecutor: true }), resources: invalid, execFile: fixture.execFile }),
+    { message: "support_cleanup_docker_manifest_invalid" });
+});
+
 test("canonical names are inspected exactly and only exact not-found replies count as absent", async () => {
   const { adapter, fixture } = await adapterFor();
   for (const id of [IDS.fixture, IDS.proxy]) fixture.state.removedContainers.add(id);
   for (const id of [IDS.fixtureNetwork, IDS.browserNetwork]) fixture.state.removedNetworks.add(id);
   assert.deepEqual(await adapter.inspectCanonicalNames({ runId: RUN_ID, timeoutMs: 15000 }), {
-    containers: { fixture: { absent: true }, proxy: { absent: true } },
+    containers: { fixture: { absent: true }, proxy: { absent: true }, executor: { absent: true } },
     networks: { "fixture-network": { absent: true }, "browser-network": { absent: true } },
   });
-  const nameCalls = fixture.calls.filter(({ args }) => args[1] === "inspect" && [PLAN.names.fixture, PLAN.names.proxy, PLAN.names.fixtureNetwork, PLAN.names.browserNetwork].includes(args[2]));
+  const nameCalls = fixture.calls.filter(({ args }) => args[1] === "inspect" && [PLAN.names.fixture, PLAN.names.proxy, PLAN.names.executor, PLAN.names.fixtureNetwork, PLAN.names.browserNetwork].includes(args[2]));
   assert.deepEqual(nameCalls.map(({ args }) => args), [
     ["container", "inspect", PLAN.names.fixture],
     ["container", "inspect", PLAN.names.proxy],
+    ["container", "inspect", PLAN.names.executor],
     ["network", "inspect", PLAN.names.fixtureNetwork],
     ["network", "inspect", PLAN.names.browserNetwork],
   ]);

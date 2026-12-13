@@ -6,11 +6,11 @@ const DOCKER_ID_PATTERN = /^[0-9a-f]{64}$/u;
 const ROLE_LABEL = "org.desarrolloseguro.lab.role";
 const OPERATION_TIMEOUT_MS = 15_000;
 const CONTAINER_STOP_SECONDS = 3;
-const CONTAINER_ORDER = Object.freeze(["proxy", "fixture"]);
+const CONTAINER_ORDER = Object.freeze(["public-audit-executor-v2", "proxy", "fixture"]);
 const NETWORK_ORDER = Object.freeze(["browser-network", "fixture-network"]);
 const CONTAINER_STATES = new Set(["created", "running", "paused", "restarting", "exited", "dead"]);
 
-/** Cleans only manifest-owned fixture/proxy resources and preserves the sentinel on uncertainty. */
+/** Cleans only manifest-owned executor/fixture/proxy resources and preserves the sentinel on uncertainty. */
 export async function cleanupLabExecutorV2Support({ plan, resources, operations, preserveSentinel = false } = {}) {
   const failures = [];
   const removedContainers = [];
@@ -35,9 +35,17 @@ export async function cleanupLabExecutorV2Support({ plan, resources, operations,
   }
   if (inventory) reconcileInventory(inventory, manifest, failures);
 
+  try {
+    const canonicalNames = await operations.inspectCanonicalNames({ runId: plan.runId, timeoutMs: OPERATION_TIMEOUT_MS });
+    if (!verifyCanonicalNamesOwned(canonicalNames, plan, manifest)) addFailure(failures, "canonical_name_present");
+  } catch {
+    addFailure(failures, "canonical_name_inspection_failed");
+  }
+
   const containerOutcomes = new Map();
   const networkOutcomes = new Map();
-  for (const role of CONTAINER_ORDER) {
+  const ownershipValidated = failures.length === 0;
+  for (const role of ownershipValidated ? CONTAINER_ORDER : []) {
     const descriptor = manifest.containers.get(role);
     if (!descriptor) continue;
     const outcome = await cleanContainer(descriptor, plan.runId, operations, failures);
@@ -46,7 +54,7 @@ export async function cleanupLabExecutorV2Support({ plan, resources, operations,
   }
 
   const allContainersAbsent = [...manifest.containers.keys()].every((role) => containerOutcomes.get(role)?.absent === true);
-  if (allContainersAbsent) {
+  if (ownershipValidated && allContainersAbsent) {
     for (const role of NETWORK_ORDER) {
       const descriptor = manifest.networks.get(role);
       if (!descriptor) continue;
@@ -230,7 +238,7 @@ function validateManifest(plan, resources, failures) {
   }
   for (const descriptor of resources.containers) {
     const role = descriptor?.role;
-    const expectedContainer = expected.containers.find(({ role: itemRole }) => itemRole === role && ["fixture", "proxy"].includes(itemRole));
+    const expectedContainer = expected.containers.find(({ role: itemRole }) => itemRole === role && CONTAINER_ORDER.includes(itemRole));
     if (!expectedContainer || !validContainerDescriptor(descriptor, expectedContainer, plan.runId) || containers.has(role) ||
         [...containers.values()].some((item) => item.id === descriptor.id)) {
       addFailure(failures, "manifest_invalid");
@@ -347,15 +355,48 @@ function hasOperations(operations) {
 
 function verifyCanonicalNamesAbsent(value, plan) {
   if (!isRecord(value) || !hasExactKeys(value, ["containers", "networks"]) ||
-      !isRecord(value.containers) || !hasExactKeys(value.containers, ["fixture", "proxy"]) ||
+      !isRecord(value.containers) || !hasExactKeys(value.containers, ["fixture", "proxy", "executor"]) ||
       !isRecord(value.networks) || !hasExactKeys(value.networks, ["fixture-network", "browser-network"])) return false;
   const projections = [
     [value.containers.fixture, plan.names.fixture],
     [value.containers.proxy, plan.names.proxy],
+    [value.containers.executor, plan.names.executor],
     [value.networks["fixture-network"], plan.names.fixtureNetwork],
     [value.networks["browser-network"], plan.names.browserNetwork],
   ];
   return projections.every(([projection]) => isRecord(projection) && hasExactKeys(projection, ["absent"]) && projection.absent === true);
+}
+
+function verifyCanonicalNamesOwned(value, plan, manifest) {
+  if (!isRecord(value) || !hasExactKeys(value, ["containers", "networks"]) ||
+      !isRecord(value.containers) || !hasExactKeys(value.containers, ["fixture", "proxy", "executor"]) ||
+      !isRecord(value.networks) || !hasExactKeys(value.networks, ["fixture-network", "browser-network"])) return false;
+  const containers = [
+    ["fixture", plan.names.fixture], ["proxy", plan.names.proxy], ["public-audit-executor-v2", plan.names.executor],
+  ];
+  for (const [role, name] of containers) {
+    const descriptor = manifest.containers.get(role);
+    const projection = value.containers[role === "public-audit-executor-v2" ? "executor" : role];
+    if (isRecord(projection) && hasExactKeys(projection, ["absent"]) && projection.absent === true) continue;
+    if (!descriptor) {
+      return false;
+    }
+    if (!isRecord(projection) || !hasExactKeys(projection, ["absent", "id", "name", "resourceType", "runLabelMatches", "roleLabelMatches", "sentinelLabelMatches"]) ||
+        projection.absent !== false || projection.id !== descriptor.id || projection.name !== name || projection.resourceType !== "container" ||
+        projection.runLabelMatches !== true || projection.roleLabelMatches !== true || projection.sentinelLabelMatches !== false) return false;
+  }
+  for (const [role, key] of [["fixture-network", "fixture-network"], ["browser-network", "browser-network"]]) {
+    const descriptor = manifest.networks.get(role);
+    const projection = value.networks[key];
+    if (isRecord(projection) && hasExactKeys(projection, ["absent"]) && projection.absent === true) continue;
+    if (!descriptor) {
+      return false;
+    }
+    if (!isRecord(projection) || !hasExactKeys(projection, ["absent", "id", "name", "resourceType", "runLabelMatches", "roleLabelMatches", "sentinelLabelMatches"]) ||
+        projection.absent !== false || projection.id !== descriptor.id || projection.name !== descriptor.name || projection.resourceType !== "network" ||
+        projection.runLabelMatches !== true || projection.roleLabelMatches !== true || projection.sentinelLabelMatches !== false) return false;
+  }
+  return true;
 }
 
 function validPlan(plan) {
