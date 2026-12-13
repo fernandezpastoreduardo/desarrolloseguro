@@ -21,6 +21,7 @@ type TestReport = Record<string, unknown> & {
   finalScheme: "https" | null;
   summaryCode: string;
   findings: unknown[];
+  modelAdvisories: unknown[];
   factGroups: Array<Record<string, unknown>>;
   timeline: Array<Record<string, unknown>>;
   coverage: { observedControlCount: number; essentialObservationStatus: string; unobserved: unknown[] };
@@ -43,6 +44,40 @@ describe("public audit published report v2", () => {
     expect(parsed.score).toMatchObject({ state: "scored", value: 92 });
     expect(() => parsePublicAuditPublicReportV2({ ...report, run: {} })).toThrow();
     expect(() => parsePublicAuditPublicReportV2({ ...report, captureFacts: {} })).toThrow();
+  });
+
+  it("reads historical V2 reports without advisories as an empty advisory list", () => {
+    const { report, run } = validReport();
+    const historical = structuredClone(report);
+    delete (historical as Record<string, unknown>).modelAdvisories;
+
+    expect(parsePublicAuditPublicReportV2(historical).modelAdvisories).toEqual([]);
+    expect(parsePublicAuditPublishedReportV2(historical, context(run)).modelAdvisories).toEqual([]);
+    expect(parsePublicAuditStoredReportV2(historical, { run, causalRuleRefs: [RULE] }).modelAdvisories).toEqual([]);
+  });
+
+  it("preserves Luna advisories as referenced, non-scoring report data", () => {
+    const { report, run } = validReport();
+    report.modelAdvisories = [{
+      advisoryRef: "123e4567-e89b-42d3-a456-426614174224",
+      category: "technical_behavior",
+      summaryCode: "technical_result_requires_review",
+      evidenceRefs: [EVIDENCE_ID],
+      sourceRefs: [],
+    }];
+    const publicReport = parsePublicAuditPublicReportV2(report);
+    const storedReport = parsePublicAuditStoredReportV2(report, { run, causalRuleRefs: [RULE] });
+    const publishedReport = parsePublicAuditPublishedReportV2(report, context(run));
+
+    for (const parsed of [publicReport, storedReport, publishedReport]) {
+      expect(parsed.modelAdvisories).toEqual(report.modelAdvisories);
+      expect(parsed.score.value).toBe(92);
+      expect(parsed.rubric.groups[0]?.consequencePenalty).toBe(8);
+    }
+
+    const unreferenced = structuredClone(report);
+    (unreferenced.modelAdvisories[0] as Record<string, unknown>).evidenceRefs = ["missing:evidence"];
+    expect(() => parsePublicAuditPublicReportV2(unreferenced)).toThrow();
   });
 
   it("rejects malformed hosts, destinations, schemes, refs and excessive measurement rows", () => {
@@ -388,6 +423,7 @@ function validReport(): { report: TestReport; run: PublicAuditRunV2 } {
     consentStates,
     observations: [],
     findings,
+    modelAdvisories: [],
     causalGroupingVersion: "public-audit-fact-grouping-v1",
     factGroups: groups,
     score: {

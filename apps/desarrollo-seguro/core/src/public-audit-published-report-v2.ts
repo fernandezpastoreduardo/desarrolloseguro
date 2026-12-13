@@ -20,6 +20,10 @@ import type { PublicAuditSourceV1 } from "./public-audit-source-registry-v1.js";
 import type { PublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import type { PublicAuditDeterministicMeasurementsV1 } from "./public-audit-deterministic-measurements-v1.js";
 import { parsePublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
+import {
+  parsePublicAuditModelAdvisoriesV2,
+  type PublicAuditModelAdvisoryV2,
+} from "./public-audit-model-advisories-v2.js";
 import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
@@ -37,6 +41,7 @@ export type PublicAuditPublishedReportV2 = Omit<
   navigationEvents: PublicAuditNavigationEventsV1;
   deterministicMeasurements: PublicAuditDeterministicMeasurementsV1;
   factGroups: PublicAuditFactGroupV2[];
+  modelAdvisories: PublicAuditModelAdvisoryV2[];
   rubricVersion: PublicAuditRubricResultV2["rubricVersion"];
   rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
@@ -84,7 +89,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -108,6 +113,12 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
     validateCauseDiagnostics(input.timeline, input.coverage);
     const v1Input = makeV1CompatibilityProjection(makePublicV1Projection(input));
     const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
+    const modelAdvisories = Object.hasOwn(input, "modelAdvisories")
+      ? parsePublicAuditModelAdvisoriesV2(input.modelAdvisories, {
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+      sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
+      })
+      : [];
     const findings = parsePublicAuditFindingsV1(input.findings, {
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
@@ -146,6 +157,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       navigationEvents,
       deterministicMeasurements: input.deterministicMeasurements as PublicAuditDeterministicMeasurementsV1,
       factGroups,
+      modelAdvisories,
       score,
     };
   } catch {
@@ -190,7 +202,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -210,6 +222,12 @@ function parseReport(
 
     const v1Input = makeV1CompatibilityProjection(makeV1Projection(input, run));
     const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
+    const modelAdvisories = Object.hasOwn(input, "modelAdvisories")
+      ? parsePublicAuditModelAdvisoriesV2(input.modelAdvisories, {
+      evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
+      sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
+      })
+      : [];
     const findings = parsePublicAuditFindingsV1(input.findings, {
       evidenceRefs: parsedV1.evidence.map(({ evidenceRef }) => evidenceRef),
       sourceRefs: parsedV1.sources.map(({ sourceRef }) => sourceRef),
@@ -273,6 +291,7 @@ function parseReport(
       navigationEvents: run.navigationEvents,
       deterministicMeasurements: run.deterministicMeasurements,
       factGroups: factGroups,
+      modelAdvisories,
       score,
     };
   } catch {
@@ -309,6 +328,7 @@ function makeV1Projection(input: Record<string, unknown>, run: PublicAuditRunV2)
   for (const key of sharedKeys) result[key] = input[key];
   result.timeline = projectTimelineDiagnostics(input.timeline);
   result.coverage = projectCoverageDiagnostics(input.coverage);
+  result.diagnostics = projectDiagnosticsForV1(input.diagnostics);
   result.policyVersion = "public-audit-published-report-v1";
   result.finalHostname = finalHostname;
   result.redirectChain = run.finalHostname === null ? [] : input.redirectChain;
@@ -337,6 +357,7 @@ function makePublicV1Projection(input: Record<string, unknown>): Record<string, 
   for (const key of sharedKeys) result[key] = input[key];
   result.timeline = projectTimelineDiagnostics(input.timeline);
   result.coverage = projectCoverageDiagnostics(input.coverage);
+  result.diagnostics = projectDiagnosticsForV1(input.diagnostics);
   result.policyVersion = "public-audit-published-report-v1";
   result.finalHostname = finalHostname ?? hostname;
   result.redirectChain = finalHostname === null ? [] : input.redirectChain;
@@ -424,6 +445,22 @@ function projectCoverageDiagnostics(input: unknown): unknown {
       const { diagnosticCode, ...entry } = item;
       return { ...entry, causeCode: diagnosticCode };
     }),
+  };
+}
+
+/** Projects the specific V2 cause into V1's single generic diagnostic slot for compatibility validation. */
+function projectDiagnosticsForV1(diagnostics: unknown): unknown {
+  if (!isPlainRecord(diagnostics) || !Array.isArray(diagnostics.diagnostics)) return diagnostics;
+  const projected = new Map<string, Record<string, unknown>>();
+  for (const diagnostic of diagnostics.diagnostics) {
+    if (!isPlainRecord(diagnostic) || typeof diagnostic.stage !== "string") continue;
+    const item: Record<string, unknown> = { ...diagnostic, code: "assessment_incomplete" };
+    const key = `${item.stage}:${item.code}:${item.effect}:${item.controlId ?? ""}`;
+    projected.set(key, item);
+  }
+  return {
+    ...diagnostics,
+    diagnostics: [...projected.values()],
   };
 }
 
@@ -721,9 +758,11 @@ function compareCanonicalKeys(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-function hasExactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(input: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   const actual = Reflect.ownKeys(input);
-  return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+  const allowed = new Set([...keys, ...optional]);
+  return keys.every((key) => Object.hasOwn(input, key)) &&
+    actual.every((key) => typeof key === "string" && allowed.has(key));
 }
 
 function hasAllowedKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {

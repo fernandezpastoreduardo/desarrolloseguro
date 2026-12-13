@@ -31,6 +31,7 @@ export * from "./public-audit-causal-validation-v1.js";
 export * from "./public-audit-requested-url-404-v1.js";
 export * from "./public-audit-published-report-v1.js";
 export * from "./public-audit-published-report-v2.js";
+export * from "./public-audit-model-advisories-v2.js";
 export * from "./public-audit-published-report-evidence-v1.js";
 export * from "./public-audit-published-report-legal-v1.js";
 export * from "./public-audit-published-copy-v1.js";
