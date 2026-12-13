@@ -4,6 +4,8 @@ El workflow único [`.github/workflows/ci.yml`](../.github/workflows/ci.yml), ll
 
 El job de calidad instala el Chromium fijado por Playwright antes de ejecutar la suite completa, porque algunos tests del worker abren un navegador local. Sus sockets y archivos temporales usan el directorio del sistema para funcionar tanto en macOS como en Linux.
 
+El gate PostgreSQL ejecuta `scripts/run-postgres-integration.mjs` en una secuencia deliberada. Primero compila Core y Persistencia; después corre cada suite de aprovisionamiento en una invocación Vitest independiente porque sus limpiezas eliminan roles globales. El runner vuelve a aprovisionar roles y esquema con contraseñas sintéticas, corre catálogo y stores con el entorno preparado y finalmente integra el Worker en el mismo PostgreSQL efímero. El preflight exige el opt-in y una URL a loopback con nombre de base de pruebas; el workflow elimina el servicio al finalizar.
+
 El job de Playwright ejecuta también `pnpm test:lighthouse`; el laboratorio compila la app y abre un preview local servido en loopback. Rendimiento, Accesibilidad y Buenas prácticas requieren al menos 96 en escritorio y móvil; SEO se calcula y se informa, pero no bloquea `/app/` mientras conserve `noindex`. El laboratorio rechaza solicitudes a terceros y borra sus informes JSON al terminar.
 
 El gate LAB-04 ejecuta los artefactos de producción en un stack Docker aislado y recorre la interfaz, la cola, el worker, la persistencia y el informe final. Si falla, conserva en la salida de Actions el log acotado del navegador sintético junto a los logs del API, worker y coordinador y el estado del trabajo de prueba. Estos diagnósticos permiten ubicar el tramo roto sin registrar contenido de un dominio auditado.
