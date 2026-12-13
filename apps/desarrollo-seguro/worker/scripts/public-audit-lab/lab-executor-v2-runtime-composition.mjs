@@ -1,5 +1,10 @@
 import { createLabExecutorV2ExecutorCreateLifecycle } from "./lab-executor-v2-executor-create-lifecycle.mjs";
-import { createLabExecutorV2ExecutorRuntimeAttachLifecycle } from "./lab-executor-v2-runtime-attach-lifecycle.mjs";
+import {
+  createLabExecutorV2ExecutorRuntimeAttachLifecycle,
+  verifyLabExecutorV2ExecutorProcesses,
+} from "./lab-executor-v2-runtime-attach-lifecycle.mjs";
+import { verifyLabExecutorV2ContainerInspections } from "./lab-executor-v2-container-inspection.mjs";
+import { verifyLabExecutorV2NetworkInspection } from "./lab-executor-v2-network-plan.mjs";
 import { startLabExecutorV2FixtureProxyAttachLifecycle } from "./lab-executor-v2-fixture-proxy-attach-lifecycle.mjs";
 import { startLabExecutorV2ProxyReadinessLifecycle } from "./lab-executor-v2-proxy-readiness-lifecycle.mjs";
 import { createLabExecutorV2SupportRunComposition } from "./lab-executor-v2-support-run-composition.mjs";
@@ -7,7 +12,7 @@ import { createLabExecutorV2SupportRunComposition } from "./lab-executor-v2-supp
 const RUN_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const IMAGE_ID_PATTERN = /^sha256:[0-9a-f]{64}$/u;
 const DEPENDENCY_KEYS = Object.freeze([
-  "attachExecutor", "createExecutor", "createSupportRun", "startFixtureProxy", "startProxy",
+  "attachExecutor", "createExecutor", "createSupportRun", "startFixtureProxy", "startProxy", "withRuntimeAttachedContext",
 ]);
 
 /** Composes the owned V2 lab through a verified executor process that has not received protocol bytes. */
@@ -162,11 +167,27 @@ async function continueSupportRun({ context, signal, dependencies }) {
   if (!isSuccessfulStage(runtimeAttached, "runtime-attached")) {
     return projectStageFailure(runtimeAttached, "executor_runtime_attach_failed", context.runId);
   }
+  const runtimeHandle = createRuntimeHandle(runtimeAttached.handle, context.runId);
+  if (dependencies.withRuntimeAttachedContext) {
+    try {
+      const scopedContext = createScopedRuntimeContext({ context, resources, runtimeHandle, signal });
+      await dependencies.withRuntimeAttachedContext(scopedContext);
+    } catch {
+      let cleanup;
+      try { cleanup = await runtimeHandle.close(); } catch { cleanup = undefined; }
+      return failure(context.runId, "runtime_composition_continuation_failed", {
+        cleanupComplete: cleanup?.closed === true,
+        inventoryEmpty: cleanup?.closed === true,
+        sentinelPreserved: cleanup?.closed !== true,
+        ...(cleanup?.closed === true ? {} : { handle: runtimeHandle }),
+      });
+    }
+  }
   return Object.freeze({
     status: "runtime-attached",
     runId: context.runId,
     receipt: runtimeAttached.receipt,
-    handle: createRuntimeHandle(runtimeAttached.handle, context.runId),
+    handle: runtimeHandle,
   });
 }
 
@@ -232,6 +253,61 @@ function createRuntimeHandle(runtimeHandle, runId) {
   });
 }
 
+function createScopedRuntimeContext({ context, resources, runtimeHandle, signal }) {
+  const executor = resources.containers.find((item) => item.role === "public-audit-executor-v2");
+  if (!executor || executor.runId !== context.runId || !/^[0-9a-f]{64}$/u.test(executor.id)) {
+    throw new Error("runtime_composition_executor_receipt_invalid");
+  }
+  return Object.freeze({
+    runId: context.runId,
+    plan: context.plan,
+    imageId: context.imageId,
+    imageIds: context.imageIds,
+    networkAddresses: context.networkAddresses,
+    fixtureIdentity: context.fixtureIdentity,
+    certificateDirectory: context.certificateDirectory,
+    resources,
+    dockerClient: context.dockerClient,
+    inspectResource: context.inspectResource,
+    cleanupOwnedResources: context.cleanupOwnedResources,
+    runtimeHandle,
+    verifyRuntimeTopology: async () => verifyRuntimeTopology({ context, resources, executorId: executor.id, signal }),
+  });
+}
+
+async function verifyRuntimeTopology({ context, resources, executorId, signal }) {
+  try {
+    const snapshot = await inspectSnapshot(context, { executorId, timeoutMs: 15_000 }, true);
+    const networkInspection = verifyLabExecutorV2NetworkInspection(context.plan, snapshot.rawNetworks, context.networkAddresses);
+    if (networkInspection?.valid !== true) return false;
+    const receipt = verifyLabExecutorV2ContainerInspections({
+      plan: context.plan,
+      imageIds: context.imageIds,
+      fixtureIdentity: context.fixtureIdentity,
+      certificateDirectory: context.certificateDirectory,
+      networkInspection,
+      networkAddresses: context.networkAddresses,
+      rawInspections: snapshot.rawInspections,
+    });
+    if (receipt?.valid !== true || receipt.runId !== context.runId) return false;
+    for (const resource of resources.containers) {
+      const observed = receipt.containers.find(({ role }) => role === resource.role);
+      if (!observed || observed.id !== resource.id || observed.name !== resource.name) return false;
+    }
+    for (const resource of resources.networks) {
+      const observed = networkInspection.networks.find(({ name }) => name === resource.name);
+      if (!observed || observed.id !== resource.id) return false;
+    }
+    const executor = receipt.containers.find(({ role }) => role === "public-audit-executor-v2");
+    if (!executor || executor.id !== executorId || executor.state !== "running") return false;
+    const wrapperPid = snapshot.rawInspections.executor[0]?.State?.Pid;
+    const top = await context.dockerClient.run(["top", executorId, "-eo", "pid,comm,args"], { timeoutMs: 15_000, signal });
+    return isRecord(top) && top.stderr === "" && verifyLabExecutorV2ExecutorProcesses(top.stdout, wrapperPid);
+  } catch {
+    return false;
+  }
+}
+
 async function finishFailedContinuation(result, supportRun, runId) {
   let cleanup;
   if (typeof result.handle?.close === "function") {
@@ -264,9 +340,12 @@ function resolveDependencies(input) {
     startProxy: input.startProxy ?? startLabExecutorV2ProxyReadinessLifecycle,
     createExecutor: input.createExecutor ?? createLabExecutorV2ExecutorCreateLifecycle,
     attachExecutor: input.attachExecutor ?? createLabExecutorV2ExecutorRuntimeAttachLifecycle,
+    withRuntimeAttachedContext: input.withRuntimeAttachedContext,
     supportRunDependencies: input.supportRunDependencies ?? {},
   };
-  if (DEPENDENCY_KEYS.some((key) => typeof configured[key] !== "function") || !isRecord(configured.supportRunDependencies)) return undefined;
+  if (DEPENDENCY_KEYS.filter((key) => key !== "withRuntimeAttachedContext").some((key) => typeof configured[key] !== "function") ||
+      configured.withRuntimeAttachedContext !== undefined && typeof configured.withRuntimeAttachedContext !== "function" ||
+      !isRecord(configured.supportRunDependencies)) return undefined;
   return configured;
 }
 

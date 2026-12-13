@@ -3,6 +3,7 @@ import test from "node:test";
 import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 import { createLabExecutorV2NetworkPlan } from "./lab-executor-v2-network-plan.mjs";
 import { createLabExecutorV2RuntimeComposition } from "./lab-executor-v2-runtime-composition.mjs";
+import { rawExecutorRuntimeInspection } from "./lab-executor-v2-support-run-fixtures.mjs";
 
 const RUN_ID = "7f2e9120-4b6f-4f92-9b25-2b0a1cb4a8f1";
 const IMAGE_ID = `sha256:${"a".repeat(64)}`;
@@ -85,6 +86,70 @@ test("closes malformed support-created resources when the handle is still availa
   assert.equal(state.runtimeCloseCalls, 1);
 });
 
+test("scoped runtime continuation receives frozen same-run resources after runtime attach", async () => {
+  const state = harness();
+  let scoped;
+  state.dependencies.withRuntimeAttachedContext = async (value) => {
+    scoped = value;
+    state.events.push("runtime-continuation");
+  };
+  const result = await createLabExecutorV2RuntimeComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "runtime-attached");
+  assert.deepEqual(state.events.slice(-2), ["runtime-attach", "runtime-continuation"]);
+  assert.equal(Object.isFrozen(scoped), true);
+  assert.deepEqual(Object.keys(scoped).sort(), [
+    "certificateDirectory", "cleanupOwnedResources", "dockerClient", "fixtureIdentity", "imageId", "imageIds",
+    "inspectResource", "networkAddresses", "plan", "resources", "runId", "runtimeHandle", "verifyRuntimeTopology",
+  ].sort());
+  assert.equal(scoped.resources.containers.some(({ role }) => role === "public-audit-executor-v2"), true);
+  assert.equal(scoped.dockerClient.kind, "validated-local-docker-client");
+  assert.equal(JSON.stringify(result).includes("dockerClient"), false);
+  assert.equal(JSON.stringify(result).includes("verifyRuntimeTopology"), false);
+  await result.handle.close();
+});
+
+test("runtime continuation failure closes the attached child and all run resources", async () => {
+  const state = harness();
+  state.dependencies.withRuntimeAttachedContext = async () => { throw new Error("raw callback detail"); };
+  const result = await createLabExecutorV2RuntimeComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "runtime_composition_continuation_failed");
+  assert.equal(result.cleanupComplete, true);
+  assert.equal(state.runtimeCloseCalls, 1);
+  assert.equal(JSON.stringify(result).includes("raw callback detail"), false);
+});
+
+test("scoped topology verification reinspects all run resources and exact blocked processes", async () => {
+  const runtimeSnapshot = runtimeFixture();
+  const state = harness({ runtimeSnapshot, topOutput: runtimeProcessList(4242) });
+  let valid;
+  state.dependencies.withRuntimeAttachedContext = async (value) => { valid = await value.verifyRuntimeTopology(); };
+  const result = await createLabExecutorV2RuntimeComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "runtime-attached");
+  assert.equal(valid, true);
+  assert.equal(state.topCalls, 1);
+  assert.deepEqual(state.topArguments, ["top", IDS.executor, "-eo", "pid,comm,args"]);
+  assert.equal(state.inspections.length, 44);
+  await result.handle.close();
+});
+
+test("scoped topology verification rejects a changed network before reading process list", async () => {
+  const runtimeSnapshot = runtimeFixture();
+  runtimeSnapshot.rawNetworks[1].Containers = {};
+  const state = harness({ runtimeSnapshot, topOutput: runtimeProcessList(4242) });
+  let valid;
+  state.dependencies.withRuntimeAttachedContext = async (value) => { valid = await value.verifyRuntimeTopology(); };
+  const result = await createLabExecutorV2RuntimeComposition({ runId: RUN_ID, imageId: IMAGE_ID }, state.dependencies);
+
+  assert.equal(result.status, "runtime-attached");
+  assert.equal(valid, false);
+  assert.equal(state.topCalls, 0);
+  await result.handle.close();
+});
+
 test("rejects malformed run input before invoking support composition", async () => {
   const state = harness();
   const result = await createLabExecutorV2RuntimeComposition({ runId: RUN_ID, imageId: "latest" }, state.dependencies);
@@ -94,10 +159,14 @@ test("rejects malformed run input before invoking support composition", async ()
   assert.deepEqual(state.events, []);
 });
 
-function harness({ failStage, failSupport = false, omitContinuation = false, malformedSupport = false } = {}) {
+function harness({ failStage, failSupport = false, omitContinuation = false, malformedSupport = false, runtimeSnapshot, topOutput } = {}) {
   const events = [];
   const inspections = [];
-  const dockerClient = Object.freeze({ kind: "validated-local-docker-client" });
+  const state = { events, inspections, supportCloseCalls: 0, runtimeCloseCalls: 0, imagesAndClientMatch: false, topCalls: 0 };
+  const dockerClient = Object.freeze({
+    kind: "validated-local-docker-client",
+    run: async (args) => { state.topCalls += 1; state.topArguments = args; return { stdout: topOutput ?? runtimeProcessList(4242), stderr: "" }; },
+  });
   const supportResources = Object.freeze({
     containers: Object.freeze([
       Object.freeze({ id: IDS.fixture, name: PLAN.names.fixture, runId: RUN_ID, role: "fixture" }),
@@ -116,7 +185,7 @@ function harness({ failStage, failSupport = false, omitContinuation = false, mal
     imageId: IMAGE_ID,
     imageIds: Object.freeze({ fixture: IMAGE_ID, proxy: IMAGE_ID, executor: IMAGE_ID }),
     networkAddresses: ADDRESSES,
-    fixtureIdentity: Object.freeze({ uid: 1001, gid: 1001 }),
+    fixtureIdentity: Object.freeze({ uid: 501, gid: 20 }),
     certificateDirectory: `/private/tmp/public-audit-v2-${RUN_ID}/certificates`,
     certificatePath: `/private/tmp/public-audit-v2-${RUN_ID}/certificates/ca.pem`,
     resources: supportResources,
@@ -125,11 +194,19 @@ function harness({ failStage, failSupport = false, omitContinuation = false, mal
     dockerClient,
     inspectResource: async ({ kind, id, timeoutMs }) => {
       inspections.push({ kind, id, timeoutMs });
+      if (runtimeSnapshot) {
+        if (kind === "container") {
+          for (const rows of Object.values(runtimeSnapshot.rawInspections)) if (rows[0]?.Id === id) return rows[0];
+        } else {
+          const network = runtimeSnapshot.rawNetworks.find((row) => row.Id === id);
+          if (network) return network;
+        }
+        throw new Error("support_run_scoped_inspection_failed");
+      }
       return Object.freeze({ Id: id, kind });
     },
     cleanupOwnedResources: async () => ({ cleanupComplete: true, sentinelPreserved: false }),
   });
-  const state = { events, inspections, supportCloseCalls: 0, runtimeCloseCalls: 0, imagesAndClientMatch: false };
   const addEvent = (name, action) => async (input) => {
     events.push(name);
     if (name === "fixture-proxy") {
@@ -215,4 +292,14 @@ function expectedEventsThrough(stage) {
   if (stage === "createExecutor" || stage === "attachExecutor") events.push("executor-create");
   if (stage === "attachExecutor") events.push("runtime-attach");
   return events;
+}
+
+function runtimeFixture() {
+  const snapshot = rawExecutorRuntimeInspection({ executorPid: 4242 });
+  for (const inspections of Object.values(snapshot.rawInspections)) inspections[0].Image = IMAGE_ID;
+  return snapshot;
+}
+
+function runtimeProcessList(wrapperPid) {
+  return `PID COMMAND COMMAND\n${wrapperPid} node node scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs\n${wrapperPid + 1} node node apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js\n`;
 }

@@ -122,7 +122,7 @@ export async function createLabExecutorV2ExecutorRuntimeAttachLifecycle(input = 
     const runtimeReceipt = verifyRuntimeSnapshot(runtimeSnapshot, parsed, executorId, executorName);
     const top = await dockerClient.run(["top", executorId, "-eo", "pid,comm,args"], { timeoutMs: remaining(), signal: controller.signal });
     throwIfProcessFailed();
-    if (!isRecord(top) || top.stderr !== "" || !verifyExecutorProcesses(top.stdout, runtimeSnapshot.rawInspections.executor[0]?.State?.Pid)) {
+    if (!isRecord(top) || top.stderr !== "" || !verifyLabExecutorV2ExecutorProcesses(top.stdout, runtimeSnapshot.rawInspections.executor[0]?.State?.Pid)) {
       fail("executor_runtime_attach_inspection_invalid");
     }
     const receipt = Object.freeze({
@@ -215,7 +215,7 @@ function verifyRuntimeSnapshot(snapshot, input, executorId, executorName) {
   }
 }
 
-function verifyExecutorProcesses(output, wrapperPid) {
+export function verifyLabExecutorV2ExecutorProcesses(output, wrapperPid) {
   if (typeof output !== "string" || Buffer.byteLength(output, "utf8") > MAX_TOP_BYTES || /[\0\r]/u.test(output)) return false;
   const lines = output.trimEnd().split("\n");
   if (lines.length !== 3 || !/^PID\s+COMMAND\s+COMMAND$/u.test(lines[0].trim())) return false;
