@@ -82,6 +82,20 @@ test("fails the smoke when the fixture rejection is not confirmed, while still c
   assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
 });
 
+test("fails the smoke when the post-reject checkpoint is incomplete despite an applied action", async () => {
+  const state = { events: [] };
+  const result = await runPublicAuditExecutorV2RejectLab({ apiKey: API_KEY }, dependencies(state, {
+    afterActionStatus: "incomplete",
+  }));
+
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "capture_observation_incomplete");
+  assert.deepEqual(result.capture, {
+    consent: "confirmed", initialStatus: "incomplete", afterActionStatus: "incomplete", actionOutcome: "applied",
+  });
+  assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
+});
+
 function dependencies(state, {
   closeResult = { closed: true }, imageCleanup = { removed: true, absent: true }, captureStatus = "completed",
   consent = "confirmed", actionOutcome = "applied", afterActionStatus = "complete",

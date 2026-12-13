@@ -153,7 +153,7 @@ function projectCaptureSummary(value, runId) {
 }
 
 function isVerifiedSyntheticReject(capture) {
-  return capture.consent === "confirmed" && capture.afterActionStatus !== null && capture.actionOutcome === "applied";
+  return capture.consent === "confirmed" && capture.afterActionStatus === "complete" && capture.actionOutcome === "applied";
 }
 
 function resolveDependencies(value) {
