@@ -18,16 +18,19 @@ export type PublicAuditCaptureDuplexSpawnV2 = (
   options: { stdio: ["pipe", "pipe", "pipe"] },
 ) => ChildProcessWithoutNullStreams;
 
-export type PublicAuditCaptureDuplexProcessOptionsV2 = {
-  dockerBinary: string;
-  dockerSocketPath: string;
-  args: string[];
+export type PublicAuditCaptureDuplexCommonOptionsV2 = {
   deadlineAt: number;
   signal?: AbortSignal;
   now?: () => number;
   turnTimeoutMs?: number;
   killGraceMs?: number;
   authorizeHeader: (header: PublicAuditCaptureFrameHeaderV2, encodedHeaderBytes: number) => boolean;
+};
+
+export type PublicAuditCaptureDuplexProcessOptionsV2 = PublicAuditCaptureDuplexCommonOptionsV2 & {
+  dockerBinary: string;
+  dockerSocketPath: string;
+  args: string[];
   spawnProcess?: PublicAuditCaptureDuplexSpawnV2;
 };
 
@@ -65,9 +68,22 @@ export async function openPublicAuditCaptureDuplexProcessV2(
   return process;
 }
 
+/** Wraps an executor child that is already attached and has passed runtime inspection. */
+export async function adoptPublicAuditCaptureDuplexChildV2(
+  child: ChildProcessWithoutNullStreams,
+  options: PublicAuditCaptureDuplexCommonOptionsV2,
+): Promise<PublicAuditCaptureDuplexProcessV2> {
+  validateCommonOptions(options);
+  if (options.signal?.aborted) throw new Error("capture_cancelled");
+  if (!isOpenDuplexChild(child)) throw new Error("capture_protocol_failed");
+  const process = new DockerCaptureDuplexV2(child, options);
+  process.start();
+  return process;
+}
+
 class DockerCaptureDuplexV2 implements PublicAuditCaptureDuplexProcessV2 {
   private readonly child: ChildProcessWithoutNullStreams;
-  private readonly options: PublicAuditCaptureDuplexProcessOptionsV2;
+  private readonly options: PublicAuditCaptureDuplexCommonOptionsV2;
   private readonly now: () => number;
   private readonly turnTimeoutMs: number;
   private readonly killGraceMs: number;
@@ -88,7 +104,7 @@ class DockerCaptureDuplexV2 implements PublicAuditCaptureDuplexProcessV2 {
   private killTimeout: NodeJS.Timeout | null = null;
   private stderrBytes = 0;
 
-  constructor(child: ChildProcessWithoutNullStreams, options: PublicAuditCaptureDuplexProcessOptionsV2) {
+  constructor(child: ChildProcessWithoutNullStreams, options: PublicAuditCaptureDuplexCommonOptionsV2) {
     this.child = child;
     this.options = options;
     this.now = options.now ?? (() => performance.now());
@@ -373,8 +389,14 @@ function validateOptions(options: PublicAuditCaptureDuplexProcessOptionsV2): voi
   if (!options || typeof options.dockerBinary !== "string" || options.dockerBinary.length === 0 ||
       options.dockerBinary.includes("\0") || typeof options.dockerSocketPath !== "string" ||
       options.dockerSocketPath.length === 0 || options.dockerSocketPath.includes("\0") ||
-      !Array.isArray(options.args) || options.args.some((argument) => typeof argument !== "string" || argument.includes("\0")) ||
-      !Number.isFinite(options.deadlineAt) || options.deadlineAt < 0 ||
+      !Array.isArray(options.args) || options.args.some((argument) => typeof argument !== "string" || argument.includes("\0"))) {
+    throw new Error("capture_protocol_failed");
+  }
+  validateCommonOptions(options);
+}
+
+function validateCommonOptions(options: PublicAuditCaptureDuplexCommonOptionsV2): void {
+  if (!options || !Number.isFinite(options.deadlineAt) || options.deadlineAt < 0 ||
       options.signal !== undefined && !(options.signal instanceof AbortSignal) ||
       options.now !== undefined && typeof options.now !== "function" ||
       options.authorizeHeader === undefined || typeof options.authorizeHeader !== "function") {
@@ -387,4 +409,19 @@ function validateOptions(options: PublicAuditCaptureDuplexProcessOptionsV2): voi
       turnTimeoutMs > 120_000 || !Number.isSafeInteger(killGraceMs) || killGraceMs < 1 || killGraceMs > 10_000) {
     throw new Error("capture_protocol_failed");
   }
+}
+
+function isOpenDuplexChild(value: unknown): value is ChildProcessWithoutNullStreams {
+  if (!value || typeof value !== "object") return false;
+  try {
+    const child = value as ChildProcessWithoutNullStreams;
+    const stdin = child.stdin;
+    const stdout = child.stdout;
+    const stderr = child.stderr;
+    return typeof child.on === "function" && typeof child.once === "function" && typeof child.kill === "function" &&
+      typeof stdin?.write === "function" && typeof stdin?.end === "function" && stdin.writable === true && stdin.writableEnded === false &&
+      stdout?.readable === true && typeof stdout.on === "function" && typeof stdout.once === "function" &&
+      typeof stdout.pause === "function" && typeof stdout.resume === "function" &&
+      stderr?.readable === true && typeof stderr.on === "function" && typeof stderr.once === "function";
+  } catch { return false; }
 }

@@ -789,3 +789,21 @@ conexiones.
   consentimiento no se probaron en Docker/Chromium real. Persisten los huecos
   de Worker V2 Processor/composición, Luna→rúbrica, C4/informe integrado y
   visualización pública. No hay deploy ni impacto privado.
+
+## Incremento: adaptador duplex para child attachado (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-duplex-attached-child-v2.md`.
+  `adoptPublicAuditCaptureDuplexChildV2` reutiliza el child transferido por el
+  runtime attach lifecycle, sin crear otro proceso Docker. Comparte las
+  validaciones de deadline/abort/decoder del duplex existente y exige streams
+  válidos más stdin todavía abierto. El bridge fue probado con ese mismo child:
+  `start` solo se envía tras autorizar el gate de topología; gate fallido deja
+  cero bytes salientes.
+- Tests focales duplex+bridge **30/30**; `pnpm --filter
+  @desarrolloseguro/worker test` terminó con exit 0 y LAB **378/378** con
+  permisos locales ampliados; lint, typecheck y `git diff --check` pasaron. No
+  se invocó Docker real. La salida completa de Vitest no se conserva aquí, por
+  lo que se registra solo el estado exit 0.
+- El runner aún no compone soporte/create/attach/bridge, no se envió frame en
+  Docker y no se probó Chromium. No conecta Worker/API, Processor V2, Luna,
+  persistencia ni el informe. Producción sin cambios.

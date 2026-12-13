@@ -3,6 +3,7 @@ import { PassThrough, Writable } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { dockerCommandArguments } from "./runtime-container-arguments.js";
 import {
+  adoptPublicAuditCaptureDuplexChildV2,
   openPublicAuditCaptureDuplexProcessV2,
   type PublicAuditCaptureDuplexSpawnV2,
 } from "./public-audit-capture-duplex-process-v2.js";
@@ -68,6 +69,63 @@ function open(child: FakeChild, overrides: Record<string, unknown> = {}) {
 }
 
 describe("public audit capture binary Docker duplex V2", () => {
+  it("wraps the already attached child without spawning another Docker process", async () => {
+    const child = new FakeChild();
+    const authorizeHeader = vi.fn(() => true);
+    const process = await adoptPublicAuditCaptureDuplexChildV2(
+      child as never,
+      { deadlineAt: TARGET.deadlineAt, now: TARGET.now, authorizeHeader },
+    );
+    const outgoing = validFrame("start", 1, {
+      requestedHostname: "example.org", targetUrl: "https://example.org/", deadlineAt: TARGET.deadlineAt,
+      proxyUrl: "http://public-capture-proxy:3128", profileVersion: "public-audit-v1", branch: "reject",
+    });
+    await process.sendFrame(outgoing);
+    expect(Buffer.concat(child.writes)).toEqual(encodePublicAuditCaptureFrameV2(outgoing));
+
+    const incoming = validFrame("ready", 2);
+    const receiving = process.receiveFrame();
+    child.stdout.write(encodePublicAuditCaptureFrameV2(incoming));
+    await expect(receiving).resolves.toMatchObject({ kind: "ready", sequence: 2 });
+    expect(authorizeHeader).toHaveBeenCalledOnce();
+    expect(child.kills).toEqual([]);
+    await process.terminate();
+    expect(child.kills).toEqual(["SIGTERM"]);
+  });
+
+  it("rejects a closed protocol stdin without attaching listeners or killing the child", async () => {
+    const child = new FakeChild();
+    child.stdin.end();
+    await expect(adoptPublicAuditCaptureDuplexChildV2(child as never, {
+      deadlineAt: TARGET.deadlineAt, now: TARGET.now, authorizeHeader: () => true,
+    })).rejects.toThrow("capture_protocol_failed");
+    expect(child.kills).toEqual([]);
+    expect(child.stdout.listenerCount("data")).toBe(0);
+  });
+
+  it("aborts a stalled read on the already attached child and reduces the error", async () => {
+    const child = new FakeChild();
+    const controller = new AbortController();
+    const process = await adoptPublicAuditCaptureDuplexChildV2(child as never, {
+      deadlineAt: TARGET.deadlineAt, now: TARGET.now, authorizeHeader: () => true, signal: controller.signal,
+    });
+    const received = process.receiveFrame();
+    controller.abort();
+    await expect(received).rejects.toThrow("capture_cancelled");
+    expect(child.kills).toEqual(["SIGTERM"]);
+  });
+
+  it("rejects invalid child streams without attaching listeners or killing the process", async () => {
+    const child = new FakeChild();
+    const stdout = child.stdout;
+    (child as unknown as { stdout: unknown }).stdout = {};
+    await expect(adoptPublicAuditCaptureDuplexChildV2(child as never, {
+      deadlineAt: TARGET.deadlineAt, now: TARGET.now, authorizeHeader: () => true,
+    })).rejects.toThrow("capture_protocol_failed");
+    expect(child.kills).toEqual([]);
+    expect(stdout.listenerCount("data")).toBe(0);
+  });
+
   it("spawns the configured binary with argv and keeps separate binary pipes", async () => {
     const child = new FakeChild();
     const { process, spawnProcess } = await open(child);

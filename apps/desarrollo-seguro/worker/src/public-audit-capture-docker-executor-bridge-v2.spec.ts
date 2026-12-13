@@ -1,9 +1,14 @@
+import { EventEmitter } from "node:events";
+import { PassThrough, Writable } from "node:stream";
 import { describe, expect, it } from "vitest";
 import {
   createPublicAuditCaptureDockerExecutorBridgeV2,
   type PublicAuditCaptureDockerExecutorBridgeOptionsV2,
 } from "./public-audit-capture-docker-executor-bridge-v2.js";
-import type { PublicAuditCaptureDuplexProcessV2 } from "./public-audit-capture-duplex-process-v2.js";
+import {
+  adoptPublicAuditCaptureDuplexChildV2,
+  type PublicAuditCaptureDuplexProcessV2,
+} from "./public-audit-capture-duplex-process-v2.js";
 import {
   encodePublicAuditCaptureFrameV2,
   type PublicAuditCaptureFrameAttributionV2,
@@ -26,6 +31,63 @@ const SOURCES = [
 ] as const;
 
 describe("public audit Docker executor bridge V2", () => {
+  it("reuses one already attached child and sends start only after runtime verification", async () => {
+    const child = new DuplexFakeChild();
+    const controller = new AbortController();
+    const bridge = createPublicAuditCaptureDockerExecutorBridgeV2({
+      identity: IDENTITY,
+      requestedHostname: "example.org",
+      targetUrl: "https://example.org/",
+      deadlineAt: 50_000,
+      proxyUrl: "http://public-capture-proxy:3128",
+      profileVersion: "public-audit-v1",
+      branch: "reject",
+      signal: controller.signal,
+      reserveBytes: () => undefined,
+      process: { dockerBinary: "/usr/bin/docker", dockerSocketPath: "/var/run/docker.sock", args: [] },
+      now: () => 10,
+      openProcess: (authorizeHeader) => adoptPublicAuditCaptureDuplexChildV2(child as never, {
+        deadlineAt: 50_000, now: () => 10, authorizeHeader, signal: controller.signal,
+      }),
+    });
+
+    await bridge.attach();
+    expect(child.writes).toEqual([]);
+    await bridge.verifyRuntimeTopology(async () => true);
+    expect(child.writes).toEqual([]);
+    child.respondToStart = true;
+    await bridge.start();
+    expect(child.writes).toHaveLength(1);
+    await bridge.abort();
+    expect(child.kills).toEqual(["SIGTERM"]);
+  });
+
+  it("does not write start to an already attached child when runtime verification fails", async () => {
+    const child = new DuplexFakeChild();
+    const controller = new AbortController();
+    const bridge = createPublicAuditCaptureDockerExecutorBridgeV2({
+      identity: IDENTITY,
+      requestedHostname: "example.org",
+      targetUrl: "https://example.org/",
+      deadlineAt: 50_000,
+      proxyUrl: "http://public-capture-proxy:3128",
+      profileVersion: "public-audit-v1",
+      branch: "reject",
+      signal: controller.signal,
+      reserveBytes: () => undefined,
+      process: { dockerBinary: "/usr/bin/docker", dockerSocketPath: "/var/run/docker.sock", args: [] },
+      now: () => 10,
+      openProcess: (authorizeHeader) => adoptPublicAuditCaptureDuplexChildV2(child as never, {
+        deadlineAt: 50_000, now: () => 10, authorizeHeader, signal: controller.signal,
+      }),
+    });
+
+    await bridge.attach();
+    await expect(bridge.verifyRuntimeTopology(async () => false)).rejects.toThrow("capture_protocol_failed");
+    expect(child.writes).toEqual([]);
+    expect(child.kills).toEqual(["SIGTERM"]);
+  });
+
   it("keeps the executor attached but idle until runtime topology has been inspected", async () => {
     const process = new FakeProcess();
     const bridge = createBridge(process);
@@ -347,6 +409,35 @@ class FakeProcess implements PublicAuditCaptureDuplexProcessV2 {
   }
 
   async terminate(): Promise<void> { this.terminated = true; }
+}
+
+class DuplexFakeChild extends EventEmitter {
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly writes: Buffer[] = [];
+  readonly stdin = new Writable({
+    write: (chunk: Buffer, _encoding, callback) => {
+      this.writes.push(Buffer.from(chunk));
+      if (this.respondToStart && chunk.byteLength >= 4) {
+        const headerLength = chunk.readUInt32BE(0);
+        const headerEnd = 4 + headerLength;
+        if (headerEnd <= chunk.byteLength && JSON.parse(chunk.subarray(4, headerEnd).toString("utf8")).kind === "start") {
+          setImmediate(() => this.stdout.write(encodePublicAuditCaptureFrameV2(frame("ready", 1))));
+        }
+      }
+      callback();
+    },
+  });
+  readonly kills: string[] = [];
+  respondToStart = false;
+
+  kill(signal: NodeJS.Signals = "SIGTERM"): boolean {
+    this.kills.push(signal);
+    this.stdout.end();
+    this.stderr.end();
+    setImmediate(() => this.emit("close", 0, signal));
+    return true;
+  }
 }
 
 function frame(

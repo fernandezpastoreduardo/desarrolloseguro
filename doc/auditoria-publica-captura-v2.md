@@ -623,3 +623,17 @@ run. Contratos focales (**24/24**), LAB (**378/378** con permisos locales
 ampliados), lint y typecheck pasan. No se usó Docker real; por tanto el formato
 efectivo de `docker top`, la topología de runtime y la sesión Chromium aún no
 están demostrados en Engine.
+
+## Adaptador duplex para el child ya attachado
+
+`adoptPublicAuditCaptureDuplexChildV2` envuelve los streams del child que ya
+superó el attach e inspección runtime. No vuelve a ejecutar `spawn` ni `docker
+start`; valida stdin abierto y streams antes de instalar listeners, y reutiliza
+el decoder binario, el deadline y la cancelación del duplex existente. El
+bridge acepta este adaptador mediante su seam `openProcess`: los tests verifican
+que el mismo child sigue idle hasta el gate y solo entonces recibe `start`.
+
+Las pruebas focales duplex+bridge pasan (**30/30**), el `pnpm test` del Worker
+terminó con exit 0 y LAB **378/378**; lint y typecheck pasan. Todo esto usa
+procesos simulados; el attach real, `docker top`, Chromium y captura aún
+requieren el smoke autorizado de Docker.
