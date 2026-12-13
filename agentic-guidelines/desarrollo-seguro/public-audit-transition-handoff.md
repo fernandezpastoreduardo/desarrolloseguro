@@ -1387,3 +1387,24 @@ conexiones.
   por lo que faltan LAB Chromium/CDP, validación de aislamiento real, Quality
   Gate local y umbrales Lighthouse; no se ha hecho push, CI o deploy. La
   estimación de primera prueba productiva sigue en **30%** (25–35%).
+
+## Delta: orquestador puro de Processor V2 (13 de diciembre de 2026)
+
+- Se especificó antes de implementar el coordinador puro
+  `createPublicAuditProcessorV2`. Valida claim y correlación de admission,
+  exige bundle V2, ejecuta Run previo → Luna → assessment obligatorio → Run
+  final → Report y cleanup; errores de adapters se reducen a códigos seguros.
+  Luna es la única fuente de `modelAdvisories`; el assessment no puede
+  sustituirlos ni omitirse. Cancelación se atribuye a la etapa activa y cleanup
+  fallido impide devolver un agregado publicable.
+- Tests del Processor: **8/8**; bloque focal Processor/Luna/investigación:
+  **16/16**. Worker typecheck y lint pasaron. Suite completa Worker:
+  **2.382 passed, 2 skipped** y contratos LAB: **422/422**. El primer intento
+  sin permiso local falló en sockets Unix/loopback (`EPERM`); la repetición con
+  permisos locales pasó. No se usó Docker.
+- Se añadieron `doc/public-audit-processor-v2.md` y el enlace del índice. Esta
+  pieza sigue sin conectarse al Worker loop/C4: faltan admisión real, productor
+  de assessment, runtime de captura y cleanup, además de integración
+  PostgreSQL/API y presentación. No hubo Sonar, Lighthouse, CI, push o deploy.
+  Primera prueba productiva estimada: **30%** (25–35%); este incremento mejora
+  la coordinación de puertos, pero no cambia por sí solo esa estimación.

@@ -73,6 +73,66 @@ la composición del entrypoint mediante ports estrechos.
   cola pública y el publisher C4. La configuración deshabilitada o inválida
   debe fallar cerrada y no arrancar el loop V1 ni cambiar el servicio privado.
 
+### Orquestador puro de Processor V2
+
+`createPublicAuditProcessorV2(dependencies, onProgress)` es un coordinador
+sin I/O propio; no es un entrypoint ni una composición ejecutable en producción.
+Requiere estos puertos exactos y no tiene defaults:
+
+1. `admission.execute({ claim, requestId, signal, deadlineAt })` devuelve solo
+   `requestedUrl404Context` ligado a `requestId`, `claim.targetUrl` y ambos
+   `openedTargetUrls`; la admisión real debe resolver y autorizar cada salto
+   antes de conectar.
+2. `capture.execute({ claim, ids, admission, signal, deadlineAt })` devuelve
+   el bundle V2 validado. Comparte el ledger/captura de 16 MiB; el orquestador
+   exige IDs y hostname idénticos y no acepta bundle V1.
+3. `runComposer.execute({ claim, ids, bundle, startedAt, signal })` devuelve
+   la composición RunV2 validada usando navegación del mismo bundle.
+4. `luna.execute({ runComposition, signal, deadlineAt, reserveBytes })` devuelve la investigación Luna
+   validada y advisories no puntuables. Cancelación se propaga como fallo de
+   etapa `luna`, sin armar Report ni usar advisories parciales.
+5. `assessment.execute({ claim, ids, runComposition, luna, admission, signal, reserveBytes })`
+   devuelve `{ finalRunInput, reportInput }`. `finalRunInput` contiene los
+   campos ya evaluados y correlacionados que requiere el assembler Run final.
+   `reportInput` debe contener exactamente `findings`, `factGroups`, `sources`,
+   `legalConsequences`, `diagnostics`, `limitations` y `summaryCode`; no incluye
+   `modelAdvisories`, que el orquestador toma exclusivamente de Luna. No hay
+   assessment vacío por defecto. El puerto solo puede devolver hallazgos y
+   fuentes ya validados y correlacionados; el orquestador no los infiere desde
+   advisory ni inventa pesos/certeza.
+6. `finalRunComposer.execute({ claim, ids, bundle, initialRunComposition, luna,
+   finalRunInput, startedAt, completedAt, signal, deadlineAt })` devuelve la
+   composición RunV2 final y conserva el bundle/Facts/evidence de la misma
+   captura. `finalRunInput` procede literalmente del assessment validado;
+   identidades deben coincidir con la composición previa.
+7. `reportComposer.compose(input, admissionContext)` devuelve un ReportV2
+   validado. La producción debe enlazarlo al assembler real con causalidad Core;
+   los dobles de prueba no son aptos para composition productiva.
+8. `cleanup.execute({ ids, signal })` confirma la destrucción de todos los
+   recursos efímeros. Se ejecuta incluso ante excepción o cancelación, con una
+   señal separada de grace limitada, solo si un port marcó mediante
+   `markCleanupRequired()` que abrió o pudo abrir recursos. Si falla cleanup,
+   el resultado nunca es publicable.
+
+El orden observable es admission → capture → Run previo a Luna → Luna →
+assessment → Run final → Report → cleanup. La generación de `runId`,
+`requestId`, `reportId` y el deadline ocurre antes de los puertos; los IDs son
+UUID distintos entre sí y de `analysisId`. El progreso usa únicamente
+stages/codes del contrato del Worker. Cada port recibe el mismo `signal` de
+shutdown/lease; capture, Luna y assessment reciben además
+`budget.reserve(byteLength)`.
+Admission y capture pueden llamar `markCleanupRequired()` antes de crear
+cualquier recurso, incluso si después lanzan. Si se aborta, no se devuelve
+éxito. El orquestador valida correlación y shapes de salida antes de continuar.
+Los errores de puertos se normalizan a una etapa y código de catálogo; no
+incluyen mensajes externos.
+
+Este módulo no fija el presupuesto total de serialización/Luna más allá de la
+cuota de captura ya aprobada. Ningún adapter productivo puede conectarse hasta
+que el ledger global, admission real, capturador Chromium, producer de
+assessment y cleanup runtime estén compuestos y verificados. El resultado de
+los tests puros solo prueba orden y correlación de puertos.
+
 ## Retención y privacidad
 
 No se almacenan brutos ni tráfico original. Las capturas efímeras se destruyen
