@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
 import { PUBLIC_AUDIT_PHASES_V1, type PublicAuditPhaseV1 } from "./public-audit-contract-v1.js";
 import { parsePublicAuditFindingsV1, type PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import { PUBLIC_AUDIT_LIMITATION_CODES_V1 } from "./public-audit-diagnostics-v1.js";
@@ -95,8 +95,8 @@ export function parsePublicAuditReportV1(input: unknown): PublicAuditReportV1 {
       "publicEvidenceRefs", "limitationCodes",
     ]) || input.policyVersion !== PUBLIC_AUDIT_REPORT_VERSION ||
         typeof input.runId !== "string" || !UUID.test(input.runId) ||
-        typeof input.hostname !== "string" || normalizeHostname(input.hostname) !== input.hostname ||
-        typeof input.finalHostname !== "string" || normalizeHostname(input.finalHostname) !== input.finalHostname ||
+        !isCanonicalPublicAuditHostname(input.hostname) ||
+        !isCanonicalPublicAuditHostname(input.finalHostname) ||
         typeof input.completedAt !== "string" || !isCanonicalUtc(input.completedAt) ||
         !isOneOf(RUN_STATES, input.status)) invalid();
     const redirectChain = parseRedirectChain(input.redirectChain, input.hostname, input.finalHostname);
@@ -166,8 +166,8 @@ function parseRedirectChain(input: unknown, hostname: string, finalHostname: str
   if (!Array.isArray(input) || input.length > MAX_REDIRECTS) invalid();
   const chain = input.map((item) => {
     if (!isRecord(item) || !hasExactKeys(item, ["fromHostname", "toHostname", "statusCode"]) ||
-        typeof item.fromHostname !== "string" || normalizeHostname(item.fromHostname) !== item.fromHostname ||
-        typeof item.toHostname !== "string" || normalizeHostname(item.toHostname) !== item.toHostname ||
+        !isCanonicalPublicAuditHostname(item.fromHostname) ||
+        !isCanonicalPublicAuditHostname(item.toHostname) ||
         typeof item.statusCode !== "number" || !Number.isInteger(item.statusCode) || item.statusCode < 300 || item.statusCode > 399) invalid();
     return { fromHostname: item.fromHostname, toHostname: item.toHostname, statusCode: item.statusCode };
   });

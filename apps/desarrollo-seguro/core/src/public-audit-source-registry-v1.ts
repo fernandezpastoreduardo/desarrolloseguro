@@ -1,4 +1,4 @@
-import { normalizeHostname } from "./scan-policy.js";
+import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
 
 export const PUBLIC_AUDIT_SOURCE_REGISTRY_VERSION = "public-audit-source-registry-v1" as const;
 
@@ -113,7 +113,7 @@ function isPublicHttpsUrl(value: unknown): value is string {
   try {
     const url = new URL(value);
     return url.protocol === "https:" && url.port === "" && url.username === "" && url.password === "" &&
-      url.search === "" && url.hash === "" && url.href === value && normalizeHostname(url.hostname) === url.hostname &&
+      url.search === "" && url.hash === "" && url.href === value && isCanonicalPublicAuditHostname(url.hostname) &&
       url.pathname.startsWith("/");
   } catch {
     return false;
