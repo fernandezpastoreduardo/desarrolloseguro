@@ -66,31 +66,43 @@ resultado, ni el entrypoint V1.
    POST, scripts, URLs de terceros, ni navegar a enlaces fuera de la URL inicial
    salvo ese envío local del formulario sintético autorizado. El caso negativo
    no confirmado no hace clic ni genera la petición/cookie.
-3. Iniciar el executor como proceso Chromium/NSS, con stdin/stdout binarios
-   duplex, stderr separado y sin logs de aplicación en stdout. El host entrega
-   `start` con target HTTPS del fixture, identidad, deadline monotónico,
-   hostname, proxy, perfil `public-audit-v1` y rama `reject`.
-4. Verificar `ready`; solicitar checkpoint 0; aceptar `budget_reserve` solo
+3. Crear el executor con `docker create --interactive --pull=never`. Antes de
+   iniciar ningún proceso, normalizar las redes con
+   `verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks)` y validar
+   juntos fixture/proxy `running`, executor `created`, hardening y endpoints
+   mediante `verifyLabExecutorV2PreStartInspections(...)`. Solo ese recibo
+   compuesto se pasa a `createLabExecutorV2DockerStartArguments`. Adjuntar el
+   ID completo con `docker start --attach --interactive`. Esto arranca el wrapper
+   V2, no Chromium: el wrapper espera el primer frame del protocolo en stdin
+   binario; stdout permanece binario y stderr separado. El host no envía todavía
+   `start`.
+4. Inspeccionar de nuevo executor y redes. Exigir estado `running`, endpoints
+   efectivos, aliases y DNSNames exactos y correlación de IDs, MACs e IPs entre
+   `docker container inspect` y `docker network inspect`. Solo tras aprobar esta
+   segunda puerta el host envía el frame binario `start` con target HTTPS del
+   fixture, identidad, deadline monotónico, hostname, proxy, perfil
+   `public-audit-v1` y rama `reject`.
+5. Verificar `ready`; solicitar checkpoint 0; aceptar `budget_reserve` solo
    mediante el ledger de prueba acotado y devolver `budget_grant` concordante.
    El host valida identidad, secuencias, atribuciones, correlación y límites de
    cada frame antes de aceptar payloads.
-5. Leer hechos iniciales saneados y un único prompt. Validar que la imagen
+6. Leer hechos iniciales saneados y un único prompt. Validar que la imagen
    correlacionada está disponible y es PNG dentro de límites. Enviar una
    `consent_decision` determinista, correlacionada con ese prompt, que autorice
    únicamente el control semántico `Reject all`; no aceptar selector, script,
    coordenada ni instrucción desde la página.
-6. Exigir exactamente un `consent_action_result` `applied` con `causeCode:null`
+7. Exigir exactamente un `consent_action_result` `applied` con `causeCode:null`
    antes de `checkpoint_complete(0)`, con conteo de consentimiento y cobertura
    coherentes con el protocolo. El host solo solicita checkpoint 1 después de
    validar ese resultado. La navegación posterior permanece en la misma Page y
    BrowserContext.
-7. Solicitar checkpoint 1; validar hechos `reject/rejected/after_action`,
+8. Solicitar checkpoint 1; validar hechos `reject/rejected/after_action`,
    continuidad de la observación, conteos y cobertura contra el resultado del
    fixture. El LAB no convierte fuentes todavía no implementadas en completas.
    Enviar `close` y exigir `closed`, EOF en frontera de frame, proceso con
    código 0 y cleanup confirmado. No aceptar bytes o frames posteriores al
    terminal.
-8. Ejecutar al menos un caso negativo donde la decisión no esté confirmada o
+9. Ejecutar al menos un caso negativo donde la decisión no esté confirmada o
    no haya imagen: el executor debe informar `not_applied` con causa permitida,
    completar checkpoint 0 como incompleto, cerrar limpiamente y nunca aceptar
    índice 1. Añadir casos de TLS host incorrecto y CA no confiable; deben
@@ -135,6 +147,45 @@ serializarlas como source independiente.
   `internal` y ausencia de puertos publicados deben coincidir exactamente.
   Cualquier peer, red, alias, etiqueta o puerto adicional invalida el plan y
   bloquea el proceso. La inspección no se toma de una respuesta del contenedor.
+- Para redes, la fuente es la respuesta cruda de `docker network inspect` sobre
+  las dos redes del run. Se acepta el esquema Docker de red local con `Id`,
+  `Name`, `Created`, `Scope`, `Driver`, `EnableIPv4`, `EnableIPv6`, `IPAM`,
+  `Internal`, `Attachable`, `Ingress`, `ConfigFrom`, `ConfigOnly`, `Containers`,
+  `Options` y `Labels`, con `Status` opcional y sin otros campos desconocidos.
+  El builder y el futuro runner primero validan de forma pura cualquier override
+  `DOCKER_API_VERSION` presente antes de invocar el CLI. Después resuelven el
+  endpoint efectivo de Docker: `DOCKER_CONTEXT` prevalece sobre `DOCKER_HOST`;
+  con contexto explícito inspeccionan su metadata local, sin contexto explícito
+  ni `DOCKER_HOST` inspeccionan el contexto actual, y si solo hay `DOCKER_HOST`
+  validan directamente ese valor. El endpoint debe ser local `unix://` o
+  `npipe://`; se rechazan `tcp://`, `ssh://`, esquemas malformados y cualquier
+  endpoint no local antes de inspeccionar imágenes, construir o crear recursos.
+  Luego `docker version` debe reportar Server `APIVersion >= 1.51` y la versión
+  efectiva (override si existe, Server si no) debe ser compatible con ese
+  Server. Este preflight ocurre antes de crear contexto/imagen o cualquier
+  recurso; la versión mínima expone `EnableIPv4`.
+  `Status` se valida cuando aparece y puede faltar en respuestas de engines que
+  no lo implementan. `Driver` debe ser `bridge`,
+  `Scope` `local`, `EnableIPv4` true, `Internal` true, `EnableIPv6` false,
+  `Attachable` e `Ingress` false, `ConfigOnly` false y `ConfigFrom.Network`
+  vacío. `IPAM` usa únicamente el driver `default`, una configuración IPv4
+  `Subnet`/`Gateway`, y opciones vacías; las opciones de la red también deben
+  estar vacías. Si `Status` aparece, solo se permite
+  `Status.IPAM.Subnets[<subnet IPv4>]` con `IPsInUse` y `DynamicIPsAvailable`
+  enteros no negativos; el CIDR debe coincidir con `IPAM.Config`, los recuentos
+  deben cubrir los endpoints y la suma debe coincidir con el tamaño del pool.
+  `Status` no puede declarar IPv6 ni subredes adicionales. Los endpoints de
+  `Containers` se limitan a
+  `Name`, `EndpointID`, `MacAddress`, `IPv4Address` e `IPv6Address` vacío.
+  Nombres, IDs, labels, endpoint set, direcciones IPv4 válidas dentro de su
+  subred y subredes no solapadas se verifican contra ambas redes; cualquier
+  red/peer adicional o dato IPv6 invalida el resultado.
+- `docker network inspect` no devuelve aliases del endpoint en `Containers`.
+  La inspección de containers contrasta `Aliases` y `DNSNames` por membresía:
+  `Aliases` debe ser `null` sin alias explícito o coincidir exactamente con los
+  alias del plan; `DNSNames` debe contener solo nombre de container, ID corto y
+  alias explícitos. Las MAC del Engine pueden variar, por lo que se valida su
+  formato local-unicast y su igualdad exacta entre ambas inspecciones.
 - Registrar la identidad de un sentinel ajeno preexistente y no modificarlo ni
   eliminarlo nunca. Crear además un sentinel temporal con label de propiedad de
   este `runId`; después de la prueba, comprobar que el cleanup no lo afectó,
