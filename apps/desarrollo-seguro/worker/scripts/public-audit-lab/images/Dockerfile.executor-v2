@@ -1,0 +1,23 @@
+FROM mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe AS executor-v2
+
+USER root
+RUN apt-get update \
+  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libnss3-tools \
+  && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /workspace
+COPY --chown=1001:1001 node_modules/playwright/ /workspace/node_modules/playwright/
+COPY --chown=1001:1001 node_modules/playwright-core/ /workspace/node_modules/playwright-core/
+COPY --chown=1001:1001 node_modules/@desarrolloseguro/core/ /workspace/node_modules/@desarrolloseguro/core/
+COPY --chown=1001:1001 apps/ /workspace/apps/
+COPY --chown=1001:1001 scripts/ /workspace/scripts/
+COPY --chown=1001:1001 playwright-bundle-manifest.json /workspace/playwright-bundle-manifest.json
+COPY --chown=1001:1001 public-audit-executor-v2-runtime-manifest.json /workspace/public-audit-executor-v2-runtime-manifest.json
+COPY --chown=1001:1001 public-audit-executor-v2-image-manifest.json /workspace/public-audit-executor-v2-image-manifest.json
+
+ENV PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
+USER 1001:1001
+RUN node scripts/public-audit-lab/lab-executor-v2-image-verifier.mjs
+
+ENTRYPOINT ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"]
+CMD ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"]
