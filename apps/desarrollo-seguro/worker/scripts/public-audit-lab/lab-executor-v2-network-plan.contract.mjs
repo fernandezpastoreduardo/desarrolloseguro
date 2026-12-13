@@ -6,6 +6,7 @@ import {
   createLabExecutorV2NetworkPlan,
   verifyLabExecutorV2NetworkInspection,
   verifyLabExecutorV2PreStartNetworkInspection,
+  verifyLabExecutorV2FixtureReadyNetworkInspection,
   verifyLabExecutorV2SupportNetworkResourceInspection,
 } from "./lab-executor-v2-network-plan.mjs";
 import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
@@ -71,6 +72,12 @@ function rawNetworkInspection() {
 function rawPreStartNetworkInspection() {
   const networks = rawNetworkInspection();
   delete networks[1].Containers["2".repeat(64)];
+  return networks;
+}
+
+function rawFixtureReadyNetworkInspection() {
+  const networks = rawNetworkInspection();
+  networks[1].Containers = {};
   return networks;
 }
 
@@ -238,6 +245,28 @@ test("pre-start network inspection requires fixture and proxy only on fixture-ne
   const withExecutor = rawPreStartNetworkInspection();
   withExecutor[1].Containers["2".repeat(64)] = rawNetworkInspection()[1].Containers["2".repeat(64)];
   assert.throws(() => verifyLabExecutorV2PreStartNetworkInspection(plan, withExecutor, NETWORK_ADDRESSES), {
+    message: "lab_executor_v2_network_inspection_invalid",
+  });
+});
+
+test("fixture-ready network inspection requires fixture and proxy on fixture-net and an empty browser network", () => {
+  const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
+  const result = verifyLabExecutorV2FixtureReadyNetworkInspection(plan, rawFixtureReadyNetworkInspection(), NETWORK_ADDRESSES);
+  assert.deepEqual(result.networks.map(({ name, peers }) => ({ name, peers: peers.map(({ name: peerName }) => peerName) })), [
+    { name: plan.names.fixtureNetwork, peers: [plan.names.fixture, plan.names.proxy] },
+    { name: plan.names.browserNetwork, peers: [] },
+  ]);
+  assert.deepEqual(Object.keys(result).sort(), ["valid", "networks"].sort());
+
+  const proxyAlreadyConnected = rawFixtureReadyNetworkInspection();
+  proxyAlreadyConnected[1].Containers["3".repeat(64)] = rawNetworkInspection()[1].Containers["3".repeat(64)];
+  assert.throws(() => verifyLabExecutorV2FixtureReadyNetworkInspection(plan, proxyAlreadyConnected, NETWORK_ADDRESSES), {
+    message: "lab_executor_v2_network_inspection_invalid",
+  });
+
+  const executorPresent = rawFixtureReadyNetworkInspection();
+  executorPresent[1].Containers["2".repeat(64)] = rawNetworkInspection()[1].Containers["2".repeat(64)];
+  assert.throws(() => verifyLabExecutorV2FixtureReadyNetworkInspection(plan, executorPresent, NETWORK_ADDRESSES), {
     message: "lab_executor_v2_network_inspection_invalid",
   });
 });

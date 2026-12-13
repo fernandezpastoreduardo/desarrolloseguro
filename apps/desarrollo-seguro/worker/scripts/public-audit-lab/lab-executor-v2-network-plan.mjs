@@ -67,12 +67,23 @@ export function createLabExecutorV2NetworkPlan({ runId }) {
 
 /** Normalizes raw `docker network inspect` objects; alias validation belongs to container inspect. */
 export function verifyLabExecutorV2NetworkInspection(plan, rawNetworks, networkAddresses) {
-  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, false, networkAddresses);
+  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, "all", networkAddresses);
 }
 
 /** Validates the network snapshot before the created executor is connected. */
 export function verifyLabExecutorV2PreStartNetworkInspection(plan, rawNetworks, networkAddresses) {
-  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, true, networkAddresses);
+  return normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, "executor-not-connected", networkAddresses);
+}
+
+/** Validates the fixture-ready snapshot before the proxy is connected to browser-network. */
+export function verifyLabExecutorV2FixtureReadyNetworkInspection(plan, rawNetworks, networkAddresses) {
+  const result = normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, "fixture-ready", networkAddresses);
+  return {
+    valid: true,
+    networks: result.networks.map(({ id, name, driver, internal, enableIPv6, subnet, gateway, peers }) => ({
+      id, name, driver, internal, enableIPv6, subnet, gateway, peers,
+    })),
+  };
 }
 
 /** Validates the two empty networks before either support container is started. */
@@ -151,19 +162,26 @@ export function verifyLabExecutorV2SupportNetworkResourceInspection(input = {}) 
   }
 }
 
-function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotConnected, networkAddresses) {
+function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, topology, networkAddresses) {
   if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId)) failInspection();
   const expectedPlan = createLabExecutorV2NetworkPlan({ runId: plan.runId });
   if (!isDeepStrictEqual(plan, expectedPlan)) failInspection();
   validateNetworkAddressPlan(expectedPlan, networkAddresses);
   if (!Array.isArray(rawNetworks) || rawNetworks.length !== expectedPlan.networks.length) failInspection();
 
-  const expectedNetworks = executorNotConnected
+  const expectedNetworks = topology === "executor-not-connected"
     ? expectedPlan.networks.map((network) => ({
       ...network,
       members: network.members.filter(({ role }) => role !== "public-audit-executor-v2"),
     }))
-    : expectedPlan.networks;
+    : topology === "fixture-ready"
+      ? expectedPlan.networks.map((network) => ({
+        ...network,
+        members: network.name === expectedPlan.names.fixtureNetwork
+          ? network.members.filter(({ role }) => role === "fixture" || role === "proxy")
+          : [],
+      }))
+      : topology === "all" ? expectedPlan.networks : failInspection();
   const expectedByName = new Map(expectedNetworks.map((network) => [network.name, network]));
   const seenNetworkIds = new Set();
   const containerIdsByName = new Map();
