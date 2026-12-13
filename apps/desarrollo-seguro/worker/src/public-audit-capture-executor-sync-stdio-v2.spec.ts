@@ -47,6 +47,26 @@ describe("public audit executor sync stdio V2", () => {
     ]);
   });
 
+  it("writes a zero-payload consent action result frame", () => {
+    const start = frame("start", 1, null, {
+      requestedHostname: "example.org", targetUrl: "https://example.org/", deadlineAt: 10_000,
+      proxyUrl: "http://public-capture-proxy:3128", profileVersion: "public-audit-v1", branch: "reject",
+    });
+    const written: number[] = [];
+    const io = createPublicAuditCaptureExecutorSyncStdioV2({
+      readSync: queueReader(encodePublicAuditCaptureFrameV2(start)),
+      writeSync: collectingWriter(written, 3),
+    });
+    io.readFrame();
+    io.writeFrame("consent_action_result", ATTRIBUTION, {
+      promptId: IDENTITY.requestId, requiredIntent: "reject_all", outcome: "applied", causeCode: null,
+    });
+
+    expect(decodeFrames(Buffer.from(written))).toEqual([frame("consent_action_result", 1, ATTRIBUTION, {
+      promptId: IDENTITY.requestId, requiredIntent: "reject_all", outcome: "applied", causeCode: null,
+    })]);
+  });
+
   it("rejects replayed sequence and partial EOF without reading beyond the header", () => {
     const start = frame("start", 1, null, {
       requestedHostname: "example.org", targetUrl: "https://example.org/", deadlineAt: 10_000,

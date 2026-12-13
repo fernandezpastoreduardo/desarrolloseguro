@@ -244,12 +244,15 @@ describe("public audit capture executor host state machine V2", () => {
       promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "r1",
     });
     expect(denied.metadata).toMatchObject({ intent: "none", certainty: "uncertain", controlRef: null });
-    receiveFrame(noImageHost, executorFrame("checkpoint_complete", 4, attribution, {
-      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
-      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "capture_observation_incomplete" } }),
+    receiveFrame(noImageHost, executorFrame("consent_action_result", 4, attribution, {
+      promptId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "consent_decision_unconfirmed",
+    }), 180);
+    receiveFrame(noImageHost, executorFrame("checkpoint_complete", 5, attribution, {
+      status: "incomplete", causeCode: "consent_decision_unconfirmed", counts: sourceCounts({ consent: 1 }),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "consent_decision_unconfirmed" } }),
     }), 190);
     expect(noImageHost.checkpointOutcomes()[0]).toMatchObject({
-      status: "incomplete", causeCode: "capture_observation_incomplete",
+      status: "incomplete", causeCode: "consent_decision_unconfirmed",
       incompleteSources: expect.arrayContaining(["consent", ...UNSUPPORTED_SOURCES]),
     });
   });
@@ -432,11 +435,135 @@ describe("public audit capture executor host state machine V2", () => {
     host.decideConsent({
       promptId, bannerStatus: "not_found", intent: "none", certainty: "uncertain", controlRef: null,
     });
-    receiveFrame(host, executorFrame("checkpoint_complete", 4, attribution, {
-      status: "incomplete", causeCode: "required_evidence_missing", counts: sourceCounts(),
+    receiveFrame(host, executorFrame("consent_action_result", 4, attribution, {
+      promptId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "consent_decision_unconfirmed",
+    }), 180);
+    receiveFrame(host, executorFrame("checkpoint_complete", 5, attribution, {
+      status: "incomplete", causeCode: "consent_decision_unconfirmed", counts: sourceCounts({ consent: 1 }),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "consent_decision_unconfirmed" } }),
     }), 190);
     expect(() => host.captureCheckpoint(1)).toThrow("capture_checkpoint_invalid");
     expect(host.close().kind).toBe("close");
+  });
+
+  it("requires one correlated reject action result and only applied enables checkpoint 1", () => {
+    const host = readyCheckpointHost("reject", 0);
+    const attribution = ATTRIBUTIONS[0]!;
+    const promptId = "44444444-4444-4444-8444-444444444444";
+    const promptPayload = consentPromptPayload();
+    receiveFrame(host, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: promptPayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    host.grantBudget(true);
+    receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: true,
+    }, promptPayload), 200);
+    receiveFrame(host, executorFrame("budget_reserve", 4, attribution, {
+      byteLength: 8, purpose: "captured_evidence",
+    }), 180);
+    host.grantBudget(true);
+    receiveFrame(host, executorFrame("consent_image", 5, attribution, {
+      promptId, mediaType: "image/png",
+    }, pngPayload()), 180);
+    host.decideConsent({
+      promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "r1",
+    });
+
+    const result = executorFrame("consent_action_result", 6, attribution, {
+      promptId, requiredIntent: "reject_all", outcome: "applied", causeCode: null,
+    });
+    expect(receiveFrame(host, result, 180)).toMatchObject({ status: "consent_action_result" });
+    const complete = executorFrame("checkpoint_complete", 7, attribution, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts({ consent: 1 }),
+      sourceCoverage: sourceCoverage({ consent: { status: "complete", causeCode: null } }),
+    });
+    receiveFrame(host, complete, 190);
+    expect(host.checkpointOutcomes()[0]?.acceptedCounts.consent).toBe(1);
+    expect(host.captureCheckpoint(1).metadata.checkpointIndex).toBe(1);
+  });
+
+  it("stops after a correlated non-applied result and rejects missing, duplicate, or mismatched results", () => {
+    const host = readyCheckpointHost("reject", 0);
+    const attribution = ATTRIBUTIONS[0]!;
+    const promptId = "44444444-4444-4444-8444-444444444444";
+    const promptPayload = consentPromptPayload();
+    receiveFrame(host, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: promptPayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    host.grantBudget(true);
+    receiveFrame(host, executorFrame("consent_prompt", 3, attribution, {
+      promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, promptPayload), 200);
+    host.decideConsent({
+      promptId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "r1",
+    });
+    const mismatched = executorFrame("consent_action_result", 4, attribution, {
+      promptId: "55555555-5555-4555-8555-555555555555", requiredIntent: "reject_all",
+      outcome: "not_applied", causeCode: "consent_control_stale",
+    });
+    expect(host.authorizeIncomingHeader(headerOf(mismatched), 180)).toBe(false);
+
+    // A checkpoint cannot close while its prompt still requires an action result.
+    const actionHost = readyCheckpointHost("reject", 0);
+    const noActionId = "44444444-4444-4444-8444-444444444444";
+    const actionPayload = consentPromptPayload();
+    receiveFrame(actionHost, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: actionPayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    actionHost.grantBudget(true);
+    receiveFrame(actionHost, executorFrame("consent_prompt", 3, attribution, {
+      promptId: noActionId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, actionPayload), 200);
+    actionHost.decideConsent({
+      promptId: noActionId, bannerStatus: "not_found", intent: "none", certainty: "uncertain", controlRef: null,
+    });
+    expect(actionHost.authorizeIncomingHeader(headerOf(executorFrame("checkpoint_complete", 4, attribution, {
+      status: "incomplete", causeCode: "capture_observation_incomplete", counts: sourceCounts(),
+      sourceCoverage: sourceCoverage(),
+    })), 190)).toBe(false);
+
+    const nonAppliedHost = readyCheckpointHost("reject", 0);
+    const nonAppliedId = "66666666-6666-4666-8666-666666666666";
+    receiveFrame(nonAppliedHost, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: actionPayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    nonAppliedHost.grantBudget(true);
+    receiveFrame(nonAppliedHost, executorFrame("consent_prompt", 3, attribution, {
+      promptId: nonAppliedId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
+    }, actionPayload), 200);
+    nonAppliedHost.decideConsent({
+      promptId: nonAppliedId, bannerStatus: "not_found", intent: "none", certainty: "uncertain", controlRef: null,
+    });
+    receiveFrame(nonAppliedHost, executorFrame("consent_action_result", 4, attribution, {
+      promptId: nonAppliedId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "consent_control_stale",
+    }), 180);
+    receiveFrame(nonAppliedHost, executorFrame("checkpoint_complete", 5, attribution, {
+      status: "incomplete", causeCode: "consent_control_stale", counts: sourceCounts({ consent: 1 }),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "consent_control_stale" } }),
+    }), 190);
+    expect(() => nonAppliedHost.captureCheckpoint(1)).toThrow("capture_checkpoint_invalid");
+
+    const causeMismatchHost = readyCheckpointHost("reject", 0);
+    const mismatchPromptId = "77777777-7777-4777-8777-777777777777";
+    receiveFrame(causeMismatchHost, executorFrame("budget_reserve", 2, attribution, {
+      byteLength: actionPayload.byteLength, purpose: "captured_evidence",
+    }), 180);
+    causeMismatchHost.grantBudget(true);
+    receiveFrame(causeMismatchHost, executorFrame("consent_prompt", 3, attribution, {
+      promptId: mismatchPromptId, requiredIntent: "reject_all", width: 320, height: 180,
+      controlCount: 1, imageAvailable: false,
+    }, actionPayload), 200);
+    causeMismatchHost.decideConsent({
+      promptId: mismatchPromptId, bannerStatus: "not_found", intent: "none", certainty: "uncertain", controlRef: null,
+    });
+    receiveFrame(causeMismatchHost, executorFrame("consent_action_result", 4, attribution, {
+      promptId: mismatchPromptId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "consent_control_stale",
+    }), 180);
+    const wrongCauseCompletion = executorFrame("checkpoint_complete", 5, attribution, {
+      status: "incomplete", causeCode: "consent_control_stale", counts: sourceCounts({ consent: 1 }),
+      sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "capture_observation_incomplete" } }),
+    });
+    expect(causeMismatchHost.authorizeIncomingHeader(headerOf(wrongCauseCompletion), 190)).toBe(false);
   });
 
   it("rejects replayed sequence, crossed identity, wrong attribution and counts", () => {

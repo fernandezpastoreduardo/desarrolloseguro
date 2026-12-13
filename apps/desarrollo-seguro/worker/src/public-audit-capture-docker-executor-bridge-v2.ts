@@ -15,6 +15,7 @@ import {
   type PublicAuditCaptureCheckpointOutcomeV2,
 } from "./public-audit-capture-executor-host-v2.js";
 import type {
+  PublicAuditCaptureConsentActionResultMetadataV2,
   PublicAuditCaptureFrameHeaderV2,
   PublicAuditCaptureFrameIdentityV2,
   PublicAuditCaptureFrameV2,
@@ -26,6 +27,7 @@ export type PublicAuditCaptureDockerExecutorBridgeEventV2 =
   /** `receiveNext()` transfers exclusive ownership of the decoder-owned bytes to its caller. */
   | { kind: "consent_image"; promptId: string; payload: Uint8Array }
   | { kind: "consent_action_mismatch" }
+  | { kind: "consent_action_result"; result: PublicAuditCaptureConsentActionResultMetadataV2 }
   | { kind: "checkpoint_complete"; checkpoint: PublicAuditCaptureCheckpointOutcomeV2 }
   | { kind: "discarded_row_limit"; checkpointIndex: number; source: string }
   | { kind: "executor_error" };
@@ -179,6 +181,7 @@ export function createPublicAuditCaptureDockerExecutorBridgeV2(
         await send(outcome.reply);
         return { kind: "consent_action_mismatch" };
       }
+      if (outcome.status === "consent_action_result") return { kind: "consent_action_result", result: outcome.result };
       if (frame.kind === "ready") return failAndTerminate("capture_protocol_failed");
       if (frame.kind === "closed") return failAndTerminate("capture_protocol_failed");
       if (frame.kind === "budget_reserve") {

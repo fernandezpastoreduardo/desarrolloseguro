@@ -11,7 +11,7 @@ import {
 } from "./public-audit-capture-frame-codec-v2.js";
 
 export type PublicAuditCaptureExecutorSyncWriterKindV2 =
-  | "ready" | "consent_prompt" | "consent_image" | "checkpoint_fact" | "checkpoint_complete" | "closed" | "error";
+  | "ready" | "consent_prompt" | "consent_image" | "consent_action_result" | "checkpoint_fact" | "checkpoint_complete" | "closed" | "error";
 
 export type PublicAuditCaptureExecutorSyncStdioV2 = {
   /** Reads one complete host frame, returning null only for EOF at a frame boundary. */
@@ -289,7 +289,7 @@ function abortFailure(causeCode: unknown): string {
 }
 
 function isExecutorWriterKind(kind: PublicAuditCaptureFrameKindV2): kind is PublicAuditCaptureExecutorSyncWriterKindV2 {
-  return ["ready", "consent_prompt", "consent_image", "checkpoint_fact", "checkpoint_complete", "closed", "error"].includes(kind);
+  return ["ready", "consent_prompt", "consent_image", "consent_action_result", "checkpoint_fact", "checkpoint_complete", "closed", "error"].includes(kind);
 }
 
 function isExpectedIdentity(

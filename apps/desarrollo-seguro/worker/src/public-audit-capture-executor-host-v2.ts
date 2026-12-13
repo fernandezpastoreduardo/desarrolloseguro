@@ -4,7 +4,10 @@ import type {
   PublicAuditCaptureFrameIdentityV2,
   PublicAuditCaptureFrameKindV2,
   PublicAuditCaptureFrameV2,
+  PublicAuditCaptureConsentActionCauseV2,
+  PublicAuditCaptureConsentActionResultMetadataV2,
 } from "./public-audit-capture-frame-codec-v2.js";
+import { PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2 } from "./public-audit-capture-frame-codec-v2.js";
 
 export const PUBLIC_AUDIT_CAPTURE_EXECUTOR_FRAME_LIMIT_V2 = 140_000;
 export const PUBLIC_AUDIT_CAPTURE_EXECUTOR_RESERVE_LIMIT_V2 = 65_536;
@@ -56,6 +59,7 @@ export type PublicAuditCaptureExecutorHostReceiveOutcomeV2 =
   | { status: "discarded_row_limit"; checkpointIndex: number; source: Source; causeCode: "capture_budget_exceeded" }
   | { status: "consent_prompt"; untrustedPrompt: PublicAuditCaptureUntrustedConsentPromptV1 }
   | { status: "consent_action_mismatch"; reply: PublicAuditCaptureFrameV2 }
+  | { status: "consent_action_result"; result: PublicAuditCaptureConsentActionResultMetadataV2 }
   | { status: "executor_error" };
 
 export type PublicAuditCaptureExecutorHostTransportBudgetV2 = {
@@ -174,11 +178,13 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
     controls: PublicAuditCaptureUntrustedConsentPromptV1["controls"];
     imageReceived: boolean;
   } | null = null;
+  let pendingConsentAction: { promptId: string; requiredIntent: "reject_all" | "reject_optional"; authorized: boolean } | null = null;
   let consentStopped = false;
   let closedReceived = false;
   let terminalDisposition: "failed" | "aborted" | null = null;
   let rowLimitOccurred = false;
   let forcedIncompleteCause: string | null = null;
+  let consentResultCause: PublicAuditCaptureConsentActionCauseV2 | null = null;
 
   const attribution = (): PublicAuditCaptureFrameAttributionV2 => {
     if (activeIndex === null) return fail();
@@ -231,6 +237,10 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         return state === "await_consent" && prompt !== null && prompt.imageAvailable && !prompt.imageReceived &&
           header.metadata.promptId === prompt.promptId && grantedPayload?.purpose === "captured_evidence" &&
           header.payloadBytes > 0 && header.payloadBytes <= grantedPayload.remaining;
+      case "consent_action_result":
+        return state === "checkpoint_active" && pendingConsentAction !== null && prompt === null &&
+          header.payloadBytes === 0 && header.metadata.promptId === pendingConsentAction.promptId &&
+          header.metadata.requiredIntent === pendingConsentAction.requiredIntent;
       case "checkpoint_fact": {
         const source = header.metadata.source as Source;
         return state === "checkpoint_active" && grantedPayload?.purpose === "captured_evidence" &&
@@ -240,11 +250,15 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
       case "checkpoint_complete":
         {
           const sourceCoverage = header.metadata.sourceCoverage;
-          return state === "checkpoint_active" && !pendingReserve && !grantedPayload && prompt === null &&
+          return state === "checkpoint_active" && !pendingReserve && !grantedPayload && prompt === null && pendingConsentAction === null &&
             header.payloadBytes === 0 && isRecord(header.metadata.counts) &&
             sameCounts(header.metadata.counts, receivedCounts) &&
             isSourceCoverage(sourceCoverage) &&
-            SOURCES_WITHOUT_COMPLETION_EVIDENCE.every((source) => sourceCoverage[source].status === "incomplete") &&
+            SOURCES_WITHOUT_COMPLETION_EVIDENCE.every((source) => source === "consent" && input.branch === "reject" &&
+              activeIndex === 0 && receivedCounts.get("consent") === 1
+              ? sourceCoverage.consent.status === (incompleteSources.has("consent") ? "incomplete" : "complete") &&
+                sourceCoverage.consent.causeCode === consentResultCause
+              : sourceCoverage[source].status === "incomplete") &&
             SOURCES.every((source) => !incompleteSources.has(source) || sourceCoverage[source].status === "incomplete") &&
             (header.metadata.status !== "complete" ||
               SOURCES.every((source) => sourceCoverage[source].status === "complete")) &&
@@ -324,6 +338,12 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
             promptId: String(frame.metadata.promptId), bannerStatus: "ambiguous", intent: "none",
             certainty: "uncertain", controlRef: null,
           }, currentAttribution);
+          if (input.branch === "reject" && activeIndex === 0 &&
+              (frame.metadata.requiredIntent === "reject_all" || frame.metadata.requiredIntent === "reject_optional")) {
+            pendingConsentAction = {
+              promptId: String(frame.metadata.promptId), requiredIntent: frame.metadata.requiredIntent, authorized: false,
+            };
+          }
           return { status: "consent_action_mismatch", reply };
         }
         prompt = {
@@ -342,9 +362,31 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         prompt.imageReceived = true;
         return { status: "accepted" };
       }
+      if (frame.kind === "consent_action_result") {
+        if (input.branch !== "reject" || activeIndex !== 0 || !pendingConsentAction || prompt ||
+            !isRecord(frame.metadata) || frame.payloadBytes !== 0 ||
+            frame.metadata.promptId !== pendingConsentAction.promptId ||
+            frame.metadata.requiredIntent !== pendingConsentAction.requiredIntent ||
+            !["applied", "not_applied", "uncertain"].includes(String(frame.metadata.outcome)) ||
+            !(frame.metadata.causeCode === null || isOneOfConsentActionCause(frame.metadata.causeCode)) ||
+            ((frame.metadata.outcome === "applied") !== (frame.metadata.causeCode === null)) ||
+            (frame.metadata.outcome === "applied" && !pendingConsentAction.authorized)) return failProtocol();
+        const result = frame.metadata as unknown as PublicAuditCaptureConsentActionResultMetadataV2;
+        pendingConsentAction = null;
+        receivedCounts.set("consent", 1);
+        counts.set("consent", 1);
+        if (result.outcome !== "applied") {
+          consentStopped = true;
+          incompleteSources.add("consent");
+          consentResultCause = result.causeCode;
+          forcedIncompleteCause = result.causeCode ?? "capture_observation_incomplete";
+        }
+        return { status: "consent_action_result", result };
+      }
       if (frame.kind === "checkpoint_fact") {
         if (state !== "checkpoint_active" || grantedPayload?.purpose !== "captured_evidence" ||
             !isRecord(frame.metadata) || !SOURCES.includes(frame.metadata.source as Source) ||
+            frame.metadata.source === "consent" ||
             !isSafePositiveInteger(frame.metadata.factSequence) || frame.payloadBytes > grantedPayload.remaining) return failProtocol();
         const source = frame.metadata.source as Source;
         const expectedFactSequence = (factSequences.get(source) ?? 0) + 1;
@@ -361,14 +403,18 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
       }
       if (frame.kind === "checkpoint_complete") {
         const sourceCoverage = frame.metadata.sourceCoverage;
-        if (state !== "checkpoint_active" || pendingReserve || grantedPayload || prompt || !isRecord(frame.metadata) ||
+        if (state !== "checkpoint_active" || pendingReserve || grantedPayload || prompt || pendingConsentAction || !isRecord(frame.metadata) ||
             !isRecord(frame.metadata.counts) || !sameCounts(frame.metadata.counts, receivedCounts) ||
             !isSourceCoverage(sourceCoverage) ||
             (frame.metadata.status !== "complete" && frame.metadata.status !== "incomplete") ||
             ((frame.metadata.status === "complete") !== (frame.metadata.causeCode === null))) return failProtocol();
         const incompleteCoverage = SOURCES.filter((source) => sourceCoverage[source].status === "incomplete");
         if ([...incompleteSources].some((source) => sourceCoverage[source].status !== "incomplete") ||
-            SOURCES_WITHOUT_COMPLETION_EVIDENCE.some((source) => sourceCoverage[source].status !== "incomplete") ||
+            SOURCES_WITHOUT_COMPLETION_EVIDENCE.some((source) => source === "consent" && input.branch === "reject" &&
+              activeIndex === 0 && receivedCounts.get("consent") === 1
+              ? sourceCoverage.consent.status !== (incompleteSources.has("consent") ? "incomplete" : "complete") ||
+                sourceCoverage.consent.causeCode !== consentResultCause
+              : sourceCoverage[source].status !== "incomplete") ||
             (frame.metadata.status === "complete" && incompleteCoverage.length > 0) ||
             (rowLimitOccurred && incompleteCoverage.length === 0)) return failProtocol();
         for (const source of incompleteCoverage) incompleteSources.add(source);
@@ -392,6 +438,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         incompleteSources.clear();
         rowLimitOccurred = false;
         forcedIncompleteCause = null;
+        consentResultCause = null;
         state = "ready";
         return { status: "accepted" };
       }
@@ -426,6 +473,7 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
       incompleteSources.clear();
       rowLimitOccurred = false;
       forcedIncompleteCause = null;
+      consentResultCause = null;
       state = "checkpoint_active";
       return emit("capture_checkpoint", { checkpointIndex }, attribution());
     },
@@ -460,6 +508,13 @@ export function createPublicAuditCaptureExecutorHostStateMachineV2(input: {
         prompt.imageAvailable && prompt.imageReceived &&
         decision.intent === prompt.requiredIntent && decision.controlRef !== null &&
         prompt.controls.some((control) => control.controlRef === decision.controlRef && control.visible && control.enabled);
+      if (input.branch === "reject" && activeIndex === 0) {
+        pendingConsentAction = {
+          promptId: prompt.promptId,
+          requiredIntent: prompt.requiredIntent as "reject_all" | "reject_optional",
+          authorized: resolved,
+        };
+      }
       const result = emit("consent_decision", {
         promptId: decision.promptId,
         bannerStatus: resolved ? decision.bannerStatus : "ambiguous",
@@ -528,13 +583,16 @@ function isSourceCoverage(
         !Object.hasOwn(coverage, "status") || !Object.hasOwn(coverage, "causeCode") ||
         (coverage.status !== "complete" && coverage.status !== "incomplete")) return false;
     if (coverage.status === "complete") return coverage.causeCode === null;
-    return typeof coverage.causeCode === "string" && [
-      "capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
-      "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked",
-      "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
-      "redirect_metadata_inconsistent", "headers_metadata_unavailable", "required_evidence_missing",
-      "observer_result_invalid", "capture_cleanup_failed",
-    ].includes(coverage.causeCode);
+    return typeof coverage.causeCode === "string" && (
+      [
+        "capture_observation_incomplete", "capture_timeout", "capture_protocol_failed", "capture_budget_exceeded",
+        "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked",
+        "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
+        "redirect_metadata_inconsistent", "headers_metadata_unavailable", "required_evidence_missing",
+        "observer_result_invalid", "capture_cleanup_failed",
+      ].includes(coverage.causeCode) ||
+      (PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2 as readonly string[]).includes(coverage.causeCode)
+    );
   });
 }
 function parseConsentPromptPayload(
@@ -622,6 +680,10 @@ function sameAttribution(
   right: PublicAuditCaptureFrameAttributionV2 | null | undefined,
 ): boolean {
   return Boolean(left && right && left.branch === right.branch && left.phase === right.phase && left.checkpoint === right.checkpoint);
+}
+function isOneOfConsentActionCause(value: unknown): value is PublicAuditCaptureConsentActionCauseV2 {
+  return typeof value === "string" &&
+    (PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2 as readonly string[]).includes(value);
 }
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

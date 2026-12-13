@@ -27,6 +27,15 @@ const TERMINAL_CAUSES = [
   "capture_protocol_failed", "capture_budget_exceeded", "capture_timeout", "capture_observation_incomplete",
   "capture_cleanup_failed",
 ] as const;
+const CONSENT_ACTION_CAUSES = [
+  "consent_capture_unavailable", "consent_capture_budget_exceeded", "consent_capture_image_invalid",
+  "consent_capture_ax_limit", "consent_prompt_candidate_limit", "consent_prompt_control_limit",
+  "consent_prompt_name_limit", "consent_prompt_bytes_limit", "consent_prompt_control_character",
+  "consent_decision_unavailable", "consent_decision_unconfirmed", "consent_decision_invalid",
+  "consent_control_stale", "consent_control_not_actionable", "consent_action_cancelled",
+  "consent_action_timeout", "consent_action_outcome_uncertain", "capture_budget_exceeded",
+  "capture_timeout", "capture_observation_incomplete",
+] as const;
 const CHECKPOINTS = [
   { branch: "reject", phase: "before_consent", checkpoint: "initial" },
   { branch: "reject", phase: "rejected", checkpoint: "after_action" },
@@ -40,8 +49,7 @@ const CHECKPOINTS = [
 describe("public audit capture frame codec v2", () => {
   it("round-trips every kind with its exact metadata and payload policy", () => {
     for (const frame of validFrames()) {
-      let encoded: Buffer;
-      try { encoded = encodePublicAuditCaptureFrameV2(frame); } catch { throw new Error(`bad_fixture_${frame.kind}`); }
+      const encoded = encodePublicAuditCaptureFrameV2(frame);
       const decoded = readSingle(encoded);
       expectFrameEqual(decoded, frame);
       expect(encoded.readUInt32BE(0)).toBe(Buffer.byteLength(JSON.stringify(headerOf(frame)), "utf8"));
@@ -65,6 +73,35 @@ describe("public audit capture frame codec v2", () => {
         expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(terminal)), terminal);
       }
     }
+  });
+
+  it("round-trips consent action outcomes and rejects invalid result/cause pairs", () => {
+    const kind = "consent_action_result" as PublicAuditCaptureFrameV2["kind"];
+    const promptId = IDENTITY.requestId;
+    const applied = validFrame(kind, {
+      promptId, requiredIntent: "reject_all", outcome: "applied", causeCode: null,
+    });
+    expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(applied)), applied);
+
+    for (const causeCode of CONSENT_ACTION_CAUSES) {
+      const notApplied = validFrame(kind, {
+        promptId, requiredIntent: "reject_optional", outcome: "not_applied", causeCode,
+      });
+      expectFrameEqual(readSingle(encodePublicAuditCaptureFrameV2(notApplied)), notApplied);
+    }
+    for (const metadata of [
+      { promptId, requiredIntent: "accept_all", outcome: "applied", causeCode: null },
+      { promptId, requiredIntent: "reject_all", outcome: "uncertain", causeCode: null },
+      { promptId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "free_form_error" },
+      { promptId, requiredIntent: "reject_all", outcome: "applied", causeCode: "capture_timeout" },
+      { promptId: "not-a-uuid", requiredIntent: "reject_all", outcome: "applied", causeCode: null },
+    ]) {
+      expect(() => encodePublicAuditCaptureFrameV2(validFrame(kind, metadata)))
+        .toThrow("public_audit_capture_frame_v2_invalid");
+    }
+    expect(() => encodePublicAuditCaptureFrameV2(validFrame(kind, {
+      promptId, requiredIntent: "reject_all", outcome: "applied", causeCode: null,
+    }, Buffer.from("{}")))).toThrow("public_audit_capture_frame_v2_invalid");
   });
 
   it("accepts all seven attributions and binds checkpoint index to attribution", () => {
@@ -390,6 +427,9 @@ function validFrames(): PublicAuditCaptureFrameV2[] {
     frame("consent_image", { promptId: IDENTITY.requestId, mediaType: "image/png" }, PNG),
     frame("consent_decision", {
       promptId: IDENTITY.requestId, bannerStatus: "confirmed", intent: "reject_all", certainty: "confirmed", controlRef: "c1",
+    }),
+    frame("consent_action_result", {
+      promptId: IDENTITY.requestId, requiredIntent: "reject_all", outcome: "applied", causeCode: null,
     }),
     frame("checkpoint_fact", { source: "navigation", factSequence: 1 }, json({ kind: "requested_document" })),
     frame("checkpoint_complete", {

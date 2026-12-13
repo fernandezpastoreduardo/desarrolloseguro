@@ -97,6 +97,35 @@ describe("public audit Docker executor bridge V2", () => {
     expect(process.authorizedBytes).toContain(2_013);
   });
 
+  it("projects consent_action_result as a payload-free event before checkpoint completion", async () => {
+    const process = new FakeProcess();
+    const promptId = "44444444-4444-4444-8444-444444444444";
+    process.respondToCheckpoint = () => {
+      const payload = consentPromptPayload();
+      process.queue.push(
+        frame("budget_reserve", 2, CHECKPOINTS[0]!, { byteLength: payload.byteLength, purpose: "captured_evidence" }),
+        frame("consent_prompt", 3, CHECKPOINTS[0]!, {
+          promptId, requiredIntent: "reject_all", width: 320, height: 180, controlCount: 1, imageAvailable: false,
+        }, payload),
+      );
+    };
+    const reservedBytes: number[] = [];
+    const bridge = createBridge(process, { reserveBytes: (byteLength) => reservedBytes.push(byteLength) });
+    await bridge.start();
+    await bridge.captureCheckpoint(0);
+    const prompt = await bridge.receiveNext();
+    expect(prompt).toMatchObject({ kind: "consent_prompt", prompt: { promptId } });
+    await bridge.decideConsent({
+      promptId, bannerStatus: "not_found", intent: "none", certainty: "uncertain", controlRef: null,
+    });
+    await expect(bridge.receiveNext()).resolves.toEqual({ kind: "consent_action_result", result: {
+      promptId, requiredIntent: "reject_all", outcome: "not_applied", causeCode: "consent_decision_unconfirmed",
+    } });
+    await expect(bridge.receiveNext()).resolves.toMatchObject({ kind: "checkpoint_complete", checkpoint: { checkpointIndex: 0 } });
+    expect(reservedBytes).toHaveLength(3);
+    expect(new Set(reservedBytes).size).toBe(1);
+  });
+
   it("maps ledger exhaustion to a stable budget error and terminates without retaining a fact", async () => {
     const process = new FakeProcess();
     process.respondToCheckpoint = (checkpointIndex) => {
@@ -188,6 +217,20 @@ class FakeProcess implements PublicAuditCaptureDuplexProcessV2 {
     this.sent.push(value);
     if (value.kind === "start") this.queue.push(frame("ready", this.incomingSequence + 1));
     if (value.kind === "capture_checkpoint") this.respondToCheckpoint(Number(value.metadata.checkpointIndex));
+    if (value.kind === "consent_decision") {
+      const attribution = CHECKPOINTS[0]!;
+      this.queue.push(
+        frame("consent_action_result", this.incomingSequence + 1, attribution, {
+          promptId: String(value.metadata.promptId), requiredIntent: "reject_all",
+          outcome: "not_applied", causeCode: "consent_decision_unconfirmed",
+        }),
+        frame("checkpoint_complete", this.incomingSequence + 2, attribution, {
+          status: "incomplete", causeCode: "consent_decision_unconfirmed",
+          counts: sourceCounts({ consent: 1 }),
+          sourceCoverage: sourceCoverage({ consent: { status: "incomplete", causeCode: "consent_decision_unconfirmed" } }),
+        }),
+      );
+    }
     if (value.kind === "close") this.queue.push(frame("closed", this.incomingSequence + 1));
   }
 
@@ -246,6 +289,12 @@ function sourceCoverage(
       ? { status: "incomplete", causeCode: "capture_observation_incomplete" }
       : { status: "complete", causeCode: null }),
   ])) as Record<(typeof SOURCES)[number], { status: "complete" | "incomplete"; causeCode: string | null }>;
+}
+
+function consentPromptPayload(): Buffer {
+  return Buffer.from(JSON.stringify({ schemaVersion: "public-audit-consent-prompt-v1", controls: [{
+    controlRef: "r1", role: "button", name: "Reject all", visible: true, enabled: true,
+  }] }), "utf8");
 }
 
 function headerOf(input: PublicAuditCaptureFrameV2): PublicAuditCaptureFrameHeaderV2 {

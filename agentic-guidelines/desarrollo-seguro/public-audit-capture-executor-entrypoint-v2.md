@@ -7,7 +7,7 @@ de frames V2. Añade el entrypoint compilado esperado por
 `public-audit-capture-container-arguments-v2.ts` y un módulo acotado de lectura
 y escritura binaria síncrona sobre stdin/stdout. Conecta el runtime de rechazo
 V2 a `start`, `capture_checkpoint`, `budget_reserve/grant`, consentimiento,
-`close` y `abort`.
+`consent_action_result`, `close` y `abort`.
 
 El Worker host conserva la autoridad sobre identidad, URL, proxy, deadline,
 presupuesto y decisiones Luna. Este incremento no conecta el opener/session al
@@ -65,27 +65,58 @@ No modifica Grumphya, certificación, sello o scheduler y no añade dependencias
    `Date.now()`. Un `start` inválido no abre BrowserContext ni Page.
 2. Abrir el runtime Chromium con TLS normal, contexto vacío y una sola Page/CDP
    session por rama. Emitir `ready` solo cuando el runtime esté listo.
-3. En `capture_checkpoint` índice 0, invocar el runtime de rechazo. Emitir los
-   hechos iniciales saneados antes de `consent_prompt`; usar una imagen
-   correlacionada si está disponible. Si no hay evidencia visual, emitir el
-   prompt sin imagen que conduce a noAction, sin invocar Luna desde el hijo.
-4. Leer exactamente la respuesta estructurada `consent_decision` para el
-   prompt pendiente. El executor revalida el control localmente y nunca acepta
-   selector, coordenadas, script o instrucciones del modelo. Emitir
-   `checkpoint_complete` del índice 0 solo después de resolver el intercambio.
-5. Si el rechazo se aplicó, esperar el comando índice 1 y emitir entonces los
-   hechos compuestos `rejected/after_action`; no emitirlos antes ni inventar
-   ese checkpoint cuando falten consentimiento, observación o cleanup. Un
-   `noAction` explícito del Worker permite completar índice 0 como incompleto y
-   cerrar sin índice 1. Si el executor ya recibió una decisión confirmada pero
-   no logra aplicar/observar el clic, emite el error/abort allowlisted y no un
-   `checkpoint_complete` exitoso: el Worker no solicita índice 1 y la sesión no
-   puede producir un informe puntuable.
-6. Aceptar `close` solo tras los checkpoints permitidos de la rama y sin
-   reservas/prompt pendientes. Cerrar CDP, Page, BrowserContext y Chromium una
-   sola vez; emitir `closed` solo tras cleanup completo y luego terminar en EOF
-   limpio.
-7. En `abort`, cancelación, timeout, frame inválido o error fatal, detener
+3. En `capture_checkpoint` índice 0, invocar `runInitial()` del runtime de
+   rechazo. Emitir los hechos iniciales saneados antes de `consent_prompt`;
+   luego emitir el prompt JSON saneado y, si `imageAvailable` es true, su única
+   imagen correlacionada. Si no hay evidencia visual, el runtime publica un
+   prompt sin imagen; el hijo no invoca Luna.
+4. Leer exactamente la `consent_decision` del mismo prompt y atribución. Es una
+   decisión del Worker, no evidencia de que el clic haya ocurrido. El executor
+   revalida localmente el control actual y nunca acepta selector, coordenadas,
+   script o instrucciones del modelo. Al completar `runInitial()`, emitir
+   exactamente un `consent_action_result` antes de `checkpoint_complete(0)` con
+   metadata exacta `{promptId, requiredIntent, outcome, causeCode}`.
+   `promptId` y `requiredIntent` deben ser los retenidos del prompt; la
+   atribución debe seguir siendo `reject/before_consent/initial`. `outcome` es
+   `applied`, `not_applied` o
+   `uncertain`; `causeCode` es null solo para `applied`, y en los otros casos
+   debe pertenecer al allowlist de causas de consentimiento del contrato de
+   sesión. No se envía un `checkpoint_fact` para source `consent`.
+5. `applied` solo se informa después de revalidar el control autorizado,
+   ejecutar el único clic permitido y obtener la observación posterior
+   necesaria. Su `causeCode` es null; el checkpoint inicial puede declarar
+   source `consent` completo y el host podrá solicitar índice 1 cuando el
+   checkpoint 0 cierre con conteos/cobertura válidos. `not_applied` significa
+   que no se ejecutó el clic; `uncertain` significa que empezó la acción pero
+   no se pudo establecer su resultado. Ambos requieren causa no nula, dejan
+   source `consent` incompleto con esa misma causa, completan checkpoint 0 como
+   incompleto y permiten cierre parcial limpio; el host no envía índice 1. Un
+   noAction recibido como `consent_decision` también debe terminar en un
+   `consent_action_result` `not_applied`, asociado al prompt, antes del terminal
+   parcial. Como el schema de `consent_decision` no transporta la causa del
+   coordinador Luna, el executor no puede distinguir una respuesta no
+   confirmada de un error del modelo; para ese noAction wire usa
+   `consent_decision_unconfirmed`. No se infiere `consent_decision_unavailable`
+   del contenido ni se añade un campo libre al frame. Si no llegó a existir un
+   prompt/decisión ni resultado, cuenta cero para `consent` y su cobertura
+   queda incompleta con causa allowlisted; no se inventa un resultado de
+   acción.
+6. Emitir `checkpoint_complete(0)` solo una vez, después de no dejar grants,
+   prompt/decisión ni resultado de acción pendientes. `counts.consent` vale 1
+   cuando el host aceptó el único `consent_action_result` (para cualquiera de
+   sus tres outcomes); vale 0 cuando no hubo resultado. La cobertura de `consent`
+   es completa solo para `applied`; para los demás outcomes conserva la causa
+   concreta. Las demás fuentes no implementadas se declaran incompletas como
+   dicta el protocolo. No declarar completo el checkpoint global si queda una
+   fuente incompleta.
+7. Solo tras recibir el comando índice 1, permitido después de `applied` y de
+   completar índice 0, emitir los hechos compuestos `rejected/after_action`.
+   No inventar el checkpoint posterior si faltan consentimiento, observación o
+   cleanup. A continuación aceptar `close` solo tras los checkpoints permitidos
+   de la rama y sin reservas/prompt pendientes. Cerrar CDP, Page,
+   BrowserContext y Chromium una sola vez; emitir `closed` solo tras cleanup
+   completo y luego terminar en EOF limpio.
+8. En `abort`, cancelación, timeout, frame inválido o error fatal, detener
    mensajes y acciones, limpiar en orden y salir sin resultado exitoso. Emitir
    `error` únicamente si el canal sigue íntegro; traducir el fallo a una causa
    allowlisted, sin incluir mensajes de excepción.
@@ -127,10 +158,18 @@ proceso Node hijo real. No se agrega paquete para las pruebas.
   competidores en `process.stdin` ni mezcla `process.stdin` async con
   `fs.readSync`. stdout contiene solo frames decodificables; stderr y error
   final solo contienen códigos allowlisted.
-- Tests de flujo prueban `start → ready → capture 0 → prompt/image → decision →
-  complete 0 → capture 1 → complete 1 → close → closed → EOF`; la variante
-  noAction no acepta ni publica índice 1. También prueban cleanup ante
-  cancelación, grant denegado y cada error de protocolo.
+- Tests de flujo prueban `start → ready → capture 0 → initial facts →
+  prompt/image → decision → consent_action_result → complete 0 → capture 1 →
+  after-action facts → complete 1 → close → closed → EOF`. Validan correlación
+  de promptId, requiredIntent, identidad y atribución; resultado duplicado,
+  prematuro, cruzado o incoherente; `applied/null`, `not_applied/causa` y
+  `uncertain/causa` (causas no nulas del allowlist; `consent_decision_unconfirmed`
+  para un noAction wire); conteo 1 por resultado aceptado y cero si no hubo
+  resultado; cobertura completa solo para applied y causa igual en source
+  consent para los resultados parciales. La variante noAction y los outcomes
+   `not_applied`/`uncertain` permiten solo terminal parcial y cierre limpio,
+   sin aceptar ni publicar índice 1. También prueban cleanup ante cancelación,
+   grant denegado y cada error de protocolo.
 - Mantener la integración con host Worker mocked; no conectar todavía el
   opener ni declarar el recorrido público desplegable. La integración con LAB
   Chromium real y con `createPublicAuditCaptureSessionV2` es un incremento

@@ -4,7 +4,7 @@ export const PUBLIC_AUDIT_CAPTURE_FRAME_PAYLOAD_MAX_BYTES_V2 = 524_288;
 
 export const PUBLIC_AUDIT_CAPTURE_FRAME_KINDS_V2 = [
   "start", "ready", "capture_checkpoint", "budget_reserve", "budget_grant", "consent_prompt",
-  "consent_image", "consent_decision", "checkpoint_fact", "checkpoint_complete", "close", "closed", "abort", "error",
+  "consent_image", "consent_decision", "consent_action_result", "checkpoint_fact", "checkpoint_complete", "close", "closed", "abort", "error",
 ] as const;
 
 export type PublicAuditCaptureFrameKindV2 = (typeof PUBLIC_AUDIT_CAPTURE_FRAME_KINDS_V2)[number];
@@ -18,6 +18,24 @@ export type PublicAuditCaptureFrameIdentityV2 = {
   analysisId: string;
   runId: string;
   requestId: string;
+};
+
+export const PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2 = [
+  "consent_capture_unavailable", "consent_capture_budget_exceeded", "consent_capture_image_invalid",
+  "consent_capture_ax_limit", "consent_prompt_candidate_limit", "consent_prompt_control_limit",
+  "consent_prompt_name_limit", "consent_prompt_bytes_limit", "consent_prompt_control_character",
+  "consent_decision_unavailable", "consent_decision_unconfirmed", "consent_decision_invalid",
+  "consent_control_stale", "consent_control_not_actionable", "consent_action_cancelled",
+  "consent_action_timeout", "consent_action_outcome_uncertain", "capture_budget_exceeded",
+  "capture_timeout", "capture_observation_incomplete",
+] as const;
+export type PublicAuditCaptureConsentActionCauseV2 =
+  (typeof PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2)[number];
+export type PublicAuditCaptureConsentActionResultMetadataV2 = {
+  promptId: string;
+  requiredIntent: "reject_all" | "reject_optional";
+  outcome: "applied" | "not_applied" | "uncertain";
+  causeCode: PublicAuditCaptureConsentActionCauseV2 | null;
 };
 
 export type PublicAuditCaptureFrameHeaderV2 = {
@@ -60,7 +78,7 @@ const CAUSE_CODES = new Set([
   "capture_cleanup_failed", "dns_metadata_unavailable", "dns_observation_limit_exceeded", "dns_resolution_blocked",
   "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
   "redirect_metadata_inconsistent", "headers_metadata_unavailable", "required_evidence_missing",
-  "observer_result_invalid",
+  "observer_result_invalid", ...PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2,
 ]);
 const SOURCES = new Set([
   "network", "dns", "tls", "headers", "navigation", "payload", "cookie", "storage", "websocket", "beacon",
@@ -289,6 +307,12 @@ function parseMetadata(
           !isOneOf(["confirmed", "uncertain"] as const, input.certainty) ||
           !(input.controlRef === null || isNonEmptyString(input.controlRef))) invalid();
       break;
+    case "consent_action_result":
+      if (!isUuid(input.promptId) || !isOneOf(["reject_all", "reject_optional"] as const, input.requiredIntent) ||
+          !isOneOf(["applied", "not_applied", "uncertain"] as const, input.outcome) ||
+          !(input.causeCode === null || isOneOf(PUBLIC_AUDIT_CAPTURE_CONSENT_ACTION_CAUSES_V2, input.causeCode)) ||
+          ((input.outcome === "applied") !== (input.causeCode === null))) invalid();
+      break;
     case "checkpoint_fact":
       if (!isOneOf([...SOURCES] as const, input.source) || !isPositiveSafeInteger(input.factSequence)) invalid();
       break;
@@ -323,6 +347,7 @@ function metadataKeys(kind: PublicAuditCaptureFrameKindV2): readonly string[] {
     case "consent_prompt": return ["promptId", "requiredIntent", "width", "height", "controlCount", "imageAvailable"];
     case "consent_image": return ["promptId", "mediaType"];
     case "consent_decision": return ["promptId", "bannerStatus", "intent", "certainty", "controlRef"];
+    case "consent_action_result": return ["promptId", "requiredIntent", "outcome", "causeCode"];
     case "checkpoint_fact": return ["source", "factSequence"];
     case "checkpoint_complete": return ["status", "causeCode", "counts", "sourceCoverage"];
     case "abort":
