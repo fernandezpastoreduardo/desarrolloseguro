@@ -5,6 +5,8 @@ import { assemblePublicAuditRunV2 } from "./public-audit-run-assembler-v2.js";
 import { createPublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
 import { projectPublicAuditDeterministicMeasurementsV2 } from "./public-audit-deterministic-measurements-projector-v2.js";
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
+import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
+import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174040";
 const RUN_ID = "123e4567-e89b-42d3-a456-426614174031";
@@ -13,6 +15,41 @@ const START = "2026-12-11T10:00:00.000Z";
 const END = "2026-12-11T10:01:00.000Z";
 
 describe("public audit ReportV2 assembler", () => {
+  it("composes ReportV2 from the same incomplete Run, evidence, and FactsV2", () => {
+    const input = incompleteInput();
+    const runComposition = {
+      run: input.run,
+      captureFacts: input.facts as PublicAuditRunComposerV2Result["captureFacts"],
+      evidence: input.evidence,
+      recipientObservationStatus: "unknown" as const,
+      dataFlows: [] as [],
+    };
+    const reportInput = {
+      runComposition,
+      reportId: input.reportId,
+      findings: input.findings,
+      modelAdvisories: input.modelAdvisories,
+      factGroups: input.factGroups,
+      sources: input.sources,
+      legalConsequences: input.legalConsequences,
+      diagnostics: input.diagnostics,
+      limitations: input.limitations,
+      summaryCode: input.summaryCode,
+    };
+    const composed = composePublicAuditReportV2(reportInput, createPublicAuditCausalValidationV1());
+
+    expect(composed.run).toBe(input.run);
+    expect(composed.report).toEqual(assemblePublicAuditReportV2(input, createPublicAuditCausalValidationV1()));
+    expect(composed.report).toMatchObject({
+      status: "incomplete", score: { state: "not_evaluable", value: null },
+      recipientObservationStatus: "unknown", findings: [], evidence: [], dataFlows: [],
+    });
+    expect(() => composePublicAuditReportV2({
+      ...reportInput,
+      runComposition: { ...runComposition, recipientObservationStatus: "none_observed" },
+    } as never, createPublicAuditCausalValidationV1())).toThrow("public_audit_report_composer_v2_invalid");
+  });
+
   it("assembles a scored complete report from correlated V2 facts and Run", () => {
     const input = completeInput();
     input.modelAdvisories = [{
@@ -94,7 +131,7 @@ function completeInput(): PublicAuditReportAssemblerV2Input {
       events: isBaseline ? [{
         branch, sequence: 1, documentSequence: 1, connectionSequence: 1,
         phaseAtStart: "before_consent", checkpoint: "initial", responsePhase: "before_consent",
-        hostname: "example.org", scheme: "https", resourceType: "document", isMainDocument: true,
+        hostname: "example.org", scheme: "https", method: "GET", resourceType: "document", isMainDocument: true,
         outcome: "completed", statusCode: 200, redirect: null,
         securityHeaders: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true },
         observedAt: START,

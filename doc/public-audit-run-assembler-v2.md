@@ -17,3 +17,7 @@ unknown` y `dataFlows: []` mientras no haya observaciones de receptores
 instrumentadas; por ello no afirma que no existan receptores. Esta función es
 pura y está cubierta con pruebas de integración, pero el processor de
 producción aún no la invoca. No se ha desplegado este recorrido.
+
+La composición también devuelve `captureFacts` para que el ensamblado del
+informe y C4 validen los mismos hechos de esta ejecución. Es un resultado
+interno separado y no se copia al Run ni al informe público.

@@ -202,8 +202,10 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
    El adapter `composePublicAuditRunV2` toma el bundle, la navegación y los
    metadatos de Run requeridos; ejecuta `projectPublicAuditRunEvidenceV2` y
    `assemblePublicAuditRunV2` en orden, devolviendo `{ run, evidence,
-   recipientObservationStatus, dataFlows }`. No acepta mediciones inyectadas
-   separadas, no inventa hechos/cobertura y no invoca Luna ni persistencia. Sus
+   recipientObservationStatus, dataFlows, captureFacts }`. Los FactsV2 se
+   devuelven como contexto interno para ReportV2/C4 y nunca se agregan al Run.
+   No acepta mediciones inyectadas separadas, no inventa hechos/cobertura y no
+   invoca Luna ni persistencia. Sus
    pruebas integradas comparan el Run con los mismos IDs/refs de la proyección,
    conservan estado incompleto y rechazan identidad o navegación cruzadas.
 5. **Luna:** el processor envía una proyección allowlisted y saneada del RunV2
@@ -249,6 +251,12 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
    contexto efímero de admisión y acredita ambas ramas contra la URL solicitada
    exacta sin copiar URL/path/query/fragmento al DTO. No se llama al parser de
    lectura como sustituto de la validación causal de publicación.
+   `composePublicAuditReportV2` acepta únicamente `{ runComposition, reportId,
+   findings, modelAdvisories, factGroups, sources, legalConsequences,
+   diagnostics, limitations, summaryCode }`, usa FactsV2/evidence/receptores
+   del mismo `runComposition` y delega la validación causal al assembler Core.
+   No permite sustituir evidencia o Facts ni derivar una nota; devuelve `{ run,
+   report }` solo después de validar el ReportV2 con el mismo `reportId`.
 7. **Resultado:** el processor retorna un agregado interno tipado
    `{analysisId, runId, requestId, reportId, run, captureFacts, report}` listo
    para C4 solo si todo pasó. C3 no persiste ni construye estado terminal de

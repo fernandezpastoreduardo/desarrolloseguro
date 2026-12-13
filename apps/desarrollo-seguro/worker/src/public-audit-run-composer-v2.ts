@@ -1,5 +1,9 @@
-import type { PublicAuditRunV2, PublicAuditPublishedEvidenceV1 } from "@desarrolloseguro/core";
-import type { PublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
+import type {
+  PublicAuditRunV2,
+  PublicAuditPublishedEvidenceV1,
+  PublicAuditCaptureDeterministicFactsV2,
+} from "@desarrolloseguro/core";
+import { requireValidatedPublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
 import {
   assemblePublicAuditRunV2,
   type PublicAuditRunAssemblerV2Input,
@@ -18,6 +22,7 @@ export type PublicAuditRunComposerV2Input = Omit<
 
 export type PublicAuditRunComposerV2Result = {
   run: PublicAuditRunV2;
+  captureFacts: PublicAuditCaptureDeterministicFactsV2;
   evidence: PublicAuditPublishedEvidenceV1[];
   recipientObservationStatus: "unknown";
   dataFlows: [];
@@ -27,8 +32,9 @@ export type PublicAuditRunComposerV2Result = {
 export function composePublicAuditRunV2(input: PublicAuditRunComposerV2Input): PublicAuditRunComposerV2Result {
   try {
     if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS)) invalid();
+    const bundle = requireValidatedPublicAuditCaptureBundleV2(input.bundle);
     const projection = projectPublicAuditRunEvidenceV2({
-      bundle: input.bundle as PublicAuditCaptureBundleV2,
+      bundle,
       navigationEvents: input.navigationEvents,
       startedAt: input.startedAt,
       completedAt: input.completedAt,
@@ -41,6 +47,7 @@ export function composePublicAuditRunV2(input: PublicAuditRunComposerV2Input): P
     const run = assemblePublicAuditRunV2(runInput);
     return {
       run,
+      captureFacts: bundle.deterministicFacts,
       evidence: projection.evidence,
       recipientObservationStatus: projection.recipientObservationStatus,
       dataFlows: projection.dataFlows,

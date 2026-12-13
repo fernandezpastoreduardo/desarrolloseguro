@@ -27,7 +27,11 @@ describe("public audit RunV2 assembler", () => {
 
     expect(composed.run).toEqual(assemblePublicAuditRunV2(input));
     expect(composed.run).toMatchObject({ status: "incomplete", finalHostname: null, finalScheme: null });
-    expect(composed).toMatchObject({ evidence: [], recipientObservationStatus: "unknown", dataFlows: [] });
+    expect(composed).toMatchObject({
+      captureFacts: { contractVersion: 2, runId: IDENTITY.runId, requestId: IDENTITY.requestId },
+      evidence: [], recipientObservationStatus: "unknown", dataFlows: [],
+    });
+    expect(composed.run).not.toHaveProperty("captureFacts");
   });
 
   it("rejects crossed navigation and unexpected composer fields", () => {

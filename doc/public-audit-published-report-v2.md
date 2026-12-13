@@ -73,3 +73,12 @@ rúbrica; por tanto no alteran score ni topes. La interfaz usa un catálogo
 estático, explica que no son hechos acreditados ni modifican la nota, y enlaza
 las fuentes sin publicar el contenido bruto. La validación y la presentación
 están implementadas; todavía no se conectan a la salida del processor productivo.
+
+El Worker también dispone de `composePublicAuditReportV2`: recibe una única
+composición RunV2, sus FactsV2 y evidencia correlacionada, y los entrega al
+ensamblador ReportV2 con el `reportId` y el validador causal proporcionados
+por el host. El adapter no sustituye findings, score, fuentes ni evidencia;
+ReportV2 se vuelve a validar contra Run y contexto causal. La regresión usa
+una captura incompleta y confirma `not_evaluable` sin receptores inferidos ni
+hallazgos fabricados. Esta ruta interna aún no está conectada al processor
+productivo ni desplegada.

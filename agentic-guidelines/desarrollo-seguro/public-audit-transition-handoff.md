@@ -1316,3 +1316,23 @@ conexiones.
   y sus límites. Todavía faltan Findings/Luna de C3, el ensamblado ReportV2
   integrado, persistencia/API y presentación. No hay deploy; la estimación
   hacia una prueba de producción permanece en **30%** (25–35%).
+
+## Delta: composición report-to-Run V2 (13 de diciembre de 2026)
+
+- El composer RunV2 devuelve ahora FactsV2 validados como contexto interno para
+  validar ReportV2/C4; no los agrega al Run. `composePublicAuditReportV2`
+  consume ese único resultado junto a hallazgos, advisories, grupos causales,
+  fuentes y diagnósticos; reutiliza la evidencia, estado de receptores y flujos
+  de la misma composición. Delega rúbrica y validación causal al ensamblador
+  existente y devuelve Run/Report con el mismo `reportId` solo si el parser de
+  publicación los acepta.
+- Prueba integrada incompleta confirma score `not_evaluable`, evidencia vacía,
+  `recipientObservationStatus: unknown` y ausencia de findings/data flows
+  inventados. Además se actualizó el fixture ReportV2 completo para el nuevo
+  campo `method`. Run+Report **15/15**; Worker typecheck y lint pasan;
+  `git diff --check` pasa. Docker/LAB, Sonar y suite Worker total no se
+  repitieron.
+- Cambios todavía sin commit. La composición pura llega de captura a
+  ReportV2, pero no existe processor V2 que la invoque con Luna, captura real,
+  control de cuota/lease o C4. No hay despliegue. Estimación para empezar QA en
+  producción: **30%** (25–35%).
