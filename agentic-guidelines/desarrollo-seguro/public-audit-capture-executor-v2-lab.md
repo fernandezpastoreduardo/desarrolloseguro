@@ -31,10 +31,15 @@ resultado, ni el entrypoint V1.
   El verificador debe rechazar cualquier archivo faltante, adicional o con hash
   distinto. Copiar solo la lista cerrada requerida; no montar `dist/`, el repo,
   `node_modules` del host ni secretos.
-- Usar la imagen Chromium/Playwright y versiones ya fijadas y presentes en
-  local. La imagen V2 LAB puede añadir `libnss3-tools` conforme a la
-  autorización ya concedida solo para LAB. No desactivar validación TLS ni usar
-  flags de Chromium que la relajen.
+- Usar la imagen local ya fijada
+  `mcr.microsoft.com/playwright:v1.65.0-noble@sha256:9beb546099e11f52d62e505537914870e01a67e0e6b00ae41da4775324e73dbe`;
+  inspeccionar antes que ese digest ya existe localmente y no tirar de una
+  imagen remota. Copiar `playwright` y `playwright-core` versión `1.65.0` desde
+  el store local de pnpm mediante el bundle verificado que usa el smoke V2 y
+  conservar sus hashes/integridad del lockfile. El contexto no copia
+  `node_modules` del host ni instala paquetes npm. La imagen V2 LAB puede añadir
+  `libnss3-tools` conforme a la autorización ya concedida solo para LAB. No
+  desactivar validación TLS ni usar flags de Chromium que la relajen.
 - La CA y hoja TLS son aleatorias por ejecución; la CA vive solo en el host del
   LAB y el certificado hoja solo en el fixture. El wrapper crea una base NSS
   privada a la ejecución, instala únicamente esa CA de LAB y verifica su uso
