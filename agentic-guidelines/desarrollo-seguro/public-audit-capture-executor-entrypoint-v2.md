@@ -2,18 +2,20 @@
 
 ## Alcance
 
-Implementar el proceso hijo que ejecuta una rama `reject` mediante el protocolo
-de frames V2. Añade el entrypoint compilado esperado por
+Implementar el proceso hijo que ejecuta una rama indicada en `start.branch`
+mediante el protocolo de frames V2. Añade el entrypoint compilado esperado por
 `public-audit-capture-container-arguments-v2.ts` y un módulo acotado de lectura
 y escritura binaria síncrona sobre stdin/stdout. Conecta el runtime de rechazo
 V2 a `start`, `capture_checkpoint`, `budget_reserve/grant`, consentimiento,
-`consent_action_result`, `close` y `abort`.
+`consent_action_result`, `close` y `abort`. La rama `reject` sigue el contrato
+de rechazo; la rama `accept_withdraw` implementa su secuencia en
+[`public-audit-capture-accept-withdraw-branch-runtime-v2.md`](public-audit-capture-accept-withdraw-branch-runtime-v2.md).
 
 El Worker host conserva la autoridad sobre identidad, URL, proxy, deadline,
-presupuesto y decisiones Luna. Este incremento no conecta el opener/session al
-recorrido de producción, no cambia el entrypoint V1 y no implementa
-`accept_withdraw`, aceptación, retirada, API, persistencia, informe ni scoring.
-No modifica Grumphya, certificación, sello o scheduler y no añade dependencias.
+presupuesto y decisiones Luna. El entrypoint V2 aún no conecta el opener/session
+al recorrido de producción. No cambia el entrypoint V1, API, persistencia,
+informe o scoring. No modifica Grumphya, certificación, sello o scheduler y no
+añade dependencias.
 
 ## Fuentes de contrato
 
@@ -24,10 +26,14 @@ No modifica Grumphya, certificación, sello o scheduler y no añade dependencias
   [`public-audit-capture-executor-host-v2.md`](public-audit-capture-executor-host-v2.md).
 - Flujo Chromium de rechazo:
   [`public-audit-capture-reject-branch-runtime-v2.md`](public-audit-capture-reject-branch-runtime-v2.md).
+- Flujo Chromium de aceptación y retirada:
+  [`public-audit-capture-accept-withdraw-branch-runtime-v2.md`](public-audit-capture-accept-withdraw-branch-runtime-v2.md).
 - El entrypoint se ubica en
   `apps/desarrollo-seguro/worker/src/public-audit-capture-session-executor-entrypoint-v2.ts`,
   que compila a la ruta ya fijada por el builder de argumentos Docker. El
-  entrypoint/session V1 permanece intacto.
+  bundle LAB debe incluir exactamente las dependencias transitivas V2 del
+  runtime seleccionado, incluidas las políticas de acción de consentimiento.
+  El entrypoint/session V1 permanece intacto.
 
 ## Transporte hijo y reserva bloqueante
 
@@ -58,7 +64,7 @@ No modifica Grumphya, certificación, sello o scheduler y no añade dependencias
 ## Estados y flujo permitido
 
 1. Leer exactamente un `start`. Validar versión, claves, UUID distintos, rama
-   `reject`, URL canónica/hostname, proxy, perfil y deadline monotónico antes
+   `reject` o `accept_withdraw`, URL canónica/hostname, proxy, perfil y deadline monotónico antes
    de crear Chromium. `deadlineAt` son milisegundos absolutos de
    `Number(process.hrtime.bigint() / 1_000_000n)`, cuyo origen comparte el
    kernel entre padre e hijo. No se compara con `performance.now()` ni
@@ -124,6 +130,25 @@ No modifica Grumphya, certificación, sello o scheduler y no añade dependencias
    mensajes y acciones, limpiar en orden y salir sin resultado exitoso. Emitir
    `error` únicamente si el canal sigue íntegro; traducir el fallo a una causa
    allowlisted, sin incluir mensajes de excepción.
+
+## Calendario de aceptación y retirada
+
+Para `start.branch: accept_withdraw`, el host solo puede solicitar los índices
+2–6 en orden. Índice 2 captura `before_consent/initial`, autoriza un único
+`accept_all` y devuelve su resultado correlacionado. Si se aplica, 3 captura
+`accepted/after_action`; 4 recarga una vez y captura `accepted/after_reload`, y
+después autoriza una acción `withdraw` correlacionada. Si se aplica, 5 captura
+`after_withdrawal/after_action` y 6 recarga y captura
+`after_withdrawal/after_reload`. Se conserva la misma Page, contexto, CDP y
+proxy durante toda la rama.
+
+Una acción ausente, incierta o no aplicada permite completar únicamente su
+checkpoint actual como incompleto y cerrar limpio; el executor no acepta
+checkpoints dependientes. Nunca afirma persistencia legal o técnica por el
+clic o la recarga. Los resultados de acción solo se admiten en índices 2
+(`accept_all`) y 4 (`withdraw`); el host valida prompt, intención, atribución y
+resultado. Los detalles de límites y pruebas están en la especificación del
+runtime de aceptación/retirada enlazada arriba.
 
 Las decisiones, datos del prompt, frames y navegaciones son hostiles. La imagen
 ya debe estar saneada en el runtime. Los bytes del sitio no se persisten, no se

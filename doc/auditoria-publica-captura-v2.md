@@ -115,8 +115,9 @@ frames.
 ## Captura visual de consentimiento (helper V2, sin integración productiva)
 
 El helper executor-side `capturePublicAuditConsentEvidenceV2` acepta un único
-`dialog`/`alertdialog` con semántica accesible de consentimiento y rechazo; si
-no existe, puede aceptar una sola `region` cuyo nombre identifique
+`dialog`/`alertdialog` con un control habilitado compatible con la intención
+solicitada (`reject_all`, `reject_optional`, `accept_all` o `withdraw`); si no
+existe, puede aceptar una sola `region` cuyo nombre identifique
 explícitamente cookies/privacidad. Requiere caja íntegra en viewport y no mayor
 al 60 % del área. No navega ni interactúa. Reserva 512 KiB antes de pedir el AX
 tree; CDP ya materializó la respuesta cuando se aplica el límite local de
@@ -146,6 +147,27 @@ Este helper vive del lado executor porque requiere el `Page` y la sesión CDP
 activa del mismo contexto. Sigue aislado y no está agregado al bundle ni al
 allowlist de producción; el contrato de integración que entregue esos dos
 handles es una tarea posterior. No se abre una sesión CDP paralela.
+
+## Runtime V2 de aceptación y retirada (aislado, sin conexión de producto)
+
+El executor V2 ya dispone de runtimes separados para `reject` y
+`accept_withdraw`. La segunda rama conserva una Page, contexto y sesión CDP;
+captura la entrada, autoriza como máximo un clic accesible de aceptación,
+captura el estado posterior y una recarga, y después permite como máximo un
+clic de retirada/rechazo global y una recarga. Cada decisión usa un prompt e
+intención correlacionados con su checkpoint. El host y el executor rechazan
+intenciones o acciones de otros checkpoints.
+
+Si una intención no se confirma, falta evidencia visual o el control deja de
+ser único, visible, habilitado y compatible, la rama termina en el checkpoint
+actual con cobertura incompleta y causa. No solicita las observaciones que
+dependen de esa acción. Un clic terminado y su recarga no acreditan que la
+preferencia se guardó ni que la retirada persistió.
+
+Este runtime y su calendario de frames tienen pruebas simuladas y no están aún
+conectados al opener/sesión que ejecuta análisis reales. No se ha comprobado el
+flujo completo con Chromium/Docker ni con el LAB real; no constituye una pieza
+lista para publicar en producción.
 
 ## Adaptador Playwright/CDP V2
 

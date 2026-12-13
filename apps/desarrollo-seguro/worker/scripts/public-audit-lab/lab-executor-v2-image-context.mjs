@@ -16,9 +16,11 @@ const EXPECTED_FILES = [
   "apps/desarrollo-seguro/worker/package.json",
   ...[
     "public-audit-capture-consent-evidence-v2.js", "public-audit-capture-consent-prompt-v2.js",
-    "public-audit-capture-consent-reject-action-v2.js", "public-audit-capture-executor-sync-stdio-v2.js",
+    "public-audit-capture-consent-reject-action-v2.js", "public-audit-capture-consent-state-action-v2.js",
+    "public-audit-capture-executor-sync-stdio-v2.js",
     "public-audit-capture-facts-row-budget-v2.js", "public-audit-capture-frame-codec-v2.js",
     "public-audit-capture-producer-v2.js", "public-audit-capture-reject-branch-runtime-v2.js",
+    "public-audit-capture-accept-withdraw-branch-runtime-v2.js",
     "public-audit-capture-session-executor-entrypoint-v2.js", "public-audit-cdp-observation-v2.js",
     "public-audit-navigation-facts-capture-v2.js",
   ].map((file) => `apps/desarrollo-seguro/worker/dist/${file}`),
