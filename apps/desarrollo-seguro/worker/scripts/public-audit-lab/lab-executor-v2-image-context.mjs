@@ -30,6 +30,10 @@ const EXPECTED_FILES = [
   "playwright-bundle-manifest.json", "public-audit-executor-v2-runtime-manifest.json",
   "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs",
   "scripts/public-audit-lab/lab-executor-v2-image-verifier.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-fixture.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-proxy.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs",
   "scripts/public-audit-lab/chromium-smoke-v2/verify-playwright-bundle.mjs",
   "scripts/public-audit-lab/chromium-smoke-v2/playwright-package-tree-hash.mjs",
 ];
@@ -39,6 +43,10 @@ const DOCKERFILE_SOURCE = resolve(WORKER, "scripts/public-audit-lab/images/Docke
 const SCRIPT_SOURCES = Object.freeze({
   "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs": resolve(WORKER, "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"),
   "scripts/public-audit-lab/lab-executor-v2-image-verifier.mjs": resolve(WORKER, "scripts/public-audit-lab/lab-executor-v2-image-verifier.mjs"),
+  "scripts/public-audit-lab/lab-executor-v2-fixture.mjs": resolve(WORKER, "scripts/public-audit-lab/lab-executor-v2-fixture.mjs"),
+  "scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs": resolve(WORKER, "scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs"),
+  "scripts/public-audit-lab/lab-executor-v2-proxy.mjs": resolve(WORKER, "scripts/public-audit-lab/lab-executor-v2-proxy.mjs"),
+  "scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs": resolve(WORKER, "scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs"),
   "scripts/public-audit-lab/chromium-smoke-v2/verify-playwright-bundle.mjs": resolve(WORKER, "scripts/public-audit-lab/chromium-smoke-v2/verify-playwright-bundle.mjs"),
   "scripts/public-audit-lab/chromium-smoke-v2/playwright-package-tree-hash.mjs": resolve(WORKER, "scripts/public-audit-lab/chromium-smoke-v2/playwright-package-tree-hash.mjs"),
 });
@@ -98,7 +106,10 @@ export async function verifyLabExecutorV2ImageBuildContext(contextRoot, manifest
   if (!sameStrings(await readdir(root), EXPECTED_TOP)) fail("executor_v2_image_context_inventory_invalid");
   const actual = await hashInventory(root, new Set(["public-audit-executor-v2-image-manifest.json"]));
   if (!sameStrings(Object.keys(actual.files), Object.keys(manifest.files)) ||
-      !sameStrings(actual.directories, manifest.directories)) fail("executor_v2_image_context_inventory_invalid");
+      !sameStrings(actual.directories, manifest.directories) ||
+      !sameStrings(Object.keys(actual.files).filter((path) => path.startsWith("scripts/")), EXPECTED_FILES.filter((path) => path.startsWith("scripts/")))) {
+    fail("executor_v2_image_context_inventory_invalid");
+  }
   for (const required of EXPECTED_FILES) if (!(required in actual.files)) fail("executor_v2_image_context_inventory_invalid");
   for (const [path, hash] of Object.entries(manifest.files)) if (actual.files[path] !== hash) fail("executor_v2_image_context_hash_invalid");
   const playwright = await inspectChromiumSmokePlaywrightBundle({ packageDirectory: join(root, "node_modules"), lockfileSha256: manifest.playwright.lockfileSha256 });

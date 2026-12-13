@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
@@ -15,6 +17,12 @@ const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../../../../..");
 const WORKER = resolve(ROOT, "apps/desarrollo-seguro/worker");
 const DOCKERFILE = resolve(WORKER, "scripts/public-audit-lab/images/Dockerfile.executor-v2");
 const STORE = execFileSync("pnpm", ["store", "path"], { cwd: ROOT, encoding: "utf8", shell: false }).trim();
+const SUPPORT_SOURCES = [
+  "scripts/public-audit-lab/lab-executor-v2-fixture.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-proxy.mjs",
+  "scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs",
+];
 
 test("assembles only pinned Playwright and exact V2 Worker/Core runtime inputs", async (t) => {
   const context = await createLabExecutorV2ImageBuildContext({
@@ -42,6 +50,70 @@ test("assembles only pinned Playwright and exact V2 Worker/Core runtime inputs",
   assert.equal(context.manifest.playwright.packages.playwright.version, "1.65.0");
   assert.equal(context.manifest.playwright.packages["playwright-core"].version, "1.65.0");
   assert.equal(await verifyLabExecutorV2ImageBuildContext(context.root, context.manifest), true);
+});
+
+test("curates exactly the four production fixture/proxy support modules, excluding their contracts", async (t) => {
+  const context = await createLabExecutorV2ImageBuildContext({
+    repositoryRoot: ROOT, workerDirectory: WORKER, pnpmStoreDirectory: STORE,
+  });
+  t.after(() => context.destroy());
+
+  const curatedScripts = Object.keys(context.manifest.files).filter((path) => path.startsWith("scripts/")).sort();
+  const expectedScripts = [
+    "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs",
+    "scripts/public-audit-lab/lab-executor-v2-fixture.mjs",
+    "scripts/public-audit-lab/lab-executor-v2-fixture-entrypoint.mjs",
+    "scripts/public-audit-lab/lab-executor-v2-image-verifier.mjs",
+    "scripts/public-audit-lab/lab-executor-v2-proxy.mjs",
+    "scripts/public-audit-lab/lab-executor-v2-proxy-entrypoint.mjs",
+    "scripts/public-audit-lab/chromium-smoke-v2/playwright-package-tree-hash.mjs",
+    "scripts/public-audit-lab/chromium-smoke-v2/verify-playwright-bundle.mjs",
+  ].sort();
+  assert.deepEqual(curatedScripts, expectedScripts);
+  for (const source of SUPPORT_SOURCES) assert.equal(typeof context.manifest.files[source], "string", source);
+  assert.equal(Object.keys(context.manifest.files).some((path) => path.endsWith(".contract.mjs")), false);
+});
+
+test("rejects each missing or hash-modified fixture/proxy support source independently", async (t) => {
+  const context = await createLabExecutorV2ImageBuildContext({
+    repositoryRoot: ROOT, workerDirectory: WORKER, pnpmStoreDirectory: STORE,
+  });
+  t.after(() => context.destroy());
+
+  for (const source of SUPPORT_SOURCES) {
+    const target = join(context.root, source);
+    const original = await readFile(target);
+    await rm(target);
+    await assert.rejects(() => verifyLabExecutorV2ImageBuildContext(context.root, context.manifest),
+      /executor_v2_image_context_inventory_invalid/u, `missing ${source}`);
+    await writeFile(target, original, { flag: "wx" });
+
+    await writeFile(target, Buffer.concat([original, Buffer.from("\n// changed\n")]));
+    await assert.rejects(() => verifyLabExecutorV2ImageBuildContext(context.root, context.manifest),
+      /executor_v2_image_context_hash_invalid/u, `modified ${source}`);
+    await writeFile(target, original);
+  }
+});
+
+test("rejects an added support script even when its bytes are added to the manifest", async (t) => {
+  const context = await createLabExecutorV2ImageBuildContext({
+    repositoryRoot: ROOT, workerDirectory: WORKER, pnpmStoreDirectory: STORE,
+  });
+  t.after(() => context.destroy());
+
+  const relativePath = "scripts/public-audit-lab/unapproved-support.mjs";
+  const target = join(context.root, relativePath);
+  const bytes = Buffer.from("export {};");
+  await writeFile(target, bytes, { flag: "wx" });
+  const manifestWithExtra = {
+    ...context.manifest,
+    files: {
+      ...context.manifest.files,
+      [relativePath]: createHash("sha256").update(bytes).digest("hex"),
+    },
+  };
+  await assert.rejects(() => verifyLabExecutorV2ImageBuildContext(context.root, manifestWithExtra),
+    /executor_v2_image_context_inventory_invalid/u);
 });
 
 test("rejects extra files and symlinks anywhere in a curated image context", async (t) => {
