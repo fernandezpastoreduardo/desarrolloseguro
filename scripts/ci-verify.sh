@@ -22,6 +22,7 @@ case "$MODE" in
     pnpm sandbox:check
     ;;
   postgres)
+    node --test scripts/require-postgres-test-env.spec.mjs scripts/run-postgres-integration.spec.mjs
     node scripts/require-postgres-test-env.mjs
     pnpm test:postgres
     ;;
