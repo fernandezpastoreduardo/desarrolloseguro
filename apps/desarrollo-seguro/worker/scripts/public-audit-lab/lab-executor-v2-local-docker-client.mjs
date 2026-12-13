@@ -49,32 +49,37 @@ export async function createLabExecutorV2LocalDockerClient({
       const processOptions = commandOptions(engineEnvironment, maxBufferBytes, timeoutMs, signal);
       return callExecFile(execFile, checkedArgs, processOptions);
     },
-    spawnAttached: (containerId) => {
-      if (typeof containerId !== "string" || !DOCKER_ID_PATTERN.test(containerId)) fail("local_docker_client_argv_invalid");
-      let child;
-      try {
-        child = spawn("docker", ["start", "--attach", "--interactive", containerId], {
-          env: { ...engineEnvironment },
-          shell: false,
-          windowsHide: true,
-          stdio: ["pipe", "pipe", "pipe"],
-        });
-        if (isWritableStream(child?.stdin)) child.stdin.end();
-        if (!isRecord(child) || !isWritableStream(child.stdin) || !isReadableStream(child.stdout) || !isReadableStream(child.stderr) ||
-            typeof child.on !== "function" || typeof child.once !== "function" || typeof child.kill !== "function") {
-          fail("local_docker_client_stream_invalid");
-        }
-        return child;
-      } catch (error) {
-        const code = error?.message === "local_docker_client_stream_invalid" ? error.message : "local_docker_client_spawn_failed";
-        const safeError = new Error(code);
-        if (isRecord(child)) Object.defineProperty(safeError, "unusableChild", { value: child });
-        throw safeError;
-      }
-    },
+    spawnAttached: (containerId) => spawnAttached(containerId, true),
+    /** Keeps stdin writable for the one binary V2 executor protocol session. */
+    spawnAttachedOpenStdin: (containerId) => spawnAttached(containerId, false),
   });
   VALIDATED_LOCAL_DOCKER_CLIENTS.add(dockerClient);
   return dockerClient;
+
+  function spawnAttached(containerId, closeStdin) {
+    if (typeof containerId !== "string" || !DOCKER_ID_PATTERN.test(containerId)) fail("local_docker_client_argv_invalid");
+    let child;
+    try {
+      child = spawn("docker", ["start", "--attach", "--interactive", containerId], {
+        env: { ...engineEnvironment },
+        shell: false,
+        windowsHide: true,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      if (closeStdin && isWritableStream(child?.stdin)) child.stdin.end();
+      if (!isRecord(child) || !isWritableStream(child.stdin) || !isReadableStream(child.stdout) || !isReadableStream(child.stderr) ||
+          typeof child.on !== "function" || typeof child.once !== "function" || typeof child.kill !== "function" ||
+          (!closeStdin && child.stdin.writableEnded !== false)) {
+        fail("local_docker_client_stream_invalid");
+      }
+      return child;
+    } catch (error) {
+      const code = error?.message === "local_docker_client_stream_invalid" ? error.message : "local_docker_client_spawn_failed";
+      const safeError = new Error(code);
+      if (isRecord(child)) Object.defineProperty(safeError, "unusableChild", { value: child });
+      throw safeError;
+    }
+  }
 }
 
 function snapshotEnvironment(environment) {

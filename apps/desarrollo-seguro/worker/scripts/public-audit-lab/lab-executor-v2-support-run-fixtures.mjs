@@ -240,3 +240,37 @@ export function rawFixtureProxyRuntimeInspection({ proxyState = "created" } = {}
   }
   return { rawNetworks: networks, rawInspections: containers };
 }
+
+/** Returns the full fixture/proxy/executor inspect state at its runtime topology. */
+export function rawExecutorRuntimeInspection({ executorPid = 4242 } = {}) {
+  if (!Number.isSafeInteger(executorPid) || executorPid < 1) throw new Error("executor_runtime_fixture_pid_invalid");
+  const snapshot = rawFixtureProxyRuntimeInspection({ proxyState: "running" });
+  const executor = commonContainer("executor");
+  executor.State.Pid = executorPid;
+  snapshot.rawInspections.executor = [executor];
+  const endpoint = executor.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork];
+  const network = snapshot.rawNetworks.find(({ Name }) => Name === RUN_PLAN.names.browserNetwork);
+  network.Containers[executor.Id] = {
+    Name: executor.Name.slice(1),
+    EndpointID: endpoint.EndpointID,
+    MacAddress: endpoint.MacAddress,
+    IPv4Address: `${endpoint.IPAddress}/24`,
+    IPv6Address: "",
+  };
+  return snapshot;
+}
+
+/** Returns the composite pre-start snapshot with the executor's static IP reserved but unattached. */
+export function rawExecutorPreStartInspection() {
+  const snapshot = rawExecutorRuntimeInspection();
+  const executor = snapshot.rawInspections.executor[0];
+  executor.State = { ...executor.State, Status: "created", Running: false, Pid: 0 };
+  const endpoint = executor.NetworkSettings.Networks[RUN_PLAN.names.browserNetwork];
+  Object.assign(endpoint, {
+    IPAMConfig: { IPv4Address: EXECUTOR_IP }, Links: null, Aliases: null, DriverOpts: null, GwPriority: 0,
+    NetworkID: "", EndpointID: "", Gateway: "", IPAddress: "", MacAddress: "", IPPrefixLen: 0,
+    IPv6Gateway: "", GlobalIPv6Address: "", GlobalIPv6PrefixLen: 0, DNSNames: null,
+  });
+  delete snapshot.rawNetworks.find(({ Name }) => Name === RUN_PLAN.names.browserNetwork).Containers[executor.Id];
+  return snapshot;
+}

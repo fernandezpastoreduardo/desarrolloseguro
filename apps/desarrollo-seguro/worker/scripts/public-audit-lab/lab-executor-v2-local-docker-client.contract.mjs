@@ -173,6 +173,25 @@ test("spawnAttached pins the local environment, uses exact ID argv and closes st
   assert.equal(child.stdinEnded, true);
 });
 
+test("spawnAttachedOpenStdin uses the same fixed argv and preserves the writable protocol channel", async () => {
+  const mock = mockExec();
+  const calls = [];
+  const child = createChild();
+  const client = await createLabExecutorV2LocalDockerClient({
+    dockerEnvironment: { PATH: "/bin", DOCKER_HOST: ENDPOINT },
+    execFile: mock.execFile,
+    spawn: (binary, args, options) => { calls.push({ binary, args, options }); return child; },
+  });
+  const id = "b".repeat(64);
+  assert.equal(client.spawnAttachedOpenStdin(id), child);
+  assert.deepEqual(calls[0].args, ["start", "--attach", "--interactive", id]);
+  assert.equal(child.stdinEnded, undefined);
+  assert.equal(child.stdin.writableEnded, false);
+  assert.equal(typeof child.stdin.end, "function");
+  child.stdin.end();
+  assert.equal(child.stdinEnded, true);
+});
+
 test("spawnAttached rejects arbitrary command selectors before spawning", async () => {
   const mock = mockExec();
   let spawnCalls = 0;
@@ -207,7 +226,8 @@ test("spawnAttached preserves an unusable spawned child for ownership reconcilia
 function createChild() {
   const child = new EventEmitter();
   child.stdin = new EventEmitter();
-  child.stdin.end = () => { child.stdinEnded = true; };
+  child.stdin.writableEnded = false;
+  child.stdin.end = () => { child.stdinEnded = true; child.stdin.writableEnded = true; };
   child.stdout = new EventEmitter();
   child.stderr = new EventEmitter();
   child.kill = () => true;

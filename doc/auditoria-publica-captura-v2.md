@@ -601,3 +601,25 @@ Los contratos cubren orden, recibo predecesor obsoleto, salida de create
 ambigua, cancelación, deadline, drift posterior y retry de cleanup con sentinel.
 Esta entrega solo tiene validación simulada: el acceso a Docker no se usó, y no
 demuestra creación real, Chromium, captura end-to-end ni integración productiva.
+
+## Attach bloqueado e inspección runtime del executor V2
+
+`createLabExecutorV2ExecutorRuntimeAttachLifecycle` exige el recibo
+`executor-created`, revalida el estado pre-start, y solo entonces abre el
+`docker start --attach --interactive` existente por ID completo con stdin
+abierto para el protocolo binario. No envía bytes todavía. Comprueba una
+inspección runtime fresca más `docker top` acotado: PID del wrapper y
+exactamente los dos procesos Node esperados, sin Chromium ni procesos
+adicionales. La proyección omite el texto de procesos.
+
+El handle puede transferir el mismo child una sola vez al futuro adaptador
+duplex; así se evita un segundo `docker start`. El cleanup del run se confirma
+antes de terminar el CLI local, y deja retry si queda incierto. El lifecycle no
+manda el frame `start`: el bridge V2 existente sigue siendo su única puerta.
+El cliente Docker conserva el stdin abierto solo con el método explícito
+`spawnAttachedOpenStdin`; `spawnAttached` mantiene su cierre actual para
+fixture/proxy. El cleanup cierra el canal después de confirmar limpieza del
+run. Contratos focales (**24/24**), LAB (**378/378** con permisos locales
+ampliados), lint y typecheck pasan. No se usó Docker real; por tanto el formato
+efectivo de `docker top`, la topología de runtime y la sesión Chromium aún no
+están demostrados en Engine.

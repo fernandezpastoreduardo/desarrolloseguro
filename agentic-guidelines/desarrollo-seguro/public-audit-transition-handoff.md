@@ -765,3 +765,27 @@ conexiones.
   ni pieza desplegada. Private audit/Grumphya/scheduler/certificación permanecen
   sin cambios. No incorporar `.pnpm-store/` ni
   `apps/desarrolloseguro.worktrees/`.
+
+## Incremento: attach bloqueado e inspección runtime V2 (13 de diciembre de 2026)
+
+- Especificación previa:
+  `public-audit-capture-executor-v2-runtime-attach-lifecycle.md`.
+  `createLabExecutorV2ExecutorRuntimeAttachLifecycle` exige create receipt,
+  fresh pre-start inspection, abre el container por ID exacto con attach e
+  stdin abierto para el futuro protocolo, sin enviar bytes; hace fresh runtime
+  inspection y un `docker top` acotado. Acredita los dos procesos Node conocidos
+  (wrapper y child), PID host del wrapper y ausencia de Chromium/procesos extra
+  antes del frame start.
+  El handle transfiere el mismo child una sola vez al futuro adapter duplex;
+  el cliente mantiene `spawnAttached` cerrando stdin para fixture/proxy y añade
+  `spawnAttachedOpenStdin` solo para executor. Cleanup ownership-checked se
+  confirma antes de cerrar stdin/matar el CLI y admite retry.
+- Contratos focales **24/24**, LAB **378/378** con permisos locales ampliados (el
+  sandbox sin ellos produce 7 `EPERM` en listeners loopback), `lint`,
+  `typecheck` y `git diff --check` pasan. Sin Docker real. El formato real de
+  `docker top` y el comportamiento del Engine/Chromium quedan pendientes.
+- El create y attach todavía no están compuestos en un runner único, el mismo
+  child aún no se adapta al bridge duplex, y el protocolo start/captura
+  consentimiento no se probaron en Docker/Chromium real. Persisten los huecos
+  de Worker V2 Processor/composición, Luna→rúbrica, C4/informe integrado y
+  visualización pública. No hay deploy ni impacto privado.
