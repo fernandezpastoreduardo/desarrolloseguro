@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
 import type { PublicAuditRunV2 } from "@desarrolloseguro/core";
-import { projectPublicAuditDeterministicMeasurementsV2 } from "./public-audit-deterministic-measurements-projector-v2.js";
 import { createPublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
 import {
   assemblePublicAuditRunV2,
   type PublicAuditRunAssemblerV2Input,
 } from "./public-audit-run-assembler-v2.js";
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
+import { projectPublicAuditRunEvidenceV2 } from "./public-audit-run-evidence-projection-v2.js";
 
 const START = "2026-12-11T10:00:00.000Z";
 const END = "2026-12-11T10:01:00.000Z";
@@ -18,6 +18,25 @@ const IDENTITY = {
 };
 
 describe("public audit RunV2 assembler", () => {
+  it("projects the validated bundle through measurements and published evidence without claiming recipient absence", () => {
+    const { input, evidenceProjection } = fixture();
+
+    expect(evidenceProjection.navigationEvents).toEqual(input.navigationEvents);
+    expect(evidenceProjection.deterministicMeasurements).toEqual(input.deterministicMeasurements);
+    expect(evidenceProjection).toMatchObject({ recipientObservationStatus: "unknown", dataFlows: [], evidence: [] });
+  });
+
+  it("rejects extra input and timestamps outside the canonical interval", () => {
+    const { input } = fixture();
+    const bundle = input.bundle;
+    const navigationEvents = input.navigationEvents;
+    expect(() => projectPublicAuditRunEvidenceV2({
+      bundle, navigationEvents, startedAt: START, completedAt: END, extra: true,
+    } as never)).toThrow("public_audit_run_evidence_projection_v2_invalid");
+    expect(() => projectPublicAuditRunEvidenceV2({ bundle, navigationEvents, startedAt: END, completedAt: START }))
+      .toThrow("public_audit_run_evidence_projection_v2_invalid");
+  });
+
   it("returns incomplete without inventing a final destination when a baseline is unanswered", () => {
     const { input } = fixture();
     const run = assemblePublicAuditRunV2(input);
@@ -111,12 +130,8 @@ function fixture() {
     reject: { status: null, hostname: null },
     accept_withdraw: { status: null, hostname: null },
   });
-  const deterministicMeasurements = projectPublicAuditDeterministicMeasurementsV2({
-    startedAt: START,
-    completedAt: END,
-    facts: bundle.deterministicFacts,
-    navigationEvents,
-  });
+  const evidenceProjection = projectPublicAuditRunEvidenceV2({ bundle, navigationEvents, startedAt: START, completedAt: END });
+  const deterministicMeasurements = evidenceProjection.deterministicMeasurements;
   const stages: PublicAuditRunV2["stages"] = [
     { stage: "target_resolution", state: "complete" },
     { stage: "navigation", state: "complete" },
@@ -152,6 +167,7 @@ function fixture() {
   };
   return {
     input,
+    evidenceProjection,
   };
 }
 
@@ -168,12 +184,13 @@ function setMatchingNavigationProjection(
     completedAt: END,
     createId: () => ids[idIndex++] ?? "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
   });
-  input.deterministicMeasurements = projectPublicAuditDeterministicMeasurementsV2({
+  const evidenceProjection = projectPublicAuditRunEvidenceV2({
+    bundle: input.bundle,
+    navigationEvents: input.navigationEvents,
     startedAt: START,
     completedAt: END,
-    facts: input.bundle.deterministicFacts,
-    navigationEvents: input.navigationEvents,
   });
+  input.deterministicMeasurements = evidenceProjection.deterministicMeasurements;
 }
 
 function baselineEvents(input: {

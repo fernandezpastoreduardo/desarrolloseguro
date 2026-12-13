@@ -180,6 +180,19 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
    scripts, formularios ni receptores. Mientras esas fuentes no se observen y
    validen, `recipientObservationStatus` es `unknown`, sin afirmar
    `none_observed` ni construir data flows.
+
+   El adapter puro `projectPublicAuditRunEvidenceV2` acepta un
+   `PublicAuditCaptureBundleV2` ya validado, una proyección de
+   `navigationEvents` y el intervalo UTC observado. Ejecuta los dos
+   proyectores existentes en orden: mediciones deterministas desde
+   `deterministicFacts` + `navigationFacts`, y evidencia pública desde esas
+   mediciones correlacionadas con los mismos facts. Devuelve exactamente
+   `navigationEvents`, `deterministicMeasurements`, `evidence`,
+   `recipientObservationStatus: "unknown"` y `dataFlows: []`; no ensambla Run,
+   findings, score, fuentes Luna ni persistencia. Rechaza bundle, intervalo,
+   navegación o identidad incompatibles con error estable sin incluir valores
+   crudos. Sus pruebas cubren el recorrido combinado, refs idénticas,
+   allowlist/no exposición y la preservación de incertidumbre.
 4. **Run previo a Luna:** ensamblar RunV2 e invocar
    `parsePublicAuditRunV2(run, { facts })`. Se conserva el mismo `runId`, el
    perfil solicitado, destino final común únicamente cuando ambos baselines

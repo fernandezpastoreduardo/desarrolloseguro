@@ -1279,3 +1279,21 @@ conexiones.
   desplegada. El progreso para probar en producción sigue cerca de **30%**
   (estimación 25–35%). Siguiente: contratos y ensamblado del Processor V2,
   manteniendo `unknown` en toda cobertura que el capturador aún no mide.
+
+## Delta: composición de evidencia para RunV2 (13 de diciembre de 2026)
+
+- La especificación de Processor V2 define `projectPublicAuditRunEvidenceV2`
+  como adapter puro y acotado: valida el bundle, correlaciona navigation events,
+  proyecta mediciones y después evidencia pública. Devuelve también
+  `recipientObservationStatus: unknown` y `dataFlows: []`; no ensambla Run,
+  Findings, score, Luna ni persistencia.
+- El adapter está implementado y conectado a `public-audit-run-assembler-v2`
+  en pruebas. Pruebas cubren la composición de una captura incompleta sin
+  fabricar evidencia o receptores, claves extra y un intervalo UTC invertido.
+  Worker: **78/78** pruebas focales, typecheck y lint pasan; `git diff --check`
+  pasa. No se repitió la suite completa, Docker/LAB ni Sonar.
+- Los commits de este avance son `9bd3ba0` (método HTTP normalizado en hechos
+  capturados) y `0d5d131` (evidencia determinista pública saneada). La
+  composición pura del RunV2 aún está pendiente de revisión/commit.
+  No hay deploy; el estimado para llegar a una primera prueba productiva sigue
+  en **30%** (rango 25–35%).
