@@ -17,7 +17,7 @@ test("orchestrates one synthetic V2 reject run with shared identity/budget and c
   assert.equal(result.status, "completed");
   assert.equal(result.runId, IDS.runId);
   assert.deepEqual(result.capture, {
-    consent: "not_authorized", initialStatus: "incomplete", afterActionStatus: null, actionOutcome: null,
+    consent: "confirmed", initialStatus: "incomplete", afterActionStatus: "complete", actionOutcome: "applied",
   });
   assert.deepEqual(result.cleanup, { runtime: "closed", image: "removed" });
   assert.deepEqual(state.events, ["client", "build", "runtime", "capture", "runtime-close", "image-remove"]);
@@ -66,7 +66,26 @@ test("reports image cleanup failure after an otherwise completed capture", async
   });
 });
 
-function dependencies(state, { closeResult = { closed: true }, imageCleanup = { removed: true, absent: true }, captureStatus = "completed" } = {}) {
+test("fails the smoke when the fixture rejection is not confirmed, while still cleaning both resources", async () => {
+  const state = { events: [] };
+  const result = await runPublicAuditExecutorV2RejectLab({ apiKey: API_KEY }, dependencies(state, {
+    consent: "not_authorized", actionOutcome: null, afterActionStatus: null,
+  }));
+
+  assert.deepEqual(result, {
+    status: "failed",
+    stage: "capture",
+    code: "capture_observation_incomplete",
+    runId: IDS.runId,
+    capture: { consent: "not_authorized", initialStatus: "incomplete", afterActionStatus: null, actionOutcome: null },
+  });
+  assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
+});
+
+function dependencies(state, {
+  closeResult = { closed: true }, imageCleanup = { removed: true, absent: true }, captureStatus = "completed",
+  consent = "confirmed", actionOutcome = "applied", afterActionStatus = "complete",
+} = {}) {
   return {
     createIds: () => IDS,
     createBudgetLedger: (analysisId) => {
@@ -103,10 +122,10 @@ function dependencies(state, { closeResult = { closed: true }, imageCleanup = { 
             return {
               status: captureStatus,
               runId: IDS.runId,
-              consent: "not_authorized",
+              consent,
               initial: { status: "incomplete" },
-              afterAction: null,
-              consentActionResult: null,
+              afterAction: afterActionStatus === null ? null : { status: afterActionStatus },
+              consentActionResult: actionOutcome === null ? null : { outcome: actionOutcome, causeCode: null },
               rawEvidence: "must-not-be-projected",
             };
           },

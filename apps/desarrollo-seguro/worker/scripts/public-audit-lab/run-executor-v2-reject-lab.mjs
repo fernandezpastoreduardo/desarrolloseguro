@@ -90,6 +90,9 @@ export async function runPublicAuditExecutorV2RejectLab(input = {}, dependencies
       if (!capture) {
         failureCode = safeCode(captureResult?.code, "capture_protocol_failed");
         failureStage = "capture";
+      } else if (!isVerifiedSyntheticReject(capture)) {
+        failureCode = "capture_observation_incomplete";
+        failureStage = "capture";
       }
     } else {
       failureCode = safeCode(runtime.code, "duplex_start_failed");
@@ -125,7 +128,7 @@ export async function runPublicAuditExecutorV2RejectLab(input = {}, dependencies
 
   if (!runtimeCleanupComplete) return failure("runtime_cleanup", "capture_cleanup_failed", ids.runId);
   if (image && !imageCleanupComplete) return failure("image_cleanup", "executor_v2_image_cleanup_failed", ids.runId);
-  if (failureCode) return failure(failureStage ?? stage, failureCode, ids.runId);
+  if (failureCode) return failure(failureStage ?? stage, failureCode, ids.runId, capture ? { capture } : {});
   return Object.freeze({
     status: "completed",
     runId: ids.runId,
@@ -147,6 +150,10 @@ function projectCaptureSummary(value, runId) {
     afterActionStatus: value.afterAction?.status ?? null,
     actionOutcome: value.consentActionResult?.outcome ?? null,
   });
+}
+
+function isVerifiedSyntheticReject(capture) {
+  return capture.consent === "confirmed" && capture.afterActionStatus !== null && capture.actionOutcome === "applied";
 }
 
 function resolveDependencies(value) {
@@ -225,8 +232,8 @@ function safeCode(value, fallback) {
     : fallback;
 }
 
-function failure(stage, code, runId) {
-  return Object.freeze({ status: "failed", stage, code, ...(runId ? { runId } : {}) });
+function failure(stage, code, runId, safeDetails = {}) {
+  return Object.freeze({ status: "failed", stage, code, ...(runId ? { runId } : {}), ...safeDetails });
 }
 
 function isUuid(value) {
