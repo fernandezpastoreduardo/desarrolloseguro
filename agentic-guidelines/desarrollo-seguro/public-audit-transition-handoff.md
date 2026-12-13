@@ -879,3 +879,22 @@ conexiones.
   duplex → bridge, revalidar runtime justo antes de `start` y hacer Chromium
   real. Todavía no hay worker público V2 en producción, API end-to-end ni informe
   visual. Grumphya, auditoría privada y certificación/scheduler sin cambios.
+
+## Incremento: composición LAB V2 hasta runtime-attached (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-executor-v2-runtime-composition.md`.
+  La composición continúa desde el callback scoped y encadena fixture/proxy,
+  proxy-ready, executor create y runtime attach con el mismo cliente, IDs del
+  run y puertos de inspección/cleanup existentes. Resultado expone solo recibo
+  seguro y handle one-shot para transferir el proceso; no filtra contexto, cliente
+  Docker, rutas ni salida raw. Todavía no manda bytes de protocolo ni Chromium.
+- Contrato focal **9/9**, suite LAB **398/398**, lint, typecheck y diff-check
+  pasaron. Suite LAB se ejecutó con permisos locales de loopback; no ejecutó el
+  daemon. El smoke Docker/Chromium y worker completo siguen pendientes (la suite
+  Worker completa tuvo los fallos EPERM indicados en el incremento anterior).
+- La revisión detectó y corrigió cierre incompleto si el callback faltaba o el
+  recibo de soporte era malformado; también se conserva `inventoryEmpty` en los
+  fallos. Siguiente paso: adoptar el mismo child con
+  `adoptPublicAuditCaptureDuplexChildV2`, hacer attach, reinspeccionar topología
+  runtime inmediatamente antes de `bridge.start()`, y probar navegación
+  sintética. No production Worker/API/UI, ni deploy.

@@ -107,3 +107,16 @@ contrato `support-created` existente. El valor devuelto por el callback se
 ignora, y cualquier excepción se reduce a un código de error mientras el
 coordinator reconcilia el run. Esto habilita una composición posterior, pero no
 ejecuta todavía executor, bridge o captura.
+
+## Composición V2 hasta el executor bloqueado
+
+El runner LAB puede encadenar la creación support, fixture en marcha, proxy
+conectado y listo, creación del executor y attach runtime. Cada lectura usa IDs
+completos del mismo run y el cleanup existente con verificación de ownership.
+El resultado es una capacidad interna con recibo seguro, cierre del run y una
+transferencia one-shot del proceso ya adjunto. Aún no envía bytes de protocolo,
+no inicia Chromium y no navega por un dominio.
+
+Los contratos LAB **398/398**, lint y typecheck pasan. Son comprobaciones de
+código con adaptadores controlados: el smoke real de Docker/Chromium sigue
+pendiente porque el daemon no está accesible en esta sesión.
