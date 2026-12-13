@@ -1,4 +1,5 @@
 import {
+  calculatePublicAuditRubricV2,
   calculatePublicAuditRubricV1,
   parsePublicAuditPublicReportV2,
   type PublicAuditPublishedReportV2,
@@ -166,24 +167,23 @@ export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode 
   const factGroups = v1FactGroups.map((group) => ({ ...group, causalRuleRef: "privacy.analytics-before-choice.v1" }));
   const evidenceRefs = (base.evidence as Array<{ evidenceRef: string }>).map(({ evidenceRef }) => evidenceRef);
   const sourceRefs = (base.sources as Array<{ sourceRef: string }>).map(({ sourceRef }) => sourceRef);
-  const rubric = calculatePublicAuditRubricV1({
+  const rubric = calculatePublicAuditRubricV2({
     essentialObservationStatus: isIncomplete ? "incomplete" : "complete",
     findings: findings as never,
-    factGroups: v1FactGroups as never,
+    factGroups: v1FactGroups.map(({ causalRuleRef: _causalRuleRef, ...group }) => group) as never,
     evidenceRefs,
     sourceRefs,
   });
   const finalHostname = mode === "unknown-destination" ? null : "www.example.org";
   const navigationEvents = createNavigationEvents(finalHostname);
-  const severityCaps = rubric.groups.flatMap((group) => group.severity === "grave" || group.severity === "critical"
-    ? [{ factGroupRef: group.factGroupRef, severity: group.severity, maximum: group.severity === "critical" ? 39 as const : 50 as const }]
-    : []);
+  const severityCaps = rubric.severityCaps;
   const reportInput = {
     ...base,
     reportId: REPORT_ID,
     runId: RUN_ID,
     findings,
     factGroups,
+    rubricVersion: rubric.rubricVersion,
     rubric,
     profileVersion: "public-audit-v1",
     policyVersion: "public-audit-published-report-v2",

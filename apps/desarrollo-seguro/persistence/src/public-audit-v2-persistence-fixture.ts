@@ -1,4 +1,5 @@
 import {
+  calculatePublicAuditRubricV2,
   parsePublicAuditRunV2,
   type PublicAuditCaptureDeterministicFactsV2,
   type PublicAuditRunV2,
@@ -51,6 +52,13 @@ export function publicAuditV2PersistenceFixture(input: {
     evidence: [],
   };
   const reportV1 = publicAuditPublishedReportFixture({ reportId, hostname, completedAt: END });
+  const rubric = calculatePublicAuditRubricV2({
+    essentialObservationStatus: "complete",
+    findings: [],
+    factGroups: [],
+    evidenceRefs: [],
+    sourceRefs: [],
+  });
   const run = parsePublicAuditRunV2({
     policyVersion: "public-audit-run-v2",
     runId: RUN_ID,
@@ -93,16 +101,18 @@ export function publicAuditV2PersistenceFixture(input: {
     runId: RUN_ID,
     startedAt: START,
     finalScheme: "https",
+    rubricVersion: rubric.rubricVersion,
     causalGroupingVersion: "public-audit-fact-grouping-v1",
     factGroups: [],
     score: {
       policyVersion: "public-audit-score-v2",
-      rubricVersion: reportV1.rubricVersion,
+      rubricVersion: rubric.rubricVersion,
       state: "scored",
-      value: 100,
+      value: rubric.score,
       reasonCodes: [],
       severityCaps: [],
     },
+    rubric,
     navigationEventsVersion: navigationEvents.navigationEventsVersion,
     navigationEvents,
     deterministicMeasurements,
@@ -125,6 +135,7 @@ function facts(hostname: string): PublicAuditCaptureDeterministicFactsV2 {
         status: "complete" as const,
         observedAt: observedAt[index]!,
         causeCode: null,
+        sourceCauses: { network: null, dns: null, tls: null, headers: null },
       })),
       sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
       causes: { network: null, dns: null, tls: null, headers: null },
