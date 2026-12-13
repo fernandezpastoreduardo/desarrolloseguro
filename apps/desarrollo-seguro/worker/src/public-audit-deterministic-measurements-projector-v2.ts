@@ -198,7 +198,8 @@ function latestRequiredCheckpointTime(facts: PublicAuditCaptureDeterministicFact
   phase: PublicAuditMeasurementPhaseV1): string | null {
   const times = requiredCoverage(phase).map(({ branch, checkpoint }) =>
     findPhase(facts, branch, phase)?.checkpoints.find((row) => row.checkpoint === checkpoint)?.observedAt ?? null);
-  return times.some((time) => time === null) ? null : times.sort().at(-1) ?? null;
+  const availableTimes = times.filter((time): time is string => time !== null);
+  return availableTimes.length !== times.length ? null : availableTimes.sort(compareUtcInstants).at(-1) ?? null;
 }
 
 function causeFor(facts: PublicAuditCaptureDeterministicFactsV2, phase: PublicAuditMeasurementPhaseV1,
@@ -233,7 +234,11 @@ function publicPhase(phase: PublicAuditCapturePhaseV2): PublicAuditMeasurementPh
 }
 
 function latestEvidenceTime(rows: PublicAuditDeterministicEvidenceV1[]): string | null {
-  return rows.map(({ observedAt }) => observedAt).sort().at(-1) ?? null;
+  return rows.map(({ observedAt }) => observedAt).sort(compareUtcInstants).at(-1) ?? null;
+}
+
+function compareUtcInstants(left: string, right: string): number {
+  return Date.parse(left) - Date.parse(right);
 }
 
 function deterministicUuid(identity: string): string {

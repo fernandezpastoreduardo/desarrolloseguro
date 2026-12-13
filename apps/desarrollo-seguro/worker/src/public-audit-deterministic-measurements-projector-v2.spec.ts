@@ -4,6 +4,8 @@ import { projectPublicAuditDeterministicMeasurementsV2 } from "./public-audit-de
 
 const START = "2026-12-11T10:00:00.000Z";
 const END = "2026-12-11T10:01:00.000Z";
+const EARLIER = "2026-12-11T10:00:10.000Z";
+const LATER = "2026-12-11T10:00:20.000Z";
 
 describe("public audit deterministic measurements projector v2", () => {
   it("projects complete deterministic sources and preserves a requested 404", () => {
@@ -21,9 +23,22 @@ describe("public audit deterministic measurements projector v2", () => {
     expect(new Set(first.evidence.map(({ evidenceRef }) => evidenceRef)).size).toBe(first.evidence.length);
   });
 
+  it("uses the latest UTC evidence time across ordered branches", () => {
+    const context = completeContext();
+    setBaselineObservedAt(context, "reject", EARLIER);
+    setBaselineObservedAt(context, "accept_withdraw", LATER);
+
+    const result = projectPublicAuditDeterministicMeasurementsV2(context);
+
+    expect(result.observations.filter((row) => row.phase === "before_consent")
+      .every((row) => row.observedAt === LATER)).toBe(true);
+  });
+
   it("keeps missing source evidence unknown and retains the declared cause", () => {
     const context = completeContext();
     const facts = context.facts as PublicAuditCaptureDeterministicFactsV2;
+    setBaselineObservedAt(context, "reject", EARLIER);
+    setBaselineObservedAt(context, "accept_withdraw", LATER);
     facts.branches[0].phases[0]!.dnsResolutions = [];
     facts.branches[0].phases[0]!.sources.dns = "incomplete";
     facts.branches[0].phases[0]!.causes.dns = "dns_metadata_unavailable";
@@ -33,7 +48,7 @@ describe("public audit deterministic measurements projector v2", () => {
 
     const result = projectPublicAuditDeterministicMeasurementsV2(context);
     expect(result.observations.find((row) => row.controlId === "DS-DNS-01" && row.phase === "before_consent"))
-      .toMatchObject({ status: "unknown", outcome: "inconclusive", causeCode: "dns_metadata_unavailable" });
+      .toMatchObject({ status: "unknown", outcome: "inconclusive", causeCode: "dns_metadata_unavailable", observedAt: LATER });
   });
 
   it("does not treat third-party DNS evidence as coverage for a missing requested hostname", () => {
@@ -83,6 +98,24 @@ function completeContext() {
       redirectChain: [], documentNavigations: [],
     },
   };
+}
+
+function setBaselineObservedAt(
+  context: ReturnType<typeof completeContext>,
+  branchName: "reject" | "accept_withdraw",
+  observedAt: string,
+): void {
+  const facts = context.facts as PublicAuditCaptureDeterministicFactsV2;
+  const branch = facts.branches.find((item) => item.branch === branchName)!;
+  const baseline = branch.phases.find((phase) => phase.phase === "before_consent")!;
+  for (const phase of branch.phases) {
+    for (const checkpoint of phase.checkpoints) checkpoint.observedAt = observedAt;
+  }
+  baseline.events[0]!.observedAt = observedAt;
+  baseline.dnsResolutions[0]!.observedAt = observedAt;
+  baseline.tlsConnections[0]!.observedAt = observedAt;
+  const navigation = context.navigationEvents.requestedNavigations.find((item) => item.branch === branchName)!;
+  navigation.requestedDocumentObservedAt = observedAt;
 }
 
 function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
