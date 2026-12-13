@@ -112,6 +112,45 @@ export function verifyLabExecutorV2SupportCreatedNetworkInspection(plan, rawNetw
   };
 }
 
+/** Validates one empty, run-owned support network after an ambiguous create. */
+export function verifyLabExecutorV2SupportNetworkResourceInspection(input = {}) {
+  try {
+    if (!isRecord(input) || !isDeepStrictEqual(Object.keys(input).sort(), ["networkAddresses", "plan", "rawInspection", "role"].sort())) failInspection();
+    const { plan, networkAddresses, role, rawInspection } = input;
+    if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId) ||
+        !isDeepStrictEqual(plan, createLabExecutorV2NetworkPlan({ runId: plan.runId })) ||
+        !["fixture-network", "browser-network"].includes(role) || !isRecord(rawInspection)) failInspection();
+    validateNetworkAddressPlan(plan, networkAddresses);
+    const expected = plan.networks.find(({ labels }) => labels[ROLE_LABEL] === role);
+    if (!expected) failInspection();
+    const plannedAddresses = networkAddressForName(expected.name, plan, networkAddresses);
+    const normalized = normalizeRawNetwork(
+      rawInspection,
+      { ...expected, members: [] },
+      { containerIdsByName: new Map(), containerNamesById: new Map(), endpointIds: new Set() },
+      plannedAddresses,
+    );
+    return Object.freeze({
+      valid: true,
+      runId: plan.runId,
+      resourceType: "network",
+      role,
+      id: normalized.id,
+      name: normalized.name,
+      driver: normalized.driver,
+      scope: "local",
+      internal: normalized.internal,
+      enableIPv6: normalized.enableIPv6,
+      subnet: normalized.subnet,
+      gateway: normalized.gateway,
+      containerIds: Object.freeze([]),
+      status: normalized.status === null ? null : Object.freeze({ ...normalized.status }),
+    });
+  } catch {
+    throw new Error("lab_executor_v2_network_resource_inspection_invalid");
+  }
+}
+
 function normalizeLabExecutorV2NetworkInspection(plan, rawNetworks, executorNotConnected, networkAddresses) {
   if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId)) failInspection();
   const expectedPlan = createLabExecutorV2NetworkPlan({ runId: plan.runId });

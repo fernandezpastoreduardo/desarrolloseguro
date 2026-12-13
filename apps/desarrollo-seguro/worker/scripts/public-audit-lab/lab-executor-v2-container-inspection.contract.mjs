@@ -6,6 +6,7 @@ import {
   verifyLabExecutorV2ContainerInspections,
   verifyLabExecutorV2ExecutorPreStartInspection,
   verifyLabExecutorV2PreStartInspections,
+  verifyLabExecutorV2SupportContainerResourceInspection,
   verifyLabExecutorV2SupportPreStartInspection,
 } from "./lab-executor-v2-container-inspection.mjs";
 
@@ -260,6 +261,76 @@ function verifySupportCreated(rawInspections = { fixture: [createdSupportSnapsho
     ...overrides,
   });
 }
+
+test("validates individual created fixture and proxy resources for partial recovery", () => {
+  for (const role of ["fixture", "proxy"]) {
+    const projection = verifyLabExecutorV2SupportContainerResourceInspection({
+      plan: RUN_PLAN,
+      imageId: IMAGE_IDS.fixture,
+      fixtureIdentity: FIXTURE_IDENTITY,
+      certificateDirectory: CERTIFICATE_DIRECTORY,
+      networkAddresses: NETWORK_ADDRESSES,
+      role,
+      rawInspection: [createdSupportSnapshot(role)],
+    });
+    assert.deepEqual(projection, {
+      valid: true,
+      runId: RUN_ID,
+      resourceType: "container",
+      role,
+      name: RUN_PLAN.names[role],
+      id: CONTAINER_IDS[role],
+      imageId: IMAGE_IDS.fixture,
+      state: "created",
+      primaryNetwork: RUN_PLAN.names.fixtureNetwork,
+      reservedIp: role === "fixture" ? FIXTURE_IP : PROXY_FIXTURE_IP,
+      endpointAttached: false,
+      publishedPorts: false,
+      commandVerified: true,
+      hardeningVerified: true,
+      mountsVerified: true,
+      environmentVerified: true,
+    });
+    assert.equal(Object.isFrozen(projection), true);
+    assert.equal(JSON.stringify(projection).includes(CERTIFICATE_DIRECTORY), false);
+  }
+});
+
+test("partial container recovery rejects identity and consumed configuration drift", () => {
+  const mutations = [
+    (raw) => { raw.Name = "/foreign"; },
+    (raw) => { raw.Config.Labels["org.desarrolloseguro.lab.run"] = "0".repeat(36); },
+    (raw) => { raw.Config.Labels["org.desarrolloseguro.lab.role"] = "proxy"; },
+    (raw) => { raw.Image = IMAGE_IDS.proxy; },
+    (raw) => { raw.State.Status = "running"; raw.State.Running = true; },
+    (raw) => { raw.HostConfig.Privileged = true; },
+    (raw) => { raw.Config.Env.push("UNEXPECTED=value"); },
+    (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].IPAMConfig.IPv4Address = "10.240.1.9"; },
+    (raw) => { raw.NetworkSettings.Networks[RUN_PLAN.names.fixtureNetwork].EndpointID = "9".repeat(64); },
+  ];
+  for (const mutate of mutations) {
+    const raw = createdSupportSnapshot("fixture");
+    mutate(raw);
+    assert.throws(() => verifyLabExecutorV2SupportContainerResourceInspection({
+      plan: RUN_PLAN,
+      imageId: IMAGE_IDS.fixture,
+      fixtureIdentity: FIXTURE_IDENTITY,
+      certificateDirectory: CERTIFICATE_DIRECTORY,
+      networkAddresses: NETWORK_ADDRESSES,
+      role: "fixture",
+      rawInspection: [raw],
+    }), { message: "lab_executor_v2_support_container_resource_inspection_invalid" });
+  }
+  assert.throws(() => verifyLabExecutorV2SupportContainerResourceInspection({
+    plan: RUN_PLAN,
+    imageId: IMAGE_IDS.fixture,
+    fixtureIdentity: FIXTURE_IDENTITY,
+    certificateDirectory: CERTIFICATE_DIRECTORY,
+    networkAddresses: NETWORK_ADDRESSES,
+    role: "executor",
+    rawInspection: [createdSupportSnapshot("fixture")],
+  }), { message: "lab_executor_v2_support_container_resource_inspection_invalid" });
+});
 
 function normalizedNetworkInspection() {
   const peer = (role, networkName, ipAddress) => {

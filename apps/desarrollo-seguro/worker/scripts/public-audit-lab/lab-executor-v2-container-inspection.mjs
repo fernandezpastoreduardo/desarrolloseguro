@@ -190,6 +190,63 @@ export function verifyLabExecutorV2SupportPreStartInspection(input = {}) {
   }
 }
 
+/** Validates one created fixture/proxy container for ambiguous-create recovery. */
+export function verifyLabExecutorV2SupportContainerResourceInspection(input = {}) {
+  try {
+    if (!isRecord(input) || !sameStrings(Object.keys(input).sort(), [
+      "certificateDirectory", "fixtureIdentity", "imageId", "networkAddresses", "plan", "rawInspection", "role",
+    ].sort())) fail();
+    const { plan, imageId, fixtureIdentity, certificateDirectory, networkAddresses, rawInspection, role } = input;
+    if (!isRecord(plan) || typeof plan.runId !== "string" || !RUN_ID_PATTERN.test(plan.runId) ||
+        !isDeepStrictEqual(plan, createLabExecutorV2NetworkPlan({ runId: plan.runId })) ||
+        !["fixture", "proxy"].includes(role) || typeof imageId !== "string" || !IMAGE_ID_PATTERN.test(imageId) ||
+        !isRecord(fixtureIdentity) || !sameStrings(Object.keys(fixtureIdentity).sort(), ["gid", "uid"]) ||
+        !Number.isSafeInteger(fixtureIdentity.uid) || fixtureIdentity.uid < 1 || fixtureIdentity.uid > 65534 ||
+        !Number.isSafeInteger(fixtureIdentity.gid) || fixtureIdentity.gid < 1 || fixtureIdentity.gid > 65534 ||
+        typeof certificateDirectory !== "string" || !isAbsolute(certificateDirectory) || resolve(certificateDirectory) !== certificateDirectory ||
+        /[\0\r\n]/u.test(certificateDirectory)) fail();
+    validateLabExecutorV2NetworkAddressPlan({ runId: plan.runId, networkAddresses });
+    const expected = plan.containers.find(({ role: expectedRole }) => expectedRole === role);
+    const raw = onlyInspectObject(rawInspection);
+    if (!expected || !isRecord(raw) || !DOCKER_ID_PATTERN.test(raw.Id) || raw.Name !== `/${expected.name}` || raw.Image !== imageId ||
+        !stateMatches(raw.State, "created") || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
+        !exactLabels(raw.Config.Labels, plan.runId, role) || raw.Config.User !== expectedUser(role, fixtureIdentity) ||
+        !portsAreUnpublished(raw.HostConfig.PortBindings, raw.NetworkSettings.Ports)) fail();
+    validateContainerCommand(role, raw.Config);
+    validateHardening(raw.HostConfig, role, expected.networks[0].name);
+    const reservedIp = role === "fixture" ? networkAddresses.fixtureNetwork.fixtureIp : networkAddresses.fixtureNetwork.proxyIp;
+    validateUnattachedExecutorNetwork(
+      raw.NetworkSettings.Networks,
+      [expected.networks[0]],
+      expected.name,
+      reservedIp,
+      role === "fixture" ? ["public-audit-v2-fixture"] : null,
+    );
+    validateMounts(raw, expectedBindMounts(role, resolve(certificateDirectory)));
+    validateEnvironment(raw.Config.Env, role, plan.runId, role === "proxy" ? networkAddresses.browserNetwork.proxyIp : undefined);
+    return deepFreeze({
+      valid: true,
+      runId: plan.runId,
+      resourceType: "container",
+      role,
+      name: expected.name,
+      id: raw.Id,
+      imageId,
+      state: "created",
+      primaryNetwork: expected.networks[0].name,
+      reservedIp,
+      endpointAttached: false,
+      publishedPorts: false,
+      commandVerified: true,
+      hardeningVerified: true,
+      mountsVerified: true,
+      environmentVerified: true,
+    });
+  } catch {
+    throw new Error("lab_executor_v2_support_container_resource_inspection_invalid");
+  }
+}
+
 /** Validates the running fixture and created proxy after the proxy network attach. */
 export function verifyLabExecutorV2FixtureRuntimeInspection(input = {}) {
   try {

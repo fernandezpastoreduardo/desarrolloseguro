@@ -6,6 +6,7 @@ import {
   createLabExecutorV2NetworkPlan,
   verifyLabExecutorV2NetworkInspection,
   verifyLabExecutorV2PreStartNetworkInspection,
+  verifyLabExecutorV2SupportNetworkResourceInspection,
 } from "./lab-executor-v2-network-plan.mjs";
 import { createLabExecutorV2NetworkAddressPlan } from "./lab-executor-v2-network-addresses.mjs";
 
@@ -72,6 +73,69 @@ function rawPreStartNetworkInspection() {
   delete networks[1].Containers["2".repeat(64)];
   return networks;
 }
+
+test("validates one empty run-owned support network for partial create recovery", () => {
+  const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
+  const raw = rawNetworkInspection()[0];
+  raw.Containers = {};
+  const projection = verifyLabExecutorV2SupportNetworkResourceInspection({
+    plan,
+    networkAddresses: NETWORK_ADDRESSES,
+    role: "fixture-network",
+    rawInspection: raw,
+  });
+  assert.deepEqual(projection, {
+    valid: true,
+    runId: RUN_ID,
+    resourceType: "network",
+    role: "fixture-network",
+    id: "a".repeat(64),
+    name: plan.names.fixtureNetwork,
+    driver: "bridge",
+    scope: "local",
+    internal: true,
+    enableIPv6: false,
+    subnet: NETWORK_ADDRESSES.fixtureNetwork.subnet,
+    gateway: NETWORK_ADDRESSES.fixtureNetwork.gateway,
+    containerIds: [],
+    status: null,
+  });
+  assert.equal(Object.isFrozen(projection.containerIds), true);
+});
+
+test("partial network recovery rejects identity drift, peers, and mismatched plans", () => {
+  const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
+  const mutations = [
+    (raw) => { raw.Labels["org.desarrolloseguro.lab.run"] = "0".repeat(36); },
+    (raw) => { raw.Labels["org.desarrolloseguro.lab.role"] = "browser-network"; },
+    (raw) => { raw.Containers = { ["1".repeat(64)]: {} }; },
+    (raw) => { raw.Internal = false; },
+    (raw) => { raw.IPAM.Config[0].Subnet = NETWORK_ADDRESSES.browserNetwork.subnet; },
+  ];
+  for (const mutate of mutations) {
+    const raw = rawNetworkInspection()[0];
+    raw.Containers = {};
+    mutate(raw);
+    assert.throws(() => verifyLabExecutorV2SupportNetworkResourceInspection({
+      plan, networkAddresses: NETWORK_ADDRESSES, role: "fixture-network", rawInspection: raw,
+    }), { message: "lab_executor_v2_network_resource_inspection_invalid" });
+  }
+  const mismatchedPlan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
+  mismatchedPlan.networks[0].internal = false;
+  assert.throws(() => verifyLabExecutorV2SupportNetworkResourceInspection({
+    plan: mismatchedPlan,
+    networkAddresses: NETWORK_ADDRESSES,
+    role: "fixture-network",
+    rawInspection: rawNetworkInspection()[0],
+  }), { message: "lab_executor_v2_network_resource_inspection_invalid" });
+  assert.throws(() => verifyLabExecutorV2SupportNetworkResourceInspection({
+    plan,
+    networkAddresses: NETWORK_ADDRESSES,
+    role: "fixture-network",
+    rawInspection: rawNetworkInspection()[0],
+    unexpected: "ignored fields must not enter the contract",
+  }), { message: "lab_executor_v2_network_resource_inspection_invalid" });
+});
 
 test("V2 plan creates two run-owned internal networks and only proxy is their common peer", () => {
   const plan = createLabExecutorV2NetworkPlan({ runId: RUN_ID });
