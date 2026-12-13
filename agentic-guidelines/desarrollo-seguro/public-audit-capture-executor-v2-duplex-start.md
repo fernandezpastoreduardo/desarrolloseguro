@@ -31,8 +31,9 @@ históricos, sello, certificación o scheduler.
    `runtimeHandle.takeAttachedProcess()` y crea el transporte mediante
    `adoptPublicAuditCaptureDuplexChildV2(child, ...)`. No inicia otro `docker
    exec`, spawn, attach o container. Tras `bridge.attach()`, llama en orden
-   `bridge.verifyRuntimeTopology(() => verifyRuntimeTopology())` y, sin awaits,
-   `bridge.start()`; el puente además debe rechazar start sin gate verificado.
+   `await bridge.verifyRuntimeTopology(() => verifyRuntimeTopology())` y llama
+   inmediatamente a `await bridge.start()` al resolverse el gate, sin inspección
+   ni otra operación interpuesta; el puente rechaza start sin gate verificado.
 4. El destino LAB es exactamente `https://<plan.allowedTunnel.hostname>/`, el
    hostname solicitado es el mismo valor, el proxy URL es la alias interna fija
    `http://public-capture-proxy:3128`, y el perfil es `public-audit-v1`. Las

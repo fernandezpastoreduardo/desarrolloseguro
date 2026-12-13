@@ -898,3 +898,21 @@ conexiones.
   `adoptPublicAuditCaptureDuplexChildV2`, hacer attach, reinspeccionar topología
   runtime inmediatamente antes de `bridge.start()`, y probar navegación
   sintética. No production Worker/API/UI, ni deploy.
+
+## Incremento: arranque duplex protocol-ready V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-executor-v2-duplex-start.md`.
+  Se añadió un callback runtime scoped y frozen que relee las dos redes, tres
+  containers y `docker top`; valida el mismo executor/run y solo acepta wrapper
+  y session Node exactos con Chromium ausente. El bridge adopta el mismo child,
+  verifica esa topología y envía `start` solo después del gate. Host, URL y proxy
+  están fijos a la fixture sintética; no hay checkpoint ni navegación en este
+  incremento.
+- Contratos focales runtime **13/13** + duplex **8/8**; suite LAB **410/410**,
+  lint y typecheck pasan. Los casos cubren topology drift, ausencia de callback,
+  retry de cleanup y mutación concurrente de identity. No se usó Docker real;
+  Docker/Chromium, Sonar, CI y deploy siguen pendientes.
+- El próximo incremento puede enviar el primer checkpoint solo a la fixture
+  sintética y validar la observación de página antes del flujo de consentimiento.
+  Sigue sin Worker/API productivos, Luna integrada, informe o deploy. Auditoría
+  privada, Grumphya, históricos, sello, certificación y scheduler intactos.

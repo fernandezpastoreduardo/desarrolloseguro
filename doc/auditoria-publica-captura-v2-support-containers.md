@@ -120,3 +120,16 @@ no inicia Chromium y no navega por un dominio.
 Los contratos LAB **398/398**, lint y typecheck pasan. Son comprobaciones de
 código con adaptadores controlados: el smoke real de Docker/Chromium sigue
 pendiente porque el daemon no está accesible en esta sesión.
+
+## Arranque del puente duplex V2 en fixture sintética
+
+El LAB puede adoptar el mismo proceso ya adjunto, revalidar redes, containers y
+los dos procesos Node bloqueados, y solo entonces enviar el frame `start` al
+puente. El target está fijado a `scan-<runId>.example.net` por el proxy privado
+de la fixture. El inicio protocolario lanza el navegador, pero esta etapa no
+envía checkpoints ni navega; el bridge expone únicamente operaciones de captura
+controladas y cleanup del run.
+
+Contratos focales del runtime y del duplex: **21/21**; suite LAB **410/410**;
+lint y typecheck pasan. La suite usa adaptadores y snapshots sintéticos; no se
+probó Docker/Chromium real ni se conectó el camino a Worker/API productivos.
