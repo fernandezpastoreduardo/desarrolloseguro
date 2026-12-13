@@ -90,7 +90,7 @@ const VERIFIED_INSPECTION = {
   executor: {
     role: "public-audit-executor-v2", name: `public-audit-executor-v2-${RUN_ID}`, id: "3".repeat(64), state: "created", imageId: `sha256:${"c".repeat(64)}`,
     networkNames: [`public-audit-v2-browser-${RUN_ID}`], endpointAttached: false,
-    publishedPorts: false, hardeningVerified: true, mountsVerified: true, environmentVerified: true,
+    publishedPorts: false, hardeningVerified: true, mountsVerified: true, environmentVerified: true, commandVerified: true,
   },
   networkInspection: {
     valid: true,
@@ -137,6 +137,8 @@ test("does not create start arguments until fixture, proxy, networks and executo
     (() => { const changed = copyVerifiedInspection(); changed.networkInspection.networks[0].id = "9".repeat(64); return changed; })(),
     (() => { const changed = copyVerifiedInspection(); changed.networkInspection.networks[0].peers.pop(); return changed; })(),
     (() => { const changed = copyVerifiedInspection(); changed.executor.networkNames = []; return changed; })(),
+    (() => { const changed = copyVerifiedInspection(); changed.executor.commandVerified = false; return changed; })(),
+    (() => { const changed = copyVerifiedInspection(); delete changed.executor.commandVerified; return changed; })(),
     { valid: true, phase: "executor-created", runId: RUN_ID, container: VERIFIED_INSPECTION.executor },
   ];
   for (const inspection of invalid) {

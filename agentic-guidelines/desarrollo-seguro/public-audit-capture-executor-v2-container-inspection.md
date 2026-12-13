@@ -27,6 +27,25 @@ array de un objeto por cada nombre/ID solicitado. Nunca devuelve ni incluye en
 errores los objetos raw, valores de entorno, rutas host, variables secretas o
 errores Docker.
 
+## Identidad del comando executor
+
+En ambas puertas (executor `created` antes de adjuntar y executor `running`
+después de adjuntar) se valida literalmente la identidad efectiva del proceso
+contra `Config.Entrypoint` y `Config.Cmd` de la imagen V2. Los valores esperados
+son `Entrypoint: ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"]`
+y `Cmd: ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"]`,
+según `images/Dockerfile.executor-v2`. El `docker create` puede aportar el mismo
+`Cmd` como argumento de imagen; no debe sustituir ni ampliar el entrypoint.
+Falta, tipo incorrecto, elemento extra o cualquier desviación invalida la
+inspección.
+
+El recibo del executor y el recibo compuesto pre-start exponen
+`commandVerified: true` únicamente después de verificar ambos campos. El plan
+que genera `docker start --attach --interactive` exige ese flag en el recibo
+compuesto; no confía en un recibo que haya omitido la identidad del proceso.
+La misma comprobación se aplica al inspector runtime. No se fija aquí el
+comando de fixture/proxy: sus contratos se documentarán al integrar el runner.
+
 ## Identidad, estado y topología
 
 - Cada objeto debe tener el ID completo de 64 hex, `Name` igual a `/${name}`,
@@ -125,6 +144,11 @@ excepciones usan un código estable
 - Contratos puros con snapshots independientes para fixture, proxy y executor;
   probar cada rol/campo alterado, memberships/aliases extra, puertos publicados,
   identidad/image/labels cruzados, mounts y variables de entorno adicionales.
+- En las puertas pre-start y runtime, probar por separado `Config.Entrypoint` y
+  `Config.Cmd` correctos e incorrectos para el executor. El recibo
+  `executor-created` y el compuesto deben incluir `commandVerified: true`; el
+  planner debe rechazar un flag ausente o falso antes de generar argumentos
+  `start`.
 - El builder de `docker start` solo acepta el recibo compuesto pre-start:
   presencia y estado de fixture/proxy, identidad/imagen, membership exacta de
   endpoints, aliases/DNSNames y cross-correlation de ambas redes deben haber

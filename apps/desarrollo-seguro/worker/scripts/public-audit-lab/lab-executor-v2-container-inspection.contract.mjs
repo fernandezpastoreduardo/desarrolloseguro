@@ -53,6 +53,10 @@ function commonContainer(role) {
     State: { Status: "running", Running: true, Paused: false, Restarting: false, OOMKilled: false, Dead: false, ExitCode: 0, Error: "" },
     Config: {
       User: user,
+      ...(executor ? {
+        Entrypoint: ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"],
+        Cmd: ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"],
+      } : {}),
       Labels: { "org.desarrolloseguro.lab.run": RUN_ID, "org.desarrolloseguro.lab.role": expectedRole },
       Env: environment.map(([key, value]) => `${key}=${value}`),
       Volumes: null,
@@ -262,6 +266,7 @@ test("normalizes fixture, proxy and running executor without disclosing environm
   assert.equal(serialized.includes("DS_LAB_RUN_ID="), false);
   assert.equal(serialized.includes("/ms-playwright"), false);
   assert.equal(normalized.containers[1].networks.find(({ name }) => name === RUN_PLAN.names.browserNetwork).aliases.includes("public-capture-proxy"), true);
+  assert.equal(normalized.containers[2].commandVerified, true);
   assert.deepEqual(normalized.containers[2].networks[0].aliases, []);
 });
 
@@ -317,6 +322,17 @@ test("rejects raw container drift independently for every role and critical fiel
       mutate(observed[role][0], role);
       assert.throws(() => verify(observed), { message: "lab_executor_v2_container_inspection_invalid" }, `${role}: ${field}`);
     }
+  }
+});
+
+test("runtime gate rejects executor entrypoint and command drift independently", () => {
+  for (const [field, mutate] of [
+    ["entrypoint", (raw) => { raw.Config.Entrypoint = ["node", "unexpected.mjs"]; }],
+    ["command", (raw) => { raw.Config.Cmd = ["unexpected.js"]; }],
+  ]) {
+    const observed = rawInspections();
+    mutate(observed.executor[0]);
+    assert.throws(() => verify(observed), { message: "lab_executor_v2_container_inspection_invalid" }, field);
   }
 });
 
@@ -383,6 +399,7 @@ test("pre-start gate accepts only the created executor with exact unattached net
       hardeningVerified: true,
       mountsVerified: true,
       environmentVerified: true,
+      commandVerified: true,
     },
   });
   const serialized = JSON.stringify(verified);
@@ -398,6 +415,8 @@ test("pre-start gate rejects any unexpected attached endpoint field or configura
     (raw) => { raw.State.Status = "running"; raw.State.Running = true; },
     (raw) => { raw.HostConfig.NetworkMode = "host"; },
     (raw) => { raw.Config.Env.push("OPENAI_API_KEY=secret-value"); },
+    (raw) => { raw.Config.Entrypoint = ["node", "unexpected.mjs"]; },
+    (raw) => { raw.Config.Cmd = ["unexpected.js"]; },
   ];
   for (const mutate of mutations) {
     const raw = createdExecutorSnapshot();
@@ -420,6 +439,7 @@ test("composite pre-start receipt includes running fixture/proxy, executor confi
     { role: "proxy", state: "running" },
   ]);
   assert.equal(receipt.executor.state, "created");
+  assert.equal(receipt.executor.commandVerified, true);
   assert.equal(receipt.networkInspection.networks[1].peers.some(({ name }) => name === RUN_PLAN.names.executor), false);
   assert.equal(JSON.stringify(receipt).includes(CERTIFICATE_DIRECTORY), false);
 });

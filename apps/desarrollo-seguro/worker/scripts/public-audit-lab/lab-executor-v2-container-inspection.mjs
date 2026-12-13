@@ -9,6 +9,8 @@ const IMAGE_ID_PATTERN = /^sha256:[0-9a-f]{64}$/u;
 const RUN_LABEL = "org.desarrolloseguro.lab.run";
 const ROLE_LABEL = "org.desarrolloseguro.lab.role";
 const EXECUTOR_ROLE = "public-audit-executor-v2";
+const EXECUTOR_ENTRYPOINT = ["node", "scripts/public-audit-lab/lab-capture-nss-entrypoint-v2.mjs"];
+const EXECUTOR_COMMAND = ["apps/desarrollo-seguro/worker/dist/public-audit-capture-session-executor-entrypoint-v2.js"];
 
 /** Validates raw Docker inspect snapshots and returns only safe identity/topology flags. */
 export function verifyLabExecutorV2ContainerInspections({
@@ -74,6 +76,7 @@ export function verifyLabExecutorV2ExecutorPreStartInspection({
         !stateMatches(raw.State, "created") || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
         !exactLabels(raw.Config.Labels, plan.runId, EXECUTOR_ROLE) || raw.Config.User !== "1001:1001" ||
         !portsAreUnpublished(raw.HostConfig.PortBindings, raw.NetworkSettings.Ports)) fail();
+    validateExecutorCommand(raw.Config);
     validateHardening(raw.HostConfig, "executor", expected.networks[0].name);
     validateUnattachedExecutorNetwork(raw.NetworkSettings.Networks, expected.networks, expected.name);
     validateMounts(raw, expectedBindMounts("executor", resolve(certificateDirectory)));
@@ -94,6 +97,7 @@ export function verifyLabExecutorV2ExecutorPreStartInspection({
         hardeningVerified: true,
         mountsVerified: true,
         environmentVerified: true,
+        commandVerified: true,
       }),
     });
   } catch {
@@ -216,6 +220,7 @@ function inspectContainer({ raw, definition, expected, runId, imageId, fixtureId
       !stateMatches(raw.State, state) || !isRecord(raw.Config) || !isRecord(raw.HostConfig) || !isRecord(raw.NetworkSettings) ||
       !exactLabels(raw.Config.Labels, runId, role) || raw.Config.User !== expectedUser(key, fixtureIdentity) ||
       !portsAreUnpublished(raw.HostConfig.PortBindings, raw.NetworkSettings.Ports)) fail();
+  if (key === "executor") validateExecutorCommand(raw.Config);
 
   validateHardening(raw.HostConfig, key, expected.networks[0].name);
   const networks = validateNetworks(raw.NetworkSettings.Networks, expected.networks, inspectedNetworks, name, raw.Id);
@@ -241,8 +246,14 @@ function inspectContainer({ raw, definition, expected, runId, imageId, fixtureId
       hardeningVerified: true,
       mountsVerified: true,
       environmentVerified: true,
+      ...(key === "executor" ? { commandVerified: true } : {}),
     },
   };
+}
+
+function validateExecutorCommand(configuration) {
+  if (!isDeepStrictEqual(configuration.Entrypoint, EXECUTOR_ENTRYPOINT) ||
+      !isDeepStrictEqual(configuration.Cmd, EXECUTOR_COMMAND)) fail();
 }
 
 function validateUnattachedExecutorNetwork(rawNetworks, expectedNetworks, name) {

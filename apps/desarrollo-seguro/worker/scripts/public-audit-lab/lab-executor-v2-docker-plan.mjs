@@ -118,12 +118,13 @@ function validatePreStartInspection(inspection) {
   const expectedExecutor = expectedPlan.containers.find(({ role }) => role === EXECUTOR_ROLE);
   const expectedNetworkNames = expectedExecutor.networks.map(({ name }) => name);
   if (!isRecord(executor) || !sameStrings(Object.keys(executor).sort(), [
-    "endpointAttached", "environmentVerified", "hardeningVerified", "id", "imageId", "mountsVerified", "name", "networkNames",
+    "commandVerified", "endpointAttached", "environmentVerified", "hardeningVerified", "id", "imageId", "mountsVerified", "name", "networkNames",
     "publishedPorts", "role", "state",
   ]) || executor.role !== EXECUTOR_ROLE || executor.name !== expectedExecutor.name || executor.state !== "created" || executor.endpointAttached !== false ||
       !CONTAINER_ID_PATTERN.test(executor.id) || typeof executor.imageId !== "string" || !IMAGE_ID_PATTERN.test(executor.imageId) ||
       executor.publishedPorts !== false || executor.hardeningVerified !== true || executor.mountsVerified !== true ||
-      executor.environmentVerified !== true || containerIds.has(executor.id) || !sameStrings(executor.networkNames, expectedNetworkNames)) failStart();
+      executor.environmentVerified !== true || executor.commandVerified !== true || containerIds.has(executor.id) ||
+      !sameStrings(executor.networkNames, expectedNetworkNames)) failStart();
   if (networks.get(expectedNetworkNames[0]).peers.has(expectedExecutor.name)) failStart();
   return executor.id;
 }
