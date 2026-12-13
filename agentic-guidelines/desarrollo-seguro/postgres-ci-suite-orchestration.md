@@ -29,8 +29,9 @@ gate local usan la misma secuencia y terminan ante el primer fallo.
 
 ## Criterios de aceptación
 
-- `pnpm ci:verify postgres` falla cerrado cuando faltan el opt-in o la URL
-  segura, antes de iniciar Vitest.
+- `pnpm ci:verify postgres` ejecuta primero los contratos del preflight y
+  runner; falla cerrado ante opt-in ausente, host no loopback, parámetros de
+  URL alternativos o base fuera del prefijo aislado, antes de iniciar Vitest.
 - El runner de Persistencia invoca cada suite en el orden definido y deja los
   roles runtime preparados antes del catálogo y los stores.
 - Ningún paso usa una base compartida ni credenciales productivas; las
