@@ -6,6 +6,7 @@ import {
   createLabExecutorV2ProxyPlan,
   createLabExecutorV2ProxyPlanFromEnvironment,
   createLabExecutorV2ProxyServer,
+  probeLabExecutorV2ProxyTunnel,
   startLabExecutorV2Proxy,
 } from "./lab-executor-v2-proxy.mjs";
 
@@ -161,6 +162,7 @@ test("proxy startup binds the allocated address before emitting the run-scoped r
   const started = await startLabExecutorV2Proxy(plan, {
     serverFactory: async (actualPlan) => { assert.equal(actualPlan, plan); return server; },
     listen: async (actualServer, port, host) => { listenArgs = [actualServer, port, host]; },
+    probe: async (actualPlan) => { assert.equal(actualPlan, plan); return { valid: true, code: "proxy_tunnel_ready" }; },
     write: (value) => { diagnostic += value; },
   });
   assert.equal(started, server);
@@ -178,3 +180,73 @@ test("proxy startup emits no ready marker when listen fails", async () => {
   }));
   assert.equal(output, "");
 });
+
+test("startup readiness probe sends one exact CONNECT through the proxy and closes after 200", async () => {
+  const plan = createLabExecutorV2ProxyPlan({ runId: RUN_ID, hostname: HOSTNAME, browserAddress: PROXY_HOST });
+  const socket = probeSocket();
+  const calls = [];
+  const resultPromise = probeLabExecutorV2ProxyTunnel(plan, {
+    connect: (port, host) => { calls.push([port, host]); return socket; },
+  });
+  socket.emit("connect");
+  assert.deepEqual(calls, [[3128, PROXY_HOST]]);
+  assert.deepEqual(socket.writes, [`CONNECT ${HOSTNAME}:443 HTTP/1.1\r\nHost: ${HOSTNAME}:443\r\nProxy-Connection: close\r\n\r\n`]);
+  socket.emit("data", Buffer.from("HTTP/1.1 200 Connection Established\r\n\r\n"));
+  assert.deepEqual(await resultPromise, { valid: true, code: "proxy_tunnel_ready" });
+  assert.equal(socket.destroyed, true);
+});
+
+test("startup readiness probe rejects non-200, malformed, oversized, and raw-error responses safely", async (t) => {
+  const plan = createLabExecutorV2ProxyPlan({ runId: RUN_ID, hostname: HOSTNAME, browserAddress: PROXY_HOST });
+  for (const [name, response] of [
+    ["denied", "HTTP/1.1 403 Forbidden\r\n\r\n"],
+    ["malformed", "private server banner\r\n\r\n"],
+    ["extra bytes", "HTTP/1.1 200 Connection Established\r\n\r\nsecret payload"],
+  ]) {
+    await t.test(name, async () => {
+      const socket = probeSocket();
+      const resultPromise = probeLabExecutorV2ProxyTunnel(plan, { connect: () => socket });
+      socket.emit("connect");
+      socket.emit("data", Buffer.from(response));
+      await assert.rejects(resultPromise, { message: "lab_executor_v2_proxy_probe_failed" });
+      assert.equal(socket.destroyed, true);
+    });
+  }
+  await t.test("raw socket error", async () => {
+    const socket = probeSocket();
+    const resultPromise = probeLabExecutorV2ProxyTunnel(plan, { connect: () => socket });
+    socket.emit("error", new Error("secret DNS detail"));
+    await assert.rejects(resultPromise, { message: "lab_executor_v2_proxy_probe_failed" });
+    assert.equal(socket.destroyed, true);
+  });
+});
+
+test("startup readiness probe is deadline bounded and never emits a marker on probe failure", async () => {
+  const plan = createLabExecutorV2ProxyPlan({ runId: RUN_ID, hostname: HOSTNAME, browserAddress: PROXY_HOST });
+  const socket = probeSocket();
+  const resultPromise = probeLabExecutorV2ProxyTunnel(plan, { connect: () => socket, timeoutMs: 1 });
+  await assert.rejects(resultPromise, { message: "lab_executor_v2_proxy_probe_failed" });
+  assert.equal(socket.destroyed, true);
+
+  let output = "";
+  const server = { close(callback) { callback(); } };
+  await assert.rejects(startLabExecutorV2Proxy(plan, {
+    serverFactory: async () => server,
+    listen: async () => {},
+    probe: async () => { throw new Error("secret probe detail"); },
+    write: (value) => { output += value; },
+  }));
+  assert.equal(output, "");
+});
+
+function probeSocket() {
+  const handlers = {};
+  return {
+    handlers, writes: [], destroyed: false,
+    write(value) { this.writes.push(value); },
+    destroy() { this.destroyed = true; },
+    once(event, callback) { handlers[event] = callback; return this; },
+    on(event, callback) { handlers[event] = callback; return this; },
+    emit(event, ...args) { handlers[event]?.(...args); },
+  };
+}
