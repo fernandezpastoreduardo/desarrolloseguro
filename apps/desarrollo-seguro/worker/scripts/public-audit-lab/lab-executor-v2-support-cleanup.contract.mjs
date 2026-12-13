@@ -96,6 +96,28 @@ test("cleanup is idempotent when registered resources are already absent", async
   assert.equal(result.inventoryEmpty, true);
 });
 
+test("preserveSentinel removes validated support resources but always keeps the sentinel", async () => {
+  const manifest = resources();
+  const operations = operationsFor(manifest);
+  const result = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations, preserveSentinel: true });
+  assert.equal(result.cleanupComplete, false);
+  assert.equal(result.sentinelPreserved, true);
+  assert.equal(result.inventoryEmpty, true);
+  assert.deepEqual(result.removedContainers.map(({ role }) => role), ["proxy", "fixture"]);
+  assert.deepEqual(result.removedNetworks.map(({ role }) => role), ["browser-network", "fixture-network"]);
+  assert.ok(result.failures.includes("sentinel_preserved_by_request"));
+  assert.ok(!operations.calls.some((call) => call[0] === "remove-network" && call[1] === IDS.sentinel));
+});
+
+test("invalid preserveSentinel flag fails closed before touching resources", async () => {
+  const manifest = resources();
+  const operations = operationsFor(manifest);
+  const result = await cleanupLabExecutorV2Support({ plan: PLAN, resources: manifest, operations, preserveSentinel: "yes" });
+  assert.equal(result.cleanupComplete, false);
+  assert.equal(result.sentinelPreserved, true);
+  assert.ok(operations.calls.length === 0);
+});
+
 test("unregistered run resources are never deleted and preserve the sentinel", async () => {
   const manifest = resources();
   const operations = operationsFor(manifest, {

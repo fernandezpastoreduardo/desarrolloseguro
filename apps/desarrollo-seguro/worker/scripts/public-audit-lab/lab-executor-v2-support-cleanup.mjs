@@ -11,14 +11,15 @@ const NETWORK_ORDER = Object.freeze(["browser-network", "fixture-network"]);
 const CONTAINER_STATES = new Set(["created", "running", "paused", "restarting", "exited", "dead"]);
 
 /** Cleans only manifest-owned fixture/proxy resources and preserves the sentinel on uncertainty. */
-export async function cleanupLabExecutorV2Support({ plan, resources, operations } = {}) {
+export async function cleanupLabExecutorV2Support({ plan, resources, operations, preserveSentinel = false } = {}) {
   const failures = [];
   const removedContainers = [];
   const removedNetworks = [];
   let sentinelPreserved = true;
   let inventoryEmpty = false;
 
-  if (!validPlan(plan) || !isRecord(resources) || !hasExactKeys(resources, ["containers", "networks", "sentinel"]) || !isRecord(operations)) {
+  if (!validPlan(plan) || !isRecord(resources) || !hasExactKeys(resources, ["containers", "networks", "sentinel"]) ||
+      !isRecord(operations) || typeof preserveSentinel !== "boolean") {
     return failureResult(["manifest_invalid"], removedContainers, removedNetworks, sentinelPreserved, inventoryEmpty);
   }
   const manifest = validateManifest(plan, resources, failures);
@@ -76,8 +77,12 @@ export async function cleanupLabExecutorV2Support({ plan, resources, operations 
       addFailure(failures, "canonical_name_inspection_failed");
     }
     if (canonicalNamesAbsent && failures.length === 0) {
-      const sentinelResult = await cleanSentinel(manifest.sentinel, operations, failures);
-      sentinelPreserved = !sentinelResult.absent;
+      if (preserveSentinel) {
+        addFailure(failures, "sentinel_preserved_by_request");
+      } else {
+        const sentinelResult = await cleanSentinel(manifest.sentinel, operations, failures);
+        sentinelPreserved = !sentinelResult.absent;
+      }
     }
   }
 
