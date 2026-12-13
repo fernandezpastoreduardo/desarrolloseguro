@@ -1,0 +1,65 @@
+import type { PublicAuditRunV2, PublicAuditPublishedEvidenceV1 } from "@desarrolloseguro/core";
+import type { PublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
+import {
+  assemblePublicAuditRunV2,
+  type PublicAuditRunAssemblerV2Input,
+} from "./public-audit-run-assembler-v2.js";
+import { projectPublicAuditRunEvidenceV2 } from "./public-audit-run-evidence-projection-v2.js";
+
+const INPUT_KEYS = [
+  "bundle", "navigationEvents", "runId", "hostname", "startedAt", "completedAt", "status", "profileVersion",
+  "deterministicRulesVersion", "lunaModelVersion", "stages", "consentStates", "sources", "observations", "coverage",
+];
+
+export type PublicAuditRunComposerV2Input = Omit<
+  PublicAuditRunAssemblerV2Input,
+  "navigationEvents" | "deterministicMeasurements"
+> & { navigationEvents: unknown };
+
+export type PublicAuditRunComposerV2Result = {
+  run: PublicAuditRunV2;
+  evidence: PublicAuditPublishedEvidenceV1[];
+  recipientObservationStatus: "unknown";
+  dataFlows: [];
+};
+
+/** Composes one correlated capture bundle into the validated Run and its published deterministic evidence. */
+export function composePublicAuditRunV2(input: PublicAuditRunComposerV2Input): PublicAuditRunComposerV2Result {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS)) invalid();
+    const projection = projectPublicAuditRunEvidenceV2({
+      bundle: input.bundle as PublicAuditCaptureBundleV2,
+      navigationEvents: input.navigationEvents,
+      startedAt: input.startedAt,
+      completedAt: input.completedAt,
+    });
+    const runInput: PublicAuditRunAssemblerV2Input = {
+      ...input,
+      navigationEvents: projection.navigationEvents,
+      deterministicMeasurements: projection.deterministicMeasurements,
+    };
+    const run = assemblePublicAuditRunV2(runInput);
+    return {
+      run,
+      evidence: projection.evidence,
+      recipientObservationStatus: projection.recipientObservationStatus,
+      dataFlows: projection.dataFlows,
+    };
+  } catch {
+    throw new Error("public_audit_run_composer_v2_invalid");
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  const actual = Reflect.ownKeys(value);
+  return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+}
+
+function invalid(): never {
+  throw new Error("public_audit_run_composer_v2_invalid");
+}

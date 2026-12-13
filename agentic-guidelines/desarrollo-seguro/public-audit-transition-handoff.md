@@ -1297,3 +1297,20 @@ conexiones.
   composición pura del RunV2 aún está pendiente de revisión/commit.
   No hay deploy; el estimado para llegar a una primera prueba productiva sigue
   en **30%** (rango 25–35%).
+
+## Delta: composición capture-to-Run V2 (13 de diciembre de 2026)
+
+- `composePublicAuditRunV2` coordina el adapter de evidencia y
+  `assemblePublicAuditRunV2`: desde un único `PublicAuditCaptureBundleV2`
+  produce mediciones, navegación correlacionada, evidencia pública allowlisted
+  y RunV2 validado. No acepta una lista de mediciones alternativa; conserva
+  `recipientObservationStatus: unknown`, `dataFlows: []` y los estados de
+  cobertura incompleta.
+- Pruebas integradas comparan el Run compuesto con el assembler estricto y
+  rechazan navegación cruzada y campos extra. Worker `public-audit-run-assembler-v2.spec.ts`:
+  **10/10**; typecheck había pasado para el módulo y lint + `git diff --check`
+  pasan tras la última edición de tests. No se repitió LAB, Sonar ni suite total.
+- El cambio está sin commit, con especificación actualizada antes de código.
+  Todavía faltan la puntuación/Findings/Luna de C3, el ensamblado ReportV2
+  integrado, persistencia/API y presentación. No hay deploy; la estimación
+  hacia una prueba de producción permanece en **30%** (25–35%).

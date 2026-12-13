@@ -199,6 +199,13 @@ y los contratos C1/C2/C4. No redefine esos formatos ni añade dependencias.
    concuerdan y toda la cobertura/cause observada. Un RunV2 estructuralmente
    válido con captura incompleta sigue explícitamente `incomplete`; no se
    convierte en fallo técnico ni en ausencia de tracking.
+   El adapter `composePublicAuditRunV2` toma el bundle, la navegación y los
+   metadatos de Run requeridos; ejecuta `projectPublicAuditRunEvidenceV2` y
+   `assemblePublicAuditRunV2` en orden, devolviendo `{ run, evidence,
+   recipientObservationStatus, dataFlows }`. No acepta mediciones inyectadas
+   separadas, no inventa hechos/cobertura y no invoca Luna ni persistencia. Sus
+   pruebas integradas comparan el Run con los mismos IDs/refs de la proyección,
+   conservan estado incompleto y rechazan identidad o navegación cruzadas.
 5. **Luna:** el processor envía una proyección allowlisted y saneada del RunV2
    y el registro de fuentes; no incluye URL/path/query exacta, HTML o texto de
    página, payload, cabeceras arbitrarias, cookies, secretos, prompt de sitio

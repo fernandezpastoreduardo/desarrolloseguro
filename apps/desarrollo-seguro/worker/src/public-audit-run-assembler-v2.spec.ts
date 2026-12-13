@@ -7,6 +7,7 @@ import {
 } from "./public-audit-run-assembler-v2.js";
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
 import { projectPublicAuditRunEvidenceV2 } from "./public-audit-run-evidence-projection-v2.js";
+import { composePublicAuditRunV2, type PublicAuditRunComposerV2Input } from "./public-audit-run-composer-v2.js";
 
 const START = "2026-12-11T10:00:00.000Z";
 const END = "2026-12-11T10:01:00.000Z";
@@ -18,6 +19,33 @@ const IDENTITY = {
 };
 
 describe("public audit RunV2 assembler", () => {
+  it("composes the capture bundle through public evidence into the same validated incomplete RunV2", () => {
+    const { input } = fixture();
+    const composerInput = withoutMeasurements(input);
+
+    const composed = composePublicAuditRunV2(composerInput);
+
+    expect(composed.run).toEqual(assemblePublicAuditRunV2(input));
+    expect(composed.run).toMatchObject({ status: "incomplete", finalHostname: null, finalScheme: null });
+    expect(composed).toMatchObject({ evidence: [], recipientObservationStatus: "unknown", dataFlows: [] });
+  });
+
+  it("rejects crossed navigation and unexpected composer fields", () => {
+    const { input } = fixture();
+    const composerInput = withoutMeasurements(input);
+    const crossedNavigation = {
+      ...input.navigationEvents,
+      requestedNavigations: input.navigationEvents.requestedNavigations.map((navigation) => ({
+        ...navigation,
+        requestedDocumentHostname: "other.example",
+      })),
+    };
+    expect(() => composePublicAuditRunV2({ ...composerInput, navigationEvents: crossedNavigation }))
+      .toThrow("public_audit_run_composer_v2_invalid");
+    expect(() => composePublicAuditRunV2({ ...composerInput, extra: true } as never))
+      .toThrow("public_audit_run_composer_v2_invalid");
+  });
+
   it("projects the validated bundle through measurements and published evidence without claiming recipient absence", () => {
     const { input, evidenceProjection } = fixture();
 
@@ -169,6 +197,12 @@ function fixture() {
     input,
     evidenceProjection,
   };
+}
+
+function withoutMeasurements(input: PublicAuditRunAssemblerV2Input): PublicAuditRunComposerV2Input {
+  const result = { ...input } as Partial<PublicAuditRunAssemblerV2Input>;
+  delete result.deterministicMeasurements;
+  return result as PublicAuditRunComposerV2Input;
 }
 
 function setMatchingNavigationProjection(
