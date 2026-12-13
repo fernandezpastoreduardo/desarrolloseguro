@@ -57,11 +57,17 @@ export type PublicAuditCausalGroupValidationContextV2 = {
   evidence: readonly PublicAuditPublishedEvidenceV1[];
   dataFlows: readonly PublicAuditPublishedDataFlowV1[];
   sources: readonly PublicAuditSourceV1[];
+  requestedUrl404Context?: {
+    requestId: string;
+    targetUrl: string;
+    openedTargetUrls: { reject: string; accept_withdraw: string };
+  };
 };
 
 export type PublicAuditPublishedReportV2Context = {
   run: PublicAuditRunV2;
   causalRuleRefs: readonly string[];
+  requestedUrl404Context?: PublicAuditCausalGroupValidationContextV2["requestedUrl404Context"];
   validateCausalGroup: (
     group: PublicAuditFactGroupV2,
     context: PublicAuditCausalGroupValidationContextV2,
@@ -245,6 +251,9 @@ function parseReport(
       evidence: parsedV1.evidence,
       dataFlows: parsedV1.dataFlows,
       sources: parsedV1.sources,
+      ...((context as PublicAuditPublishedReportV2Context).requestedUrl404Context === undefined ? {} : {
+        requestedUrl404Context: (context as PublicAuditPublishedReportV2Context).requestedUrl404Context,
+      }),
     };
     for (const group of factGroups) {
       if (!verifyCausality) continue;

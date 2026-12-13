@@ -18,6 +18,7 @@ type ContextChanges = {
   published?: Record<string, unknown>;
   measured?: Record<string, unknown>;
   group?: Record<string, unknown>;
+  admission?: Record<string, unknown>;
 };
 const INVALID_CASES: Array<[string, ContextChanges]> = [
   ["a later document navigation", { measured: { transition: "document_navigation" } }],
@@ -53,14 +54,92 @@ describe("public audit causal validation v1", () => {
   it("fails closed on malformed contexts", () => {
     expect(validatePublicAuditCausalGroupV1(GROUP, null as never)).toBe(false);
   });
+
+  it("fails closed when the exact admitted URL context is absent or mismatched", () => {
+    const base = context() as unknown as Record<string, unknown>;
+    expect(validatePublicAuditCausalGroupV1(GROUP, { ...base, requestedUrl404Context: undefined } as never))
+      .toBe(false);
+    expect(validatePublicAuditCausalGroupV1(GROUP, {
+      ...base,
+      requestedUrl404Context: {
+        requestId: "99999999-9999-4999-8999-999999999999",
+        targetUrl: "https://example.org/account",
+        openedTargetUrls: { reject: "https://example.org/account", accept_withdraw: "https://example.org/account" },
+      },
+    } as never)).toBe(false);
+  });
+
+  it("validates a terminal 404 after a correlated HTTP redirect", () => {
+    type TestFixture = {
+      run: {
+        navigationEvents: { requestedNavigations: Array<Record<string, unknown>>; redirectChain: Array<Record<string, unknown>> };
+        deterministicMeasurements: { evidence: Array<Record<string, unknown>> };
+      };
+      findings: Array<Record<string, unknown>>;
+      evidence: Array<Record<string, unknown>>;
+    };
+    const fixture = context() as unknown as TestFixture;
+    const ref = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+    const baseline = fixture.run.navigationEvents.requestedNavigations[0]!;
+    baseline.finalHostname = "landing.example.org";
+    baseline.requestedDocumentStatusCode = 302;
+    fixture.run.navigationEvents.redirectChain.push({
+      navigationId: baseline.navigationId,
+      branch: "reject",
+      phase: "before_consent",
+      checkpoint: "initial",
+      sequence: 1,
+      observedAt: "2026-12-10T10:00:00.000Z",
+      fromHostname: HOST,
+      fromScheme: "https",
+      toHostname: "landing.example.org",
+      toScheme: "https",
+      statusCode: 302,
+      destinationStatusCode: 404,
+      destinationObservedAt: "2026-12-10T10:00:01.000Z",
+    });
+    fixture.run.deterministicMeasurements.evidence = [{
+      evidenceRef: ref,
+      kind: "http",
+      phase: "before_consent",
+      observedAt: "2026-12-10T10:00:01.000Z",
+      branch: "reject",
+      checkpoint: "initial",
+      hostname: "landing.example.org",
+      scheme: "https",
+      transition: "redirect_destination",
+      redirectSourceSequence: 1,
+      documentSequence: 1,
+      requestSequence: 2,
+      resourceType: "document",
+      responseOutcome: "completed",
+      statusCode: 404,
+    }];
+    fixture.evidence = [{
+      evidenceRef: ref,
+      type: "network",
+      phase: "before_consent",
+      observedAt: "2026-12-10T10:00:01.000Z",
+      hostname: "landing.example.org",
+      resourceType: "document",
+      outcome: "completed",
+      statusCode: 404,
+    }];
+    fixture.findings[0]!.evidenceRefs = [ref];
+    const group = { ...GROUP, evidenceRefs: [ref] };
+
+    expect(validatePublicAuditCausalGroupV1(group, fixture as never)).toBe(true);
+  });
 });
 
 function context(changes: ContextChanges = {}) {
   const finding = {
     findingId: FINDING_ID,
+    findingCode: "requested_url_unavailable_404",
     classification: "technical",
     phase: "before_consent",
     status: "accredited",
+    severity: "moderate",
     certainty: "confirmed",
     evidenceRefs: [EVIDENCE_REF],
     ...changes.finding,
@@ -69,6 +148,7 @@ function context(changes: ContextChanges = {}) {
     evidenceRef: EVIDENCE_REF,
     type: "network",
     phase: "before_consent",
+    observedAt: "2026-12-10T10:00:00.000Z",
     hostname: HOST,
     resourceType: "document",
     outcome: "completed",
@@ -79,9 +159,11 @@ function context(changes: ContextChanges = {}) {
     evidenceRef: EVIDENCE_REF,
     kind: "http",
     phase: "before_consent",
+    observedAt: "2026-12-10T10:00:00.000Z",
     branch: "reject",
     checkpoint: "initial",
     hostname: HOST,
+    scheme: "https",
     transition: "initial",
     documentSequence: 1,
     requestSequence: 1,
@@ -91,11 +173,42 @@ function context(changes: ContextChanges = {}) {
     ...changes.measured,
   };
   return {
-    run: { hostname: HOST, deterministicMeasurements: { evidence: [measurement] } },
+    run: {
+      policyVersion: "public-audit-run-v2",
+      runId: "dddddddd-dddd-4ddd-8ddd-dddddddddddd",
+      hostname: HOST,
+      navigationEvents: {
+        requestedNavigations: ["reject", "accept_withdraw"].map((branch) => ({
+          navigationId: branch === "reject" ? "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee" : "ffffffff-ffff-4fff-8fff-ffffffffffff",
+          branch,
+          phase: "before_consent",
+          checkpoint: "initial",
+          requestedDocumentHostname: HOST,
+          requestedDocumentStatusCode: branch === "reject" ? 404 : 200,
+          requestedDocumentObservedAt: "2026-12-10T10:00:00.000Z",
+          requestedDocumentScheme: "https",
+          finalHostname: HOST,
+          finalScheme: "https",
+        })),
+        redirectChain: [],
+        documentNavigations: [],
+      },
+      deterministicMeasurements: {
+        policyVersion: "public-audit-deterministic-measurements-v1",
+        requestId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+        evidence: [measurement],
+      },
+    },
     findings: [finding],
     evidence: [evidence],
     dataFlows: [],
     sources: [],
+    requestedUrl404Context: {
+      requestId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      targetUrl: "https://example.org/account",
+      openedTargetUrls: { reject: "https://example.org/account", accept_withdraw: "https://example.org/account" },
+      ...changes.admission,
+    },
   } as never;
 }
 

@@ -5,6 +5,7 @@ import {
 import { getPublicAuditCausalRuleRefsV1 } from "./public-audit-causal-rule-catalog-v1.js";
 import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import type { PublicAuditCausalGroupValidationContextV2 } from "./public-audit-published-report-v2.js";
+import { evaluateRequestedUrlFinalHttp404V1 } from "./public-audit-requested-url-404-v1.js";
 
 const REQUESTED_URL_UNAVAILABLE_404 = "requested_url_unavailable_404_v1";
 
@@ -24,7 +25,7 @@ export function createPublicAuditCausalValidationV1(): PublicAuditCausalValidati
   });
 }
 
-/** Verifies that an accredited 404 finding references the requested document's initial response. */
+/** Verifies that an accredited 404 finding is bound to the exact admitted URL and terminal response. */
 export function validatePublicAuditCausalGroupV1(
   group: PublicAuditFactGroupV2,
   context: PublicAuditCausalGroupValidationContextV2,
@@ -36,40 +37,42 @@ export function validatePublicAuditCausalGroupV1(
         typeof context.run.hostname !== "string" || !isRecord(context.run.deterministicMeasurements) ||
         !Array.isArray(context.run.deterministicMeasurements.evidence)) return false;
 
-    const findings = group.findingIds.map((findingId) =>
+    if (!context.requestedUrl404Context) return false;
+    const groupFindings = group.findingIds.map((findingId) =>
       context.findings.find((finding) => finding.findingId === findingId));
-    if (findings.some((finding) => finding === undefined)) return false;
-    const accredited = findings.filter((finding): finding is PublicAuditFindingV1 =>
-      finding?.status === "accredited");
-    if (accredited.length === 0 || accredited.some((finding) =>
-      finding.classification !== "technical" || finding.certainty !== "confirmed" ||
-      finding.phase !== "before_consent")) return false;
+    if (groupFindings.some((finding) => finding === undefined)) return false;
+    const matchingFindings = groupFindings.filter((finding): finding is PublicAuditFindingV1 =>
+      finding?.findingCode === "requested_url_unavailable_404");
+    if (matchingFindings.length !== 1 || groupFindings.length !== 1) return false;
+    const finding = matchingFindings[0]!;
+    if (finding.status !== "accredited" || finding.classification !== "technical" ||
+        finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+
+    const expected = evaluateRequestedUrlFinalHttp404V1(context.run, {
+      ...context.requestedUrl404Context,
+      findingId: finding.findingId,
+    });
+    if (!expected || finding.severity !== expected.severity || finding.status !== expected.status ||
+        !sameRefs(expected.evidenceRefs, finding.evidenceRefs) ||
+        !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
 
     const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
     const measuredEvidence = new Map(context.run.deterministicMeasurements.evidence.map((evidence) =>
       [evidence.evidenceRef, evidence]));
-    return accredited.every((finding) => finding.evidenceRefs.some((evidenceRef) =>
-      group.evidenceRefs.includes(evidenceRef) &&
-      isRequestedUrlNotFoundEvidence(publishedEvidence.get(evidenceRef), measuredEvidence.get(evidenceRef),
-        context.run.hostname)));
+    return expected.evidenceRefs.every((evidenceRef) => {
+      const evidence = publishedEvidence.get(evidenceRef);
+      const measurement = measuredEvidence.get(evidenceRef);
+      return isRecord(evidence) && evidence.type === "network" && evidence.phase === "before_consent" &&
+        isRecord(measurement) && evidence.hostname === measurement.hostname && evidence.resourceType === "document" &&
+        evidence.outcome === "completed" && evidence.statusCode === 404;
+    });
   } catch {
     return false;
   }
 }
 
-function isRequestedUrlNotFoundEvidence(
-  published: unknown,
-  measured: unknown,
-  requestedHostname: string,
-): boolean {
-  return isRecord(published) && published.type === "network" && published.phase === "before_consent" &&
-    published.hostname === requestedHostname && published.resourceType === "document" &&
-    published.outcome === "completed" && published.statusCode === 404 &&
-    isRecord(measured) && measured.kind === "http" && measured.phase === "before_consent" &&
-    measured.branch === "reject" && measured.checkpoint === "initial" &&
-    measured.hostname === requestedHostname && measured.transition === "initial" &&
-    measured.documentSequence === 1 && measured.requestSequence === 1 && measured.resourceType === "document" &&
-    measured.responseOutcome === "completed" && measured.statusCode === 404;
+function sameRefs(left: readonly string[], right: readonly string[]): boolean {
+  return left.length === right.length && left.every((reference) => right.includes(reference));
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -16,6 +16,8 @@ export type RequestedUrl404ContextV1 = {
   findingId: string;
 };
 
+export type PublicAuditRequestedUrl404AdmissionContextV1 = Omit<RequestedUrl404ContextV1, "findingId">;
+
 type TerminalResponse = {
   statusCode: number | null;
   observedAt: string | null;
@@ -134,7 +136,8 @@ function matchesTerminalTransition(
   evidence: Extract<PublicAuditRunV2["deterministicMeasurements"]["evidence"][number], { kind: "http" }>,
   terminal: TerminalResponse,
 ): boolean {
-  if (terminal.transition === "initial") return evidence.transition === "initial";
+  if (terminal.transition === "initial") return evidence.transition === "initial" &&
+    evidence.documentSequence === 1 && evidence.requestSequence === 1;
   if (terminal.transition === "document_navigation") {
     return evidence.transition === "document_navigation" && evidence.requestSequence === terminal.lastSequence;
   }
