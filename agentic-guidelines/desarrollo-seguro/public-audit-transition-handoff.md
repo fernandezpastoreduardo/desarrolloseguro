@@ -6,6 +6,71 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint actual: broker de recheck Luna V2 aislado
+
+- HEAD continúa en `2ca22c0 Assemble validated public audit ReportV2`; los
+  cambios de transición posteriores siguen sin commit. Los untracked
+  preexistentes `.pnpm-store/` y `apps/desarrolloseguro.worktrees/` no se han
+  modificado. Docker no se usa en este checkpoint por la elección del usuario
+  de avanzar con contratos/código puro mientras `docker.sock` esté denegado.
+- Core bloquea rechecks HTTP/TLS/cabeceras salvo que una evidencia DNS del
+  mismo hostname figure como `resolved`, `all_public`, `authorized`; DS-DNS-01
+  conserva la posibilidad acotada de investigar DNS para un host observado.
+- Worker añade broker aislado de recheck Luna V2. Acepta control enum, host
+  observado, fase y refs validadas; exige la reserva de bytes global, limita
+  cada recheck a 24 requests y 2 MiB y no devuelve errores crudos. El adapter
+  `probe.observe` sigue siendo inyectado; no está compuesto con la red pinned ni
+  con el capturador, por lo que este código todavía no puede hacer rechecks de
+  red en producción.
+- Hay integración con Responses API simulada → DNS autorizado → probe simulado
+  → reserva del ledger → follow-up validado → advisory final. Verificación de
+  este checkpoint: Core focal **13/13**; Worker focal **22/22**; build Worker,
+  typecheck y lint Core/Worker, y `git diff --check` pasan.
+- No se repitieron las suites completas, coverage, Sonar, LAB/Chromium ni
+  integración Docker/PostgreSQL. El Sonar local queda sujeto al procedimiento
+  obligatorio de snapshot cuando el daemon esté accesible. No hubo Luna real,
+  CI, push ni deploy. La composición pública del entrypoint sigue deshabilitada;
+  no se tocó auditoría privada, Grumphya, sello, certificación ni scheduler.
+- Próximo bloque: servidor/probes fijos dentro del proxy efímero, lifecycle
+  Docker one-shot en Worker y packaging LAB. La reserva anticipada de 2 MiB ya
+  cubre el ledger; el proxy limita a 24 conexiones y 2 MiB recibidos. Seguir con
+  prueba LAB real de egress controlado antes de integrar al Processor V2.
+
+### Delta de continuación: contrato de control del proxy V2
+
+- La revisión de la topología confirmó que recheck desde `TransportV1NetworkObserver`
+  en el Worker violaría el límite de egress; no se modificó ese transporte.
+- Se especificó que el recheck use un proxy efímero dedicado, invocado por un
+  comando fijo `docker exec`, con hostname/control/fase enumerados, destinos
+  fijados, sin seguir redirects, y reserva anticipada de 2 MiB en el ledger
+  monotónico antes de lanzar el comando. La especificación está en
+  `public-audit-luna-followup-v2.md`.
+- Se añadió el parser V2 de request/result del control, con identity de análisis,
+  run y request; allowlist de medidas por control; límite 24/2 MiB; errores
+  enumerados; y rechazo de URL/path/método/headers, IP literal, campos extra,
+  salida cruda y correlación incorrecta. Prueba focal **4/4**; build, typecheck,
+  lint Worker y `git diff --check` pasan.
+- Sigue pendiente el servidor/control dentro de la imagen proxy, el ejecutor
+  Docker one-shot, cleanup, packaging LAB y el recorrido Docker real. La salida
+  de producción continúa deshabilitada.
+
+### Delta de continuación: reserva anticipada y cliente proxy Docker
+
+- El broker ahora comprueba que identity.runId coincide con `RunV2.runId`, crea
+  el request V2 antes de consumir cuota, reserva **2 MiB** del ledger antes de
+  ejecutar la sonda y valida la respuesta proxy contra ese request. Ante reserva
+  rechazada no invoca el adaptador; ante error o respuesta inválida no filtra
+  diagnósticos ni los convierte en evidencia.
+- Se añadió el cliente de control Docker V2. Deriva el nombre del contenedor a
+  partir del UUID runId, inspecciona estado y labels de role/analysis/run antes
+  de `exec`, usa una ruta CLI fija, stdin JSON acotado y stdout limitado a 8 KiB.
+  Sus pruebas usan el runner simulado: no se llamó a Docker.
+- Contratos/parser, broker, cliente y flujo integrado: **15/15**; build,
+  typecheck, lint Worker y `git diff --check` pasan.
+- El CLI y servidor de control proxy aún no están implementados ni empaquetados,
+  así que el cliente no puede completar aún una sonda real. Lifecycle efímero,
+  tests LAB, full suites, Sonar, push y deploy siguen pendientes.
+
 ### Checkpoint actual: validador causal y composición Worker V2
 
 - HEAD local `217ce50` sobre `main`. El validador causal nuevo y ajustes de
@@ -1036,3 +1101,20 @@ conexiones.
   requieren una instancia configurada. Sin Docker, Chromium o Luna real.
 - No está comprometido todavía este incremento. Próximo paso: Processor V2 y
   su integración con runtime de captura y assemblers versionados.
+
+## Incremento: seguimiento textual y broker de fuentes Luna V2 (13 de diciembre de 2026)
+
+- Se añadió el contrato Core `public-audit-luna-followup-v2`: un follow-up de fuente se liga a sourceRef/version y refs de evidencia exactas, limita texto no confiable a 32 KiB UTF-8 y excluye URL/metadatos libres. El resultado de recheck valida host/control/fase y medidas tipadas, con límites propios de 24 requests y 2 MiB.
+- Worker incorpora cliente Responses V2, timeout/cancelación durante lectura, respuesta limitada a 256 KiB y `store:false`; dispatcher que atiende a lo sumo una rama fuente o recheck; y broker de fuente que usa el lector HTTPS del catálogo fijo, devuelve solo hash/texto/ref/version y falla sin segunda inferencia cuando la fuente falta o excede cuota. No usa el flujo Luna V1. La implementación de broker de recheck, contabilidad global y conexión con Processor V2 siguen pendientes; la visión sigue deshabilitada.
+- La prueba integrada de cliente HTTP simulado → fuente registrada simulada → follow-up validado → advisory final pasa. Core completa **942/942**; Worker completo **2.221 passed/2 skipped** al repetir con permisos locales para sockets/Chromium. Build, typecheck, lint y `git diff --check` pasan. Sonar local no se ejecutó por falta de Docker; no se ejecutaron containers ni llamadas reales a Luna.
+- Continúa sin processor V2, C4/API conectadas, informe ejecutable, CI/deploy ni resultado de producción. La rama sigue en código de transición sin activar. No se modificaron auditoría privada, rutas, autenticación, datos privados, certificación ni scheduler.
+- Próxima tarea: broker de recheck V2 con destino autorizado y límites comprobables; después integrar advisory/fuentes/rechecks con evaluación determinista y Processor V2. La estimación para la primera prueba productiva permanece aproximadamente **20–30% del camino completado**, no implica disponibilidad en producción.
+
+## Incremento: probes deterministas y lifecycle del proxy de recheck V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-luna-followup-v2.md`, ampliada con lifecycle one-shot. Worker añade el protocolo de control loopback V2 y CLI fijo; el broker reserva 2 MiB antes del comando, valida identidad/run y parsea resultado tipado. El proxy implementa probes fijos DNS, TLS/versiones, HTTP HEAD y cabeceras; no sigue redirects ni exporta IPs, cabeceras crudas o cuerpos. El opener define container efímero por run con digest de imagen, egress network configurada, sin puertos/mounts, filesystem read-only, usuario sin privilegios, capacidades descartadas, cuotas y cleanup condicionado por labels de ownership. La bandera de entrada está apagada por defecto.
+- Los casos focales cubren protocolo, broker, cliente, servidor/CLI, probes, opener y entrypoint. El builder LAB copia y verifica hashes de entrypoint/CLI/servidor/probe/protocolo recheck; el smoke contractual importa esos módulos. Tests locales que requieren sockets pasaron al habilitar permisos solo para loopback. No se usó Docker, no hubo egress público ni llamadas reales a Luna.
+- Se compuso la sesión Worker: valida advisory, host y DNS antes de ejecutar; reserva los 2 MiB antes de abrir el proxy y de cualquier `docker exec`; encadena opener→cliente→broker y no entrega el follow-up si falla cleanup. Entrada del proxy y builder LAB incluyen control/artefactos V2, con hash e import contractual.
+- Contratos focales proxy/probe/opener/sesión **36/36**; suite Worker **2.353 passed, 2 skipped** y LAB contractual **422/422**; build, typecheck, lint y `git diff --check` pasan. Tests locales que requieren sockets pasaron al habilitar permisos solo para loopback. No se usó Docker, no hubo egress público ni llamadas reales a Luna.
+- Límite: la sesión aún no está compuesta con el Processor; el smoke Docker importa módulos pero no inicia el control ni ejecuta probes contra la fixture. TLS/HTTP cuentan con fixtures simulados, no hay smoke real de Chromium/egress. Persistencia/API, informe, benchmark/coste, corte y limpieza legacy siguen pendientes.
+- Próximo paso: extender el LAB para ejecutar el control y probes contra fixture sintética (incluidos SSRF, cuota, ownership y cleanup) y correrlo cuando Docker esté accesible. Después conectar la sesión al Processor V2, no a las rutas legacy.

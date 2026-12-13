@@ -14,6 +14,7 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Verificación](verification.md): alcance y límites de las comprobaciones actuales.
 - [Historial público](public-report-history.md): contrato del historial acotado y comparabilidad de informes.
 - [Informe público V2](public-audit-published-report-v2.md): correlación del informe con RunV2, rúbrica, causas técnicas y límites del DTO publicado.
+- [Cliente de Luna V2](public-audit-luna-v2.md): transporte Responses text-only, validación del advisory y límites aún pendientes de integración.
 - [Auditoría de URL y rendimiento](auditoria-url-y-rendimiento.md): selección de URL exacta, límites de admisión y métricas móviles/escritorio.
 - [Revisión técnica pública de Grumphya](public-internal-audit-summary.md): estados, vigencia y límites de los 14 criterios privados que aparecen en la ficha.
 - [Cierre de Beta](beta-closure.md): estado por etapa, puertas ejecutadas y dependencias operativas.
