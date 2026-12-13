@@ -129,6 +129,16 @@ el coordinador reconcilia antes de cleanup:
 - Entrada de composición mediante puertos inyectados para Docker, reloj,
   filesystem temporal/certificados, planners e inspectores; la función no lee
   `process.env` salvo que el factory Docker local lo haga explícitamente.
+- El filesystem expone `prepareCertificates({runId})` y dos retiros separados:
+  `removeCertificates({runId,certificateDirectory})` tras cleanup Docker
+  completo, y `discardPreparedCertificates({runId,candidateDirectory})` cuando
+  el envelope de preparación no pasa validación antes de la primera mutación
+  Docker. El port de discard no confía en el resto del envelope ni en UID/GID:
+  solo acepta un directorio absoluto, no symlink, bajo el root temporal dedicado
+  del LAB y con nombre directo exactamente asociado al UUID. Revalida el
+  ownership/root y elimina solo los archivos de certificado allowlisted y ese
+  directorio; no recorre subdirectorios ni sigue symlinks. Un candidato que no
+  cumple el scope se conserva y se devuelve un código seguro.
 - Resultado allowlisted con estado `support-created` o `failed`, receipt
   validado cuando exista, `cleanupComplete`, `sentinelPreserved`, proyección de
   IDs/roles confirmados y códigos de error por etapa. No incluir raw inspect,
@@ -153,6 +163,9 @@ el coordinador reconcilia antes de cleanup:
   una proyección `support-created` incompleta.
 - Probar retries concurrentes de close, certificados retenidos mientras haya
   containers, cleanup ordenado y salida sin secretos/raw.
+- Probar envelope de certificados malformado con candidate path válido del
+  run: elimina solo los archivos permitidos; path fuera del root, UUID distinto,
+  symlink o contenido extra no se sigue ni borra.
 - Worker completo, LAB, typecheck, lint y `git diff --check` verdes. No se
   requieren dependencias nuevas.
 - Una prueba Docker real de este coordinador se ejecutará después de pasar sus
