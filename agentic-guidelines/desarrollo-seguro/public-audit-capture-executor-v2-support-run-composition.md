@@ -39,10 +39,13 @@ no reutilizado; `imageId` es `sha256:` seguido de 64 hex. En producción:
 
 La instancia del cliente nunca forma parte de un DTO o resultado público. La
 fábrica no acepta un cliente Docker arbitrario en producción: solo usa el
-cliente devuelto por `createLabExecutorV2LocalDockerClient`. Para contratos,
-las dependencias se inyectan en los constructores inferiores; las pruebas
-verifican que cada adapter recibe la misma identidad de objeto y que no se
-realizan resoluciones adicionales de endpoint/API.
+cliente devuelto por `createLabExecutorV2LocalDockerClient`, comprobado por una
+marca de procedencia privada del módulo del cliente (no basta con comprobar que
+el objeto tenga un método `run`). Para contratos, se inyectan entorno y
+`execFile` simulado al constructor real del cliente; no se sustituye el factory
+por un objeto `{run}` arbitrario. Las pruebas verifican que cada adapter recibe
+la misma identidad de objeto y que no se realizan resoluciones adicionales de
+endpoint/API.
 
 Si una inicialización falla antes de invocar el coordinador, devolver un error
 estable y saneado de etapa de configuración, sin causa raw ni datos de entorno.
