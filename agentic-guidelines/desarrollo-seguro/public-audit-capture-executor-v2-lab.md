@@ -106,6 +106,33 @@ serializarlas como source independiente.
 
 - Crear recursos con `runId` único y labels de propiedad. Cada recurso tiene un
   único responsable de cleanup. No eliminar imágenes base compartidas.
+- El plan puro V2 reserva exactamente estas redes internas por ejecución:
+  `public-audit-v2-fixture-${runId}` y
+  `public-audit-v2-browser-${runId}`. Sus labels son exactamente
+  `io.desarrolloseguro.runId=${runId}` y
+  `io.desarrolloseguro.role=fixture-network|browser-network`.
+- Los containers se llaman `public-audit-v2-fixture-${runId}` (rol `fixture`),
+  `public-audit-executor-v2-${runId}` (rol `public-audit-executor-v2`) y
+  `public-audit-v2-proxy-${runId}` (rol `proxy`); cada uno usa los mismos dos
+  labels con su rol correspondiente. La fixture pertenece solo a
+  `fixture-${runId}`, el executor solo a `browser-${runId}` y el proxy a ambas;
+  por tanto, el proxy es el único peer compartido. La fixture declara solo el
+  alias `public-audit-v2-fixture` en su red y el proxy solo declara
+  `public-audit-v2-proxy` en la red del browser. No se asignan aliases al
+  executor ni al proxy en la red de fixture.
+- La política del proxy permite un solo túnel TLS: el hostname
+  `scan-${runId}.example.net`, puerto 443, dirigido al alias de fixture en el
+  puerto 8443. El browser solo alcanza el proxy por `browser-net`; no tiene
+  membresía, ruta ni alias hacia la red de fixture.
+- Esta topología es deliberadamente fixture-only y no tiene egress público.
+  No se puede usar para navegar a dominios auditados. La captura pública real
+  requiere un plan de proxy/egress separado que preserve el bloqueo de salida
+  directa del browser y autorice destinos con las reglas SSRF vigentes.
+- Antes de abrir Chromium, el runner compara la inspección local normalizada
+  con el plan canónico: nombres, roles, labels, membresía, aliases, redes
+  `internal` y ausencia de puertos publicados deben coincidir exactamente.
+  Cualquier peer, red, alias, etiqueta o puerto adicional invalida el plan y
+  bloquea el proceso. La inspección no se toma de una respuesta del contenedor.
 - Registrar la identidad de un sentinel ajeno preexistente y no modificarlo ni
   eliminarlo nunca. Crear además un sentinel temporal con label de propiedad de
   este `runId`; después de la prueba, comprobar que el cleanup no lo afectó,
