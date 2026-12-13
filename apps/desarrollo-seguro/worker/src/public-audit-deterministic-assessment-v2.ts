@@ -6,6 +6,7 @@ import {
   parsePublicAuditFactGroupsV2,
   parsePublicAuditFindingsV1,
   type PublicAuditFactGroupV2,
+  type PublicAuditCausalValidationV1,
 } from "@desarrolloseguro/core";
 import type {
   PublicAuditProcessorV2AssessmentResult,
@@ -24,8 +25,9 @@ export type PublicAuditDeterministicAssessmentV2Input = Parameters<
 
 /** Supplies only the existing evidence-bound requested-URL 404 finding to Processor V2. */
 export function createPublicAuditDeterministicAssessmentV2(
+  trustedCausalValidation: PublicAuditCausalValidationV1 = createPublicAuditCausalValidationV1(),
 ): { execute(input: PublicAuditDeterministicAssessmentV2Input): Promise<PublicAuditProcessorV2AssessmentResult> } {
-  const causalValidation = createPublicAuditCausalValidationV1();
+  const causalValidation = trustedCausalValidation;
   return {
     async execute(input) {
       try {
@@ -69,7 +71,7 @@ export function createPublicAuditDeterministicAssessmentV2(
             factGroups,
             sources: [],
             legalConsequences: [],
-            diagnostics: { diagnostics: [], limitations: [] },
+            diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
             limitations: [],
             summaryCode: runComposition.run.status === "incomplete" ||
               runComposition.run.coverage.essentialObservationStatus !== "complete"

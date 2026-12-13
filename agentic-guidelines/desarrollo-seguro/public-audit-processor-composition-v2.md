@@ -134,6 +134,41 @@ que el ledger global, admission real, capturador Chromium, producer de
 assessment y cleanup runtime estén compuestos y verificados. El resultado de
 los tests puros solo prueba orden y correlación de puertos.
 
+### Adaptador puro de composición Run/assessment/Report
+
+`createPublicAuditProcessorCompositionV2` puede enlazar los tres adaptadores
+puros existentes sin habilitar un entrypoint: `composePublicAuditRunV2`,
+`createPublicAuditDeterministicAssessmentV2` y
+`composePublicAuditReportV2`. La composición exige como entrada un
+`PublicAuditCausalValidationV1` confiable y pasa la misma instancia al
+assessment y al assembler ReportV2. El adapter de Run recibe un puerto
+`runInput.execute` para producir los campos explícitos del composer desde cada
+entrada del processor; la función real de composición valida RunV2 y su bundle.
+Admission, capture, Luna, final Run composer y cleanup siguen siendo puertos
+inyectados. No se asigna un assessment vacío ni se crea un producer de
+hallazgos por inferencia.
+
+El contexto `requestedUrl404Context` devuelto por admission debe llegar sin
+transformación al assessment y a `composePublicAuditReportV2`; los IDs del
+processor, incluido `reportId`, pasan sin sustitución. El assessment
+determinista actual solo implementa la evaluación de la URL solicitada con
+evidencia 404 y la valida causalmente; no acredita otros hallazgos, servicios,
+fuentes ni perjuicios. La composición no debe declararse lista para producción:
+los productores de Run final, captura, admisión, Luna y limpieza aún requieren
+contratos y validación de runtime propios.
+
+Aceptación: pruebas con los composers reales verifican identidad del bundle,
+propagación exacta del contexto de admission, uso de la misma instancia causal,
+`reportId` distinto de `runId`, correlación de IDs y paso de la evaluación y
+advisories de Luna a ReportV2. El cambio no altera persistencia, rutas, activación
+del runtime ni auditoría privada.
+
+La fixture incompleta sin findings verifica que assessment y Report leen el
+catálogo de la misma instancia causal, pero no invoca `validateCausalGroup`.
+La invocación causal para el hallazgo 404 permanece cubierta por las pruebas
+específicas del assessment y ensamblador; la composition todavía no tiene una
+fixture de extremo a extremo con esa finding y no afirma cubrirla.
+
 ## Retención y privacidad
 
 No se almacenan brutos ni tráfico original. Las capturas efímeras se destruyen

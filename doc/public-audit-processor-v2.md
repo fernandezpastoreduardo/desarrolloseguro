@@ -18,18 +18,33 @@ acepta que esa evaluación reemplace los advisories de Luna. Luna aporta
 advisories no puntuables. Los IDs de análisis, Run, request y Report deben
 permanecer correlacionados hasta la composición del informe.
 
-## Estado y límites
+## Composición pura y estado
 
-Esta entrega solo implementa y prueba el coordinador puro. No está conectado al
-Worker loop ni a C4; tampoco incluye la admisión real, productor determinista,
-captura Chromium, fuentes, runtime aislado o cleanup de recursos reales. Por
-tanto, no procesa análisis en producción ni es un fallback para auditorías
-legacy. El entrypoint público permanece deshabilitado hasta que esas
-composiciones y las puertas de integración/LAB estén verificadas.
+`createPublicAuditProcessorCompositionV2` conecta los composers reales de Run,
+assessment determinista y Report. Recibe una validación causal confiable y la
+usa para el assessment y el Report; también conserva el contexto de la URL
+solicitada y los IDs que genera el Processor. La evaluación determinista
+produce actualmente solo la observación acreditada de 404 de la URL solicitada.
 
-La validación de este incremento incluye el contrato del Processor,
-cancelación durante Luna, fallos saneados, limpieza, orden completo de puertos,
-build, typecheck y lint del Worker. La suite Worker y sus contratos LAB se
-ejecutaron localmente; esos resultados no sustituyen el smoke Chromium/Docker,
-la integración con PostgreSQL/API, SonarQube, Lighthouse o el recorrido de
-producción.
+Una prueba de integración recorre Processor → Worker loop → publisher C4
+controlado y verifica correlación, lease, progreso y cleanup. La prueba de
+composición pura ejecuta Run, assessment y Report sobre una captura incompleta;
+comprueba que no se publique una nota y que los composers lean el catálogo
+causal compartido. Esa fixture no contiene un hallazgo y no invoca
+`validateCausalGroup`; la evaluación causal 404 se cubre en sus pruebas
+específicas. El publisher C4 de integración sigue siendo un doble, no verifica
+la transacción SQL.
+
+Estos componentes todavía no procesan análisis en producción ni son un
+fallback para auditorías legacy. Permanecen pendientes la composición de
+admisión, captura Chromium, Luna, fuentes y cleanup reales, así como la
+integración con PostgreSQL/API y el informe presentado. El entrypoint público
+permanece deshabilitado hasta que los runtime y gates necesarios estén
+verificados.
+
+En este bloque, las pruebas focalizadas del Processor/Worker y de lectura
+Persistencia/API pasan, además de typecheck y lint de Worker y Persistencia. La
+suite Worker completa no se pudo validar en el sandbox: varios tests fallaron
+por `EPERM` al abrir sockets Unix temporales y por runtime Docker no disponible;
+no se atribuyen esos fallos al cambio ni se declara la suite como verde. No se
+validaron PostgreSQL real, Chromium/Docker, SonarQube, Lighthouse ni producción.
