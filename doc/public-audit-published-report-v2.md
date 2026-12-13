@@ -9,6 +9,16 @@ fuentes y mediciones. Cuando los dos baselines no acuerdan un destino común,
 el informe conserva `finalHostname` y `finalScheme` como `null` y no muestra
 una cifra si la cobertura esencial quedó incompleta.
 
+Cuando RunV2 registra una causa técnica de una etapa incompleta, ReportV2
+conserva ese `causeCode` exacto en su cronología y cobertura. Añade
+`diagnosticCode: "assessment_incomplete"` como diagnóstico público común. Así
+el diagnóstico no cambia ni sustituye la causa técnica, y no se presenta una
+causa interna como si fuera un diagnóstico distinto. El informe agrega los
+diagnósticos por etapa y control para que la cronología y las lagunas de
+cobertura queden explicadas. La validación V2 comprueba la causa contra RunV2 y
+el diagnóstico contra el catálogo; la proyección usada para validar estructura
+V1 omite el campo adicional y mantiene intactos los informes históricos.
+
 La rúbrica se recalcula desde hallazgos, evidencia y grupos. Cada grupo conserva
 su regla causal; el host la valida antes de aceptar una penalización. Los
 hallazgos acreditados sin relación causal demostrada se rechazan para que el

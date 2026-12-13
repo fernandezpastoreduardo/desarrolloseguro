@@ -27,7 +27,7 @@ export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-groupi
 
 export type PublicAuditPublishedReportV2 = Omit<
   PublicAuditPublishedReportV1,
-  "policyVersion" | "finalHostname" | "score" | "factGroups" | "rubricVersion" | "rubric"
+  "policyVersion" | "finalHostname" | "score" | "factGroups" | "rubricVersion" | "rubric" | "timeline" | "coverage"
 > & {
   policyVersion: typeof PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2;
   finalHostname: string | null;
@@ -40,6 +40,10 @@ export type PublicAuditPublishedReportV2 = Omit<
   rubricVersion: PublicAuditRubricResultV2["rubricVersion"];
   rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
+  timeline: Array<PublicAuditPublishedReportV1["timeline"][number] & { diagnosticCode?: "assessment_incomplete" }>;
+  coverage: Omit<PublicAuditPublishedReportV1["coverage"], "unobserved"> & {
+    unobserved: Array<PublicAuditPublishedReportV1["coverage"]["unobserved"][number] & { diagnosticCode: "assessment_incomplete" }>;
+  };
 };
 
 export type PublicAuditCausalGroupValidationContextV2 = {
@@ -101,6 +105,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
     });
     validatePublicDestination(input, navigationEvents);
     validatePublicMeasurements(input.deterministicMeasurements);
+    validateCauseDiagnostics(input.timeline, input.coverage);
     const v1Input = makeV1CompatibilityProjection(makePublicV1Projection(input));
     const parsedV1 = parsePublicAuditPublishedReportV1(v1Input);
     const findings = parsePublicAuditFindingsV1(input.findings, {
@@ -128,6 +133,8 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
 
     return {
       ...parsedV1,
+      timeline: input.timeline as PublicAuditPublishedReportV2["timeline"],
+      coverage: input.coverage as PublicAuditPublishedReportV2["coverage"],
       findings,
       policyVersion: PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2,
       finalHostname: input.finalHostname as string | null,
@@ -149,6 +156,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
 const MAX_REPORT_BYTES_ITEMS = 10_000;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const PUBLIC_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
+const REASON_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+){0,15}$/u;
 
 /** Parses a V2 report only against its validated Run and registered causal validators. */
 export function parsePublicAuditPublishedReportV2(
@@ -188,6 +196,7 @@ function parseReport(
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
 
     const run = context.run;
+    validateCauseDiagnostics(input.timeline, input.coverage);
     if (input.runId !== run.runId || input.hostname !== run.hostname ||
         input.finalHostname !== run.finalHostname || input.finalScheme !== run.finalScheme ||
         input.profileVersion !== run.profileVersion || input.deterministicRulesVersion !== run.deterministicRulesVersion ||
@@ -251,6 +260,8 @@ function parseReport(
 
     return {
       ...parsedV1,
+      timeline: input.timeline as PublicAuditPublishedReportV2["timeline"],
+      coverage: input.coverage as PublicAuditPublishedReportV2["coverage"],
       findings,
       policyVersion: PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2,
       finalHostname: run.finalHostname,
@@ -296,6 +307,8 @@ function makeV1Projection(input: Record<string, unknown>, run: PublicAuditRunV2)
     "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics", "limitations",
   ];
   for (const key of sharedKeys) result[key] = input[key];
+  result.timeline = projectTimelineDiagnostics(input.timeline);
+  result.coverage = projectCoverageDiagnostics(input.coverage);
   result.policyVersion = "public-audit-published-report-v1";
   result.finalHostname = finalHostname;
   result.redirectChain = run.finalHostname === null ? [] : input.redirectChain;
@@ -322,6 +335,8 @@ function makePublicV1Projection(input: Record<string, unknown>): Record<string, 
     "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics", "limitations",
   ];
   for (const key of sharedKeys) result[key] = input[key];
+  result.timeline = projectTimelineDiagnostics(input.timeline);
+  result.coverage = projectCoverageDiagnostics(input.coverage);
   result.policyVersion = "public-audit-published-report-v1";
   result.finalHostname = finalHostname ?? hostname;
   result.redirectChain = finalHostname === null ? [] : input.redirectChain;
@@ -388,6 +403,28 @@ function makeV1CompatibilityProjection(projection: Record<string, unknown>): Rec
       : []),
   };
   return result;
+}
+
+/** Projects the exact internal cause to a generic public diagnostic label for V1 composition checks. */
+function projectTimelineDiagnostics(input: unknown): unknown {
+  if (!Array.isArray(input)) return input;
+  return input.map((item) => {
+    if (!isPlainRecord(item) || item.diagnosticCode === undefined) return item;
+    const { diagnosticCode, ...entry } = item;
+    return { ...entry, causeCode: diagnosticCode };
+  });
+}
+
+function projectCoverageDiagnostics(input: unknown): unknown {
+  if (!isPlainRecord(input) || !Array.isArray(input.unobserved)) return input;
+  return {
+    ...input,
+    unobserved: input.unobserved.map((item) => {
+      if (!isPlainRecord(item) || item.diagnosticCode === undefined) return item;
+      const { diagnosticCode, ...entry } = item;
+      return { ...entry, causeCode: diagnosticCode };
+    }),
+  };
 }
 
 function parsePublicFactGroups(
@@ -486,6 +523,23 @@ function validatePublicMeasurements(input: unknown): void {
     if (seenControlPhases.has(key)) invalid();
     seenControlPhases.add(key);
     observationRefs.add(row.observationRef);
+  }
+}
+
+function validateCauseDiagnostics(timeline: unknown, coverage: unknown): void {
+  if (!Array.isArray(timeline) || !isPlainRecord(coverage) || !Array.isArray(coverage.unobserved)) invalid();
+  for (const entry of timeline) {
+    if (!isPlainRecord(entry) || !hasAllowedKeys(entry,
+      ["stage", "state", "causeCode", "diagnosticCode", "startedAt", "completedAt"])) invalid();
+    const incomplete = entry.state !== "complete";
+    if (incomplete !== (entry.diagnosticCode === "assessment_incomplete") ||
+        incomplete !== (typeof entry.causeCode === "string" && REASON_CODE.test(entry.causeCode))) invalid();
+  }
+  if (!hasExactKeys(coverage, ["observedControlCount", "unobserved", "essentialObservationStatus"])) invalid();
+  for (const item of coverage.unobserved) {
+    if (!isPlainRecord(item) || !hasExactKeys(item, ["controlId", "stage", "causeCode", "diagnosticCode"]) ||
+        typeof item.causeCode !== "string" || !REASON_CODE.test(item.causeCode) ||
+        item.diagnosticCode !== "assessment_incomplete") invalid();
   }
 }
 
@@ -603,14 +657,20 @@ function sameStages(reportTimeline: unknown, runStages: PublicAuditRunV2["stages
     if (!isPlainRecord(entry)) return false;
     const stage = runStages[index];
     return stage !== undefined && entry.stage === stage.stage && entry.state === stage.state &&
-      (entry.causeCode ?? undefined) === (stage.causeCode ?? undefined);
+      (entry.causeCode ?? undefined) === (stage.causeCode ?? undefined) &&
+      (stage.state === "complete" ? entry.diagnosticCode === undefined : entry.diagnosticCode === "assessment_incomplete");
   });
 }
 
 function sameCoverage(reportCoverage: unknown, runCoverage: PublicAuditRunV2["coverage"]): boolean {
-  return isPlainRecord(reportCoverage) &&
-    reportCoverage.essentialObservationStatus === runCoverage.essentialObservationStatus &&
-    sameJson(reportCoverage.unobserved, runCoverage.unobserved);
+  if (!isPlainRecord(reportCoverage) || reportCoverage.essentialObservationStatus !== runCoverage.essentialObservationStatus ||
+      !Array.isArray(reportCoverage.unobserved) || reportCoverage.unobserved.length !== runCoverage.unobserved.length) return false;
+  return reportCoverage.unobserved.every((item, index) => {
+    if (!isPlainRecord(item)) return false;
+    const runItem = runCoverage.unobserved[index];
+    return runItem !== undefined && item.controlId === runItem.controlId && item.stage === runItem.stage &&
+      item.causeCode === runItem.causeCode && item.diagnosticCode === "assessment_incomplete";
+  });
 }
 
 function sameSources(reportSources: unknown, runSources: PublicAuditRunV2["sources"]): boolean {
@@ -664,6 +724,10 @@ function compareCanonicalKeys(left: string, right: string): number {
 function hasExactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
   const actual = Reflect.ownKeys(input);
   return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+}
+
+function hasAllowedKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Reflect.ownKeys(input).every((key) => typeof key === "string" && keys.includes(key));
 }
 
 function isPlainRecord(input: unknown): input is Record<string, unknown> {

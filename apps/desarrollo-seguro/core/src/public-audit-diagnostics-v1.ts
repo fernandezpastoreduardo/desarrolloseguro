@@ -13,6 +13,7 @@ const DIAGNOSTIC_CODES = [
   "browser_runtime_unavailable", "response_size_limit_exceeded",
   "cross_origin_frame_unavailable", "consent_control_unavailable",
   "essential_control_not_observed", "evidence_sanitization_failed",
+  "assessment_incomplete",
   "source_unavailable", "model_unavailable", "analysis_timeout",
   "persistence_failed",
 ] as const;
@@ -29,13 +30,13 @@ const SCOPES = ["run", "phase", "control"] as const;
 const MAX_RECORDS = 100;
 const CONTROL_ID = /^[A-Z][A-Z0-9]*(?:-[A-Z0-9]+){1,5}$/u;
 const STAGE_CODES: Record<PublicAuditStageV1, readonly (typeof DIAGNOSTIC_CODES)[number][]> = {
-  target_resolution: ["dns_resolution_failed", "connection_failed"],
-  navigation: ["connection_failed", "tls_certificate_invalid", "tls_handshake_failed", "http_request_failed", "invalid_http_response", "redirect_limit_exceeded", "redirect_origin_not_allowlisted"],
-  capture: ["browser_runtime_unavailable", "response_size_limit_exceeded", "cross_origin_frame_unavailable", "evidence_sanitization_failed"],
-  consent: ["consent_control_unavailable", "essential_control_not_observed"],
-  deterministic_checks: ["dns_resolution_failed", "connection_failed", "tls_certificate_invalid", "tls_handshake_failed", "http_request_failed", "invalid_http_response", "source_unavailable"],
-  luna_analysis: ["source_unavailable", "model_unavailable", "analysis_timeout"],
-  persistence: ["persistence_failed"],
+  target_resolution: ["dns_resolution_failed", "connection_failed", "assessment_incomplete"],
+  navigation: ["connection_failed", "tls_certificate_invalid", "tls_handshake_failed", "http_request_failed", "invalid_http_response", "redirect_limit_exceeded", "redirect_origin_not_allowlisted", "assessment_incomplete"],
+  capture: ["browser_runtime_unavailable", "response_size_limit_exceeded", "cross_origin_frame_unavailable", "evidence_sanitization_failed", "assessment_incomplete"],
+  consent: ["consent_control_unavailable", "essential_control_not_observed", "assessment_incomplete"],
+  deterministic_checks: ["dns_resolution_failed", "connection_failed", "tls_certificate_invalid", "tls_handshake_failed", "http_request_failed", "invalid_http_response", "source_unavailable", "assessment_incomplete"],
+  luna_analysis: ["source_unavailable", "model_unavailable", "analysis_timeout", "assessment_incomplete"],
+  persistence: ["persistence_failed", "assessment_incomplete"],
 };
 const LIMITATION_SCOPES: Record<(typeof LIMITATION_CODES)[number], readonly PublicAuditLimitationV1["scope"][]> = {
   no_real_submission: ["run"],

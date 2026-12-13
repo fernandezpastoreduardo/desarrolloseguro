@@ -207,13 +207,13 @@ describe("public audit published report v2", () => {
     report.summaryCode = "audit_incomplete";
     report.findings = [];
     report.factGroups = [];
-    report.timeline[1] = { stage: "navigation", state: "incomplete", causeCode: "http_request_failed" };
+    report.timeline[1] = { stage: "navigation", state: "incomplete", causeCode: "http_request_failed", diagnosticCode: "assessment_incomplete" };
     report.coverage.essentialObservationStatus = "incomplete";
     report.coverage.unobserved = [{
-      controlId: "DS-HTTP-01", stage: "navigation", causeCode: "http_request_failed",
+      controlId: "DS-HTTP-01", stage: "navigation", causeCode: "http_request_failed", diagnosticCode: "assessment_incomplete",
     }];
     report.diagnostics.diagnostics = [{
-      stage: "navigation", code: "http_request_failed", effect: "coverage_gap", controlId: "DS-HTTP-01",
+      stage: "navigation", code: "assessment_incomplete", effect: "coverage_gap", controlId: "DS-HTTP-01",
     }];
     report.score = {
       policyVersion: "public-audit-score-v2",
@@ -241,6 +241,15 @@ describe("public audit published report v2", () => {
       status: "incomplete",
       score: { state: "not_evaluable", value: null },
     });
+    const changedTechnicalCause = structuredClone(report);
+    changedTechnicalCause.timeline[1]!.causeCode = "capture_timeout";
+    expect(() => parsePublicAuditPublishedReportV2(changedTechnicalCause, context(run))).toThrow();
+    const changedDiagnostic = structuredClone(report);
+    changedDiagnostic.timeline[1]!.diagnosticCode = "http_request_failed";
+    expect(() => parsePublicAuditPublishedReportV2(changedDiagnostic, context(run))).toThrow();
+    const unsafeTechnicalCause = structuredClone(report);
+    unsafeTechnicalCause.timeline[1]!.causeCode = "token secret";
+    expect(() => parsePublicAuditPublishedReportV2(unsafeTechnicalCause, context(run))).toThrow();
   });
 
   it("requires the registered rule and citations to resolve within the report", () => {
