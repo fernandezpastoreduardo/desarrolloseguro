@@ -190,6 +190,14 @@ const MIGRATIONS = [
   { version: "082_domain_v5_performance_probe_error_fail", file: "082_domain_v5_performance_probe_error_fail.sql" },
   { version: "083_public_page_response_bytes_budget", file: "083_public_page_response_bytes_budget.sql" },
   { version: "084_allow_partial_public_service_evidence", file: "084_allow_partial_public_service_evidence.sql" },
+  { version: "085_public_audit_published_reports", file: "085_public_audit_published_reports.sql" },
+  { version: "086_public_audit_jobs", file: "086_public_audit_jobs.sql" },
+  { version: "087_allow_public_reports_for_monitored_domains", file: "087_allow_public_reports_for_monitored_domains.sql" },
+  { version: "088_bind_public_audit_report_to_run", file: "088_bind_public_audit_report_to_run.sql" },
+  { version: "089_atomic_public_audit_publish", file: "089_atomic_public_audit_publish.sql" },
+  { version: "090_public_audit_report_v2", file: "090_public_audit_report_v2.sql" },
+  { version: "091_distinct_public_audit_v2_report_id", file: "091_distinct_public_audit_v2_report_id.sql" },
+  { version: "092_public_audit_v2_read_history", file: "092_public_audit_v2_read_history.sql" },
 ] as const;
 
 export const DEVELOPMENT_SECURITY_MIGRATION_COUNT = MIGRATIONS.length;

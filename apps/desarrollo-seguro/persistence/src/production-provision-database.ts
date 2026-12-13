@@ -562,6 +562,9 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
       TO ${API_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
+      public.ds_read_public_audit_v2_history(text, integer)
+      TO ${API_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ${READ_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
