@@ -932,3 +932,21 @@ conexiones.
   configurado explícitamente y realizar el smoke contra fixture HTTPS
   sintética. Sigue sin tráfico de usuario, Worker/API productivos, persistencia,
   informe ni deploy.
+
+## Incremento: CLI del rechazo sintético LAB V2 (13 de diciembre de 2026)
+
+- Especificación previa: `public-audit-capture-executor-v2-reject-lab-runner.md`.
+  Se creó el comando `pnpm --filter @desarrolloseguro/worker lab:reject-v2`:
+  construye la imagen fijada, genera identidades únicas, comparte el ledger
+  16 MiB con Luna y runtime, ejecuta el host-flow real y limpia runtime e imagen
+  con verificación de ownership/ausencia. La API key entra por `OPENAI_API_KEY`
+  en el proceso host y no se proyecta al entorno Docker; stdout solo incluye el
+  resumen saneado o código de etapa. No fija dominios variables ni egress libre.
+- Contratos focales builder/runner **27/27**, suite LAB **418/418**, build,
+  lint, typecheck y `git diff --check` pasan. Sin API key, la CLI termina antes
+  de Docker y emite solo `lab_runner_input_invalid`. No se ejecutó el comando con
+  Docker, ni se hizo petición real a Luna.
+- Próximo paso: ejecutar esta CLI cuando el daemon esté disponible y seguir el
+  recorrido desde navegador real de fixture hasta cleanup; después integrar el
+  mismo runner con el Worker/API y mantener el gate privado. Sonar, CI y deploy
+  siguen pendientes; producción no cambia.

@@ -147,6 +147,25 @@ la interfaz de la fixture sintética.
 Las pruebas focales del host-flow pasan **15/15** y las del contrato de
 composición duplex **10/10**, incluida la importación compilada y recorrido del
 host-flow real con eventos sintéticos; build, lint y typecheck pasan. La suite
-LAB pasó **412/412** al habilitar listeners loopback locales. No se ejecutó
+LAB pasó **418/418** al habilitar listeners loopback locales. No se ejecutó
 Docker/Chromium real ni una petición real a Luna, así que el recorrido completo
 sigue pendiente de ese smoke.
+
+## Ejecutar el rechazo V2 de la fixture
+
+Con Docker local sano, la imagen base fijada disponible y `OPENAI_API_KEY`
+configurada en el entorno del proceso anfitrión, se puede iniciar un solo
+recorrido sintético con:
+
+```sh
+pnpm --filter @desarrolloseguro/worker lab:reject-v2
+```
+
+La CLI crea UUID distintos, presupuesto compartido de 16 MiB y deadline para el
+recorrido. La clave se usa únicamente en el host para la petición Luna con
+esfuerzo `high`; el cliente Docker proyecta un entorno limitado y no la recibe.
+La salida contiene solo etapa/código o estado de rechazo y checkpoints. Al
+terminar verifica cleanup del runtime y elimina la imagen solo si demuestra su
+ID, ownership y ausencia. No se ha ejecutado todavía esta CLI con Docker ni ha
+hecho una petición Luna real; los contratos solo prueban su orquestación con
+adaptadores sintéticos.
