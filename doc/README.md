@@ -16,6 +16,7 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Informe público V2](public-audit-published-report-v2.md): correlación del informe con RunV2, rúbrica, causas técnicas, pistas de Luna no puntuables y límites del DTO publicado.
 - [Cliente de Luna V2](public-audit-luna-v2.md): transporte Responses text-only, validación del advisory y límites aún pendientes de integración.
 - [Processor público V2](public-audit-processor-v2.md): orquestación pura de puertos y límites antes de conectarla al Worker.
+- [Evaluación determinista pública V2](public-audit-deterministic-assessment-v2.md): regla acreditada para URL solicitada con 404 y sus límites de puntuación.
 - [Auditoría de URL y rendimiento](auditoria-url-y-rendimiento.md): selección de URL exacta, límites de admisión y métricas móviles/escritorio.
 - [Revisión técnica pública de Grumphya](public-internal-audit-summary.md): estados, vigencia y límites de los 14 criterios privados que aparecen en la ficha.
 - [Cierre de Beta](beta-closure.md): estado por etapa, puertas ejecutadas y dependencias operativas.

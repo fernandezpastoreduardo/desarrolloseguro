@@ -20,9 +20,9 @@ la composición del entrypoint mediante ports estrechos.
 
 ## Secuencia
 
-1. Validar claim exacta (`analysisId`, `jobId`, `hostname`, `targetUrl`,
-   lease token, perfil), generar UUIDv4 distintos `runId`, `requestId` y
-   `reportId`, fijar deadline, señales cancel/lease y cuota global. Resolver y
+1. Validar claim exacta (`analysisId === jobId`, `hostname`, `targetUrl`,
+   lease token, perfil), generar UUIDv4 distintos `runId`, `requestId`,
+   `reportId` e `findingId`, fijar deadline, señales cancel/lease y cuota global. Resolver y
    autorizar el destino de cada salto antes de conexión; no exponer URL/path a
    Luna ni a DTOs persistidos.
 2. Ejecutar `createPublicAuditCaptureSessionV2` con la sesión V2 compuesta
@@ -99,7 +99,8 @@ Requiere estos puertos exactos y no tiene defaults:
    `modelAdvisories`, que el orquestador toma exclusivamente de Luna. No hay
    assessment vacío por defecto. El puerto solo puede devolver hallazgos y
    fuentes ya validados y correlacionados; el orquestador no los infiere desde
-   advisory ni inventa pesos/certeza.
+   advisory ni inventa pesos/certeza. `limitations` es una lista de códigos;
+   `diagnostics` contiene listas allowlisted listas para el assembler Report.
 6. `finalRunComposer.execute({ claim, ids, bundle, initialRunComposition, luna,
    finalRunInput, startedAt, completedAt, signal, deadlineAt })` devuelve la
    composición RunV2 final y conserva el bundle/Facts/evidence de la misma
@@ -116,8 +117,8 @@ Requiere estos puertos exactos y no tiene defaults:
 
 El orden observable es admission → capture → Run previo a Luna → Luna →
 assessment → Run final → Report → cleanup. La generación de `runId`,
-`requestId`, `reportId` y el deadline ocurre antes de los puertos; los IDs son
-UUID distintos entre sí y de `analysisId`. El progreso usa únicamente
+`requestId`, `reportId`, `findingId` y el deadline ocurre antes de los puertos;
+los IDs son UUID distintos entre sí y de `analysisId`. El progreso usa únicamente
 stages/codes del contrato del Worker. Cada port recibe el mismo `signal` de
 shutdown/lease; capture, Luna y assessment reciben además
 `budget.reserve(byteLength)`.

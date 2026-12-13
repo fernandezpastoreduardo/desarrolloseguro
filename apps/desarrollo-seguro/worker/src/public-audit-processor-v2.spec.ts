@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import { createPublicAuditCaptureBundleV2 } from "./public-audit-capture-bundle-v2.js";
+import { createPublicAuditDeterministicAssessmentV2 } from "./public-audit-deterministic-assessment-v2.js";
 import { createPublicAuditProcessorV2, type PublicAuditProcessorV2Dependencies } from "./public-audit-processor-v2.js";
 
 const claim = {
@@ -14,6 +15,7 @@ const ids = {
   runId: "123e4567-e89b-42d3-a456-426614174032",
   requestId: "123e4567-e89b-42d3-a456-426614174033",
   reportId: "123e4567-e89b-42d3-a456-426614174034",
+  findingId: "123e4567-e89b-42d3-a456-426614174035",
 };
 const admission = {
   requestedUrl404Context: {
@@ -40,7 +42,7 @@ const reportInput = {
   sources: [],
   legalConsequences: [],
   diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
-  limitations: { policyVersion: "public-audit-limitations-v1", items: [] },
+  limitations: [],
   summaryCode: "audit_incomplete" as const,
 };
 
@@ -80,6 +82,22 @@ describe("public audit processor V2 orchestration", () => {
       ...reportInput,
       modelAdvisories: luna.modelAdvisories,
     }, admission.requestedUrl404Context);
+  });
+
+  it("integrates the deterministic assessment without promoting incomplete capture to a note", async () => {
+    const calls: string[] = [];
+    const dependencies = makeDependencies(calls);
+    dependencies.assessment = createPublicAuditDeterministicAssessmentV2();
+    const processor = createPublicAuditProcessorV2(dependencies, () => {});
+
+    const result = await processor.execute(claim, new AbortController().signal);
+
+    expect(result).toMatchObject({ outcome: "incomplete" });
+    expect(dependencies.reportComposer.compose).toHaveBeenCalledWith(expect.objectContaining({
+      findings: [], factGroups: [], sources: [], legalConsequences: [], summaryCode: "audit_incomplete",
+      diagnostics: { diagnostics: [], limitations: [] }, limitations: [],
+      modelAdvisories: luna.modelAdvisories,
+    }), admission.requestedUrl404Context);
   });
 
   it("fails closed if assessment tries to replace Luna advisories", async () => {
@@ -168,6 +186,26 @@ describe("public audit processor V2 orchestration", () => {
     expect(calls).toEqual([]);
   });
 
+  it("rejects an analysis/job mismatch before calling admission", async () => {
+    const calls: string[] = [];
+    const processor = createPublicAuditProcessorV2(makeDependencies(calls), () => {});
+
+    await expect(processor.execute({ ...claim, jobId: "123e4567-e89b-42d3-a456-426614174099" }, new AbortController().signal))
+      .resolves.toMatchObject({ outcome: "failed", stage: "admission", failureCode: "capture_failed" });
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects a generated non-v4 identity before admission", async () => {
+    const calls: string[] = [];
+    const dependencies = makeDependencies(calls);
+    dependencies.createId = vi.fn(() => "123e4567-e89b-12d3-a456-426614174099");
+    const processor = createPublicAuditProcessorV2(dependencies, () => {});
+
+    await expect(processor.execute(claim, new AbortController().signal))
+      .resolves.toMatchObject({ outcome: "failed", stage: "admission", failureCode: "capture_failed" });
+    expect(calls).toEqual([]);
+  });
+
   it("keeps cancellation attributed to the active stage and cleans captured resources", async () => {
     const calls: string[] = [];
     const controller = new AbortController();
@@ -188,7 +226,7 @@ describe("public audit processor V2 orchestration", () => {
 
 function makeDependencies(calls: string[]): PublicAuditProcessorV2Dependencies {
   let nextId = 0;
-  const generated = [ids.runId, ids.requestId, ids.reportId];
+  const generated = [ids.runId, ids.requestId, ids.reportId, ids.findingId];
   const report = {
     policyVersion: "public-audit-published-report-v2",
     reportId: ids.reportId,
@@ -231,6 +269,13 @@ function runComposition(status: "complete" | "incomplete") {
     status,
     startedAt: new Date(1_800_000_000_000).toISOString(),
     completedAt: new Date(1_800_000_060_000).toISOString(),
+    coverage: { essentialObservationStatus: status === "complete" ? "complete" : "incomplete" },
+    deterministicMeasurements: {
+      policyVersion: "public-audit-deterministic-measurements-v1",
+      requestId: ids.requestId,
+      evidence: [],
+    },
+    navigationEvents: { requestedNavigations: [], redirectChain: [], documentNavigations: [] },
   };
   return {
     run,

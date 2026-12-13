@@ -18,6 +18,7 @@ export type PublicAuditProcessorV2Ids = {
   runId: string;
   requestId: string;
   reportId: string;
+  findingId: string;
 };
 
 export type PublicAuditProcessorV2AdmissionResult = {
@@ -224,6 +225,7 @@ class ProcessorFailure extends Error {
 
 function parseClaim(value: unknown): PublicAuditProcessorClaimV2 {
   if (!isRecord(value) || !exactKeys(value, CLAIM_KEYS) || !isUuid(value.analysisId) || !isUuid(value.jobId) ||
+      value.analysisId !== value.jobId ||
       !isUuid(value.leaseToken) || value.profileVersion !== "public-audit-v1" || typeof value.hostname !== "string" ||
       typeof value.targetUrl !== "string" || normalizeHostname(value.hostname) !== value.hostname ||
       parseScanTargetUrl(value.targetUrl).hostname !== value.hostname) throw new Error("invalid");
@@ -231,9 +233,9 @@ function parseClaim(value: unknown): PublicAuditProcessorClaimV2 {
 }
 
 function createIds(analysisId: string, createId: () => string): PublicAuditProcessorV2Ids {
-  const values = [createId(), createId(), createId()];
-  if (values.some((value) => !isUuid(value)) || new Set([analysisId, ...values]).size !== 4) throw new Error("invalid");
-  return { analysisId, runId: values[0]!, requestId: values[1]!, reportId: values[2]! };
+  const values = [createId(), createId(), createId(), createId()];
+  if (values.some((value) => !isUuidV4(value)) || new Set([analysisId, ...values]).size !== 5) throw new Error("invalid");
+  return { analysisId, runId: values[0]!, requestId: values[1]!, reportId: values[2]!, findingId: values[3]! };
 }
 
 function validateAdmission(
@@ -281,7 +283,7 @@ function validateAssessment(value: unknown): asserts value is PublicAuditProcess
       !exactKeys(value.reportInput, REPORT_INPUT_KEYS) || !Array.isArray(value.reportInput.findings) ||
       !Array.isArray(value.reportInput.factGroups) || !Array.isArray(value.reportInput.sources) ||
       !Array.isArray(value.reportInput.legalConsequences) || !oneOf(SUMMARY_CODES, value.reportInput.summaryCode) ||
-      !isRecord(value.reportInput.diagnostics) || !isRecord(value.reportInput.limitations)) invalid();
+      !isRecord(value.reportInput.diagnostics) || !Array.isArray(value.reportInput.limitations)) invalid();
 }
 
 function validateReportComposition(
@@ -400,6 +402,11 @@ function oneOf<T extends string>(values: readonly T[], value: unknown): value is
 
 function isUuid(value: unknown): value is string {
   return typeof value === "string" && UUID.test(value) && value === value.toLowerCase();
+}
+
+function isUuidV4(value: unknown): value is string {
+  return typeof value === "string" &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u.test(value);
 }
 
 function invalid(): never { throw new Error("public_audit_processor_v2_protocol_invalid"); }

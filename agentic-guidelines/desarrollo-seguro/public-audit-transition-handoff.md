@@ -1408,3 +1408,25 @@ conexiones.
   PostgreSQL/API y presentación. No hubo Sonar, Lighthouse, CI, push o deploy.
   Primera prueba productiva estimada: **30%** (25–35%); este incremento mejora
   la coordinación de puertos, pero no cambia por sí solo esa estimación.
+
+## Delta: assessment determinista acreditado para URL 404 (13 de diciembre de 2026)
+
+- El adapter Worker `createPublicAuditDeterministicAssessmentV2` compone solo
+  `evaluateRequestedUrlFinalHttp404V1` y el validador causal oficial de Core.
+  Conecta la decisión acordada de que una URL solicitada que termina en 404 es
+  un perjuicio de disponibilidad/calidad: una finding/grupo para ambas ramas,
+  con refs correlacionadas. Un error del auditor, un 302 aislado, un 200, una
+  URL/request cruzados o evidencia no terminal no generan finding. DNS/TLS/HDR,
+  hallazgos legales y fuentes no se infieren.
+- El Processor ahora valida `analysisId === jobId`, crea IDs V4 únicos también
+  para el finding, y exige `limitations` como lista compatible con ReportV2.
+  La prueba integrada Processor → assessment demuestra que la captura
+  incompleta no recibe una cifra. Assessment focal/Processor/Report: **22/22**;
+  Worker completo pasó y los contratos LAB pasaron **422/422**. Typecheck,
+  lint y `git diff --check` pasaron.
+- Se añadió la guía humana `doc/public-audit-deterministic-assessment-v2.md`.
+  Aún no hay capture runtime real ni Processor conectado al loop/C4; la
+  evaluación 404 no ha sido observada/publicada en un job real. El socket
+  Docker sigue fuera de uso por elección del usuario; Sonar, Lighthouse, CI,
+  push y deploy siguen pendientes. La primera prueba productiva permanece en
+  **30%** (25–35%).
