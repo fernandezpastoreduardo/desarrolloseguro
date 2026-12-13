@@ -147,7 +147,7 @@ la interfaz de la fixture sintética.
 Las pruebas focales del host-flow pasan **15/15** y las del contrato de
 composición duplex **10/10**, incluida la importación compilada y recorrido del
 host-flow real con eventos sintéticos; build, lint y typecheck pasan. La suite
-LAB pasó **419/419** al habilitar listeners loopback locales. No se ejecutó
+LAB pasó **420/420** al habilitar listeners loopback locales. No se ejecutó
 Docker/Chromium real ni una petición real a Luna, así que el recorrido completo
 sigue pendiente de ese smoke.
 
@@ -171,6 +171,7 @@ hecho una petición Luna real; los contratos solo prueban su orquestación con
 adaptadores sintéticos.
 
 El comando solo devuelve exit code cero si la fixture produce un rechazo
-confirmado, la acción queda aplicada y hay un checkpoint posterior. Si la
-captura termina sin confirmar el rechazo, devuelve `capture_observation_incomplete`
-y exit code distinto de cero, aunque el cleanup sí se complete.
+confirmado, la acción queda aplicada y el checkpoint posterior está completo.
+Si el rechazo no se confirma o falta cobertura posterior, devuelve
+`capture_observation_incomplete` y exit code distinto de cero, aunque el cleanup
+sí se complete.

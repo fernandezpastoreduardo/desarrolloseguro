@@ -942,10 +942,11 @@ conexiones.
   con verificación de ownership/ausencia. La API key entra por `OPENAI_API_KEY`
   en el proceso host y no se proyecta al entorno Docker; stdout solo incluye el
   resumen saneado o código de etapa. No fija dominios variables ni egress libre.
-- Contratos focales builder/runner **28/28**, suite LAB **419/419**, build,
+- Contratos focales builder/runner **29/29**, suite LAB **420/420**, build,
   lint, typecheck y `git diff --check` pasan. El comando solo devuelve exit
   code cero si la fixture confirma rechazo, acción aplicada y checkpoint
-  posterior; la prueba cubre el error y confirma que limpia runtime e imagen.
+  posterior completo; las pruebas cubren rechazo no confirmado y checkpoint
+  incompleto, y confirman que limpia runtime e imagen.
   Sin API key, la CLI termina antes
   de Docker y emite solo `lab_runner_input_invalid`. No se ejecutó el comando con
   Docker, ni se hizo petición real a Luna.

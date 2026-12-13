@@ -33,9 +33,9 @@ mantiene sentinel/imagen cuando no se pueda demostrar ownership/ausencia.
    dominio externo y no conserva evidencia bruta. `OPENAI_API_KEY` solo queda
    disponible en el proceso host; el cliente Docker mantiene su allowlist de
    entorno. El exit code es cero solo si Luna/fixture confirman el rechazo,
-   la acción queda aplicada y existe checkpoint posterior; una ejecución
-   terminal sin rechazo confirmado da `capture_observation_incomplete` y exit
-   code distinto de cero.
+   la acción queda aplicada y el checkpoint posterior está completo. Una
+   ejecución terminal sin rechazo confirmado o con cobertura posterior
+   incompleta da `capture_observation_incomplete` y exit code distinto de cero.
 5. Pruebas de contrato e integración con builder, runtime, cliente Luna y
    cleanup inyectados verifican orden, identidad/presupuestos compartidos,
    manejo de falla, redacción y no filtración de la clave. Comprobar que el
