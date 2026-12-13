@@ -45,7 +45,7 @@ test("rejects missing and extra files after curation", async (t) => {
   });
   await rm(join(contextRoot, "apps/desarrollo-seguro/worker/dist", PUBLIC_AUDIT_EXECUTOR_V2_WORKER_MODULES[0]));
   await assert.rejects(() => verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, manifest }),
-    /executor_v2_worker_inventory_invalid/u);
+    /executor_v2_runtime_context_inventory_invalid/u);
 
   const nextRoot = await temporaryDirectory(t);
   const nextManifest = await createPublicAuditExecutorV2RuntimeBundle({
@@ -53,7 +53,7 @@ test("rejects missing and extra files after curation", async (t) => {
   });
   await writeFile(join(nextRoot, "apps/desarrollo-seguro/worker/dist", "unexpected.js"), "export {};\n", { flag: "wx" });
   await assert.rejects(() => verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot: nextRoot, manifest: nextManifest }),
-    /executor_v2_worker_inventory_invalid/u);
+    /executor_v2_runtime_context_inventory_invalid/u);
 });
 
 test("rejects a modified file by its manifest hash", async (t) => {
@@ -82,16 +82,37 @@ test("rejects symlinked module sources and path escapes before copying", async (
   }), /executor_v2_source_entry_invalid/u);
 });
 
+test("refuses a pre-populated run context and rejects extra root files after curation", async (t) => {
+  const contextRoot = await temporaryDirectory(t);
+  const secretPath = join(contextRoot, ".env");
+  await writeFile(secretPath, "MUST_NOT_BE_COPIED=1\n", { flag: "wx" });
+
+  await assert.rejects(() => createPublicAuditExecutorV2RuntimeBundle({
+    workerDist: WORKER_DIST, coreDist: CORE_DIST, contextRoot, coreVersion: "0.1.0",
+  }), /executor_v2_runtime_context_not_empty/u);
+
+  assert.equal(await readFile(secretPath, "utf8"), "MUST_NOT_BE_COPIED=1\n");
+  assert.deepEqual(await readdir(contextRoot), [".env"]);
+
+  const curatedRoot = await temporaryDirectory(t);
+  const manifest = await createPublicAuditExecutorV2RuntimeBundle({
+    workerDist: WORKER_DIST, coreDist: CORE_DIST, contextRoot: curatedRoot, coreVersion: "0.1.0",
+  });
+  await writeFile(join(curatedRoot, ".env"), "MUST_NOT_BE_ACCEPTED=1\n", { flag: "wx" });
+  await assert.rejects(() => verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot: curatedRoot, manifest }),
+    /executor_v2_runtime_context_inventory_invalid/u);
+});
+
 test("verifies module importability with only allowlisted test stubs, never host dependencies", async (t) => {
   const contextRoot = await temporaryDirectory(t);
   const manifest = await createPublicAuditExecutorV2RuntimeBundle({
     workerDist: WORKER_DIST, coreDist: CORE_DIST, contextRoot, coreVersion: "0.1.0",
   });
+  await verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, manifest });
   const playwrightPackage = join(contextRoot, "node_modules/playwright");
   await mkdir(playwrightPackage, { recursive: true });
   await writeFile(join(playwrightPackage, "package.json"), '{"type":"module","exports":"./index.js"}\n');
   await writeFile(join(playwrightPackage, "index.js"), "export const chromium = {};\n");
-  await verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, manifest, importEntrypoint: true });
   const imported = await import(pathToFileURL(join(contextRoot, manifest.entrypoint)).href);
   assert.equal(typeof imported.runPublicAuditCaptureExecutorEntrypointV2, "function");
 });

@@ -3,7 +3,6 @@ import { constants } from "node:fs";
 import { createHash } from "node:crypto";
 import { lstat, mkdir, open, readFile, readdir, realpath, writeFile } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
-import { pathToFileURL } from "node:url";
 
 export const PUBLIC_AUDIT_EXECUTOR_V2_ENTRYPOINT = "public-audit-capture-session-executor-entrypoint-v2.js";
 export const PUBLIC_AUDIT_EXECUTOR_V2_WORKER_MODULES = Object.freeze([
@@ -34,7 +33,11 @@ const CORE_ENTRY = Buffer.from(
   "utf8",
 );
 
-/** Copies only the compiled executor's closed Worker/Core dependency set. */
+/**
+ * Copies only the compiled executor's closed Worker/Core dependency set.
+ * Playwright remains external; the integrated image-context builder supplies
+ * its lockfile-verified package trees separately.
+ */
 export async function createPublicAuditExecutorV2RuntimeBundle({ workerDist, coreDist, contextRoot, coreVersion }) {
   validateInputs(workerDist, coreDist, contextRoot, coreVersion);
   await requireDirectory(workerDist, "executor_v2_worker_source_invalid");
@@ -42,6 +45,7 @@ export async function createPublicAuditExecutorV2RuntimeBundle({ workerDist, cor
   const root = resolve(contextRoot);
   await mkdir(root, { recursive: true, mode: 0o700 });
   await requireDirectory(root, "executor_v2_runtime_context_invalid");
+  if ((await readdir(root)).length !== 0) fail("executor_v2_runtime_context_not_empty");
   const workerPackageRoot = join(root, "apps", "desarrollo-seguro", "worker");
   const workerRoot = join(workerPackageRoot, "dist");
   const coreRoot = join(root, "node_modules", "@desarrolloseguro", "core");
@@ -92,8 +96,8 @@ export async function createPublicAuditExecutorV2RuntimeBundle({ workerDist, cor
   return manifest;
 }
 
-/** Checks exact inventories/hashes before optionally importing the child entrypoint. */
-export async function verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, manifest, importEntrypoint = false }) {
+/** Checks the complete exact inventory, hashes, and import closure of the curated runtime. */
+export async function verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, manifest }) {
   if (!isRecord(manifest) || manifest.formatVersion !== 1 ||
       manifest.entrypoint !== `apps/desarrollo-seguro/worker/dist/${PUBLIC_AUDIT_EXECUTOR_V2_ENTRYPOINT}` ||
       !sameStrings(manifest.externalModules, EXPECTED_EXTERNAL_PACKAGES) ||
@@ -103,6 +107,7 @@ export async function verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, ma
       typeof manifest.corePackage.version !== "string") fail("executor_v2_runtime_manifest_invalid");
 
   const root = resolve(contextRoot);
+  await assertExactRuntimeTree(root);
   const workerPackageRoot = join(root, "apps", "desarrollo-seguro", "worker");
   const workerRoot = join(workerPackageRoot, "dist");
   const coreRoot = join(root, "node_modules", "@desarrolloseguro", "core");
@@ -141,10 +146,6 @@ export async function verifyPublicAuditExecutorV2RuntimeBundle({ contextRoot, ma
   }
 
   await validateModuleClosure({ workerRoot, coreRoot, manifest });
-  if (importEntrypoint) {
-    try { await import(pathToFileURL(join(root, manifest.entrypoint)).href); }
-    catch { fail("executor_v2_runtime_import_invalid"); }
-  }
   return true;
 }
 
@@ -237,6 +238,48 @@ async function assertExactFiles(directory, expected, code) {
   const entries = await readdir(directory, { withFileTypes: true });
   if (entries.length !== expected.length || entries.some((entry) => !entry.isFile() || entry.isSymbolicLink()) ||
       !sameStrings(entries.map(({ name }) => name).sort(), [...expected].sort())) fail(code);
+}
+
+async function assertExactRuntimeTree(root) {
+  await requireDirectory(root, "executor_v2_runtime_context_invalid");
+  const expectedFiles = new Set([
+    "apps/desarrollo-seguro/worker/package.json",
+    ...PUBLIC_AUDIT_EXECUTOR_V2_WORKER_MODULES.map((file) => `apps/desarrollo-seguro/worker/dist/${file}`),
+    "node_modules/@desarrolloseguro/core/package.json",
+    ...PUBLIC_AUDIT_EXECUTOR_V2_CORE_FILES.map((file) => `node_modules/@desarrolloseguro/core/${file}`),
+  ]);
+  const expectedDirectories = new Set([
+    "apps",
+    "apps/desarrollo-seguro",
+    "apps/desarrollo-seguro/worker",
+    "apps/desarrollo-seguro/worker/dist",
+    "node_modules",
+    "node_modules/@desarrolloseguro",
+    "node_modules/@desarrolloseguro/core",
+    "node_modules/@desarrolloseguro/core/dist",
+  ]);
+  const files = new Set();
+  const directories = new Set();
+  await collect(root, "");
+  if (!sameStrings([...files].sort(), [...expectedFiles].sort()) ||
+      !sameStrings([...directories].sort(), [...expectedDirectories].sort())) {
+    fail("executor_v2_runtime_context_inventory_invalid");
+  }
+
+  async function collect(parent, prefix) {
+    for (const entry of await readdir(parent, { withFileTypes: true })) {
+      const path = prefix ? `${prefix}/${entry.name}` : entry.name;
+      if (entry.isSymbolicLink()) fail("executor_v2_runtime_context_inventory_invalid");
+      if (entry.isDirectory()) {
+        directories.add(path);
+        await collect(join(parent, entry.name), path);
+      } else if (entry.isFile()) {
+        files.add(path);
+      } else {
+        fail("executor_v2_runtime_context_inventory_invalid");
+      }
+    }
+  }
 }
 
 async function assertFileHash(root, relativePath, expectedHash, code) {
