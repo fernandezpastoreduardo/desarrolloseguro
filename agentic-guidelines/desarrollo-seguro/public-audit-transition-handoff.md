@@ -6,6 +6,37 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
+### Checkpoint de proxy V2 y verificación del túnel sintético (13 de diciembre de 2026)
+
+- Partida: commits locales `53aff6a` (topología preconnect) y `f5241f0`
+  (attach del fixture y conexión del proxy). Esta reanudación añadió commits
+  locales `e7dd0ea` (spec), `a8ed130` (sonda TCP), `7e4b145` (attach por rol e
+  inspector final) y `6542f81` (orquestación readiness). La referencia remota
+  no se ha actualizado. `.pnpm-store/` y `apps/desarrolloseguro.worktrees/`
+  permanecen untracked e intactos.
+- El proxy emite readiness solo tras bind y CONNECT `200` al fixture sintético
+  por su alias fijo. El inspector devuelve `fixture-proxy-ready` únicamente con
+  fixture y proxy activos y la configuración completa validada. Esta sonda es
+  TCP dentro del proxy: todavía no demuestra ruta desde executor ni validación
+  TLS desde Chromium.
+- Contratos focales del lifecycle proxy y attach compartido: **26/26**; contratos
+  LAB completos: **362/362**; `pnpm --filter @desarrolloseguro/worker test`, lint
+  y typecheck pasaron. No se usó Docker ni egress externo en esta reanudación;
+  a petición del desarrollador, el smoke real del Engine queda pendiente.
+- No se ha iniciado executor/Chromium, no hay captura V2 integrada con Worker,
+  ni análisis Luna, C4 desde un job real, informe E2E o despliegue. La API y
+  persistencia V2 y el loop V2 existen, pero no está implementado el
+  `PublicAuditProcessorV2` ni conectado el loop a `worker-composition.ts`; falta
+  también la rama V2 de aceptación/retirada de consentimiento.
+- Sin push, CI o deploy. No se alteraron auditoría privada, Grumphya, sello,
+  certificación o scheduler.
+- Próximo paso: cerrar/revisar y confirmar los cambios LAB sin Docker; después
+  ejecutar la validación real del lifecycle cuando el socket esté disponible,
+  y avanzar al executor/Chromium para probar TLS y ambas ramas de consentimiento.
+  El primer piloto productivo requiere además processor V2, composición del
+  Worker, recorrido PostgreSQL/API/informe, benchmark/coste, Lighthouse y gates
+  locales antes de CI/deploy.
+
 ### Checkpoint de validación parcial y gate de nombres (13 de diciembre de 2026)
 
 - Partida: `f8408c1`. Cambios de validadores por recurso y gate de cleanup
