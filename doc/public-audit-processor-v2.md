@@ -6,6 +6,15 @@ ejecuta admisión, captura, composición inicial de Run, análisis Luna, evaluac
 determinista, composición final y Report, y solicita limpieza antes de devolver
 un resultado al loop.
 
+`createPublicAuditProcessorAdmissionV2` implementa la validación local de la
+claim y del target inicial. Exige la URL HTTPS canónica definida por Core, un
+hostname coincidente, requestId UUIDv4, señal activa y deadline futuro. Llama a
+la política local `authorizePrivacyTarget` para la autorización de esquema,
+puerto y host, y devuelve el mismo target inicial ligado a las ramas de rechazo
+y aceptación/retiro. No resuelve DNS ni prueba destinos; tampoco abre recursos
+ni se conecta a un runtime. La URL inicial sigue siendo HTTPS según el contrato
+Core, aunque la política general permita HTTP para otros usos.
+
 El Processor no hace I/O ni crea por sí mismo el runtime. Admisión, captura,
 proyección/ensamblaje, evaluación, Luna, Report y limpieza se inyectan mediante
 puertos exactos. Los errores se reducen a etapas y códigos allowlisted; no se
@@ -29,18 +38,24 @@ produce actualmente solo la observación acreditada de 404 de la URL solicitada.
 Una prueba de integración recorre Processor → Worker loop → publisher C4
 controlado y verifica correlación, lease, progreso y cleanup. La prueba de
 composición pura ejecuta Run, assessment y Report sobre una captura incompleta;
-comprueba que no se publique una nota y que los composers lean el catálogo
-causal compartido. Esa fixture no contiene un hallazgo y no invoca
-`validateCausalGroup`; la evaluación causal 404 se cubre en sus pruebas
-específicas. El publisher C4 de integración sigue siendo un doble, no verifica
-la transacción SQL.
+comprueba que el informe compuesto deja el score en `not_evaluable` con valor
+nulo y que los composers lean el catálogo causal compartido. Esa fixture no
+contiene un hallazgo y no invoca `validateCausalGroup`; la evaluación causal
+404 se cubre en sus pruebas específicas. El publisher C4 de integración sigue
+siendo un doble, no verifica la transacción SQL.
 
 Estos componentes todavía no procesan análisis en producción ni son un
 fallback para auditorías legacy. Permanecen pendientes la composición de
 admisión, captura Chromium, Luna, fuentes y cleanup reales, así como la
-integración con PostgreSQL/API y el informe presentado. El entrypoint público
+integración del Processor con PostgreSQL/API y el informe presentado. Las rutas
+V2 de lectura API están implementadas y tienen pruebas de proyección; no están
+conectadas de extremo a extremo con una ejecución del Processor. El entrypoint público
 permanece deshabilitado hasta que los runtime y gates necesarios estén
 verificados.
+
+La admisión V2 tiene pruebas unitarias para URL/hostname cruzados, targets
+privados o no soportados, IDs, cancelación, deadline y enlace exacto de ambas
+ramas. Es un adaptador puro sin pruebas de red/DNS porque no realiza esos pasos.
 
 En este bloque, las pruebas focalizadas del Processor/Worker y de lectura
 Persistencia/API pasan, además de typecheck y lint de Worker y Persistencia. La
