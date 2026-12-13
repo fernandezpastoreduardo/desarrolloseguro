@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { execFile as execFileCallback } from "node:child_process";
 import { promisify } from "node:util";
 import { performance } from "node:perf_hooks";
+import { TextDecoder } from "node:util";
 import { fileURLToPath } from "node:url";
 import process from "node:process";
 import { buildLabExecutorV2Image, removeLabExecutorV2Image } from "./lab-executor-v2-image-builder.mjs";
@@ -144,16 +145,59 @@ function projectCaptureSummary(value, runId) {
       value.afterAction !== null && (!isRecord(value.afterAction) || !["complete", "incomplete"].includes(value.afterAction.status)) ||
       value.consentActionResult !== null && (!isRecord(value.consentActionResult) ||
         !["applied", "not_applied", "uncertain"].includes(value.consentActionResult.outcome))) return undefined;
+  const fixtureNavigationVerified = verifyFixtureNavigation(value.initialFacts, value.afterActionFacts, runId);
   return Object.freeze({
     consent: value.consent,
     initialStatus: value.initial.status,
     afterActionStatus: value.afterAction?.status ?? null,
     actionOutcome: value.consentActionResult?.outcome ?? null,
+    fixtureNavigationVerified,
   });
 }
 
 function isVerifiedSyntheticReject(capture) {
-  return capture.consent === "confirmed" && capture.afterActionStatus === "complete" && capture.actionOutcome === "applied";
+  return capture.consent === "confirmed" && capture.afterActionStatus === "complete" &&
+    capture.actionOutcome === "applied" && capture.fixtureNavigationVerified;
+}
+
+function verifyFixtureNavigation(initialFacts, afterActionFacts, runId) {
+  if (!Array.isArray(initialFacts) || initialFacts.length > 400 ||
+      !Array.isArray(afterActionFacts) || afterActionFacts.length > 400) return false;
+  const hostname = `scan-${runId}.example.net`;
+  const initialEvents = parseNavigationFrames(initialFacts, "initial");
+  const afterActionEvents = parseNavigationFrames(afterActionFacts, "after_action");
+  if (!initialEvents || !afterActionEvents) return false;
+  const requested = initialEvents.find((event) => event.kind === "requested_document" && event.sequence === 1);
+  if (!requested || requested.fromHostname !== hostname || requested.fromScheme !== "https" ||
+      requested.statusCode !== 200 || requested.toHostname !== null || requested.toScheme !== null) return false;
+  const destination = afterActionEvents.find((event) => event.kind === "document_navigation" && event.sequence === 2);
+  return destination?.fromHostname === hostname && destination.fromScheme === "https" &&
+    destination.toHostname === hostname && destination.toScheme === "https" &&
+    destination.sourceSequence === 1 && destination.destinationSequence === 2 && destination.statusCode === 200;
+}
+
+function parseNavigationFrames(facts, checkpoint) {
+  const events = [];
+  try {
+    for (const frame of facts) {
+      if (!isRecord(frame) || frame.kind !== "checkpoint_fact" || !isRecord(frame.metadata) ||
+          frame.metadata.source !== "navigation" || !isRecord(frame.attribution) ||
+          frame.attribution.branch !== "reject" ||
+          frame.attribution.phase !== (checkpoint === "initial" ? "before_consent" : "rejected") ||
+          frame.attribution.checkpoint !== checkpoint || !(frame.payload instanceof Uint8Array)) continue;
+      const event = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(frame.payload));
+      if (!isRecord(event) || frame.metadata.factSequence !== event.sequence ||
+          !isPositiveInteger(event.sequence) || typeof event.kind !== "string") return undefined;
+      events.push(event);
+    }
+  } catch {
+    return undefined;
+  }
+  return events;
+}
+
+function isPositiveInteger(value) {
+  return Number.isSafeInteger(value) && value > 0;
 }
 
 function resolveDependencies(value) {

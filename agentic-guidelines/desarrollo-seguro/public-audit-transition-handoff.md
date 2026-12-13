@@ -954,3 +954,17 @@ conexiones.
   recorrido desde navegador real de fixture hasta cleanup; después integrar el
   mismo runner con el Worker/API y mantener el gate privado. Sonar, CI y deploy
   siguen pendientes; producción no cambia.
+
+## Incremento: verificación de navegación en el runner V2 (13 de diciembre de 2026)
+
+- La especificación del runner exige comprobar la evidencia saneada de ambos
+  checkpoints: solicitud inicial HTTPS y navegación documental posterior a la
+  acción, ambas en el hostname sintético fijado y con respuestas 200. La
+  fixture envía el formulario GET; no hay redirect HTTP en ese flujo. Como el
+  contrato de navegación elimina rutas, el runner no afirma comprobarlas.
+- El resumen solo añade `fixtureNavigationVerified`; host, URL y evidencia bruta
+  no se proyectan. Sin evidencias, host distinto o evidencia mal formada, el
+  runner falla con `capture_observation_incomplete` y completa cleanup.
+- Contratos focales **8/8**, lint y `git diff --check` pasan; suite LAB **422/422**
+  pasa con listeners loopback locales. Docker y Luna real no se ejecutaron por
+  el bloqueo de acceso al daemon. Producción no cambia.

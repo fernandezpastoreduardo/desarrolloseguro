@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { Buffer } from "node:buffer";
 import test from "node:test";
 import { runPublicAuditExecutorV2RejectLab } from "./run-executor-v2-reject-lab.mjs";
 
@@ -9,6 +10,7 @@ const IDS = Object.freeze({
 });
 const IMAGE_ID = `sha256:${"a".repeat(64)}`;
 const API_KEY = `sk-${"secret".repeat(8)}`;
+const FIXTURE_HOST = `scan-${IDS.runId}.example.net`;
 
 test("orchestrates one synthetic V2 reject run with shared identity/budget and complete cleanup", async () => {
   const state = { events: [], buildInput: undefined, runtimeInput: undefined, clientOptions: undefined };
@@ -18,6 +20,7 @@ test("orchestrates one synthetic V2 reject run with shared identity/budget and c
   assert.equal(result.runId, IDS.runId);
   assert.deepEqual(result.capture, {
     consent: "confirmed", initialStatus: "incomplete", afterActionStatus: "complete", actionOutcome: "applied",
+    fixtureNavigationVerified: true,
   });
   assert.deepEqual(result.cleanup, { runtime: "closed", image: "removed" });
   assert.deepEqual(state.events, ["client", "build", "runtime", "capture", "runtime-close", "image-remove"]);
@@ -77,7 +80,8 @@ test("fails the smoke when the fixture rejection is not confirmed, while still c
     stage: "capture",
     code: "capture_observation_incomplete",
     runId: IDS.runId,
-    capture: { consent: "not_authorized", initialStatus: "incomplete", afterActionStatus: null, actionOutcome: null },
+    capture: { consent: "not_authorized", initialStatus: "incomplete", afterActionStatus: null, actionOutcome: null,
+      fixtureNavigationVerified: true },
   });
   assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
 });
@@ -92,13 +96,41 @@ test("fails the smoke when the post-reject checkpoint is incomplete despite an a
   assert.equal(result.code, "capture_observation_incomplete");
   assert.deepEqual(result.capture, {
     consent: "confirmed", initialStatus: "incomplete", afterActionStatus: "incomplete", actionOutcome: "applied",
+    fixtureNavigationVerified: true,
   });
+  assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
+});
+
+test("fails the smoke when no structured navigation evidence confirms the fixture destination", async () => {
+  const state = { events: [] };
+  const result = await runPublicAuditExecutorV2RejectLab({ apiKey: API_KEY }, dependencies(state, {
+    includeNavigation: false,
+  }));
+
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "capture_observation_incomplete");
+  assert.equal(result.capture.fixtureNavigationVerified, false);
+  assert.equal(JSON.stringify(result).includes(FIXTURE_HOST), false);
+  assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
+});
+
+test("fails safely when navigation evidence resolves the fixture to another host", async () => {
+  const state = { events: [] };
+  const result = await runPublicAuditExecutorV2RejectLab({ apiKey: API_KEY }, dependencies(state, {
+    navigationTarget: "unexpected.example.org",
+  }));
+
+  assert.equal(result.status, "failed");
+  assert.equal(result.code, "capture_observation_incomplete");
+  assert.equal(result.capture.fixtureNavigationVerified, false);
+  assert.equal(JSON.stringify(result).includes("unexpected.example.org"), false);
   assert.deepEqual(state.events.slice(-2), ["runtime-close", "image-remove"]);
 });
 
 function dependencies(state, {
   closeResult = { closed: true }, imageCleanup = { removed: true, absent: true }, captureStatus = "completed",
   consent = "confirmed", actionOutcome = "applied", afterActionStatus = "complete",
+  includeNavigation = true, navigationTarget = FIXTURE_HOST,
 } = {}) {
   return {
     createIds: () => IDS,
@@ -140,6 +172,15 @@ function dependencies(state, {
               initial: { status: "incomplete" },
               afterAction: afterActionStatus === null ? null : { status: afterActionStatus },
               consentActionResult: actionOutcome === null ? null : { outcome: actionOutcome, causeCode: null },
+      initialFacts: includeNavigation ? navigationFactFrames([{
+        kind: "requested_document", sequence: 1, fromHostname: FIXTURE_HOST, fromScheme: "https",
+        statusCode: 200, toHostname: null, toScheme: null,
+      }], "initial") : [],
+      afterActionFacts: includeNavigation ? navigationFactFrames([{
+        kind: "document_navigation", sequence: 2, fromHostname: FIXTURE_HOST, fromScheme: "https",
+        toHostname: navigationTarget, toScheme: "https", statusCode: 200,
+        sourceSequence: 1, destinationSequence: 2,
+      }], "after_action") : [],
               rawEvidence: "must-not-be-projected",
             };
           },
@@ -154,4 +195,15 @@ function dependencies(state, {
       return imageCleanup;
     },
   };
+}
+
+function navigationFactFrames(events, checkpoint) {
+  return events.map((event) => ({
+    kind: "checkpoint_fact",
+    metadata: { source: "navigation", factSequence: event.sequence },
+    attribution: {
+      branch: "reject", phase: checkpoint === "initial" ? "before_consent" : "rejected", checkpoint,
+    },
+    payload: Buffer.from(JSON.stringify(event)),
+  }));
 }

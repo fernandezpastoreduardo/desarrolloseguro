@@ -171,7 +171,13 @@ hecho una petición Luna real; los contratos solo prueban su orquestación con
 adaptadores sintéticos.
 
 El comando solo devuelve exit code cero si la fixture produce un rechazo
-confirmado, la acción queda aplicada y el checkpoint posterior está completo.
-Si el rechazo no se confirma o falta cobertura posterior, devuelve
+confirmado, la acción queda aplicada, el checkpoint posterior está completo y
+los hechos saneados muestran la solicitud inicial HTTPS y la navegación
+documental posterior en el mismo hostname sintético, con respuesta 200. La
+fixture envía el formulario GET; no usa un redirect HTTP. El contrato de
+navegación elimina las rutas, por lo que la comprobación acredita host, esquema,
+secuencia y estado, no la ruta exacta. La CLI solo expone un booleano de
+verificación y no imprime host ni URL. Si falta alguno de los hechos, el
+rechazo no se confirma o falta cobertura posterior, devuelve
 `capture_observation_incomplete` y exit code distinto de cero, aunque el cleanup
 sí se complete.
