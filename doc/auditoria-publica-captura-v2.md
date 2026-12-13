@@ -662,8 +662,9 @@ una señal derivada de apagado. Si uno falla, la señal común se cancela, se
 espera el cierre de todos y se propaga el error; cerrar el Pool es idempotente.
 
 El argumento está deshabilitado por defecto y no existe una opción HTTP para
-activarlo. El entrypoint de producción todavía no lo habilita: faltan el
-Processor V2 y un validador causal Core confiable que conecte los hallazgos con
-evidencia. La composición habilitada sin ese validador falla cerrada. Las
-pruebas locales validan el seam y la orquestación, no el procesamiento de jobs
-ni el acceso productivo a PostgreSQL.
+activarlo. El entrypoint de producción todavía no lo habilita: falta el
+Processor V2. La composición obtiene de Core el validador versionado de la
+regla 404; este exige que el mismo `evidenceRef` una el hallazgo público con la
+medición HTTP inicial del `RunV2`. Las pruebas locales validan el seam, esa
+correlación y la orquestación, no el procesamiento de jobs ni el acceso
+productivo a PostgreSQL.

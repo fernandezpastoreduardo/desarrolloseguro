@@ -6,31 +6,30 @@
 
 ## Estado vigente (13 de diciembre de 2026)
 
-### Checkpoint actual: seam de composición Worker V2
+### Checkpoint actual: validador causal y composición Worker V2
 
-- HEAD local `ba85b25` sobre `main`; commits de esta secuencia aún no se han
-  enviado a remoto. El worktree de esta tarea contiene cambios nuevos de
-  composición Worker V2 que todavía no están comprometidos. Los directorios
+- HEAD local `217ce50` sobre `main`. El validador causal nuevo y ajustes de
+  documentación están en el worktree sin commit ni push. Los directorios
   untracked preexistentes `.pnpm-store/` y `apps/desarrolloseguro.worktrees/`
   siguen intactos.
-- `createScanWorker` ahora acepta un tercer argumento interno opcional para
-  enlazar el loop V2. Deshabilitado conserva el arranque previo; habilitado crea
-  stores públicos dedicados, comparte señal y espera los tres loops. Errores V2
-  se propagan y `close` comparte una sola promesa para terminar el Pool.
-- Composición/orquestación: **6/6**; suite Worker: **2.295 passed, 2 skipped**;
-  suite LAB: **422/422**; build, typecheck, lint y diff-check pasan. Las pruebas
-  locales de loopback se ejecutaron con permiso local habilitado.
-- Esta composición no está habilitada por `worker-entrypoint.ts`. Aún faltan
-  `PublicAuditProcessorV2` y el validador causal Core confiable. La evidencia de
-  red publicada no conserva correlación suficiente para acreditar que un 404
-  pertenece a la URL solicitada y no a otra navegación; no inventar esa relación.
-- Docker socket continúa sin acceso; no se lanzó Chromium ni se llamó a Luna
-  real. No hay recorrido Worker→PostgreSQL→API→informe, auditoría V2 de usuario,
-  producción, CI ni deploy.
-- Próximo bloque: especificar y añadir la correlación de navegación/evidencia
-  necesaria para la regla de URL solicitada/404; implementar el Processor V2 y
-  su validador confiable; luego ejecutar el runtime LAB real y seguir con API,
-  informe, benchmark y gates de producción.
+- Core incorpora `createPublicAuditCausalValidationV1`. La regla 404 solo se
+  acredita si el mismo `evidenceRef` aparece en el hallazgo público y en la
+  medición determinista de la solicitud documental inicial (branch `reject`,
+  checkpoint `initial`, fase `before_consent`, request/document sequence 1,
+  host solicitado y respuesta 404 completa). No atribuye intención ni trata
+  de penalizar hallazgos candidatos, privados o legales.
+- Validación: Core **934/934**; Persistencia **319 passed, 229 skipped**;
+  Worker **2.296 passed, 2 skipped** y LAB **422/422**. Build, typecheck y lint
+  de Core/Worker/Persistencia pasaron. PostgreSQL integration tests skip por
+  falta de DB configurada.
+- La composición Worker usa el catálogo Core por defecto y permanece
+  deshabilitada en `worker-entrypoint.ts` hasta implementar el Processor V2.
+  Docker socket sigue sin acceso; Chromium y Luna real no se ejecutaron. No hay
+  recorrido Worker→PostgreSQL→API→informe de un job ni deploy.
+- Próximo bloque: implementar el Processor V2 con las dependencias de captura
+  aislada, Luna, agregación y cleanup; después habilitar la composición desde
+  entrypoint y probar el flujo completo. El smoke de Docker real y posteriores
+  gates de producción siguen pendientes.
 
 ### Checkpoint de proxy V2 y verificación del túnel sintético (13 de diciembre de 2026)
 
@@ -1018,3 +1017,22 @@ conexiones.
   validar la regla de URL solicitada/404; después implementar el Processor V2
   y solo entonces habilitar la composición desde el entrypoint. El runtime de
   Chromium y su smoke real siguen pendientes del acceso al daemon.
+
+## Incremento: correlación causal para el 404 de la URL solicitada (13 de diciembre de 2026)
+
+- Especificación previa en `public-audit-causal-validation-v1.md`. Core valida
+  `requested_url_unavailable_404_v1` usando el mismo `evidenceRef` en evidencia
+  pública y `RunV2.deterministicMeasurements`. Solo acepta el primer documento
+  solicitado en estado 404 completo; rechaza navegación posterior, redirect
+  destination, otro host/fase/recurso/status/ref, candidates y findings que no
+  sean técnicos.
+- La composición Worker obtiene por defecto la allowlist y función confiables
+  de Core; no requiere que HTTP, sitio o Luna suministren reglas. Este validador
+  solo confirma relación de evidencia: no clasifica una conducta como legal ni
+  asigna penalización.
+- Pruebas focales Core **17/17**, Core completa **938/938**, Persistencia
+  **319 passed/229 skipped**, Worker **2.296 passed/2 skipped**, LAB **422/422**;
+  build/typecheck/lint de los tres paquetes pasan. PostgreSQL omite pruebas que
+  requieren una instancia configurada. Sin Docker, Chromium o Luna real.
+- No está comprometido todavía este incremento. Próximo paso: Processor V2 y
+  su integración con runtime de captura y assemblers versionados.
