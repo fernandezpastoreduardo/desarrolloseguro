@@ -28,14 +28,11 @@ contrato legal vigente en
 
 ## Superficies incluidas
 
-- Portada pública.
-- Portal de consulta e informes, incluidos enlaces directos por URL.
-- Metodología.
-- Privacidad y alcance.
-- Sello e informes.
-- Verificación del sello.
-- Retirada de la ficha HTML estática de prototipo del recorrido y del paquete
-  público. La ficha sirve únicamente como referencia visual durante el rediseño.
+- Esta guía también conserva requisitos históricos de UX del portal y de los
+  informes. Para el posicionamiento actual solicitado, el alcance activo se
+  limita a las vistas estáticas; `/app/` queda sin cambios.
+- Portada, «Qué hacemos», privacidad y alcance, sello e informes, verificación,
+  Actualidad y las páginas editoriales estáticas.
 
 El portal informa sobre funciones y estados que ya existen: consulta de una
 URL HTTPS completa o una dirección sin esquema (se añade HTTPS), lectura del informe disponible, solicitud de análisis tras
@@ -50,7 +47,8 @@ La portada incluye un bloque de certificaciones públicas, no una lista completa
 de destinos consultables. La primera versión muestra únicamente los sitios
 certificados `grumphya.com` y `desarrolloseguro.org`, con sus recursos de marca
 locales aprobados y un enlace accesible al informe vigente de cada uno. El copy
-aclara que el buscador permite consultar cualquier URL válida.
+identifica el analizador ético de webs y aclara que puede consultar cualquier
+URL válida.
 
 El logotipo de Grumphya se toma del lockup que el usuario ha proporcionado y
 que coincide con la marca visible en producción: el wordmark «Grumphya» junto
@@ -136,10 +134,21 @@ la búsqueda convencional siguen siendo vías disponibles.
 6. No se usan bulos, clickbait, conspiraciones, garantías absolutas ni
    certificaciones implícitas. Una nota, un sello o una comprobación externa
    solo acredita lo que su informe y estado vigente demuestran.
-7. Se puede mencionar que Desarrollo Seguro desarrollará o adaptará software
-   para clientes bajo transparencia comprobada periódicamente, como dirección
-   futura del MVP. No se presenta como un flujo de contratación ya disponible;
-   la sección de contacto pertenece a la siguiente fase.
+7. El posicionamiento público vigente se rige por
+   [`home-audience-impact-sections.md`](home-audience-impact-sections.md):
+   Desarrollo Seguro presenta el analizador ético público y sus servicios de
+   análisis profundo, adecuación de software existente y desarrollo desde cero.
+   No se inventan precios, plazos, procesos de contratación ni garantías.
+
+La especificación vigente de navegación, posicionamiento, públicos y servicios
+está en [`home-audience-impact-sections.md`](home-audience-impact-sections.md).
+En páginas estáticas se usa un único menú con Inicio, Qué hacemos, Para
+personas, Para empresas y Actualidad. Las dos entradas de público abren vistas
+independientes con contenido propio; nunca apuntan a anclas de la portada salvo
+autorización expresa. Los detalles del analizador se agrupan bajo «Qué
+hacemos». El analizador se denomina analizador ético de webs y no buscador. La
+guía histórica de interfaz de `/app/` no autoriza cambios de esa superficie en
+esta tarea.
 
 ## Límites
 
@@ -152,6 +161,9 @@ la búsqueda convencional siguen siendo vías disponibles.
 - No cambian criterios, ponderaciones, resultado, perfiles, nombres de estado,
   contrato de API, persistencia, admisión de análisis, certificación ni
   evidencia de informes.
+- La navegación de las páginas estáticas agrupa el analizador, los servicios y
+  sus límites bajo «Qué hacemos», y enlaza a las vistas independientes «Para
+  personas» y «Para empresas». `/app/` conserva su navegación y copy actuales.
 - No se añaden cookies no esenciales, analítica, fuentes, iconos, scripts,
   píxeles ni solicitudes a terceros asociadas a la visita de una persona. Los
   logotipos, ilustraciones, estilos y navegación se sirven localmente. Las

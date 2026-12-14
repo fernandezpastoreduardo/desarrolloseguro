@@ -1,5 +1,10 @@
 # Sistema visual público unificado
 
+La navegación y el posicionamiento actual de las páginas estáticas se definen
+en [`home-audience-impact-sections.md`](home-audience-impact-sections.md), que
+prevalece sobre las etiquetas históricas de esta guía. La interfaz `/app/`
+mantiene sus enlaces propios.
+
 ## Alcance de la primera iteración
 
 El portal React de consulta (`/app/`) comparte identidad visual con las páginas
@@ -26,8 +31,8 @@ portal no carga fuentes, iconos, analítica ni recursos de terceros.
 ## Criterios de aceptación
 
 1. El portal muestra el logotipo local con texto alternativo accesible.
-2. El encabezado enlaza con inicio, metodología, privacidad, sello y buscador
-   sin crear navegación externa.
+2. El encabezado enlaza con las páginas públicas locales y conserva el CTA al
+   analizador, sin crear navegación externa.
 3. El portal usa los tokens de color y tipografía definidos por la identidad
    pública, sin dependencias nuevas.
 4. Las pruebas de navegador comprueban el logotipo, la navegación local y la

@@ -2,30 +2,51 @@
 
 Desarrollo Seguro publica páginas de presentación, metodología, privacidad y alcance, información sobre el sello verificable y un portal para consultar informes. El portal permite pegar una dirección web con o sin esquema —si falta, añade HTTPS— o abrirla desde un enlace directo. Si se consulta una URL sin informe, inicia automáticamente el análisis y muestra el resultado al completarse; al consultar una URL con informe, muestra lo guardado. La ruta y la query se conservan y el fragmento se elimina. Para pedir una revisión nueva de una URL que ya tiene informe, la persona debe confirmar que tiene autorización. Mientras se ejecuta el análisis, el portal actualiza el estado sin recargar y muestra por separado el progreso de Ética, Privacidad, Seguridad y Rendimiento.
 
-La portada presenta Desarrollo Seguro como una iniciativa pública y abierta.
-Organiza el proyecto en cuatro áreas: iniciativa, análisis de sitios web,
-método y evidencia, y comunidad y participación. El análisis es uno de los
-servicios del proyecto y su CTA lleva al portal `/app/`. El contenido actual
-parte de una lámina visual seleccionada y está pendiente de una futura revisión
-editorial; no incluye testimonios atribuidos a personas reales. Las imágenes y
-el logotipo se sirven desde recursos locales; los títulos usan la familia de
-sistema `system-ui` sin descargar fuentes.
+La portada presenta Desarrollo Seguro como una iniciativa abierta de software
+ético. Describe el analizador público de webs, los análisis profundos y la
+adecuación de software existente, y el desarrollo de webs, ecommerce y
+aplicaciones web desde cero. El analizador evalúa aspectos observables de
+seguridad, transparencia, privacidad, cumplimiento legal y rendimiento, y
+calcula una puntuación Ética propia con su rúbrica. La portada incluye además
+secciones que explican por qué este trabajo afecta a personas y empresas. El
+acceso al analizador lleva a `/app/`; esa interfaz queda fuera de los cambios de
+copy de las páginas estáticas.
 
-La navegación principal mantiene los mismos cinco destinos y el mismo orden en la portada, las páginas informativas, Actualidad y el portal `/app/`: Inicio, Actualidad, Metodología, Privacidad y alcance, Sello e informes. Las páginas estáticas incluyen también un selector de tema claro/oscuro; el modo claro se muestra por defecto y el cambio explícito se recuerda entre páginas. El portal conserva su selector de tema y el sitio público conserva el acceso al buscador.
+La navegación de las vistas estáticas mantiene los mismos cinco destinos y el
+mismo orden en escritorio y móvil: Inicio, Qué hacemos, Para personas, Para
+empresas y Actualidad. Para personas (`/desarrollo-seguro/para-personas.html`)
+y Para empresas (`/desarrollo-seguro/para-empresas.html`) son páginas
+independientes con contenido propio. El pie repite esos enlaces y ofrece
+además el acceso al analizador y la política legal de privacidad.
+«Qué hacemos» agrupa la explicación del analizador y los servicios, y da acceso
+a la metodología, privacidad, límites e información del sello. El portal
+`/app/` conserva su navegación y copy actuales. Las páginas estáticas incluyen
+un selector de tema claro/oscuro; el modo claro se muestra por defecto y el
+cambio explícito se recuerda entre páginas.
 
 La política legal de privacidad no ocupa un enlace de navegación principal. Se puede volver a consultar desde el aviso de primera entrada y el footer.
 
 El hero de portada usa una fotografía a sangre con el texto superpuesto en la
-zona de menor detalle. Le siguen el resumen del proyecto con cuatro hitos, una
-retícula de cuatro áreas, una banda de comunidad y una llamada a participar.
-Las tarjetas y la navegación se adaptan a escritorio y móvil; las imágenes de
-las tarjetas se extienden a sangre hasta sus bordes superiores.
+zona de menor detalle. Le siguen el resumen del proyecto, cuatro tarjetas para
+iniciativa, analizador, análisis y adecuación, y desarrollo desde cero, dos
+presentaciones breves que enlazan a las páginas de públicos, una banda
+fotográfica y una llamada a participar. Las
+tarjetas y la navegación se adaptan a escritorio y móvil; las imágenes de las
+tarjetas se extienden a sangre hasta sus bordes superiores.
+
+Las vistas «Para personas» y «Para empresas» explican por separado cómo el
+software afecta a quienes lo utilizan y qué responsabilidad implica ofrecerlo.
+La primera desarrolla los impactos sobre privacidad, seguridad,
+accesibilidad, consumo de datos y batería, y tiempo. La segunda presenta los
+servicios de análisis, adecuación y desarrollo, además de ejemplos legales
+documentados y sus límites. Ambas abren con una fotografía editorial local en
+el mismo formato y tono cálido de la home; WebP se usa con JPEG de respaldo.
 
 Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Su H1 «Actualidad, guías e información» aparece en blanco y a tamaño de título de sección dentro del bloque oscuro de tarjetas. Presenta seis artículos en tarjetas editoriales con fotografías locales optimizadas, imágenes a sangre y cuerpo claro como las cards de la portada; cada una abre una página con portada fotográfica y titular superpuesto, lectura completa, fuentes y una lista de cinco artículos relacionados. En el móvil, la lista aparece después del artículo. Las tarjetas muestran primero el título, luego la categoría, resumen y botón, sin fecha ni subtítulo secundario. Los botones de acción mantienen el mismo coral, texto centrado y hover invertido del resto del sitio. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega analítica, cookies de terceros ni solicitudes externas; el sitio usa cookies técnicas propias descritas en la política de privacidad. Un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
 
 El dossier de incidentes incluye una selección, no un registro exhaustivo: solo publica los casos para los que se localizó una comunicación directa de la entidad u organismo y deja fuera las afirmaciones que no pudo confirmar en una fuente primaria. La edición y actualización de las noticias es manual; la automatización y el panel editorial siguen aplazados.
 
-El buscador permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
+El analizador público permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
 
 El resumen general cuenta criterios superados, incumplimientos detectados y resultados sin completar; estos grupos cubren los ocho criterios de Ética. «Sin resultado» describe una comprobación que el auditor no pudo completar, no un resultado favorable. Legalidad muestra hallazgos jurídicos acreditados aunque otra comprobación técnica quede incompleta. La nota global combina Ética y Privacidad al 50 % cuando ambas tienen cobertura suficiente. Si falta Privacidad o no pudo completarse, muestra como provisional la nota disponible de Ética y lo identifica dentro del gráfico; si Ética tampoco tiene nota, no se inventa una cifra. Un incumplimiento legal acreditado sigue fijando la global en cero. Privacidad muestra su cobertura y no convierte comprobaciones incompletas en una nota favorable. Si la visita inicial completa confirma que no hay cookies ni almacenamiento no técnicos y no existe flujo de consentimiento, el informe explica que no se necesita consentimiento en vez de mostrar «No evaluado». El detalle de Privacidad explica cada criterio y muestra en el mismo modal las capturas de cookies de primera visita, después de aceptar y después de rechazar, incluida la recarga cuando se capturó. Si el auditor no detecta una opción de consentimiento, se indica que esa acción no aplica; si no logra completar una fase, se informa que no hay datos para determinar qué ocurrió. Se muestran cantidades totales, coincidencias del catálogo, muestras acotadas y fuentes oficiales; no se publican valores de cookies. Los informes anteriores conservan sus evidencias originales.
 

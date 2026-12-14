@@ -41,7 +41,7 @@ clientes.
 
 ## Aviso inicial
 
-El aviso aparece en las trece páginas estáticas de `/desarrollo-seguro/` y en
+El aviso aparece en las quince páginas estáticas de `/desarrollo-seguro/` y en
 `/app/` mientras no exista la cookie propia `ds-first-entry-notice-dismissed`
 con valor `1`. Muestra el logo, el enlace a la política y el botón
 «Entendido», junto con este texto:

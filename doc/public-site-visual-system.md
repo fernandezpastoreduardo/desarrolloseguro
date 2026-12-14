@@ -54,9 +54,10 @@ oscuro actualiza las superficies, textos, navegación, tarjetas, estados y aviso
 informativo sin cargar estilos o recursos externos. Los detalles de persistencia
 y el copy del aviso están en la [documentación de privacidad](development-security-privacy-policy.md).
 
-La portada usa seis fotografías locales optimizadas y texto provisional basado
-en la lámina; su revisión editorial queda pendiente. Conserva la navegación
-principal actual. Las imágenes de home y Actualidad se sirven como WebP con el
+La portada usa seis fotografías locales optimizadas y el copy vigente del
+analizador ético, los servicios y sus públicos. Conserva la navegación
+principal uniforme definida en la documentación de Desarrollo Seguro. Las
+imágenes de home y Actualidad se sirven como WebP con el
 JPEG original como fallback, sin cambiar sus dimensiones ni sus recortes. El
 hero y la noticia principal conservan prioridad de carga; el resto usa carga
 diferida. El ancho y alto declarados en HTML corresponden a las dimensiones

@@ -143,7 +143,7 @@ terceros. El portal mantiene su modo oscuro y sus estados de análisis, pero su
 encabezado enlaza con la misma navegación pública. Las transiciones se
 desactivan cuando el navegador solicita movimiento reducido.
 
-Las trece páginas estáticas ofrecen en la navegación un selector accesible de
+Las quince páginas estáticas ofrecen en la navegación un selector accesible de
 tema claro/oscuro. El modo claro es el predeterminado y no crea una cookie; una
 elección explícita se conserva entre páginas mediante `ds-theme`. El aviso
 informativo de cookies se comparte entre las páginas estáticas y `/app/`, con

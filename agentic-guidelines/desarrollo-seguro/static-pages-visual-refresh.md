@@ -4,14 +4,16 @@
 
 Renovación general implementada y verificada localmente. La portada queda en
 revisión visual completada frente a la lámina aportada por el desarrollador.
-La revisión editorial del texto provisional de portada queda pendiente.
+El copy vigente de portada y navegación se define en
+[`home-audience-impact-sections.md`](home-audience-impact-sections.md); puede
+actualizarse sin alterar esta guía visual ni los estilos aprobados.
 
 ## Objetivo
 
 Aplicar el sistema visual elegido para la nueva portada de DesarrolloSeguro.org
 a las demás páginas estáticas públicas, manteniendo el foco en el proyecto y sus
-contenidos. El servicio de análisis de dominios sigue siendo una parte del sitio;
-su vista de análisis e informe queda fuera de esta renovación.
+contenidos. El analizador ético de webs forma parte de una iniciativa de
+software ético; su vista de análisis e informe queda fuera de esta renovación.
 
 ## Alcance
 
@@ -20,30 +22,36 @@ Actualizar las vistas estáticas incluidas por
 
 - Portada: `desarrollo-seguro/index.html`.
 - Navegación editorial y páginas principales: `actualidad.html`,
-  `metodologia.html`, `privacidad.html` y `sello.html`.
+  `metodologia.html`, `privacidad.html`, `sello.html`, `para-personas.html` y
+  `para-empresas.html`.
 - Los seis artículos enlazados desde Actualidad, en
   `desarrollo-seguro/actualidad/`.
 - Las páginas estáticas auxiliares `politica-de-privacidad.html` y
   `verificar.html`, manteniendo su comportamiento existente.
 
 No modificar `/app/`, su análisis, informes, estados, lógica, API ni contenido.
-No cambiar textos, afirmaciones, enlaces ni comportamiento de las páginas
-estáticas salvo la portada, que el desarrollador ha decidido reemplazar con una
-estructura provisional basada en la lámina visual seleccionada. No modificar
-otros dominios o marcas.
+La instrucción posterior de producto en
+[`home-audience-impact-sections.md`](home-audience-impact-sections.md)
+actualiza el copy estático y la navegación pública sin cambiar el sistema
+visual. Ese criterio posterior prevalece sobre las limitaciones de copy
+provisional de esta renovación.
 
 ## Especificación de la portada basada en la lámina seleccionada
 
-- Mantener sin cambios las cinco opciones actuales de navegación y sus destinos,
-  el subrayado de Inicio como sección actual y la acción actual del encabezado.
+- Mantener una navegación uniforme en vistas estáticas con estos cinco destinos
+  y en este orden: Inicio, Qué hacemos, Para personas, Para empresas y
+  Actualidad. Para personas y Para empresas son páginas independientes. El enlace
+  activo se marca con `aria-current="page"`; la acción del encabezado lleva al
+  analizador y se denomina «Analizar una web».
 - Reemplazar el contenido actual de portada por cinco franjas: hero fotográfico
   con titular y dos acciones; resumen del proyecto con cuatro hitos; cuatro
   tarjetas de áreas; banda fotográfica de comunidad; cierre de participación.
-- El texto provisional parte de la lámina: experiencias web seguras para todas
-  las personas; iniciativa pública y colaborativa; servicio de análisis como
-  una de cuatro áreas; método y evidencia; comunidad y participación.
-- Mantener el análisis como una sola tarjeta/servicio y conservar su destino
-  `/app/`. Método lleva a `/desarrollo-seguro/metodologia.html`. Las acciones de
+- El texto de portada se rige por
+  [`home-audience-impact-sections.md`](home-audience-impact-sections.md):
+  identifica el analizador ético, los servicios de análisis profundo,
+  adecuación y desarrollo desde cero, y el interés para personas y empresas.
+- Conservar el acceso al analizador público en `/app/`. Las explicaciones de
+  método, privacidad, límites e informes se agrupan bajo «Qué hacemos». Las acciones de
   iniciativa y comunidad usan anclas de la propia portada y el correo de
   contacto ya publicado en la política de privacidad.
 - No presentar una cita de una persona inexistente como testimonio. La banda
@@ -54,8 +62,9 @@ otros dominios o marcas.
   externos.
 - Mantener el patrón SCSS, los cuatro colores, cuatro tamaños tipográficos,
   tres tokens de espaciado, menú sticky y acciones accesibles.
-- El contenido es un primer borrador basado en la lámina y queda sujeto a una
-  futura revisión de copy decidida por el desarrollador.
+- El contenido editorial vigente se define en
+  [`home-audience-impact-sections.md`](home-audience-impact-sections.md); no se
+  considera provisional por derivar de la lámina visual.
 - Retirar las flechas decorativas de todos los botones. Todas las acciones con
   apariencia de botón usan coral como fondo en reposo y texto centrado. En hover
   se invierten fondo y texto respecto al estado de reposo, aparece un borde de
@@ -105,8 +114,9 @@ otros dominios o marcas.
 4. Adaptar el índice de Actualidad y sus seis artículos, marcando Actualidad
    como sección activa en los artículos.
 5. Adaptar política de privacidad y verificación sin cambiar sus funciones.
-6. Reemplazar la portada actual según la lámina seleccionada, sin alterar las
-   cinco opciones de navegación ni el servicio de análisis fuera de su tarjeta.
+6. Reemplazar la portada según la lámina seleccionada y, al cambiar el
+   posicionamiento, actualizar solo el copy y los destinos autorizados sin
+   alterar los estilos ni el comportamiento de `/app/`.
 7. Completar la documentación humana en `doc/`, actualizar `wanna-bes.md` solo
    si allí figura esta renovación, y ejecutar las comprobaciones locales.
 
@@ -115,9 +125,9 @@ de acordar el plan completo.
 
 ## Criterios de aceptación
 
-1. Las trece páginas estáticas del alcance usan la misma identidad visual,
-   navegación, tipografía y reglas de espacio. La portada sigue las cinco
-   franjas de la referencia seleccionada.
+1. Las quince páginas estáticas del alcance usan la misma identidad visual,
+   navegación, tipografía y reglas de espacio. La portada conserva las franjas
+   visuales de la referencia seleccionada y usa el copy vigente del proyecto.
 2. En cada página solo el enlace correspondiente a la página o sección actual
    tiene subrayado permanente y `aria-current="page"`; en artículos se marca
    Actualidad. `/app/` no señala una página pública como actual.
@@ -126,8 +136,11 @@ de acordar el plan completo.
 4. Las cards de portada presentan cuatro áreas, con fotos a sangre y acciones
    alineadas de ancho uniforme; el botón de participación usa coral con texto
    blanco cálido legible.
-5. Los contenidos y destinos de enlaces previos se conservan; funcionan los
-   recorridos entre portada, secciones y artículos.
+5. Se conservan los contenidos funcionales y destinos editoriales necesarios;
+   la navegación pública sigue el mapa aprobado en
+   [`home-audience-impact-sections.md`](home-audience-impact-sections.md), y
+   funcionan los recorridos entre portada, «Qué hacemos», las vistas de público
+   y Actualidad.
 6. La maquetación funciona en móvil y escritorio, no recorta la navegación,
    mantiene foco visible y respeta `prefers-reduced-motion`.
 7. El build público genera todas las rutas estáticas del alcance con referencias

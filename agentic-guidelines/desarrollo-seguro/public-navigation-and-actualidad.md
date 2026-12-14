@@ -6,12 +6,18 @@ Unificar la navegación principal entre la portada, las páginas públicas y el
 portal `/app/`, y añadir una sección editorial de Actualidad con una vista
 resumida y páginas de lectura completa.
 
+La decisión posterior sobre posicionamiento y navegación estática se registra
+en [`home-audience-impact-sections.md`](home-audience-impact-sections.md) y
+prevalece sobre las etiquetas y el orden antiguos descritos en esta guía. El
+portal `/app/` conserva la navegación propia ya implementada.
+
 ## Alcance
 
-- Navegación principal común en portada, metodología, privacidad, sello,
-  verificación, Actualidad, páginas de noticia y portal `/app/`.
-- La secuencia de enlaces es: Inicio, Actualidad, Metodología, Privacidad y
-  alcance, Sello e informes. La página actual se indica semánticamente.
+- Navegación principal común en las vistas estáticas: Inicio, Qué hacemos,
+  Para personas, Para empresas y Actualidad, en ese orden. Los detalles de
+  análisis, metodología, privacidad, límites y sello se agrupan bajo «Qué
+  hacemos»; la página o sección actual se indica semánticamente.
+- `/app/` conserva su navegación y controles contextuales existentes.
 - `/app/` y `/app/v2/` usan el mismo componente de navegación y footer que la
   portada, con los mismos enlaces, etiquetas, orden y presentación. El portal
   conserva sus controles contextuales propios junto al nav compartido.
@@ -20,7 +26,8 @@ resumida y páginas de lectura completa.
   existan el formulario de contacto y el login, añadir allí enlaces pertinentes
   a la política antes de recopilar datos de esas funciones.
 - La marca enlaza a la portada. En `/app/` se conserva además el selector de
-  tema; en las páginas públicas se conserva el acceso al buscador.
+  tema; en las páginas estáticas el CTA conduce al analizador público y se
+  denomina «Analizar una web».
 - Ruta del índice: `/desarrollo-seguro/actualidad.html`.
 - Cada noticia tiene una tarjeta compacta con titular, fecha, entradilla,
   fuente y enlace a su lectura completa en una página propia. La portada de
@@ -50,9 +57,8 @@ resumida y páginas de lectura completa.
 
 ## Criterios de aceptación
 
-1. Todas las vistas enumeradas muestran los mismos enlaces, etiquetas y orden
-   en la navegación principal; solo varían el control contextual (tema en el
-   portal y buscador en el sitio público). Las páginas con destino propio
+1. Todas las vistas estáticas muestran los mismos enlaces, etiquetas y orden
+   en la navegación principal. Las páginas con destino propio
    señalan su enlace actual; el portal no marca una página pública como actual.
 2. La navegación funciona con teclado, tiene foco visible y etiqueta accesible;
    en escritorio conserva el centrado del resto de páginas. En móvil sus

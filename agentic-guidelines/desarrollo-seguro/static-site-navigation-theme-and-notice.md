@@ -9,7 +9,7 @@ del uso exclusivo de cookies propias técnicas o de preferencias.
 
 ## Alcance
 
-- Las trece páginas HTML estáticas enumeradas por
+- Las quince páginas HTML estáticas enumeradas por
   `apps/desarrollo-seguro/web/scripts/build-public-site-assets.mjs`, incluidas
   Actualidad y sus artículos.
 - El aviso informativo de primera visita también aparece en `/app/`, como en su
@@ -44,7 +44,7 @@ del uso exclusivo de cookies propias técnicas o de preferencias.
 - El tema por defecto es claro, incluso si el sistema operativo solicita modo
   oscuro. No se escribe ninguna cookie hasta que la persona elige un tema.
 - Un control accesible en la navegación estática permite elegir claro u oscuro.
-  La elección se aplica de forma consistente a las trece páginas estáticas,
+  La elección se aplica de forma consistente a las quince páginas estáticas,
   incluidas tarjetas, navegación, pie, contenido editorial, foco, estados y
   diálogo informativo.
 - La elección explícita se conserva durante un año mediante la cookie propia
@@ -91,7 +91,7 @@ del uso exclusivo de cookies propias técnicas o de preferencias.
 
 ## Criterios de aceptación
 
-1. Las trece páginas estáticas muestran el lockup horizontal aprobado y un
+1. Las quince páginas estáticas muestran el lockup horizontal aprobado y un
    encabezado coherente; la identidad actual se mantiene legible.
 2. En escritorio el menú está alineado a la derecha. En móvil no aparece
    «Contactar» en el encabezado y el menú a pantalla completa se abre, se cierra
@@ -114,7 +114,7 @@ del uso exclusivo de cookies propias técnicas o de preferencias.
    duración y alcance de las cookies propias efectivamente usadas.
 9. No se modifica la interfaz del analizador ni del informe. Todos los estilos
    se escriben en SCSS y no se añaden dependencias externas.
-10. El build público valida las trece rutas; las comprobaciones responsive,
+10. El build público valida las quince rutas; las comprobaciones responsive,
     teclado, contraste y Lighthouse cumplen los gates locales del proyecto.
 
 ## Orden de trabajo

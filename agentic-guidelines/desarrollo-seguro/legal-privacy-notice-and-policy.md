@@ -63,11 +63,11 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
    `Secure` únicamente sobre HTTPS. Tras pulsar «Entendido», el aviso se
    recuerda mediante `ds-first-entry-notice-dismissed=1` durante un año, con
    `Path=/`, `SameSite=Lax` y `Secure` sobre HTTPS. No contiene datos personales
-   o sensibles y se comparte entre las trece páginas estáticas y `/app/`.
+   o sensibles y se comparte entre las quince páginas estáticas y `/app/`.
 
 ## Comportamiento del aviso
 
-- Se presenta en las trece páginas estáticas y `/app/` cuando no existe la
+- Se presenta en las quince páginas estáticas y `/app/` cuando no existe la
   cookie de reconocimiento; «Entendido» escribe el valor `1` por un año.
 - Contiene el logotipo oficial, el texto «Solo usamos cookies propias técnicas:
   una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este
@@ -107,7 +107,7 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
 - El responsable ha elegido interés legítimo (art. 6.1.f RGPD) para el
   tratamiento de auditorías e informes públicos de dominios ajenos y para
   seguridad operativa. La política describe expresamente esos intereses.
-- Las trece páginas estáticas y `/app/` muestran el aviso antes de la cookie de
+- Las quince páginas estáticas y `/app/` muestran el aviso antes de la cookie de
   reconocimiento; «Entendido» lo cierra y evita que reaparezca durante un año.
 - No se crea cookie de tema en la primera visita ni antes de una elección
   explícita. Los dos nombres, valores, rutas, duración y atributos están
