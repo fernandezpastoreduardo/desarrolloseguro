@@ -11,8 +11,10 @@ servicio y la política de privacidad.
 
 ## Uso
 
-Abre `/app/v2/`, escribe un dominio público y selecciona **Consultar
-historial**. Si aún no hay informes V2 publicados, la página lo indica. Cada
+Desde el portal `/app/`, selecciona **Consultar informes V2 publicados** para
+abrir la vista de solo lectura. También puedes abrir `/app/v2/` directamente.
+Escribe un dominio público y selecciona **Consultar historial**. Esta consulta
+no inicia una auditoría. Si aún no hay informes V2 publicados, la página lo indica. Cada
 resultado muestra su fecha, estado y nota cuando esta puede evaluarse. Al abrir
 un resultado se presenta el resumen, la cronología, los estados de
 consentimiento, hallazgos, observaciones sobre datos y receptores, fuentes,

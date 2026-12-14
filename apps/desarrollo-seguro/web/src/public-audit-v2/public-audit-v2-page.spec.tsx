@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2Page, type PublicAuditV2ReadApi } from "./public-audit-v2-page.js";
 
@@ -27,11 +27,13 @@ describe("public audit V2 entry", () => {
   it("looks up a domain history and links each report within /app/v2/", async () => {
     const api = createReadApi({ history: HISTORY });
     render(<PublicAuditV2Page api={api} />);
+    expectSharedPublicShell();
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "EXAMPLE.ORG." } });
     fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
 
     expect(await screen.findByText(/Informe del 10 dic 2026/u)).toBeInTheDocument();
+    expectSharedPublicShell();
     expect(api.loadHistory).toHaveBeenCalledWith("example.org");
     expect(screen.getByText("Sin nota evaluable")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Informe del/ })).toHaveAttribute(
@@ -50,6 +52,7 @@ describe("public audit V2 entry", () => {
 
     expect(await screen.findByText("Aún no hay informes V2 disponibles para example.org.")).toBeInTheDocument();
     expect(screen.getByText("Esta vista solo consulta informes publicados; aquí no se solicita análisis.")).toBeInTheDocument();
+    expectSharedPublicShell();
   });
 
   it("does not reveal raw network errors", async () => {
@@ -61,6 +64,16 @@ describe("public audit V2 entry", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo consultar el historial público.");
     expect(screen.queryByText(/password|private/iu)).not.toBeInTheDocument();
+    expectSharedPublicShell();
+  });
+
+  it("keeps the shared shell visible while a report is loading", () => {
+    window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`);
+    const api = createReadApi({ reportPending: true });
+    render(<PublicAuditV2Page api={api} />);
+
+    expect(screen.getByRole("heading", { name: "Cargando el informe público V2" })).toBeInTheDocument();
+    expectSharedPublicShell();
   });
 
   it("loads a report from its direct URL and binds the expected hostname", async () => {
@@ -70,6 +83,7 @@ describe("public audit V2 entry", () => {
     render(<PublicAuditV2Page api={api} />);
 
     expect(await screen.findByText("Informe V2: example.org")).toBeInTheDocument();
+    expectSharedPublicShell();
     expect(api.loadReport).toHaveBeenCalledWith(REPORT_ID, "example.org");
     expect(screen.getByRole("link", { name: "Volver al historial de example.org" })).toHaveAttribute(
       "href",
@@ -83,6 +97,7 @@ describe("public audit V2 entry", () => {
     render(<PublicAuditV2Page api={api} />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent("El identificador del informe no es válido.");
+    expectSharedPublicShell();
     expect(api.loadReport).not.toHaveBeenCalled();
   });
 
@@ -101,6 +116,7 @@ describe("public audit V2 entry", () => {
 function createReadApi(options: {
   history?: typeof HISTORY;
   historyError?: Error;
+  reportPending?: boolean;
   report?: { reportId: string; hostname: string };
 }): PublicAuditV2ReadApi & { loadHistory: ReturnType<typeof vi.fn>; loadReport: ReturnType<typeof vi.fn> } {
   const loadHistory = vi.fn(async () => {
@@ -108,8 +124,25 @@ function createReadApi(options: {
     return options.history ?? [];
   });
   const loadReport = vi.fn(async () => {
+    if (options.reportPending) return new Promise<never>(() => {});
     if (!options.report) throw new Error("unexpected_report_read");
     return options.report as never;
   });
   return { loadHistory, loadReport };
+}
+
+function expectSharedPublicShell(): void {
+  const navigation = screen.getByRole("navigation", { name: "Navegación principal" });
+  expect(within(navigation).getAllByRole("link").map(({ textContent }) => textContent?.trim())).toEqual([
+    "Inicio",
+    "Actualidad",
+    "Metodología",
+    "Privacidad y alcance",
+    "Sello e informes",
+  ]);
+  const footer = screen.getByRole("contentinfo");
+  expect(within(footer).getAllByRole("link").map(({ textContent }) => textContent?.trim())).toEqual([
+    "Cómo funciona este servicio",
+    "Política de privacidad",
+  ]);
 }
