@@ -34,6 +34,7 @@ const allPublicPages = [
 ];
 const pageContents = await Promise.all(pages.map((path) => readFile(path, "utf8")));
 const allPublicPageContents = await Promise.all(allPublicPages.map((path) => readFile(path, "utf8")));
+const allPublicMarkup = allPublicPageContents.join("\n");
 const actuality = await readFile("desarrollo-seguro/actualidad.html", "utf8");
 const articlePageEntries = allPublicPages
   .map((path, index) => ({ path, html: allPublicPageContents[index] }))
@@ -94,6 +95,28 @@ for (const imagePath of [
   "/desarrollo-seguro/assets/home/community-band.jpg",
 ]) {
   assert.ok(home.includes(`src="${imagePath}"`), `home references local visual asset ${imagePath}`);
+}
+const homePhotoPaths = [...home.matchAll(/src="\/desarrollo-seguro\/assets\/home\/([^" ]+\.jpg)"/gu)].map(([, image]) => image);
+assert.equal(homePhotoPaths.length, 6, "home uses six editorial photographs");
+assert.equal(new Set(homePhotoPaths).size, 6, "each home image has its own scene asset");
+const imageDescriptions = [
+  ["/desarrollo-seguro/assets/home/home-hero.jpg", "Dos profesionales revisan juntos un proyecto de software en un espacio de trabajo comunitario."],
+  ["/desarrollo-seguro/assets/home/area-initiative.jpg", "Tres personas conversan al aire libre junto a un esquema dibujado en papel."],
+  ["/desarrollo-seguro/assets/home/area-analysis.jpg", "Una analista revisa en una pantalla un informe visual de seguridad y privacidad."],
+  ["/desarrollo-seguro/assets/home/area-method.jpg", "Una mujer mayor prueba un terminal de autoservicio mientras una especialista la acompaña."],
+  ["/desarrollo-seguro/assets/home/area-community.jpg", "Tres personas diseñan de pie un servicio digital con tarjetas en un espacio comunitario."],
+  ["/desarrollo-seguro/assets/home/community-band.jpg", "Vecinas y vecinos conversan en grupos bajo los árboles de una plaza."],
+  ["/desarrollo-seguro/assets/audiences/para-personas.jpg", "Una mujer consulta la llegada del autobús en el móvil mientras espera en la parada."],
+  ["/desarrollo-seguro/assets/audiences/para-empresas.jpg", "Una librera y una compañera preparan un pedido de comercio electrónico en su tienda."],
+  ["/desarrollo-seguro/assets/actualidad/brechas-2026.jpg", "Una técnica revisa un rack de servidores mientras una compañera documenta el incidente."],
+  ["/desarrollo-seguro/assets/actualidad/aviso-brecha.jpg", "Un hombre lee una notificación en el móvil en un andén de tren."],
+  ["/desarrollo-seguro/assets/actualidad/servicios-externos.jpg", "Una tendera entrega un paquete a una mensajera que escanea la etiqueta."],
+  ["/desarrollo-seguro/assets/actualidad/vias-legales-brecha.jpg", "Una asesora jurídica conversa con una clienta junto a un edificio público."],
+  ["/desarrollo-seguro/assets/actualidad/cookies-rastreo.jpg", "El reflejo de una persona con su móvil se mezcla con las luces urbanas en una ventana de tranvía."],
+  ["/desarrollo-seguro/assets/actualidad/consentimiento-cookies.jpg", "Una persona piensa antes de elegir una opción de privacidad en una tableta."],
+];
+for (const [imagePath, alt] of imageDescriptions) {
+  assert.ok(allPublicMarkup.includes(`src="${imagePath}" alt="${alt}"`), `${imagePath} has topic-specific alternative text`);
 }
 assert.match(methodology, /Qué hacemos|ANÁLISIS · ADECUACIÓN · DESARROLLO/u);
 assert.match(privacy, /Privacidad|privacidad/u);
@@ -168,6 +191,8 @@ const articleOrder = newsCards.map(([, card]) => {
   return { href, source };
 });
 assert.equal(articlePageEntries.length, 6, "Actualidad has six article detail pages");
+assert.equal(new Set(articleOrder.map(({ source }) => source)).size, 6, "each Actualidad topic has its own editorial image");
+assert.ok(articleOrder.every(({ source }) => source.startsWith("/desarrollo-seguro/assets/actualidad/")), "each Actualidad topic uses its own editorial asset collection");
 for (const { path, html } of articlePageEntries) {
   const articleHref = `/${path.replace(/\.html$/u, ".html")}`;
   const cover = html.match(/<figure class="article-cover">([\s\S]*?)<\/figure>/u)?.[1] ?? "";
@@ -205,6 +230,7 @@ assert.match(editorialStyles, /\.article-latest\s*\{[^}]*background:\s*var\(--pa
 assert.match(editorialStyles, /\.article-cover__shade\s*\{[^}]*linear-gradient/su, "the cover uses a gradient to preserve headline contrast");
 assert.match(editorialStyles, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.article-layout\s*\{\s*grid-template-columns:\s*1fr/su, "the related articles sidebar stacks below the article on mobile");
 for (let index = 0; index < allPublicPageContents.length; index += 1) {
+  assert.match(allPublicPageContents[index], /<link rel="icon" type="image\/svg\+xml" href="\/desarrollo-seguro\/assets\/favicon\.svg" \/>/u, `${allPublicPages[index]} declares the local SVG favicon`);
   const nav = allPublicPageContents[index].match(/<nav class="main-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? "";
   const currentItems = [...nav.matchAll(/<a\b([^>]*)>/gu)].filter(([, attributes]) => attributes.includes('aria-current="page"'));
   const isPrivacyPolicy = allPublicPages[index] === "desarrollo-seguro/politica-de-privacidad.html";
@@ -472,6 +498,10 @@ try {
     const generatedPage = await readFile(join(buildDirectory, page), "utf8");
     assert.match(generatedPage, new RegExp(`href="/app/assets/site-${stylesheetHash}\\.css"`, "u"));
   }
+  for (const page of allPublicPages) {
+    const generatedPage = await readFile(join(buildDirectory, page), "utf8");
+    assert.match(generatedPage, /<link rel="icon" type="image\/svg\+xml" href="\/desarrollo-seguro\/assets\/favicon\.svg" \/>/u);
+  }
   await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/informe-grumphya-prototipo.html")), { code: "ENOENT" });
   const builtAssets = await readFile(join(buildDirectory, "desarrollo-seguro/assets/grumphya-mascot-isotype.svg"), "utf8");
   assert.match(builtAssets, /<svg\b/u, "the Grumphya brand mark is bundled locally");
@@ -510,6 +540,7 @@ try {
     await access(join(buildDirectory, "desarrollo-seguro/assets/actualidad", asset));
   }
   assert.match(stylesheet, /\.home-hero__media img/u, "generated Sass includes the redesigned home hero");
+  assert.match(stylesheet, /\.home-hero__media::after\s*\{[^}]*linear-gradient/su, "the desktop hero adds a left-side gradient to preserve headline contrast over photography");
   assert.match(stylesheet, /\.news-card__image/u, "generated Sass includes newspaper-style article images");
   assert.doesNotMatch(assetFiles.join("\n"), /prototype-report/u, "the retired prototype stylesheet is absent from the public build");
   const generatedVerifier = await readFile(join(buildDirectory, "desarrollo-seguro/verificar.html"), "utf8");
@@ -529,6 +560,8 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/verificar.js"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg"));
+  const builtFavicon = await readFile(join(buildDirectory, "desarrollo-seguro/assets/favicon.svg"), "utf8");
+  assert.match(builtFavicon, /<svg\b[^>]*width="64" height="64"/u, "the favicon is bundled as a compact square SVG");
   await access(join(buildDirectory, "desarrollo-seguro/navigation.js"));
   const builtWidget = await readFile(join(buildDirectory, "desarrollo-seguro/badge-widget.js"), "utf8");
   assert.doesNotMatch(builtWidget, /const BADGE_WIDGET_(?:STYLES|LOGO_SVG) = "__DS_BADGE_WIDGET_/u, "the build injects Sass and the approved logo into the standalone widget");

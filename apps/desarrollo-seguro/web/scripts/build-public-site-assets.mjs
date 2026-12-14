@@ -29,6 +29,7 @@ const publicScripts = ["badge-widget.js", "first-entry-notice.js", "navigation.j
 const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
   "assets/desarrollo-seguro-isotype-v1.svg",
+  "assets/favicon.svg",
   "assets/grumphya-mascot-isotype.svg",
   "assets/home/home-hero.jpg",
   "assets/home/home-hero.webp",

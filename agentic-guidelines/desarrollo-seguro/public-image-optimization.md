@@ -4,7 +4,8 @@
 
 Reducir el peso de descarga de las imágenes de las páginas estáticas sin alterar
 su composición ni sus dimensiones en píxeles y sin degradación visual
-perceptible.
+perceptible. Mantener una dirección editorial coherente sin repetir escenas que
+no representen el contenido de cada sección.
 
 ## Alcance
 
@@ -36,6 +37,14 @@ perceptible.
 6. La carga no debe introducir saltos de layout, errores en los recursos ni
    cambios visibles de color, encuadre o detalle. No añadir dependencias,
    fuentes, solicitudes externas o código de terceros.
+7. Elegir cada escena por el texto y título que acompaña: representar acciones,
+   lugares y situaciones reconocibles del tema. Se pueden incluir personas,
+   pero no reutilizar el mismo reparto, mesa, portátil u oficina como solución
+   genérica para páginas distintas.
+8. Dar unidad al conjunto con luz natural suave, tonos cálidos y neutros,
+   vegetación y acentos turquesa oscuro cuando encajen. Variar composición,
+   distancia, personas y entorno; la unidad viene de la dirección artística,
+   no de hacer imágenes casi idénticas.
 
 ## Criterios de aceptación
 
@@ -43,6 +52,9 @@ perceptible.
 - Los archivos WebP reducen el total de bytes descargados en navegadores con
   soporte WebP, sin artefactos perceptibles al compararlos a su tamaño de
   presentación.
+- Las catorce imágenes muestran escenas distintas y pertinentes a sus secciones,
+  con dirección editorial consistente y sin repetir una escena de oficina como
+  motivo genérico.
 - Los JPEG originales siguen disponibles como fallback.
 - El generador público incluye todos los recursos referenciados y compila las
   quince páginas estáticas.

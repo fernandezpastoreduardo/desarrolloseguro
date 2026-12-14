@@ -33,6 +33,22 @@
   object-position: center 54%;
 }
 
+@media (min-width: 761px) {
+  .home-hero__media::after {
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      90deg,
+      rgb(16 22 21 / 78%) 0%,
+      rgb(16 22 21 / 68%) 28%,
+      rgb(16 22 21 / 38%) 48%,
+      rgb(16 22 21 / 10%) 68%,
+      transparent 78%
+    );
+    content: "";
+  }
+}
+
 .home-hero__content {
   position: relative;
   z-index: 2;

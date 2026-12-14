@@ -61,9 +61,15 @@ imágenes de home y Actualidad se sirven como WebP con el
 JPEG original como fallback, sin cambiar sus dimensiones ni sus recortes. El
 hero y la noticia principal conservan prioridad de carga; el resto usa carga
 diferida. El ancho y alto declarados en HTML corresponden a las dimensiones
-reales de cada archivo. La conversión redujo en conjunto los bytes servidos a
-navegadores compatibles con WebP un 37,2 % (de 1.158.822 a 728.180 bytes), sin
-cambios perceptibles al revisar las fotografías.
+reales de cada archivo. El conjunto mantiene una dirección editorial cálida y
+natural, con luz suave y tonos neutros, pero cada fotografía representa una
+acción y un entorno relacionados con su contenido: biblioteca, jardín
+comunitario, transporte público, comercio, infraestructura técnica y decisiones
+de privacidad, entre otros. Cambian las personas, el encuadre y el lugar para
+evitar que las secciones parezcan variaciones de una misma reunión de oficina.
+La conversión WebP actual reduce el peso total un 1,9 % (de 833.374 a 817.778
+bytes) frente a los archivos anteriores, manteniendo las dimensiones y la
+calidad visual adecuada al tamaño de presentación.
 
 En las páginas de detalle, la imagen de portada también tiene prioridad alta y
 las miniaturas del widget de artículos se cargan de forma diferida.
