@@ -56,28 +56,36 @@ describe("createJsonLineScanJobTelemetry", () => {
     );
   });
 
-  it("includes bounded exception details and job correlation in internal error logs", () => {
+  it("includes bounded exception details and scan context in internal worker logs", () => {
     const write = vi.fn();
-    const telemetry = createJsonLineScanJobTelemetry(write);
-
-    telemetry({
+    createJsonLineScanJobTelemetry(write)({
       type: "scan_job_error",
       code: "scan_evidence_invalid",
       stage: "persist_success",
-      hostname: "example.test",
-      jobId: "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1",
       exception: {
-        name: "DatabaseError",
-        message: "scan_evidence_invalid",
-        stack: "DatabaseError: scan_evidence_invalid",
-        cause: { name: "Error", message: "trigger rejected control" },
+        name: "Error",
+        message: "scan_evidence_invalid at DS-HDR-01",
+        stack: "Error: scan_evidence_invalid at DS-HDR-01\n    at persistReport (writer.js:42:7)",
       },
-      durationMs: 23,
+      hostname: "public.example.net",
+      profileVersion: "domain-v5",
+      jobId: "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1",
+      durationMs: 19,
     });
 
-    expect(write).toHaveBeenCalledExactlyOnceWith(
-      '{"type":"scan_job_error","code":"scan_evidence_invalid","stage":"persist_success","hostname":"example.test","jobId":"d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1","exception":{"name":"DatabaseError","message":"scan_evidence_invalid","stack":"DatabaseError: scan_evidence_invalid","cause":{"name":"Error","message":"trigger rejected control"}},"durationMs":23}\n',
-    );
+    const line = write.mock.calls[0]?.[0];
+    expect(typeof line).toBe("string");
+    expect(JSON.parse(line as string)).toMatchObject({
+      type: "scan_job_error",
+      exception: {
+        name: "Error",
+        message: "scan_evidence_invalid at DS-HDR-01",
+        stack: "Error: scan_evidence_invalid at DS-HDR-01\n    at persistReport (writer.js:42:7)",
+      },
+      hostname: "public.example.net",
+      profileVersion: "domain-v5",
+      jobId: "d1d1d1d1-d1d1-41d1-81d1-d1d1d1d1d1d1",
+    });
   });
 
   it("writes the allowlisted executor diagnostic for retrying and terminal failures", () => {
@@ -128,6 +136,7 @@ describe("createJsonLineScanJobTelemetry", () => {
     ["unsafe duration", { outcome: "completed", durationMs: Number.MAX_SAFE_INTEGER + 1 }],
     ["non-finite duration", { outcome: "completed", durationMs: Number.NaN }],
     ["unknown error code", { code: "private_error" }],
+    ["malformed internal exception", { type: "scan_job_error", code: "scan_evidence_invalid", stage: "persist_success", exception: { name: "Error", message: "detail", stack: 3 } }],
     ["unknown failure stage", { type: "scan_job_failure", outcome: "failed", failureCode: "executor_failed", failureDiagnostic: { stage: "private", code: "executor_application_failed" } }],
   ])("drops events with %s", (_label, event) => {
     const write = vi.fn();

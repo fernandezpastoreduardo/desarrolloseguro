@@ -41,4 +41,3 @@ producción, no crea el socket bridge persistente, no inicia Chromium y no
 captura ni guarda tráfico. La conexión del rendezvous al bridge y su recorrido
 completo son trabajo posterior; esta señal solo establece el orden y la
 correlación necesarios para ese paso.
-

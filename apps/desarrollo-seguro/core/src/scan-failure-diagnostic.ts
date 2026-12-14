@@ -1,3 +1,6 @@
+import { TLS_PROBE_ERROR_CODES } from "./probe-error-codes.js";
+import type { ScanCheckStatus } from "./scan-profile-contract-policy.js";
+
 export const SCAN_FAILURE_DIAGNOSTIC_STAGES = [
   "volume_create", "volume_prepare", "broker_start", "broker_ready", "executor",
   "executor_container_cleanup", "broker_container_cleanup", "volume_cleanup",
@@ -37,7 +40,7 @@ export const SCAN_FAILURE_DIAGNOSTIC_CODES = [
   "invalid_provider_catalog_discovery_merge", "provider_catalog_discovery_provider_identity_invalid",
   "provider_catalog_discovery_merge_snapshot_mismatch", "provider_catalog_discovery_merge_document_mismatch",
   "provider_catalog_version_collision", "database_unique_constraint_failed",
-  "database_check_constraint_failed",
+  "database_check_constraint_failed", "scan_evidence_invalid",
 ] as const;
 
 export const SCAN_DIAGNOSTIC_PROBE_OPERATIONS = ["dns", "tls", "http-head", "http-get", "headers"] as const;
@@ -54,27 +57,59 @@ export type ScanFailureDiagnosticProbe = {
   code: (typeof SCAN_DIAGNOSTIC_PROBE_CODES)[number];
 };
 
+export type ScanFailureDiagnosticCheck = {
+  controlId: string;
+  status: ScanCheckStatus;
+  probeErrorCode: (typeof TLS_PROBE_ERROR_CODES)[number];
+};
+
 export type ScanFailureDiagnostic = {
   stage: (typeof SCAN_FAILURE_DIAGNOSTIC_STAGES)[number];
   code: (typeof SCAN_FAILURE_DIAGNOSTIC_CODES)[number];
   probeFailures?: ScanFailureDiagnosticProbe[];
+  checkFailure?: ScanFailureDiagnosticCheck;
 };
+
+const ALLOWED_CHECK_IDS = new Set([
+  "DS-DNS-01", "DS-TLS-01", "DS-TLS-02", "DS-HTTP-01", "DS-HDR-01",
+  "DS-PRIV-01", "DS-PRIV-02", "DS-PRIV-03", "DS-PRIV-04", "DS-PRIV-05",
+  "DS-PRIV-06", "DS-QUAL-01", "DS-QUAL-02",
+]);
 
 /** Parse an operational diagnosis without accepting arbitrary error text or payloads. */
 export function parseScanFailureDiagnostic(value: unknown): ScanFailureDiagnostic | null {
   if (!isPlainRecord(value) || !SCAN_FAILURE_DIAGNOSTIC_STAGES.includes(value.stage as ScanFailureDiagnostic["stage"]) ||
     !SCAN_FAILURE_DIAGNOSTIC_CODES.includes(value.code as ScanFailureDiagnostic["code"])) return null;
-  if (value.probeFailures === undefined) return { stage: value.stage as ScanFailureDiagnostic["stage"], code: value.code as ScanFailureDiagnostic["code"] };
-  if (!Array.isArray(value.probeFailures) || value.probeFailures.length < 1 || value.probeFailures.length > SCAN_DIAGNOSTIC_PROBE_OPERATIONS.length) return null;
-  const seen = new Set<string>();
-  const probeFailures: ScanFailureDiagnosticProbe[] = [];
-  for (const item of value.probeFailures) {
-    if (!isPlainRecord(item) || !SCAN_DIAGNOSTIC_PROBE_OPERATIONS.includes(item.operation as ScanFailureDiagnosticProbe["operation"]) ||
-      !SCAN_DIAGNOSTIC_PROBE_CODES.includes(item.code as ScanFailureDiagnosticProbe["code"]) || seen.has(String(item.operation))) return null;
-    seen.add(String(item.operation));
-    probeFailures.push({ operation: item.operation as ScanFailureDiagnosticProbe["operation"], code: item.code as ScanFailureDiagnosticProbe["code"] });
+  const parsed: ScanFailureDiagnostic = {
+    stage: value.stage as ScanFailureDiagnostic["stage"],
+    code: value.code as ScanFailureDiagnostic["code"],
+  };
+  if (value.probeFailures !== undefined) {
+    if (!Array.isArray(value.probeFailures) || value.probeFailures.length < 1 || value.probeFailures.length > SCAN_DIAGNOSTIC_PROBE_OPERATIONS.length) return null;
+    const seen = new Set<string>();
+    const probeFailures: ScanFailureDiagnosticProbe[] = [];
+    for (const item of value.probeFailures) {
+      if (!isPlainRecord(item) || !SCAN_DIAGNOSTIC_PROBE_OPERATIONS.includes(item.operation as ScanFailureDiagnosticProbe["operation"]) ||
+        !SCAN_DIAGNOSTIC_PROBE_CODES.includes(item.code as ScanFailureDiagnosticProbe["code"]) || seen.has(String(item.operation))) return null;
+      seen.add(String(item.operation));
+      probeFailures.push({ operation: item.operation as ScanFailureDiagnosticProbe["operation"], code: item.code as ScanFailureDiagnosticProbe["code"] });
+    }
+    parsed.probeFailures = probeFailures;
   }
-  return { stage: value.stage as ScanFailureDiagnostic["stage"], code: value.code as ScanFailureDiagnostic["code"], probeFailures };
+  if (value.checkFailure !== undefined) {
+    const check = value.checkFailure;
+    if (!isPlainRecord(check) || Object.keys(check).length !== 3 ||
+      !ALLOWED_CHECK_IDS.has(String(check.controlId)) ||
+      !["pass", "fail", "unknown", "not_applicable"].includes(String(check.status)) ||
+      !TLS_PROBE_ERROR_CODES.includes(check.probeErrorCode as (typeof TLS_PROBE_ERROR_CODES)[number])) return null;
+    if (parsed.stage !== "result_assembly" || parsed.code !== "scan_evidence_invalid") return null;
+    parsed.checkFailure = {
+      controlId: check.controlId as string,
+      status: check.status as ScanCheckStatus,
+      probeErrorCode: check.probeErrorCode as (typeof TLS_PROBE_ERROR_CODES)[number],
+    };
+  }
+  return parsed;
 }
 
 function isPlainRecord(value: unknown): value is Record<string, unknown> {
