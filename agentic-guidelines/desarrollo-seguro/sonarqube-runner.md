@@ -35,6 +35,14 @@ están co-localizados con el código.
 - No se instala una dependencia npm nueva ni se cambia ninguna imagen de producción.
 - Leer `SONAR_TOKEN` del archivo local ignorado por Git, pasarlo solo como variable
   de entorno al scanner y no imprimirlo ni incluirlo en argumentos.
+- En el snapshot del contenedor, aceptar `SONAR_TOKEN` ya pasado por el entorno;
+  el snapshot excluye `.env*`. Cuando se ejecuta en el host sin esa variable, se
+  permite la lectura del archivo local ignorado por Git.
+- Invocar directamente `node_modules/.bin/sonar-scanner-npm` desde el workspace
+  aislado. No usar `pnpm exec`, `pnpm dlx`, ni ninguna orden que pueda verificar,
+  restaurar o ejecutar lifecycle scripts de dependencias durante el escaneo. Si
+  el binario fijado no existe, fallar con diagnóstico y preparar las dependencias
+  por separado usando la ruta autorizada.
 
 ## Criterios de aceptación
 
@@ -57,6 +65,8 @@ están co-localizados con el código.
 6. Los fallos de Java, token, red/servidor y scanner tienen
    diagnósticos explícitos y código de salida distinto de cero; nunca se convierten
    en éxito ni imprimen secretos.
-7. Las pruebas automatizadas verifican detección de Java, manejo del token sin
-   argumentos y propagación del código de salida. La ejecución integrada termina
+7. El scanner se ejecuta desde el binario local, sin iniciar pnpm ni contactar
+   registros de paquetes durante el análisis.
+8. Las pruebas automatizadas verifican detección de Java, manejo del token sin
+   argumentos, ausencia de invocación a pnpm y propagación del código de salida. La ejecución integrada termina
    con un análisis real en el SonarQube local y un Quality Gate visible.

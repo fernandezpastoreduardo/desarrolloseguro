@@ -28,26 +28,31 @@ Espera a que `http://127.0.0.1:9000/api/system/status` informe que el servicio e
 
 ## Analizar
 
-Ejecuta el análisis. El comando genera informes LCOV de Vitest, lee el token desde `.env.sonar.local` sin mostrarlo y sube el análisis al servidor local. Sonar analiza los módulos de `apps/desarrollo-seguro`; los tests co-localizados se excluyen por patrón. Comprueba en la salida que se indexan archivos fuente: un Quality Gate aprobado con cero archivos no cuenta como análisis válido.
+Ejecuta primero toda la cobertura en el entorno de trabajo:
 
 ```sh
-pnpm quality:sonar
+pnpm test:coverage
 ```
 
-El target `development` incluye Java 21 headless para que el scanner funcione en
-Alpine arm64, donde `@sonar/scan` no puede provisionar su propio JRE. Si ya existía
-una imagen de desarrollo anterior, reconstrúyela antes de analizar:
+El scanner debe ejecutarse dentro de la imagen Linux de desarrollo, desde una copia
+temporal del repositorio. Antes de cada análisis, sigue literalmente el flujo de
+snapshot y exclusiones documentado en [`AGENTS.md`](../AGENTS.md) y
+[`sonarqube-runner.md`](../agentic-guidelines/desarrollo-seguro/sonarqube-runner.md).
+Este procedimiento conserva los LCOV recién generados, excluye secretos y
+dependencias del host, y evita montar el repositorio como escritura. Extrae solo
+`SONAR_TOKEN` de `.env.sonar.local`; no uses `--env-file` al arrancar el contenedor
+del scanner porque ese archivo también contiene credenciales de base de datos.
 
 ```sh
 docker build --target development -t desarrolloseguro-dev:local .
 ```
 
-Ejecuta `pnpm quality:sonar` desde el contenedor de desarrollo reconstruido. En
-Alpine, el runner comprueba Java 21 y pasa `sonar.scanner.skipJreProvisioning=true`
-para usar ese runtime. Si el contenedor no comparte red con Sonar, configura
-`SONAR_HOST_URL` con la dirección local del servidor accesible desde él. La
-configuración por defecto `127.0.0.1:9000` sirve cuando el scanner corre directamente
-en el host con Java 21 disponible.
+El runner comprueba Java 21 y ejecuta directamente el binario bloqueado
+`node_modules/.bin/sonar-scanner-npm`; no uses `pnpm exec` para el análisis. En el
+contenedor, configura `SONAR_HOST_URL=http://host.docker.internal:9000`. Comprueba
+que el servidor local está `UP`, que se indexan archivos fuente reales y que la
+salida final muestra `QUALITY GATE STATUS: PASSED`; un gate verde sin fuentes o una
+ejecución interrumpida no demuestra un análisis completo.
 
 Java se instala solo en el entorno de desarrollo; las imágenes finales de producción
 no lo incluyen.

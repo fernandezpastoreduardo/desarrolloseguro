@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { join } from "node:path";
 
 const environmentFile = ".env.sonar.local";
 
@@ -30,7 +31,7 @@ function readLocalToken() {
   return token;
 }
 
-const token = readLocalToken();
+const token = process.env.SONAR_TOKEN?.trim() || readLocalToken();
 const java = spawnSync("java", ["-version"], { encoding: "utf8" });
 const javaOutput = `${java.stdout ?? ""}\n${java.stderr ?? ""}`;
 const javaMajorVersion = javaOutput.match(/version "(?:1\.)?(\d+)/u)?.[1];
@@ -47,20 +48,25 @@ if (
   process.exit(2);
 }
 
+const scannerPath = join(
+  process.cwd(),
+  "node_modules",
+  ".bin",
+  "sonar-scanner-npm",
+);
 const result = spawnSync(
-  "pnpm",
-  [
-    "exec",
-    "sonar-scanner-npm",
-    "-Dsonar.scanner.skipJreProvisioning=true",
-  ],
-  {
-    env: { ...process.env, SONAR_TOKEN: token },
-    stdio: "inherit",
-  },
+  scannerPath,
+  ["-Dsonar.scanner.skipJreProvisioning=true"],
+  { env: { ...process.env, SONAR_TOKEN: token }, stdio: "inherit" },
 );
 
 if (result.error) {
+  if (result.error.code === "ENOENT") {
+    process.stderr.write(
+      "The local SonarQube scanner binary is missing from node_modules/.bin; prepare the locked development dependencies before scanning.\n",
+    );
+    process.exit(2);
+  }
   process.stderr.write("Could not start the local SonarQube scanner.\n");
   process.exit(2);
 }
