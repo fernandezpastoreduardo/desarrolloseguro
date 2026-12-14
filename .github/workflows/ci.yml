@@ -38,7 +38,7 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Install Chromium for worker browser-backed tests
-        run: pnpm --filter @desarrolloseguro/web exec playwright install chromium
+        run: pnpm --filter @desarrolloseguro/worker exec playwright install chromium
       - name: Run migrations, static policies, lint, types, unit tests, build, and sandbox checks
         run: pnpm ci:verify quality
 

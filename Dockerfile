@@ -37,7 +37,7 @@ FROM development AS development-security-build
 RUN pnpm --filter @desarrolloseguro/api build \
   && pnpm --filter @desarrolloseguro/web build
 
-FROM mcr.microsoft.com/playwright:v1.65.0-noble AS development-security-lighthouse
+FROM mcr.microsoft.com/playwright:v1.65.1-noble AS development-security-lighthouse
 
 WORKDIR /workspace
 
@@ -129,7 +129,7 @@ FROM development-security-executor AS development-security-privacy-egress
 
 ENTRYPOINT ["node", "apps/desarrollo-seguro/worker/dist/privacy-egress-proxy-entrypoint.js"]
 
-FROM mcr.microsoft.com/playwright:v1.65.0-noble AS development-security-privacy-browser
+FROM mcr.microsoft.com/playwright:v1.65.1-noble AS development-security-privacy-browser
 
 ENV NODE_ENV=production \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
