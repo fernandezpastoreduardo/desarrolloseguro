@@ -368,6 +368,13 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       ds_complete_scan_with_transparency(uuid, uuid, timestamptz, text,
         timestamptz, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb)
       TO ds_worker;
+    GRANT EXECUTE ON FUNCTION public.ds_claim_next_public_audit(integer),
+      public.ds_renew_public_audit_lease(uuid, uuid, integer),
+      public.ds_update_public_audit_progress(uuid, uuid, jsonb),
+      public.ds_recover_expired_public_audits(integer),
+      public.ds_fail_public_audit(uuid, uuid, text),
+      public.ds_publish_public_audit_report_v2_under_lease(uuid, uuid, jsonb)
+      TO ds_worker;
     REVOKE EXECUTE ON FUNCTION ds_complete_scan_with_legal_cookie_findings(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
       jsonb, jsonb, jsonb, jsonb, jsonb, jsonb

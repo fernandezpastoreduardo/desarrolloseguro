@@ -12,6 +12,7 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
     "provision runtime roles and schema",
     "provider catalog PostgreSQL integration",
     "scan store PostgreSQL integration",
+    "public audit V2 worker persistence",
     "worker PostgreSQL integration",
   ]);
   assert.notEqual(
@@ -20,7 +21,10 @@ test("runs provisioner suites separately before restoring runtime roles", () => 
   );
   assert.equal(POSTGRES_INTEGRATION_STEPS[4].env.DS_DATABASE_NAME,
     "development_security_test_runtime");
-  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[7].args.slice(-2), [
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[7].args.slice(-1), [
+    "src/public-audit-v2-worker-store.postgres.spec.ts",
+  ]);
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[8].args.slice(-2), [
     "src/transport-v1-postgres.integration.postgres.spec.ts",
     "src/internal-audit-postgres.integration.postgres.spec.ts",
   ]);

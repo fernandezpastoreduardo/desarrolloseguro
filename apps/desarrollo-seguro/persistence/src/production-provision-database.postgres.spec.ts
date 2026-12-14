@@ -227,6 +227,16 @@ describePostgres.sequential(
         worker_cannot_execute_scan_admission: boolean;
         worker_cannot_execute_on_demand_request: boolean;
         worker_cannot_execute_target_url_request: boolean;
+        worker_can_execute_public_audit_claim: boolean;
+        worker_can_execute_public_audit_lease_renewal: boolean;
+        worker_can_execute_public_audit_progress_update: boolean;
+        worker_can_execute_public_audit_recovery: boolean;
+        worker_can_execute_public_audit_failure: boolean;
+        worker_can_execute_public_audit_publish_v2: boolean;
+        worker_cannot_enqueue_public_audit: boolean;
+        worker_cannot_finish_public_audit_directly: boolean;
+        worker_cannot_mutate_public_audit_jobs: boolean;
+        worker_cannot_mutate_public_audit_reports: boolean;
         retention_cannot_execute_scan_admission: boolean;
         public_cannot_execute_scan_admission: boolean;
         public_cannot_execute_on_demand_request: boolean;
@@ -265,6 +275,30 @@ describePostgres.sequential(
          NOT has_function_privilege('ds_worker', 'public.ds_ensure_fresh_scan(text,text,text)', 'EXECUTE') AS worker_cannot_execute_scan_admission,
          NOT has_function_privilege('ds_worker', 'public.ds_request_on_demand_scan(text)', 'EXECUTE') AS worker_cannot_execute_on_demand_request,
          NOT has_function_privilege('ds_worker', 'public.ds_request_on_demand_target_scan(text,text)', 'EXECUTE') AS worker_cannot_execute_target_url_request,
+         has_function_privilege('ds_worker', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS worker_can_execute_public_audit_claim,
+         has_function_privilege('ds_worker', 'public.ds_renew_public_audit_lease(uuid,uuid,integer)', 'EXECUTE') AS worker_can_execute_public_audit_lease_renewal,
+         has_function_privilege('ds_worker', 'public.ds_update_public_audit_progress(uuid,uuid,jsonb)', 'EXECUTE') AS worker_can_execute_public_audit_progress_update,
+         has_function_privilege('ds_worker', 'public.ds_recover_expired_public_audits(integer)', 'EXECUTE') AS worker_can_execute_public_audit_recovery,
+         has_function_privilege('ds_worker', 'public.ds_fail_public_audit(uuid,uuid,text)', 'EXECUTE') AS worker_can_execute_public_audit_failure,
+         has_function_privilege('ds_worker', 'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS worker_can_execute_public_audit_publish_v2,
+         NOT has_function_privilege('ds_worker', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS worker_cannot_enqueue_public_audit,
+         NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_finish_public_audit_directly,
+         NOT (
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'INSERT') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'UPDATE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'DELETE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'TRUNCATE') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_jobs', 'INSERT') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_jobs', 'UPDATE')
+         ) AS worker_cannot_mutate_public_audit_jobs,
+         NOT (
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'DELETE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'TRUNCATE') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE')
+         ) AS worker_cannot_mutate_public_audit_reports,
          NOT has_function_privilege('ds_retention', 'public.ds_ensure_fresh_scan(text,text,text)', 'EXECUTE') AS retention_cannot_execute_scan_admission,
          NOT EXISTS (
            SELECT 1 FROM pg_proc AS procedure
@@ -317,6 +351,16 @@ describePostgres.sequential(
         worker_cannot_execute_scan_admission: true,
         worker_cannot_execute_on_demand_request: true,
         worker_cannot_execute_target_url_request: true,
+        worker_can_execute_public_audit_claim: true,
+        worker_can_execute_public_audit_lease_renewal: true,
+        worker_can_execute_public_audit_progress_update: true,
+        worker_can_execute_public_audit_recovery: true,
+        worker_can_execute_public_audit_failure: true,
+        worker_can_execute_public_audit_publish_v2: true,
+        worker_cannot_enqueue_public_audit: true,
+        worker_cannot_finish_public_audit_directly: true,
+        worker_cannot_mutate_public_audit_jobs: true,
+        worker_cannot_mutate_public_audit_reports: true,
         retention_cannot_execute_scan_admission: true,
         public_cannot_execute_scan_admission: true,
         public_cannot_execute_on_demand_request: true,

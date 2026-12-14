@@ -67,6 +67,14 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit V2 worker persistence",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-v2-worker-store.postgres.spec.ts",
+    ),
+  },
+  {
     name: "worker PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",
