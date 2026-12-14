@@ -51,6 +51,7 @@ export type ScanJobTelemetryEvent = {
   failureCode?: ScanFailureCode;
   failureDiagnostic?: ScanFailureDiagnostic;
   hostname?: string;
+  profileVersion?: string;
   jobId?: string;
   exception?: InternalExceptionDiagnostic;
   durationMs: number;
@@ -178,7 +179,11 @@ export class ScanJobProcessor {
     if (executorFailed || result === undefined) {
       try {
         setStage("persist_failure");
-        this.emitError(executorError, "execute", startedAt, claimed.hostname, claimed.id);
+        this.emitError(executorError, "execute", startedAt, {
+          hostname: claimed.hostname,
+          profileVersion: claimed.profileVersion,
+          jobId: claimed.id,
+        });
         const failureCode = getFailureCode(executorError);
         const failureDiagnostic = getFailureDiagnostic(executorError);
         const outcome = await this.store.failScan(
@@ -228,7 +233,11 @@ export class ScanJobProcessor {
       const failureCode = getFailureCode(error);
       const failureDiagnostic = getPostExecutionFailureDiagnostic(error, resultStage);
       try {
-        this.emitError(error, resultStage, startedAt, claimed.hostname, claimed.id);
+        this.emitError(error, resultStage, startedAt, {
+          hostname: claimed.hostname,
+          profileVersion: claimed.profileVersion,
+          jobId: claimed.id,
+        });
         setStage("persist_failure");
         const outcome = await this.store.failScan(
           claimed.id,
@@ -292,8 +301,7 @@ export class ScanJobProcessor {
     error: unknown,
     stage: ScanJobProcessingStage,
     startedAt: number,
-    hostname?: string,
-    jobId?: string,
+    context?: { hostname: string; profileVersion: string; jobId: string },
   ): void {
     if (!this.telemetry) return;
     const durationMs = Math.max(0, Math.round(performance.now() - startedAt));
@@ -302,9 +310,8 @@ export class ScanJobProcessor {
         type: "scan_job_error",
         code: getProcessingErrorCode(error),
         stage,
+        ...(context ?? {}),
         durationMs,
-        ...(hostname ? { hostname } : {}),
-        ...(jobId ? { jobId } : {}),
         exception: captureInternalException(error),
       });
     } catch {

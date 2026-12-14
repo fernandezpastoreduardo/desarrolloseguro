@@ -96,6 +96,24 @@ describe("public scan report policy", () => {
     expect(isDomainStatus(status)).toBe(true);
     expect(isDomainStatus({ ...status, lastReport: { ...PUBLIC_REPORT, id: "invalid" } })).toBe(false);
 
+    const failedStatus = {
+      ...status,
+      state: "failed",
+      failureCode: "executor_failed",
+      failureDiagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-QUAL-02",
+          status: "fail",
+          probeErrorCode: "response_size_limit_exceeded",
+        },
+      },
+      lastReport: null,
+    };
+    expect(isDomainStatus(failedStatus)).toBe(true);
+    expect(isDomainStatus({ ...failedStatus, failureDiagnostic: { ...failedStatus.failureDiagnostic, message: "private error" } })).toBe(true);
+
     const historyEntry = {
       id: PUBLIC_REPORT.id,
       hostname: PUBLIC_REPORT.hostname,

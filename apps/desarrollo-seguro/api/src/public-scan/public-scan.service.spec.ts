@@ -308,7 +308,7 @@ describe("PublicScanService", () => {
     });
   });
 
-  it("projects a terminal scan failure as failed with only a safe stage code", async () => {
+  it("projects a terminal scan failure with only bounded check diagnostics", async () => {
     const service = new PublicScanService({
       scanStore: {
         readPublicDomainSnapshot: vi.fn().mockResolvedValue({
@@ -321,7 +321,15 @@ describe("PublicScanService", () => {
           lastFailure: {
             code: "broker_failed",
             failedAt: FIXED_NOW,
-            diagnostic: { stage: "broker_start", code: "docker_daemon_unavailable" },
+            diagnostic: {
+              stage: "result_assembly",
+              code: "scan_evidence_invalid",
+              checkFailure: {
+                controlId: "DS-QUAL-02",
+                status: "fail",
+                probeErrorCode: "response_size_limit_exceeded",
+              },
+            },
           },
         }),
         readPublicReport: vi.fn(),
@@ -331,7 +339,15 @@ describe("PublicScanService", () => {
     await expect(service.getDomainStatus("example.com")).resolves.toMatchObject({
       state: "failed",
       failureCode: "broker_failed",
-      failureDiagnostic: { stage: "broker_start", code: "docker_daemon_unavailable" },
+      failureDiagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-QUAL-02",
+          status: "fail",
+          probeErrorCode: "response_size_limit_exceeded",
+        },
+      },
       lastReport: null,
     });
   });
