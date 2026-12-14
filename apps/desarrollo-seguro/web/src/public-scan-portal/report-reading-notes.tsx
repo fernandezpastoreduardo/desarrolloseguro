@@ -52,7 +52,7 @@ export function ReportReadingNotes({ report, state, history = [] }: ReportReadin
         <p className="ds-portal__eyebrow">Notas de lectura</p>
         <h3 id="report-method-heading">Cómo se calcula esta nota</h3>
         <p className="ds-portal__score-method">
-          La nota global combina por igual Ética y Privacidad. Las categorías describen aspectos distintos que pueden afectar a las personas; no son una opinión moral. Ética valora lo que el sitio explica sobre sus prácticas y los indicios públicos observados. Si falta información que debería ser pública, se señala como falta de transparencia. Si falla una comprobación técnica del auditor, el resultado queda en revisión. Una nota alta no garantiza que nunca vaya a ocurrir un problema.
+          La nota global combina por igual Ética y Privacidad cuando ambas tienen cobertura suficiente. Si Privacidad falta o no pudo completarse, muestra provisionalmente la nota disponible de Ética y permanece en revisión; si Ética tampoco tiene nota, no se inventa una cifra. Las categorías describen aspectos distintos que pueden afectar a las personas; no son una opinión moral. Ética valora lo que el sitio explica sobre sus prácticas y los indicios públicos observados. Si falta información que debería ser pública, se señala como falta de transparencia. Si falla una comprobación técnica del auditor, el resultado queda en revisión. Una nota alta no garantiza que nunca vaya a ocurrir un problema.
         </p>
         <p>{report.ethicsAssessment.interpretation}</p>
       </section>

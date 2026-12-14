@@ -1,0 +1,252 @@
+import { PUBLIC_AUDIT_CERTAINTIES_V1, PUBLIC_AUDIT_PHASES_V1, type PublicAuditPhaseV1 } from "./public-audit-contract-v1.js";
+
+export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
+  "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
+  "iframe", "script", "form", "consent", "entity_attribution",
+] as const;
+export const PUBLIC_AUDIT_DATA_CATEGORIES_V1 = [
+  "network_metadata", "cookie_identifier", "storage_identifier", "form_field",
+  "websocket_payload", "beacon_payload", "unknown",
+] as const;
+
+const MAX_EVIDENCE = 10_000;
+const MAX_FLOWS = 10_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+type EvidenceBase = {
+  evidenceRef: string;
+  phase: PublicAuditPhaseV1;
+  observedAt: string;
+};
+
+export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
+  | { type: "network"; hostname: string; resourceType: string; scheme: "http" | "https"; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "OTHER"; outcome: "completed" | "failed" | "blocked" | "pending"; statusCode: number | null; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
+  | { type: "dns"; hostname: string; status: "resolved" | "resolution_failed"; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: "all_public" | "contains_non_public" | "unknown"; authorization: "authorized" | "blocked" | "unknown" }
+  | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown" }
+  | { type: "headers"; hostname: string; statusCode: number; hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean }
+  | { type: "storage"; hostname: string; storageKind: "cookie" | "local_storage" | "session_storage" | "indexed_db"; operation: "read" | "write" | "delete"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
+  | { type: "websocket"; hostname: string; direction: "opened" | "sent" | "received" | "closed"; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
+  | { type: "send_beacon"; hostname: string; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
+  | { type: "iframe" | "script"; hostname: string; outcome: "loaded" | "failed" | "blocked" }
+  | { type: "form"; hostname: string; action: "synthetic_blocked" | "synthetic_observed"; dataCategory: "form_field" | "unknown" }
+  | { type: "consent"; hostname: string; action: "reject_optional" | "accept_all" | "withdraw"; outcome: "performed" | "not_found" | "ambiguous" }
+  | { type: "entity_attribution"; hostname: string; attribute: "service" | "organization" | "jurisdiction"; value: string; sourceRefs: string[] }
+);
+
+export type PublicAuditPublishedRecipientAttributionV1 = {
+  name: string;
+  evidenceRefs: string[];
+  sourceRefs: string[];
+};
+
+export type PublicAuditPublishedDataFlowV1 = {
+  phase: PublicAuditPhaseV1;
+  dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number];
+  destinationHostname: string;
+  evidenceRefs: string[];
+  certainty: (typeof PUBLIC_AUDIT_CERTAINTIES_V1)[number];
+  recipient: {
+    service?: PublicAuditPublishedRecipientAttributionV1;
+    organization?: PublicAuditPublishedRecipientAttributionV1;
+    jurisdiction?: PublicAuditPublishedRecipientAttributionV1;
+  };
+};
+
+export type PublicAuditPublishedEvidenceInputV1 = {
+  evidence: unknown;
+  dataFlows: unknown;
+  recipientObservationStatus: unknown;
+  sourceRefs: readonly string[];
+};
+
+export type PublicAuditPublishedEvidenceResultV1 = {
+  evidence: PublicAuditPublishedEvidenceV1[];
+  dataFlows: PublicAuditPublishedDataFlowV1[];
+  recipientObservationStatus: "observed" | "none_observed" | "unknown";
+};
+
+export function parsePublicAuditPublishedEvidenceV1(input: PublicAuditPublishedEvidenceInputV1): PublicAuditPublishedEvidenceResultV1 {
+  try {
+    if (!isOneOf(["observed", "none_observed", "unknown"] as const, input.recipientObservationStatus)) invalid();
+    const sourceRefs = new Set(input.sourceRefs);
+    if (!Array.isArray(input.evidence) || input.evidence.length > MAX_EVIDENCE) invalid();
+    const evidence = input.evidence.map((item) => parseEvidence(item, sourceRefs));
+    const evidenceByRef = new Map(evidence.map((item) => [item.evidenceRef, item]));
+    if (evidenceByRef.size !== evidence.length) invalid();
+    if (!Array.isArray(input.dataFlows) || input.dataFlows.length > MAX_FLOWS) invalid();
+    const dataFlows = input.dataFlows.map((item) => parseDataFlow(item, evidenceByRef, sourceRefs));
+    if (new Set(dataFlows.map((flow) => `${flow.phase}:${flow.dataCategory}:${flow.destinationHostname}:${flow.evidenceRefs.join(",")}`)).size !== dataFlows.length) invalid();
+    if (input.recipientObservationStatus === "none_observed" && dataFlows.length !== 0 ||
+        input.recipientObservationStatus === "observed" && dataFlows.length === 0 ||
+        input.recipientObservationStatus === "unknown" && dataFlows.length !== 0) invalid();
+    return { evidence, dataFlows, recipientObservationStatus: input.recipientObservationStatus };
+  } catch {
+    throw new Error("public_audit_published_evidence_invalid");
+  }
+}
+
+function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicAuditPublishedEvidenceV1 {
+  if (!isRecord(input) || typeof input.evidenceRef !== "string" || !UUID.test(input.evidenceRef) ||
+      !isOneOf(PUBLIC_AUDIT_PHASES_V1, input.phase) || !isCanonicalUtc(input.observedAt) ||
+      typeof input.type !== "string" || !PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1.includes(input.type as never)) invalid();
+  const base = { evidenceRef: input.evidenceRef, phase: input.phase as PublicAuditPhaseV1, observedAt: input.observedAt as string };
+  if (input.type === "network") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "resourceType", "scheme", "method", "outcome", "statusCode", "dataCategory"]);
+    return { ...base, type: "network", hostname: host(input.hostname), resourceType: enumValue(input.resourceType, ["document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch", "eventsource", "websocket", "manifest", "other"] as const), scheme: enumValue(input.scheme, ["http", "https"] as const), method: enumValue(input.method, ["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "OTHER"] as const), outcome: enumValue(input.outcome, ["completed", "failed", "blocked", "pending"] as const), statusCode: nullableStatus(input.statusCode), dataCategory: dataCategory(input.dataCategory) };
+  }
+  if (input.type === "dns") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "status", "aRecordCount", "aaaaRecordCount", "addressClass", "authorization"]);
+    return { ...base, type: "dns", hostname: host(input.hostname), status: enumValue(input.status, ["resolved", "resolution_failed"] as const), aRecordCount: nullableCount(input.aRecordCount), aaaaRecordCount: nullableCount(input.aaaaRecordCount), addressClass: enumValue(input.addressClass, ["all_public", "contains_non_public", "unknown"] as const), authorization: enumValue(input.authorization, ["authorized", "blocked", "unknown"] as const) };
+  }
+  if (input.type === "tls") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "protocol", "certificate", "hostnameMatch"]);
+    return { ...base, type: "tls", hostname: host(input.hostname), protocol: input.protocol === null ? null : enumValue(input.protocol, ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const), certificate: enumValue(input.certificate, ["valid", "invalid", "unknown"] as const), hostnameMatch: enumValue(input.hostnameMatch, ["match", "mismatch", "unknown"] as const) };
+  }
+  if (input.type === "headers") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]);
+    return { ...base, type: "headers", hostname: host(input.hostname), statusCode: status(input.statusCode), hsts: boolean(input.hsts), nosniff: boolean(input.nosniff), frameProtection: boolean(input.frameProtection), referrerPolicy: boolean(input.referrerPolicy), csp: boolean(input.csp) };
+  }
+  if (input.type === "storage") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "storageKind", "operation", "dataCategory"]);
+    return { ...base, type: "storage", hostname: host(input.hostname), storageKind: enumValue(input.storageKind, ["cookie", "local_storage", "session_storage", "indexed_db"] as const), operation: enumValue(input.operation, ["read", "write", "delete"] as const), dataCategory: dataCategory(input.dataCategory) };
+  }
+  if (input.type === "websocket") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "direction", "outcome", "dataCategory"]);
+    return { ...base, type: "websocket", hostname: host(input.hostname), direction: enumValue(input.direction, ["opened", "sent", "received", "closed"] as const), outcome: enumValue(input.outcome, ["completed", "failed", "blocked"] as const), dataCategory: dataCategory(input.dataCategory) };
+  }
+  if (input.type === "send_beacon") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "outcome", "dataCategory"]);
+    return { ...base, type: "send_beacon", hostname: host(input.hostname), outcome: enumValue(input.outcome, ["completed", "failed", "blocked"] as const), dataCategory: dataCategory(input.dataCategory) };
+  }
+  if (input.type === "iframe" || input.type === "script") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "outcome"]);
+    return { ...base, type: input.type, hostname: host(input.hostname), outcome: enumValue(input.outcome, ["loaded", "failed", "blocked"] as const) };
+  }
+  if (input.type === "form") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "action", "dataCategory"]);
+    return { ...base, type: "form", hostname: host(input.hostname), action: enumValue(input.action, ["synthetic_blocked", "synthetic_observed"] as const), dataCategory: enumValue(input.dataCategory, ["form_field", "unknown"] as const) };
+  }
+  if (input.type === "consent") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "action", "outcome"]);
+    return { ...base, type: "consent", hostname: host(input.hostname), action: enumValue(input.action, ["reject_optional", "accept_all", "withdraw"] as const), outcome: enumValue(input.outcome, ["performed", "not_found", "ambiguous"] as const) };
+  }
+  exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
+  const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);
+  if (entitySourceRefs.length === 0 || !isSafeName(input.value)) invalid();
+  return { ...base, type: "entity_attribution", hostname: host(input.hostname), attribute: enumValue(input.attribute, ["service", "organization", "jurisdiction"] as const), value: input.value, sourceRefs: entitySourceRefs };
+}
+
+function parseDataFlow(input: unknown, evidenceByRef: ReadonlyMap<string, PublicAuditPublishedEvidenceV1>, sourceRefs: ReadonlySet<string>): PublicAuditPublishedDataFlowV1 {
+  if (!isRecord(input)) invalid();
+  exact(input, ["phase", "dataCategory", "destinationHostname", "evidenceRefs", "certainty", "recipient"]);
+  const phase = enumValue(input.phase, PUBLIC_AUDIT_PHASES_V1);
+  const category = dataCategory(input.dataCategory);
+  const destinationHostname = host(input.destinationHostname);
+  const evidenceRefs = references(input.evidenceRefs, new Set(evidenceByRef.keys()), true);
+  const flowEvidence = evidenceRefs.map((ref) => evidenceByRef.get(ref)!);
+  if (!flowEvidence.some((evidence) => evidence.phase === phase && evidence.hostname === destinationHostname && evidenceDataCategory(evidence) === category)) invalid();
+  if (!isRecord(input.recipient)) invalid();
+  const recipientKeys = ["service", "organization", "jurisdiction"];
+  if (Object.keys(input.recipient).some((key) => !recipientKeys.includes(key))) invalid();
+  const recipient: PublicAuditPublishedDataFlowV1["recipient"] = {};
+  for (const key of recipientKeys as Array<keyof PublicAuditPublishedDataFlowV1["recipient"]>) {
+    if (!Object.hasOwn(input.recipient, key)) continue;
+    const attribution = parseAttribution(input.recipient[key], key, destinationHostname, phase, evidenceByRef, sourceRefs);
+    recipient[key] = attribution;
+  }
+  return { phase, dataCategory: category, destinationHostname, evidenceRefs, certainty: enumValue(input.certainty, PUBLIC_AUDIT_CERTAINTIES_V1), recipient };
+}
+
+function parseAttribution(input: unknown, kind: "service" | "organization" | "jurisdiction", hostname: string, phase: PublicAuditPhaseV1, evidenceByRef: ReadonlyMap<string, PublicAuditPublishedEvidenceV1>, sourceRefs: ReadonlySet<string>): PublicAuditPublishedRecipientAttributionV1 {
+  if (!isRecord(input)) invalid();
+  exact(input, ["name", "evidenceRefs", "sourceRefs"]);
+  if (!isSafeName(input.name)) invalid();
+  const evidenceRefs = references(input.evidenceRefs, new Set(evidenceByRef.keys()), true);
+  const attributionEvidence = evidenceRefs.map((ref) => evidenceByRef.get(ref)!);
+  if (!attributionEvidence.some((evidence) => evidence.type === "entity_attribution" && evidence.attribute === kind &&
+      evidence.hostname === hostname && evidence.phase === phase && evidence.value === input.name)) invalid();
+  const citedSources = references(input.sourceRefs, sourceRefs, true);
+  if (!attributionEvidence.some((evidence) => evidence.type === "entity_attribution" && evidence.value === input.name &&
+      evidence.sourceRefs.some((sourceRef) => citedSources.includes(sourceRef)))) invalid();
+  return { name: input.name, evidenceRefs, sourceRefs: citedSources };
+}
+
+function evidenceDataCategory(evidence: PublicAuditPublishedEvidenceV1): string {
+  if (evidence.type === "network" || evidence.type === "storage" || evidence.type === "websocket" || evidence.type === "send_beacon") return evidence.dataCategory;
+  if (evidence.type === "form") return evidence.dataCategory;
+  return "network_metadata";
+}
+
+function references(input: unknown, available: ReadonlySet<string>, required: boolean): string[] {
+  if (!Array.isArray(input) || input.length > MAX_EVIDENCE || required && input.length === 0 ||
+      input.some((item) => typeof item !== "string" || !available.has(item)) || new Set(input).size !== input.length) invalid();
+  return input as string[];
+}
+
+function dataCategory(input: unknown): PublicAuditPublishedDataFlowV1["dataCategory"] {
+  return enumValue(input, PUBLIC_AUDIT_DATA_CATEGORIES_V1);
+}
+
+function host(input: unknown): string {
+  if (typeof input !== "string" || input.length > 253 || input !== input.toLowerCase() || input.endsWith(".")) invalid();
+  const labels = input.split(".");
+  if (labels.length < 2 || labels.some((label) => label.length < 1 || label.length > 63 || !/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/u.test(label))) invalid();
+  return input;
+}
+
+function nullableStatus(input: unknown): number | null {
+  return input === null ? null : status(input);
+}
+
+function status(input: unknown): number {
+  if (typeof input !== "number" || !Number.isInteger(input) || input < 100 || input > 599) invalid();
+  return input;
+}
+
+function nullableCount(input: unknown): number | null {
+  return input === null ? null : count(input);
+}
+
+function count(input: unknown): number {
+  if (typeof input !== "number" || !Number.isSafeInteger(input) || input < 0 || input > 10_000_000) invalid();
+  return input;
+}
+
+function boolean(input: unknown): boolean {
+  if (typeof input !== "boolean") invalid();
+  return input;
+}
+
+function isCanonicalUtc(input: unknown): input is string {
+  if (typeof input !== "string") return false;
+  const time = Date.parse(input);
+  return Number.isFinite(time) && new Date(time).toISOString() === input;
+}
+
+function isSafeName(input: unknown): input is string {
+  if (typeof input !== "string" || input.length < 1 || input.length > 200 || input.trim() !== input) return false;
+  return [...input].every((character) => {
+    return !/[\p{Cc}\p{Cf}]/u.test(character) && character !== "<" && character !== ">";
+  });
+}
+
+function exact(value: Record<string, unknown>, required: string[]): void {
+  if (Object.keys(value).length !== required.length || !required.every((key) => Object.hasOwn(value, key))) invalid();
+}
+
+function enumValue<const T extends readonly string[]>(input: unknown, values: T): T[number] {
+  if (typeof input !== "string" || !values.includes(input)) invalid();
+  return input as T[number];
+}
+
+function isOneOf<const T extends readonly string[]>(values: T, input: unknown): input is T[number] {
+  return typeof input === "string" && values.includes(input);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function invalid(): never {
+  throw new Error("invalid_public_audit_published_evidence");
+}

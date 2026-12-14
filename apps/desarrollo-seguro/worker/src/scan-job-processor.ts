@@ -15,6 +15,7 @@ import {
   type ScanJobStore,
 } from "@desarrolloseguro/persistence";
 import { performance } from "node:perf_hooks";
+import { captureInternalException, type InternalExceptionDiagnostic } from "./internal-exception-diagnostic.js";
 import type { ScanExecutorResult } from "./public-policy-document-boundary.js";
 import {
   getFailureCode,
@@ -49,14 +50,10 @@ export type ScanJobTelemetryEvent = {
   stage?: ScanJobProcessingStage;
   failureCode?: ScanFailureCode;
   failureDiagnostic?: ScanFailureDiagnostic;
-  internalError?: {
-    name: string;
-    message: string;
-    stack?: string;
-  };
   hostname?: string;
   profileVersion?: string;
   jobId?: string;
+  exception?: InternalExceptionDiagnostic;
   durationMs: number;
 };
 
@@ -182,6 +179,11 @@ export class ScanJobProcessor {
     if (executorFailed || result === undefined) {
       try {
         setStage("persist_failure");
+        this.emitError(executorError, "execute", startedAt, {
+          hostname: claimed.hostname,
+          profileVersion: claimed.profileVersion,
+          jobId: claimed.id,
+        });
         const failureCode = getFailureCode(executorError);
         const failureDiagnostic = getFailureDiagnostic(executorError);
         const outcome = await this.store.failScan(
@@ -231,6 +233,11 @@ export class ScanJobProcessor {
       const failureCode = getFailureCode(error);
       const failureDiagnostic = getPostExecutionFailureDiagnostic(error, resultStage);
       try {
+        this.emitError(error, resultStage, startedAt, {
+          hostname: claimed.hostname,
+          profileVersion: claimed.profileVersion,
+          jobId: claimed.id,
+        });
         setStage("persist_failure");
         const outcome = await this.store.failScan(
           claimed.id,
@@ -239,11 +246,6 @@ export class ScanJobProcessor {
           MAX_EXECUTOR_ATTEMPTS,
           failureDiagnostic,
         );
-        this.emitError(error, resultStage, startedAt, {
-          hostname: claimed.hostname,
-          profileVersion: claimed.profileVersion,
-          jobId: claimed.id,
-        });
         this.emitFailure(failureCode, failureDiagnostic, outcome, startedAt);
         return outcome;
       } catch (failureError) {
@@ -308,11 +310,9 @@ export class ScanJobProcessor {
         type: "scan_job_error",
         code: getProcessingErrorCode(error),
         stage,
-        internalError: error instanceof Error
-          ? { name: error.name, message: error.message, ...(error.stack ? { stack: error.stack } : {}) }
-          : { name: typeof error, message: String(error) },
         ...(context ?? {}),
         durationMs,
+        exception: captureInternalException(error),
       });
     } catch {
       // Telemetry must never change scan processing or expose private errors.

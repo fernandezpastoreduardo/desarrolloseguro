@@ -49,6 +49,10 @@ que la evidencia pública no permita observar.
   guardar un recibo `response_too_large` para ese documento y continuar con el
   resto de las observaciones. Un error del clasificador queda como
   `auditor_error` en ese recibo; ninguno debe borrar evidencia de la portada.
+- El transporte y la extracción de enlaces de cada respuesta HTML pública están
+  limitados a 1 MiB. El clasificador conserva su límite independiente de 64 KiB
+  de texto inspeccionable; superar el tamaño de clasificación deja un recibo
+  `response_too_large` y no aborta las otras observaciones.
 - No transmitir a terceros la URL de la página auditada en el `Referer`.
   Desactivar cookies y credenciales en estas solicitudes.
 

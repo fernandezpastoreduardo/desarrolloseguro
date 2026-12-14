@@ -10,6 +10,8 @@ describe("report evidence formatting", () => {
   it("keeps evidence labels and unknown-key fallback", () => {
     expect(EVIDENCE_LABELS.mobileFcpMs).toBe("Móvil · FCP");
     expect(getEvidenceLabel("responseTimeMs")).toBe("Tiempo de respuesta inicial");
+    expect(getEvidenceLabel("tls10Accepted")).toBe("TLS 1.0 aceptado (versión obsoleta)");
+    expect(getEvidenceLabel("tls11Accepted")).toBe("TLS 1.1 aceptado (versión obsoleta)");
     expect(getEvidenceLabel("unlistedEvidenceKey")).toBe("unlistedEvidenceKey");
   });
 

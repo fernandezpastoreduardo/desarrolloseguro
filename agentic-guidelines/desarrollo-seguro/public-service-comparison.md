@@ -64,6 +64,20 @@ pública común.
   auditor que impide completar la observación. No usar «En revisión» para
   ocultar una falta pública comprobable.
 
+## Persistencia de observaciones parciales
+
+- Si falla la consulta de políticas públicas, la comparación queda en
+  `status: unknown` y `reasonCode: auditor_error`. Los servicios externos que
+  sí se observaron durante la navegación se conservan en `items` como evidencia
+  parcial.
+- Esas observaciones no convierten la comparación desconocida en un
+  incumplimiento, no se presentan como servicios no declarados y no descuentan
+  puntuación mientras falte la comprobación de declaraciones.
+- La validación TypeScript, el protocolo del executor y las restricciones SQL
+  aceptan la misma combinación: `unknown/auditor_error` con cero o más servicios
+  observados que cumplen el esquema. La información de documentación de
+  proveedores no se adjunta a un resultado `auditor_error`.
+
 La evaluación pública de servicios externos es común a todos los dominios,
 incluidos Grumphya y Desarrollo Seguro. Mantiene el mismo peso ya acordado en
 la nota ética y aporta el mismo criterio público. El inventario backend firmado
@@ -137,6 +151,10 @@ subir ni bajar esta comparación común.
 10. Pruebas cubren comparaciones coincidentes/missing/unobserved, una regla
     legal directa y un indicio que no basta, aislamiento de evidencia cliente,
     copy, resumen, errores ocultos, accesibilidad y viewport móvil.
+11. Una política inaccesible produce `unknown/auditor_error`, conserva
+    servicios observados válidos sin penalizarlos y se persiste íntegramente en
+    PostgreSQL; los contratos TypeScript y SQL rechazan documentación de
+    proveedor adjunta a ese estado.
 
 ## Verificación
 

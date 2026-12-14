@@ -331,6 +331,24 @@ describe("createTransportV1NetworkObserver", () => {
     expect(JSON.stringify(result)).not.toContain("_ga");
   });
 
+  it("inspects a 278 KiB public page within the shared response bound", async () => {
+    const body = `<html><body>${"x".repeat(278 * 1024)}<button>Rechazar</button></body></html>`;
+    const observer = createTransportV1NetworkObserver({
+      httpsRequestFactory: httpsFactory({ "content-type": "text/html; charset=utf-8" }, body),
+      inspectPage: true,
+      inspectPublicPolicies: true,
+      allowCustomTargetPath: true,
+      diagnosticWriter: vi.fn(),
+    });
+
+    const result = await observer.observeHeaders(HOSTNAME, new AbortController().signal);
+
+    expect(result.errorCode).toBeUndefined();
+    expect(result.evidence).toMatchObject({ inspected: true });
+    expect(result.bytesCount).toBeGreaterThan(278 * 1024);
+    expect(JSON.stringify(result)).not.toContain(body);
+  });
+
   it("follows only discovered policy links and returns bounded classification evidence", async () => {
     const policyBody = "Google Analytics se utiliza para analítica y medición de audiencia.";
     const fetchPolicy = vi.fn().mockResolvedValue({
@@ -452,8 +470,11 @@ describe("createTransportV1NetworkObserver", () => {
   });
 
   it("categorizes DNS failures without returning resolver details", async () => {
+    const diagnostics: string[] = [];
+    const resolverError = Object.assign(new Error("private resolver detail"), { code: "EAI_AGAIN" });
     const observer = createTransportV1NetworkObserver({
-      dnsResolver: vi.fn().mockRejectedValue(new Error("private resolver detail")),
+      dnsResolver: vi.fn().mockRejectedValue(resolverError),
+      diagnosticWriter: (line) => diagnostics.push(line),
     });
 
     const result = await observer.observeDns(
@@ -466,5 +487,16 @@ describe("createTransportV1NetworkObserver", () => {
       errorCode: "dns_resolution_failed",
     });
     expect(JSON.stringify(result)).not.toContain("private resolver detail");
+    expect(diagnostics).toHaveLength(1);
+    expect(JSON.parse(diagnostics[0] ?? "{}")).toMatchObject({
+      type: "network_probe_exception",
+      hostname: HOSTNAME,
+      operation: "dns",
+      errorCode: "dns_resolution_failed",
+      exception: {
+        message: "pinned_dns_lookup_failed",
+        cause: { message: "pinned_dns_lookup_failed", cause: { message: "private resolver detail", code: "EAI_AGAIN" } },
+      },
+    });
   });
 });

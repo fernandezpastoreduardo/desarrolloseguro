@@ -2,23 +2,38 @@
 
 Desarrollo Seguro publica páginas de presentación, metodología, privacidad y alcance, información sobre el sello verificable y un portal para consultar informes. El portal permite pegar una dirección web con o sin esquema —si falta, añade HTTPS— o abrirla desde un enlace directo. Si se consulta una URL sin informe, inicia automáticamente el análisis y muestra el resultado al completarse; al consultar una URL con informe, muestra lo guardado. La ruta y la query se conservan y el fragmento se elimina. Para pedir una revisión nueva de una URL que ya tiene informe, la persona debe confirmar que tiene autorización. Mientras se ejecuta el análisis, el portal actualiza el estado sin recargar y muestra por separado el progreso de Ética, Privacidad, Seguridad y Rendimiento.
 
-La navegación principal mantiene los mismos cinco destinos y el mismo orden en la portada, las páginas informativas, Actualidad y el portal `/app/`: Inicio, Actualidad, Metodología, Privacidad y alcance, Sello e informes. El portal conserva además su selector de tema; el sitio público conserva el acceso al buscador.
+La portada presenta Desarrollo Seguro como una iniciativa pública y abierta.
+Organiza el proyecto en cuatro áreas: iniciativa, análisis de sitios web,
+método y evidencia, y comunidad y participación. El análisis es uno de los
+servicios del proyecto y su CTA lleva al portal `/app/`. El contenido actual
+parte de una lámina visual seleccionada y está pendiente de una futura revisión
+editorial; no incluye testimonios atribuidos a personas reales. Las imágenes y
+el logotipo se sirven desde recursos locales; los títulos usan la familia de
+sistema `system-ui` sin descargar fuentes.
+
+La navegación principal mantiene los mismos cinco destinos y el mismo orden en la portada, las páginas informativas, Actualidad y el portal `/app/`: Inicio, Actualidad, Metodología, Privacidad y alcance, Sello e informes. Las páginas estáticas incluyen también un selector de tema claro/oscuro; el modo claro se muestra por defecto y el cambio explícito se recuerda entre páginas. El portal conserva su selector de tema y el sitio público conserva el acceso al buscador.
 
 La política legal de privacidad no ocupa un enlace de navegación principal. Se puede volver a consultar desde el aviso de primera entrada y el footer.
 
-Los heroes de la portada y las páginas informativas se adaptan al ancho de escritorio y móvil. Sus círculos e ilustraciones decorativas se contienen dentro de la maquetación para que no provoquen desplazamiento horizontal ni oculten el texto o las acciones.
+El hero de portada usa una fotografía a sangre con el texto superpuesto en la
+zona de menor detalle. Le siguen el resumen del proyecto con cuatro hitos, una
+retícula de cuatro áreas, una banda de comunidad y una llamada a participar.
+Las tarjetas y la navegación se adaptan a escritorio y móvil; las imágenes de
+las tarjetas se extienden a sangre hasta sus bordes superiores.
 
-Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Presenta seis artículos en tarjetas de estilo periodístico y cada tarjeta abre una página con la lectura completa y enlaces a las fuentes. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega servicios de analítica, cookies ni solicitudes externas al cargar la página; un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
+Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Su H1 «Actualidad, guías e información» aparece en blanco y a tamaño de título de sección dentro del bloque oscuro de tarjetas. Presenta seis artículos en tarjetas editoriales con fotografías locales optimizadas, imágenes a sangre y cuerpo claro como las cards de la portada; cada una abre una página con portada fotográfica y titular superpuesto, lectura completa, fuentes y una lista de cinco artículos relacionados. En el móvil, la lista aparece después del artículo. Las tarjetas muestran primero el título, luego la categoría, resumen y botón, sin fecha ni subtítulo secundario. Los botones de acción mantienen el mismo coral, texto centrado y hover invertido del resto del sitio. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega analítica, cookies de terceros ni solicitudes externas; el sitio usa cookies técnicas propias descritas en la política de privacidad. Un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
 
 El dossier de incidentes incluye una selección, no un registro exhaustivo: solo publica los casos para los que se localizó una comunicación directa de la entidad u organismo y deja fuera las afirmaciones que no pudo confirmar en una fuente primaria. La edición y actualización de las noticias es manual; la automatización y el panel editorial siguen aplazados.
 
-La portada muestra `grumphya.com` y `desarrolloseguro.org` como sitios certificados y enlaza con el resultado vigente de cada uno. El buscador permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
+El buscador permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
 
-El resumen general cuenta criterios superados, incumplimientos detectados y resultados sin completar; estos grupos cubren los ocho criterios de Ética. «Sin resultado» describe una comprobación que el auditor no pudo completar, no un resultado favorable. Legalidad muestra hallazgos jurídicos acreditados aunque otra comprobación técnica quede incompleta. Privacidad indica su cobertura y, en informes nuevos, no muestra puntuación si faltan criterios requeridos. Si la visita inicial completa confirma que no hay cookies ni almacenamiento no técnicos y no existe flujo de consentimiento, el informe explica que no se necesita consentimiento en vez de mostrar «No evaluado». El detalle de Privacidad explica cada criterio y muestra en el mismo modal las capturas de cookies de primera visita, después de aceptar y después de rechazar, incluida la recarga cuando se capturó. Se muestran cantidades totales, coincidencias del catálogo, muestras acotadas y fuentes oficiales; no se publican valores de cookies. Los informes anteriores conservan su formato histórico.
+El resumen general cuenta criterios superados, incumplimientos detectados y resultados sin completar; estos grupos cubren los ocho criterios de Ética. «Sin resultado» describe una comprobación que el auditor no pudo completar, no un resultado favorable. Legalidad muestra hallazgos jurídicos acreditados aunque otra comprobación técnica quede incompleta. La nota global combina Ética y Privacidad al 50 % cuando ambas tienen cobertura suficiente. Si falta Privacidad o no pudo completarse, muestra como provisional la nota disponible de Ética y lo identifica dentro del gráfico; si Ética tampoco tiene nota, no se inventa una cifra. Un incumplimiento legal acreditado sigue fijando la global en cero. Privacidad muestra su cobertura y no convierte comprobaciones incompletas en una nota favorable. Si la visita inicial completa confirma que no hay cookies ni almacenamiento no técnicos y no existe flujo de consentimiento, el informe explica que no se necesita consentimiento en vez de mostrar «No evaluado». El detalle de Privacidad explica cada criterio y muestra en el mismo modal las capturas de cookies de primera visita, después de aceptar y después de rechazar, incluida la recarga cuando se capturó. Si el auditor no detecta una opción de consentimiento, se indica que esa acción no aplica; si no logra completar una fase, se informa que no hay datos para determinar qué ocurrió. Se muestran cantidades totales, coincidencias del catálogo, muestras acotadas y fuentes oficiales; no se publican valores de cookies. Los informes anteriores conservan sus evidencias originales.
 
 La nota de Rendimiento promedia móvil y escritorio. La tarjeta muestra las métricas disponibles de cada perfil aunque falte su puntuación; en ese caso también indica el diagnóstico y los datos ausentes. La puntuación móvil sigue los pesos y curvas de Lighthouse 13.6.0 sobre métricas medidas por nuestro Chromium; Speed Index se estima con fotogramas acotados y TBT con la ventana de interactividad. Escritorio conserva la rúbrica anterior. No es un resultado oficial de Lighthouse.
 
 La respuesta HTTP inicial y las mediciones de rendimiento del navegador son comprobaciones independientes. Si la primera falla pero los perfiles de móvil y escritorio tienen todas las métricas requeridas, el informe conserva la evaluación de rendimiento y muestra el diagnóstico de la sonda HTTP. Si la respuesta inicial medida supera 2.500 ms, el informe conserva el incumplimiento aunque falten métricas de navegador. En los demás casos con métricas incompletas, el resultado queda como desconocido y se conservan los datos parciales disponibles.
+
+La lectura de cada respuesta HTML pública está limitada a 1 MiB. El recuento `responseBytes` del informe admite ese mismo máximo en la sonda, en la validación y al guardar el informe; los demás contadores conservan sus propios límites. Así, las páginas dentro del presupuesto no se convierten en errores al completar el análisis. El escáner conserva límites globales de solicitudes, bytes y duración, y no guarda el HTML; los informes contienen únicamente evidencia agregada y contadores permitidos.
 
 La tarjeta de Rendimiento muestra también cada nota por separado: Móvil y Ordenador, ambas sobre 100. Mientras se actualizan, mantiene visibles las notas anteriores y añade el estado de carga correspondiente a cada perfil; si una puntuación no está disponible, no la sustituye por cero.
 
@@ -30,7 +45,7 @@ En el informe, la tarjeta de Ética aparece titulada «Legalidad». Las cuatro t
 
 Cuando esos criterios se aprueban, las filas de evidencia muestran «Sin cookies no esenciales instaladas antes de que el usuario las consienta o las rechace.» y «Sin rastreadores conocidos en la página». Si no se aprueban, el informe mantiene etiquetas que no afirman que estén ausentes.
 
-La tarjeta de Seguridad muestra los cuatro criterios, en orden: «El dominio tiene una dirección pública en Internet», «La web protege los datos que envía el usuario», «La web devuelve el contenido de forma segura» y «La web cuenta con protección ante ataques desde el navegador». La fila de transparencia usa el título «Transparencia con los servicios externos usados por la página».
+La tarjeta de Seguridad muestra los cuatro criterios, en orden: «El dominio tiene una dirección pública en Internet», «La web protege los datos que envía el usuario», «La web devuelve el contenido de forma segura» y «La web cuenta con protección ante ataques desde el navegador». En el detalle TLS, aceptar TLS 1.0 o 1.1 se presenta como problema porque son versiones antiguas; el texto aclara que es un resultado medido del servidor y no un error de la sonda. La fila de transparencia usa el título «Transparencia con los servicios externos usados por la página».
 
 El portal admite los informes vigentes `domain-v5` del adaptador `domain-v5-network-adapter-2`, incluidos sus bloques de transparencia de políticas, comparación de servicios externos y evaluación ética v6.
 
@@ -52,14 +67,27 @@ cookies y peticiones observadas antes y después de la decisión. Tras cargar
 la página busca durante un máximo de cinco segundos los avisos que se montan
 de forma asíncrona. Los botones
 independientes de consentimiento que omiten `type` se pueden pulsar aunque
-HTML les asigne por defecto el tipo `submit`; los controles dentro de un
-formulario no se envían. Cada análisis admite hasta 1.000 solicitudes y conserva
+HTML les asigne por defecto el tipo `submit`. Dentro de un formulario solo se
+pulsa un botón con `type="button"`; los controles que podrían enviar o limpiar
+el formulario permanecen bloqueados. Cada análisis admite hasta 1.000 solicitudes y conserva
 hasta 400 eventos de red por flujo, con un máximo de 64 MiB recibidos y una
 respuesta JSON de navegador limitada a 1 MiB. Si el auditor bloquea una
 solicitud, el informe la distingue de las comunicaciones que llegaron a recibir
 respuesta.
 
+El proxy de privacidad admite hasta 32 túneles TLS simultáneos y contabiliza
+cada túnel una sola vez, aunque internamente tenga un socket en cada extremo.
+También conserva el límite total de conexiones y de bytes por análisis. Esto
+evita que una página con muchas cargas paralelas deje sin conexión recursos
+necesarios para mostrar el aviso de consentimiento.
+
 El informe separa cookies acreditadas antes de elegir de las que permanecen tras rechazar y recargar. Para una cookie propia que persiste, la atribución al proveedor puede apoyarse en una solicitud del mismo flujo antes de elegir, siempre que coincidan el nombre y dominio de la cookie en las instantáneas completas; el informe muestra esa fase de corroboración. Las solicitudes que el auditor bloquea se identifican como intentos y no como datos transmitidos. La evaluación legal usa las observaciones de forma independiente de la puntuación de privacidad, para que un fallo de cálculo de la nota no elimine hallazgos acreditados.
+
+Cuando Chromium completa una observación concluyente de cookies o solicitudes,
+un error independiente de la sonda HTTP inicial no invalida ese resultado ni
+impide guardar el informe. Si la observación de Chromium queda incompleta, el
+detalle conserva el diagnóstico de transporte y mantiene el control como «sin
+resultado» cuando no hay evidencia suficiente.
 
 El proyecto se ejecuta en un stack Docker propio, con base, API, web, redes, secretos y volumen separados. No requiere integrarse en el dominio ni en la infraestructura de otra aplicación. Consulta [Producción](production.md) para su topología.
 

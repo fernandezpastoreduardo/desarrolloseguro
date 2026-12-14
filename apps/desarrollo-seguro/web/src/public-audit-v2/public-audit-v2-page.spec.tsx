@@ -1,0 +1,115 @@
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { PublicAuditV2Page, type PublicAuditV2ReadApi } from "./public-audit-v2-page.js";
+
+vi.mock("../public-scan-portal/public-audit-report.js", () => ({
+  PublicAuditReportView: ({ report }: { report: { hostname: string } }) => (
+    <main aria-label="Informe público de auditoría">Informe V2: {report.hostname}</main>
+  ),
+}));
+
+const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
+const HISTORY = [{
+  reportId: REPORT_ID,
+  hostname: "example.org",
+  status: "incomplete" as const,
+  completedAt: "2026-12-10T12:00:00.000Z",
+  score: null,
+}];
+
+describe("public audit V2 entry", () => {
+  afterEach(cleanup);
+
+  beforeEach(() => {
+    window.history.replaceState({}, "", "/app/v2/");
+  });
+
+  it("looks up a domain history and links each report within /app/v2/", async () => {
+    const api = createReadApi({ history: HISTORY });
+    render(<PublicAuditV2Page api={api} />);
+
+    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "EXAMPLE.ORG." } });
+    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+
+    expect(await screen.findByText(/Informe del 10 dic 2026/u)).toBeInTheDocument();
+    expect(api.loadHistory).toHaveBeenCalledWith("example.org");
+    expect(screen.getByText("Sin nota evaluable")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /Informe del/ })).toHaveAttribute(
+      "href",
+      `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`,
+    );
+    expect(screen.queryByRole("button", { name: /iniciar|solicitar análisis/i })).not.toBeInTheDocument();
+  });
+
+  it("shows an honest empty state without offering admission", async () => {
+    const api = createReadApi({ history: [] });
+    render(<PublicAuditV2Page api={api} />);
+
+    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
+    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+
+    expect(await screen.findByText("Aún no hay informes V2 disponibles para example.org.")).toBeInTheDocument();
+    expect(screen.getByText("Esta vista solo consulta informes publicados; aquí no se solicita análisis.")).toBeInTheDocument();
+  });
+
+  it("does not reveal raw network errors", async () => {
+    const api = createReadApi({ historyError: new Error("database password: private") });
+    render(<PublicAuditV2Page api={api} />);
+
+    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
+    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo consultar el historial público.");
+    expect(screen.queryByText(/password|private/iu)).not.toBeInTheDocument();
+  });
+
+  it("loads a report from its direct URL and binds the expected hostname", async () => {
+    window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`);
+    const report = { reportId: REPORT_ID, hostname: "example.org" };
+    const api = createReadApi({ report });
+    render(<PublicAuditV2Page api={api} />);
+
+    expect(await screen.findByText("Informe V2: example.org")).toBeInTheDocument();
+    expect(api.loadReport).toHaveBeenCalledWith(REPORT_ID, "example.org");
+    expect(screen.getByRole("link", { name: "Volver al historial de example.org" })).toHaveAttribute(
+      "href",
+      "/app/v2/?audit-host=example.org",
+    );
+  });
+
+  it("rejects malformed report identifiers without making a request", async () => {
+    window.history.replaceState({}, "", "/app/v2/?audit-report=bad&audit-host=example.org");
+    const api = createReadApi({});
+    render(<PublicAuditV2Page api={api} />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("El identificador del informe no es válido.");
+    expect(api.loadReport).not.toHaveBeenCalled();
+  });
+
+  it("rejects invalid domains before requesting history", async () => {
+    const api = createReadApi({});
+    render(<PublicAuditV2Page api={api} />);
+
+    fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "localhost" } });
+    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("Escribe un dominio público válido.");
+    expect(api.loadHistory).not.toHaveBeenCalled();
+  });
+});
+
+function createReadApi(options: {
+  history?: typeof HISTORY;
+  historyError?: Error;
+  report?: { reportId: string; hostname: string };
+}): PublicAuditV2ReadApi & { loadHistory: ReturnType<typeof vi.fn>; loadReport: ReturnType<typeof vi.fn> } {
+  const loadHistory = vi.fn(async () => {
+    if (options.historyError) throw options.historyError;
+    return options.history ?? [];
+  });
+  const loadReport = vi.fn(async () => {
+    if (!options.report) throw new Error("unexpected_report_read");
+    return options.report as never;
+  });
+  return { loadHistory, loadReport };
+}

@@ -4,8 +4,8 @@
   border: 1px solid #cfc5b6;
   border-radius: 24px;
   padding: 0;
-  color: #202222;
-  background: #fff;
+  color: var(--ink, #202222);
+  background: var(--paper, #fff);
   box-shadow: 0 24px 80px #080d1466;
 }
 
@@ -30,13 +30,13 @@
 .ds-first-entry-notice__copy {
   max-width: 30rem;
   margin: 0;
-  color: #202222;
+  color: var(--ink, #202222);
   font-size: 1.05rem;
   line-height: 1.55;
 }
 
 .ds-first-entry-notice__policy-link {
-  color: #004b49;
+  color: var(--turquoise, #004b49);
   font-weight: 700;
   text-underline-offset: 4px;
 }
@@ -49,8 +49,8 @@
   border: 0;
   border-radius: 0;
   padding: 0 21px;
-  color: #fffaf0;
-  background: #141414;
+  color: #ffffff;
+  background: var(--coral, #141414);
   cursor: pointer;
   font: inherit;
   font-size: 0.76rem;
@@ -61,7 +61,7 @@
 
 .ds-first-entry-notice__dismiss:hover {
   transform: translateY(-2px);
-  background: #004b49;
+  background: var(--turquoise, #004b49);
 }
 
 .ds-first-entry-notice__dismiss:focus-visible,

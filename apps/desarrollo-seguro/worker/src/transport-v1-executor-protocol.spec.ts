@@ -1,0 +1,78 @@
+import { describe, expect, it } from "vitest";
+import { parseTransportV1ExecutorRequest } from "./transport-v1-executor-protocol.js";
+
+const requestId = "123e4567-e89b-42d3-a456-426614174001";
+const analysisId = "123e4567-e89b-42d3-a456-426614174002";
+
+describe("transport v1 executor request protocol", () => {
+  it("keeps legacy requests valid without a public analysis id", () => {
+    expect(parseTransportV1ExecutorRequest({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "transport-v1",
+    })).toEqual({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "transport-v1",
+    });
+  });
+
+  it("accepts a canonical public analysis id on a legacy profile", () => {
+    expect(parseTransportV1ExecutorRequest({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: analysisId,
+    })).toMatchObject({ publicAuditAnalysisId: analysisId });
+  });
+
+  it("accepts a public analysis id alongside the exact domain-v5 target", () => {
+    expect(parseTransportV1ExecutorRequest({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "domain-v5",
+      targetUrl: "https://example.org/careers?source=lab",
+      publicAuditAnalysisId: analysisId,
+    })).toMatchObject({
+      targetUrl: "https://example.org/careers?source=lab",
+      publicAuditAnalysisId: analysisId,
+    });
+  });
+
+  it.each([
+    ["non-canonical UUID", "123e4567-e89b-42d3-a456-42661417400Z"],
+    ["uppercase UUID", "123E4567-E89B-42D3-A456-426614174002"],
+    ["wrong UUID shape", "123e4567-e89b-42d3-a456-426614174002-extra"],
+    ["empty value", ""],
+  ])("rejects %s for publicAuditAnalysisId", (_description, value) => {
+    expect(() => parseTransportV1ExecutorRequest({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: value,
+    })).toThrow("executor_request_invalid");
+  });
+
+  it("rejects null and unexpected extension fields", () => {
+    expect(() => parseTransportV1ExecutorRequest({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: null,
+    })).toThrow("executor_request_invalid");
+    expect(() => parseTransportV1ExecutorRequest({
+      protocolVersion: 1,
+      requestId,
+      hostname: "example.org",
+      profileVersion: "transport-v1",
+      publicAuditAnalysisId: analysisId,
+      jobId: analysisId,
+    })).toThrow("executor_request_invalid");
+  });
+});

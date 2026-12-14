@@ -345,6 +345,9 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       TO ds_api;
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
       TO ds_api;
+    GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
+      public.ds_read_public_audit_v2_history(text, integer)
+      TO ds_api;
     REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public
       FROM ds_read, ds_api, ds_worker;
     GRANT UPDATE (revoked_at) ON public.ds_report_badges TO ds_api;

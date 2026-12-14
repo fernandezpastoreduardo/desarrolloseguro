@@ -57,6 +57,12 @@ import {
   inspectInformationNoticeDismissal,
   type InformationNoticeDismissalControl,
 } from "./privacy-information-notice-dismissal.js";
+import {
+  observeConsentWithdrawal,
+  withdrawalNotApplicable,
+  withdrawalUnavailable,
+  type PrivacyConsentWithdrawalEvidence,
+} from "./privacy-consent-withdrawal-observer.js";
 
 const NAVIGATION_TIMEOUT_MS = 15_000;
 const CONSENT_SETTLE_MS = 1_000;
@@ -82,6 +88,7 @@ export type PrivacyBrowserFlowObservation = {
   actionsToReject: number | null;
   preferenceWriteAllowed: boolean;
   rejectionPersistedAfterReload: boolean | null;
+  withdrawal?: PrivacyConsentWithdrawalEvidence;
   signalHostsAfterChoice: string[];
   completedHostsAfterChoice: string[];
   cookiesAfterChoice: Array<{ name: string; domain: string; secure: boolean; httpOnly: boolean }>;
@@ -455,6 +462,7 @@ async function runFlow(
         rejectVisibleAtFirstLayer: false,
         actionsToAccept: 0,
         actionsToReject: 0,
+        ...(action === "accept" ? { withdrawal: withdrawalNotApplicable() } : {}),
         phaseEvidence: { ...EMPTY_PHASE_EVIDENCE, beforeChoice: firstLayerSnapshot },
       }, timeline, ledger, flowHosts, completedHosts);
     }
@@ -499,6 +507,7 @@ async function runFlow(
     let reloadStartedAtMs: number | null = null;
     let rejectionPersistedAfterReload: boolean | null = null;
     let rejectionChoiceEvidence: PrivacyRejectionChoiceEvidence | null = null;
+    let withdrawal: PrivacyConsentWithdrawalEvidence | undefined;
     let legacyFinalSnapshot: PrivacyBrowserStateSnapshot | undefined;
     let legacyFlowHosts: Set<string> | undefined;
     let legacyCompletedHosts: Set<string> | undefined;
@@ -524,10 +533,12 @@ async function runFlow(
           legacyCompletedHosts = new Set(completedHosts);
           rejectionChoiceEvidence = await capturePersistedChoiceState(page, gate, timeline);
         }
+        if (action === "accept") withdrawal = await observeConsentWithdrawal(context, page, gate, timeline);
       } catch {
         if (action === "reject") rejectionPersistedAfterReload = null;
       }
     }
+    if (action === "accept" && !withdrawal) withdrawal = withdrawalUnavailable();
     return await captureFlow(context, page, {
       status: "evaluated",
       pageLoaded,
@@ -538,6 +549,7 @@ async function runFlow(
       actionsToReject: action === "reject" ? steps : action === "information_notice" ? 0 : null,
       preferenceWriteAllowed: gate.getAllowedPreferenceWrites() > preferenceWritesBefore,
       rejectionPersistedAfterReload,
+      ...(withdrawal ? { withdrawal } : {}),
       signalHostsAfterChoice: hostsAfterChoice,
       completedHostsAfterChoice: [],
       cookiesAfterChoice: [],

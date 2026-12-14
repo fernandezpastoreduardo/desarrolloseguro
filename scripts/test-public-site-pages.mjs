@@ -15,7 +15,27 @@ const pages = [
   "desarrollo-seguro/sello.html",
   "desarrollo-seguro/verificar.html",
 ];
+const allPublicPages = [
+  "desarrollo-seguro/index.html",
+  "desarrollo-seguro/actualidad.html",
+  "desarrollo-seguro/actualidad/brechas-2026.html",
+  "desarrollo-seguro/actualidad/riesgos-tras-una-brecha.html",
+  "desarrollo-seguro/actualidad/rastreo-en-internet.html",
+  "desarrollo-seguro/actualidad/vias-legales-brecha.html",
+  "desarrollo-seguro/actualidad/cookies-y-rastreo.html",
+  "desarrollo-seguro/actualidad/aviso-cookies-proveedores.html",
+  "desarrollo-seguro/metodologia.html",
+  "desarrollo-seguro/privacidad.html",
+  "desarrollo-seguro/politica-de-privacidad.html",
+  "desarrollo-seguro/sello.html",
+  "desarrollo-seguro/verificar.html",
+];
 const pageContents = await Promise.all(pages.map((path) => readFile(path, "utf8")));
+const allPublicPageContents = await Promise.all(allPublicPages.map((path) => readFile(path, "utf8")));
+const actuality = await readFile("desarrollo-seguro/actualidad.html", "utf8");
+const articlePageEntries = allPublicPages
+  .map((path, index) => ({ path, html: allPublicPageContents[index] }))
+  .filter(({ path }) => path.startsWith("desarrollo-seguro/actualidad/"));
 const [home, methodology, privacy, privacyPolicy, seal, verifier] = pageContents;
 const styleSources = [
   "desarrollo-seguro/styles.scss",
@@ -23,6 +43,10 @@ const styleSources = [
   "apps/desarrollo-seguro/web/src/first-entry-notice/first-entry-notice.scss",
 ];
 const styles = await Promise.all(styleSources.map((path) => readFile(path, "utf8")));
+const designTokens = await readFile("desarrollo-seguro/styles/_tokens.scss", "utf8");
+const navigationStyles = await readFile("desarrollo-seguro/styles/_navigation.scss", "utf8");
+const editorialStyles = await readFile("desarrollo-seguro/styles/_editorial.scss", "utf8");
+const verificationStyles = await readFile("desarrollo-seguro/styles/_verification.scss", "utf8");
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 
 for (const [index, html] of pageContents.entries()) {
@@ -30,10 +54,17 @@ for (const [index, html] of pageContents.entries()) {
   assert.match(html, /<main\b/u, `${pages[index]} has a main landmark`);
   assert.match(html, /href="\/app\/"/u, `${pages[index]} links to the app`);
   assert.match(html, /href="\/app\/site\.css"/u, `${pages[index]} loads compiled Sass`);
-  assert.match(html, /src="\/desarrollo-seguro\/assets\/desarrollo-seguro-logo-v1\.svg"/u, `${pages[index]} uses the approved local logo`);
+  assert.match(html, /src="\/desarrollo-seguro\/assets\/desarrollo-seguro-isotype-v1\.svg"/u, `${pages[index]} uses the approved local icon`);
+  assert.match(html, /class="brand-wordmark__development">Desarrollo<\/span><span class="brand-wordmark__security">Seguro<\/span>/u, `${pages[index]} uses the horizontal wordmark`);
+  assert.match(html, /aria-label="Abrir menú"[\s\S]*?aria-controls="mobile-navigation"/u, `${pages[index]} has an accessible mobile menu button`);
+  assert.match(html, /<dialog class="mobile-nav" id="mobile-navigation"[\s\S]*?aria-label="Cerrar menú"/u, `${pages[index]} has a closable full-screen mobile menu`);
+  assert.match(html, /src="\/desarrollo-seguro\/navigation\.js" defer/u, `${pages[index]} loads the local mobile navigation behavior`);
+  assert.equal((html.match(/class="brand-isotype"/gu) ?? []).length, 2, `${pages[index]} uses the icon in its header and footer`);
   assert.doesNotMatch(html, /brand-mark/u, `${pages[index]} does not use the retired placeholder mark`);
   assert.doesNotMatch(html, /href="\/desarrollo-seguro\/styles\.css"/u);
-  assert.doesNotMatch(html, /href="#(?!contenido\b)[^"]+"/u, `${pages[index]} has no section-navigation anchors`);
+  if (pages[index] !== "desarrollo-seguro/index.html") {
+    assert.doesNotMatch(html, /href="#(?!contenido\b)[^"]+"/u, `${pages[index]} has no section-navigation anchors`);
+  }
   assert.match(html, /href="\/desarrollo-seguro\/(?:metodologia|privacidad|sello)\.html"/u, `${pages[index]} has page navigation`);
   assert.match(html, /href="\/desarrollo-seguro\/politica-de-privacidad\.html"/u, `${pages[index]} links to the legal privacy policy`);
   assert.match(html, /src="\/desarrollo-seguro\/first-entry-notice\.js" defer/u, `${pages[index]} loads the first-entry notice`);
@@ -44,13 +75,24 @@ for (const [index, html] of pageContents.entries()) {
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/privacidad\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/sello\.html"/u);
-assert.doesNotMatch(home, /informe-grumphya-prototipo/u, "home page no longer links to the retired prototype report");
-assert.match(home, /client-reports/u, "home page shows the current client reports");
-assert.match(home, /CERTIFICACIONES PÚBLICAS/u, "home page labels the section as public certifications");
-assert.match(home, /Sitios certificados/u, "home page identifies the featured sites as certified");
-assert.match(home, /Puedes consultar cualquier URL en el buscador/u, "home page clarifies that search is not limited to certified sites");
-assert.match(home, /href="\/app\/\?url=https%3A%2F%2Fgrumphya\.com%2F"/u);
-assert.match(home, /href="\/app\/\?url=https%3A%2F%2Fdesarrolloseguro\.org%2F"/u);
+assert.match(home.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Experiencias web más seguras/u, "home uses the selected visual concept's headline");
+assert.match(home, /href="\/app\/"/u, "home keeps the analysis as one of its service areas");
+assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u, "the method card links to the existing methodology page");
+assert.match(home, /href="mailto:contacto@desarrolloseguro\.org\?subject=Unirme/u, "the participation action reuses the published contact address");
+assert.equal((home.match(/<article class="home-area-card"/gu) ?? []).length, 4, "home shows the four areas from the selected visual concept");
+assert.equal((home.match(/class="button button-coral home-area-card__action"/gu) ?? []).length, 4, "each home area has one coral button action");
+assert.doesNotMatch(home, /class="(?:button[^"]*|header-cta)"[^>]*>[^<]*<span[^>]*>(?:→|↗)/u, "home buttons have no decorative arrows");
+assert.equal((home.match(/class="home-hero"|class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 5, "home follows the five main sections of the selected visual concept");
+for (const imagePath of [
+  "/desarrollo-seguro/assets/home/home-hero.jpg",
+  "/desarrollo-seguro/assets/home/area-initiative.jpg",
+  "/desarrollo-seguro/assets/home/area-analysis.jpg",
+  "/desarrollo-seguro/assets/home/area-method.jpg",
+  "/desarrollo-seguro/assets/home/area-community.jpg",
+  "/desarrollo-seguro/assets/home/community-band.jpg",
+]) {
+  assert.ok(home.includes(`src="${imagePath}"`), `home references local visual asset ${imagePath}`);
+}
 assert.match(methodology, /Metodología|metodología/u);
 assert.match(privacy, /Privacidad|privacidad/u);
 assert.match(privacyPolicy, /Eduardo Fernández Pastor/u);
@@ -85,9 +127,91 @@ assert.doesNotMatch(verifier, /data-ds-verified-badge/u, "the verifier page does
 await assert.rejects(access("desarrollo-seguro/informe-grumphya-prototipo.html"), { code: "ENOENT" });
 await assert.rejects(access("desarrollo-seguro/informe-grumphya-prototipo.scss"), { code: "ENOENT" });
 assert.match(verifier, /no-referrer/u, "verification links do not leak tokens through referrers");
-assert.match(styles[0], /\$navy:\s*#/u, "the public site uses Sass design tokens");
+assert.equal((designTokens.match(/^\$(?:paper|ink|turquoise|coral):/gmu) ?? []).length, 4, "the public palette has four colors");
+assert.equal((designTokens.match(/^\$space-(?:small|medium|large):/gmu) ?? []).length, 3, "the public layout has three spacing tokens");
+assert.equal((designTokens.match(/^\$type-(?:small|body|section|display):/gmu) ?? []).length, 4, "the public typography has four size tokens");
+assert.match(styles[0], /@use "\.\/styles\/foundation"/u, "the public site uses its new Sass design system");
+assert.match(navigationStyles, /\.site-header\s*\{[^}]*position:\s*sticky/su, "the public navigation remains sticky");
+assert.match(navigationStyles, /\.main-nav a\[aria-current="page"\]\s*\{[^}]*text-decoration:\s*underline/su, "only the current navigation item is underlined");
+assert.match(navigationStyles, /\.brand-wordmark__development\s*\{[^}]*color:\s*var\(--ink\)/su, "the wordmark uses the active theme's ink color for Desarrollo");
+assert.match(navigationStyles, /\.brand-wordmark__security\s*\{[^}]*color:\s*var\(--turquoise\)/su, "the wordmark uses the active theme's accent color for Seguro");
+assert.match(navigationStyles, /\.mobile-nav__links a\[aria-current="page"\]/u, "the mobile menu identifies the current page");
+assert.match(navigationStyles, /\.button-primary\s*\{[^}]*background:\s*var\(--coral\)/su, "all primary actions use coral");
+assert.match(navigationStyles, /\.header-cta:hover,\s*\.button:hover\s*\{[^}]*border-color:\s*var\(--coral\)[^}]*color:\s*var\(--coral\)[^}]*background:\s*var\(--paper\)[^}]*box-shadow:/su, "button hover inverts the palette with a coral border and soft shadow");
+assert.match(navigationStyles, /\.header-cta,\s*\.button\s*\{[^}]*border:\s*1px solid transparent/su, "buttons reserve a 1px border so hover does not shift their size");
+assert.match(editorialStyles, /\.news-grid\s*\{[^}]*background:\s*var\(--ink\)/su, "Actualidad cards sit on the same theme ink field as the home cards");
+assert.match(editorialStyles, /\.news-card\s*\{[^}]*background:\s*var\(--paper\)/su, "Actualidad cards use the same theme paper fill as the home cards");
+assert.match(actuality, /<section class="news-grid page-shell"[^>]*>\s*<h1 class="news-grid__title">Actualidad, guías e información<\/h1>/u, "Actualidad has its requested H1 inside the dark card block");
+assert.equal((actuality.match(/<h1\b/gu) ?? []).length, 1, "Actualidad has one H1");
+assert.doesNotMatch(actuality, /news-masthead|news-deck|news-edition|Lo que pasa|CUADERNO DE ACTUALIDAD|EDICIÓN DIGITAL|INFORMACIÓN Y CONTEXTO/u, "the former Actualidad masthead is removed");
+assert.match(editorialStyles, /\.news-grid__title\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*color:\s*#ffffff;[^}]*font-size:\s*t\.\$type-section;/su, "the Actualidad H1 spans the full grid at the normal section-title size in white");
+const newsCards = [...actuality.matchAll(/<article class="news-card[^"]*">([\s\S]*?)<\/article>/gu)];
+assert.equal(newsCards.length, 6, "Actualidad contains six article cards");
+for (const [, card] of newsCards) {
+  assert.doesNotMatch(card, /<h2><a\b/u, "news card headlines are not plain links");
+  assert.match(card, /<picture class="news-card__picture"><source srcset="[^"]+\.webp" type="image\/webp" \/><img class="news-card__image"[^>]+(?:loading="lazy"|fetchpriority="high")/u, "each news card prefers its local WebP photo and retains a JPEG fallback");
+  assert.match(card, /<a class="button button-coral news-card__read"/u, "news cards use the shared coral button style");
+  assert.ok(card.indexOf("<h2>") < card.indexOf("class=\"news-card__section\""), "each news card places its title before its editorial label");
+  assert.doesNotMatch(card, /class="news-card__date"/u, "news cards omit the secondary date or metadata line");
+}
+assert.equal((actuality.match(/class="news-card__image"/gu) ?? []).length, 6, "Actualidad has one editorial image for each article card");
+assert.doesNotMatch(actuality, /class="news-card__read"[^>]*>[^<]*<span[^>]*>→/u, "news buttons have no decorative arrows");
+assert.doesNotMatch(actuality, /class="news-card__read"[^>]*>[^<]*(?:→|↗)/u, "news button text contains no arrow glyphs");
+
+const articleOrder = newsCards.map(([, card]) => {
+  const href = card.match(/<a class="button button-coral news-card__read" href="([^"]+)"/u)?.[1];
+  const source = card.match(/<source srcset="([^"]+\.webp)" type="image\/webp" \/>/u)?.[1];
+  assert.ok(href, "each card exposes its local article destination");
+  assert.ok(source, "each card exposes a WebP thumbnail source");
+  return { href, source };
+});
+assert.equal(articlePageEntries.length, 6, "Actualidad has six article detail pages");
+for (const { path, html } of articlePageEntries) {
+  const articleHref = `/${path.replace(/\.html$/u, ".html")}`;
+  const cover = html.match(/<figure class="article-cover">([\s\S]*?)<\/figure>/u)?.[1] ?? "";
+  const coverSource = cover.match(/<source srcset="([^"]+\.webp)" type="image\/webp" \/>/u)?.[1];
+  const coverImage = cover.match(/<img src="([^"]+\.jpg)" alt="([^"]+)" width="960" height="640" fetchpriority="high" \/>/u);
+  const sidebar = html.match(/<aside class="article-latest"[\s\S]*?<\/aside>/u)?.[0] ?? "";
+  const relatedEntries = [...sidebar.matchAll(/<li class="latest-article"><a href="([^"]+)"[^>]*><picture><source srcset="([^"]+\.webp)" type="image\/webp" \/><img src="([^"]+\.jpg)" alt="" width="96" height="72" loading="lazy" decoding="async" \/><\/picture><span>([^<]+)<\/span><\/a><\/li>/gu)];
+  const relatedHrefs = relatedEntries.map(([, href]) => href);
+  const expectedHrefs = articleOrder.map(({ href }) => href).filter((href) => href !== articleHref).slice(0, 5);
+  const titleCount = (html.match(/<h1\b/gu) ?? []).length;
+
+  assert.equal(titleCount, 1, `${path} has one primary headline`);
+  assert.match(cover, /<div class="article-cover__shade" aria-hidden="true"><\/div>/u, `${path} protects the overlaid title with a decorative contrast layer`);
+  assert.ok(coverSource, `${path} prefers a WebP cover image`);
+  assert.ok(coverImage, `${path} keeps its correctly sized local JPEG fallback and descriptive alternative text`);
+  assert.equal(coverSource?.replace(/\.webp$/u, ".jpg"), coverImage?.[1], `${path} WebP cover has a matching JPEG fallback`);
+  const cardSource = articleOrder.find(({ href }) => href === articleHref)?.source;
+  assert.equal(coverSource, cardSource, `${path} uses the same photo as its Actualidad card`);
+  assert.equal(relatedEntries.length, 5, `${path} has five linked thumbnail articles`);
+  assert.deepEqual(relatedHrefs, expectedHrefs, `${path} follows Actualidad's editorial order and omits itself`);
+  for (const [, href, webp, jpeg, title] of relatedEntries) {
+    const linkedArticle = articlePageEntries.find(({ path: articlePath }) => href === `/${articlePath}`);
+    const linkedTitle = linkedArticle?.html.match(/<h1>([^<]+)<\/h1>/u)?.[1];
+    assert.equal(webp.replace(/\.webp$/u, ".jpg"), jpeg, `${path} sidebar thumbnails retain a JPEG fallback`);
+    assert.equal(title, linkedTitle, `${path} sidebar links show each destination's article title`);
+  }
+  assert.ok(html.indexOf('<aside class="article-latest"') > html.lastIndexOf("</article>"), `${path} places related articles after the article in document order for mobile`);
+  assert.doesNotMatch(html, /class="article-header"|class="article-byline"|<p class="eyebrow"/u, `${path} omits the removed category and author/date metadata`);
+  for (const [, imageAlt] of sidebar.matchAll(/<img src="[^"]+" alt="([^"]*)" width="96" height="72" loading="lazy" decoding="async" \/>/gu)) {
+    assert.equal(imageAlt, "", `${path} treats each sidebar thumbnail as decorative beside its linked title`);
+  }
+}
+assert.match(editorialStyles, /\.article-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(260px,\s*320px\)/su, "article details use a right sidebar on desktop");
+assert.match(editorialStyles, /\.article-latest\s*\{[^}]*background:\s*var\(--paper\)/su, "the latest articles widget uses the active theme's paper surface");
+assert.match(editorialStyles, /\.article-cover__shade\s*\{[^}]*linear-gradient/su, "the cover uses a gradient to preserve headline contrast");
+assert.match(editorialStyles, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.article-layout\s*\{\s*grid-template-columns:\s*1fr/su, "the related articles sidebar stacks below the article on mobile");
+for (let index = 0; index < allPublicPageContents.length; index += 1) {
+  const nav = allPublicPageContents[index].match(/<nav class="main-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? "";
+  const currentItems = [...nav.matchAll(/<a\b([^>]*)>/gu)].filter(([, attributes]) => attributes.includes('aria-current="page"'));
+  assert.equal(currentItems.length, 1, `${allPublicPages[index]} marks one current section`);
+  if (allPublicPages[index].includes("/actualidad/")) {
+    assert.match(currentItems[0][1], /href="\/desarrollo-seguro\/actualidad\.html"/u, "articles mark Actualidad as current");
+  }
+}
 assert.match(styles[1], /\$ds-teal:\s*#/u, "the app uses Sass design tokens");
-assert.match(styles[0], /\.verification-panel\[data-state="valid"\]/u, "verification result has a distinct visual approval state");
+assert.match(verificationStyles, /\.verification-panel\[data-state="valid"\]/u, "verification result has a distinct visual approval state");
 assert.match(styles[2], /\.ds-first-entry-notice__dismiss/u, "the public notice uses shared Sass styles");
 assert.match(badgeWidgetStyles, /\.ds-verified-badge__logo/u, "the embedded approval seal styles its logo");
 for (const obsoleteCss of [
@@ -348,9 +472,42 @@ try {
   await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/informe-grumphya-prototipo.html")), { code: "ENOENT" });
   const builtAssets = await readFile(join(buildDirectory, "desarrollo-seguro/assets/grumphya-mascot-isotype.svg"), "utf8");
   assert.match(builtAssets, /<svg\b/u, "the Grumphya brand mark is bundled locally");
+  await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/assets/fonts/Fredoka-Variable-latin.woff2")), { code: "ENOENT" });
   const assetFiles = await readdir(join(buildDirectory, "assets"));
-  await access(join(buildDirectory, "desarrollo-seguro/assets/fonts/Fredoka-Variable-latin.woff2"));
-  await access(join(buildDirectory, "desarrollo-seguro/assets/fonts/Fredoka-OFL.txt"));
+  for (const asset of [
+    "home-hero.jpg",
+    "home-hero.webp",
+    "area-initiative.jpg",
+    "area-initiative.webp",
+    "area-analysis.jpg",
+    "area-analysis.webp",
+    "area-method.jpg",
+    "area-method.webp",
+    "area-community.jpg",
+    "area-community.webp",
+    "community-band.jpg",
+    "community-band.webp",
+  ]) {
+    await access(join(buildDirectory, "desarrollo-seguro/assets/home", asset));
+  }
+  for (const asset of [
+    "brechas-2026.jpg",
+    "brechas-2026.webp",
+    "aviso-brecha.jpg",
+    "aviso-brecha.webp",
+    "servicios-externos.jpg",
+    "servicios-externos.webp",
+    "vias-legales-brecha.jpg",
+    "vias-legales-brecha.webp",
+    "cookies-rastreo.jpg",
+    "cookies-rastreo.webp",
+    "consentimiento-cookies.jpg",
+    "consentimiento-cookies.webp",
+  ]) {
+    await access(join(buildDirectory, "desarrollo-seguro/assets/actualidad", asset));
+  }
+  assert.match(stylesheet, /\.home-hero__media img/u, "generated Sass includes the redesigned home hero");
+  assert.match(stylesheet, /\.news-card__image/u, "generated Sass includes newspaper-style article images");
   assert.doesNotMatch(assetFiles.join("\n"), /prototype-report/u, "the retired prototype stylesheet is absent from the public build");
   const generatedVerifier = await readFile(join(buildDirectory, "desarrollo-seguro/verificar.html"), "utf8");
   const verifierTag = generatedVerifier.match(/<script\b[^>]*src="\/desarrollo-seguro\/verificar\.js"[^>]*>/u)?.[0];
@@ -368,6 +525,8 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/politica-de-privacidad.html"));
   await access(join(buildDirectory, "desarrollo-seguro/verificar.js"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg"));
+  await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg"));
+  await access(join(buildDirectory, "desarrollo-seguro/navigation.js"));
   const builtWidget = await readFile(join(buildDirectory, "desarrollo-seguro/badge-widget.js"), "utf8");
   assert.doesNotMatch(builtWidget, /const BADGE_WIDGET_(?:STYLES|LOGO_SVG) = "__DS_BADGE_WIDGET_/u, "the build injects Sass and the approved logo into the standalone widget");
   assert.match(builtWidget, /\.ds-verified-badge__logo/u, "the public widget ships with its compiled SCSS");

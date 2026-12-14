@@ -530,11 +530,10 @@ describe("ScanJobProcessor", () => {
     );
   });
 
-  it("keeps internal stack traces separate from bounded failure diagnostics", async () => {
+  it("retries a completed result rejected by persistence and logs bounded internal exception context", async () => {
     const store = makeStore(JOB);
-    vi.mocked(store.completeScan).mockRejectedValue(
-      new Error("scan_profile_controls_incomplete"),
-    );
+    const rootCause = new Error("trigger rejected control DS-PRIV-05");
+    vi.mocked(store.completeScan).mockRejectedValue(new Error("scan_profile_controls_incomplete", { cause: rootCause }));
     const telemetry = vi.fn();
     const processor = new ScanJobProcessor(
       store,
@@ -556,14 +555,15 @@ describe("ScanJobProcessor", () => {
       type: "scan_job_error",
       code: "scan_profile_controls_incomplete",
       stage: "persist_success",
-      internalError: expect.objectContaining({
-        name: "Error",
-        message: "scan_profile_controls_incomplete",
-        stack: expect.stringContaining("scan_profile_controls_incomplete"),
-      }),
       hostname: JOB.hostname,
       profileVersion: JOB.profileVersion,
       jobId: JOB.id,
+      exception: expect.objectContaining({
+        name: "Error",
+        message: "scan_profile_controls_incomplete",
+        stack: expect.stringContaining("scan_profile_controls_incomplete"),
+        cause: expect.objectContaining({ message: "trigger rejected control DS-PRIV-05" }),
+      }),
     }));
     expect(telemetry).toHaveBeenCalledWith(expect.objectContaining({
       type: "scan_job_failure",
@@ -572,7 +572,7 @@ describe("ScanJobProcessor", () => {
       failureDiagnostic: { stage: "result_assembly", code: "executor_application_failed" },
     }));
     const publicFailureEvent = telemetry.mock.calls.find(([event]) => event.type === "scan_job_failure");
-    expect(JSON.stringify(publicFailureEvent)).not.toContain("private");
+    expect(JSON.stringify(publicFailureEvent)).not.toContain("trigger rejected");
   });
 
   it("preserves allowlisted probe details when PostgreSQL rejects a check result", async () => {

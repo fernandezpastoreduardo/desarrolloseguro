@@ -102,6 +102,9 @@ la búsqueda convencional siguen siendo vías disponibles.
   El rediseño puede cambiar su jerarquía, distribución y presentación; no
   puede omitirlos, convertirlos en otros estados, promediarlos de otra forma
   ni sustituirlos por valores del prototipo.
+- En las tarjetas menta de la auditoría de cookies, los nombres de cookie
+  deben tener contraste legible independientemente del tema del informe o del
+  color heredado de la modalidad que contiene el detalle.
 - Las modales de categoría y sus paneles de evidencia técnica deben mantener
   texto y datos legibles sobre su fondo oscuro, tanto con el portal en tema
   claro como oscuro. Los estados se presentan como etiquetas rellenas con

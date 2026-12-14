@@ -10,12 +10,6 @@ const EVALUATION_LEVELS = [
 ] as const;
 
 export function BetaEvaluationCharts({ criteria }: { criteria: PublicEthicsCriterion[] }) {
-  const counts = {
-    pass: criteria.filter(({ status }) => status === "pass").length,
-    fail: criteria.filter(({ status }) => status === "fail").length,
-    unknown: criteria.filter(({ status }) => status === "unknown").length,
-  };
-
   return (
     <section className="ds-portal__beta-evaluation" aria-labelledby="beta-evaluation-heading">
       <div className="ds-portal__beta-evaluation-heading">
@@ -24,8 +18,7 @@ export function BetaEvaluationCharts({ criteria }: { criteria: PublicEthicsCrite
           <h3 id="beta-evaluation-heading">Niveles de evaluación</h3>
         </div>
         <p>
-          {counts.pass} superadas · {counts.fail} incumplimientos detectados · {counts.unknown} sin resultado.
-          {" "}Un incumplimiento detectado significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.
+          Un incumplimiento detectado significa que la comprobación se ejecutó y falló; sin resultado significa que no pudo completarse.
         </p>
       </div>
       <div className="ds-portal__beta-charts">

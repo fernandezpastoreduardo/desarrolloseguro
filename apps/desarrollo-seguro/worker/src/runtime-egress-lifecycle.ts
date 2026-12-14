@@ -94,6 +94,7 @@ export function startBroker(
     request: { hostname: string; profileVersion: TransportV1ExecutorRequest["profileVersion"]; targetPath: string };
   },
   spawnProcess: RuntimeEgressSpawn = spawn,
+  writeInternalDiagnostic: (chunk: string) => void = (chunk) => process.stderr.write(chunk),
 ): ChildProcessWithoutNullStreams {
   const child = spawnProcess(options.dockerBinary, dockerCommandArguments(options.dockerSocketPath, brokerArguments(
     options.brokerImage,
@@ -107,6 +108,13 @@ export function startBroker(
     profileVersion: options.request.profileVersion,
     ...(options.request.profileVersion === "domain-v5" ? { targetPath: options.request.targetPath } : {}),
   })}\n`);
+  child.stderr.on("data", (chunk: Buffer | string) => {
+    try {
+      writeInternalDiagnostic(Buffer.isBuffer(chunk) ? chunk.toString("utf8") : chunk);
+    } catch {
+      // Diagnostics must not change the lifetime or result of a scan.
+    }
+  });
   return child;
 }
 

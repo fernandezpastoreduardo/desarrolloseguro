@@ -211,7 +211,7 @@ export type PublicReport = {
   expiresAt: string;
   verdict: ScanVerdict;
   globalAssessment: {
-    policyVersion: "mvp-global-v2";
+    policyVersion: "mvp-global-v2" | "mvp-global-v3";
     status: "scored" | "review" | "not_available";
     score: number | null;
     legalViolationAccredited: boolean;

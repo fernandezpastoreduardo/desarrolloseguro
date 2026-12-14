@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import {
   PROFILE_VERSION_DOMAIN_V1,
   PROFILE_VERSION_DOMAIN_V4,
@@ -67,6 +68,35 @@ describe("scan evidence sanitizer", () => {
         ),
       ).toThrow("scan_evidence_invalid");
     }
+  });
+
+  it("uses the public page response budget for responseBytes across profiles", () => {
+    const contract: ControlContract = {
+      methodsByPath: {},
+      evidence: { responseBytes: "response_bytes" },
+    };
+
+    expect(sanitizeScanEvidence(
+      contract,
+      "DS-QUAL-02",
+      "example.com",
+      PROFILE_VERSION_DOMAIN_V4,
+      { responseBytes: 323_820 },
+    )).toEqual({ responseBytes: 323_820 });
+    expect(sanitizeScanEvidence(
+      contract,
+      "DS-QUAL-02",
+      "example.com",
+      PROFILE_VERSION_DOMAIN_V4,
+      { responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES },
+    )).toEqual({ responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES });
+    expect(() => sanitizeScanEvidence(
+      contract,
+      "DS-QUAL-02",
+      "example.com",
+      PROFILE_VERSION_DOMAIN_V4,
+      { responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1 },
+    )).toThrow("scan_evidence_invalid");
   });
 
   it("delegates domain-v5 performance evidence to its dedicated policy", () => {

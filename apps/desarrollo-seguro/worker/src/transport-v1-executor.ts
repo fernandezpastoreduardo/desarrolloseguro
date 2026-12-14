@@ -245,17 +245,25 @@ export class TransportV1NetworkExecutor {
       appendInitialCookieCheck(candidateChecks, profileVersion, probes[4]?.evidence ?? {}, completedAt, targetPath);
       appendPassivePageSignalChecks(candidateChecks, profileVersion, probes[4]?.evidence ?? {}, completedAt, targetPath);
       appendPublicPolicyCheck(candidateChecks, profileVersion, probes[4]?.evidence ?? {}, completedAt, targetPath);
+      let sanitized = sanitizeScanObservations(job.hostname, profileVersion, [targetPath], candidateChecks);
       const pageProbeError = probes[4]?.errorCode;
       if (pageProbeError) {
-        for (const check of candidateChecks) {
-          if (["DS-HDR-01", "DS-PRIV-04", "DS-PRIV-05", "DS-PRIV-06", "DS-QUAL-02"].includes(check.controlId)) {
-            check.evidence.probeErrorCode = pageProbeError;
+        for (const check of sanitized.checks) {
+          const diagnosticAllowed = ["DS-HDR-01", "DS-PRIV-04", "DS-PRIV-05", "DS-PRIV-06", "DS-QUAL-02"]
+            .includes(check.controlId);
+          const independentPerformanceEvidence = profileVersion === "domain-v5" && check.controlId === "DS-QUAL-02";
+          if (diagnosticAllowed && (check.status === "unknown" || independentPerformanceEvidence)) {
+            const candidateCheck = candidateChecks.find((candidate) =>
+              candidate.controlId === check.controlId && candidate.method === check.method &&
+              candidate.targetPath === check.targetPath);
+            if (candidateCheck) candidateCheck.evidence.probeErrorCode = pageProbeError;
           }
         }
+        sanitized = sanitizeScanObservations(job.hostname, profileVersion, [targetPath], candidateChecks);
       }
       return {
         completedAt,
-        sanitized: sanitizeScanObservations(job.hostname, profileVersion, [targetPath], candidateChecks),
+        sanitized,
       };
     });
     const { publicPolicyTransparencyAssessment, publicServiceDeclarations, publicPolicyDiscoveredDocuments } = await runExecutorPhase(

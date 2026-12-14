@@ -1,7 +1,7 @@
 export const EVIDENCE_LABELS: Record<string, string> = {
   addressClass: "Tipo de dirección", aRecordCount: "Direcciones IPv4 encontradas", aaaaRecordCount: "Direcciones IPv6 encontradas",
   protocol: "Protocolo TLS negociado", certificateValid: "Certificado válido", hostnameMatches: "Certificado para este dominio",
-  tls10Accepted: "TLS 1.0 aceptado", tls11Accepted: "TLS 1.1 aceptado", tls12Accepted: "TLS 1.2 aceptado", tls13Accepted: "TLS 1.3 aceptado",
+  tls10Accepted: "TLS 1.0 aceptado (versión obsoleta)", tls11Accepted: "TLS 1.1 aceptado (versión obsoleta)", tls12Accepted: "TLS 1.2 aceptado", tls13Accepted: "TLS 1.3 aceptado",
   tls10ProbeError: "Resultado de la prueba TLS 1.0", tls11ProbeError: "Resultado de la prueba TLS 1.1", tls12ProbeError: "Resultado de la prueba TLS 1.2", tls13ProbeError: "Resultado de la prueba TLS 1.3",
   statusCode: "Código de respuesta HTTP", redirectedToHttps: "Redirige a conexión segura", finalScheme: "Conexión final",
   hsts: "Fuerza conexiones seguras futuras (HSTS)", nosniff: "Evita interpretar archivos con un tipo distinto",

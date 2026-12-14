@@ -4,11 +4,15 @@ type PrivacyCookieAudit = NonNullable<PrivacyAssessment["evidence"]["cookieAudit
 
 export function PrivacyCookieAuditSection({ audit }: { audit: PrivacyCookieAudit }) {
   const catalog = new Map(audit.catalog.map((entry) => [entry.ruleId, entry]));
-  const renderSnapshot = (label: string, snapshot: PrivacyCookieAudit["initial"]) => (
+  const renderSnapshot = (
+    label: string,
+    snapshot: PrivacyCookieAudit["initial"],
+    missingStageMessage = "Sin resultado: el auditor no capturó esta etapa.",
+  ) => (
     <article className="ds-portal__cookie-stage" key={label}>
       <h5>{label}</h5>
       <p>{snapshot === null
-        ? "Sin resultado: el auditor no capturó esta etapa."
+        ? missingStageMessage
         : snapshot.complete && snapshot.cookieCount !== null
           ? `${snapshot.cookieCount} ${snapshot.cookieCount === 1 ? "cookie" : "cookies"} observadas; ${snapshot.matchedCookieCount} coincidencias de catálogo${snapshot.cookieCount > snapshot.cookies.length ? ` (se muestran ${snapshot.cookies.length} de ${snapshot.cookieCount})` : ""}`
           : "Inventario incompleto; el recuento total no está disponible."}</p>
@@ -42,19 +46,19 @@ export function PrivacyCookieAuditSection({ audit }: { audit: PrivacyCookieAudit
     ...(audit.informationNoticeAcknowledgement && audit.informationNoticeAcknowledgement.status !== "not_applicable"
       ? [{ heading: "Aviso informativo · perfil limpio", snapshots: [
         renderSnapshot("Antes de pulsar «Entendido»", audit.informationNoticeAcknowledgement.beforeChoice),
-        renderSnapshot("Después de pulsar «Entendido»", audit.informationNoticeAcknowledgement.afterChoice),
-        renderSnapshot("Después de recargar", audit.informationNoticeAcknowledgement.afterReload),
+        renderSnapshot("Después de pulsar «Entendido»", audit.informationNoticeAcknowledgement.afterChoice, getMissingFlowMessage(audit.informationNoticeAcknowledgement.status)),
+        renderSnapshot("Después de recargar", audit.informationNoticeAcknowledgement.afterReload, getMissingFlowMessage(audit.informationNoticeAcknowledgement.status)),
       ] }]
       : []),
     { heading: "Rechazo · perfil limpio", snapshots: [
       renderSnapshot("Antes del rechazo", audit.reject.beforeChoice),
-      renderSnapshot("Después de rechazar", audit.reject.afterChoice),
-      renderSnapshot("Después de recargar", audit.reject.afterReload),
+      renderSnapshot("Después de rechazar", audit.reject.afterChoice, getMissingFlowMessage(audit.reject.status)),
+      renderSnapshot("Después de recargar", audit.reject.afterReload, getMissingFlowMessage(audit.reject.status)),
     ] },
     { heading: "Aceptación · perfil limpio", snapshots: [
       renderSnapshot("Antes de aceptar", audit.accept.beforeChoice),
-      renderSnapshot("Después de aceptar", audit.accept.afterChoice),
-      renderSnapshot("Después de recargar", audit.accept.afterReload),
+      renderSnapshot("Después de aceptar", audit.accept.afterChoice, getMissingFlowMessage(audit.accept.status)),
+      renderSnapshot("Después de recargar", audit.accept.afterReload, getMissingFlowMessage(audit.accept.status)),
     ] },
   ];
 
@@ -72,6 +76,16 @@ export function PrivacyCookieAuditSection({ audit }: { audit: PrivacyCookieAudit
       </div>
     </section>
   );
+}
+
+function getMissingFlowMessage(status: PrivacyCookieAudit["accept"]["status"]): string {
+  if (status === "not_applicable") {
+    return "No aplica: no se detectó una opción de consentimiento para realizar esta acción.";
+  }
+  if (status === "unknown") {
+    return "Sin resultado: el auditor no pudo completar este flujo; no hay datos para saber qué ocurrió después.";
+  }
+  return "Sin resultado: el auditor no capturó esta etapa.";
 }
 
 function getCookieCategoryLabel(category: string): string {

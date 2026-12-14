@@ -82,6 +82,17 @@ describe("resolvePrivacyObservationStatus", () => {
     }))).toBe("complete");
   });
 
+  it("requires a verifiable consent-withdrawal result for a complete public observation", () => {
+    expect(resolvePrivacyObservationStatus(makeInput({
+      flows: [{ status: "evaluated" }, { status: "evaluated", withdrawal: { status: "unknown" } }, { status: "evaluated" }],
+      requestCount: 1,
+    }))).toBe("partial");
+    expect(resolvePrivacyObservationStatus(makeInput({
+      flows: [{ status: "evaluated" }, { status: "evaluated", withdrawal: { status: "not_applicable" } }, { status: "evaluated" }],
+      requestCount: 1,
+    }))).toBe("complete");
+  });
+
   it("keeps budget exhaustion and overflow from reporting complete", () => {
     for (const flag of ["budgetExceeded", "overflow"] as const) {
       expect(resolvePrivacyObservationStatus(makeInput({ [flag]: true, requestCount: 4 }))).toBe("partial");

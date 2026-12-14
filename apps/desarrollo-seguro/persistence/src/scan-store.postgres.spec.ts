@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  assessPublicServiceComparison,
   assessDevelopmentSecurityProcessorRegistry,
   assessFirstEntryPolicyAccess,
   INTERNAL_AUDIT_CRITERIA,
@@ -492,6 +493,41 @@ describePostgres.sequential("PostgresScanStore", () => {
       [reportId],
     );
     expect(persistedComparison.rows[0]?.comparison_json).toEqual(serviceComparison);
+  });
+
+  it("persists observed services when public-policy inspection is incomplete", async () => {
+    const hostname = "partial-policy.example.net";
+    await store.ensureDomain(hostname, "on_demand", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(new Date(), TEST_LEASE_MS);
+    if (!job) throw new Error("expected_claimed_partial_policy_scan");
+    const serviceComparison = assessPublicServiceComparison({
+      observed: [{ providerId: "google-analytics", domain: "www.google-analytics.com" }],
+      declared: [],
+      policyStatus: "unknown",
+    });
+
+    expect(serviceComparison).toMatchObject({
+      status: "unknown",
+      reasonCode: "auditor_error",
+      items: [{ providerId: "google-analytics", observation: "observed" }],
+    });
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: new Date(Date.now() - 1_000),
+      completedAt: new Date(),
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 0 },
+      publicServiceComparison: serviceComparison,
+    });
+
+    expect((await store.readPublicReport(reportId))?.publicServiceComparison).toEqual(serviceComparison);
   });
 
   it("pins each report to the active provider catalog version", async () => {
@@ -2089,6 +2125,90 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.limitation)
       .toBe(limitation);
     expect(completedJob.rows[0]?.target_url).toBeNull();
+  });
+
+  it.each([323_820, 1_048_576])("completes and reads a domain-v5 report with responseBytes=%i", async (responseBytes) => {
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const job = await queueAndClaim("domain-v5");
+    const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
+    const checks: ScanCheck[] = [
+      ...makeEligibleDomainV3Checks().map((check) => {
+        const base = { ...check, targetPath, limitation };
+        if (check.controlId === "DS-QUAL-02") {
+          return {
+            ...base,
+            status: "pass" as const,
+            summary: "Comprobación DS-QUAL-02: pass.",
+            evidence: {
+              ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+              responseBytes,
+            },
+          };
+        }
+        if (check.controlId === "DS-HDR-01") {
+          return { ...base, evidence: { ...check.evidence, finalScheme: "https" } };
+        }
+        if (check.controlId === "DS-PRIV-05") {
+          return {
+            ...base,
+            status: "pass" as const,
+            summary: "Antes de elegir, Chromium observó 0 cookies; 0 coincidían con cookies conocidas del catálogo y 0 carecían del atributo Secure.",
+            evidence: {
+              ...check.evidence,
+              browserObservationComplete: true,
+              browserCookieCount: 0,
+              browserInsecureCookieCount: 0,
+              browserCatalogMatchCount: 0,
+            },
+          };
+        }
+        if (check.controlId === "DS-PRIV-06") {
+          return {
+            ...base,
+            status: "pass" as const,
+            summary: "Antes de elegir, Chromium inició 0 solicitudes a terceros, incluidas 0 a rastreadores conocidos; se bloquearon 0 intentos y 0 solicitudes recibieron respuesta.",
+            evidence: {
+              ...check.evidence,
+              browserObservationComplete: true,
+              browserThirdPartyRequestCount: 0,
+              browserKnownTrackingRequestCount: 0,
+              browserBlockedTrackingRequestCount: 0,
+              browserTrackingResponseCount: 0,
+            },
+          };
+        }
+        return base;
+      }),
+      {
+        ...CHECK,
+        controlId: "DS-PRIV-04",
+        targetPath,
+        method: "GET",
+        status: "pass",
+        summary: "Comprobación DS-PRIV-04: pass.",
+        limitation,
+        evidence: {
+          inspected: true,
+          privacyPolicyLinksFound: 1,
+          policyLinksFound: 2,
+          sitePrivacyPolicyFetched: true,
+          policyPagesFetched: 2,
+          policyPagesMissing: 0,
+          policyPagesDenied: 0,
+          policyRecipientsMentioned: true,
+          policyPurposesMentioned: true,
+          policyTextBlocked: false,
+          policyProbeFailed: false,
+          policyLanguageCatalogVersion: "public-policy-language-eea-v1",
+        },
+      },
+    ];
+
+    const reportId = await completeDirectly(job, [targetPath], checks, "pass");
+    const report = await store.readPublicReport(reportId);
+    expect(report).toMatchObject({ id: reportId, profileVersion: "domain-v5", verdict: "pass" });
+    expect(report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02")?.evidence)
+      .toMatchObject({ responseBytes });
   });
 
   it("persists incomplete domain-v5 performance diagnostics with the summary produced by core", async () => {

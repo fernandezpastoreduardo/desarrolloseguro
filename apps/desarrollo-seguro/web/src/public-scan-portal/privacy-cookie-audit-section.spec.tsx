@@ -112,6 +112,20 @@ describe("PrivacyCookieAuditSection", () => {
     expect(screen.getByText("4 cookies observadas; 1 coincidencias de catálogo (se muestran 1 de 4)")).toBeVisible();
   });
 
+  it("distinguishes an unexecuted consent action from a flow the auditor could not complete", () => {
+    const auditWithMissingFlows: PrivacyCookieAudit = {
+      ...audit,
+      reject: { status: "unknown", beforeChoice: completeSnapshot([], 0), afterChoice: null, afterReload: null },
+      accept: { status: "not_applicable", beforeChoice: completeSnapshot([], 0), afterChoice: null, afterReload: null },
+    };
+    render(<PrivacyCookieAuditSection audit={auditWithMissingFlows} />);
+
+    const rejection = getFlow("Rechazo · perfil limpio");
+    expect(rejection.getAllByText("Sin resultado: el auditor no pudo completar este flujo; no hay datos para saber qué ocurrió después.")).toHaveLength(2);
+    const acceptance = getFlow("Aceptación · perfil limpio");
+    expect(acceptance.getAllByText("No aplica: no se detectó una opción de consentimiento para realizar esta acción.")).toHaveLength(2);
+  });
+
   it("shows an informational notice acknowledgement as its own phase, separate from consent", () => {
     const noticeAudit: PrivacyCookieAudit = {
       ...audit,

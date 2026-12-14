@@ -28,6 +28,7 @@ export type ControlEvidenceRule =
   | "boolean"
   | "count"
   | "http_status"
+  | "response_bytes"
   | "hostname"
   | "performance_ms"
   | "performance_bytes"
@@ -190,7 +191,7 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
     evidence: {
       inspected: "boolean",
       responseTimeMs: "count",
-      responseBytes: "count",
+      responseBytes: "response_bytes",
       probeErrorCode: TLS_PROBE_ERROR_CODES,
       mobileFcpMs: "performance_ms",
       mobileSpeedIndexMs: "performance_ms",

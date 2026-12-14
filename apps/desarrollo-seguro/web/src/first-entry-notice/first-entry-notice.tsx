@@ -1,23 +1,29 @@
 import { useEffect, useRef, useState } from "react";
 import "./first-entry-notice.scss";
 
-const NOTICE_STORAGE_KEY = "ds-first-entry-notice-dismissed";
+const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
+const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
 const PRIVACY_POLICY_PATH = "/desarrollo-seguro/politica-de-privacidad.html";
 
-function hasDismissedNotice(): boolean {
+function removeLegacyDismissal(): void {
   try {
-    return window.localStorage.getItem(NOTICE_STORAGE_KEY) === "1";
+    window.localStorage.removeItem(NOTICE_COOKIE);
   } catch {
-    return false;
+    // The preference cookie remains the source of truth when storage is disabled.
   }
 }
 
+function hasDismissedNotice(): boolean {
+  removeLegacyDismissal();
+  return document.cookie
+    .split(";")
+    .map((part) => part.trim())
+    .includes(`${NOTICE_COOKIE}=1`);
+}
+
 function rememberDismissal(): void {
-  try {
-    window.localStorage.setItem(NOTICE_STORAGE_KEY, "1");
-  } catch {
-    // Storage can be disabled; the notice remains available on later visits.
-  }
+  const secure = window.location.protocol === "https:" ? "; Secure" : "";
+  document.cookie = `${NOTICE_COOKIE}=1; Path=/; Max-Age=${ONE_YEAR_IN_SECONDS}; SameSite=Lax${secure}`;
 }
 
 export function FirstEntryNotice() {
@@ -53,7 +59,7 @@ export function FirstEntryNotice() {
           alt="DesarrolloSeguro.org"
         />
         <p id="ds-first-entry-copy" className="ds-first-entry-notice__copy">
-          No usamos cookies que envíen o vendan información a nadie en esta web.
+          Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.
         </p>
         <a
           className="ds-first-entry-notice__policy-link"

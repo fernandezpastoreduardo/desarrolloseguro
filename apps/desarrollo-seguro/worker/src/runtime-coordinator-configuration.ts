@@ -1,4 +1,4 @@
-import { isAbsolute } from "node:path";
+import { isAbsolute, resolve } from "node:path";
 
 const SOCKET_PATH = "DS_RUNTIME_COORDINATOR_SOCKET";
 const SOCKET_UID = "DS_RUNTIME_COORDINATOR_UID";
@@ -10,6 +10,9 @@ const PRIVACY_EGRESS_IMAGE = "DS_RUNTIME_PRIVACY_EGRESS_IMAGE";
 const DOCKER_BINARY = "DS_RUNTIME_DOCKER_BINARY";
 const DOCKER_SOCKET = "DS_RUNTIME_DOCKER_SOCKET";
 const EGRESS_NETWORK = "DS_RUNTIME_EGRESS_NETWORK";
+const PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET = "DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET";
+const PUBLIC_AUDIT_CAPTURE_BRIDGE_UID = "DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID";
+const PUBLIC_AUDIT_CAPTURE_BRIDGE_GID = "DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID";
 const DEFAULT_DOCKER_BINARY = "/usr/bin/docker";
 const DEFAULT_DOCKER_SOCKET = "/var/run/docker.sock";
 const DEFAULT_EGRESS_NETWORK = "none";
@@ -27,7 +30,19 @@ export type RuntimeCoordinatorConfiguration = {
   dockerBinary: string;
   dockerSocketPath: string;
   egressNetwork: string;
+  publicAuditCaptureBridge: PublicAuditCaptureBridgeConfiguration;
 };
+
+export type PublicAuditCaptureBridgeConfiguration =
+  | { status: "disabled"; diagnosticCode: null }
+  | { status: "invalid"; diagnosticCode: "public_audit_capture_bridge_configuration_invalid" }
+  | {
+    status: "configured";
+    diagnosticCode: null;
+    socketPath: string;
+    socketUid: number;
+    socketGid: number;
+  };
 
 export function resolveRuntimeCoordinatorConfiguration(
   environment: NodeJS.ProcessEnv,
@@ -63,6 +78,8 @@ export function resolveRuntimeCoordinatorConfiguration(
     throw new Error("runtime_coordinator_configuration_invalid");
   }
 
+  const publicAuditCaptureBridge = resolvePublicAuditCaptureBridgeConfiguration(environment, socketPath);
+
   return {
     socketPath,
     socketUid,
@@ -74,6 +91,44 @@ export function resolveRuntimeCoordinatorConfiguration(
     dockerBinary,
     dockerSocketPath,
     egressNetwork,
+    publicAuditCaptureBridge,
+  };
+}
+
+function resolvePublicAuditCaptureBridgeConfiguration(
+  environment: NodeJS.ProcessEnv,
+  genericSocketPath: string,
+): PublicAuditCaptureBridgeConfiguration {
+  const socketPath = environment[PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET];
+  const socketUidValue = environment[PUBLIC_AUDIT_CAPTURE_BRIDGE_UID];
+  const socketGidValue = environment[PUBLIC_AUDIT_CAPTURE_BRIDGE_GID];
+  const values = [socketPath, socketUidValue, socketGidValue];
+
+  if (values.every((value) => value === undefined)) {
+    return { status: "disabled", diagnosticCode: null };
+  }
+
+  const socketUid = parseNonNegativeInteger(socketUidValue);
+  const socketGid = parseNonNegativeInteger(socketGidValue);
+  if (
+    !socketPath ||
+    !isAbsolute(socketPath) ||
+    resolve(socketPath) === resolve(genericSocketPath) ||
+    socketUid === null ||
+    socketGid === null
+  ) {
+    return {
+      status: "invalid",
+      diagnosticCode: "public_audit_capture_bridge_configuration_invalid",
+    };
+  }
+
+  return {
+    status: "configured",
+    diagnosticCode: null,
+    socketPath,
+    socketUid,
+    socketGid,
   };
 }
 

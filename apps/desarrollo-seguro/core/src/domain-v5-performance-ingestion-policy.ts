@@ -1,4 +1,5 @@
 import { TLS_PROBE_ERROR_CODES } from "./public-evidence.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 export type DomainV5PerformanceEvidenceValue = boolean | number | string;
 
@@ -14,7 +15,7 @@ const MAX_TRANSFER_BYTES = 64 * 1024 * 1024;
 const PERFORMANCE_EVIDENCE_RULES = {
   inspected: "boolean",
   responseTimeMs: "count",
-  responseBytes: "count",
+  responseBytes: "response_bytes",
   probeErrorCode: "probe_error_code",
   mobileFcpMs: "performance_ms",
   mobileSpeedIndexMs: "performance_ms",
@@ -82,6 +83,14 @@ export function sanitizeDomainV5PerformanceEvidence(
       continue;
     }
     if (rule === "count" && isSafeCount(value)) {
+      sanitized[key] = value;
+      continue;
+    }
+    if (
+      rule === "response_bytes" &&
+      isSafeIntegerAtLeastZero(value) &&
+      value <= MAX_PUBLIC_PAGE_RESPONSE_BYTES
+    ) {
       sanitized[key] = value;
       continue;
     }

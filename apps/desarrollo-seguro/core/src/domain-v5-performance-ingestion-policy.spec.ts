@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import {
   DOMAIN_V5_PERFORMANCE_REQUIRED_EVIDENCE,
   hasCompletePerformanceEvidence,
@@ -81,6 +82,16 @@ describe("domain-v5-performance-ingestion-policy", () => {
     expect(DOMAIN_V5_PERFORMANCE_REQUIRED_EVIDENCE).not.toContain("inspected");
     expect(DOMAIN_V5_PERFORMANCE_REQUIRED_EVIDENCE).not.toContain("responseTimeMs");
     expect(DOMAIN_V5_PERFORMANCE_REQUIRED_EVIDENCE).not.toContain("responseBytes");
+  });
+
+  it("accepts measured public page sizes up to the transport budget", () => {
+    for (const responseBytes of [323_820, MAX_PUBLIC_PAGE_RESPONSE_BYTES]) {
+      expect(sanitizeDomainV5PerformanceEvidence({ responseBytes })).toEqual({ responseBytes });
+    }
+
+    expect(() => sanitizeDomainV5PerformanceEvidence({
+      responseBytes: MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1,
+    })).toThrow("scan_evidence_invalid");
   });
 
   it.each([

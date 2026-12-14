@@ -8,7 +8,7 @@ const DEFAULT_PORT = 3001;
 const API_PREFIX = "api/desarrollo-seguro/v1";
 
 async function bootstrap(): Promise<void> {
-  const app = await NestFactory.create(DevelopmentSecurityApiModule, {
+  const app = await NestFactory.create(DevelopmentSecurityApiModule.register(process.env), {
     httpsOptions: resolveHttpsListenerOptions(process.env),
   });
   app

@@ -28,6 +28,8 @@ pnpm build
 
 `scripts/run-development-security-public-audit-lab-01.sh` verifica migraciones y arranque de API con contenedores efímeros. `scripts/run-development-security-public-audit-lab-04.sh` ejercita el recorrido navegador → API → worker → runtime → PostgreSQL → informe con hostnames HTTPS sintéticos, sin interceptiones de API ni salida externa. Requiere las nueve imágenes de producción construidas localmente; acepta sus tags como argumentos en el orden documentado por el propio script. Antes de crear servicios, consulta las redes Docker existentes y reserva cuatro subredes temporales no solapadas de `10.240.0.0/12`; así puede ejecutarse aunque los pools Docker predeterminados estén agotados. Espera que la UI esté saludable antes de iniciar Chromium y, si falta el campo de auditoría, registra la etapa, estado HTTP, carga del documento, cantidades de diálogos/campos, origen y estado de carga de scripts y clases de errores, sin guardar URL ni contenido. Ante fallo del runner registra solo estado, código de salida y OOM. Cada ejecución usa recursos Docker con etiqueta propia, no publica puertos y los limpia al terminar. CI ejecuta ambos laboratorios antes de permitir deploy.
 
+La imagen de producción `development-security-privacy-browser` actualiza los paquetes Ubuntu de la base Playwright durante la construcción y elimina npm después de esa actualización, junto con sus ejecutables. Trivy analiza la imagen resultante y bloquea vulnerabilidades HIGH o CRITICAL.
+
 Para ejecutar los gates de CI en Linux aislado, construye `Dockerfile` con el objetivo `development`. Esa imagen incluye Bash y OpenSSL, requeridos por los scripts de comprobación y las pruebas de TLS; los tests no necesitan acceso de red para descargar herramientas.
 
 El portal conserva la fachada JSON pública en `apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-contract.ts`. `public-scan-wire-model-policy.ts` contiene los tipos, constantes y primitivas de validación; `public-scan-report-policy.ts` valida reportes, dominios e historial y sus coherencias anidadas. La fachada conserva los exports que ya consumen UI y API, mientras los helpers internos no se exponen. Las pruebas directas cubren los módulos; las del portal y LAB-04 comprueban además el recorrido hasta el informe visible.
@@ -51,6 +53,8 @@ La consulta y proyección del estado público de un dominio vive en `persistence
 El transporte Unix local del auditor de processor está aislado en `worker/src/processor-auditor-transport.ts`. Gestiona permisos del socket, framing, límites de bytes, correlación de petición, timeout y cancelación. `ProcessorAuditorClient` conserva la validación de cada respuesta y sus resultados alternativos; el transporte no decide criterios ni estados del informe. Las pruebas independientes cubren ambas operaciones con socket real, fragmentación, respuestas inválidas, permisos, timeout y aborto.
 
 El gate Lighthouse reproducible se ejecuta con `docker build --target development-security-lighthouse -t desarrolloseguro-lighthouse:local .` y `docker run --rm --network none desarrolloseguro-lighthouse:local`. Sirve `/app/` por HTTPS local con un certificado efímero. Chromium solo omite el error de confianza para la huella de ese certificado; las comprobaciones HTTPS siguen activas y cualquier solicitud de página a otro origen bloquea el gate.
+
+El servidor local del laboratorio reproduce la negociación gzip que ofrece Caddy en producción para HTML, JavaScript, CSS y otros tipos de texto; deja intactos los recursos binarios. Así el umbral móvil mide bytes comparables con producción sin permitir tráfico externo.
 
 Los errores del observador de Rendimiento dentro del contenedor Chromium se escriben como JSON Lines en `stderr`. LAB-04 y el coordinador reenvían únicamente registros con campos allowlisted (perfil, etapa, clase de error, métricas ausentes y forma del resultado Lighthouse); los mensajes crudos de error y datos de la página se descartan.
 
@@ -138,6 +142,14 @@ los tokens Sass de color, tipografía y espaciado, y no cargan recursos de
 terceros. El portal mantiene su modo oscuro y sus estados de análisis, pero su
 encabezado enlaza con la misma navegación pública. Las transiciones se
 desactivan cuando el navegador solicita movimiento reducido.
+
+Las trece páginas estáticas ofrecen en la navegación un selector accesible de
+tema claro/oscuro. El modo claro es el predeterminado y no crea una cookie; una
+elección explícita se conserva entre páginas mediante `ds-theme`. El aviso
+informativo de cookies se comparte entre las páginas estáticas y `/app/`, con
+persistencia en la cookie propia `ds-first-entry-notice-dismissed`. Los
+atributos y finalidades de ambas cookies se detallan en la [política de
+privacidad y aviso inicial](development-security-privacy-policy.md).
 
 La finalización de informes PostgreSQL está aislada en `persistence/src/scan-report-writer.ts`. El adaptador valida y sanea el resultado, y llama a la misma función atómica de base de datos; conserva los campos, el orden y la serialización, y traduce la pérdida de lease al mismo error que consume el Worker. `PostgresScanStore.completeScan` conserva su firma y delega en el escritor. Las pruebas directas verifican la llamada SQL y sus parámetros, los rechazos previos a escritura, el identificador generado y el error de lease; las pruebas PostgreSQL siguen verificando la persistencia integrada de informe y evidencias.
 

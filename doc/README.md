@@ -24,7 +24,13 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Privacidad observable (Solistos v1)](solistos-privacy.md): metodología, rúbrica, límites de evidencia y uso operativo.
 - [Información pública sobre servicios externos](public-policy-transparency.md): alcance, interpretación y límites de la revisión de políticas públicas.
 - [Comparación pública de servicios externos](public-service-comparison.md): cómo leer los servicios observados, las declaraciones del sitio, las fuentes de proveedor y los estados de la ficha.
+- [Baseline determinista de red](public-audit-deterministic-baseline-v1.md): alcance, estados, cuotas y límites del módulo interno de observaciones DNS/TLS/HTTP/cabeceras.
+- [Señal de disponibilidad de captura pública](public-audit-capture-ready-signal-v1.md): correlación entre Worker y coordinador, registro previo al runner y límites de este incremento.
+- [Registro temporal del rendezvous de captura pública](public-audit-capture-rendezvous-registry-v1.md): lifecycle en memoria, secuencias bridge, cancelación, expiración y límite de no estar conectado a producción.
+- [Configuración del socket bridge de captura pública](public-audit-capture-bridge-configuration-v1.md): variables opcionales, estados de configuración y límite de no estar conectada al listener de producción.
+- [Decisiones de consentimiento con Luna](public-audit-capture-bridge-luna-consent-v1.md): momentos de interpretación, validaciones de políticas y límites de la composición en memoria.
 - [Calidad](quality-baseline.md): criterios de calidad.
 - [Alcance del producto](desarrollo-seguro.md): propósito, estado y límites del prototipo.
+- [Sistema visual de páginas públicas](public-site-visual-system.md): estilos, navegación y composición de las páginas estáticas.
 
 Las directrices de implementación están en [`agentic-guidelines/`](../agentic-guidelines/). No se almacenan aquí claves, contraseñas ni datos de usuarios.

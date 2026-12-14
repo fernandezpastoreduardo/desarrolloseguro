@@ -40,6 +40,7 @@ describe("runtime egress lifecycle", () => {
   it("starts the broker with the original restricted container arguments and protocol input", () => {
     const child = new FakeChild();
     const spawnProcess = vi.fn(() => child) as unknown as RuntimeEgressSpawn;
+    const writeDiagnostic = vi.fn();
 
     const returned = startBroker({
       dockerBinary: "/usr/bin/docker",
@@ -49,7 +50,7 @@ describe("runtime egress lifecycle", () => {
       brokerName: "development-security-broker-job123",
       volumeName: "development-security-job-job123",
       request: { hostname: "example.test", profileVersion: "domain-v5", targetPath: "/careers?x=1" },
-    }, spawnProcess);
+    }, spawnProcess, writeDiagnostic);
 
     expect(returned).toBe(child);
     expect(spawnProcess).toHaveBeenCalledWith("/usr/bin/docker", [
@@ -68,6 +69,8 @@ describe("runtime egress lifecycle", () => {
       profileVersion: "domain-v5",
       targetPath: "/careers?x=1",
     })}\n`);
+    child.stderr.write('{"type":"network_probe_exception"}\n');
+    expect(writeDiagnostic).toHaveBeenCalledExactlyOnceWith('{"type":"network_probe_exception"}\n');
   });
 
   it("omits the target path from legacy broker requests", () => {

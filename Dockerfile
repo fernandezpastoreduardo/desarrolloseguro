@@ -138,8 +138,10 @@ ENV NODE_ENV=production \
 WORKDIR /workspace
 
 RUN npm install --global pnpm@12.5.1 \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
     && rm -rf /usr/lib/node_modules/npm /usr/local/lib/node_modules/npm \
-        /usr/bin/npm /usr/bin/npx /usr/local/bin/npm /usr/local/bin/npx \
+    && rm -f /usr/bin/npm /usr/bin/npx /usr/local/bin/npm /usr/local/bin/npx \
     && apt-get purge --yes gstreamer1.0-plugins-bad libgstreamer-plugins-bad1.0-0 \
     && apt-get autoremove --yes \
     && rm -rf /var/lib/apt/lists/*
@@ -158,6 +160,7 @@ RUN rm -rf /usr/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm \
 COPY --from=development-security-worker-build --chown=pwuser:pwuser /workspace/apps/desarrollo-seguro/worker/dist /workspace/apps/desarrollo-seguro/worker/dist
 COPY --from=development-security-worker-build --chown=pwuser:pwuser /workspace/apps/desarrollo-seguro/core/dist /workspace/apps/desarrollo-seguro/core/dist
 COPY --chown=pwuser:pwuser apps/desarrollo-seguro/worker/scripts/privacy-browser-fixture-smoke.mjs /workspace/apps/desarrollo-seguro/worker/scripts/privacy-browser-fixture-smoke.mjs
+COPY --chown=pwuser:pwuser apps/desarrollo-seguro/worker/test/fixtures/https-fixture.cjs /workspace/apps/desarrollo-seguro/worker/test/fixtures/https-fixture.cjs
 
 USER pwuser
 
