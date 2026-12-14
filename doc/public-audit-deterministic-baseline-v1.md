@@ -5,15 +5,22 @@ pública. Mide hechos de transporte sin llamar a Luna ni calcular hallazgos,
 gravedad, nota o certificación. Todavía no forma parte del recorrido de una
 auditoría publicada ni está conectado a la persistencia o al informe.
 
+Además de la comprobación de raíz `execute(hostname, signal)`,
+`executeTarget({ hostname, targetUrl }, signal)` comprueba la ruta exacta de la
+URL solicitada. Acepta solo HTTP(S), el mismo hostname y una URL canónica sin
+credenciales, query ni fragmento. DNS se ejecuta por hostname; TLS, HTTP y
+cabeceras usan el `pathname`. No rastrea enlaces y no incluye la ruta en el
+resultado del baseline.
+
 ## Qué observa
 
-Para el hostname solicitado ejecuta cuatro comprobaciones con el transporte
-determinista existente:
+Ejecuta cuatro comprobaciones con el transporte determinista existente, para
+la raíz o para la ruta solicitada según la entrada:
 
 - DNS público: clase de dirección y cantidades A/AAAA; no devuelve IP.
 - TLS: validez de certificado, coincidencia de hostname y versión negociada.
-- HTTP: código, esquema final y redirección explícita cuando el observer aporta
-  hostnames de origen y destino coherentes.
+- HTTP: código de respuesta (incluido un 404), esquema final y redirección
+  explícita cuando el observer aporta hostnames de origen y destino coherentes.
 - Cabeceras: presencia de HSTS, `nosniff`, protección de frames, política de
   referrer y CSP, proyectadas a booleanos.
 

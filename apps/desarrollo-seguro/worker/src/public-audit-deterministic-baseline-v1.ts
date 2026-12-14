@@ -89,7 +89,7 @@ type ControlDefinition = {
   controlId: PublicAuditDeterministicControlIdV1;
   allowedFields: ReadonlySet<ProbeField>;
   requiredFields: readonly ProbeField[];
-  observe: (source: TransportV1ObservationSource, hostname: string, signal: AbortSignal) => Promise<TransportV1ProbeResult>;
+  observe: (source: TransportV1ObservationSource, hostname: string, signal: AbortSignal, targetPath: string) => Promise<TransportV1ProbeResult>;
 };
 
 const CONTROL_DEFINITIONS: readonly ControlDefinition[] = [
@@ -103,7 +103,7 @@ const CONTROL_DEFINITIONS: readonly ControlDefinition[] = [
     controlId: "DS-TLS-01",
     allowedFields: new Set(["certificateValid", "hostnameMatches", "protocol"]),
     requiredFields: ["certificateValid", "hostnameMatches", "protocol"],
-    observe: (source, hostname, signal) => source.observeTls(hostname, signal, "/"),
+    observe: (source, hostname, signal, targetPath) => source.observeTls(hostname, signal, targetPath),
   },
   {
     controlId: "DS-HTTP-01",
@@ -112,13 +112,13 @@ const CONTROL_DEFINITIONS: readonly ControlDefinition[] = [
       "redirectStatusCode", "redirectFromHostname", "redirectToHostname", "canonicalHostname",
     ]),
     requiredFields: ["statusCode", "redirectedToHttps", "finalScheme"],
-    observe: (source, hostname, signal) => source.observeHttp(hostname, "GET", signal, "/"),
+    observe: (source, hostname, signal, targetPath) => source.observeHttp(hostname, "GET", signal, targetPath),
   },
   {
     controlId: "DS-HDR-01",
     allowedFields: new Set(["finalScheme", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]),
     requiredFields: ["finalScheme", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"],
-    observe: (source, hostname, signal) => source.observeHeaders(hostname, signal, "/"),
+    observe: (source, hostname, signal, targetPath) => source.observeHeaders(hostname, signal, targetPath),
   },
 ];
 
@@ -134,12 +134,22 @@ export function createPublicAuditDeterministicBaselineV1(
   dependencies: PublicAuditDeterministicBaselineDependenciesV1 = {},
 ): {
   execute(hostnameInput: unknown, signal: AbortSignal): Promise<PublicAuditDeterministicBaselineV1>;
+  executeTarget(targetInput: unknown, signal: AbortSignal): Promise<PublicAuditDeterministicBaselineV1>;
 } {
   const source = dependencies.source ?? createTransportV1NetworkObserver(dependencies.observer);
   if (!isObservationSource(source)) throw new Error("public_audit_deterministic_baseline_source_invalid");
 
   return {
-    async execute(hostnameInput, signal) {
+    execute(hostnameInput, signal) {
+      return executeBaseline(hostnameInput, "/", signal);
+    },
+    async executeTarget(targetInput, signal) {
+      const target = parseTargetInput(targetInput);
+      return await executeBaseline(target.hostname, target.targetPath, signal);
+    },
+  };
+
+  async function executeBaseline(hostnameInput: unknown, targetPath: string, signal: AbortSignal): Promise<PublicAuditDeterministicBaselineV1> {
       const hostname = normalizeHostname(hostnameInput);
       if (!isAbortSignal(signal)) throw new Error("public_audit_deterministic_baseline_signal_invalid");
 
@@ -167,7 +177,7 @@ export function createPublicAuditDeterministicBaselineV1(
           const pendingResults = batch.map(async (definition) => {
             if (signal.aborted) return { kind: "aborted" as const, definition };
             try {
-              const result: unknown = await definition.observe(source, hostname, probeController.signal);
+              const result: unknown = await definition.observe(source, hostname, probeController.signal, targetPath);
               return { kind: "result" as const, definition, result };
             } catch (error) {
               return { kind: "error" as const, definition, error };
@@ -257,8 +267,30 @@ export function createPublicAuditDeterministicBaselineV1(
           controls: completeObservations.map(({ controlId, status, causeCode }) => ({ controlId, status, causeCode })),
         },
       };
-    },
-  };
+  }
+}
+
+function parseTargetInput(input: unknown): { hostname: string; targetPath: string } {
+  if (!isRecord(input) || Reflect.ownKeys(input).length !== 2 ||
+      !Object.hasOwn(input, "hostname") || !Object.hasOwn(input, "targetUrl") ||
+      typeof input.targetUrl !== "string" || input.targetUrl.length === 0 || input.targetUrl.length > 2_048) {
+    throw new Error("invalid_public_audit_target_url");
+  }
+  let hostname: string;
+  let targetUrl: URL;
+  try {
+    hostname = normalizeHostname(input.hostname);
+    targetUrl = new URL(input.targetUrl);
+    if ((targetUrl.protocol !== "http:" && targetUrl.protocol !== "https:") ||
+        targetUrl.username !== "" || targetUrl.password !== "" ||
+        targetUrl.search !== "" || targetUrl.hash !== "" ||
+        normalizeHostname(targetUrl.hostname) !== hostname || targetUrl.toString() !== input.targetUrl) {
+      throw new Error();
+    }
+  } catch {
+    throw new Error("invalid_public_audit_target_url");
+  }
+  return { hostname, targetPath: targetUrl.pathname };
 }
 
 function projectProbe(

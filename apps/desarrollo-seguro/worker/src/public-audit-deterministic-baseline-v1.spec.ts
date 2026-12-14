@@ -21,6 +21,46 @@ function makeSource(overrides: Partial<Record<keyof typeof complete, unknown>> =
 }
 
 describe("public audit deterministic baseline v1", () => {
+  it("checks the requested path and keeps it out of projected evidence", async () => {
+    const source = makeSource({
+      observeHttp: {
+        evidence: { statusCode: 404, redirectedToHttps: true, finalScheme: "https" },
+        requestsCount: 1,
+        bytesCount: 64,
+      },
+    });
+    const baseline = createPublicAuditDeterministicBaselineV1({ source });
+
+    const result = await baseline.executeTarget({
+      hostname: "example.org",
+      targetUrl: "https://example.org/privacy/policy",
+    }, new AbortController().signal);
+
+    expect(source.observeDns).toHaveBeenCalledWith("example.org", expect.any(AbortSignal));
+    expect(source.observeTls).toHaveBeenCalledWith("example.org", expect.any(AbortSignal), "/privacy/policy");
+    expect(source.observeHttp).toHaveBeenCalledWith("example.org", "GET", expect.any(AbortSignal), "/privacy/policy");
+    expect(source.observeHeaders).toHaveBeenCalledWith("example.org", expect.any(AbortSignal), "/privacy/policy");
+    expect(source.observeHttp).toHaveBeenCalledOnce();
+    expect(result.observations[2].evidence.statusCode).toBe(404);
+    expect(JSON.stringify(result)).not.toContain("/privacy/policy");
+  });
+
+  it.each([
+    ["another hostname", { hostname: "example.org", targetUrl: "https://other.example/privacy" }],
+    ["credentials", { hostname: "example.org", targetUrl: "https://user:pass@example.org/privacy" }],
+    ["query", { hostname: "example.org", targetUrl: "https://example.org/privacy?token=x" }],
+    ["fragment", { hostname: "example.org", targetUrl: "https://example.org/privacy#section" }],
+    ["non-http scheme", { hostname: "example.org", targetUrl: "file:///etc/passwd" }],
+  ])("rejects a requested target with %s before network calls", async (_label, target) => {
+    const source = makeSource();
+
+    await expect(createPublicAuditDeterministicBaselineV1({ source }).executeTarget(
+      target,
+      new AbortController().signal,
+    )).rejects.toThrow("invalid_public_audit_target_url");
+    expect(source.observeDns).not.toHaveBeenCalled();
+  });
+
   it("runs only the four fixed deterministic checks for a normalized hostname", async () => {
     const source = makeSource();
     const baseline = createPublicAuditDeterministicBaselineV1({ source });

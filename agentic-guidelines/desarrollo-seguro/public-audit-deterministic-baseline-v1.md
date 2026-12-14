@@ -16,18 +16,24 @@ dependen de destinos públicos ni introducen dependencias.
 ## Ejecución
 
 `createPublicAuditDeterministicBaselineV1` recibe una fuente de observación
-opcional (por defecto crea el observer de red) y expone `execute(hostname,
-signal)`. Normaliza una sola vez el hostname solicitado y consulta estos cuatro
-controles con el mismo `AbortSignal`, en orden estable y con un máximo de dos
-probes concurrentes:
+opcional (por defecto crea el observer de red). Conserva `execute(hostname,
+signal)` para las comprobaciones de raíz y añade `executeTarget({ hostname,
+targetUrl }, signal)` para una URL solicitada por un trabajo V2. Esta entrada
+exige HTTP(S), hostname normalizado coincidente, URL canónica sin credenciales,
+query ni fragmento. DNS se ejecuta para el hostname y TLS, HTTP y cabeceras
+usan solo el `pathname` de esa URL. No sigue enlaces del documento ni publica
+la ruta medida.
+
+Ambas entradas consultan estos cuatro controles con el mismo `AbortSignal`, en
+orden estable y con un máximo de dos probes concurrentes:
 
 1. `DS-DNS-01`: `observeDns(hostname, signal)`.
-2. `DS-TLS-01`: `observeTls(hostname, signal, "/")`; solo certificado,
+2. `DS-TLS-01`: `observeTls(hostname, signal, targetPath)`; solo certificado,
    coincidencia de hostname y protocolo realmente negociado.
-3. `DS-HTTP-01`: `observeHttp(hostname, "GET", signal, "/")`; status,
+3. `DS-HTTP-01`: `observeHttp(hostname, "GET", signal, targetPath)`; status,
    redirección HTTP→HTTPS y esquema final, además de los datos de host/salto que
    el observer haya entregado explícitamente.
-4. `DS-HDR-01`: `observeHeaders(hostname, signal, "/")`; esquema y cinco
+4. `DS-HDR-01`: `observeHeaders(hostname, signal, targetPath)`; esquema y cinco
    conclusiones booleanas de cabeceras ya calculadas por el transporte.
 
 No se ejecutan sondas de TLS forzadas, rastreo de documentos, reglas de cookies,
@@ -113,6 +119,9 @@ El resultado no atribuye host a servicio, empresa, jurisdicción o responsable.
 - Tests stub verifican las cuatro llamadas, hostname normalizado, señal de
   cancelación, máximo dos llamadas simultáneas, orden estable, datos completos,
   datos parciales y errores por control, sin hacer una llamada de red externa.
+- `executeTarget` valida URL solicitada y mide su ruta exacta con una sola
+  solicitud por control; rechaza otro origen, credenciales, query o fragmento,
+  no rastrea enlaces y no incluye la ruta en el resultado.
 - Tests suman requests/bytes entre controles y verifican el corte seguro y la
   cobertura incompleta al exceder cualquiera de las dos cuotas.
 - Un error de transporte DNS devuelto en el resultado, con contadores, no impide
