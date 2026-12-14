@@ -17,6 +17,8 @@ const pages = [
 ];
 const allPublicPages = [
   "desarrollo-seguro/index.html",
+  "desarrollo-seguro/para-personas.html",
+  "desarrollo-seguro/para-empresas.html",
   "desarrollo-seguro/actualidad.html",
   "desarrollo-seguro/actualidad/brechas-2026.html",
   "desarrollo-seguro/actualidad/riesgos-tras-una-brecha.html",
@@ -65,7 +67,7 @@ for (const [index, html] of pageContents.entries()) {
   if (pages[index] !== "desarrollo-seguro/index.html") {
     assert.doesNotMatch(html, /href="#(?!contenido\b)[^"]+"/u, `${pages[index]} has no section-navigation anchors`);
   }
-  assert.match(html, /href="\/desarrollo-seguro\/(?:metodologia|privacidad|sello)\.html"/u, `${pages[index]} has page navigation`);
+  assert.match(html, /href="\/desarrollo-seguro\/(?:metodologia|para-personas|para-empresas|actualidad)\.html"/u, `${pages[index]} has the shared section navigation`);
   assert.match(html, /href="\/desarrollo-seguro\/politica-de-privacidad\.html"/u, `${pages[index]} links to the legal privacy policy`);
   assert.match(html, /src="\/desarrollo-seguro\/first-entry-notice\.js" defer/u, `${pages[index]} loads the first-entry notice`);
   assert.doesNotMatch(html, /(?:href|src)="(?:index|metodologia|privacidad|sello|verificar|informe-grumphya-prototipo)\.html|(?:href|src)="assets\//u, `${pages[index]} uses deployable public routes`);
@@ -73,8 +75,8 @@ for (const [index, html] of pageContents.entries()) {
 }
 
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u);
-assert.match(home, /href="\/desarrollo-seguro\/privacidad\.html"/u);
-assert.match(home, /href="\/desarrollo-seguro\/sello\.html"/u);
+assert.match(home, /href="\/desarrollo-seguro\/para-personas\.html"/u);
+assert.match(home, /href="\/desarrollo-seguro\/para-empresas\.html"/u);
 assert.match(home.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Experiencias web más seguras/u, "home uses the selected visual concept's headline");
 assert.match(home, /href="\/app\/"/u, "home keeps the analysis as one of its service areas");
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u, "the method card links to the existing methodology page");
@@ -82,7 +84,7 @@ assert.match(home, /href="mailto:contacto@desarrolloseguro\.org\?subject=Unirme/
 assert.equal((home.match(/<article class="home-area-card"/gu) ?? []).length, 4, "home shows the four areas from the selected visual concept");
 assert.equal((home.match(/class="button button-coral home-area-card__action"/gu) ?? []).length, 4, "each home area has one coral button action");
 assert.doesNotMatch(home, /class="(?:button[^"]*|header-cta)"[^>]*>[^<]*<span[^>]*>(?:→|↗)/u, "home buttons have no decorative arrows");
-assert.equal((home.match(/class="home-hero"|class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 5, "home follows the five main sections of the selected visual concept");
+assert.equal((home.match(/class="home-hero"|class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 6, "home includes its two audience previews alongside the selected visual sections");
 for (const imagePath of [
   "/desarrollo-seguro/assets/home/home-hero.jpg",
   "/desarrollo-seguro/assets/home/area-initiative.jpg",
@@ -93,7 +95,7 @@ for (const imagePath of [
 ]) {
   assert.ok(home.includes(`src="${imagePath}"`), `home references local visual asset ${imagePath}`);
 }
-assert.match(methodology, /Metodología|metodología/u);
+assert.match(methodology, /Qué hacemos|ANÁLISIS · ADECUACIÓN · DESARROLLO/u);
 assert.match(privacy, /Privacidad|privacidad/u);
 assert.match(privacyPolicy, /Eduardo Fernández Pastor/u);
 assert.match(privacyPolicy, /Avenida de América 46, 4\.º A, 50007 Zaragoza/u);
@@ -205,7 +207,8 @@ assert.match(editorialStyles, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.article-
 for (let index = 0; index < allPublicPageContents.length; index += 1) {
   const nav = allPublicPageContents[index].match(/<nav class="main-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? "";
   const currentItems = [...nav.matchAll(/<a\b([^>]*)>/gu)].filter(([, attributes]) => attributes.includes('aria-current="page"'));
-  assert.equal(currentItems.length, 1, `${allPublicPages[index]} marks one current section`);
+  const isPrivacyPolicy = allPublicPages[index] === "desarrollo-seguro/politica-de-privacidad.html";
+  assert.equal(currentItems.length, isPrivacyPolicy ? 0 : 1, `${allPublicPages[index]} marks the current section when applicable`);
   if (allPublicPages[index].includes("/actualidad/")) {
     assert.match(currentItems[0][1], /href="\/desarrollo-seguro\/actualidad\.html"/u, "articles mark Actualidad as current");
   }
