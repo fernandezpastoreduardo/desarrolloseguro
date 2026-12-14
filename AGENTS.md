@@ -46,6 +46,7 @@ Estas normas definen el proceso vigente para todos los agentes y prevalecen sobr
 - **Git en worktrees con `.git` protegido:** ante `index.lock` o rechazo de escritura, no repitas la misma operación dentro del sandbox. Solicita el acceso elevado necesario para la operación Git autorizada; para restaurar un solo archivo desde una referencia conocida puede usarse `git show <ref>:<ruta> > <ruta>` y después revisar el diff.
 - **Fetch en worktrees vinculados:** solicita desde el primer intento el acceso elevado necesario para `git fetch` autorizado. En estos worktrees, `FETCH_HEAD` se escribe en los metadatos Git del checkout principal, fuera de la ruta editable; no intentes primero el fetch dentro del sandbox.
 - **Pruebas de integración HTTP con loopback:** ejecuta desde el primer intento el gate que las incluye con acceso elevado a loopback. El sandbox puede bloquear la apertura del servidor local con `listen EPERM` aunque no haya fallado ninguna aserción funcional; no hagas una primera ejecución restringida para luego repetirla con permisos.
+- **Push a `main` sin deploy:** comprobado el 2026-12-14: un push a `main` inicia CI, pero no despliega. El job de deploy solo se ejecuta con `workflow_dispatch` en `main` y `authorize_deploy=true`. Reutiliza este dato sin volver a inspeccionar la configuración en cada push; compruébala otra vez solo si cambia el trigger o el job de deploy en `.github/workflows/ci.yml`, o si el usuario lo pide.
 
 ## Comunicación, pruebas y sincronización obligatorias
 
