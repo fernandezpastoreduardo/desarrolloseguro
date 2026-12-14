@@ -1,0 +1,383 @@
+$site-paper: #f7f1e8;
+$site-ink: #202322;
+$site-turquoise: #00645f;
+$site-coral: #b83e31;
+
+.ds-public-shell-header {
+  position: sticky;
+  z-index: 20;
+  top: 0;
+  display: flex;
+  min-height: 104px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 32px;
+  border-bottom: 1px solid $site-turquoise;
+  padding: 16px 64px;
+  color: $site-ink;
+  background: $site-paper;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.ds-public-shell-brand {
+  display: inline-flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 10px;
+  color: $site-ink;
+  text-decoration: none;
+}
+
+.ds-public-shell-brand__isotype {
+  display: block;
+  width: 48px;
+  height: 38px;
+  object-fit: contain;
+}
+
+.ds-public-shell-brand__wordmark {
+  display: inline-flex;
+  align-items: baseline;
+  font-size: 24px;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.ds-public-shell-brand__wordmark strong {
+  color: $site-turquoise;
+}
+
+.ds-public-shell-header__nav {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  margin-left: auto;
+  gap: 32px;
+}
+
+.ds-public-shell-header__nav a {
+  position: relative;
+  padding-block: 16px;
+  color: $site-ink;
+  font-size: 14px;
+  font-weight: 700;
+  text-decoration: none;
+  text-underline-offset: 5px;
+  white-space: nowrap;
+}
+
+.ds-public-shell-header__nav a:hover {
+  color: $site-turquoise;
+  text-decoration: underline;
+}
+
+.ds-public-shell-header__theme {
+  display: inline-flex;
+  min-height: 44px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid $site-turquoise;
+  border-radius: 999px;
+  padding: 8px 16px;
+  color: $site-ink;
+  background: transparent;
+  cursor: pointer;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.ds-public-shell-header__theme:hover {
+  color: $site-paper;
+  background: $site-ink;
+}
+
+.ds-public-shell-header__cta {
+  display: inline-flex;
+  min-height: 56px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 16px 32px;
+  color: #fff;
+  background: $site-coral;
+  font-size: 14px;
+  font-weight: 700;
+  text-align: center;
+  text-decoration: none;
+  transition: color 160ms ease, background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+  white-space: nowrap;
+}
+
+.ds-public-shell-header__cta:hover {
+  border-color: $site-coral;
+  color: $site-coral;
+  background: $site-paper;
+  box-shadow: 0 6px 16px rgb(32 35 34 / 16%);
+}
+
+.ds-public-shell-header__menu-toggle,
+.ds-public-mobile-nav {
+  display: none;
+}
+
+.ds-public-shell-header a:focus-visible,
+.ds-public-shell-header button:focus-visible,
+.ds-public-mobile-nav a:focus-visible,
+.ds-public-mobile-nav button:focus-visible,
+.ds-public-shell-footer a:focus-visible {
+  outline: 3px solid $site-turquoise;
+  outline-offset: 4px;
+}
+
+.ds-public-shell-footer {
+  border-top: 1px solid $site-turquoise;
+  color: $site-ink;
+  background: $site-paper;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+}
+
+.ds-public-shell-footer__main {
+  display: grid;
+  width: min(100%, 1600px);
+  min-height: 160px;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 32px 64px;
+  margin-inline: auto;
+  padding: 32px 64px;
+}
+
+.ds-public-shell-footer__main nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 16px 32px;
+}
+
+.ds-public-shell-footer__main nav a {
+  color: $site-ink;
+  font-size: 14px;
+  text-decoration: none;
+}
+
+.ds-public-shell-footer__main nav a:hover {
+  color: $site-turquoise;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+
+.ds-public-shell-footer__bottom {
+  border-top: 1px solid $site-ink;
+  padding: 16px;
+  color: $site-ink;
+  font-size: 14px;
+  text-align: center;
+}
+
+[data-theme="dark"] .ds-public-shell-header,
+[data-theme="dark"] .ds-public-shell-footer {
+  color: #f7f1e8;
+  background: #171b1a;
+}
+
+[data-theme="dark"] .ds-public-shell-brand {
+  color: #f7f1e8;
+}
+
+[data-theme="dark"] .ds-public-shell-brand__isotype {
+  filter: brightness(0) invert(1);
+}
+
+[data-theme="dark"] .ds-public-shell-brand__wordmark strong {
+  color: #79cec4;
+}
+
+[data-theme="dark"] .ds-public-shell-header__nav a,
+[data-theme="dark"] .ds-public-shell-footer__main nav a,
+[data-theme="dark"] .ds-public-shell-footer__bottom {
+  color: #f7f1e8;
+}
+
+[data-theme="dark"] .ds-public-shell-header__theme {
+  border-color: #79cec4;
+  color: #f7f1e8;
+}
+
+[data-theme="dark"] .ds-public-shell-header__cta:hover {
+  color: #f7f1e8;
+  background: $site-coral;
+}
+
+[data-theme="dark"] .ds-public-shell-footer__bottom {
+  border-color: rgb(247 241 232 / 40%);
+}
+
+@media (max-width: 1120px) {
+  .ds-public-shell-header {
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 16px 32px;
+  }
+
+  .ds-public-shell-header__nav {
+    order: 3;
+    width: 100%;
+    flex-wrap: wrap;
+    justify-content: center;
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 980px) {
+  .ds-public-shell-header {
+    min-height: 76px;
+    flex-wrap: nowrap;
+    padding-inline: 12px;
+  }
+
+  .ds-public-shell-header__nav,
+  .ds-public-shell-header__theme,
+  .ds-public-shell-header__cta {
+    display: none;
+  }
+
+  .ds-public-shell-header__menu-toggle {
+    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    flex: 0 0 auto;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    border: 0;
+    padding: 0;
+    color: $site-ink;
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .ds-public-shell-header__menu-toggle span {
+    display: block;
+    width: 25px;
+    height: 2px;
+    border-radius: 2px;
+    background: currentColor;
+  }
+
+  .ds-public-mobile-nav[open] {
+    position: fixed;
+    z-index: 50;
+    inset: 0;
+    display: block;
+    width: 100vw;
+    height: 100vh;
+    height: 100dvh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    border: 0;
+    padding: 88px 24px 24px;
+    overflow: auto;
+    color: $site-ink;
+    background: #fff;
+  }
+
+  .ds-public-mobile-nav::backdrop {
+    background: #fff;
+  }
+
+  .ds-public-mobile-nav__close {
+    position: absolute;
+    top: 16px;
+    right: 12px;
+    display: inline-flex;
+    width: 48px;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    border: 0;
+    padding: 0;
+    color: $site-ink;
+    background: transparent;
+    cursor: pointer;
+    font: inherit;
+    font-size: 36px;
+    line-height: 1;
+  }
+
+  .ds-public-mobile-nav__links {
+    display: flex;
+    min-height: 100%;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+  }
+
+  .ds-public-mobile-nav__links a {
+    color: $site-ink;
+    font-size: 24px;
+    font-weight: 700;
+    text-align: center;
+    text-decoration: none;
+    text-underline-offset: 6px;
+  }
+
+  .ds-public-mobile-nav__links a:hover {
+    color: $site-turquoise;
+    text-decoration: underline;
+  }
+
+  .ds-public-mobile-nav > .ds-public-shell-header__theme {
+    display: flex;
+    width: min(100%, 320px);
+    min-height: 48px;
+    margin: 32px auto 0;
+    border-color: $site-turquoise;
+    color: $site-ink;
+  }
+
+  .ds-public-mobile-nav > .ds-public-shell-header__theme:hover {
+    color: #fff;
+    background: $site-ink;
+  }
+}
+
+@media (max-width: 760px) {
+  .ds-public-shell-brand {
+    gap: 8px;
+  }
+
+  .ds-public-shell-brand__isotype {
+    width: 40px;
+    height: 32px;
+  }
+
+  .ds-public-shell-brand__wordmark {
+    font-size: 20px;
+  }
+
+  .ds-public-shell-footer__main {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 32px 12px;
+  }
+
+  .ds-public-shell-footer__main nav {
+    justify-content: flex-start;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-public-shell-header__cta {
+    transition: none;
+  }
+}

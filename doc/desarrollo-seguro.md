@@ -19,10 +19,12 @@ y Para empresas (`/desarrollo-seguro/para-empresas.html`) son páginas
 independientes con contenido propio. El pie repite esos enlaces y ofrece
 además el acceso al analizador y la política legal de privacidad.
 «Qué hacemos» agrupa la explicación del analizador y los servicios, y da acceso
-a la metodología, privacidad, límites e información del sello. El portal
-`/app/` conserva su navegación y copy actuales. Las páginas estáticas incluyen
-un selector de tema claro/oscuro; el modo claro se muestra por defecto y el
-cambio explícito se recuerda entre páginas.
+a la metodología, privacidad, límites e información del sello. `/app/` y
+`/app/V2/` comparten con las páginas estáticas la misma cabecera, navegación y
+pie: Inicio, Qué hacemos, Para personas, Para empresas, Actualidad, el selector
+de tema y el acceso «Analizar una web». El pie añade la política legal de
+privacidad. Las páginas incluyen un selector de tema claro/oscuro; el modo
+claro se muestra por defecto y el cambio explícito se recuerda entre páginas.
 
 La política legal de privacidad no ocupa un enlace de navegación principal. Se puede volver a consultar desde el aviso de primera entrada y el footer.
 

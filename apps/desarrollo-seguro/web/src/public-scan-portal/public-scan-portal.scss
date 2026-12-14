@@ -89,8 +89,6 @@ $ds-space-block: 40px;
 }
 
 .ds-portal__skip-link,
-.ds-portal__topbar,
-.ds-portal__theme,
 .ds-portal__search,
 .ds-portal__search input,
 .ds-portal__search button,
@@ -131,153 +129,6 @@ $ds-space-block: 40px;
 
 .ds-portal__skip-link:focus {
   transform: none;
-}
-
-.ds-portal__topbar {
-  display: flex;
-  width: 100%;
-  min-height: 94px;
-  margin-inline: auto;
-  align-items: center;
-  justify-content: space-between;
-  gap: $ds-space;
-  border-bottom: 1px solid #cfc5b6;
-  padding-inline: max(36px, calc((100% - 1340px) / 2));
-  background: #fffaf0e8;
-}
-
-.ds-portal__brand {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: $ds-space;
-  color: var(--ds-navy);
-  text-decoration: none;
-}
-
-.ds-portal__brand-logo {
-  display: block;
-  width: 172px;
-  height: 68px;
-  object-fit: contain;
-  object-position: left center;
-  transition: transform 180ms ease;
-}
-
-.ds-portal__brand:hover .ds-portal__brand-logo {
-  transform: translateY(-2px);
-}
-
-.ds-portal__brand-note {
-  border-left: 1px solid var(--ds-line);
-  padding: $ds-space-tight 0 $ds-space-tight $ds-space;
-  color: var(--ds-muted);
-  font-family: var(--ds-mono);
-  font-size: 0.59rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-
-.ds-portal__nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: clamp(18px, 2.7vw, 40px);
-}
-
-.ds-portal__nav a {
-  position: relative;
-  padding-block: 10px;
-  color: #41516a;
-  font-size: 0.78rem;
-  font-weight: 650;
-  text-decoration: none;
-  white-space: nowrap;
-  transition: color 180ms ease;
-}
-
-.ds-portal__nav a::after {
-  position: absolute;
-  right: 0;
-  bottom: 2px;
-  left: 0;
-  height: 2px;
-  background: var(--ds-accent);
-  content: "";
-  transform: scaleX(0);
-  transform-origin: right;
-  transition: transform 180ms ease;
-}
-
-.ds-portal__nav a:hover {
-  color: var(--ds-accent-strong);
-}
-
-.ds-portal__nav a[aria-current="page"] {
-  color: var(--ds-navy);
-}
-
-.ds-portal__nav a[aria-current="page"]::after {
-  transform: scaleX(1);
-  transform-origin: left;
-}
-
-.ds-portal__nav a:hover::after,
-.ds-portal__nav a:focus-visible::after {
-  transform: scaleX(1);
-  transform-origin: left;
-}
-
-.ds-portal__theme {
-  position: relative;
-  display: inline-flex;
-  flex: 0 0 auto;
-  min-height: 40px;
-  align-items: center;
-  border: 1px solid var(--ds-line);
-  padding: $ds-space-tight $ds-space $ds-space-tight 52px;
-  color: var(--ds-muted);
-  background: transparent;
-  cursor: pointer;
-  font-size: 0.7rem;
-  font-weight: 750;
-  white-space: nowrap;
-}
-
-.ds-portal__theme::before {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  width: 32px;
-  height: 18px;
-  border: 1px solid #8992a0;
-  border-radius: 99px;
-  background: var(--ds-canvas-deep);
-  content: "";
-}
-
-.ds-portal__theme::after {
-  position: absolute;
-  top: 13px;
-  left: 15px;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--ds-navy);
-  content: "";
-  transition:
-    transform 160ms ease,
-    background-color 160ms ease;
-}
-
-.ds-portal[data-theme="dark"] .ds-portal__theme::before {
-  border-color: var(--ds-accent);
-  background: var(--ds-navy);
-}
-
-.ds-portal[data-theme="dark"] .ds-portal__theme::after {
-  background: var(--ds-accent);
-  transform: translateX(14px);
 }
 
 .ds-portal__hero {
@@ -2292,43 +2143,7 @@ $ds-space-block: 40px;
   to { transform: rotate(360deg); }
 }
 
-.ds-portal__footer {
-  display: flex;
-  width: min(var(--ds-content), calc(100% - 72px));
-  justify-content: space-between;
-  gap: $ds-space;
-  margin: 0 auto;
-  border-top: 1px solid var(--ds-line);
-  padding: $ds-space 0 $ds-space-block;
-  color: var(--ds-muted);
-  font-size: 0.78rem;
-  line-height: 1.55;
-}
-
-.ds-portal__footer a {
-  align-self: center;
-  color: var(--ds-accent-strong);
-  font-family: var(--ds-mono);
-  font-size: 0.67rem;
-  font-weight: 800;
-  text-decoration-thickness: 1px;
-  text-underline-offset: 4px;
-  text-transform: uppercase;
-}
-
 @media (max-width: 1060px) {
-  .ds-portal__topbar {
-    flex-wrap: wrap;
-    padding-block: $ds-space-small;
-  }
-
-  .ds-portal__nav {
-    order: 3;
-    width: 100%;
-    justify-content: flex-start;
-    gap: 23px;
-  }
-
   .ds-portal__hero {
     min-height: auto;
     grid-template-columns: 1fr;
@@ -2349,8 +2164,7 @@ $ds-space-block: 40px;
 
   .ds-portal__result,
   .ds-portal__empty,
-  .ds-portal__notice,
-  .ds-portal__footer {
+  .ds-portal__notice {
     width: calc(100% - 20px);
   }
 
@@ -2404,59 +2218,8 @@ $ds-space-block: 40px;
     padding-inline: 10px;
   }
 
-  .ds-portal__topbar {
-    padding-inline: 10px;
-  }
-
   .ds-portal {
     border-left-width: 3px;
-  }
-
-  .ds-portal__topbar {
-    width: 100%;
-    min-height: 76px;
-    gap: $ds-space;
-    padding-inline: 10px;
-  }
-
-  .ds-portal__brand {
-    gap: $ds-space-small;
-  }
-
-  .ds-portal__nav {
-    gap: 20px;
-  }
-
-  .ds-portal__nav a {
-    font-size: 0.72rem;
-  }
-
-  .ds-portal__brand-note {
-    display: none;
-  }
-
-  .ds-portal__theme {
-    min-height: 36px;
-    padding: $ds-space-tight $ds-space-small $ds-space-tight 48px;
-    font-size: 0.64rem;
-  }
-
-  .ds-portal__theme::before {
-    top: 9px;
-    left: 10px;
-    width: 29px;
-    height: 16px;
-  }
-
-  .ds-portal__theme::after {
-    top: 11px;
-    left: 12px;
-    width: 12px;
-    height: 12px;
-  }
-
-  .ds-portal[data-theme="dark"] .ds-portal__theme::after {
-    transform: translateX(13px);
   }
 
   .ds-portal__hero {
@@ -2487,8 +2250,7 @@ $ds-space-block: 40px;
 
   .ds-portal__result,
   .ds-portal__empty,
-  .ds-portal__notice,
-  .ds-portal__footer {
+  .ds-portal__notice {
     width: calc(100% - 20px);
   }
 
@@ -2512,30 +2274,6 @@ $ds-space-block: 40px;
     text-align: left;
   }
 
-  .ds-portal__footer {
-    flex-direction: column;
-    margin-top: $ds-space-block;
-    padding-bottom: $ds-space;
-  }
-
-  .ds-portal__footer a {
-    align-self: flex-start;
-  }
-}
-
-@media (max-width: 430px) {
-  .ds-portal__brand-logo {
-    width: 142px;
-    height: 58px;
-  }
-
-  .ds-portal__nav {
-    gap: 16px;
-  }
-
-  .ds-portal__nav a {
-    font-size: 0.72rem;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

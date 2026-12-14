@@ -3,7 +3,7 @@ import { parseScanTargetUrl } from "@desarrolloseguro/core/scan-target-url";
 import { type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { type PublicAuditAspect, type PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
-import { PublicNavigation } from "../public-navigation/public-navigation.js";
+import { PublicSiteFooter, PublicSiteHeader } from "../public-navigation/public-navigation.js";
 import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
 import { ReportCategoryCard } from "./report-category-card.js";
 import { ScanProgress, type ScanProgressPhase } from "./scan-progress.js";
@@ -406,28 +406,10 @@ export function PublicScanPortal() {
       <a className="ds-portal__skip-link" href="#ds-portal-heading">
         Saltar al contenido
       </a>
-      <header className="ds-portal__topbar">
-        <a
-          className="ds-portal__brand"
-          href="/desarrollo-seguro/"
-          aria-label="Desarrollo Seguro, volver a presentación"
-        >
-          <img
-            className="ds-portal__brand-logo"
-            src="/app/assets/desarrollo-seguro-logo-v1.svg"
-            alt="DesarrolloSeguro.org"
-          />
-        </a>
-        <PublicNavigation className="ds-portal__nav" />
-        <button
-          className="ds-portal__theme"
-          type="button"
-          onClick={() => setDarkTheme((current) => !current)}
-          aria-pressed={darkTheme}
-        >
-          {darkTheme ? "Tema claro" : "Tema oscuro"}
-        </button>
-      </header>
+      <PublicSiteHeader
+        darkTheme={darkTheme}
+        onToggleTheme={() => setDarkTheme((current) => !current)}
+      />
 
       <section className="ds-portal__hero" aria-labelledby="ds-portal-heading">
         <div className="ds-portal__hero-copy">
@@ -516,7 +498,7 @@ export function PublicScanPortal() {
           )}
         </section>
       )}
-      <PublicNavigation.Footer className="ds-portal__footer" />
+      <PublicSiteFooter />
     </main>
   );
 }

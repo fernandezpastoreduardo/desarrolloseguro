@@ -76,6 +76,15 @@ describe("public audit V2 entry", () => {
     expectSharedPublicShell();
   });
 
+  it("uses the shared theme control and applies dark mode to the V2 page", () => {
+    render(<PublicAuditV2Page api={createReadApi({})} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar a modo oscuro" }));
+
+    expect(document.querySelector(".ds-audit-v2-shell")).toHaveAttribute("data-theme", "dark");
+    expect(screen.getByRole("button", { name: "Cambiar a modo claro" })).toBeVisible();
+  });
+
   it("loads a report from its direct URL and binds the expected hostname", async () => {
     window.history.replaceState({}, "", `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`);
     const report = { reportId: REPORT_ID, hostname: "example.org" };
@@ -135,14 +144,27 @@ function expectSharedPublicShell(): void {
   const navigation = screen.getByRole("navigation", { name: "Navegación principal" });
   expect(within(navigation).getAllByRole("link").map(({ textContent }) => textContent?.trim())).toEqual([
     "Inicio",
+    "Qué hacemos",
+    "Para personas",
+    "Para empresas",
     "Actualidad",
-    "Metodología",
-    "Privacidad y alcance",
-    "Sello e informes",
   ]);
+  expect(within(navigation).getByRole("link", { name: "Para personas" })).toHaveAttribute(
+    "href",
+    "/desarrollo-seguro/para-personas.html",
+  );
+  expect(within(document.querySelector(".ds-public-shell-header") as HTMLElement)
+    .getByRole("link", { name: "Analizar una web" }))
+    .toHaveAttribute("href", "/app/");
   const footer = screen.getByRole("contentinfo");
   expect(within(footer).getAllByRole("link").map(({ textContent }) => textContent?.trim())).toEqual([
-    "Cómo funciona este servicio",
+    "DesarrolloSeguro",
+    "Inicio",
+    "Qué hacemos",
+    "Para personas",
+    "Para empresas",
+    "Actualidad",
+    "Analizar una web",
     "Política de privacidad",
   ]);
 }

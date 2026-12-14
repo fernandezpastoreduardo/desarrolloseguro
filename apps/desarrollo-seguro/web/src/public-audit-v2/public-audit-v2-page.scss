@@ -201,59 +201,38 @@ $audit-v2-error-bg: #fff0ef;
   font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-.ds-audit-v2-shell__header {
-  display: flex;
-  width: min(100% - 2rem, 72rem);
-  min-height: 5rem;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  margin-inline: auto;
-  padding-block: 0.75rem;
+.ds-audit-v2-shell[data-theme="dark"] {
+  color: #f7f1e8;
+  background: #171b1a;
 }
 
-.ds-audit-v2-shell__brand img {
-  display: block;
-  width: min(13rem, 55vw);
-  height: auto;
+.ds-audit-v2-shell[data-theme="dark"] .ds-audit-v2 {
+  --audit-ink: #f7f1e8;
+  --audit-muted: #c4cbc8;
+  --audit-paper: #242a28;
+  --audit-canvas: #171b1a;
+  --audit-accent: #79cec4;
+  background: var(--audit-canvas);
 }
 
-.ds-audit-v2-shell__nav {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 0.35rem 1rem;
+.ds-audit-v2-shell[data-theme="dark"] .ds-audit-v2__search {
+  border-color: #59615f;
+  background: #202624;
 }
 
-.ds-audit-v2-shell__nav a,
-.ds-audit-v2-shell__portal-link,
-.ds-audit-v2-shell__footer a {
-  color: $audit-v2-accent;
-  text-underline-offset: 0.18em;
+.ds-audit-v2-shell[data-theme="dark"] .ds-audit-v2__notice,
+.ds-audit-v2-shell[data-theme="dark"] .ds-audit-v2__feedback,
+.ds-audit-v2-shell[data-theme="dark"] .ds-audit-v2__empty {
+  background: #242a28;
 }
 
-.ds-audit-v2-shell__portal-link {
-  flex: 0 0 auto;
-  font-size: 0.95rem;
-}
-
-.ds-audit-v2-shell__footer {
-  display: flex;
-  width: min(100% - 2rem, 72rem);
-  justify-content: space-between;
-  gap: 1rem;
-  margin: 0 auto;
-  padding: 1.25rem 0;
-  border-top: 1px solid $audit-v2-line;
-  font-size: 0.95rem;
-}
-
-.ds-audit-v2-shell__nav a:focus-visible,
-.ds-audit-v2-shell__portal-link:focus-visible,
-.ds-audit-v2-shell__footer a:focus-visible,
-.ds-audit-v2-shell__brand:focus-visible {
-  outline: 3px solid $audit-v2-accent;
-  outline-offset: 3px;
+.ds-audit-v2-shell[data-theme="dark"] .ds-audit-report {
+  --audit-ink: #f7f1e8;
+  --audit-muted: #c4cbc8;
+  --audit-paper: #242a28;
+  --audit-canvas: #171b1a;
+  --audit-accent: #79cec4;
+  --audit-line: #59615f;
 }
 
 .ds-audit-v2-report-page__navigation {
@@ -273,27 +252,6 @@ $audit-v2-error-bg: #fff0ef;
 }
 
 @media (max-width: 42rem) {
-  .ds-audit-v2-shell__header,
-  .ds-audit-v2-shell__footer {
-    width: min(100% - 1.25rem, 72rem);
-  }
-
-  .ds-audit-v2-shell__header {
-    flex-wrap: wrap;
-    justify-content: space-between;
-  }
-
-  .ds-audit-v2-shell__nav {
-    order: 1;
-    width: 100%;
-    justify-content: flex-start;
-  }
-
-  .ds-audit-v2-shell__footer {
-    flex-direction: column;
-    gap: 0.5rem;
-  }
-
   .ds-audit-v2 {
     &__content {
       width: min(100% - 1.25rem, 72rem);

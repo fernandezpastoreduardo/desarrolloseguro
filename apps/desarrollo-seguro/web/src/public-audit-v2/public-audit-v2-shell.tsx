@@ -1,18 +1,16 @@
-import type { ReactNode } from "react";
-import { PublicNavigation } from "../public-navigation/public-navigation.js";
+import { useState, type ReactNode } from "react";
+import { PublicSiteFooter, PublicSiteHeader } from "../public-navigation/public-navigation.js";
 
 export function PublicAuditV2Shell({ children }: { children: ReactNode }) {
+  const [darkTheme, setDarkTheme] = useState(false);
   return (
-    <div className="ds-audit-v2-shell">
-      <header className="ds-audit-v2-shell__header">
-        <a className="ds-audit-v2-shell__brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, volver a presentación">
-          <img src="/app/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" />
-        </a>
-        <PublicNavigation className="ds-audit-v2-shell__nav" />
-        <a className="ds-audit-v2-shell__portal-link" href="/app/">Portal actual</a>
-      </header>
+    <div className="ds-audit-v2-shell" data-theme={darkTheme ? "dark" : "light"}>
+      <PublicSiteHeader
+        darkTheme={darkTheme}
+        onToggleTheme={() => setDarkTheme((current) => !current)}
+      />
       {children}
-      <PublicNavigation.Footer className="ds-audit-v2-shell__footer" />
+      <PublicSiteFooter />
     </div>
   );
 }

@@ -57,39 +57,36 @@ test("renders the public portal and allows changing its theme", async ({
 
   await expect(page).toHaveTitle("Desarrollo Seguro · Consulta de informes");
   await expect(
-    page.getByRole("img", { name: "DesarrolloSeguro.org" }),
-  ).toHaveAttribute("src", "/app/assets/desarrollo-seguro-logo-v1.svg");
+    page.getByRole("link", { name: "Desarrollo Seguro, inicio" }).first(),
+  ).toHaveAttribute("href", "/desarrollo-seguro/");
   await expect(page.getByRole("navigation", { name: "Navegación principal" })).toContainText(
-    "Metodología",
+    "Qué hacemos",
   );
   const publicNavigation = page.getByRole("navigation", { name: "Navegación principal" });
   await expect(publicNavigation.getByRole("link")).toHaveText([
     "Inicio",
+    "Qué hacemos",
+    "Para personas",
+    "Para empresas",
     "Actualidad",
-    "Metodología",
-    "Privacidad y alcance",
-    "Sello e informes",
   ]);
   await expect(publicNavigation.getByRole("link", { name: "Inicio" })).toHaveAttribute(
     "href",
     "/desarrollo-seguro/",
   );
-  await expect(publicNavigation.getByRole("link", { name: "Metodología" })).toHaveAttribute(
+  await expect(publicNavigation.getByRole("link", { name: "Qué hacemos" })).toHaveAttribute(
     "href",
     "/desarrollo-seguro/metodologia.html",
   );
-  await expect(publicNavigation.getByRole("link", { name: "Privacidad y alcance", exact: true })).toHaveAttribute(
+  await expect(publicNavigation.getByRole("link", { name: "Para empresas" })).toHaveAttribute(
     "href",
-    "/desarrollo-seguro/privacidad.html",
+    "/desarrollo-seguro/para-empresas.html",
   );
-  await expect(page.locator(".ds-portal__footer").getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
+  await expect(page.locator(".ds-public-shell-footer").getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
     "href",
     "/desarrollo-seguro/politica-de-privacidad.html",
   );
-  await expect(publicNavigation.getByRole("link", { name: "Sello e informes" })).toHaveAttribute(
-    "href",
-    "/desarrollo-seguro/sello.html",
-  );
+  await expect(page.locator(".ds-public-shell-footer")).toContainText("© Desarrollo Seguro · desarrolloseguro.org");
   await expect(
     page.getByRole("heading", { name: "¿Qué se ve desde fuera?" }),
   ).toBeVisible();
@@ -103,7 +100,7 @@ test("renders the public portal and allows changing its theme", async ({
   ).toBeVisible();
 
   const portal = page.locator("main.ds-portal");
-  await page.getByRole("button", { name: "Tema oscuro" }).click();
+  await page.getByRole("button", { name: "Cambiar a modo oscuro" }).click();
   await expect(portal).toHaveAttribute("data-theme", "dark");
   await expect(page.locator(".ds-portal__search label")).toHaveCSS(
     "color",
@@ -113,10 +110,31 @@ test("renders the public portal and allows changing its theme", async ({
     "background-color",
     "rgb(142, 216, 205)",
   );
-  await page.getByRole("button", { name: "Tema claro" }).click();
+  await page.getByRole("button", { name: "Cambiar a modo claro" }).click();
   await expect(portal).toHaveAttribute("data-theme", "light");
   const portalOrigin = new URL(page.url()).origin;
   expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
+});
+
+test("matches the public navigation on mobile and opens a closable menu", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/");
+
+  const menuToggle = page.getByRole("button", { name: "Abrir menú" });
+  await expect(menuToggle).toBeVisible();
+  await menuToggle.click();
+  const mobileMenu = page.getByRole("dialog", { name: "Navegación principal" });
+  await expect(mobileMenu).toBeVisible();
+  await expect(mobileMenu.getByRole("link")).toHaveText([
+    "Inicio",
+    "Qué hacemos",
+    "Para personas",
+    "Para empresas",
+    "Actualidad",
+    "Analizar una web",
+  ]);
+  await mobileMenu.getByRole("button", { name: "Cerrar menú" }).click();
+  await expect(mobileMenu).not.toBeVisible();
 });
 
 test("links the current portal to read-only V2 history without requesting an audit", async ({ page }) => {
