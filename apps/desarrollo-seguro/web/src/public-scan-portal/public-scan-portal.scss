@@ -359,6 +359,31 @@ $ds-space-block: 40px;
   content: "";
 }
 
+.ds-portal__hero-secondary {
+  display: grid;
+  gap: 4px;
+  margin: $ds-space 0 0;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+.ds-portal__hero-secondary a {
+  width: fit-content;
+  color: #b7eee5;
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 0.2em;
+}
+
+.ds-portal__hero-secondary a:hover {
+  color: #fff;
+}
+
+.ds-portal__hero-secondary span {
+  color: #d5dedf;
+  font-size: 0.78rem;
+}
+
 .ds-portal h1,
 .ds-portal h2,
 .ds-portal h3 {
