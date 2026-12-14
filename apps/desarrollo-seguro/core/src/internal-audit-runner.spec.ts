@@ -1,5 +1,9 @@
 import { describe, expect, it, vi } from "vitest";
-import { runInternalAudit } from "./internal-audit-runner.js";
+import {
+  INTERNAL_AUDIT_FAILURE_CODES,
+  INTERNAL_AUDIT_RESOURCE_NAMES,
+  runInternalAudit,
+} from "./internal-audit-runner.js";
 import { signedAuditEvidence, TEST_AUDIT_AUTH } from "./internal-audit-test-support.js";
 import { createInternalAuditSampleRef } from "./internal-audit-signal-envelope.js";
 
@@ -33,6 +37,28 @@ function resourceForPath(path: string): string {
 }
 
 describe("internal audit runner", () => {
+  it("exports the canonical resource and failure code allowlists", () => {
+    expect(INTERNAL_AUDIT_RESOURCE_NAMES).toEqual([
+      "infrastructure_snapshot",
+      "deployment_attestation",
+      "dependency_inventory",
+      "synthetic_browser_flow",
+      "privacy_observation",
+      "ai_observation",
+      "performance_observation",
+    ]);
+    expect(INTERNAL_AUDIT_FAILURE_CODES).toEqual([
+      "internal_audit_resource_unavailable",
+      "internal_audit_resource_invalid",
+      "internal_audit_operation_not_authorized",
+      "internal_audit_auth_failed",
+      "internal_audit_attestation_invalid",
+      "internal_audit_evidence_stale",
+      "internal_audit_cancelled",
+      "internal_audit_run_failed",
+    ]);
+  });
+
   it("completes the seven-route contract in order with bounded signed evidence", async () => {
     const evidenceByPath: Record<string, unknown> = {
       "/audit/infrastructure": {
@@ -120,6 +146,7 @@ describe("internal audit runner", () => {
     expect(result.status).toBe("completed");
     if (result.status !== "completed") return;
     expect(result.completedOperations).toBe(7);
+    expect(result.totalOperations).toBe(7);
     expect(result.report.assessment.assessedCriteria).toBe(8);
     expect(result.report.assessment.status).toBe("incomplete");
     expect(fetcher.mock.calls.map(([url]) => new URL(url).pathname)).toEqual(paths);
@@ -197,6 +224,86 @@ describe("internal audit runner", () => {
     })).resolves.toEqual({
       status: "failed",
       completedOperations: 0,
+      totalOperations: 1,
+      failedOperation: "performance_observation",
+      reasonCode: "internal_audit_resource_unavailable",
+    });
+  });
+
+  it.each([
+    { failedPath: "/audit/infrastructure", completedOperations: 0, failedOperation: "infrastructure_snapshot" },
+    { failedPath: "/audit/deployment", completedOperations: 1, failedOperation: "deployment_attestation" },
+    { failedPath: "/audit/quality", completedOperations: 2, failedOperation: "performance_observation" },
+  ])("identifies the failed resource and completed count when $failedPath fails", async ({
+    failedPath,
+    completedOperations,
+    failedOperation,
+  }) => {
+    const evidenceByPath: Record<string, unknown> = {
+      "/audit/infrastructure": {
+        observedAt,
+        snapshotHash: "a".repeat(64),
+        services: [{
+          name: "api",
+          imageDigest: `sha256:${"b".repeat(64)}`,
+          exposure: "internal",
+          privilege: "rootless",
+          transport: "internal_tls_verified",
+        }],
+      },
+      "/audit/deployment": {
+        observedAt,
+        environment: "production",
+        artifactDigest: `sha256:${"c".repeat(64)}`,
+        dependencyDigest: `sha256:${"d".repeat(64)}`,
+        checks: ["secrets_not_in_image"],
+      },
+      "/audit/quality": {
+        kind: "performance_sample",
+        status: "pass",
+        metricCode: "response_time",
+        value: 180,
+        unit: "milliseconds",
+        sampleRef: `sha256:${"e".repeat(64)}`,
+        observedAt,
+      },
+    };
+    const resourceByPath = {
+      "/audit/infrastructure": "infrastructure_snapshot",
+      "/audit/deployment": "deployment_attestation",
+      "/audit/quality": "performance_observation",
+    };
+    const paths = Object.keys(resourceByPath) as Array<keyof typeof resourceByPath>;
+    const fetcher = vi.fn(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path === failedPath) {
+        return {
+          ok: false,
+          status: 503,
+          headers: { get: (name: string) => name === "content-type" ? "application/json" : null },
+          json: async () => ({}),
+        };
+      }
+      return {
+        ok: true,
+        status: 200,
+        headers: { get: (name: string) => name === "content-type" ? "application/json" : null },
+        json: async () => signedAuditEvidence(evidenceByPath[path]),
+      };
+    });
+
+    await expect(runInternalAudit({
+      request,
+      auditRef,
+      observedAt,
+      operations: paths.map((path) => operation(resourceByPath[path], path)),
+      fetcher,
+      auth: TEST_AUDIT_AUTH,
+    })).resolves.toEqual({
+      status: "failed",
+      completedOperations,
+      totalOperations: 3,
+      failedOperation,
       reasonCode: "internal_audit_resource_unavailable",
     });
   });
@@ -258,6 +365,8 @@ describe("internal audit runner", () => {
     })).resolves.toEqual({
       status: "failed",
       completedOperations: 0,
+      totalOperations: 1,
+      failedOperation: "privacy_observation",
       reasonCode: "internal_audit_operation_not_authorized",
     });
   });
@@ -288,6 +397,7 @@ describe("internal audit runner", () => {
     })).resolves.toMatchObject({
       status: "completed",
       completedOperations: 1,
+      totalOperations: 1,
     });
   });
 
@@ -333,6 +443,7 @@ describe("internal audit runner", () => {
     expect(result).toMatchObject({
       status: "completed",
       completedOperations: 1,
+      totalOperations: 1,
       report: { assessment: { assessedCriteria: 2 } },
     });
   });
@@ -363,6 +474,8 @@ describe("internal audit runner", () => {
     })).resolves.toEqual({
       status: "failed",
       completedOperations: 0,
+      totalOperations: 1,
+      failedOperation: "privacy_observation",
       reasonCode: "internal_audit_resource_invalid",
     });
   });
@@ -383,6 +496,8 @@ describe("internal audit runner", () => {
     })).resolves.toEqual({
       status: "failed",
       completedOperations: 0,
+      totalOperations: 1,
+      failedOperation: "performance_observation",
       reasonCode: "internal_audit_cancelled",
     });
     expect(fetcher).not.toHaveBeenCalled();
@@ -414,6 +529,8 @@ describe("internal audit runner", () => {
     })).resolves.toEqual({
       status: "failed",
       completedOperations: 0,
+      totalOperations: 1,
+      failedOperation: "performance_observation",
       reasonCode: "internal_audit_cancelled",
     });
     expect(fetcher).toHaveBeenCalledOnce();

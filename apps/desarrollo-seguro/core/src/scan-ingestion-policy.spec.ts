@@ -1,5 +1,22 @@
 import { describe, expect, it } from "vitest";
+import { readFileSync } from "node:fs";
 import { sanitizeScanObservations } from "./scan-ingestion-policy.js";
+
+const DOMAIN_V5_PERFORMANCE_CONTRACT = JSON.parse(readFileSync(
+  new URL("../../test-fixtures/domain-v5-performance-contract.json", import.meta.url),
+  "utf8",
+)) as {
+  targetPath: string;
+  complete: { submittedStatus: string; evidence: Record<string, number | string | boolean>; expectedStatus: string };
+  partial: {
+    submittedStatus: string;
+    evidence: Record<string, number | string | boolean>;
+    expectedStatus: string;
+    expectedAbsent: string[];
+    expectedPresent: string[];
+  };
+  invalid: Array<{ id: string; evidence: Record<string, number | string> }>;
+};
 
 const ALLOWED_PATHS = ["/", "/precios", "/informe"];
 const MONITORED_HOSTNAME = "example.com";
@@ -56,6 +73,43 @@ describe("sanitizeScanObservations", () => {
     expect(performance?.evidence).toEqual(evidence);
   });
 
+  it("validates the shared domain-v5 performance contract corpus", () => {
+    const { targetPath, complete, partial, invalid } = DOMAIN_V5_PERFORMANCE_CONTRACT;
+    const completeResult = sanitizeScanObservations(
+      MONITORED_HOSTNAME,
+      "domain-v5",
+      [targetPath],
+      makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+        ? { ...check, targetPath, status: complete.submittedStatus, evidence: complete.evidence }
+        : { ...check, targetPath }),
+    );
+    const completeCheck = completeResult.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+    expect(completeCheck?.status).toBe(complete.expectedStatus);
+    expect(completeCheck?.evidence).toEqual(complete.evidence);
+
+    const partialResult = sanitizeScanObservations(
+      MONITORED_HOSTNAME,
+      "domain-v5",
+      [targetPath],
+      makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+        ? { ...check, targetPath, status: partial.submittedStatus, evidence: partial.evidence }
+        : { ...check, targetPath }),
+    );
+    const partialCheck = partialResult.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+    expect(partialCheck?.status).toBe(partial.expectedStatus);
+    for (const field of partial.expectedPresent) expect(partialCheck?.evidence).toHaveProperty(field);
+    for (const field of partial.expectedAbsent) expect(partialCheck?.evidence).not.toHaveProperty(field);
+
+    for (const invalidCase of invalid) {
+      const evidence = { ...complete.evidence, ...invalidCase.evidence };
+      const checks = makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+        ? { ...check, targetPath, status: complete.submittedStatus, evidence }
+        : { ...check, targetPath });
+      expect(() => sanitizeScanObservations(MONITORED_HOSTNAME, "domain-v5", [targetPath], checks), invalidCase.id)
+        .toThrow("scan_evidence_invalid");
+    }
+  });
+
   it("keeps domain-v5 performance unknown when any required metric is absent", () => {
     const targetPath = "/trabajo/oferta?source=lab";
     const evidence = makeDomainV5PerformanceEvidence();
@@ -66,6 +120,42 @@ describe("sanitizeScanObservations", () => {
     const result = sanitizeScanObservations(MONITORED_HOSTNAME, "domain-v5", [targetPath], checks);
 
     expect(result.checks.find(({ controlId }) => controlId === "DS-QUAL-02")?.status).toBe("unknown");
+  });
+
+  it("round-trips partial profile metrics and the diagnostic for domain-v5", () => {
+    const targetPath = "/trabajo/oferta?source=lab";
+    const completeEvidence = Object.fromEntries(
+      Object.entries(makeDomainV5PerformanceEvidence()).filter(([key]) => key !== "mobileLcpMs"),
+    );
+    const evidence = {
+      ...completeEvidence,
+      mobileDiagnosticCode: "required_measurement_missing",
+      mobileMissingMetricsMask: (1 << 2) | (1 << 7),
+      desktopDiagnosticCode: "browser_observation_error",
+      desktopMissingMetricsMask: 0,
+    };
+    const checks = makeDomainV4Checks().map((check) => check.controlId === "DS-QUAL-02"
+      ? { ...check, targetPath, status: "unknown", evidence }
+      : { ...check, targetPath });
+
+    const result = sanitizeScanObservations(MONITORED_HOSTNAME, "domain-v5", [targetPath], checks);
+    const performance = result.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
+
+    expect(performance).toMatchObject({
+      status: "unknown",
+      summary: "Medición incompleta: Móvil: faltan LCP, puntuación; Escritorio: falló la observación del navegador.",
+      evidence: {
+        mobileFcpMs: 1_100,
+        mobileSpeedIndexMs: 1_250,
+        mobileDiagnosticCode: "required_measurement_missing",
+        mobileMissingMetricsMask: 132,
+        desktopFcpMs: 500,
+        desktopScore: 98,
+        desktopDiagnosticCode: "browser_observation_error",
+        desktopMissingMetricsMask: 0,
+      },
+    });
+    expect(performance?.evidence).not.toHaveProperty("mobileLcpMs");
   });
 
   it.each([
@@ -89,6 +179,8 @@ describe("sanitizeScanObservations", () => {
     ["absolute URL", "https://example.com/oferta?x=1"],
     ["authority reference", "//other.example/oferta"],
     ["literal fragment", "/oferta?x=1#detalle"],
+    ["backslash", "/trabajo\\oferta"],
+    ["ASCII control character", "/job\u007f"],
     ["oversized path", `/${"a".repeat(2_048)}`],
   ])("rejects domain-v5 scope with %s", (_description, targetPath) => {
     expect(() =>
@@ -170,24 +262,24 @@ describe("sanitizeScanObservations", () => {
     expect(result.checks.every((check) => check.status === "pass")).toBe(true);
   });
 
-  it("preserves a bounded permanent Grumphya hostname redirect in public evidence", () => {
+  it("preserves a bounded permanent exact-www redirect for a synthetic hostname", () => {
     const checks = makeTransportV1Checks().map((check) =>
       check.controlId === "DS-HTTP-01" && check.method === "GET"
         ? {
             ...check,
             evidence: {
               ...check.evidence,
-              requestedHostname: "www.grumphya.com",
-              finalHostname: "grumphya.com",
+              requestedHostname: "www.example.net",
+              finalHostname: "example.net",
               redirectStatusCode: 301,
-              redirectFromHostname: "www.grumphya.com",
-              redirectToHostname: "grumphya.com",
-              canonicalHostname: "grumphya.com",
+              redirectFromHostname: "www.example.net",
+              redirectToHostname: "example.net",
+              canonicalHostname: "example.net",
             },
           }
         : check,
     );
-    const result = sanitizeScanObservations("www.grumphya.com", "domain-v3", ["/"], [
+    const result = sanitizeScanObservations("www.example.net", "domain-v3", ["/"], [
       ...checks,
       makeUnknownCheck("DS-PRIV-05", "/", "GET"),
       makeUnknownCheck("DS-PRIV-06", "/", "GET"),
@@ -196,11 +288,32 @@ describe("sanitizeScanObservations", () => {
     ]);
     expect(result.checks.find((check) => check.controlId === "DS-HTTP-01" && check.method === "GET")?.evidence)
       .toMatchObject({
-        requestedHostname: "www.grumphya.com",
-        finalHostname: "grumphya.com",
+        requestedHostname: "www.example.net",
+        finalHostname: "example.net",
         redirectStatusCode: 301,
-        canonicalHostname: "grumphya.com",
+        canonicalHostname: "example.net",
       });
+  });
+
+  it("rejects redirect evidence outside the scanned hostname and its exact www alias", () => {
+    const checks = makeTransportV1Checks().map((check) =>
+      check.controlId === "DS-HTTP-01" && check.method === "GET"
+        ? {
+            ...check,
+            evidence: {
+              ...check.evidence,
+              requestedHostname: MONITORED_HOSTNAME,
+              finalHostname: "attacker.example.net",
+              redirectStatusCode: 301,
+              redirectFromHostname: MONITORED_HOSTNAME,
+              redirectToHostname: "attacker.example.net",
+              canonicalHostname: "attacker.example.net",
+            },
+          }
+        : check,
+    );
+    expect(() => sanitizeScanObservations(MONITORED_HOSTNAME, "transport-v1", ["/"], checks))
+      .toThrow("scan_evidence_invalid");
   });
 
   it("rejects a canonical hostname claim without permanent redirect evidence", () => {
@@ -210,17 +323,17 @@ describe("sanitizeScanObservations", () => {
             ...check,
             evidence: {
               ...check.evidence,
-              requestedHostname: "www.grumphya.com",
-              finalHostname: "grumphya.com",
+              requestedHostname: "www.example.net",
+              finalHostname: "example.net",
               redirectStatusCode: 302,
-              redirectFromHostname: "www.grumphya.com",
-              redirectToHostname: "grumphya.com",
-              canonicalHostname: "grumphya.com",
+              redirectFromHostname: "www.example.net",
+              redirectToHostname: "example.net",
+              canonicalHostname: "example.net",
             },
           }
         : check,
     );
-    expect(() => sanitizeScanObservations("www.grumphya.com", "transport-v1", ["/"], checks))
+    expect(() => sanitizeScanObservations("www.example.net", "transport-v1", ["/"], checks))
       .toThrow("scan_evidence_invalid");
   });
 
@@ -427,7 +540,6 @@ describe("sanitizeScanObservations", () => {
       policyPurposesMentioned: true,
       policyTextBlocked: false,
       policyProbeFailed: false,
-      policyLanguageCatalogVersion: "public-policy-language-eea-v1",
     };
     const accepted = sanitizeScanObservations(MONITORED_HOSTNAME, "domain-v4", ["/"], [
       ...existingChecks,
@@ -1294,7 +1406,6 @@ function makeDomainV4Checks() {
     policyPurposesMentioned: true,
     policyTextBlocked: false,
     policyProbeFailed: false,
-    policyLanguageCatalogVersion: "public-policy-language-eea-v1",
   };
   return [
     ...makeTransportV1Checks(),

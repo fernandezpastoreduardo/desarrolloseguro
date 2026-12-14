@@ -41,3 +41,44 @@ test("rejects a production-looking database name", () => {
     { message: "postgres_test_database_name_invalid" },
   );
 });
+
+test("rejects a database outside the isolated test prefix", () => {
+  assert.throws(
+    () => validatePostgresTestEnvironment({
+      ...valid,
+      DS_TEST_DATABASE_URL: valid.DS_TEST_DATABASE_URL.replace(
+        "development_security_test_admin",
+        "legacy_test",
+      ),
+    }),
+    { message: "postgres_test_database_name_invalid" },
+  );
+});
+
+test("rejects connection parameters that can override the database target", () => {
+  assert.throws(
+    () => validatePostgresTestEnvironment({
+      ...valid,
+      DS_TEST_DATABASE_URL: `${valid.DS_TEST_DATABASE_URL}?host=db.internal`,
+    }),
+    { message: "postgres_test_database_url_overrides_forbidden" },
+  );
+});
+
+test("rejects URL fragments that can alter the parsed test target", () => {
+  assert.throws(
+    () => validatePostgresTestEnvironment({
+      ...valid,
+      DS_TEST_DATABASE_URL: `${valid.DS_TEST_DATABASE_URL}#remote-target`,
+    }),
+    { message: "postgres_test_database_url_overrides_forbidden" },
+  );
+});
+
+test("accepts IPv6 loopback when URL.hostname includes brackets", () => {
+  assert.equal(validatePostgresTestEnvironment({
+    ...valid,
+    DS_TEST_DATABASE_URL:
+      "postgresql://postgres:password@[::1]:5432/development_security_test_admin",
+  }), true);
+});

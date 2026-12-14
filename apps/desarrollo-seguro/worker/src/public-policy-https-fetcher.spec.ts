@@ -8,8 +8,8 @@ import type { HttpsRequestFactory } from "./pinned-https-transport.js";
 import {
   createPublicPolicyHttpsFetcher,
 } from "./public-policy-https-fetcher.js";
-import { PUBLIC_POLICY_CRAWL_LIMITS } from "./public-policy-crawler.js";
-import type { PublicPolicyDocumentRequest } from "./public-policy-crawler.js";
+import { PUBLIC_POLICY_CRAWL_LIMITS } from "./public-policy-crawl-budget.js";
+import type { PublicPolicyDocumentRequest } from "./public-policy-document-fetch-contract.js";
 
 const HOSTNAME = "privacy.vendor.example.com";
 const PUBLIC_IPV4: LookupAddress = { address: "93.184.216.34", family: 4 };

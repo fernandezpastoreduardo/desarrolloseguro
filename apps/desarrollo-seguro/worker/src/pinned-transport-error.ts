@@ -20,8 +20,9 @@ export class PinnedTransportError extends Error {
     readonly code: PinnedTransportErrorCode,
     readonly requestsCount: number,
     readonly bytesCount: number,
+    cause?: unknown,
   ) {
-    super(code);
+    super(code, cause === undefined ? undefined : { cause });
     this.name = "PinnedTransportError";
   }
 }
@@ -104,5 +105,6 @@ export function includeTransportMetrics(
     safeTransportErrorCode(error, fallbackCode),
     priorRequestsCount + (transportError?.requestsCount ?? 0),
     priorBytesCount + (transportError?.bytesCount ?? 0),
+    transportError?.cause ?? (transportError ? undefined : error),
   );
 }

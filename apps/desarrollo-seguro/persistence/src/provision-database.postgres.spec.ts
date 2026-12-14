@@ -181,6 +181,10 @@ describePostgres.sequential(
         api_can_execute_scan_admission: boolean;
         api_can_execute_on_demand_request: boolean;
         api_can_execute_target_url_request: boolean;
+        api_can_read_public_audit_v2_report: boolean;
+        api_can_read_public_audit_v2_history: boolean;
+        api_cannot_admit_public_audit: boolean;
+        api_cannot_publish_public_audit: boolean;
         worker_can_execute_scan_admission: boolean;
         worker_can_execute_on_demand_request: boolean;
         worker_can_execute_target_url_request: boolean;
@@ -209,6 +213,9 @@ describePostgres.sequential(
         reader_can_select_public_evidence: boolean;
         reader_can_select_public_policy: boolean;
         reader_can_select_scan_progress: boolean;
+        reader_can_select_internal_audit_diagnostic: boolean;
+        worker_can_execute_internal_audit_completion: boolean;
+        worker_can_insert_internal_audit_diagnostic: boolean;
         reader_can_insert: boolean;
       }>(
         `SELECT
@@ -236,6 +243,10 @@ describePostgres.sequential(
          has_function_privilege('ds_api', 'public.ds_ensure_fresh_scan(text,text,text)', 'EXECUTE') AS api_can_execute_scan_admission,
          has_function_privilege('ds_api', 'public.ds_request_on_demand_scan(text)', 'EXECUTE') AS api_can_execute_on_demand_request,
          has_function_privilege('ds_api', 'public.ds_request_on_demand_target_scan(text,text)', 'EXECUTE') AS api_can_execute_target_url_request,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read_public_audit_v2_report,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_v2_history(text,integer)', 'EXECUTE') AS api_can_read_public_audit_v2_history,
+         NOT has_function_privilege('ds_api', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS api_cannot_admit_public_audit,
+         NOT has_function_privilege('ds_api', 'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS api_cannot_publish_public_audit,
          has_function_privilege('ds_worker', 'public.ds_ensure_fresh_scan(text,text,text)', 'EXECUTE') AS worker_can_execute_scan_admission,
          has_function_privilege('ds_worker', 'public.ds_request_on_demand_scan(text)', 'EXECUTE') AS worker_can_execute_on_demand_request,
          has_function_privilege('ds_worker', 'public.ds_request_on_demand_target_scan(text,text)', 'EXECUTE') AS worker_can_execute_target_url_request,
@@ -282,6 +293,9 @@ describePostgres.sequential(
          has_column_privilege('ds_read', 'public.ds_scan_privacy_assessments', 'assessment_json', 'SELECT') AS reader_can_select_privacy_assessments,
          has_column_privilege('ds_read', 'public.ds_scan_public_policy_transparency', 'assessment_json', 'SELECT') AS reader_can_select_public_policy,
          has_column_privilege('ds_read', 'public.ds_scan_jobs', 'progress_json', 'SELECT') AS reader_can_select_scan_progress,
+         has_column_privilege('ds_read', 'public.ds_scan_internal_audit_diagnostics', 'diagnostic_json', 'SELECT') AS reader_can_select_internal_audit_diagnostic,
+         has_function_privilege('ds_worker', 'public.ds_complete_scan_with_provider_catalog(uuid,uuid,timestamp with time zone,text,timestamp with time zone,text,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,text,jsonb,jsonb)', 'EXECUTE') AS worker_can_execute_internal_audit_completion,
+         has_table_privilege('ds_worker', 'public.ds_scan_internal_audit_diagnostics', 'INSERT') AS worker_can_insert_internal_audit_diagnostic,
          has_table_privilege('ds_worker', 'public.ds_scan_public_policy_transparency', 'SELECT') AS worker_can_select_public_policy,
          has_table_privilege('ds_worker', 'public.ds_scan_privacy_assessments', 'SELECT') AS worker_can_select_privacy_assessments,
          has_table_privilege('ds_read', 'ds_scan_runs', 'INSERT') AS reader_can_insert`,
@@ -307,6 +321,10 @@ describePostgres.sequential(
         api_can_execute_scan_admission: true,
         api_can_execute_on_demand_request: true,
         api_can_execute_target_url_request: true,
+        api_can_read_public_audit_v2_report: true,
+        api_can_read_public_audit_v2_history: true,
+        api_cannot_admit_public_audit: true,
+        api_cannot_publish_public_audit: true,
         worker_can_execute_scan_admission: false,
         worker_can_execute_on_demand_request: false,
         worker_can_execute_target_url_request: false,
@@ -337,6 +355,9 @@ describePostgres.sequential(
         reader_can_select_privacy_assessments: true,
         reader_can_select_public_policy: true,
         reader_can_select_scan_progress: true,
+        reader_can_select_internal_audit_diagnostic: true,
+        worker_can_execute_internal_audit_completion: true,
+        worker_can_insert_internal_audit_diagnostic: false,
         worker_can_select_public_policy: false,
         worker_can_select_privacy_assessments: false,
         reader_can_insert: false,

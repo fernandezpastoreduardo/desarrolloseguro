@@ -14,6 +14,9 @@ RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/bin/npm /usr/local/bin/npx
 
 FROM pnpm-base AS development
 
+# Match CI's system-level test prerequisites inside the local Linux lab image.
+RUN apk add --no-cache bash openssl openjdk21-jre-headless
+
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/desarrollo-seguro/api/package.json apps/desarrollo-seguro/api/package.json
 COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/package.json
@@ -33,6 +36,21 @@ FROM development AS development-security-build
 
 RUN pnpm --filter @desarrolloseguro/api build \
   && pnpm --filter @desarrolloseguro/web build
+
+FROM mcr.microsoft.com/playwright:v1.65.0-noble AS development-security-lighthouse
+
+WORKDIR /workspace
+
+COPY --from=development-security-build --chown=pwuser:pwuser /workspace /workspace
+COPY --from=pnpm-base /usr/local/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm
+COPY --from=pnpm-base /usr/local/bin/pnpm /usr/local/bin/pnpm
+
+ENV CI=true \
+    LIGHTHOUSE_USE_PREBUILT_DIST=true
+
+USER pwuser
+
+CMD ["pnpm", "test:lighthouse"]
 
 FROM development AS development-security-executor-build
 
@@ -120,8 +138,10 @@ ENV NODE_ENV=production \
 WORKDIR /workspace
 
 RUN npm install --global pnpm@12.5.1 \
+    && apt-get update \
+    && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
     && rm -rf /usr/lib/node_modules/npm /usr/local/lib/node_modules/npm \
-        /usr/bin/npm /usr/bin/npx /usr/local/bin/npm /usr/local/bin/npx \
+    && rm -f /usr/bin/npm /usr/bin/npx /usr/local/bin/npm /usr/local/bin/npx \
     && apt-get purge --yes gstreamer1.0-plugins-bad libgstreamer-plugins-bad1.0-0 \
     && apt-get autoremove --yes \
     && rm -rf /var/lib/apt/lists/*
@@ -140,6 +160,7 @@ RUN rm -rf /usr/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm \
 COPY --from=development-security-worker-build --chown=pwuser:pwuser /workspace/apps/desarrollo-seguro/worker/dist /workspace/apps/desarrollo-seguro/worker/dist
 COPY --from=development-security-worker-build --chown=pwuser:pwuser /workspace/apps/desarrollo-seguro/core/dist /workspace/apps/desarrollo-seguro/core/dist
 COPY --chown=pwuser:pwuser apps/desarrollo-seguro/worker/scripts/privacy-browser-fixture-smoke.mjs /workspace/apps/desarrollo-seguro/worker/scripts/privacy-browser-fixture-smoke.mjs
+COPY --chown=pwuser:pwuser apps/desarrollo-seguro/worker/test/fixtures/https-fixture.cjs /workspace/apps/desarrollo-seguro/worker/test/fixtures/https-fixture.cjs
 
 USER pwuser
 

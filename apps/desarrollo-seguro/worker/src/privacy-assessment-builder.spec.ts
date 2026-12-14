@@ -5,17 +5,31 @@ import { mergePrivacyBrowserChecks } from "./privacy-public-browser-evidence.js"
 import type { PrivacyBrowserFlowObservation, PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 
 function flow(overrides: Partial<PrivacyBrowserFlowObservation> = {}): PrivacyBrowserFlowObservation {
-  return {
+  const defaultCookieSnapshot = {
+    capturedAtMs: 1, cookies: overrides.cookiesAfterChoice ?? [], storageKeys: [],
+    cookieReadComplete: overrides.cookieReadComplete ?? true, storageReadComplete: overrides.storageReadComplete ?? true,
+  };
+  const base: PrivacyBrowserFlowObservation = {
     status: "evaluated", pageLoaded: true, consentPromptDetected: false,
     acceptVisibleAtFirstLayer: false, rejectVisibleAtFirstLayer: false,
     actionsToAccept: 0, actionsToReject: 0, preferenceWriteAllowed: false,
     rejectionPersistedAfterReload: null, signalHostsAfterChoice: [], completedHostsAfterChoice: [],
     cookiesAfterChoice: [], storageKeysAfterChoice: [], cookieReadComplete: true, storageReadComplete: true,
     firstEntryPolicyLinks: { status: "unknown", consentComponentDetected: null, consentComponentLink: null, consentComponentDocumentAccess: "unknown", footerLink: null, footerLinkDocumentAccess: "unknown" },
-    phaseEvidence: { beforeChoice: null, choiceActionAtMs: null, afterChoice: null, reloadStartedAtMs: null,
+    phaseEvidence: { beforeChoice: defaultCookieSnapshot, choiceActionAtMs: null, afterChoice: defaultCookieSnapshot, reloadStartedAtMs: null,
       afterReload: null, rejectionChoiceStateAfterReload: "unknown", rejectionChoiceEvidence: null,
       networkRequests: [], networkRequestsComplete: true },
+  };
+  return {
+    ...base,
     ...overrides,
+    phaseEvidence: {
+      ...base.phaseEvidence,
+      ...overrides.phaseEvidence,
+      beforeChoice: overrides.phaseEvidence && "beforeChoice" in overrides.phaseEvidence
+        ? overrides.phaseEvidence.beforeChoice ?? null
+        : base.phaseEvidence.beforeChoice,
+    },
   };
 }
 
@@ -32,6 +46,67 @@ function observation(overrides: Partial<PrivacyBrowserObservation> = {}): Privac
 }
 
 describe("assessPrivacyObservation", () => {
+  it("evaluates the first-visit cookie check when cookie capture is complete despite incomplete storage inspection", () => {
+    const initial = flow({
+      status: "unknown",
+      storageReadComplete: false,
+      phaseEvidence: {
+        ...flow().phaseEvidence,
+        beforeChoice: {
+          capturedAtMs: 20,
+          cookies: [],
+          storageKeys: [],
+          cookieReadComplete: true,
+          storageReadComplete: false,
+        },
+      },
+    });
+
+    const result = assessPrivacyObservation(observation({ initial }));
+
+    expect(result.criteria[0]).toMatchObject({ status: "evaluated", confirmedFindings: 0, unknownFindings: 0 });
+    expect(result.evidence.cookieAudit?.initial).toMatchObject({ complete: true, cookieCount: 0 });
+  });
+
+  it("keeps cookies that appear only after acceptance out of the first-visit criterion", () => {
+    const result = assessPrivacyObservation(observation({
+      initial: flow({ consentPromptDetected: true }),
+      accept: flow({ consentPromptDetected: true, cookiesAfterChoice: [
+        { name: "_ga", domain: ".grumphya.com", secure: true, httpOnly: false },
+      ] }),
+      reject: flow({ consentPromptDetected: true }),
+    }));
+
+    expect(result.criteria[0]).toMatchObject({ status: "evaluated", confirmedFindings: 0, awarded: 30 });
+    expect(result.evidence.cookieAudit?.initial).toMatchObject({ complete: true, cookieCount: 0 });
+    expect(result.evidence.cookieAudit?.accept.afterChoice).toMatchObject({ complete: true, cookieCount: 1 });
+  });
+
+  it("projects an informational acknowledgement as a distinct cookie phase", () => {
+    const informationNoticeAcknowledgement = flow({
+      consentPromptDetected: false,
+      status: "unknown",
+      storageReadComplete: false,
+      phaseEvidence: {
+        ...flow().phaseEvidence,
+        beforeChoice: { capturedAtMs: 10, cookies: [], storageKeys: [], cookieReadComplete: true, storageReadComplete: false },
+        choiceActionAtMs: 20,
+        afterChoice: { capturedAtMs: 30, cookies: [{ name: "_ga", domain: "google-analytics.com", secure: true, httpOnly: false }], storageKeys: [], cookieReadComplete: true, storageReadComplete: false },
+        reloadStartedAtMs: 40,
+        afterReload: { capturedAtMs: 50, cookies: [{ name: "_ga", domain: "google-analytics.com", secure: true, httpOnly: false }], storageKeys: [], cookieReadComplete: true, storageReadComplete: false },
+      },
+    });
+
+    const result = assessPrivacyObservation(observation({ informationNoticeAcknowledgement }));
+
+    expect(result.evidence.cookieAudit?.informationNoticeAcknowledgement).toMatchObject({
+      status: "evaluated",
+      beforeChoice: { complete: true, cookieCount: 0 },
+      afterChoice: { complete: true, cookieCount: 1, cookies: [{ name: "_ga" }] },
+      afterReload: { complete: true, cookieCount: 1, cookies: [{ name: "_ga" }] },
+    });
+  });
+
   it("uses a same-flow auditor-blocked Google Analytics request to corroborate a visible first-party cookie", () => {
     const initial = flow({
       signalHostsAfterChoice: ["region1.google-analytics.com"],
@@ -55,7 +130,45 @@ describe("assessPrivacyObservation", () => {
     });
     const result = assessPrivacyObservation(observation({ hostname: "talentoypersonas.com", initial }));
     expect(result.score).toBeLessThan(100);
-    expect(result.criteria[0]).toMatchObject({ status: "evaluated", confirmedFindings: 2 });
+    expect(result.criteria[0]).toMatchObject({ status: "evaluated", confirmedFindings: 1 });
+    expect(result.evidence.cookieAudit).toMatchObject({
+      initial: { complete: true, cookieCount: 1, matchedCookieCount: 1, cookies: [{ name: "_ga", ruleIds: ["google-analytics-cookie-ga-v1"] }] },
+      catalog: [{ ruleId: "google-analytics-cookie-ga-v1", provider: "Google Analytics", category: "analytics", classification: "confirmed" }],
+    });
+  });
+
+  it("retains observed cookie names and domains when no catalog rule matches", () => {
+    const cookies = [
+      { name: "session_marker", domain: ".sample.example.net", secure: true, httpOnly: true },
+      { name: "consent_state", domain: ".sample.example.net", secure: true, httpOnly: false },
+    ];
+    const initial = flow({
+      phaseEvidence: {
+        ...flow().phaseEvidence,
+        beforeChoice: {
+          capturedAtMs: 20,
+          cookies,
+          storageKeys: [],
+          cookieReadComplete: true,
+          storageReadComplete: true,
+        },
+      },
+    });
+
+    const result = assessPrivacyObservation(observation({ hostname: "sample.example.net", initial }));
+
+    expect(result.evidence.cookieAudit).toMatchObject({
+      initial: {
+        complete: true,
+        cookieCount: 2,
+        matchedCookieCount: 0,
+        cookies: [
+          { name: "session_marker", domain: ".sample.example.net", ruleIds: [] },
+          { name: "consent_state", domain: ".sample.example.net", ruleIds: [] },
+        ],
+      },
+      catalog: [],
+    });
   });
 
   it("publishes browser counts and separates blocked tracking attempts from received responses", () => {
@@ -101,6 +214,36 @@ describe("assessPrivacyObservation", () => {
     });
   });
 
+  it("keeps a complete cookie inventory evaluable when storage inspection is incomplete", () => {
+    const initial = flow({
+      status: "unknown",
+      storageReadComplete: false,
+      phaseEvidence: {
+        ...flow().phaseEvidence,
+        beforeChoice: {
+          capturedAtMs: 20,
+          cookies: [{ name: "_ga", domain: ".talentoypersonas.com", secure: true, httpOnly: false }],
+          storageKeys: [],
+          cookieReadComplete: true,
+          storageReadComplete: false,
+        },
+        networkRequests: [{
+          phaseAtStart: "before_choice", responsePhase: null, responseAtMs: null, phaseAtCompletion: null,
+          startedAtMs: 10, completedAtMs: null, url: "https://region1.google-analytics.com/g/collect",
+          hostname: "region1.google-analytics.com", method: "POST", resourceType: "fetch", responseStatus: null,
+          blockedByAudit: true, failed: true, sentCookieNames: [], receivedCookieNames: [],
+        }],
+      },
+    });
+    const checks = mergePrivacyBrowserChecks([
+      { controlId: "DS-PRIV-05", status: "unknown", required: true, severity: "medium", observedAt: new Date(), targetPath: "/", method: "GET", summary: "", limitation: "", evidence: {} },
+      { controlId: "DS-PRIV-06", status: "unknown", required: true, severity: "medium", observedAt: new Date(), targetPath: "/", method: "GET", summary: "", limitation: "", evidence: {} },
+    ], observation({ hostname: "talentoypersonas.com", initial }));
+
+    expect(checks[0]).toMatchObject({ status: "fail", evidence: { browserObservationComplete: true, browserCookieCount: 1 } });
+    expect(checks[1]).toMatchObject({ status: "fail", evidence: { browserObservationComplete: true } });
+  });
+
   it("adds complete browser performance metrics to a provisional unknown DS-QUAL-02", () => {
     const performance = {
       profiles: [
@@ -133,11 +276,36 @@ describe("assessPrivacyObservation", () => {
     });
   });
 
+  it("keeps complete browser performance usable when the independent HTTP probe exceeds its size limit", () => {
+    const performance = {
+      profiles: [
+        { profile: "mobile", status: "complete", fcpMs: 800, speedIndexMs: 1_000, lcpMs: 1_200, cls: 0.04, tbtMs: 45, ttfbMs: 100, transferBytes: 12_000, score: 94 },
+        { profile: "desktop", status: "complete", fcpMs: 400, speedIndexMs: null, lcpMs: 700, cls: 0.01, tbtMs: 20, ttfbMs: 50, transferBytes: 8_000, score: 100 },
+      ],
+    } as const;
+    const result = mergePrivacyBrowserChecks([{
+      controlId: "DS-QUAL-02", status: "unknown", required: true, severity: "medium", observedAt: new Date(),
+      targetPath: "/careers?source=lab", method: "GET", summary: "", limitation: "",
+      evidence: { inspected: false, probeErrorCode: "response_size_limit_exceeded" },
+    }], observation({ performance }));
+
+    expect(result[0]).toMatchObject({
+      status: "pass",
+      summary: "Perfiles de móvil y escritorio medidos; la respuesta HTTP inicial no pudo medirse (response_size_limit_exceeded).",
+      evidence: {
+        inspected: false,
+        probeErrorCode: "response_size_limit_exceeded",
+        mobileScore: 94,
+        desktopScore: 100,
+      },
+    });
+  });
+
   it("keeps DS-QUAL-02 unknown for incomplete profiles and fails a slow observed response", () => {
     const performance = {
       profiles: [
         { profile: "mobile", status: "complete", fcpMs: 800, speedIndexMs: 1_000, lcpMs: 1_200, cls: 0.04, tbtMs: 45, ttfbMs: 100, transferBytes: 12_000, score: 94 },
-        { profile: "desktop", status: "unknown", fcpMs: null, speedIndexMs: null, lcpMs: null, cls: null, tbtMs: null, ttfbMs: null, transferBytes: null, score: null },
+        { profile: "desktop", status: "unknown", fcpMs: null, speedIndexMs: null, lcpMs: null, cls: null, tbtMs: null, ttfbMs: null, transferBytes: null, score: null, diagnostic: { code: "required_measurement_missing", missingMetrics: ["fcpMs", "lcpMs"] } },
       ],
     } as const;
     const result = mergePrivacyBrowserChecks([{
@@ -158,6 +326,8 @@ describe("assessPrivacyObservation", () => {
         mobileTtfbMs: 100,
         mobileTransferBytes: 12_000,
         mobileScore: 94,
+        desktopDiagnosticCode: "required_measurement_missing",
+        desktopMissingMetricsMask: 5,
       },
     });
     expect(result[0]?.evidence).not.toHaveProperty("desktopScore");
@@ -173,6 +343,45 @@ describe("assessPrivacyObservation", () => {
       ],
     } }));
     expect(slow[0]).toMatchObject({ status: "fail", evidence: { responseTimeMs: 2_501 } });
+  });
+
+  it("retains measured metrics from an incomplete mobile profile alongside complete desktop metrics", () => {
+    const result = mergePrivacyBrowserChecks([{
+      controlId: "DS-QUAL-02", status: "unknown", required: true, severity: "medium", observedAt: new Date(),
+      targetPath: "/careers?source=lab", method: "GET", summary: "", limitation: "",
+      evidence: { inspected: true, responseTimeMs: 700, responseBytes: 45_000 },
+    }], observation({ performance: {
+      profiles: [
+        {
+          profile: "mobile", status: "unknown", fcpMs: 900, speedIndexMs: 1_100, lcpMs: null,
+          cls: 0.03, tbtMs: 70, ttfbMs: 150, transferBytes: 14_000, score: null,
+          diagnostic: { code: "required_measurement_missing", missingMetrics: ["lcpMs", "score"] },
+        },
+        {
+          profile: "desktop", status: "complete", fcpMs: 450, speedIndexMs: null, lcpMs: 800,
+          cls: 0.01, tbtMs: 25, ttfbMs: 80, transferBytes: 10_000, score: 99,
+        },
+      ],
+    } }));
+
+    expect(result[0]).toMatchObject({
+      status: "unknown",
+      evidence: {
+        mobileFcpMs: 900,
+        mobileSpeedIndexMs: 1_100,
+        mobileClsMilli: 30,
+        mobileTbtMs: 70,
+        mobileTtfbMs: 150,
+        mobileTransferBytes: 14_000,
+        mobileDiagnosticCode: "required_measurement_missing",
+        mobileMissingMetricsMask: 132,
+        desktopFcpMs: 450,
+        desktopLcpMs: 800,
+        desktopScore: 99,
+      },
+    });
+    expect(result[0]?.evidence).not.toHaveProperty("mobileLcpMs");
+    expect(result[0]?.evidence).not.toHaveProperty("mobileScore");
   });
 
   it("retains confirmed services and completed third-party destinations without assigning unknown companies", () => {
@@ -205,17 +414,17 @@ describe("assessPrivacyObservation", () => {
       reject: flow({ consentPromptDetected: true, rejectionPersistedAfterReload: true }),
     }));
     expect(result.criteria[0]?.status).toBe("evaluated");
-    expect(result.criteria[0]?.confirmedFindings).toBe(2);
-    expect(result.criteria[0]?.awarded).toBe(28.5);
+    expect(result.criteria[0]?.confirmedFindings).toBe(1);
+    expect(result.criteria[0]?.awarded).toBe(29.5);
   });
 
-  it("does not penalize an attempted request that never completed and exposes it as unknown", () => {
+  it("keeps request-only activity outside the cookie-first criterion", () => {
     const result = assessPrivacyObservation(observation({
       initial: flow({ signalHostsAfterChoice: ["www.google-analytics.com"] }),
     }));
     expect(result.criteria[0]?.status).toBe("evaluated");
     expect(result.criteria[0]?.confirmedFindings).toBe(0);
-    expect(result.criteria[0]?.unknownFindings).toBe(1);
+    expect(result.criteria[0]?.unknownFindings).toBe(0);
     expect(result.criteria[0]?.awarded).toBe(30);
   });
 
@@ -252,10 +461,11 @@ describe("assessPrivacyObservation", () => {
       accept: flow({ consentPromptDetected: true, completedHostsAfterChoice: ["www.google-analytics.com"], cookiesAfterChoice }),
       reject: flow({ consentPromptDetected: true, rejectionPersistedAfterReload: true }),
     }));
-    expect(result.evidence).toEqual({
+    expect(result.evidence).toMatchObject({
       cookieNames: cookiesAfterChoice.map(({ name }) => name),
       providers: ["Google Analytics"],
       domains: ["www.google-analytics.com"],
+      cookieAudit: { initial: { complete: true, cookieCount: 0 }, accept: { status: "evaluated" }, reject: { status: "evaluated" } },
     });
     expect(result.criteria[1]?.status).toBe("evaluated");
     expect(result.criteria[1]?.confirmedFindings).toBe(1);

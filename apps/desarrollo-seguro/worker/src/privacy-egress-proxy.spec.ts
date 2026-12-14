@@ -17,6 +17,35 @@ afterEach(async () => {
 });
 
 describe("privacy egress proxy", () => {
+  it("counts concurrent CONNECT tunnels once and releases a slot when one closes", async () => {
+    const target = createServer((socket) => socket.on("data", (chunk) => socket.write(chunk)));
+    servers.push(target);
+    const targetAddress = await listen(target);
+    const proxy = createPrivacyEgressProxy({
+      host: "127.0.0.1",
+      maxReceivedBytes: 64,
+      lookup: async () => [{ address: "8.8.8.8", family: 4 }],
+      connectPinned: () => connectLocal(targetAddress.port),
+    });
+    proxies.push(proxy);
+    const proxyAddress = await proxy.listen();
+
+    const tunnels = await Promise.all(Array.from({ length: 32 }, (_, index) =>
+      openTunnel(proxyAddress, `parallel-${index}.example.net:443`)));
+    expect(tunnels.every(({ statusCode }) => statusCode === 200)).toBe(true);
+
+    const overLimit = await openTunnel(proxyAddress, "over-limit.example.net:443");
+    expect(overLimit.statusCode).toBe(509);
+    overLimit.socket.destroy();
+
+    const firstTunnel = tunnels[0]!;
+    const firstClosed = new Promise<void>((resolve) => firstTunnel.socket.once("close", resolve));
+    firstTunnel.socket.end();
+    await firstClosed;
+    const replacement = await openTunnel(proxyAddress, "replacement.example.net:443");
+    expect(replacement.statusCode).toBe(200);
+  });
+
   it("pins CONNECT traffic and counts response bytes without recording payloads", async () => {
     const target = createServer((socket) => socket.on("data", (chunk) => socket.write(chunk)));
     servers.push(target);
@@ -149,6 +178,26 @@ function connectThroughProxy(
         if (!received.includes(payload)) resolve({ statusCode: response.statusCode ?? 0, payload: received });
       });
       socket.write(payload);
+    });
+    request.end();
+  });
+}
+
+function openTunnel(
+  address: AddressInfo,
+  authority: string,
+): Promise<{ statusCode: number; socket: Socket }> {
+  return new Promise((resolve, reject) => {
+    const request = httpRequest({
+      host: "127.0.0.1",
+      port: address.port,
+      method: "CONNECT",
+      path: authority,
+    });
+    request.once("error", reject);
+    request.once("connect", (response, socket) => {
+      clients.push(socket);
+      resolve({ statusCode: response.statusCode ?? 0, socket });
     });
     request.end();
   });

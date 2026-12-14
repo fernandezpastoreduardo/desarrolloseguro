@@ -20,7 +20,7 @@ import {
   MAX_TRANSPORT_PUBLIC_POLICY_DECLARATIONS_CHARS,
   MAX_TRANSPORT_PUBLIC_POLICY_DOCUMENTS_CHARS,
 } from "./transport-v1-evidence-contract.js";
-import type { ScanProfileVersion } from "./transport-v1-executor.js";
+import type { ScanProfileVersion } from "./scan-profile-contract.js";
 
 const MAX_IPC_REQUEST_BYTES = 4 * 1024;
 const MAX_IPC_RESPONSE_BYTES = MAX_TRANSPORT_IPC_RESPONSE_BYTES;

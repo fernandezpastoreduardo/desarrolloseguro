@@ -1,5 +1,21 @@
 # Features
 
+## Concurrencia de túneles del navegador de privacidad
+
+El proxy de egreso usado por Chromium limita el número de túneles TLS
+simultáneos para acotar recursos. El límite cuenta túneles lógicos, no los dos
+sockets que forman cada túnel (navegador y destino). La contabilidad de sockets
+para cierre y la cuota total de conexiones y bytes recibidos se mantienen
+independientes.
+
+La puerta de aceptación es que 32 túneles simultáneos puedan establecerse y
+que el siguiente sea rechazado de forma controlada. Al cerrarse un túnel se
+libera su plaza. El proxy conserva el pinning DNS a IPv4 pública, los puertos y
+métodos permitidos, los límites totales por análisis y el aislamiento de cada
+ejecución. La carga simultánea de recursos de una página pública no debe
+impedir que se carguen scripts de consentimiento por consumir dos plazas por
+túnel.
+
 Este documento separa capacidades ya disponibles de los siguientes incrementos. El estado operativo vigente está en [README.md](README.md).
 
 ## F1. Consultar informes públicos
@@ -50,6 +66,55 @@ comprobaciones estén pendientes o en curso. El estado de cada aspecto procede d
 persistido por el trabajo; no se simula progreso a partir del tiempo
 transcurrido.
 
+En las cuatro tarjetas oscuras se omite el párrafo de resumen redundante. La
+tarjeta de Ética se titula «Legalidad» sin cambiar el identificador ni la
+categoría interna del informe. Durante una actualización, cada fila de
+criterio visible muestra su propio spinner y estado pendiente/en curso; la
+tarjeta de Rendimiento indica por separado los perfiles móvil y escritorio.
+Los resultados anteriores permanecen visibles fuera de las filas que señalan
+actividad.
+
+En las filas de evidencia del informe, los criterios de cookies y rastreadores
+aprobados usan respectivamente «Sin cookies no esenciales instaladas antes de
+que el usuario las consienta o las rechace.» y «Sin rastreadores conocidos en
+la página». Si el criterio no se aprueba, se conserva una etiqueta descriptiva
+que no afirme la ausencia de esos elementos.
+
+La tarjeta de Seguridad presenta los cuatro criterios directamente y en este
+orden: «El dominio tiene una dirección pública en Internet», «La web protege
+los datos que envía el usuario», «La web devuelve el contenido de forma
+segura» y «La web cuenta con protección ante ataques desde el navegador».
+Este resumen completo aparece sin abrir el diálogo. La transparencia de
+servicios externos se titula «Transparencia con los servicios externos usados
+por la página».
+
+La tarjeta de Rendimiento muestra debajo de su media las puntuaciones
+individuales de «Móvil» y «Ordenador», ambas sobre 100. Durante una
+actualización conserva las notas del informe anterior si existen y añade por
+perfil su spinner y estado; si no hay nota disponible, lo indica sin inventar
+un valor.
+
+El bloque de inventario y transparencia backend se titula «Servicios externos
+utilizados por Grumphya» para su informe y «Servicios externos utilizados por
+Desarrollo Seguro» para el informe propio. Se elimina el párrafo de resumen
+inmediatamente posterior al título; la lista de proveedores, sus declaraciones
+y la explicación comparativa detallada se conservan.
+
+Cada proveedor se muestra inicialmente como una fila nativa `<details>` cerrada:
+el nombre y producto permanecen visibles en el resumen y un icono indica que se
+puede expandir. Propósito, declaraciones y política quedan dentro del panel
+expandible. La explicación general de alcance también queda cerrada inicialmente
+en un disclosure independiente, para que la tarjeta no vuelva a ocupar la
+altura de todos sus detalles al cargar.
+
+Cuando hay inventario backend y comparación pública, ambas fuentes se agrupan
+por `providerId` dentro de la misma fila expandible. Los servicios que aparecen
+solo en la comparación se añaden como filas propias para no perder evidencia.
+El bloque independiente «Servicios externos detectados» se omite en ese caso;
+el resumen general, la versión del catálogo y los destinos no clasificados
+quedan dentro del disclosure general de alcance. Los informes sin inventario
+backend conservan el bloque de comparación independiente.
+
 El contrato temporal `public-audit-progress-v1` contiene para cada aspecto
 `pending`, `running` o `complete`, sin porcentajes ni datos del sitio. Se
 almacena en `ds_scan_jobs` mientras el job está activo y la API lo expone solo
@@ -73,7 +138,16 @@ el proxy de salida seguro. Solo se permiten solicitudes GET/HEAD; se bloquean
 WebSockets y no se ejecutan acciones de escritura. El motor recibe únicamente
 la categoría Performance. Solo se conservan las métricas numéricas aprobadas y
 la puntuación, nunca el informe Lighthouse completo, el contenido ni recursos
-capturados.
+capturados. El contenedor de navegador dispone de hasta 1 GiB de memoria y 1 CPU.
+La ruta Lighthouse debe usar el ejecutable `chrome-headless-shell` que Playwright
+instala junto al Chromium fijado, no el binario Chrome normal, y debe usar
+`--no-sandbox` dentro del contenedor efímero. Chromium opera como usuario sin
+privilegios, con capacidades eliminadas y salida a red forzada por el proxy
+seguro. El smoke de la imagen debe arrancar el mismo binario mediante Puppeteer.
+Ante errores se incluye en el diagnóstico interno solo la fase y clase
+normalizada, sin mensaje, URL ni datos de la página. El coordinador que invoca
+el contenedor debe conservar esos dos campos en su log operativo; los valida
+con allowlist y no los copia a la evidencia pública.
 
 El perfil móvil usa las métricas FCP (10 %), Speed Index (10 %), LCP (25 %),
 TBT (30 %) y CLS (25 %) y la puntuación del modo `simulate` de una versión
@@ -130,11 +204,14 @@ comparte ni se consume antes de iniciar el perfil móvil o escritorio. El
 timeout del contenedor y el del coordinador cubren ambas ventanas más el
 escaneo base, el inicio y la limpieza del runtime; un perfil no debe quedar
 incompleto solo porque la observación anterior usó su propio presupuesto.
-El estado final de `DS-QUAL-02` se calcula después de combinar la evidencia
-HTTP inicial con las métricas de Chromium requeridas. El estado provisional
-`unknown` por ausencia temporal de métricas no puede sobrevivir si ambos
-perfiles se completaron; una respuesta lenta sigue siendo `fail`, y la falta
-de cualquier dato requerido sigue siendo `unknown`.
+La respuesta HTTP inicial y las métricas Chromium son observaciones
+independientes. El estado final de `DS-QUAL-02` se calcula con las métricas
+requeridas de ambos perfiles: un error de transporte o límite de tamaño en la
+respuesta inicial no invalida perfiles completos ni sus puntuaciones. Si el
+tiempo HTTP se midió y supera 2.500 ms, el control conserva `fail`; si falta
+cualquier dato requerido de un perfil, queda `unknown`. El informe conserva y
+explica por separado el error de la sonda HTTP. Véase
+[`independent-performance-measurements.md`](independent-performance-measurements.md).
 
 Un timeout al esperar `networkidle` no descarta por sí solo las métricas que
 Chromium ya haya medido: se mantiene el límite de observación y se evalúan los
@@ -170,7 +247,13 @@ superior a 2.500 ms conserva `fail`.
 
 **Disponible:** API `GET` de estado e informe y `POST` para solicitar una revisión nueva; límites antiabuso por minuto, capacidad compartida PostgreSQL y proyección que excluye evidencia interna. La consulta GET no encola trabajos cuando ya existe un informe; cuando no hay informe, la acción del buscador solicita una auditoría. La revisión nueva de una URL ya auditada requiere confirmar autorización. El portal consulta el estado cada cinco segundos, hasta 15 minutos mientras haya trabajo activo, y presenta el informe nuevo cuando queda guardado. Si falla la admisión o no aparece un trabajo activo ni un informe nuevo, detiene el sondeo y permite reintentar. El estado temporal incluye progreso real y monotónico por aspecto, persistido en el job y expuesto mientras siga activo. El runtime real está desplegado; el 20 de noviembre de 2026 se verificó una renovación periódica que produjo un informe nuevo y actualizó la certificación.
 
-**Corrección de persistencia `domain-v5`:** el validador SQL de resultados debe admitir el perfil `domain-v5` en los mismos puntos de allowlist que `domain-v4`, conservando la validación acotada de controles, métodos, rutas y evidencia. El control `DS-QUAL-02` admite y valida las métricas móvil/escritorio del perfil, con los mismos límites enteros seguros del parser TypeScript; un resultado `pass` requiere el conjunto completo. La migración debe extender de forma robusta definiciones históricas que puedan contener entradas duplicadas; su comprobación no puede limitarse a encontrar `domain-v5` en cualquier parte de la función. La regresión PostgreSQL debe ejecutar la persistencia real de un informe solicitado `domain-v5` con métricas completas y volver a leerlas. El job no se considera completado si se generó una observación pero el informe fue rechazado al guardarse.
+**Corrección de persistencia `domain-v5`:** el validador SQL de resultados debe admitir el perfil `domain-v5` en los mismos puntos de allowlist que `domain-v4`, conservando la validación acotada de controles, métodos, rutas y evidencia. El control `DS-QUAL-02` admite y valida las métricas móvil/escritorio del perfil, con los mismos límites enteros seguros del parser TypeScript; `pass` y `fail` se aceptan con perfiles completos, y `fail` también cuando la respuesta HTTP inicial medida supera 2.500 ms. La migración debe extender de forma robusta definiciones históricas que puedan contener entradas duplicadas; su comprobación no puede limitarse a encontrar `domain-v5` en cualquier parte de la función. La regresión PostgreSQL debe cubrir ambos motivos independientes para conservar `fail` con `probeErrorCode`. El job no se considera completado si se generó una observación pero el informe fue rechazado al guardarse.
+
+**Diagnóstico de error de sonda independiente:** para `DS-QUAL-02` en `domain-v5`, `probeErrorCode` puede coexistir con `pass` o `fail` si la evidencia incluye las métricas completas de móvil y escritorio. También se conserva `fail` cuando una respuesta HTTP inicial medida supera 2.500 ms, aunque falten métricas de navegador. En los demás casos incompletos, la ingestión conserva métricas parciales y diagnóstico y deriva `unknown`. La regla TypeScript y el trigger PostgreSQL deben aceptar y rechazar exactamente los mismos casos; un error de persistencia no debe convertir evidencia admitida por la aplicación en fallo del análisis.
+
+**Separación de errores de transporte y observaciones Chromium:** `probeErrorCode` describe la sonda HTTP inicial y no debe propagarse como diagnóstico de `DS-PRIV-05` o `DS-PRIV-06` cuando Chromium aporta evidencia concluyente para ese control. Si la proyección del navegador deja el control en `unknown`, el diagnóstico de transporte se conserva. La persistencia sigue exigiendo que cualquier resultado concluyente esté sustentado por la evidencia propia del control; no se amplía el allowlist SQL para aceptar combinaciones contradictorias.
+
+**Criterios:** las pruebas de proyección cubren resultados `pass` y `fail` de Chromium con y sin `probeErrorCode`, además de `unknown` conservando el diagnóstico. La regresión de persistencia completa un informe v5 con resultados de privacidad Chromium y verifica el informe final. El caso real que motivó el cambio termina en un informe legible en vez de ser rechazado al guardar; los resúmenes y conclusiones de las sondas no cambian.
 
 **Criterios:** errores y ausencia de informe no muestran un resultado inventado ni reutilizan silenciosamente un informe anterior; respuestas llevan `Cache-Control: no-store`; el estado `not_scanned` indica que no existe observación.
 
@@ -293,11 +376,65 @@ El worker y el coordinador están en Compose; el coordinador crea un executor de
 
 **Criterios:** cualquier fallo de cobertura, transporte o política deja el control como `unknown`/no evaluable; no se convierte en aprobado. El modelo de amenazas y los límites de confianza están en [scanner-safety.md](scanner-safety.md); el executor permanece apagado hasta demostrar allí los gates de red, aislamiento y evidencia.
 
+Para `DS-QUAL-02`, los diagnósticos públicos de perfiles incompletos se
+construyen únicamente con códigos allowlisted y la máscara de métricas ausentes.
+El contrato SQL de persistencia debe producir el mismo resumen que el saneador
+de core para ambos perfiles, incluidos códigos de navegador y mediciones
+requeridas ausentes; una discrepancia rechaza la transacción completa. La
+aceptación requiere una prueba PostgreSQL que persista el informe y compruebe
+que el resumen y los diagnósticos llegan al informe público sin truncarse. El
+helper SQL no se expone a `PUBLIC`; la migración concede `EXECUTE` a `ds_worker`
+solo cuando ese rol está provisionado, de modo que también pueda aplicarse en
+bases de integración que no crean roles de producción.
+
+**Diagnóstico del runtime de rendimiento:** cuando móvil devuelve un informe
+Lighthouse sin métricas requeridas o escritorio falla durante la observación,
+el executor registra en JSON Lines la fase y la clase de error normalizada. Para
+Lighthouse también registra solo indicadores de forma del resultado (presencia
+de categoría/auditorías y métricas requeridas), nunca URL, contenido, cabeceras,
+mensaje crudo de excepción ni datos de la página. El resultado sigue como
+`unknown` hasta que haya evidencia completa. La comprobación de aceptación debe
+reproducir el caso en el laboratorio y recorrer el informe persistido hasta su
+respuesta pública.
+
 ## F4. Almacenamiento y operación
 
 API, web, PostgreSQL, worker y coordinador se ejecutan en contenedores de Desarrollo Seguro con redes, volumen y secretos propios. El proxy público reenvía el dominio a la red de entrada exclusiva; API y PostgreSQL no publican puertos del host.
 
 **Criterios:** la base no comparte tablas, volúmenes o credenciales con otros sistemas; detener o actualizar este stack no ejecuta cambios en otros proyectos; backup y restauración se prueban sobre una instancia aislada.
+
+## F8. Diagnóstico operativo del navegador y laboratorio integrado
+
+Los diagnósticos internos que genera Chromium para Rendimiento deben llegar al
+log del coordinador incluso cuando el proceso Docker finaliza correctamente.
+Solo se reenvían eventos JSON con esquema allowlisted: etapa, clase de error,
+lista de métricas ausentes y presencia de campos estructurales Lighthouse. No se
+reenvían mensajes crudos, URL, contenido, cookies, cabeceras ni cuerpos.
+
+LAB-04 debe conservar su recorrido íntegro de UI a persistencia y limpiar solo
+los recursos etiquetados con el identificador de esa ejecución. Su asignación
+de subredes debe funcionar aunque Docker haya agotado los pools dinámicos
+predeterminados: selecciona bloques RFC1918 temporales no solapados con las
+redes existentes, verifica la asignación antes de arrancar servicios y falla antes de
+crear recursos si no encuentra bloques seguros. No reutiliza ni elimina redes
+de otros proyectos.
+
+**Criterios:**
+
+1. Una simulación de stderr del contenedor browser con registros permitidos
+   produce los mismos eventos seguros en los logs del coordinador al salir con
+   código cero; líneas ajenas o campos inesperados se descartan.
+2. El recorrido de error de Chromium devuelve la etapa y clase normalizada en
+   los logs, sin cambiar el estado público `unknown` ni alterar los datos del
+   informe.
+3. LAB-04 puede completar el recorrido en un Docker con sus pools dinámicos
+   agotados, usando redes aisladas y libres, y su limpieza no toca contenedores,
+   redes ni volúmenes ajenos a su `RUN_ID`.
+4. Si no hay bloques disjuntos disponibles, la prueba falla antes de arrancar
+   Compose y explica la etapa sin mostrar datos sensibles.
+5. La imagen local de desarrollo contiene Bash y OpenSSL, herramientas de
+   sistema que requieren los scripts y tests de CI, de modo que los gates
+   puedan ejecutarse sin acceder a repositorios de paquetes durante las pruebas.
 
 ## Perfil reducido `transport-v1`
 
@@ -306,3 +443,31 @@ La migración 007 registra un perfil nuevo e inmutable, con alcance solo `/` y c
 ## Límite actual
 
 El entrypoint worker (`pnpm --filter @desarrolloseguro/worker start`) compone el store PostgreSQL con rol `ds_worker`, procesador por lease, cliente del supervisor Unix y telemetría allowlisted. Usa polling serial, backoff limitado y parada por SIGINT/SIGTERM; requiere un secreto DB en fichero y propietario/grupo esperados para el socket. El supervisor tiene un entrypoint (`start:coordinator`) que enlaza servidor Unix y runner Docker, valida configuración y fija un socket Docker local explícito. Compose define ambos procesos de análisis; el coordinador es el único que monta el socket Docker y no tiene red propia. El worker solo comparte el socket Unix con él y pertenece al backend interno. Los schedulers separados ejecutan diariamente el purgado de informes de más de 90 días y la limpieza de informes públicos `on_demand` inactivos durante 30 días, además de encolar cada hora auditorías vencidas de certificaciones activas usando `ds_retention`; las funciones conservan informes certificados y dominios monitorizados. El observador fija DNS/IP validado, aplica TLS, HTTP→HTTPS y deriva evidencia de cabeceras; el executor limita sondas, intentos y bytes y reduce errores TLS a categorías seguras. El smoke post-deploy debe comprobar el firewall de egress, detectar una generación real de informe y rechazar resultados incompletos antes de declarar operativo el escáner. Ver [scanner-safety.md](scanner-safety.md) y [test-plan.md](test-plan.md).
+
+## F7. Navegación pública y Actualidad
+
+La navegación principal comparte enlaces y orden entre las vistas públicas y
+`/app/`. La sección editorial tiene un índice en
+`/desarrollo-seguro/actualidad.html` con varias tarjetas resumidas visibles a
+la vez y una página completa por noticia. Se integran los seis artículos
+aportados por el desarrollador tras verificar afirmaciones y atribuir las
+fuentes primarias. La publicación es estática y no agrega dependencias,
+seguimiento ni peticiones externas durante la carga. Alcance y criterios:
+[`public-navigation-and-actualidad.md`](public-navigation-and-actualidad.md).
+
+# Legibilidad de los encabezados de la auditoría de cookies
+
+En el detalle de Privacidad, los títulos de cada flujo y etapa de la auditoría
+de cookies deben mantener contraste legible sobre el fondo menta de sus
+tarjetas, también con el tema oscuro activo. El ajuste se limita al color de
+esos encabezados; no cambia el fondo, el contenido ni la estructura de las
+tarjetas.
+
+Criterios de aceptación:
+
+- Los títulos «Primera visita», «Rechazo · perfil limpio» y «Aceptación ·
+  perfil limpio», así como los encabezados de cada etapa, usan un color oscuro
+  legible sobre el fondo menta.
+- El encabezado general «Cookies antes y después de elegir» conserva el
+  contraste propio de su fondo.
+- No se añaden dependencias ni se cambia el comportamiento de la auditoría.

@@ -1,5 +1,5 @@
 import type { PrivacyBrowserObservation } from "./privacy-browser-observer.js";
-import type { PerformanceDiagnosticCode, PerformanceDiagnosticField } from "./performance-browser-observer.js";
+import type { LighthouseRuntimeFailure, PerformanceDiagnosticCode, PerformanceDiagnosticField } from "./performance-browser-observer.js";
 
 export const PRIVACY_BROWSER_MAX_RESPONSE_BYTES = 1024 * 1024;
 
@@ -14,6 +14,7 @@ export function parsePrivacyBrowserObservation(
   if (!isRecord(value) || value.protocolVersion !== 1 || value.requestId !== expected.requestId ||
       value.hostname !== expected.hostname || !["complete", "partial", "unknown"].includes(String(value.status)) ||
       !isFlow(value.initial) || !isFlow(value.accept) || !isFlow(value.reject) ||
+      value.informationNoticeAcknowledgement !== undefined && !isFlow(value.informationNoticeAcknowledgement) ||
       !Array.isArray(value.vendorControls) || !Array.isArray(value.thirdPartyRequestHosts) ||
       (value.performance !== undefined && !isPerformance(value.performance))) {
     throw new Error("executor_response_invalid");
@@ -40,23 +41,84 @@ function isPerformance(value: unknown): boolean {
   });
 }
 
-function isPerformanceDiagnostic(value: unknown): value is { code: PerformanceDiagnosticCode; missingMetrics?: readonly PerformanceDiagnosticField[] } {
+function isPerformanceDiagnostic(value: unknown): value is {
+  code: PerformanceDiagnosticCode;
+  missingMetrics?: readonly PerformanceDiagnosticField[];
+  runtimeFailure?: LighthouseRuntimeFailure;
+} {
   const codes: readonly PerformanceDiagnosticCode[] = ["observation_budget_exhausted", "observation_stopped_early",
     "request_budget_exceeded", "required_measurement_missing", "browser_timeout", "browser_observation_error"];
   const fields: readonly PerformanceDiagnosticField[] = ["fcpMs", "speedIndexMs", "lcpMs", "cls", "tbtMs", "ttfbMs", "transferBytes", "score"];
   if (!isRecord(value) || !codes.includes(value.code as PerformanceDiagnosticCode) ||
-      Object.keys(value).some((key) => key !== "code" && key !== "missingMetrics")) return false;
-  return value.missingMetrics === undefined || Array.isArray(value.missingMetrics) &&
-    value.missingMetrics.every((field) => fields.includes(field as PerformanceDiagnosticField));
+      Object.keys(value).some((key) => key !== "code" && key !== "missingMetrics" && key !== "runtimeFailure")) return false;
+  if (value.missingMetrics !== undefined && (!Array.isArray(value.missingMetrics) ||
+      !value.missingMetrics.every((field) => fields.includes(field as PerformanceDiagnosticField)))) return false;
+  if (value.runtimeFailure === undefined) return true;
+  if (!isRecord(value.runtimeFailure) || Object.keys(value.runtimeFailure).length !== 2) return false;
+  const stages: readonly LighthouseRuntimeFailure["stage"][] = ["launch_browser", "configure_page", "run_lighthouse", "read_result"];
+  const errorClasses: readonly LighthouseRuntimeFailure["errorClass"][] = ["timeout", "target_closed", "protocol", "type", "other"];
+  return stages.includes(value.runtimeFailure.stage as LighthouseRuntimeFailure["stage"]) &&
+    errorClasses.includes(value.runtimeFailure.errorClass as LighthouseRuntimeFailure["errorClass"]);
 }
 
 function isFlow(value: unknown): boolean {
   if (!isRecord(value) || !isRecord(value.phaseEvidence) || !Array.isArray(value.phaseEvidence.networkRequests) ||
       !Array.isArray(value.cookiesAfterChoice) || !Array.isArray(value.storageKeysAfterChoice) ||
-      !Array.isArray(value.signalHostsAfterChoice) || !Array.isArray(value.completedHostsAfterChoice)) return false;
+      !Array.isArray(value.signalHostsAfterChoice) || !Array.isArray(value.completedHostsAfterChoice) ||
+      !value.phaseEvidence.networkRequests.every(isNetworkRequestMetadata) ||
+      value.withdrawal !== undefined && !isWithdrawal(value.withdrawal)) return false;
   const { beforeChoice, afterChoice, afterReload } = value.phaseEvidence;
   return [beforeChoice, afterChoice, afterReload].every((snapshot) => snapshot === null ||
     isRecord(snapshot) && Array.isArray(snapshot.cookies) && Array.isArray(snapshot.storageKeys));
+}
+
+function isWithdrawal(value: unknown): boolean {
+  const reasonCodes = ["withdrawal_persisted", "withdrawal_control_missing", "unknown_toggle", "toggle_limit_exceeded",
+    "unsafe_save_control", "withdrawal_not_persisted", "withdrawal_observation_failed", "no_consent_to_withdraw"];
+  if (!isRecord(value) || Object.keys(value).some((key) => !["status", "reasonCode", "actionsToWithdraw", "withdrawalPersistedAfterReload", "phaseEvidence"].includes(key)) ||
+      !["evaluated", "unknown", "not_applicable"].includes(String(value.status)) || !reasonCodes.includes(String(value.reasonCode)) ||
+      (value.actionsToWithdraw !== null && (!Number.isSafeInteger(value.actionsToWithdraw) || (value.actionsToWithdraw as number) < 0)) ||
+      (value.withdrawalPersistedAfterReload !== null && typeof value.withdrawalPersistedAfterReload !== "boolean") ||
+      !isRecord(value.phaseEvidence) || Object.keys(value.phaseEvidence).some((key) => !["beforeWithdrawal", "choiceActionAtMs", "afterWithdrawal", "reloadStartedAtMs", "afterReload"].includes(key))) return false;
+  const phases = value.phaseEvidence;
+  if (["beforeWithdrawal", "afterWithdrawal", "afterReload"].some((key) => phases[key] !== null &&
+      (!isRecord(phases[key]) || !Array.isArray(phases[key].cookies) || !Array.isArray(phases[key].storageKeys)))) return false;
+  if (["choiceActionAtMs", "reloadStartedAtMs"].some((key) => phases[key] !== null &&
+      (!Number.isSafeInteger(phases[key]) || (phases[key] as number) < 0))) return false;
+  if (value.status === "evaluated") return value.reasonCode === "withdrawal_persisted" && value.withdrawalPersistedAfterReload === true;
+  if (value.status === "not_applicable") return value.reasonCode === "no_consent_to_withdraw" && value.withdrawalPersistedAfterReload === null;
+  return value.withdrawalPersistedAfterReload === null;
+}
+
+function isNetworkRequestMetadata(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  const requestContentType = value.requestContentType;
+  const requestContentLength = value.requestDeclaredContentLength;
+  const contentType = value.responseContentType;
+  const contentLength = value.responseContentLength;
+  const redirectedFromHostname = value.redirectedFromHostname;
+  const redirectHostname = value.redirectToHostname;
+  if (requestContentType !== undefined && requestContentType !== null &&
+      (typeof requestContentType !== "string" || !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/u.test(requestContentType))) return false;
+  if (requestContentLength !== undefined && requestContentLength !== null &&
+      (typeof requestContentLength !== "number" || !Number.isSafeInteger(requestContentLength) || requestContentLength < 0)) return false;
+  if (contentType !== undefined && contentType !== null &&
+      (typeof contentType !== "string" || !/^[a-z0-9!#$&^_.+-]+\/[a-z0-9!#$&^_.+-]+$/u.test(contentType))) return false;
+  if (contentLength !== undefined && contentLength !== null &&
+      (typeof contentLength !== "number" || !Number.isSafeInteger(contentLength) || contentLength < 0)) return false;
+  if (redirectedFromHostname !== undefined && redirectedFromHostname !== null && !isSafeHostname(redirectedFromHostname)) return false;
+  if (redirectHostname !== undefined && redirectHostname !== null && !isSafeHostname(redirectHostname)) return false;
+  return true;
+}
+
+function isSafeHostname(value: unknown): boolean {
+  if (typeof value !== "string" || value.length < 1 || value.length > 253) return false;
+  try {
+    const parsed = new URL(`https://${value}`);
+    return parsed.hostname.toLowerCase() === value.toLowerCase() && !parsed.username && !parsed.password;
+  } catch {
+    return false;
+  }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

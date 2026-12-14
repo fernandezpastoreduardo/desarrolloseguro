@@ -1,10 +1,13 @@
 import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { createHash, X509Certificate } from "node:crypto";
+import { readFileSync } from "node:fs";
+import { access, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
+import { createLighthouseStaticServer } from "./lighthouse-static-server.mjs";
 
 export const REQUIRED_CATEGORIES = [
   "performance",
@@ -15,10 +18,21 @@ export const REQUIRED_CATEGORIES = [
 export const INFORMATIONAL_CATEGORIES = ["seo"];
 export const MINIMUM_SCORE = 96;
 
-export function lighthouseChromeFlags({ ci = process.env.CI === "true", platform = process.platform } = {}) {
+export function lighthouseChromeFlags({
+  ci = process.env.CI === "true",
+  platform = process.platform,
+  testCertificateSpki,
+} = {}) {
   const flags = ["--headless", "--disable-extensions"];
+  if (testCertificateSpki) flags.push(`--ignore-certificate-errors-spki-list=${testCertificateSpki}`);
   if (ci && platform === "linux") flags.push("--no-sandbox", "--disable-dev-shm-usage");
   return flags.join(" ");
+}
+
+function certificateSpkiFingerprint(certificatePath) {
+  const certificate = new X509Certificate(readFileSync(certificatePath));
+  const publicKey = certificate.publicKey.export({ type: "spki", format: "der" });
+  return createHash("sha256").update(publicKey).digest("base64");
 }
 
 export function inspectLighthouseReport(report, expectedOrigin, minimumScore = MINIMUM_SCORE) {
@@ -87,32 +101,7 @@ function run(command, args, options = {}) {
   });
 }
 
-async function waitForServer(url, child, getStderr) {
-  if (child.pid === undefined) {
-    await new Promise((resolveSpawn, rejectSpawn) => {
-      child.once("spawn", resolveSpawn);
-      child.once("error", rejectSpawn);
-    });
-  }
-  const deadline = Date.now() + 20_000;
-  while (Date.now() < deadline) {
-    if (child.exitCode !== null && child.exitCode !== undefined) {
-      throw new Error(`lighthouse_preview_exited_early:${getStderr()}`);
-    }
-    if (child.signalCode !== null && child.signalCode !== undefined) {
-      throw new Error(`lighthouse_preview_signaled_early:${child.signalCode}:${getStderr()}`);
-    }
-    try {
-      const response = await fetch(url, { signal: AbortSignal.timeout(1_000) });
-      if (response.ok) return;
-    } catch {
-      await new Promise((resolveWait) => setTimeout(resolveWait, 150));
-    }
-  }
-  throw new Error("lighthouse_preview_timeout");
-}
-
-async function runLighthouse({ url, outputPath, preset, chromePath, cwd }) {
+async function runLighthouse({ url, outputPath, preset, chromePath, testCertificateSpki, cwd }) {
   const args = [
     "exec", "lighthouse", url,
     "--output=json",
@@ -120,7 +109,7 @@ async function runLighthouse({ url, outputPath, preset, chromePath, cwd }) {
     "--quiet",
     "--no-enable-error-reporting",
     "--only-categories=performance,accessibility,best-practices,seo",
-    `--chrome-flags=${lighthouseChromeFlags()}`,
+    `--chrome-flags=${lighthouseChromeFlags({ testCertificateSpki })}`,
   ];
   if (preset) args.push(`--preset=${preset}`);
   await run("pnpm", args, {
@@ -133,22 +122,36 @@ async function runLighthouse({ url, outputPath, preset, chromePath, cwd }) {
 export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
   const webDirectory = join(cwd, "apps/desarrollo-seguro/web");
   const previewPort = await findAvailablePort();
-  const baseUrl = `http://127.0.0.1:${previewPort}/app/`;
+  const baseUrl = `https://127.0.0.1:${previewPort}/app/`;
   const artifactDirectory = await mkdtemp(join(tmpdir(), "desarrollo-seguro-lighthouse-"));
   let preview;
 
   try {
-    await run("pnpm", ["--filter", "@desarrolloseguro/web", "build"], { cwd });
-    preview = spawn(process.execPath, [
-      join(webDirectory, "node_modules/vite/bin/vite.js"),
-      "preview", "--host", "127.0.0.1", "--port", String(previewPort), "--strictPort",
-    ], { cwd: webDirectory, stdio: ["ignore", "pipe", "pipe"] });
-    let previewStderr = "";
-    preview.stdout?.resume();
-    preview.stderr?.on("data", (chunk) => {
-      previewStderr = `${previewStderr}${chunk}`.slice(-2_000);
+    const certificatePath = join(artifactDirectory, "localhost.crt");
+    const keyPath = join(artifactDirectory, "localhost.key");
+    await run("openssl", [
+      "req", "-x509", "-newkey", "rsa:2048", "-nodes",
+      "-keyout", keyPath,
+      "-out", certificatePath,
+      "-subj", "/CN=127.0.0.1",
+      "-addext", "subjectAltName=IP:127.0.0.1,DNS:localhost",
+      "-days", "1",
+    ], { cwd });
+    const testCertificateSpki = certificateSpkiFingerprint(certificatePath);
+    if (process.env.LIGHTHOUSE_USE_PREBUILT_DIST === "true") {
+      await access(join(webDirectory, "dist/index.html"));
+    } else {
+      await run("pnpm", ["--filter", "@desarrolloseguro/web", "build"], { cwd });
+    }
+    preview = createLighthouseStaticServer({
+      distDirectory: join(webDirectory, "dist"),
+      key: readFileSync(keyPath),
+      cert: readFileSync(certificatePath),
     });
-    await waitForServer(baseUrl, preview, () => previewStderr);
+    await new Promise((resolveListen, rejectListen) => {
+      preview.once("error", rejectListen);
+      preview.listen(previewPort, "127.0.0.1", resolveListen);
+    });
     const requireFromWeb = createRequire(join(webDirectory, "package.json"));
     const chromePath = process.env.CHROME_PATH || requireFromWeb("@playwright/test").chromium.executablePath();
     const reports = [
@@ -163,6 +166,7 @@ export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
         outputPath: path,
         preset: reportSpec.preset,
         chromePath,
+        testCertificateSpki,
         cwd,
       });
       const result = inspectLighthouseReport(report, new URL(baseUrl).origin);
@@ -173,12 +177,7 @@ export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
     if (failed) process.exitCode = 1;
   } finally {
     if (preview) {
-      preview.kill("SIGTERM");
-      await new Promise((resolveExit) => {
-        if (preview.exitCode !== null) return resolveExit();
-        const timeout = setTimeout(() => { preview.kill("SIGKILL"); resolveExit(); }, 3_000);
-        preview.once("exit", () => { clearTimeout(timeout); resolveExit(); });
-      });
+      await new Promise((resolveClose) => preview.close(() => resolveClose()));
     }
     await rm(artifactDirectory, { recursive: true, force: true });
   }

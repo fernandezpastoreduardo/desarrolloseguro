@@ -1,6 +1,5 @@
-import { chmod, lstat, stat, unlink } from "node:fs/promises";
+import { chmod, lstat, unlink } from "node:fs/promises";
 import { createServer, type Server, type Socket } from "node:net";
-import { dirname } from "node:path";
 import { SCAN_FAILURE_CODES, type ScanFailureCode } from "@desarrolloseguro/core";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 import {
@@ -14,6 +13,9 @@ import { parseScanTargetUrl } from "@desarrolloseguro/core";
 import { readScanFailureDiagnostic } from "./runtime-diagnostics.js";
 import { RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
 import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
+import { prepareRuntimeCoordinatorSocket } from "./runtime-coordinator-socket-policy.js";
+import { createRuntimeCoordinatorTraceWriter, type RuntimeCoordinatorTraceWriter } from "./runtime-coordinator-trace.js";
+import type { PublicAuditCaptureRendezvousRegistrationV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 
 const MAX_ACTIVE_JOBS = 1;
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -34,6 +36,14 @@ export type RuntimeCoordinatorServerOptions = {
   socketUid: number;
   socketGid: number;
   executionTimeoutMs?: number;
+  writeTrace?: RuntimeCoordinatorTraceWriter;
+  registerPublicAuditCaptureRendezvous?: (input: {
+    analysisId: string;
+    hostname: string;
+    requestId: string;
+    signal: AbortSignal;
+    deadlineAt: number;
+  }) => PublicAuditCaptureRendezvousRegistrationV1 | null;
 };
 
 /** Serves one bounded runtime request over a protected Unix socket. */
@@ -55,13 +65,14 @@ export async function listenRuntimeCoordinator(
   ) {
     throw new Error("runtime_coordinator_config_invalid");
   }
-  await assertPrivateSocketDirectory(options.socketPath, options.socketUid, options.socketGid);
+  await prepareRuntimeCoordinatorSocket(options.socketPath, options.socketUid, options.socketGid);
   const server = createServer();
   let activeJobs = 0;
   const controllers = new Set<AbortController>();
   const clients = new Set<Socket>();
   const activeTasks = new Set<Promise<void>>();
   const executionTimeoutMs = options.executionTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
+  const writeTrace = options.writeTrace ?? createRuntimeCoordinatorTraceWriter();
   server.on("connection", (socket) => {
     if (activeJobs >= MAX_ACTIVE_JOBS) {
       socket.destroy();
@@ -69,10 +80,19 @@ export async function listenRuntimeCoordinator(
     }
     activeJobs += 1;
     clients.add(socket);
-    handleRequest(socket, runner, controllers, activeTasks, executionTimeoutMs, () => {
-      activeJobs -= 1;
-      clients.delete(socket);
-    });
+    handleRequest(
+      socket,
+      runner,
+      controllers,
+      activeTasks,
+      executionTimeoutMs,
+      writeTrace,
+      options.registerPublicAuditCaptureRendezvous,
+      () => {
+        activeJobs -= 1;
+        clients.delete(socket);
+      },
+    );
   });
 
   await listen(server, options.socketPath);
@@ -107,40 +127,14 @@ export async function listenRuntimeCoordinator(
   };
 }
 
-async function assertPrivateSocketDirectory(
-  socketPath: string,
-  expectedUid: number,
-  expectedGid: number,
-): Promise<void> {
-  try {
-    const directory = await stat(dirname(socketPath));
-    if (
-      !directory.isDirectory() ||
-      directory.uid !== expectedUid ||
-      directory.gid !== expectedGid ||
-      (directory.mode & 0o027) !== 0
-    ) {
-      throw new Error("runtime_coordinator_socket_directory_untrusted");
-    }
-    try {
-      await lstat(socketPath);
-      throw new Error("runtime_coordinator_socket_already_exists");
-    } catch (error) {
-      if (error instanceof Error && error.message === "runtime_coordinator_socket_already_exists") {
-        throw error;
-      }
-    }
-  } catch {
-    throw new Error("runtime_coordinator_socket_directory_untrusted");
-  }
-}
-
 function handleRequest(
   socket: Socket,
   runner: RuntimeCoordinatorRunner,
   controllers: Set<AbortController>,
   activeTasks: Set<Promise<void>>,
   executionTimeoutMs: number,
+  writeTrace: RuntimeCoordinatorTraceWriter,
+  registerPublicAuditCaptureRendezvous: RuntimeCoordinatorServerOptions["registerPublicAuditCaptureRendezvous"],
   onClose: () => void,
 ): void {
   let receivedBytes = 0;
@@ -150,19 +144,45 @@ function handleRequest(
   let completed = false;
   let dispatched = false;
   let executionSettled = false;
+  let executionTimedOut = false;
+  let publicAuditCaptureRegistration: PublicAuditCaptureRendezvousRegistrationV1 | undefined;
+  let rendezvousFinalized = false;
+  let rendezvousFinalization: Promise<void> | undefined;
   const timeout = setTimeout(() => {
     controller.abort();
     socket.destroy();
   }, REQUEST_TIMEOUT_MS);
+  function markGenericRequestTerminal(): void {
+    if (rendezvousFinalized) return;
+    rendezvousFinalized = true;
+    publicAuditCaptureRegistration?.markGenericTerminal();
+  }
+  function abortRendezvous(): Promise<void> {
+    if (rendezvousFinalized) return rendezvousFinalization ?? Promise.resolve();
+    rendezvousFinalized = true;
+    if (!publicAuditCaptureRegistration) return Promise.resolve();
+    rendezvousFinalization = Promise.resolve(publicAuditCaptureRegistration?.abort()).then(
+      () => undefined,
+      () => undefined,
+    );
+    return rendezvousFinalization;
+  }
   const finish = () => {
     if (completed) return;
     completed = true;
     clearTimeout(timeout);
-    controllers.delete(controller);
-    onClose();
+    const finalize = () => {
+      controllers.delete(controller);
+      onClose();
+    };
+    if (rendezvousFinalization) void rendezvousFinalization.finally(finalize);
+    else finalize();
   };
   socket.once("close", () => {
-    if (!completed) controller.abort();
+    if (!completed) {
+      controller.abort();
+      void abortRendezvous();
+    }
     if (!dispatched || executionSettled) finish();
   });
   socket.on("data", (chunk) => {
@@ -207,22 +227,86 @@ function handleRequest(
       else socket.destroy();
       return;
     }
+    trace("request_accepted");
+    if (request.publicAuditAnalysisId !== undefined) {
+      if (!registerPublicAuditCaptureRendezvous) {
+        trace("runner_failed", { stage: "executor", code: "executor_application_failed" });
+        sendFailure(socket, request.requestId, "executor_failed", {
+          stage: "executor",
+          code: "executor_application_failed",
+        });
+        trace("response_sent", { stage: "executor", code: "executor_application_failed" });
+        finish();
+        return;
+      }
+      try {
+        publicAuditCaptureRegistration = registerPublicAuditCaptureRendezvous({
+          analysisId: request.publicAuditAnalysisId,
+          hostname: request.hostname,
+          requestId: request.requestId,
+          signal: controller.signal,
+          deadlineAt: Date.now() + executionTimeoutMs,
+        }) ?? undefined;
+        if (!publicAuditCaptureRegistration) throw new Error("public_audit_rendezvous_unavailable");
+      } catch {
+        trace("runner_failed", { stage: "executor", code: "executor_application_failed" });
+        sendFailure(socket, request.requestId, "executor_failed", {
+          stage: "executor",
+          code: "executor_application_failed",
+        });
+        trace("response_sent", { stage: "executor", code: "executor_application_failed" });
+        finish();
+        return;
+      }
+    }
     const executionTimer = setTimeout(() => {
+      executionTimedOut = true;
       controller.abort();
-      sendFailure(socket, request.requestId, "executor_failed", {
-        stage: "executor",
-        code: "runtime_execution_timeout",
+      void abortRendezvous().finally(() => {
+        if (socket.destroyed) return;
+        trace("response_sent", { stage: "executor", code: "runtime_execution_timeout" });
+        sendFailure(socket, request.requestId, "executor_failed", {
+          stage: "executor",
+          code: "runtime_execution_timeout",
+        });
       });
+      trace("runner_failed", { stage: "executor", code: "runtime_execution_timeout" });
     }, executionTimeoutMs);
     const task = Promise.resolve()
-      .then(() => runner.execute(request, controller.signal, (event) => {
-        if (socket.destroyed || controller.signal.aborted) return;
-        socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
-      }))
+      .then(() => {
+        if (request.publicAuditAnalysisId !== undefined) {
+          const readyLine = `${JSON.stringify({
+            protocolVersion: 1,
+            requestId: request.requestId,
+            publicAuditCaptureReady: { analysisId: request.publicAuditAnalysisId },
+          })}\n`;
+          return new Promise<void>((resolve, reject) => {
+            if (socket.destroyed || controller.signal.aborted) {
+              reject(new Error("request_aborted"));
+              return;
+            }
+            socket.write(readyLine, (error) => error ? reject(error) : resolve());
+          }).then(() => {
+            trace("runner_started");
+            const runtimeRequest = { ...request };
+            delete runtimeRequest.publicAuditAnalysisId;
+            return runner.execute(runtimeRequest, controller.signal, (event) => {
+              if (socket.destroyed || controller.signal.aborted) return;
+              socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
+            });
+          });
+        }
+        trace("runner_started");
+        return runner.execute(request, controller.signal, (event) => {
+          if (socket.destroyed || controller.signal.aborted) return;
+          socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
+        });
+      })
       .then(
         (result) => {
           executionSettled = true;
           clearTimeout(executionTimer);
+          if (!executionTimedOut) trace("runner_completed");
           if (!controller.signal.aborted && !socket.destroyed) {
             let response: ReturnType<typeof parseTransportV1ExecutorResponse>;
             try {
@@ -237,47 +321,72 @@ function handleRequest(
                 request.targetUrl ? parseScanTargetUrl(request.targetUrl).targetPath : "/",
               );
             } catch {
-              sendFailure(socket, request.requestId, "executor_failed", {
-                stage: "response_validation",
-                code: "executor_response_invalid",
+              const failureDiagnostic = { stage: "response_validation", code: "executor_response_invalid" } as const;
+              trace("runner_failed", failureDiagnostic);
+              void abortRendezvous().finally(() => {
+                if (!socket.destroyed) {
+                  sendFailure(socket, request.requestId, "executor_failed", { ...failureDiagnostic });
+                  trace("response_sent", failureDiagnostic);
+                }
+                finish();
               });
-              finish();
               return;
             }
-            sendResponse(socket, response);
+            const failureDiagnostic = sendResponse(socket, response);
+            if (failureDiagnostic) {
+              trace("runner_failed", failureDiagnostic);
+              void abortRendezvous().finally(() => {
+                if (!socket.destroyed) {
+                  sendFailure(socket, request.requestId, "executor_failed", failureDiagnostic);
+                  trace("response_sent", failureDiagnostic);
+                }
+                finish();
+              });
+              return;
+            }
+            trace("response_sent");
+            markGenericRequestTerminal();
           }
           finish();
         },
-        (error: unknown) => {
+        async (error: unknown) => {
           executionSettled = true;
           clearTimeout(executionTimer);
+          const diagnostic = readScanFailureDiagnostic(error) ?? {
+            stage: "executor" as const,
+            code: "executor_application_failed" as const,
+          };
+          if (!executionTimedOut) trace("runner_failed", diagnostic);
+          await abortRendezvous();
           if (!controller.signal.aborted && !socket.destroyed) {
             sendFailure(
               socket,
               request.requestId,
               getRuntimeFailureCode(error),
-              readScanFailureDiagnostic(error) ?? {
-                stage: "executor",
-                code: "executor_application_failed",
-              },
+              diagnostic,
             );
+            trace("response_sent", diagnostic);
           }
           finish();
         },
       )
-      .catch((error: unknown) => {
+      .catch(async (error: unknown) => {
         executionSettled = true;
         clearTimeout(executionTimer);
+        const diagnostic = readScanFailureDiagnostic(error) ?? {
+          stage: "executor" as const,
+          code: "executor_application_failed" as const,
+        };
+        if (!executionTimedOut) trace("runner_failed", diagnostic);
+        await abortRendezvous();
         if (!socket.destroyed) {
           sendFailure(
             socket,
             request.requestId,
             getRuntimeFailureCode(error),
-            readScanFailureDiagnostic(error) ?? {
-              stage: "executor",
-              code: "executor_application_failed",
-            },
+            diagnostic,
           );
+          trace("response_sent", diagnostic);
         }
         finish();
       })
@@ -285,22 +394,36 @@ function handleRequest(
         activeTasks.delete(task);
       });
     activeTasks.add(task);
+
+    function trace(
+      phase: Parameters<RuntimeCoordinatorTraceWriter>[0]["phase"],
+      failureDiagnostic?: { stage: string; code: string },
+    ): void {
+      writeTrace({
+        type: "runtime_coordinator_trace",
+        requestId: request.requestId,
+        phase,
+        ...(failureDiagnostic ? { failureDiagnostic } : {}),
+      });
+    }
+
   }
 }
 
 function sendResponse(
   socket: Socket,
   response: ReturnType<typeof parseTransportV1ExecutorResponse>,
-): void {
+): { stage: "response_validation"; code: "executor_response_too_large" } | null {
   const payload = Buffer.from(JSON.stringify(response));
   if (payload.byteLength > MAX_EXECUTOR_RESPONSE_BYTES) {
-    sendFailure(socket, response.requestId, "executor_failed", {
-      stage: "response_validation",
-      code: "executor_response_too_large",
-    });
-    return;
+    const failureDiagnostic = {
+      stage: "response_validation" as const,
+      code: "executor_response_too_large" as const,
+    };
+    return failureDiagnostic;
   }
   socket.end(payload);
+  return null;
 }
 
 function sendFailure(

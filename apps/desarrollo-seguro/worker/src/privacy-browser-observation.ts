@@ -62,6 +62,7 @@ function unknownPrivacyObservation(input: PrivacyBrowserInput): PrivacyBrowserOb
     status: "unknown",
     context: { browser: "Chromium", locale: "es-ES", timezone: "Europe/Madrid", viewport: "desktop-1365x768" },
     initial: unknownFlow(),
+    informationNoticeAcknowledgement: unknownFlow(),
     policyLinkVisit: { status: "unknown", link: null, documentAccess: "unknown", navigationStartedAtMs: null, beforeNavigation: null, afterNavigation: null },
     accept: unknownFlow(),
     reject: unknownFlow(),

@@ -165,6 +165,7 @@ export function parsePublicServiceComparison(value: unknown): PublicServiceCompa
   if (!providerDocumentation || providerDocumentation.some((item) => item === null)) return null;
   const confirmedContradiction = providerDocumentation.some((item) => item?.status === "contradiction_confirmed");
   if ((reasonCode === "auditor_error") !== (status === "unknown") ||
+      (reasonCode === "auditor_error" && providerDocumentation.length > 0) ||
       reasonCode === "observed_service_undisclosed" && (status !== "fail" || !items.some(({ observation }) => observation === "observed")) ||
       reasonCode === "provider_documentation_contradiction" && (status !== "fail" || !confirmedContradiction) ||
       reasonCode === "public_policy_missing" && (status !== "fail" || items.some(({ observation }) => observation === "observed")) ||

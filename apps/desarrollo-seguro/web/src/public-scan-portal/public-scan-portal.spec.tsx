@@ -1,75 +1,30 @@
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
-import { parsePublicServiceComparison } from "@desarrolloseguro/core";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { assessPrivacy, parsePublicServiceComparison, PRIVACY_CRITERIA, projectPublicEvidence } from "@desarrolloseguro/core";
 import { PublicScanPortal } from "../index.js";
+import { PUBLIC_REPORT, REPORT_ID, REPORT_SUMMARY } from "./public-scan-portal.fixtures.js";
 
 const DOMAIN_INPUT_NAME = "URL HTTPS que quieres auditar";
 const SEARCH_BUTTON_NAME = "Consultar informe";
 const STATUS_ENDPOINT = "/api/desarrollo-seguro/v1/domains/example.com/status?targetUrl=https%3A%2F%2Fexample.com%2F";
 const ANALYSIS_REQUEST_ENDPOINT =
   "/api/desarrollo-seguro/v1/domains/example.com/analysis-requests";
-const REPORT_SUMMARY = "La cabecera de seguridad está presente.";
 const RATE_LIMIT_MESSAGE = "Espera un minuto y vuelve a intentarlo.";
-const REPORT_ID = "123e4567-e89b-42d3-a456-426614174000";
+const JOB_ID = "123e4567-e89b-42d3-a456-426614174123";
+const NOTICE_COOKIE = "ds-first-entry-notice-dismissed";
 
-const PUBLIC_REPORT = {
-  id: REPORT_ID,
-  hostname: "example.com",
-  profileVersion: "controls-v3",
-  scannerVersion: "scanner-v1",
-  vantage: "same_vps",
-  trigger: "requested",
-  startedAt: "2026-11-03T07:00:00.000Z",
-  completedAt: "2026-11-03T07:01:00.000Z",
-  expiresAt: "2026-11-03T08:01:00.000Z",
-  verdict: "inconclusive",
-  globalAssessment: {
-    policyVersion: "mvp-global-v2",
-    status: "not_available",
-    score: null,
-    legalViolationAccredited: false,
-    weights: { ethics: 50, privacy: 50 },
-    ethicsCoverage: { assessedCriteria: 1, totalCriteria: 8 },
-    privacyCoverage: null,
-  },
-  ethicsAssessment: {
-    policyVersion: "domain-ethics-v3",
-    score: 100,
-    assessedCriteria: 1,
-    totalCriteria: 8,
-    maturity: "preliminary",
-    criteria: [
-      { id: "dns-integrity", label: "Resolución DNS", status: "pass", weight: 10 },
-      { id: "transport-security", label: "Seguridad del transporte TLS", status: "unknown", weight: 25 },
-      { id: "http-availability", label: "Respuesta HTTP", status: "unknown", weight: 15 },
-      { id: "security-headers", label: "Cabeceras de seguridad", status: "unknown", weight: 20 },
-      { id: "third-party-data-use", label: "Transparencia sobre servicios externos", status: "unknown", weight: 10 },
-      { id: "initial-cookie-risk", label: "Cookies conocidas en la respuesta inicial", status: "unknown", weight: 10 },
-      { id: "tracking", label: "Rastreadores y mapas de calor", status: "unknown", weight: 5 },
-      { id: "performance", label: "Rendimiento", status: "unknown", weight: 5 },
-    ],
-    reasons: ["El auditor no pudo terminar la revisión de la información pública sobre servicios externos."],
-    interpretation: "Indicador provisional de DNS, TLS, HTTP, cabeceras y cookies conocidas en la respuesta inicial. No evalúa el consentimiento real, las prácticas de datos de terceros, los rastreadores dinámicos ni el rendimiento; no es una certificación.",
-  },
-  processorTransparencyAssessment: null,
-  publicPolicyTransparencyAssessment: null,
-  scope: ["/"],
-  checks: [
-    {
-      controlId: "DS-HDR-01",
-      status: "pass",
-      required: true,
-      severity: "high",
-      observedAt: "2026-11-03T07:01:00.000Z",
-      targetPath: "/",
-      method: "GET",
-      summary: REPORT_SUMMARY,
-      limitation: "Solo se observó la portada.",
-      evidence: { hsts: true, nosniff: true, csp: false },
-    },
-  ],
-};
+function clearNoticeCookie(): void {
+  document.cookie = `${NOTICE_COOKIE}=; Path=/; Max-Age=0; SameSite=Lax`;
+}
+
+function queuedAnalysisResponse(
+  hostname = "example.com",
+  targetUrl = `https://${hostname}/`,
+): Response {
+  return Response.json({ hostname, targetUrl, state: "queued", jobId: JOB_ID }, { status: 202 });
+}
+
 const SCORED_PUBLIC_REPORT = {
   ...PUBLIC_REPORT,
   globalAssessment: {
@@ -115,16 +70,114 @@ const SCORED_PUBLIC_REPORT = {
 };
 
 describe("PublicScanPortal", () => {
+  beforeEach(() => {
+    clearNoticeCookie();
+    document.cookie = `${NOTICE_COOKIE}=1; Path=/; Max-Age=31536000; SameSite=Lax`;
+    vi.stubGlobal("localStorage", {
+      getItem: () => "1",
+      setItem: vi.fn(),
+      removeItem: vi.fn(),
+      clear: vi.fn(),
+    });
+  });
+
   afterEach(() => {
     cleanup();
+    clearNoticeCookie();
     window.history.replaceState({}, "", "/");
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  it("shows the two-profile performance score and evidence for domain-v5", async () => {
+  it("shows cookie counts and catalog matches for initial, rejection and acceptance states", async () => {
+    const observedCookie = (name: string) => ({ name, domain: ".talentoypersonas.com", secure: true, httpOnly: false, ruleIds: ["google-analytics-cookie-ga-v1"] });
+    const snapshot = (capturedAtMs: number, cookieCount: number) => ({
+      capturedAtMs, complete: true, cookieCount, matchedCookieCount: 2,
+      cookies: [observedCookie("_ga"), observedCookie("_ga_4ZW5GCS16C")],
+    });
+    const cookieAudit = {
+      catalog: [{ ruleId: "google-analytics-cookie-ga-v1", datasetVersion: "privacy-knowledge-v1", category: "analytics", provider: "Google Analytics", purpose: "Identificador de cliente para distinguir personas usuarias y sesiones.", confidence: "high", classification: "confirmed", sourceUrl: "https://developers.google.com/analytics/devguides/collection/ga4/tag-options?hl=es-419", reviewedAt: "2026-11-21" }],
+      initial: snapshot(100, 2),
+      accept: { status: "evaluated", beforeChoice: snapshot(110, 2), afterChoice: snapshot(120, 2), afterReload: snapshot(130, 2) },
+      reject: { status: "evaluated", beforeChoice: snapshot(210, 2), afterChoice: snapshot(220, 2), afterReload: snapshot(230, 2) },
+    };
+    const privacyAssessment = assessPrivacy({
+      criteria: PRIVACY_CRITERIA.map(({ id }) => ({ id, status: id === "choice-parity" ? "evaluated" : "unknown", findings: [] })),
+      evidence: { cookieNames: ["_ga", "_ga_4ZW5GCS16C"], providers: ["Google Analytics"], domains: ["region1.google-analytics.com"], cookieAudit },
+    });
+    const report = {
+      ...SCORED_PUBLIC_REPORT,
+      globalAssessment: { ...SCORED_PUBLIC_REPORT.globalAssessment, status: "review", score: null, privacyCoverage: { assessedCriteria: 1, unknownCriteria: 4, notApplicableCriteria: 0, totalCriteria: 5 } },
+      privacyAssessment,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(report)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("heading", { name: "Cookies antes y después de elegir" })).toBeVisible();
+    expect(document.getElementById("public-policy-transparency-heading")).toBeNull();
+    expect(screen.getAllByText(/Sin puntuación · 1 de 5 criterios evaluados · 4 sin resultado/u)).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Aceptación · perfil limpio" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Rechazo · perfil limpio" })).toBeVisible();
+    expect(screen.getAllByText(/2 cookies observadas; 2 coincidencias de catálogo/u)).toHaveLength(7);
+    expect(screen.getAllByText(/Google Analytics · Analítica/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("link", { name: "Fuente oficial" }).length).toBeGreaterThan(0);
+  }, 15_000);
+
+  it("shows unmatched cookie names without classifying them as technical or infringing", async () => {
+    const unknownSnapshot = {
+      capturedAtMs: 100,
+      complete: true,
+      cookieCount: 2,
+      matchedCookieCount: 0,
+      cookies: [
+        { name: "session_marker", domain: "mediamarkt.es", secure: true, httpOnly: true, ruleIds: [] },
+        { name: "consent_state", domain: "mediamarkt.es", secure: true, httpOnly: false, ruleIds: [] },
+      ],
+    };
+    const privacyAssessment = assessPrivacy({
+      criteria: PRIVACY_CRITERIA.map(({ id }) => ({ id, status: "unknown", findings: [] })),
+      evidence: {
+        cookieNames: ["session_marker", "consent_state"],
+        providers: [],
+        domains: ["mediamarkt.es"],
+        cookieAudit: {
+          catalog: [],
+          initial: unknownSnapshot,
+          accept: { status: "unknown", beforeChoice: unknownSnapshot, afterChoice: null, afterReload: null },
+          reject: { status: "unknown", beforeChoice: unknownSnapshot, afterChoice: null, afterReload: null },
+        },
+      },
+    });
+    const report = {
+      ...SCORED_PUBLIC_REPORT,
+      globalAssessment: {
+        ...SCORED_PUBLIC_REPORT.globalAssessment,
+        status: "review",
+        score: null,
+        privacyCoverage: { assessedCriteria: 0, unknownCriteria: 5, notApplicableCriteria: 0, totalCriteria: 5 },
+      },
+      privacyAssessment,
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(report)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    expect(await screen.findByRole("heading", { name: "Cookies antes y después de elegir" })).toBeVisible();
+    expect(screen.getAllByText(/2 cookies observadas; 0 coincidencias de catálogo/u).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("session_marker").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("consent_state").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Sin coincidencia en el catálogo consultado; finalidad no clasificada\./u).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/cookies técnicas/u)).not.toBeInTheDocument();
+    expect(screen.queryByText(/incumplimiento legal/u)).not.toBeInTheDocument();
+  });
+
+  it("shows complete profile scores when the independent HTTP probe exceeds its size limit", async () => {
     const performanceEvidence = {
-      inspected: true,
+      inspected: false,
+      probeErrorCode: "response_size_limit_exceeded",
       mobileFcpMs: 1_820,
       mobileSpeedIndexMs: 2_200,
       mobileScoreModelVersion: "lighthouse-13.6.0",
@@ -139,7 +192,7 @@ describe("PublicScanPortal", () => {
       desktopClsMilli: 40,
       desktopTbtMs: 80,
       desktopTtfbMs: 300,
-      desktopTransferBytes: 800_000,
+      desktopTransferBytes: 1_250_000,
       desktopScore: 92,
     };
     const targetPath = "/servicio?plan=pro";
@@ -160,7 +213,7 @@ describe("PublicScanPortal", () => {
           method: "GET",
           summary: "Carga medida en móvil y escritorio.",
           limitation: "Medición propia tipo Lighthouse.",
-          evidence: performanceEvidence,
+          evidence: projectPublicEvidence("DS-QUAL-02", performanceEvidence),
         },
       ],
     };
@@ -173,18 +226,23 @@ describe("PublicScanPortal", () => {
       name: "Rendimiento: 88 de 100 puntos; 1 de 1 aspectos evaluados",
     })).toBeVisible();
     expect(screen.getByText("88/100 · media de móvil y escritorio")).toBeVisible();
+    const profileScores = screen.getByRole("list", { name: "Perfiles de rendimiento" });
+    expect(within(profileScores).getByText("Móvil")).toBeVisible();
+    expect(within(profileScores).getByText("84/100")).toBeVisible();
+    expect(within(profileScores).getByText("Ordenador")).toBeVisible();
+    expect(within(profileScores).getByText("92/100")).toBeVisible();
     const performanceButton = document.querySelector('[data-category-id="performance"]');
     expect(performanceButton).not.toBeNull();
     fireEvent.click(performanceButton!);
     expect(screen.getByRole("dialog", { name: "Rendimiento" })).toBeVisible();
-    expect(screen.getByText(/Móvil 84\/100 con Lighthouse 13\.6\.0 y escritorio 92\/100; nota media 88\/100/u)).toBeVisible();
     fireEvent.click(screen.getByText("Ver evidencias técnicas (1 comprobación)"));
     expect(screen.getByText("Móvil · FCP")).toBeVisible();
     expect(screen.getByText("1820 ms")).toBeVisible();
     expect(screen.getByText("Móvil · CLS")).toBeVisible();
     expect(screen.getByText("0,120")).toBeVisible();
     expect(screen.getByText("Escritorio · puntuación")).toBeVisible();
-    expect(screen.getByText(/2\.000\.000 bytes/u)).toBeVisible();
+    expect(screen.getAllByText(/2\.000\.000 bytes/u).length).toBeGreaterThan(1);
+    expect(screen.getAllByText(/1\.250\.000 bytes/u).length).toBeGreaterThan(1);
   });
 
   it("does not invent an aggregate performance score when a required profile metric is missing", async () => {
@@ -237,7 +295,6 @@ describe("PublicScanPortal", () => {
       name: "Rendimiento: sin puntuación; 0 de 1 aspectos evaluados",
     })).toBeVisible();
     expect(screen.getByText("Sin datos suficientes")).toBeVisible();
-    expect(screen.getByText(/Medición incompleta: falta algún dato requerido de móvil o escritorio/u)).toBeVisible();
     const performanceButton = document.querySelector('[data-category-id="performance"]');
     expect(performanceButton).not.toBeNull();
     fireEvent.click(performanceButton!);
@@ -312,7 +369,7 @@ describe("PublicScanPortal", () => {
     };
     const fetchMock = vi.fn()
       .mockResolvedValueOnce(Response.json(status))
-      .mockResolvedValueOnce(Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }))
+      .mockResolvedValueOnce(queuedAnalysisResponse())
       .mockResolvedValueOnce(Response.json(completedStatus))
       .mockResolvedValueOnce(Response.json([]));
     vi.stubGlobal("fetch", fetchMock);
@@ -352,7 +409,7 @@ describe("PublicScanPortal", () => {
         }),
       )
       .mockResolvedValueOnce(
-        Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }),
+        queuedAnalysisResponse(),
       );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
@@ -472,6 +529,14 @@ describe("PublicScanPortal", () => {
         observedAt: "2026-11-03T10:00:00.000Z",
         criteria: ids.map((id) => ({ id, status: id === "application.secrets" ? "fail" : "pass" })),
       },
+      internalAuditDiagnostic: {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "completed",
+        stage: "complete",
+        completedOperations: 7,
+        totalOperations: 7,
+        summaryStatus: "complete",
+      },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
       hostname: "grumphya.com", enrollment: "monitored", state: "fresh",
@@ -488,6 +553,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getByText("Protección de claves de acceso")).toBeVisible();
     expect(screen.getByText(/Una clave expuesta podría permitir/i)).toBeVisible();
     expect(screen.getByText(/Revisión completada el/i)).toBeVisible();
+    expect(screen.getByText(/7 de 7 operaciones completadas/u)).toBeVisible();
     expect(screen.queryByText(/Qué revisar/i)).not.toBeInTheDocument();
     const auditSection = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
     expect(auditSection.querySelectorAll("li")).toHaveLength(14);
@@ -513,6 +579,14 @@ describe("PublicScanPortal", () => {
         observedAt: null,
         criteria: ids.map((id) => ({ id, status: "unknown" })),
       },
+      internalAuditDiagnostic: {
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "transport_failure",
+        stage: "transport",
+        completedOperations: null,
+        totalOperations: 7,
+        transportFailureCode: "timeout",
+      },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
       hostname: "grumphya.com", enrollment: "monitored", state: "updating",
@@ -529,15 +603,20 @@ describe("PublicScanPortal", () => {
     expect(screen.getByText(/El informe se está actualizando/i)).toBeVisible();
     expect(auditSection.querySelectorAll(".ds-portal__spinner")).toHaveLength(1);
     expect(within(auditSection).getAllByText("Pendiente")).toHaveLength(14);
+    expect(within(auditSection).getByText(/Diagnóstico de la ejecución de este informe/u)).toBeVisible();
+    expect(within(auditSection).getByText(/No se pudo determinar cuántas de las 7 operaciones/u)).toBeVisible();
+    expect(auditSection).not.toHaveTextContent("timeout");
   });
 
   it("shows verified backend providers and attributes treatment statements to Grumphya", async () => {
     const report = {
       ...PUBLIC_REPORT,
       hostname: "grumphya.com",
+      profileVersion: "domain-v4",
+      scannerVersion: "domain-v4-network-adapter-7",
       ethicsAssessment: {
         ...PUBLIC_REPORT.ethicsAssessment,
-        policyVersion: "domain-ethics-v4",
+        policyVersion: "domain-ethics-v6",
         assessedCriteria: 2,
         criteria: PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion) => criterion.id === "third-party-data-use"
           ? { id: "backend-processor-transparency", label: "Transparencia de procesadores backend", status: "pass", weight: 10 }
@@ -572,6 +651,16 @@ describe("PublicScanPortal", () => {
           attestation: { verified: true, keyId: "grumphya-release-2026" },
         },
       },
+      providerCatalogVersion: "c".repeat(64),
+      publicServiceComparison: {
+        policyVersion: "public-service-comparison-v1",
+        status: "fail",
+        reasonCode: "observed_service_undisclosed",
+        items: [
+          { providerId: "openai-api", observation: "observed_and_declared", observedDomains: ["api.openai.com"], declaredPurposes: ["ai_processing"] },
+          { providerId: "google-analytics", observation: "observed", observedDomains: ["www.google-analytics.com"], declaredPurposes: [] },
+        ],
+      },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
       hostname: "grumphya.com",
@@ -588,12 +677,24 @@ describe("PublicScanPortal", () => {
     await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://grumphya.com/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
-    expect(await screen.findByRole("heading", { name: "Información adicional compartida por Grumphya" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: /OpenAI.*API/ })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Servicios externos utilizados por Grumphya" })).toBeVisible();
+    expect(screen.queryByText("Grumphya declara que la lista de servicios externos está completa y los servicios incluidos aparecen en su política de privacidad.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Servicios externos detectados" })).not.toBeInTheDocument();
+    const openAiDisclosure = screen.getByText("OpenAI").closest("details");
+    expect(openAiDisclosure).not.toHaveAttribute("open");
+    expect(within(openAiDisclosure!).getByText("OpenAI")).toBeVisible();
+    await user.click(within(openAiDisclosure!).getByText("OpenAI"));
+    expect(openAiDisclosure).toHaveAttribute("open");
     expect(screen.getByText("Declaraciones de Grumphya:")).toBeVisible();
     expect(screen.getByText("No se usa para entrenar modelos.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Ver política de privacidad de Grumphya" }))
       .toHaveAttribute("href", "https://grumphya.com/politica-de-privacidad#openai-api");
+    const generalEvidenceDisclosure = document.querySelector(".ds-portal__processor-evidence-disclosure");
+    expect(generalEvidenceDisclosure).not.toHaveAttribute("open");
+    const comparisonOnlyDisclosure = screen.getByText("Google Analytics").closest("details");
+    expect(comparisonOnlyDisclosure).not.toHaveAttribute("open");
+    await user.click(within(comparisonOnlyDisclosure!).getByText("Google Analytics"));
+    expect(comparisonOnlyDisclosure).toHaveTextContent("www.google-analytics.com");
   });
 
   it("accepts and shows the self-domain IONOS hosting inventory", async () => {
@@ -625,7 +726,7 @@ describe("PublicScanPortal", () => {
           deploymentDigest: `sha256:${"a".repeat(64)}`,
           inventoryStatus: "complete",
           privacyPolicy: {
-            url: "https://desarrolloseguro.org/desarrollo-seguro/privacidad.html",
+            url: "https://desarrolloseguro.org/desarrollo-seguro/politica-de-privacidad.html",
             revision: "v2",
           },
           processors: [{
@@ -634,7 +735,7 @@ describe("PublicScanPortal", () => {
             product: "VPS",
             disclosureStatus: "published",
             purpose: "Alojamiento de la web pública, la API y la base de datos de Desarrollo Seguro.",
-            policyUrl: "https://desarrolloseguro.org/desarrollo-seguro/privacidad.html#ionos-hosting",
+            policyUrl: "https://desarrolloseguro.org/desarrollo-seguro/politica-de-privacidad.html#ionos-hosting",
             declaredStatements: [
               "Desarrollo Seguro está alojado en un VPS de IONOS que ejecuta la web pública, la API y la base de datos.",
             ],
@@ -654,11 +755,15 @@ describe("PublicScanPortal", () => {
     await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://desarrolloseguro.org/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
-    expect(await screen.findByRole("heading", { name: "Información adicional compartida por Desarrollo Seguro" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: /IONOS.*VPS/ })).toBeVisible();
+    expect(await screen.findByRole("heading", { name: "Servicios externos utilizados por Desarrollo Seguro" })).toBeVisible();
+    const ionosDisclosure = screen.getByText("IONOS").closest("details");
+    expect(ionosDisclosure).not.toHaveAttribute("open");
+    expect(screen.queryByText(/Alojamiento de la web pública/)).not.toBeVisible();
+    await user.click(within(ionosDisclosure!).getByText("IONOS"));
+    expect(ionosDisclosure).toHaveAttribute("open");
     expect(screen.getByText(/Alojamiento de la web pública/)).toBeVisible();
     expect(screen.getByRole("link", { name: "Ver política de privacidad de Desarrollo Seguro" }))
-      .toHaveAttribute("href", "https://desarrolloseguro.org/desarrollo-seguro/privacidad.html#ionos-hosting");
+      .toHaveAttribute("href", "https://desarrolloseguro.org/desarrollo-seguro/politica-de-privacidad.html#ionos-hosting");
   });
 
   it("shows the v5 public service transparency criterion in Ethics with its evidence", async () => {
@@ -713,8 +818,9 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Servicios externos detectados" })).toBeVisible();
     await user.click(screen.getAllByRole("button", { name: "Ver detalle" })[0]);
-    expect(screen.getAllByText("Información pública sobre servicios externos").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Transparencia con los servicios externos usados por la página").length).toBeGreaterThan(0);
     expect(screen.getByText(/la información pública del sitio explica servicios externos y para qué se usan/i)).toBeVisible();
   });
 
@@ -771,6 +877,8 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Servicios externos detectados" })).toBeVisible();
+    expect(document.getElementById("public-policy-transparency-heading")).toBeNull();
   });
 
   it("explains observed, undeclared and declaration-only services with public sources", async () => {
@@ -958,9 +1066,12 @@ describe("PublicScanPortal", () => {
       .fn()
       .mockResolvedValueOnce(Response.json(status))
       .mockResolvedValueOnce(
-        Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }),
+        queuedAnalysisResponse(),
       )
-      .mockResolvedValueOnce(Response.json(status));
+      .mockResolvedValueOnce(Response.json(status))
+      .mockResolvedValueOnce(
+        queuedAnalysisResponse(),
+      );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
@@ -980,6 +1091,18 @@ describe("PublicScanPortal", () => {
     expect(screen.getByRole("button", { name: "Volver a solicitar análisis" })).toBeVisible();
     expect(screen.queryByRole("progressbar", { name: "Progreso del análisis" })).toBeNull();
     expect(fetchMock).toHaveBeenCalledTimes(3);
+
+    await user.click(screen.getByRole("button", { name: "Volver a solicitar análisis" }));
+    expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" }))
+      .toHaveAttribute("data-phase", "queued");
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+    expect(fetchMock).toHaveBeenLastCalledWith(ANALYSIS_REQUEST_ENDPOINT, {
+      method: "POST",
+      headers: { Accept: "application/json", "Content-Type": "application/json" },
+      credentials: "omit",
+      cache: "no-store",
+      body: JSON.stringify({ authorized: true, targetUrl: "https://example.com/" }),
+    });
   }, 10_000);
 
   it("shows the stored checks and makes a stale report visibly historical", async () => {
@@ -1019,10 +1142,8 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByText("Histórico")).toBeVisible();
-    const terminalCategorySummaries = [...document.querySelectorAll(".ds-portal__category-summary")]
-      .map((element) => element.textContent ?? "");
-    expect(terminalCategorySummaries).toHaveLength(4);
-    expect(terminalCategorySummaries.join(" ")).not.toMatch(/aún se está comprobando|todavía no ha terminado|sigue en comprobación/i);
+    expect(document.querySelectorAll(".ds-portal__category-summary")).toHaveLength(0);
+    expect(screen.getByRole("heading", { name: "Legalidad" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Historial de observaciones" })).toBeVisible();
     expect(screen.getByText("1 informe")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
@@ -1046,7 +1167,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getAllByText("Sin datos suficientes").length).toBeGreaterThan(0);
     expect(screen.getByText(/origen indicado en el registro/i)).toBeVisible();
     expect(screen.getByRole("heading", { name: "Privacidad" })).toBeVisible();
-    expect(screen.getByRole("heading", { name: "Ética" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Legalidad" })).toBeVisible();
     expect(screen.getByRole("heading", { name: "Rendimiento" })).toBeVisible();
     expect(screen.getByRole("region", { name: "Niveles de evaluación" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Puntuación global: no disponible en este informe" })).toBeVisible();
@@ -1057,9 +1178,9 @@ describe("PublicScanPortal", () => {
     expect(screen.getByRole("img", { name: "Privacidad: sin puntuación; 0 de 1 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Seguridad: 100 de 100 puntos; 1 de 4 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Rendimiento: sin puntuación; 0 de 1 aspectos evaluados" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Observado: 1 de 8 criterios (13%)" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "No observado: 0 de 8 criterios (0%)" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "En revisión: 7 de 8 criterios (88%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Superadas: 1 de 8 criterios (13%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Incumplimientos detectados: 0 de 8 criterios (0%)" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Sin resultado: 7 de 8 criterios (88%)" })).toBeVisible();
     expect(screen.getByText(/instrucciones que ayudan al navegador a proteger/i)).toBeVisible();
     expect(screen.getByText("Política que restringe contenido cargado (CSP)")).toBeInTheDocument();
     expect(screen.getByText(/faltaba.*política de contenido CSP/i)).toBeVisible();
@@ -1070,6 +1191,50 @@ describe("PublicScanPortal", () => {
     expect(
       summary.compareDocumentPosition(detail) & Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
+  });
+
+  it("explains that accepting an obsolete TLS version causes the failed security result", async () => {
+    const report = {
+      ...PUBLIC_REPORT,
+      globalAssessment: {
+        ...PUBLIC_REPORT.globalAssessment,
+        ethicsCoverage: { assessedCriteria: 2, totalCriteria: 8 },
+      },
+      ethicsAssessment: {
+        ...PUBLIC_REPORT.ethicsAssessment,
+        score: 50,
+        assessedCriteria: 2,
+        criteria: PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion, index) => ({
+          ...criterion,
+          status: index === 0 ? "pass" : index === 1 ? "fail" : "unknown",
+        })),
+      },
+      checks: [
+        ...PUBLIC_REPORT.checks,
+        {
+          controlId: "DS-TLS-02",
+          status: "fail",
+          required: true,
+          severity: "high",
+          observedAt: PUBLIC_REPORT.completedAt,
+          targetPath: "/",
+          method: "TLS",
+          summary: "Se probaron por separado las cuatro versiones de TLS incluidas en este control.",
+          limitation: "Se intenta una negociación HTTPS HEAD por versión; no evalúa todos los cifrados ni la configuración TLS completa.",
+          evidence: { tls10Accepted: true, tls11Accepted: true, tls12Accepted: true, tls13Accepted: true },
+        },
+      ],
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(report)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+    const user = userEvent.setup();
+
+    render(<PublicScanPortal />);
+    await user.click((await screen.findAllByRole("button", { name: "Ver detalle" }))[2]!);
+
+    expect(screen.getByRole("dialog", { name: "Seguridad" })).toBeVisible();
+    expect(screen.getByText(/TLS 1\.0 \(antiguo\) aceptado; TLS 1\.1 \(antiguo\) aceptado/u)).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Seguridad" })).toHaveTextContent(/control falla porque el servidor todavía acepta una versión antigua/u);
   });
 
   it.each([
@@ -1104,13 +1269,14 @@ describe("PublicScanPortal", () => {
     );
   });
 
-  it("shows separate dimension scores and no combined number while the global score is under review", async () => {
+  it("uses the available Ethics score provisionally while Privacy is under review", async () => {
     const reviewReport = {
       ...SCORED_PUBLIC_REPORT,
       globalAssessment: {
         ...SCORED_PUBLIC_REPORT.globalAssessment,
+        policyVersion: "mvp-global-v3",
         status: "review",
-        score: null,
+        score: 44,
         ethicsCoverage: { assessedCriteria: 7, totalCriteria: 8 },
         privacyCoverage: {
           assessedCriteria: 3,
@@ -1133,10 +1299,12 @@ describe("PublicScanPortal", () => {
       },
       ethicsAssessment: {
         ...SCORED_PUBLIC_REPORT.ethicsAssessment,
+        score: 44,
         assessedCriteria: 7,
-        criteria: SCORED_PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion) => criterion.id === "initial-cookie-risk"
-          ? { ...criterion, status: "unknown" }
-          : criterion),
+        criteria: SCORED_PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion, index) => ({
+          ...criterion,
+          status: index === 7 ? "unknown" : index < 4 ? "pass" : "fail",
+        })),
       },
     };
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(reviewReport)));
@@ -1144,15 +1312,15 @@ describe("PublicScanPortal", () => {
 
     render(<PublicScanPortal />);
 
-    expect(await screen.findByRole("img", { name: "Puntuación global: en revisión" })).toBeVisible();
-    expect(screen.getByText("El informe terminó con comprobaciones sin completar.")).toBeVisible();
-    expect(screen.getAllByText("No se pudo completar esta comprobación.").length).toBeGreaterThan(0);
+    expect(await screen.findByRole("img", {
+      name: "Puntuación global provisional basada solo en Ética: 44 de 100 puntos",
+    })).toBeVisible();
+    expect(within(document.querySelector(".ds-portal__score-ring") as HTMLElement).getByText("Ética")).toBeVisible();
+    expect(screen.getByText("La nota provisional del gráfico se basa solo en Ética porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.")).toBeVisible();
     expect(screen.queryByText(/aún se está comprobando/i)).toBeNull();
     expect(screen.getAllByText("Ética", { exact: true }).length).toBeGreaterThan(0);
-    expect(screen.queryByText(/50\s*%/)).toBeNull();
-    expect(screen.getByRole("img", { name: /Ética:/u })).toBeVisible();
+    expect(screen.getAllByRole("img", { name: /Ética:/u }).length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: /Privacidad:/u })).toBeVisible();
-    expect(screen.queryByText("90/100 · 50 % Ética + 50 % Privacidad")).toBeNull();
     expect(screen.getByText(/La nota global combina por igual Ética y Privacidad/i)).toBeVisible();
   });
 
@@ -1270,9 +1438,9 @@ describe("PublicScanPortal", () => {
 
     expect(await screen.findByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Puntuación global: 0 de 100 puntos" })).toBeVisible();
-    expect(screen.getByText("95.63/100 · 4 de 5 criterios evaluados · 1 desconocidos · 0 no aplican")).toBeVisible();
+    expect(screen.getAllByText("95.63/100 provisional · 4 de 5 criterios evaluados · 1 sin resultado · 0 no aplican").length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: "Ética: 0 de 100 puntos; 2 de 2 aspectos evaluados" })).toBeVisible();
-    expect(screen.getByRole("img", { name: "Privacidad: 0 de 100 puntos; 1 de 1 aspectos evaluados" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Privacidad: 95.63 de 100 puntos; 4 de 5 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Seguridad: 71 de 100 puntos; 4 de 4 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Rendimiento: 100 de 100 puntos; 1 de 1 aspectos evaluados" })).toBeVisible();
   });
@@ -1311,6 +1479,7 @@ describe("PublicScanPortal", () => {
       state: "updating",
       failureCode: null,
       activeJobId: "123e4567-e89b-42d3-a456-426614174001",
+      auditProgress: { policyVersion: "public-audit-progress-v1", aspects: { ethics: "running", privacy: "pending", security: "pending", performance: "pending" } },
       lastReport: reviewReport,
       checkedAt: "2026-11-03T10:01:00.000Z",
     })));
@@ -1320,7 +1489,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
     expect(await screen.findByText("La revisión sigue en curso.")).toBeVisible();
-    expect(screen.getAllByText("Esta comprobación está en curso.").length).toBeGreaterThan(0);
+    expect(screen.getAllByText("En curso").length).toBeGreaterThan(0);
   });
 
   it("shows an accredited legal cookie finding and fixes the global score at zero", async () => {
@@ -1368,7 +1537,7 @@ describe("PublicScanPortal", () => {
 
     expect(await screen.findByRole("img", { name: "Puntuación global: 0 de 100 puntos" })).toBeVisible();
     expect(screen.getByText("Incumplimientos legales acreditados")).toBeVisible();
-    expect(screen.getByText("Cookie no esencial antes del consentimiento")).toBeVisible();
+    expect(screen.getAllByText("Cookie no esencial antes del consentimiento").length).toBeGreaterThan(0);
     expect(screen.getByText(/LSSI, artículos 22.2, 38.4.g, 39.1.c, 43.1/u)).toBeVisible();
     expect(screen.getByText(/bloqueada por el auditor antes de transmitirse/u)).toBeVisible();
     expect(screen.getByText(/la puntuación global es 0\/100/i)).toBeVisible();
@@ -1390,7 +1559,7 @@ describe("PublicScanPortal", () => {
       )
       .mockResolvedValueOnce(Response.json([]))
       .mockResolvedValueOnce(
-        Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }),
+        queuedAnalysisResponse(),
       );
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
@@ -1425,42 +1594,81 @@ describe("PublicScanPortal", () => {
   });
 
   it("shows a safe failure reason and allows retry when no report was produced", async () => {
+    const unscannedStatus = {
+      hostname: "example.com",
+      enrollment: "on_demand",
+      state: "not_scanned",
+      failureCode: null,
+      activeJobId: null,
+      lastReport: null,
+      checkedAt: "2026-11-03T08:10:00.000Z",
+    };
+    const failedJobStatus = {
+      ...unscannedStatus,
+      state: "failed",
+      failureCode: "egress_failed",
+      failureDiagnostic: { stage: "executor", code: "executor_application_failed" },
+    };
     const fetchMock = vi
       .fn()
-      .mockResolvedValueOnce(
-        Response.json({
-          hostname: "example.com",
-          enrollment: "on_demand",
-          state: "failed",
-          failureCode: "egress_failed",
-          activeJobId: null,
-          lastReport: null,
-          checkedAt: "2026-11-03T08:10:00.000Z",
-        }),
-      )
-      .mockResolvedValueOnce(
-        Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }),
-      );
+      .mockResolvedValueOnce(Response.json(unscannedStatus))
+      .mockResolvedValueOnce(queuedAnalysisResponse())
+      .mockResolvedValueOnce(Response.json(failedJobStatus))
+      .mockResolvedValueOnce(queuedAnalysisResponse());
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
-
     render(<PublicScanPortal />);
-    await user.type(
-      screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }),
-      "https://example.com/",
-    );
+    await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
     await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
 
-    expect(await screen.findByText(/no se pudo completar la conexión pública/i)).toBeVisible();
-    await user.click(
-      screen.getByRole("checkbox", {
-        name: /tengo autorización para solicitar este análisis/i,
-      }),
-    );
-    await user.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+    expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" })).toHaveAttribute("data-phase", "queued");
+    expect(await screen.findByText(/no se pudo completar la conexión pública/i, {}, { timeout: 7_000 })).toBeVisible();
+    expect(fetchMock.mock.calls[2]?.[0]).toContain(`jobId=${JOB_ID}`);
+    expect(fetchMock.mock.calls[2]?.[0]).not.toContain("targetUrl=");
+    await user.click(screen.getByRole("button", { name: "Volver a solicitar análisis" }));
     expect(await screen.findByRole("progressbar", { name: "Progreso del análisis" }))
       .toHaveAttribute("data-phase", "queued");
-  });
+    expect(fetchMock).toHaveBeenCalledTimes(4);
+  }, 10_000);
+
+  it("keeps the previous report visible when a new job fails technically", async () => {
+    const previousReport = { ...SCORED_PUBLIC_REPORT, profileVersion: "domain-v5" };
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(Response.json({
+        hostname: "example.com",
+        enrollment: "on_demand",
+        state: "fresh",
+        failureCode: null,
+        activeJobId: null,
+        lastReport: previousReport,
+        checkedAt: "2026-11-03T08:10:00.000Z",
+      }))
+      .mockResolvedValueOnce(queuedAnalysisResponse())
+      .mockResolvedValueOnce(Response.json({
+        hostname: "example.com",
+        enrollment: "on_demand",
+        state: "failed",
+        failureCode: "egress_failed",
+        activeJobId: null,
+        lastReport: null,
+        checkedAt: "2026-11-03T08:11:00.000Z",
+      }));
+    vi.stubGlobal("fetch", fetchMock);
+    const user = userEvent.setup();
+    render(<PublicScanPortal />);
+    await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
+    await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
+    await screen.findByText(/Este informe está vigente/i);
+    await user.click(screen.getByRole("checkbox", { name: /Confirmo que tengo autorización/i }));
+    await user.click(screen.getByRole("button", { name: "Solicitar análisis" }));
+
+    expect(await screen.findByText("No se pudo completar la conexión pública con el dominio.", {}, { timeout: 7_000 }))
+      .toBeVisible();
+    expect(screen.getByText(/El informe anterior sigue disponible como histórico/i)).toBeVisible();
+    expect(screen.getByRole("button", { name: "Volver a solicitar análisis" })).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  }, 10_000);
 
   it("shows each pending audit aspect while a domain scan is active", async () => {
     vi.stubGlobal(
@@ -1492,6 +1700,32 @@ describe("PublicScanPortal", () => {
     expect(progress).toHaveTextContent("Privacidad: pendiente");
     expect(progress).toHaveTextContent("Seguridad: pendiente");
     expect(progress).toHaveTextContent("Rendimiento: pendiente");
+  });
+
+  it("shows loading indicators on each visible criterion and performance profile", async () => {
+    const loadingReport = { ...SCORED_PUBLIC_REPORT, profileVersion: "domain-v5" };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({
+      hostname: "example.com",
+      enrollment: "on_demand",
+      state: "updating",
+      failureCode: null,
+      activeJobId: "123e4567-e89b-42d3-a456-426614174123",
+      auditProgress: { policyVersion: "public-audit-progress-v1", aspects: { ethics: "running", privacy: "pending", security: "running", performance: "running" } },
+      lastReport: loadingReport,
+      checkedAt: "2026-11-03T08:10:00.000Z",
+    })));
+    const user = userEvent.setup();
+
+    render(<PublicScanPortal />);
+    await user.type(screen.getByRole("textbox", { name: DOMAIN_INPUT_NAME }), "https://example.com/");
+    await user.click(screen.getByRole("button", { name: SEARCH_BUTTON_NAME }));
+
+    const legalityCard = screen.getByRole("heading", { name: "Legalidad" }).closest(".ds-portal__report-category");
+    expect(legalityCard?.querySelectorAll(".ds-portal__spinner").length).toBeGreaterThan(0);
+    expect(legalityCard).toHaveTextContent("En curso");
+    expect(screen.getByRole("list", { name: "Perfiles de rendimiento" })).toHaveTextContent("Móvil");
+    expect(screen.getByRole("list", { name: "Perfiles de rendimiento" })).toHaveTextContent("Ordenador");
+    expect(screen.getAllByRole("list", { name: /Resultados destacados de/u }).length).toBeGreaterThan(0);
   });
 
   it("accepts and labels a transport-v1 report", async () => {
@@ -1571,7 +1805,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getAllByRole("button", { name: "Ver detalle" })[1]);
     expect(await screen.findByText(/coincidencias con la tabla local Analytics\/Marketing: 1/i)).toBeInTheDocument();
     expect(screen.getByText(/no se interactuó con el banner de consentimiento/i)).toBeInTheDocument();
-    expect(screen.getByRole("img", { name: /No observado: 1 de 8 criterios/ })).toBeVisible();
+    expect(screen.getByRole("img", { name: /Incumplimientos detectados: 1 de 8 criterios/ })).toBeVisible();
   });
 
   it("shows domain-v2 tracker and response evidence in readable categories", async () => {
@@ -1622,6 +1856,16 @@ describe("PublicScanPortal", () => {
     render(<PublicScanPortal />);
 
     expect(await screen.findByText("domain-v2")).toBeVisible();
+    expect(screen.getByText("Sin cookies no esenciales instaladas antes de que el usuario las consienta o las rechace.")).toBeVisible();
+    expect(screen.getByText("Rastreadores conocidos en la página")).toBeVisible();
+    const securityRows = within(screen.getByRole("list", { name: "Resultados destacados de Seguridad" })).getAllByRole("listitem");
+    expect(securityRows).toHaveLength(4);
+    expect(securityRows.map((row) => row.querySelector("span:last-child")?.textContent)).toEqual([
+      "El dominio tiene una dirección pública en Internet",
+      "La web protege los datos que envía el usuario",
+      "La web devuelve el contenido de forma segura",
+      "La web cuenta con protección ante ataques desde el navegador",
+    ]);
     const user = userEvent.setup();
     await user.click(screen.getAllByRole("button", { name: "Ver detalle" })[0]);
     expect(screen.getAllByText("Referencias a rastreadores conocidos").length).toBeGreaterThan(0);
@@ -1631,6 +1875,29 @@ describe("PublicScanPortal", () => {
     expect(screen.getByText("40.000 bytes")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Cerrar detalle" }));
     expect(screen.getByText("No confirma conexiones ni scripts dinámicos; el rendimiento mide una respuesta inicial.")).toBeVisible();
+  });
+
+  it("shows the no-known-trackers label when the criterion passes", async () => {
+    const report = {
+      ...SCORED_PUBLIC_REPORT,
+      ethicsAssessment: {
+        ...SCORED_PUBLIC_REPORT.ethicsAssessment,
+        score: 100,
+        assessedCriteria: SCORED_PUBLIC_REPORT.ethicsAssessment.totalCriteria,
+        criteria: SCORED_PUBLIC_REPORT.ethicsAssessment.criteria.map((criterion) => ({
+          ...criterion,
+          status: "pass",
+        })),
+      },
+    };
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json(report)));
+    window.history.replaceState({}, "", `/?report=${REPORT_ID}`);
+
+    render(<PublicScanPortal />);
+
+    await screen.findByRole("heading", { name: "Qué significa esta valoración" });
+    await userEvent.setup().click(screen.getAllByRole("button", { name: "Ver detalle" })[0]);
+    expect(screen.getByText("Sin rastreadores conocidos en la página")).toBeVisible();
   });
 
   it("renders untrusted report strings as text rather than HTML", async () => {
@@ -1860,7 +2127,10 @@ describe("PublicScanPortal", () => {
       lastReport: null,
       checkedAt: "2026-11-03T08:00:00.000Z",
     }))
-      .mockResolvedValueOnce(Response.json({ hostname: "cualquierdominio.com", state: "queued" }, { status: 202 }));
+      .mockResolvedValueOnce(queuedAnalysisResponse(
+        "cualquierdominio.com",
+        "https://cualquierdominio.com/ruta?plan=basico",
+      ));
     vi.stubGlobal("fetch", fetchMock);
     const user = userEvent.setup();
 
@@ -1950,7 +2220,7 @@ describe("PublicScanPortal", () => {
       .fn()
       .mockResolvedValueOnce(Response.json(queuedStatus))
       .mockResolvedValueOnce(
-        Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }),
+        queuedAnalysisResponse(),
       )
       .mockImplementation(() => Promise.resolve(Response.json(updatingStatus)));
     vi.stubGlobal("fetch", fetchMock);
@@ -2006,7 +2276,7 @@ describe("PublicScanPortal", () => {
     expect(screen.queryByRole("button", { name: "Solicitar análisis" })).not.toBeInTheDocument();
 
     await act(async () => {
-      resolveRequest(Response.json({ hostname: "example.com", state: "queued" }, { status: 202 }));
+      resolveRequest(queuedAnalysisResponse());
       await Promise.resolve();
     });
   });

@@ -32,6 +32,13 @@ describe("privacy browser observation status", () => {
       budgetExceeded: false,
       overflow: true,
     })).toBe("partial");
+    expect(resolvePrivacyObservationStatus({
+      flows: [{ status: "evaluated" }, { status: "not_applicable" }, { status: "not_applicable" }],
+      requestCount: 8,
+      budgetExceeded: false,
+      overflow: false,
+      policyLinkVisitComplete: false,
+    })).toBe("partial");
   });
 
   it("does not claim coverage when no request yielded usable observations", () => {
@@ -71,6 +78,66 @@ describe("observePrivacyBehavior", () => {
     expect(result.reject.status).toBe("not_applicable");
     expect(result.policyLinkVisit.status).toBe("unknown");
     expect(browser.newContext).toHaveBeenCalledTimes(3);
+    expect(browser.close).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the initial cookie inventory when a later policy-link phase fails", async () => {
+    const initialCookie = {
+      name: "initial_session",
+      domain: ".grumphya.com",
+      secure: true,
+      httpOnly: true,
+      value: "must-not-be-retained",
+    };
+    const initialContext = makeContext([initialCookie]);
+    const acceptContext = makeContext();
+    const rejectContext = makeContext();
+    let contextRequest = 0;
+    const browser = {
+      newContext: vi.fn(async () => {
+        contextRequest += 1;
+        if (contextRequest === 2) throw new Error("policy-link context failed");
+        return contextRequest === 1 ? initialContext : contextRequest === 4 ? acceptContext : rejectContext;
+      }),
+      close: vi.fn(async () => undefined),
+    };
+    const inspectPolicyLinks = vi.fn(async () => ({
+      status: "evaluated" as const,
+      consentComponentDetected: false,
+      consentComponentLink: null,
+      consentComponentDocumentAccess: "not_checked" as const,
+      informationNoticeLink: privacyLink,
+      informationNoticeDocumentAccess: "not_checked" as const,
+      footerLink: null,
+      footerLinkDocumentAccess: "not_checked" as const,
+    }));
+
+    const result = await observePrivacyBehavior({
+      protocolVersion: 1,
+      requestId: "947dd0c9-564c-4a30-8ce3-efb4ecae9136",
+      hostname: "grumphya.com",
+    }, {
+      proxyUrl: "http://privacy-egress:3128",
+      launchBrowser: vi.fn(async () => browser as never) as never,
+      inspectPolicyLinks: inspectPolicyLinks as never,
+    });
+
+    expect(result.status).toBe("partial");
+    expect(result.initial.status).toBe("evaluated");
+    expect(result.initial.phaseEvidence.beforeChoice?.cookies).toEqual([{
+      name: "initial_session",
+      domain: "grumphya.com",
+      secure: true,
+      httpOnly: true,
+    }]);
+    expect(result.policyLinkVisit).toMatchObject({
+      status: "unknown",
+      link: privacyLink,
+      documentAccess: "unknown",
+    });
+    expect(result.accept.status).toBe("not_applicable");
+    expect(result.reject.status).toBe("not_applicable");
+    expect(JSON.stringify(result)).not.toContain("must-not-be-retained");
     expect(browser.close).toHaveBeenCalledOnce();
   });
 
@@ -114,7 +181,7 @@ describe("observePrivacyBehavior", () => {
 
   it("captures grumphya_anon only after opening the policy link without treating it as rejection failure", async () => {
     const postLinkContext = makePolicyLinkVisitContext();
-    const contexts = [makeContext(), postLinkContext, makeContext(), makeContext()];
+    const contexts = [makeContext(), postLinkContext, makeContext(), makeContext(), makeContext()];
     const browser = { newContext: vi.fn(async () => contexts.shift()!), close: vi.fn(async () => undefined) };
     const inspectPolicyLinks = vi.fn(async () => ({
       status: "evaluated" as const,
@@ -223,6 +290,36 @@ describe("observePrivacyBehavior", () => {
     expect(result.reject.rejectionPersistedAfterReload).toBe(false);
   });
 
+  it("captures the accepted inventory after reload without claiming acceptance persistence", async () => {
+    vi.stubGlobal("HTMLElement", MockElement);
+    vi.stubGlobal("HTMLButtonElement", MockButton);
+    vi.stubGlobal("HTMLInputElement", MockInput);
+    vi.stubGlobal("getComputedStyle", () => ({ display: "block", visibility: "visible", opacity: "1" }));
+    vi.stubGlobal("document", { getElementById: () => null });
+    const acceptedCookie = { name: "accepted-analytics", domain: "grumphya.com", secure: true, httpOnly: false };
+    const initialContext = makeContext([], undefined, ["Aceptar todo", "Rechazar todo"]);
+    const acceptContext = makeContext([], undefined, ["Aceptar todo", "Rechazar todo"], false,
+      undefined, false, null, 0, [acceptedCookie]);
+    const rejectContext = makeContext([], undefined, ["Aceptar todo", "Rechazar todo"]);
+    const contexts = [initialContext, acceptContext, rejectContext, makeContext()];
+    const browser = { newContext: vi.fn(async () => contexts.shift()!), close: vi.fn(async () => undefined) };
+
+    const result = await observePrivacyBehavior({
+      protocolVersion: 1, requestId: "947dd0c9-564c-4a30-8ce3-efb4ecae9136", hostname: "grumphya.com",
+    }, { proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never });
+
+    expect(acceptContext.page.reload).toHaveBeenCalledOnce();
+    expect(result.accept.phaseEvidence.afterChoice?.cookies).toEqual([]);
+    expect(result.accept.phaseEvidence.afterReload).toMatchObject({
+      cookies: [acceptedCookie],
+      cookieReadComplete: true,
+    });
+    expect(result.accept.rejectionPersistedAfterReload).toBeNull();
+    expect(result.accept.phaseEvidence.rejectionChoiceStateAfterReload).toBe("unknown");
+    expect(result.accept.withdrawal).toMatchObject({ status: "unknown", reasonCode: "withdrawal_control_missing" });
+    expect(result.status).toBe("partial");
+  });
+
   it("checks a known provider toggle in an accepted session and confirms it stays disabled", async () => {
     vi.stubGlobal("HTMLElement", MockElement);
     vi.stubGlobal("HTMLButtonElement", MockButton);
@@ -236,6 +333,12 @@ describe("observePrivacyBehavior", () => {
     }, { proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never });
 
     expect(result.vendorControlCoverage).toBe("complete");
+    expect(result.accept.withdrawal).toMatchObject({
+      status: "evaluated",
+      reasonCode: "withdrawal_persisted",
+      actionsToWithdraw: 3,
+      withdrawalPersistedAfterReload: true,
+    });
     expect(result.vendorControlCount).toBe(1);
     expect(result.vendorControls).toEqual([expect.objectContaining({
       provider: "Google Analytics",
@@ -313,7 +416,9 @@ function makeContext(
   navigationFails = false,
   websocketUrl: string | null = null,
   controlsAppearAfterMs = 0,
+  cookiesAfterReload?: unknown[],
 ) {
+  let currentCookies = cookies;
   const delayedLabels = controlsAppearAfterMs > 0 ? [...controlLabels] : [];
   const elements = controlsAppearAfterMs > 0 ? [] : controlLabels.map((label) => new MockButton(label));
   let waitElapsedMs = 0;
@@ -351,17 +456,18 @@ function makeContext(
       }) })),
     })),
     frames: vi.fn(() => [{ url: () => "https://grumphya.com/", evaluate: vi.fn(async () => storage) }]),
-    reload: vi.fn(async () => undefined),
+    reload: vi.fn(async () => { if (cookiesAfterReload) currentCookies = cookiesAfterReload; }),
     close: vi.fn(async () => undefined),
   };
   return {
     route: vi.fn(async (_pattern: string, handler: (route: unknown) => Promise<void>) => { requestRoute = handler; }),
     routeWebSocket: vi.fn(async (_pattern: string, handler: (socket: unknown) => void) => { websocketRoute = handler; }),
     newPage: vi.fn(async () => page),
+    page,
     on: vi.fn(),
     cookies: vi.fn(async () => {
       if (cookieInspectionFails) throw new Error("cookie inspection blocked");
-      return cookies;
+      return currentCookies;
     }),
     close: vi.fn(async () => undefined),
   };

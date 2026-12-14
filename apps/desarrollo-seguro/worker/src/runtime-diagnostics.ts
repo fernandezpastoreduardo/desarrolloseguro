@@ -1,4 +1,4 @@
-import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-executor.js";
+import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
 import {
   SCAN_FAILURE_DIAGNOSTIC_CODES,
   SCAN_FAILURE_DIAGNOSTIC_STAGES,

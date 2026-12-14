@@ -7,6 +7,7 @@ const [compose, projectProperties] = await Promise.all([
 ]);
 const packageManifest = JSON.parse(await readFile("package.json", "utf8"));
 const scanRunner = await readFile("scripts/run-sonarqube-local.mjs", "utf8");
+const dockerfile = await readFile("Dockerfile", "utf8");
 const databaseService = compose.match(
   /^  development-security-sonar-database:\n([\s\S]*?)(?=^  development-security-sonarqube:)/mu,
 );
@@ -27,7 +28,23 @@ assert.doesNotMatch(projectProperties, /SONAR_TOKEN|sonar\.token/iu);
 assert.match(packageManifest.scripts["quality:sonar"], /run-sonarqube-local\.mjs/u);
 assert.match(scanRunner, /readFileSync\(environmentFile, "utf8"\)/u);
 assert.match(scanRunner, /SONAR_TOKEN: token/u);
+assert.match(scanRunner, /spawnSync\("java", \["-version"\]/u);
+assert.match(scanRunner, /requires Java 21/u);
 assert.match(scanRunner, /sonar-scanner-npm/u);
+assert.match(scanRunner, /sonar\.scanner\.skipJreProvisioning=true/u);
 assert.doesNotMatch(scanRunner, /console\.(?:log|info|debug)\(.*token/isu);
+const developmentStage = dockerfile.match(
+  /^FROM pnpm-base AS development\n([\s\S]*?)(?=^FROM )/mu,
+);
+assert.ok(developmentStage, "Development image stage must exist");
+assert.match(
+  developmentStage[1],
+  /apk add --no-cache bash openssl openjdk21-jre-headless/u,
+);
+const productionStage = dockerfile.match(
+  /^FROM node-runtime-base AS development-security-production\n([\s\S]*?)(?=^FROM )/mu,
+);
+assert.ok(productionStage, "Production image stage must exist");
+assert.doesNotMatch(productionStage[1], /openjdk|java-jre/iu);
 
 process.stdout.write("Local SonarQube privacy policy passed.\n");

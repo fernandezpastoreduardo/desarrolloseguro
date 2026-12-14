@@ -32,6 +32,11 @@ TTFB, bytes y la puntuación; TTFB y bytes son datos diagnósticos. El navegador
 se ejecuta detrás del proxy seguro del auditor, con solicitudes GET/HEAD y
 WebSockets bloqueados. No se persiste el informe Lighthouse, capturas ni
 contenido de la página.
+Lighthouse usa mediante Puppeteer el ejecutable `chrome-headless-shell` de la
+misma revisión de Chromium que Playwright. El smoke de la imagen arranca ese
+mismo binario. Ambos procesos se ejecutan como usuario sin privilegios, con
+`--no-sandbox`, capacidades eliminadas y salida de red limitada al proxy
+seguro, dentro del contenedor efímero.
 
 Escritorio se mide en Chromium a 1365×768 sin throttling y conserva la rúbrica
 lineal anterior:
@@ -59,17 +64,26 @@ texto de excepción. Las métricas parciales no se guardan ni publican. El infor
 identifica la falta de métricas móviles o de escritorio por separado de la
 respuesta HTTP inicial.
 
+Si Lighthouse lanza una excepción, el contenedor devuelve al coordinador solo
+una fase acotada (`launch_browser`, `configure_page`, `run_lighthouse` o
+`read_result`) y una clase normalizada (`timeout`, `target_closed`, `protocol`,
+`type` u `other`). El coordinador valida estos valores y los escribe en su log
+operativo; no los incluye en la evidencia pública ni conserva el texto de la
+excepción.
+
 La observación de privacidad y los perfiles de rendimiento disponen cada uno
 de hasta 120 segundos. Son plazos independientes: el tiempo empleado por los
 flujos de privacidad no reduce el de móvil y escritorio. El contenedor y el
 coordinador tienen un límite exterior que permite completar ambas mediciones,
 además del escaneo base y la limpieza.
 
-El estado de Rendimiento se resuelve al final, cuando se combinan la respuesta
-HTTP inicial y los dos perfiles de Chromium. Un `unknown` provisional por datos
-de Chromium aún no disponibles se convierte en `pass` solo si están presentes
-la evidencia HTTP y las métricas completas de ambos perfiles; una respuesta superior a 2.500 ms
-mantiene `fail`. Si falta cualquier dato requerido, permanece `unknown`.
+El resultado Lighthouse-like se calcula con las métricas requeridas de móvil y
+escritorio. La sonda HTTP inicial es independiente: si supera su límite de
+tamaño o falla, el informe conserva y muestra las puntuaciones de Chromium y
+explica por separado que no pudo medir el tiempo y tamaño de esa respuesta. Si
+el tiempo HTTP inicial sí se midió y supera 2.500 ms, el control mantiene
+`fail`. Si falta una métrica requerida de cualquiera de los perfiles, el
+resultado queda `unknown` y conserva el diagnóstico de ese perfil.
 
 El informe público conserva las métricas de ambos perfiles, incluido Speed
 Index móvil, en la evidencia de Rendimiento. Si el control queda incompleto,
@@ -80,12 +94,19 @@ solicitada hasta terminar el trabajo, pero el informe almacena la ruta y query
 como scope y no conserva el fragmento.
 
 La persistencia también valida los resúmenes públicos de observación Chromium
-para cookies y rastreadores en `domain-v5`. El contrato SQL debe coincidir con
-los textos generados por el saneador; una discrepancia rechaza el informe aunque
-la medición haya terminado correctamente. La integración PostgreSQL cubre
-informes v5 con observaciones completas en ambos controles.
+para cookies y rastreadores, y los diagnósticos de perfiles incompletos de
+rendimiento en `domain-v5`. Una puntuación con ambos perfiles completos se
+puede persistir junto con un error independiente de la sonda HTTP; el diagnóstico
+no elimina ni invalida las métricas de Chromium. La integración PostgreSQL
+comprueba la lectura final de esas métricas y del diagnóstico conservado.
 
 La prueba incluye recursos HTTPS de terceros que la página cargue mediante
 GET/HEAD. El proxy valida los destinos, fija DNS a IPv4 pública y limita
 solicitudes, bytes y duración. No envía formularios ni realiza acciones de
 escritura.
+
+Cuando falten métricas, el log operativo identifica el perfil, las métricas
+ausentes y, si el navegador lanza una excepción, la fase y su clase normalizada.
+No registra URL, contenido de la página ni mensajes crudos de excepción. El
+informe público mantiene el resultado como «sin resultado» hasta disponer de
+mediciones completas.

@@ -4,6 +4,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 import {
   classifyBrokerStartupStderr,
+  createLabDockerFailureDiagnostic,
+  createLabPrivacyObservationDiagnostic,
   createDockerRuntimeCoordinatorRunner,
   createDockerRuntimeSessionFactory,
   runRuntimePhase,
@@ -24,6 +26,9 @@ const dockerBehavior = {
   failBrokerInitialization: false,
   failExecutorRemoval: false,
   failVolumeRemoval: false,
+  failPrivacyNetworkRemoval: false,
+  failBrokerRemoval: false,
+  brokerIgnoresTermination: false,
   executorContainerAlreadyAbsent: false,
   executorRemovalTransientFailures: 0,
   brokerExitsBeforeReady: false,
@@ -31,8 +36,10 @@ const dockerBehavior = {
   executorExitCode: 0,
   hangExecutor: false,
   spawnErrorOnVolumeCreate: false,
+  spawnErrorOnPrivacyBrowser: false,
   privacyProxyStopped: false,
   privacyBrowserOutput: undefined as string | undefined,
+  privacyBrowserStderr: undefined as string | undefined,
 };
 
 beforeEach(() => {
@@ -44,6 +51,9 @@ beforeEach(() => {
     failBrokerInitialization: false,
     failExecutorRemoval: false,
     failVolumeRemoval: false,
+    failPrivacyNetworkRemoval: false,
+    failBrokerRemoval: false,
+    brokerIgnoresTermination: false,
     executorContainerAlreadyAbsent: false,
     executorRemovalTransientFailures: 0,
     brokerExitsBeforeReady: false,
@@ -51,8 +61,10 @@ beforeEach(() => {
     executorExitCode: 0,
     hangExecutor: false,
     spawnErrorOnVolumeCreate: false,
+    spawnErrorOnPrivacyBrowser: false,
     privacyProxyStopped: false,
     privacyBrowserOutput: undefined,
+    privacyBrowserStderr: undefined,
   });
   spawnMock.mockReset();
   spawnMock.mockImplementation((_binary: string, args: string[]) => {
@@ -80,7 +92,7 @@ beforeEach(() => {
         })}\n`;
         queueMicrotask(() => child.finish(dockerBehavior.executorExitCode, output));
       }
-      if (isPrivacyBrowser) queueMicrotask(() => child.finish(0, dockerBehavior.privacyBrowserOutput ?? `${JSON.stringify(makePrivacyObservation())}\n`));
+      if (isPrivacyBrowser) queueMicrotask(() => child.finish(0, dockerBehavior.privacyBrowserOutput ?? `${JSON.stringify(makePrivacyObservation())}\n`, null, dockerBehavior.privacyBrowserStderr ?? ""));
     });
     child.stdin.on("data", (chunk) => {
       requestText += chunk.toString("utf8");
@@ -101,10 +113,12 @@ beforeEach(() => {
     } else if (args[0] === "run" && isExecutor) {
       // The executor response is scheduled when the command's stdin closes.
     } else if (args[0] === "run" && isPrivacyBrowser) {
-      // The bounded browser observation is emitted at process completion.
+      if (dockerBehavior.spawnErrorOnPrivacyBrowser) {
+        queueMicrotask(() => child.emit("error", new Error("private spawn detail")));
+      }
     } else if (args[0] === "logs") {
       const output = dockerBehavior.privacyProxyStopped
-        ? '{"event":"privacy_proxy_stats","receivedBytes":321,"budgetExceeded":false}\n'
+        ? '{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":321,"budgetExceeded":false}\n'
         : '{"event":"privacy_proxy_ready","port":3128}\n';
       queueMicrotask(() => child.finish(0, output));
     } else if (args[0] === "stop") {
@@ -114,8 +128,13 @@ beforeEach(() => {
       args[0] === "rm" &&
       args[2]?.startsWith("development-security-broker-") === true
     ) {
-      activeBroker?.finish(null, "", "SIGTERM");
-      queueMicrotask(() => child.finish(0));
+      if (!dockerBehavior.brokerIgnoresTermination) activeBroker?.finish(null, "", "SIGTERM");
+      queueMicrotask(() => child.finish(
+        dockerBehavior.failBrokerRemoval ? 1 : 0,
+        "",
+        null,
+        dockerBehavior.failBrokerRemoval ? "Error response from daemon: broker is in use\n" : "",
+      ));
     } else if (args[0] === "rm" && args[2]?.startsWith("development-security-executor-") === true) {
       if (dockerBehavior.executorContainerAlreadyAbsent) {
         queueMicrotask(() => child.finish(1, "", null, "Error response from daemon: No such container: ephemeral\n"));
@@ -132,6 +151,13 @@ beforeEach(() => {
         null,
         dockerBehavior.failVolumeRemoval ? "Error response from daemon: volume is in use\n" : "",
       ));
+    } else if (args[0] === "network" && args[1] === "rm") {
+      queueMicrotask(() => child.finish(
+        dockerBehavior.failPrivacyNetworkRemoval ? 1 : 0,
+        "",
+        null,
+      dockerBehavior.failPrivacyNetworkRemoval ? "Error response from daemon: resource is in use\n" : "",
+      ));
     } else {
       queueMicrotask(() => child.finish(0));
     }
@@ -141,7 +167,56 @@ beforeEach(() => {
 
 let activeBroker: FakeDockerChild | undefined;
 
+describe("createLabPrivacyObservationDiagnostic", () => {
+  it("records only aggregate flow and proxy state without URLs or cookie values", () => {
+    const diagnostic = createLabPrivacyObservationDiagnostic(makePrivacyObservation(), {
+      openedConnections: 4,
+      receivedBytes: 321,
+      budgetExceeded: false,
+    });
+
+    expect(diagnostic).toEqual({
+      type: "lab_privacy_observation_diagnostic",
+      status: "complete",
+      flows: {
+        informationNoticeAcknowledgement: null,
+        initial: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
+        accept: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
+        reject: { status: "evaluated", pageLoaded: true, beforeChoiceSnapshotPresent: false, beforeChoiceCookiesComplete: null, requestCount: 0 },
+      },
+      proxy: { openedConnections: 4, receivedBytes: 321, budgetExceeded: false },
+    });
+    expect(JSON.stringify(diagnostic)).not.toMatch(/https?:|cookieValue|sessionToken/iu);
+  });
+});
+
 describe("createDockerRuntimeCoordinatorRunner", () => {
+  it("forwards only allowlisted performance diagnostics from successful browser stderr", async () => {
+    dockerBehavior.privacyBrowserStderr = [
+      JSON.stringify({ type: "performance_desktop_runtime_error", stage: "navigate", errorClass: "target_closed" }),
+      JSON.stringify({ type: "performance_desktop_runtime_error", stage: "navigate", errorClass: "target_closed", message: "https://private.example/?token=x" }),
+    ].join("\n");
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const factory = createDockerRuntimeSessionFactory({
+        executorImage: "executor:local", brokerImage: "broker:local",
+        privacyBrowserImage: "privacy-browser:local", privacyEgressImage: "privacy-egress:local",
+        brokerNetwork: "development-security-egress",
+      });
+      const session = await factory.create(REQUEST, new AbortController().signal);
+      await session.observePrivacy!(REQUEST, new AbortController().signal);
+      await session.close();
+
+      expect(stderrWrite).toHaveBeenCalledWith(`${JSON.stringify({
+        type: "performance_desktop_runtime_error", stage: "navigate", errorClass: "target_closed",
+      })}\n`);
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("private.example");
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("token");
+    } finally {
+      stderrWrite.mockRestore();
+    }
+  });
+
   it.each(["service_comparison", "first_entry_policy_access"] as const)(
     "retains the bounded failing phase for %s",
     (stage) => {
@@ -176,9 +251,13 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
     expect(dockerCalls.some((args) => args[0] === "network" && args[1] === "create" && args.includes("--internal"))).toBe(true);
     const browserRun = dockerCalls.find((args) => args[0] === "run" && args.includes("privacy-browser:local"));
     expect(browserRun?.[browserRun.indexOf("--network") + 1]).toMatch(/^development-security-privacy-/u);
+    expect(browserRun?.[browserRun.indexOf("--user") + 1]).toBe("1001:1001");
     expect(browserRun).not.toContain("development-security-egress");
     expect(browserRun).toContain("--cap-drop");
     expect(browserRun).toContain("ALL");
+    expect(browserRun?.[browserRun.indexOf("--memory") + 1]).toBe("1024m");
+    expect(browserRun?.[browserRun.indexOf("--cpus") + 1]).toBe("1");
+    expect(browserRun?.[browserRun.indexOf("--tmpfs") + 1]).toContain("uid=1001,gid=1001");
     expect(dockerCalls.some((args) => args[0] === "network" && args[1] === "connect" && args.includes("--alias"))).toBe(true);
   });
 
@@ -224,6 +303,25 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
     });
   });
 
+  it("preserves allowlisted Docker failure categories for browser observation", async () => {
+    dockerBehavior.spawnErrorOnPrivacyBrowser = true;
+    const diagnostics: RuntimeDiagnosticEvent[] = [];
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:local", brokerImage: "broker:local",
+      privacyBrowserImage: "privacy-browser:local", privacyEgressImage: "privacy-egress:local",
+      brokerNetwork: "development-security-egress",
+      diagnostic: (event) => diagnostics.push(event),
+    }));
+
+    await runner.execute(REQUEST, new AbortController().signal);
+
+    expect(diagnostics).toContainEqual({
+      type: "runtime_diagnostic",
+      stage: "privacy_browser_observation",
+      code: "docker_runtime_unavailable",
+    });
+  });
+
   it("reduces broker startup stderr to a safe failure category", () => {
     expect(classifyBrokerStartupStderr("Cannot find module '/private/runtime.js'"))
       .toBe("runtime_broker_module_load_failed");
@@ -231,7 +329,33 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
       .toBe("runtime_broker_permission_denied");
     expect(classifyBrokerStartupStderr("Cannot find package parse5 imported from /private/path"))
       .toBe("runtime_broker_html_parser_missing");
+    expect(classifyBrokerStartupStderr("network ds-public-audit-lab-run-egress not found"))
+      .toBe("runtime_broker_network_missing");
+    expect(classifyBrokerStartupStderr("No such image: broker:run-id"))
+      .toBe("runtime_broker_image_unavailable");
+    expect(classifyBrokerStartupStderr("invalid mount config for type volume"))
+      .toBe("runtime_broker_mount_invalid");
+    expect(classifyBrokerStartupStderr("failed to create task for container"))
+      .toBe("runtime_broker_container_runtime_failed");
+    expect(classifyBrokerStartupStderr("Conflict. The container name \"/broker\" is already in use."))
+      .toBe("runtime_broker_name_conflict");
     expect(classifyBrokerStartupStderr("secret host path and token")).toBeUndefined();
+  });
+
+  it("logs bounded Docker failure details only in the isolated lab with URLs redacted", () => {
+    expect(createLabDockerFailureDiagnostic(
+      "run",
+      "failed to create container for https://fixture.example/path?token=secret\nnetwork unavailable",
+    )).toEqual({
+      type: "lab_docker_command_failure",
+      command: "run",
+      detail: "failed to create container for [url] network unavailable",
+    });
+    expect(createLabDockerFailureDiagnostic("secret-command", "x".repeat(600))).toEqual({
+      type: "lab_docker_command_failure",
+      command: "other",
+      detail: "x".repeat(500),
+    });
   });
 
   it("validates the executor response and closes the per-job runtime", async () => {
@@ -253,6 +377,34 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
     expect(factory.create).toHaveBeenCalledExactlyOnceWith(REQUEST, signal);
     expect(execute).toHaveBeenCalledExactlyOnceWith(REQUEST, signal);
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("validates the exact domain-v5 path and query returned by the executor", async () => {
+    const targetUrl = "https://sample.example.net/careers?campaign=summer";
+    const request: TransportV1ExecutorRequest = {
+      ...REQUEST,
+      profileVersion: "domain-v5",
+      targetUrl,
+    };
+    const result = makeDomainV5Result("/careers?campaign=summer");
+    const factory: DockerRuntimeSessionFactory = {
+      create: vi.fn().mockResolvedValue({
+        execute: vi.fn().mockResolvedValue({
+          protocolVersion: 1,
+          requestId: request.requestId,
+          result: JSON.parse(JSON.stringify(result)) as unknown,
+        }),
+        close: vi.fn().mockResolvedValue(undefined),
+      }),
+    };
+
+    await expect(createDockerRuntimeCoordinatorRunner(factory).execute(
+      request,
+      new AbortController().signal,
+    )).resolves.toMatchObject({
+      scannerVersion: "domain-v5-network-adapter-2",
+      scope: ["/careers?campaign=summer"],
+    });
   });
 
   it("logs a privacy-assessment phase error and preserves the base scan", async () => {
@@ -498,7 +650,7 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
         Object.defineProperty(observation.initial, "completedHostsAfterChoice", {
           get: () => {
             reads += 1;
-            if (reads >= 4) throw new Error("private observed-service detail");
+            if (reads >= 3) throw new Error("private observed-service detail");
             return [];
           },
         });
@@ -942,6 +1094,104 @@ describe("createDockerRuntimeSessionFactory", () => {
     expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
   });
 
+  it("cleans runtime resources in dependency order", async () => {
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+      brokerNetwork: "development-security-egress",
+    }));
+
+    await runner.execute(REQUEST, new AbortController().signal);
+
+    const cleanupCalls = dockerCalls.filter((args) =>
+      (args[0] === "rm" && args[1] === "--force") ||
+      (args[0] === "network" && args[1] === "rm") ||
+      (args[0] === "volume" && args[1] === "rm"));
+    expect(cleanupCalls.map((args) => {
+      if (args[0] === "network") return "network";
+      if (args[0] === "volume") return "volume";
+      const name = args[2] ?? "";
+      if (name.startsWith("development-security-executor-")) return "executor";
+      if (name.startsWith("development-security-privacy-browser-")) return "privacy-browser";
+      if (name.startsWith("development-security-privacy-proxy-")) return "privacy-proxy";
+      if (name.startsWith("development-security-broker-")) return "broker";
+      return name;
+    })).toEqual([
+      "executor",
+      "privacy-browser",
+      "privacy-proxy",
+      "network",
+      "broker",
+      "volume",
+    ]);
+  });
+
+  it("fails the runtime when the privacy network cannot be removed", async () => {
+    dockerBehavior.failPrivacyNetworkRemoval = true;
+    const diagnostic = vi.fn();
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+      brokerNetwork: "development-security-egress",
+      diagnostic,
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow("runtime_volume_failed");
+    expect(dockerCalls.filter((args) => args[0] === "network" && args[1] === "rm")).toHaveLength(3);
+    expect(diagnostic).toHaveBeenCalledWith({
+      type: "runtime_diagnostic",
+      stage: "executor_container_cleanup",
+      code: "runtime_cleanup_failed",
+      attempt: 3,
+      causeCode: "docker_resource_in_use",
+    });
+    expect(dockerCalls.some((args) =>
+      args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
+    )).toBe(true);
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
+  it("accepts failed broker removal when the broker process closes", async () => {
+    dockerBehavior.failBrokerRemoval = true;
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).resolves.toMatchObject(makeResult());
+
+    expect(dockerCalls.filter((args) =>
+      args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
+    )).toHaveLength(3);
+    expect(activeBroker?.signalCode).toBe("SIGTERM");
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
+  it("fails cleanup when broker removal fails and the process ignores termination", async () => {
+    dockerBehavior.failBrokerRemoval = true;
+    dockerBehavior.brokerIgnoresTermination = true;
+    const runner = createDockerRuntimeCoordinatorRunner(createDockerRuntimeSessionFactory({
+      executorImage: "executor:test",
+      brokerImage: "broker:test",
+      privacyBrowserImage: "privacy-browser:test",
+      privacyEgressImage: "privacy-egress:test",
+    }));
+
+    await expect(runner.execute(REQUEST, new AbortController().signal)).rejects.toThrow("runtime_volume_failed");
+
+    expect(dockerCalls.filter((args) =>
+      args[0] === "rm" && args[2]?.startsWith("development-security-broker-"),
+    )).toHaveLength(3);
+    expect(activeBroker?.signalCode).toBe("SIGKILL");
+    expect(dockerCalls.some((args) => args[0] === "volume" && args[1] === "rm")).toBe(true);
+  });
+
   it("retries transient container cleanup errors before failing the scan", async () => {
     dockerBehavior.executorRemovalTransientFailures = 1;
     const diagnostic = vi.fn();
@@ -1030,6 +1280,36 @@ function makeResult(): Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | 
       limitation: "Fixture only.",
       evidence: {},
     })),
+    metrics: { requestsCount: 0, bytesCount: 0, durationMs: 0, pagesCount: 0 },
+  };
+}
+
+function makeDomainV5Result(targetPath: string): ReturnType<typeof makeResult> {
+  const observedAt = new Date("2026-11-27T22:00:00.000Z");
+  const checks = [
+    ["DS-DNS-01", "DNS"], ["DS-TLS-01", "TLS"], ["DS-TLS-02", "TLS"],
+    ["DS-HTTP-01", "HEAD"], ["DS-HTTP-01", "GET"], ["DS-HDR-01", "GET"],
+    ["DS-PRIV-04", "GET"], ["DS-PRIV-05", "GET"], ["DS-PRIV-06", "GET"],
+    ["DS-QUAL-02", "GET"],
+  ].map(([controlId, method]) => ({
+    controlId,
+    status: "unknown" as const,
+    required: true as const,
+    severity: "high",
+    observedAt,
+    targetPath,
+    method,
+    summary: "Fixture observation.",
+    limitation: "Fixture only.",
+    evidence: {},
+  }));
+  return {
+    scannerVersion: "domain-v5-network-adapter-2",
+    startedAt: observedAt,
+    completedAt: observedAt,
+    verdict: "inconclusive",
+    scope: [targetPath],
+    checks,
     metrics: { requestsCount: 0, bytesCount: 0, durationMs: 0, pagesCount: 0 },
   };
 }

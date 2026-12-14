@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
+import { chromium as playwrightChromium } from "playwright";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
-import { observeLighthouseMobileProfile } from "./lighthouse-mobile-profile.js";
+import { observeLighthouseMobileProfile, resolveLighthouseHeadlessShellPath } from "./lighthouse-mobile-profile.js";
 
 describe("observeLighthouseMobileProfile", () => {
   it("runs Lighthouse simulate through the safe proxy and retains only numeric evidence", async () => {
@@ -61,7 +62,10 @@ describe("observeLighthouseMobileProfile", () => {
     });
     expect(JSON.stringify(result)).not.toContain("example.com");
     expect(launchBrowser).toHaveBeenCalledWith(expect.objectContaining({
+      executablePath: resolveLighthouseHeadlessShellPath(playwrightChromium.executablePath()),
       args: expect.arrayContaining([
+        "--no-sandbox",
+        "--disable-breakpad",
         "--proxy-server=http://privacy-egress:3128",
         "--proxy-bypass-list=<-loopback>",
       ]),
@@ -75,14 +79,29 @@ describe("observeLighthouseMobileProfile", () => {
 
     const continueRequest = { url: () => "https://example.com/app.js", method: () => "GET", resourceType: () => "script", abort, continue: proceed };
     const postRequest = { url: () => "https://example.com/submit", method: () => "POST", resourceType: () => "fetch", abort, continue: proceed };
+    const websocketRequest = { url: () => "wss://example.com/socket", method: () => "GET", resourceType: () => "websocket", abort, continue: proceed };
     requestHandler?.(continueRequest as never);
     requestHandler?.(postRequest as never);
+    requestHandler?.(websocketRequest as never);
     await Promise.resolve();
     expect(proceed).toHaveBeenCalledOnce();
-    expect(abort).toHaveBeenCalledOnce();
-    expect(cdp.send).toHaveBeenCalledWith("Network.setBlockedURLs", { urls: ["ws://*", "wss://*"] });
+    expect(abort).toHaveBeenCalledTimes(2);
+    expect(cdp.send).toHaveBeenCalledWith("Network.setBlockedURLs", { urls: ["wss://*"] });
     expect(cdp.detach).toHaveBeenCalledOnce();
     expect(browser.close).toHaveBeenCalledOnce();
+  });
+
+  it("resolves the headless-shell executable that matches Playwright's Chromium revision and architecture", () => {
+    expect(resolveLighthouseHeadlessShellPath("/ms-playwright/chromium-1254/chrome-linux64/chrome", "x64", "linux"))
+      .toBe("/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux64/chrome-headless-shell");
+    expect(resolveLighthouseHeadlessShellPath("/ms-playwright/chromium-1254/chrome-linux-arm64/chrome", "arm64", "linux"))
+      .toBe("/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-linux-arm64/chrome-headless-shell");
+    expect(resolveLighthouseHeadlessShellPath("/ms-playwright/chromium-1254/chrome-mac/Chromium.app/Contents/MacOS/Chromium", "arm64", "darwin"))
+      .toBe("/ms-playwright/chromium_headless_shell-1254/chrome-headless-shell-mac-arm64/chrome-headless-shell");
+    expect(resolveLighthouseHeadlessShellPath("C:\\ms-playwright\\chromium-1254\\chrome-win64\\chrome.exe", "x64", "win32"))
+      .toBe("C:\\ms-playwright\\chromium_headless_shell-1254\\chrome-headless-shell-win64\\chrome-headless-shell.exe");
+    expect(() => resolveLighthouseHeadlessShellPath("/invalid/chrome"))
+      .toThrow("lighthouse_chromium_installation_invalid");
   });
 
   it("keeps the profile unknown when a required Lighthouse metric is absent", async () => {
@@ -90,6 +109,7 @@ describe("observeLighthouseMobileProfile", () => {
     const runLighthouse = vi.fn(async () => ({
       lhr: { categories: { performance: { score: 0.9 } }, audits: { "first-contentful-paint": { numericValue: 900 } } },
     }));
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
     const result = await observeLighthouseMobileProfile({
       targetUrl: "https://example.com/",
       proxyUrl: "http://privacy-egress:3128",
@@ -102,6 +122,54 @@ describe("observeLighthouseMobileProfile", () => {
     });
     expect(result).toMatchObject({ profile: "mobile", status: "unknown", score: null });
     expect(result.diagnostic?.missingMetrics).toContain("tbtMs");
+    const log = JSON.parse(String(stderrWrite.mock.calls[0]?.[0])) as Record<string, unknown>;
+    expect(log).toMatchObject({
+      type: "lighthouse_mobile_result_incomplete",
+      missingMetrics: expect.arrayContaining(["tbtMs"]),
+      resultShape: {
+        performanceCategoryPresent: true,
+        performanceScorePresent: true,
+        auditsObjectPresent: true,
+        requiredAuditsPresent: ["first-contentful-paint"],
+        runtimeErrorPresent: false,
+      },
+    });
+    expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("example.com");
+    stderrWrite.mockRestore();
+  });
+
+  it("logs only a normalized phase and error class when Lighthouse throws", async () => {
+    const browser = { newPage: vi.fn(async () => fakePage()), close: vi.fn(async () => undefined) };
+    const lighthouseError = Object.assign(new Error("Target closed at https://example.com/?token=private"), {
+      name: "TargetCloseError",
+    });
+    const stderrWrite = vi.spyOn(process.stderr, "write").mockReturnValue(true);
+    try {
+      const result = await observeLighthouseMobileProfile({
+        targetUrl: "https://example.com/",
+        proxyUrl: "http://privacy-egress:3128",
+        requestGate: new PrivacyBrowserRequestGate({
+          requestedHostname: "example.com", isThirdPartyHost: () => false, maxRequests: 1_000,
+        }),
+        signal: new AbortController().signal,
+        launchBrowser: vi.fn(async () => browser as never) as never,
+        runLighthouse: vi.fn(async () => { throw lighthouseError; }) as never,
+      });
+
+      expect(result).toMatchObject({ status: "unknown", diagnostic: {
+        code: "browser_observation_error",
+        runtimeFailure: { stage: "run_lighthouse", errorClass: "target_closed" },
+      } });
+      expect(stderrWrite).toHaveBeenCalledWith(`${JSON.stringify({
+        type: "lighthouse_mobile_runtime_error",
+        stage: "run_lighthouse",
+        errorClass: "target_closed",
+      })}\n`);
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("example.com");
+      expect(stderrWrite.mock.calls.flat().join(" ")).not.toContain("private");
+    } finally {
+      stderrWrite.mockRestore();
+    }
   });
 });
 

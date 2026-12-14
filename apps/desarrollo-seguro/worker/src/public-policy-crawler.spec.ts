@@ -10,6 +10,7 @@ import {
   type PublicPolicyDocumentRequest,
   type PublicPolicyDocumentResponse,
 } from "./public-policy-crawler.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 const HOME_HTML = `
   <a href="https://privacy.vendor.example.com/privacy?user=private#vendors">Privacy policy</a>
@@ -276,6 +277,17 @@ describe("collectPublicPolicyEvidence", () => {
 
     expect(fetchDocument).not.toHaveBeenCalled();
     expect(evidence).toMatchObject({ status: "fail", reasonCode: "no_policy_links", linksFound: 0 });
+  });
+
+  it("extracts public policy links from a 278 KiB initial page", async () => {
+    const fetchDocument = vi.fn(async () => response());
+    const html = `${"x".repeat(278 * 1024)}${HOME_HTML}`;
+
+    const evidence = await collect(fetchDocument, { html });
+
+    expect(evidence).toMatchObject({ status: "pass", linksFound: 1 });
+    expect(evidence.bytesCount).toBeGreaterThan(0);
+    expect(MAX_PUBLIC_PAGE_RESPONSE_BYTES).toBe(1024 * 1024);
   });
 
   it("marks a policy without identifiable service or purpose declarations as a failure", async () => {

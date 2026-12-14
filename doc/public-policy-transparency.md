@@ -36,6 +36,13 @@ puertos, rutas y límites del scanner; no sigue destinos ajenos ni combina los
 informes de ambos hostnames. Esta regla se aplica a informes nuevos desde
 `domain-v4-network-adapter-5`.
 
+La persistencia valida el mismo par exacto para cualquier dominio: el hostname
+auditado y su único alias `www.`. Un error anterior limitaba esos campos de
+evidencia a Grumphya; desde la migración `075_generic_www_redirect_evidence`,
+un redirect permitido de otro sitio ya no bloquea la publicación del informe.
+La base también comprueba el sentido de la redirección y que solo `301` o `308`
+se publiquen como hostname canónico.
+
 Los informes `domain-v4-network-adapter-6` incorporan a Ética y Privacidad la
 instantánea inicial de cookies y el registro de solicitudes iniciado por
 Chromium, además de las referencias visibles en HTML y las cabeceras. Las
@@ -90,8 +97,10 @@ la puntuación de transparencia. Cuando la evidencia satisface todos los
 elementos de una regla jurídica versionada, el informe identifica la
 infracción legal acreditada, los artículos, la autoridad competente y la
 escala sancionadora establecida por la norma. Esa infracción fija en cero la
-puntuación global (`mvp-global-v2`); las notas técnicas de Ética y Privacidad
-se mantienen visibles por separado. La escala legal no predice la multa
+puntuación global (`mvp-global-v3`); las notas técnicas de Ética y Privacidad
+se mantienen visibles por separado. Si falta cobertura suficiente de
+Privacidad, la nota global usa provisionalmente la puntuación disponible de
+Ética y permanece «En revisión». La escala legal no predice la multa
 concreta que impondrá una autoridad. Si falta un elemento legal, el informe
 conserva la contradicción y muestra qué estado del mapeo jurídico se aplicó;
 no inventa artículos ni cuantías ni activa el cero jurídico.

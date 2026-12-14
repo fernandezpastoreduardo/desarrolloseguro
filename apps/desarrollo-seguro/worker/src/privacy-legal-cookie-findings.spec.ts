@@ -25,6 +25,37 @@ describe("buildLegalCookieFindings", () => {
     ]);
   });
 
+  it("accredits non-exempt cookies that appear after closing an informational notice, without treating it as consent", () => {
+    const informationNoticeAcknowledgement = makeFlow({
+      choiceActionAtMs: 80,
+      afterChoice: snapshot(90),
+      reloadStartedAtMs: 120,
+      afterReload: snapshot(160),
+    });
+    informationNoticeAcknowledgement.consentPromptDetected = false;
+    const observation = makeObservation({ informationNoticeAcknowledgement });
+
+    expect(buildLegalCookieFindings(observation)).toEqual([
+      expect.objectContaining({
+        ruleId: "lssi-cookie-no-prior-consent-v1",
+        evidence: [
+          expect.objectContaining({ flow: "information_notice", phase: "after_choice", capturedAtMs: 90 }),
+          expect.objectContaining({ flow: "information_notice", phase: "after_reload", capturedAtMs: 160 }),
+        ],
+      }),
+    ]);
+  });
+
+  it("does not classify a cookie that appears only after acceptance as pre-consent", () => {
+    const observation = makeObservation({ initial: makeFlow({ beforeChoice: {
+      capturedAtMs: 40, cookies: [], storageKeys: [], cookieReadComplete: true, storageReadComplete: true,
+    } }) });
+    observation.accept.phaseEvidence.afterChoice = snapshot(90);
+    observation.accept.phaseEvidence.choiceActionAtMs = 80;
+
+    expect(buildLegalCookieFindings(observation)).toEqual([]);
+  });
+
   it("records an analytics host blocked by the auditor as an attempted request", () => {
     const observation = makeObservation({ initial: makeFlow({ beforeChoice: {
       capturedAtMs: 40,
@@ -163,7 +194,7 @@ describe("buildLegalCookieFindings", () => {
 });
 
 function makeObservation(
-  overrides: Partial<Pick<PrivacyBrowserObservation, "initial" | "reject">> = {},
+  overrides: Partial<Pick<PrivacyBrowserObservation, "initial" | "reject" | "informationNoticeAcknowledgement">> = {},
 ): PrivacyBrowserObservation {
   return {
     protocolVersion: 1,
@@ -175,6 +206,7 @@ function makeObservation(
     policyLinkVisit: { status: "not_applicable", link: null, documentAccess: "not_checked", navigationStartedAtMs: null, beforeNavigation: null, afterNavigation: null },
     accept: makeFlow({}),
     reject: overrides.reject ?? makeFlow({}),
+    ...(overrides.informationNoticeAcknowledgement ? { informationNoticeAcknowledgement: overrides.informationNoticeAcknowledgement } : {}),
     vendorControlCoverage: "not_applicable",
     vendorControlCount: 0,
     vendorControls: [],

@@ -4,6 +4,7 @@ import { resolve } from "node:path";
 const LOOPBACK_HOSTS = new Set(["127.0.0.1", "localhost", "::1"]);
 const ISOLATED_OPT_IN = "DS_TEST_POSTGRES_ISOLATED";
 const DATABASE_URL = "DS_TEST_DATABASE_URL";
+const SAFE_DATABASE_PREFIX = "development_security_test_";
 
 export function validatePostgresTestEnvironment(environment) {
   if (environment[ISOLATED_OPT_IN] !== "1") {
@@ -25,11 +26,20 @@ export function validatePostgresTestEnvironment(environment) {
   if (!new Set(["postgres:", "postgresql:"]).has(url.protocol)) {
     throw new Error("postgres_test_database_url_scheme_invalid");
   }
-  if (!LOOPBACK_HOSTS.has(url.hostname)) {
+  const hostname = url.hostname.replace(/^\[|\]$/gu, "").toLowerCase();
+  if (!LOOPBACK_HOSTS.has(hostname)) {
     throw new Error("postgres_test_database_url_host_invalid");
   }
-  const databaseName = decodeURIComponent(url.pathname.slice(1));
-  if (!databaseName.includes("test")) {
+  if (url.searchParams.size > 0 || url.hash.length > 0) {
+    throw new Error("postgres_test_database_url_overrides_forbidden");
+  }
+  let databaseName;
+  try {
+    databaseName = decodeURIComponent(url.pathname.slice(1));
+  } catch {
+    throw new Error("postgres_test_database_name_invalid");
+  }
+  if (!databaseName.startsWith(SAFE_DATABASE_PREFIX)) {
     throw new Error("postgres_test_database_name_invalid");
   }
   return true;

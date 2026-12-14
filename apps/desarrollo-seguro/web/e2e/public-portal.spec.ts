@@ -1,13 +1,56 @@
 import { expect, test } from "@playwright/test";
 
+const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
+
+test.beforeEach(async ({ page }) => {
+  await page.context().addCookies([{
+    name: "ds-first-entry-notice-dismissed",
+    value: "1",
+    url: "http://127.0.0.1:4173/",
+    sameSite: "Lax",
+  }]);
+});
+
+test("shows the first-entry notice once and stores only its acknowledgement", async ({ browser }) => {
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  await page.goto("/");
+
+  const notice = page.getByRole("dialog", { name: "Aviso informativo sobre cookies" });
+  await expect(notice).toBeVisible();
+  await expect(notice.getByRole("img", { name: "DesarrolloSeguro.org" })).toBeVisible();
+  await expect(notice).toContainText(
+    "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.",
+  );
+  await expect(notice.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
+    "href",
+    "/desarrollo-seguro/politica-de-privacidad.html",
+  );
+  expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([]);
+  expect(await page.evaluate(() => document.cookie)).toBe("");
+
+  await notice.getByRole("button", { name: "Entendido" }).click();
+  await expect(notice).toHaveCount(0);
+  expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([]);
+  expect(await page.evaluate(() => document.cookie)).toBe("ds-first-entry-notice-dismissed=1");
+  const acknowledgementCookie = (await context.cookies()).find(
+    ({ name }) => name === "ds-first-entry-notice-dismissed",
+  );
+  expect(acknowledgementCookie?.path).toBe("/");
+  expect(acknowledgementCookie?.sameSite).toBe("Lax");
+  expect(acknowledgementCookie?.secure).toBe(false);
+  expect(acknowledgementCookie?.expires).toBeGreaterThan(Date.now() / 1000 + 364 * 24 * 60 * 60);
+  await page.reload();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await context.close();
+});
+
 test("renders the public portal and allows changing its theme", async ({
   page,
 }) => {
-  const externalRequests: string[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1:4173/")) {
-      externalRequests.push(request.url());
-    }
+    requests.push(request.url());
   });
 
   await page.goto("/");
@@ -20,6 +63,13 @@ test("renders the public portal and allows changing its theme", async ({
     "Metodología",
   );
   const publicNavigation = page.getByRole("navigation", { name: "Navegación principal" });
+  await expect(publicNavigation.getByRole("link")).toHaveText([
+    "Inicio",
+    "Actualidad",
+    "Metodología",
+    "Privacidad y alcance",
+    "Sello e informes",
+  ]);
   await expect(publicNavigation.getByRole("link", { name: "Inicio" })).toHaveAttribute(
     "href",
     "/desarrollo-seguro/",
@@ -28,11 +78,15 @@ test("renders the public portal and allows changing its theme", async ({
     "href",
     "/desarrollo-seguro/metodologia.html",
   );
-  await expect(publicNavigation.getByRole("link", { name: "Privacidad" })).toHaveAttribute(
+  await expect(publicNavigation.getByRole("link", { name: "Privacidad y alcance", exact: true })).toHaveAttribute(
     "href",
     "/desarrollo-seguro/privacidad.html",
   );
-  await expect(publicNavigation.getByRole("link", { name: "Sello" })).toHaveAttribute(
+  await expect(page.locator(".ds-portal__footer").getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
+    "href",
+    "/desarrollo-seguro/politica-de-privacidad.html",
+  );
+  await expect(publicNavigation.getByRole("link", { name: "Sello e informes" })).toHaveAttribute(
     "href",
     "/desarrollo-seguro/sello.html",
   );
@@ -61,18 +115,37 @@ test("renders the public portal and allows changing its theme", async ({
   );
   await page.getByRole("button", { name: "Tema claro" }).click();
   await expect(portal).toHaveAttribute("data-theme", "light");
-  expect(externalRequests).toEqual([]);
+  const portalOrigin = new URL(page.url()).origin;
+  expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
+});
+
+test("opens the V2 history route directly and shows an empty domain history", async ({ page }) => {
+  await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/history", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+
+  await page.goto("/app/v2/");
+  await expect(page.getByRole("heading", { name: "Informes de auditoría pública" })).toBeVisible();
+  await expect(page.getByText("Esta vista solo consulta informes publicados; aquí no se solicita análisis.")).toBeVisible();
+
+  await page.getByLabel("Dominio").fill("example.org");
+  await page.getByRole("button", { name: "Consultar historial" }).click();
+  await expect(page).toHaveURL(/\/app\/v2\/\?audit-host=example\.org$/u);
+  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
+  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
+  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
 });
 
 test("automatically requests an analysis for the exact HTTPS URL when no report exists", async ({
   page,
 }) => {
   const targetUrl = "https://demo.example.org/careers?role=pm";
-  const externalRequests: string[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1:4173/")) {
-      externalRequests.push(request.url());
-    }
+    requests.push(request.url());
   });
   await page.route("**/domains/demo.example.org/status*", async (route) =>
     route.fulfill({
@@ -93,7 +166,7 @@ test("automatically requests an analysis for the exact HTTPS URL when no report 
     await route.fulfill({
       status: 202,
       contentType: "application/json",
-      body: JSON.stringify({ hostname: "demo.example.org", targetUrl, state: "queued" }),
+      body: JSON.stringify({ hostname: "demo.example.org", targetUrl, state: "queued", jobId: JOB_ID }),
     });
   });
 
@@ -107,7 +180,8 @@ test("automatically requests an analysis for the exact HTTPS URL when no report 
     .toHaveAttribute("data-phase", "queued");
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("aria-valuetext", /La solicitud está en cola/i);
-  expect(externalRequests).toEqual([]);
+  const portalOrigin = new URL(page.url()).origin;
+  expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
 
 test(
@@ -126,7 +200,7 @@ test(
       enrollment: "on_demand",
       state,
       failureCode: null,
-      activeJobId: state === "updating" ? "123e4567-e89b-42d3-a456-426614174000" : null,
+      activeJobId: state === "updating" ? JOB_ID : null,
       ...(state === "updating" ? {
         auditProgress: {
           policyVersion: "public-audit-progress-v1",
@@ -294,7 +368,7 @@ test(
     route.fulfill({
       status: 202,
       contentType: "application/json",
-      body: JSON.stringify({ hostname: "grumphya.com", state: "queued" }),
+      body: JSON.stringify({ hostname: "grumphya.com", targetUrl: "https://grumphya.com/perfil?source=e2e", state: "queued", jobId: JOB_ID }),
     }),
   );
 
@@ -322,7 +396,7 @@ test(
     page.getByRole("heading", { name: "Qué significa esta valoración" }),
   ).toBeVisible();
   await expect(page.getByRole("img", { name: "Puntuación global: en revisión" })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ética" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Legalidad" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Privacidad" })).toHaveCount(2);
   await expect(page.getByRole("heading", { name: "Seguridad" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Rendimiento" })).toBeVisible();
@@ -341,10 +415,10 @@ test(
   await expect(
     securityDialog.locator('.ds-portal__ethics-criteria li[data-status="unknown"] > span').first(),
   ).toHaveText("Sin datos");
-  await expect(page.getByText("La conexión protege los datos")).toBeVisible();
+  await expect(securityDialog.getByText("La web protege los datos que envía el usuario")).toBeVisible();
   await expect(page.locator(".ds-portal__score-ring")).toHaveAttribute("data-score-band", "unknown");
   await expect(page.locator('.ds-portal__category-score-ring[data-score-band="low"]')).toHaveCount(1);
-  await expect(page.locator('.ds-portal__category-score-ring[data-score-band="excellent"]')).toHaveCount(2);
+  await expect(page.locator('.ds-portal__category-score-ring[data-score-band="excellent"]')).toHaveCount(3);
   await expect(page.locator(".ds-portal__category-score-ring-value").first()).toHaveCSS(
     "fill",
     "rgb(245, 237, 225)",
@@ -356,8 +430,8 @@ test(
   const technicalEvidenceSections = page.locator(".ds-portal__technical-details summary");
   await expect(technicalEvidenceSections).toHaveCount(1);
   await technicalEvidenceSections.first().click({ force: true });
-  await expect(page.getByText("TLS 1.0 aceptado", { exact: true })).toBeVisible();
-  await expect(page.getByText("TLS 1.1 aceptado", { exact: true })).toBeVisible();
+  await expect(page.getByText("TLS 1.0 aceptado (versión obsoleta)", { exact: true })).toBeVisible();
+  await expect(page.getByText("TLS 1.1 aceptado (versión obsoleta)", { exact: true })).toBeVisible();
   await expect(page.getByText("TLS 1.2 aceptado", { exact: true })).toBeVisible();
   await expect(page.getByText("TLS 1.3 aceptado", { exact: true })).toBeVisible();
   await expect(page.getByText("Política que restringe contenido cargado (CSP)")).toBeVisible();
@@ -428,7 +502,7 @@ test("stops polling and reports an admission mismatch when no scan job appears",
     route.fulfill({
       status: 202,
       contentType: "application/json",
-      body: JSON.stringify({ hostname: "stuck.example.org", targetUrl: "https://stuck.example.org/", state: "queued" }),
+      body: JSON.stringify({ hostname: "stuck.example.org", targetUrl: "https://stuck.example.org/", state: "queued", jobId: JOB_ID }),
     }),
   );
 
@@ -443,4 +517,135 @@ test("stops polling and reports an admission mismatch when no scan job appears",
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Aún no hay un informe" })).toBeVisible();
   expect(statusReads).toBe(2);
+});
+
+test("retry submits another analysis request without reloading", async ({ page }) => {
+  let analysisRequests = 0;
+  let statusReads = 0;
+  await page.route("**/domains/retry.example.org/status*", async (route) => {
+    statusReads += 1;
+    const isRetryAdmitted = statusReads >= 3;
+    return route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        hostname: "retry.example.org",
+        enrollment: "on_demand",
+        state: isRetryAdmitted ? "updating" : "not_scanned",
+        failureCode: null,
+        activeJobId: isRetryAdmitted ? JOB_ID : null,
+        ...(isRetryAdmitted ? {
+          auditProgress: {
+            policyVersion: "public-audit-progress-v1",
+            aspects: { ethics: "running", privacy: "pending", security: "pending", performance: "pending" },
+          },
+        } : {}),
+        lastReport: null,
+        checkedAt: "2026-11-27T00:00:00.000Z",
+      }),
+    });
+  });
+  await page.route("**/analysis-requests", async (route) => {
+    analysisRequests += 1;
+    expect(route.request().postDataJSON()).toEqual({
+      authorized: true,
+      targetUrl: "https://retry.example.org/",
+    });
+    await route.fulfill({
+      status: 202,
+      contentType: "application/json",
+      body: JSON.stringify({
+        hostname: "retry.example.org",
+        targetUrl: "https://retry.example.org/",
+        state: "queued",
+        jobId: JOB_ID,
+      }),
+    });
+  });
+
+  await page.goto("/");
+  await page.getByRole("textbox", { name: "URL HTTPS que quieres auditar" }).fill(
+    "https://retry.example.org/",
+  );
+  await page.getByRole("button", { name: "Consultar informe" }).click();
+  const retry = page.getByRole("button", { name: "Volver a solicitar análisis" });
+  await expect(retry).toBeVisible({ timeout: 15_000 });
+  await expect(retry).toHaveCSS("background-color", "rgb(20, 20, 20)");
+  await expect(retry).toHaveCSS("border-radius", "20px");
+  expect(analysisRequests).toBe(1);
+  const pageUrlBeforeRetry = page.url();
+
+  await retry.click();
+  await expect.poll(() => analysisRequests).toBe(2);
+  await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
+    .toHaveAttribute("data-phase", "queued");
+  await expect(page.getByRole("list", { name: "Progreso de las comprobaciones" }))
+    .toContainText("Ética: en curso", { timeout: 10_000 });
+  await expect(retry).toHaveCount(0);
+  expect(page.url()).toBe(pageUrlBeforeRetry);
+  expect(statusReads).toBeGreaterThanOrEqual(3);
+});
+
+test("ignores a late analysis response after the user changes the URL", async ({ page }) => {
+  const secondJobId = "223e4567-e89b-42d3-a456-426614174000";
+  let releaseFirstRequest: (() => void) | undefined;
+  let firstRequestStarted = false;
+  const pollJobIds: string[] = [];
+
+  await page.route("**/domains/*.example.org/status*", async (route) => {
+    const url = new URL(route.request().url());
+    const hostname = url.pathname.split("/").at(-2);
+    const jobId = url.searchParams.get("jobId");
+    if (jobId) pollJobIds.push(jobId);
+    await route.fulfill({
+      contentType: "application/json",
+      body: JSON.stringify({
+        hostname,
+        enrollment: "on_demand",
+        state: jobId ? "updating" : "not_scanned",
+        failureCode: null,
+        activeJobId: jobId,
+        ...(jobId ? {
+          auditProgress: {
+            policyVersion: "public-audit-progress-v1",
+            aspects: { ethics: "running", privacy: "pending", security: "pending", performance: "pending" },
+          },
+        } : {}),
+        lastReport: null,
+        checkedAt: "2026-11-11T00:00:00.000Z",
+      }),
+    });
+  });
+  await page.route("**/analysis-requests", async (route) => {
+    const { targetUrl } = route.request().postDataJSON() as { targetUrl: string };
+    if (targetUrl === "https://first.example.org/") {
+      firstRequestStarted = true;
+      await new Promise<void>((resolve) => { releaseFirstRequest = resolve; });
+      await route.fulfill({
+        status: 202,
+        contentType: "application/json",
+        body: JSON.stringify({ hostname: "first.example.org", targetUrl, state: "queued", jobId: JOB_ID }),
+      });
+      return;
+    }
+    await route.fulfill({
+      status: 202,
+      contentType: "application/json",
+      body: JSON.stringify({ hostname: "second.example.org", targetUrl, state: "queued", jobId: secondJobId }),
+    });
+  });
+
+  await page.goto("/");
+  const input = page.getByRole("textbox", { name: "URL HTTPS que quieres auditar" });
+  await input.fill("https://first.example.org/");
+  await page.getByRole("button", { name: "Consultar informe" }).click();
+  await expect.poll(() => firstRequestStarted).toBe(true);
+
+  await input.fill("https://second.example.org/");
+  await page.getByRole("button", { name: "Consultar informe" }).click();
+  await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
+    .toHaveAttribute("data-phase", "queued");
+  releaseFirstRequest?.();
+  await expect.poll(() => pollJobIds.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  expect(pollJobIds).toContain(secondJobId);
+  expect(pollJobIds).not.toContain(JOB_ID);
 });

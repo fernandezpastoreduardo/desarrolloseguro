@@ -5,9 +5,13 @@ import {
   assertSafePostgresTestTarget,
   SAFE_POSTGRES_TEST_DATABASE_PREFIX,
 } from "./postgres-test-safety.js";
+import {
+  isSafeDatabaseName,
+  quoteIdentifier,
+  quoteLiteral,
+} from "./provisioning-sql-helpers.js";
 
 const DEFAULT_DATABASE_NAME = `${SAFE_POSTGRES_TEST_DATABASE_PREFIX}local`;
-const DATABASE_NAME_PATTERN = /^[a-z][a-z0-9_]{0,62}$/u;
 const MANAGED_ROLE_COMMENT = "development_security: managed role v1";
 const REQUIRED_SETTINGS = [
   "DS_PROVISION_ADMIN_URL",
@@ -101,7 +105,7 @@ export function assertSafeProvisioningTarget(
   ) {
     throw new Error(INVALID_SETTINGS);
   }
-  if (!DATABASE_NAME_PATTERN.test(databaseName)) {
+  if (!isSafeDatabaseName(databaseName)) {
     throw new Error("development_security_database_name_invalid");
   }
   if (!databaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX)) {
@@ -115,7 +119,7 @@ export function assertSafeProvisioningTarget(
     parsedAdminUrl.pathname.slice(1),
   );
   if (
-    !DATABASE_NAME_PATTERN.test(adminDatabaseName) ||
+    !isSafeDatabaseName(adminDatabaseName) ||
     !adminDatabaseName.startsWith(SAFE_POSTGRES_TEST_DATABASE_PREFIX) ||
     parsedAdminUrl.pathname !== `/${adminDatabaseName}`
   ) {
@@ -297,11 +301,11 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT SELECT (hostname, enrollment, profile_version, opted_out_at)
       ON public.ds_domains TO ds_read;
     GRANT SELECT (
-      id, hostname, profile_version, state, queued_at, finished_at,
+      id, hostname, profile_version, trigger, state, queued_at, finished_at,
       public_error_code, failure_diagnostic, target_url, progress_json
     )
       ON public.ds_scan_jobs TO ds_read;
-    GRANT SELECT (id, hostname, profile_version, scanner_version, vantage,
+    GRANT SELECT (id, job_id, hostname, profile_version, scanner_version, vantage,
       trigger, started_at, completed_at, expires_at, verdict, scope_json)
       ON public.ds_scan_runs TO ds_read;
     GRANT SELECT (
@@ -327,6 +331,8 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_provider_catalog_active TO ds_worker;
     GRANT SELECT (run_id, summary_json, created_at)
       ON public.ds_scan_internal_audit_public_summaries TO ds_read;
+    GRANT SELECT (run_id, diagnostic_json, created_at)
+      ON public.ds_scan_internal_audit_diagnostics TO ds_read;
 
     GRANT SELECT (hostname, policy_version, state, latest_report_id,
       certified_report_id, latest_assessment_status, latest_assessment,
@@ -338,6 +344,9 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_scan(text)
       TO ds_api;
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
+      TO ds_api;
+    GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
+      public.ds_read_public_audit_v2_history(text, integer)
       TO ds_api;
     REVOKE UPDATE, DELETE, TRUNCATE ON ALL TABLES IN SCHEMA public
       FROM ds_read, ds_api, ds_worker;
@@ -371,7 +380,7 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_add_provider_catalog_discovery_evidence_version(text, text, jsonb, jsonb, jsonb, jsonb),
       public.ds_complete_scan_with_provider_catalog(
         uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
-        jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb
+        jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, text, jsonb, jsonb
       ) TO ds_worker;
     REVOKE EXECUTE ON FUNCTION public.ds_complete_scan_with_provider_catalog(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
@@ -395,14 +404,6 @@ function buildConnectionUrl(
   databaseUrl.username = username;
   databaseUrl.password = password;
   return databaseUrl.toString();
-}
-
-function quoteIdentifier(value: string): string {
-  return `"${value.replaceAll('"', '""')}"`;
-}
-
-function quoteLiteral(value: string): string {
-  return `'${value.replaceAll("'", "''")}'`;
 }
 
 if (

@@ -2,6 +2,19 @@
 
 Añade aquí solo cambios o features que el usuario haya decidido expresamente posponer. Al implementar una idea, elimínala de esta lista y documenta el resultado para personas en `doc/`.
 
+## Custodia cifrada de tráfico bruto de auditorías públicas
+
+Se aplaza hasta una fase posterior al piloto. El piloto solo procesa los bytes
+originales en memoria durante el análisis y los descarta; conserva informes e
+históricos con evidencia saneada durante 90 días. No se contrata almacenamiento
+adicional ni se amplía o migra el VPS para esta fase.
+
+Al retomar esta idea, volver a validar capacidad, costes y condiciones del VPS
+de IONOS, y diseñar por separado el volumen dedicado cifrado, el acceso humano
+mediante grupo Linux y herramienta auditada, la retención de 30 días y el
+presupuesto de originales de 16 MiB por análisis. No activar los adaptadores de
+almacenamiento o purga existentes antes de definir y verificar esos requisitos.
+
 ## Integración simplificada de certificación por cliente
 
 ### Objetivo
@@ -154,11 +167,208 @@ piloto.
 - Ningún uso de fixtures como evidencia de producción.
 - Sin cookies de terceros ni datos de usuarios en el canal de certificación.
 
-## Página independiente de Actualidad
+## Edición y actualización de Actualidad
 
-Se propone una página con enlaces a noticias y artículos educativos sobre
-privacidad, malas prácticas y brechas reconocidas por las propias empresas.
-La selección de medios, la automatización, los derechos de uso y el flujo de
-moderación requieren investigación y definición antes de incorporarla al MVP.
-Se aparca hasta retomarlo expresamente; las fuentes con permisos dudosos no se
-utilizarán.
+La página actual es estática y sus artículos se añaden manualmente. La
+ingestión automática de noticias, un panel editorial y la moderación continúan
+aplazados; requieren definir fuentes, derechos de uso y responsabilidades de
+revisión.
+
+## Migrar las fuentes del sitio público bajo la aplicación web
+
+La carpeta raíz `desarrollo-seguro/` contiene las fuentes activas del sitio
+público, las páginas y recursos del sello verificable, y el generador y las
+pruebas dependen de ella. Se aplaza su migración hasta que el usuario la active
+con la palabra `arcarpeta`.
+
+Al activarla, trabajar de forma aislada en esta rama: integrar primero los
+cambios de `main`, y después crear un goal que abarque la migración completa.
+Mover las fuentes a `apps/desarrollo-seguro/web/public-site/`, con páginas y
+artículos separados de las páginas y lógica del sello; actualizar el generador,
+pruebas y empaquetado conservando todas las rutas públicas actuales; verificar
+build, pruebas, contenedor y Lighthouse; y retirar la carpeta raíz solo cuando
+las comprobaciones pasen. Al terminar el goal, volver a integrar `main` en esta
+rama y resolver y verificar cualquier conflicto o regresión. Documentar el
+resultado en `doc/` y eliminar esta idea de la lista. No empezar antes de la
+activación.
+
+## Auditoría Beta D de DesarrolloSeguro
+
+Esta tarea es independiente de la migración de fuentes del sitio público
+activada con `arcarpeta`. Se aplaza hasta que el usuario la active con la palabra
+`autoaudit`.
+
+El objetivo es aplicar a DesarrolloSeguro la auditoría privada Beta D que se
+usa con Grumphya, tomando como base el contrato `beta-d-0.2`, sus siete
+recursos, sus 14 criterios, la evidencia firmada, las lecturas de solo lectura,
+el aislamiento y las verificaciones correspondientes. DesarrolloSeguro debe
+tener identidad, autorización, atestación, permisos y destino propios; no basta
+con cambiar el hostname de Grumphya. Revisar y definir para cada criterio si
+aplica al servicio y qué fuente lo acredita. La falta de evidencia debe quedar
+como `unknown`, nunca como aprobado.
+
+El resumen de la auditoría debe mostrarse en la ficha pública de Desarrollo
+Seguro bajo las mismas condiciones que el de Grumphya: exponer solo el nombre
+comprensible del criterio, su estado y una explicación general del impacto;
+no publicar puntuaciones internas, valores medidos, códigos de motivo, rutas,
+configuración, secretos ni detalles técnicos explotables. Si la revisión está
+incompleta, caducada o no se puede verificar, mostrar «En revisión» y no
+reutilizar un resumen anterior. La auditoría y su resumen permanecen separados
+de la certificación pública y no activan ni modifican el sello. Ampliar la
+proyección pública que hoy está limitada a `grumphya.com` solo para permitir
+esta salida filtrada de DesarrolloSeguro.
+
+Al activar `autoaudit`, trabajar de forma aislada en esta rama: integrar
+primero los cambios de `main` y después crear un goal que abarque la tarea
+completa. Antes de implementar, definir y documentar en `agentic-guidelines/`
+el alcance, criterios, fuentes de evidencia, identidad, permisos, contrato,
+vigencia, límites de red y proyección pública. Revisar cómo se separan hoy las
+responsabilidades de auditoría entre `core`, `worker`, `api` y `persistence`,
+y ubicar los cambios según su responsabilidad sin forzar una única carpeta
+`audit/` si los adaptadores e integraciones pertenecen a paquetes distintos.
+
+Implementar y verificar la auditoría y el resumen público con pruebas de
+criterios, firma, permisos, caducidad, datos filtrados y estados incompletos;
+pruebas de regresión para Grumphya; pruebas de interfaz y extremo a extremo;
+build, análisis estático y pruebas de Lighthouse de laboratorio con los
+umbrales del repositorio. No usar fixtures como evidencia de una auditoría
+real. Mantener las lecturas auditadas en modo de solo lectura y verificar el
+aislamiento y los permisos mínimos. Retirar de este archivo solo esta idea
+cuando esté implementada y verificada, y documentar el comportamiento final en
+`doc/`. Al terminar el goal, volver a integrar `main` en esta rama y resolver y
+verificar cualquier conflicto o regresión. No empezar antes de la activación.
+
+## Auditoría interna de capacidad de detección de ataques (`detataq`)
+
+### Objetivo y alcance
+
+Se aplaza hasta que el usuario la active expresamente con la palabra
+`detataq`. Incorporar una categoría de auditoría interna independiente que
+evalúe si una aplicación certificable es capaz de detectar, alertar e
+investigar accesos no autorizados y exfiltraciones de datos, incluso cuando
+las operaciones devuelven respuestas satisfactorias y los sistemas de
+disponibilidad no detectan anomalías.
+
+Diferenciar prevención, detección, alerta, capacidad de investigación y
+respuesta. La ausencia de vulnerabilidades conocidas, errores o alertas no
+acredita la ausencia de incidentes. No convertir Desarrollo Seguro en un SOC
+ni en un receptor permanente de telemetría de clientes en esta iniciativa:
+auditar la capacidad y su eficacia mediante evidencias verificables y
+mínimas. Aplicar a la propia plataforma los mismos criterios que a terceros.
+
+### Criterios candidatos de auditoría
+
+Antes de fijar su número, identificadores, obligatoriedad y ponderaciones,
+contrastar cada criterio con el catálogo Beta D vigente, reutilizar los
+criterios que ya cubran la necesidad y evitar duplicidades:
+
+| Área | Capacidad que debe acreditarse |
+| --- | --- |
+| Eventos de seguridad | Registro estructurado de autenticación, autorización, accesos anómalos, operaciones privilegiadas y cambios relevantes. |
+| Auditoría de datos | Detección de lecturas masivas, conexiones directas, cambios de roles, exportaciones y acceso a copias de seguridad sin registrar datos consultados. |
+| Tráfico saliente | Detección de conexiones y volúmenes anómalos, incluyendo extracción a través de respuestas legítimas de una API. |
+| Integridad de registros | Separación de privilegios, persistencia, retención, rotación y protección o detección de alteraciones y borrados, incluso tras comprometer la aplicación. |
+| Correlación | Reconstrucción temporal y atribución de eventos entre API, base de datos, proxy, contenedores, sistema operativo y red mediante identificadores técnicos no destinados al seguimiento. |
+| Detección y alerta | Reglas configurables, anomalías de volumen o comportamiento, alertas accionables, gestión de falsos positivos y detección de la interrupción de la monitorización. |
+| Privacidad | Exclusión de secretos, tokens, credenciales, contenidos y datos personales innecesarios; minimización, acceso restringido y retención justificada. |
+| Investigación y respuesta | Capacidad demostrable de reconstruir un incidente, delimitar datos potencialmente afectados, preservar evidencias, escalar avisos y documentar límites de detección. |
+
+Para cada control definir aplicabilidad por arquitectura, fuente de evidencia,
+método de comprobación, vigencia, estado, riesgo, pruebas y limitaciones.
+Distinguir presencia de configuración, funcionamiento efectivo y eficacia
+demostrada; una herramienta instalada no basta para aprobar un control.
+Evaluar escenarios representativos: BOLA/IDOR, cuenta o token comprometido,
+lectura masiva mediante HTTP 200, extracción progresiva, acceso directo a
+bases de datos y backups, dependencia o contenedor comprometido, escalada
+de privilegios y manipulación o ausencia de registros.
+
+### Garantías y límites
+
+- Auditoría interna autorizada, remota, no intrusiva y de solo lectura,
+  con mínimo privilegio, aislamiento por cliente y entorno y sin requerir
+  agentes ni privilegios adicionales por defecto.
+- Reutilizar, si resulta adecuado, el canal privado, la identidad propia,
+  las firmas y las garantías del contrato vigente. No modificar unilateralmente
+  el contrato de Grumphya.
+- Evidencias tipadas, acotadas y allowlisted: resultados de comprobaciones,
+  metadatos técnicos mínimos, referencia al criterio, origen y frescura.
+  No transferir logs crudos, direcciones IP de usuarios, contenidos,
+  resultados SQL, secretos, tokens ni datos personales de clientes.
+- Verificar autenticidad, autorización, firma, vigencia, aislamiento,
+  cardinalidad y protección frente a replay; rechazar evidencias inválidas.
+  Ausencia de evidencia o acceso perdido equivale a estado no verificable
+  (`unknown`), nunca aprobado ni prueba de que hubo un ataque. Distinguirlo
+  de no aplicable, incumplimiento acreditado y control verificado.
+- Soluciones propias o nativas por defecto, gratuitas sin costes de
+  licencias ni nuevos servicios de pago, compatibles con privacidad y
+  transparencia. Sin nuevos terceros, telemetría externa, seguimiento de
+  usuarios ni modificación automática de las políticas. Evaluar también
+  costes operativos y consumo de recursos. Cualquier dependencia externa
+  requiere autorización según `AGENTS.md`.
+- Pruebas de detección con datos sintéticos y entornos aislados; no realizar
+  ataques, extracciones ni alteraciones de logs reales en producción.
+  No presentar fixtures como evidencia de producción.
+- Mantener resultados y evidencias en el ámbito privado de auditoría.
+  No alterar puntuación, certificación, sello, directorio ni proyección
+  pública hasta que se aprueben explícitamente las reglas de integración
+  y la metodología versionada; no presentar una capacidad verificada como
+  garantía de que no se han producido o producirán robos de datos.
+
+### Fases de implementación (pendientes de activación)
+
+1. **Inventario y requisitos:** revisar la arquitectura y auditoría interna
+   actuales, controles Beta D, contratos, modelo de datos, documentación y
+   políticas de Desarrollo Seguro. Resolver las decisiones pendientes de
+   una en una; definir el alcance, escenarios, taxonomía y criterios de
+   aceptación en `agentic-guidelines/`. Contrastar el catálogo con OWASP A09
+   y las guías de logging, detección y respuesta de fuentes oficiales.
+2. **Catálogo y evidencias:** definir criterios versionados, aplicabilidad,
+   estados y esquemas de evidencia, límites de confianza y retención.
+   Diseñar adaptadores agnósticos respecto a tecnologías, comenzando por
+   JS/TS, PostgreSQL y contenedores si son los componentes vigentes.
+   Determinar cómo comprobar capacidades reales sin recopilar datos crudos.
+   Si hay dependencia de otro repositorio, presentar primero en conversación
+   el prompt contractual autónomo requerido por `AGENTS.md`.
+3. **Motor de auditoría:** implementar evaluadores y normalización de
+   evidencias según responsabilidades existentes (core, worker, API y
+   persistencia), reglas de vigencia, autorización y aislamiento, con TDD.
+   No duplicar mecanismos existentes ni instalar una plataforma SIEM.
+4. **Verificación de eficacia:** crear un banco de escenarios sintéticos
+   reproducibles que compruebe registro, detección, alerta, latencia de
+   detección, correlación, continuidad de monitorización, protección de
+   logs y ausencia de información confidencial. Incorporar pruebas de
+   evidencia inválida, incompleta, caducada, alterada y de aislamiento.
+5. **Informe privado:** integrar una matriz por criterio y escenario con
+   estado, explicación, evidencia mínima, riesgo y cobertura residual.
+   Permitir identificar controles ausentes o no verificables y referencias
+   oficiales sin exponer detalles sensibles ni prescribir soluciones
+   personalizadas a clientes. No afirmar que se ha producido una brecha
+   basándose únicamente en una carencia de detección.
+6. **Piloto:** aplicar la auditoría primero a Desarrollo Seguro; reutilizar
+   después Grumphya como caso de validación únicamente cuando se disponga
+   de acceso, contrato y autorización pertinentes. Contrastar resultados
+   con pruebas controladas, medir falsos positivos y negativos, coste
+   operativo, rendimiento y regresiones en la auditoría existente.
+   Separar las mejoras de detección de la propia plataforma de los
+   cambios del motor certificador.
+7. **Integración futura:** con los resultados del piloto, decidir por
+   separado cómo incorporar esta categoría al catálogo privado vigente,
+   si afecta a las ponderaciones, criterios críticos y certificación, y
+   qué resumen filtrado podría publicarse. No modificar automáticamente
+   certificados ni recalcular resultados históricos. Respetar las reglas
+   de suspensión y revisión humana vigentes en cada fase del producto.
+8. **Cierre:** validar pruebas unitarias, integración, seguridad, extremo a
+   extremo, regresión, análisis estático y gates de calidad aplicables
+   (incluido Lighthouse cuando proceda). Documentar metodología operativa,
+   límites, uso y rollback en `doc/`. Eliminar de `wanna-bes.md` únicamente
+   esta iniciativa cuando esté implementada y verificada.
+
+### Activación
+
+No iniciar la implementación antes de recibir `detataq`. Al activarla,
+trabajar de forma aislada, integrar primero los cambios de `main`, acordar
+las decisiones de alcance pendientes y definir un goal dividido en
+incrementos pequeños, revisables y verificables. Aplicar SOLID, TDD y los
+patrones unificados del repositorio. No modificar ni desplegar Grumphya
+sin autorización independiente. Al finalizar, integrar los cambios de
+`main` en la rama de trabajo y verificar conflictos y regresiones.

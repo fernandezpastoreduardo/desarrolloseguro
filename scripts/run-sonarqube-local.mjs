@@ -31,10 +31,34 @@ function readLocalToken() {
 }
 
 const token = readLocalToken();
-const result = spawnSync("pnpm", ["exec", "sonar-scanner-npm"], {
-  env: { ...process.env, SONAR_TOKEN: token },
-  stdio: "inherit",
-});
+const java = spawnSync("java", ["-version"], { encoding: "utf8" });
+const javaOutput = `${java.stdout ?? ""}\n${java.stderr ?? ""}`;
+const javaMajorVersion = javaOutput.match(/version "(?:1\.)?(\d+)/u)?.[1];
+
+if (
+  java.error ||
+  java.status !== 0 ||
+  !javaMajorVersion ||
+  Number(javaMajorVersion) < 21
+) {
+  process.stderr.write(
+    "The local SonarQube scanner requires Java 21 in the development environment. Rebuild the development image and try again.\n",
+  );
+  process.exit(2);
+}
+
+const result = spawnSync(
+  "pnpm",
+  [
+    "exec",
+    "sonar-scanner-npm",
+    "-Dsonar.scanner.skipJreProvisioning=true",
+  ],
+  {
+    env: { ...process.env, SONAR_TOKEN: token },
+    stdio: "inherit",
+  },
+);
 
 if (result.error) {
   process.stderr.write("Could not start the local SonarQube scanner.\n");

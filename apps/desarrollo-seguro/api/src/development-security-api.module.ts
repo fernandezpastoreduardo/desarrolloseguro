@@ -1,5 +1,6 @@
 import {
   Controller,
+  DynamicModule,
   Get,
   Inject,
   Injectable,
@@ -16,15 +17,20 @@ import { PublicScanRateLimiter } from "./public-scan/public-scan-rate-limiter.js
 import { resolveDevelopmentSecurityDatabasePoolConfig } from "./database-pool-config.js";
 import { ReportBadgeController } from "./report-badge/report-badge.controller.js";
 import { ReportBadgeService } from "./report-badge/report-badge.service.js";
+import { PublicAuditV2ReadController } from "./public-audit-read-v2/public-audit-v2-read.controller.js";
+import { PublicAuditV2ReadService } from "./public-audit-read-v2/public-audit-v2-read.service.js";
+import { PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-read-v2/public-audit-v2-read.tokens.js";
+import { PostgresPublicAuditV2ReportReader } from "./public-audit-read-v2/public-audit-v2-postgres-reader.js";
+import { resolvePublicAuditV2ReadEnabled } from "./public-audit-read-v2/public-audit-v2-read-config.js";
 
 @Injectable()
 export class DevelopmentSecurityDatabase implements OnApplicationShutdown {
+  readonly pool: Pool;
   readonly scanStore: PostgresScanStore;
 
   constructor() {
-    this.scanStore = new PostgresScanStore(
-      new Pool(resolveDevelopmentSecurityDatabasePoolConfig(process.env)),
-    );
+    this.pool = new Pool(resolveDevelopmentSecurityDatabasePoolConfig(process.env));
+    this.scanStore = new PostgresScanStore(this.pool);
   }
 
   async onApplicationShutdown(): Promise<void> {
@@ -85,4 +91,29 @@ export class DevelopmentSecurityHealthController {
     },
   ],
 })
-export class DevelopmentSecurityApiModule {}
+export class DevelopmentSecurityApiModule {
+  static register(environment: NodeJS.ProcessEnv): DynamicModule {
+    if (!resolvePublicAuditV2ReadEnabled(environment)) {
+      return { module: DevelopmentSecurityApiModule };
+    }
+
+    return {
+      module: DevelopmentSecurityApiModule,
+      controllers: [PublicAuditV2ReadController],
+      providers: [
+        {
+          provide: PUBLIC_AUDIT_V2_REPORT_READER,
+          inject: [DevelopmentSecurityDatabase],
+          useFactory: (database: DevelopmentSecurityDatabase) =>
+            new PostgresPublicAuditV2ReportReader(database.pool),
+        },
+        {
+          provide: PublicAuditV2ReadService,
+          inject: [PUBLIC_AUDIT_V2_REPORT_READER],
+          useFactory: (reader: PostgresPublicAuditV2ReportReader) =>
+            new PublicAuditV2ReadService(reader),
+        },
+      ],
+    };
+  }
+}

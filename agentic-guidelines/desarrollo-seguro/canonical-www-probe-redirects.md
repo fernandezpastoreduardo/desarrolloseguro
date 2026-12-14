@@ -14,6 +14,16 @@ existente para Grumphya conserva sus reglas propias.
 - Se permite solo el par exacto `example.test` / `www.example.test`; no se
   infiere un dominio registrable, no se siguen subdominios arbitrarios y no se
   permite otro hostname, esquema, puerto o credencial.
+- Esta regla es genérica para cada hostname válido que se audita. La evidencia
+  de HTTP→HTTPS y de canonicalización se genera, valida y publica para ese
+  hostname y su alias literal `www.`; el scanner no reserva esa capacidad para
+  Grumphya. La ingesta contrasta cada hostname de evidencia con el hostname
+  analizado y el mismo par exacto, y descarta cualquier evidencia externa.
+- La validación de persistencia en PostgreSQL aplica el mismo contrato genérico:
+  solo admite el hostname solicitado y su alias `www.` literal para los campos
+  de redirección. No debe contener excepciones por dominios de cliente. Valida
+  también el sentido del par, la ruta solicitada, el estado HTTP y que solo un
+  301/308 permita publicar el hostname canónico.
 - Los redirects continúan sujetos a los límites de saltos, tiempo, DNS fijado,
   validación TLS, rutas permitidas y política de egress del scanner.
 - Las sondas pueden seguir códigos HTTP de redirección ya admitidos; solo una
@@ -43,3 +53,6 @@ existente para Grumphya conserva sus reglas propias.
    HTTPS con alias.
 6. La versión del scanner se incrementa para distinguir estas mediciones de
    los informes anteriores que puntuaron la respuesta del redirect.
+7. La integración PostgreSQL persiste evidencia exacta `www` en ambos sentidos
+   para un hostname sintético y rechaza un tercer hostname, sin excepciones
+   específicas para dominios de cliente.

@@ -1,0 +1,62 @@
+# Runner local de SonarQube
+
+## Propósito y alcance
+
+`pnpm quality:sonar` debe completar cobertura y enviar el análisis a la instancia
+SonarQube Community local desde el contenedor Alpine arm64 de desarrollo. El error
+actual ocurre porque `@sonar/scan` no provisiona un JRE para Alpine arm64. El fix
+instala Java 21 headless solo en el target `development` y desactiva el
+aprovisionamiento automático de JRE al invocar el scanner, que así usa el runtime
+local. El análisis conserva la cobertura generada y corrige el alcance de fuentes
+para evitar aprobar con cero archivos indexados.
+
+La primera ejecución en el worktree `uxui` reveló que JGit no podía resolver
+correctamente sus exclusiones SCM desde el contenedor: publicaba un Quality Gate
+verde con cero archivos. La configuración desactiva solo las exclusiones SCM,
+mantiene la ruta de fuentes acotada a `apps/desarrollo-seguro` y replica de forma
+explícita en `sonar.exclusions` los patrones de artefactos, secretos y tests que
+se ignoran en Git. No se asigna el mismo árbol a `sonar.tests`, ya que los tests
+están co-localizados con el código.
+
+## Límites de privacidad y ejecución
+
+- Mantener la instancia local, con telemetría del servidor desactivada. El código y
+  los informes LCOV solo pueden llegar a esa instancia local.
+- Añadir `openjdk21-jre-headless` exclusivamente al target `development`; no debe
+  entrar en ninguna imagen de producción.
+- La instancia Sonar se mantiene local, con telemetría del servidor desactivada.
+  El análisis solo transmite código e informes LCOV a `127.0.0.1:9000` según la
+  configuración local existente. No se añaden cookies, telemetría ni llamadas a
+  terceros durante el análisis.
+- El paquete oficial Alpine `openjdk21-jre-headless` está publicado bajo
+  GPL-2.0-with-classpath-exception, no tiene coste de licencia y no envía datos.
+  Se instala desde los repositorios Alpine al construir la imagen de desarrollo.
+  [Ficha oficial del paquete Alpine 3.24 aarch64](https://pkgs.alpinelinux.org/package/v3.24/community/aarch64/openjdk21-jre-headless).
+- No se instala una dependencia npm nueva ni se cambia ninguna imagen de producción.
+- Leer `SONAR_TOKEN` del archivo local ignorado por Git, pasarlo solo como variable
+  de entorno al scanner y no imprimirlo ni incluirlo en argumentos.
+
+## Criterios de aceptación
+
+1. `pnpm quality:sonar` conserva la generación previa de cobertura y finaliza con
+   el Quality Gate devuelto por el SonarQube local.
+2. El scanner npm arranca sobre Alpine arm64 con Java 21 headless y
+   `sonar.scanner.skipJreProvisioning=true`; no intenta provisionar un JRE
+   incompatible con musl.
+3. Java está presente solo en el target `development`; las imágenes finales de
+   producción no contienen Java ni el paquete.
+4. Sonar indexa al menos un archivo fuente real de
+   `apps/desarrollo-seguro`; no se acepta un análisis con cero archivos aunque
+   el servidor reporte el Quality Gate como aprobado. `sonar.scm.exclusions.disabled`
+   puede usarse porque `sonar.exclusions` replica explícitamente los patrones de
+   ignorados relevantes para fuentes, tests, artefactos y secretos. Los tests
+   co-localizados se excluyen por patrón y no se configura un árbol de tests
+   superpuesto.
+5. Se mantienen la clave `desarrollo-seguro`, la espera del Quality Gate y los
+   cinco informes LCOV configurados en `sonar-project.properties`.
+6. Los fallos de Java, token, red/servidor y scanner tienen
+   diagnósticos explícitos y código de salida distinto de cero; nunca se convierten
+   en éxito ni imprimen secretos.
+7. Las pruebas automatizadas verifican detección de Java, manejo del token sin
+   argumentos y propagación del código de salida. La ejecución integrada termina
+   con un análisis real en el SonarQube local y un Quality Gate visible.

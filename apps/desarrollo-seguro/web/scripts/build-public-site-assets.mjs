@@ -10,17 +10,48 @@ const sourcePath = resolve(repositoryRoot, "desarrollo-seguro/styles.scss");
 const defaultOutputDirectory = resolve(scriptDirectory, "../dist");
 const htmlPages = [
   "index.html",
+  "actualidad.html",
+  "actualidad/brechas-2026.html",
+  "actualidad/riesgos-tras-una-brecha.html",
+  "actualidad/rastreo-en-internet.html",
+  "actualidad/vias-legales-brecha.html",
+  "actualidad/cookies-y-rastreo.html",
+  "actualidad/aviso-cookies-proveedores.html",
   "metodologia.html",
   "privacidad.html",
+  "politica-de-privacidad.html",
   "sello.html",
   "verificar.html",
 ];
-const publicScripts = ["badge-widget.js", "verificar.js"];
+const publicScripts = ["badge-widget.js", "first-entry-notice.js", "navigation.js", "theme.js", "verificar.js"];
 const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
+  "assets/desarrollo-seguro-isotype-v1.svg",
   "assets/grumphya-mascot-isotype.svg",
-  "assets/fonts/Fredoka-Variable-latin.woff2",
-  "assets/fonts/Fredoka-OFL.txt",
+  "assets/home/home-hero.jpg",
+  "assets/home/home-hero.webp",
+  "assets/home/area-initiative.jpg",
+  "assets/home/area-initiative.webp",
+  "assets/home/area-analysis.jpg",
+  "assets/home/area-analysis.webp",
+  "assets/home/area-method.jpg",
+  "assets/home/area-method.webp",
+  "assets/home/area-community.jpg",
+  "assets/home/area-community.webp",
+  "assets/home/community-band.jpg",
+  "assets/home/community-band.webp",
+  "assets/actualidad/brechas-2026.jpg",
+  "assets/actualidad/brechas-2026.webp",
+  "assets/actualidad/aviso-brecha.jpg",
+  "assets/actualidad/aviso-brecha.webp",
+  "assets/actualidad/servicios-externos.jpg",
+  "assets/actualidad/servicios-externos.webp",
+  "assets/actualidad/vias-legales-brecha.jpg",
+  "assets/actualidad/vias-legales-brecha.webp",
+  "assets/actualidad/cookies-rastreo.jpg",
+  "assets/actualidad/cookies-rastreo.webp",
+  "assets/actualidad/consentimiento-cookies.jpg",
+  "assets/actualidad/consentimiento-cookies.webp",
 ];
 const badgeWidgetStylesPath = resolve(repositoryRoot, "desarrollo-seguro/badge-widget.scss");
 const badgeWidgetLogoPath = resolve(repositoryRoot, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg");
@@ -46,7 +77,9 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     const source = await readFile(join(repositoryRoot, "desarrollo-seguro", page), "utf8");
     let generated = source.replaceAll("/app/site.css", `/app/assets/${stylesheetName}`);
     if (generated === source) throw new Error("public_site_stylesheet_reference_missing");
-    await writeFile(join(publicSiteDirectory, page), generated);
+    const target = join(publicSiteDirectory, page);
+    await mkdir(dirname(target), { recursive: true });
+    await writeFile(target, generated);
   }));
   const appIndexPath = join(outputDirectory, "index.html");
   let appIndex = null;
