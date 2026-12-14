@@ -119,6 +119,25 @@ test("renders the public portal and allows changing its theme", async ({
   expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
 
+test("links the current portal to read-only V2 history without requesting an audit", async ({ page }) => {
+  const apiRequests: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.includes("/api/")) apiRequests.push(request.url());
+  });
+
+  await page.goto("/");
+  const historyLink = page.getByRole("link", { name: "Consultar informes V2 publicados" });
+  await expect(historyLink).toBeVisible();
+  await expect(historyLink).toHaveAttribute("href", "/app/v2/");
+  await expect(page.getByText("Solo consulta informes publicados; no inicia una auditoría.")).toBeVisible();
+  expect(apiRequests).toEqual([]);
+
+  await historyLink.click();
+  await expect(page).toHaveURL(/\/app\/v2\/$/u);
+  await expect(page.getByRole("heading", { name: "Informes de auditoría pública" })).toBeVisible();
+  expect(apiRequests).toEqual([]);
+});
+
 test("opens the V2 history route directly and shows an empty domain history", async ({ page }) => {
   await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/history", async (route) => {
     await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
