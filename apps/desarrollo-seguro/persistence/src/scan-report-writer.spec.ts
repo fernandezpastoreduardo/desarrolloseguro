@@ -104,6 +104,34 @@ describe("PostgresScanReportWriter", () => {
     await expect(writer.completeScan(VALID_REPORT)).rejects.toBeInstanceOf(ScanLeaseLostError);
   });
 
+  it("attaches bounded SQL check details without propagating raw exception detail", async () => {
+    const query = vi.fn().mockRejectedValue(Object.assign(new Error("scan_evidence_invalid"), {
+      detail: JSON.stringify({
+        diagnosticKind: "probe_error_rejected",
+        controlId: "DS-QUAL-02",
+        status: "fail",
+        probeErrorCode: "response_size_limit_exceeded",
+        responseBody: "must not survive",
+      }),
+    }));
+    const writer = new PostgresScanReportWriter({ query } as unknown as Pool);
+
+    const error = await writer.completeScan(VALID_REPORT).catch((value: unknown) => value);
+    expect(error).toMatchObject({
+      message: "scan_evidence_invalid",
+      scanFailureDiagnostic: {
+        stage: "result_assembly",
+        code: "scan_evidence_invalid",
+        checkFailure: {
+          controlId: "DS-QUAL-02",
+          status: "fail",
+          probeErrorCode: "response_size_limit_exceeded",
+        },
+      },
+    });
+    expect(JSON.stringify(error)).not.toContain("must not survive");
+  });
+
   it("fails explicitly when PostgreSQL returns no run identifier", async () => {
     const query = vi.fn().mockResolvedValue({ rows: [{}] });
     const writer = new PostgresScanReportWriter({ query } as unknown as Pool);

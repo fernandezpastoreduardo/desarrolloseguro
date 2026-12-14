@@ -51,6 +51,7 @@ import {
   getEvidenceLabel,
 } from "./report-evidence-format.js";
 import { getEmptyStateMessage, getScanFailureMessage } from "./scan-state-copy.js";
+import { ScanFailureDiagnostics } from "./scan-failure-diagnostics.js";
 import { addDefaultHttpsScheme } from "./target-url-input.js";
 import {
   getPublicPolicyTransparencySummary,
@@ -548,6 +549,7 @@ function DomainResult({
             <p className="ds-portal__failure" role="alert">
               {getScanFailureMessage(status.failureCode)}
             </p>
+            <ScanFailureDiagnostics diagnostic={status.failureDiagnostic} />
             <AnalysisRequestPanel
               authorizationConfirmed={authorizationConfirmed}
               genericErrorMessage={GENERIC_ERROR}
@@ -585,6 +587,7 @@ function DomainResult({
           <p className="ds-portal__failure" role="alert">
             {getScanFailureMessage(status.failureCode)}
           </p>
+          <ScanFailureDiagnostics diagnostic={status.failureDiagnostic} />
           <p className="ds-portal__disclaimer">
             El informe anterior sigue disponible como histórico. Puedes pedir una comprobación nueva si tienes autorización.
           </p>

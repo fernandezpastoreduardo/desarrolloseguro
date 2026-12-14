@@ -32,6 +32,10 @@
       "types": "./dist/internal-audit-diagnostic.d.ts",
       "import": "./dist/internal-audit-diagnostic.js"
     },
+    "./scan-failure-diagnostic": {
+      "types": "./dist/scan-failure-diagnostic.d.ts",
+      "import": "./dist/scan-failure-diagnostic.js"
+    },
     "./legal-cookie-findings": {
       "types": "./dist/legal-cookie-findings.d.ts",
       "import": "./dist/legal-cookie-findings.js"

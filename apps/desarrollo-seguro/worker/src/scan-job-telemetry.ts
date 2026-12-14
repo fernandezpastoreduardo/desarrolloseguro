@@ -67,6 +67,7 @@ export function createJsonLineScanJobTelemetry(
         code: event.code,
         stage: event.stage,
         ...(event.hostname ? { hostname: event.hostname } : {}),
+        ...(event.profileVersion ? { profileVersion: event.profileVersion } : {}),
         ...(event.jobId ? { jobId: event.jobId } : {}),
         ...(event.exception ? { exception: event.exception } : {}),
         durationMs: event.durationMs,
@@ -109,6 +110,7 @@ function isSafeTelemetryEvent(
         event.stage !== undefined &&
         SCAN_JOB_PROCESSING_STAGES.has(event.stage) &&
         (event.hostname === undefined || /^[a-z0-9.-]{1,253}$/u.test(event.hostname)) &&
+        (event.profileVersion === undefined || /^[a-z0-9-]{1,64}$/u.test(event.profileVersion)) &&
         (event.jobId === undefined || /^[0-9a-f-]{36}$/iu.test(event.jobId)) &&
         (event.exception === undefined || isSafeException(event.exception))) ||
       (event.type === "scan_job_failure" &&

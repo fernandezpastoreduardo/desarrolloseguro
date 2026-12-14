@@ -60,4 +60,3 @@ ausentes y severidad legal menor que grave.
 6. La rúbrica es módulo independiente; la conexión con el productor de grupos,
    la API y el informe queda pendiente hasta que esos contratos aporten escala
    verificada sin alterar consumidores privados.
-
