@@ -4,6 +4,11 @@
 y abrir un informe V2 ya publicado. Esta primera entrega es solo de lectura:
 no envía solicitudes de análisis ni modifica la vista `/app/` actual.
 
+La vista comparte la navegación principal y el pie de página del resto del
+sitio. Desde el menú puedes volver a Inicio o abrir Actualidad, Metodología,
+Privacidad y alcance o Sello e informes; el pie enlaza la explicación del
+servicio y la política de privacidad.
+
 ## Uso
 
 Abre `/app/v2/`, escribe un dominio público y selecciona **Consultar

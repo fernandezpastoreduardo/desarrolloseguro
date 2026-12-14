@@ -56,6 +56,10 @@ informes disponibles.
 7. Typecheck, lint, build y pruebas integradas afectadas pasan. El artefacto
    compilado resuelve `/app/v2/` por la política SPA del servidor sin requerir
    dependencias nuevas.
+8. Todas las rutas y estados de `/app/v2/`, incluido el informe abierto,
+   muestran la navegación principal y el pie de página de las vistas públicas:
+   enlaces a Inicio, Actualidad, Metodología, Privacidad y alcance, Sello e
+   informes, Cómo funciona este servicio y Política de privacidad.
 
 ## Implementación y activación
 

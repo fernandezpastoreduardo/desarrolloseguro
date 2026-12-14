@@ -8,6 +8,7 @@ import {
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { PublicAuditV2Shell } from "./public-audit-v2-shell.js";
 import "./public-audit-v2-page.scss";
 
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -83,96 +84,87 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi }: { api?: Public
 
   if (state.kind === "report-ready") {
     return (
-      <div className="ds-audit-v2-report-page">
-        <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
-          <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
-        </nav>
-        <PublicAuditReportView report={state.report} />
-      </div>
+      <PublicAuditV2Shell>
+        <div className="ds-audit-v2-report-page">
+          <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
+            <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
+          </nav>
+          <PublicAuditReportView report={state.report} />
+        </div>
+      </PublicAuditV2Shell>
     );
   }
 
   if (state.kind === "report-loading" || state.kind === "report-error") {
     return (
-      <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
-        <PageHeader />
-        <div className="ds-audit-v2__content">
-          {state.kind === "report-loading" ? (
-            <section role="status" aria-live="polite">
-              <h1 id="ds-audit-v2-heading">Cargando el informe público V2</h1>
-              <p>Estamos validando el informe antes de mostrarlo.</p>
-            </section>
-          ) : (
-            <section role="alert" aria-labelledby="ds-audit-v2-heading">
-              <h1 id="ds-audit-v2-heading">{state.message}</h1>
-              <p>No se muestran datos internos ni contenido sin validar.</p>
-              <a href={buildHistoryHref(route.hostname ?? "")}>Volver al historial</a>
-            </section>
-          )}
-        </div>
-      </main>
+      <PublicAuditV2Shell>
+        <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
+          <div className="ds-audit-v2__content">
+            {state.kind === "report-loading" ? (
+              <section role="status" aria-live="polite">
+                <h1 id="ds-audit-v2-heading">Cargando el informe público V2</h1>
+                <p>Estamos validando el informe antes de mostrarlo.</p>
+              </section>
+            ) : (
+              <section role="alert" aria-labelledby="ds-audit-v2-heading">
+                <h1 id="ds-audit-v2-heading">{state.message}</h1>
+                <p>No se muestran datos internos ni contenido sin validar.</p>
+                <a href={buildHistoryHref(route.hostname ?? "")}>Volver al historial</a>
+              </section>
+            )}
+          </div>
+        </main>
+      </PublicAuditV2Shell>
     );
   }
 
   return (
-    <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
-      <a className="ds-audit-v2__skip" href="#ds-audit-v2-content">Saltar al contenido</a>
-      <PageHeader />
-      <div className="ds-audit-v2__content" id="ds-audit-v2-content">
-        <header className="ds-audit-v2__intro">
-          <p className="ds-audit-v2__eyebrow">Consulta pública · V2</p>
-          <h1 id="ds-audit-v2-heading">Informes de auditoría pública</h1>
-          <p>Consulta informes publicados y el alcance que tuvo cada observación. La evaluación ética no es una certificación.</p>
-        </header>
+    <PublicAuditV2Shell>
+      <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
+        <a className="ds-audit-v2__skip" href="#ds-audit-v2-content">Saltar al contenido</a>
+        <div className="ds-audit-v2__content" id="ds-audit-v2-content">
+          <header className="ds-audit-v2__intro">
+            <p className="ds-audit-v2__eyebrow">Consulta pública · V2</p>
+            <h1 id="ds-audit-v2-heading">Informes de auditoría pública</h1>
+            <p>Consulta informes publicados y el alcance que tuvo cada observación. La evaluación ética no es una certificación.</p>
+          </header>
 
-        <form className="ds-audit-v2__search" onSubmit={(event) => void submitHistory(event)}>
-          <label htmlFor="ds-audit-v2-hostname">Dominio</label>
-          <div className="ds-audit-v2__search-row">
-            <input
-              autoComplete="url"
-              id="ds-audit-v2-hostname"
-              name="hostname"
-              onChange={(event) => setHostname(event.currentTarget.value)}
-              placeholder="example.org"
-              required
-              type="text"
-              value={hostname}
-            />
-            <button type="submit" disabled={state.kind === "history-loading"}>
-              {state.kind === "history-loading" ? "Consultando…" : "Consultar historial"}
-            </button>
-          </div>
-        </form>
+          <form className="ds-audit-v2__search" onSubmit={(event) => void submitHistory(event)}>
+            <label htmlFor="ds-audit-v2-hostname">Dominio</label>
+            <div className="ds-audit-v2__search-row">
+              <input
+                autoComplete="url"
+                id="ds-audit-v2-hostname"
+                name="hostname"
+                onChange={(event) => setHostname(event.currentTarget.value)}
+                placeholder="example.org"
+                required
+                type="text"
+                value={hostname}
+              />
+              <button type="submit" disabled={state.kind === "history-loading"}>
+                {state.kind === "history-loading" ? "Consultando…" : "Consultar historial"}
+              </button>
+            </div>
+          </form>
 
-        {state.kind === "idle" && (
-          <p className="ds-audit-v2__notice">Esta vista solo consulta informes publicados; aquí no se solicita análisis.</p>
-        )}
-        {state.kind === "history-loading" && (
-          <p className="ds-audit-v2__feedback" role="status" aria-live="polite">
-            Consultando el historial de {state.hostname}…
-          </p>
-        )}
-        {state.kind === "history-error" && (
-          <p className="ds-audit-v2__feedback ds-audit-v2__feedback--error" role="alert">{state.message}</p>
-        )}
-        {state.kind === "history-ready" && (
-          <HistoryResults hostname={state.hostname} entries={state.entries} />
-        )}
-      </div>
-    </main>
-  );
-}
-
-function PageHeader() {
-  return (
-    <div className="ds-audit-v2__header-wrap">
-      <header className="ds-audit-v2__header">
-        <a href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio">
-          <img src="/app/assets/desarrollo-seguro-logo-v1.svg" alt="DesarrolloSeguro.org" />
-        </a>
-        <a className="ds-audit-v2__legacy-link" href="/app/">Portal actual</a>
-      </header>
-    </div>
+          {state.kind === "idle" && (
+            <p className="ds-audit-v2__notice">Esta vista solo consulta informes publicados; aquí no se solicita análisis.</p>
+          )}
+          {state.kind === "history-loading" && (
+            <p className="ds-audit-v2__feedback" role="status" aria-live="polite">
+              Consultando el historial de {state.hostname}…
+            </p>
+          )}
+          {state.kind === "history-error" && (
+            <p className="ds-audit-v2__feedback ds-audit-v2__feedback--error" role="alert">{state.message}</p>
+          )}
+          {state.kind === "history-ready" && (
+            <HistoryResults hostname={state.hostname} entries={state.entries} />
+          )}
+        </div>
+      </main>
+    </PublicAuditV2Shell>
   );
 }
 

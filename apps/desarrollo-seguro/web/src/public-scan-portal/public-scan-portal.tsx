@@ -3,6 +3,7 @@ import { parseScanTargetUrl } from "@desarrolloseguro/core/scan-target-url";
 import { type PrivacyAssessment } from "@desarrolloseguro/core/privacy-score";
 import { type PublicAuditAspect, type PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 import { FirstEntryNotice } from "../first-entry-notice/first-entry-notice.js";
+import { PublicNavigation } from "../public-navigation/public-navigation.js";
 import { getPublicScanReadErrorMessage, publicScanApi } from "./public-scan-api.js";
 import { ReportCategoryCard } from "./report-category-card.js";
 import { ScanProgress, type ScanProgressPhase } from "./scan-progress.js";
@@ -416,13 +417,7 @@ export function PublicScanPortal() {
             alt="DesarrolloSeguro.org"
           />
         </a>
-        <nav className="ds-portal__nav" aria-label="Navegación principal">
-          <a href="/desarrollo-seguro/">Inicio</a>
-          <a href="/desarrollo-seguro/actualidad.html">Actualidad</a>
-          <a href="/desarrollo-seguro/metodologia.html">Metodología</a>
-<a href="/desarrollo-seguro/privacidad.html">Privacidad y alcance</a>
-          <a href="/desarrollo-seguro/sello.html">Sello e informes</a>
-        </nav>
+        <PublicNavigation className="ds-portal__nav" />
         <button
           className="ds-portal__theme"
           type="button"
@@ -516,10 +511,7 @@ export function PublicScanPortal() {
           )}
         </section>
       )}
-      <footer className="ds-portal__footer">
-        <a href="/desarrollo-seguro/">Cómo funciona este servicio</a>
-        <a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a>
-      </footer>
+      <PublicNavigation.Footer className="ds-portal__footer" />
     </main>
   );
 }
