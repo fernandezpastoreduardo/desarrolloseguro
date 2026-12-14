@@ -35,6 +35,8 @@ import {
   type ScanFailureDiagnostic,
 } from "@desarrolloseguro/core";
 import type { ScanFailureCode } from "@desarrolloseguro/core";
+import type { InternalAuditDiagnostic } from "@desarrolloseguro/core";
+import type { PersistedInternalAuditDiagnostic } from "./internal-audit-diagnostic-persistence.js";
 export { SCAN_FAILURE_CODES };
 export type { ScanFailureCode };
 
@@ -79,6 +81,7 @@ export type PublicScanReport = {
   firstEntryPolicyAccess?: FirstEntryPolicyAccess | null;
   legalCookieFindings?: LegalCookieFinding[];
   internalAuditSummary?: InternalAuditPublicSummary | null;
+  internalAuditDiagnostic?: PersistedInternalAuditDiagnostic | null;
 };
 
 export type PublicDomainSnapshot = {
@@ -144,6 +147,7 @@ export type ScanRunInput = {
   providerCatalogVersion?: string | null;
   firstEntryPolicyAccess?: FirstEntryPolicyAccess | null;
   internalAuditSummary?: InternalAuditPublicSummary | null;
+  internalAuditDiagnostic?: InternalAuditDiagnostic | PersistedInternalAuditDiagnostic | null;
   metrics: {
     requestsCount: number;
     bytesCount: number;

@@ -1,6 +1,45 @@
 import { createServer } from "node:https";
 import { readFile, stat } from "node:fs/promises";
+import { gzip } from "node:zlib";
+import { promisify } from "node:util";
 import { extname, resolve, sep } from "node:path";
+
+const gzipAsync = promisify(gzip);
+const COMPRESSIBLE_TYPES = new Set([
+  "text/css; charset=utf-8",
+  "text/html; charset=utf-8",
+  "text/javascript; charset=utf-8",
+  "application/json; charset=utf-8",
+  "application/manifest+json",
+  "image/svg+xml",
+  "text/plain; charset=utf-8",
+]);
+
+function acceptsGzip(header = "") {
+  return header.split(",").some((entry) => {
+    const [encoding, ...parameters] = entry.trim().toLowerCase().split(";");
+    if (encoding !== "gzip") return false;
+    const normalizedParameters = parameters.map((parameter) => parameter.trim());
+    const qualityParameters = normalizedParameters.filter((parameter) => parameter === "q" || parameter.startsWith("q="));
+    if (qualityParameters.length > 1 || qualityParameters[0] === "q") return false;
+    const qualityParameter = qualityParameters[0];
+    if (qualityParameter === undefined) return true;
+    const quality = qualityParameter.slice(2);
+    if (!/^(?:0(?:\.\d{0,3})?|1(?:\.0{0,3})?)$/u.test(quality)) return false;
+    return Number(quality) > 0;
+  });
+}
+
+export async function encodeLighthouseResponse(contentType, acceptEncoding, originalBody) {
+  const isCompressed = COMPRESSIBLE_TYPES.has(contentType) && acceptsGzip(acceptEncoding);
+  const body = isCompressed ? await gzipAsync(originalBody) : originalBody;
+  return {
+    body,
+    contentEncoding: isCompressed ? "gzip" : undefined,
+    contentLength: body.length,
+    vary: "Accept-Encoding",
+  };
+}
 
 const MIME_TYPES = new Map([
   [".css", "text/css; charset=utf-8"],
@@ -80,12 +119,17 @@ export function createLighthouseStaticServer({ distDirectory, key, cert }) {
       return;
     }
 
-    const body = await readFile(filePath);
-    response.writeHead(200, {
+    const originalBody = await readFile(filePath);
+    const contentType = lighthouseMimeType(filePath);
+    const encoded = await encodeLighthouseResponse(contentType, request.headers["accept-encoding"], originalBody);
+    const headers = {
       "Cache-Control": filePath === resolve(root, "index.html") ? "no-store" : "public, max-age=31536000, immutable",
-      "Content-Length": body.length,
-      "Content-Type": lighthouseMimeType(filePath),
-    });
-    response.end(request.method === "HEAD" ? undefined : body);
+      "Content-Length": encoded.contentLength,
+      "Content-Type": contentType,
+      Vary: encoded.vary,
+    };
+    if (encoded.contentEncoding) headers["Content-Encoding"] = encoded.contentEncoding;
+    response.writeHead(200, headers);
+    response.end(request.method === "HEAD" ? undefined : encoded.body);
   });
 }

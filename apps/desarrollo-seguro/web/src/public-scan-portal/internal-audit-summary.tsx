@@ -1,4 +1,4 @@
-import type { InternalAuditCriterionId, InternalAuditPublicSummary } from "./public-scan-contract.js";
+import type { InternalAuditCriterionId, InternalAuditDiagnostic, InternalAuditPublicSummary } from "./public-scan-contract.js";
 import { formatPublicDate } from "./public-date-format.js";
 
 const INTERNAL_AUDIT_COPY: Record<InternalAuditCriterionId, { label: string; pass: string; fail: string }> = {
@@ -25,11 +25,70 @@ const INTERNAL_AUDIT_GROUPS: Array<{ title: string; criteria: InternalAuditCrite
   { title: "Datos e información", criteria: ["privacy.cookies", "privacy.third_parties", "privacy.consent", "ethics.transparency", "ai.disclosure"] },
 ];
 
+type InternalAuditFailure = Extract<InternalAuditDiagnostic, { status: "failed" }>;
+type InternalAuditTransportFailure = Extract<InternalAuditDiagnostic, { status: "transport_failure" }>;
+
+const INTERNAL_AUDIT_FAILURE_COPY: Record<InternalAuditFailure["reasonCode"], string> = {
+  internal_audit_resource_unavailable: "No se pudo obtener uno de los recursos necesarios para la revisión.",
+  internal_audit_resource_invalid: "Uno de los recursos recibidos no cumplió el formato esperado.",
+  internal_audit_operation_not_authorized: "La revisión no tenía autorización para completar una operación.",
+  internal_audit_auth_failed: "Falló la autenticación al consultar los datos de la revisión.",
+  internal_audit_attestation_invalid: "No se pudo validar la constancia del despliegue.",
+  internal_audit_evidence_stale: "La evidencia recibida no estaba vigente.",
+  internal_audit_cancelled: "La revisión se canceló antes de terminar.",
+  internal_audit_run_failed: "La ejecución de la revisión no pudo completarse.",
+  internal_audit_disabled: "La revisión interna está desactivada en esta configuración.",
+};
+
+const INTERNAL_AUDIT_TRANSPORT_COPY: Record<InternalAuditTransportFailure["transportFailureCode"], string> = {
+  socket_unavailable: "No se pudo conectar con el proceso de auditoría interna.",
+  timeout: "El proceso de auditoría interna no respondió dentro del tiempo permitido.",
+  cancelled: "La consulta al auditor interno se canceló antes de recibir un resultado.",
+  response_invalid: "La respuesta del auditor interno no superó la validación.",
+  protocol_version_unsupported: "La versión de comunicación del auditor interno no es compatible.",
+  request_configuration_invalid: "La configuración de la consulta al auditor interno no es válida.",
+};
+
+const INTERNAL_AUDIT_OPERATION_LABELS: Record<NonNullable<InternalAuditFailure["failedOperation"]>, string> = {
+  infrastructure_snapshot: "infraestructura",
+  deployment_attestation: "despliegue",
+  dependency_inventory: "dependencias",
+  synthetic_browser_flow: "recorrido de autenticación",
+  privacy_observation: "privacidad",
+  ai_observation: "transparencia sobre IA",
+  performance_observation: "rendimiento",
+};
+
+function diagnosticCopy(diagnostic: InternalAuditDiagnostic): string {
+  if (diagnostic.status === "completed") {
+    const progress = `${diagnostic.completedOperations} de ${diagnostic.totalOperations} operaciones completadas.`;
+    return diagnostic.summaryStatus === "complete"
+      ? `${progress} El resumen de los 14 criterios está completo.`
+      : `${progress} El resumen conserva criterios pendientes de evidencia.`;
+  }
+  if (diagnostic.status === "failed") {
+    const { completedOperations, totalOperations } = diagnostic.counts;
+    const countMessage = totalOperations === null
+      ? "No se completaron operaciones; no se pudo determinar el total configurado."
+      : `${completedOperations} de ${totalOperations} operaciones completadas.`;
+    const failedOperation = diagnostic.failedOperation
+      ? ` La interrupción ocurrió durante la comprobación de ${INTERNAL_AUDIT_OPERATION_LABELS[diagnostic.failedOperation]}.`
+      : "";
+    return `${countMessage} ${INTERNAL_AUDIT_FAILURE_COPY[diagnostic.reasonCode]}${failedOperation}`;
+  }
+  const countMessage = diagnostic.totalOperations === null
+    ? "No se pudo determinar cuántas operaciones llegaron a completarse ni cuántas estaban previstas."
+    : `No se pudo determinar cuántas de las ${diagnostic.totalOperations} operaciones llegaron a completarse.`;
+  return `${countMessage} ${INTERNAL_AUDIT_TRANSPORT_COPY[diagnostic.transportFailureCode]}`;
+}
+
 export function InternalAuditSummary({
   summary,
+  diagnostic,
   state,
 }: {
   summary: InternalAuditPublicSummary | null;
+  diagnostic?: InternalAuditDiagnostic | null;
   state: "running" | "review" | "complete";
 }) {
   const running = state === "running";
@@ -50,6 +109,11 @@ export function InternalAuditSummary({
               ? `Revisión completada el ${formatPublicDate(summary.observedAt)}.`
               : "Revisión completada; la fecha no está disponible."}
       </p>
+      {diagnostic && (
+        <p className="ds-portal__internal-audit-diagnostic" data-status={diagnostic.status}>
+          <strong>Diagnóstico de la ejecución de este informe:</strong> {diagnosticCopy(diagnostic)}
+        </p>
+      )}
       <div className="ds-portal__internal-audit-groups">
         {INTERNAL_AUDIT_GROUPS.map((group, index) => (
           <section className="ds-portal__internal-audit-group" key={group.title} aria-labelledby={`internal-audit-group-${index}`}>

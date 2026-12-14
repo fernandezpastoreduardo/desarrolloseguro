@@ -107,7 +107,8 @@ done`;
 
 test("LAB-04 traces browser stages without logging URL or report content", () => {
   const stages = [
-    "browser_launch", "ui_navigation", "ssrf_preflight", "first_analysis_request",
+    "browser_launch", "ui_navigation", "first_entry_notice", "ssrf_preflight",
+    "audit_form_readiness", "audit_input_fill", "first_analysis_request",
     "expected_first_failure", "retry_admission", "job_polling", "report_rendered", "runner_complete",
   ];
   let previous = -1;
@@ -118,6 +119,19 @@ test("LAB-04 traces browser stages without logging URL or report content", () =>
   }
   assert.match(runner, /const safeCode = /u);
   assert.match(runner, /: 'UNKNOWN';/u);
+  assert.match(runner, /UI_FORM_UNAVAILABLE/u);
+  assert.match(runner, /documentStatus: navigationResponse\?\.status\(\) \?\? 0/u);
+  assert.match(runner, /namedInputCount: await auditInput\.count\(\)/u);
+  assert.match(runner, /scriptRequestOrigins: scriptRequestOrigins\.join\(','\)/u);
+  assert.match(runner, /scriptResponses: scriptResponses\.join\(','\)/u);
+  assert.match(runner, /failedScriptCodes: failedScriptCodes\.join\(','\)/u);
+  assert.match(runner, /consoleErrorCategories: \[\.\.\.new Set\(consoleErrorCategories\)\]\.join\(','\)/u);
+  assert.match(runner, /const category = \/content\.security\.policy/u);
+  assert.doesNotMatch(runner, /consoleErrorCategories\.push\(content\)/u);
+  assert.match(runner, /pageErrorNames: \[\.\.\.new Set\(pageErrorNames\)\]\.join\(','\)/u);
+  assert.doesNotMatch(runner, /pageErrorNames\.push\(error\.message\)/u);
+  assert.doesNotMatch(runner, /response\.text\(\)/u);
+  assert.match(runner, /stage\('audit_form_probe', 'observed', formState\)/u);
   assert.match(runner, /phase=\$\{phase\}/u);
   assert.ok(runner.indexOf("stage=browser_container phase=starting") < runner.indexOf("wait_for_log LAB-04_RETRY_READY"));
   assert.doesNotMatch(runner, /json_build_object\([^\n]*'target_url',\s*target_url/u);

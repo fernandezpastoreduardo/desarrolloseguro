@@ -3,11 +3,14 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import {
+  assessPublicServiceComparison,
   assessDevelopmentSecurityProcessorRegistry,
   assessFirstEntryPolicyAccess,
+  INTERNAL_AUDIT_CRITERIA,
   SCAN_FAILURE_DIAGNOSTIC_CODES,
   SCAN_FAILURE_DIAGNOSTIC_STAGES,
   type FirstEntryPolicyAccess,
+  type InternalAuditPublicSummary,
 } from "@desarrolloseguro/core";
 import {
   PostgresScanStore,
@@ -491,6 +494,41 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(persistedComparison.rows[0]?.comparison_json).toEqual(serviceComparison);
   });
 
+  it("persists observed services when public-policy inspection is incomplete", async () => {
+    const hostname = "partial-policy.example.net";
+    await store.ensureDomain(hostname, "on_demand", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(new Date(), TEST_LEASE_MS);
+    if (!job) throw new Error("expected_claimed_partial_policy_scan");
+    const serviceComparison = assessPublicServiceComparison({
+      observed: [{ providerId: "google-analytics", domain: "www.google-analytics.com" }],
+      declared: [],
+      policyStatus: "unknown",
+    });
+
+    expect(serviceComparison).toMatchObject({
+      status: "unknown",
+      reasonCode: "auditor_error",
+      items: [{ providerId: "google-analytics", observation: "observed" }],
+    });
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: new Date(Date.now() - 1_000),
+      completedAt: new Date(),
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 0 },
+      publicServiceComparison: serviceComparison,
+    });
+
+    expect((await store.readPublicReport(reportId))?.publicServiceComparison).toEqual(serviceComparison);
+  });
+
   it("pins each report to the active provider catalog version", async () => {
     const catalog = new PostgresProviderCatalogStore(pool);
     const scheduledAt = new Date("2026-11-01T02:00:00.000Z");
@@ -587,6 +625,220 @@ describePostgres.sequential("PostgresScanStore", () => {
     await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date(expiresAt.getTime() + 1) })).resolves.toBe("badge_expired");
     await expect(store.revokeReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe(true);
     await expect(store.verifyReportBadge({ hostname, reportId, tokenHash, at: new Date() })).resolves.toBe("badge_revoked");
+  });
+
+  it("round-trips the complete 14-criterion internal audit summary for Grumphya", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "complete",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "pass" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "completed" as const,
+      stage: "complete" as const,
+      completedOperations: 7,
+      totalOperations: 7,
+      summaryStatus: "complete" as const,
+    };
+
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_internal_audit_scan");
+
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditSummary).toEqual(internalAuditSummary);
+    expect(report?.internalAuditSummary?.criteria).toHaveLength(14);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("round-trips a failed internal audit diagnostic when no failed operation is known", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "review",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "unknown" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "failed" as const,
+      stage: "runtime" as const,
+      counts: { completedOperations: 2, totalOperations: 7 },
+      reasonCode: "internal_audit_run_failed" as const,
+    };
+
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_failed_internal_audit_scan");
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditSummary).toEqual(internalAuditSummary);
+    expect(report?.internalAuditSummary?.criteria).toHaveLength(14);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("accepts a complete diagnostic for three configured resources", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "complete",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "pass" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "completed" as const,
+      stage: "complete" as const,
+      completedOperations: 3,
+      totalOperations: 3,
+      summaryStatus: "complete" as const,
+    };
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_three_operation_scan");
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("accepts an unknown configured operation count for transport failure", async () => {
+    const hostname = "grumphya.com";
+    const criterionIds = Object.keys(INTERNAL_AUDIT_CRITERIA) as Array<keyof typeof INTERNAL_AUDIT_CRITERIA>;
+    const internalAuditSummary: InternalAuditPublicSummary = {
+      policyVersion: "internal-audit-public-v1",
+      status: "review",
+      observedAt: TEST_NOW.toISOString(),
+      criteria: criterionIds.map((id) => ({ id, status: "unknown" })),
+    };
+    const internalAuditDiagnostic = {
+      status: "transport_failure" as const,
+      stage: "transport" as const,
+      completedOperations: null,
+      totalOperations: null,
+      transportFailureCode: "socket_unavailable" as const,
+    };
+    await store.ensureDomain(hostname, "monitored", "domain-v3");
+    await store.ensureFreshScan({ hostname, profileVersion: "domain-v3", trigger: "requested" });
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_grumphya_transport_failure_scan");
+    const reportId = await store.completeScan({
+      jobId: job.id,
+      leaseToken: job.leaseToken,
+      hostname,
+      profileVersion: "domain-v3",
+      scannerVersion: TEST_SCANNER,
+      startedAt: TEST_START,
+      completedAt: TEST_NOW,
+      verdict: "pass",
+      scope: ["/"],
+      checks: makeEligibleDomainV3Checks(),
+      metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
+      internalAuditSummary,
+      internalAuditDiagnostic,
+    });
+
+    const report = await store.readPublicReport(reportId);
+    expect(report?.internalAuditDiagnostic).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("rejects internal audit failure diagnostics whose completed count exceeds the configured total", async () => {
+    const invalid = await pool.query<{ valid: boolean }>(
+      `SELECT public.ds_valid_internal_audit_diagnostic($1::jsonb) AS valid`,
+      [JSON.stringify({
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 3, totalOperations: 2 },
+        reasonCode: "internal_audit_run_failed",
+      })],
+    );
+    expect(invalid.rows[0]?.valid).toBe(false);
+    const nullableConfiguredCount = await pool.query<{ valid: boolean }>(
+      `SELECT public.ds_valid_internal_audit_diagnostic($1::jsonb) AS valid`,
+      [JSON.stringify({
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "configuration",
+        counts: { completedOperations: 0, totalOperations: null },
+        reasonCode: "internal_audit_disabled",
+      })],
+    );
+    expect(nullableConfiguredCount.rows[0]?.valid).toBe(true);
+    const inventedRuntimeCount = await pool.query<{ valid: boolean }>(
+      `SELECT public.ds_valid_internal_audit_diagnostic($1::jsonb) AS valid`,
+      [JSON.stringify({
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "runtime",
+        counts: { completedOperations: 0, totalOperations: null },
+        reasonCode: "internal_audit_run_failed",
+      })],
+    );
+    expect(inventedRuntimeCount.rows[0]?.valid).toBe(false);
   });
 
   it("resolves a fresh www report to the permanent redirect destination and its certified report", async () => {
@@ -1729,7 +1981,31 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(JSON.stringify(report)).not.toContain("token=private");
   });
 
-  it("persists exact domain-v5 reports with all mobile and desktop performance metrics", async () => {
+  it.each([
+    {
+      performanceStatus: "pass" as const,
+      verdict: "pass" as const,
+      httpEvidence: { inspected: false },
+      browserEvidence: DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+    },
+    {
+      performanceStatus: "fail" as const,
+      verdict: "fail" as const,
+      httpEvidence: { inspected: true, responseTimeMs: 3_000, responseBytes: 40_000 },
+      browserEvidence: DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+    },
+    {
+      performanceStatus: "fail" as const,
+      verdict: "fail" as const,
+      httpEvidence: { inspected: true, responseTimeMs: 3_000, responseBytes: 40_000 },
+      browserEvidence: DOMAIN_V5_PERFORMANCE_CONTRACT.partial.evidence,
+    },
+  ])("persists independently proven HTTP failure with $performanceStatus status", async ({
+    performanceStatus,
+    verdict,
+    httpEvidence,
+    browserEvidence,
+  }) => {
     const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
     const targetUrl = `https://${TEST_HOSTNAME}${targetPath}`;
     const admission = await store.requestOnDemandScan(TEST_HOSTNAME, targetUrl);
@@ -1739,16 +2015,15 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(job.profileVersion).toBe("domain-v5");
 
     const performanceEvidence = {
-      inspected: true,
-      responseTimeMs: 800,
-      responseBytes: 40_000,
-      ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+      ...browserEvidence,
+      ...httpEvidence,
+      probeErrorCode: "response_size_limit_exceeded",
     };
     const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
     const checks: ScanCheck[] = [
       ...makeEligibleDomainV3Checks().map((check) => {
         const base = { ...check, targetPath, limitation };
-        if (check.controlId === "DS-QUAL-02") return { ...base, evidence: performanceEvidence };
+        if (check.controlId === "DS-QUAL-02") return { ...base, status: performanceStatus, evidence: performanceEvidence };
         if (check.controlId === "DS-HDR-01") {
           return { ...base, evidence: { ...check.evidence, finalScheme: "https" } };
         }
@@ -1816,7 +2091,7 @@ describePostgres.sequential("PostgresScanStore", () => {
       scannerVersion: TEST_SCANNER,
       startedAt: new Date(Date.now() - 1_000),
       completedAt: new Date(),
-      verdict: "pass",
+      verdict,
       scope: [targetPath],
       checks,
       metrics: { requestsCount: 0, bytesCount: 0, durationMs: 1, pagesCount: 1 },
@@ -1831,11 +2106,15 @@ describePostgres.sequential("PostgresScanStore", () => {
       id: reportId,
       profileVersion: "domain-v5",
       scope: [targetPath],
-      verdict: "pass",
+      verdict,
     });
     const performance = report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02");
-    expect(performance?.status).toBe(DOMAIN_V5_PERFORMANCE_CONTRACT.complete.expectedStatus);
+    expect(performance?.status).toBe(performanceStatus);
     expect(performance?.evidence).toMatchObject(performanceEvidence);
+    expect(performance?.evidence).toMatchObject({
+      ...httpEvidence,
+      probeErrorCode: "response_size_limit_exceeded",
+    });
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-05")?.summary)
       .toContain("Chromium observó 0 cookies");
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.summary)
@@ -1845,6 +2124,90 @@ describePostgres.sequential("PostgresScanStore", () => {
     expect(report?.checks.find(({ controlId }) => controlId === "DS-PRIV-06")?.limitation)
       .toBe(limitation);
     expect(completedJob.rows[0]?.target_url).toBeNull();
+  });
+
+  it.each([323_820, 1_048_576])("completes and reads a domain-v5 report with responseBytes=%i", async (responseBytes) => {
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const job = await queueAndClaim("domain-v5");
+    const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
+    const checks: ScanCheck[] = [
+      ...makeEligibleDomainV3Checks().map((check) => {
+        const base = { ...check, targetPath, limitation };
+        if (check.controlId === "DS-QUAL-02") {
+          return {
+            ...base,
+            status: "pass" as const,
+            summary: "Comprobación DS-QUAL-02: pass.",
+            evidence: {
+              ...DOMAIN_V5_PERFORMANCE_CONTRACT.complete.evidence,
+              responseBytes,
+            },
+          };
+        }
+        if (check.controlId === "DS-HDR-01") {
+          return { ...base, evidence: { ...check.evidence, finalScheme: "https" } };
+        }
+        if (check.controlId === "DS-PRIV-05") {
+          return {
+            ...base,
+            status: "pass" as const,
+            summary: "Antes de elegir, Chromium observó 0 cookies; 0 coincidían con cookies conocidas del catálogo y 0 carecían del atributo Secure.",
+            evidence: {
+              ...check.evidence,
+              browserObservationComplete: true,
+              browserCookieCount: 0,
+              browserInsecureCookieCount: 0,
+              browserCatalogMatchCount: 0,
+            },
+          };
+        }
+        if (check.controlId === "DS-PRIV-06") {
+          return {
+            ...base,
+            status: "pass" as const,
+            summary: "Antes de elegir, Chromium inició 0 solicitudes a terceros, incluidas 0 a rastreadores conocidos; se bloquearon 0 intentos y 0 solicitudes recibieron respuesta.",
+            evidence: {
+              ...check.evidence,
+              browserObservationComplete: true,
+              browserThirdPartyRequestCount: 0,
+              browserKnownTrackingRequestCount: 0,
+              browserBlockedTrackingRequestCount: 0,
+              browserTrackingResponseCount: 0,
+            },
+          };
+        }
+        return base;
+      }),
+      {
+        ...CHECK,
+        controlId: "DS-PRIV-04",
+        targetPath,
+        method: "GET",
+        status: "pass",
+        summary: "Comprobación DS-PRIV-04: pass.",
+        limitation,
+        evidence: {
+          inspected: true,
+          privacyPolicyLinksFound: 1,
+          policyLinksFound: 2,
+          sitePrivacyPolicyFetched: true,
+          policyPagesFetched: 2,
+          policyPagesMissing: 0,
+          policyPagesDenied: 0,
+          policyRecipientsMentioned: true,
+          policyPurposesMentioned: true,
+          policyTextBlocked: false,
+          policyProbeFailed: false,
+          policyLanguageCatalogVersion: "public-policy-language-eea-v1",
+        },
+      },
+    ];
+
+    const reportId = await completeDirectly(job, [targetPath], checks, "pass");
+    const report = await store.readPublicReport(reportId);
+    expect(report).toMatchObject({ id: reportId, profileVersion: "domain-v5", verdict: "pass" });
+    expect(report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02")?.evidence)
+      .toMatchObject({ responseBytes });
   });
 
   it("persists incomplete domain-v5 performance diagnostics with the summary produced by core", async () => {
@@ -1946,6 +2309,68 @@ describePostgres.sequential("PostgresScanStore", () => {
     for (const field of DOMAIN_V5_PERFORMANCE_CONTRACT.partial.expectedAbsent) {
       expect(performance?.evidence).not.toHaveProperty(field);
     }
+  });
+
+  it("persists a domain-v5 performance transport failure when profile diagnostics are also present", async () => {
+    const targetPath = DOMAIN_V5_PERFORMANCE_CONTRACT.targetPath;
+    const admission = await store.requestOnDemandScan(
+      TEST_HOSTNAME,
+      `https://${TEST_HOSTNAME}${targetPath}`,
+    );
+    expect(admission.kind).toBe("queued");
+    const job = await store.claimNextScan(TEST_NOW, TEST_LEASE_MS);
+    if (!job) throw new Error("expected_claimed_domain_v5_transport_scan");
+    const limitation = "Resultado limitado a las rutas públicas declaradas del perfil domain-v5.";
+    const probeErrorSummary = "El lector no pudo completar esta comprobación: se agotó el tiempo de espera.";
+    const checks: ScanCheck[] = [
+      ...makeEligibleDomainV3Checks().map((check) => {
+        const base = { ...check, targetPath, limitation };
+        if (check.controlId === "DS-QUAL-02") {
+          return {
+            ...base,
+            status: "unknown" as const,
+            summary: probeErrorSummary,
+            evidence: {
+              inspected: true,
+              responseTimeMs: 800,
+              responseBytes: 40_000,
+              ...DOMAIN_V5_PERFORMANCE_CONTRACT.partial.evidence,
+              probeErrorCode: "request_timeout",
+            },
+          };
+        }
+        return base;
+      }),
+      {
+        ...CHECK,
+        controlId: "DS-PRIV-04",
+        method: "GET",
+        targetPath,
+        status: "pass",
+        limitation,
+        summary: "Comprobación DS-PRIV-04: pass.",
+        evidence: {
+          inspected: true,
+          privacyPolicyLinksFound: 1,
+          policyLinksFound: 1,
+          sitePrivacyPolicyFetched: true,
+          policyPagesFetched: 1,
+          policyPagesMissing: 0,
+          policyPagesDenied: 0,
+          policyRecipientsMentioned: true,
+          policyPurposesMentioned: true,
+          policyTextBlocked: false,
+          policyProbeFailed: false,
+          policyLanguageCatalogVersion: "public-policy-language-eea-v1",
+        },
+      },
+    ];
+
+    const reportId = await completeDirectly(job, [targetPath], checks, "inconclusive");
+    const report = await store.readPublicReport(reportId);
+    expect(report?.verdict).toBe("inconclusive");
+    expect(report?.checks.find(({ controlId }) => controlId === "DS-QUAL-02"))
+      .toMatchObject({ status: "unknown", summary: probeErrorSummary });
   });
 
   it("rejects every invalid value in the shared domain-v5 performance contract corpus", async () => {

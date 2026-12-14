@@ -1,5 +1,5 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
-import type { ScanProfileVersion } from "./transport-v1-executor.js";
+import type { ScanProfileVersion } from "./scan-profile-contract.js";
 
 export type TransportV1EgressBrokerStartupRequest = {
   protocolVersion: 1;

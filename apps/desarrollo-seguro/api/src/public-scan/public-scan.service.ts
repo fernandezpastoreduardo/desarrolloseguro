@@ -12,10 +12,10 @@ import {
   assessDomainEthicsV4,
   assessGlobalScore,
   assessBetaCertification,
+  parseInternalAuditDiagnostic,
   toInternalAuditPublicSummary,
+  type InternalAuditDiagnostic,
   type InternalAuditPublicSummary,
-  normalizeHostname,
-  parseScanTargetUrl,
   projectPublicEvidence,
   type BetaControlId,
   type BetaControlObservation,
@@ -42,6 +42,16 @@ import {
   type PublicScanStatus,
 } from "@desarrolloseguro/persistence";
 import { REPORT_ID_PATTERN } from "./public-scan.constants.js";
+import {
+  isAuthorizedAnalysisRequest,
+  isRecord,
+  normalizeJobId,
+  normalizeRequestHostname,
+  normalizeTargetUrl,
+} from "./public-scan-request-policy.js";
+import { getPublicState } from "./public-domain-state.js";
+import type { PublicDomainState } from "./public-domain-state.js";
+export type { PublicDomainState } from "./public-domain-state.js";
 
 const PUBLIC_STORAGE_ERROR = "development_security_unavailable";
 const PUBLIC_SCAN_READ_FAILED = "PUBLIC_SCAN_READ_FAILED";
@@ -49,8 +59,9 @@ const PUBLIC_SCAN_ADMISSION_FAILED = "PUBLIC_SCAN_ADMISSION_FAILED";
 const ANALYSIS_AUTHORIZATION_REQUIRED = "analysis_authorization_required";
 const PUBLIC_HISTORY_LIMIT = 12;
 
-export type PublicDomainState =
-  "fresh" | "updating" | "stale" | "failed" | "not_scanned" | "unavailable";
+export type PublicInternalAuditDiagnostic = InternalAuditDiagnostic & {
+  policyVersion: "internal-audit-diagnostic-v1";
+};
 
 export type PublicReport = {
   id: string;
@@ -75,6 +86,7 @@ export type PublicReport = {
   betaCertification: ReturnType<typeof assessBetaCertification>;
   certification: PublicBetaCertificationResponse | null;
   internalAuditSummary: InternalAuditPublicSummary | null;
+  internalAuditDiagnostic: PublicInternalAuditDiagnostic | null;
   internalAuditState?: "running" | "review" | "complete" | null;
   scope: string[];
   checks: Array<{
@@ -331,66 +343,6 @@ export class PublicScanService {
   }
 }
 
-function isAuthorizedAnalysisRequest(value: unknown): boolean {
-  return (
-    typeof value === "object" &&
-    value !== null &&
-    !Array.isArray(value) &&
-    Object.keys(value).length === 2 &&
-    "authorized" in value &&
-    value.authorized === true &&
-    "targetUrl" in value
-  );
-}
-
-function normalizeTargetUrl(input: unknown, hostname: string): string {
-  let target: ReturnType<typeof parseScanTargetUrl>;
-  try {
-    target = parseScanTargetUrl(input);
-  } catch {
-    throw new BadRequestException("invalid_scan_target_url");
-  }
-  if (target.hostname !== hostname) {
-    throw new BadRequestException("scan_target_hostname_mismatch");
-  }
-  return target.targetUrl;
-}
-
-function normalizeJobId(input: unknown): string {
-  if (typeof input !== "string" || !REPORT_ID_PATTERN.test(input)) {
-    throw new BadRequestException("invalid_scan_job_id");
-  }
-  return input;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function normalizeRequestHostname(input: unknown): string {
-  try {
-    return normalizeHostname(input);
-  } catch {
-    throw new BadRequestException("invalid_hostname");
-  }
-}
-
-function getPublicState(
-  optedOut: boolean,
-  isUpdating: boolean,
-  report: PublicScanReport | null,
-  lastFailure: PublicDomainSnapshot["lastFailure"],
-  now: Date,
-): PublicDomainState {
-  if (optedOut) return "unavailable";
-  if (isUpdating) return "updating";
-  if (lastFailure && (!report || lastFailure.failedAt > report.completedAt)) {
-    return "failed";
-  }
-  if (!report) return "not_scanned";
-  return report.expiresAt.getTime() > now.getTime() ? "fresh" : "stale";
-}
-
 function toPublicReport(
   report: PublicScanReport,
   internalAuditState: "running" | "review" | "complete" | null | undefined = undefined,
@@ -443,6 +395,9 @@ function toPublicReport(
     betaCertification: assessBetaCertification(toBetaObservations(report.checks)),
     certification: toPublicCertification(report.certification),
     internalAuditState: resolvedInternalAuditState,
+    internalAuditDiagnostic: report.hostname === "grumphya.com"
+      ? toPublicInternalAuditDiagnostic(report.internalAuditDiagnostic)
+      : null,
     internalAuditSummary: report.hostname === "grumphya.com"
       ? resolvedInternalAuditState !== "complete" || !report.internalAuditSummary
         ? toInternalAuditPublicSummary(null)
@@ -462,6 +417,13 @@ function toPublicReport(
       evidence: projectPublicEvidence(check.controlId, check.evidence),
     })),
   };
+}
+
+function toPublicInternalAuditDiagnostic(input: unknown): PublicInternalAuditDiagnostic | null {
+  if (!isRecord(input) || input.policyVersion !== "internal-audit-diagnostic-v1") return null;
+  const { policyVersion, ...diagnostic } = input;
+  const parsed = parseInternalAuditDiagnostic(diagnostic);
+  return parsed ? { policyVersion, ...parsed } : null;
 }
 
 function toPublicHistoryEntry(report: PublicScanReport): PublicReportHistoryEntry {

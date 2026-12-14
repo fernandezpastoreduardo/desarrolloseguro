@@ -177,6 +177,8 @@ assert.doesNotMatch(runtimeCoordinator, /development-security-ingress|developmen
 assert.match(runtimeCoordinator, /DS_RUNTIME_EGRESS_NETWORK:\s*development-security-egress/u);
 assert.match(runtimeCoordinator, /DS_RUNTIME_PRIVACY_BROWSER_IMAGE:\s*desarrolloseguro-privacy-browser:local/u);
 assert.match(runtimeCoordinator, /DS_RUNTIME_PRIVACY_EGRESS_IMAGE:\s*desarrolloseguro-privacy-egress:local/u);
+assert.match(runtimeCoordinator, /createConnection\('\/run\/development-security\/runtime-coordinator\.sock'\)/u);
+assert.doesNotMatch(runtimeCoordinator, /statSync\('\/run\/development-security\/runtime-coordinator\.sock'\)/u);
 assert.match(runtimeCoordinator, /cap_drop:\s*\[ALL\]/u);
 assert.match(runtimeCoordinator, /cap_add:\s*\[CHOWN, FOWNER\]/u);
 assert.match(runtimeCoordinator, /read_only:\s*true/u);

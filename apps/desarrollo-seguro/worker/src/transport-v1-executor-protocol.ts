@@ -1,6 +1,7 @@
 import { normalizeHostname, parseScanTargetUrl, SCAN_FAILURE_CODES, parseFirstEntryPolicyAccess, parseLegalCookieFindings, parsePrivacyAssessment, parsePublicPolicyTransparencyAssessment, parsePublicServiceComparison, parsePublicServiceDeclarations, parseScanFailureDiagnostic, type ScanFailureCode, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
-import { isNetworkProbeFailureList, type NetworkProbeFailure, type ScanProfileVersion } from "./transport-v1-executor.js";
+import { isNetworkProbeFailureList, type NetworkProbeFailure } from "./transport-v1-probe-failure-contract.js";
+import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
 import { getTransportBudget } from "./transport-budget.js";
 import { parsePublicPolicyDiscoveredDocuments, type ScanExecutorResult } from "./public-policy-document-boundary.js";
 
@@ -9,6 +10,7 @@ export const MAX_EXECUTOR_REQUEST_BYTES = 4 * 1024;
 export const MAX_EXECUTOR_RESPONSE_BYTES = 256 * 1024;
 export const MAX_TRANSPORT_REQUESTS_PER_SCAN = 24;
 export const MAX_TRANSPORT_BYTES_PER_SCAN = 2 * 1024 * 1024;
+const CANONICAL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type TransportV1ExecutorRequest = {
   protocolVersion: 1;
@@ -16,6 +18,7 @@ export type TransportV1ExecutorRequest = {
   hostname: string;
   profileVersion: ScanProfileVersion;
   targetUrl?: string;
+  publicAuditAnalysisId?: string;
 };
 
 export type TransportV1ExecutorDiagnostic = {
@@ -40,9 +43,10 @@ export type TransportV1ExecutorResponse =
 export function parseTransportV1ExecutorRequest(
   value: unknown,
 ): TransportV1ExecutorRequest {
+  const hasPublicAuditAnalysisId = isRecord(value) && Object.hasOwn(value, "publicAuditAnalysisId");
   if (
     !isRecord(value) ||
-    Reflect.ownKeys(value).length !== (value.profileVersion === "domain-v5" ? 5 : 4) ||
+    Reflect.ownKeys(value).length !== (value.profileVersion === "domain-v5" ? 5 : 4) + (hasPublicAuditAnalysisId ? 1 : 0) ||
     !Object.hasOwn(value, "protocolVersion") ||
     !Object.hasOwn(value, "requestId") ||
     !Object.hasOwn(value, "hostname") ||
@@ -55,6 +59,7 @@ export function parseTransportV1ExecutorRequest(
     typeof value.requestId !== "string" ||
     !/^[0-9a-f-]{36}$/iu.test(value.requestId) ||
     !isScanProfileVersion(value.profileVersion) ||
+    (hasPublicAuditAnalysisId && (typeof value.publicAuditAnalysisId !== "string" || !CANONICAL_UUID.test(value.publicAuditAnalysisId))) ||
     (value.profileVersion === "domain-v5" ? typeof value.targetUrl !== "string" : Object.hasOwn(value, "targetUrl"))
   ) {
     throw new Error("executor_request_invalid");
@@ -70,6 +75,7 @@ export function parseTransportV1ExecutorRequest(
     requestId: value.requestId,
     hostname,
     profileVersion: value.profileVersion,
+    ...(hasPublicAuditAnalysisId ? { publicAuditAnalysisId: value.publicAuditAnalysisId as string } : {}),
   };
   if (value.profileVersion === "domain-v5") {
     try {
@@ -231,10 +237,6 @@ function parseExecutorResult(
     result.firstEntryPolicyAccess = access;
   }
   return result;
-}
-
-function isScanProfileVersion(value: unknown): value is ScanProfileVersion {
-  return value === "transport-v1" || value === "domain-v1" || value === "domain-v2" || value === "domain-v3" || value === "domain-v4" || value === "domain-v5";
 }
 
 function getScannerVersion(profileVersion: ScanProfileVersion): string {

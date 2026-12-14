@@ -38,7 +38,7 @@ describe("PostgresScanReportWriter", () => {
     expect(query).toHaveBeenCalledOnce();
     const [sql, values] = query.mock.calls[0] as [string, unknown[]];
     expect(sql).toContain("SELECT ds_complete_scan_with_provider_catalog(");
-    expect(values).toHaveLength(17);
+    expect(values).toHaveLength(18);
     expect(values.slice(0, 6)).toEqual([
       "job-id",
       "lease-token",
@@ -50,7 +50,7 @@ describe("PostgresScanReportWriter", () => {
     expect(JSON.parse(values[6] as string)).toEqual(["/"]);
     expect(JSON.parse(values[7] as string)).toHaveLength(1);
     expect(JSON.parse(values[8] as string)).toEqual(VALID_REPORT.metrics);
-    expect(values.slice(10)).toEqual([null, null, null, null, "[]", null, null]);
+    expect(values.slice(10)).toEqual([null, null, null, null, "[]", null, null, null]);
   });
 
   it("validates the verdict before any database write", async () => {
@@ -59,6 +59,41 @@ describe("PostgresScanReportWriter", () => {
 
     await expect(writer.completeScan({ ...VALID_REPORT, verdict: "fail" }))
       .rejects.toThrow("scan_verdict_does_not_match_checks");
+    expect(query).not.toHaveBeenCalled();
+  });
+
+  it("persists only versioned operational diagnostics for Grumphya", async () => {
+    const query = vi.fn().mockResolvedValue({ rows: [{ ds_complete_scan: "run-id" }] });
+    const writer = new PostgresScanReportWriter({ query } as unknown as Pool);
+    const internalAuditDiagnostic = {
+      status: "failed" as const,
+      stage: "runtime" as const,
+      counts: { completedOperations: 2, totalOperations: 7 },
+      reasonCode: "internal_audit_resource_unavailable" as const,
+      failedOperation: "dependency_inventory" as const,
+    };
+
+    await writer.completeScan({ ...VALID_REPORT, hostname: "grumphya.com", internalAuditDiagnostic });
+    const [, values] = query.mock.calls[0] as [string, unknown[]];
+    expect(JSON.parse(values[17] as string)).toEqual({
+      policyVersion: "internal-audit-diagnostic-v1",
+      ...internalAuditDiagnostic,
+    });
+  });
+
+  it("rejects diagnostics for non-Grumphya hosts before any database write", async () => {
+    const query = vi.fn();
+    const writer = new PostgresScanReportWriter({ query } as unknown as Pool);
+    const internalAuditDiagnostic = {
+      status: "completed" as const,
+      stage: "complete" as const,
+      completedOperations: 7,
+      totalOperations: 7,
+      summaryStatus: "complete" as const,
+    };
+
+    await expect(writer.completeScan({ ...VALID_REPORT, internalAuditDiagnostic }))
+      .rejects.toThrow("invalid_internal_audit_diagnostic");
     expect(query).not.toHaveBeenCalled();
   });
 

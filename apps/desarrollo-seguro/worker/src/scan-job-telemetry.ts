@@ -66,6 +66,9 @@ export function createJsonLineScanJobTelemetry(
         type: "scan_job_error",
         code: event.code,
         stage: event.stage,
+        ...(event.hostname ? { hostname: event.hostname } : {}),
+        ...(event.jobId ? { jobId: event.jobId } : {}),
+        ...(event.exception ? { exception: event.exception } : {}),
         durationMs: event.durationMs,
       })}\n`);
       return;
@@ -104,10 +107,23 @@ function isSafeTelemetryEvent(
         event.code !== undefined &&
         SCAN_JOB_ERROR_CODES.has(event.code) &&
         event.stage !== undefined &&
-        SCAN_JOB_PROCESSING_STAGES.has(event.stage)) ||
+        SCAN_JOB_PROCESSING_STAGES.has(event.stage) &&
+        (event.hostname === undefined || /^[a-z0-9.-]{1,253}$/u.test(event.hostname)) &&
+        (event.jobId === undefined || /^[0-9a-f-]{36}$/iu.test(event.jobId)) &&
+        (event.exception === undefined || isSafeException(event.exception))) ||
       (event.type === "scan_job_failure" &&
         event.outcome !== undefined && SCAN_FAILURE_OUTCOMES.has(event.outcome) &&
         event.failureCode !== undefined && SCAN_FAILURE_CODES.includes(event.failureCode) &&
         parseScanFailureDiagnostic(event.failureDiagnostic) !== null))
   );
+}
+
+function isSafeException(value: unknown, depth = 0): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value) || depth > 4) return false;
+  const diagnostic = value as Record<string, unknown>;
+  return typeof diagnostic.name === "string" && diagnostic.name.length <= 120 &&
+    typeof diagnostic.message === "string" && diagnostic.message.length <= 1_201 &&
+    (diagnostic.stack === undefined || typeof diagnostic.stack === "string" && diagnostic.stack.length <= 4_001) &&
+    (diagnostic.code === undefined || typeof diagnostic.code === "string" && /^[A-Z0-9_]{1,64}$/u.test(diagnostic.code)) &&
+    (diagnostic.cause === undefined || isSafeException(diagnostic.cause, depth + 1));
 }

@@ -163,6 +163,15 @@ describe("public service comparison", () => {
       }],
     });
     expect(parsePublicServiceComparison(result)).toEqual(result);
+    expect(parsePublicServiceComparison({
+      ...result,
+      providerDocumentation: [{
+        providerId: "google-analytics",
+        status: "source_unavailable",
+        reasonCode: "official_source_unavailable",
+        comparisons: [],
+      }],
+    })).toBeNull();
   });
 
   it("rejects public service comparisons larger than the persistence contract", () => {

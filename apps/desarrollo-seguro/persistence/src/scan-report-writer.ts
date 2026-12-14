@@ -5,6 +5,7 @@ import {
   evaluateVerdict,
   parseFirstEntryPolicyAccess,
   parseInternalAuditPublicSummary,
+  parseInternalAuditDiagnostic,
   parseLegalCookieFindings,
   parsePrivacyAssessment,
   parseProcessorTransparencyAssessment,
@@ -15,6 +16,10 @@ import {
 } from "@desarrolloseguro/core";
 import { ScanLeaseLostError } from "./scan-job-lease-store.js";
 import type { ScanRunInput } from "./scan-store.js";
+import {
+  INTERNAL_AUDIT_DIAGNOSTIC_POLICY_VERSION,
+  parsePersistedInternalAuditDiagnostic,
+} from "./internal-audit-diagnostic-persistence.js";
 
 /** Persists the final report through the existing atomic PostgreSQL function. */
 export class PostgresScanReportWriter {
@@ -46,6 +51,17 @@ export class PostgresScanReportWriter {
     if (input.hostname === "grumphya.com" && !internalAuditSummary ||
         input.hostname !== "grumphya.com" && input.internalAuditSummary != null) {
       throw new Error("invalid_internal_audit_public_summary");
+    }
+    const rawInternalAuditDiagnostic = input.internalAuditDiagnostic;
+    const internalAuditDiagnostic = rawInternalAuditDiagnostic == null
+      ? null
+      : parsePersistedInternalAuditDiagnostic(rawInternalAuditDiagnostic) ?? (() => {
+          const parsed = parseInternalAuditDiagnostic(rawInternalAuditDiagnostic);
+          return parsed ? { policyVersion: INTERNAL_AUDIT_DIAGNOSTIC_POLICY_VERSION, ...parsed } : null;
+        })();
+    if (rawInternalAuditDiagnostic != null && !internalAuditDiagnostic ||
+        input.hostname !== "grumphya.com" && internalAuditDiagnostic !== null) {
+      throw new Error("invalid_internal_audit_diagnostic");
     }
     if (!new Set(["grumphya.com", "desarrolloseguro.org"]).has(input.hostname) && processorTransparencyAssessment ||
         input.processorTransparencyAssessment != null && !processorTransparencyAssessment) {
@@ -82,7 +98,7 @@ export class PostgresScanReportWriter {
       const result = await this.pool.query<{ ds_complete_scan: string }>(
         `SELECT ds_complete_scan_with_provider_catalog(
           $1, $2, $3, $4, $5, $6, $7::jsonb, $8::jsonb, $9::jsonb,
-          $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16, $17::jsonb
+          $10::jsonb, $11::jsonb, $12::jsonb, $13::jsonb, $14::jsonb, $15::jsonb, $16, $17::jsonb, $18::jsonb
         ) AS ds_complete_scan`,
         [
           input.jobId,
@@ -102,6 +118,7 @@ export class PostgresScanReportWriter {
           JSON.stringify(legalCookieFindings),
           input.providerCatalogVersion ?? null,
           firstEntryPolicyAccess === null ? null : JSON.stringify(firstEntryPolicyAccess),
+          internalAuditDiagnostic === null ? null : JSON.stringify(internalAuditDiagnostic),
         ],
       );
       const runId = result.rows[0]?.ds_complete_scan;

@@ -1,0 +1,752 @@
+$audit-accent: #004b49;
+$audit-ink: #182b2a;
+$audit-muted: #526461;
+$audit-paper: #ffffff;
+$audit-canvas: #f2f6f5;
+$audit-line: #b8c8c5;
+$audit-warn: #68371c;
+$audit-warn-bg: #fff3e8;
+$audit-error: #742d28;
+$audit-error-bg: #fff0ef;
+
+.ds-audit-report {
+  --audit-ink: #{$audit-ink};
+  --audit-muted: #{$audit-muted};
+  --audit-paper: #{$audit-paper};
+  --audit-canvas: #{$audit-canvas};
+  --audit-line: #{$audit-line};
+  --audit-accent: #{$audit-accent};
+  min-height: 100vh;
+  color: var(--audit-ink);
+  background: var(--audit-canvas);
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
+
+  a {
+    color: var(--audit-accent);
+    text-decoration-thickness: 0.1em;
+    text-underline-offset: 0.18em;
+  }
+
+  a:focus-visible,
+  summary:focus-visible {
+    outline: 3px solid var(--audit-accent);
+    outline-offset: 4px;
+    border-radius: 2px;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  p,
+  dl,
+  ol,
+  ul {
+    margin-top: 0;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4 {
+    line-height: 1.2;
+    text-wrap: pretty;
+  }
+
+  h1 {
+    margin-bottom: 12px;
+    font-size: clamp(2rem, 4vw, 3.25rem);
+    letter-spacing: -0.035em;
+  }
+
+  h2 {
+    margin-bottom: 16px;
+    font-size: clamp(1.45rem, 2.5vw, 2rem);
+    letter-spacing: -0.02em;
+  }
+
+  h3 {
+    margin-bottom: 10px;
+    font-size: 1.2rem;
+  }
+
+  h4 {
+    margin-bottom: 8px;
+    font-size: 1rem;
+  }
+}
+
+.ds-audit-report__skip {
+  position: absolute;
+  z-index: 3;
+  top: 8px;
+  left: 8px;
+  padding: 10px 14px;
+  transform: translateY(-160%);
+  border-radius: 6px;
+  background: var(--audit-paper);
+  color: var(--audit-ink);
+
+  &:focus {
+    transform: translateY(0);
+  }
+}
+
+.ds-audit-report__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px max(24px, calc((100vw - 1200px) / 2));
+  border-bottom: 1px solid var(--audit-line);
+  background: var(--audit-paper);
+
+  p {
+    margin: 0;
+    font-weight: 650;
+  }
+}
+
+.ds-audit-report__brand {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+
+  img {
+    display: block;
+    width: auto;
+    max-width: min(250px, 55vw);
+    max-height: 48px;
+  }
+}
+
+.ds-audit-report__nav {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px 20px;
+  padding: 12px 24px;
+  border-bottom: 1px solid var(--audit-line);
+  background: var(--audit-paper);
+  font-size: 0.94rem;
+}
+
+.ds-audit-report__main {
+  width: min(100% - 40px, 1180px);
+  margin: 0 auto;
+  padding: 48px 0 64px;
+}
+
+.ds-audit-report__title-row {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.ds-audit-report__eyebrow {
+  margin-bottom: 10px;
+  color: var(--audit-accent);
+  font-size: 0.8rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.ds-audit-report__destination,
+.ds-audit-report__timestamp,
+.ds-audit-report__muted,
+.ds-audit-report__time {
+  color: var(--audit-muted);
+}
+
+.ds-audit-report__status-pill {
+  flex: 0 0 auto;
+  padding: 6px 12px;
+  border: 1px solid var(--audit-line);
+  border-radius: 999px;
+  background: var(--audit-paper);
+  font-size: 0.9rem;
+  font-weight: 700;
+
+  &[data-state="incomplete"] {
+    border-color: #9c6036;
+    color: $audit-warn;
+  }
+
+  &[data-state="failed"] {
+    border-color: #a44e48;
+    color: $audit-error;
+  }
+}
+
+.ds-audit-report__timestamp {
+  margin: 2px 0 24px;
+}
+
+.ds-audit-report__summary {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(190px, 260px);
+  align-items: center;
+  gap: 22px 40px;
+  margin-bottom: 40px;
+  padding: clamp(22px, 4vw, 44px);
+  border-top: 5px solid var(--audit-accent);
+  border-radius: 14px;
+  background: var(--audit-paper);
+  box-shadow: 0 8px 26px rgb(22 53 49 / 8%);
+
+  > .ds-audit-report__disclaimer {
+    grid-column: 1 / -1;
+    margin: 0;
+    padding-top: 16px;
+    border-top: 1px solid var(--audit-line);
+    color: var(--audit-muted);
+  }
+}
+
+.ds-audit-report__summary-copy {
+  min-width: 0;
+}
+
+.ds-audit-report__score {
+  padding: 20px;
+  border-left: 1px solid var(--audit-line);
+  text-align: center;
+
+  strong {
+    display: block;
+    color: var(--audit-accent);
+    font-size: clamp(2.4rem, 5vw, 3.4rem);
+    line-height: 1.05;
+    font-variant-numeric: tabular-nums;
+  }
+
+  span {
+    display: block;
+    margin-top: 4px;
+    font-size: 1.05rem;
+    font-weight: 600;
+  }
+
+  p {
+    margin: 12px 0 0;
+    font-weight: 650;
+  }
+}
+
+.ds-audit-report__lead-finding,
+.ds-audit-report__no-score {
+  margin-top: 22px;
+  padding: 18px 20px;
+  border-left: 4px solid var(--audit-accent);
+  border-radius: 4px 10px 10px 4px;
+  background: var(--audit-canvas);
+
+  h3,
+  p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.ds-audit-report__no-score {
+  border-left-color: #9c6036;
+  background: $audit-warn-bg;
+  color: $audit-warn;
+}
+
+.ds-audit-report__score-caps {
+  margin-top: 20px;
+  padding: 16px 18px;
+  border-left: 4px solid $audit-error;
+  background: $audit-error-bg;
+
+  h3 { margin-bottom: 8px; }
+  ul { margin: 0; padding-left: 20px; }
+  li + li { margin-top: 8px; }
+}
+
+.ds-audit-report__columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 22px;
+}
+
+.ds-audit-report__section {
+  min-width: 0;
+  padding: clamp(20px, 3vw, 30px);
+  border: 1px solid var(--audit-line);
+  border-radius: 14px;
+  background: var(--audit-paper);
+
+  &:nth-child(1),
+  &:nth-child(3),
+  &:nth-child(4),
+  &:nth-child(5),
+  &:nth-child(6) {
+    grid-column: 1 / -1;
+  }
+}
+
+.ds-audit-report__state {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
+  border: 1px solid var(--audit-line);
+  border-radius: 999px;
+  background: var(--audit-canvas);
+  font-size: 0.9rem;
+  font-weight: 700;
+}
+
+.ds-audit-report__timeline,
+.ds-audit-report__redirects,
+.ds-audit-report__flow-list,
+.ds-audit-report__finding-list,
+.ds-audit-report__source-list,
+.ds-audit-report__evidence-list,
+.ds-audit-report__coverage-list,
+.ds-audit-report__rubric-list {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.ds-audit-report__timeline-item {
+  position: relative;
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 14px;
+  padding: 0 0 24px;
+  list-style: none;
+
+  &:last-child {
+    padding-bottom: 0;
+  }
+}
+
+.ds-audit-report__timeline-marker {
+  width: 12px;
+  height: 12px;
+  margin-top: 5px;
+  border: 2px solid var(--audit-accent);
+  border-radius: 50%;
+  background: var(--audit-paper);
+
+  .ds-audit-report__timeline-item:not(:last-child) &::after {
+    position: absolute;
+    top: 18px;
+    bottom: 1px;
+    left: 5px;
+    width: 2px;
+    background: var(--audit-line);
+    content: "";
+  }
+}
+
+.ds-audit-report__timeline-copy {
+  min-width: 0;
+
+  h3,
+  p {
+    margin-bottom: 5px;
+  }
+}
+
+.ds-audit-report__navigation-events {
+  display: grid;
+  gap: 10px;
+  margin: 0;
+  padding-left: 22px;
+
+  li {
+    min-width: 0;
+    padding: 12px 14px;
+    border-left: 3px solid var(--audit-accent);
+    background: var(--audit-canvas);
+  }
+
+  span,
+  time {
+    display: block;
+    color: var(--audit-muted);
+  }
+}
+
+.ds-audit-report__measurements > p:not(.ds-audit-report__eyebrow) {
+  max-width: 75ch;
+}
+
+.ds-audit-report__measurement-phases {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.ds-audit-report__measurement-phase {
+  min-width: 0;
+  padding: 16px;
+  border: 1px solid var(--audit-line);
+  border-radius: 10px;
+  background: var(--audit-canvas);
+
+  h3 { font-size: 1.05rem; }
+}
+
+.ds-audit-report__measurement-list,
+.ds-audit-report__measurement-evidence {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding-left: 20px;
+}
+
+.ds-audit-report__measurement-list > li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ds-audit-report__measurement-list h4,
+.ds-audit-report__measurement-list p {
+  margin-bottom: 4px;
+}
+
+.ds-audit-report__measurement-evidence {
+  color: var(--audit-muted);
+  font-size: 0.94rem;
+}
+
+.ds-audit-report__measurement-provenance {
+  display: block;
+  margin-top: 2px;
+  color: var(--audit-muted);
+  font-size: 0.9rem;
+}
+
+.ds-audit-report__cause {
+  color: $audit-error;
+  font-weight: 650;
+}
+
+.ds-audit-report__consent-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0;
+}
+
+.ds-audit-report__consent-card,
+.ds-audit-report__flow,
+.ds-audit-report__finding,
+.ds-audit-report__source {
+  min-width: 0;
+  padding: 18px;
+  border: 1px solid var(--audit-line);
+  border-radius: 10px;
+  background: var(--audit-paper);
+}
+
+.ds-audit-report__consent-card {
+  dt {
+    margin-bottom: 10px;
+    font-weight: 750;
+  }
+
+  dd {
+    margin: 0 0 10px;
+  }
+
+  dd:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.ds-audit-report__observation-list {
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 0;
+  padding-left: 20px;
+}
+
+.ds-audit-report__flow-list,
+.ds-audit-report__finding-list,
+.ds-audit-report__source-list {
+  display: grid;
+  gap: 14px;
+}
+
+.ds-audit-report__flow h3,
+.ds-audit-report__finding h3,
+.ds-audit-report__source h3 {
+  overflow-wrap: anywhere;
+}
+
+.ds-audit-report__definition-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 10px 18px;
+  margin: 14px 0;
+
+  dt {
+    color: var(--audit-muted);
+    font-size: 0.88rem;
+    font-weight: 650;
+  }
+
+  dd {
+    margin: 2px 0 0;
+    font-weight: 600;
+  }
+}
+
+.ds-audit-report__attributions {
+  padding-top: 14px;
+  border-top: 1px solid var(--audit-line);
+}
+
+.ds-audit-report__attribution-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  margin-top: 6px;
+
+  a {
+    color: var(--audit-accent);
+    font-weight: 650;
+    text-underline-offset: 0.18em;
+  }
+}
+
+.ds-audit-report__details {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--audit-line);
+  border-radius: 10px;
+  background: var(--audit-canvas);
+
+  summary {
+    width: fit-content;
+    cursor: pointer;
+    font-weight: 750;
+  }
+
+  &[open] summary {
+    margin-bottom: 14px;
+  }
+}
+
+.ds-audit-report__evidence-list,
+.ds-audit-report__rubric-list {
+  display: grid;
+  gap: 8px;
+
+  li span {
+    display: inline-block;
+    margin-left: 10px;
+    color: var(--audit-muted);
+  }
+}
+
+.ds-audit-report__finding-state {
+  width: fit-content;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: var(--audit-canvas);
+  color: var(--audit-accent);
+  font-size: 0.85rem;
+  font-weight: 750;
+}
+
+.ds-audit-report__legal {
+  margin-top: 24px;
+  padding: 20px;
+  border-left: 4px solid #8a422f;
+  border-radius: 4px 10px 10px 4px;
+  background: $audit-warn-bg;
+
+  > p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.ds-audit-report__model-advisories {
+  margin-top: 24px;
+  padding: clamp(16px, 3vw, 22px);
+  border: 1px dashed var(--audit-accent);
+  border-radius: 12px;
+  background: var(--audit-paper);
+
+  > p:last-of-type {
+    color: var(--audit-muted);
+  }
+}
+
+.ds-audit-report__legal-provision {
+  margin: 16px 0;
+  padding: 16px;
+  border-radius: 8px;
+  background: var(--audit-paper);
+
+  > p:last-child {
+    margin-bottom: 0;
+  }
+}
+
+.ds-audit-report__source-citations {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 14px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ds-audit-report__disclaimer {
+  font-weight: 650;
+}
+
+.ds-audit-report__footer {
+  padding: 26px max(24px, calc((100vw - 1180px) / 2));
+  border-top: 1px solid var(--audit-line);
+  background: var(--audit-paper);
+
+  p:last-child {
+    margin: 0;
+    color: var(--audit-muted);
+  }
+}
+
+.ds-audit-report__invalid {
+  width: min(100% - 40px, 680px);
+  margin: 10vh auto;
+  padding: 30px;
+  border: 1px solid var(--audit-line);
+  border-radius: 12px;
+  background: var(--audit-paper);
+
+  [role="alert"] {
+    color: $audit-error;
+  }
+}
+
+@media (max-width: 767px) {
+  .ds-audit-report__header {
+    padding: 12px 18px;
+  }
+
+  .ds-audit-report__header > p {
+    max-width: 12ch;
+    font-size: 0.9rem;
+    text-align: right;
+  }
+
+  .ds-audit-report__brand img {
+    max-width: min(190px, 52vw);
+  }
+
+  .ds-audit-report__nav {
+    justify-content: flex-start;
+    gap: 10px 16px;
+    padding: 12px 18px;
+  }
+
+  .ds-audit-report__main {
+    width: min(100% - 28px, 640px);
+    padding: 32px 0 44px;
+  }
+
+  .ds-audit-report__title-row {
+    display: block;
+  }
+
+  .ds-audit-report__status-pill {
+    width: fit-content;
+    margin: 16px 0 0;
+  }
+
+  .ds-audit-report__summary {
+    grid-template-columns: 1fr;
+    gap: 18px;
+    padding: 22px;
+  }
+
+  .ds-audit-report__score {
+    padding: 18px 0 4px;
+    border-top: 1px solid var(--audit-line);
+    border-left: 0;
+  }
+
+  .ds-audit-report__columns,
+  .ds-audit-report__consent-grid,
+  .ds-audit-report__measurement-phases {
+    grid-template-columns: 1fr;
+  }
+
+  .ds-audit-report__section {
+    grid-column: 1 / -1;
+    padding: 20px 16px;
+  }
+
+  .ds-audit-report__flow,
+  .ds-audit-report__finding,
+  .ds-audit-report__source {
+    padding: 16px 14px;
+  }
+
+  .ds-audit-report__footer {
+    padding: 22px 18px;
+  }
+}
+
+@media (min-width: 768px) and (max-width: 1023px) {
+  .ds-audit-report__main {
+    width: min(100% - 36px, 960px);
+  }
+
+  .ds-audit-report__summary {
+    grid-template-columns: minmax(0, 1fr) minmax(150px, 210px);
+    gap: 20px;
+  }
+}
+
+@media (prefers-color-scheme: dark) {
+  .ds-audit-report {
+    --audit-ink: #edf4f2;
+    --audit-muted: #bdcbc8;
+    --audit-paper: #132120;
+    --audit-canvas: #091311;
+    --audit-line: #435b56;
+    --audit-accent: #70c4b8;
+  }
+
+  .ds-audit-report__no-score {
+    background: #352b23;
+    color: #ffe0bd;
+  }
+
+  .ds-audit-report__legal {
+    background: #342623;
+    color: #ffe1d8;
+  }
+
+  .ds-audit-report__cause {
+    color: #ffb8af;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-audit-report * {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

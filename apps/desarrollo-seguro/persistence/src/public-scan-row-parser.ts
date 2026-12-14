@@ -12,6 +12,7 @@ import {
 } from "@desarrolloseguro/core";
 import type { ScanFailureCode } from "@desarrolloseguro/core";
 import { parsePublicBetaCertification } from "./public-beta-certification-reader.js";
+import { parsePersistedInternalAuditDiagnostic } from "./internal-audit-diagnostic-persistence.js";
 import type { ScanEnrollment } from "./scan-admission-contract.js";
 import type {
   PublicDomainSnapshot,
@@ -58,6 +59,15 @@ export function parsePublicScanReport(row: Record<string, unknown>): PublicScanR
   if (
     processorTransparencyAssessment?.inventory &&
     processorTransparencyAssessment.inventory.hostname !== row.report_hostname
+  ) {
+    throw new Error(INVALID_PUBLIC_REPORT_ROW);
+  }
+  const internalAuditDiagnostic = row.report_internal_audit_diagnostic == null
+    ? null
+    : parsePersistedInternalAuditDiagnostic(row.report_internal_audit_diagnostic);
+  if (
+    (row.report_internal_audit_diagnostic != null && !internalAuditDiagnostic) ||
+    (internalAuditDiagnostic && row.report_hostname !== "grumphya.com")
   ) {
     throw new Error(INVALID_PUBLIC_REPORT_ROW);
   }
@@ -127,6 +137,7 @@ export function parsePublicScanReport(row: Record<string, unknown>): PublicScanR
     firstEntryPolicyAccess,
     ...(legalCookieFindings?.length ? { legalCookieFindings } : {}),
     internalAuditSummary,
+    internalAuditDiagnostic,
   };
 }
 

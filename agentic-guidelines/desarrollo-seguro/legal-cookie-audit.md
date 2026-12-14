@@ -14,7 +14,7 @@ La herramienta acredita hechos técnicos y aplica una regla jurídica explícita
 - Captura del banner y de los enlaces visibles en primera capa.
 - Tras `DOMContentLoaded`, buscar controles visibles de consentimiento durante un máximo de cinco segundos, en intervalos de 250 ms. Esto cubre CMP que se monta de forma asíncrona; solo declarar que no hay banner al agotarse el plazo con la captura completa. Si la comprobación se interrumpe por el presupuesto o una cancelación, el estado queda desconocido.
 - Observación antes de aceptar o rechazar, después de cada acción y después de recargar.
-- Los botones visibles del CMP se clasifican por su etiqueta y contexto. Un `<button>` independiente sin atributo `type` puede activarse aunque el navegador le asigne por defecto `type="submit"`; solo se bloquean controles dentro de un formulario real. Las escrituras continúan limitadas a la ventana temporal del clic de consentimiento.
+- Los botones visibles del CMP se clasifican por su etiqueta y contexto. Un `<button>` independiente sin atributo `type` puede activarse aunque el navegador le asigne por defecto `type="submit"`. Dentro de un formulario solo se activa un botón que declara `type="button"`; botones submit, reset y controles que pueden enviar o limpiar el formulario permanecen bloqueados. Las escrituras continúan limitadas a la ventana temporal del clic de consentimiento.
 - Cookies, almacenamiento web y peticiones de terceros, con atribución temporal exacta. Cada análisis permite hasta 1.000 solicitudes y conserva hasta 400 eventos de red por flujo para mantener la correlación temporal de páginas con muchos recursos, incluidas las solicitudes de recarga tras una elección; al superar cualquiera de los límites la cobertura se marca incompleta. El total recibido se limita a 64 MiB por análisis, suficiente para completar los flujos independientes en sitios cuyo contenido supera el límite anterior de 20 MiB.
 - Las solicitudes bloqueadas por las salvaguardas del auditor se conservan separadas de los hosts cuyas respuestas sí se recibieron. Pueden corroborar qué proveedor intentó contactar el sitio, pero el informe las identifica como bloqueadas antes de transmitirse.
 - La respuesta JSON del navegador aislado admite hasta 1 MiB para conservar cronologías de flujos independientes con muchos recursos. Antes de evaluar se valida la forma de la respuesta; un límite excedido se registra como `executor_response_too_large` en la fase `privacy_browser_observation` y no como una observación con campos ausentes.
@@ -26,10 +26,30 @@ La herramienta acredita hechos técnicos y aplica una regla jurídica explícita
   nuevo: conservar por separado la instantánea de primera entrada y la
   instantánea posterior a navegar al enlace, ambas con nombres, dominios,
   atributos de cookies y claves/tipos de almacenamiento, sin valores y con
-  tiempos monotónicos. No se pulsa «Entendido» ni se inventa una acción de
-  rechazo durante esta fase. Una cookie observada solo después de abrir la
-  política no es una cookie pre-consentimiento ni una cookie posterior al
-  rechazo; no genera un hallazgo de rechazo ausente.
+  tiempos monotónicos. No se inventa una acción de consentimiento o rechazo
+  durante esta fase. Una cookie observada solo después de abrir la política no
+  es una cookie pre-consentimiento ni posterior al rechazo; no genera un
+  hallazgo de rechazo ausente.
+- Si la primera capa es un aviso informativo con enlace de privacidad, tiene un
+  control inequívoco «Entendido» y no presenta controles de aceptar, rechazar o
+  configurar consentimiento, una visita independiente limpia captura cookies
+  antes de cerrar el aviso, inmediatamente después y tras recargar. Ese clic
+  solo se registra como cierre del aviso, nunca como consentimiento. La
+  detección requiere el contexto informativo y el enlace; la etiqueta del botón
+  por sí sola no basta. La comparación de esta capacidad se limita a cookies:
+  no deduce conclusiones de solicitudes de red ni de almacenamiento web.
+- La evidencia diferencia cero cookies no esenciales en la visita inicial de
+  cero cookies no esenciales en todas las capturas completas del flujo. Una
+  cookie que aparece tras «Entendido» es anterior a cualquier consentimiento y
+  se evalúa con la regla LSSI de falta de consentimiento cuando su atribución
+  técnica de alta confianza demuestra finalidad no exenta. Una cookie que
+  aparece solo después de aceptar se presenta como posterior a la aceptación y
+  no como una cookie previa al consentimiento. La falta de evidencia completa
+  impide concluir que no se observaron cookies en todo el flujo.
+- La redacción pública limita toda ausencia a «durante el flujo comprobado»;
+  nunca afirma que el sitio no utilice cookies en general. Las cookies propias
+  también pueden requerir consentimiento; la condición de primera o tercera
+  parte no determina por sí sola si la cookie está exenta.
 - Regresión documentada de Grumphya: `grumphya_anon` aparece como cookie propia
   al abrir la política de privacidad, no en la instantánea inicial limpia. La
   evidencia aportada indica `Secure`, `HttpOnly`, `SameSite=Strict` y expiración
@@ -103,6 +123,7 @@ Los hallazgos jurídicos se muestran aparte de las puntuaciones técnicas. Si ex
 2. Un fixture que conserva una cookie y envía una petición después de «Rechazar» produce el hallazgo de rechazo ineficaz, incluyendo la evidencia posterior al clic y tras recargar.
 3. Una cookie técnica documentada y una navegación permitida sin instalar tecnologías no exentas no producen el hallazgo LSSI de falta de consentimiento.
 3a. Un aviso informativo sin control «Rechazar», con enlace accesible a la política y un inventario completo que solo contiene una cookie técnica, pasa la comprobación de acceso a la política y no genera un hallazgo de rechazo ausente.
+3c. Un aviso informativo genérico con enlace de privacidad y botón «Entendido» se captura antes y después de cerrar y tras recargar en una visita aislada; el clic no se registra como consentimiento. Si una cookie no exenta de alta confianza aparece tras ese clic, se emite el hallazgo LSSI de falta de consentimiento con la fase correcta. Cookies solo posteriores a «Aceptar» no se clasifican como previas al consentimiento. El informe afirma ausencia solo cuando todas las capturas requeridas están completas y limitadas al flujo comprobado.
 3a.1 La evidencia de acceso desde un aviso informativo (`information_notice`) se conserva y valida de extremo a extremo. El contrato de persistencia SQL debe admitir los mismos valores, combinaciones y campos opcionales que `parseFirstEntryPolicyAccess` en TypeScript, incluido `policyLinkVisit` con sus instantáneas acotadas antes y después de abrir el documento. Las pruebas PostgreSQL cubren el aprobado desde aviso informativo con y sin ese campo, las instantáneas válidas y los fallos por cookies de terceros o evidencia de visita malformada. Una divergencia entre validadores no puede convertir un resultado de auditoría válido en error de guardado.
 3a.2 Si una comprobación no se puede persistir por incumplir su contrato SQL, los logs internos deben distinguir de forma segura entre required, severidad, resumen, limitación, forma y tamaño de evidencia. No se registran valores de evidencia ni datos del sitio en esos diagnósticos.
 3a.3 Los códigos de error de probes (`probeErrorCode` y la matriz TLS) deben producir exactamente el mismo resumen en TypeScript y PostgreSQL. Las pruebas PostgreSQL cubren los códigos permitidos que tienen una etiqueta específica, incluido `transport_failed`, en cada control domain-v4 que los admite.
@@ -117,7 +138,7 @@ Los hallazgos jurídicos se muestran aparte de las puntuaciones técnicas. Si ex
 11. Las notas técnicas por área permanecen visibles aunque el bloqueo legal fije la puntuación global.
 12. El informe público expone los hallazgos y evidencia verificable sin valores de cookies, credenciales, cuerpos completos de requests ni datos personales innecesarios.
 13. Una cookie directamente observada en una fase con inventario completo conserva su hallazgo legal aunque una acción, recarga o fase posterior del mismo flujo haya quedado incompleta.
-14. Los botones independientes de aceptar, rechazar y gestionar preferencias que omiten `type` se reconocen y activan; controles dentro de formularios no se envían. La prueba de regresión cubre el marcado HTML con `type` implícito `submit` y comprueba que el flujo posterior a rechazar se ejecuta.
+14. Los botones independientes de aceptar, rechazar y gestionar preferencias que omiten `type` se reconocen y activan; dentro de un formulario solo se puede activar un botón explícito `type="button"`. Botones submit y reset dentro de formularios no se activan. Las pruebas cubren ambos casos y el flujo posterior a rechazar.
 15. El auditor detecta y registra controles de consentimiento que aparecen hasta cinco segundos después de `DOMContentLoaded`; si el presupuesto interrumpe la búsqueda, no informa que el banner está ausente ni marca los controles como «no aplica».
 16. La evidencia de cookies de primera parte puede atribuirse a un proveedor cuando la misma fase registra una solicitud de ese proveedor bloqueada por el auditor; el informe expone el host en `auditBlockedRequestHosts` y no afirma que esa solicitud llegara al proveedor.
 17. Tras el rechazo, si la instantánea completa muestra la misma cookie (nombre y dominio) que ya estaba presente antes de elegir en ese flujo aislado, la atribución de proveedor puede corroborarse con las solicitudes de esa fase previa. Se registra `corroborationPhase: "before_choice"`; el informe distingue el momento en que persistió la cookie de la fase usada para identificar al proveedor. Si la solicitud fue bloqueada por el auditor, se conserva como intento bloqueado y nunca como transmisión completada.

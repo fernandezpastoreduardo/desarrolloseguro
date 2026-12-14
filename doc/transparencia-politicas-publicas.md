@@ -15,9 +15,10 @@ del auditor, de DNS, de TLS o de conexión deja el punto «En revisión».
 
 Solo se siguen enlaces HTTPS con destinos públicos validados. El rastreo tiene
 límites de tiempo, solicitudes, datos recibidos y documentos; cuando se agota
-un límite, la parte pendiente queda «En revisión». El informe conserva
-resultados resumidos y la versión del catálogo local utilizado, no direcciones
-con parámetros, fragmentos, cuerpos de páginas ni datos personales.
+un límite, la parte pendiente queda «En revisión». Las expresiones usadas para
+localizar menciones se mantienen junto al crawler y sus pruebas. El informe
+conserva resultados resumidos, no direcciones con parámetros, fragmentos,
+cuerpos de páginas ni datos personales.
 
 Esta comprobación describe información pública y señales observables. No
 certifica contratos privados ni puede demostrar por sí sola cómo un proveedor

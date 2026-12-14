@@ -28,6 +28,10 @@
       "types": "./dist/scan-target-url.d.ts",
       "import": "./dist/scan-target-url.js"
     },
+    "./internal-audit-diagnostic": {
+      "types": "./dist/internal-audit-diagnostic.d.ts",
+      "import": "./dist/internal-audit-diagnostic.js"
+    },
     "./legal-cookie-findings": {
       "types": "./dist/legal-cookie-findings.d.ts",
       "import": "./dist/legal-cookie-findings.js"
@@ -35,6 +39,22 @@
     "./privacy-score": {
       "types": "./dist/privacy-score.d.ts",
       "import": "./dist/privacy-score.js"
+    },
+    "./public-audit-hostname": {
+      "types": "./dist/hostname-policy.d.ts",
+      "import": "./dist/hostname-policy.js"
+    },
+    "./public-audit-published-report-v1": {
+      "types": "./dist/public-audit-published-report-v1.d.ts",
+      "import": "./dist/public-audit-published-report-v1.js"
+    },
+    "./public-audit-published-report-v2": {
+      "types": "./dist/public-audit-published-report-v2.d.ts",
+      "import": "./dist/public-audit-published-report-v2.js"
+    },
+    "./public-audit-published-copy-v1": {
+      "types": "./dist/public-audit-published-copy-v1.d.ts",
+      "import": "./dist/public-audit-published-copy-v1.js"
     }
   },
   "scripts": {
@@ -47,7 +67,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.5",
-    "@vitest/coverage-v8": "4.1.12",
+    "@vitest/coverage-v8": "5.1.2",
     "eslint": "^10.15.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.73.0",

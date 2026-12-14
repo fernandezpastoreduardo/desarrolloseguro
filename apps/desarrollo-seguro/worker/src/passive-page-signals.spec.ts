@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { COOKIE_CATALOG, COOKIE_CATALOG_SOURCE } from "./data/cookie-pattern-catalog.js";
 import { inspectPassivePageSignals } from "./passive-page-signals.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 
 describe("inspectPassivePageSignals", () => {
   it("counts third-party references and known tracker vendors without retaining URLs", () => {
@@ -78,6 +79,19 @@ describe("inspectPassivePageSignals", () => {
     });
 
     expect(result).toMatchObject({ inspected: false, cookieCount: 0, catalogMatchCount: 0 });
+  });
+
+  it("inspects a 278 KiB page and fails closed above the shared 1 MiB bound", () => {
+    const makeInput = (html: string) => ({
+      hostname: "example.com",
+      html,
+      setCookieHeaders: [],
+      responseTimeMs: 10,
+      responseBytes: Buffer.byteLength(html),
+    });
+
+    expect(inspectPassivePageSignals(makeInput("x".repeat(278 * 1024))).inspected).toBe(true);
+    expect(inspectPassivePageSignals(makeInput("x".repeat(MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1))).inspected).toBe(false);
   });
 
   it("records the pinned catalog source used for local name matching", () => {

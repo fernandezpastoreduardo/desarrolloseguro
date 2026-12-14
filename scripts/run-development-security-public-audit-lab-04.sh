@@ -504,18 +504,57 @@ const runStage = async (name, operation) => {
 const browser = await runStage('browser_launch', () => chromium.launch({ headless: true, args: ['--disable-background-networking', '--disable-component-update', '--disable-sync', '--no-first-run', '--disable-dev-shm-usage'] }));
 const page = await browser.newPage();
 const errors = [];
+const pageErrorNames = [];
+const consoleErrorCategories = [];
+const scriptRequestOrigins = [];
+const scriptResponses = [];
+const failedScriptCodes = [];
 const admissionResponses = [];
-page.on('pageerror', (error) => errors.push(error.message));
-page.on('requestfailed', (request) => errors.push(`request_failed:${new URL(request.url()).pathname}:${request.failure()?.errorText ?? 'unknown'}`));
-page.on('response', (response) => {
-  if (!new URL(response.url()).pathname.endsWith('/analysis-requests')) return;
-  const admission = { status: response.status(), body: '' };
-  admissionResponses.push(admission);
-  void response.text().then((body) => { admission.body = body.slice(0, 1_000); }).catch(() => undefined);
+page.on('pageerror', (error) => {
+  errors.push(error.name);
+  pageErrorNames.push(error.name);
 });
-await runStage('ui_navigation', () => page.goto('http://development-security-web:8080/app/', { waitUntil: 'domcontentloaded' }));
+page.on('request', (request) => {
+  if (request.resourceType() === 'script') {
+    scriptRequestOrigins.push(new URL(request.url()).origin === 'http://development-security-web:8080' ? 'same' : 'cross');
+  }
+});
+page.on('requestfailed', (request) => {
+  const rawCode = request.failure()?.errorText ?? '';
+  const codeMatch = /(?:net::)?(ERR_[A-Z0-9_]+)/u.exec(rawCode);
+  const code = codeMatch?.[1] ?? 'UNKNOWN';
+  errors.push(`request_failed:${request.resourceType()}:${code}`);
+  if (request.resourceType() === 'script') {
+    failedScriptCodes.push(code);
+  }
+});
+page.on('response', (response) => {
+  if (response.request().resourceType() === 'script') {
+    const contentType = response.headers()['content-type'] ?? '';
+    const contentClass = contentType.includes('javascript') ? 'javascript' : contentType.includes('text/html') ? 'html' : 'other';
+    scriptResponses.push(`${response.status()}:${contentClass}`);
+  }
+  const url = new URL(response.url());
+  if (!url.pathname.endsWith('/analysis-requests')) return;
+  admissionResponses.push({ status: response.status(), body: '' });
+});
+page.on('console', (message) => {
+  if (message.type() !== 'error') return;
+  const content = message.text();
+  const category = /content.security.policy|content-security-policy/iu.test(content) ? 'csp' :
+    /integrity|digest/iu.test(content) ? 'integrity' :
+    /failed to load module script|module script/iu.test(content) ? 'module_load' :
+    /cors|cross.origin/iu.test(content) ? 'cors' :
+    /ERR_[A-Z0-9_]+/u.test(content) ? 'network' : 'other';
+  consoleErrorCategories.push(category);
+});
+const navigationResponse = await runStage('ui_navigation', () => page.goto('http://development-security-web:8080/app/', { waitUntil: 'domcontentloaded' }));
 const notice = page.getByRole('dialog', { name: 'Aviso informativo sobre cookies' });
-if (await notice.count()) await notice.getByRole('button', { name: 'Entendido' }).click();
+await runStage('first_entry_notice', async () => {
+  const noticeCount = await notice.count();
+  if (noticeCount) await notice.getByRole('button', { name: 'Entendido' }).click();
+  return noticeCount ? 'dismissed' : 'absent';
+});
 const ssrfResponses = await runStage('ssrf_preflight', () => page.evaluate(async ({ hostname, runId }) => {
   const requests = [
     [`/api/desarrollo-seguro/v1/domains/127.0.0.1/analysis-requests`, { authorized: true, targetUrl: 'https://127.0.0.1/' }],
@@ -527,7 +566,25 @@ const ssrfResponses = await runStage('ssrf_preflight', () => page.evaluate(async
   }));
 }, { hostname, runId }));
 if (ssrfResponses.some((status) => status !== 400)) throw new Error('lab_ssrf_input_not_rejected');
-await page.getByRole('textbox', { name: 'URL HTTPS que quieres auditar' }).fill(targetUrl);
+const auditInput = page.getByRole('textbox', { name: 'URL HTTPS que quieres auditar' });
+const formState = await runStage('audit_form_readiness', async () => ({
+  documentStatus: navigationResponse?.status() ?? 0,
+  readyState: await page.evaluate(() => document.readyState),
+  path: await page.evaluate(() => location.pathname),
+  dialogCount: await page.getByRole('dialog').count(),
+  inputCount: await page.locator('input').count(),
+  namedInputCount: await auditInput.count(),
+  scriptRequestOrigins: scriptRequestOrigins.join(','),
+  scriptResponses: scriptResponses.join(','),
+  failedScriptCodes: failedScriptCodes.join(','),
+  pageErrorNames: [...new Set(pageErrorNames)].join(','),
+  consoleErrorCategories: [...new Set(consoleErrorCategories)].join(','),
+}));
+stage('audit_form_probe', 'observed', formState);
+if (formState.namedInputCount !== 1) {
+  throw Object.assign(new Error('lab_audit_form_unavailable'), { code: 'UI_FORM_UNAVAILABLE' });
+}
+await runStage('audit_input_fill', () => auditInput.fill(targetUrl));
 await runStage('first_analysis_request', () => page.getByRole('button', { name: 'Consultar informe' }).click());
 // The first attempt is intentionally denied at the internal egress DNS alias.
 await runStage('expected_first_failure', () => page.getByRole('button', { name: 'Volver a solicitar análisis' }).waitFor({ timeout: 180_000 }));

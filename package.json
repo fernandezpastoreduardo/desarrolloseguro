@@ -13,7 +13,7 @@
     "test:e2e": "pnpm --filter @desarrolloseguro/web test:e2e",
     "test:lighthouse": "node scripts/lighthouse-lab.mjs",
     "test:coverage": "pnpm -r build && pnpm --workspace-concurrency=1 -r test:coverage",
-    "test:postgres": "pnpm --filter @desarrolloseguro/persistence test:postgres && pnpm --filter @desarrolloseguro/worker test:postgres",
+    "test:postgres": "node scripts/run-postgres-integration.mjs",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",
     "migrations:check": "node scripts/check-migration-registry.mjs",

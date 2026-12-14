@@ -20,17 +20,19 @@ describe("privacy consent controls", () => {
       new MockButton("Preferencias"),
       new MockButton("Guardar preferencias"),
       new MockButton("Aceptar en formulario", true, true),
+      new MockButton("Aceptar botón seguro en formulario", true, true, "button"),
       new MockButton("Oculto", false),
     ]);
 
     const controls = await inspectConsentControls(page as never);
     expect(controls.map(({ kind, safeToClick }) => [kind, safeToClick])).toEqual([
-      ["accept", true], ["reject", true], ["manage", true], ["save", true], ["accept", false],
+      ["accept", true], ["reject", true], ["manage", true], ["save", true], ["accept", false], ["accept", true],
     ]);
     expect(findConsentControl(controls, "accept")?.label).toBe("Aceptar todas");
     expect(findConsentControl(controls, "save")?.kind).toBe("save");
     expect(findConsentControl(controls, "reject")).toMatchObject({ kind: "reject", safeToClick: true });
     expect(await clickConsentControl(page as never, controls[4]!)).toBe(false);
+    expect(await clickConsentControl(page as never, controls[5]!)).toBe(true);
     expect(await clickConsentControl(page as never, controls[0]!)).toBe(true);
   });
 

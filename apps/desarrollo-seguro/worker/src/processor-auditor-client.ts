@@ -1,19 +1,29 @@
 import {
   assessProcessorTransparency,
-  parseInternalAuditPublicSummary,
   parseProcessorTransparencyAssessment,
-  toInternalAuditPublicSummary,
-  type InternalAuditPublicSummary,
   type ProcessorTransparencyAssessment,
 } from "@desarrolloseguro/core";
 import {
   PROCESSOR_AUDITOR_INTERNAL_AUDIT_TIMEOUT_MS,
   PROCESSOR_AUDITOR_MAX_STANDARD_TIMEOUT_MS,
   ProcessorAuditorTransport,
+  type ProcessorAuditorTransportFailureCode,
 } from "./processor-auditor-transport.js";
+import {
+  parseProcessorAuditorInternalAuditResponse,
+  type ProcessorAuditorInternalAuditOutcome,
+  type ProcessorAuditorInternalAuditResponseError,
+} from "./processor-auditor-internal-audit-result.js";
 
 const DEFAULT_TIMEOUT_MS = 8_000;
 const AUDITOR_ERROR = assessProcessorTransparency({ status: "auditor_error" });
+export type ProcessorAuditorInternalAuditReadResult =
+  | { kind: "execution"; requestId: string; result: ProcessorAuditorInternalAuditOutcome }
+  | {
+    kind: "transport_failure";
+    requestId: string;
+    code: ProcessorAuditorTransportFailureCode | ProcessorAuditorInternalAuditResponseError;
+  };
 
 export type ProcessorAuditorClientOptions = {
   socketPath: string;
@@ -47,11 +57,34 @@ export class ProcessorAuditorClient {
     }
   }
 
-  async readInternalAuditSummary(signal?: AbortSignal): Promise<InternalAuditPublicSummary> {
-    const value = await this.transport.request("read_internal_audit_public_summary", PROCESSOR_AUDITOR_INTERNAL_AUDIT_TIMEOUT_MS, signal);
-    if (!isRecord(value) || !hasExactKeys(value, ["protocolVersion", "requestId", "internalAuditSummary"]) ||
-        value.protocolVersion !== 1 || typeof value.requestId !== "string") return toInternalAuditPublicSummary(null);
-    return parseInternalAuditPublicSummary(value.internalAuditSummary) ?? toInternalAuditPublicSummary(null);
+  async readInternalAuditResult(signal?: AbortSignal): Promise<ProcessorAuditorInternalAuditReadResult> {
+    const transport = await this.transport.requestWithDiagnostics(
+      "read_internal_audit_public_summary",
+      PROCESSOR_AUDITOR_INTERNAL_AUDIT_TIMEOUT_MS,
+      signal,
+    );
+    if (transport.kind === "failure") {
+      return { kind: "transport_failure", requestId: transport.requestId, code: transport.code };
+    }
+    const parsed = parseProcessorAuditorInternalAuditResponse(transport.value, transport.requestId);
+    if ("error" in parsed) {
+      return { kind: "transport_failure", requestId: transport.requestId, code: parsed.error };
+    }
+    const result: ProcessorAuditorInternalAuditOutcome = parsed.response.outcome === "completed"
+      ? {
+        outcome: "completed",
+        completedOperations: parsed.response.completedOperations,
+        totalOperations: parsed.response.totalOperations,
+        summary: parsed.response.summary,
+      }
+      : {
+        outcome: "failed",
+        completedOperations: parsed.response.completedOperations,
+        totalOperations: parsed.response.totalOperations,
+        reasonCode: parsed.response.reasonCode,
+        ...(parsed.response.failedOperation === undefined ? {} : { failedOperation: parsed.response.failedOperation }),
+      };
+    return { kind: "execution", requestId: transport.requestId, result };
   }
 }
 

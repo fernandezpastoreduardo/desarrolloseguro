@@ -3,9 +3,12 @@ import { expect, test } from "@playwright/test";
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
 test.beforeEach(async ({ page }) => {
-  await page.addInitScript(() => {
-    window.localStorage.setItem("ds-first-entry-notice-dismissed", "1");
-  });
+  await page.context().addCookies([{
+    name: "ds-first-entry-notice-dismissed",
+    value: "1",
+    url: "http://127.0.0.1:4173/",
+    sameSite: "Lax",
+  }]);
 });
 
 test("shows the first-entry notice once and stores only its acknowledgement", async ({ browser }) => {
@@ -17,7 +20,7 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
   await expect(notice).toBeVisible();
   await expect(notice.getByRole("img", { name: "DesarrolloSeguro.org" })).toBeVisible();
   await expect(notice).toContainText(
-    "No usamos cookies que envíen o vendan información a nadie en esta web.",
+    "Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.",
   );
   await expect(notice.getByRole("link", { name: "Política de privacidad" })).toHaveAttribute(
     "href",
@@ -28,9 +31,15 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
 
   await notice.getByRole("button", { name: "Entendido" }).click();
   await expect(notice).toHaveCount(0);
-  expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([
-    "ds-first-entry-notice-dismissed",
-  ]);
+  expect(await page.evaluate(() => Object.keys(window.localStorage))).toEqual([]);
+  expect(await page.evaluate(() => document.cookie)).toBe("ds-first-entry-notice-dismissed=1");
+  const acknowledgementCookie = (await context.cookies()).find(
+    ({ name }) => name === "ds-first-entry-notice-dismissed",
+  );
+  expect(acknowledgementCookie?.path).toBe("/");
+  expect(acknowledgementCookie?.sameSite).toBe("Lax");
+  expect(acknowledgementCookie?.secure).toBe(false);
+  expect(acknowledgementCookie?.expires).toBeGreaterThan(Date.now() / 1000 + 364 * 24 * 60 * 60);
   await page.reload();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await context.close();
@@ -39,11 +48,9 @@ test("shows the first-entry notice once and stores only its acknowledgement", as
 test("renders the public portal and allows changing its theme", async ({
   page,
 }) => {
-  const externalRequests: string[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1:4173/")) {
-      externalRequests.push(request.url());
-    }
+    requests.push(request.url());
   });
 
   await page.goto("/");
@@ -108,18 +115,37 @@ test("renders the public portal and allows changing its theme", async ({
   );
   await page.getByRole("button", { name: "Tema claro" }).click();
   await expect(portal).toHaveAttribute("data-theme", "light");
-  expect(externalRequests).toEqual([]);
+  const portalOrigin = new URL(page.url()).origin;
+  expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
+});
+
+test("opens the V2 history route directly and shows an empty domain history", async ({ page }) => {
+  await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/history", async (route) => {
+    await route.fulfill({ status: 200, contentType: "application/json", body: "[]" });
+  });
+
+  await page.goto("/app/v2/");
+  await expect(page.getByRole("heading", { name: "Informes de auditoría pública" })).toBeVisible();
+  await expect(page.getByText("Esta vista solo consulta informes publicados; aquí no se solicita análisis.")).toBeVisible();
+
+  await page.getByLabel("Dominio").fill("example.org");
+  await page.getByRole("button", { name: "Consultar historial" }).click();
+  await expect(page).toHaveURL(/\/app\/v2\/\?audit-host=example\.org$/u);
+  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
+  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
+
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
+  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
 });
 
 test("automatically requests an analysis for the exact HTTPS URL when no report exists", async ({
   page,
 }) => {
   const targetUrl = "https://demo.example.org/careers?role=pm";
-  const externalRequests: string[] = [];
+  const requests: string[] = [];
   page.on("request", (request) => {
-    if (!request.url().startsWith("http://127.0.0.1:4173/")) {
-      externalRequests.push(request.url());
-    }
+    requests.push(request.url());
   });
   await page.route("**/domains/demo.example.org/status*", async (route) =>
     route.fulfill({
@@ -154,7 +180,8 @@ test("automatically requests an analysis for the exact HTTPS URL when no report 
     .toHaveAttribute("data-phase", "queued");
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("aria-valuetext", /La solicitud está en cola/i);
-  expect(externalRequests).toEqual([]);
+  const portalOrigin = new URL(page.url()).origin;
+  expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
 
 test(
@@ -403,8 +430,8 @@ test(
   const technicalEvidenceSections = page.locator(".ds-portal__technical-details summary");
   await expect(technicalEvidenceSections).toHaveCount(1);
   await technicalEvidenceSections.first().click({ force: true });
-  await expect(page.getByText("TLS 1.0 aceptado", { exact: true })).toBeVisible();
-  await expect(page.getByText("TLS 1.1 aceptado", { exact: true })).toBeVisible();
+  await expect(page.getByText("TLS 1.0 aceptado (versión obsoleta)", { exact: true })).toBeVisible();
+  await expect(page.getByText("TLS 1.1 aceptado (versión obsoleta)", { exact: true })).toBeVisible();
   await expect(page.getByText("TLS 1.2 aceptado", { exact: true })).toBeVisible();
   await expect(page.getByText("TLS 1.3 aceptado", { exact: true })).toBeVisible();
   await expect(page.getByText("Política que restringe contenido cargado (CSP)")).toBeVisible();

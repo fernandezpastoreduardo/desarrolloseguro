@@ -1,5 +1,21 @@
 # Features
 
+## Concurrencia de túneles del navegador de privacidad
+
+El proxy de egreso usado por Chromium limita el número de túneles TLS
+simultáneos para acotar recursos. El límite cuenta túneles lógicos, no los dos
+sockets que forman cada túnel (navegador y destino). La contabilidad de sockets
+para cierre y la cuota total de conexiones y bytes recibidos se mantienen
+independientes.
+
+La puerta de aceptación es que 32 túneles simultáneos puedan establecerse y
+que el siguiente sea rechazado de forma controlada. Al cerrarse un túnel se
+libera su plaza. El proxy conserva el pinning DNS a IPv4 pública, los puertos y
+métodos permitidos, los límites totales por análisis y el aislamiento de cada
+ejecución. La carga simultánea de recursos de una página pública no debe
+impedir que se carguen scripts de consentimiento por consumir dos plazas por
+túnel.
+
 Este documento separa capacidades ya disponibles de los siguientes incrementos. El estado operativo vigente está en [README.md](README.md).
 
 ## F1. Consultar informes públicos
@@ -188,11 +204,14 @@ comparte ni se consume antes de iniciar el perfil móvil o escritorio. El
 timeout del contenedor y el del coordinador cubren ambas ventanas más el
 escaneo base, el inicio y la limpieza del runtime; un perfil no debe quedar
 incompleto solo porque la observación anterior usó su propio presupuesto.
-El estado final de `DS-QUAL-02` se calcula después de combinar la evidencia
-HTTP inicial con las métricas de Chromium requeridas. El estado provisional
-`unknown` por ausencia temporal de métricas no puede sobrevivir si ambos
-perfiles se completaron; una respuesta lenta sigue siendo `fail`, y la falta
-de cualquier dato requerido sigue siendo `unknown`.
+La respuesta HTTP inicial y las métricas Chromium son observaciones
+independientes. El estado final de `DS-QUAL-02` se calcula con las métricas
+requeridas de ambos perfiles: un error de transporte o límite de tamaño en la
+respuesta inicial no invalida perfiles completos ni sus puntuaciones. Si el
+tiempo HTTP se midió y supera 2.500 ms, el control conserva `fail`; si falta
+cualquier dato requerido de un perfil, queda `unknown`. El informe conserva y
+explica por separado el error de la sonda HTTP. Véase
+[`independent-performance-measurements.md`](independent-performance-measurements.md).
 
 Un timeout al esperar `networkidle` no descarta por sí solo las métricas que
 Chromium ya haya medido: se mantiene el límite de observación y se evalúan los
@@ -228,7 +247,13 @@ superior a 2.500 ms conserva `fail`.
 
 **Disponible:** API `GET` de estado e informe y `POST` para solicitar una revisión nueva; límites antiabuso por minuto, capacidad compartida PostgreSQL y proyección que excluye evidencia interna. La consulta GET no encola trabajos cuando ya existe un informe; cuando no hay informe, la acción del buscador solicita una auditoría. La revisión nueva de una URL ya auditada requiere confirmar autorización. El portal consulta el estado cada cinco segundos, hasta 15 minutos mientras haya trabajo activo, y presenta el informe nuevo cuando queda guardado. Si falla la admisión o no aparece un trabajo activo ni un informe nuevo, detiene el sondeo y permite reintentar. El estado temporal incluye progreso real y monotónico por aspecto, persistido en el job y expuesto mientras siga activo. El runtime real está desplegado; el 20 de noviembre de 2026 se verificó una renovación periódica que produjo un informe nuevo y actualizó la certificación.
 
-**Corrección de persistencia `domain-v5`:** el validador SQL de resultados debe admitir el perfil `domain-v5` en los mismos puntos de allowlist que `domain-v4`, conservando la validación acotada de controles, métodos, rutas y evidencia. El control `DS-QUAL-02` admite y valida las métricas móvil/escritorio del perfil, con los mismos límites enteros seguros del parser TypeScript; un resultado `pass` requiere el conjunto completo. La migración debe extender de forma robusta definiciones históricas que puedan contener entradas duplicadas; su comprobación no puede limitarse a encontrar `domain-v5` en cualquier parte de la función. La regresión PostgreSQL debe ejecutar la persistencia real de un informe solicitado `domain-v5` con métricas completas y volver a leerlas. El job no se considera completado si se generó una observación pero el informe fue rechazado al guardarse.
+**Corrección de persistencia `domain-v5`:** el validador SQL de resultados debe admitir el perfil `domain-v5` en los mismos puntos de allowlist que `domain-v4`, conservando la validación acotada de controles, métodos, rutas y evidencia. El control `DS-QUAL-02` admite y valida las métricas móvil/escritorio del perfil, con los mismos límites enteros seguros del parser TypeScript; `pass` y `fail` se aceptan con perfiles completos, y `fail` también cuando la respuesta HTTP inicial medida supera 2.500 ms. La migración debe extender de forma robusta definiciones históricas que puedan contener entradas duplicadas; su comprobación no puede limitarse a encontrar `domain-v5` en cualquier parte de la función. La regresión PostgreSQL debe cubrir ambos motivos independientes para conservar `fail` con `probeErrorCode`. El job no se considera completado si se generó una observación pero el informe fue rechazado al guardarse.
+
+**Diagnóstico de error de sonda independiente:** para `DS-QUAL-02` en `domain-v5`, `probeErrorCode` puede coexistir con `pass` o `fail` si la evidencia incluye las métricas completas de móvil y escritorio. También se conserva `fail` cuando una respuesta HTTP inicial medida supera 2.500 ms, aunque falten métricas de navegador. En los demás casos incompletos, la ingestión conserva métricas parciales y diagnóstico y deriva `unknown`. La regla TypeScript y el trigger PostgreSQL deben aceptar y rechazar exactamente los mismos casos; un error de persistencia no debe convertir evidencia admitida por la aplicación en fallo del análisis.
+
+**Separación de errores de transporte y observaciones Chromium:** `probeErrorCode` describe la sonda HTTP inicial y no debe propagarse como diagnóstico de `DS-PRIV-05` o `DS-PRIV-06` cuando Chromium aporta evidencia concluyente para ese control. Si la proyección del navegador deja el control en `unknown`, el diagnóstico de transporte se conserva. La persistencia sigue exigiendo que cualquier resultado concluyente esté sustentado por la evidencia propia del control; no se amplía el allowlist SQL para aceptar combinaciones contradictorias.
+
+**Criterios:** las pruebas de proyección cubren resultados `pass` y `fail` de Chromium con y sin `probeErrorCode`, además de `unknown` conservando el diagnóstico. La regresión de persistencia completa un informe v5 con resultados de privacidad Chromium y verifica el informe final. El caso real que motivó el cambio termina en un informe legible en vez de ser rechazado al guardar; los resúmenes y conclusiones de las sondas no cambian.
 
 **Criterios:** errores y ausencia de informe no muestran un resultado inventado ni reutilizan silenciosamente un informe anterior; respuestas llevan `Cache-Control: no-store`; el estado `not_scanned` indica que no existe observación.
 
@@ -429,3 +454,20 @@ aportados por el desarrollador tras verificar afirmaciones y atribuir las
 fuentes primarias. La publicación es estática y no agrega dependencias,
 seguimiento ni peticiones externas durante la carga. Alcance y criterios:
 [`public-navigation-and-actualidad.md`](public-navigation-and-actualidad.md).
+
+# Legibilidad de los encabezados de la auditoría de cookies
+
+En el detalle de Privacidad, los títulos de cada flujo y etapa de la auditoría
+de cookies deben mantener contraste legible sobre el fondo menta de sus
+tarjetas, también con el tema oscuro activo. El ajuste se limita al color de
+esos encabezados; no cambia el fondo, el contenido ni la estructura de las
+tarjetas.
+
+Criterios de aceptación:
+
+- Los títulos «Primera visita», «Rechazo · perfil limpio» y «Aceptación ·
+  perfil limpio», así como los encabezados de cada etapa, usan un color oscuro
+  legible sobre el fondo menta.
+- El encabezado general «Cookies antes y después de elegir» conserva el
+  contraste propio de su fondo.
+- No se añaden dependencias ni se cambia el comportamiento de la auditoría.

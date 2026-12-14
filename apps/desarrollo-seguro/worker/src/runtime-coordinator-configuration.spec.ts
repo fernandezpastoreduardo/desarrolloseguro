@@ -24,6 +24,59 @@ describe("resolveRuntimeCoordinatorConfiguration", () => {
       dockerBinary: "/usr/bin/docker",
       dockerSocketPath: "/var/run/docker.sock",
       egressNetwork: "none",
+      publicAuditCaptureBridge: { status: "disabled", diagnosticCode: null },
+    });
+  });
+
+  it("enables the bridge only when its path and socket identity are fully configured", () => {
+    expect(resolveRuntimeCoordinatorConfiguration({
+      ...BASE_ENVIRONMENT,
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/desarrollo-seguro/capture-bridge.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "0",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+    }).publicAuditCaptureBridge).toEqual({
+      status: "configured",
+      diagnosticCode: null,
+      socketPath: "/run/desarrollo-seguro/capture-bridge.sock",
+      socketUid: 0,
+      socketGid: 1000,
+    });
+  });
+
+  it.each([
+    ["partial path configuration", { DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/capture.sock" }],
+    ["relative path", {
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "capture.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "0",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+    }],
+    ["same normalized path as the generic socket", {
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/desarrollo-seguro/../desarrollo-seguro/coordinator.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "0",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+    }],
+    ["negative UID", {
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/capture.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "-1",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+    }],
+    ["negative GID", {
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/capture.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "0",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "-1",
+    }],
+    ["unsafe UID", {
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_SOCKET: "/run/capture.sock",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_UID: "9007199254740992",
+      DS_PUBLIC_AUDIT_CAPTURE_BRIDGE_GID: "1000",
+    }],
+  ])("disables only the bridge for %s while retaining valid generic configuration", (_label, overrides) => {
+    const configuration = resolveRuntimeCoordinatorConfiguration({ ...BASE_ENVIRONMENT, ...overrides });
+
+    expect(configuration.socketPath).toBe(BASE_ENVIRONMENT.DS_RUNTIME_COORDINATOR_SOCKET);
+    expect(configuration.publicAuditCaptureBridge).toEqual({
+      status: "invalid",
+      diagnosticCode: "public_audit_capture_bridge_configuration_invalid",
     });
   });
 

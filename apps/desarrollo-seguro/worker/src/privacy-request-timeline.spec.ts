@@ -43,6 +43,140 @@ describe("PrivacyRequestTimeline", () => {
     expect(JSON.stringify(snapshot)).not.toContain("user@example.com");
   });
 
+  it("captures sanitized response metadata without retaining header values or redirect paths", async () => {
+    const harness = attachTimeline();
+    const request = makeRequest("https://example.com/start", {});
+    harness.emit("request", request);
+    harness.emit("response", {
+      request: () => request,
+      status: () => 302,
+      headersArray: () => Promise.resolve([
+        { name: "Content-Type", value: "application/json; charset=utf-8" },
+        { name: "Content-Length", value: "4096" },
+        { name: "Location", value: "https://collector.example.net/pixel?email=private@example.com" },
+        { name: "X-Private-Token", value: "secret-token" },
+      ]),
+    });
+
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events[0]).toMatchObject({
+      responseStatus: 302,
+      responseContentType: "application/json",
+      responseContentLength: 4096,
+      redirectToHostname: "collector.example.net",
+    });
+    expect(JSON.stringify(snapshot)).not.toContain("secret-token");
+    expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
+    expect(JSON.stringify(snapshot)).not.toContain("/pixel");
+  });
+
+  it("captures request content metadata without reading or retaining a synthetic payload", async () => {
+    const harness = attachTimeline();
+    const request = makeRequest("https://example.com/submit?email=private@example.com", {
+      "content-type": "Application/JSON; charset=utf-8",
+      "content-length": "123",
+      authorization: "secret-header-value",
+    }, "POST");
+    harness.emit("request", request);
+
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events[0]).toMatchObject({
+      requestContentType: "application/json",
+      requestDeclaredContentLength: 123,
+    });
+    expect(request.postDataBuffer).not.toHaveBeenCalled();
+    expect(JSON.stringify(snapshot)).not.toContain("secret-header-value");
+    expect(JSON.stringify(snapshot)).not.toContain("private@example.com");
+    expect(JSON.stringify(snapshot)).not.toContain("synthetic-body-secret");
+  });
+
+  it("leaves malformed or unsafe request content metadata unavailable", async () => {
+    const harness = attachTimeline();
+    const request = makeRequest("https://example.com/submit", {
+      "content-type": "application/json\nset-cookie: secret",
+      "content-length": "9007199254740992",
+    }, "POST");
+    harness.emit("request", request);
+
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events[0]).toMatchObject({
+      requestContentType: null,
+      requestDeclaredContentLength: null,
+    });
+  });
+
+  it("leaves malformed response metadata unavailable", async () => {
+    const harness = attachTimeline();
+    const request = makeRequest("https://example.com/", {});
+    harness.emit("request", request);
+    harness.emit("response", {
+      request: () => request,
+      status: () => 200,
+      headersArray: () => Promise.resolve([
+        { name: "content-type", value: "not a mime type" },
+        { name: "content-length", value: "1e9" },
+        { name: "location", value: "javascript:alert(1)" },
+      ]),
+    });
+
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events[0]).toMatchObject({
+      responseStatus: 200,
+      responseContentType: null,
+      responseContentLength: null,
+      redirectToHostname: null,
+    });
+  });
+
+  it("links an absolute cross-host redirect to the request Chromium actually followed", async () => {
+    const harness = attachTimeline();
+    const first = makeRequest("https://example.com/start", {});
+    harness.emit("request", first);
+    harness.emit("response", {
+      request: () => first,
+      status: () => 302,
+      headersArray: () => Promise.resolve([
+        { name: "location", value: "https://www.example.net/landing?token=secret" },
+      ]),
+    });
+    const followed = makeRequest("https://www.example.net/landing?token=secret", {}, "GET", "document", first);
+    harness.emit("request", followed);
+    harness.emit("response", {
+      request: () => followed,
+      status: () => 200,
+      headersArray: () => Promise.resolve([]),
+    });
+
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events).toMatchObject([
+      { responseStatus: 302, redirectToHostname: "www.example.net" },
+      { hostname: "www.example.net", redirectedFromHostname: "example.com", responseStatus: 200 },
+    ]);
+    expect(JSON.stringify(snapshot.events[0])).not.toContain("/landing");
+    expect(JSON.stringify(snapshot)).not.toContain("token=secret");
+  });
+
+  it("resolves relative Location against the responding URL", async () => {
+    const harness = attachTimeline();
+    const first = makeRequest("https://example.com/start?private=value", {});
+    harness.emit("request", first);
+    harness.emit("response", {
+      request: () => first,
+      status: () => 301,
+      headersArray: () => Promise.resolve([{ name: "location", value: "/landing?token=secret" }]),
+    });
+    const followed = makeRequest("https://example.com/landing?token=secret", {}, "GET", "document", first);
+    harness.emit("request", followed);
+
+    const snapshot = await harness.timeline.snapshot();
+    expect(snapshot.events).toMatchObject([
+      { redirectToHostname: "example.com" },
+      { redirectedFromHostname: "example.com" },
+    ]);
+    expect(JSON.stringify(snapshot)).not.toContain("private=value");
+    expect(JSON.stringify(snapshot)).not.toContain("token=secret");
+  });
+
   it("marks blocked and failed requests and ignores unsafe URLs", async () => {
     const harness = attachTimeline();
     const request = makeRequest("https://example.com/path", {});
@@ -102,7 +236,15 @@ describe("PrivacyRequestTimeline", () => {
       headersArray: () => Promise.reject(new Error("headers unavailable")),
     });
     const snapshot = await harness.timeline.snapshot();
-    expect(snapshot.events[0]).toMatchObject({ method: "OTHER", resourceType: "other", responseStatus: null, receivedCookieNames: [] });
+    expect(snapshot.events[0]).toMatchObject({
+      method: "OTHER",
+      resourceType: "other",
+      responseStatus: 200,
+      responseContentType: null,
+      responseContentLength: null,
+      redirectToHostname: null,
+      receivedCookieNames: [],
+    });
     expect(snapshot.complete).toBe(true);
   });
 
@@ -138,10 +280,13 @@ function makeRequest(
   headers: Record<string, string>,
   method = "GET",
   resourceType = "document",
+  redirectedFrom: Request | null = null,
 ): Request {
   return {
     url: () => url,
+    redirectedFrom: () => redirectedFrom,
     allHeaders: vi.fn().mockResolvedValue(headers),
+    postDataBuffer: vi.fn().mockResolvedValue(Buffer.from("synthetic-body-secret")),
     method: () => method,
     resourceType: () => resourceType,
   } as unknown as Request;

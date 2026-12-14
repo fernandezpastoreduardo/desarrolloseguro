@@ -72,4 +72,22 @@ describe("LegalCookieFindingsSection", () => {
     expect(screen.getByText(/Atribución del proveedor corroborada por una solicitud de la misma cookie antes de elegir/u)).toBeVisible();
     expect(screen.queryByText(/bloqueada por el auditor/u)).not.toBeInTheDocument();
   });
+
+  it("identifies a cookie observed after dismissing an informational notice without labeling it consent", () => {
+    const noticeFinding = {
+      ...finding,
+      evidence: [{
+        ...finding.evidence[0]!,
+        flow: "information_notice" as const,
+        phase: "after_choice" as const,
+        correlatedRequestHosts: [],
+        auditBlockedRequestHosts: [],
+        corroborationPhase: undefined,
+      }],
+    };
+    render(<LegalCookieFindingsSection findings={[noticeFinding]} />);
+
+    expect(screen.getByText(/después de cerrar el aviso con «Entendido»/u)).toBeVisible();
+    expect(screen.queryByText(/después de aceptar/u)).not.toBeInTheDocument();
+  });
 });

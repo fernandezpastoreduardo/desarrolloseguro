@@ -1,6 +1,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import type { InternalAuditCriterionId, InternalAuditPublicSummary } from "./public-scan-contract.js";
+import type { InternalAuditCriterionId, InternalAuditDiagnostic, InternalAuditPublicSummary } from "./public-scan-contract.js";
 import { InternalAuditSummary } from "./internal-audit-summary.js";
 
 const CRITERION_IDS: InternalAuditCriterionId[] = [
@@ -89,5 +89,78 @@ describe("InternalAuditSummary", () => {
     expect(screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" }))
       .toHaveAttribute("data-status", "complete");
     expect(screen.getByText("Revisión completada; la fecha no está disponible.")).toBeVisible();
+  });
+
+  it("shows a controlled runtime diagnosis and operation count without exposing the raw code", () => {
+    const diagnostic: InternalAuditDiagnostic = {
+      policyVersion: "internal-audit-diagnostic-v1",
+      status: "failed",
+      stage: "runtime",
+      counts: { completedOperations: 3, totalOperations: 7 },
+      reasonCode: "internal_audit_resource_unavailable",
+      failedOperation: "privacy_observation",
+    };
+    render(<InternalAuditSummary summary={null} diagnostic={diagnostic} state="review" />);
+
+    const section = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
+    expect(section).toHaveTextContent("Diagnóstico de la ejecución de este informe:");
+    expect(section).toHaveTextContent("3 de 7 operaciones completadas.");
+    expect(section).toHaveTextContent("No se pudo obtener uno de los recursos necesarios para la revisión.");
+    expect(section).toHaveTextContent("La interrupción ocurrió durante la comprobación de privacidad.");
+    expect(section).not.toHaveTextContent("internal_audit_resource_unavailable");
+    expect(section.querySelectorAll("li")).toHaveLength(14);
+    expect(within(section).getAllByText("En revisión")).toHaveLength(14);
+  });
+
+  it("does not invent an operation total when the auditor is disabled before configuration", () => {
+    render(<InternalAuditSummary
+      summary={null}
+      diagnostic={{
+        policyVersion: "internal-audit-diagnostic-v1",
+        status: "failed",
+        stage: "configuration",
+        counts: { completedOperations: 0, totalOperations: null },
+        reasonCode: "internal_audit_disabled",
+      }}
+      state="review"
+    />);
+    const section = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
+    expect(section).toHaveTextContent(/no se pudo determinar el total configurado/i);
+    expect(section).toHaveTextContent("La revisión interna está desactivada en esta configuración.");
+    expect(section).not.toHaveTextContent("de 7 operaciones completadas");
+  });
+
+  it("states that completed-operation counts are unavailable after a transport failure", () => {
+    const diagnostic: InternalAuditDiagnostic = {
+      policyVersion: "internal-audit-diagnostic-v1",
+      status: "transport_failure",
+      stage: "transport",
+      completedOperations: null,
+      totalOperations: 7,
+      transportFailureCode: "timeout",
+    };
+    render(<InternalAuditSummary summary={null} diagnostic={diagnostic} state="review" />);
+
+    const section = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
+    expect(section).toHaveTextContent("No se pudo determinar cuántas de las 7 operaciones llegaron a completarse.");
+    expect(section).toHaveTextContent("El proceso de auditoría interna no respondió dentro del tiempo permitido.");
+    expect(section).not.toHaveTextContent("timeout");
+  });
+
+  it("does not invent a total when the transport failure leaves it unknown", () => {
+    const diagnostic: InternalAuditDiagnostic = {
+      policyVersion: "internal-audit-diagnostic-v1",
+      status: "transport_failure",
+      stage: "transport",
+      completedOperations: null,
+      totalOperations: null,
+      transportFailureCode: "socket_unavailable",
+    };
+    render(<InternalAuditSummary summary={null} diagnostic={diagnostic} state="review" />);
+
+    const section = screen.getByRole("region", { name: "Lo que ocurre dentro de Grumphya" });
+    expect(section).toHaveTextContent("No se pudo determinar cuántas operaciones llegaron a completarse ni cuántas estaban previstas.");
+    expect(section).toHaveTextContent("No se pudo conectar con el proceso de auditoría interna.");
+    expect(section).not.toHaveTextContent("null operaciones");
   });
 });

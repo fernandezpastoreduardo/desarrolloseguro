@@ -97,7 +97,7 @@ describe("observePrivacyBehavior", () => {
       newContext: vi.fn(async () => {
         contextRequest += 1;
         if (contextRequest === 2) throw new Error("policy-link context failed");
-        return contextRequest === 1 ? initialContext : contextRequest === 3 ? acceptContext : rejectContext;
+        return contextRequest === 1 ? initialContext : contextRequest === 4 ? acceptContext : rejectContext;
       }),
       close: vi.fn(async () => undefined),
     };
@@ -181,7 +181,7 @@ describe("observePrivacyBehavior", () => {
 
   it("captures grumphya_anon only after opening the policy link without treating it as rejection failure", async () => {
     const postLinkContext = makePolicyLinkVisitContext();
-    const contexts = [makeContext(), postLinkContext, makeContext(), makeContext()];
+    const contexts = [makeContext(), postLinkContext, makeContext(), makeContext(), makeContext()];
     const browser = { newContext: vi.fn(async () => contexts.shift()!), close: vi.fn(async () => undefined) };
     const inspectPolicyLinks = vi.fn(async () => ({
       status: "evaluated" as const,
@@ -316,6 +316,8 @@ describe("observePrivacyBehavior", () => {
     });
     expect(result.accept.rejectionPersistedAfterReload).toBeNull();
     expect(result.accept.phaseEvidence.rejectionChoiceStateAfterReload).toBe("unknown");
+    expect(result.accept.withdrawal).toMatchObject({ status: "unknown", reasonCode: "withdrawal_control_missing" });
+    expect(result.status).toBe("partial");
   });
 
   it("checks a known provider toggle in an accepted session and confirms it stays disabled", async () => {
@@ -331,6 +333,12 @@ describe("observePrivacyBehavior", () => {
     }, { proxyUrl: "http://privacy-egress:3128", launchBrowser: vi.fn(async () => browser as never) as never });
 
     expect(result.vendorControlCoverage).toBe("complete");
+    expect(result.accept.withdrawal).toMatchObject({
+      status: "evaluated",
+      reasonCode: "withdrawal_persisted",
+      actionsToWithdraw: 3,
+      withdrawalPersistedAfterReload: true,
+    });
     expect(result.vendorControlCount).toBe(1);
     expect(result.vendorControls).toEqual([expect.objectContaining({
       provider: "Google Analytics",

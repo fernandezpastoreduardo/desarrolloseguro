@@ -20,7 +20,9 @@ export function LegalCookieFindingsSection({ findings }: { findings: LegalCookie
             {finding.evidence.map((evidence, index) => (
               <li key={finding.ruleId + "-" + index}>
                 Cookie {evidence.cookieName} en {evidence.cookieDomain}; {evidence.provider}, finalidad {evidence.purpose};
-                {" "}{evidence.flow === "initial" ? "antes de elegir" : evidence.phase === "after_choice" ? "después de rechazar" : "después de recargar el rechazo"}
+                {" "}{evidence.flow === "initial" ? "antes de elegir" : evidence.flow === "information_notice"
+                  ? evidence.phase === "after_choice" ? "después de cerrar el aviso con «Entendido»" : "después de recargar tras cerrar el aviso"
+                  : evidence.phase === "after_choice" ? "después de rechazar" : "después de recargar el rechazo"}
                 {" "}({evidence.capturedAtMs} ms).
                 {evidence.auditBlockedRequestHosts?.length ? (
                   <> Solicitud observada {evidence.corroborationPhase === "before_choice" ? "antes de elegir" : "en esta fase"} a {evidence.auditBlockedRequestHosts.join(", ")} bloqueada por el auditor antes de transmitirse.</>

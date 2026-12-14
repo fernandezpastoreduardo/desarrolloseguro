@@ -12,6 +12,7 @@ import { resolveScanWorkerPoolConfig } from "./worker-pool-config.js";
 import { runScanWorker } from "./worker-runtime.js";
 import { runProviderCatalogScheduler } from "@desarrolloseguro/persistence/provider-catalog-scheduler";
 import { refreshProviderCatalog } from "./provider-catalog-refresh.js";
+import { createJsonLineInternalAuditDiagnostic } from "./internal-audit-diagnostic-telemetry.js";
 
 export function createScanWorker(
   environment: NodeJS.ProcessEnv,
@@ -34,6 +35,7 @@ export function createScanWorker(
       expectedSocketGid: configuration.processorAuditorGid,
     }),
     environment.DS_RELEASE_REVISION ?? "",
+    createJsonLineInternalAuditDiagnostic(writeTelemetry),
   );
   const catalogAwareExecutor = new CatalogAwareScanExecutor(executor, providerCatalog);
   const processor = new ScanJobProcessor(

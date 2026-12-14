@@ -18,6 +18,7 @@ import {
   validateUpgradeLocation,
   type HttpRequestFactory,
 } from "./pinned-http-upgrade.js";
+import { MAX_PUBLIC_PAGE_RESPONSE_BYTES } from "./public-page-response-budget.js";
 import type { HttpsRequestFactory } from "./pinned-https-transport.js";
 
 const HOSTNAME = "scan-fixture.example.net";
@@ -47,10 +48,27 @@ describe("validateUpgradeLocation", () => {
   });
 });
 
+describe("public HTTP response size bound", () => {
+  it("rejects an HTTP response larger than the shared public-page limit", async () => {
+    const { lookupFactory } = createLookupFactory();
+    await expect(requestPinnedHttpUpgrade(
+      {
+        hostname: HOSTNAME,
+        path: "/",
+        method: "GET",
+        allowedPaths: ["/"],
+        signal: new AbortController().signal,
+      },
+      { lookupFactory, requestFactory: createRequestFactory(200, undefined, 0, MAX_PUBLIC_PAGE_RESPONSE_BYTES + 1) },
+    )).rejects.toThrow("response_size_limit_exceeded");
+  });
+});
+
 function createResponse(
   statusCode: number,
   location?: string,
   socketBytesRead = 0,
+  bodyBytes = 0,
 ): IncomingMessage {
   const response = new EventEmitter();
   const socket = new Socket();
@@ -60,6 +78,7 @@ function createResponse(
     headers: location ? { location } : {},
     socket,
     resume() {
+      if (bodyBytes > 0) response.emit("data", Buffer.alloc(bodyBytes));
       response.emit("end");
       return this;
     },
@@ -74,11 +93,12 @@ function createRequestFactory(
   statusCode: number,
   location?: string,
   socketBytesRead = 0,
+  bodyBytes = 0,
 ): HttpRequestFactory {
   return vi.fn((_options, callback) => {
     const request = Object.assign(new EventEmitter(), {
       end() {
-          callback(createResponse(statusCode, location, socketBytesRead));
+        callback(createResponse(statusCode, location, socketBytesRead, bodyBytes));
         return this;
       },
       destroy() {

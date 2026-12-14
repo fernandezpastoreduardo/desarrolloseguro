@@ -99,6 +99,16 @@ describe("assessPrivacy", () => {
     expect(parsePrivacyAssessment(historical)).toMatchObject({ policyVersion: "privacy-v1", score: 100 });
   });
 
+  it("continues to parse privacy-v2 historical cookie audits", () => {
+    const result = assessPrivacy({ criteria: criteria() });
+    const historical = {
+      ...result,
+      policyVersion: "privacy-v2",
+      evidence: { ...result.evidence, cookieAudit: { catalog: [], initial: null, accept: { status: "unknown", beforeChoice: null, afterChoice: null, afterReload: null }, reject: { status: "unknown", beforeChoice: null, afterChoice: null, afterReload: null } } },
+    };
+    expect(parsePrivacyAssessment(historical)).toMatchObject({ policyVersion: "privacy-v2" });
+  });
+
   it("does not penalize unconfirmed findings and treats duplicate criterion rows as unknown", () => {
     const input = criteria();
     input[0]!.findings.push({ id: "uncertain", severity: "high", confidence: "unknown" });

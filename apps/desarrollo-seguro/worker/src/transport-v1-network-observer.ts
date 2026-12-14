@@ -32,6 +32,9 @@ import {
 } from "./public-policy-crawler.js";
 import { createPublicPolicyHttpsFetcher } from "./public-policy-https-fetcher.js";
 import { classifyPublicPolicyHtml } from "./public-policy-classifier.js";
+import { captureInternalException } from "./internal-exception-diagnostic.js";
+
+export type NetworkProbeDiagnosticWriter = (line: string) => void;
 
 const TLS_VERSION_PROBES = [
   { tlsVersion: "TLSv1", evidenceKey: "tls10Accepted", errorKey: "tls10ProbeError" },
@@ -51,6 +54,7 @@ export type TransportV1NetworkObserverDependencies = {
   probeTlsVersions?: boolean;
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
+  diagnosticWriter?: NetworkProbeDiagnosticWriter;
 };
 
 /**
@@ -73,6 +77,7 @@ export function createTransportV1NetworkObserver(
     dnsResolver: dependencies.dnsResolver,
     requestFactory: dependencies.httpsRequestFactory,
   });
+  const diagnosticWriter = dependencies.diagnosticWriter ?? ((line: string) => process.stderr.write(`${line}\n`));
   return {
     sourceKind: "network",
     async observeDns(hostname, signal) {
@@ -86,6 +91,9 @@ export function createTransportV1NetworkObserver(
           requestsCount: 0,
           bytesCount: 0,
         }),
+        hostname,
+        "dns",
+        diagnosticWriter,
       );
     },
     async observeTls(hostname, signal, targetPath = "/") {
@@ -111,6 +119,9 @@ export function createTransportV1NetworkObserver(
           requestsCount: result.requestsCount,
           bytesCount: result.bytesCount,
         }),
+        hostname,
+        "tls",
+        diagnosticWriter,
       );
       if (!dependencies.probeTlsVersions || signal.aborted) return negotiated;
 
@@ -142,6 +153,9 @@ export function createTransportV1NetworkObserver(
             requestsCount: result.requestsCount,
             bytesCount: result.bytesCount,
           }),
+          hostname,
+          `tls-${probe.tlsVersion}`,
+          diagnosticWriter,
         ));
       }
       const versionEvidence: TransportV1Evidence = {};
@@ -211,6 +225,9 @@ export function createTransportV1NetworkObserver(
           requestsCount: result.requestsCount,
           bytesCount: result.bytesCount,
         }),
+        hostname,
+        method === "HEAD" ? "http-head" : "http-get",
+        diagnosticWriter,
       );
     },
     async observeHeaders(hostname, signal, targetPath = "/") {
@@ -264,6 +281,9 @@ export function createTransportV1NetworkObserver(
           requestsCount: page.requestsCount + (policy?.requestsCount ?? 0),
           bytesCount: page.bytesCount + (policy?.bytesCount ?? 0),
         }),
+        hostname,
+        "headers",
+        diagnosticWriter,
       );
     },
   };
@@ -300,7 +320,6 @@ function toPublicPolicyTransportEvidence(
     policyPurposesMentioned: evidence.providers.length > 0 && evidence.providers.length === evidence.providersWithPurpose.length,
     policyTextBlocked: evidence.reasonCode === "access_denied",
     policyProbeFailed: evidence.reasonCode === "auditor_error" || evidence.reasonCode === "budget_exhausted",
-    policyLanguageCatalogVersion: "public-policy-language-eea-v1",
     publicPolicyLinksFound: evidence.linksFound,
     publicPolicyPagesInspected: evidence.pagesInspected,
     publicPolicyUnavailablePages: evidence.unavailablePages,
@@ -336,15 +355,30 @@ function getTlsEvidence(
 async function collectProbe<T>(
   operation: () => Promise<T>,
   project: (result: T) => TransportV1ProbeResult,
+  hostname: string,
+  operationName: string,
+  diagnosticWriter: NetworkProbeDiagnosticWriter,
 ): Promise<TransportV1ProbeResult> {
   try {
     return project(await operation());
   } catch (error) {
+    const errorCode = safeTransportErrorCode(error, "transport_failed");
+    try {
+      diagnosticWriter(JSON.stringify({
+        type: "network_probe_exception",
+        hostname,
+        operation: operationName,
+        errorCode,
+        exception: captureInternalException(error),
+      }));
+    } catch {
+      // Logging must not alter a scan result.
+    }
     return {
       evidence: {},
       requestsCount: error instanceof PinnedTransportError ? error.requestsCount : 0,
       bytesCount: error instanceof PinnedTransportError ? error.bytesCount : 0,
-      errorCode: safeTransportErrorCode(error, "transport_failed"),
+      errorCode,
     };
   }
 }

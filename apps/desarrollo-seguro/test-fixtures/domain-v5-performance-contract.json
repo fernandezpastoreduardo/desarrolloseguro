@@ -79,6 +79,10 @@
       "evidence": { "desktopScore": 101 }
     },
     {
+      "id": "response_bytes_over_limit",
+      "evidence": { "responseBytes": 1048577 }
+    },
+    {
       "id": "invalid_diagnostic_code",
       "evidence": { "mobileDiagnosticCode": "unknown_error" }
     }

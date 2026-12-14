@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { POSTGRES_INTEGRATION_STEPS, runPostgresIntegration } from "./run-postgres-integration.mjs";
+
+test("runs provisioner suites separately before restoring runtime roles", () => {
+  const names = POSTGRES_INTEGRATION_STEPS.map(({ name }) => name);
+  assert.deepEqual(names, [
+    "build core",
+    "build persistence",
+    "development provisioner contract",
+    "production provisioner contract",
+    "provision runtime roles and schema",
+    "provider catalog PostgreSQL integration",
+    "scan store PostgreSQL integration",
+    "worker PostgreSQL integration",
+  ]);
+  assert.notEqual(
+    POSTGRES_INTEGRATION_STEPS[2].args,
+    POSTGRES_INTEGRATION_STEPS[3].args,
+  );
+  assert.equal(POSTGRES_INTEGRATION_STEPS[4].env.DS_DATABASE_NAME,
+    "development_security_test_runtime");
+  assert.deepEqual(POSTGRES_INTEGRATION_STEPS[7].args.slice(-2), [
+    "src/transport-v1-postgres.integration.postgres.spec.ts",
+    "src/internal-audit-postgres.integration.postgres.spec.ts",
+  ]);
+});
+
+test("rejects an absent isolated-cluster opt-in before running suites", () => {
+  assert.throws(
+    () => runPostgresIntegration([], {
+      DS_TEST_DATABASE_URL: "postgresql://localhost/development_security_test_admin",
+    }),
+    { message: "postgres_test_isolation_opt_in_required" },
+  );
+});
+
+test("rejects a missing database URL before running suites", () => {
+  assert.throws(
+    () => runPostgresIntegration([], { DS_TEST_POSTGRES_ISOLATED: "1" }),
+    { message: "postgres_test_database_url_required" },
+  );
+});

@@ -12,6 +12,9 @@ resumida y páginas de lectura completa.
   verificación, Actualidad, páginas de noticia y portal `/app/`.
 - La secuencia de enlaces es: Inicio, Actualidad, Metodología, Privacidad y
   alcance, Sello e informes. La página actual se indica semánticamente.
+- `/app/` y `/app/v2/` usan el mismo componente de navegación y footer que la
+  portada, con los mismos enlaces, etiquetas, orden y presentación. El portal
+  conserva sus controles contextuales propios junto al nav compartido.
 - La política legal de privacidad no es una sección de la navegación
   principal. Se conserva en el footer y en el aviso de primera entrada. Cuando
   existan el formulario de contacto y el login, añadir allí enlaces pertinentes

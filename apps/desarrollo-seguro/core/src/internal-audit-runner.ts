@@ -17,7 +17,7 @@ import {
 } from "./internal-audit-signal-envelope.js";
 
 const SHA256 = /^sha256:[a-f0-9]{64}$/u;
-const RESOURCE_NAMES = [
+export const INTERNAL_AUDIT_RESOURCE_NAMES = [
   "infrastructure_snapshot",
   "deployment_attestation",
   "dependency_inventory",
@@ -26,7 +26,20 @@ const RESOURCE_NAMES = [
   "ai_observation",
   "performance_observation",
 ] as const;
-type ResourceName = (typeof RESOURCE_NAMES)[number];
+export type InternalAuditResourceName = (typeof INTERNAL_AUDIT_RESOURCE_NAMES)[number];
+type ResourceName = InternalAuditResourceName;
+
+export const INTERNAL_AUDIT_FAILURE_CODES = [
+  "internal_audit_resource_unavailable",
+  "internal_audit_resource_invalid",
+  "internal_audit_operation_not_authorized",
+  "internal_audit_auth_failed",
+  "internal_audit_attestation_invalid",
+  "internal_audit_evidence_stale",
+  "internal_audit_cancelled",
+  "internal_audit_run_failed",
+] as const;
+type InternalAuditFailureReason = (typeof INTERNAL_AUDIT_FAILURE_CODES)[number];
 
 export type InternalAuditOperation = {
   resource: ResourceName;
@@ -46,29 +59,14 @@ export type InternalAuditRunInput = {
 };
 
 export type InternalAuditRunResult =
-  | { status: "completed"; report: InternalAuditReport; completedOperations: number }
+  | { status: "completed"; report: InternalAuditReport; completedOperations: number; totalOperations: number }
   | {
     status: "failed";
     completedOperations: number;
-    reasonCode:
-      | "internal_audit_resource_unavailable"
-      | "internal_audit_resource_invalid"
-      | "internal_audit_operation_not_authorized"
-      | "internal_audit_auth_failed"
-      | "internal_audit_attestation_invalid"
-      | "internal_audit_evidence_stale"
-      | "internal_audit_cancelled"
-      | "internal_audit_run_failed";
+    totalOperations: number;
+    failedOperation?: ResourceName;
+    reasonCode: InternalAuditFailureReason;
   };
-type InternalAuditFailureReason =
-  | "internal_audit_resource_unavailable"
-  | "internal_audit_resource_invalid"
-  | "internal_audit_operation_not_authorized"
-  | "internal_audit_auth_failed"
-  | "internal_audit_attestation_invalid"
-  | "internal_audit_evidence_stale"
-  | "internal_audit_cancelled"
-  | "internal_audit_run_failed";
 
 export async function runInternalAudit(input: InternalAuditRunInput): Promise<InternalAuditRunResult> {
   const request = parseInternalAuditRequest(input.request);
@@ -76,8 +74,15 @@ export async function runInternalAudit(input: InternalAuditRunInput): Promise<In
 
   const observations: Array<{ kind: EnvelopeKind; observation: InternalAuditResource }> = [];
   for (const [index, operation] of input.operations.entries()) {
+    const failedOperation = operationResource(operation);
     if (input.signal?.aborted) {
-      return { status: "failed", completedOperations: index, reasonCode: "internal_audit_cancelled" };
+      return {
+        status: "failed",
+        completedOperations: index,
+        totalOperations: input.operations.length,
+        failedOperation,
+        reasonCode: "internal_audit_cancelled",
+      };
     }
     try {
       const resource = await readInternalAuditResource(request, operation, input.fetcher, {
@@ -89,6 +94,8 @@ export async function runInternalAudit(input: InternalAuditRunInput): Promise<In
         return {
           status: "failed",
           completedOperations: index,
+          totalOperations: input.operations.length,
+          failedOperation,
           reasonCode: "internal_audit_operation_not_authorized",
         };
       }
@@ -98,6 +105,8 @@ export async function runInternalAudit(input: InternalAuditRunInput): Promise<In
       return {
         status: "failed",
         completedOperations: index,
+        totalOperations: input.operations.length,
+        failedOperation,
         reasonCode: toFailureReason(error),
       };
     }
@@ -109,11 +118,17 @@ export async function runInternalAudit(input: InternalAuditRunInput): Promise<In
       observedAt: input.observedAt,
       observations,
     });
-    return { status: "completed", report, completedOperations: input.operations.length };
+    return {
+      status: "completed",
+      report,
+      completedOperations: input.operations.length,
+      totalOperations: input.operations.length,
+    };
   } catch {
     return {
       status: "failed",
       completedOperations: input.operations.length,
+      totalOperations: input.operations.length,
       reasonCode: "internal_audit_run_failed",
     };
   }
@@ -135,7 +150,7 @@ function validateRunInput(input: InternalAuditRunInput, request: InternalAuditRe
     !isIsoDate(input.observedAt) ||
     !Array.isArray(input.operations) ||
     input.operations.length < 1 ||
-    input.operations.length > RESOURCE_NAMES.length
+    input.operations.length > INTERNAL_AUDIT_RESOURCE_NAMES.length
   ) {
     throw new Error("internal_audit_run_invalid");
   }
@@ -149,7 +164,7 @@ function validateRunInput(input: InternalAuditRunInput, request: InternalAuditRe
 }
 
 function operationResource(input: unknown): ResourceName {
-  if (!isRecord(input) || typeof input.resource !== "string" || !RESOURCE_NAMES.includes(input.resource as ResourceName)) {
+  if (!isRecord(input) || typeof input.resource !== "string" || !INTERNAL_AUDIT_RESOURCE_NAMES.includes(input.resource as ResourceName)) {
     throw new Error("internal_audit_run_invalid");
   }
   return input.resource as ResourceName;
@@ -218,26 +233,9 @@ function isSignalEnvelope(resource: InternalAuditResource): resource is Internal
 }
 
 function toFailureReason(error: unknown): InternalAuditFailureReason {
-  if (error instanceof Error && error.message === "internal_audit_resource_unavailable") {
-    return "internal_audit_resource_unavailable";
-  }
-  if (error instanceof Error && error.message === "internal_audit_resource_invalid") {
-    return "internal_audit_resource_invalid";
-  }
-  if (error instanceof Error && error.message === "internal_audit_operation_not_authorized") {
-    return "internal_audit_operation_not_authorized";
-  }
-  if (error instanceof Error && error.message === "internal_audit_cancelled") {
-    return "internal_audit_cancelled";
-  }
-  if (error instanceof Error && error.message === "internal_audit_auth_failed") {
-    return "internal_audit_auth_failed";
-  }
-  if (error instanceof Error && error.message === "internal_audit_attestation_invalid") {
-    return "internal_audit_attestation_invalid";
-  }
-  if (error instanceof Error && error.message === "internal_audit_evidence_stale") {
-    return "internal_audit_evidence_stale";
+  const message = error instanceof Error ? error.message : "";
+  if (INTERNAL_AUDIT_FAILURE_CODES.includes(message as InternalAuditFailureReason)) {
+    return message as InternalAuditFailureReason;
   }
   return "internal_audit_run_failed";
 }

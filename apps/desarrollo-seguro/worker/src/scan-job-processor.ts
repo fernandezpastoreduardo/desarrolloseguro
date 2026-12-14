@@ -2,8 +2,6 @@ import {
   evaluateVerdict,
   normalizeHostname,
   sanitizeScanObservations,
-  SCAN_FAILURE_CODES,
-  parseScanFailureDiagnostic,
   type ScanFailureDiagnostic,
   type ScanFailureCode,
   createInitialPublicAuditProgress,
@@ -17,7 +15,17 @@ import {
   type ScanJobStore,
 } from "@desarrolloseguro/persistence";
 import { performance } from "node:perf_hooks";
+import { captureInternalException, type InternalExceptionDiagnostic } from "./internal-exception-diagnostic.js";
 import type { ScanExecutorResult } from "./public-policy-document-boundary.js";
+import {
+  getFailureCode,
+  getFailureDiagnostic,
+  getPostExecutionFailureDiagnostic,
+  getProcessingErrorCode,
+  type ScanJobErrorCode,
+} from "./scan-job-failure-diagnostics.js";
+
+export type { ScanJobErrorCode } from "./scan-job-failure-diagnostics.js";
 
 export type ScanExecutor = {
   assertReady?(): Promise<void>;
@@ -42,6 +50,9 @@ export type ScanJobTelemetryEvent = {
   stage?: ScanJobProcessingStage;
   failureCode?: ScanFailureCode;
   failureDiagnostic?: ScanFailureDiagnostic;
+  hostname?: string;
+  jobId?: string;
+  exception?: InternalExceptionDiagnostic;
   durationMs: number;
 };
 
@@ -54,30 +65,6 @@ export type ScanJobProcessingStage =
   | "persist_failure"
   | "validate_result"
   | "persist_success";
-
-export type ScanJobErrorCode =
-  | "invalid_hostname"
-  | "scan_check_coverage_incomplete"
-  | "scan_check_duplicate"
-  | "scan_check_invalid"
-  | "scan_control_not_allowlisted"
-  | "scan_evidence_invalid"
-  | "scan_lease_lost"
-  | "scan_profile_controls_incomplete"
-  | "scan_profile_not_catalogued"
-  | "scan_scope_not_allowlisted"
-  | "scan_check_payload_not_allowlisted"
-  | "scan_check_required_invalid"
-  | "scan_check_severity_not_allowlisted"
-  | "scan_check_summary_not_allowlisted"
-  | "scan_check_limitation_not_allowlisted"
-  | "scan_check_evidence_payload_not_allowlisted"
-  | "scan_check_evidence_size_exceeded"
-  | "scan_verdict_does_not_match_checks"
-  | "invalid_scan_checks"
-  | "invalid_scan_report"
-  | "scan_run_insert_failed"
-  | "worker_processing_failed";
 
 export type ScanJobTelemetry = (event: ScanJobTelemetryEvent) => void;
 
@@ -191,6 +178,7 @@ export class ScanJobProcessor {
     if (executorFailed || result === undefined) {
       try {
         setStage("persist_failure");
+        this.emitError(executorError, "execute", startedAt, claimed.hostname, claimed.id);
         const failureCode = getFailureCode(executorError);
         const failureDiagnostic = getFailureDiagnostic(executorError);
         const outcome = await this.store.failScan(
@@ -240,6 +228,7 @@ export class ScanJobProcessor {
       const failureCode = getFailureCode(error);
       const failureDiagnostic = getPostExecutionFailureDiagnostic(error, resultStage);
       try {
+        this.emitError(error, resultStage, startedAt, claimed.hostname, claimed.id);
         setStage("persist_failure");
         const outcome = await this.store.failScan(
           claimed.id,
@@ -248,7 +237,6 @@ export class ScanJobProcessor {
           MAX_EXECUTOR_ATTEMPTS,
           failureDiagnostic,
         );
-        this.emitError(error, resultStage, startedAt);
         this.emitFailure(failureCode, failureDiagnostic, outcome, startedAt);
         return outcome;
       } catch (failureError) {
@@ -304,6 +292,8 @@ export class ScanJobProcessor {
     error: unknown,
     stage: ScanJobProcessingStage,
     startedAt: number,
+    hostname?: string,
+    jobId?: string,
   ): void {
     if (!this.telemetry) return;
     const durationMs = Math.max(0, Math.round(performance.now() - startedAt));
@@ -313,6 +303,9 @@ export class ScanJobProcessor {
         code: getProcessingErrorCode(error),
         stage,
         durationMs,
+        ...(hostname ? { hostname } : {}),
+        ...(jobId ? { jobId } : {}),
+        exception: captureInternalException(error),
       });
     } catch {
       // Telemetry must never change scan processing or expose private errors.
@@ -339,70 +332,4 @@ export class ScanJobProcessor {
       // Failure telemetry must never change job processing or expose private errors.
     }
   }
-}
-
-const PROCESSING_ERROR_CODES: readonly ScanJobErrorCode[] = [
-  "invalid_hostname",
-  "scan_check_coverage_incomplete",
-  "scan_check_duplicate",
-  "scan_check_invalid",
-  "scan_control_not_allowlisted",
-  "scan_evidence_invalid",
-  "scan_lease_lost",
-  "scan_profile_controls_incomplete",
-  "scan_profile_not_catalogued",
-  "scan_scope_not_allowlisted",
-  "scan_check_payload_not_allowlisted",
-  "scan_check_required_invalid",
-  "scan_check_severity_not_allowlisted",
-  "scan_check_summary_not_allowlisted",
-  "scan_check_limitation_not_allowlisted",
-  "scan_check_evidence_payload_not_allowlisted",
-  "scan_check_evidence_size_exceeded",
-  "scan_verdict_does_not_match_checks",
-  "invalid_scan_checks",
-  "invalid_scan_report",
-  "scan_run_insert_failed",
-];
-
-function getProcessingErrorCode(error: unknown): ScanJobErrorCode {
-  if (
-    error instanceof Error &&
-    PROCESSING_ERROR_CODES.includes(error.message as ScanJobErrorCode)
-  ) {
-    return error.message as ScanJobErrorCode;
-  }
-  return "worker_processing_failed";
-}
-
-function getFailureCode(error: unknown): ScanFailureCode {
-  if (
-    error instanceof Error &&
-    SCAN_FAILURE_CODES.includes(error.message as ScanFailureCode)
-  ) {
-    return error.message as ScanFailureCode;
-  }
-  return "executor_failed";
-}
-
-function getFailureDiagnostic(error: unknown): ScanFailureDiagnostic {
-  if (error instanceof Error && "scanFailureDiagnostic" in error) {
-    const diagnostic = parseScanFailureDiagnostic(error.scanFailureDiagnostic);
-    if (diagnostic) return diagnostic;
-  }
-  return { stage: "executor", code: "executor_application_failed" };
-}
-
-function getPostExecutionFailureDiagnostic(
-  error: unknown,
-  stage: "validate_result" | "persist_success",
-): ScanFailureDiagnostic {
-  if (error instanceof Error && "scanFailureDiagnostic" in error) {
-    const diagnostic = parseScanFailureDiagnostic(error.scanFailureDiagnostic);
-    if (diagnostic) return diagnostic;
-  }
-  return {
-    stage: stage === "validate_result" ? "response_validation" : "result_assembly",
-    code: "executor_application_failed",
-  };
 }
