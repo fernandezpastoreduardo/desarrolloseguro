@@ -1,0 +1,88 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import type { ScanCheck } from "@desarrolloseguro/persistence";
+import { createPublicAuditV2TransportProcessor } from "./public-audit-v2-transport-processor.js";
+import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+
+const CLAIM: PublicAuditProcessorClaimV2 = {
+  jobId: "123e4567-e89b-42d3-a456-426614174001", hostname: "example.org", profileVersion: "public-audit-v1",
+  targetUrl: "https://example.org/", leaseToken: "123e4567-e89b-42d3-a456-426614174002",
+  analysisId: "123e4567-e89b-42d3-a456-426614174003",
+};
+
+const check = (controlId: string, evidence: Record<string, unknown>) => ({ controlId, evidence }) as ScanCheck;
+const GOOD = [
+  check("DS-DNS-01", { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }),
+  check("DS-TLS-01", { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }),
+  check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }),
+  check("DS-HDR-01", { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true }),
+];
+
+function clock() {
+  let tick = Date.parse("2026-12-15T10:00:00.000Z");
+  return () => new Date((tick += 1_000));
+}
+
+function processor(execute: (...args: never[]) => Promise<{ checks: readonly ScanCheck[] }>) {
+  const onProgress = vi.fn();
+  return {
+    onProgress,
+    instance: createPublicAuditV2TransportProcessor({ runner: { execute } as never, onProgress, now: clock(), createId: randomUUID }),
+  };
+}
+
+describe("createPublicAuditV2TransportProcessor", () => {
+  it("turns an isolated transport run into an incomplete, unscored report with a 404 context", async () => {
+    const execute = vi.fn(async () => ({ checks: GOOD }));
+    const { instance, onProgress } = processor(execute);
+
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+
+    expect(execute).toHaveBeenCalledWith({ hostname: "example.org", profileVersion: "transport-v1", targetUrl: null }, expect.any(AbortSignal));
+    expect(result).toMatchObject({
+      outcome: "incomplete", analysisId: CLAIM.analysisId,
+      report: { status: "incomplete", score: { state: "not_evaluable" } },
+      requestedUrl404Context: { targetUrl: CLAIM.targetUrl, openedTargetUrls: { reject: CLAIM.targetUrl, accept_withdraw: CLAIM.targetUrl } },
+    });
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result.requestedUrl404Context.requestId).toBe(result.requestId);
+    expect(new Set([result.analysisId, result.runId, result.requestId, result.reportId]).size).toBe(4);
+    expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+      { stage: "navigation", code: "started" },
+      { stage: "deterministic_checks", code: "completed" },
+      { stage: "assembly", code: "completed" },
+    ]);
+  });
+
+  it("publishes what was measured when one source failed for its own reasons", async () => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { probeErrorCode: "request_timeout" }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const tls = (result.run as { deterministicMeasurements: { observations: Array<Record<string, unknown>> } })
+      .deterministicMeasurements.observations.find(({ controlId, phase }) => controlId === "DS-TLS-01" && phase === "before_consent");
+    expect(tls).toMatchObject({ status: "unknown", causeCode: "capture_timeout" });
+  });
+
+  it("fails the job with a closed code, without detail, when the isolated run fails", async () => {
+    const { instance, onProgress } = processor(async () => { throw new Error("secret internal detail"); });
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(onProgress).toHaveBeenCalledTimes(1);
+  });
+
+  it("never turns unreadable evidence into a measurement", async () => {
+    const { instance } = processor(async () => ({
+      checks: [GOOD[0]!, ...GOOD.slice(1).map((row) => ({ ...row, evidence: { statusCode: { nested: true } } }) as ScanCheck)],
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    expect(result.outcome).toBe("incomplete");
+    if (result.outcome !== "incomplete") return;
+    const measurements = (result.run as { deterministicMeasurements: {
+      observations: Array<Record<string, unknown>>; evidence: Array<Record<string, unknown>>;
+    } }).deterministicMeasurements;
+    expect(measurements.observations.filter(({ phase, status }) => phase === "before_consent" && status === "observed")).toEqual([]);
+    expect(measurements.evidence.map(({ kind }) => kind)).toEqual(["dns", "dns"]);
+  });
+});
