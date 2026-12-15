@@ -17,6 +17,10 @@ export const REQUIRED_CATEGORIES = [
 // SEO remains informational while the explicitly noindex /app/ policy is in force.
 export const INFORMATIONAL_CATEGORIES = ["seo"];
 export const MINIMUM_SCORE = 96;
+export const LIGHTHOUSE_TARGETS = [
+  { label: "portal", path: "/app/" },
+  { label: "v2", path: "/app/v2/" },
+];
 
 export function lighthouseChromeFlags({
   ci = process.env.CI === "true",
@@ -122,7 +126,7 @@ async function runLighthouse({ url, outputPath, preset, chromePath, testCertific
 export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
   const webDirectory = join(cwd, "apps/desarrollo-seguro/web");
   const previewPort = await findAvailablePort();
-  const baseUrl = `https://127.0.0.1:${previewPort}/app/`;
+  const origin = `https://127.0.0.1:${previewPort}`;
   const artifactDirectory = await mkdtemp(join(tmpdir(), "desarrollo-seguro-lighthouse-"));
   let preview;
 
@@ -159,20 +163,23 @@ export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
       { label: "desktop", preset: "desktop" },
     ];
     let failed = false;
-    for (const reportSpec of reports) {
-      const path = join(artifactDirectory, `${reportSpec.label}.json`);
-      const report = await runLighthouse({
-        url: baseUrl,
-        outputPath: path,
-        preset: reportSpec.preset,
-        chromePath,
-        testCertificateSpki,
-        cwd,
-      });
-      const result = inspectLighthouseReport(report, new URL(baseUrl).origin);
-      process.stdout.write(`Lighthouse ${reportSpec.label}: ${JSON.stringify(result.categories)}\n`);
-      for (const failure of result.failures) process.stderr.write(`Lighthouse ${reportSpec.label} failed: ${failure}\n`);
-      if (result.failures.length > 0) failed = true;
+    for (const target of LIGHTHOUSE_TARGETS) {
+      for (const reportSpec of reports) {
+        const label = `${target.label} ${reportSpec.label}`;
+        const path = join(artifactDirectory, `${target.label}-${reportSpec.label}.json`);
+        const report = await runLighthouse({
+          url: `${origin}${target.path}`,
+          outputPath: path,
+          preset: reportSpec.preset,
+          chromePath,
+          testCertificateSpki,
+          cwd,
+        });
+        const result = inspectLighthouseReport(report, origin);
+        process.stdout.write(`Lighthouse ${label}: ${JSON.stringify(result.categories)}\n`);
+        for (const failure of result.failures) process.stderr.write(`Lighthouse ${label} failed: ${failure}\n`);
+        if (result.failures.length > 0) failed = true;
+      }
     }
     if (failed) process.exitCode = 1;
   } finally {

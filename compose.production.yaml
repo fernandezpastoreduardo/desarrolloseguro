@@ -144,6 +144,7 @@ services:
       DS_DATABASE_URL_FILE_REQUIRED: "true"
       DS_DATABASE_TLS_REQUIRED: "true"
       DS_PUBLIC_AUDIT_V2_READ_ENABLED: ${DS_PUBLIC_AUDIT_V2_READ_ENABLED:-true}
+      DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: ${DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED:-false}
       DS_TRUSTED_PROXY_CIDRS: 172.29.0.0/24
       NODE_EXTRA_CA_CERTS: /run/development-security-secrets/database-ca.crt
     secrets:

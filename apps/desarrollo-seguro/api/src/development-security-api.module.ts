@@ -6,6 +6,7 @@ import {
   Injectable,
   Module,
   OnApplicationShutdown,
+  Provider,
   ServiceUnavailableException,
 } from "@nestjs/common";
 import { PostgresScanStore } from "@desarrolloseguro/persistence";
@@ -22,6 +23,17 @@ import { PublicAuditV2ReadService } from "./public-audit-read-v2/public-audit-v2
 import { PUBLIC_AUDIT_V2_REPORT_READER } from "./public-audit-read-v2/public-audit-v2-read.tokens.js";
 import { PostgresPublicAuditV2ReportReader } from "./public-audit-read-v2/public-audit-v2-postgres-reader.js";
 import { resolvePublicAuditV2ReadEnabled } from "./public-audit-read-v2/public-audit-v2-read-config.js";
+import { PublicAuditV2AdmissionController } from "./public-audit-admission-v2/public-audit-v2-admission.controller.js";
+import { PublicAuditV2AdmissionService } from "./public-audit-admission-v2/public-audit-v2-admission.service.js";
+import { resolvePublicAuditV2AdmissionEnabled } from "./public-audit-admission-v2/public-audit-v2-admission-config.js";
+import {
+  PUBLIC_AUDIT_V2_JOB_READER,
+  PUBLIC_AUDIT_V2_REQUEST_QUEUE,
+} from "./public-audit-admission-v2/public-audit-v2-admission.tokens.js";
+import {
+  PostgresPublicAuditV2JobReader,
+  PostgresPublicAuditV2RequestQueue,
+} from "./public-audit-admission-v2/public-audit-v2-postgres-admission.js";
 
 @Injectable()
 export class DevelopmentSecurityDatabase implements OnApplicationShutdown {
@@ -93,27 +105,54 @@ export class DevelopmentSecurityHealthController {
 })
 export class DevelopmentSecurityApiModule {
   static register(environment: NodeJS.ProcessEnv): DynamicModule {
-    if (!resolvePublicAuditV2ReadEnabled(environment)) {
-      return { module: DevelopmentSecurityApiModule };
+    const readEnabled = resolvePublicAuditV2ReadEnabled(environment);
+    const admissionEnabled = resolvePublicAuditV2AdmissionEnabled(environment);
+    const controllers: NonNullable<DynamicModule["controllers"]> = [];
+    const providers: NonNullable<DynamicModule["providers"]> = [];
+    if (readEnabled) {
+      controllers.push(PublicAuditV2ReadController);
+      providers.push(...publicAuditV2ReadProviders());
     }
-
-    return {
-      module: DevelopmentSecurityApiModule,
-      controllers: [PublicAuditV2ReadController],
-      providers: [
-        {
-          provide: PUBLIC_AUDIT_V2_REPORT_READER,
-          inject: [DevelopmentSecurityDatabase],
-          useFactory: (database: DevelopmentSecurityDatabase) =>
-            new PostgresPublicAuditV2ReportReader(database.pool),
-        },
-        {
-          provide: PublicAuditV2ReadService,
-          inject: [PUBLIC_AUDIT_V2_REPORT_READER],
-          useFactory: (reader: PostgresPublicAuditV2ReportReader) =>
-            new PublicAuditV2ReadService(reader),
-        },
-      ],
-    };
+    if (admissionEnabled) {
+      controllers.push(PublicAuditV2AdmissionController);
+      providers.push(...publicAuditV2AdmissionProviders());
+    }
+    if (controllers.length === 0) return { module: DevelopmentSecurityApiModule };
+    return { module: DevelopmentSecurityApiModule, controllers, providers };
   }
+}
+
+function publicAuditV2ReadProviders(): Provider[] {
+  return [
+    {
+      provide: PUBLIC_AUDIT_V2_REPORT_READER,
+      inject: [DevelopmentSecurityDatabase],
+      useFactory: (database: DevelopmentSecurityDatabase) =>
+        new PostgresPublicAuditV2ReportReader(database.pool),
+    },
+    {
+      provide: PublicAuditV2ReadService,
+      inject: [PUBLIC_AUDIT_V2_REPORT_READER],
+      useFactory: (reader: PostgresPublicAuditV2ReportReader) =>
+        new PublicAuditV2ReadService(reader),
+    },
+  ];
+}
+
+function publicAuditV2AdmissionProviders(): Provider[] {
+  return [
+    {
+      provide: PUBLIC_AUDIT_V2_REQUEST_QUEUE,
+      inject: [DevelopmentSecurityDatabase],
+      useFactory: (database: DevelopmentSecurityDatabase) =>
+        new PostgresPublicAuditV2RequestQueue(database.pool),
+    },
+    {
+      provide: PUBLIC_AUDIT_V2_JOB_READER,
+      inject: [DevelopmentSecurityDatabase],
+      useFactory: (database: DevelopmentSecurityDatabase) =>
+        new PostgresPublicAuditV2JobReader(database.pool),
+    },
+    PublicAuditV2AdmissionService,
+  ];
 }
