@@ -301,3 +301,8 @@ privada— debe llegar al resultado terminal, mientras que los recursos ya
 ausentes cuentan como limpieza completada. Las pruebas unitarias de estas reglas
 y la fachada del coordinador pasaron; la validación Docker/LAB-04 de este lote
 queda pendiente de un daemon local activo.
+
+## Hooks de Git
+
+`pnpm install` activa los hooks de `.husky/` (`core.hooksPath`). Al hacer commit se ejecutan lint, typecheck, tests y build solo de los paquetes que has tocado y de los que dependen de ellos; si tocas scripts, Dockerfile, lockfile o workflows se ejecuta `pnpm quality:check` completo, y un commit solo de documentación no ejecuta nada. Al hacer push se ejecutan `pnpm migrations:check` y `pnpm quality:check` completos, así que todas las pruebas pasan antes de que el código salga de tu máquina. Para saltarte un hook en un caso excepcional puedes usar `--no-verify`, pero el CI sigue aplicando todos los gates.
+

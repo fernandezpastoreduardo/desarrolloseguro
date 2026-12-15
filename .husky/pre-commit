@@ -1,4 +1,4 @@
 #!/usr/bin/env sh
 set -eu
 
-pnpm quality:check
+node scripts/run-pre-commit-quality.mjs
