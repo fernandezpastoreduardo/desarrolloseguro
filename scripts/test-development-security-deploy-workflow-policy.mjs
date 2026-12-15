@@ -52,9 +52,21 @@ assert.doesNotMatch(
 );
 assert.equal(
   workflow.match(/^    if: github\.event_name != 'workflow_dispatch'$/gmu)?.length,
-  5,
-  "the five gate jobs must run only on pull_request and push",
+  4,
+  "quality, E2E, PostgreSQL and image jobs must run only on pull_request and push",
 );
+assert.doesNotMatch(
+  workflow.match(/^  dependency-audit:\n([\s\S]*?)(?=^  build-and-scan-images:)/mu)?.[1] ?? "",
+  /^    if:/mu,
+  "the dependency audit must also run on the deploy dispatch to use today's advisories",
+);
+const rescanJob = workflow.match(/^  fresh-vulnerability-rescan:\n([\s\S]*?)(?=^  deploy:)/mu)?.[1];
+assert.ok(rescanJob, "a fresh vulnerability rescan job must exist");
+assert.match(rescanJob, /if: github\.event_name == 'workflow_dispatch'/u);
+assert.match(rescanJob, /aquasecurity\/setup-trivy@[a-f0-9]{40}/u);
+assert.match(rescanJob, /--severity HIGH,CRITICAL/u);
+assert.match(rescanJob, /--exit-code 1/u);
+assert.match(rescanJob, /pnpm-lock\.yaml/u);
 const deployJob = workflow.split("\n  deploy:\n")[1] ?? "";
 assert.match(deployJob, /^    permissions:\n      contents: read\n      actions: read$/mu);
 assert.match(
@@ -68,7 +80,7 @@ assert.ok(
     deployJob.indexOf("Prepare restricted SSH access"),
   "the green-CI check must run before secrets are used",
 );
-assert.doesNotMatch(deployJob, /^    needs:/mu);
+assert.match(deployJob, /^    needs: \[dependency-audit, fresh-vulnerability-rescan\]$/mu);
 assert.match(
   workflow,
   /runs-on: ubuntu-24\.04/u,
