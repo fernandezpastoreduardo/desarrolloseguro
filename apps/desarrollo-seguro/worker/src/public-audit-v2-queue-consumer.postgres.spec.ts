@@ -59,9 +59,20 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     onProgress: () => undefined,
   });
 
+  const expiredCertificateProcessor = createPublicAuditV2TransportProcessor({
+    runner: {
+      execute: async () => ({
+        checks: transportChecks.map((check) =>
+          check.controlId === "DS-TLS-01" ? { ...check, evidence: { certificateFailureReason: "expired" } } : check) as never,
+      }),
+    },
+    onProgress: () => undefined,
+  });
+
   /** Behaviour is keyed by hostname so jobs left by other suites are processed harmlessly. */
   function execute(claim: PublicAuditProcessorClaimV2): Promise<PublicAuditProcessorResultV2> {
     seen.push(claim);
+    if (claim.hostname.startsWith("realtls-")) return expiredCertificateProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("real-")) return realProcessor.execute(claim, new AbortController().signal);
     const analysisId = claim.analysisId;
     if (claim.hostname.startsWith("fail-")) {
@@ -149,6 +160,19 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     const report = await api.query<{ report_id: string; report_json: { status: string; score: { state: string }; finalHostname: string } }>(
       "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
     expect(report.rows[0]!.report_json).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" }, finalHostname: hostname });
+  });
+
+  it("publishes the accredited technical finding of an expired certificate and serves it through ds_api", async () => {
+    const hostname = host("realtls");
+    const jobId = await enqueue(hostname);
+    const job = await settled(hostname, jobId);
+    expect(job).toMatchObject({ state: "incomplete", public_error_code: null });
+    const report = await api.query<{ report_json: { status: string; score: { state: string }; findings: Array<Record<string, unknown>> } }>(
+      "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
+    const json = report.rows[0]!.report_json;
+    expect(json).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" } });
+    expect(json.findings).toHaveLength(1);
+    expect(json.findings[0]).toMatchObject({ findingCode: "tls_certificate_expired", classification: "technical", status: "accredited", severity: "grave" });
   });
 
   it("ends failed with the closed code and publishes no report when the processor fails", async () => {

@@ -1,4 +1,9 @@
-import { createPublicAuditCausalValidationV1, type PublicAuditRunV2 } from "@desarrolloseguro/core";
+import {
+  PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
+  createPublicAuditCausalValidationV1,
+  evaluatePublicAuditTlsCertificateFindingV1,
+  type PublicAuditRunV2,
+} from "@desarrolloseguro/core";
 import {
   createPublicAuditBaselineCaptureBundleV2,
   type PublicAuditBaselineCaptureInputV2,
@@ -64,17 +69,26 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
       essentialObservationStatus: "incomplete",
     },
   });
+  // Findings are derived only from the measured facts of the run itself; never from the capture input.
+  const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(runComposition.run as PublicAuditRunV2, input.createId());
   const { run, report } = composePublicAuditReportV2({
     runComposition,
     reportId: input.reportId,
-    findings: [],
+    findings: tlsFinding ? [tlsFinding] : [],
     modelAdvisories: [],
-    factGroups: [],
+    factGroups: tlsFinding
+      ? [{
+        factGroupRef: `tls-certificate-${tlsFinding.findingId}`,
+        causalRuleRef: PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
+        findingIds: [tlsFinding.findingId],
+        evidenceRefs: tlsFinding.evidenceRefs,
+      }]
+      : [],
     sources: [],
     legalConsequences: [],
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
-    summaryCode: "audit_incomplete",
+    summaryCode: tlsFinding ? "accredited_findings" : "audit_incomplete",
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
 }

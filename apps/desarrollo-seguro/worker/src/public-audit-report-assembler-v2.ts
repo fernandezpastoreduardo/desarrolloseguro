@@ -90,7 +90,7 @@ export function assemblePublicAuditReportV2(
       factGroups: input.factGroups,
       score: rubric.score === null
         ? { policyVersion: "public-audit-score-v2", rubricVersion: "public-audit-rubric-v2",
-          state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"], severityCaps: [] }
+          state: "not_evaluable", value: null, reasonCodes: ["essential_observation_incomplete"], severityCaps: rubric.severityCaps }
         : { policyVersion: "public-audit-score-v2", rubricVersion: "public-audit-rubric-v2",
           state: "scored", value: rubric.score, reasonCodes: [], severityCaps: rubric.severityCaps },
       rubric,
@@ -117,8 +117,8 @@ export function assemblePublicAuditReportV2(
       ...(requestedUrl404Context === undefined ? {} : { requestedUrl404Context }),
     };
     return parsePublicAuditPublishedReportV2(candidate, context);
-  } catch {
-    throw new Error("public_audit_report_assembler_v2_invalid");
+  } catch (error) {
+    throw new Error("public_audit_report_assembler_v2_invalid", { cause: error });
   }
 }
 

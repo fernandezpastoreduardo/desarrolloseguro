@@ -1,3 +1,4 @@
+import type { CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import type { PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
 import type {
   PublicAuditDeterministicBaselineV1,
@@ -8,6 +9,7 @@ import type {
   PublicAuditBaselineSourceV2,
 } from "./public-audit-baseline-capture-bundle-v2.js";
 
+type TlsEvidence = Extract<PublicAuditBaselineCaptureInputV2["tls"], { state: "observed" }>["evidence"];
 type Control = PublicAuditDeterministicControlObservationV1["controlId"];
 type Identity = Pick<PublicAuditBaselineCaptureInputV2, "analysisId" | "runId" | "requestId">;
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
@@ -20,6 +22,7 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
   baseline: PublicAuditDeterministicBaselineV1,
   identity: Identity,
   observedAt: string,
+  certificateFailureReason?: CertificateFailureReason,
 ): PublicAuditBaselineCaptureInputV2 {
   const find = (controlId: Control) => baseline.observations.find((row) => row.controlId === controlId);
   const http = adaptHttp(find("DS-HTTP-01"));
@@ -29,7 +32,9 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
     requestedHostname: baseline.hostname,
     observedAt,
     dns: adaptDns(find("DS-DNS-01")),
-    tls: adaptTls(find("DS-TLS-01")),
+    tls: certificateFailureReason === undefined
+      ? adaptTls(find("DS-TLS-01"))
+      : adaptCertificateFailure(certificateFailureReason),
     http,
     // Headers of a redirecting document cannot be attributed to the redirect response that is recorded.
     headers: redirected
@@ -60,6 +65,21 @@ function adaptTls(row: PublicAuditDeterministicControlObservationV1 | undefined)
       hostnameMatch: e.hostnameMatches ? "match" : "mismatch",
     },
   };
+}
+
+/**
+ * A failed strict verification with a diagnosed cause is a measured fact, not a missing one. A name mismatch is only
+ * reported by Node after the chain verified, so the certificate itself is "valid" in that case.
+ */
+function adaptCertificateFailure(reason: CertificateFailureReason): PublicAuditBaselineCaptureInputV2["tls"] {
+  const table: Record<CertificateFailureReason, readonly [TlsEvidence["certificate"], TlsEvidence["hostnameMatch"]]> = {
+    expired: ["expired", "unknown"],
+    self_signed: ["self_signed", "unknown"],
+    hostname_mismatch: ["valid", "mismatch"],
+    not_verifiable: ["invalid", "unknown"],
+  };
+  const [certificate, hostnameMatch] = table[reason];
+  return { state: "observed", evidence: { protocol: null, certificate, hostnameMatch } };
 }
 
 function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["http"] {

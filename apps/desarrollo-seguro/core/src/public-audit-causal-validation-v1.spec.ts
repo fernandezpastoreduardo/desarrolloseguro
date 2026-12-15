@@ -41,7 +41,7 @@ const INVALID_CASES: Array<[string, ContextChanges]> = [
 describe("public audit causal validation v1", () => {
   it("provides the immutable versioned catalog and validates a correlated requested URL 404", () => {
     const validation = createPublicAuditCausalValidationV1();
-    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1"]);
+    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1"]);
     expect(Object.isFrozen(validation)).toBe(true);
     expect(Object.isFrozen(validation.causalRuleRefs)).toBe(true);
     expect(validation.validateCausalGroup(GROUP, context())).toBe(true);

@@ -51,3 +51,8 @@ Reglas originales:
 2. Un timeout, aborto o fallo del broker nunca produce hallazgo.
 3. Las pruebas existentes de V1 pasan sin modificar; hay una prueba nueva que demuestra que una petición sin el campo opcional da exactamente el mismo resultado.
 4. Gate completo local, PostgreSQL, Sonar y CI en verde antes de cada merge; deploy solo con autorización.
+
+## Implementación real (3b-1c/d)
+
+- No hay campo nuevo: el hecho TLS amplía `certificate` a `valid|invalid|expired|self_signed|unknown`; `hostname_mismatch` se publica como `certificate: valid` + `hostnameMatch: mismatch`; `not_verifiable` como `invalid`.
+- Regla causal `tls_certificate_failure_v1` valida el hallazgo en core; el agregado del worker publica hallazgo, grupo de hechos y `summaryCode: accredited_findings`; el ensamblador conserva `severityCaps` también con puntuación `not_evaluable`.

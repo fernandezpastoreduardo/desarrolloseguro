@@ -65,6 +65,56 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect(tls).toMatchObject({ status: "unknown", causeCode: "capture_timeout" });
   });
 
+  it.each([
+    ["expired", "expired", "unknown"],
+    ["self_signed", "self_signed", "unknown"],
+    ["hostname_mismatch", "valid", "mismatch"],
+    ["not_verifiable", "invalid", "unknown"],
+  ])("measures a diagnosed %s certificate failure instead of leaving TLS unavailable", async (reason, certificate, hostnameMatch) => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { certificateFailureReason: reason }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const facts = JSON.stringify(result.captureFacts);
+    expect(facts).toContain(`"certificate":"${certificate}"`);
+    expect(facts).toContain(`"hostnameMatch":"${hostnameMatch}"`);
+  });
+
+  it.each([
+    ["expired", "tls_certificate_expired"],
+    ["self_signed", "tls_certificate_self_signed"],
+    ["hostname_mismatch", "tls_certificate_hostname_mismatch"],
+    ["not_verifiable", "tls_certificate_not_verifiable"],
+  ])("publishes an accredited technical finding for a %s certificate and keeps the report unscored", async (reason, code) => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { certificateFailureReason: reason }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { status: string; summaryCode: string; score: { state: string }; findings: Array<Record<string, unknown>>; factGroups: unknown[] };
+    expect(report).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" } });
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]).toMatchObject({
+      findingCode: code, classification: "technical", status: "accredited", severity: "grave", certainty: "confirmed", legalBasisRefs: [],
+    });
+    expect(report.factGroups).toHaveLength(1);
+  });
+
+  it("publishes no finding when the certificate verified", async () => {
+    const { instance } = processor(async () => ({ checks: GOOD }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    expect((result as unknown as { report: { findings: unknown[] } }).report.findings).toEqual([]);
+  });
+
+  it("ignores an undiagnosed or unknown reason", async () => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { certificateFailureReason: "something_else" }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    expect(JSON.stringify((result as { captureFacts: unknown }).captureFacts)).not.toContain('"certificate":"');
+  });
+
   it("fails the job with a closed code, without detail, when the isolated run fails", async () => {
     const { instance, onProgress } = processor(async () => { throw new Error("secret internal detail"); });
     const result = await instance.execute(CLAIM, new AbortController().signal);

@@ -21,7 +21,7 @@ export type PublicAuditBaselineCaptureInputV2 = {
   dns: PublicAuditBaselineSourceV2<{ aRecordCount: number; aaaaRecordCount: number }>;
   tls: PublicAuditBaselineSourceV2<{
     protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
-    certificate: "valid" | "invalid" | "unknown";
+    certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
     hostnameMatch: "match" | "mismatch" | "unknown";
   }>;
   /** Main-document response of `https://hostname/`; a redirect is recorded but never followed here. */
