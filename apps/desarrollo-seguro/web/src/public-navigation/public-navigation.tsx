@@ -15,7 +15,7 @@ const FOOTER_LINKS = [
   { href: "/desarrollo-seguro/politica-de-privacidad.html", label: "Política de privacidad" },
 ];
 
-const BRAND_ISOTYPE = "/app/assets/desarrollo-seguro-isotype-v1.svg";
+const BRAND_ISOTYPE = "/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg";
 const THEME_TOGGLE_LABEL = (darkTheme: boolean) => darkTheme ? "Modo claro" : "Modo oscuro";
 
 export function PublicNavigation({ className }: { className: string }) {

@@ -2,7 +2,7 @@
 
 ## Alcance
 
-El laboratorio Lighthouse mide el bundle de producción de `/app/` en el target Docker `development-security-lighthouse`, basado en la imagen Playwright ya utilizada por el proyecto. El bundle se construye en la imagen de desarrollo Alpine; el runner de navegador sirve esos mismos archivos desde un servidor estático Node por HTTPS local. Genera un certificado efímero con SAN para la dirección local y permite a Chromium ignorar únicamente el error de confianza de ese certificado de prueba. No se desactiva la comprobación HTTPS en el producto ni en otros destinos. La ejecución usa una red sin salida externa y no transmite informes a servicios externos. SEO se calcula y se informa, pero su puntuación no bloquea cambios de Desarrollo Seguro mientras la aplicación conserve `noindex`.
+El laboratorio Lighthouse mide el bundle de producción de `/app/` y de `/app/v2/` (ambas rutas, en escritorio y móvil, con el mismo umbral) en el target Docker `development-security-lighthouse`, basado en la imagen Playwright ya utilizada por el proyecto. El bundle se construye en la imagen de desarrollo Alpine; el runner de navegador sirve esos mismos archivos desde un servidor estático Node por HTTPS local. Genera un certificado efímero con SAN para la dirección local y permite a Chromium ignorar únicamente el error de confianza de ese certificado de prueba. No se desactiva la comprobación HTTPS en el producto ni en otros destinos. La ejecución usa una red sin salida externa y no transmite informes a servicios externos. SEO se calcula y se informa, pero su puntuación no bloquea cambios de Desarrollo Seguro mientras la aplicación conserve `noindex`.
 
 ## Criterios de aceptación
 

@@ -12,12 +12,16 @@ import { resolveScanWorkerPoolConfig } from "./worker-pool-config.js";
 import { runScanWorker } from "./worker-runtime.js";
 import { runProviderCatalogScheduler } from "@desarrolloseguro/persistence/provider-catalog-scheduler";
 import { refreshProviderCatalog } from "./provider-catalog-refresh.js";
+import { createPublicAuditV2ProcessorFactory } from "./public-audit-v2-processor-registry.js";
+import { createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
+import { resolvePublicAuditV2WorkerEnabled } from "./public-audit-v2-worker-config.js";
 import { createJsonLineInternalAuditDiagnostic } from "./internal-audit-diagnostic-telemetry.js";
 
 export function createScanWorker(
   environment: NodeJS.ProcessEnv,
   writeTelemetry?: (line: string) => void,
 ) {
+  resolvePublicAuditV2WorkerEnabled(environment);
   const configuration = resolveScanWorkerConfiguration(environment);
   const pool = new Pool(resolveScanWorkerPoolConfig(environment));
   const store = new PostgresScanStore(pool);
@@ -26,6 +30,10 @@ export function createScanWorker(
     socketPath: configuration.coordinatorSocketPath,
     expectedSocketUid: configuration.coordinatorUid,
     expectedSocketGid: configuration.coordinatorGid,
+  });
+  const publicAuditV2Consumer = createPublicAuditV2QueueConsumer(environment, {
+    pool,
+    createProcessor: createPublicAuditV2ProcessorFactory(scanExecutor),
   });
   const executor = new ProcessorAuditorScanExecutor(
     scanExecutor,
@@ -50,6 +58,7 @@ export function createScanWorker(
     run: async (signal: AbortSignal) => {
       await providerCatalog.seedBundledCatalogIfMissing();
       await Promise.all([
+        publicAuditV2Consumer?.run(signal),
         runScanWorker(processor, {
           signal,
           idleDelayMs: configuration.idleDelayMs,

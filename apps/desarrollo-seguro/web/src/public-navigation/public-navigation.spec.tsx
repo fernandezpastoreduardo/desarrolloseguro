@@ -44,6 +44,25 @@ describe("shared public navigation", () => {
     expect(footer).toHaveTextContent("© Desarrollo Seguro · desarrolloseguro.org");
   });
 
+  it("loads the locally published brand icon in both header and footer", () => {
+    render(
+      <>
+        <PublicSiteHeader darkTheme={false} onToggleTheme={vi.fn()} />
+        <PublicSiteFooter />
+      </>,
+    );
+
+    const brandImages = document.querySelectorAll<HTMLImageElement>(
+      ".ds-public-shell-brand__isotype",
+    );
+    expect(brandImages).toHaveLength(2);
+    for (const image of brandImages) {
+      expect(image.getAttribute("src")).toBe(
+        "/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg",
+      );
+    }
+  });
+
   it("opens the mobile menu and lets the user close it", () => {
     render(<PublicSiteHeader darkTheme={false} onToggleTheme={vi.fn()} />);
 

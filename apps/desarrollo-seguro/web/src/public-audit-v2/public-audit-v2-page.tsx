@@ -9,11 +9,13 @@ import {
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { PublicAuditV2Shell } from "./public-audit-v2-shell.js";
+import { buildHistoryHref, buildReportHref } from "./public-audit-v2-routes.js";
+import { PublicAuditV2AdmissionSection } from "./public-audit-v2-admission-section.js";
+import type { PublicAuditV2JobsApi } from "./use-public-audit-v2-jobs.js";
 import "./public-audit-v2-page.scss";
 
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const HISTORY_LIMIT = 12;
-const V2_ROUTE = "/app/v2/";
 
 type PageState =
   | { kind: "idle" }
@@ -26,7 +28,7 @@ type PageState =
 
 export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadHistory" | "loadReport">;
 
-export function PublicAuditV2Page({ api = publicAuditV2ReadApi }: { api?: PublicAuditV2ReadApi }) {
+export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: { api?: PublicAuditV2ReadApi; admissionApi?: PublicAuditV2JobsApi }) {
   const [route] = useState(readRoute);
   const [hostname, setHostname] = useState(route.hostname ?? "");
   const [state, setState] = useState<PageState>(() => initialState(route));
@@ -126,8 +128,10 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi }: { api?: Public
           <header className="ds-audit-v2__intro">
             <p className="ds-audit-v2__eyebrow">Consulta pública · V2</p>
             <h1 id="ds-audit-v2-heading">Informes de auditoría pública</h1>
-            <p>Consulta informes publicados y el alcance que tuvo cada observación. La evaluación ética no es una certificación.</p>
+            <p>Consulta informes publicados y el alcance que tuvo cada observación, o solicita un análisis nuevo. La evaluación ética no es una certificación.</p>
           </header>
+
+          <PublicAuditV2AdmissionSection api={admissionApi} />
 
           <form className="ds-audit-v2__search" onSubmit={(event) => void submitHistory(event)}>
             <label htmlFor="ds-audit-v2-hostname">Dominio</label>
@@ -149,7 +153,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi }: { api?: Public
           </form>
 
           {state.kind === "idle" && (
-            <p className="ds-audit-v2__notice">Esta vista solo consulta informes publicados; aquí no se solicita análisis.</p>
+            <p className="ds-audit-v2__notice">Consulta el historial de un dominio o solicita un análisis nuevo.</p>
           )}
           {state.kind === "history-loading" && (
             <p className="ds-audit-v2__feedback" role="status" aria-live="polite">
@@ -175,7 +179,7 @@ function HistoryResults({ hostname, entries }: { hostname: string; entries: Publ
       {entries.length === 0 ? (
         <div className="ds-audit-v2__empty">
           <p>Aún no hay informes V2 disponibles para {hostname}.</p>
-          <p>Esta vista solo consulta informes publicados; aquí no se solicita análisis.</p>
+          <p>Puedes solicitar un análisis en la sección «Solicitar análisis».</p>
         </div>
       ) : (
         <ol className="ds-audit-v2__history">
@@ -218,17 +222,6 @@ function getSafeErrorMessage(error: unknown, report: boolean): string {
   return report
     ? "El informe no es compatible o no se pudo validar."
     : "No se pudo consultar el historial público.";
-}
-
-function buildReportHref(reportId: string, hostname: string): string {
-  const params = new URLSearchParams({ "audit-report": reportId, "audit-host": hostname });
-  return `${V2_ROUTE}?${params.toString()}`;
-}
-
-function buildHistoryHref(hostname: string): string {
-  return hostname.length > 0
-    ? `${V2_ROUTE}?${new URLSearchParams({ "audit-host": hostname }).toString()}`
-    : V2_ROUTE;
 }
 
 function formatDate(value: string): string {

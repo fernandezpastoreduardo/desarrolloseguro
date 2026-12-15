@@ -28,7 +28,9 @@ informes disponibles.
 - La interfaz no expone tráfico bruto, cookies completas, secretos ni datos
   internos de captura.
 - Una búsqueda sin resultados explica que todavía no hay informes V2
-  disponibles para ese dominio. No presenta un botón para solicitar análisis.
+  disponibles para ese dominio y remite a la sección «Solicitar análisis»
+  definida en [`public-audit-v2-admission.md`](public-audit-v2-admission.md).
+  La consulta de historial en sí nunca solicita análisis.
 
 ## Criterios de aceptación
 

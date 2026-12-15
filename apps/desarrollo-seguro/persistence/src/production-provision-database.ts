@@ -534,6 +534,13 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
       public.ds_complete_scan_with_transparency(uuid, uuid, timestamptz, text,
         timestamptz, text, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb, jsonb)
       TO ${WORKER_ROLE};
+    GRANT EXECUTE ON FUNCTION public.ds_claim_next_public_audit(integer),
+      public.ds_renew_public_audit_lease(uuid, uuid, integer),
+      public.ds_update_public_audit_progress(uuid, uuid, jsonb),
+      public.ds_recover_expired_public_audits(integer),
+      public.ds_fail_public_audit(uuid, uuid, text),
+      public.ds_publish_public_audit_report_v2_under_lease(uuid, uuid, jsonb)
+      TO ${WORKER_ROLE};
     REVOKE EXECUTE ON FUNCTION public.ds_complete_scan_with_legal_cookie_findings(
       uuid, uuid, timestamptz, text, timestamptz, text, jsonb, jsonb, jsonb,
       jsonb, jsonb, jsonb, jsonb, jsonb, jsonb
@@ -563,7 +570,9 @@ async function applyRuntimeGrants(pool: Pool): Promise<void> {
     GRANT EXECUTE ON FUNCTION public.ds_request_on_demand_target_scan(text, text)
       TO ${API_ROLE};
     GRANT EXECUTE ON FUNCTION public.ds_read_public_audit_report(uuid),
-      public.ds_read_public_audit_v2_history(text, integer)
+      public.ds_read_public_audit_v2_history(text, integer),
+      public.ds_enqueue_public_audit(text, text),
+      public.ds_read_public_audit_job(text, uuid)
       TO ${API_ROLE};
     ALTER DEFAULT PRIVILEGES FOR ROLE ${MIGRATOR_ROLE} IN SCHEMA public
       REVOKE SELECT ON TABLES FROM ${READ_ROLE};

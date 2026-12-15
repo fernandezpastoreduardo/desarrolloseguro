@@ -14,6 +14,16 @@ const [workflow, deployScript, archiveGateway, compose, provisioner] = await Pro
 const normalizedDeployScript = deployScript.replace(/\\\n/gu, " ");
 const publicAuditLab04 = await readFile("scripts/run-development-security-public-audit-lab-04.sh", "utf8");
 
+const dockerfile = await readFile("Dockerfile", "utf8");
+const pnpmInstalls = dockerfile.match(/^RUN .*pnpm install .*$/gmu) ?? [];
+assert.equal(pnpmInstalls.length, 5, "all five pnpm installs must be checked");
+for (const install of pnpmInstalls) {
+  assert.match(
+    install,
+    /--mount=type=cache,target=\/pnpm-store,sharing=locked pnpm install --store-dir \/pnpm-store /u,
+    "every pnpm install in the Dockerfile must share the BuildKit pnpm store cache",
+  );
+}
 assert.match(workflow, /^name: CI\/CD Desarrollo Seguro$/mu);
 assert.match(workflow, /^  pull_request:$/mu);
 assert.match(workflow, /^  push:\n    branches: \[main\]$/mu);
@@ -45,10 +55,42 @@ assert.doesNotMatch(
   /^\s+needs:/mu,
   "quality, E2E, PostgreSQL, dependency audit, and image jobs must run independently",
 );
-assert.match(
+assert.doesNotMatch(
   workflow,
-  /needs: \[quality-gates, e2e, postgres-integration, dependency-audit, build-and-scan-images\]/u,
+  /github\.ref == 'refs\/heads\/main' \|\| github\.event_name != 'workflow_dispatch'/u,
+  "deploy dispatch must not repeat the CI gates",
 );
+assert.equal(
+  workflow.match(/^    if: github\.event_name != 'workflow_dispatch'$/gmu)?.length,
+  4,
+  "quality, E2E, PostgreSQL and image jobs must run only on pull_request and push",
+);
+assert.doesNotMatch(
+  workflow.match(/^  dependency-audit:\n([\s\S]*?)(?=^  build-and-scan-images:)/mu)?.[1] ?? "",
+  /^    if:/mu,
+  "the dependency audit must also run on the deploy dispatch to use today's advisories",
+);
+const rescanJob = workflow.match(/^  fresh-vulnerability-rescan:\n([\s\S]*?)(?=^  deploy:)/mu)?.[1];
+assert.ok(rescanJob, "a fresh vulnerability rescan job must exist");
+assert.match(rescanJob, /if: github\.event_name == 'workflow_dispatch'/u);
+assert.match(rescanJob, /aquasecurity\/setup-trivy@[a-f0-9]{40}/u);
+assert.match(rescanJob, /--severity HIGH,CRITICAL/u);
+assert.match(rescanJob, /--exit-code 1/u);
+assert.match(rescanJob, /pnpm-lock\.yaml/u);
+const deployJob = workflow.split("\n  deploy:\n")[1] ?? "";
+assert.match(deployJob, /^    permissions:\n      contents: read\n      actions: read$/mu);
+assert.match(
+  deployJob,
+  /gh run list --workflow ci\.yml --commit "\$GITHUB_SHA" --event push --status success/u,
+  "deploy must require a green push CI run for the exact revision",
+);
+assert.match(deployJob, /development_security_deploy_ci_not_green/u);
+assert.ok(
+  deployJob.indexOf("development_security_deploy_ci_not_green") <
+    deployJob.indexOf("Prepare restricted SSH access"),
+  "the green-CI check must run before secrets are used",
+);
+assert.match(deployJob, /^    needs: \[dependency-audit, fresh-vulnerability-rescan\]$/mu);
 assert.match(
   workflow,
   /runs-on: ubuntu-24\.04/u,

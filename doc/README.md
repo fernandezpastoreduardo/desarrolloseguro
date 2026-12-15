@@ -24,6 +24,10 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Privacidad observable (Solistos v1)](solistos-privacy.md): metodología, rúbrica, límites de evidencia y uso operativo.
 - [Información pública sobre servicios externos](public-policy-transparency.md): alcance, interpretación y límites de la revisión de políticas públicas.
 - [Comparación pública de servicios externos](public-service-comparison.md): cómo leer los servicios observados, las declaraciones del sitio, las fuentes de proveedor y los estados de la ficha.
+- [Solicitar un análisis V2](public-audit-v2-admission.md): cómo pedir un análisis en `/app/v2/`, estados de la lista, límites y activación.
+- [Persistencia del worker V2](public-audit-v2-worker-persistence.md): funciones y permisos con los que el worker reclama y publica informes V2.
+- [Consumidor de la cola V2](public-audit-v2-queue-consumer.md): cómo el worker recoge, publica o falla los análisis V2, su bandera y límites.
+- [Procesador determinista V2](public-audit-v2-deterministic-processor.md): mediciones de red que producen el informe incompleto de `/app/v2/`, límites y privacidad.
 - [Baseline determinista de red](public-audit-deterministic-baseline-v1.md): alcance, estados, cuotas y límites del módulo interno de observaciones DNS/TLS/HTTP/cabeceras.
 - [Señal de disponibilidad de captura pública](public-audit-capture-ready-signal-v1.md): correlación entre Worker y coordinador, registro previo al runner y límites de este incremento.
 - [Registro temporal del rendezvous de captura pública](public-audit-capture-rendezvous-registry-v1.md): lifecycle en memoria, secuencias bridge, cancelación, expiración y límite de no estar conectado a producción.

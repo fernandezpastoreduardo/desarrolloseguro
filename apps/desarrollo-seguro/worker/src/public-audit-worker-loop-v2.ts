@@ -1,0 +1,570 @@
+import { normalizeHostname } from "@desarrolloseguro/core";
+import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrolloseguro/core";
+import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
+import {
+  RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS,
+  RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS,
+} from "./runtime-coordinator-timeouts.js";
+
+const DEFAULT_LEASE_DURATION_MS = 60_000;
+const DEFAULT_HEARTBEAT_INTERVAL_MS = 20_000;
+const DEFAULT_IDLE_DELAY_MS = 1_000;
+const DEFAULT_ERROR_DELAY_MS = 5_000;
+const DEFAULT_CLEANUP_GRACE_MS = RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS - RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const PROGRESS_STAGES = [
+  "target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "assembly",
+] as const;
+const PROGRESS_CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
+const FAILURE_CODES: readonly PublicAuditFailureCodeV1[] = [
+  "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
+  "report_validation_failed", "persistence_failed", "lease_expired",
+];
+
+export type PublicAuditJobClaimV2 = {
+  jobId: string;
+  hostname: string;
+  profileVersion: "public-audit-v1";
+  targetUrl: string;
+  leaseToken: string;
+};
+
+export type PublicAuditProcessorClaimV2 = PublicAuditJobClaimV2 & { analysisId: string };
+
+export type PublicAuditJobProgressV2 = {
+  stage: (typeof PROGRESS_STAGES)[number];
+  code: (typeof PROGRESS_CODES)[number];
+};
+
+export type PublicAuditProcessorSuccessV2 = {
+  outcome: "ready_for_persistence" | "incomplete";
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  reportId: string;
+  run: Record<string, unknown>;
+  captureFacts: Record<string, unknown>;
+  report: Record<string, unknown>;
+  requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1;
+};
+
+export type PublicAuditProcessorFailureV2 = {
+  outcome: "failed";
+  analysisId: string;
+  failureCode: PublicAuditFailureCodeV1;
+  stage: "admission" | "capture" | "deterministic_checks" | "luna" | "assembly" | "cleanup";
+};
+
+export type PublicAuditProcessorResultV2 = PublicAuditProcessorSuccessV2 | PublicAuditProcessorFailureV2;
+
+export type PublicAuditWorkerLoopDiagnosticV2 = {
+  stage: "claim" | "heartbeat" | "progress" | "processor" | "publish" | "fail";
+  code: "public_store_unavailable" | "public_claim_invalid" | "public_progress_invalid"
+    | "public_progress_rejected" | "public_processor_failed" | "public_processor_result_invalid"
+    | "public_publish_failed" | "public_fail_rejected" | "public_job_failed" | "public_job_lease_lost";
+};
+
+type PublicAuditJobStorePortV2 = {
+  claimNext(leaseDurationMs: number): Promise<unknown | null>;
+  renewLease(jobId: string, leaseToken: string, leaseDurationMs: number): Promise<boolean>;
+  updateProgress(jobId: string, leaseToken: string, progress: PublicAuditJobProgressV2): Promise<boolean>;
+  fail(jobId: string, leaseToken: string, failureCode: PublicAuditFailureCodeV1): Promise<boolean>;
+};
+
+type PublicAuditReportPublisherPortV2 = {
+  publishV2UnderLease(
+    jobId: string,
+    leaseToken: string,
+    aggregate: { run: unknown; captureFacts: unknown; report: unknown },
+    requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1,
+  ): Promise<string>;
+};
+
+export type PublicAuditWorkerLoopDependenciesV2 = {
+  jobStore: PublicAuditJobStorePortV2;
+  reportStore: PublicAuditReportPublisherPortV2;
+  createProcessor(onProgress: (input: unknown) => void): {
+    execute(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<unknown>;
+  };
+  leaseDurationMs?: number;
+  heartbeatIntervalMs?: number;
+  processorTimeoutMs?: number;
+  cleanupGraceMs?: number;
+  idleDelayMs?: number;
+  errorDelayMs?: number;
+  sleep?: (delayMs: number, signal: AbortSignal) => Promise<void>;
+  onDiagnostic?: (event: PublicAuditWorkerLoopDiagnosticV2) => void;
+};
+
+type ClaimStateV2 = {
+  leaseLost: boolean;
+  storeUnavailable: boolean;
+  progressInvalid: boolean;
+};
+
+/** Polls the dedicated public queue and publishes only validated V2 aggregates through C4. */
+export function createPublicAuditWorkerLoopV2(dependencies: PublicAuditWorkerLoopDependenciesV2): {
+  run(signal: AbortSignal): Promise<void>;
+} {
+  const leaseDurationMs = dependencies.leaseDurationMs ?? DEFAULT_LEASE_DURATION_MS;
+  const heartbeatIntervalMs = dependencies.heartbeatIntervalMs ?? DEFAULT_HEARTBEAT_INTERVAL_MS;
+  const processorTimeoutMs = dependencies.processorTimeoutMs ?? RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
+  const cleanupGraceMs = dependencies.cleanupGraceMs ?? DEFAULT_CLEANUP_GRACE_MS;
+  const idleDelayMs = dependencies.idleDelayMs ?? DEFAULT_IDLE_DELAY_MS;
+  const errorDelayMs = dependencies.errorDelayMs ?? DEFAULT_ERROR_DELAY_MS;
+  const sleep = dependencies.sleep ?? sleepUntilAborted;
+  validateOptions(dependencies, leaseDurationMs, heartbeatIntervalMs, processorTimeoutMs, cleanupGraceMs, idleDelayMs, errorDelayMs);
+
+  return {
+    async run(signal) {
+      while (!signal.aborted) {
+        let claim: PublicAuditJobClaimV2 | null;
+        try {
+          claim = parseClaim(await dependencies.jobStore.claimNext(leaseDurationMs));
+        } catch {
+          diagnose(dependencies, { stage: "claim", code: "public_claim_invalid" });
+          await waitForDelay(sleep, errorDelayMs, signal);
+          continue;
+        }
+        if (signal.aborted) return;
+        if (!claim) {
+          await waitForDelay(sleep, idleDelayMs, signal);
+          continue;
+        }
+        await executeClaim(claim, signal, dependencies, leaseDurationMs, heartbeatIntervalMs,
+          processorTimeoutMs, cleanupGraceMs, sleep);
+      }
+    },
+  };
+}
+
+async function executeClaim(
+  claim: PublicAuditJobClaimV2,
+  shutdownSignal: AbortSignal,
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+  leaseDurationMs: number,
+  heartbeatIntervalMs: number,
+  processorTimeoutMs: number,
+  cleanupGraceMs: number,
+  sleep: NonNullable<PublicAuditWorkerLoopDependenciesV2["sleep"]>,
+): Promise<void> {
+  const processorController = new AbortController();
+  const heartbeatController = new AbortController();
+  const state: ClaimStateV2 = { leaseLost: false, storeUnavailable: false, progressInvalid: false };
+  const abortOnShutdown = () => processorController.abort();
+  shutdownSignal.addEventListener("abort", abortOnShutdown, { once: true });
+  if (shutdownSignal.aborted) processorController.abort();
+
+  let acceptingProgress = true;
+  let progressWrites = Promise.resolve();
+  const onProgress = (input: unknown): void => {
+    if (!acceptingProgress) {
+      state.progressInvalid = true;
+      processorController.abort();
+      diagnose(dependencies, { stage: "progress", code: "public_progress_invalid" });
+      return;
+    }
+    let progress: PublicAuditJobProgressV2;
+    try {
+      progress = parseProgress(input);
+    } catch {
+      state.progressInvalid = true;
+      processorController.abort();
+      diagnose(dependencies, { stage: "progress", code: "public_progress_invalid" });
+      return;
+    }
+    progressWrites = progressWrites.then(async () => {
+      if (state.leaseLost || state.storeUnavailable || state.progressInvalid || processorController.signal.aborted) return;
+      let updated: boolean;
+      try {
+        updated = await dependencies.jobStore.updateProgress(claim.jobId, claim.leaseToken, progress);
+      } catch {
+        state.storeUnavailable = true;
+        processorController.abort();
+        diagnose(dependencies, { stage: "progress", code: "public_store_unavailable" });
+        return;
+      }
+      if (!updated) {
+        state.leaseLost = true;
+        processorController.abort();
+        diagnose(dependencies, { stage: "progress", code: "public_progress_rejected" });
+      }
+    }).catch(() => {
+      state.storeUnavailable = true;
+      processorController.abort();
+      diagnose(dependencies, { stage: "progress", code: "public_store_unavailable" });
+    });
+  };
+
+  const heartbeatTask = runHeartbeat(
+    claim, leaseDurationMs, heartbeatIntervalMs, heartbeatController.signal, processorController, state, sleep, dependencies,
+  );
+  try {
+    if (shutdownSignal.aborted) return;
+    let processor: ReturnType<PublicAuditWorkerLoopDependenciesV2["createProcessor"]>;
+    try {
+      processor = dependencies.createProcessor(onProgress);
+    } catch {
+      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      heartbeatController.abort();
+      await heartbeatTask;
+      if (canFinalizeFailure(shutdownSignal, state)) {
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "admission" },
+          dependencies, leaseDurationMs, state);
+      }
+      return;
+    }
+
+    const execution = Promise.resolve().then(() =>
+      processor.execute({ ...claim, analysisId: claim.jobId }, processorController.signal))
+      .then((result): ProcessorSettlementV2 => ({ kind: "fulfilled", result }), (): ProcessorSettlementV2 => ({ kind: "rejected" }));
+    const completion = await waitForProcessor(execution, processorController, processorTimeoutMs, cleanupGraceMs);
+    acceptingProgress = false;
+    await progressWrites;
+    if (completion.kind === "cleanup_unconfirmed") {
+      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      throw new Error("public_audit_processor_cleanup_unconfirmed");
+    }
+    if (completion.kind === "aborted") return;
+    if (completion.kind === "rejected") {
+      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      heartbeatController.abort();
+      await heartbeatTask;
+      if (canFinalizeFailure(shutdownSignal, state)) {
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
+          dependencies, leaseDurationMs, state);
+      }
+      return;
+    }
+    if (shutdownSignal.aborted || state.leaseLost || state.storeUnavailable || state.progressInvalid) return;
+
+    if (completion.kind === "deadline") {
+      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      heartbeatController.abort();
+      await heartbeatTask;
+      if (canFinalizeFailure(shutdownSignal, state)) {
+        await failResult(claim, { outcome: "failed", analysisId: claim.jobId, failureCode: "capture_failed", stage: "capture" },
+          dependencies, leaseDurationMs, state);
+      }
+      return;
+    }
+
+    const result = completion.result;
+    const parsed = parseProcessorResult(result, claim);
+    if (!parsed) {
+      diagnose(dependencies, { stage: "processor", code: "public_processor_result_invalid" });
+      heartbeatController.abort();
+      await heartbeatTask;
+      if (canFinalizeFailure(shutdownSignal, state)) {
+        await failResult(claim, {
+          outcome: "failed", analysisId: claim.jobId, failureCode: "report_validation_failed", stage: "assembly",
+        }, dependencies, leaseDurationMs, state);
+      }
+      return;
+    }
+    if (parsed.outcome === "failed") {
+      heartbeatController.abort();
+      await heartbeatTask;
+      if (shutdownSignal.aborted || state.leaseLost || state.storeUnavailable || state.progressInvalid) return;
+      await failResult(claim, parsed, dependencies, leaseDurationMs, state);
+      return;
+    }
+
+    if (shutdownSignal.aborted || processorController.signal.aborted || state.leaseLost || state.storeUnavailable) return;
+    await publishResult(claim, parsed, dependencies);
+  } finally {
+    acceptingProgress = false;
+    heartbeatController.abort();
+    await heartbeatTask;
+    shutdownSignal.removeEventListener("abort", abortOnShutdown);
+  }
+}
+
+async function runHeartbeat(
+  claim: PublicAuditJobClaimV2,
+  leaseDurationMs: number,
+  heartbeatIntervalMs: number,
+  signal: AbortSignal,
+  processorController: AbortController,
+  state: ClaimStateV2,
+  sleep: NonNullable<PublicAuditWorkerLoopDependenciesV2["sleep"]>,
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+): Promise<void> {
+  while (!signal.aborted) {
+    try {
+      await sleep(heartbeatIntervalMs, signal);
+    } catch {
+      if (signal.aborted) return;
+      state.storeUnavailable = true;
+      processorController.abort();
+      diagnose(dependencies, { stage: "heartbeat", code: "public_store_unavailable" });
+      return;
+    }
+    if (signal.aborted) return;
+
+    let renewed: boolean;
+    try {
+      renewed = await dependencies.jobStore.renewLease(claim.jobId, claim.leaseToken, leaseDurationMs);
+    } catch {
+      state.storeUnavailable = true;
+      processorController.abort();
+      diagnose(dependencies, { stage: "heartbeat", code: "public_store_unavailable" });
+      return;
+    }
+    if (!renewed) {
+      state.leaseLost = true;
+      processorController.abort();
+      diagnose(dependencies, { stage: "heartbeat", code: "public_job_lease_lost" });
+      return;
+    }
+  }
+}
+
+type ProcessorSettlementV2 = { kind: "fulfilled"; result: unknown } | { kind: "rejected" };
+type ProcessorCompletionV2 = ProcessorSettlementV2 | { kind: "aborted" } | { kind: "deadline" } | { kind: "cleanup_unconfirmed" };
+
+async function waitForProcessor(
+  execution: Promise<ProcessorSettlementV2>,
+  controller: AbortController,
+  timeoutMs: number,
+  cleanupGraceMs: number,
+): Promise<ProcessorCompletionV2> {
+  let deadlineTimer: ReturnType<typeof setTimeout> | undefined;
+  let abortHandler: (() => void) | undefined;
+  const first = await Promise.race([
+    execution,
+    new Promise<ProcessorCompletionV2>((resolve) => {
+      deadlineTimer = setTimeout(() => resolve({ kind: "deadline" }), timeoutMs);
+    }),
+    new Promise<ProcessorCompletionV2>((resolve) => {
+      abortHandler = () => resolve({ kind: "aborted" });
+      if (controller.signal.aborted) abortHandler();
+      else controller.signal.addEventListener("abort", abortHandler, { once: true });
+    }),
+  ]);
+  if (deadlineTimer) clearTimeout(deadlineTimer);
+  if (abortHandler) controller.signal.removeEventListener("abort", abortHandler);
+  if (first.kind === "fulfilled" || first.kind === "rejected") return first;
+
+  if (first.kind === "deadline") controller.abort();
+  let cleanupTimer: ReturnType<typeof setTimeout> | undefined;
+  const cleanup = await Promise.race([
+    execution,
+    new Promise<ProcessorCompletionV2>((resolve) => {
+      cleanupTimer = setTimeout(() => resolve({ kind: "cleanup_unconfirmed" }), cleanupGraceMs);
+    }),
+  ]);
+  if (cleanupTimer) clearTimeout(cleanupTimer);
+  if (cleanup.kind === "cleanup_unconfirmed") return cleanup;
+  if (first.kind === "deadline") return { kind: "deadline" };
+  return { kind: "aborted" };
+}
+
+async function publishResult(
+  claim: PublicAuditJobClaimV2,
+  result: PublicAuditProcessorSuccessV2,
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+): Promise<void> {
+  try {
+    const reportId = await dependencies.reportStore.publishV2UnderLease(
+      claim.jobId,
+      claim.leaseToken,
+      { run: result.run, captureFacts: result.captureFacts, report: result.report },
+      result.requestedUrl404Context,
+    );
+    if (reportId !== result.reportId) diagnose(dependencies, { stage: "publish", code: "public_publish_failed" });
+  } catch {
+    // C4 performs atomic publication. Uncertain outcomes are left for its idempotent retry/recovery path.
+    diagnose(dependencies, { stage: "publish", code: "public_publish_failed" });
+  }
+}
+
+async function failResult(
+  claim: PublicAuditJobClaimV2,
+  result: PublicAuditProcessorFailureV2,
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+  leaseDurationMs: number,
+  state: ClaimStateV2,
+): Promise<void> {
+  if (!FAILURE_CODES.includes(result.failureCode)) {
+    diagnose(dependencies, { stage: "processor", code: "public_processor_result_invalid" });
+    return;
+  }
+  let owned: boolean;
+  try {
+    owned = await dependencies.jobStore.renewLease(claim.jobId, claim.leaseToken, leaseDurationMs);
+  } catch {
+    state.storeUnavailable = true;
+    diagnose(dependencies, { stage: "fail", code: "public_store_unavailable" });
+    return;
+  }
+  if (!owned) {
+    state.leaseLost = true;
+    diagnose(dependencies, { stage: "fail", code: "public_job_lease_lost" });
+    return;
+  }
+  try {
+    const failed = await dependencies.jobStore.fail(claim.jobId, claim.leaseToken, result.failureCode);
+    if (!failed) diagnose(dependencies, { stage: "fail", code: "public_fail_rejected" });
+  } catch {
+    diagnose(dependencies, { stage: "fail", code: "public_store_unavailable" });
+  }
+}
+
+function parseClaim(input: unknown): PublicAuditJobClaimV2 | null {
+  if (input === null) return null;
+  if (!isPlainRecord(input) || !exactKeys(input, ["jobId", "hostname", "profileVersion", "targetUrl", "leaseToken"]) ||
+      !isUuid(input.jobId) || input.jobId !== input.jobId.toLowerCase() ||
+      !isUuid(input.leaseToken) || input.leaseToken !== input.leaseToken.toLowerCase() ||
+      typeof input.hostname !== "string" || parseCanonicalHostname(input.hostname) !== input.hostname ||
+      input.profileVersion !== "public-audit-v1" || !validTargetUrl(input.targetUrl, input.hostname)) {
+    throw new Error("public_audit_claim_response_invalid");
+  }
+  return input as PublicAuditJobClaimV2;
+}
+
+function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): PublicAuditProcessorResultV2 | null {
+  if (!isPlainRecord(input) || input.analysisId !== claim.jobId) return null;
+  if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
+    if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
+      "requestedUrl404Context"]) ||
+        !isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||
+        new Set([claim.jobId, input.runId, input.requestId, input.reportId]).size !== 4 ||
+        !isPlainRecord(input.captureFacts) || !isPlainRecord(input.run) || !isPlainRecord(input.report) ||
+        !isRequestedUrl404Context(input.requestedUrl404Context, input.requestId, claim.targetUrl)) return null;
+    const status = input.outcome === "incomplete" ? "incomplete" : "complete";
+    const facts = input.captureFacts;
+    const run = input.run;
+    const report = input.report;
+    if (facts.contractVersion !== 2 || facts.analysisId !== claim.jobId || facts.runId !== input.runId ||
+        facts.requestId !== input.requestId || facts.requestedHostname !== claim.hostname ||
+        run.policyVersion !== "public-audit-run-v2" || run.runId !== input.runId ||
+        run.hostname !== claim.hostname || run.profileVersion !== claim.profileVersion || run.status !== status ||
+        report.policyVersion !== "public-audit-published-report-v2" || report.reportId !== input.reportId ||
+        report.runId !== input.runId || report.hostname !== claim.hostname || report.profileVersion !== claim.profileVersion ||
+        report.status !== status || report.startedAt !== run.startedAt || report.completedAt !== run.completedAt ||
+        report.finalHostname !== run.finalHostname || report.finalScheme !== run.finalScheme ||
+        typeof run.startedAt !== "string" || typeof run.completedAt !== "string") return null;
+    return input as unknown as PublicAuditProcessorSuccessV2;
+  }
+  if (input.outcome === "failed" && input.analysisId === claim.jobId &&
+      exactKeys(input, ["outcome", "analysisId", "failureCode", "stage"]) &&
+      FAILURE_CODES.includes(input.failureCode as PublicAuditFailureCodeV1) &&
+      isOneOf(["admission", "capture", "deterministic_checks", "luna", "assembly", "cleanup"] as const, input.stage)) {
+    return input as unknown as PublicAuditProcessorFailureV2;
+  }
+  return null;
+}
+
+function isRequestedUrl404Context(
+  input: unknown,
+  requestId: string,
+  targetUrl: string,
+): input is PublicAuditRequestedUrl404AdmissionContextV1 {
+  if (!isPlainRecord(input) || !exactKeys(input, ["requestId", "targetUrl", "openedTargetUrls"]) ||
+      input.requestId !== requestId || input.targetUrl !== targetUrl || !isPlainRecord(input.openedTargetUrls) ||
+      !exactKeys(input.openedTargetUrls, ["reject", "accept_withdraw"])) return false;
+  return input.openedTargetUrls.reject === targetUrl && input.openedTargetUrls.accept_withdraw === targetUrl;
+}
+
+function parseProgress(input: unknown): PublicAuditJobProgressV2 {
+  if (!isPlainRecord(input) || !exactKeys(input, ["stage", "code"]) ||
+      !isOneOf(PROGRESS_STAGES, input.stage) || !isOneOf(PROGRESS_CODES, input.code)) {
+    throw new Error("invalid_public_audit_progress");
+  }
+  return { stage: input.stage, code: input.code };
+}
+
+function validateOptions(
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+  leaseDurationMs: number,
+  heartbeatIntervalMs: number,
+  processorTimeoutMs: number,
+  cleanupGraceMs: number,
+  idleDelayMs: number,
+  errorDelayMs: number,
+): void {
+  if (!dependencies || !dependencies.jobStore || typeof dependencies.jobStore.claimNext !== "function" ||
+      typeof dependencies.jobStore.renewLease !== "function" || typeof dependencies.jobStore.updateProgress !== "function" ||
+      typeof dependencies.jobStore.fail !== "function" || !dependencies.reportStore ||
+      typeof dependencies.reportStore.publishV2UnderLease !== "function" ||
+      typeof dependencies.createProcessor !== "function" ||
+      !Number.isSafeInteger(leaseDurationMs) || leaseDurationMs < 30_000 || leaseDurationMs > 600_000 ||
+      !Number.isSafeInteger(heartbeatIntervalMs) || heartbeatIntervalMs < 1 || heartbeatIntervalMs >= leaseDurationMs ||
+      !Number.isSafeInteger(processorTimeoutMs) || processorTimeoutMs < 1 ||
+      !Number.isSafeInteger(cleanupGraceMs) || cleanupGraceMs < 1 || cleanupGraceMs > DEFAULT_CLEANUP_GRACE_MS ||
+      !Number.isSafeInteger(idleDelayMs) || idleDelayMs < 1 || !Number.isSafeInteger(errorDelayMs) || errorDelayMs < 1 ||
+      dependencies.sleep !== undefined && typeof dependencies.sleep !== "function" ||
+      dependencies.onDiagnostic !== undefined && typeof dependencies.onDiagnostic !== "function") {
+    throw new Error("public_audit_worker_loop_v2_configuration_invalid");
+  }
+}
+
+function canFinalizeFailure(shutdownSignal: AbortSignal, state: ClaimStateV2): boolean {
+  return !shutdownSignal.aborted && !state.leaseLost && !state.storeUnavailable && !state.progressInvalid;
+}
+
+async function waitForDelay(
+  sleep: NonNullable<PublicAuditWorkerLoopDependenciesV2["sleep"]>,
+  delayMs: number,
+  signal: AbortSignal,
+): Promise<void> {
+  if (signal.aborted) return;
+  try { await sleep(delayMs, signal); } catch { /* an aborted wait is terminal; the next poll is bounded */ }
+}
+
+async function sleepUntilAborted(delayMs: number, signal: AbortSignal): Promise<void> {
+  if (signal.aborted) return;
+  await new Promise<void>((resolve) => {
+    const timer = setTimeout(finish, delayMs);
+    const onAbort = () => finish();
+    function finish() {
+      clearTimeout(timer);
+      signal.removeEventListener("abort", onAbort);
+      resolve();
+    }
+    signal.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
+function parseCanonicalHostname(input: unknown): string | null {
+  try {
+    if (typeof input !== "string") return null;
+    const hostname = normalizeHostname(input);
+    return hostname === input ? hostname : null;
+  } catch {
+    return null;
+  }
+}
+
+function validTargetUrl(input: unknown, hostname: string): input is string {
+  if (typeof input !== "string" || input.length === 0 || input.length > 2_048) return false;
+  try {
+    const url = new URL(input);
+    return (url.protocol === "http:" || url.protocol === "https:") && url.username === "" && url.password === "" &&
+      url.hash === "" && url.href === input && parseCanonicalHostname(url.hostname) === hostname;
+  } catch {
+    return false;
+  }
+}
+
+function exactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
+  const actual = Object.keys(input);
+  return actual.length === keys.length && keys.every((key) => Object.hasOwn(input, key));
+}
+
+function isPlainRecord(input: unknown): input is Record<string, unknown> {
+  return typeof input === "object" && input !== null && !Array.isArray(input) && Object.getPrototypeOf(input) === Object.prototype;
+}
+
+function isUuid(input: unknown): input is string {
+  return typeof input === "string" && UUID.test(input);
+}
+
+function isOneOf<const T extends readonly string[]>(values: T, input: unknown): input is T[number] {
+  return typeof input === "string" && values.includes(input);
+}
+
+function diagnose(dependencies: PublicAuditWorkerLoopDependenciesV2, event: PublicAuditWorkerLoopDiagnosticV2): void {
+  try { dependencies.onDiagnostic?.(event); } catch { /* diagnostics cannot change terminal behavior */ }
+}

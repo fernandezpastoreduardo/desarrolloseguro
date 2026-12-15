@@ -6,6 +6,7 @@ import {
   DevelopmentSecurityHealthService,
 } from "./development-security-api.module.js";
 import { PublicAuditV2ReadController } from "./public-audit-read-v2/public-audit-v2-read.controller.js";
+import { PublicAuditV2AdmissionController } from "./public-audit-admission-v2/public-audit-v2-admission.controller.js";
 
 describe("DevelopmentSecurityHealthService", () => {
   it("reports whether isolated storage is reachable", async () => {
@@ -63,6 +64,28 @@ describe("DevelopmentSecurityApiModule V2 read-only registration", () => {
     const dynamic = DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true" });
     expect(dynamic.controllers).toEqual([PublicAuditV2ReadController]);
     expect(dynamic.providers).toHaveLength(2);
+  });
+
+  it("registers admission independently of the read flag and keeps the reader POST-free", () => {
+    const only = DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "true" });
+    expect(only.controllers).toEqual([PublicAuditV2AdmissionController]);
+    const both = DevelopmentSecurityApiModule.register({
+      DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true",
+      DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "true",
+    });
+    expect(both.controllers).toEqual([PublicAuditV2ReadController, PublicAuditV2AdmissionController]);
+  });
+
+  it("does not register admission when its flag is absent or false", () => {
+    expect(DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_READ_ENABLED: "true" }).controllers)
+      .toEqual([PublicAuditV2ReadController]);
+    expect(DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "false" }).controllers)
+      .toBeUndefined();
+  });
+
+  it("fails closed for an invalid admission flag", () => {
+    expect(() => DevelopmentSecurityApiModule.register({ DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: "on" }))
+      .toThrow("public_audit_v2_admission_flag_invalid");
   });
 
   it("fails closed for invalid configuration", () => {

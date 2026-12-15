@@ -76,6 +76,8 @@ const CONTROLS: Readonly<Record<string, ControlContract>> = {
       protocol: ["TLSv1.2", "TLSv1.3"],
       certificateValid: "boolean",
       hostnameMatches: "boolean",
+      // Only emitted by the transport-v1 diagnosis consumed by V2; domain profiles never produce it.
+      certificateFailureReason: ["expired", "self_signed", "hostname_mismatch", "not_verifiable"],
     },
   },
   "DS-TLS-02": {

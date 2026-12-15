@@ -46,13 +46,13 @@ try {
     "refs/heads/feature/example 1111111111111111111111111111111111111111 refs/heads/feature/example 0000000000000000000000000000000000000000\n",
   );
   assert.equal(featurePush.status, 0);
-  assert.deepEqual(featurePush.commands, ["migrations:check"]);
+  assert.deepEqual(featurePush.commands, ["migrations:check", "quality:check"]);
 
   const mainPush = await runHook(
     "refs/heads/feature/example 1111111111111111111111111111111111111111 refs/heads/main 0000000000000000000000000000000000000000\n",
   );
   assert.equal(mainPush.status, 0);
-  assert.deepEqual(mainPush.commands, ["migrations:check"]);
+  assert.deepEqual(mainPush.commands, ["migrations:check", "quality:check"]);
 
   const mainDeletion = await runHook(
     "(delete) 0000000000000000000000000000000000000000 refs/heads/main 1111111111111111111111111111111111111111\n",

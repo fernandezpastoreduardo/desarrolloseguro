@@ -1,0 +1,133 @@
+import type { CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
+import type { PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
+import type {
+  PublicAuditDeterministicBaselineV1,
+  PublicAuditDeterministicControlObservationV1,
+} from "./public-audit-deterministic-baseline-v1.js";
+import type {
+  PublicAuditBaselineCaptureInputV2,
+  PublicAuditBaselineSourceV2,
+} from "./public-audit-baseline-capture-bundle-v2.js";
+
+type TlsEvidence = Extract<PublicAuditBaselineCaptureInputV2["tls"], { state: "observed" }>["evidence"];
+type Control = PublicAuditDeterministicControlObservationV1["controlId"];
+type Identity = Pick<PublicAuditBaselineCaptureInputV2, "analysisId" | "runId" | "requestId">;
+const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
+
+/**
+ * Projects the existing transport baseline into the V2 capture input. It only maps and classifies: it
+ * observes nothing and never turns an unavailable source into evidence. Redirects are recorded, not followed.
+ */
+export function adaptPublicAuditBaselineToCaptureInputV2(
+  baseline: PublicAuditDeterministicBaselineV1,
+  identity: Identity,
+  observedAt: string,
+  certificateFailureReason?: CertificateFailureReason,
+): PublicAuditBaselineCaptureInputV2 {
+  const find = (controlId: Control) => baseline.observations.find((row) => row.controlId === controlId);
+  const http = adaptHttp(find("DS-HTTP-01"));
+  const redirected = http.state === "observed" && http.evidence.redirect !== null;
+  return {
+    ...identity,
+    requestedHostname: baseline.hostname,
+    observedAt,
+    dns: adaptDns(find("DS-DNS-01")),
+    tls: certificateFailureReason === undefined
+      ? adaptTls(find("DS-TLS-01"))
+      : adaptCertificateFailure(certificateFailureReason),
+    http,
+    // Headers of a redirecting document cannot be attributed to the redirect response that is recorded.
+    headers: redirected
+      ? { state: "unavailable", cause: "headers_metadata_unavailable" }
+      : adaptHeaders(find("DS-HDR-01")),
+  };
+}
+
+function adaptDns(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["dns"] {
+  const e = row?.evidence;
+  if (row?.status !== "observed") return unavailable("dns", row);
+  if (e?.addressClass !== "public") return { state: "unavailable", cause: "dns_resolution_blocked" };
+  if (typeof e.aRecordCount !== "number" || typeof e.aaaaRecordCount !== "number" ||
+      e.aRecordCount + e.aaaaRecordCount < 1) return { state: "unavailable", cause: "dns_metadata_unavailable" };
+  return { state: "observed", evidence: { aRecordCount: e.aRecordCount, aaaaRecordCount: e.aaaaRecordCount } };
+}
+
+function adaptTls(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["tls"] {
+  const e = row?.evidence;
+  if (row?.status !== "observed") return unavailable("tls", row);
+  if (typeof e?.certificateValid !== "boolean" || typeof e.hostnameMatches !== "boolean" ||
+      (e.protocol !== "TLSv1.2" && e.protocol !== "TLSv1.3")) return { state: "unavailable", cause: "tls_metadata_unavailable" };
+  return {
+    state: "observed",
+    evidence: {
+      protocol: e.protocol,
+      certificate: e.certificateValid ? "valid" : "invalid",
+      hostnameMatch: e.hostnameMatches ? "match" : "mismatch",
+    },
+  };
+}
+
+/**
+ * A failed strict verification with a diagnosed cause is a measured fact, not a missing one. A name mismatch is only
+ * reported by Node after the chain verified, so the certificate itself is "valid" in that case.
+ */
+function adaptCertificateFailure(reason: CertificateFailureReason): PublicAuditBaselineCaptureInputV2["tls"] {
+  const table: Record<CertificateFailureReason, readonly [TlsEvidence["certificate"], TlsEvidence["hostnameMatch"]]> = {
+    expired: ["expired", "unknown"],
+    self_signed: ["self_signed", "unknown"],
+    hostname_mismatch: ["valid", "mismatch"],
+    not_verifiable: ["invalid", "unknown"],
+  };
+  const [certificate, hostnameMatch] = table[reason];
+  return { state: "observed", evidence: { protocol: null, certificate, hostnameMatch } };
+}
+
+function adaptHttp(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["http"] {
+  const e = row?.evidence;
+  if (row?.status !== "observed") return unavailable("network", row);
+  if (e?.finalScheme !== "https" || typeof e.statusCode !== "number") {
+    return { state: "unavailable", cause: "http_metadata_unavailable" };
+  }
+  const redirect = e.redirect;
+  if (redirect === undefined || redirect.toHostname === null) {
+    return { state: "observed", evidence: { statusCode: e.statusCode, redirect: null } };
+  }
+  if (redirect.statusCode === null || !REDIRECT_STATUSES.has(redirect.statusCode)) {
+    return { state: "unavailable", cause: "redirect_metadata_inconsistent" };
+  }
+  return {
+    state: "observed",
+    evidence: { statusCode: redirect.statusCode, redirect: { toHostname: redirect.toHostname, toScheme: e.finalScheme } },
+  };
+}
+
+function adaptHeaders(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["headers"] {
+  const e = row?.evidence;
+  if (row?.status !== "observed") return unavailable("headers", row);
+  if (e?.finalScheme !== "https" || [e.hsts, e.nosniff, e.frameProtection, e.referrerPolicy, e.csp]
+    .some((value) => typeof value !== "boolean")) return { state: "unavailable", cause: "headers_metadata_unavailable" };
+  return {
+    state: "observed",
+    evidence: {
+      hsts: e.hsts!, nosniff: e.nosniff!, frameProtection: e.frameProtection!,
+      referrerPolicy: e.referrerPolicy!, csp: e.csp!,
+    },
+  };
+}
+
+type Unavailable = Extract<PublicAuditBaselineSourceV2<never>, { state: "unavailable" }>;
+
+/** Own failures (timeouts, budget, aborts) never become a verdict against the domain. */
+function unavailable(
+  source: "dns" | "tls" | "network" | "headers",
+  row: PublicAuditDeterministicControlObservationV1 | undefined,
+): Unavailable {
+  const code = row?.causeCode ?? null;
+  let cause: PublicAuditCaptureSourceCauseV2;
+  if (code === "analysis_budget_exceeded") cause = "capture_budget_exceeded";
+  else if (code === "request_aborted" || code === "request_timeout") cause = "capture_timeout";
+  else if (code === "tls_certificate_invalid" && source === "tls") cause = "tls_validation_failed";
+  else if (code === "observer_result_invalid" || code === "transport_metrics_unavailable") cause = "capture_protocol_failed";
+  else cause = source === "network" ? "http_metadata_unavailable" : `${source}_metadata_unavailable` as PublicAuditCaptureSourceCauseV2;
+  return { state: "unavailable", cause };
+}

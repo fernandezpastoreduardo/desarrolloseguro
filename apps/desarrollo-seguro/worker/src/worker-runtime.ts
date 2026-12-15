@@ -44,7 +44,7 @@ function assertDelay(value: number): void {
   }
 }
 
-function waitForDelay(delayMs: number, signal: AbortSignal): Promise<void> {
+export function waitForDelay(delayMs: number, signal: AbortSignal): Promise<void> {
   if (signal.aborted) return Promise.resolve();
   return new Promise((resolve) => {
     const finish = () => {
