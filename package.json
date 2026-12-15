@@ -31,6 +31,6 @@
   },
   "devDependencies": {
     "@sonar/scan": "5.1.0",
-    "lighthouse": "13.6.0"
+    "lighthouse": "13.8.0"
   }
 }
