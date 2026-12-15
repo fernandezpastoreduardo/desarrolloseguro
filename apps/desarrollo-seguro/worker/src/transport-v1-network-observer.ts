@@ -33,6 +33,7 @@ import {
 import { createPublicPolicyHttpsFetcher } from "./public-policy-https-fetcher.js";
 import { classifyPublicPolicyHtml } from "./public-policy-classifier.js";
 import { captureInternalException } from "./internal-exception-diagnostic.js";
+import { classifyCertificateFailureReason, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 
 export type NetworkProbeDiagnosticWriter = (line: string) => void;
 
@@ -52,6 +53,8 @@ export type TransportV1NetworkObserverDependencies = {
   inspectPage?: boolean;
   inspectPublicPolicies?: boolean;
   probeTlsVersions?: boolean;
+  /** Adds one tolerant handshake that reads why strict certificate verification failed. */
+  diagnoseCertificateFailure?: boolean;
   allowCustomTargetPath?: boolean;
   publicPolicyFetchDocument?: PublicPolicyFetchDocument;
   diagnosticWriter?: NetworkProbeDiagnosticWriter;
@@ -97,6 +100,43 @@ export function createTransportV1NetworkObserver(
       );
     },
     async observeTls(hostname, signal, targetPath = "/") {
+      const diagnoseCertificateFailure = async (strict: TransportV1ProbeResult): Promise<TransportV1ProbeResult> => {
+        if (dependencies.diagnoseCertificateFailure !== true || strict.errorCode !== "tls_certificate_invalid" || signal.aborted) {
+          return strict;
+        }
+        let reason: CertificateFailureReason | undefined;
+        let requestsCount = 0;
+        let bytesCount = 0;
+        try {
+          const result = await requestPinnedHttps(
+            {
+              hostname,
+              path: targetPath,
+              method: "HEAD",
+              allowedPaths: [targetPath],
+              allowCustomPaths: dependencies.allowCustomTargetPath,
+              signal,
+              allowUntrustedCertificate: true,
+              timeoutMs: 2_000,
+            },
+            { lookupFactory, requestFactory: dependencies.httpsRequestFactory },
+          );
+          requestsCount = result.requestsCount;
+          bytesCount = result.bytesCount;
+          reason = classifyCertificateFailureReason(result.tlsAuthorizationError);
+        } catch (error) {
+          if (error instanceof PinnedTransportError) {
+            requestsCount = error.requestsCount;
+            bytesCount = error.bytesCount;
+          }
+        }
+        return {
+          ...strict,
+          evidence: reason === undefined ? strict.evidence : { ...strict.evidence, certificateFailureReason: reason },
+          requestsCount: strict.requestsCount + requestsCount,
+          bytesCount: strict.bytesCount + bytesCount,
+        };
+      };
       const negotiated = await collectProbe(
         () =>
           requestPinnedHttps(
@@ -123,7 +163,8 @@ export function createTransportV1NetworkObserver(
         "tls",
         diagnosticWriter,
       );
-      if (!dependencies.probeTlsVersions || signal.aborted) return negotiated;
+      const diagnosed = await diagnoseCertificateFailure(negotiated);
+      if (!dependencies.probeTlsVersions || signal.aborted) return diagnosed;
 
       const versionResults: TransportV1ProbeResult[] = [];
       for (const probe of TLS_VERSION_PROBES) {
