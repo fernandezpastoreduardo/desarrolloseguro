@@ -19,6 +19,8 @@ El worker puede procesar los análisis de `/app/v2/` con mediciones de red deter
 
 Si la verificación estricta del certificado falla, la sonda hace un único handshake tolerante adicional (solo lectura, mismo presupuesto) para leer el motivo: caducado, autofirmado, nombre que no coincide u otro motivo de no verificación. Solo se activa para el perfil `transport-v1` que usa V2; `/app/` y sus perfiles `domain-v*` no cambian. Este dato todavía no se publica como hallazgo (siguientes cortes).
 
+Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Los fallos propios del auditor nunca generan hallazgos.
+
 ## Privacidad y límites
 
 Solo se guardan hechos mínimos (versión TLS, fechas del certificado, presencia de cabeceras, códigos de estado). Nunca cuerpos de respuesta ni valores de cookies. Rigen los límites del broker de salida de V1 (24 peticiones y 2 MiB por análisis, IP privadas rechazadas).

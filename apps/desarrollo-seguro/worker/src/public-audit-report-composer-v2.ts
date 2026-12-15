@@ -66,8 +66,8 @@ export function composePublicAuditReportV2(
       facts: composition.captureFacts,
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
-  } catch {
-    throw new Error("public_audit_report_composer_v2_invalid");
+  } catch (error) {
+    throw new Error("public_audit_report_composer_v2_invalid", { cause: error });
   }
 }
 
