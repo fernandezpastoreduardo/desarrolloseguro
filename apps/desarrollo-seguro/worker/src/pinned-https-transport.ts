@@ -56,6 +56,8 @@ export type PinnedHttpsResult = {
   redirectCount: number;
   remoteAddress: string | undefined;
   tlsAuthorized: boolean;
+  /** Node's verification error code; only read when the caller allowed an untrusted certificate. */
+  tlsAuthorizationError?: string;
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
   passivePageSignals?: ReturnType<typeof inspectPassivePageSignals>;
@@ -166,6 +168,7 @@ export async function requestPinnedHttps(
         redirectCount,
         remoteAddress: result.remoteAddress,
         tlsAuthorized: result.tlsAuthorized,
+        ...(result.tlsAuthorizationError === undefined ? {} : { tlsAuthorizationError: result.tlsAuthorizationError }),
         tlsProtocol: result.tlsProtocol,
         securityHeaders: result.securityHeaders,
         ...(result.passivePageSignals
@@ -240,6 +243,7 @@ type MakeRequestResult = {
   location: string | undefined;
   remoteAddress: string | undefined;
   tlsAuthorized: boolean;
+  tlsAuthorizationError?: string;
   tlsProtocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | undefined;
   securityHeaders: SecurityHeaderEvidence | null;
   bytesCount: number;
@@ -364,6 +368,10 @@ function makeRequest(input: MakeRequestInput): Promise<MakeRequestResult> {
             location: getSingleHeader(response, "location"),
             remoteAddress,
             tlsAuthorized: socket instanceof TLSSocket && socket.authorized,
+            ...(input.allowUntrustedCertificate && socket instanceof TLSSocket && !socket.authorized &&
+              typeof socket.authorizationError === "string"
+              ? { tlsAuthorizationError: socket.authorizationError }
+              : {}),
             tlsProtocol: getTlsProtocol(socket),
             securityHeaders: assessSecurityHeaders(
               response.headers,

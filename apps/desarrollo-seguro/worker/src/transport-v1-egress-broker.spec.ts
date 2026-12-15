@@ -160,4 +160,27 @@ describe("createTransportV1EgressBroker", () => {
       result: { evidence: {}, requestsCount: 0, bytesCount: 0 },
     });
   });
+
+  it("relays the certificate failure reason together with the strict verification error", async () => {
+    const source = makeSource();
+    vi.mocked(source.observeTls).mockResolvedValue({
+      evidence: { certificateFailureReason: "expired" },
+      requestsCount: 2,
+      bytesCount: 0,
+      errorCode: "tls_certificate_invalid",
+    });
+    const broker = createTransportV1EgressBroker(HOSTNAME, source);
+    const brokerRequest = request("tls");
+
+    await expect(broker(brokerRequest, new AbortController().signal)).resolves.toEqual({
+      protocolVersion: 1,
+      requestId: brokerRequest.requestId,
+      result: {
+        evidence: { certificateFailureReason: "expired" },
+        requestsCount: 2,
+        bytesCount: 0,
+        errorCode: "tls_certificate_invalid",
+      },
+    });
+  });
 });
