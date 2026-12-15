@@ -1,0 +1,163 @@
+import type { PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
+import {
+  createPublicAuditCaptureBundleV2,
+  type PublicAuditCaptureBundleV2,
+} from "./public-audit-capture-bundle-v2.js";
+
+type Source = "dns" | "tls" | "network" | "headers";
+type Branch = "reject" | "accept_withdraw";
+
+export type PublicAuditBaselineSourceV2<Evidence> =
+  | { state: "observed"; evidence: Evidence }
+  | { state: "unavailable"; cause: PublicAuditCaptureSourceCauseV2 };
+
+export type PublicAuditBaselineCaptureInputV2 = {
+  analysisId: string;
+  runId: string;
+  requestId: string;
+  requestedHostname: string;
+  /** Canonical UTC instant (milliseconds) at which the single baseline request completed. */
+  observedAt: string;
+  dns: PublicAuditBaselineSourceV2<{ aRecordCount: number; aaaaRecordCount: number }>;
+  tls: PublicAuditBaselineSourceV2<{
+    protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
+    certificate: "valid" | "invalid" | "unknown";
+    hostnameMatch: "match" | "mismatch" | "unknown";
+  }>;
+  /** Main-document response of `https://hostname/`; a redirect is recorded but never followed here. */
+  http: PublicAuditBaselineSourceV2<{
+    statusCode: number;
+    redirect: null | { toHostname: string; toScheme: "http" | "https" };
+  }>;
+  headers: PublicAuditBaselineSourceV2<{
+    hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean;
+  }>;
+};
+
+const UNREACHED = "capture_observation_incomplete" as const;
+const CAPTURE_ATTRIBUTIONS: ReadonlyArray<readonly [Branch, string, string]> = [
+  ["reject", "before_consent", "initial"],
+  ["reject", "rejected", "after_action"],
+  ["accept_withdraw", "before_consent", "initial"],
+  ["accept_withdraw", "accepted", "after_action"],
+  ["accept_withdraw", "accepted", "after_reload"],
+  ["accept_withdraw", "after_withdrawal", "after_action"],
+  ["accept_withdraw", "after_withdrawal", "after_reload"],
+];
+
+/**
+ * Turns the single unconsented baseline observation into a validated CaptureBundleV2. The same
+ * observation is recorded for both consent branches; every later checkpoint is explicitly unreached.
+ */
+export function createPublicAuditBaselineCaptureBundleV2(input: PublicAuditBaselineCaptureInputV2): PublicAuditCaptureBundleV2 {
+  const identity = {
+    analysisId: input.analysisId, runId: input.runId, requestId: input.requestId,
+    requestedHostname: input.requestedHostname,
+  };
+  return createPublicAuditCaptureBundleV2({
+    contractVersion: 2,
+    ...identity,
+    deterministicFacts: {
+      contractVersion: 2,
+      ...identity,
+      captureComplete: false,
+      captureCauseCode: UNREACHED,
+      branches: [
+        { branch: "reject", phases: [baselinePhase("reject", input), unreachedPhase("rejected", ["after_action"])] },
+        {
+          branch: "accept_withdraw",
+          phases: [
+            baselinePhase("accept_withdraw", input),
+            unreachedPhase("accepted", ["after_action", "after_reload"]),
+            unreachedPhase("after_withdrawal", ["after_action", "after_reload"]),
+          ],
+        },
+      ],
+    },
+    navigationFacts: {
+      contractVersion: 2,
+      ...identity,
+      coverage: CAPTURE_ATTRIBUTIONS.map(([branch, phase, checkpoint]) => {
+        const baseline = phase === "before_consent";
+        const complete = baseline && input.http.state === "observed";
+        return {
+          branch, phase, checkpoint, status: complete ? "complete" : "incomplete",
+          causeCode: complete ? null : UNREACHED,
+        };
+      }),
+      events: navigationEvents(input),
+    },
+  });
+}
+
+function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2) {
+  const causes = sourceCauses(input);
+  const attempted = [input.dns, input.tls, input.http, input.headers].some(({ state }) => state === "observed");
+  const hostname = input.requestedHostname;
+  const common = { branch, checkpoint: "initial" as const, hostname, observedAt: input.observedAt };
+  return {
+    phase: "before_consent" as const,
+    // The attempt concluded as soon as any source answered; sources that did not answer carry their cause.
+    checkpoints: [{
+      checkpoint: "initial" as const,
+      status: attempted ? "complete" as const : "incomplete" as const,
+      observedAt: attempted ? input.observedAt : null,
+      causeCode: attempted ? null : UNREACHED,
+      sourceCauses: causes,
+    }],
+    sources: Object.fromEntries((Object.keys(causes) as Source[]).map((source) =>
+      [source, causes[source] === null ? "complete" : "incomplete"])),
+    causes,
+    events: input.http.state !== "observed" ? [] : [{
+      ...common, sequence: 1, documentSequence: 1,
+      connectionSequence: input.tls.state === "observed" ? 1 : null,
+      phaseAtStart: "before_consent" as const, responsePhase: "before_consent" as const,
+      scheme: "https" as const, method: "GET" as const, resourceType: "document" as const,
+      isMainDocument: true, outcome: "completed" as const, statusCode: input.http.evidence.statusCode,
+      redirect: input.http.evidence.redirect === null ? null : { ...input.http.evidence.redirect, followed: false },
+      securityHeaders: input.headers.state === "observed" ? input.headers.evidence : null,
+    }],
+    dnsResolutions: input.dns.state !== "observed" ? [] : [{
+      ...common, sequence: 1, status: "resolved" as const,
+      aRecordCount: input.dns.evidence.aRecordCount, aaaaRecordCount: input.dns.evidence.aaaaRecordCount,
+      addressClass: "all_public" as const, authorization: "authorized" as const,
+    }],
+    tlsConnections: input.tls.state !== "observed" ? [] : [{
+      ...common, connectionSequence: 1, observedPhase: "before_consent" as const,
+      protocol: input.tls.evidence.protocol, certificate: input.tls.evidence.certificate,
+      hostnameMatch: input.tls.evidence.hostnameMatch,
+    }],
+  };
+}
+
+function unreachedPhase(phase: "rejected" | "accepted" | "after_withdrawal", checkpoints: string[]) {
+  const causes = { network: UNREACHED, dns: UNREACHED, tls: UNREACHED, headers: UNREACHED };
+  return {
+    phase,
+    checkpoints: checkpoints.map((checkpoint) => ({
+      checkpoint, status: "incomplete" as const, observedAt: null, causeCode: UNREACHED, sourceCauses: causes,
+    })),
+    sources: { network: "incomplete", dns: "incomplete", tls: "incomplete", headers: "incomplete" },
+    causes,
+    events: [],
+    dnsResolutions: [],
+    tlsConnections: [],
+  };
+}
+
+function sourceCauses(input: PublicAuditBaselineCaptureInputV2): Record<Source, PublicAuditCaptureSourceCauseV2 | null> {
+  const cause = <E>(source: PublicAuditBaselineSourceV2<E>) => source.state === "observed" ? null : source.cause;
+  return { network: cause(input.http), dns: cause(input.dns), tls: cause(input.tls), headers: cause(input.headers) };
+}
+
+function navigationEvents(input: PublicAuditBaselineCaptureInputV2) {
+  if (input.http.state !== "observed") return [];
+  const status = input.http.evidence.statusCode;
+  return (["reject", "accept_withdraw"] as const).map((branch) => ({
+    branch, phase: "before_consent", checkpoint: "initial", sequence: 1, kind: "requested_document",
+    observedAt: input.observedAt, responseObservedAt: input.observedAt,
+    destinationStatusCode: null, destinationObservedAt: null,
+    fromHostname: input.requestedHostname, fromScheme: "https", toHostname: null, toScheme: null,
+    statusCode: status, initiatorType: null, sourceSequence: null, destinationSequence: null,
+  }));
+}
