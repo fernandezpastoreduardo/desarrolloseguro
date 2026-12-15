@@ -113,7 +113,6 @@ jobs:
 
   dependency-audit:
     name: Dependency audit
-    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -323,9 +322,34 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  fresh-vulnerability-rescan:
+    name: Fresh vulnerability rescan
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Trivy scanner
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+      - name: Rescan locked dependencies against today's vulnerability database
+        run: >-
+          trivy fs
+          --scanners vuln
+          --pkg-types library
+          --severity HIGH,CRITICAL
+          --timeout 10m
+          --exit-code 1
+          pnpm-lock.yaml
+
   deploy:
     name: Deploy Desarrollo Seguro
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.authorize_deploy
+    needs: [dependency-audit, fresh-vulnerability-rescan]
     runs-on: ubuntu-24.04
     permissions:
       contents: read
