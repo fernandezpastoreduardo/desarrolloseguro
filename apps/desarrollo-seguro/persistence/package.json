@@ -15,6 +15,22 @@
     "./provider-catalog-scheduler": {
       "types": "./dist/provider-catalog-scheduler.d.ts",
       "import": "./dist/provider-catalog-scheduler.js"
+    },
+    "./public-audit-job-store": {
+      "types": "./dist/public-audit-job-store.d.ts",
+      "import": "./dist/public-audit-job-store.js"
+    },
+    "./public-audit-v2-report-store": {
+      "types": "./dist/public-audit-v2-report-store.d.ts",
+      "import": "./dist/public-audit-v2-report-store.js"
+    },
+    "./public-audit-v1-fixture": {
+      "types": "./dist/public-audit-v1-fixture.d.ts",
+      "import": "./dist/public-audit-v1-fixture.js"
+    },
+    "./public-audit-v2-persistence-fixture": {
+      "types": "./dist/public-audit-v2-persistence-fixture.d.ts",
+      "import": "./dist/public-audit-v2-persistence-fixture.js"
     }
   },
   "scripts": {

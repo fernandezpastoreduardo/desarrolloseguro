@@ -183,7 +183,11 @@ describePostgres.sequential(
         api_can_execute_target_url_request: boolean;
         api_can_read_public_audit_v2_report: boolean;
         api_can_read_public_audit_v2_history: boolean;
-        api_cannot_admit_public_audit: boolean;
+        api_can_admit_public_audit: boolean;
+        api_can_read_public_audit_job: boolean;
+        api_cannot_claim_public_audit: boolean;
+        api_cannot_update_public_audit: boolean;
+        api_cannot_fail_public_audit: boolean;
         api_cannot_publish_public_audit: boolean;
         worker_can_execute_scan_admission: boolean;
         worker_can_execute_on_demand_request: boolean;
@@ -196,6 +200,16 @@ describePostgres.sequential(
         worker_can_execute_completion: boolean;
         worker_can_update_scan_progress: boolean;
         worker_can_execute_public_policy_completion: boolean;
+        worker_can_execute_public_audit_claim: boolean;
+        worker_can_execute_public_audit_lease_renewal: boolean;
+        worker_can_execute_public_audit_progress_update: boolean;
+        worker_can_execute_public_audit_recovery: boolean;
+        worker_can_execute_public_audit_failure: boolean;
+        worker_can_execute_public_audit_publish_v2: boolean;
+        worker_cannot_enqueue_public_audit: boolean;
+        worker_cannot_finish_public_audit_directly: boolean;
+        worker_cannot_mutate_public_audit_jobs: boolean;
+        worker_cannot_mutate_public_audit_reports: boolean;
         worker_can_execute_lease_recovery: boolean;
         migrator_can_execute_retention: boolean;
         api_can_execute_retention: boolean;
@@ -245,7 +259,11 @@ describePostgres.sequential(
          has_function_privilege('ds_api', 'public.ds_request_on_demand_target_scan(text,text)', 'EXECUTE') AS api_can_execute_target_url_request,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_report(uuid)', 'EXECUTE') AS api_can_read_public_audit_v2_report,
          has_function_privilege('ds_api', 'public.ds_read_public_audit_v2_history(text,integer)', 'EXECUTE') AS api_can_read_public_audit_v2_history,
-         NOT has_function_privilege('ds_api', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS api_cannot_admit_public_audit,
+         has_function_privilege('ds_api', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS api_can_admit_public_audit,
+         has_function_privilege('ds_api', 'public.ds_read_public_audit_job(text,uuid)', 'EXECUTE') AS api_can_read_public_audit_job,
+         NOT has_function_privilege('ds_api', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS api_cannot_claim_public_audit,
+         NOT has_function_privilege('ds_api', 'public.ds_update_public_audit_progress(uuid,uuid,jsonb)', 'EXECUTE') AS api_cannot_update_public_audit,
+         NOT has_function_privilege('ds_api', 'public.ds_fail_public_audit(uuid,uuid,text)', 'EXECUTE') AS api_cannot_fail_public_audit,
          NOT has_function_privilege('ds_api', 'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS api_cannot_publish_public_audit,
          has_function_privilege('ds_worker', 'public.ds_ensure_fresh_scan(text,text,text)', 'EXECUTE') AS worker_can_execute_scan_admission,
          has_function_privilege('ds_worker', 'public.ds_request_on_demand_scan(text)', 'EXECUTE') AS worker_can_execute_on_demand_request,
@@ -268,6 +286,30 @@ describePostgres.sequential(
          has_function_privilege('ds_worker', 'public.ds_complete_scan_with_privacy(uuid,uuid,timestamp with time zone,text,timestamp with time zone,text,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_execute_completion,
          has_function_privilege('ds_worker', 'public.ds_update_scan_progress(uuid,uuid,jsonb)', 'EXECUTE') AS worker_can_update_scan_progress,
          has_function_privilege('ds_worker', 'public.ds_complete_scan_with_transparency(uuid,uuid,timestamp with time zone,text,timestamp with time zone,text,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_execute_public_policy_completion,
+         has_function_privilege('ds_worker', 'public.ds_claim_next_public_audit(integer)', 'EXECUTE') AS worker_can_execute_public_audit_claim,
+         has_function_privilege('ds_worker', 'public.ds_renew_public_audit_lease(uuid,uuid,integer)', 'EXECUTE') AS worker_can_execute_public_audit_lease_renewal,
+         has_function_privilege('ds_worker', 'public.ds_update_public_audit_progress(uuid,uuid,jsonb)', 'EXECUTE') AS worker_can_execute_public_audit_progress_update,
+         has_function_privilege('ds_worker', 'public.ds_recover_expired_public_audits(integer)', 'EXECUTE') AS worker_can_execute_public_audit_recovery,
+         has_function_privilege('ds_worker', 'public.ds_fail_public_audit(uuid,uuid,text)', 'EXECUTE') AS worker_can_execute_public_audit_failure,
+         has_function_privilege('ds_worker', 'public.ds_publish_public_audit_report_v2_under_lease(uuid,uuid,jsonb)', 'EXECUTE') AS worker_can_execute_public_audit_publish_v2,
+         NOT has_function_privilege('ds_worker', 'public.ds_enqueue_public_audit(text,text)', 'EXECUTE') AS worker_cannot_enqueue_public_audit,
+         NOT has_function_privilege('ds_worker', 'public.ds_finish_public_audit(uuid,uuid,text,text,uuid,uuid)', 'EXECUTE') AS worker_cannot_finish_public_audit_directly,
+         NOT (
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'INSERT') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'UPDATE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'DELETE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_jobs', 'TRUNCATE') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_jobs', 'INSERT') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_jobs', 'UPDATE')
+         ) AS worker_cannot_mutate_public_audit_jobs,
+         NOT (
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'DELETE') OR
+           has_table_privilege('ds_worker', 'public.ds_public_audit_reports', 'TRUNCATE') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_reports', 'INSERT') OR
+           has_any_column_privilege('ds_worker', 'public.ds_public_audit_reports', 'UPDATE')
+         ) AS worker_cannot_mutate_public_audit_reports,
          has_function_privilege('ds_worker', 'public.ds_complete_scan(uuid,uuid,timestamp with time zone,text,timestamp with time zone,text,jsonb,jsonb,jsonb)', 'EXECUTE') AS worker_can_execute_legacy_completion,
          has_function_privilege('ds_worker', 'public.ds_recover_expired_scan_leases(integer)', 'EXECUTE') AS worker_can_execute_lease_recovery,
          has_function_privilege('ds_migrator', 'public.ds_purge_expired_reports(timestamp with time zone)', 'EXECUTE') AS migrator_can_execute_retention,
@@ -323,7 +365,11 @@ describePostgres.sequential(
         api_can_execute_target_url_request: true,
         api_can_read_public_audit_v2_report: true,
         api_can_read_public_audit_v2_history: true,
-        api_cannot_admit_public_audit: true,
+        api_can_admit_public_audit: true,
+        api_can_read_public_audit_job: true,
+        api_cannot_claim_public_audit: true,
+        api_cannot_update_public_audit: true,
+        api_cannot_fail_public_audit: true,
         api_cannot_publish_public_audit: true,
         worker_can_execute_scan_admission: false,
         worker_can_execute_on_demand_request: false,
@@ -336,6 +382,16 @@ describePostgres.sequential(
         worker_can_execute_completion: true,
         worker_can_update_scan_progress: true,
         worker_can_execute_public_policy_completion: true,
+        worker_can_execute_public_audit_claim: true,
+        worker_can_execute_public_audit_lease_renewal: true,
+        worker_can_execute_public_audit_progress_update: true,
+        worker_can_execute_public_audit_recovery: true,
+        worker_can_execute_public_audit_failure: true,
+        worker_can_execute_public_audit_publish_v2: true,
+        worker_cannot_enqueue_public_audit: true,
+        worker_cannot_finish_public_audit_directly: true,
+        worker_cannot_mutate_public_audit_jobs: true,
+        worker_cannot_mutate_public_audit_reports: true,
         worker_can_execute_legacy_completion: false,
         worker_can_execute_lease_recovery: true,
         migrator_can_execute_retention: true,
