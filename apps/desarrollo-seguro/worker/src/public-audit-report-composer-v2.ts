@@ -1,0 +1,86 @@
+import type {
+  PublicAuditModelAdvisoryV2,
+  PublicAuditFindingV1,
+  PublicAuditFactGroupV2,
+  PublicAuditSourceV1,
+  PublicAuditPublishedLegalConsequenceV1,
+  PublicAuditRequestedUrl404AdmissionContextV1,
+  PublicAuditCausalValidationV1,
+  PublicAuditPublishedReportV2,
+} from "@desarrolloseguro/core";
+import {
+  assemblePublicAuditReportV2,
+} from "./public-audit-report-assembler-v2.js";
+import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
+
+const INPUT_KEYS = [
+  "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
+  "diagnostics", "limitations", "summaryCode",
+];
+
+export type PublicAuditReportComposerV2Input = {
+  runComposition: PublicAuditRunComposerV2Result;
+  reportId: string;
+  findings: PublicAuditFindingV1[];
+  modelAdvisories: PublicAuditModelAdvisoryV2[];
+  factGroups: PublicAuditFactGroupV2[];
+  sources: PublicAuditSourceV1[];
+  legalConsequences: PublicAuditPublishedLegalConsequenceV1[];
+  diagnostics: unknown;
+  limitations: unknown;
+  summaryCode: "audit_complete" | "audit_incomplete" | "accredited_findings" | "confirmed_legal_violation";
+};
+
+export type PublicAuditReportComposerV2Result = {
+  run: PublicAuditRunComposerV2Result["run"];
+  report: PublicAuditPublishedReportV2;
+};
+
+/** Composes ReportV2 from one Run composition and its exact correlated evidence and FactsV2. */
+export function composePublicAuditReportV2(
+  input: PublicAuditReportComposerV2Input,
+  causalValidation: PublicAuditCausalValidationV1,
+  requestedUrl404Context?: PublicAuditRequestedUrl404AdmissionContextV1,
+): PublicAuditReportComposerV2Result {
+  try {
+    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS) || !isRecord(input.runComposition) ||
+        !hasExactKeys(input.runComposition, [
+          "run", "captureFacts", "evidence", "recipientObservationStatus", "dataFlows",
+        ]) || input.runComposition.recipientObservationStatus !== "unknown" ||
+        !Array.isArray(input.runComposition.dataFlows) || input.runComposition.dataFlows.length !== 0) invalid();
+    const composition = input.runComposition;
+    const report = assemblePublicAuditReportV2({
+      reportId: input.reportId,
+      run: composition.run,
+      findings: input.findings,
+      modelAdvisories: input.modelAdvisories,
+      factGroups: input.factGroups,
+      sources: input.sources,
+      evidence: composition.evidence,
+      recipientObservationStatus: composition.recipientObservationStatus,
+      dataFlows: composition.dataFlows,
+      legalConsequences: input.legalConsequences,
+      diagnostics: input.diagnostics,
+      limitations: input.limitations,
+      summaryCode: input.summaryCode,
+      facts: composition.captureFacts,
+    }, causalValidation, requestedUrl404Context);
+    return { run: composition.run, report };
+  } catch {
+    throw new Error("public_audit_report_composer_v2_invalid");
+  }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value) &&
+    (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+}
+
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  const actual = Reflect.ownKeys(value);
+  return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+}
+
+function invalid(): never {
+  throw new Error("public_audit_report_composer_v2_invalid");
+}

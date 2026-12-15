@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { PostgresPublicAuditJobStore } from "@desarrolloseguro/persistence/public-audit-job-store";
 import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
+import { createPublicAuditV2TransportProcessor } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 
 /**
@@ -46,9 +47,22 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
   let running: Promise<void>;
   const seen: PublicAuditProcessorClaimV2[] = [];
 
+  /** The production V2-3 processor over a stubbed isolated run (the coordinator is not available locally). */
+  const transportChecks = [
+    { controlId: "DS-DNS-01", evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 } },
+    { controlId: "DS-TLS-01", evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true } },
+    { controlId: "DS-HTTP-01", evidence: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" } },
+    { controlId: "DS-HDR-01", evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
+  ];
+  const realProcessor = createPublicAuditV2TransportProcessor({
+    runner: { execute: async () => ({ checks: transportChecks as never }) },
+    onProgress: () => undefined,
+  });
+
   /** Behaviour is keyed by hostname so jobs left by other suites are processed harmlessly. */
   function execute(claim: PublicAuditProcessorClaimV2): Promise<PublicAuditProcessorResultV2> {
     seen.push(claim);
+    if (claim.hostname.startsWith("real-")) return realProcessor.execute(claim, new AbortController().signal);
     const analysisId = claim.analysisId;
     if (claim.hostname.startsWith("fail-")) {
       return Promise.resolve({ outcome: "failed", analysisId, failureCode: "capture_failed", stage: "capture" });
@@ -111,7 +125,7 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
   async function settled(hostname: string, jobId: string): Promise<JobRow> {
     let last!: JobRow;
     await expect.poll(async () => (last = await readJob(hostname, jobId)).state, { timeout: 20_000, interval: 50 })
-      .toMatch(/^(complete|failed)$/u);
+      .toMatch(/^(complete|incomplete|failed)$/u);
     return last;
   }
 
@@ -125,6 +139,16 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
       "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
     expect(report.rows[0]).toMatchObject({ report_id: job.report_id, hostname });
     expect(seen.filter((claim) => claim.jobId === jobId)).toHaveLength(1);
+  });
+
+  it("publishes the V2-3 processor's incomplete network report and serves it through ds_api", async () => {
+    const hostname = host("real");
+    const jobId = await enqueue(hostname);
+    const job = await settled(hostname, jobId);
+    expect(job).toMatchObject({ state: "incomplete", public_error_code: null });
+    const report = await api.query<{ report_id: string; report_json: { status: string; score: { state: string }; finalHostname: string } }>(
+      "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
+    expect(report.rows[0]!.report_json).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" }, finalHostname: hostname });
   });
 
   it("ends failed with the closed code and publishes no report when the processor fails", async () => {
