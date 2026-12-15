@@ -14,6 +14,16 @@ const [workflow, deployScript, archiveGateway, compose, provisioner] = await Pro
 const normalizedDeployScript = deployScript.replace(/\\\n/gu, " ");
 const publicAuditLab04 = await readFile("scripts/run-development-security-public-audit-lab-04.sh", "utf8");
 
+const dockerfile = await readFile("Dockerfile", "utf8");
+const pnpmInstalls = dockerfile.match(/^RUN .*pnpm install .*$/gmu) ?? [];
+assert.equal(pnpmInstalls.length, 5, "all five pnpm installs must be checked");
+for (const install of pnpmInstalls) {
+  assert.match(
+    install,
+    /--mount=type=cache,target=\/pnpm-store,sharing=locked pnpm install --store-dir \/pnpm-store /u,
+    "every pnpm install in the Dockerfile must share the BuildKit pnpm store cache",
+  );
+}
 assert.match(workflow, /^name: CI\/CD Desarrollo Seguro$/mu);
 assert.match(workflow, /^  pull_request:$/mu);
 assert.match(workflow, /^  push:\n    branches: \[main\]$/mu);
