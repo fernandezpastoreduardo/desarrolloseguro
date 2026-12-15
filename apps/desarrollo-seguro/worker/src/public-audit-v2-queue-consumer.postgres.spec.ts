@@ -91,10 +91,16 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     await Promise.all([admin?.end(), api?.end(), worker?.end()]);
   });
 
+  /** The admission suite may leave the queue full; wait until the consumer drains it. */
   async function enqueue(hostname: string): Promise<string> {
-    const result = await api.query<{ job_id: string }>(
-      "SELECT job_id FROM public.ds_enqueue_public_audit($1, $2)", [hostname, `https://${hostname}/`]);
-    return result.rows[0]!.job_id;
+    let jobId: string | null = null;
+    await expect.poll(async () => {
+      const result = await api.query<{ outcome: string; job_id: string | null }>(
+        "SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)", [hostname, `https://${hostname}/`]);
+      jobId = result.rows[0]!.job_id;
+      return result.rows[0]!.outcome;
+    }, { timeout: 20_000, interval: 100 }).not.toBe("capacity_reached");
+    return jobId!;
   }
 
   async function readJob(hostname: string, jobId: string): Promise<JobRow> {
