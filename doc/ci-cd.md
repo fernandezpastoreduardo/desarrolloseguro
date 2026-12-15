@@ -79,3 +79,5 @@ La ausencia de información exigible o la denegación explícita es un fallo de
 transparencia; los fallos propios de red o del auditor quedan en revisión. La
 evidencia persistida contiene solo contadores y estados agregados. Véase
 [transparencia de políticas públicas](transparencia-politicas-publicas.md).
+
+Los builds Docker comparten un store de pnpm mediante una caché BuildKit (`--mount=type=cache`) para no descargar varias veces las mismas dependencias dentro del job de imágenes. La caché no se conserva entre ejecuciones ni cubre las capas de parches del sistema, que se reconstruyen siempre con `--pull` para que Trivy vea el estado real.
