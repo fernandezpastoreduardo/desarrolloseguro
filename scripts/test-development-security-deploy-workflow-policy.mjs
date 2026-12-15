@@ -45,10 +45,30 @@ assert.doesNotMatch(
   /^\s+needs:/mu,
   "quality, E2E, PostgreSQL, dependency audit, and image jobs must run independently",
 );
-assert.match(
+assert.doesNotMatch(
   workflow,
-  /needs: \[quality-gates, e2e, postgres-integration, dependency-audit, build-and-scan-images\]/u,
+  /github\.ref == 'refs\/heads\/main' \|\| github\.event_name != 'workflow_dispatch'/u,
+  "deploy dispatch must not repeat the CI gates",
 );
+assert.equal(
+  workflow.match(/^    if: github\.event_name != 'workflow_dispatch'$/gmu)?.length,
+  5,
+  "the five gate jobs must run only on pull_request and push",
+);
+const deployJob = workflow.split("\n  deploy:\n")[1] ?? "";
+assert.match(deployJob, /^    permissions:\n      contents: read\n      actions: read$/mu);
+assert.match(
+  deployJob,
+  /gh run list --workflow ci\.yml --commit "\$GITHUB_SHA" --event push --status success/u,
+  "deploy must require a green push CI run for the exact revision",
+);
+assert.match(deployJob, /development_security_deploy_ci_not_green/u);
+assert.ok(
+  deployJob.indexOf("development_security_deploy_ci_not_green") <
+    deployJob.indexOf("Prepare restricted SSH access"),
+  "the green-CI check must run before secrets are used",
+);
+assert.doesNotMatch(deployJob, /^    needs:/mu);
 assert.match(
   workflow,
   /runs-on: ubuntu-24\.04/u,
