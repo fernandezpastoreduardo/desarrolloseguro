@@ -31,6 +31,7 @@ export * from "./public-audit-published-report-legal-v1.js";
 export * from "./public-audit-published-report-v1.js";
 export * from "./public-audit-published-report-v2.js";
 export * from "./public-audit-requested-url-404-v1.js";
+export * from "./public-audit-tls-certificate-v1.js";
 export * from "./public-audit-rubric-v1.js";
 export * from "./public-audit-rubric-v2.js";
 export * from "./public-audit-run-v2.js";

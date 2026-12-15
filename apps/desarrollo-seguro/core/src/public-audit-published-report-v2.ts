@@ -626,7 +626,7 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
       !["all_public", "contains_non_public", "unknown"].includes(String(row.addressClass)) ||
       !["authorized", "blocked", "unknown"].includes(String(row.authorization)))) invalid();
   if (row.kind === "tls" && (row.protocol !== null && !["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"].includes(String(row.protocol)) ||
-      !["valid", "invalid", "unknown"].includes(String(row.certificate)) ||
+      !["valid", "invalid", "expired", "self_signed", "unknown"].includes(String(row.certificate)) ||
       !["match", "mismatch", "unknown"].includes(String(row.hostnameMatch)))) invalid();
   if (row.kind === "http" && (!boundedInteger(row.documentSequence, 0, 100_000) ||
       !boundedInteger(row.requestSequence, 0, 100_000) || !["http", "https"].includes(String(row.scheme)) ||

@@ -69,8 +69,8 @@ function describeEvidence(evidence: PublicAuditPublishedReportV2["deterministicM
   return `${host}; HTTP ${evidence.statusCode}; HSTS ${yesNo(evidence.hsts)}, nosniff ${yesNo(evidence.nosniff)}, protección de marcos ${yesNo(evidence.frameProtection)}, referrer policy ${yesNo(evidence.referrerPolicy)}, CSP ${yesNo(evidence.csp)}.`;
 }
 
-function getCertificateLabel(value: "valid" | "invalid" | "unknown"): string {
-  return { valid: "válido", invalid: "inválido", unknown: "desconocido" }[value];
+function getCertificateLabel(value: "valid" | "invalid" | "expired" | "self_signed" | "unknown"): string {
+  return { valid: "válido", invalid: "inválido", expired: "caducado", self_signed: "autofirmado", unknown: "desconocido" }[value];
 }
 
 function getHostnameMatchLabel(value: "match" | "mismatch" | "unknown"): string {

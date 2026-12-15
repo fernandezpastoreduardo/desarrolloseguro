@@ -65,6 +65,30 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect(tls).toMatchObject({ status: "unknown", causeCode: "capture_timeout" });
   });
 
+  it.each([
+    ["expired", "expired", "unknown"],
+    ["self_signed", "self_signed", "unknown"],
+    ["hostname_mismatch", "valid", "mismatch"],
+    ["not_verifiable", "invalid", "unknown"],
+  ])("measures a diagnosed %s certificate failure instead of leaving TLS unavailable", async (reason, certificate, hostnameMatch) => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { certificateFailureReason: reason }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const facts = JSON.stringify(result.captureFacts);
+    expect(facts).toContain(`"certificate":"${certificate}"`);
+    expect(facts).toContain(`"hostnameMatch":"${hostnameMatch}"`);
+  });
+
+  it("ignores an undiagnosed or unknown reason", async () => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { certificateFailureReason: "something_else" }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    expect(JSON.stringify((result as { captureFacts: unknown }).captureFacts)).not.toContain('"certificate":"');
+  });
+
   it("fails the job with a closed code, without detail, when the isolated run fails", async () => {
     const { instance, onProgress } = processor(async () => { throw new Error("secret internal detail"); });
     const result = await instance.execute(CLAIM, new AbortController().signal);

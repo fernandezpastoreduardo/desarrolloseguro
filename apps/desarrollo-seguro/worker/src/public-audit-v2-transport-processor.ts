@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
+import { CERTIFICATE_FAILURE_REASONS, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
 import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baseline-adapter-v2.js";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import { createPublicAuditDeterministicBaselineV1 } from "./public-audit-deterministic-baseline-v1.js";
@@ -54,7 +55,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
         const requestId = createId();
         const reportId = createId();
         const capture = adaptPublicAuditBaselineToCaptureInputV2(
-          baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt);
+          baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks));
         const { run, captureFacts, report } = assemblePublicAuditBaselineAggregateV2({
           capture, reportId, startedAt, completedAt, createId,
         });
@@ -78,4 +79,10 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
 
 function canonicalInstant(value: Date): string {
   return value.toISOString();
+}
+
+/** Reads the closed diagnosis of a failed strict TLS verification; anything else is ignored, never guessed. */
+function readCertificateFailureReason(checks: readonly ScanCheck[]): CertificateFailureReason | undefined {
+  const value = checks.find((check) => check.controlId === "DS-TLS-01")?.evidence?.certificateFailureReason;
+  return CERTIFICATE_FAILURE_REASONS.find((reason) => reason === value);
 }

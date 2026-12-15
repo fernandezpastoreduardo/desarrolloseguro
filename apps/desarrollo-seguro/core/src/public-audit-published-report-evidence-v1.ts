@@ -22,7 +22,7 @@ type EvidenceBase = {
 export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "network"; hostname: string; resourceType: string; scheme: "http" | "https"; method: "GET" | "HEAD" | "POST" | "PUT" | "PATCH" | "DELETE" | "OPTIONS" | "OTHER"; outcome: "completed" | "failed" | "blocked" | "pending"; statusCode: number | null; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "dns"; hostname: string; status: "resolved" | "resolution_failed"; aRecordCount: number | null; aaaaRecordCount: number | null; addressClass: "all_public" | "contains_non_public" | "unknown"; authorization: "authorized" | "blocked" | "unknown" }
-  | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown" }
+  | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown" }
   | { type: "headers"; hostname: string; statusCode: number; hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean }
   | { type: "storage"; hostname: string; storageKind: "cookie" | "local_storage" | "session_storage" | "indexed_db"; operation: "read" | "write" | "delete"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "websocket"; hostname: string; direction: "opened" | "sent" | "received" | "closed"; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
@@ -100,7 +100,7 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicA
   }
   if (input.type === "tls") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "protocol", "certificate", "hostnameMatch"]);
-    return { ...base, type: "tls", hostname: host(input.hostname), protocol: input.protocol === null ? null : enumValue(input.protocol, ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const), certificate: enumValue(input.certificate, ["valid", "invalid", "unknown"] as const), hostnameMatch: enumValue(input.hostnameMatch, ["match", "mismatch", "unknown"] as const) };
+    return { ...base, type: "tls", hostname: host(input.hostname), protocol: input.protocol === null ? null : enumValue(input.protocol, ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const), certificate: enumValue(input.certificate, ["valid", "invalid", "expired", "self_signed", "unknown"] as const), hostnameMatch: enumValue(input.hostnameMatch, ["match", "mismatch", "unknown"] as const) };
   }
   if (input.type === "headers") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"]);

@@ -6,6 +6,11 @@ import { getPublicAuditCausalRuleRefsV1 } from "./public-audit-causal-rule-catal
 import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import type { PublicAuditCausalGroupValidationContextV2 } from "./public-audit-published-report-v2.js";
 import { evaluateRequestedUrlFinalHttp404V1 } from "./public-audit-requested-url-404-v1.js";
+import {
+  PUBLIC_AUDIT_TLS_CERTIFICATE_FINDING_CODES_V1,
+  PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
+  evaluatePublicAuditTlsCertificateFindingV1,
+} from "./public-audit-tls-certificate-v1.js";
 
 const REQUESTED_URL_UNAVAILABLE_404 = "requested_url_unavailable_404_v1";
 
@@ -25,12 +30,41 @@ export function createPublicAuditCausalValidationV1(): PublicAuditCausalValidati
   });
 }
 
+/** Verifies that an accredited TLS certificate finding is exactly what the measured TLS facts prove. */
+function validateTlsCertificateGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || !(PUBLIC_AUDIT_TLS_CERTIFICATE_FINDING_CODES_V1 as readonly string[]).includes(finding.findingCode) ||
+      finding.status !== "accredited" || finding.classification !== "technical" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+  const expected = evaluatePublicAuditTlsCertificateFindingV1(context.run, finding.findingId);
+  if (!expected || expected.findingCode !== finding.findingCode || expected.severity !== finding.severity ||
+      !sameRefs(expected.evidenceRefs, finding.evidenceRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return expected.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) && published.type === "tls" && measurement.kind === "tls" &&
+      published.phase === "before_consent" && published.hostname === measurement.hostname &&
+      published.certificate === measurement.certificate && published.hostnameMatch === measurement.hostnameMatch;
+  });
+}
+
 /** Verifies that an accredited 404 finding is bound to the exact admitted URL and terminal response. */
 export function validatePublicAuditCausalGroupV1(
   group: PublicAuditFactGroupV2,
   context: PublicAuditCausalGroupValidationContextV2,
 ): boolean {
   try {
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateTlsCertificateGroup(group, context);
+    }
     if (!isRecord(group) || !Array.isArray(group.findingIds) || !Array.isArray(group.evidenceRefs) ||
         group.causalRuleRef !== REQUESTED_URL_UNAVAILABLE_404 || !isRecord(context) ||
         !Array.isArray(context.findings) || !Array.isArray(context.evidence) || !isRecord(context.run) ||

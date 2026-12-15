@@ -41,6 +41,22 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Actividad tras rechazar el consentimiento",
     description: "Se observó actividad asociada después de registrar el rechazo de cookies opcionales.",
   },
+  tls_certificate_expired: {
+    title: "Certificado TLS caducado",
+    description: "El certificado que presenta el dominio había caducado cuando se verificó la conexión HTTPS.",
+  },
+  tls_certificate_self_signed: {
+    title: "Certificado TLS autofirmado",
+    description: "El certificado que presenta el dominio está autofirmado y no puede verificarse con una autoridad de confianza.",
+  },
+  tls_certificate_hostname_mismatch: {
+    title: "Certificado TLS emitido para otro nombre",
+    description: "El certificado es de confianza, pero no está emitido para el nombre del dominio auditado.",
+  },
+  tls_certificate_not_verifiable: {
+    title: "Certificado TLS no verificable",
+    description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",
+  },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",
     description: "Se observó actividad clasificada como seguimiento antes de registrar la elección de consentimiento.",
