@@ -1,6 +1,7 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { parsePublicAuditPublicReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -51,33 +52,7 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
     }
 
     try {
-      const body = response.body;
-      if (!body) throw new Error("public_audit_v2_empty_response");
-      const reader = body.getReader();
-      const chunks: Uint8Array[] = [];
-      let totalBytes = 0;
-      try {
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          totalBytes += value.byteLength;
-          if (totalBytes > maxBytes) {
-            await reader.cancel();
-            throw new Error("public_audit_v2_response_too_large");
-          }
-          chunks.push(value);
-        }
-      } finally {
-        reader.releaseLock();
-      }
-
-      const bytes = new Uint8Array(totalBytes);
-      let offset = 0;
-      for (const chunk of chunks) {
-        bytes.set(chunk, offset);
-        offset += chunk.byteLength;
-      }
-      return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(bytes)) as unknown;
+      return await readBoundedJson(response, maxBytes);
     } catch {
       throw new PublicAuditV2ReadApiError("invalid_response");
     }

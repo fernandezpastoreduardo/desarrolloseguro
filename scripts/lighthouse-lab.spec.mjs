@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { INFORMATIONAL_CATEGORIES, inspectLighthouseReport, lighthouseChromeFlags, REQUIRED_CATEGORIES } from "./lighthouse-lab.mjs";
+import { INFORMATIONAL_CATEGORIES, inspectLighthouseReport, LIGHTHOUSE_TARGETS, lighthouseChromeFlags, REQUIRED_CATEGORIES } from "./lighthouse-lab.mjs";
 
 function makeReport(scores = {}) {
   return {
@@ -66,4 +66,8 @@ test("uses the CI-only Chromium flags needed by the isolated Linux runner", () =
     lighthouseChromeFlags({ ci: false, platform: "linux", testCertificateSpki: "base64-fingerprint" }),
     "--headless --disable-extensions --ignore-certificate-errors-spki-list=base64-fingerprint",
   );
+});
+
+test("measures both the legacy portal and the V2 route", () => {
+  assert.deepEqual(LIGHTHOUSE_TARGETS.map(({ path }) => path), ["/app/", "/app/v2/"]);
 });
