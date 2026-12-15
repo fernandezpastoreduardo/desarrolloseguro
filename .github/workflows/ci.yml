@@ -18,7 +18,7 @@ permissions:
 jobs:
   quality-gates:
     name: Quality gates
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -44,7 +44,7 @@ jobs:
 
   e2e:
     name: Browser tests (Playwright)
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -72,7 +72,7 @@ jobs:
 
   postgres-integration:
     name: PostgreSQL integration
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -113,7 +113,7 @@ jobs:
 
   dependency-audit:
     name: Dependency audit
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -137,7 +137,7 @@ jobs:
 
   build-and-scan-images:
     name: Build and scan production images
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -326,14 +326,28 @@ jobs:
   deploy:
     name: Deploy Desarrollo Seguro
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.authorize_deploy
-    needs: [quality-gates, e2e, postgres-integration, dependency-audit, build-and-scan-images]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     environment: desarrollo-seguro-production
     concurrency:
       group: desarrollo-seguro-production-deploy
       cancel-in-progress: false
     timeout-minutes: 60
     steps:
+      - name: Require a green push CI run for this exact revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          green="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq 'length')"
+          if [[ "$green" -lt 1 ]]; then
+            printf 'development_security_deploy_ci_not_green\n' >&2
+            exit 2
+          fi
       - name: Check out the verified main revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
