@@ -142,19 +142,14 @@
 
   &__table-wrap {
     max-width: 100%;
-    overflow-x: auto;
     border: 1px solid var(--ds-border);
     border-radius: 10px;
-
-    &:focus-visible {
-      outline: 3px solid var(--ds-accent);
-      outline-offset: 4px;
-    }
   }
 
   &__table {
     width: 100%;
-    min-width: 640px;
+    table-layout: fixed;
+    overflow-wrap: anywhere;
     border-collapse: collapse;
     font-size: 0.92rem;
 

@@ -66,8 +66,6 @@ describe("PublicAuditReportBrowserStateSection", () => {
     expect(within(gaRow).getByRole("cell", { name: "Reconocido: Google Analytics" })).toBeInTheDocument();
     const scriptRow = within(table).getByRole("rowheader", { name: "Petición de script" }).closest("tr")!;
     expect(within(scriptRow).getByRole("cell", { name: "Sí" })).toBeInTheDocument();
-    const scrollRegion = screen.getAllByRole("region", { name: "Detalle observado" }).find((element) => element.hasAttribute("tabindex"));
-    expect(scrollRegion).toHaveAttribute("tabindex", "0");
   });
 
   it("labels unrecognized rows explicitly", () => {

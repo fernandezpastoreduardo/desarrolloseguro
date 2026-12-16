@@ -65,7 +65,7 @@ export function normalizeHostsText(text) {
   }
 
   stats.accepted = domains.size;
-  return { domains: [...domains].sort(), stats };
+  return { domains: [...domains].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0)), stats };
 }
 
 /** SHA-256 en hexadecimal de los bytes exactos del fichero descargado. */
