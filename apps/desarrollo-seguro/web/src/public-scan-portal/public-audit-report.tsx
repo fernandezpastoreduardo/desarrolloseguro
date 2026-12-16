@@ -3,6 +3,8 @@ import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
 import { PublicAuditReportConsentSection } from "./public-audit-report-consent-section.js";
+import { PublicAuditReportBrowserStateSection, BROWSER_STATE_SECTION_ID } from "./public-audit-report-browser-state-section.js";
+import { isBrowserStateEvidence } from "./public-audit-report-browser-state-presenter.js";
 import { PublicAuditReportCoverageSection } from "./public-audit-report-coverage-section.js";
 import { PublicAuditReportDataSection } from "./public-audit-report-data-section.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
@@ -45,6 +47,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
   const failedStage = report.timeline.find(({ state }) => state === "failed" || state === "incomplete");
   const gapStage = gap?.stage ?? failedStage?.stage;
   const gapCause = gap?.causeCode ?? failedStage?.causeCode;
+  const hasBrowserState = report.evidence.some(isBrowserStateEvidence);
 
   return (
     <div className="ds-audit-report">
@@ -65,6 +68,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
         <a href="#public-audit-sources">Fuentes</a>
         <a href="#public-audit-coverage">Cobertura y límites</a>
         {report.policyVersion === "public-audit-published-report-v2" && <a href="#public-audit-measurements">Mediciones</a>}
+        {hasBrowserState && <a href={`#${BROWSER_STATE_SECTION_ID}`}>Cookies y terceros</a>}
       </nav>
 
       <main className="ds-audit-report__main" id="public-audit-content" aria-label="Informe público de auditoría">
@@ -144,6 +148,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
           {report.policyVersion === "public-audit-published-report-v2" && (
             <PublicAuditReportMeasurementsSection report={report} />
           )}
+          <PublicAuditReportBrowserStateSection evidence={report.evidence} />
         </div>
       </main>
       <footer className="ds-audit-report__footer">

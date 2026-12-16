@@ -158,5 +158,8 @@ function phase(
     events: [],
     dnsResolutions: [],
     tlsConnections: [],
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
   };
 }

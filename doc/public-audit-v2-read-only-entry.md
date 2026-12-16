@@ -40,5 +40,8 @@ La API ofrece solo estas lecturas bajo el prefijo actual:
 no contiene rutas de admisión, escritura o ejecución: la admisión vive en un
 controlador y una bandera separados. La publicación sigue fuera del rol de API.
 
-La presencia de la pantalla no implica que existan informes nuevos: la
-conexión de la captura y el worker que los generan es una entrega posterior.
+La presencia de la pantalla no implica que existan informes nuevos. Un informe V2 aparece en
+el historial solo después de que el worker V2 lo publique, lo que requiere encender el
+consumidor (ver [consulta y solicitud](public-audit-v2-admission.md) y
+[consumidor de la cola](public-audit-v2-queue-consumer.md)). Un dominio sin informes muestra
+un historial vacío.

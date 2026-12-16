@@ -191,7 +191,99 @@ describe("public audit deterministic measurements v1", () => {
     evidence.hostname = host;
     expect(() => parsePublicAuditDeterministicMeasurementsV1(input, context)).toThrow();
   });
+
+  it("measures before-choice browser rows that match their capture facts exactly", () => {
+    const { input, context } = validBrowserMeasurement();
+    const parsed = parsePublicAuditDeterministicMeasurementsV1(input, context);
+    expect(parsed.evidence.slice(-3).map(({ kind }) => kind)).toEqual(["cookie", "web_storage", "third_party_request"]);
+  });
+
+  it("rejects browser evidence that diverges from its fact or carries a value field", () => {
+    const diverging = validBrowserMeasurement();
+    const cookieRow = diverging.input.evidence.find((item) => item.kind === "cookie");
+    if (cookieRow?.kind !== "cookie") throw new Error("fixture_missing_cookie");
+    cookieRow.name = "other_cookie";
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(diverging.input, diverging.context)).toThrow();
+
+    const withValue = validBrowserMeasurement();
+    (withValue.input.evidence.find((item) => item.kind === "web_storage") as Record<string, unknown>).value = "token";
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(withValue.input, withValue.context)).toThrow();
+
+    const unmatched = validBrowserMeasurement();
+    unmatched.input.evidence.push({
+      evidenceRef: "c0000000-0000-4000-8000-000000000009", kind: "third_party_request", phase: "before_consent",
+      observedAt: START, branch: "reject", checkpoint: "initial", hostname: "ghost.example.net",
+      resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: false, recognition: null,
+    });
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(unmatched.input, unmatched.context)).toThrow();
+  });
+  it("binds the recognition of browser evidence to its fact and rejects extra recognition fields", () => {
+    const changed = validBrowserMeasurement();
+    const row = changed.input.evidence.find((item) => item.kind === "third_party_request");
+    if (row?.kind !== "third_party_request") throw new Error("fixture_missing_third_party");
+    row.recognition = { ...SEED_RECOGNITION, category: "social" as never };
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(changed.input, changed.context)).toThrow();
+
+    const nulled = validBrowserMeasurement();
+    const cookieRow = nulled.input.evidence.find((item) => item.kind === "cookie");
+    if (cookieRow?.kind !== "cookie") throw new Error("fixture_missing_cookie");
+    cookieRow.recognition = null;
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(nulled.input, nulled.context)).toThrow();
+
+    const extra = validBrowserMeasurement();
+    const extraCookie = extra.input.evidence.find((item) => item.kind === "cookie");
+    if (extraCookie?.kind !== "cookie") throw new Error("fixture_missing_cookie");
+    extraCookie.recognition = { ...CURATED_RECOGNITION, url: "https://tracker.example.net/?id=1" } as never;
+    expect(() => parsePublicAuditDeterministicMeasurementsV1(extra.input, extra.context)).toThrow();
+  });
 });
+
+function validBrowserMeasurement(): {
+  input: PublicAuditDeterministicMeasurementsV1;
+  context: Parameters<typeof parsePublicAuditDeterministicMeasurementsV1>[1];
+} {
+  const { input, context } = validMeasurement();
+  const facts = context.facts as PublicAuditCaptureDeterministicFactsV2;
+  const baseline = facts.branches[0].phases[0]!;
+  baseline.cookies = [{
+    name: "session_pref", domain: "example.org", secure: true, httpOnly: false, sameSite: "lax",
+    session: false, setBy: "http_response", firstParty: true, recognition: CURATED_RECOGNITION, observedAt: START,
+  }];
+  baseline.webStorage = [{
+    storageKind: "local_storage", keyName: "theme", hostname: "example.org", recognition: null, observedAt: START,
+  }];
+  baseline.thirdPartyRequests = [{
+    hostname: "cdn.example.net", resourceType: "script", statusCode: 200, outcome: "completed",
+    hasIdentifierParam: true, recognition: SEED_RECOGNITION, observedAt: START,
+  }];
+  input.evidence.push(
+    {
+      evidenceRef: "c0000000-0000-4000-8000-000000000001", kind: "cookie", phase: "before_consent", observedAt: START,
+      branch: "reject", checkpoint: "initial", hostname: "example.org", name: "session_pref", secure: true,
+      httpOnly: false, sameSite: "lax", session: false, setBy: "http_response", firstParty: true,
+      recognition: CURATED_RECOGNITION,
+    },
+    {
+      evidenceRef: "c0000000-0000-4000-8000-000000000002", kind: "web_storage", phase: "before_consent",
+      observedAt: START, branch: "reject", checkpoint: "initial", hostname: "example.org",
+      storageKind: "local_storage", keyName: "theme", recognition: null,
+    },
+    {
+      evidenceRef: "c0000000-0000-4000-8000-000000000003", kind: "third_party_request", phase: "before_consent",
+      observedAt: START, branch: "reject", checkpoint: "initial", hostname: "cdn.example.net",
+      resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: true,
+      recognition: SEED_RECOGNITION,
+    },
+  );
+  return { input, context };
+}
+
+const CURATED_RECOGNITION = {
+  catalogVersion: "2026.12.01", origin: "curated" as const, providerId: "analytics-provider", category: "analytics" as const,
+};
+const SEED_RECOGNITION = {
+  catalogVersion: "2026.12.01", origin: "seed" as const, providerId: null, category: "unclassified_tracker" as const,
+};
 
 function validMeasurement(): {
   input: PublicAuditDeterministicMeasurementsV1;
@@ -289,6 +381,9 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
       branch, connectionSequence: 1, hostname: "example.org", observedPhase: phase, checkpoint: "initial",
       protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match", observedAt: START,
     }] : [],
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
   });
   return {
     contractVersion: 2, analysisId: "123e4567-e89b-42d3-a456-426614174220",

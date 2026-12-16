@@ -1,8 +1,10 @@
 # Solicitar un análisis V2 y seguir su estado
 
 > **Estado:** la solicitud y el seguimiento están implementados, pero **apagados por defecto**.
-> Todavía no hay un proceso que ejecute las mediciones, así que un análisis solicitado queda
-> «En cola». La ejecución llega con la siguiente entrega del motor V2.
+> Un análisis solicitado solo avanza si el consumidor del worker V2 está encendido (ver
+> [consumidor de la cola](public-audit-v2-queue-consumer.md)); mientras tanto queda «En cola».
+> Cuando avanza, lo ejecuta el procesador de red descrito en el
+> [procesador determinista](public-audit-v2-deterministic-processor.md).
 
 `/app/v2/` permite pedir el análisis de un dominio y ver una lista con el estado de cada
 solicitud. No cambia el portal `/app/` ni la auditoría privada.
@@ -31,6 +33,8 @@ y se vacía al recargar. Los informes publicados siguen en el historial del domi
 
 - Se admiten como máximo 10 análisis esperando; el servicio responde «demasiados análisis en
   cola» cuando se llena. Solo hay un análisis activo por dominio.
+- Los dominios registrados por demanda comparten con V1 el tope de 1000 dominios. Si se alcanza,
+  la solicitud se rechaza con el mismo mensaje de capacidad.
 - Un dominio dado de baja no admite análisis.
 - Mientras la función esté apagada, el formulario responde «El análisis V2 todavía no está
   disponible».
@@ -39,8 +43,9 @@ y se vacía al recargar. Los informes publicados siguen en el historial del domi
 
 - La bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` (`true` o `false`, por defecto `false`)
   activa las dos rutas de la API, independientemente de la bandera de lectura. Cualquier otro
-  valor impide arrancar la API. **No debe activarse en producción hasta que exista el proceso
-  que consuma la cola**: sin él, los trabajos no avanzan y la cola se llena.
+  valor impide arrancar la API. Compose de producción la deja apagada. **Solo debe encenderse
+  junto con `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true`**: sin consumidor activo, los trabajos no
+  avanzan y la cola se llena. Ambas activaciones son decisiones del desarrollador.
 - Rutas, bajo `/api/desarrollo-seguro/v1/public-audit-v2/`:
   `POST domains/:hostname/analysis-requests` y `GET domains/:hostname/jobs/:jobId`.
 - El rol de base de datos de la API puede encolar y leer el estado; no puede reclamar,

@@ -279,6 +279,32 @@ describe("public audit capture deterministic facts v2", () => {
     accepted.causes.dns = "dns_metadata_unavailable";
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(facts)).toThrow();
   });
+
+  it("carries before-choice browser facts only in the initial before_consent phase of each branch", () => {
+    const facts = validFacts();
+    facts.branches[0].phases[0]!.cookies = [{
+      name: "session_pref", domain: "example.org", secure: true, httpOnly: false, sameSite: "lax",
+      session: false, setBy: "http_response", firstParty: true, recognition: null, observedAt: BASE_TIME,
+    }];
+    facts.branches[0].phases[0]!.thirdPartyRequests = [{
+      hostname: "cdn.example.net", resourceType: "script", statusCode: 200, outcome: "completed",
+      hasIdentifierParam: true, recognition: { catalogVersion: "2026.12.01", origin: "seed", providerId: null, category: "unclassified_tracker" },
+      observedAt: BASE_TIME,
+    }];
+    const parsed = parsePublicAuditCaptureDeterministicFactsV2(facts);
+    expect(parsed.branches[0].phases[0]!.cookies).toHaveLength(1);
+    expect(parsed.branches[0].phases[0]!.thirdPartyRequests[0]?.hasIdentifierParam).toBe(true);
+
+    const acceptedPhase = validFacts();
+    acceptedPhase.branches[1].phases[1]!.webStorage = [{
+      storageKind: "local_storage", keyName: "theme", hostname: "example.org", recognition: null, observedAt: "2026-12-11T10:00:03.000Z",
+    }];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(acceptedPhase)).toThrow();
+
+    const missingList = validFacts() as unknown as { branches: Array<{ phases: Array<Record<string, unknown>> }> };
+    delete missingList.branches[0]!.phases[0]!.webStorage;
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(missingList)).toThrow();
+  });
 });
 
 function validFacts(): PublicAuditCaptureDeterministicFactsV2 {
@@ -327,6 +353,9 @@ function emptyPhase(
     events: [],
     dnsResolutions: [],
     tlsConnections: [],
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
   };
 }
 

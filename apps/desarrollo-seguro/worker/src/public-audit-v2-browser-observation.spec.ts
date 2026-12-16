@@ -1,0 +1,575 @@
+import type { Browser } from "playwright";
+import { describe, expect, it, vi } from "vitest";
+import {
+  hasIdentifierParam,
+  IDENTIFIER_PARAM_NAMES,
+  observePublicAuditV2BeforeChoice,
+  type BrowserLaunchOptions,
+  type BrowserLauncher,
+} from "./public-audit-v2-browser-observation.js";
+import { MAX_COOKIES, MAX_STORAGE_KEYS, MAX_THIRD_PARTY_REQUESTS } from "./public-audit-v2-browser-observation-types.js";
+
+const SECRET_COOKIE = "SECRET_COOKIE_VALUE_7f3a";
+const SECRET_STORAGE = "SECRET_STORAGE_VALUE_91bc";
+const SECRET_QUERY = "SECRET_QUERY_VALUE_55";
+const FIXED_NOW = new Date("2026-12-16T10:00:00.000Z");
+const now = (): Date => FIXED_NOW;
+const EMPTY_STORAGE = { localKeys: [], sessionKeys: [], indexedDbNames: [] };
+
+type Listener = (arg: unknown) => void;
+
+class FakeRequest {
+  constructor(private readonly address: string, private readonly type = "script") {}
+  url(): string {
+    return this.address;
+  }
+  resourceType(): string {
+    return this.type;
+  }
+}
+
+class FakeResponse {
+  constructor(private readonly request_: FakeRequest, private readonly code: number) {}
+  request(): FakeRequest {
+    return this.request_;
+  }
+  status(): number {
+    return this.code;
+  }
+}
+
+class FakeFrame {
+  constructor(private readonly address: string, private readonly payload: unknown, private readonly error?: Error) {}
+  url(): string {
+    return this.address;
+  }
+  async evaluate(): Promise<unknown> {
+    if (this.error) throw this.error;
+    return this.payload;
+  }
+}
+
+/** Página falsa: registra cualquier intento de interacción en `interactions`. */
+class FakePage {
+  readonly listeners = new Map<string, Listener[]>();
+  readonly interactions: string[] = [];
+  readonly gotoCalls: Array<{ url: string; options: unknown }> = [];
+  /** URL de la página principal tras la navegación; por defecto la solicitada, o la que el test fije (redirección). */
+  finalUrl = "";
+  closed = false;
+
+  constructor(
+    private readonly frameList: FakeFrame[],
+    private readonly onGoto: (page: FakePage) => Promise<void>,
+    private readonly contextEmit: (event: string, arg: unknown) => void,
+  ) {}
+
+  on(event: string, listener: Listener): void {
+    this.listeners.set(event, [...(this.listeners.get(event) ?? []), listener]);
+  }
+  emit(event: string, arg: unknown): void {
+    for (const listener of this.listeners.get(event) ?? []) listener(arg);
+  }
+  async goto(url: string, options: unknown): Promise<void> {
+    this.gotoCalls.push({ url, options });
+    this.finalUrl = url;
+    await this.onGoto(this);
+  }
+  url(): string {
+    return this.finalUrl;
+  }
+  frames(): FakeFrame[] {
+    return this.frameList;
+  }
+  /** Abre una ventana nueva desde el contexto (popup o la propia página auditada). */
+  openPage(page: unknown): void {
+    this.contextEmit("page", page);
+  }
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+  click(): void {
+    this.interactions.push("click");
+  }
+  fill(): void {
+    this.interactions.push("fill");
+  }
+  type(): void {
+    this.interactions.push("type");
+  }
+  press(): void {
+    this.interactions.push("press");
+  }
+  check(): void {
+    this.interactions.push("check");
+  }
+  tap(): void {
+    this.interactions.push("tap");
+  }
+  hover(): void {
+    this.interactions.push("hover");
+  }
+  dispatchEvent(): void {
+    this.interactions.push("dispatchEvent");
+  }
+  selectOption(): void {
+    this.interactions.push("selectOption");
+  }
+}
+
+type HarnessOptions = {
+  cookies?: unknown[];
+  cookiesError?: Error;
+  frames?: FakeFrame[];
+  onGoto?: (page: FakePage) => Promise<void>;
+  launchError?: Error;
+  gotoError?: Error;
+};
+
+function createHarness(options: HarnessOptions = {}) {
+  const frames = options.frames ?? [new FakeFrame("https://example.es/", EMPTY_STORAGE)];
+  const contextListeners = new Map<string, Listener[]>();
+  const contextEmit = (event: string, arg: unknown): void => {
+    for (const listener of contextListeners.get(event) ?? []) listener(arg);
+  };
+  const page = new FakePage(
+    frames,
+    async (current) => {
+      if (options.gotoError) throw options.gotoError;
+      await options.onGoto?.(current);
+    },
+    contextEmit,
+  );
+  const context = {
+    cookies: vi.fn(async () => {
+      if (options.cookiesError) throw options.cookiesError;
+      return options.cookies ?? [];
+    }),
+    close: vi.fn(async () => undefined),
+    newPage: vi.fn(async () => page),
+    on: vi.fn((event: string, listener: Listener) => {
+      contextListeners.set(event, [...(contextListeners.get(event) ?? []), listener]);
+    }),
+  };
+  const browser = {
+    newContext: vi.fn(async () => context),
+    close: vi.fn(async () => undefined),
+  };
+  const launches: BrowserLaunchOptions[] = [];
+  const launcher = vi.fn(async (launchOptions: BrowserLaunchOptions) => {
+    launches.push(launchOptions);
+    if (options.launchError) throw options.launchError;
+    return browser as unknown as Browser;
+  });
+  return { page, context, browser, launcher, launches };
+}
+
+function observe(
+  harness: ReturnType<typeof createHarness>,
+  overrides: Partial<Parameters<typeof observePublicAuditV2BeforeChoice>[0]> = {},
+) {
+  return observePublicAuditV2BeforeChoice({
+    targetUrl: "https://example.es/",
+    signal: new AbortController().signal,
+    launcher: harness.launcher as unknown as BrowserLauncher,
+    settleMs: 0,
+    now,
+    ...overrides,
+  });
+}
+
+function thirdPartyCookieWith(extra: Record<string, unknown>) {
+  return {
+    name: "sid_public",
+    value: SECRET_COOKIE,
+    domain: ".Example.ES",
+    path: "/",
+    expires: -1,
+    httpOnly: true,
+    secure: true,
+    sameSite: "Lax",
+    ...extra,
+  };
+}
+
+describe("observePublicAuditV2BeforeChoice", () => {
+  it("never calls interaction methods on the page", async () => {
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", new FakeRequest("https://tracker.example.org/t.js?id=1"));
+      },
+      cookies: [thirdPartyCookieWith({})],
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(harness.page.interactions).toEqual([]);
+  });
+
+  it("projects only the allowed cookie fields and never includes the cookie value", async () => {
+    const harness = createHarness({
+      cookies: [
+        thirdPartyCookieWith({}),
+        thirdPartyCookieWith({ name: "persistent", expires: 1_900_000_000, sameSite: "Strict", httpOnly: false, secure: false }),
+        thirdPartyCookieWith({ name: "none_site", sameSite: "None" }),
+      ],
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(result.cookies).toEqual([
+      { name: "sid_public", domain: "example.es", secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" },
+      { name: "persistent", domain: "example.es", secure: false, httpOnly: false, sameSite: "strict", session: false, setBy: "unknown" },
+      { name: "none_site", domain: "example.es", secure: true, httpOnly: true, sameSite: "none", session: true, setBy: "unknown" },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(SECRET_COOKIE);
+    expect(Object.keys(result.cookies[0]!).sort()).toEqual(
+      ["domain", "httpOnly", "name", "sameSite", "secure", "session", "setBy"],
+    );
+  });
+
+  it("reads storage key names only, even when the frame payload carries values", async () => {
+    const harness = createHarness({
+      frames: [
+        new FakeFrame("https://example.es/", {
+          localKeys: ["consent_state"],
+          sessionKeys: ["visit"],
+          indexedDbNames: ["app-db", null],
+          value: SECRET_STORAGE,
+        }),
+        new FakeFrame("about:blank", EMPTY_STORAGE),
+        new FakeFrame("https://cdn.example.net/frame.html", { localKeys: ["pixel"], sessionKeys: [], indexedDbNames: [] }),
+      ],
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(result.webStorage).toEqual([
+      { storageKind: "local_storage", keyName: "consent_state", hostname: "example.es" },
+      { storageKind: "session_storage", keyName: "visit", hostname: "example.es" },
+      { storageKind: "indexed_db", keyName: "app-db", hostname: "example.es" },
+      { storageKind: "local_storage", keyName: "pixel", hostname: "cdn.example.net" },
+    ]);
+    expect(result.discardedEntries).toBe(1);
+    expect(JSON.stringify(result)).not.toContain(SECRET_STORAGE);
+  });
+
+  it("records third-party requests with outcomes and identifier flags, never URLs", async () => {
+    const completed = new FakeRequest(`https://tracker.example.org/pixel.gif?uid=${SECRET_QUERY}`, "image");
+    const failed = new FakeRequest("https://ads.example.com/a.js?utm_source=x", "script");
+    const pending = new FakeRequest("https://cdn.example.net/lib.js?GCLID=abc", "script");
+    const sameHost = new FakeRequest("https://example.es/app.js?uid=mine", "script");
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", sameHost);
+        page.emit("request", completed);
+        page.emit("response", new FakeResponse(completed, 200));
+        page.emit("request", failed);
+        page.emit("requestfailed", failed);
+        page.emit("request", pending);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.thirdPartyRequests).toEqual([
+      { hostname: "tracker.example.org", resourceType: "image", statusCode: 200, outcome: "completed", hasIdentifierParam: true },
+      { hostname: "ads.example.com", resourceType: "script", statusCode: null, outcome: "failed", hasIdentifierParam: false },
+      { hostname: "cdn.example.net", resourceType: "script", statusCode: null, outcome: "pending", hasIdentifierParam: true },
+    ]);
+    expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
+    expect(JSON.stringify(result)).not.toContain("utm_source");
+  });
+
+  it("counts requests with invalid hostnames as discarded without listing them", async () => {
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", new FakeRequest("data:image/png;base64,AAAA", "image"));
+        page.emit("request", new FakeRequest("http://127.0.0.1/ip.js", "script"));
+      },
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(result.discardedEntries).toBe(2);
+    expect(result.thirdPartyRequests).toEqual([]);
+  });
+
+  it("detects identifier parameters from the closed list only", () => {
+    expect(hasIdentifierParam("https://t.example.org/p?UID=1")).toBe(true);
+    expect(hasIdentifierParam("https://t.example.org/p?fbclid=1")).toBe(true);
+    expect(hasIdentifierParam("https://t.example.org/p?cd=1")).toBe(true);
+    expect(hasIdentifierParam("https://t.example.org/p?utm_source=a&page=2")).toBe(false);
+    expect(hasIdentifierParam("https://t.example.org/p")).toBe(false);
+    expect(IDENTIFIER_PARAM_NAMES.has("ga")).toBe(false);
+  });
+
+  it("fails with request_budget_exceeded instead of truncating third-party requests", async () => {
+    const harness = createHarness({
+      onGoto: async (page) => {
+        for (let index = 0; index <= MAX_THIRD_PARTY_REQUESTS; index += 1) {
+          page.emit("request", new FakeRequest(`https://t${index}.example.org/a.js`));
+        }
+      },
+    });
+    const result = await observe(harness);
+    expect(result).toMatchObject({ status: "failed", failureCode: "request_budget_exceeded", cookies: [], webStorage: [], thirdPartyRequests: [] });
+  });
+
+  it("accepts exactly MAX_THIRD_PARTY_REQUESTS third-party requests", async () => {
+    const harness = createHarness({
+      onGoto: async (page) => {
+        for (let index = 0; index < MAX_THIRD_PARTY_REQUESTS; index += 1) {
+          page.emit("request", new FakeRequest(`https://t${index}.example.org/a.js`));
+        }
+      },
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(result.thirdPartyRequests).toHaveLength(MAX_THIRD_PARTY_REQUESTS);
+  });
+
+  it("fails with request_budget_exceeded when cookies or storage keys exceed their limits", async () => {
+    const cookies = Array.from({ length: MAX_COOKIES + 1 }, (_, index) => thirdPartyCookieWith({ name: `c${index}` }));
+    const cookieResult = await observe(createHarness({ cookies }));
+    expect(cookieResult).toMatchObject({ status: "failed", failureCode: "request_budget_exceeded" });
+
+    const localKeys = Array.from({ length: MAX_STORAGE_KEYS + 1 }, (_, index) => `k${index}`);
+    const storageResult = await observe(
+      createHarness({ frames: [new FakeFrame("https://example.es/", { localKeys, sessionKeys: [], indexedDbNames: [] })] }),
+    );
+    expect(storageResult).toMatchObject({ status: "failed", failureCode: "request_budget_exceeded", webStorage: [] });
+  });
+
+  it("does not launch a browser when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const harness = createHarness();
+    const result = await observe(harness, { signal: controller.signal });
+    expect(result).toMatchObject({ status: "failed", failureCode: "observation_aborted", requestedHostname: "example.es" });
+    expect(harness.launcher).not.toHaveBeenCalled();
+  });
+
+  it("aborts during settle, closes browser and context, and reports observation_aborted", async () => {
+    const controller = new AbortController();
+    const harness = createHarness({
+      onGoto: async () => {
+        controller.abort();
+      },
+    });
+    const result = await observe(harness, { signal: controller.signal, settleMs: 10_000 });
+    expect(result).toMatchObject({ status: "failed", failureCode: "observation_aborted" });
+    expect(harness.context.close).toHaveBeenCalledTimes(1);
+    expect(harness.browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes a browser returned after the signal aborted during the launch, and never opens a context", async () => {
+    const controller = new AbortController();
+    const browser = { newContext: vi.fn(), close: vi.fn(async () => undefined) };
+    let releaseLaunch: (value: Browser) => void = () => undefined;
+    const launcher = vi.fn(() => {
+      controller.abort();
+      return new Promise<Browser>((resolve) => {
+        releaseLaunch = resolve;
+      });
+    });
+    const pending = observePublicAuditV2BeforeChoice({
+      targetUrl: "https://example.es/",
+      signal: controller.signal,
+      launcher: launcher as unknown as BrowserLauncher,
+      settleMs: 0,
+      now,
+    });
+    releaseLaunch(browser as unknown as Browser);
+    const result = await pending;
+    expect(result).toMatchObject({ status: "failed", failureCode: "observation_aborted" });
+    expect(browser.newContext).not.toHaveBeenCalled();
+    expect(browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("closes context and browser in finally after a navigation timeout", async () => {
+    const timeout = new Error("page.goto: Timeout 30000ms exceeded.");
+    timeout.name = "TimeoutError";
+    const harness = createHarness({ gotoError: timeout });
+    const result = await observe(harness);
+    expect(result).toMatchObject({ status: "failed", failureCode: "navigation_timeout" });
+    expect(harness.context.close).toHaveBeenCalledTimes(1);
+    expect(harness.browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps other navigation errors to navigation_failed and passes the timeout to goto", async () => {
+    const harness = createHarness({ gotoError: new Error("net::ERR_NAME_NOT_RESOLVED") });
+    const result = await observe(harness, { timeoutMs: 1234 });
+    expect(result).toMatchObject({ status: "failed", failureCode: "navigation_failed" });
+    expect(harness.page.gotoCalls).toEqual([{ url: "https://example.es/", options: { waitUntil: "load", timeout: 1234 } }]);
+    expect(harness.context.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps launch errors to browser_launch_failed without throwing", async () => {
+    const harness = createHarness({ launchError: new Error("executable missing") });
+    const result = await observe(harness);
+    expect(result).toMatchObject({ status: "failed", failureCode: "browser_launch_failed", requestedHostname: "example.es" });
+  });
+
+  it("passes the timeout to the browser launch, so a hung launch cannot outlive the observation budget", async () => {
+    const harness = createHarness();
+    await observe(harness, { timeoutMs: 1234 });
+    expect(harness.launches[0]).toMatchObject({ timeout: 1234 });
+  });
+
+  it("creates the context without downloads and with service workers blocked", async () => {
+    const harness = createHarness();
+    await observe(harness);
+    expect(harness.browser.newContext).toHaveBeenCalledWith({ acceptDownloads: false, serviceWorkers: "block" });
+  });
+
+  it("closes pages opened by the audited page and leaves the audited page open", async () => {
+    const popup = { close: vi.fn(async () => undefined) };
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.openPage(popup);
+        page.openPage(page);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(popup.close).toHaveBeenCalledTimes(1);
+    expect(harness.page.closed).toBe(false);
+  });
+
+  it("maps a failing cookie read after the load to observation_read_failed, not to navigation_failed", async () => {
+    const harness = createHarness({ cookiesError: new Error("Target page, context or browser has been closed") });
+    const result = await observe(harness);
+    expect(result).toMatchObject({ status: "failed", failureCode: "observation_read_failed" });
+    expect(harness.context.close).toHaveBeenCalledTimes(1);
+    expect(harness.browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("ignores a frame that cannot expose its storage and counts it as discarded, keeping the audited page facts", async () => {
+    const harness = createHarness({
+      frames: [
+        new FakeFrame("https://example.es/", { localKeys: ["theme"], sessionKeys: [], indexedDbNames: [] }),
+        new FakeFrame("https://sandbox.example.net/", EMPTY_STORAGE, new Error("SecurityError: access denied")),
+      ],
+    });
+    const result = await observe(harness);
+    expect(result).toMatchObject({
+      status: "observed",
+      webStorage: [expect.objectContaining({ keyName: "theme" })],
+      discardedEntries: 1,
+    });
+  });
+
+  it.each([
+    "ftp://example.es/",
+    "https://127.0.0.1/",
+  ])("returns invalid_target with an empty hostname for %s without launching", async (targetUrl) => {
+    const harness = createHarness();
+    const result = await observe(harness, { targetUrl });
+    expect(result).toMatchObject({ status: "failed", failureCode: "invalid_target", requestedHostname: "" });
+    expect(harness.launcher).not.toHaveBeenCalled();
+  });
+
+  it("rejects a non-http proxy as browser_launch_failed before launching", async () => {
+    const harness = createHarness();
+    const result = await observe(harness, { proxyUrl: "socks5://127.0.0.1:1080" });
+    expect(result).toMatchObject({ status: "failed", failureCode: "browser_launch_failed" });
+    expect(harness.launcher).not.toHaveBeenCalled();
+  });
+
+  it("launches headless with the proxy only when one is provided", async () => {
+    const withProxy = createHarness();
+    await observe(withProxy, { proxyUrl: "http://127.0.0.1:3128" });
+    expect(withProxy.launcher).toHaveBeenCalledWith(
+      expect.objectContaining({ headless: true, proxy: { server: "http://127.0.0.1:3128", bypass: "<-loopback>" } }),
+    );
+
+    const withoutProxy = createHarness();
+    await observe(withoutProxy);
+    expect(withoutProxy.launches).toHaveLength(1);
+    expect(withoutProxy.launches[0]).not.toHaveProperty("proxy");
+  });
+
+  it("stamps observedAt with the injected clock in UTC ISO format", async () => {
+    const result = await observe(createHarness());
+    expect(result.observedAt).toBe("2026-12-16T10:00:00.000Z");
+  });
+});
+
+describe("observePublicAuditV2BeforeChoice hostile and edge inputs", () => {
+  it("does not record the hostname of a URL with credentials, nor its userinfo", async () => {
+    const leaking = new FakeRequest("https://user:SECRET_USERINFO@tracker.example.org/p.gif?id=1", "image");
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", leaking);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.thirdPartyRequests).toEqual([
+      expect.objectContaining({ hostname: "tracker.example.org", hasIdentifierParam: true }),
+    ]);
+    expect(JSON.stringify(result)).not.toContain("SECRET_USERINFO");
+  });
+
+  it("skips frames that are not http(s) without reading their storage or counting them as discarded", async () => {
+    const evaluated = vi.fn(async () => ({ localKeys: ["SHOULD_NOT_READ"], sessionKeys: [], indexedDbNames: [] }));
+    const aboutBlank = { url: () => "about:blank", evaluate: evaluated };
+    const harness = createHarness({
+      frames: [new FakeFrame("https://example.es/", EMPTY_STORAGE), aboutBlank as unknown as FakeFrame],
+    });
+    const result = await observe(harness);
+    expect(evaluated).not.toHaveBeenCalled();
+    expect(result.webStorage).toEqual([]);
+    expect(result.discardedEntries).toBe(0);
+  });
+
+  it("keeps one cookie per name and domain, the first one, and counts the others as discarded", async () => {
+    // Playwright returns one entry per path; both project to the same name and domain (the leading dot is stripped).
+    const cookies = [
+      thirdPartyCookieWith({ name: "sid", domain: ".example.es", path: "/", secure: true }),
+      thirdPartyCookieWith({ name: "sid", domain: "example.es", path: "/admin", secure: false }),
+    ];
+    const result = await observe(createHarness({ cookies }));
+    expect(result.status).toBe("observed");
+    expect(result.cookies).toEqual([
+      expect.objectContaining({ name: "sid", domain: "example.es", secure: true }),
+    ]);
+    expect(result.discardedEntries).toBe(1);
+  });
+
+  it("keeps one storage fact per kind, key and host when two frames of one host share a key", async () => {
+    const harness = createHarness({
+      frames: [
+        new FakeFrame("https://example.es/", EMPTY_STORAGE),
+        new FakeFrame("https://widgets.example.net/a", { localKeys: ["widget"], sessionKeys: [], indexedDbNames: [] }),
+        new FakeFrame("https://widgets.example.net/b", { localKeys: ["widget"], sessionKeys: [], indexedDbNames: [] }),
+      ],
+    });
+    const result = await observe(harness);
+    expect(result.webStorage).toEqual([{ storageKind: "local_storage", keyName: "widget", hostname: "widgets.example.net" }]);
+    expect(result.discardedEntries).toBe(1);
+  });
+
+  it("discards requests to the final host of a redirect instead of listing them as third-party", async () => {
+    const ownHost = new FakeRequest("https://www.example.es/app.js", "script");
+    const harness = createHarness({
+      frames: [new FakeFrame("https://www.example.es/", EMPTY_STORAGE)],
+      onGoto: async (page) => {
+        page.finalUrl = "https://www.example.es/";
+        page.emit("request", ownHost);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(result.thirdPartyRequests.map(({ hostname }) => hostname)).not.toContain("www.example.es");
+    expect(result.discardedEntries).toBe(1);
+  });
+
+  it("still lists a real third-party host when the page redirects to another host", async () => {
+    const tracker = new FakeRequest("https://tracker.example.org/p.gif", "image");
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.finalUrl = "https://www.example.es/";
+        page.emit("request", tracker);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.thirdPartyRequests).toEqual([
+      expect.objectContaining({ hostname: "tracker.example.org", outcome: "pending" }),
+    ]);
+  });
+});

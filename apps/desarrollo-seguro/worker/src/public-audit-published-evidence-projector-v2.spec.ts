@@ -63,6 +63,7 @@ function input(): { facts: PublicAuditCaptureDeterministicFactsV2; measurements:
         tlsConnections: [{ branch: "reject", connectionSequence: 1, hostname: "example.org",
           observedPhase: "before_consent", checkpoint: "initial", protocol: "TLSv1.3", certificate: "valid",
           hostnameMatch: "match", observedAt: AT }],
+        cookies: [], webStorage: [], thirdPartyRequests: [],
       }] },
       { branch: "accept_withdraw", phases: [] },
     ],

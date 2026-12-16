@@ -1,0 +1,94 @@
+import type { ScanCheck } from "@desarrolloseguro/persistence";
+import { CERTIFICATE_FAILURE_REASONS, type CertificateFailureReason } from "./transport-v1-certificate-failure-reason.js";
+import { adaptPublicAuditBaselineToCaptureInputV2 } from "./public-audit-baseline-adapter-v2.js";
+import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import { createPublicAuditDeterministicBaselineV1 } from "./public-audit-deterministic-baseline-v1.js";
+import { createTransportChecksReplaySourceV2 } from "./public-audit-transport-replay-source-v2.js";
+import type {
+  PublicAuditProcessorClaimV2,
+  PublicAuditProcessorFailureV2,
+} from "./public-audit-worker-loop-v2.js";
+import type { TransportV1ScanJob } from "./transport-v1-executor.js";
+
+/** The isolated transport run, reached through the runtime coordinator; the worker itself has no egress. */
+export type PublicAuditTransportRunnerV2 = {
+  execute(job: TransportV1ScanJob, signal: AbortSignal): Promise<{ checks: readonly ScanCheck[] }>;
+};
+
+export type PublicAuditV2NetworkStageDependencies = {
+  runner: PublicAuditTransportRunnerV2;
+  onProgress(progress: { stage: string; code: string }): void;
+  now: () => Date;
+  createId: () => string;
+};
+
+/** The network measurement of one job: the unconsented baseline capture plus the identities of its report. */
+export type PublicAuditV2NetworkMeasurement = {
+  analysisId: string;
+  startedAt: string;
+  completedAt: string;
+  runId: string;
+  requestId: string;
+  reportId: string;
+  capture: PublicAuditBaselineCaptureInputV2;
+};
+
+export type PublicAuditV2NetworkStage = {
+  /** Measures the network baseline or returns the closed failure of the job. Never throws. */
+  measure(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<PublicAuditV2NetworkMeasurement | PublicAuditProcessorFailureV2>;
+};
+
+/**
+ * The network half of the V2 processors (V2-3): one isolated transport run becomes the baseline capture input.
+ * A failed run fails the job with a closed code; the browser processor reuses this stage unchanged.
+ */
+export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2NetworkStageDependencies): PublicAuditV2NetworkStage {
+  return {
+    async measure(claim, signal) {
+      const fail = (stage: "capture" | "assembly", failureCode: "capture_failed" | "report_validation_failed"):
+        PublicAuditProcessorFailureV2 => ({ outcome: "failed", analysisId: claim.analysisId, failureCode, stage });
+      const startedAt = canonicalInstant(dependencies.now());
+      dependencies.onProgress({ stage: "navigation", code: "started" });
+
+      let checks: readonly ScanCheck[];
+      try {
+        checks = (await dependencies.runner.execute({
+          hostname: claim.hostname, profileVersion: "transport-v1", targetUrl: null,
+        }, signal)).checks;
+      } catch {
+        return fail("capture", "capture_failed");
+      }
+      dependencies.onProgress({ stage: "deterministic_checks", code: "completed" });
+
+      try {
+        const completedAt = canonicalInstant(dependencies.now());
+        const baseline = await createPublicAuditDeterministicBaselineV1({ source: createTransportChecksReplaySourceV2(checks) })
+          .execute(claim.hostname, signal);
+        const runId = dependencies.createId();
+        const requestId = dependencies.createId();
+        const reportId = dependencies.createId();
+        const capture = adaptPublicAuditBaselineToCaptureInputV2(
+          baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
+        return { analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture };
+      } catch {
+        return fail("assembly", "report_validation_failed");
+      }
+    },
+  };
+}
+
+function canonicalInstant(value: Date): string {
+  return value.toISOString();
+}
+
+/** Reads the closed diagnosis of a failed strict TLS verification; anything else is ignored, never guessed. */
+function readCertificateFailureReason(checks: readonly ScanCheck[]): CertificateFailureReason | undefined {
+  const value = checks.find((check) => check.controlId === "DS-TLS-01")?.evidence?.certificateFailureReason;
+  return CERTIFICATE_FAILURE_REASONS.find((reason) => reason === value);
+}
+
+/** Reads the status of the independent HEAD request to the homepage, the confirmation of a 5xx answer. */
+function readHeadStatusCode(checks: readonly ScanCheck[]): number | undefined {
+  const value = checks.find((check) => check.controlId === "DS-HTTP-01" && check.method === "HEAD")?.evidence?.statusCode;
+  return typeof value === "number" ? value : undefined;
+}

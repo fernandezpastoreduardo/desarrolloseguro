@@ -1,5 +1,10 @@
 # Consulta de informes públicos V2
 
+> **Estado actual:** la lectura está implementada. La admisión (V2-1), el consumidor (V2-2) y el
+> procesador de red (V2-3) también lo están, con sus banderas apagadas por defecto. Las frases de
+> «captura y admisión quedan para incrementos posteriores» de la sección final describen el corte
+> original y no el estado actual.
+
 ## Objetivo
 
 Proporcionar una primera entrada navegable en `/app/v2/` para consultar el

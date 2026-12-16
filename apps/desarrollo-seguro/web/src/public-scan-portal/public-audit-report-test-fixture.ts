@@ -154,7 +154,23 @@ export function publicAuditReportFixture(
   };
 }
 
-export type PublicAuditReportV2FixtureMode = "complete" | "incomplete" | "grave-cap" | "critical-cap" | "unknown-destination";
+export type PublicAuditReportV2FixtureMode = "complete" | "incomplete" | "grave-cap" | "critical-cap" | "unknown-destination" | "browser-state";
+
+const COOKIE_ANALYTICS_EVIDENCE_ID = "123e4567-e89b-42d3-a456-426614174211";
+
+/** Browser state rows (names, domains, attributes, recognition; never values) published before any choice. */
+function browserStateEvidence(): Array<Record<string, unknown>> {
+  const common = { phase: "before_consent", observedAt: timestamp };
+  return [
+    { ...common, evidenceRef: "123e4567-e89b-42d3-a456-426614174210", type: "cookie", hostname: "example.org", name: "sesion_publica", secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "http_response", firstParty: true, recognition: null },
+    { ...common, evidenceRef: COOKIE_ANALYTICS_EVIDENCE_ID, type: "cookie", hostname: "google-analytics.com", name: "_ga", secure: false, httpOnly: false, sameSite: "unspecified", session: false, setBy: "script", firstParty: false, recognition: { origin: "curated", providerId: "google-analytics", category: "analytics" } },
+    { ...common, evidenceRef: "123e4567-e89b-42d3-a456-426614174212", type: "cookie", hostname: "example.org", name: "_seed_track", secure: false, httpOnly: false, sameSite: "none", session: false, setBy: "unknown", firstParty: true, recognition: { origin: "seed", providerId: null, category: "unclassified_tracker" } },
+    { ...common, evidenceRef: "123e4567-e89b-42d3-a456-426614174213", type: "web_storage", hostname: "example.org", storageKind: "local_storage", keyName: "preferencias", recognition: null },
+    { ...common, evidenceRef: "123e4567-e89b-42d3-a456-426614174214", type: "web_storage", hostname: "hotjar.com", storageKind: "indexed_db", keyName: "hjSession", recognition: { origin: "curated", providerId: "hotjar", category: "heatmap" } },
+    { ...common, evidenceRef: "123e4567-e89b-42d3-a456-426614174215", type: "third_party_request", hostname: "google-analytics.com", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: true, recognition: { origin: "curated", providerId: "google-analytics", category: "analytics" } },
+    { ...common, evidenceRef: "123e4567-e89b-42d3-a456-426614174216", type: "third_party_request", hostname: "cdn.example.net", resourceType: "image", statusCode: null, outcome: "blocked", hasIdentifierParam: false, recognition: null },
+  ];
+}
 
 /** Shared, parser-validated public DTO fixture for view and portal integration tests. */
 export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode = "complete"): PublicAuditPublishedReportV2 {
@@ -163,9 +179,11 @@ export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode 
   const findings = structuredClone(base.findings) as Array<Record<string, unknown>>;
   if (mode === "grave-cap" && findings[0]) findings[0].severity = "grave";
   if (mode === "critical-cap" && findings[0]) findings[0].severity = "critical";
+  const browserState = mode === "browser-state";
+  const evidence = browserState ? [...(base.evidence as unknown[]), ...browserStateEvidence()] : base.evidence;
   const v1FactGroups = base.factGroups as Array<Record<string, unknown>>;
   const factGroups = v1FactGroups.map((group) => ({ ...group, causalRuleRef: "privacy.analytics-before-choice.v1" }));
-  const evidenceRefs = (base.evidence as Array<{ evidenceRef: string }>).map(({ evidenceRef }) => evidenceRef);
+  const evidenceRefs = (evidence as Array<{ evidenceRef: string }>).map(({ evidenceRef }) => evidenceRef);
   const sourceRefs = (base.sources as Array<{ sourceRef: string }>).map(({ sourceRef }) => sourceRef);
   const rubric = calculatePublicAuditRubricV2({
     essentialObservationStatus: isIncomplete ? "incomplete" : "complete",
@@ -179,6 +197,7 @@ export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode 
   const severityCaps = rubric.severityCaps;
   const reportInput = {
     ...base,
+    evidence,
     reportId: REPORT_ID,
     runId: RUN_ID,
     findings,

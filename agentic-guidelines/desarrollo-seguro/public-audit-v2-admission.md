@@ -1,5 +1,10 @@
 # Admisión de análisis V2 y estado del trabajo (entrega V2-1)
 
+> **Estado actual:** la admisión está implementada y apagada por defecto. El consumidor V2-2 y el
+> procesador de red V2-3 ya están registrados en el worker; un análisis solo avanza si
+> `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true`. Las frases de este documento sobre «sin worker» describen
+> el corte V2-1 y no el estado de producción actual.
+
 ## Objetivo
 
 Permitir que cualquier persona pida desde `/app/v2/` el análisis de un dominio y

@@ -1,5 +1,11 @@
 # Consumidor de la cola V2 (entrega V2-2)
 
+> **Estado actual:** implementado. El worker registra el procesador de red de V2-3
+> (`public-audit-v2-processor-registry.ts`), así que la advertencia «sin procesador real no hay
+> producción» de este documento ya no describe la composición actual. La bandera
+> `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` sigue apagada por defecto en Compose de producción, y el
+> procesador con navegador no está registrado.
+
 ## Objetivo
 
 Que un trabajo encolado desde `/app/v2/` (entrega V2-1) lo reclame un worker V2,

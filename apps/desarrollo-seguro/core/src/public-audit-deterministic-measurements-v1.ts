@@ -1,5 +1,11 @@
 import { normalizePublicAuditHostname as normalizeHostname } from "./hostname-policy.js";
 import {
+  indexPublicAuditBrowserBeforeChoiceFactsV1,
+  parsePublicAuditBrowserBeforeChoiceEvidenceV1,
+  type PublicAuditBrowserBeforeChoiceEvidenceV1,
+  type PublicAuditBrowserBeforeChoiceFactIndexV1,
+} from "./public-audit-browser-before-choice-measurements-v1.js";
+import {
   parsePublicAuditCaptureDeterministicFactsV2,
   type PublicAuditCaptureBranchV2,
   type PublicAuditCaptureCheckpointV2,
@@ -115,7 +121,8 @@ export type PublicAuditDeterministicEvidenceV1 =
       frameProtection: boolean;
       referrerPolicy: boolean;
       csp: boolean;
-    });
+    })
+  | PublicAuditBrowserBeforeChoiceEvidenceV1;
 
 export type PublicAuditDeterministicMeasurementsV1 = {
   policyVersion: typeof PUBLIC_AUDIT_DETERMINISTIC_MEASUREMENTS_VERSION_V1;
@@ -136,6 +143,7 @@ type ParsedContext = {
   completedAt: string;
   facts: PublicAuditCaptureDeterministicFactsV2;
   navigationEvents: PublicAuditNavigationEventsV1;
+  browser: PublicAuditBrowserBeforeChoiceFactIndexV1;
 };
 
 const CONTROL_IDS = ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"] as const;
@@ -212,7 +220,10 @@ function parseContext(input: PublicAuditDeterministicMeasurementsContextV1): Par
     startedAt: input.startedAt,
     completedAt: input.completedAt,
   });
-  return { startedAt: input.startedAt, completedAt: input.completedAt, facts, navigationEvents };
+  return {
+    startedAt: input.startedAt, completedAt: input.completedAt, facts, navigationEvents,
+    browser: indexPublicAuditBrowserBeforeChoiceFactsV1(facts),
+  };
 }
 
 function parseEvidence(input: unknown, context: ParsedContext): PublicAuditDeterministicEvidenceV1 {
@@ -228,6 +239,9 @@ function parseEvidence(input: unknown, context: ParsedContext): PublicAuditDeter
     case "tls": return parseTlsEvidence(input, baseKeys, context);
     case "http": return parseHttpEvidence(input, baseKeys, context);
     case "headers": return parseHeadersEvidence(input, baseKeys, context);
+    case "cookie":
+    case "web_storage":
+    case "third_party_request": return parsePublicAuditBrowserBeforeChoiceEvidenceV1(input, context.browser);
     default: return invalid();
   }
 }

@@ -7,11 +7,15 @@ import {
   getCertaintyLabel,
   getFindingSeverityLabel,
   getFindingStatusLabel,
-  getPhaseLabel,
+  getLegalActionRouteLabel,
+  getLegalAuthorityLabel,
   getLegalConditionLabel,
+  getLegalConductLabel,
+  getPhaseLabel,
 } from "./public-audit-report-copy.js";
 
 type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
+type LegalProvision = PublicAuditReport["legalConsequences"][number]["provisions"][number];
 
 export function PublicAuditReportFindingsSection({ report }: { report: PublicAuditReport }) {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
@@ -29,7 +33,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
             return (
               <li className="ds-audit-report__finding" key={finding.findingId}>
                 <p className="ds-audit-report__finding-state">{getFindingStatusLabel(finding.status)}</p>
-                <h3>{finding.classification === "legal" ? `Incumplimiento legal acreditado: ${copy.title}` : copy.title}</h3>
+                <h3>{getFindingHeading(finding.classification, copy.title)}</h3>
                 <p>{copy.description}</p>
                 <dl className="ds-audit-report__definition-grid">
                   <div><dt>Gravedad</dt><dd>{getFindingSeverityLabel(finding.severity)}</dd></div>
@@ -110,6 +114,14 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
   );
 }
 
+const LEGAL_FINDING_PREFIX = "Incumplimiento legal acreditado";
+
+/** Legal copy already carries the prefix in some codes; the prefix is added only when it is missing. */
+function getFindingHeading(classification: string, title: string): string {
+  if (classification !== "legal" || title.startsWith(LEGAL_FINDING_PREFIX)) return title;
+  return `${LEGAL_FINDING_PREFIX}: ${title}`;
+}
+
 function LegalConsequences({ report }: { report: PublicAuditReport }) {
   if (report.legalConsequences.length === 0) return null;
   const findings = new Map(report.findings.map((finding) => [finding.findingId, finding]));
@@ -122,13 +134,15 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
           const finding = findings.get(consequence.findingId);
           return (
             <li className="ds-audit-report__finding" key={consequence.findingId}>
-              <h4>{finding ? resolvePublicAuditFindingCopyV1(finding.findingCode).title : "Incumplimiento legal acreditado"}</h4>
+              <h4>{finding ? getFindingHeading(finding.classification, resolvePublicAuditFindingCopyV1(finding.findingCode).title) : LEGAL_FINDING_PREFIX}</h4>
+              <p><strong>Conducta:</strong> {getLegalConductLabel(consequence.conductCode)}.</p>
               {consequence.provisions.map((provision) => (
                 <article className="ds-audit-report__legal-provision" key={`${provision.lawCode}:${provision.version}:${provision.article}`}>
-                  <p><strong>Precepto:</strong> {humanizeCode(provision.lawCode)}, {provision.article} ({provision.version}).</p>
-                  <p><strong>Organismo competente:</strong> {humanizeCode(provision.competentAuthority.code)}.</p>
-                  <p><strong>Consecuencia:</strong> {getConsequenceLabel(provision.classification)}.</p>
-                  <p><strong>Escala económica:</strong> {formatSanction(provision.sanction.currency, provision.sanction.minimumAmount, provision.sanction.maximumAmount, provision.sanction.percentageOfTurnover)}.</p>
+                  <p><strong>Precepto:</strong> {getLawTitle(provision.lawCode, report)}, art. {provision.article}.</p>
+                  <p><strong>Clasificación:</strong> {getConsequenceLabel(provision.classification)}.</p>
+                  <p><strong>Organismo competente:</strong> {getLegalAuthorityLabel(provision.competentAuthority.code)}.</p>
+                  <p><strong>Vía de actuación:</strong> {getLegalActionRouteLabel(provision.actionRouteCode)}</p>
+                  <FineSummary sanction={provision.sanction} />
                   <ul>
                     {provision.sanction.conditionCodes.map((code) => <li key={code}>{getLegalConditionLabel(code)}</li>)}
                   </ul>
@@ -140,9 +154,30 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
           );
         })}
       </ul>
-      <p>La cuantía indicada describe la escala prevista por la fuente; no es una sanción automática.</p>
+      <p>La cuantía indicada describe la escala prevista por la fuente; no es una sanción impuesta ni automática.</p>
     </section>
   );
+}
+
+type PublishedSanction = LegalProvision["sanction"];
+
+/** A maximum-only sanction is presented as the legal maximum, never as an imposed or minimum amount. */
+function FineSummary({ sanction }: { sanction: PublishedSanction }) {
+  const { currency, minimumAmount, maximumAmount, percentageOfTurnover } = sanction;
+  if (maximumAmount !== null && minimumAmount === null) {
+    const turnover = percentageOfTurnover === null ? "" : ` o ${percentageOfTurnover}% de la facturación`;
+    return <p><strong>Multa máxima prevista:</strong> {formatMoney(maximumAmount, currency)}{turnover}.</p>;
+  }
+  return (
+    <p>
+      <strong>Escala económica:</strong> {formatSanction(currency, minimumAmount, maximumAmount, percentageOfTurnover)}.
+    </p>
+  );
+}
+
+function getLawTitle(lawCode: string, report: PublicAuditReport): string {
+  const source = report.sources.find(({ sourceRef }) => sourceRef === lawCode);
+  return source ? source.title : humanizeCode(lawCode);
 }
 
 function SourceLinks({ sourceRefs, report }: { sourceRefs: string[]; report: PublicAuditReport }) {

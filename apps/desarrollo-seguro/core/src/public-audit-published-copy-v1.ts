@@ -85,6 +85,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Falta la política de referencia",
     description: "La respuesta del sitio no incluye Referrer-Policy, por lo que el navegador decide cuánta información de origen envía a otros sitios.",
   },
+  tracking_storage_before_choice: {
+    title: "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
+    description: "Antes de cualquier elección de consentimiento, el navegador registró cookies o almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación o acceso sin consentimiento vulnera el artículo 22.2 de la LSSI. El informe muestra la infracción tipificada, la autoridad competente y la multa legal prevista.",
+  },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",
     description: "Se observó actividad clasificada como seguimiento antes de registrar la elección de consentimiento.",

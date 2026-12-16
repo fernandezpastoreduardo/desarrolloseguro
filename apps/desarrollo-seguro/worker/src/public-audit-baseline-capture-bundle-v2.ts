@@ -3,6 +3,7 @@ import {
   createPublicAuditCaptureBundleV2,
   type PublicAuditCaptureBundleV2,
 } from "./public-audit-capture-bundle-v2.js";
+import type { PublicAuditBrowserAnnotatedFactsV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 type Source = "dns" | "tls" | "network" | "headers";
 type Branch = "reject" | "accept_withdraw";
@@ -32,6 +33,11 @@ export type PublicAuditBaselineCaptureInputV2 = {
   headers: PublicAuditBaselineSourceV2<{
     hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean;
   }>;
+  /**
+   * Estado del navegador ya anotado (firstParty y recognition) en `before_consent`/`initial`. Sin él, las listas
+   * quedan vacías: no observado. Se vuelca en ambas ramas con el `observedAt` del checkpoint inicial.
+   */
+  browser?: PublicAuditBrowserAnnotatedFactsV2;
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;
@@ -95,16 +101,19 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
   const attempted = [input.dns, input.tls, input.http, input.headers].some(({ state }) => state === "observed");
   const hostname = input.requestedHostname;
   const common = { branch, checkpoint: "initial" as const, hostname, observedAt: input.observedAt };
+  const initialObservedAt = attempted ? input.observedAt : null;
+  const browser = browserBeforeChoiceFacts(input.browser, initialObservedAt);
   return {
     phase: "before_consent" as const,
     // The attempt concluded as soon as any source answered; sources that did not answer carry their cause.
     checkpoints: [{
       checkpoint: "initial" as const,
       status: attempted ? "complete" as const : "incomplete" as const,
-      observedAt: attempted ? input.observedAt : null,
+      observedAt: initialObservedAt,
       causeCode: attempted ? null : UNREACHED,
       sourceCauses: causes,
     }],
+    ...browser,
     sources: Object.fromEntries((Object.keys(causes) as Source[]).map((source) =>
       [source, causes[source] === null ? "complete" : "incomplete"])),
     causes,
@@ -143,6 +152,26 @@ function unreachedPhase(phase: "rejected" | "accepted" | "after_withdrawal", che
     events: [],
     dnsResolutions: [],
     tlsConnections: [],
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
+  };
+}
+
+/**
+ * Las listas de navegador solo pueden existir con un checkpoint inicial con hora. Sin esa hora no hay nada que
+ * volcar: aportar listas en ese caso es un error del llamador, no un recorte silencioso.
+ */
+function browserBeforeChoiceFacts(
+  browser: PublicAuditBrowserAnnotatedFactsV2 | undefined,
+  initialObservedAt: string | null,
+) {
+  if (browser === undefined) return { cookies: [], webStorage: [], thirdPartyRequests: [] };
+  if (initialObservedAt === null) throw new Error("public_audit_baseline_browser_without_initial_checkpoint");
+  return {
+    cookies: browser.cookies.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
+    webStorage: browser.webStorage.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
+    thirdPartyRequests: browser.thirdPartyRequests.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
   };
 }
 
