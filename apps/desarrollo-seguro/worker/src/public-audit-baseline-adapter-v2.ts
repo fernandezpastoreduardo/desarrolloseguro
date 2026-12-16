@@ -23,9 +23,10 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
   identity: Identity,
   observedAt: string,
   certificateFailureReason?: CertificateFailureReason,
+  headStatusCode?: number,
 ): PublicAuditBaselineCaptureInputV2 {
   const find = (controlId: Control) => baseline.observations.find((row) => row.controlId === controlId);
-  const http = adaptHttp(find("DS-HTTP-01"));
+  const http = requireServerErrorConfirmation(adaptHttp(find("DS-HTTP-01")), headStatusCode);
   const redirected = http.state === "observed" && http.evidence.redirect !== null;
   return {
     ...identity,
@@ -41,6 +42,20 @@ export function adaptPublicAuditBaselineToCaptureInputV2(
       ? { state: "unavailable", cause: "headers_metadata_unavailable" }
       : adaptHeaders(find("DS-HDR-01")),
   };
+}
+
+/**
+ * A 5xx answer is only published as a measured fact when the independent HEAD request to the same document also
+ * answered 5xx. An unconfirmed 5xx becomes an explicit gap, never a finding.
+ */
+function requireServerErrorConfirmation(
+  http: PublicAuditBaselineCaptureInputV2["http"],
+  headStatusCode: number | undefined,
+): PublicAuditBaselineCaptureInputV2["http"] {
+  if (http.state !== "observed" || http.evidence.redirect !== null || http.evidence.statusCode < 500) return http;
+  return headStatusCode !== undefined && headStatusCode >= 500
+    ? http
+    : { state: "unavailable", cause: "http_metadata_unavailable" };
 }
 
 function adaptDns(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["dns"] {

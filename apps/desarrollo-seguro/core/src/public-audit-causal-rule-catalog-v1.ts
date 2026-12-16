@@ -5,6 +5,7 @@ export const PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1 = Object.freeze([
   "requested_url_unavailable_404_v1",
   "tls_certificate_failure_v1",
   "security_header_absent_v1",
+  "http_server_error_v1",
 ] as const);
 
 /** Returns the shared immutable allowlist for a supported grouping version. */

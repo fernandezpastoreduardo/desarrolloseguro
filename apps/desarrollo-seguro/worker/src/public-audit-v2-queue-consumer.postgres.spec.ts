@@ -69,9 +69,23 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     onProgress: () => undefined,
   });
 
+  const serverErrorProcessor = createPublicAuditV2TransportProcessor({
+    runner: {
+      execute: async () => ({
+        checks: [
+          ...transportChecks.filter((check) => check.controlId !== "DS-HTTP-01"),
+          { controlId: "DS-HTTP-01", method: "HEAD", evidence: { statusCode: 503, redirectedToHttps: true, finalScheme: "https" } },
+          { controlId: "DS-HTTP-01", method: "GET", evidence: { statusCode: 503, redirectedToHttps: true, finalScheme: "https" } },
+        ] as never,
+      }),
+    },
+    onProgress: () => undefined,
+  });
+
   /** Behaviour is keyed by hostname so jobs left by other suites are processed harmlessly. */
   function execute(claim: PublicAuditProcessorClaimV2): Promise<PublicAuditProcessorResultV2> {
     seen.push(claim);
+    if (claim.hostname.startsWith("real5xx-")) return serverErrorProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("realtls-")) return expiredCertificateProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("real-")) return realProcessor.execute(claim, new AbortController().signal);
     const analysisId = claim.analysisId;
@@ -184,6 +198,16 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     expect(json).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" } });
     expect(json.findings.map(({ findingCode }) => findingCode).sort()).toEqual(["security_header_csp_absent", "tls_certificate_expired"]);
     expect(json.findings.find(({ findingCode }) => findingCode === "tls_certificate_expired")).toMatchObject({ findingCode: "tls_certificate_expired", classification: "technical", status: "accredited", severity: "grave" });
+  });
+
+  it("publishes the confirmed 5xx finding and serves it through ds_api", async () => {
+    const hostname = host("real5xx");
+    const jobId = await enqueue(hostname);
+    const job = await settled(hostname, jobId);
+    expect(job).toMatchObject({ state: "incomplete", public_error_code: null });
+    const report = await api.query<{ report_json: { findings: Array<Record<string, unknown>> } }>(
+      "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
+    expect(report.rows[0]!.report_json.findings.map(({ findingCode }) => findingCode)).toContain("http_server_error");
   });
 
   it("ends failed with the closed code and publishes no report when the processor fails", async () => {

@@ -41,7 +41,7 @@ const INVALID_CASES: Array<[string, ContextChanges]> = [
 describe("public audit causal validation v1", () => {
   it("provides the immutable versioned catalog and validates a correlated requested URL 404", () => {
     const validation = createPublicAuditCausalValidationV1();
-    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1", "security_header_absent_v1"]);
+    expect(validation.causalRuleRefs).toEqual(["requested_url_unavailable_404_v1", "tls_certificate_failure_v1", "security_header_absent_v1", "http_server_error_v1"]);
     expect(Object.isFrozen(validation)).toBe(true);
     expect(Object.isFrozen(validation.causalRuleRefs)).toBe(true);
     expect(validation.validateCausalGroup(GROUP, context())).toBe(true);
@@ -241,6 +241,36 @@ describe("public audit causal validation v1 for absent security headers", () => 
     ["another evidence type", { published: { type: "tls" } }],
     ["another hostname", { published: { hostname: "other.example" } }],
     ["an unknown finding code", { finding: { findingCode: "security_header_other_absent" } }],
+  ])("rejects %s", (_name, changes) => {
+    expect(validatePublicAuditCausalGroupV1(group as never, context(changes))).toBe(false);
+  });
+});
+
+describe("public audit causal validation v1 for a homepage 5xx", () => {
+  const measured = { kind: "http", evidenceRef: EVIDENCE_REF, hostname: HOST, branch: "reject", phase: "before_consent",
+    checkpoint: "initial", resourceType: "document", transition: "initial", statusCode: 503, responseOutcome: "completed" };
+  const finding = { findingId: FINDING_ID, findingCode: "http_server_error", classification: "technical",
+    phase: "before_consent", status: "accredited", severity: "moderate", certainty: "confirmed",
+    evidenceRefs: [EVIDENCE_REF], sourceRefs: [], legalBasisRefs: [] };
+  const group = { factGroupRef: "http-server-error-1", causalRuleRef: "http_server_error_v1",
+    findingIds: [FINDING_ID], evidenceRefs: [EVIDENCE_REF] };
+  const context = (changes: { finding?: object; published?: object; measured?: object } = {}) => ({
+    findings: [{ ...finding, ...changes.finding }],
+    evidence: [{ evidenceRef: EVIDENCE_REF, type: "network", phase: "before_consent", hostname: HOST, resourceType: "document", statusCode: 503, ...changes.published }],
+    run: { hostname: HOST, deterministicMeasurements: { evidence: [{ ...measured, ...changes.measured }] } },
+  }) as never;
+
+  it("accepts a finding the measured 5xx proves", () => {
+    expect(validatePublicAuditCausalGroupV1(group as never, context())).toBe(true);
+  });
+
+  it.each([
+    ["a non-5xx measurement", { measured: { statusCode: 200 }, published: { statusCode: 200 } }],
+    ["a published status that differs", { published: { statusCode: 500 } }],
+    ["a wrong severity", { finding: { severity: "grave" } }],
+    ["a legal classification", { finding: { classification: "legal" } }],
+    ["another evidence type", { published: { type: "tls" } }],
+    ["another hostname", { published: { hostname: "other.example" } }],
   ])("rejects %s", (_name, changes) => {
     expect(validatePublicAuditCausalGroupV1(group as never, context(changes))).toBe(false);
   });
