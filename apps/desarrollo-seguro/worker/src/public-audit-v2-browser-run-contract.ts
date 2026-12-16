@@ -1,0 +1,215 @@
+import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { type ObservationIssueCode, observationIssues } from "./public-audit-v2-browser-observation-validator.js";
+
+/**
+ * Contrato entre el worker y el coordinador para una observación V2 (especificación W3).
+ * Entrada: URL pública y presupuesto. La proxyUrl no forma parte del contrato: la fija el coordinador.
+ * Salida: el resultado de observación serializado, con requestId de correlación.
+ * Los errores solo contienen códigos cerrados; nunca textos libres, URLs ni valores de cookies.
+ */
+export const PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION = 1;
+export const PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES = 4 * 1024;
+export const PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES = 1024 * 1024;
+
+export type PublicAuditV2BrowserRunBudget = {
+  timeoutMs: number;
+  maxRequests: number;
+  maxReceivedBytes: number;
+};
+
+export type PublicAuditV2BrowserRunInput = {
+  protocolVersion: typeof PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION;
+  requestId: string;
+  /** URL https pública, ya canonicalizada con `parseScanTargetUrl`. */
+  targetUrl: string;
+  budget: PublicAuditV2BrowserRunBudget;
+};
+
+export type PublicAuditV2BrowserRunOutput = {
+  protocolVersion: typeof PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION;
+  requestId: string;
+  observation: PublicAuditV2BrowserObservation;
+};
+
+export type PublicAuditV2BrowserRunExpectation = {
+  requestId: string;
+  targetUrl: string;
+};
+
+/** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
+export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
+  "input_too_large",
+  "output_too_large",
+  "json_invalid",
+  "protocol_version_invalid",
+  "request_id_invalid",
+  "input_shape_invalid",
+  "target_url_invalid",
+  "budget_shape_invalid",
+  "budget_timeout_out_of_range",
+  "budget_requests_out_of_range",
+  "budget_bytes_out_of_range",
+  "output_shape_invalid",
+  "output_request_id_mismatch",
+  "output_hostname_mismatch",
+] as const;
+
+export type PublicAuditV2BrowserRunIssueCode = (typeof PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES)[number];
+export type PublicAuditV2BrowserContractIssue = PublicAuditV2BrowserRunIssueCode | ObservationIssueCode;
+
+/** Error del contrato. El mensaje solo contiene la dirección y los códigos, nunca el contenido recibido. */
+export class PublicAuditV2BrowserContractError extends Error {
+  constructor(
+    readonly direction: "input" | "output",
+    readonly issues: readonly PublicAuditV2BrowserContractIssue[],
+  ) {
+    super(`public_audit_v2_browser_${direction}_invalid: ${issues.join(",")}`);
+    this.name = "PublicAuditV2BrowserContractError";
+  }
+}
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
+const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
+const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
+const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
+
+/** Valida una entrada de ejecución ya decodificada y devuelve su forma canónica. */
+export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2BrowserRunInput {
+  const issues = new Set<PublicAuditV2BrowserContractIssue>();
+  if (!isRecord(value) || !hasExactKeys(value, INPUT_KEYS)) throw contractError("input", ["input_shape_invalid"]);
+
+  if (value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) issues.add("protocol_version_invalid");
+  if (!isUuid(value.requestId)) issues.add("request_id_invalid");
+
+  let targetUrl = "";
+  try {
+    targetUrl = parseScanTargetUrl(value.targetUrl).targetUrl;
+  } catch {
+    issues.add("target_url_invalid");
+  }
+
+  const budget = parseBudget(value.budget, issues);
+  if (issues.size > 0 || budget === null) throw contractError("input", [...issues]);
+  return {
+    protocolVersion: PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION,
+    requestId: value.requestId as string,
+    targetUrl,
+    budget,
+  };
+}
+
+/** Decodifica el texto de entrada (una línea JSON), acota su tamaño y valida su contenido. */
+export function parsePublicAuditV2BrowserRunInputText(text: string): PublicAuditV2BrowserRunInput {
+  if (Buffer.byteLength(text, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES) {
+    throw contractError("input", ["input_too_large"]);
+  }
+  return parsePublicAuditV2BrowserRunInput(decodeJson("input", text));
+}
+
+/** Serializa una entrada validada en una línea JSON terminada en salto de línea. */
+export function serializePublicAuditV2BrowserRunInput(value: unknown): string {
+  const input = parsePublicAuditV2BrowserRunInput(value);
+  const serialized = `${JSON.stringify(input)}\n`;
+  if (Buffer.byteLength(serialized, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES) {
+    throw contractError("input", ["input_too_large"]);
+  }
+  return serialized;
+}
+
+/** Valida una salida de ejecución frente a la petición que la originó (requestId y host pedido). */
+export function parsePublicAuditV2BrowserRunOutput(
+  value: unknown,
+  expected: PublicAuditV2BrowserRunExpectation,
+): PublicAuditV2BrowserRunOutput {
+  const issues = new Set<PublicAuditV2BrowserContractIssue>();
+  if (!isRecord(value) || !hasExactKeys(value, OUTPUT_KEYS)) throw contractError("output", ["output_shape_invalid"]);
+
+  if (value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) issues.add("protocol_version_invalid");
+  if (!isUuid(value.requestId)) issues.add("request_id_invalid");
+  else if (value.requestId !== expected.requestId) issues.add("output_request_id_mismatch");
+
+  for (const issue of observationIssues(value.observation)) issues.add(issue);
+  if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {
+    issues.add("output_hostname_mismatch");
+  }
+  if (issues.size > 0) throw contractError("output", [...issues]);
+  return {
+    protocolVersion: PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION,
+    requestId: value.requestId as string,
+    observation: value.observation as PublicAuditV2BrowserObservation,
+  };
+}
+
+/** Decodifica la salida recibida del coordinador, acota su tamaño y la valida frente a la petición. */
+export function parsePublicAuditV2BrowserRunOutputText(
+  text: string,
+  expected: PublicAuditV2BrowserRunExpectation,
+): PublicAuditV2BrowserRunOutput {
+  if (Buffer.byteLength(text, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
+    throw contractError("output", ["output_too_large"]);
+  }
+  return parsePublicAuditV2BrowserRunOutput(decodeJson("output", text), expected);
+}
+
+/** Serializa una salida validada en JSON, comprobando que cabe en el máximo del contrato. */
+export function serializePublicAuditV2BrowserRunOutput(
+  value: unknown,
+  expected: PublicAuditV2BrowserRunExpectation,
+): string {
+  const output = parsePublicAuditV2BrowserRunOutput(value, expected);
+  const serialized = `${JSON.stringify(output)}\n`;
+  if (Buffer.byteLength(serialized, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
+    throw contractError("output", ["output_too_large"]);
+  }
+  return serialized;
+}
+
+function parseBudget(value: unknown, issues: Set<PublicAuditV2BrowserContractIssue>): PublicAuditV2BrowserRunBudget | null {
+  if (!isRecord(value) || !hasExactKeys(value, BUDGET_KEYS)) {
+    issues.add("budget_shape_invalid");
+    return null;
+  }
+  const { timeoutMs, maxRequests, maxReceivedBytes } = value;
+  const timeoutValid = isBoundedInteger(timeoutMs, PRIVACY_BROWSER_BUDGET.durationMs);
+  const requestsValid = isBoundedInteger(maxRequests, PRIVACY_BROWSER_BUDGET.requests);
+  const bytesValid = isBoundedInteger(maxReceivedBytes, PRIVACY_BROWSER_BUDGET.receivedBytes);
+  if (!timeoutValid) issues.add("budget_timeout_out_of_range");
+  if (!requestsValid) issues.add("budget_requests_out_of_range");
+  if (!bytesValid) issues.add("budget_bytes_out_of_range");
+  if (!timeoutValid || !requestsValid || !bytesValid) return null;
+  return { timeoutMs: timeoutMs as number, maxRequests: maxRequests as number, maxReceivedBytes: maxReceivedBytes as number };
+}
+
+/** Un entero seguro entre 1 y el máximo de V1: V2 nunca puede pedir más presupuesto que V1. */
+function isBoundedInteger(value: unknown, max: number): boolean {
+  return Number.isSafeInteger(value) && (value as number) >= 1 && (value as number) <= max;
+}
+
+function isUuid(value: unknown): boolean {
+  return typeof value === "string" && UUID_PATTERN.test(value);
+}
+
+function hostnameOf(targetUrl: string): string {
+  return parseScanTargetUrl(targetUrl).hostname;
+}
+
+function decodeJson(direction: "input" | "output", text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    throw contractError(direction, ["json_invalid"]);
+  }
+}
+
+function contractError(direction: "input" | "output", issues: readonly PublicAuditV2BrowserContractIssue[]): PublicAuditV2BrowserContractError {
+  return new PublicAuditV2BrowserContractError(direction, issues);
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}

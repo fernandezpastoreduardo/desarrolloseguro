@@ -52,3 +52,41 @@ Cubierto:
 Defecto corregido en W2: CONNECT a `example.net:8443`, `example.net:80`, `example.net:22`, `example.net` sin puerto, `localhost:443` o IPv6 literal no recibía respuesta; `handleTunnel` retornaba sin escribir nada cuando `parseAuthority` devolvía `null`, con lo que el cliente quedaba colgado y `proxy.close()` no terminaba. Ahora el proxy responde `HTTP/1.1 403 Forbidden` con `Connection: close` (mismo código que el camino HTTP para puertos no permitidos), cierra el socket con `end()` tras la respuesta y no consulta DNS ni abre túnel. Los casos son pruebas normales que afirman ese 403, la ausencia de DNS y de `connectPinned`. El cierre acotado del `afterEach` se ha eliminado porque ya no hace falta.
 
 Limitaciones: el camino HTTP no tiene conector inyectable, así que el rebinding solo se prueba en CONNECT. Una redirección real a una IP privada no se simula de extremo a extremo; cada salto se modela como una petición nueva, como indica la regla 2.
+
+## Contrato W3 (worker ↔ coordinador, solo especificación)
+
+Estado: contrato definido y probado en el worker; no cableado. Ni el coordinador ni la imagen `development-security-privacy-browser` lo usan todavía (W4/W5). Código: `apps/desarrollo-seguro/worker/src/public-audit-v2-browser-run-contract.ts` y `public-audit-v2-browser-observation-validator.ts`. Pruebas: `public-audit-v2-browser-run-contract.spec.ts`.
+
+### Entrada (línea JSON, máximo 4 KiB, terminada en `\n`)
+
+```json
+{ "protocolVersion": 1, "requestId": "<uuid con formato 8-4-4-4-12 hexadecimal>", "targetUrl": "https://dominio.publico/ruta?query",
+  "budget": { "timeoutMs": 120000, "maxRequests": 1000, "maxReceivedBytes": 67108864 } }
+```
+
+- Exactamente estas cuatro claves. `proxyUrl` no pertenece al contrato: la fija el coordinador y el worker nunca la envía. Cualquier campo extra se rechaza.
+- `targetUrl`: validada con `parseScanTargetUrl` de core (solo `https://`, sin puerto, usuario ni fragmento, host público, sin IP literal ni sufijos reservados). Se canonicaliza igual que en V1.
+- `budget`: las tres claves son obligatorias, sin valores por defecto. Enteros seguros entre 1 y los de `PRIVACY_BROWSER_BUDGET` de core (120 000 ms, 1 000 peticiones, 64 MiB). V2 no puede pedir más que V1.
+
+### Salida (línea JSON, máximo 1 MiB)
+
+```json
+{ "protocolVersion": 1, "requestId": "<mismo uuid>", "observation": { …PublicAuditV2BrowserObservation… } }
+```
+
+- `observation` es el resultado de `observePublicAuditV2BeforeChoice` tal como lo define `public-audit-v2-browser-observation-types.ts`.
+- El validador de forma es estricto: rechaza campos desconocidos en el objeto y en cada entrada, enumeraciones fuera de rango, `failureCode` fuera de la lista cerrada, incoherencias entre `status`/`failureCode` y listas (un fallo debe llevar listas vacías), listas por encima de `MAX_COOKIES`, `MAX_STORAGE_KEYS` y `MAX_THIRD_PARTY_REQUESTS`, nombres con caracteres de control o más de 256 caracteres, y marcas temporales que no son ISO 8601 canónicas.
+- Al validar la salida frente a la petición, comprueba que `requestId` coincide y que `requestedHostname` es el host de `targetUrl`.
+- Si la salida supera 1 MiB (UTF-8), se devuelve `output_too_large`. El límite es una cota de seguridad frente a un proceso que emita de más; el tamaño real de un resultado con listas en su límite está pendiente de medir en W6.
+
+### Errores y diagnóstico
+
+- Un fallo de contrato lanza `PublicAuditV2BrowserContractError` con `direction` (`input` o `output`) y una lista `issues` de códigos cerrados. El mensaje contiene solo esos códigos.
+- Códigos de entrada y forma: `input_too_large`, `output_too_large`, `json_invalid`, `protocol_version_invalid`, `request_id_invalid`, `input_shape_invalid`, `target_url_invalid`, `budget_shape_invalid`, `budget_timeout_out_of_range`, `budget_requests_out_of_range`, `budget_bytes_out_of_range`, `output_shape_invalid`, `output_request_id_mismatch`, `output_hostname_mismatch`.
+- Códigos de observación: `observation_*` y `cookies_*`, `web_storage_*`, `third_party_requests_*` (límite o entrada inválida), definidos en el validador de observación.
+- Ningún código ni mensaje contiene URLs, nombres de cookies, claves de almacenamiento ni valores. Las listas de observación solo llevan nombres (no valores), como ya establece el tipo.
+- Un fallo de contrato no se convierte en un resultado `observed`: el llamador debe tratarlo como fallo de ejecución con diagnóstico.
+
+### Pruebas exigidas (cubiertas en el spec)
+
+Casos válidos con canonicalización, rechazo de campos extra (incluido `proxyUrl`), presupuestos en el límite y por encima de V1, entradas no numéricas, URLs no públicas (`http:`, IP literales, loopback, `localhost`, host de una etiqueta, usuario, puerto, espacios), tamaños de entrada y salida, códigos de fallo desconocidos, incoherencias de estado, correlación y host, y round-trip de entrada y salida.
