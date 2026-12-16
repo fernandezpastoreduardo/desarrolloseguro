@@ -57,7 +57,7 @@ const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 // Los scripts públicos se cargan como scripts clásicos que comparten el ámbito global:
 // un mismo nombre top-level en dos de ellos lanza SyntaxError y rompe el segundo.
-const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js"].map(async (file) => {
+const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js", "pointer-glow.js"].map(async (file) => {
   const source = await readFile(`desarrollo-seguro/${file}`, "utf8");
   return [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gmu)].map(([, name]) => name);
 }));
@@ -146,6 +146,69 @@ assert.ok(sceneDomains.length >= 3, "scene names its example data sources");
 for (const domain of sceneDomains) assert.match(domain, /\.example$/u, `${domain} in the scene is a reserved example domain`);
 assert.match(scene, />56<\/span>/u, "scene states the final ethical score in the markup");
 assert.match(scene, /3 infracciones acreditadas/u, "scene states the three accredited infractions");
+// Cinta de hallazgos y cinco lentes (T6, lámina v3).
+const heroEnd = home.indexOf("</section>", home.indexOf('<section class="home-scan-hero"')) + "</section>".length;
+const tickerStart = home.indexOf('<div class="home-ticker"');
+const lensesStart = home.indexOf('<section class="home-lenses"');
+assert.ok(tickerStart > 0, "home has the findings ticker");
+assert.equal((home.match(/class="home-ticker"/gu) ?? []).length, 1, "home has exactly one ticker");
+assert.equal(home.slice(heroEnd, tickerStart).trim(), "", "the ticker sits directly after the scanner hero");
+assert.ok(lensesStart > tickerStart, "the five lenses section follows the ticker");
+const ticker = home.slice(tickerStart, lensesStart);
+assert.match(ticker, /<div class="home-ticker__track">\s*<ul class="home-ticker__set"/u, "ticker moves one track that holds both copies");
+assert.match(ticker, /<div class="home-ticker" role="region" aria-label="[^"]+" tabindex="0">/u, "ticker is a labelled focusable region so keyboard users can pause it");
+const tickerSets = [...ticker.matchAll(/<ul class="home-ticker__set[^"]*"([^>]*)>([\s\S]*?)<\/ul>/gu)];
+assert.equal(tickerSets.length, 2, "ticker repeats its content exactly twice for a seamless loop");
+assert.doesNotMatch(tickerSets[0][1], /aria-hidden/u, "the first ticker copy is read by assistive technology");
+assert.match(tickerSets[1][1], /aria-hidden="true"/u, "the second ticker copy is aria-hidden");
+assert.equal(tickerSets[0][2], tickerSets[1][2], "both ticker copies carry identical content");
+const tickerItems = [...tickerSets[0][2].matchAll(/<li class="home-ticker__item home-ticker__item--(danger|ok)">[\s\S]*?<\/li>/gu)].map(([item, kind]) => ({ item, kind }));
+assert.equal(tickerItems.length, 8, "ticker lists the eight reviewed findings");
+assert.ok(tickerItems.some(({ kind }) => kind === "danger") && tickerItems.some(({ kind }) => kind === "ok"), "ticker mixes infractions and correct checks");
+for (const { item, kind } of tickerItems) {
+  const mark = item.match(/<span class="home-ticker__mark" aria-hidden="true">([^<]+)<\/span>/u)?.[1];
+  assert.equal(mark, kind === "danger" ? "✕" : "✓", `ticker item marked ${kind} uses the matching symbol`);
+}
+assert.match(ticker, /Cookies antes de consentir<\/strong> · art\. 22\.2 LSSI/u, "ticker cites the cookie infraction with its precept");
+const lenses = home.slice(lensesStart, home.indexOf("</section>", lensesStart) + "</section>".length);
+assert.match(lenses, /<h2 id="home-lenses-title" class="home-lenses__title">Cinco lentes\. <span class="home-lenses__title-muted">Una sola verdad verificable\.<\/span><\/h2>/u, "lenses section uses the reviewed title");
+assert.match(lenses, /Cada resultado enlaza con su evidencia\. Si algo no pudo comprobarse, lo decimos: nunca lo convertimos en un aprobado\./u, "lenses section uses the reviewed lead");
+const lensNames = [...lenses.matchAll(/<article class="home-lens home-lens--(\w+)" data-pointer-glow>/gu)].map(([, name]) => name);
+assert.deepEqual(lensNames, ["legal", "privacy", "security", "transparency", "performance"], "the five lenses appear in the reviewed order, each glowing under the pointer");
+assert.match(lenses, /<dd>7 cookies no técnicas antes de decidir<\/dd>/u, "legal lens cites seven non-technical cookies before consent");
+assert.match(lenses, /<dd>Art\. 22\.2 LSSI-CE<\/dd>/u, "legal lens cites Art. 22.2 LSSI-CE");
+assert.match(lenses, /<dd>AEPD<\/dd>/u, "legal lens names the AEPD as competent body");
+assert.match(lenses, /<p class="home-lens__stamp">INFRACCIÓN ACREDITADA<\/p>/u, "legal lens carries the accredited-infraction stamp");
+const privacyChips = lenses.match(/<ul class="home-lens__visual home-lens__chips">([\s\S]*?)<\/ul>/u)?.[1] ?? "";
+assert.equal((privacyChips.match(/home-lens__chip--danger/gu) ?? []).length, 5, "privacy lens shows the non-technical cookies as infraction chips");
+assert.match(privacyChips, /\+3 más/u, "privacy lens states the remaining cookies so the count matches the seven in the legal lens");
+for (const decorative of ["home-lens__net", "home-lens__bars"]) {
+  assert.match(lenses, new RegExp(`<svg class="home-lens__visual ${decorative}"[^>]*aria-hidden="true"`, "u"), `${decorative} is an inline decorative SVG`);
+}
+assert.equal((lenses.match(/ style="/gu) ?? []).length, 0, "lenses and ticker markup has no inline styles");
+assert.equal((ticker.match(/ style="/gu) ?? []).length, 0, "ticker markup has no inline styles");
+assert.equal((lenses.match(/<img\b/gu) ?? []).length, 0, "lenses use inline SVG and text, not images");
+const pointerGlowTag = home.match(/<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script>/gu) ?? [];
+assert.equal(pointerGlowTag.length, 1, "home loads the pointer glow with defer");
+const pointerGlowSource = await readFile("desarrollo-seguro/pointer-glow.js", "utf8");
+assert.match(pointerGlowSource, /^\(function \w+\(\) \{/mu, "pointer glow lives in an IIFE with no global names");
+assert.match(pointerGlowSource, /matchMedia\("\(pointer: fine\)"\)/u, "pointer glow only runs with a fine pointer, never on touch");
+assert.match(pointerGlowSource, /prefers-reduced-motion: reduce/u, "pointer glow respects reduced motion");
+assert.match(pointerGlowSource, /event\.pointerType !== "mouse"/u, "pointer glow ignores touch and pen input");
+assert.doesNotMatch(pointerGlowSource, /innerHTML|insertAdjacentHTML|\beval\(|window\.\w+\s*=(?!=)|globalThis/u, "pointer glow never writes markup or globals");
+const lensesStyles = await readFile("desarrollo-seguro/styles/_home-lenses.scss", "utf8");
+const tickerStyles = await readFile("desarrollo-seguro/styles/_home-ticker.scss", "utf8");
+for (const [file, source] of [["_home-lenses.scss", lensesStyles], ["_home-ticker.scss", tickerStyles]]) {
+  assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|\brgba?\(|\bhsla?\(/u, `${file} uses design tokens, not colour literals`);
+}
+assert.match(tickerStyles, /@keyframes home-ticker-move[\s\S]*?transform: translateX\(-50%\)/u, "ticker moves with transform only");
+assert.match(tickerStyles, /\.home-ticker:hover \.home-ticker__track[\s\S]*?animation-play-state: paused/u, "ticker pauses on hover");
+assert.match(tickerStyles, /\.home-ticker:focus \.home-ticker__track[\s\S]*?animation-play-state: paused/u, "ticker pauses on focus");
+assert.match(tickerStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.home-ticker__track \{[^}]*animation: none/u, "ticker is static under reduced motion");
+assert.match(tickerStyles, /\.home-ticker__item--danger \.home-ticker__mark,\s*\.home-ticker__item--danger \.home-ticker__title \{\s*color: var\(--ds-danger\)/u, "infraction findings use the danger token");
+assert.match(lensesStyles, /\.home-lens__stamp \{[^}]*border: 2px solid var\(--ds-danger\)[^}]*color: var\(--ds-danger\)/su, "the infraction stamp uses the danger token in both themes");
+assert.match(lensesStyles, /@media \(max-width: 760px\) \{[\s\S]*?\.home-lenses__grid \{\s*grid-template-columns: minmax\(0, 1fr\)/u, "lenses collapse to one column on narrow screens");
+assert.match(lensesStyles, /&:hover::before \{\s*opacity: 1/u, "lens glow is revealed on hover");
 const rotatorSource = await readFile("desarrollo-seguro/home-placeholder-rotator.js", "utf8");
 assert.match(rotatorSource, /^\(function \w+\(\) \{/mu, "placeholder rotator lives in an IIFE with no global names");
 assert.match(rotatorSource, /prefers-reduced-motion: reduce/u, "placeholder rotator respects reduced motion");
@@ -628,6 +691,8 @@ try {
   assert.match(stylesheet, /\.home-scanner__ring-value\s*\{[^}]*stroke-dashoffset/su, "generated Sass animates the score ring with stroke-dashoffset");
   assert.match(stylesheet, /\.home-hero__media::after\s*\{[^}]*linear-gradient/su, "the desktop hero adds a left-side gradient to preserve headline contrast over photography");
   assert.match(stylesheet, /\.news-card__image/u, "generated Sass includes newspaper-style article images");
+  assert.match(stylesheet, /@keyframes home-ticker-move/u, "generated Sass includes the findings ticker motion");
+  assert.match(stylesheet, /\.home-lens--legal\{[^}]*grid-column:span 4/u, "generated Sass places the legal lens as the wide cell");
   assert.doesNotMatch(assetFiles.join("\n"), /prototype-report/u, "the retired prototype stylesheet is absent from the public build");
   const generatedVerifier = await readFile(join(buildDirectory, "desarrollo-seguro/verificar.html"), "utf8");
   const verifierTag = generatedVerifier.match(/<script\b[^>]*src="\/desarrollo-seguro\/verificar\.js"[^>]*>/u)?.[0];
@@ -643,6 +708,7 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/badge-widget.js"));
   await access(join(buildDirectory, "desarrollo-seguro/first-entry-notice.js"));
   await access(join(buildDirectory, "desarrollo-seguro/home-placeholder-rotator.js"));
+  await access(join(buildDirectory, "desarrollo-seguro/pointer-glow.js"));
   await access(join(buildDirectory, "desarrollo-seguro/politica-de-privacidad.html"));
   await access(join(buildDirectory, "desarrollo-seguro/verificar.js"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg"));
