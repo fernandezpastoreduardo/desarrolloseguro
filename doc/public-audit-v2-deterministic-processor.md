@@ -21,6 +21,10 @@ Si la verificación estricta del certificado falla, la sonda hace un único hand
 
 Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Los fallos propios del auditor nunca generan hallazgos. La vista del informe lo muestra en «Hallazgos» con el título del certificado y sin la fórmula «Incumplimiento legal acreditado», reservada a hallazgos legales.
 
+## Cabeceras de seguridad ausentes
+
+Si la medición de cabeceras observó el documento principal por HTTPS, cada cabecera ausente genera su propio **hallazgo técnico acreditado**, sin precepto legal: moderado para HSTS y Content-Security-Policy; leve para nosniff, protección frente a marcos y Referrer-Policy. Si el documento se redirige o la medición no está disponible, no se publica ningún hallazgo de cabeceras. Especificación: [`public-audit-v2-security-header-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-security-header-findings.md).
+
 ## Privacidad y límites
 
 Solo se guardan hechos mínimos (versión TLS, fechas del certificado, presencia de cabeceras, códigos de estado). Nunca cuerpos de respuesta ni valores de cookies. Rigen los límites del broker de salida de V1 (24 peticiones y 2 MiB por análisis, IP privadas rechazadas).
