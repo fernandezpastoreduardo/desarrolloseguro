@@ -1,13 +1,18 @@
 import type { Page, Request, Response } from "playwright";
-import { MAX_THIRD_PARTY_REQUESTS, type PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
+import {
+  MAX_OBSERVATION_RECEIVED_BYTES,
+  MAX_THIRD_PARTY_REQUESTS,
+  type PublicAuditV2BrowserThirdPartyRequest,
+} from "./public-audit-v2-browser-observation-types.js";
 import { hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-urls.js";
 
 /** Contador compartido de entradas descartadas por la observación. */
 export type DiscardCounter = { discardedEntries: number };
 
 /**
- * Registra peticiones de terceros (hostname distinto del auditado) con metadatos mínimos.
- * Solo observa: no bloquea, no modifica y no guarda URLs ni valores.
+ * Registra peticiones de terceros (hostname distinto del auditado) con metadatos mínimos, y acumula los bytes
+ * recibidos para el presupuesto. No bloquea ni modifica: el bloqueo lo hace la puerta de peticiones, que avisa con
+ * `markBlocked`. Nunca guarda URLs ni valores.
  *
  * Limitación: si la portada redirige a otro host, las peticiones al host final se descartan al terminar la
  * navegación (`adoptFinalHostname`). Las cookies de ese host final no se atribuyen como primera parte: solo hay
@@ -16,8 +21,12 @@ export type DiscardCounter = { discardedEntries: number };
 export class ThirdPartyRequestTracker {
   private readonly items: PublicAuditV2BrowserThirdPartyRequest[] = [];
   private readonly byRequest = new Map<Request, PublicAuditV2BrowserThirdPartyRequest>();
+  private readonly blockedRequests = new WeakSet<Request>();
+  private readonly pendingByteCounts = new Set<Promise<void>>();
   private readonly ownHostnames: Set<string>;
-  /** True cuando se superó el límite; a partir de entonces no se registra nada más. */
+  private receivedBytes = 0;
+  private byteCountFailed = false;
+  /** True cuando se superó un presupuesto (terceros o bytes); a partir de entonces no se registra nada más. */
   overflowed = false;
 
   constructor(
@@ -31,10 +40,35 @@ export class ThirdPartyRequestTracker {
     page.on("request", (request) => this.onRequest(request));
     page.on("response", (response) => this.onResponse(response));
     page.on("requestfailed", (request) => this.onRequestFailed(request));
+    page.on("requestfinished", (request) => this.onRequestFinished(request));
   }
 
   entries(): PublicAuditV2BrowserThirdPartyRequest[] {
     return [...this.items];
+  }
+
+  /** True si algún recuento de bytes no pudo leerse; la observación no puede afirmar el presupuesto. */
+  get readFailed(): boolean {
+    return this.byteCountFailed;
+  }
+
+  /**
+   * Cuenta una petición bloqueada por la puerta: no se lista como tercero ni como hecho. Si ya estaba registrada
+   * (el evento `request` llegó antes), se retira. Funciona en cualquier orden respecto a `request`.
+   */
+  markBlocked(request: Request): void {
+    if (this.blockedRequests.has(request)) return;
+    this.blockedRequests.add(request);
+    this.counter.discardedEntries += 1;
+    const entry = this.byRequest.get(request);
+    if (entry === undefined) return;
+    this.byRequest.delete(request);
+    this.items.splice(this.items.indexOf(entry), 1);
+  }
+
+  /** Espera a que terminen los recuentos de bytes pendientes antes de decidir el presupuesto. */
+  async settleByteCounts(): Promise<void> {
+    await Promise.all([...this.pendingByteCounts]);
   }
 
   /**
@@ -54,7 +88,7 @@ export class ThirdPartyRequestTracker {
   }
 
   private onRequest(request: Request): void {
-    if (this.overflowed) return;
+    if (this.overflowed || this.blockedRequests.has(request)) return;
     const hostname = hostnameFromUrl(request.url());
     if (hostname === null) {
       this.counter.discardedEntries += 1;
@@ -91,5 +125,25 @@ export class ThirdPartyRequestTracker {
     const entry = this.byRequest.get(request);
     if (!entry) return;
     entry.outcome = "failed";
+  }
+
+  /** Suma cabeceras y cuerpo recibidos de cada petición terminada; si se supera el presupuesto, se marca. */
+  private onRequestFinished(request: Request): void {
+    if (this.blockedRequests.has(request)) return;
+    const pending: Promise<void> = request
+      .sizes()
+      .then(
+        (sizes) => {
+          this.receivedBytes += sizes.responseBodySize + sizes.responseHeadersSize;
+          if (this.receivedBytes > MAX_OBSERVATION_RECEIVED_BYTES) this.overflowed = true;
+        },
+        () => {
+          this.byteCountFailed = true;
+        },
+      )
+      .finally(() => {
+        this.pendingByteCounts.delete(pending);
+      });
+    this.pendingByteCounts.add(pending);
   }
 }

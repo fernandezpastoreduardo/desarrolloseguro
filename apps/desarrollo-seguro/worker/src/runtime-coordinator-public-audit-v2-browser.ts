@@ -1,0 +1,87 @@
+import type { Socket } from "node:net";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import {
+  PublicAuditV2BrowserContractError,
+  PublicAuditV2BrowserRunFailedError,
+  parsePublicAuditV2BrowserRunInputText,
+  serializePublicAuditV2BrowserRunFailure,
+  serializePublicAuditV2BrowserRunOutput,
+  type PublicAuditV2BrowserRunFailureCode,
+  type PublicAuditV2BrowserRunInput,
+} from "./public-audit-v2-browser-run-contract.js";
+
+/** Operación V2 del coordinador (la ejecución Docker de W4). Nunca recibe entradas sin validar. */
+export type PublicAuditV2BrowserObserve = (
+  input: PublicAuditV2BrowserRunInput,
+  signal: AbortSignal,
+) => Promise<PublicAuditV2BrowserObservation>;
+
+/**
+ * Una petición V2 se reconoce por la clave `budget`, que ninguna petición V1 contiene. Así V1 no cambia:
+ * las peticiones sin `budget` siguen su camino de siempre.
+ */
+export function isPublicAuditV2BrowserRequestText(text: string): boolean {
+  try {
+    const value = JSON.parse(text) as unknown;
+    return typeof value === "object" && value !== null && !Array.isArray(value) && Object.hasOwn(value, "budget");
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Responde a una petición V2 con una única línea: la salida validada o el fallo con códigos cerrados.
+ * Nunca rechaza: cada error se traduce a códigos del contrato, sin URLs ni valores.
+ */
+export async function answerPublicAuditV2BrowserRequest(
+  requestText: string,
+  observe: PublicAuditV2BrowserObserve,
+  signal: AbortSignal,
+): Promise<string> {
+  let input: PublicAuditV2BrowserRunInput;
+  try {
+    input = parsePublicAuditV2BrowserRunInputText(requestText);
+  } catch (error) {
+    return serializePublicAuditV2BrowserRunFailure(failureCodesOf(error));
+  }
+  try {
+    const observation = await observe(input, signal);
+    return serializePublicAuditV2BrowserRunOutput(
+      { protocolVersion: 1, requestId: input.requestId, observation },
+      { requestId: input.requestId, targetUrl: input.targetUrl },
+    );
+  } catch (error) {
+    return serializePublicAuditV2BrowserRunFailure(failureCodesOf(error));
+  }
+}
+
+/** Ejecuta la petición V2 sobre el socket ya aceptado y lo cierra con la respuesta. */
+export function dispatchPublicAuditV2BrowserRequest(options: {
+  socket: Socket;
+  requestText: string;
+  observe: PublicAuditV2BrowserObserve;
+  controller: AbortController;
+  executionTimeoutMs: number;
+  activeTasks: Set<Promise<void>>;
+  onSettled: () => void;
+}): void {
+  const timer = setTimeout(() => options.controller.abort(), options.executionTimeoutMs);
+  const task: Promise<void> = answerPublicAuditV2BrowserRequest(options.requestText, options.observe, options.controller.signal)
+    .then((line) => {
+      clearTimeout(timer);
+      if (!options.socket.destroyed) options.socket.end(line);
+    })
+    .finally(() => {
+      clearTimeout(timer);
+      options.activeTasks.delete(task);
+      options.onSettled();
+    });
+  options.activeTasks.add(task);
+}
+
+function failureCodesOf(error: unknown): PublicAuditV2BrowserRunFailureCode[] {
+  if (error instanceof PublicAuditV2BrowserRunFailedError) return [...error.codes];
+  if (error instanceof PublicAuditV2BrowserContractError) return [...error.issues];
+  if (error instanceof Error && error.message === "request_aborted") return ["runtime_failed"];
+  return ["browser_run_failed"];
+}

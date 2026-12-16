@@ -57,7 +57,11 @@ export function createPrivacyEgressProxy(options: PrivacyEgressProxyOptions) {
 
   async function handleTunnel(request: IncomingMessage, client: Socket, head: Buffer) {
     const endpoint = parseAuthority(request.url, 443);
-    if (!endpoint || !admitConnection(client)) return;
+    if (!endpoint) {
+      rejectSocket(client, 403);
+      return;
+    }
+    if (!admitConnection(client)) return;
     try {
       const address = await resolvePinnedPublicIpv4(endpoint.hostname, options.lookup);
       const upstream = connect(endpoint.port, address);

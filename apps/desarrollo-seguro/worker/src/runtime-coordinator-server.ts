@@ -16,6 +16,9 @@ import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
 import { prepareRuntimeCoordinatorSocket } from "./runtime-coordinator-socket-policy.js";
 import { createRuntimeCoordinatorTraceWriter, type RuntimeCoordinatorTraceWriter } from "./runtime-coordinator-trace.js";
 import type { PublicAuditCaptureRendezvousRegistrationV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import type { PublicAuditV2BrowserRunInput } from "./public-audit-v2-browser-run-contract.js";
+import { dispatchPublicAuditV2BrowserRequest, isPublicAuditV2BrowserRequestText } from "./runtime-coordinator-public-audit-v2-browser.js";
 
 const MAX_ACTIVE_JOBS = 1;
 const REQUEST_TIMEOUT_MS = 5_000;
@@ -29,6 +32,8 @@ export type RuntimeCoordinatorRunner = {
   ): Promise<
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   >;
+  /** Observación V2 con navegador (W5). Ausente: las peticiones V2 reciben `request_invalid` como antes. */
+  observePublicAuditV2Browser?(input: PublicAuditV2BrowserRunInput, signal: AbortSignal): Promise<PublicAuditV2BrowserObservation>;
 };
 
 export type RuntimeCoordinatorServerOptions = {
@@ -216,6 +221,20 @@ function handleRequest(
     if (dispatched || completed) return;
     dispatched = true;
     clearTimeout(timeout);
+    const requestText = Buffer.concat(chunks).toString("utf8");
+    const observeV2Browser = runner.observePublicAuditV2Browser?.bind(runner);
+    if (observeV2Browser && isPublicAuditV2BrowserRequestText(requestText)) {
+      dispatchPublicAuditV2BrowserRequest({
+        socket,
+        requestText,
+        observe: observeV2Browser,
+        controller,
+        executionTimeoutMs,
+        activeTasks,
+        onSettled: finish,
+      });
+      return;
+    }
     let request: TransportV1ExecutorRequest;
     let input: unknown;
     try {

@@ -1,6 +1,7 @@
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import type { PublicAuditV2BrowserDiagnostic } from "./public-audit-v2-browser-diagnostic.js";
 import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
 
@@ -10,6 +11,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   capture: PublicAuditBaselineCaptureInputV2;
   targetUrl: string;
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
+  /** Internal closed diagnosis of the browser observation. Travels with the result, never into the published report. */
+  browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   createId: () => string;
 };
 
@@ -40,5 +43,6 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
       requestId: measurement.requestId, targetUrl,
       openedTargetUrls: { reject: targetUrl, accept_withdraw: targetUrl },
     },
+    ...(input.browserDiagnostic === undefined ? {} : { browserDiagnostic: input.browserDiagnostic }),
   };
 }

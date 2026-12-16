@@ -1,0 +1,88 @@
+import { describe, expect, it, vi } from "vitest";
+import { PublicAuditV2BrowserRunFailedError } from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import {
+  answerPublicAuditV2BrowserRequest,
+  isPublicAuditV2BrowserRequestText,
+  type PublicAuditV2BrowserObserve,
+} from "./runtime-coordinator-public-audit-v2-browser.js";
+
+const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174020";
+
+const observation: PublicAuditV2BrowserObservation = {
+  status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: "2026-12-16T10:00:04.000Z",
+  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+};
+
+function validInput(overrides: Record<string, unknown> = {}): string {
+  return JSON.stringify({
+    protocolVersion: 1,
+    requestId: REQUEST_ID,
+    targetUrl: "https://example.org/",
+    budget: { timeoutMs: 120000, maxRequests: 1000, maxReceivedBytes: 67108864 },
+    ...overrides,
+  });
+}
+
+describe("isPublicAuditV2BrowserRequestText", () => {
+  it("recognises only requests that carry a budget, so V1 requests keep their route", () => {
+    expect(isPublicAuditV2BrowserRequestText(validInput())).toBe(true);
+    expect(isPublicAuditV2BrowserRequestText(JSON.stringify({
+      protocolVersion: 1, requestId: REQUEST_ID, hostname: "example.org", profileVersion: "transport-v1", targetUrl: null,
+    }))).toBe(false);
+    expect(isPublicAuditV2BrowserRequestText("not json")).toBe(false);
+    expect(isPublicAuditV2BrowserRequestText("[1]")).toBe(false);
+  });
+});
+
+describe("answerPublicAuditV2BrowserRequest", () => {
+  it("answers one observation line correlated with the request", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => observation);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput(), observe, new AbortController().signal);
+
+    expect(observe).toHaveBeenCalledOnce();
+    expect(observe.mock.calls[0][0]).toMatchObject({ requestId: REQUEST_ID, targetUrl: "https://example.org/" });
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, requestId: REQUEST_ID, observation });
+  });
+
+  it("does not run the observation for an input that breaks the contract and answers its closed codes", async () => {
+    const observe = vi.fn(async () => observation);
+
+    const line = await answerPublicAuditV2BrowserRequest(
+      validInput({ proxyUrl: "http://attacker.example:3128" }),
+      observe,
+      new AbortController().signal,
+    );
+
+    expect(observe).not.toHaveBeenCalled();
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, failure: { codes: ["input_shape_invalid"] } });
+  });
+
+  it("keeps the codes of a run failure", async () => {
+    const observe = vi.fn(async () => {
+      throw new PublicAuditV2BrowserRunFailedError(["proxy_budget_exceeded"]);
+    });
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput(), observe, new AbortController().signal);
+
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, failure: { codes: ["proxy_budget_exceeded"] } });
+  });
+
+  it("maps an aborted run to runtime_failed and any unknown error to browser_run_failed, without its message", async () => {
+    const aborted = await answerPublicAuditV2BrowserRequest(
+      validInput(),
+      async () => { throw new Error("request_aborted"); },
+      new AbortController().signal,
+    );
+    const unknown = await answerPublicAuditV2BrowserRequest(
+      validInput(),
+      async () => { throw new Error("/var/run/docker.sock: permission denied"); },
+      new AbortController().signal,
+    );
+
+    expect(JSON.parse(aborted)).toEqual({ protocolVersion: 1, failure: { codes: ["runtime_failed"] } });
+    expect(JSON.parse(unknown)).toEqual({ protocolVersion: 1, failure: { codes: ["browser_run_failed"] } });
+    expect(unknown).not.toContain("docker");
+  });
+});

@@ -5,6 +5,8 @@ import { listenRuntimeCoordinator } from "./runtime-coordinator-server.js";
 import {
   createDockerRuntimeCoordinatorRunner,
   createDockerRuntimeSessionFactory,
+  runPublicAuditV2BrowserObservation,
+  type PublicAuditV2BrowserObservationOptions,
 } from "./docker-runtime-coordinator-runner.js";
 import {
   resolveRuntimeCoordinatorConfiguration,
@@ -24,16 +26,25 @@ export async function startRuntimeCoordinator(
 ): Promise<RuntimeCoordinatorServer> {
   const configuration = resolveRuntimeCoordinatorConfiguration(environment);
   const runner = dependencies.createRunner?.(configuration) ??
-    createDockerRuntimeCoordinatorRunner(
-      createDockerRuntimeSessionFactory({
-        executorImage: configuration.executorImage,
-        brokerImage: configuration.brokerImage,
-        privacyBrowserImage: configuration.privacyBrowserImage,
-        privacyEgressImage: configuration.privacyEgressImage,
+    withPublicAuditV2BrowserObservation(
+      createDockerRuntimeCoordinatorRunner(
+        createDockerRuntimeSessionFactory({
+          executorImage: configuration.executorImage,
+          brokerImage: configuration.brokerImage,
+          privacyBrowserImage: configuration.privacyBrowserImage,
+          privacyEgressImage: configuration.privacyEgressImage,
+          dockerBinary: configuration.dockerBinary,
+          dockerSocketPath: configuration.dockerSocketPath,
+          brokerNetwork: configuration.egressNetwork,
+        }),
+      ),
+      {
         dockerBinary: configuration.dockerBinary,
         dockerSocketPath: configuration.dockerSocketPath,
         brokerNetwork: configuration.egressNetwork,
-      }),
+        privacyBrowserImage: configuration.privacyBrowserImage,
+        privacyEgressImage: configuration.privacyEgressImage,
+      },
     );
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
@@ -44,6 +55,17 @@ export async function startRuntimeCoordinator(
     },
     runner,
   );
+}
+
+/** Añade la operación V2 con navegador al runner Docker; V1 no cambia. */
+function withPublicAuditV2BrowserObservation(
+  runner: RuntimeCoordinatorRunner,
+  options: PublicAuditV2BrowserObservationOptions,
+): RuntimeCoordinatorRunner {
+  return {
+    ...runner,
+    observePublicAuditV2Browser: (input, signal) => runPublicAuditV2BrowserObservation(options, input, signal),
+  };
 }
 
 async function main(): Promise<void> {

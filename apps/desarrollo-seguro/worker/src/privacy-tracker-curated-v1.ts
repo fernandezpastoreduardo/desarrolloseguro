@@ -63,6 +63,20 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     reviewedAt: "2026-12-16",
   },
   {
+    // Hosts literales de la guía oficial: script `static.ads-twitter.com/uwt.js` y la nota CSP que pide permitir
+    // "ads-twitter.com", "ads-api.twitter.com" y "analytics.twitter.com". No se incluyen `platform.twitter.com`
+    // ni `t.co`: también sirven embeds y enlaces. La guía menciona una "first-party cookie" para `twclid` sin
+    // documentar su nombre literal, así que no se registran cookies.
+    providerId: "x-pixel",
+    provider: "X Pixel",
+    category: "advertising",
+    hostnames: ["ads-twitter.com", "ads-api.twitter.com", "analytics.twitter.com"],
+    cookieNames: [],
+    firstPartyNames: [],
+    sourceUrl: "https://help.x.com/en/business-and-advertising/conversion-tracking-for-websites",
+    reviewedAt: "2026-12-16",
+  },
+  {
     providerId: "linkedin-insight",
     provider: "LinkedIn Insight Tag",
     category: "advertising",
@@ -80,6 +94,42 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     cookieNames: ["_clck", "_clsk", "CLID"],
     firstPartyNames: ["_clck", "_clsk"],
     sourceUrl: "https://learn.microsoft.com/en-us/clarity/setup-and-installation/clarity-cookies",
+    reviewedAt: "2026-12-16",
+  },
+  {
+    // Hosts: plantilla CSP oficial (https://help.hotjar.com/hc/en-us/articles/36820026388881-Content-Security-Policies),
+    // que declara *.hotjar.com y *.hotjar.io. Cookies: la fuente afirma que todas son de primera parte.
+    providerId: "hotjar",
+    provider: "Hotjar",
+    category: "heatmap",
+    hostnames: ["hotjar.com", "hotjar.io"],
+    cookieNames: [
+      "_hjSessionUser_*",
+      "_hjSession_*",
+      "_hjHasCachedUserAttributes",
+      "_hjUserAttributesHash",
+      "_hjCookieTest",
+      "_hjLocalStorageTest",
+      "_hjSessionStorageTest",
+      "_hjTLDTest",
+      "_hjClosedSurveyInvites",
+      "_hjDonePolls",
+      "_hjMinimizedPolls",
+    ],
+    firstPartyNames: [
+      "_hjSessionUser_*",
+      "_hjSession_*",
+      "_hjHasCachedUserAttributes",
+      "_hjUserAttributesHash",
+      "_hjCookieTest",
+      "_hjLocalStorageTest",
+      "_hjSessionStorageTest",
+      "_hjTLDTest",
+      "_hjClosedSurveyInvites",
+      "_hjDonePolls",
+      "_hjMinimizedPolls",
+    ],
+    sourceUrl: "https://help.hotjar.com/hc/en-us/articles/36819973371409-Cookies-Set-by-the-Hotjar-Tracking-Code",
     reviewedAt: "2026-12-16",
   },
   {

@@ -5,6 +5,13 @@ import type {
   PublicAuditV2BrowserFailureCode,
   PublicAuditV2BrowserObservation,
 } from "./public-audit-v2-browser-observation-types.js";
+import {
+  diagnoseBrowserFailure,
+  diagnoseBrowserObservationError,
+  diagnoseNetworkBaselineMissing,
+  diagnoseUnexpectedObservation,
+  type PublicAuditV2BrowserDiagnostic,
+} from "./public-audit-v2-browser-diagnostic.js";
 import { assembleIncompleteProcessorResultV2 } from "./public-audit-v2-incomplete-result.js";
 import {
   createPublicAuditV2NetworkStage,
@@ -53,6 +60,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         dependencies.onProgress({ stage: "capture", code: browser.progressCode });
         const result = assembleIncompleteProcessorResultV2({
           measurement, capture: browser.capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
+          ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
         });
         dependencies.onProgress({ stage: "assembly", code: "completed" });
         return result;
@@ -67,12 +75,19 @@ type BrowserOutcome = {
   capture: PublicAuditBaselineCaptureInputV2;
   /** Closed capture cause published on the capture stage when the browser evidence did not reach the report. */
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
+  /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
+  diagnostic?: PublicAuditV2BrowserDiagnostic;
   progressCode: "completed" | "partial" | "failed";
 };
+
+type BrowserObservationAttempt =
+  | { observation: PublicAuditV2BrowserObservation }
+  | { diagnostic: PublicAuditV2BrowserDiagnostic };
 
 /** Maps the closed browser failure to the closed capture cause already published by the timeline. */
 const BROWSER_FAILURE_CAPTURE_CAUSE: Record<PublicAuditV2BrowserFailureCode, PublicAuditCaptureCaptureCauseV2> = {
   invalid_target: "capture_protocol_failed",
+  invalid_proxy: "capture_protocol_failed",
   browser_launch_failed: "capture_protocol_failed",
   navigation_failed: "capture_protocol_failed",
   navigation_timeout: "capture_timeout",
@@ -91,31 +106,50 @@ async function withBrowserObservation(
   signal: AbortSignal,
   measurement: PublicAuditV2NetworkMeasurement,
 ): Promise<BrowserOutcome> {
-  const observation = await observeOrNull(dependencies, claim.targetUrl, signal);
-  if (observation === null || observation.status !== "observed") {
+  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal);
+  if ("diagnostic" in attempt) {
     return {
       capture: measurement.capture, progressCode: "failed",
-      captureCauseCode: observation === null ? "capture_observation_incomplete" : BROWSER_FAILURE_CAPTURE_CAUSE[observation.failureCode!],
+      captureCauseCode: "capture_observation_incomplete", diagnostic: attempt.diagnostic,
+    };
+  }
+  const { observation } = attempt;
+  if (observation.status !== "observed") {
+    return {
+      capture: measurement.capture, progressCode: "failed",
+      captureCauseCode: BROWSER_FAILURE_CAPTURE_CAUSE[observation.failureCode!],
+      diagnostic: diagnoseBrowserFailure(observation.failureCode!),
     };
   }
   if (!networkAttempted(measurement.capture)) {
-    return { capture: measurement.capture, progressCode: "partial", captureCauseCode: "capture_observation_incomplete" };
+    return {
+      capture: measurement.capture, progressCode: "partial", captureCauseCode: "capture_observation_incomplete",
+      diagnostic: diagnoseNetworkBaselineMissing(),
+    };
   }
   const browser = annotateBrowserObservationWithRecognition(observation, claim.hostname, dependencies.catalog);
   return { capture: { ...measurement.capture, browser }, progressCode: "completed" };
 }
 
-/** A runner that breaks its own never-throws contract is treated as an observation that did not complete. */
-async function observeOrNull(
+/**
+ * Runs the observation and turns any throw into a closed diagnosis. The public capture cause does not change: every
+ * transport or contract failure is still published as `capture_observation_incomplete`.
+ */
+async function observeBrowser(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   targetUrl: string,
   signal: AbortSignal,
-): Promise<PublicAuditV2BrowserObservation | null> {
+): Promise<BrowserObservationAttempt> {
+  let observation: PublicAuditV2BrowserObservation;
   try {
-    return await dependencies.observeBeforeChoice(targetUrl, signal);
-  } catch {
-    return null;
+    observation = await dependencies.observeBeforeChoice(targetUrl, signal);
+  } catch (error) {
+    return { diagnostic: diagnoseBrowserObservationError(error) };
   }
+  if (observation?.status !== "observed" && observation?.status !== "failed") {
+    return { diagnostic: diagnoseUnexpectedObservation() };
+  }
+  return { observation };
 }
 
 /** Mirrors the bundle rule: the checkpoint `initial` exists only when at least one network source answered. */

@@ -19,7 +19,22 @@ import type { PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnos
 import { parsePrivacyBrowserObservation, PRIVACY_BROWSER_MAX_RESPONSE_BYTES } from "./privacy-browser-contract.js";
 import { getExecutorCommandTimeoutMs } from "./executor-timeout-policy.js";
 import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess } from "./docker-process-adapter.js";
-import { executorArguments, privacyBrowserArguments } from "./runtime-container-arguments.js";
+import {
+  executorArguments,
+  privacyBrowserArguments,
+  privacyEgressProxyArguments,
+  publicAuditV2BrowserArguments,
+} from "./runtime-container-arguments.js";
+import {
+  PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES,
+  PublicAuditV2BrowserContractError,
+  PublicAuditV2BrowserRunFailedError,
+  parsePublicAuditV2BrowserRunOutputText,
+  readPublicAuditV2BrowserRunFailureText,
+  serializePublicAuditV2BrowserRunInput,
+  type PublicAuditV2BrowserRunInput,
+} from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   initializeBrokerVolume,
   isSafeBrokerStartupFailure,
@@ -530,6 +545,90 @@ export function createDockerRuntimeSessionFactory(
       };
     },
   };
+}
+
+/** Proxy de egreso que el coordinador fija para el navegador V2: alias del proxy en la red interna (igual que V1). */
+export const PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL = "http://privacy-egress:3128"; // NOSONAR: proxy HTTP en red interna aislada, igual que V1
+const DOCKER_PROXY_OUTPUT_MAX_BYTES = 4 * 1024;
+
+export type PublicAuditV2BrowserObservationOptions = {
+  dockerBinary: string;
+  dockerSocketPath: string;
+  brokerNetwork: string;
+  privacyBrowserImage: string;
+  privacyEgressImage: string;
+};
+
+/**
+ * Operación V2 de un solo uso: red interna, proxy de egreso y navegador efímeros, con los mismos argumentos
+ * de seguridad que V1. Devuelve solo observaciones validadas frente a la petición; cualquier otro resultado
+ * lanza `PublicAuditV2BrowserRunFailedError` o `PublicAuditV2BrowserContractError` con códigos cerrados.
+ * Siempre intenta eliminar sus recursos, también tras un error.
+ */
+export async function runPublicAuditV2BrowserObservation(
+  options: PublicAuditV2BrowserObservationOptions,
+  input: PublicAuditV2BrowserRunInput,
+  signal: AbortSignal,
+): Promise<PublicAuditV2BrowserObservation> {
+  if (signal.aborted) throw new Error("request_aborted");
+  const { dockerBinary, dockerSocketPath, brokerNetwork, privacyBrowserImage, privacyEgressImage } = options;
+  const serializedInput = serializePublicAuditV2BrowserRunInput(input);
+  const diagnostic = createJsonLineRuntimeDiagnostic();
+  const runtimeId = randomUUID();
+  const networkName = `${PRIVACY_NETWORK_PREFIX}${runtimeId}`;
+  const proxyName = `${PRIVACY_PROXY_PREFIX}${runtimeId}`;
+  const browserName = `${PRIVACY_BROWSER_PREFIX}${runtimeId}`;
+  let networkMayExist = false;
+  let proxyMayExist = false;
+  let browserMayExist = false;
+  let observation: PublicAuditV2BrowserObservation | undefined;
+  let operationError: unknown;
+  try {
+    networkMayExist = true;
+    await runDocker(dockerBinary, ["network", "create", "--internal", "--label", "io.desarrolloseguro.role=ephemeral-privacy", networkName], undefined, signal, undefined, undefined, undefined, dockerSocketPath);
+    proxyMayExist = true;
+    await runDocker(dockerBinary, privacyEgressProxyArguments(proxyName, brokerNetwork, privacyEgressImage, input.budget.maxReceivedBytes), undefined, signal, DOCKER_PROXY_OUTPUT_MAX_BYTES, false, undefined, dockerSocketPath);
+    await runDocker(dockerBinary, ["network", "connect", "--alias", "privacy-egress", networkName, proxyName], undefined, signal, undefined, undefined, undefined, dockerSocketPath);
+    await waitForPrivacyProxy({ dockerBinary, dockerSocketPath, containerName: proxyName, signal }, runDocker);
+
+    browserMayExist = true;
+    const browserArguments = publicAuditV2BrowserArguments(browserName, networkName, privacyBrowserImage, PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL);
+    let text: string;
+    try {
+      text = await runDocker(dockerBinary, browserArguments, serializedInput, signal, PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES, true, PRIVACY_BROWSER_COMMAND_TIMEOUT_MS, dockerSocketPath);
+    } catch (error) {
+      throw mapBrowserRunError(error, signal);
+    }
+    const proxyStats = await stopPrivacyProxyAndReadStats({ dockerBinary, dockerSocketPath, containerName: proxyName, signal }, runDocker);
+    if (proxyStats === null) throw new PublicAuditV2BrowserRunFailedError(["proxy_stats_unavailable"]);
+    if (proxyStats.budgetExceeded || proxyStats.receivedBytes > input.budget.maxReceivedBytes) {
+      throw new PublicAuditV2BrowserRunFailedError(["proxy_budget_exceeded"]);
+    }
+    if (text.trim().length === 0) throw new PublicAuditV2BrowserRunFailedError(["browser_run_failed"]);
+    const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
+    if (failureCodes) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
+    observation = parsePublicAuditV2BrowserRunOutputText(text, { requestId: input.requestId, targetUrl: input.targetUrl }).observation;
+  } catch (error) {
+    operationError = error;
+  }
+
+  let cleanupFailed = false;
+  if (browserMayExist && !await removeContainer(dockerBinary, browserName, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
+  if (proxyMayExist && !await removeContainer(dockerBinary, proxyName, dockerSocketPath, "executor_container_cleanup", diagnostic, runDocker)) cleanupFailed = true;
+  if (networkMayExist && !await removeNetwork(dockerBinary, networkName, dockerSocketPath, diagnostic, runDocker)) cleanupFailed = true;
+
+  if (operationError !== undefined) throw operationError;
+  if (cleanupFailed || observation === undefined) throw new PublicAuditV2BrowserRunFailedError(["cleanup_failed"]);
+  return observation;
+}
+
+/** Un corte por señal se conserva; la salida excesiva es un fallo de contrato; el resto, de ejecución. */
+function mapBrowserRunError(error: unknown, signal: AbortSignal): unknown {
+  if (signal.aborted || (error instanceof Error && error.message === "request_aborted")) return new Error("request_aborted", { cause: error });
+  if (error instanceof Error && error.message === "docker_command_output_too_large") {
+    return new PublicAuditV2BrowserContractError("output", ["output_too_large"]);
+  }
+  return new PublicAuditV2BrowserRunFailedError(["browser_run_failed"]);
 }
 
 async function runDocker(

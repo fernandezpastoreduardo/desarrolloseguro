@@ -1,0 +1,34 @@
+import type { PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
+import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import {
+  createPublicAuditV2BrowserCoordinatorClient,
+} from "./public-audit-v2-browser-coordinator-client.js";
+import {
+  createPublicAuditV2BrowserCoordinatorSocketExchange,
+  type PublicAuditV2BrowserCoordinatorExchange,
+  type PublicAuditV2BrowserCoordinatorSocketOptions,
+} from "./public-audit-v2-browser-coordinator-exchange.js";
+import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
+  runner: PublicAuditTransportRunnerV2;
+  coordinator: PublicAuditV2BrowserCoordinatorSocketOptions;
+  catalog: PublicAuditTrackerCatalogV2;
+  onProgress(progress: { stage: string; code: string }): void;
+  /** Transporte inyectable para pruebas; en producción se crea el socket protegido a partir de `coordinator`. */
+  exchange?: PublicAuditV2BrowserCoordinatorExchange;
+};
+
+/** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
+export function createPublicAuditV2BrowserProcessorFromCoordinator(
+  options: CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions,
+) {
+  const exchange = options.exchange ?? createPublicAuditV2BrowserCoordinatorSocketExchange(options.coordinator);
+  const client = createPublicAuditV2BrowserCoordinatorClient({ exchange });
+  return createPublicAuditV2BrowserProcessor({
+    runner: options.runner,
+    catalog: options.catalog,
+    onProgress: options.onProgress,
+    observeBeforeChoice: (targetUrl, signal) => client.observe(targetUrl, signal),
+  });
+}

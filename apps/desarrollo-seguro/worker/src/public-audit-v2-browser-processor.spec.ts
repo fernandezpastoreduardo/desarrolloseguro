@@ -3,6 +3,10 @@ import { describe, expect, it, vi } from "vitest";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import {
+  PublicAuditV2BrowserContractError,
+  PublicAuditV2BrowserRunFailedError,
+} from "./public-audit-v2-browser-run-contract.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
@@ -118,7 +122,8 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     expect(report.summaryCode).toBe("accredited_findings");
     expect(report.timeline.find(({ stage }) => stage === "capture")).toMatchObject({ state: "incomplete", causeCode: "capture_timeout" });
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
-    expect(JSON.stringify(result)).not.toContain("navigation_timeout");
+    expect(result).toMatchObject({ browserDiagnostic: { codes: ["navigation_timeout"] } });
+    expect(publishedArtifacts(result)).not.toContain("navigation_timeout");
   });
 
   it.each([
@@ -129,13 +134,15 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     ["observation_aborted", "capture_observation_incomplete"],
     ["observation_read_failed", "capture_observation_incomplete"],
     ["invalid_target", "capture_protocol_failed"],
+    ["invalid_proxy", "capture_protocol_failed"],
   ] as const)("maps the browser failure %s to the closed capture cause %s", async (failureCode, causeCode) => {
     const { instance } = processor({ observe: async () => ({ ...failedObservation, failureCode }) });
     const result = await instance.execute(CLAIM, signal());
     if (result.outcome !== "incomplete") throw new Error("expected incomplete");
     const timeline = (result.report as { timeline: Array<{ stage: string; causeCode?: string }> }).timeline;
     expect(timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode });
-    expect(JSON.stringify(result)).not.toContain(failureCode);
+    expect(result).toMatchObject({ browserDiagnostic: { codes: [failureCode] } });
+    expect(publishedArtifacts(result)).not.toContain(failureCode);
   });
 
   it("publishes no legal finding for an unrecognized cookie observed before any choice", async () => {
@@ -171,6 +178,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     const result = await instance.execute(CLAIM, signal());
     if (result.outcome !== "incomplete") throw new Error("expected incomplete");
     expect(JSON.stringify(result)).not.toContain("chromium stack trace");
+    expect(result).toMatchObject({ browserDiagnostic: { codes: ["observation_unexpected_error"] } });
     const timeline = (result.report as { timeline: Array<{ stage: string; causeCode?: string }> }).timeline;
     expect(timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode: "capture_observation_incomplete" });
   });
@@ -192,6 +200,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
     expect(report.timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode: "capture_observation_incomplete" });
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "partial" });
+    expect(result).toMatchObject({ browserDiagnostic: { codes: ["network_baseline_missing"] } });
   });
 
   it("fails the job with the closed capture code and never observes the browser when the network run fails", async () => {
@@ -201,6 +210,75 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     expect(observe).not.toHaveBeenCalled();
   });
 });
+
+describe("createPublicAuditV2BrowserProcessor internal diagnosis (W6)", () => {
+  it.each([
+    ["coordinator_unavailable", ["coordinator_unreachable"]],
+    ["coordinator_socket_untrusted", ["coordinator_socket_untrusted"]],
+    ["request_aborted", ["coordinator_request_aborted"]],
+    ["coordinator_response_too_large", ["coordinator_response_too_large"]],
+  ] as const)("keeps the transport failure %s as the closed diagnosis %j", async (message, codes) => {
+    const { instance } = processor({ observe: async () => { throw new Error(message); } });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result).toMatchObject({ browserDiagnostic: { codes } });
+    expect(publishedArtifacts(result)).not.toContain(message);
+    expect(publishedArtifacts(result)).not.toContain(codes[0]);
+    expect(result.report).toMatchObject({ timeline: expect.arrayContaining([expect.objectContaining({
+      stage: "capture", causeCode: "capture_observation_incomplete",
+    })]) });
+  });
+
+  it("keeps the closed run failure codes of the coordinator, all of them, in the diagnosis", async () => {
+    const codes = ["proxy_stats_unavailable", "browser_run_failed"] as const;
+    const { instance } = processor({ observe: async () => { throw new PublicAuditV2BrowserRunFailedError([...codes]); } });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result).toMatchObject({ browserDiagnostic: { codes: [...codes] } });
+    expect(publishedArtifacts(result)).not.toContain("proxy_stats_unavailable");
+  });
+
+  it("keeps the contract violation of the coordinator response and its issues, without the response content", async () => {
+    const { instance } = processor({
+      observe: async () => { throw new PublicAuditV2BrowserContractError("output", ["output_request_id_mismatch", "cookies_entry_invalid"]); },
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result).toMatchObject({
+      browserDiagnostic: { codes: ["coordinator_response_invalid", "output_request_id_mismatch", "cookies_entry_invalid"] },
+    });
+    expect(publishedArtifacts(result)).not.toContain("output_request_id_mismatch");
+  });
+
+  it("classifies an input-side contract violation as contract_violation", async () => {
+    const { instance } = processor({
+      observe: async () => { throw new PublicAuditV2BrowserContractError("input", ["target_url_invalid"]); },
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result).toMatchObject({ browserDiagnostic: { codes: ["contract_violation", "target_url_invalid"] } });
+  });
+
+  it("classifies a resolved value that is not an observation as observation_unexpected_error", async () => {
+    const { instance } = processor({ observe: async () => null as unknown as PublicAuditV2BrowserObservation });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result).toMatchObject({ browserDiagnostic: { codes: ["observation_unexpected_error"] } });
+    expect(result.report).toMatchObject({ status: "incomplete" });
+  });
+
+  it("attaches no diagnosis when the browser observation completed and the baseline has its checkpoint", async () => {
+    const { instance } = processor({ observe: async () => observed() });
+    const result = await instance.execute(CLAIM, signal());
+    expect(result).not.toHaveProperty("browserDiagnostic");
+  });
+});
+
+/** Text of every field that can reach the published report or the store. */
+function publishedArtifacts(result: unknown): string {
+  const { run, captureFacts, report } = result as Record<string, unknown>;
+  return JSON.stringify({ run, captureFacts, report });
+}
 
 describe("createPublicAuditV2BrowserProcessor edge cases", () => {
   it("keeps the network report when the browser observation returns a legitimate cookie set", async () => {
