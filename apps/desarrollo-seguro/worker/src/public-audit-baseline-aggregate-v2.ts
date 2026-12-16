@@ -1,6 +1,8 @@
 import {
+  PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   createPublicAuditCausalValidationV1,
+  evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
   type PublicAuditRunV2,
 } from "@desarrolloseguro/core";
@@ -70,25 +72,35 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     },
   });
   // Findings are derived only from the measured facts of the run itself; never from the capture input.
-  const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(runComposition.run as PublicAuditRunV2, input.createId());
+  const measuredRun = runComposition.run as PublicAuditRunV2;
+  const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(measuredRun, input.createId());
+  const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
+  const findings = [...(tlsFinding ? [tlsFinding] : []), ...headerFindings];
+  const factGroups = [
+    ...(tlsFinding ? [{
+      factGroupRef: `tls-certificate-${tlsFinding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
+      findingIds: [tlsFinding.findingId],
+      evidenceRefs: tlsFinding.evidenceRefs,
+    }] : []),
+    ...headerFindings.map((finding) => ({
+      factGroupRef: `security-header-${finding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
+      findingIds: [finding.findingId],
+      evidenceRefs: finding.evidenceRefs,
+    })),
+  ];
   const { run, report } = composePublicAuditReportV2({
     runComposition,
     reportId: input.reportId,
-    findings: tlsFinding ? [tlsFinding] : [],
+    findings,
     modelAdvisories: [],
-    factGroups: tlsFinding
-      ? [{
-        factGroupRef: `tls-certificate-${tlsFinding.findingId}`,
-        causalRuleRef: PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
-        findingIds: [tlsFinding.findingId],
-        evidenceRefs: tlsFinding.evidenceRefs,
-      }]
-      : [],
+    factGroups,
     sources: [],
     legalConsequences: [],
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
-    summaryCode: tlsFinding ? "accredited_findings" : "audit_incomplete",
+    summaryCode: findings.length > 0 ? "accredited_findings" : "audit_incomplete",
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
 }

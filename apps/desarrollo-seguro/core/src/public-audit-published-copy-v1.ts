@@ -57,6 +57,26 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Certificado TLS no verificable",
     description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",
   },
+  security_header_hsts_absent: {
+    title: "Falta la cabecera HSTS",
+    description: "La respuesta del sitio por HTTPS no incluye Strict-Transport-Security, que impide que el navegador vuelva a conectar sin cifrar.",
+  },
+  security_header_csp_absent: {
+    title: "Falta la política de seguridad de contenido",
+    description: "La respuesta del sitio no incluye Content-Security-Policy, que limita qué recursos puede cargar la página.",
+  },
+  security_header_nosniff_absent: {
+    title: "Falta la cabecera nosniff",
+    description: "La respuesta del sitio no incluye X-Content-Type-Options: nosniff, que evita que el navegador reinterprete el tipo de los archivos.",
+  },
+  security_header_frame_protection_absent: {
+    title: "Falta la protección frente a marcos",
+    description: "La respuesta del sitio no impide que otras páginas la incrusten en un marco, lo que facilita ataques de superposición.",
+  },
+  security_header_referrer_policy_absent: {
+    title: "Falta la política de referencia",
+    description: "La respuesta del sitio no incluye Referrer-Policy, por lo que el navegador decide cuánta información de origen envía a otros sitios.",
+  },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",
     description: "Se observó actividad clasificada como seguimiento antes de registrar la elección de consentimiento.",

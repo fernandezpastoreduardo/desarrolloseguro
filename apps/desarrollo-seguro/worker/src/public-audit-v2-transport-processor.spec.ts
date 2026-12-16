@@ -101,6 +101,42 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect(report.factGroups).toHaveLength(1);
   });
 
+  it.each([
+    ["hsts", "security_header_hsts_absent", "moderate"],
+    ["csp", "security_header_csp_absent", "moderate"],
+    ["nosniff", "security_header_nosniff_absent", "low"],
+    ["frameProtection", "security_header_frame_protection_absent", "low"],
+    ["referrerPolicy", "security_header_referrer_policy_absent", "low"],
+  ])("publishes an accredited technical finding when %s is absent", async (flag, code, severity) => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-HDR-01"
+        ? check("DS-HDR-01", { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true, [flag]: false })
+        : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { score: { state: string }; findings: Array<Record<string, unknown>>; factGroups: unknown[] };
+    expect(report.score.state).toBe("not_evaluable");
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]).toMatchObject({ findingCode: code, classification: "technical", status: "accredited", severity, certainty: "confirmed", legalBasisRefs: [] });
+    expect(report.factGroups).toHaveLength(1);
+  });
+
+  it("publishes one finding per absent header together with a certificate finding", async () => {
+    const { instance } = processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-HDR-01"
+        ? check("DS-HDR-01", { finalScheme: "https", hsts: false, nosniff: false, frameProtection: true, referrerPolicy: true, csp: false })
+        : row.controlId === "DS-TLS-01" ? check("DS-TLS-01", { certificateFailureReason: "expired" }) : row),
+    }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { findings: Array<{ findingCode: string }>; factGroups: unknown[] };
+    expect(report.findings.map(({ findingCode }) => findingCode).sort()).toEqual([
+      "security_header_csp_absent", "security_header_hsts_absent", "security_header_nosniff_absent", "tls_certificate_expired",
+    ]);
+    expect(report.factGroups).toHaveLength(4);
+  });
+
   it("publishes no finding when the certificate verified", async () => {
     const { instance } = processor(async () => ({ checks: GOOD }));
     const result = await instance.execute(CLAIM, new AbortController().signal);

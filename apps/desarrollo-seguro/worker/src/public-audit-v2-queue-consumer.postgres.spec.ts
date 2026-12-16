@@ -162,6 +162,17 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     expect(report.rows[0]!.report_json).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" }, finalHostname: hostname });
   });
 
+  it("publishes the absent-header finding and serves it through ds_api", async () => {
+    const hostname = host("real");
+    const jobId = await enqueue(hostname);
+    const job = await settled(hostname, jobId);
+    const report = await api.query<{ report_json: { findings: Array<Record<string, unknown>> } }>(
+      "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
+    const { findings } = report.rows[0]!.report_json;
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ findingCode: "security_header_csp_absent", classification: "technical", status: "accredited", severity: "moderate" });
+  });
+
   it("publishes the accredited technical finding of an expired certificate and serves it through ds_api", async () => {
     const hostname = host("realtls");
     const jobId = await enqueue(hostname);
@@ -171,8 +182,8 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
       "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
     const json = report.rows[0]!.report_json;
     expect(json).toMatchObject({ status: "incomplete", score: { state: "not_evaluable" } });
-    expect(json.findings).toHaveLength(1);
-    expect(json.findings[0]).toMatchObject({ findingCode: "tls_certificate_expired", classification: "technical", status: "accredited", severity: "grave" });
+    expect(json.findings.map(({ findingCode }) => findingCode).sort()).toEqual(["security_header_csp_absent", "tls_certificate_expired"]);
+    expect(json.findings.find(({ findingCode }) => findingCode === "tls_certificate_expired")).toMatchObject({ findingCode: "tls_certificate_expired", classification: "technical", status: "accredited", severity: "grave" });
   });
 
   it("ends failed with the closed code and publishes no report when the processor fails", async () => {

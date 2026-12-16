@@ -7,6 +7,11 @@ import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import type { PublicAuditCausalGroupValidationContextV2 } from "./public-audit-published-report-v2.js";
 import { evaluateRequestedUrlFinalHttp404V1 } from "./public-audit-requested-url-404-v1.js";
 import {
+  PUBLIC_AUDIT_SECURITY_HEADER_FINDING_CODES_V1,
+  PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
+  evaluatePublicAuditSecurityHeaderFindingV1,
+} from "./public-audit-security-headers-v1.js";
+import {
   PUBLIC_AUDIT_TLS_CERTIFICATE_FINDING_CODES_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   evaluatePublicAuditTlsCertificateFindingV1,
@@ -54,6 +59,29 @@ function validateTlsCertificateGroup(
   });
 }
 
+/** Verifies that an accredited absent-header finding is exactly what the measured header facts prove. */
+function validateSecurityHeaderGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || !(PUBLIC_AUDIT_SECURITY_HEADER_FINDING_CODES_V1 as readonly string[]).includes(finding.findingCode) ||
+      finding.status !== "accredited" || finding.classification !== "technical" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+  const expected = evaluatePublicAuditSecurityHeaderFindingV1(context.run, finding.findingCode, finding.findingId);
+  if (!expected || expected.severity !== finding.severity ||
+      !sameRefs(expected.evidenceRefs, finding.evidenceRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return expected.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) && published.type === "headers" && measurement.kind === "headers" &&
+      published.phase === "before_consent" && published.hostname === measurement.hostname;
+  });
+}
+
 /** Verifies that an accredited 404 finding is bound to the exact admitted URL and terminal response. */
 export function validatePublicAuditCausalGroupV1(
   group: PublicAuditFactGroupV2,
@@ -64,6 +92,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTlsCertificateGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateSecurityHeaderGroup(group, context);
     }
     if (!isRecord(group) || !Array.isArray(group.findingIds) || !Array.isArray(group.evidenceRefs) ||
         group.causalRuleRef !== REQUESTED_URL_UNAVAILABLE_404 || !isRecord(context) ||
