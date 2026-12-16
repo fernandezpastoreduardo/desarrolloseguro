@@ -1,7 +1,7 @@
 @use "tokens" as t;
 
 .home-project {
-  background: var(--paper);
+  background: var(--ds-bg);
 }
 
 .home-project__content {
@@ -29,7 +29,7 @@
 }
 
 .home-project__description {
-  border-left: 1px solid var(--ink);
+  border-left: 1px solid var(--ds-border);
   padding-left: t.$space-large;
   font-size: t.$type-small;
 }
@@ -48,7 +48,7 @@
   right: 0;
   left: 0;
   height: 1px;
-  background: var(--ink);
+  background: var(--ds-border);
   content: "";
 }
 
@@ -58,7 +58,7 @@
   flex-direction: column;
   align-items: flex-start;
   gap: t.$space-small;
-  color: var(--ink);
+  color: var(--ds-text);
   font-size: t.$type-small;
   font-weight: 700;
   line-height: 1.2;
@@ -67,8 +67,8 @@
 
 .home-chapter__number {
   position: relative;
-  color: var(--turquoise);
-  font-size: t.$type-section;
+  color: var(--ds-accent);
+  font-size: t.$type-section-legacy;
   line-height: 1;
 }
 
@@ -78,15 +78,15 @@
   left: 0;
   width: 14px;
   height: 14px;
-  border: 2px solid var(--ink);
+  border: 2px solid var(--ds-text);
   border-radius: 50%;
-  background: var(--paper);
+  background: var(--ds-bg);
   content: "";
 }
 
 .home-chapter:first-child .home-chapter__number::before {
-  border-color: var(--turquoise);
-  background: var(--turquoise);
+  border-color: var(--ds-accent);
+  background: var(--ds-accent);
 }
 
 .home-chapter:hover > span:last-child {
@@ -100,7 +100,7 @@
   }
 
   .home-project__description {
-    border-top: 1px solid var(--ink);
+    border-top: 1px solid var(--ds-border);
     border-left: 0;
     padding-top: t.$space-medium;
     padding-left: 0;

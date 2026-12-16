@@ -372,3 +372,13 @@ incrementos pequeños, revisables y verificables. Aplicar SOLID, TDD y los
 patrones unificados del repositorio. No modificar ni desplegar Grumphya
 sin autorización independiente. Al finalizar, integrar los cambios de
 `main` en la rama de trabajo y verificar conflictos y regresiones.
+
+## Revisión del copy de la home rediseñada
+
+Aplazada por decisión del usuario (2026-12-15). La home del rediseño «escáner
+vivo» usa provisionalmente los textos de la lámina
+`agentic-guidelines/desarrollo-seguro/references/home-escaner-vivo-v3.html`
+(decisión D11 de `site-redesign-escaner-vivo.md`). Tras implementar T5–T7, el
+usuario revisará titular, cinta de hallazgos, «Cinco lentes», pasos, públicos,
+servicios y llamada final. Al hacerlo, actualizar la home, sus tests y
+`doc/desarrollo-seguro.md`, y eliminar este apartado.

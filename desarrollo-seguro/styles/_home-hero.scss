@@ -6,8 +6,8 @@
   min-height: 648px;
   align-items: stretch;
   overflow: hidden;
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--ds-screen-surface);
+  color: var(--ds-screen-text);
 }
 
 .home-hero::before {
@@ -15,7 +15,7 @@
   z-index: 1;
   inset: 0 auto 0 0;
   width: clamp(40px, 6.4vw, 88px);
-  background: var(--turquoise);
+  background: var(--ds-brand);
   clip-path: polygon(0 0, 100% 0, 0 100%);
   content: "";
 }
@@ -39,10 +39,10 @@
     inset: 0;
     background: linear-gradient(
       90deg,
-      rgb(16 22 21 / 78%) 0%,
-      rgb(16 22 21 / 68%) 28%,
-      rgb(16 22 21 / 38%) 48%,
-      rgb(16 22 21 / 10%) 68%,
+      color-mix(in srgb, var(--ds-photo-shade) 78%, transparent) 0%,
+      color-mix(in srgb, var(--ds-photo-shade) 68%, transparent) 28%,
+      color-mix(in srgb, var(--ds-photo-shade) 38%, transparent) 48%,
+      color-mix(in srgb, var(--ds-photo-shade) 10%, transparent) 68%,
       transparent 78%
     );
     content: "";
@@ -58,16 +58,16 @@
   justify-content: center;
   gap: t.$space-medium;
   padding-block: t.$space-large;
-  color: var(--paper);
+  color: var(--ds-screen-text);
 }
 
 .home-hero h1 {
   max-width: 420px;
-  color: var(--paper);
+  color: var(--ds-screen-text);
 }
 
 .home-hero h1 em {
-  color: var(--coral);
+  color: var(--ds-screen-accent);
 }
 
 .home-hero__summary {
@@ -84,7 +84,7 @@
 }
 
 .home-text-link {
-  color: var(--ink);
+  color: var(--ds-text);
   font-size: t.$type-small;
   font-weight: 700;
   text-decoration-thickness: 2px;
@@ -92,7 +92,7 @@
 }
 
 .home-text-link--light {
-  color: var(--paper);
+  color: var(--ds-screen-text);
 }
 
 @media (max-width: 760px) {
@@ -115,11 +115,11 @@
   .home-hero__content {
     order: 1;
     padding-block: t.$space-large;
-    background: var(--ink);
+    background: var(--ds-screen-surface);
   }
 
   .home-hero h1 {
-    font-size: t.$type-section;
+    font-size: t.$type-section-legacy;
   }
 }
 

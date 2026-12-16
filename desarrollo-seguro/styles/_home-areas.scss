@@ -1,8 +1,8 @@
 @use "tokens" as t;
 
 .home-areas {
-  background: var(--ink);
-  color: var(--paper);
+  background: var(--ds-cta-bg);
+  color: var(--ds-text);
 }
 
 .home-areas__content {
@@ -19,13 +19,13 @@
 }
 
 .home-areas__heading h2 {
-  color: var(--paper);
+  color: var(--ds-text);
 }
 
 .home-areas__heading::after {
   width: 96px;
   height: 4px;
-  background: var(--turquoise);
+  background: var(--ds-accent-strong);
   content: "";
 }
 
@@ -42,9 +42,9 @@
   min-height: 540px;
   flex-direction: column;
   overflow: hidden;
-  border-radius: 12px;
-  background: var(--paper);
-  color: var(--ink);
+  border-radius: t.$radius-md;
+  background: var(--ds-surface);
+  color: var(--ds-text);
 }
 
 .home-area-card__media {
@@ -91,7 +91,7 @@
   gap: t.$space-small;
   padding-inline: 16px;
   padding-block: 8px;
-  color: var(--paper);
+  color: var(--ds-btn-text);
   font-size: t.$type-small;
   text-decoration: none;
 }

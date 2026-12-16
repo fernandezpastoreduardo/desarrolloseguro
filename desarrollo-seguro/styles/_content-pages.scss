@@ -12,7 +12,7 @@
 
 .inner-lead {
   max-width: 800px;
-  color: var(--ink);
+  color: var(--ds-text);
 }
 
 .privacy-small {
@@ -29,13 +29,13 @@
   display: grid;
   grid-template-columns: minmax(180px, 0.4fr) minmax(0, 1.6fr);
   gap: t.$space-large;
-  border-top: 1px solid var(--turquoise);
+  border-top: 1px solid var(--ds-accent-border);
   padding-block: t.$space-large;
 }
 
 .section-ordinal,
 .privacy-count {
-  color: var(--turquoise);
+  color: var(--ds-accent);
   font-size: t.$type-small;
   font-weight: 700;
 }
@@ -50,7 +50,7 @@
 
 .method-steps {
   margin: 0;
-  border-top: 1px solid var(--turquoise);
+  border-top: 1px solid var(--ds-accent-border);
   padding: 0;
   list-style: none;
 }
@@ -60,12 +60,12 @@
   grid-template-columns: 55px minmax(0, 1fr) auto;
   align-items: start;
   gap: t.$space-medium;
-  border-bottom: 1px solid var(--turquoise);
+  border-bottom: 1px solid var(--ds-accent-border);
   padding-block: t.$space-medium;
 }
 
 .step-no {
-  color: var(--turquoise);
+  color: var(--ds-accent);
   font-size: t.$type-small;
   font-weight: 700;
 }
@@ -79,9 +79,9 @@
 }
 
 .step-mark {
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-small;
-  color: var(--turquoise);
+  color: var(--ds-accent);
   font-size: t.$type-small;
   font-weight: 700;
 }
@@ -92,8 +92,8 @@
   gap: t.$space-medium;
   margin-top: t.$space-large;
   padding: t.$space-medium;
-  background: var(--turquoise);
-  color: var(--paper);
+  background: var(--ds-brand);
+  color: var(--ds-btn-text);
 }
 
 .callout-icon {
@@ -101,15 +101,15 @@
   width: 35px;
   height: 35px;
   place-items: center;
-  border: 1px solid var(--paper);
+  border: 1px solid var(--ds-btn-text);
   border-radius: 50%;
-  color: var(--paper);
+  color: var(--ds-btn-text);
   font-weight: 700;
 }
 
 .method-callout h2 {
   margin-bottom: t.$space-small;
-  color: var(--paper);
+  color: var(--ds-btn-text);
 }
 
 .method-cta {
@@ -118,7 +118,7 @@
   justify-content: space-between;
   gap: t.$space-medium;
   margin-top: t.$space-large;
-  border-top: 1px solid var(--turquoise);
+  border-top: 1px solid var(--ds-accent-border);
   padding-top: t.$space-medium;
 }
 
@@ -131,20 +131,20 @@
 
 .privacy-card {
   min-width: 0;
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .privacy-card-dark {
-  border-color: var(--ink);
-  background: var(--ink);
-  color: var(--paper);
+  border-color: var(--ds-text);
+  background: var(--ds-text);
+  color: var(--ds-bg);
 }
 
 .privacy-card-dark h2,
 .privacy-card-dark .privacy-count {
-  color: var(--paper);
+  color: var(--ds-bg);
 }
 
 .privacy-card h2 {
@@ -158,20 +158,20 @@
 .privacy-rule {
   height: 1px;
   margin-top: t.$space-medium;
-  background: var(--turquoise);
+  background: var(--ds-accent);
 }
 
 .privacy-card-dark .privacy-rule {
-  background: var(--paper);
+  background: var(--ds-bg);
 }
 
 .scope-panel {
   display: grid;
   gap: t.$space-medium;
   margin-top: t.$space-medium;
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .scope-panel h2 {
@@ -210,13 +210,13 @@
   min-height: 415px;
   place-items: center;
   overflow: hidden;
-  background: var(--ink);
+  background: var(--ds-screen-surface);
 }
 
 .seal-visual::before {
   position: absolute;
   inset: t.$space-medium;
-  border: 1px solid var(--paper);
+  border: 1px solid var(--ds-screen-border);
   content: "";
 }
 
@@ -224,7 +224,7 @@
   position: absolute;
   width: 300px;
   height: 300px;
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   border-radius: 50%;
 }
 
@@ -236,16 +236,16 @@
   align-content: center;
   justify-items: center;
   gap: t.$space-small;
-  border: 1px solid var(--paper);
+  border: 1px solid var(--ds-btn-text);
   border-radius: 50%;
-  color: var(--paper);
-  background: var(--turquoise);
+  color: var(--ds-btn-text);
+  background: var(--ds-brand);
   text-align: center;
 }
 
 .seal-mark > span {
-  color: var(--paper);
-  font-size: t.$type-section;
+  color: var(--ds-btn-text);
+  font-size: t.$type-section-legacy;
   font-weight: 700;
 }
 
@@ -259,7 +259,7 @@
   right: t.$space-medium;
   bottom: t.$space-medium;
   left: t.$space-medium;
-  color: var(--paper);
+  color: var(--ds-screen-text);
   font-size: t.$type-small;
   font-weight: 700;
   text-align: center;
@@ -289,9 +289,9 @@
 }
 
 .lighthouse-card {
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .lighthouse-card h3 {
@@ -309,18 +309,18 @@
   display: flex;
   justify-content: space-between;
   gap: t.$space-small;
-  border-bottom: 1px solid var(--turquoise);
+  border-bottom: 1px solid var(--ds-accent-border);
   padding-bottom: t.$space-small;
   font-size: t.$type-small;
 }
 
 .lighthouse-card dt {
-  color: var(--ink);
+  color: var(--ds-text);
 }
 
 .lighthouse-card dd {
   margin: 0;
-  color: var(--turquoise);
+  color: var(--ds-accent);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   text-align: right;
@@ -338,7 +338,7 @@
   align-items: start;
   gap: t.$space-small;
   margin-top: t.$space-medium;
-  border-left: 2px solid var(--coral);
+  border-left: 2px solid var(--ds-accent);
   padding: t.$space-small 0 t.$space-small t.$space-medium;
 }
 
@@ -347,9 +347,9 @@
   width: 23px;
   height: 23px;
   place-items: center;
-  border: 1px solid var(--coral);
+  border: 1px solid var(--ds-accent);
   border-radius: 50%;
-  color: var(--coral);
+  color: var(--ds-accent);
   font-weight: 800;
 }
 

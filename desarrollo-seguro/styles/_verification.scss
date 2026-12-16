@@ -11,18 +11,18 @@
   grid-template-columns: 112px minmax(0, 1fr) 48px;
   align-items: center;
   gap: t.$space-medium;
-  border: 1px solid var(--turquoise);
-  border-top: 5px solid var(--ink);
+  border: 1px solid var(--ds-accent-border);
+  border-top: 5px solid var(--ds-text);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .verification-panel[data-state="valid"] {
-  border-top-color: var(--turquoise);
+  border-top-color: var(--ds-accent);
 }
 
 .verification-panel[data-state="invalid"] {
-  border-top-color: var(--coral);
+  border-top-color: var(--ds-danger);
 }
 
 .verification-panel__logo {
@@ -44,37 +44,29 @@
   width: 46px;
   height: 46px;
   place-items: center;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--ds-text);
   border-radius: 50%;
-  color: var(--ink);
-  font-size: t.$type-section;
+  color: var(--ds-text);
+  font-size: t.$type-section-legacy;
   font-weight: 800;
 }
 
 .verification-panel[data-state="valid"] .verification-panel__mark {
-  border-color: var(--turquoise);
-  color: var(--paper);
-  background: var(--turquoise);
-}
-
-html[data-theme="dark"] .verification-panel[data-state="valid"] .verification-panel__mark {
-  color: var(--paper);
-}
-
-html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-panel__mark {
-  color: #ffffff;
+  border-color: var(--ds-brand);
+  color: var(--ds-btn-text);
+  background: var(--ds-brand);
 }
 
 .verification-panel[data-state="invalid"] .verification-panel__mark {
-  border-color: var(--coral);
-  color: var(--paper);
-  background: var(--coral);
+  border-color: var(--ds-danger);
+  color: var(--ds-text);
+  background: var(--ds-danger-bg);
 }
 
 .verification-report {
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .verification-report__heading {
@@ -93,15 +85,15 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
   display: grid;
   min-width: 108px;
   justify-items: center;
-  border-left: 1px solid var(--turquoise);
+  border-left: 1px solid var(--ds-accent-border);
   padding-left: t.$space-medium;
   font-size: t.$type-small;
   text-align: center;
 }
 
 .verification-score strong {
-  color: var(--turquoise);
-  font-size: t.$type-section;
+  color: var(--ds-accent);
+  font-size: t.$type-section-legacy;
   line-height: 1.2;
 }
 
@@ -110,25 +102,25 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 t.$space-medium;
   margin: 0;
-  border-top: 1px solid var(--turquoise);
+  border-top: 1px solid var(--ds-accent-border);
 }
 
 .verification-details > div {
   display: grid;
   grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.1fr);
   gap: t.$space-small;
-  border-bottom: 1px solid var(--turquoise);
+  border-bottom: 1px solid var(--ds-accent-border);
   padding-block: t.$space-small;
   font-size: t.$type-small;
 }
 
 .verification-details dt {
-  color: var(--ink);
+  color: var(--ds-text);
 }
 
 .verification-details dd {
   margin: 0;
-  color: var(--ink);
+  color: var(--ds-text);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -149,9 +141,9 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
 .verification-category {
   display: grid;
   gap: t.$space-small;
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-small;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .verification-category strong {
@@ -160,7 +152,7 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
 }
 
 .verification-category span {
-  color: var(--turquoise);
+  color: var(--ds-accent);
   font-size: t.$type-small;
   font-weight: 700;
 }

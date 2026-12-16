@@ -34,11 +34,48 @@ function makeButton() {
   };
 }
 
-function runTheme({ cookie = "", protocol = "http:", readyState = "complete" } = {}) {
-  const buttons = [makeButton(), makeButton()];
+// Jar que modela path, expiración y orden de document.cookie como en un navegador.
+function makeCookieJar(initialCookies = []) {
+  const entries = initialCookies.map(({ name, value, path = "/" }) => ({ name, value, path }));
   const writes = [];
+  return {
+    writes,
+    entries,
+    get cookie() {
+      // Los navegadores listan primero los paths más largos; el orden no debe importar al leer.
+      return [...entries]
+        .sort((left, right) => right.path.length - left.path.length)
+        .map(({ name, value }) => `${name}=${value}`)
+        .join("; ");
+    },
+    set cookie(setCookie) {
+      writes.push(setCookie);
+      const [pair, ...attributes] = setCookie.split(";").map((part) => part.trim());
+      const [name, ...valueParts] = pair.split("=");
+      const value = valueParts.join("=");
+      const path = attributes.find((attribute) => attribute.startsWith("Path="))?.slice("Path=".length) ?? "/";
+      const expired = attributes.includes("Max-Age=0");
+      const index = entries.findIndex((entry) => entry.name === name && entry.path === path);
+      if (expired) {
+        if (index !== -1) entries.splice(index, 1);
+        return;
+      }
+      if (index !== -1) entries[index] = { name, value, path };
+      else entries.push({ name, value, path });
+    },
+  };
+}
+
+function runTheme({
+  cookies = [],
+  protocol = "http:",
+  readyState = "complete",
+  prefersLight = false,
+  hasMatchMedia = true,
+} = {}) {
+  const buttons = [makeButton(), makeButton()];
   const listeners = new Map();
-  let cookieValue = cookie;
+  const jar = makeCookieJar(cookies);
   const document = {
     readyState,
     documentElement: { dataset: {} },
@@ -49,20 +86,30 @@ function runTheme({ cookie = "", protocol = "http:", readyState = "complete" } =
     addEventListener(name, callback) { listeners.set(name, callback); },
   };
   Object.defineProperty(document, "cookie", {
-    get: () => cookieValue,
-    set: (value) => {
-      writes.push(value);
-      cookieValue = `${cookieValue ? `${cookieValue}; ` : ""}${value.split(";", 1)[0]}`;
-    },
+    get: () => jar.cookie,
+    set: (value) => { jar.cookie = value; },
   });
-  runInNewContext(themeSource, { document, window: { location: { protocol } } });
+  const window = {
+    location: { protocol },
+    matchMedia: hasMatchMedia
+      ? (query) => {
+        assert.equal(query, "(prefers-color-scheme: light)");
+        return { matches: prefersLight };
+      }
+      : undefined,
+  };
+  runInNewContext(themeSource, { document, window });
   return {
     buttons,
     document,
-    writes,
+    writes: jar.writes,
+    cookieValues: () => jar.entries.map(({ name, value, path }) => ({ name, value, path })),
     connect: () => listeners.get("DOMContentLoaded")?.(),
   };
 }
+
+const LEGACY_EXPIRY = `${THEME_COOKIE}=; Path=/desarrollo-seguro; Max-Age=0; SameSite=Lax`;
+const labelsOf = (theme) => theme.buttons.map(({ textContent }) => textContent);
 
 function makeElement(tagName) {
   const listeners = new Map();
@@ -121,41 +168,83 @@ function runNotice({ cookie = "", protocol = "http:", readyState = "complete" } 
 const themeSource = await readFile("desarrollo-seguro/theme.js", "utf8");
 const noticeSource = await readFile("desarrollo-seguro/first-entry-notice.js", "utf8");
 
-const defaultTheme = runTheme();
-assert.equal(defaultTheme.document.documentElement.dataset.theme, undefined, "theme defaults to light");
-assert.deepEqual(defaultTheme.writes, [], "default light mode writes no cookie");
-assert.deepEqual(defaultTheme.buttons.map(({ textContent }) => textContent), ["Modo oscuro", "Modo oscuro"]);
+// Sin cookie: el sistema decide la primera visita (D8). Sin clic no se escribe cookie.
+const systemLight = runTheme({ prefersLight: true });
+assert.equal(systemLight.document.documentElement.dataset.theme, "light", "no cookie and light system shows light");
+assert.deepEqual(systemLight.writes, [], "reading the system preference writes no cookie");
+assert.deepEqual(labelsOf(systemLight), ["Modo oscuro", "Modo oscuro"], "light page offers dark mode");
 
-for (const invalidCookie of ["ds-theme=system", "ds-theme=blue", "ds-theme=dark-mode"]) {
-  const invalidTheme = runTheme({ cookie: invalidCookie });
-  assert.equal(invalidTheme.document.documentElement.dataset.theme, undefined, `${invalidCookie} is rejected`);
+const systemDark = runTheme({ prefersLight: false });
+assert.equal(systemDark.document.documentElement.dataset.theme, undefined, "no cookie and dark system shows dark");
+assert.deepEqual(systemDark.writes, [], "dark system preference writes no cookie");
+assert.deepEqual(labelsOf(systemDark), ["Modo claro", "Modo claro"], "dark page offers light mode");
+
+const noPreference = runTheme({ hasMatchMedia: false });
+assert.equal(noPreference.document.documentElement.dataset.theme, undefined, "without matchMedia the default is dark");
+assert.deepEqual(noPreference.writes, [], "missing matchMedia writes no cookie");
+
+// Valores no válidos se ignoran y no se reemplazan por una cookie nueva.
+for (const invalidCookie of ["blue", "dark-mode", "system"]) {
+  const invalidTheme = runTheme({ cookies: [{ name: THEME_COOKIE, value: invalidCookie }], prefersLight: true });
+  assert.equal(invalidTheme.document.documentElement.dataset.theme, "light", `${invalidCookie} is rejected and the system applies`);
   assert.deepEqual(invalidTheme.writes, [], "invalid theme values do not create a replacement cookie");
 }
 
-for (const [value, expectedDataset, expectedLabel] of [
-  ["dark", "dark", "Modo claro"],
-  ["light", undefined, "Modo oscuro"],
+// Una cookie válida manda sobre el sistema.
+for (const [value, prefersLight, expectedDataset, expectedLabels] of [
+  ["dark", true, undefined, ["Modo claro", "Modo claro"]],
+  ["light", false, "light", ["Modo oscuro", "Modo oscuro"]],
 ]) {
-  const restored = runTheme({ cookie: `${THEME_COOKIE}=${value}` });
-  assert.equal(restored.document.documentElement.dataset.theme, expectedDataset, `restores ${value}`);
-  assert.deepEqual(restored.buttons.map(({ textContent }) => textContent), [expectedLabel, expectedLabel]);
+  const restored = runTheme({ cookies: [{ name: THEME_COOKIE, value }], prefersLight });
+  assert.equal(restored.document.documentElement.dataset.theme, expectedDataset, `cookie ${value} overrides the system`);
+  assert.deepEqual(labelsOf(restored), expectedLabels);
   assert.deepEqual(restored.writes, [], "restoring a preference does not rewrite it");
 }
 
-const lightToDark = runTheme();
-lightToDark.buttons[1].click();
-assert.equal(lightToDark.document.documentElement.dataset.theme, "dark");
-assert.deepEqual(lightToDark.buttons.map(({ textContent }) => textContent), ["Modo claro", "Modo claro"]);
-assert.deepEqual(lightToDark.writes, [
-  `${THEME_COOKIE}=dark; Path=/desarrollo-seguro; Max-Age=${ONE_YEAR_IN_SECONDS}; SameSite=Lax`,
-], "HTTP theme cookie uses the expected value, duration, path and SameSite policy");
+// Cookies de path / y de la ruta antigua con el mismo valor: se aplica ese valor.
+const duplicated = runTheme({
+  cookies: [
+    { name: THEME_COOKIE, value: "light", path: "/" },
+    { name: THEME_COOKIE, value: "light", path: "/desarrollo-seguro" },
+  ],
+  prefersLight: false,
+});
+assert.equal(duplicated.document.documentElement.dataset.theme, "light", "agreeing duplicate cookies apply their value");
 
-const darkToLight = runTheme({ cookie: `${THEME_COOKIE}=dark`, protocol: "https:" });
+// Valores válidos contradictorios no permiten atribuir el path: se usa el sistema, sea cual sea el orden.
+for (const cookies of [
+  [{ name: THEME_COOKIE, value: "dark", path: "/" }, { name: THEME_COOKIE, value: "light", path: "/desarrollo-seguro" }],
+  [{ name: THEME_COOKIE, value: "light", path: "/desarrollo-seguro" }, { name: THEME_COOKIE, value: "dark", path: "/" }],
+]) {
+  const conflicting = runTheme({ cookies, prefersLight: true });
+  assert.equal(conflicting.document.documentElement.dataset.theme, "light", "conflicting theme cookies fall back to the system");
+  assert.deepEqual(conflicting.writes, [], "conflicting cookies are not rewritten on load");
+}
+
+// Un clic en modo oscuro (sistema) pasa a claro, persiste en path / y expira la cookie antigua.
+const darkToLight = runTheme({ prefersLight: false });
 darkToLight.buttons[0].click();
-assert.equal(darkToLight.document.documentElement.dataset.theme, undefined);
+assert.equal(darkToLight.document.documentElement.dataset.theme, "light");
+assert.deepEqual(labelsOf(darkToLight), ["Modo oscuro", "Modo oscuro"]);
 assert.deepEqual(darkToLight.writes, [
-  `${THEME_COOKIE}=light; Path=/desarrollo-seguro; Max-Age=${ONE_YEAR_IN_SECONDS}; SameSite=Lax; Secure`,
-], "HTTPS theme cookie adds Secure");
+  `${THEME_COOKIE}=light; Path=/; Max-Age=${ONE_YEAR_IN_SECONDS}; SameSite=Lax`,
+  LEGACY_EXPIRY,
+], "HTTP theme cookie uses path /, the expected duration and SameSite, and expires the legacy path");
+assert.deepEqual(darkToLight.cookieValues(), [{ name: THEME_COOKIE, value: "light", path: "/" }]);
+
+// Un clic en claro pasa a oscuro; en HTTPS las dos escrituras llevan Secure.
+const lightToDark = runTheme({ prefersLight: true, protocol: "https:" });
+lightToDark.buttons[1].click();
+assert.equal(lightToDark.document.documentElement.dataset.theme, undefined);
+assert.deepEqual(labelsOf(lightToDark), ["Modo claro", "Modo claro"]);
+assert.deepEqual(lightToDark.writes, [
+  `${THEME_COOKIE}=dark; Path=/; Max-Age=${ONE_YEAR_IN_SECONDS}; SameSite=Lax; Secure`,
+  `${THEME_COOKIE}=; Path=/desarrollo-seguro; Max-Age=0; SameSite=Lax; Secure`,
+], "HTTPS theme cookie adds Secure to both writes");
+
+// Tras elegir, la cookie de path / manda sobre el sistema en la siguiente visita.
+const nextVisit = runTheme({ cookies: [{ name: THEME_COOKIE, value: "dark", path: "/" }], prefersLight: true });
+assert.equal(nextVisit.document.documentElement.dataset.theme, undefined, "the saved choice beats the light system");
 
 const noticeOnHttp = runNotice();
 assert.equal(noticeOnHttp.appended.length, 1, "static site displays the notice without its cookie");
@@ -182,6 +271,7 @@ const policyCopy = NOTICE_COPY;
 for (const page of staticPages) {
   const html = await readFile(page, "utf8");
   assert.equal((html.match(/data-theme-toggle/gu) ?? []).length, 2, `${page} has desktop and mobile theme controls`);
+  assert.equal((html.match(/<button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo claro">Modo claro<\/button>/gu) ?? []).length, 2, `${page} labels the default dark theme's toggle as light mode`);
   assert.match(html, /src="\/desarrollo-seguro\/theme\.js"/u, `${page} loads the theme controller`);
   assert.match(html, /src="\/desarrollo-seguro\/first-entry-notice\.js" defer/u, `${page} loads the cookie notice`);
 }

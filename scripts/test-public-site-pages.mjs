@@ -50,6 +50,10 @@ const designTokens = await readFile("desarrollo-seguro/styles/_tokens.scss", "ut
 const navigationStyles = await readFile("desarrollo-seguro/styles/_navigation.scss", "utf8");
 const editorialStyles = await readFile("desarrollo-seguro/styles/_editorial.scss", "utf8");
 const verificationStyles = await readFile("desarrollo-seguro/styles/_verification.scss", "utf8");
+const themeStyles = await readFile("desarrollo-seguro/styles/_themes.scss", "utf8");
+const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
+  .filter((file) => file.endsWith(".scss") && file !== "_themes.scss")
+  .map((file) => `desarrollo-seguro/styles/${file}`);
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 
 for (const [index, html] of pageContents.entries()) {
@@ -83,7 +87,7 @@ assert.match(home, /href="\/app\/"/u, "home keeps the analysis as one of its ser
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u, "the method card links to the existing methodology page");
 assert.match(home, /href="mailto:contacto@desarrolloseguro\.org\?subject=Unirme/u, "the participation action reuses the published contact address");
 assert.equal((home.match(/<article class="home-area-card"/gu) ?? []).length, 4, "home shows the four areas from the selected visual concept");
-assert.equal((home.match(/class="button button-coral home-area-card__action"/gu) ?? []).length, 4, "each home area has one coral button action");
+assert.equal((home.match(/class="button button-coral home-area-card__action"/gu) ?? []).length, 4, "each home area has one action button");
 assert.doesNotMatch(home, /class="(?:button[^"]*|header-cta)"[^>]*>[^<]*<span[^>]*>(?:→|↗)/u, "home buttons have no decorative arrows");
 assert.equal((home.match(/class="home-hero"|class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 6, "home includes its two audience previews alongside the selected visual sections");
 for (const imagePath of [
@@ -152,30 +156,45 @@ assert.doesNotMatch(verifier, /data-ds-verified-badge/u, "the verifier page does
 await assert.rejects(access("desarrollo-seguro/informe-grumphya-prototipo.html"), { code: "ENOENT" });
 await assert.rejects(access("desarrollo-seguro/informe-grumphya-prototipo.scss"), { code: "ENOENT" });
 assert.match(verifier, /no-referrer/u, "verification links do not leak tokens through referrers");
-assert.equal((designTokens.match(/^\$(?:paper|ink|turquoise|coral):/gmu) ?? []).length, 4, "the public palette has four colors");
-assert.equal((designTokens.match(/^\$space-(?:small|medium|large):/gmu) ?? []).length, 3, "the public layout has three spacing tokens");
-assert.equal((designTokens.match(/^\$type-(?:small|body|section|display):/gmu) ?? []).length, 4, "the public typography has four size tokens");
+assert.equal((designTokens.match(/^\$(?:paper|ink|turquoise|coral):/gmu) ?? []).length, 0, "color lives in themes, not in layout tokens");
+assert.equal((designTokens.match(/^#[0-9a-fA-F]|^rgba?\(/gmu) ?? []).length, 0, "the layout tokens hold no color literals");
+assert.match(themeStyles, /^:root \{\n  color-scheme: dark;/mu, "the site defaults to the dark theme");
+assert.match(themeStyles, /\[data-theme="light"\] \{\n  color-scheme: light;/u, "the light theme is selected explicitly with data-theme");
+assert.match(themeStyles, /--ds-logo-tile: #f4efe6;/u, "the logo tile is the same in both themes");
+assert.equal((themeStyles.match(/--ds-danger:/gu) ?? []).length, 1, "the infraction red is declared once, so it is identical in both themes");
+for (const sassFile of staticStyleSources) {
+  const source = await readFile(sassFile, "utf8");
+  assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgba?\(/u, `${sassFile} uses theme tokens instead of color literals`);
+  assert.doesNotMatch(source, /var\(--(?:paper|ink|turquoise|coral)\)|data-theme="dark"/u, `${sassFile} uses the --ds-* token names`);
+}
+assert.match(designTokens, /\$type-h1:\s*clamp\(48px,\s*6\.2vw,\s*92px\)/u, "the display size follows the agreed type scale");
+assert.match(designTokens, /\$font-text:\s*-apple-system,\s*BlinkMacSystemFont/u, "text uses the system font stack");
+for (const sassFile of staticStyleSources) {
+  assert.doesNotMatch(await readFile(sassFile, "utf8"), /@font-face/u, `${sassFile} declares no font files`);
+}
+assert.equal((designTokens.match(/^\$space-(?:small|medium|large|section):/gmu) ?? []).length, 4, "the public layout has four spacing tokens");
+assert.equal((designTokens.match(/^\$type-(?:body|small|lead|h1|h2|h3|mono):/gmu) ?? []).length, 7, "the public typography has the agreed seven size tokens");
 assert.match(styles[0], /@use "\.\/styles\/foundation"/u, "the public site uses its new Sass design system");
 assert.match(navigationStyles, /\.site-header\s*\{[^}]*position:\s*sticky/su, "the public navigation remains sticky");
 assert.match(navigationStyles, /\.main-nav a\[aria-current="page"\]\s*\{[^}]*text-decoration:\s*underline/su, "only the current navigation item is underlined");
-assert.match(navigationStyles, /\.brand-wordmark__development\s*\{[^}]*color:\s*var\(--ink\)/su, "the wordmark uses the active theme's ink color for Desarrollo");
-assert.match(navigationStyles, /\.brand-wordmark__security\s*\{[^}]*color:\s*var\(--turquoise\)/su, "the wordmark uses the active theme's accent color for Seguro");
+assert.match(navigationStyles, /\.brand-wordmark__development\s*\{[^}]*color:\s*var\(--ds-text\)/su, "the wordmark uses the active theme's text color for Desarrollo");
+assert.match(navigationStyles, /\.brand-wordmark__security\s*\{[^}]*color:\s*var\(--ds-accent\)/su, "the wordmark uses the active theme's accent color for Seguro");
 assert.match(navigationStyles, /\.mobile-nav__links a\[aria-current="page"\]/u, "the mobile menu identifies the current page");
-assert.match(navigationStyles, /\.button-primary\s*\{[^}]*background:\s*var\(--coral\)/su, "all primary actions use coral");
-assert.match(navigationStyles, /\.header-cta:hover,\s*\.button:hover\s*\{[^}]*border-color:\s*var\(--coral\)[^}]*color:\s*var\(--coral\)[^}]*background:\s*var\(--paper\)[^}]*box-shadow:/su, "button hover inverts the palette with a coral border and soft shadow");
+assert.match(navigationStyles, /\.button-primary,\s*\.button-coral,\s*\.header-cta\s*\{[^}]*background:\s*linear-gradient\(135deg,\s*var\(--ds-btn-from\),\s*var\(--ds-btn-to\)\)/su, "all primary actions use the turquoise gradient");
+assert.match(navigationStyles, /\.header-cta:hover,\s*\.button:hover\s*\{[^}]*border-color:\s*var\(--ds-accent\)[^}]*color:\s*var\(--ds-accent\)[^}]*background:\s*var\(--ds-bg\)[^}]*box-shadow:/su, "button hover inverts the palette with an accent border and soft shadow");
 assert.match(navigationStyles, /\.header-cta,\s*\.button\s*\{[^}]*border:\s*1px solid transparent/su, "buttons reserve a 1px border so hover does not shift their size");
-assert.match(editorialStyles, /\.news-grid\s*\{[^}]*background:\s*var\(--ink\)/su, "Actualidad cards sit on the same theme ink field as the home cards");
-assert.match(editorialStyles, /\.news-card\s*\{[^}]*background:\s*var\(--paper\)/su, "Actualidad cards use the same theme paper fill as the home cards");
+assert.match(editorialStyles, /\.news-grid\s*\{[^}]*background:\s*var\(--ds-cta-bg\)/su, "Actualidad cards sit on the same dark band token as the home cards");
+assert.match(editorialStyles, /\.news-card\s*\{[^}]*background:\s*var\(--ds-surface\)/su, "Actualidad cards use the same surface token as the home cards");
 assert.match(actuality, /<section class="news-grid page-shell"[^>]*>\s*<h1 class="news-grid__title">Actualidad, guías e información<\/h1>/u, "Actualidad has its requested H1 inside the dark card block");
 assert.equal((actuality.match(/<h1\b/gu) ?? []).length, 1, "Actualidad has one H1");
 assert.doesNotMatch(actuality, /news-masthead|news-deck|news-edition|Lo que pasa|CUADERNO DE ACTUALIDAD|EDICIÓN DIGITAL|INFORMACIÓN Y CONTEXTO/u, "the former Actualidad masthead is removed");
-assert.match(editorialStyles, /\.news-grid__title\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*color:\s*#ffffff;[^}]*font-size:\s*t\.\$type-section;/su, "the Actualidad H1 spans the full grid at the normal section-title size in white");
+assert.match(editorialStyles, /\.news-grid__title\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*color:\s*var\(--ds-text\);[^}]*font-size:\s*t\.\$type-section-legacy;/su, "the Actualidad H1 spans the full grid at the normal section-title size in the text token");
 const newsCards = [...actuality.matchAll(/<article class="news-card[^"]*">([\s\S]*?)<\/article>/gu)];
 assert.equal(newsCards.length, 6, "Actualidad contains six article cards");
 for (const [, card] of newsCards) {
   assert.doesNotMatch(card, /<h2><a\b/u, "news card headlines are not plain links");
   assert.match(card, /<picture class="news-card__picture"><source srcset="[^"]+\.webp" type="image\/webp" \/><img class="news-card__image"[^>]+(?:loading="lazy"|fetchpriority="high")/u, "each news card prefers its local WebP photo and retains a JPEG fallback");
-  assert.match(card, /<a class="button button-coral news-card__read"/u, "news cards use the shared coral button style");
+  assert.match(card, /<a class="button button-coral news-card__read"/u, "news cards use the shared action button style");
   assert.ok(card.indexOf("<h2>") < card.indexOf("class=\"news-card__section\""), "each news card places its title before its editorial label");
   assert.doesNotMatch(card, /class="news-card__date"/u, "news cards omit the secondary date or metadata line");
 }
@@ -226,7 +245,7 @@ for (const { path, html } of articlePageEntries) {
   }
 }
 assert.match(editorialStyles, /\.article-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(260px,\s*320px\)/su, "article details use a right sidebar on desktop");
-assert.match(editorialStyles, /\.article-latest\s*\{[^}]*background:\s*var\(--paper\)/su, "the latest articles widget uses the active theme's paper surface");
+assert.match(editorialStyles, /\.article-latest\s*\{[^}]*background:\s*var\(--ds-surface\)/su, "the latest articles widget uses the active theme's surface token");
 assert.match(editorialStyles, /\.article-cover__shade\s*\{[^}]*linear-gradient/su, "the cover uses a gradient to preserve headline contrast");
 assert.match(editorialStyles, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.article-layout\s*\{\s*grid-template-columns:\s*1fr/su, "the related articles sidebar stacks below the article on mobile");
 for (let index = 0; index < allPublicPageContents.length; index += 1) {
