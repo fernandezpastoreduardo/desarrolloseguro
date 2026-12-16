@@ -73,32 +73,33 @@ test("uses the CI-only Chromium flags needed by the isolated Linux runner", () =
   );
 });
 
-test("measures the legacy portal, the V2 route and the public home", () => {
+test("measures the portal, the V2 route, the public home and one page per interior template", () => {
   const targets = lighthouseTargets({ staticSiteGate: GATE_INFORMATIONAL });
   assert.deepEqual(targets.map(({ label, path }) => [label, path]), [
     ["portal", "/app/"],
     ["v2", "/app/v2/"],
     ["home", "/desarrollo-seguro/"],
+    ["content", "/desarrollo-seguro/para-personas.html"],
+    ["legal", "/desarrollo-seguro/politica-de-privacidad.html"],
+    ["news", "/desarrollo-seguro/actualidad.html"],
+    ["article", "/desarrollo-seguro/actualidad/brechas-2026.html"],
+    ["verify", "/desarrollo-seguro/verificar.html"],
   ]);
 });
 
-test("keeps the /app/ targets blocking and defaults the home to informational", () => {
+test("blocks every target by default once the redesign is closed (T10)", () => {
   const targets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({}) });
-  assert.deepEqual(targets.map(({ label, gate }) => [label, gate]), [
-    ["portal", GATE_BLOCKING],
-    ["v2", GATE_BLOCKING],
-    ["home", GATE_INFORMATIONAL],
-  ]);
+  assert.ok(targets.every(({ gate }) => gate === GATE_BLOCKING));
 });
 
-test("the static gate switch is explicit: only 'blocking' makes the home gating and anything else invalid fails", () => {
-  assert.equal(resolveStaticSiteGate({}), GATE_INFORMATIONAL);
+test("the static gate switch is explicit: only 'informational' relaxes the static pages and anything else invalid fails", () => {
+  assert.equal(resolveStaticSiteGate({}), GATE_BLOCKING);
   assert.equal(resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "informational" }), GATE_INFORMATIONAL);
   assert.equal(resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "blocking" }), GATE_BLOCKING);
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "" }), /lighthouse_static_gate_invalid/u);
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "yes" }), /lighthouse_static_gate_invalid:yes/u);
-  const blockingTargets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "blocking" }) });
-  assert.equal(blockingTargets.find(({ label }) => label === "home").gate, GATE_BLOCKING);
+  const relaxedTargets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "informational" }) });
+  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2"]);
 });
 
 test("an informational home below 96 is reported but does not fail the gate", () => {

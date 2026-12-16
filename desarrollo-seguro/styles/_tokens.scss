@@ -16,10 +16,6 @@ $type-h3: 22px;
 $type-feature: 34px;
 $type-h2: clamp(38px, 4.4vw, 64px);
 $type-h1: clamp(48px, 6.2vw, 92px);
-// Tamaños de las vistas anteriores al rediseño: se conservan en T3a para no
-// cambiar la maquetación. Se eliminan cuando cada vista se rediseñe (T4–T9).
-$type-section-legacy: 32px;
-$type-display-legacy: 56px;
 $type-mono: 12px;
 
 $content-width: 1280px;

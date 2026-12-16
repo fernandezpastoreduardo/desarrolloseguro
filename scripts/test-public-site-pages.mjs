@@ -58,7 +58,7 @@ const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 // Los scripts públicos se cargan como scripts clásicos que comparten el ámbito global:
 // un mismo nombre top-level en dos de ellos lanza SyntaxError y rompe el segundo.
-const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js"].map(async (file) => {
+const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation-capability.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js"].map(async (file) => {
   const source = await readFile(`desarrollo-seguro/${file}`, "utf8");
   return [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gmu)].map(([, name]) => name);
 }));

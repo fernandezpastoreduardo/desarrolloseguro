@@ -72,13 +72,13 @@ h4 {
 }
 
 h1 {
-  font-size: t.$type-display-legacy;
+  font-size: t.$type-h1;
   letter-spacing: -0.032em;
   line-height: 0.95;
 }
 
 h2 {
-  font-size: t.$type-section-legacy;
+  font-size: t.$type-feature;
   letter-spacing: -0.025em;
 }
 
@@ -155,7 +155,7 @@ code {
   }
 
   h1 {
-    font-size: t.$type-section-legacy;
+    font-size: t.$type-feature;
   }
 
   .page-shell {
