@@ -33,3 +33,15 @@ $motion-fast: 0.2s;
 $motion-ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
 $motion-reveal: 0.9s;
 $motion-ease-scan: cubic-bezier(0.6, 0, 0.4, 1);
+
+// Cabecera y pie compartidos (lámina v3, T4). Los usan las páginas estáticas y /app/.
+$chrome-offset: 16px;
+$chrome-max-width: 1240px;
+$chrome-radius: 18px;
+$chrome-blur: blur(16px) saturate(1.4);
+$chrome-padding: 10px 12px 10px 14px;
+$chrome-link-padding: 8px 14px;
+$chrome-control-height: 44px;
+$chrome-logo-width: 40px;
+$chrome-logo-height: 34px;
+$chrome-logo-padding: 5px;

@@ -1,3 +1,9 @@
 // Tokens de color compartidos con las páginas estáticas (SPEC §8.1 y §8.2).
 // El parcial es el mismo que usa desarrollo-seguro/styles.scss; no se copia.
 @use "../../../../desarrollo-seguro/styles/themes";
+
+// La cabecera es flotante: el fondo del documento debe seguir al tema también alrededor de ella.
+html,
+body {
+  background: var(--ds-bg);
+}

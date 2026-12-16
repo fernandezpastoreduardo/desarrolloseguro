@@ -1,6 +1,6 @@
 # Rediseño del sitio: «escáner vivo»
 
-Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a y T3b completadas; siguiente: T4.**
+Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b y T4 completadas; siguiente: T5.**
 Fecha: 2026-12-15. Rama de trabajo: `feat/uxui`.
 
 Este documento es la especificación y el plan de ejecución. Está escrito para
