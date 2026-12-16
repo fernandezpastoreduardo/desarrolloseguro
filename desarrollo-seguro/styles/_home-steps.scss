@@ -1,0 +1,141 @@
+@use "tokens" as t;
+@use "surface-mixins" as m;
+
+// Sección «Cómo funciona» (lámina v3, .steps). Tres pasos y una línea de luz que se dibuja al
+// entrar en pantalla: scroll-reveal.js marca .is-visible en .home-steps__flow. Sin colores literales (SPEC §8).
+// En 760 px o menos, los pasos se apilan y la línea baja en vertical junto a los números.
+
+.home-steps {
+  padding-block: t.$space-section t.$space-medium;
+}
+
+.home-steps__content {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-large;
+}
+
+.home-steps__heading {
+  display: grid;
+  gap: t.$space-small;
+}
+
+.home-steps__title {
+  max-width: 820px;
+  margin: 0;
+  color: var(--ds-text);
+  font-size: t.$type-h2;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.home-steps__title em {
+  color: var(--ds-text-muted);
+}
+
+.home-steps__flow {
+  position: relative;
+}
+
+.home-steps__list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: t.$space-small;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+// Pista de la línea: pasa por el centro de los números (56 px, centro a 28 px).
+.home-steps__track {
+  position: absolute;
+  top: 27px;
+  left: 28px;
+  right: 28px;
+  height: 2px;
+  overflow: hidden;
+  background: var(--ds-border);
+}
+
+.home-steps__light {
+  position: absolute;
+  inset: 0;
+  transform-origin: left top;
+  background: linear-gradient(90deg, var(--ds-accent), var(--ds-accent-strong) 60%, transparent);
+  box-shadow: 0 0 16px var(--ds-accent);
+  scale: 1 1;
+  transition: scale 1.4s t.$motion-ease-out;
+}
+
+.js-reveal .home-steps__flow:not(.is-visible) .home-steps__light {
+  scale: 0 1;
+}
+
+.home-step {
+  min-width: 0;
+}
+
+.home-step__number {
+  @include m.step-number;
+
+  position: relative;
+}
+
+.home-step h3 {
+  margin: 22px 0 8px;
+  color: var(--ds-text);
+  font-size: t.$type-h3;
+  letter-spacing: -0.02em;
+}
+
+.home-step p {
+  margin: 0;
+  color: var(--ds-text-muted);
+  font-size: t.$type-body;
+}
+
+@media (max-width: 760px) {
+  .home-steps__list {
+    grid-template-columns: minmax(0, 1fr);
+    gap: t.$space-medium;
+  }
+
+  .home-steps__track {
+    top: 28px;
+    right: auto;
+    bottom: 28px;
+    left: 27px;
+    width: 2px;
+    height: auto;
+  }
+
+  .home-steps__light {
+    transform-origin: left top;
+    scale: 1 1;
+    background: linear-gradient(180deg, var(--ds-accent), var(--ds-accent-strong) 60%, transparent);
+  }
+
+  .js-reveal .home-steps__flow:not(.is-visible) .home-steps__light {
+    scale: 1 0;
+  }
+
+  .home-step {
+    display: grid;
+    grid-template-columns: 56px minmax(0, 1fr);
+    column-gap: t.$space-small;
+  }
+
+  .home-step__number {
+    grid-row: span 2;
+  }
+
+  .home-step h3 {
+    margin: 0 0 6px;
+    align-self: end;
+  }
+
+  .home-step p {
+    align-self: start;
+  }
+}

@@ -2,10 +2,6 @@ const supportsModalDialog =
   typeof HTMLDialogElement !== "undefined" &&
   typeof HTMLDialogElement.prototype.showModal === "function";
 
-if (supportsModalDialog) {
-  document.documentElement.classList.add("has-mobile-navigation");
-}
-
 for (const header of document.querySelectorAll(".site-header")) {
   const opener = header.querySelector(".mobile-nav-toggle");
   const dialog = header.querySelector(".mobile-nav");

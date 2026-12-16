@@ -1,0 +1,204 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lámina T9 · Artículo · Cookies y rastreo</title>
+<!-- Prototipo de referencia (T9). No es código de producción: el CSS y el JS van en línea solo por ser lámina. Tokens copiados de home-escaner-vivo-v3.html. -->
+<style>
+:root{color-scheme:dark;--bg:#030a0a;--bg2:#071413;--t:#00645f;--t2:#13a397;--t3:#5ff2de;--c:#ff6a55;--tx:#e8f3f1;--mu:#8aa5a1;--gl:rgba(255,255,255,.05);--bd:rgba(255,255,255,.09);
+--grid:rgba(255,255,255,.09);--aurora-a:rgba(0,100,95,.55);--aurora-b:rgba(19,163,151,.18);--cursor:rgba(95,242,222,.08);--header-bg:rgba(5,16,15,.6);
+--card-a:rgba(255,255,255,.04);--card-b:rgba(255,255,255,.01);--panel:rgba(255,255,255,.02);--ticker-bg:rgba(255,255,255,.02);--row:rgba(255,255,255,.03);
+--cell-glow:rgba(95,242,222,.12);--cell-hover:rgba(95,242,222,.35);--stamp-glow:rgba(255,106,85,.25);--stamp-inset:rgba(255,106,85,.15);
+--bad-tx:#ff6a55;--bad-bg:rgba(255,106,85,.07);--bad-bd:rgba(255,106,85,.3);--bad-chip-tx:#ffb9ae;--bad-chip-bd:rgba(255,106,85,.4);
+--ok-bg:rgba(95,242,222,.06);--ok-bd:rgba(95,242,222,.18);--ok-chip-tx:#bff9ef;--ok-chip-bd:rgba(95,242,222,.4);
+--ic-a:rgba(95,242,222,.2);--ic-b:rgba(0,100,95,.2);--ic-bd:rgba(95,242,222,.3);--k-bg:#061110;--k-bd:rgba(95,242,222,.4);--k-glow:rgba(95,242,222,.2);
+--field:#061110;--cta-bg:#040d0c;--cta-glow:rgba(0,100,95,.8);--cta-bd:rgba(95,242,222,.25);--cta-spin:rgba(95,242,222,.12);
+--sv-shadow:rgba(0,100,95,.25);--note-bg:rgba(5,16,15,.8);--badge-bd:rgba(95,242,222,.3);--tile-glow:rgba(95,242,222,.25);
+--btn-a:#0e8379;--btn-b:#00645f;--btn-glow:rgba(0,180,165,.35);--btn-glow-h:rgba(0,200,185,.5);--btn-ring:rgba(95,242,222,.35);--btn-ring-h:rgba(95,242,222,.6);
+--grad-1:#fff;--grad-2:#5ff2de;--grad-3:#13a397;--grad-4:#fff;--net-line:rgba(95,242,222,.33);--net-node:#0b1a19;
+--bar-a:#5ff2de;--bar-b:#00645f}
+[data-theme="light"]{color-scheme:light;--bg:#f7f1e8;--bg2:#efe7da;--t:#0b7f76;--t3:#00645f;--tx:#202322;--mu:#5a5e5b;--gl:rgba(32,35,34,.05);--bd:rgba(32,35,34,.12);
+--grid:rgba(32,35,34,.06);--aurora-a:rgba(0,100,95,.14);--aurora-b:rgba(19,163,151,.06);--cursor:rgba(0,100,95,.06);--header-bg:rgba(255,253,248,.72);
+--card-a:#fffdf8;--card-b:#fffdf8;--panel:#fffdf8;--ticker-bg:rgba(32,35,34,.03);--row:rgba(32,35,34,.03);
+--cell-glow:rgba(0,100,95,.08);--cell-hover:rgba(0,100,95,.35);
+
+--ok-bg:rgba(0,100,95,.06);--ok-bd:rgba(0,100,95,.25);--ok-chip-tx:#00514d;--ok-chip-bd:rgba(0,100,95,.4);
+--ic-a:rgba(0,100,95,.12);--ic-b:rgba(0,100,95,.06);--ic-bd:rgba(0,100,95,.3);--k-bg:#fffdf8;--k-bd:rgba(0,100,95,.4);--k-glow:rgba(0,100,95,.12);
+--field:#fffdf8;--cta-bg:#fffdf8;--cta-glow:rgba(0,100,95,.1);--cta-bd:rgba(0,100,95,.25);--cta-spin:rgba(0,100,95,.06);
+--sv-shadow:rgba(0,100,95,.12);--note-bg:rgba(255,253,248,.92);--badge-bd:rgba(0,100,95,.35);--tile-glow:rgba(0,100,95,.15);
+--btn-a:#00756e;--btn-b:#00645f;--btn-glow:rgba(0,100,95,.22);--btn-glow-h:rgba(0,100,95,.32);--btn-ring:rgba(255,255,255,.2);--btn-ring-h:rgba(255,255,255,.35);
+--grad-1:#00645f;--grad-2:#0b8077;--grad-3:#00645f;--grad-4:#00645f;--net-line:rgba(0,100,95,.4);--net-node:#fffdf8;
+--bar-a:#0b8077;--bar-b:#00645f}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%;height:auto}
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 75%);opacity:.5;pointer-events:none}
+.aurora{position:fixed;width:1100px;height:1100px;left:50%;top:-560px;translate:-50% 0;background:radial-gradient(circle,var(--aurora-a),var(--aurora-b) 35%,transparent 65%);filter:blur(40px);pointer-events:none;animation:breathe 9s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.12);opacity:.8}}
+.cursor-glow{position:fixed;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,var(--cursor),transparent 60%);pointer-events:none;translate:-50% -50%;z-index:0}
+main,header,footer{position:relative;z-index:1}
+.w{max-width:1280px;margin:auto;padding:0 40px}
+/* cabecera flotante (igual que la home) */
+header{position:sticky;top:16px;z-index:50;margin:16px auto 0;max-width:1240px;display:flex;align-items:center;gap:28px;padding:10px 12px 10px 14px;border:1px solid var(--bd);border-radius:18px;background:var(--header-bg);backdrop-filter:blur(16px) saturate(1.4)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+.logo .tile{width:40px;height:34px;border-radius:9px;background:#f4efe6;display:grid;place-items:center;box-shadow:0 0 24px var(--tile-glow),0 0 0 1px var(--bd);flex:none}
+.logo img{height:24px;width:auto}.logo b{color:var(--t3);font-weight:650}
+header nav{display:flex;gap:6px;margin-left:auto;font-size:14.5px}
+header nav a{padding:8px 14px;border-radius:10px;color:var(--mu);transition:.2s;white-space:nowrap}
+header nav a:hover,header nav a.on{color:var(--tx);background:var(--gl)}
+.theme-toggle{font:inherit;font-size:14px;font-weight:600;padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--gl);color:var(--tx);cursor:pointer;white-space:nowrap;transition:.2s}
+.theme-toggle:hover{border-color:var(--t3)}
+.theme-toggle:focus-visible,.btn:focus-visible,a:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--t3);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:14.5px;padding:11px 18px;border-radius:12px;border:0;background:linear-gradient(180deg,var(--btn-a),var(--btn-b));color:#fff;box-shadow:0 0 0 1px var(--btn-ring) inset,0 8px 30px var(--btn-glow);transition:.25s;cursor:pointer;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--btn-ring-h) inset,0 12px 40px var(--btn-glow-h)}
+.btn--ghost{background:var(--gl);color:var(--tx);box-shadow:0 0 0 1px var(--bd) inset}
+.btn--ghost:hover{box-shadow:0 0 0 1px var(--t3) inset}
+.eb{font-size:13px;color:var(--t3);letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1,h2,h3,h4{font-weight:700;letter-spacing:-.03em;color:var(--tx)}
+h1{font-size:clamp(44px,5.6vw,84px);line-height:.98;letter-spacing:-.035em;margin:22px 0 22px}
+h2{font-size:clamp(28px,3vw,40px);line-height:1.08;margin:12px 0 14px}
+h3{font-size:22px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+p{color:var(--mu)}
+.grad{background:linear-gradient(100deg,var(--grad-1) 10%,var(--grad-2) 45%,var(--grad-3) 70%,var(--grad-4) 95%);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:19px;color:var(--mu);max-width:560px}
+.pic{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--bd);background:var(--card-a)}
+.pic img,.pic picture{width:100%;height:100%}
+.pic img{object-fit:cover}
+.card-bg{background:linear-gradient(180deg,var(--card-a),var(--card-b));border:1px solid var(--bd);border-radius:22px}
+.glow{position:relative;overflow:hidden;transition:border-color .3s}
+.glow:before{content:"";position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),var(--cell-glow),transparent 50%);opacity:0;transition:opacity .3s;pointer-events:none}
+.glow:hover{border-color:var(--cell-hover)}.glow:hover:before{opacity:1}
+.glow>*{position:relative}
+.badge-ex{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--badge-bd);color:var(--t3);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--badge-bd);color:var(--t3);font-size:12.5px}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s,transform .9s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+footer{margin-top:120px;border-top:1px solid var(--bd);padding:40px 0 40px;color:var(--mu);font-size:14px}
+footer .w.fw{display:flex;align-items:center;gap:32px;flex-wrap:wrap}
+footer nav{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+footer .w.fb{margin-top:28px;font-size:13px}
+.note{position:fixed;right:16px;bottom:16px;z-index:60;font-size:12px;color:var(--mu);background:var(--note-bg);border:1px solid var(--bd);padding:8px 12px;border-radius:10px;backdrop-filter:blur(10px)}
+@media (max-width:820px){
+  .w{padding:0 20px}
+  header{flex-wrap:wrap;gap:10px 12px;top:8px;margin-top:8px;padding:10px}
+  header .logo{margin-right:auto}
+  header .btn{padding:9px 12px;font-size:13.5px}
+  header nav{order:5;width:100%;margin:0;overflow-x:auto;padding-bottom:2px}
+  footer nav{margin-left:0}
+  h1{margin-top:14px}
+}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+
+
+.back{display:inline-flex;margin-top:40px;color:var(--t3);font-weight:600;font-size:15px}
+.art-layout{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:56px;margin-top:24px;align-items:start}
+.art-cover{position:relative;border-radius:26px;overflow:hidden;min-height:460px;border:1px solid var(--bd);display:flex;align-items:flex-end;margin:0}
+.art-cover picture,.art-cover img{position:absolute;inset:0;width:100%;height:100%}
+.art-cover img{object-fit:cover}
+.art-cover .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(3,10,10,0) 20%,rgba(3,10,10,.94)),linear-gradient(120deg,rgba(0,100,95,.45),transparent 60%)}
+.art-cover figcaption{position:relative;z-index:2;padding:44px}
+.art-cover h1{font-size:clamp(34px,4.2vw,60px);line-height:1.02;color:#e8f3f1;max-width:20ch;margin:0;letter-spacing:-.03em}
+.art-body{max-width:70ch;margin-top:48px}
+.art-lead{font-size:21px;line-height:1.6;color:var(--tx);margin:0 0 8px}
+.art-body h2{font-size:clamp(26px,2.6vw,32px);margin:52px 0 16px;color:var(--tx)}
+.art-body p{font-size:18px;line-height:1.75;color:var(--tx);margin:0 0 20px}
+.art-body a{color:var(--t3);text-decoration:underline;text-underline-offset:3px}
+.art-fig{margin:44px 0;border-radius:22px;overflow:hidden;border:1px solid var(--bd)}
+.art-fig img{width:100%;height:auto;aspect-ratio:3/2;object-fit:cover}
+.habits{list-style:none;padding:0;margin:0 0 24px;display:grid;gap:12px}
+.habits li{position:relative;padding:15px 18px 15px 48px;border-radius:14px;background:var(--row);border:1px solid var(--bd);font-size:17px;line-height:1.55;color:var(--tx)}
+.habits li:before{content:"✓";position:absolute;left:18px;top:14px;color:var(--t3);font-weight:700}
+.sources{font-size:15.5px;border-top:1px solid var(--bd);padding-top:22px;margin-top:12px}
+.sources p{font-size:15.5px;color:var(--mu)}
+.editorial{margin-top:44px;padding:22px 26px;border-radius:16px;border:1px solid var(--bd);background:var(--panel);font-size:15px;color:var(--mu);max-width:70ch}
+.latest{position:sticky;top:120px;border-radius:22px;border:1px solid var(--bd);padding:26px;background:linear-gradient(180deg,var(--card-a),var(--card-b))}
+.latest h2{font-size:20px;margin:0 0 16px;letter-spacing:-.02em}
+.latest ol{list-style:none;display:grid;gap:14px;padding:0;margin:0}
+.latest a{display:grid;grid-template-columns:92px minmax(0,1fr);gap:14px;align-items:center;font-size:15px;line-height:1.35;color:var(--tx)}
+.latest a:hover span{color:var(--t3)}
+.latest img{width:92px;height:70px;object-fit:cover;border-radius:10px}
+.back--bottom{margin-top:56px}
+@media (max-width:900px){
+  .art-layout{grid-template-columns:1fr;gap:48px}
+  .latest{position:static}
+  .art-cover{min-height:360px}
+  .art-cover figcaption{padding:26px}
+}
+
+</style>
+<div class="bg-grid"></div><div class="aurora"></div><div class="cursor-glow" id="cg"></div>
+<header><a class="logo" href="../../../desarrollo-seguro/index.html" aria-label="Desarrollo Seguro, inicio"><span class="tile"><img src="../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" width="1040" height="828"></span>Desarrollo<b>Seguro</b></a>
+<nav aria-label="Navegación principal"><a href="../../../desarrollo-seguro/index.html">Inicio</a><a href="../../../desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="../../../desarrollo-seguro/para-personas.html">Para personas</a><a href="../../../desarrollo-seguro/para-empresas.html">Para empresas</a><a href="../../../desarrollo-seguro/actualidad.html" class="on" aria-current="page">Actualidad</a></nav><button type="button" class="theme-toggle" aria-label="Cambiar a modo claro">Modo claro</button><a class="btn" href="/app/">Analizar una web →</a></header>
+<main>
+
+<section class="w article-page">
+  <a class="back" href="../../../desarrollo-seguro/actualidad.html">← Volver a Actualidad</a>
+  <div class="art-layout">
+    <article>
+      <figure class="art-cover rv">
+        <picture><source srcset="../../../desarrollo-seguro/assets/actualidad/cookies-rastreo.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/cookies-rastreo.jpg" alt="El reflejo de una persona con su móvil se mezcla con las luces urbanas en una ventana de tranvía." width="960" height="640" fetchpriority="high"></picture>
+        <div class="shade" aria-hidden="true"></div>
+        <figcaption><h1>Cookies y rastreo: cómo reducir la huella al navegar</h1></figcaption>
+      </figure>
+
+      <div class="art-body">
+        <p class="art-lead">Algunos sitios usan cookies para mantener una sesión o recordar preferencias; otros las emplean con fines de medición o publicidad. La etiqueta «cookie» no basta para saber qué hace: importan su propósito, quién la usa, cuánto dura y qué datos relaciona.</p>
+
+        <h2>Elige sin asumir que todo seguimiento es igual</h2>
+        <p>Cuando el sitio solicita consentimiento para cookies no necesarias, la AEPD indica que la opción para rechazarlas debe ofrecerse al mismo tiempo, nivel y visibilidad que la opción de aceptarlas. Puedes rechazar o configurar finalidades opcionales y cambiar después tu decisión mediante el mecanismo del sitio.</p>
+        <p>Las cookies necesarias para prestar una función que hayas solicitado pueden recibir un tratamiento distinto. Al rechazar cookies opcionales, algunas funciones personalizadas podrían no estar disponibles; el sitio debe explicar sus opciones con claridad.</p>
+
+        <figure class="art-fig rv">
+          <picture><source srcset="../../../desarrollo-seguro/assets/actualidad/consentimiento-cookies.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/consentimiento-cookies.jpg" alt="Una persona piensa antes de elegir una opción de privacidad en una tableta." width="960" height="640" loading="lazy" decoding="async"></picture>
+        </figure>
+
+        <h2>«Aceptar o pagar» no describe todos los sitios</h2>
+        <p>La opinión del Comité Europeo de Protección de Datos analiza modelos de «consentir o pagar» usados por grandes plataformas en línea para publicidad comportamental. El Comité considera que ofrecer solo esas dos opciones, en la mayoría de los casos, no basta para obtener un consentimiento válido y que debe existir una elección real. Esa opinión concreta no se traslada sin matices a cualquier página o medio.</p>
+
+        <h2>Hábitos sencillos que ayudan</h2>
+        <ul class="habits">
+          <li>Lee el aviso y usa «Rechazar» o «Configurar» para limitar finalidades opcionales.</li>
+          <li>Bloquea cookies de terceros desde el navegador si te resulta útil; algunas páginas pueden comportarse de otra manera.</li>
+          <li>Borra periódicamente cookies y datos del sitio, teniendo en cuenta que tendrás que iniciar sesión o volver a elegir preferencias.</li>
+          <li>Antes de instalar una extensión, revisa quién la desarrolla y qué permisos solicita.</li>
+        </ul>
+        <div class="sources"><p>Fuentes oficiales: <a href="https://www.aepd.es/guias/guia-cookies.pdf" target="_blank" rel="noopener noreferrer">Guía de cookies de la AEPD</a>; <a href="https://www.edpb.europa.eu/news/edpb-consent-or-pay-models-should-offer-real-choice_en" target="_blank" rel="noopener noreferrer">Comité Europeo de Protección de Datos: modelos «consentir o pagar»</a>.</p></div>
+      </div>
+      <p class="editorial">Información general basada en las fuentes enlazadas. Las circunstancias pueden cambiar; este contenido no sustituye una consulta profesional.</p>
+      <a class="back back--bottom" href="../../../desarrollo-seguro/actualidad.html">← Volver a Actualidad</a>
+    </article>
+
+    <aside class="latest" aria-labelledby="latest-articles-title">
+      <h2 id="latest-articles-title">Últimos artículos</h2>
+      <ol>
+        <li><a href="../../../desarrollo-seguro/actualidad/brechas-2026.html"><picture><source srcset="../../../desarrollo-seguro/assets/actualidad/brechas-2026.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/brechas-2026.jpg" alt="" width="96" height="72" loading="lazy" decoding="async"></picture><span>Brechas de datos en 2026: casos confirmados y lo que se sabe</span></a></li>
+        <li><a href="../../../desarrollo-seguro/actualidad/riesgos-tras-una-brecha.html"><picture><source srcset="../../../desarrollo-seguro/assets/actualidad/aviso-brecha.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/aviso-brecha.jpg" alt="" width="96" height="72" loading="lazy" decoding="async"></picture><span>Recibiste un aviso de brecha: riesgos posibles y pasos útiles</span></a></li>
+        <li><a href="../../../desarrollo-seguro/actualidad/rastreo-en-internet.html"><picture><source srcset="../../../desarrollo-seguro/assets/actualidad/servicios-externos.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/servicios-externos.jpg" alt="" width="96" height="72" loading="lazy" decoding="async"></picture><span>Qué información puede salir de una web al usar servicios externos</span></a></li>
+        <li><a href="../../../desarrollo-seguro/actualidad/vias-legales-brecha.html"><picture><source srcset="../../../desarrollo-seguro/assets/actualidad/vias-legales-brecha.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/vias-legales-brecha.jpg" alt="" width="96" height="72" loading="lazy" decoding="async"></picture><span>Qué vías existen si una empresa expone tus datos</span></a></li>
+        <li><a href="../../../desarrollo-seguro/actualidad/aviso-cookies-proveedores.html"><picture><source srcset="../../../desarrollo-seguro/assets/actualidad/consentimiento-cookies.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/actualidad/consentimiento-cookies.jpg" alt="" width="96" height="72" loading="lazy" decoding="async"></picture><span>Qué significa «Aceptar» en un aviso de cookies</span></a></li>
+      </ol>
+    </aside>
+  </div>
+</section>
+</main>
+<footer><div class="w fw"><a class="logo" href="../../../desarrollo-seguro/index.html" aria-label="Desarrollo Seguro, inicio"><span class="tile"><img src="../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" width="1040" height="828"></span>Desarrollo<b>Seguro</b></a><span class="badge mono">● Sin analítica · sin cookies de terceros</span>
+<nav aria-label="Navegación del pie"><a href="../../../desarrollo-seguro/index.html">Qué hacemos</a><a href="../../../desarrollo-seguro/para-personas.html">Personas</a><a href="../../../desarrollo-seguro/para-empresas.html">Empresas</a><a href="../../../desarrollo-seguro/actualidad.html">Actualidad</a><a href="../../../desarrollo-seguro/politica-de-privacidad.html">Privacidad</a></nav></div>
+<div class="w fb">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
+<div class="note">Lámina T9 · artículo</div>
+<script>
+
+const cg=document.getElementById('cg');addEventListener('pointermove',e=>{cg.style.left=e.clientX+'px';cg.style.top=e.clientY+'px'});
+document.querySelectorAll('.glow').forEach(c=>c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')}));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+/* tema claro/oscuro: solo atributo en <html>, sin cookies ni almacenamiento (prototipo) */
+const tt=document.querySelector('.theme-toggle');
+function pintaTema(){const claro=document.documentElement.dataset.theme==='light';tt.textContent=claro?'Modo oscuro':'Modo claro';tt.setAttribute('aria-label',claro?'Cambiar a modo oscuro':'Cambiar a modo claro')}
+tt.addEventListener('click',()=>{if(document.documentElement.dataset.theme==='light'){delete document.documentElement.dataset.theme}else{document.documentElement.dataset.theme='light'}pintaTema()});
+pintaTema();
+
+</script>
+<!--
+Contraste (§8.6): texto del artículo --tx sobre --bg 17.61:1 (oscuro) / 14.12:1 (claro); texto secundario y editorial --mu 7.59:1 / 5.87:1; enlaces --t3 14.49:1 / 6.26:1. Título sobre portada: --tx claro fijo sobre velo oscuro (zona pantalla).
+-->
+</html>

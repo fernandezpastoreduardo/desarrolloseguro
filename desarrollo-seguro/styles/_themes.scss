@@ -1,0 +1,199 @@
+// Único archivo de estilos con colores literales (SPEC §8.1, §8.2 y §8.9.1).
+// Oscuro por defecto en :root; [data-theme="light"] en <html> activa el claro.
+// Los indicadores de infracción (--ds-danger*) son iguales en ambos temas (D7).
+
+:root {
+  color-scheme: dark;
+
+  --ds-bg: #030a0a;
+  --ds-grid-line: rgba(255, 255, 255, 0.09);
+  --ds-aurora: rgba(0, 100, 95, 0.55);
+  --ds-aurora-soft: rgba(19, 163, 151, 0.18);
+  --ds-cursor-glow: rgba(95, 242, 222, 0.08);
+  --ds-header: rgba(5, 16, 15, 0.6);
+  --ds-surface: rgba(255, 255, 255, 0.04);
+  --ds-surface-end: rgba(255, 255, 255, 0.01);
+  --ds-surface-muted: rgba(255, 255, 255, 0.02);
+  --ds-band: rgba(255, 255, 255, 0.02);
+  --ds-row: rgba(255, 255, 255, 0.03);
+  --ds-note: rgba(5, 16, 15, 0.8);
+  --ds-field: #061110;
+  --ds-step-bg: #061110;
+  --ds-cta-bg: #040d0c;
+  --ds-border: rgba(255, 255, 255, 0.09);
+  --ds-fill: rgba(255, 255, 255, 0.05);
+  --ds-accent-border: rgba(95, 242, 222, 0.3);
+  --ds-hover-border: rgba(95, 242, 222, 0.35);
+  --ds-cell-glow: rgba(95, 242, 222, 0.12);
+  --ds-icon-from: rgba(95, 242, 222, 0.2);
+  --ds-icon-to: rgba(0, 100, 95, 0.2);
+  --ds-icon-border: rgba(95, 242, 222, 0.3);
+  --ds-step-border: rgba(95, 242, 222, 0.4);
+  --ds-step-glow: rgba(95, 242, 222, 0.2);
+  --ds-card-shadow: rgba(0, 100, 95, 0.25);
+  --ds-cta-border: rgba(95, 242, 222, 0.25);
+  --ds-cta-spin: rgba(95, 242, 222, 0.12);
+  --ds-cta-glow: rgba(0, 100, 95, 0.8);
+  --ds-tile-glow: rgba(95, 242, 222, 0.25);
+  --ds-text: #e8f3f1;
+  --ds-text-muted: #8aa5a1;
+  --ds-accent: #5ff2de;
+  --ds-accent-strong: #00645f;
+  --ds-brand: #00645f;
+  --ds-title-1: #fff;
+  --ds-title-2: #5ff2de;
+  --ds-title-3: #13a397;
+  --ds-title-4: #fff;
+  --ds-net-line: rgba(95, 242, 222, 0.33);
+  --ds-net-node: #0b1a19;
+  --ds-bar-from: #5ff2de;
+  --ds-bar-to: #00645f;
+  --ds-btn-from: #0e8379;
+  --ds-btn-to: #00645f;
+  --ds-btn-text: #ffffff;
+  --ds-btn-glow: rgba(0, 180, 165, 0.35);
+  --ds-btn-glow-hover: rgba(0, 200, 185, 0.5);
+  --ds-btn-ring: rgba(95, 242, 222, 0.35);
+  --ds-btn-ring-hover: rgba(95, 242, 222, 0.6);
+  --ds-ok-bg: rgba(95, 242, 222, 0.06);
+  --ds-ok-border: rgba(95, 242, 222, 0.18);
+  --ds-ok-chip-text: #bff9ef;
+  --ds-ok-chip-border: rgba(95, 242, 222, 0.4);
+
+  // Infracciones (D7): mismo valor en ambos temas.
+  --ds-danger: #ff6a55;
+  --ds-danger-bg: rgba(255, 106, 85, 0.07);
+  --ds-danger-border: rgba(255, 106, 85, 0.3);
+  --ds-danger-chip-text: #ffb9ae;
+  --ds-danger-chip-border: rgba(255, 106, 85, 0.4);
+  --ds-danger-glow: rgba(255, 106, 85, 0.25);
+  --ds-danger-inset: rgba(255, 106, 85, 0.15);
+
+  // Zona pantalla: siempre oscura, en ambos temas (§8.2).
+  --ds-screen-text: #e8f3f1;
+  --ds-screen-text-muted: #8aa5a1;
+  --ds-screen-accent: #5ff2de;
+  --ds-screen-fill: rgba(255, 255, 255, 0.05);
+  --ds-screen-border: rgba(255, 255, 255, 0.09);
+  --ds-screen-surface: linear-gradient(180deg, #0b1a19, #06100f);
+  --ds-screen-float: rgba(10, 22, 21, 0.8);
+  --ds-screen-panel: rgba(6, 17, 16, 0.85);
+  --ds-screen-track: #ffffff14;
+  --ds-screen-beam: linear-gradient(180deg, transparent, rgba(95, 242, 222, 0.12) 70%, rgba(95, 242, 222, 0.7) 99%, #fff);
+  --ds-screen-hit-text: #ffc2b8;
+  --ds-screen-hit-bg: rgba(255, 106, 85, 0.12);
+  --ds-screen-hit-border: rgba(255, 106, 85, 0.5);
+  --ds-screen-dot-danger: #ff6a5522;
+  --ds-screen-ok-text: #c9fff6;
+  --ds-screen-ok-bg: rgba(95, 242, 222, 0.1);
+  --ds-screen-ok-border: rgba(95, 242, 222, 0.45);
+  --ds-screen-dot-ok: #5ff2de22;
+  --ds-screen-photo-text: #c3d6d3;
+  --ds-photo-shade: rgba(3, 10, 10, 0.95);
+  --ds-photo-tint: rgba(0, 100, 95, 0.55);
+
+  // Escena del escáner (T5): texturas y sombras de la pantalla. Iguales en ambos temas.
+  --ds-screen-dot: #ffffff22;
+  --ds-screen-skeleton: #ffffff0d;
+  --ds-screen-skeleton-strong: #ffffff10;
+  --ds-screen-skeleton-soft: #ffffff05;
+  --ds-screen-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+  --ds-screen-shadow-small: 0 10px 40px #0008;
+  --ds-screen-shadow-panel: 0 20px 60px #000a;
+  --ds-screen-glow: 0 0 80px rgba(0, 100, 95, 0.25);
+
+  --ds-logo-tile: #f4efe6;
+
+  // Extensión para el informe de /app/ (no cubierta por §8.1; pendiente de aprobación).
+  // Estados de criterio. El incumplimiento usa el rojo de infracción (D7) en ambos temas.
+  --ds-status-pass-bg: rgba(95, 242, 222, 0.12);
+  --ds-status-pass-ink: #c9fff6;
+  --ds-status-pass-border: rgba(95, 242, 222, 0.4);
+  --ds-status-fail-bg: rgba(255, 106, 85, 0.12);
+  --ds-status-fail-ink: #ffb9ae;
+  --ds-status-fail-border: rgba(255, 106, 85, 0.5);
+  --ds-status-unknown-bg: rgba(255, 200, 80, 0.12);
+  --ds-status-unknown-ink: #ffe0a3;
+  --ds-status-unknown-border: rgba(255, 200, 80, 0.45);
+  --ds-status-na-bg: rgba(255, 255, 255, 0.06);
+  --ds-status-na-ink: #c5cdd8;
+  --ds-status-na-border: rgba(255, 255, 255, 0.2);
+  // Anillos de puntuación: iguales en ambos temas.
+  --ds-score-excellent: #36c96f;
+  --ds-score-good: #c49a26;
+  --ds-score-low: #d94f45;
+  --ds-score-unknown: #8b929a;
+  --ds-chart-na: #7b8490;
+  --ds-shadow: rgba(0, 0, 0, 0.48);
+}
+
+[data-theme="light"] {
+  color-scheme: light;
+
+  --ds-bg: #f7f1e8;
+  --ds-grid-line: rgba(32, 35, 34, 0.06);
+  --ds-aurora: rgba(0, 100, 95, 0.14);
+  --ds-aurora-soft: rgba(19, 163, 151, 0.06);
+  --ds-cursor-glow: rgba(0, 100, 95, 0.06);
+  --ds-header: rgba(255, 253, 248, 0.72);
+  --ds-surface: #fffdf8;
+  --ds-surface-end: #fffdf8;
+  --ds-surface-muted: #fffdf8;
+  --ds-band: rgba(32, 35, 34, 0.03);
+  --ds-row: rgba(32, 35, 34, 0.03);
+  --ds-note: rgba(255, 253, 248, 0.92);
+  --ds-field: #fffdf8;
+  --ds-step-bg: #fffdf8;
+  --ds-cta-bg: #fffdf8;
+  --ds-border: rgba(32, 35, 34, 0.12);
+  --ds-fill: rgba(32, 35, 34, 0.05);
+  --ds-accent-border: rgba(0, 100, 95, 0.35);
+  --ds-hover-border: rgba(0, 100, 95, 0.35);
+  --ds-cell-glow: rgba(0, 100, 95, 0.08);
+  --ds-icon-from: rgba(0, 100, 95, 0.12);
+  --ds-icon-to: rgba(0, 100, 95, 0.06);
+  --ds-icon-border: rgba(0, 100, 95, 0.3);
+  --ds-step-border: rgba(0, 100, 95, 0.4);
+  --ds-step-glow: rgba(0, 100, 95, 0.12);
+  --ds-card-shadow: rgba(0, 100, 95, 0.12);
+  --ds-cta-border: rgba(0, 100, 95, 0.25);
+  --ds-cta-spin: rgba(0, 100, 95, 0.06);
+  --ds-cta-glow: rgba(0, 100, 95, 0.1);
+  --ds-tile-glow: rgba(0, 100, 95, 0.15);
+  --ds-text: #202322;
+  --ds-text-muted: #5a5e5b;
+  --ds-accent: #00645f;
+  --ds-accent-strong: #0b7f76;
+  --ds-title-1: #00645f;
+  --ds-title-2: #0b8077;
+  --ds-title-3: #00645f;
+  --ds-title-4: #00645f;
+  --ds-net-line: rgba(0, 100, 95, 0.4);
+  --ds-net-node: #fffdf8;
+  --ds-bar-from: #0b8077;
+  --ds-bar-to: #00645f;
+  --ds-btn-from: #00756e;
+  --ds-btn-to: #00645f;
+  --ds-btn-glow: rgba(0, 100, 95, 0.22);
+  --ds-btn-glow-hover: rgba(0, 100, 95, 0.32);
+  --ds-btn-ring: rgba(255, 255, 255, 0.2);
+  --ds-btn-ring-hover: rgba(255, 255, 255, 0.35);
+  --ds-ok-bg: rgba(0, 100, 95, 0.06);
+  --ds-ok-border: rgba(0, 100, 95, 0.25);
+  --ds-ok-chip-text: #00514d;
+  --ds-ok-chip-border: rgba(0, 100, 95, 0.4);
+
+  // Extensión para el informe de /app/ (ver :root). Los estados de incumplimiento
+  // no se redefinen aquí: conservan el rojo del oscuro (D7).
+  --ds-status-pass-bg: #bdeecb;
+  --ds-status-pass-ink: #123e24;
+  --ds-status-pass-border: #83cb96;
+  --ds-status-unknown-bg: #ffe8a8;
+  --ds-status-unknown-ink: #4a3607;
+  --ds-status-unknown-border: #dfbb55;
+  --ds-status-na-bg: #e3e9ef;
+  --ds-status-na-ink: #2f3b48;
+  --ds-status-na-border: #a4b0bc;
+  --ds-shadow: rgba(32, 35, 34, 0.2);
+  --ds-chart-na: #7b8490;
+}

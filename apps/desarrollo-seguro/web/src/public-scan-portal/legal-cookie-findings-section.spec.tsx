@@ -43,8 +43,13 @@ describe("LegalCookieFindingsSection", () => {
     const section = screen.getByRole("region", { name: "Incumplimientos legales acreditados" });
     expect(within(section).getByRole("heading", { name: finding.title })).toBeVisible();
     expect(within(section).getByText(/LSSI, artículos 22\.2, 38\.4\.g, 39\.1\.c, 43\.1/u)).toBeVisible();
-    expect(within(section).getByText(/Autoridad competente: Agencia Española de Protección de Datos/u)).toBeVisible();
-    expect(within(section).getByText(/Máximo legal previsto: 30\.000 EUR/u)).toBeVisible();
+    expect(within(section).getByText("Incumplimiento legal acreditado")).toBeVisible();
+    expect(within(section).getByText(finding.description)).toBeVisible();
+    expect(within(section).getByText("Infracción leve")).toBeVisible();
+    expect(within(section).getByText("Organismo competente")).toBeVisible();
+    expect(within(section).getByText("Agencia Española de Protección de Datos")).toBeVisible();
+    expect(within(section).getByText("Multa legal máxima")).toBeVisible();
+    expect(within(section).getByText("Hasta 30.000 €")).toBeVisible();
     expect(within(section).getByText(/Cookie _ga en example\.net; Google Analytics, finalidad analytics; antes de elegir \(250 ms\)/u)).toBeVisible();
     expect(within(section).getByText(/bloqueada por el auditor antes de transmitirse/u)).toBeVisible();
     expect(within(section).getAllByRole("link")).toHaveLength(4);

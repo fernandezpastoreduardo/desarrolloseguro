@@ -8,19 +8,9 @@ import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
 import { createLighthouseStaticServer } from "./lighthouse-static-server.mjs";
-
-export const REQUIRED_CATEGORIES = [
-  "performance",
-  "accessibility",
-  "best-practices",
-];
-// SEO remains informational while the explicitly noindex /app/ policy is in force.
-export const INFORMATIONAL_CATEGORIES = ["seo"];
-export const MINIMUM_SCORE = 96;
-export const LIGHTHOUSE_TARGETS = [
-  { label: "portal", path: "/app/" },
-  { label: "v2", path: "/app/v2/" },
-];
+import { lighthouseTargets, resolveStaticSiteGate } from "./lighthouse-targets.mjs";
+import { evaluateLighthouseTarget, MINIMUM_SCORE } from "./lighthouse-thresholds.mjs";
+import { summarizeLighthouseResult } from "./lighthouse-summary.mjs";
 
 export function lighthouseChromeFlags({
   ci = process.env.CI === "true",
@@ -37,47 +27,6 @@ function certificateSpkiFingerprint(certificatePath) {
   const certificate = new X509Certificate(readFileSync(certificatePath));
   const publicKey = certificate.publicKey.export({ type: "spki", format: "der" });
   return createHash("sha256").update(publicKey).digest("base64");
-}
-
-export function inspectLighthouseReport(report, expectedOrigin, minimumScore = MINIMUM_SCORE) {
-  const categories = {};
-  const failures = [];
-  for (const categoryId of REQUIRED_CATEGORIES) {
-    const score = report.categories?.[categoryId]?.score;
-    if (typeof score !== "number" || !Number.isFinite(score)) {
-      failures.push(`${categoryId}: missing score`);
-      continue;
-    }
-    const percentage = Math.round(score * 100);
-    categories[categoryId] = percentage;
-    if (percentage < minimumScore) failures.push(`${categoryId}: ${percentage} < ${minimumScore}`);
-  }
-  for (const categoryId of INFORMATIONAL_CATEGORIES) {
-    const score = report.categories?.[categoryId]?.score;
-    categories[categoryId] = typeof score === "number" && Number.isFinite(score)
-      ? Math.round(score * 100)
-      : null;
-  }
-
-  const requests = report.audits?.["network-requests"]?.details?.items;
-  if (!Array.isArray(requests)) {
-    failures.push("privacy: network request evidence is missing");
-  } else {
-    for (const request of requests) {
-      if (typeof request.url !== "string") continue;
-      let requestUrl;
-      try {
-        requestUrl = new URL(request.url);
-      } catch {
-        failures.push("privacy: malformed request URL in Lighthouse report");
-        continue;
-      }
-      if (requestUrl.protocol !== "data:" && requestUrl.origin !== expectedOrigin) {
-        failures.push(`privacy: external request to ${requestUrl.origin}`);
-      }
-    }
-  }
-  return { categories, failures };
 }
 
 async function findAvailablePort() {
@@ -123,7 +72,8 @@ async function runLighthouse({ url, outputPath, preset, chromePath, testCertific
   return JSON.parse(await readFile(outputPath, "utf8"));
 }
 
-export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
+export async function runLighthouseLab({ cwd = process.cwd(), env = process.env } = {}) {
+  const targets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate(env) });
   const webDirectory = join(cwd, "apps/desarrollo-seguro/web");
   const previewPort = await findAvailablePort();
   const origin = `https://127.0.0.1:${previewPort}`;
@@ -163,9 +113,8 @@ export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
       { label: "desktop", preset: "desktop" },
     ];
     let failed = false;
-    for (const target of LIGHTHOUSE_TARGETS) {
+    for (const target of targets) {
       for (const reportSpec of reports) {
-        const label = `${target.label} ${reportSpec.label}`;
         const path = join(artifactDirectory, `${target.label}-${reportSpec.label}.json`);
         const report = await runLighthouse({
           url: `${origin}${target.path}`,
@@ -175,10 +124,11 @@ export async function runLighthouseLab({ cwd = process.cwd() } = {}) {
           testCertificateSpki,
           cwd,
         });
-        const result = inspectLighthouseReport(report, origin);
-        process.stdout.write(`Lighthouse ${label}: ${JSON.stringify(result.categories)}\n`);
-        for (const failure of result.failures) process.stderr.write(`Lighthouse ${label} failed: ${failure}\n`);
-        if (result.failures.length > 0) failed = true;
+        const result = evaluateLighthouseTarget(report, { target, origin, minimumScore: MINIMUM_SCORE });
+        const summary = summarizeLighthouseResult(result, reportSpec.label);
+        for (const line of summary.stdout) process.stdout.write(`${line}\n`);
+        for (const line of summary.stderr) process.stderr.write(`${line}\n`);
+        if (result.blockingFailures.length > 0) failed = true;
       }
     }
     if (failed) process.exitCode = 1;

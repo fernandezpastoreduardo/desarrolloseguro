@@ -9,7 +9,7 @@ no representen el contenido de cada sección.
 
 ## Alcance
 
-- Seis imágenes de home en `desarrollo-seguro/assets/home/`.
+- Dos fotografías de home en `desarrollo-seguro/assets/home/` (sección «Para quién»).
 - Dos fotografías hero de público en `desarrollo-seguro/assets/audiences/`.
 - Seis imágenes editoriales en `desarrollo-seguro/assets/actualidad/`.
 - Referencias HTML, dimensiones intrínsecas declaradas y lista de activos
@@ -23,9 +23,8 @@ no representen el contenido de cada sección.
    disponible. Si no está disponible, usar una herramienta local adecuada, de
    acuerdo con `AGENTS.md`. No enviar las imágenes a otros servicios externos.
 2. Conservar exactamente las dimensiones originales y los JPEG fuente:
-  - Las cinco imágenes de home en formato 960 × 640, las dos fotografías de
-    público y las seis imágenes editoriales: 960 × 640 px.
-   - La banda fotográfica de home: 960 × 540 px.
+  - Las dos fotografías de home, las dos fotografías de público y las seis
+    imágenes editoriales: 960 × 640 px.
 3. Generar variantes WebP locales de las mismas dimensiones y comparar peso y
    calidad con el JPEG fuente. No subir de escala las imágenes ni cambiar su
    relación de aspecto.

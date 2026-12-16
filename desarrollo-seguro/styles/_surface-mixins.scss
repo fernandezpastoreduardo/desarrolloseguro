@@ -1,0 +1,58 @@
+@use "tokens" as t;
+
+// Mixins de superficie compartidos por la home y las vistas de contenido (SPEC §8: solo tokens --ds-*).
+
+// Tarjeta con brillo que sigue al cursor. pointer-glow.js fija --mx y --my en [data-pointer-glow].
+// El brillo va por debajo del contenido y se desactiva con reduced-motion.
+@mixin pointer-glow-card {
+  position: relative;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-xl;
+  background: linear-gradient(180deg, var(--ds-surface), var(--ds-surface-end));
+  transition: border-color t.$motion-fast;
+
+  &::before {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), var(--ds-cell-glow), transparent 50%);
+    opacity: 0;
+    transition: opacity t.$motion-fast;
+    content: "";
+    pointer-events: none;
+  }
+
+  &:hover {
+    border-color: var(--ds-hover-border);
+  }
+
+  &:hover::before {
+    opacity: 1;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+
+    &::before {
+      transition: none;
+    }
+  }
+}
+
+// Número de paso en caja redondeada con halo (home «Cómo funciona» y pasos de las vistas de contenido).
+@mixin step-number {
+  display: grid;
+  width: 56px;
+  height: 56px;
+  place-items: center;
+  border: 1px solid var(--ds-step-border);
+  border-radius: 16px;
+  background: var(--ds-step-bg);
+  box-shadow: 0 0 30px var(--ds-step-glow);
+  color: var(--ds-accent);
+  font-family: t.$font-mono;
+  font-size: t.$type-body;
+  font-weight: 700;
+}

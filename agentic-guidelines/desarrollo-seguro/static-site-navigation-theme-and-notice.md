@@ -102,7 +102,8 @@ del uso exclusivo de cookies propias técnicas o de preferencias.
    fondo.
 4. El contenido principal deja 12 px a izquierda y derecha en móvil, sin
    desbordamiento horizontal ni alterar las imágenes intencionalmente a sangre.
-5. El modo claro es el predeterminado y no crea cookies por sí solo. Elegir un
+5. Sin elección previa se sigue `prefers-color-scheme` (D8 de
+   `site-redesign-escaner-vivo.md`) sin crear cookies. Elegir un
    tema escribe solo la cookie propia de preferencia y la selección se restaura
    tras cambiar de página y volver en otra visita.
 6. El aviso aparece en todas las páginas estáticas y en `/app/` cuando no existe

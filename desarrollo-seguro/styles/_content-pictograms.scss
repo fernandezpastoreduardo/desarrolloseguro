@@ -1,0 +1,52 @@
+@use "tokens" as t;
+
+// Pictogramas SVG en línea de las vistas de contenido (viewBox 112×72, trazo 2, acento).
+// El rojo (--ds-danger) solo marca infracción o fuga de datos (D7); es igual en ambos temas.
+
+.content-pict {
+  flex: none;
+  width: 112px;
+  height: 72px;
+  overflow: visible;
+}
+
+.content-pict__line {
+  fill: none;
+  stroke: var(--ds-accent);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.content-pict__surface {
+  fill: var(--ds-fill);
+  stroke: var(--ds-accent);
+  stroke-width: 1.6;
+}
+
+.content-pict__node {
+  fill: var(--ds-field);
+  stroke: var(--ds-accent);
+  stroke-width: 1.6;
+}
+
+.content-pict__dash {
+  stroke-dasharray: 4 5;
+  opacity: 0.7;
+}
+
+.content-pict__alert-fill {
+  fill: var(--ds-danger);
+}
+
+// Va después de las demás reglas de trazo para sobrescribir su color.
+.content-pict__alert {
+  stroke: var(--ds-danger);
+}
+
+@media (max-width: 820px) {
+  .content-pict {
+    width: 96px;
+    height: 64px;
+  }
+}

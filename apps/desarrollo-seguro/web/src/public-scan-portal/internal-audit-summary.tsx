@@ -99,7 +99,7 @@ export function InternalAuditSummary({
     <section className="ds-portal__internal-audit" aria-labelledby="internal-audit-heading" data-status={running ? "running" : review ? "review" : "complete"} aria-busy={running}>
       <p className="ds-portal__eyebrow">Transparencia sobre la aplicación</p>
       <h3 id="internal-audit-heading">Lo que ocurre dentro de Grumphya</h3>
-      <p>Grumphya ha decidido permitir una revisión de aspectos internos de su aplicación y compartir los resultados. Así puedes conocer más sobre cómo funciona y se protege. Estas comprobaciones amplían la información visible desde fuera; no cambian las notas de Ética o Privacidad ni garantizan que no vaya a haber problemas.</p>
+      <p>Grumphya ha decidido permitir una revisión de aspectos internos de su aplicación y compartir los resultados. Así puedes conocer más sobre cómo funciona y se protege. Estas comprobaciones amplían la información visible desde fuera; no cambian las notas de Legalidad o Privacidad ni garantizan que no vaya a haber problemas.</p>
       <p className="ds-portal__internal-audit-status" role="status" aria-live="polite" aria-atomic="true">
         {running
           ? <><span className="ds-portal__spinner" aria-hidden="true" />El informe se está actualizando. Estos resultados aparecerán cuando termine.</>

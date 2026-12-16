@@ -1,5 +1,11 @@
 # Encabezado de la portada de Actualidad
 
+> **Sustituida (2026-12-16)** por T9e de
+> [`site-redesign-escaner-vivo.md`](site-redesign-escaner-vivo.md) y la lámina
+> aprobada `references/vista-listado-v1.html`: la tarjeta muestra la etiqueta
+> antes del título y el H1 va sobre el fondo de la página, sin banda oscura.
+> Se conserva como historial; no es requisito vigente.
+
 ## Objetivo
 
 Quitar la cabecera editorial independiente de la portada de Actualidad y

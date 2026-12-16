@@ -1,0 +1,81 @@
+@use "tokens" as t;
+
+// Llamada final «Tu turno» (lámina v3, .cta). Repite el formulario de T5 (scan-form.scss, sin copia propia)
+// dentro de un panel con halo giratorio. El halo se detiene con reduced-motion. Sin colores literales (SPEC §8).
+
+.home-cta {
+  padding-block: t.$space-medium t.$space-section;
+}
+
+.home-cta__panel {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  padding: t.$space-large t.$space-medium;
+  border: 1px solid var(--ds-cta-border);
+  border-radius: t.$radius-3xl;
+  background:
+    radial-gradient(ellipse at 50% 120%, var(--ds-cta-glow), transparent 60%),
+    var(--ds-cta-bg);
+  text-align: center;
+}
+
+.home-cta__panel::before {
+  position: absolute;
+  inset: -50%;
+  z-index: -1;
+  background: conic-gradient(from 0deg, transparent, var(--ds-cta-spin), transparent 30%);
+  animation: home-cta-rotate 12s linear infinite;
+  content: "";
+}
+
+@keyframes home-cta-rotate {
+  to {
+    transform: rotate(1turn);
+  }
+}
+
+.home-cta__title {
+  max-width: 880px;
+  margin: 16px auto 18px;
+  color: var(--ds-text);
+  font-size: t.$type-h2;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.home-cta__lead {
+  max-width: 600px;
+  margin: 0 auto;
+  color: var(--ds-text-muted);
+  font-size: t.$type-lead;
+}
+
+.home-cta .home-scan-form {
+  margin: 36px auto 0;
+}
+
+.home-cta__contact {
+  margin: 28px 0 0;
+  font-size: t.$type-body;
+}
+
+.home-cta__contact a {
+  color: var(--ds-accent);
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+@media (max-width: 760px) {
+  .home-cta__panel {
+    padding: t.$space-medium t.$space-small;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-cta__panel::before {
+    animation: none;
+  }
+}

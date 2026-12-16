@@ -18,7 +18,11 @@ const HISTORY = [{
 }];
 
 describe("public audit V2 entry", () => {
-  afterEach(cleanup);
+  afterEach(() => {
+    cleanup();
+    delete document.documentElement.dataset.theme;
+    document.cookie = "ds-theme=; Path=/; Max-Age=0";
+  });
 
   beforeEach(() => {
     window.history.replaceState({}, "", "/app/v2/");
@@ -79,13 +83,15 @@ describe("public audit V2 entry", () => {
     expectSharedPublicShell();
   });
 
-  it("uses the shared theme control and applies dark mode to the V2 page", () => {
+  it("uses the shared theme control: dark is the default and light is marked on the document", () => {
     render(<PublicAuditV2Page api={createReadApi({})} />);
 
-    fireEvent.click(screen.getByRole("button", { name: "Cambiar a modo oscuro" }));
+    expect(document.documentElement).not.toHaveAttribute("data-theme");
+    fireEvent.click(screen.getByRole("button", { name: "Cambiar a modo claro" }));
 
-    expect(document.querySelector(".ds-audit-v2-shell")).toHaveAttribute("data-theme", "dark");
-    expect(screen.getByRole("button", { name: "Cambiar a modo claro" })).toBeVisible();
+    expect(document.documentElement).toHaveAttribute("data-theme", "light");
+    expect(document.cookie).toContain("ds-theme=light");
+    expect(screen.getByRole("button", { name: "Cambiar a modo oscuro" })).toBeVisible();
   });
 
   it("loads a report from its direct URL and binds the expected hostname", async () => {

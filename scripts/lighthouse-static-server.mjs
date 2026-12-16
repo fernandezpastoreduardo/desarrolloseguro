@@ -58,7 +58,14 @@ const MIME_TYPES = new Map([
   [".woff2", "font/woff2"],
 ]);
 
-export function resolveLighthouseAssetPath(distDirectory, requestPath) {
+// /app/ es una aplicación de una sola entrada: las rutas inexistentes caen en su index.html.
+// /desarrollo-seguro/ son páginas estáticas: una ruta inexistente responde 404.
+const LIGHTHOUSE_ROUTES = [
+  { prefix: "/app/", directory: "", spaFallback: true },
+  { prefix: "/desarrollo-seguro/", directory: "desarrollo-seguro", spaFallback: false },
+];
+
+export function resolveLighthouseRoute(distDirectory, requestPath) {
   if (typeof requestPath !== "string") return null;
 
   let pathname;
@@ -68,14 +75,20 @@ export function resolveLighthouseAssetPath(distDirectory, requestPath) {
     return null;
   }
 
-  if (!pathname.startsWith("/app/")) return null;
-  const relativePath = pathname.slice("/app/".length);
+  const route = LIGHTHOUSE_ROUTES.find(({ prefix }) => pathname.startsWith(prefix));
+  if (!route) return null;
+  const relativePath = pathname.slice(route.prefix.length);
   if (relativePath.split(/[\\/]/u).some((part) => part === "..")) return null;
 
   const root = resolve(distDirectory);
-  const candidate = resolve(root, relativePath || "index.html");
-  if (candidate !== root && !candidate.startsWith(`${root}${sep}`)) return null;
-  return candidate;
+  const base = resolve(root, route.directory);
+  const candidate = resolve(base, relativePath || "index.html");
+  if (candidate !== base && !candidate.startsWith(`${base}${sep}`)) return null;
+  return { filePath: candidate, base, root, spaFallback: route.spaFallback };
+}
+
+export function resolveLighthouseAssetPath(distDirectory, requestPath) {
+  return resolveLighthouseRoute(distDirectory, requestPath)?.filePath ?? null;
 }
 
 export function lighthouseMimeType(path) {
@@ -92,20 +105,20 @@ export function createLighthouseStaticServer({ distDirectory, key, cert }) {
       return;
     }
 
-    const candidate = resolveLighthouseAssetPath(root, request.url ?? "");
-    if (!candidate) {
+    const route = resolveLighthouseRoute(root, request.url ?? "");
+    if (!route) {
       response.writeHead(404);
       response.end();
       return;
     }
 
-    let filePath = candidate;
+    let filePath = route.filePath;
     try {
       if ((await stat(filePath)).isDirectory()) filePath = resolve(filePath, "index.html");
       await stat(filePath);
     } catch {
-      const relativePath = filePath.slice(root.length + 1);
-      if (relativePath.startsWith("assets/")) {
+      const relativePath = filePath.slice(route.base.length + 1);
+      if (!route.spaFallback || relativePath.startsWith("assets/")) {
         response.writeHead(404);
         response.end();
         return;

@@ -35,6 +35,9 @@ function createNotice() {
   logo.className = "ds-first-entry-notice__logo";
   logo.src = "/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg";
   logo.alt = "DesarrolloSeguro.org";
+  // Dimensiones intrínsecas del SVG: reservan el alto antes de cargarlo y evitan desplazar el aviso.
+  logo.width = 1448;
+  logo.height = 1086;
 
   const copy = document.createElement("p");
   copy.id = "ds-first-entry-copy";

@@ -57,6 +57,8 @@ export function FirstEntryNotice() {
           className="ds-first-entry-notice__logo"
           src="/app/assets/desarrollo-seguro-logo-v1.svg"
           alt="DesarrolloSeguro.org"
+          width={1448}
+          height={1086}
         />
         <p id="ds-first-entry-copy" className="ds-first-entry-notice__copy">
           Solo usamos cookies propias técnicas: una recuerda el tema que eliges (claro u oscuro) y otra que ya viste este aviso. No usamos cookies de terceros, publicidad ni analítica. No guardan datos sensibles y no vendemos datos personales.
