@@ -1,7 +1,11 @@
 import { chromium, type Browser, type BrowserContext, type Cookie, type Frame, type Page } from "playwright";
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { isThirdPartyPrivacyHost, normalizeHostname } from "@desarrolloseguro/core";
+import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
+import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
   MAX_COOKIES,
+  MAX_OBSERVATION_DURATION_MS,
+  MAX_OBSERVATION_REQUESTS,
   MAX_STORAGE_KEYS,
   type PublicAuditV2BrowserCookie,
   type PublicAuditV2BrowserFailureCode,
@@ -9,11 +13,13 @@ import {
   type PublicAuditV2BrowserWebStorageEntry,
 } from "./public-audit-v2-browser-observation-types.js";
 import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
+import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { hostnameFromUrl, isHttpUrl, parseHttpTarget } from "./public-audit-v2-browser-urls.js";
 
 export { hasIdentifierParam, IDENTIFIER_PARAM_NAMES } from "./public-audit-v2-browser-urls.js";
 
-export const DEFAULT_OBSERVATION_TIMEOUT_MS = 30_000;
+/** Tiempo total de la observación; coincide con `PRIVACY_BROWSER_BUDGET.durationMs` de core. */
+export const DEFAULT_OBSERVATION_TIMEOUT_MS = MAX_OBSERVATION_DURATION_MS;
 export const DEFAULT_OBSERVATION_SETTLE_MS = 2_000;
 
 const LAUNCH_ARGS = [
@@ -32,7 +38,8 @@ export type BrowserLaunchOptions = {
   args: string[];
   /** Tiempo máximo del lanzamiento del navegador, en milisegundos. */
   timeout: number;
-  proxy?: { server: string; bypass: string };
+  /** Proxy de egreso obligatorio: único camino de salida del navegador. */
+  proxy: { server: string; bypass: string };
 };
 
 /** Contrato de lanzamiento inyectable; por defecto usa Playwright Chromium. */
@@ -40,9 +47,11 @@ export type BrowserLauncher = (options: BrowserLaunchOptions) => Promise<Browser
 
 export type ObservePublicAuditV2BeforeChoiceOptions = {
   targetUrl: string;
+  /** URL `http://` del proxy de egreso. Obligatoria: sin proxy válido no se lanza ningún navegador. */
+  proxyUrl: string;
   signal: AbortSignal;
   launcher?: BrowserLauncher;
-  proxyUrl?: string;
+  /** Tiempo total de la observación. Se limita a `MAX_OBSERVATION_DURATION_MS`. */
   timeoutMs?: number;
   settleMs?: number;
   now?: () => Date;
@@ -57,6 +66,9 @@ class BrowserObservationError extends Error {
 
 type Stage = "setup" | "navigate" | "observe";
 
+/** Motivo interno de parada que decide el código de fallo cuando la observación se interrumpe. */
+type StopReason = { deadlineExceeded: boolean; budgetExceeded: boolean };
+
 const defaultLauncher: BrowserLauncher = (options) => chromium.launch(options);
 
 /**
@@ -70,41 +82,73 @@ export async function observePublicAuditV2BeforeChoice(
   const target = parseHttpTarget(options.targetUrl);
   if (target === null) return failedObservation("invalid_target", "", 0, now);
   const { hostname: requestedHostname, href } = target;
+  const proxyServer = parseObservationProxyUrl(options.proxyUrl);
+  if (proxyServer === null) return failedObservation("invalid_proxy", requestedHostname, 0, now);
   const counter: DiscardCounter = { discardedEntries: 0 };
   if (options.signal.aborted) return failedObservation("observation_aborted", requestedHostname, 0, now);
 
-  const timeoutMs = options.timeoutMs ?? DEFAULT_OBSERVATION_TIMEOUT_MS;
+  const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_OBSERVATION_TIMEOUT_MS, MAX_OBSERVATION_DURATION_MS);
   const settleMs = options.settleMs ?? DEFAULT_OBSERVATION_SETTLE_MS;
   const launcher = options.launcher ?? defaultLauncher;
+  // Parada interna: se dispara con la señal externa, con el tiempo total o con el presupuesto de peticiones.
+  const stop = new AbortController();
+  const stopReason: StopReason = { deadlineExceeded: false, budgetExceeded: false };
+  const forwardExternalAbort = (): void => stop.abort();
+  options.signal.addEventListener("abort", forwardExternalAbort, { once: true });
+  const deadline = setTimeout(() => {
+    stopReason.deadlineExceeded = true;
+    stop.abort();
+  }, timeoutMs);
+  const gate = new PrivacyBrowserRequestGate({
+    requestedHostname,
+    isThirdPartyHost: isThirdPartyPrivacyHost,
+    maxRequests: MAX_OBSERVATION_REQUESTS,
+  });
+  const ledger: PrivacyBrowserRequestLedger = {
+    requestCount: 0,
+    blockedRequestCount: 0,
+    thirdPartyRequestHosts: new Set(),
+    signalHosts: new Set(),
+    overflow: false,
+  };
   const tracker = new ThirdPartyRequestTracker(requestedHostname, counter);
   const session = new BrowserSession();
-  const onAbort = (): void => {
+  const onStop = (): void => {
     void session.close();
   };
-  options.signal.addEventListener("abort", onAbort, { once: true });
+  stop.signal.addEventListener("abort", onStop, { once: true });
   let stage: Stage = "setup";
   try {
-    const browser = await launcher(buildLaunchOptions(options.proxyUrl, timeoutMs));
+    const browser = await launcher(buildLaunchOptions(proxyServer, timeoutMs));
     session.attachBrowser(browser);
-    throwIfAborted(options.signal);
+    throwIfAborted(stop.signal);
     const context = await browser.newContext(CONTEXT_OPTIONS);
     session.attachContext(context);
-    throwIfAborted(options.signal);
+    throwIfAborted(stop.signal);
+    await installRequestGate(context, gate, ledger, (request) => {
+      tracker.markBlocked(request);
+      if (gate.hasExceededBudget()) {
+        stopReason.budgetExceeded = true;
+        stop.abort();
+      }
+    });
     const page = await context.newPage();
-    throwIfAborted(options.signal);
+    throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
     tracker.attach(page);
     stage = "navigate";
     await page.goto(href, { waitUntil: "load", timeout: timeoutMs });
-    throwIfAborted(options.signal);
+    throwIfAborted(stop.signal);
     stage = "observe";
     tracker.adoptFinalHostname(page.url());
-    await delay(settleMs, options.signal);
+    await delay(settleMs, stop.signal);
+    await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
-    throwIfAborted(options.signal);
+    throwIfAborted(stop.signal);
     const webStorage = await readWebStorage(page, counter);
-    if (tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
-    throwIfAborted(options.signal);
+    if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
+    if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
+    throwIfAborted(stop.signal);
     return {
       status: "observed",
       failureCode: null,
@@ -116,9 +160,11 @@ export async function observePublicAuditV2BeforeChoice(
       discardedEntries: counter.discardedEntries,
     };
   } catch (error) {
-    return failedObservation(classifyFailure(error, stage, options.signal), requestedHostname, counter.discardedEntries, now);
+    return failedObservation(classifyFailure(error, stage, stopReason, options.signal), requestedHostname, counter.discardedEntries, now);
   } finally {
-    options.signal.removeEventListener("abort", onAbort);
+    clearTimeout(deadline);
+    options.signal.removeEventListener("abort", forwardExternalAbort);
+    stop.signal.removeEventListener("abort", onStop);
     await session.close();
   }
 }
@@ -178,8 +224,16 @@ function failedObservation(
   };
 }
 
-function classifyFailure(error: unknown, stage: Stage, signal: AbortSignal): PublicAuditV2BrowserFailureCode {
-  if (signal.aborted) return "observation_aborted";
+/** El motivo de parada tiene prioridad: el error que provoca el cierre no decide el código. */
+function classifyFailure(
+  error: unknown,
+  stage: Stage,
+  stopReason: StopReason,
+  externalSignal: AbortSignal,
+): PublicAuditV2BrowserFailureCode {
+  if (stopReason.budgetExceeded) return "request_budget_exceeded";
+  if (stopReason.deadlineExceeded) return "navigation_timeout";
+  if (externalSignal.aborted) return "observation_aborted";
   if (error instanceof BrowserObservationError) return error.failureCode;
   if (stage === "setup") return "browser_launch_failed";
   if (stage === "navigate") return isTimeoutError(error) ? "navigation_timeout" : "navigation_failed";
@@ -190,14 +244,16 @@ function isTimeoutError(error: unknown): boolean {
   return error instanceof Error && error.name === "TimeoutError";
 }
 
-function buildLaunchOptions(proxyUrl: string | undefined, timeoutMs: number): BrowserLaunchOptions {
-  const base: BrowserLaunchOptions = { headless: true, args: [...LAUNCH_ARGS], timeout: timeoutMs };
-  if (proxyUrl === undefined) return base;
-  if (!proxyUrl.startsWith("http://")) throw new Error("proxy_url_invalid");
-  return { ...base, proxy: { server: proxyUrl, bypass: "<-loopback>" } };
+function buildLaunchOptions(proxyServer: string, timeoutMs: number): BrowserLaunchOptions {
+  return {
+    headless: true,
+    args: [...LAUNCH_ARGS],
+    timeout: timeoutMs,
+    proxy: { server: proxyServer, bypass: "<-loopback>" },
+  };
 }
 
-/** Espera `ms` o rechaza si la señal se aborta; el rechazo se clasifica como observation_aborted. */
+/** Espera `ms` o rechaza si la señal se aborta; el rechazo se clasifica por el motivo de parada. */
 function delay(ms: number, signal: AbortSignal): Promise<void> {
   return new Promise((resolve, reject) => {
     if (signal.aborted) {

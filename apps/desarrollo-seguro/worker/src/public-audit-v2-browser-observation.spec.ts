@@ -1,13 +1,21 @@
 import type { Browser } from "playwright";
 import { describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_OBSERVATION_TIMEOUT_MS,
   hasIdentifierParam,
   IDENTIFIER_PARAM_NAMES,
   observePublicAuditV2BeforeChoice,
   type BrowserLaunchOptions,
   type BrowserLauncher,
 } from "./public-audit-v2-browser-observation.js";
-import { MAX_COOKIES, MAX_STORAGE_KEYS, MAX_THIRD_PARTY_REQUESTS } from "./public-audit-v2-browser-observation-types.js";
+import {
+  MAX_COOKIES,
+  MAX_OBSERVATION_DURATION_MS,
+  MAX_OBSERVATION_RECEIVED_BYTES,
+  MAX_OBSERVATION_REQUESTS,
+  MAX_STORAGE_KEYS,
+  MAX_THIRD_PARTY_REQUESTS,
+} from "./public-audit-v2-browser-observation-types.js";
 
 const SECRET_COOKIE = "SECRET_COOKIE_VALUE_7f3a";
 const SECRET_STORAGE = "SECRET_STORAGE_VALUE_91bc";
@@ -15,16 +23,45 @@ const SECRET_QUERY = "SECRET_QUERY_VALUE_55";
 const FIXED_NOW = new Date("2026-12-16T10:00:00.000Z");
 const now = (): Date => FIXED_NOW;
 const EMPTY_STORAGE = { localKeys: [], sessionKeys: [], indexedDbNames: [] };
+const PROXY_URL = "http://127.0.0.1:3128";
 
 type Listener = (arg: unknown) => void;
 
 class FakeRequest {
-  constructor(private readonly address: string, private readonly type = "script") {}
+  constructor(
+    private readonly address: string,
+    private readonly type = "script",
+    private readonly bytes = 0,
+    private readonly verb = "GET",
+  ) {}
   url(): string {
     return this.address;
   }
+  method(): string {
+    return this.verb;
+  }
   resourceType(): string {
     return this.type;
+  }
+  async sizes(): Promise<{ responseBodySize: number; responseHeadersSize: number }> {
+    return { responseBodySize: this.bytes, responseHeadersSize: 0 };
+  }
+}
+
+type RouteHandler = (route: FakeRoute) => Promise<void>;
+
+/** Ruta falsa de Playwright: registra si la petición se continuó o se abortó. */
+class FakeRoute {
+  readonly outcomes: string[] = [];
+  constructor(private readonly request_: FakeRequest) {}
+  request(): FakeRequest {
+    return this.request_;
+  }
+  async fallback(): Promise<void> {
+    this.outcomes.push("fallback");
+  }
+  async abort(reason?: string): Promise<void> {
+    this.outcomes.push(`abort:${reason ?? ""}`);
   }
 }
 
@@ -140,6 +177,7 @@ function createHarness(options: HarnessOptions = {}) {
     },
     contextEmit,
   );
+  const routes: { handler?: RouteHandler } = {};
   const context = {
     cookies: vi.fn(async () => {
       if (options.cookiesError) throw options.cookiesError;
@@ -150,6 +188,10 @@ function createHarness(options: HarnessOptions = {}) {
     on: vi.fn((event: string, listener: Listener) => {
       contextListeners.set(event, [...(contextListeners.get(event) ?? []), listener]);
     }),
+    route: vi.fn(async (_pattern: string, handler: RouteHandler) => {
+      routes.handler = handler;
+    }),
+    routeWebSocket: vi.fn(async () => undefined),
   };
   const browser = {
     newContext: vi.fn(async () => context),
@@ -161,7 +203,14 @@ function createHarness(options: HarnessOptions = {}) {
     if (options.launchError) throw options.launchError;
     return browser as unknown as Browser;
   });
-  return { page, context, browser, launcher, launches };
+  /** Simula una petición que la puerta intercepta; devuelve la ruta para comprobar si se continuó o abortó. */
+  const intercept = async (request: FakeRequest): Promise<FakeRoute> => {
+    const route = new FakeRoute(request);
+    if (!routes.handler) throw new Error("route_not_installed");
+    await routes.handler(route);
+    return route;
+  };
+  return { page, context, browser, launcher, launches, intercept };
 }
 
 function observe(
@@ -170,6 +219,7 @@ function observe(
 ) {
   return observePublicAuditV2BeforeChoice({
     targetUrl: "https://example.es/",
+    proxyUrl: PROXY_URL,
     signal: new AbortController().signal,
     launcher: harness.launcher as unknown as BrowserLauncher,
     settleMs: 0,
@@ -369,6 +419,7 @@ describe("observePublicAuditV2BeforeChoice", () => {
     });
     const pending = observePublicAuditV2BeforeChoice({
       targetUrl: "https://example.es/",
+      proxyUrl: PROXY_URL,
       signal: controller.signal,
       launcher: launcher as unknown as BrowserLauncher,
       settleMs: 0,
@@ -464,24 +515,116 @@ describe("observePublicAuditV2BeforeChoice", () => {
     expect(harness.launcher).not.toHaveBeenCalled();
   });
 
-  it("rejects a non-http proxy as browser_launch_failed before launching", async () => {
+  it.each([
+    ["an empty string", ""],
+    ["a socks5 proxy", "socks5://127.0.0.1:1080"],
+    ["an https proxy", "https://127.0.0.1:3128"],
+    ["a proxy with credentials", "http://user:secret@127.0.0.1:3128"],
+    ["a proxy with a path", "http://127.0.0.1:3128/egress"],
+    ["a proxy with a query", "http://127.0.0.1:3128/?x=1"],
+    ["a proxy without host", "http://"],
+    ["a malformed proxy", "http//127.0.0.1"],
+  ])("rejects %s as invalid_proxy before launching any browser", async (_label, proxyUrl) => {
     const harness = createHarness();
-    const result = await observe(harness, { proxyUrl: "socks5://127.0.0.1:1080" });
-    expect(result).toMatchObject({ status: "failed", failureCode: "browser_launch_failed" });
+    const result = await observe(harness, { proxyUrl });
+    expect(result).toMatchObject({ status: "failed", failureCode: "invalid_proxy", requestedHostname: "example.es" });
     expect(harness.launcher).not.toHaveBeenCalled();
   });
 
-  it("launches headless with the proxy only when one is provided", async () => {
-    const withProxy = createHarness();
-    await observe(withProxy, { proxyUrl: "http://127.0.0.1:3128" });
-    expect(withProxy.launcher).toHaveBeenCalledWith(
-      expect.objectContaining({ headless: true, proxy: { server: "http://127.0.0.1:3128", bypass: "<-loopback>" } }),
-    );
+  it("launches headless with the validated proxy, loopback bypass and the observation budget", async () => {
+    const harness = createHarness();
+    await observe(harness, { proxyUrl: "http://proxy.internal:3128/" });
+    expect(harness.launches[0]).toMatchObject({
+      headless: true,
+      timeout: DEFAULT_OBSERVATION_TIMEOUT_MS,
+      proxy: { server: "http://proxy.internal:3128", bypass: "<-loopback>" },
+    });
+  });
 
-    const withoutProxy = createHarness();
-    await observe(withoutProxy);
-    expect(withoutProxy.launches).toHaveLength(1);
-    expect(withoutProxy.launches[0]).not.toHaveProperty("proxy");
+  it("caps the observation timeout at the core budget, never above PRIVACY_BROWSER_BUDGET.durationMs", async () => {
+    const harness = createHarness();
+    await observe(harness, { timeoutMs: MAX_OBSERVATION_DURATION_MS * 10 });
+    expect(harness.launches[0]).toMatchObject({ timeout: MAX_OBSERVATION_DURATION_MS });
+    expect(DEFAULT_OBSERVATION_TIMEOUT_MS).toBe(120_000);
+    expect(MAX_OBSERVATION_REQUESTS).toBe(1_000);
+    expect(MAX_OBSERVATION_RECEIVED_BYTES).toBe(64 * 1024 * 1024);
+  });
+
+  it("installs the request gate on the context before the page is created", async () => {
+    const harness = createHarness();
+    await observe(harness);
+    expect(harness.context.route).toHaveBeenCalledWith("**/*", expect.any(Function));
+    expect(harness.context.route.mock.invocationCallOrder[0]).toBeLessThan(harness.context.newPage.mock.invocationCallOrder[0]!);
+  });
+
+  it("fails with navigation_timeout when the whole observation exceeds its deadline, and closes the browser", async () => {
+    const harness = createHarness({
+      onGoto: () => new Promise<void>((_resolve, reject) => setTimeout(() => reject(new Error("closed")), 200)),
+    });
+    const result = await observe(harness, { timeoutMs: 20 });
+    expect(result).toMatchObject({ status: "failed", failureCode: "navigation_timeout" });
+    expect(harness.browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not list blocked requests as facts, even when the request event arrives before the block", async () => {
+    const blockedAfterEvent = new FakeRequest("https://tracker.example.org/a.js", "script", 0, "POST");
+    const blockedBeforeEvent = new FakeRequest("https://ads.example.com/b.js", "script", 0, "POST");
+    const allowed = new FakeRequest("https://cdn.example.net/lib.js", "script");
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", blockedAfterEvent);
+        await harness.intercept(blockedAfterEvent);
+        await harness.intercept(blockedBeforeEvent);
+        page.emit("request", blockedBeforeEvent);
+        page.emit("request", allowed);
+        await harness.intercept(allowed);
+      },
+    });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(result.thirdPartyRequests).toEqual([
+      { hostname: "cdn.example.net", resourceType: "script", statusCode: null, outcome: "pending", hasIdentifierParam: false },
+    ]);
+    expect(result.discardedEntries).toBe(2);
+  });
+
+  it("aborts blocked requests with blockedbyclient and continues the allowed ones", async () => {
+    const blocked = new FakeRequest("https://tracker.example.org/x", "script", 0, "POST");
+    const allowed = new FakeRequest("https://cdn.example.net/x.js", "script");
+    const routes: FakeRoute[] = [];
+    const harness = createHarness({
+      onGoto: async () => {
+        routes.push(await harness.intercept(blocked), await harness.intercept(allowed));
+      },
+    });
+    await observe(harness);
+    const [blockedRoute, allowedRoute] = routes;
+    expect(blockedRoute?.outcomes).toEqual(["abort:blockedbyclient"]);
+    expect(allowedRoute?.outcomes).toEqual(["fallback"]);
+  });
+
+  it("fails with request_budget_exceeded when the gate passes the core request budget", async () => {
+    const harness = createHarness({
+      onGoto: async () => {
+        for (let index = 0; index <= MAX_OBSERVATION_REQUESTS; index += 1) {
+          await harness.intercept(new FakeRequest(`https://example.es/asset-${index}.js`));
+        }
+      },
+    });
+    const result = await observe(harness);
+    expect(result).toMatchObject({ status: "failed", failureCode: "request_budget_exceeded" });
+    expect(harness.browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("fails with request_budget_exceeded when the received bytes exceed the core budget", async () => {
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("requestfinished", new FakeRequest("https://example.es/big.bin", "fetch", MAX_OBSERVATION_RECEIVED_BYTES));
+        page.emit("requestfinished", new FakeRequest("https://example.es/more.bin", "fetch", 1));
+      },
+    });
+    const result = await observe(harness);
+    expect(result).toMatchObject({ status: "failed", failureCode: "request_budget_exceeded" });
   });
 
   it("stamps observedAt with the injected clock in UTC ISO format", async () => {

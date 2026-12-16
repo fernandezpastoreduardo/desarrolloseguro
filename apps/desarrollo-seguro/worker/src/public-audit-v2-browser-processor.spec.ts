@@ -129,6 +129,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     ["observation_aborted", "capture_observation_incomplete"],
     ["observation_read_failed", "capture_observation_incomplete"],
     ["invalid_target", "capture_protocol_failed"],
+    ["invalid_proxy", "capture_protocol_failed"],
   ] as const)("maps the browser failure %s to the closed capture cause %s", async (failureCode, causeCode) => {
     const { instance } = processor({ observe: async () => ({ ...failedObservation, failureCode }) });
     const result = await instance.execute(CLAIM, signal());

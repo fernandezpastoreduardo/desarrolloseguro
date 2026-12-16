@@ -1,0 +1,54 @@
+# Cableado de producción del navegador V2 (plan por entregas)
+
+Estado: especificación. Nada de esto activa V2: `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED`, `…_ADMISSION_ENABLED` y `…_READ_ENABLED` siguen en `false`. `/app/` (V1) y la auditoría privada no se tocan.
+
+## Hechos verificados en el código (mapa del 2026-12-16)
+
+- V1 ejecuta Chromium en un contenedor efímero que lanza el `development-security-runtime-coordinator` por `docker run`: red `--internal`, proxy `privacy-egress` único camino de salida, `--read-only`, `--user 1001`, `--cap-drop ALL`, 1 GiB, 128 pids (`docker-runtime-coordinator-runner.ts`, `runtime-container-arguments.ts`).
+- El proxy (`privacy-egress-proxy.ts`) solo admite CONNECT a 443 y GET/HEAD a 80, y revalida y fija la IP en cada petición o túnel (`privacy-egress-policy.ts`: rechaza si cualquier A-record es privado; IPv6-only rechazado). Cada redirección es una petición nueva del navegador, así que cada salto pasa por esa validación.
+- El worker no tiene salida ni recursos para Chromium (256 MiB, 64 pids, red interna).
+- El módulo V2 `public-audit-v2-browser-observation.ts` hoy: proxy opcional, 30 s, sin tope de peticiones ni de bytes, sin puerta de peticiones. El procesador `createPublicAuditV2BrowserProcessor` no tiene llamador de producción.
+
+## Reglas
+
+1. El navegador V2 nunca corre en el worker: corre en el contenedor del coordinador, igual que V1, con la misma red interna y el mismo proxy.
+2. El proxy es obligatorio (`http://`) y la validación por salto es en dos capas: puerta de peticiones del navegador y proxy.
+3. Los presupuestos de V2 no pueden ser mayores que los de V1 (`PRIVACY_BROWSER_BUDGET`: 120 s, 1000 peticiones, 64 MiB).
+4. El contrato entre procesos (worker ↔ coordinador) se define antes de implementarlo y se prueba por separado y en el recorrido completo.
+5. Los flags V2 siguen en `false` hasta que el usuario decida activarlos.
+
+## Tareas (cada una pequeña, revisable y con pruebas)
+
+| Id | Tarea | Depende de |
+| --- | --- | --- |
+| W1 | Endurecer `public-audit-v2-browser-observation`: `proxyUrl` obligatorio `http://`, puerta de peticiones (reutilizar `privacy-browser-request-gate`), presupuestos alineados con V1. | — |
+| W2 | Pruebas de SSRF por salto contra el proxy real: redirección a IP privada, rebinding, IPv6, puertos no permitidos; comprobar que Chromium no sale fuera del proxy. | — |
+| W3 | Contrato worker ↔ coordinador para la observación V2 (entrada/salida JSON, errores, límites) y su validador, con spec. | W1 |
+| W4 | Entrypoint V2 en la imagen `development-security-privacy-browser` (stdin/stdout) y operación V2 en el coordinador. | W3 |
+| W5 | Fábrica del procesador con navegador V2 que invoca al coordinador; registro detrás de los flags. | W4 |
+| W6 | Recorrido completo local (PG + coordinador simulado + Chromium real) y diagnóstico de todas las etapas. | W5 |
+| W7 | Revisión de seguridad y legal antes de activar flags (decisión del usuario). | W6 |
+
+## Criterios de aceptación globales
+
+- Con flags en `false` el comportamiento de producción no cambia (pruebas de regresión de `/app/` y del worker).
+- Una URL cuya redirección acabe en IP privada no produce ninguna petición saliente y deja un diagnóstico seguro.
+- Ninguna tarea añade dependencias.
+
+## Evidencia W2
+
+Pruebas: `apps/desarrollo-seguro/worker/src/privacy-egress-proxy.ssrf-per-hop.spec.ts`, sobre `createPrivacyEgressProxy` real con DNS inyectado y `connectPinned` espiado. Ningún caso consulta DNS real ni abre conexiones a Internet. Resultado local: 47 pasan y ningún caso queda marcado `it.fails`.
+
+Cubierto:
+
+- Redirección (segundo salto HTTP) y CONNECT a nombres que resuelven a 127.0.0.1, 10.x, 169.254.169.254 o 192.168.x: 502, sin `connectPinned`.
+- IP literal privada en CONNECT o GET: 502 sin consultar DNS.
+- Respuesta DNS mixta pública + privada: 502 en CONNECT y en GET.
+- Rebinding: el túnel se conecta a la IP pública resuelta (`connectPinned` recibe `8.8.8.8`) y no a la privada de una segunda consulta; un túnel posterior revalida y se rechaza.
+- Solo IPv6 (público o loopback): 502 en CONNECT y en GET.
+- Puertos: GET a puertos distintos de 80 y `http:` a 443 devuelven 403 sin DNS; CONNECT a otros puertos no abre túnel ni consulta DNS.
+- Métodos: POST, PUT, DELETE, PATCH, OPTIONS y TRACE devuelven 405 antes de DNS; GET y HEAD superan la puerta de método y solo fallan por la resolución privada.
+
+Defecto corregido en W2: CONNECT a `example.net:8443`, `example.net:80`, `example.net:22`, `example.net` sin puerto, `localhost:443` o IPv6 literal no recibía respuesta; `handleTunnel` retornaba sin escribir nada cuando `parseAuthority` devolvía `null`, con lo que el cliente quedaba colgado y `proxy.close()` no terminaba. Ahora el proxy responde `HTTP/1.1 403 Forbidden` con `Connection: close` (mismo código que el camino HTTP para puertos no permitidos), cierra el socket con `end()` tras la respuesta y no consulta DNS ni abre túnel. Los casos son pruebas normales que afirman ese 403, la ausencia de DNS y de `connectPinned`. El cierre acotado del `afterEach` se ha eliminado porque ya no hace falta.
+
+Limitaciones: el camino HTTP no tiene conector inyectable, así que el rebinding solo se prueba en CONNECT. Una redirección real a una IP privada no se simula de extremo a extremo; cada salto se modela como una petición nueva, como indica la regla 2.

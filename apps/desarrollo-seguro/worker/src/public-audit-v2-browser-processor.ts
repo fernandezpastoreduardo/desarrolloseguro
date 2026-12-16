@@ -73,6 +73,7 @@ type BrowserOutcome = {
 /** Maps the closed browser failure to the closed capture cause already published by the timeline. */
 const BROWSER_FAILURE_CAPTURE_CAUSE: Record<PublicAuditV2BrowserFailureCode, PublicAuditCaptureCaptureCauseV2> = {
   invalid_target: "capture_protocol_failed",
+  invalid_proxy: "capture_protocol_failed",
   browser_launch_failed: "capture_protocol_failed",
   navigation_failed: "capture_protocol_failed",
   navigation_timeout: "capture_timeout",

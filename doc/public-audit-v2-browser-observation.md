@@ -13,11 +13,13 @@ Módulo del worker que abre la portada de un sitio en un navegador nuevo y regis
 - No pulsa, rellena ni interactúa con ningún elemento de la página.
 - No sigue enlaces.
 - No guarda valores de cookies ni de almacenamiento, ni URLs completas, ni valores de parámetros, ni cuerpos de respuesta.
+- No sale a internet directamente: el navegador solo puede salir por un proxy de egreso obligatorio (`http://`). Si la dirección del proxy no es válida, la observación no arranca.
+- No envía ni observa peticiones que no sean de lectura (GET y HEAD) a http(s) en los puertos 80 y 443. Esas peticiones se bloquean y se cuentan como descartadas; no aparecen como terceros.
 - Cada observación usa un perfil nuevo, sin datos de visitas anteriores, y lo cierra al terminar o al abortar.
 
 ## Límites
 
-Si una lista supera 400 elementos, la observación termina como fallida con el código `request_budget_exceeded`. No se entrega una lista recortada.
+Si una lista supera 400 elementos, la observación termina como fallida con el código `request_budget_exceeded`. No se entrega una lista recortada. Lo mismo ocurre con más de 1000 peticiones o más de 64 MiB recibidos. El tiempo total máximo es de 120 segundos; si se agota, el resultado es `navigation_timeout`. Estos límites coinciden con los de la V1.
 
 ## Resultado
 
@@ -26,11 +28,12 @@ La observación devuelve `observed` con sus listas, o `failed` con un código:
 | Código | Significado |
 | --- | --- |
 | `invalid_target` | La dirección no es http(s) o su host no se puede normalizar. No se abre ningún navegador. |
-| `browser_launch_failed` | No se pudo lanzar el navegador, crear el contexto o la página, o el proxy no es válido. |
-| `navigation_timeout` | La portada no cargó dentro de `timeoutMs`. |
+| `invalid_proxy` | El proxy de egreso no es una dirección `http://` válida. No se abre ningún navegador. |
+| `browser_launch_failed` | No se pudo lanzar el navegador o crear el contexto o la página. |
+| `navigation_timeout` | La observación superó su tiempo total (120 segundos como máximo). |
 | `navigation_failed` | Otro fallo al cargar la portada. |
 | `observation_read_failed` | Falló la lectura de cookies o del estado tras la carga. |
-| `request_budget_exceeded` | Se superó algún límite de 400 elementos. |
+| `request_budget_exceeded` | Se superó algún límite de 400 elementos, 1000 peticiones o 64 MiB recibidos. |
 | `observation_aborted` | La señal de cancelación llegó en cualquier etapa. |
 
 Nunca lanza excepciones hacia quien la llama.
@@ -41,7 +44,8 @@ Nunca lanza excepciones hacia quien la llama.
 - Los duplicados de cookies (nombre y dominio) y de almacenamiento (tipo, clave y origen) se conservan una vez, la primera. Las repeticiones cuentan en `discardedEntries`.
 - Si la portada redirige a otro host, las peticiones a ese host final no cuentan como de terceros. Sus cookies no se atribuyen como primera parte. Esto solo produce falsos negativos, nunca acusaciones.
 - Las ventanas emergentes abiertas por la portada se cierran. El contexto no admite descargas y bloquea service workers.
-- El timeout de lanzamiento del navegador es el mismo `timeoutMs`. Si se cancela durante el lanzamiento, el navegador que se devuelva se cierra.
+- El tiempo de lanzamiento del navegador cuenta dentro del mismo tiempo total. Si se cancela durante el lanzamiento, el navegador que se devuelva se cierra.
+- Las peticiones bloqueadas no se describen como hechos. Por eso una portada que depende de balizas POST puede mostrar menos terceros de los que intenta cargar.
 
 ## Estado
 
