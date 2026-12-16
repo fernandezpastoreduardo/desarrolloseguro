@@ -1,6 +1,6 @@
 # Rediseño del sitio: «escáner vivo»
 
-Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T4, T5, T6 y T7 completadas; siguiente: T8.**
+Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T3a–T8 completadas; siguiente: T9 (láminas).**
 Fecha: 2026-12-15. Rama de trabajo: `feat/uxui`.
 
 Este documento es la especificación y el plan de ejecución. Está escrito para
@@ -297,6 +297,11 @@ Formato: Objetivo · Archivos · Pasos · Aceptación · Verificación · Fuera 
   informe en `/app/`.
 
 ### T10 — Documentación humana y cierre
+
+- Antes de volver bloqueante la medición de estáticas, ejecutar el laboratorio
+  al menos tres veces: el 2026-12-16 la home móvil dio 83 en una ejecución y
+  98 en la siguiente (FCP/LCP/CLS). Si la variación persiste, investigarla y
+  estabilizarla antes de activar `LIGHTHOUSE_STATIC_GATE=blocking`.
 
 - Activar el gate bloqueante de Lighthouse para las estáticas (D10) y
   actualizar `lighthouse-laboratory.md`.
