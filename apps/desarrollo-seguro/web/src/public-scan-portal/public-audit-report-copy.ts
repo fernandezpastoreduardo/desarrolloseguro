@@ -45,6 +45,14 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   no_destructive_actions_performed: "No se realizaron acciones destructivas.",
 };
 
+const LEGAL_AUTHORITY_LABELS: Readonly<Record<string, string>> = {
+  aepd: "Agencia Española de Protección de Datos (AEPD)",
+};
+
+const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
+  tracker_storage_without_consent: "Instalación o acceso a cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento",
+};
+
 const PHASE_LABELS: Record<(typeof AUDIT_PHASES)[number], string> = {
   before_consent: "Antes de elegir",
   rejected: "Tras rechazar",
@@ -121,7 +129,27 @@ export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidenc
     form: "Formulario sintético",
     consent: "Control de consentimiento",
     entity_attribution: "Atribución con fuente",
+    cookie: "Cookie",
+    web_storage: "Almacenamiento web",
+    third_party_request: "Petición a un tercero",
   }[type];
+}
+
+export function getLegalAuthorityLabel(code: string): string {
+  return LEGAL_AUTHORITY_LABELS[code] ?? `Autoridad no catalogada en esta versión (${code})`;
+}
+
+export function getLegalConductLabel(code: string): string {
+  return LEGAL_CONDUCT_LABELS[code] ?? "Conducta no catalogada en esta versión";
+}
+
+export function getLegalActionRouteLabel(code: PublicAuditPublishedReportV1["legalConsequences"][number]["provisions"][number]["actionRouteCode"]): string {
+  return {
+    ex_officio_or_complaint: "De oficio o por denuncia; la denuncia no es requisito.",
+    complaint: "Por denuncia.",
+    administrative_procedure: "Procedimiento administrativo.",
+    unknown: "Vía de actuación no determinada por la fuente.",
+  }[code];
 }
 
 export function getFindingSeverityLabel(severity: PublicAuditPublishedReportV1["findings"][number]["severity"]): string {

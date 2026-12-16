@@ -10,8 +10,16 @@ const CONTROL_LABELS: Record<string, string> = {
 
 const PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
 
+type MeasurementEvidence = PublicAuditPublishedReportV2["deterministicMeasurements"]["evidence"][number];
+type ControlEvidence = Extract<MeasurementEvidence, { kind: "dns" | "tls" | "http" | "headers" }>;
+
+/** Browser state rows (cookie, web_storage, third_party_request) belong to their own section, not to the controls. */
+function isControlEvidence(evidence: MeasurementEvidence): evidence is ControlEvidence {
+  return evidence.kind === "dns" || evidence.kind === "tls" || evidence.kind === "http" || evidence.kind === "headers";
+}
+
 export function PublicAuditReportMeasurementsSection({ report }: { report: PublicAuditPublishedReportV2 }) {
-  const evidenceByRef = new Map(report.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const evidenceByRef = new Map(report.deterministicMeasurements.evidence.filter(isControlEvidence).map((evidence) => [evidence.evidenceRef, evidence]));
 
   return (
     <section className="ds-audit-report__section ds-audit-report__measurements" id="public-audit-measurements" aria-labelledby="public-audit-measurements-heading">
@@ -61,7 +69,7 @@ function getMeasurementStatus(status: "observed" | "unknown" | "failed", outcome
   return "Medición observada";
 }
 
-function describeEvidence(evidence: PublicAuditPublishedReportV2["deterministicMeasurements"]["evidence"][number]): string {
+function describeEvidence(evidence: ControlEvidence): string {
   const host = `Host observado: ${evidence.hostname}`;
   if (evidence.kind === "dns") return `${host}; estado DNS: ${evidence.status === "resolved" ? "resuelto" : "sin resolución"}; A: ${evidence.aRecordCount ?? "sin dato"}, AAAA: ${evidence.aaaaRecordCount ?? "sin dato"}.`;
   if (evidence.kind === "tls") return `${host}; certificado: ${getCertificateLabel(evidence.certificate)}; nombre: ${getHostnameMatchLabel(evidence.hostnameMatch)}${evidence.protocol ? `; protocolo ${evidence.protocol}` : ""}.`;

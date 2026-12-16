@@ -1,0 +1,183 @@
+// Sección «Cookies, almacenamiento y terceros antes de elegir» del informe público V2.
+// Ocupa todo el ancho de la rejilla de columnas del informe, también fuera del patrón nth-child de las secciones.
+
+.ds-audit-report__columns > .ds-audit-report__section.ds-browser-state {
+  grid-column: 1 / -1;
+}
+
+.ds-browser-state {
+  &__totals,
+  &__legend,
+  &__provider-counts {
+    display: grid;
+    gap: 12px;
+    margin: 0 0 20px;
+  }
+
+  &__totals {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+
+    div {
+      padding: 14px 16px;
+      border: 1px solid var(--ds-border);
+      border-radius: 10px;
+      background: var(--ds-bg);
+    }
+
+    dt {
+      font-size: 0.9rem;
+      color: var(--ds-text-muted);
+    }
+
+    dd {
+      margin: 4px 0 0;
+      font-size: 1.6rem;
+      font-weight: 750;
+    }
+  }
+
+  &__legend {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    font-size: 0.95rem;
+
+    dt {
+      margin-bottom: 4px;
+    }
+
+    dd {
+      margin: 0;
+      color: var(--ds-text-muted);
+    }
+  }
+
+  &__badge {
+    display: inline-block;
+    padding: 2px 10px;
+    border-radius: 999px;
+    border: 1px solid var(--ds-border);
+    font-weight: 700;
+    font-size: 0.85rem;
+
+    &[data-recognized="true"] {
+      color: var(--ds-accent);
+      border-color: var(--ds-accent);
+    }
+
+    &[data-recognized="false"] {
+      color: var(--ds-text-muted);
+    }
+  }
+
+  &__block {
+    margin-top: 24px;
+
+    h3 {
+      font-size: 1.1rem;
+    }
+  }
+
+  &__providers {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__provider {
+    min-width: 0;
+    padding: 18px;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+    background: var(--ds-surface);
+
+    h4 {
+      margin: 10px 0 2px;
+      font-size: 1.05rem;
+    }
+  }
+
+  &__icon {
+    display: block;
+    width: 48px;
+    height: 48px;
+  }
+
+  &__icon-tile {
+    fill: var(--ds-bg);
+    stroke: var(--ds-border);
+    stroke-width: 1;
+  }
+
+  &__icon-shape {
+    fill: var(--ds-accent);
+    stroke: var(--ds-accent);
+  }
+
+  &__category {
+    margin: 0 0 12px;
+    font-size: 0.9rem;
+    color: var(--ds-text-muted);
+  }
+
+  &__provider-counts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+
+    div {
+      min-width: 0;
+    }
+
+    dt {
+      font-size: 0.8rem;
+      color: var(--ds-text-muted);
+    }
+
+    dd {
+      margin: 0;
+      font-weight: 750;
+    }
+  }
+
+  &__table-wrap {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--ds-border);
+    border-radius: 10px;
+
+    &:focus-visible {
+      outline: 3px solid var(--ds-accent);
+      outline-offset: 4px;
+    }
+  }
+
+  &__table {
+    width: 100%;
+    min-width: 640px;
+    border-collapse: collapse;
+    font-size: 0.92rem;
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--ds-border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    thead th {
+      font-weight: 750;
+      background: var(--ds-bg);
+    }
+
+    tbody th {
+      font-weight: 600;
+    }
+
+    tr[data-recognized="true"] td:last-child {
+      color: var(--ds-accent);
+      font-weight: 650;
+    }
+  }
+}

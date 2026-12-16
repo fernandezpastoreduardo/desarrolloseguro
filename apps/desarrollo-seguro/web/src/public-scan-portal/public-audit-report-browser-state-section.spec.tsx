@@ -1,0 +1,121 @@
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it } from "vitest";
+import { PublicAuditReportBrowserStateSection } from "./public-audit-report-browser-state-section.js";
+import { PublicAuditReportView } from "./public-audit-report.js";
+import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
+
+describe("PublicAuditReportBrowserStateSection", () => {
+  afterEach(cleanup);
+
+  it("renders nothing without browser evidence", () => {
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("complete").evidence} />);
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("renders the section heading, totals and legend with browser evidence", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+
+    const section = screen.getByRole("region", { name: "Cookies, almacenamiento y terceros antes de elegir" });
+    expect(section).toHaveAttribute("id", "public-audit-browser-state");
+    const totals = screen.getByLabelText("Totales observados");
+    expect(within(totals).getByText("Cookies").closest("div")).toHaveTextContent("3");
+    expect(screen.getByText("Reconocido")).toBeInTheDocument();
+    expect(screen.getByText(/Figura en nuestro catálogo curado/u)).toBeInTheDocument();
+    expect(screen.getByText(/No figura en nuestro catálogo curado/u)).toBeInTheDocument();
+  });
+
+  it("shows one card per recognized provider with category label and counts", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+
+    const providers = screen.getByRole("heading", { name: "Reconocidos en nuestro catálogo" }).nextElementSibling;
+    expect(providers).not.toBeNull();
+    const cards = within(providers as HTMLElement).getAllByRole("listitem");
+    expect(cards).toHaveLength(2);
+    expect(within(cards[0]!).getByRole("heading", { level: 4, name: "Google Analytics" })).toBeInTheDocument();
+    expect(within(cards[0]!).getByText("Analítica")).toBeInTheDocument();
+    expect(within(cards[1]!).getByRole("heading", { level: 4, name: "hotjar" })).toBeInTheDocument();
+    expect(within(cards[1]!).getByText("Mapa de calor")).toBeInTheDocument();
+  });
+
+  it("exposes the category icon as decorative so the category is read from visible text", () => {
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    const icons = container.querySelectorAll("svg.ds-browser-state__icon");
+    expect(icons).toHaveLength(2);
+    icons.forEach((icon) => expect(icon).toHaveAttribute("aria-hidden", "true"));
+  });
+
+  it("lists unrecognized items without accusation and says so in the unrecognized block", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+
+    const block = screen.getByRole("heading", { name: "No reconocidos en nuestro catálogo" }).parentElement!;
+    expect(block).toHaveTextContent("2 cookie(s), 1 clave(s) de almacenamiento y 1 petición(es) a terceros");
+    expect(block).toHaveTextContent("sin atribuirles finalidad ni acusación");
+    expect(screen.queryByText(/infracción|ilegal|incumplimiento/iu)).not.toBeInTheDocument();
+  });
+
+  it("renders an accessible table with column headers, row headers for names and provenance per row", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+
+    const table = screen.getByRole("table", { name: "Detalle observado" });
+    const headers = within(table).getAllByRole("columnheader").map((header) => header.textContent);
+    expect(headers).toEqual(["Tipo", "Nombre o clave", "Dominio", "Atributos", "Identificador en la URL", "Reconocimiento"]);
+    expect(within(table).getByRole("rowheader", { name: "_ga" })).toBeInTheDocument();
+    const gaRow = within(table).getByRole("rowheader", { name: "_ga" }).closest("tr")!;
+    expect(within(gaRow).getByRole("cell", { name: "google-analytics.com" })).toBeInTheDocument();
+    expect(within(gaRow).getByRole("cell", { name: "Secure: no, HttpOnly: no" })).toBeInTheDocument();
+    expect(within(gaRow).getByRole("cell", { name: "Reconocido: Google Analytics" })).toBeInTheDocument();
+    const scriptRow = within(table).getByRole("rowheader", { name: "Petición de script" }).closest("tr")!;
+    expect(within(scriptRow).getByRole("cell", { name: "Sí" })).toBeInTheDocument();
+    const scrollRegion = screen.getAllByRole("region", { name: "Detalle observado" }).find((element) => element.hasAttribute("tabindex"));
+    expect(scrollRegion).toHaveAttribute("tabindex", "0");
+  });
+
+  it("labels unrecognized rows explicitly", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    const table = screen.getByRole("table", { name: "Detalle observado" });
+    const seedRow = within(table).getByRole("rowheader", { name: "_seed_track" }).closest("tr")!;
+    expect(within(seedRow).getByRole("cell", { name: "No reconocido" })).toBeInTheDocument();
+  });
+
+  it("never renders cookie or storage values", () => {
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    expect(container.textContent).not.toMatch(/value|valor=|=\w/iu);
+  });
+});
+
+describe("PublicAuditReportView browser state integration", () => {
+  afterEach(cleanup);
+
+  it("adds the section to the navigation and body only for reports with browser evidence", () => {
+    const { unmount } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("browser-state")} />);
+    const navigation = screen.getAllByRole("navigation", { name: "Secciones del informe" })[0]!;
+    expect(within(navigation).getByRole("link", { name: "Cookies y terceros" })).toHaveAttribute("href", "#public-audit-browser-state");
+    expect(screen.getByRole("heading", { name: "Cookies, almacenamiento y terceros antes de elegir" })).toBeInTheDocument();
+    unmount();
+  });
+
+  it("keeps reports without browser evidence unchanged", () => {
+    render(<PublicAuditReportView report={publicAuditReportFixture()} />);
+    expect(screen.queryByRole("heading", { name: "Cookies, almacenamiento y terceros antes de elegir" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Cookies y terceros" })).not.toBeInTheDocument();
+  });
+});
+
+describe("PublicAuditReportBrowserStateSection hostile input", () => {
+  afterEach(cleanup);
+
+  it("does not render a value field smuggled into the published evidence", () => {
+    const evidence = publicAuditReportV2Fixture("browser-state").evidence.map((item) => ({ ...item, value: "CANARY_VALUE_42" }));
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={evidence as never} />);
+    expect(container.textContent).not.toContain("CANARY_VALUE_42");
+    expect(container.innerHTML).not.toContain("CANARY_VALUE_42");
+  });
+
+  it("renders a hostile key name as text, never as markup", () => {
+    const evidence = publicAuditReportV2Fixture("browser-state").evidence.map((item) =>
+      item.type === "web_storage" ? { ...item, keyName: "<img src=x onerror=alert(1)>" } : item);
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={evidence} />);
+    expect(container.querySelector("img")).toBeNull();
+    expect(screen.getAllByText("<img src=x onerror=alert(1)>")).toHaveLength(2);
+  });
+});
