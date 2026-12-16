@@ -18,7 +18,7 @@ permissions:
 jobs:
   quality-gates:
     name: Quality gates
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 45
     steps:
@@ -44,7 +44,7 @@ jobs:
 
   e2e:
     name: Browser tests (Playwright)
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -72,7 +72,7 @@ jobs:
 
   postgres-integration:
     name: PostgreSQL integration
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     services:
@@ -113,7 +113,6 @@ jobs:
 
   dependency-audit:
     name: Dependency audit
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -137,7 +136,7 @@ jobs:
 
   build-and-scan-images:
     name: Build and scan production images
-    if: github.ref == 'refs/heads/main' || github.event_name != 'workflow_dispatch'
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -323,17 +322,56 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  fresh-vulnerability-rescan:
+    name: Fresh vulnerability rescan
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Trivy scanner
+        uses: aquasecurity/setup-trivy@81e514348e19b6112ce2a7e3ecbafe19c1e1f567 # v0.3.1
+        with:
+          version: v0.76.2
+      - name: Rescan locked dependencies against today's vulnerability database
+        run: >-
+          trivy fs
+          --scanners vuln
+          --pkg-types library
+          --severity HIGH,CRITICAL
+          --timeout 10m
+          --exit-code 1
+          pnpm-lock.yaml
+
   deploy:
     name: Deploy Desarrollo Seguro
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.authorize_deploy
-    needs: [quality-gates, e2e, postgres-integration, dependency-audit, build-and-scan-images]
+    needs: [dependency-audit, fresh-vulnerability-rescan]
     runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
     environment: desarrollo-seguro-production
     concurrency:
       group: desarrollo-seguro-production-deploy
       cancel-in-progress: false
     timeout-minutes: 60
     steps:
+      - name: Require a green push CI run for this exact revision
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          green="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --event push --status success --json databaseId --jq 'length')"
+          if [[ "$green" -lt 1 ]]; then
+            printf 'development_security_deploy_ci_not_green\n' >&2
+            exit 2
+          fi
       - name: Check out the verified main revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -144,6 +144,7 @@ services:
       DS_DATABASE_URL_FILE_REQUIRED: "true"
       DS_DATABASE_TLS_REQUIRED: "true"
       DS_PUBLIC_AUDIT_V2_READ_ENABLED: ${DS_PUBLIC_AUDIT_V2_READ_ENABLED:-true}
+      DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: ${DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED:-false}
       DS_TRUSTED_PROXY_CIDRS: 172.29.0.0/24
       NODE_EXTRA_CA_CERTS: /run/development-security-secrets/database-ca.crt
     secrets:
@@ -261,6 +262,7 @@ services:
     environment:
       NODE_ENV: production
       DS_WORKER_IDLE_DELAY_MS: "1000"
+      DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: ${DS_PUBLIC_AUDIT_V2_WORKER_ENABLED:-false}
       DS_WORKER_ERROR_DELAY_MS: "5000"
       DS_PROCESSOR_AUDITOR_SOCKET: /run/development-security-audit/processor-auditor.sock
       DS_PROCESSOR_AUDITOR_UID: "1000"

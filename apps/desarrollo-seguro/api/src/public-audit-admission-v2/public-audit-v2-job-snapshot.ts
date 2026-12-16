@@ -1,0 +1,71 @@
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+const STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
+const STAGES = ["target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "assembly"] as const;
+const PROGRESS_CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
+const ERROR_CODES = [
+  "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
+  "report_validation_failed", "persistence_failed", "lease_expired",
+] as const;
+const KEYS = ["jobId", "hostname", "profileVersion", "state", "queuedAt", "startedAt", "finishedAt", "progress", "errorCode", "reportId"];
+const INVALID = "public_audit_v2_job_snapshot_invalid";
+
+export type PublicAuditV2JobSnapshot = {
+  jobId: string;
+  hostname: string;
+  state: (typeof STATES)[number];
+  queuedAt: string;
+  startedAt: string | null;
+  finishedAt: string | null;
+  progress: { stage: (typeof STAGES)[number]; code: (typeof PROGRESS_CODES)[number] } | null;
+  errorCode: (typeof ERROR_CODES)[number] | null;
+  reportId: string | null;
+};
+
+/** Validates the closed job shape produced by the storage adapter before it reaches the public response. */
+export function parsePublicAuditV2JobSnapshot(input: unknown, hostname: string, jobId: string): PublicAuditV2JobSnapshot {
+  if (!isRecord(input) || Object.keys(input).length !== KEYS.length || !KEYS.every((key) => key in input)) fail();
+  if (input.hostname !== hostname || input.jobId !== jobId || input.profileVersion !== "public-audit-v1" || !oneOf(STATES, input.state)) fail();
+  const state = input.state;
+  const queuedAt = timestamp(input.queuedAt);
+  const startedAt = input.startedAt === null ? null : timestamp(input.startedAt);
+  const finishedAt = input.finishedAt === null ? null : timestamp(input.finishedAt);
+  const progress = input.progress === null ? null : parseProgress(input.progress);
+  const reportId = input.reportId === null ? null : id(input.reportId);
+  const errorCode = input.errorCode === null ? null : oneOf(ERROR_CODES, input.errorCode) ? input.errorCode : fail();
+  const terminal = state === "complete" || state === "incomplete" || state === "failed";
+  if ((state === "complete" || state === "incomplete") !== (reportId !== null)) fail();
+  if ((state === "failed") !== (errorCode !== null)) fail();
+  if ((state === "running") !== (progress !== null)) fail();
+  if (terminal !== (finishedAt !== null)) fail();
+  if (state === "running" && startedAt === null) fail();
+  const queued = Date.parse(queuedAt);
+  if ((startedAt !== null && Date.parse(startedAt) < queued) || (finishedAt !== null && Date.parse(finishedAt) < queued)) fail();
+  return { jobId, hostname, state, queuedAt, startedAt, finishedAt, progress, errorCode, reportId };
+}
+
+function parseProgress(input: unknown): NonNullable<PublicAuditV2JobSnapshot["progress"]> {
+  if (!isRecord(input) || Object.keys(input).length !== 2 || !oneOf(STAGES, input.stage) || !oneOf(PROGRESS_CODES, input.code)) fail();
+  return { stage: input.stage, code: input.code };
+}
+
+function timestamp(input: unknown): string {
+  if (typeof input !== "string" || Number.isNaN(Date.parse(input)) || new Date(input).toISOString() !== input) fail();
+  return input;
+}
+
+function id(input: unknown): string {
+  if (typeof input !== "string" || !UUID.test(input)) fail();
+  return input;
+}
+
+function isRecord(input: unknown): input is Record<string, unknown> {
+  return typeof input === "object" && input !== null && !Array.isArray(input);
+}
+
+function oneOf<const T extends readonly string[]>(values: T, input: unknown): input is T[number] {
+  return typeof input === "string" && values.includes(input);
+}
+
+function fail(): never {
+  throw new Error(INVALID);
+}

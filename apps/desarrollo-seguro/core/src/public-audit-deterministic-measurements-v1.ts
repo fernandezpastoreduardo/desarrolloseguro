@@ -89,7 +89,7 @@ export type PublicAuditDeterministicEvidenceV1 =
   | (EvidenceBaseV1 & {
       kind: "tls";
       protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
-      certificate: "valid" | "invalid" | "unknown";
+      certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
       hostnameMatch: "match" | "mismatch" | "unknown";
     })
   | (EvidenceBaseV1 & {
@@ -271,7 +271,7 @@ function parseTlsEvidence(
 ): PublicAuditDeterministicEvidenceV1 {
   if (!hasExactKeys(input, [...baseKeys, "protocol", "certificate", "hostnameMatch"]) ||
       !isNullableOneOf(["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const, input.protocol) ||
-      !isOneOf(["valid", "invalid", "unknown"] as const, input.certificate) ||
+      !isOneOf(["valid", "invalid", "expired", "self_signed", "unknown"] as const, input.certificate) ||
       !isOneOf(["match", "mismatch", "unknown"] as const, input.hostnameMatch)) invalid();
   const fact = captureFacts(context).tls.find((candidate) =>
     evidenceBaseMatches(input, candidate.branch, candidate.phase, candidate.checkpoint, candidate.hostname, candidate.observedAt) &&
@@ -287,7 +287,7 @@ function parseTlsEvidence(
     checkpoint: input.checkpoint as PublicAuditCaptureCheckpointV2,
     hostname: input.hostname as string,
     protocol: input.protocol as "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null,
-    certificate: input.certificate as "valid" | "invalid" | "unknown",
+    certificate: input.certificate as "valid" | "invalid" | "expired" | "self_signed" | "unknown",
     hostnameMatch: input.hostnameMatch as "match" | "mismatch" | "unknown",
   };
 }

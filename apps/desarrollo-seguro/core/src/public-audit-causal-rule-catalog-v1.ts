@@ -3,6 +3,7 @@ import { PUBLIC_AUDIT_FACT_GROUPING_VERSION_V1 } from "./public-audit-fact-group
 /** Domain rules whose grouping references have a reviewed public contract. */
 export const PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1 = Object.freeze([
   "requested_url_unavailable_404_v1",
+  "tls_certificate_failure_v1",
 ] as const);
 
 /** Returns the shared immutable allowlist for a supported grouping version. */

@@ -500,3 +500,87 @@ describe("createTransportV1NetworkObserver", () => {
     });
   });
 });
+
+describe("certificate failure diagnosis", () => {
+  function certificateFactory(authorizationError: string | null, tolerantFails = false): HttpsRequestFactory {
+    return vi.fn((options: HttpsOptions, callback) => {
+      const request = new EventEmitter();
+      Object.assign(request, {
+        end() {
+          if (options.rejectUnauthorized !== false) {
+            request.emit("error", Object.assign(new Error("certificate detail"), { code: authorizationError ?? "CERT_HAS_EXPIRED" }));
+          } else if (tolerantFails) {
+            request.emit("error", Object.assign(new Error("reset"), { code: "ECONNRESET" }));
+          } else {
+            const response = responseWith(200, {});
+            const socket = Object.create(TLSSocket.prototype) as TLSSocket;
+            Object.defineProperties(socket, {
+              authorized: { value: false },
+              authorizationError: { value: authorizationError ?? undefined },
+              getProtocol: { value: () => "TLSv1.3" },
+            });
+            Object.assign(response, { socket });
+            callback(response);
+          }
+          return this;
+        },
+        destroy() {
+          return this;
+        },
+      });
+      return request as unknown as ClientRequest;
+    });
+  }
+
+  function observe(factory: HttpsRequestFactory, diagnoseCertificateFailure: boolean) {
+    return createTransportV1NetworkObserver({
+      dnsResolver: vi.fn().mockResolvedValue(PUBLIC_ADDRESSES),
+      lookupFactory: () => vi.fn(),
+      httpsRequestFactory: factory,
+      diagnoseCertificateFailure,
+    }).observeTls(HOSTNAME, new AbortController().signal);
+  }
+
+  it.each([
+    ["CERT_HAS_EXPIRED", "expired"],
+    ["DEPTH_ZERO_SELF_SIGNED_CERT", "self_signed"],
+    ["ERR_TLS_CERT_ALTNAME_INVALID", "hostname_mismatch"],
+    ["UNABLE_TO_VERIFY_LEAF_SIGNATURE", "not_verifiable"],
+  ])("reads the reason for %s with one extra read-only handshake", async (code, reason) => {
+    const factory = certificateFactory(code);
+    const result = await observe(factory, true);
+
+    expect(result.errorCode).toBe("tls_certificate_invalid");
+    expect(result.evidence).toEqual({ certificateFailureReason: reason });
+    expect(factory).toHaveBeenCalledTimes(2);
+    const [, tolerant] = vi.mocked(factory).mock.calls;
+    expect(tolerant?.[0]).toMatchObject({ method: "HEAD", path: "/", rejectUnauthorized: false });
+  });
+
+  it("keeps the V1 behavior exactly when the diagnosis is off", async () => {
+    const factory = certificateFactory("CERT_HAS_EXPIRED");
+    const result = await observe(factory, false);
+
+    expect(result.errorCode).toBe("tls_certificate_invalid");
+    expect(result.evidence).toEqual({});
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not diagnose a verification that succeeded", async () => {
+    const factory = httpsFactory();
+    const result = await observe(factory, true);
+
+    expect(result.errorCode).toBeUndefined();
+    expect(result.evidence).not.toHaveProperty("certificateFailureReason");
+    expect(factory).toHaveBeenCalledTimes(1);
+  });
+
+  it("asserts no cause when the tolerant handshake fails or returns an unknown code", async () => {
+    const failing = await observe(certificateFactory("CERT_HAS_EXPIRED", true), true);
+    expect(failing.errorCode).toBe("tls_certificate_invalid");
+    expect(failing.evidence).toEqual({});
+
+    const unknown = await observe(certificateFactory("SOMETHING_NEW"), true);
+    expect(unknown.evidence).toEqual({});
+  });
+});

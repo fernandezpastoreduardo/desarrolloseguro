@@ -80,4 +80,13 @@ describe("scan profile contract policy", () => {
       expect(() => sanitizeProfileScope(scope, ALLOWED_SCOPE_PATHS)).toThrow("scan_scope_not_allowlisted");
     }
   });
+
+  it("admits only the closed certificate failure reasons on the TLS control", () => {
+    expect(getControlContract("DS-TLS-01")?.evidence.certificateFailureReason).toEqual([
+      "expired",
+      "self_signed",
+      "hostname_mismatch",
+      "not_verifiable",
+    ]);
+  });
 });

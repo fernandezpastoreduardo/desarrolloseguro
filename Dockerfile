@@ -23,7 +23,7 @@ COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/packag
 COPY apps/desarrollo-seguro/persistence/package.json apps/desarrollo-seguro/persistence/package.json
 COPY apps/desarrollo-seguro/web/package.json apps/desarrollo-seguro/web/package.json
 COPY apps/desarrollo-seguro/worker/package.json apps/desarrollo-seguro/worker/package.json
-RUN pnpm install --frozen-lockfile
+RUN --mount=type=cache,target=/pnpm-store,sharing=locked pnpm install --store-dir /pnpm-store --frozen-lockfile
 
 COPY . .
 RUN chown -R node:node /workspace
@@ -37,7 +37,7 @@ FROM development AS development-security-build
 RUN pnpm --filter @desarrolloseguro/api build \
   && pnpm --filter @desarrolloseguro/web build
 
-FROM mcr.microsoft.com/playwright:v1.65.1-noble AS development-security-lighthouse
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS development-security-lighthouse
 
 WORKDIR /workspace
 
@@ -68,7 +68,7 @@ COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/packag
 COPY apps/desarrollo-seguro/persistence/package.json apps/desarrollo-seguro/persistence/package.json
 COPY apps/desarrollo-seguro/web/package.json apps/desarrollo-seguro/web/package.json
 COPY apps/desarrollo-seguro/worker/package.json apps/desarrollo-seguro/worker/package.json
-RUN pnpm install --prod --filter @desarrolloseguro/api... --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,target=/pnpm-store,sharing=locked pnpm install --store-dir /pnpm-store --prod --filter @desarrolloseguro/api... --frozen-lockfile --ignore-scripts
 
 FROM node-runtime-base AS development-security-production
 
@@ -103,7 +103,7 @@ COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/packag
 COPY apps/desarrollo-seguro/persistence/package.json apps/desarrollo-seguro/persistence/package.json
 COPY apps/desarrollo-seguro/web/package.json apps/desarrollo-seguro/web/package.json
 COPY apps/desarrollo-seguro/worker/package.json apps/desarrollo-seguro/worker/package.json
-RUN pnpm install --prod --filter @desarrolloseguro/worker... --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,target=/pnpm-store,sharing=locked pnpm install --store-dir /pnpm-store --prod --filter @desarrolloseguro/worker... --frozen-lockfile --ignore-scripts
 
 FROM node-runtime-base AS development-security-executor
 
@@ -129,7 +129,7 @@ FROM development-security-executor AS development-security-privacy-egress
 
 ENTRYPOINT ["node", "apps/desarrollo-seguro/worker/dist/privacy-egress-proxy-entrypoint.js"]
 
-FROM mcr.microsoft.com/playwright:v1.65.1-noble AS development-security-privacy-browser
+FROM mcr.microsoft.com/playwright:v1.66.0-noble AS development-security-privacy-browser
 
 ENV NODE_ENV=production \
     PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1 \
@@ -152,7 +152,7 @@ COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/packag
 COPY apps/desarrollo-seguro/persistence/package.json apps/desarrollo-seguro/persistence/package.json
 COPY apps/desarrollo-seguro/web/package.json apps/desarrollo-seguro/web/package.json
 COPY apps/desarrollo-seguro/worker/package.json apps/desarrollo-seguro/worker/package.json
-RUN pnpm install --prod --filter @desarrolloseguro/worker... --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,target=/pnpm-store,sharing=locked pnpm install --store-dir /pnpm-store --prod --filter @desarrolloseguro/worker... --frozen-lockfile --ignore-scripts
 
 RUN rm -rf /usr/lib/node_modules/pnpm /usr/local/lib/node_modules/pnpm \
     && rm -f /usr/bin/pnpm /usr/bin/pnpx /usr/local/bin/pnpm /usr/local/bin/pnpx
@@ -174,7 +174,7 @@ COPY apps/desarrollo-seguro/core/package.json apps/desarrollo-seguro/core/packag
 COPY apps/desarrollo-seguro/persistence/package.json apps/desarrollo-seguro/persistence/package.json
 COPY apps/desarrollo-seguro/web/package.json apps/desarrollo-seguro/web/package.json
 COPY apps/desarrollo-seguro/worker/package.json apps/desarrollo-seguro/worker/package.json
-RUN pnpm install --prod --filter @desarrolloseguro/worker... --frozen-lockfile --ignore-scripts
+RUN --mount=type=cache,target=/pnpm-store,sharing=locked pnpm install --store-dir /pnpm-store --prod --filter @desarrolloseguro/worker... --frozen-lockfile --ignore-scripts
 
 FROM node-runtime-base AS development-security-worker
 

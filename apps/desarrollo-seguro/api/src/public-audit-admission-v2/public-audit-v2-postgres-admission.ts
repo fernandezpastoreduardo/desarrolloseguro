@@ -1,0 +1,62 @@
+import type { Pool } from "pg";
+import type { PublicAuditV2Admission, PublicAuditV2JobReader, PublicAuditV2RequestQueue } from "./public-audit-v2-admission.tokens.js";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
+
+export class PostgresPublicAuditV2RequestQueue implements PublicAuditV2RequestQueue {
+  constructor(private readonly pool: Pick<Pool, "query">) {}
+
+  async enqueue(hostname: string, targetUrl: string): Promise<PublicAuditV2Admission> {
+    const result = await this.pool.query<{ outcome: unknown; job_id: unknown }>(
+      "SELECT outcome, job_id FROM public.ds_enqueue_public_audit($1, $2)",
+      [hostname, targetUrl],
+    );
+    const row = result.rows[0];
+    if (!row || (row.outcome !== "queued" && row.outcome !== "running" && row.outcome !== "capacity_reached")) {
+      throw new Error("public_audit_v2_admission_response_invalid");
+    }
+    if (row.outcome === "capacity_reached") {
+      if (row.job_id !== null) throw new Error("public_audit_v2_admission_response_invalid");
+      return { outcome: "capacity_reached" };
+    }
+    if (typeof row.job_id !== "string" || !UUID.test(row.job_id)) {
+      throw new Error("public_audit_v2_admission_response_invalid");
+    }
+    return { outcome: row.outcome, jobId: row.job_id };
+  }
+}
+
+type JobRow = {
+  job_id: unknown; hostname: unknown; profile_version: unknown; state: unknown; queued_at: unknown;
+  started_at: unknown; finished_at: unknown; public_error_code: unknown; progress_json: unknown; report_id: unknown;
+};
+
+export class PostgresPublicAuditV2JobReader implements PublicAuditV2JobReader {
+  constructor(private readonly pool: Pick<Pool, "query">) {}
+
+  async readJob(hostname: string, jobId: string): Promise<unknown | null> {
+    const result = await this.pool.query<JobRow>(
+      "SELECT * FROM public.ds_read_public_audit_job($1, $2::uuid)",
+      [hostname, jobId],
+    );
+    const row = result.rows[0];
+    if (!row) return null;
+    return {
+      jobId: row.job_id,
+      hostname: row.hostname,
+      profileVersion: row.profile_version,
+      state: row.state,
+      queuedAt: toIso(row.queued_at),
+      startedAt: row.started_at === null ? null : toIso(row.started_at),
+      finishedAt: row.finished_at === null ? null : toIso(row.finished_at),
+      progress: row.state === "running" ? row.progress_json : null,
+      errorCode: row.public_error_code,
+      reportId: row.report_id,
+    };
+  }
+}
+
+function toIso(input: unknown): unknown {
+  if (input instanceof Date) return Number.isNaN(input.getTime()) ? input : input.toISOString();
+  return input;
+}

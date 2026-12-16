@@ -67,12 +67,36 @@ export const POSTGRES_INTEGRATION_STEPS = [
     ),
   },
   {
+    name: "public audit V2 worker persistence",
+    args: vitest(
+      persistenceFilter,
+      "vitest.postgres.config.ts",
+      "src/public-audit-v2-worker-store.postgres.spec.ts",
+    ),
+  },
+  {
     name: "worker PostgreSQL integration",
     args: vitest(
       "@desarrolloseguro/worker",
       "vitest.postgres.config.ts",
       "src/transport-v1-postgres.integration.postgres.spec.ts",
       "src/internal-audit-postgres.integration.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit V2 admission PostgreSQL integration",
+    args: vitest(
+      "@desarrolloseguro/api",
+      "vitest.postgres.config.ts",
+      "src/public-audit-admission-v2/public-audit-v2-admission.postgres.spec.ts",
+    ),
+  },
+  {
+    name: "public audit V2 queue consumer PostgreSQL integration",
+    args: vitest(
+      "@desarrolloseguro/worker",
+      "vitest.postgres.config.ts",
+      "src/public-audit-v2-queue-consumer.postgres.spec.ts",
     ),
   },
 ];

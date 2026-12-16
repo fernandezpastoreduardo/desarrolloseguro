@@ -80,7 +80,7 @@ export type PublicAuditCaptureTlsFactV2 = {
   observedPhase: PublicAuditCapturePhaseV2;
   checkpoint: PublicAuditCaptureCheckpointV2;
   protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
-  certificate: "valid" | "invalid" | "unknown";
+  certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
   hostnameMatch: "match" | "mismatch" | "unknown";
   observedAt: string;
 };
@@ -421,7 +421,7 @@ function parseTlsFact(
       !isCanonicalHostname(input.hostname) || input.observedPhase !== phase ||
       !isOneOf(PUBLIC_AUDIT_CAPTURE_CHECKPOINTS_V2, input.checkpoint) ||
       !isOneOf(TLS_PROTOCOLS, input.protocol) && input.protocol !== null ||
-      !isOneOf(["valid", "invalid", "unknown"] as const, input.certificate) ||
+      !isOneOf(["valid", "invalid", "expired", "self_signed", "unknown"] as const, input.certificate) ||
       !isOneOf(["match", "mismatch", "unknown"] as const, input.hostnameMatch) || !isCanonicalUtc(input.observedAt)) invalid();
   const checkpoint = checkpoints.get(input.checkpoint as PublicAuditCaptureCheckpointV2);
   if (!checkpoint || checkpoint.observedAt === null || checkpoint.observedAt !== input.observedAt) invalid();

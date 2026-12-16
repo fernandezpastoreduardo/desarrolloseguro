@@ -26,7 +26,8 @@ describe("public audit V2 entry", () => {
 
   it("looks up a domain history and links each report within /app/v2/", async () => {
     const api = createReadApi({ history: HISTORY });
-    render(<PublicAuditV2Page api={api} />);
+    const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn() };
+    render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
     expectSharedPublicShell();
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "EXAMPLE.ORG." } });
@@ -40,10 +41,11 @@ describe("public audit V2 entry", () => {
       "href",
       `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`,
     );
-    expect(screen.queryByRole("button", { name: /iniciar|solicitar análisis/i })).not.toBeInTheDocument();
+    expect(admissionApi.requestAnalysis).not.toHaveBeenCalled();
+    expect(admissionApi.loadJob).not.toHaveBeenCalled();
   });
 
-  it("shows an honest empty state without offering admission", async () => {
+  it("shows an honest empty state that points to the admission section", async () => {
     const api = createReadApi({ history: [] });
     render(<PublicAuditV2Page api={api} />);
 
@@ -51,7 +53,8 @@ describe("public audit V2 entry", () => {
     fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
 
     expect(await screen.findByText("Aún no hay informes V2 disponibles para example.org.")).toBeInTheDocument();
-    expect(screen.getByText("Esta vista solo consulta informes publicados; aquí no se solicita análisis.")).toBeInTheDocument();
+    expect(screen.getByText("Puedes solicitar un análisis en la sección «Solicitar análisis».")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Solicitar análisis" })).toBeInTheDocument();
     expectSharedPublicShell();
   });
 

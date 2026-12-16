@@ -1,8 +1,9 @@
 # Consulta de auditorías públicas V2
 
 `/app/v2/` es la nueva vista para consultar el historial público de un dominio
-y abrir un informe V2 ya publicado. Esta primera entrega es solo de lectura:
-no envía solicitudes de análisis ni modifica la vista `/app/` actual.
+y abrir un informe V2 ya publicado. La consulta es de solo lectura y no modifica
+la vista `/app/` actual. La solicitud de análisis se describe aparte en
+[public-audit-v2-admission.md](public-audit-v2-admission.md).
 
 La vista comparte la navegación principal y el pie de página del resto del
 sitio. Desde el menú puedes volver a Inicio o abrir Actualidad, Metodología,
@@ -14,7 +15,7 @@ servicio y la política de privacidad.
 Desde el portal `/app/`, selecciona **Consultar informes V2 publicados** para
 abrir la vista de solo lectura. También puedes abrir `/app/v2/` directamente.
 Escribe un dominio público y selecciona **Consultar historial**. Esta consulta
-no inicia una auditoría. Si aún no hay informes V2 publicados, la página lo indica. Cada
+no inicia una auditoría; para pedir una, usa la sección **Solicitar análisis**. Si aún no hay informes V2 publicados, la página lo indica. Cada
 resultado muestra su fecha, estado y nota cuando esta puede evaluarse. Al abrir
 un resultado se presenta el resumen, la cronología, los estados de
 consentimiento, hallazgos, observaciones sobre datos y receptores, fuentes,
@@ -36,9 +37,8 @@ La API ofrece solo estas lecturas bajo el prefijo actual:
 
 `DS_PUBLIC_AUDIT_V2_READ_ENABLED` controla este módulo de lectura; acepta solo
 `true` o `false`. Compose de producción lo habilita por defecto. El controlador
-no contiene rutas de admisión, escritura o ejecución. La base concede al rol de
-API únicamente ejecución de las funciones de lectura; la publicación y la
-admisión permanecen fuera de esta entrega.
+no contiene rutas de admisión, escritura o ejecución: la admisión vive en un
+controlador y una bandera separados. La publicación sigue fuera del rol de API.
 
 La presencia de la pantalla no implica que existan informes nuevos: la
 conexión de la captura y el worker que los generan es una entrega posterior.

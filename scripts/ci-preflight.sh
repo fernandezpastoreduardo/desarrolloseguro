@@ -12,3 +12,5 @@ node scripts/test-sonarqube-local-policy.mjs
 node --test scripts/run-sonarqube-local.spec.mjs
 node --test scripts/lighthouse-lab.spec.mjs
 node --test scripts/lighthouse-static-server.spec.mjs
+node --test scripts/pre-commit-scope.spec.mjs
+node scripts/test-pre-push-hook.mjs
