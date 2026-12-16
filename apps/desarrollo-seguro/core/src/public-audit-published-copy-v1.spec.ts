@@ -17,6 +17,9 @@ describe("public audit published copy v1", () => {
   it("uses reviewed descriptions for known findings", () => {
     expect(resolvePublicAuditFindingCopyV1("tracking_before_consent").title)
       .toBe("Seguimiento antes de una elección");
+    const description = resolvePublicAuditFindingCopyV1("tracking_before_consent").description;
+    expect(description).toContain("señal no acreditada");
+    expect(description).not.toMatch(/vulnera|infracci[óo]n tipificada|LSSI/u);
   });
 
   it("does not reflect unknown or model-generated finding text", () => {
