@@ -25,14 +25,12 @@ const htmlPages = [
   "sello.html",
   "verificar.html",
 ];
-const publicScripts = ["badge-widget.js", "first-entry-notice.js", "navigation.js", "theme.js", "verificar.js"];
+const publicScripts = ["badge-widget.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js", "theme.js", "verificar.js"];
 const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
   "assets/desarrollo-seguro-isotype-v1.svg",
   "assets/favicon.svg",
   "assets/grumphya-mascot-isotype.svg",
-  "assets/home/home-hero.jpg",
-  "assets/home/home-hero.webp",
   "assets/home/area-initiative.jpg",
   "assets/home/area-initiative.webp",
   "assets/home/area-analysis.jpg",

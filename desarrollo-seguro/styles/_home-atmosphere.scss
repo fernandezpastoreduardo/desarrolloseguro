@@ -1,0 +1,48 @@
+@use "tokens" as t;
+
+// Atmósfera del hero (lámina v3, .bg-grid y .aurora): rejilla y halo turquesa detrás del contenido.
+// Se recorta dentro de la sección (overflow hidden) y no intercepta el puntero.
+
+.home-atmosphere {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.home-atmosphere__grid {
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(var(--ds-grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--ds-grid-line) 1px, transparent 1px);
+  background-size: 64px 64px;
+  // La máscara solo usa la opacidad del color: cualquier tono opaco sirve.
+  mask-image: radial-gradient(ellipse 80% 60% at 50% 0%, var(--ds-bg) 30%, transparent 75%);
+  opacity: 0.5;
+}
+
+.home-atmosphere__aurora {
+  position: absolute;
+  top: -560px;
+  left: calc(50% - 550px);
+  width: 1100px;
+  height: 1100px;
+  background: radial-gradient(circle, var(--ds-aurora), var(--ds-aurora-soft) 35%, transparent 65%);
+  filter: blur(40px);
+  animation: home-atmosphere-breathe 9s ease-in-out infinite;
+}
+
+@keyframes home-atmosphere-breathe {
+  50% {
+    opacity: 0.8;
+    transform: scale(1.12);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-atmosphere__aurora {
+    animation: none;
+  }
+}

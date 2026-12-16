@@ -1,6 +1,6 @@
 # Rediseño del sitio: «escáner vivo»
 
-Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b y T4 completadas; siguiente: T5.**
+Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T4 y T5 completadas; siguiente: T6.**
 Fecha: 2026-12-15. Rama de trabajo: `feat/uxui`.
 
 Este documento es la especificación y el plan de ejecución. Está escrito para
@@ -248,8 +248,9 @@ Formato: Objetivo · Archivos · Pasos · Aceptación · Verificación · Fuera 
     escribe en el HTML (sin contar con JS).
   - Sustituir/retirar `_home-hero.scss`.
 - **Aceptación**:
-  - Enviar `tienda.example` navega a `/app/?url=tienda.example` y el análisis
-    arranca (comportamiento existente).
+  - Enviar un dominio público navega a `/app/?url=<dominio>` y el análisis
+    arranca (comportamiento existente). Los placeholders `*.example` son solo
+    pistas visuales: `/app/` rechaza dominios reservados, y es correcto.
   - Funciona sin JS. Vacío → validación nativa, no navega.
   - Con reduced-motion, la escena queda estática y legible.
 - **Verificación**: e2e Playwright (envío del formulario → `/app/?url=` →

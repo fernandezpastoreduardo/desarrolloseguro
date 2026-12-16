@@ -92,6 +92,16 @@
   --ds-photo-shade: rgba(3, 10, 10, 0.95);
   --ds-photo-tint: rgba(0, 100, 95, 0.55);
 
+  // Escena del escáner (T5): texturas y sombras de la pantalla. Iguales en ambos temas.
+  --ds-screen-dot: #ffffff22;
+  --ds-screen-skeleton: #ffffff0d;
+  --ds-screen-skeleton-strong: #ffffff10;
+  --ds-screen-skeleton-soft: #ffffff05;
+  --ds-screen-shadow: 0 40px 120px rgba(0, 0, 0, 0.6);
+  --ds-screen-shadow-small: 0 10px 40px #0008;
+  --ds-screen-shadow-panel: 0 20px 60px #000a;
+  --ds-screen-glow: 0 0 80px rgba(0, 100, 95, 0.25);
+
   --ds-logo-tile: #f4efe6;
 
   // Extensión para el informe de /app/ (no cubierta por §8.1; pendiente de aprobación).

@@ -57,7 +57,7 @@ const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 // Los scripts públicos se cargan como scripts clásicos que comparten el ámbito global:
 // un mismo nombre top-level en dos de ellos lanza SyntaxError y rompe el segundo.
-const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "navigation.js"].map(async (file) => {
+const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js"].map(async (file) => {
   const source = await readFile(`desarrollo-seguro/${file}`, "utf8");
   return [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gmu)].map(([, name]) => name);
 }));
@@ -90,16 +90,16 @@ for (const [index, html] of pageContents.entries()) {
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/para-personas\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/para-empresas\.html"/u);
-assert.match(home.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Experiencias web más seguras/u, "home uses the selected visual concept's headline");
+assert.match(home.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Mira lo que una web hace contigo\./u, "home uses the reviewed headline of the approved visual concept");
 assert.match(home, /href="\/app\/"/u, "home keeps the analysis as one of its service areas");
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u, "the method card links to the existing methodology page");
 assert.match(home, /href="mailto:contacto@desarrolloseguro\.org\?subject=Unirme/u, "the participation action reuses the published contact address");
 assert.equal((home.match(/<article class="home-area-card"/gu) ?? []).length, 4, "home shows the four areas from the selected visual concept");
 assert.equal((home.match(/class="button button-coral home-area-card__action"/gu) ?? []).length, 4, "each home area has one action button");
 assert.doesNotMatch(home, /class="(?:button[^"]*|header-cta)"[^>]*>[^<]*<span[^>]*>(?:→|↗)/u, "home buttons have no decorative arrows");
-assert.equal((home.match(/class="home-hero"|class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 6, "home includes its two audience previews alongside the selected visual sections");
+assert.equal((home.match(/class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 5, "home keeps its project, areas, community and participation sections below the scanner hero");
+assert.doesNotMatch(home, /home-hero__media|assets\/home\/home-hero\./u, "home no longer uses the retired photographic hero");
 for (const imagePath of [
-  "/desarrollo-seguro/assets/home/home-hero.jpg",
   "/desarrollo-seguro/assets/home/area-initiative.jpg",
   "/desarrollo-seguro/assets/home/area-analysis.jpg",
   "/desarrollo-seguro/assets/home/area-method.jpg",
@@ -109,10 +109,50 @@ for (const imagePath of [
   assert.ok(home.includes(`src="${imagePath}"`), `home references local visual asset ${imagePath}`);
 }
 const homePhotoPaths = [...home.matchAll(/src="\/desarrollo-seguro\/assets\/home\/([^" ]+\.jpg)"/gu)].map(([, image]) => image);
-assert.equal(homePhotoPaths.length, 6, "home uses six editorial photographs");
-assert.equal(new Set(homePhotoPaths).size, 6, "each home image has its own scene asset");
+assert.equal(homePhotoPaths.length, 5, "home uses five editorial photographs below the scanner hero");
+assert.equal(new Set(homePhotoPaths).size, 5, "each home image has its own scene asset");
+// Hero de la home (T5): titular de la lámina, formulario real sin JS y escena de ejemplo.
+const heroSection = home.match(/<section class="home-scan-hero"[\s\S]*?<\/section>/u)?.[0] ?? "";
+assert.ok(heroSection, "home opens with the scanner hero");
+assert.match(heroSection.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Mira lo que una web hace contigo\. Radiografiamos cualquier web en tiempo real/u, "scanner hero uses the reviewed copy");
+assert.match(heroSection, /Analizador público · abierto y sin rastreadores/u, "scanner hero keeps the reviewed pill");
+assert.match(heroSection, /Gratis[\s\S]*Sin registro[\s\S]*Evidencia verificable/u, "scanner hero keeps the reviewed meta line");
+const scanForms = home.match(/<form class="home-scan-form"[\s\S]*?<\/form>/gu) ?? [];
+assert.equal(scanForms.length, 1, "home has one scan form");
+const [scanForm] = scanForms;
+assert.match(scanForm, /^<form class="home-scan-form" action="\/app\/" method="get" role="search">/u, "scan form submits with GET to the app and needs no JavaScript");
+assert.match(scanForm, /<input class="home-scan-form__input" type="text" name="url" inputmode="url" autocomplete="url" required maxlength="2048" placeholder="[^"]+" \/>/u, "scan field is a required text input named url");
+assert.match(scanForm, /<button class="home-scan-form__button" type="submit">Escanear<\/button>/u, "scan form has a submit button labelled Escanear");
+assert.match(scanForm, /<label class="home-scan-form__field">\s*<span class="home-scan-form__label">[^<]+<\/span>\s*<input/u, "scan field has an accessible label");
+assert.doesNotMatch(scanForm, /\sid="/u, "scan form has no ids, so the component can be repeated on the page");
+const homeCsp = home.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/u)?.[1] ?? "";
+assert.match(homeCsp, /form-action 'self'/u, "home CSP lets its scan form submit to the app");
+assert.doesNotMatch(homeCsp, /form-action 'none'/u, "home CSP no longer blocks the scan form");
+for (const [index, path] of allPublicPages.entries()) {
+  if (path === "desarrollo-seguro/index.html" || !allPublicPageContents[index].includes("Content-Security-Policy")) continue;
+  assert.match(allPublicPageContents[index], /form-action 'none'/u, `${path} keeps form-action 'none'`);
+}
+const rotatorTag = home.match(/<script src="\/desarrollo-seguro\/home-placeholder-rotator\.js" defer><\/script>/gu) ?? [];
+assert.equal(rotatorTag.length, 1, "home loads the placeholder rotator with defer");
+const scene = heroSection.match(/<figure class="home-scanner"[\s\S]*?<\/figure>/u)?.[0] ?? "";
+assert.match(scene, /<figure class="home-scanner" role="img" aria-label="Ejemplo ilustrativo del análisis de una web ficticia">/u, "scene exposes one accessible description");
+assert.equal((scene.match(/>Ejemplo</gu) ?? []).length, 1, "scene shows exactly one visible Ejemplo label");
+assert.doesNotMatch(scene, /<img\b|\sstyle="/u, "scene has no images and no inline styles");
+for (const decorative of ["home-scanner__browser", "home-scanner__links", "home-scanner__score"]) {
+  assert.match(scene, new RegExp(`class="${decorative}"[^>]*aria-hidden="true"`, "u"), `${decorative} is decorative`);
+}
+const sceneDomains = [...scene.matchAll(/\b[a-z0-9-]+(?:\.[a-z0-9-]+)*\.[a-z]{2,}\b/gu)].map(([domain]) => domain);
+assert.ok(sceneDomains.length >= 3, "scene names its example data sources");
+for (const domain of sceneDomains) assert.match(domain, /\.example$/u, `${domain} in the scene is a reserved example domain`);
+assert.match(scene, />56<\/span>/u, "scene states the final ethical score in the markup");
+assert.match(scene, /3 infracciones acreditadas/u, "scene states the three accredited infractions");
+const rotatorSource = await readFile("desarrollo-seguro/home-placeholder-rotator.js", "utf8");
+assert.match(rotatorSource, /^\(function \w+\(\) \{/mu, "placeholder rotator lives in an IIFE with no global names");
+assert.match(rotatorSource, /prefers-reduced-motion: reduce/u, "placeholder rotator respects reduced motion");
+assert.match(rotatorSource, /addEventListener\("focus"/u, "placeholder rotator stops on focus");
+assert.doesNotMatch(rotatorSource, /\.value\s*=|innerHTML|insertAdjacentHTML|\beval\(/u, "placeholder rotator never writes the field value or markup");
+
 const imageDescriptions = [
-  ["/desarrollo-seguro/assets/home/home-hero.jpg", "Dos profesionales revisan juntos un proyecto de software en un espacio de trabajo comunitario."],
   ["/desarrollo-seguro/assets/home/area-initiative.jpg", "Tres personas conversan al aire libre junto a un esquema dibujado en papel."],
   ["/desarrollo-seguro/assets/home/area-analysis.jpg", "Una analista revisa en una pantalla un informe visual de seguridad y privacidad."],
   ["/desarrollo-seguro/assets/home/area-method.jpg", "Una mujer mayor prueba un terminal de autoservicio mientras una especialista la acompaña."],
@@ -554,8 +594,6 @@ try {
   await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/assets/fonts/Fredoka-Variable-latin.woff2")), { code: "ENOENT" });
   const assetFiles = await readdir(join(buildDirectory, "assets"));
   for (const asset of [
-    "home-hero.jpg",
-    "home-hero.webp",
     "area-initiative.jpg",
     "area-initiative.webp",
     "area-analysis.jpg",
@@ -585,7 +623,9 @@ try {
   ]) {
     await access(join(buildDirectory, "desarrollo-seguro/assets/actualidad", asset));
   }
-  assert.match(stylesheet, /\.home-hero__media img/u, "generated Sass includes the redesigned home hero");
+  assert.match(stylesheet, /\.home-hero__media img/u, "generated Sass keeps the audience hero used by the audience pages");
+  assert.match(stylesheet, /\.home-scan-form__input/u, "generated Sass includes the reusable scan form");
+  assert.match(stylesheet, /\.home-scanner__ring-value\s*\{[^}]*stroke-dashoffset/su, "generated Sass animates the score ring with stroke-dashoffset");
   assert.match(stylesheet, /\.home-hero__media::after\s*\{[^}]*linear-gradient/su, "the desktop hero adds a left-side gradient to preserve headline contrast over photography");
   assert.match(stylesheet, /\.news-card__image/u, "generated Sass includes newspaper-style article images");
   assert.doesNotMatch(assetFiles.join("\n"), /prototype-report/u, "the retired prototype stylesheet is absent from the public build");
@@ -602,6 +642,7 @@ try {
   assert.doesNotMatch(generatedCsp, /script-src[^;]*'self'/u, "the generated script policy does not authorize by host");
   await access(join(buildDirectory, "desarrollo-seguro/badge-widget.js"));
   await access(join(buildDirectory, "desarrollo-seguro/first-entry-notice.js"));
+  await access(join(buildDirectory, "desarrollo-seguro/home-placeholder-rotator.js"));
   await access(join(buildDirectory, "desarrollo-seguro/politica-de-privacidad.html"));
   await access(join(buildDirectory, "desarrollo-seguro/verificar.js"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg"));
