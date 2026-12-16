@@ -214,6 +214,27 @@ describe("classifyTrackerCookie edge cases", () => {
     expect(classifyTrackerCookie("_fbp", "example.com")).toMatchObject({ recognized: false });
   });
 
+  it("recognizes Hotjar hosts and its first-party Tracking Code cookies only with the audited site hostname", () => {
+    expect(classifyTrackerHost("static.hotjar.com")).toMatchObject({ recognized: true, providerId: "hotjar", category: "heatmap" });
+    expect(classifyTrackerHost("metrics.hotjar.io")).toMatchObject({ recognized: true, providerId: "hotjar" });
+    expect(classifyTrackerCookie("_hjSessionUser_123456", ".example.com", "www.example.com")).toMatchObject({
+      recognized: true,
+      providerId: "hotjar",
+      basis: "first_party_site",
+    });
+    expect(classifyTrackerCookie("_hjTLDTest", "example.com", "example.com")).toMatchObject({ recognized: true, providerId: "hotjar" });
+    expect(classifyTrackerCookie("_hjSessionUser_123456", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_hjUnknownName", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("recognizes only the X Pixel hosts documented officially, not X embeds or link shortener", () => {
+    expect(classifyTrackerHost("static.ads-twitter.com")).toMatchObject({ recognized: true, providerId: "x-pixel", category: "advertising" });
+    expect(classifyTrackerHost("analytics.twitter.com")).toMatchObject({ recognized: true, providerId: "x-pixel" });
+    expect(classifyTrackerHost("ads-api.twitter.com")).toMatchObject({ recognized: true, providerId: "x-pixel" });
+    expect(classifyTrackerHost("platform.twitter.com")).not.toMatchObject({ providerId: "x-pixel" });
+    expect(classifyTrackerHost("t.co")).not.toMatchObject({ providerId: "x-pixel" });
+  });
+
   it("matches a prefix pattern only from its full prefix", () => {
     const catalog = createPrivacyTrackerCatalog(SYNTHETIC_CURATED, createPrivacyTrackerSeedV1());
     expect(catalog.classifyTrackerCookie("_sad_prefix", "ads.example.net")).toMatchObject({ recognized: true });
