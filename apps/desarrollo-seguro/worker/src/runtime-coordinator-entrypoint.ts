@@ -12,6 +12,7 @@ import {
   resolveRuntimeCoordinatorConfiguration,
   type RuntimeCoordinatorConfiguration,
 } from "./runtime-coordinator-configuration.js";
+import { resolvePublicAuditV2BrowserEnabled } from "./public-audit-v2-browser-config.js";
 
 type RuntimeCoordinatorServer = Awaited<ReturnType<typeof listenRuntimeCoordinator>>;
 
@@ -25,27 +26,8 @@ export async function startRuntimeCoordinator(
   dependencies: RuntimeCoordinatorStartupDependencies = {},
 ): Promise<RuntimeCoordinatorServer> {
   const configuration = resolveRuntimeCoordinatorConfiguration(environment);
-  const runner = dependencies.createRunner?.(configuration) ??
-    withPublicAuditV2BrowserObservation(
-      createDockerRuntimeCoordinatorRunner(
-        createDockerRuntimeSessionFactory({
-          executorImage: configuration.executorImage,
-          brokerImage: configuration.brokerImage,
-          privacyBrowserImage: configuration.privacyBrowserImage,
-          privacyEgressImage: configuration.privacyEgressImage,
-          dockerBinary: configuration.dockerBinary,
-          dockerSocketPath: configuration.dockerSocketPath,
-          brokerNetwork: configuration.egressNetwork,
-        }),
-      ),
-      {
-        dockerBinary: configuration.dockerBinary,
-        dockerSocketPath: configuration.dockerSocketPath,
-        brokerNetwork: configuration.egressNetwork,
-        privacyBrowserImage: configuration.privacyBrowserImage,
-        privacyEgressImage: configuration.privacyEgressImage,
-      },
-    );
+  const browserEnabled = resolvePublicAuditV2BrowserEnabled(environment);
+  const runner = dependencies.createRunner?.(configuration) ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
     {
@@ -55,6 +37,35 @@ export async function startRuntimeCoordinator(
     },
     runner,
   );
+}
+
+/**
+ * Runner Docker de producción. La operación V2 con navegador solo se añade con
+ * `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`; con la bandera apagada el runner es exactamente el de V1.
+ */
+function createDefaultRuntimeCoordinatorRunner(
+  configuration: RuntimeCoordinatorConfiguration,
+  browserEnabled: boolean,
+): RuntimeCoordinatorRunner {
+  const runner = createDockerRuntimeCoordinatorRunner(
+    createDockerRuntimeSessionFactory({
+      executorImage: configuration.executorImage,
+      brokerImage: configuration.brokerImage,
+      privacyBrowserImage: configuration.privacyBrowserImage,
+      privacyEgressImage: configuration.privacyEgressImage,
+      dockerBinary: configuration.dockerBinary,
+      dockerSocketPath: configuration.dockerSocketPath,
+      brokerNetwork: configuration.egressNetwork,
+    }),
+  );
+  if (!browserEnabled) return runner;
+  return withPublicAuditV2BrowserObservation(runner, {
+    dockerBinary: configuration.dockerBinary,
+    dockerSocketPath: configuration.dockerSocketPath,
+    brokerNetwork: configuration.egressNetwork,
+    privacyBrowserImage: configuration.privacyBrowserImage,
+    privacyEgressImage: configuration.privacyEgressImage,
+  });
 }
 
 /** Añade la operación V2 con navegador al runner Docker; V1 no cambia. */

@@ -90,6 +90,8 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
       if (receivedErrorBytes <= MAX_DOCKER_ERROR_OUTPUT_BYTES) errorChunks.push(Buffer.from(chunk));
     });
     child.once("error", () => finish(new Error("docker_runtime_unavailable")));
+    // El proceso puede salir sin leer stdin (EPIPE): mismo fallo del adaptador, sin excepción no manejada.
+    child.stdin?.on("error", () => finish(new Error("docker_runtime_unavailable")));
     child.once("close", (code) => {
       if (pendingStdout.length > 0) chunks.push(Buffer.from(pendingStdout));
       if (onRuntimeDiagnostic && errorChunks.length > 0) {

@@ -15,8 +15,8 @@ El hallazgo se llama «Incumplimiento legal acreditado: cookies de seguimiento a
 
 - Cookies técnicas o exentas, que no tienen reconocimiento de proveedor de seguimiento.
 - Proveedores de la semilla sin clasificar. Solo cuentan los proveedores curados.
-- Peticiones de red a terceros sin cookie propia antes de elegir. Esa parte todavía no tiene base legal definida y está pendiente de decisión.
-- Actividad después de rechazar, que se trata en otra regla.
+- Peticiones de red a terceros sin cookie propia antes de elegir. Se publican solo como hecho medido; el desarrollador decidió (2026-12-16) no tratarlas como infracción propia.
+- Actividad después de rechazar el consentimiento: aún no se audita; está anotada como idea aplazada en `wanna-bes.md`.
 
 ## Cómo se verifica
 

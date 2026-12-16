@@ -247,3 +247,29 @@ Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es s
 - Recorrido con PostgreSQL, imagen y coordinador reales (`pnpm ci:verify postgres` y prueba de contenedor): lo ejecuta el desarrollador.
 - Activación de flags: no se hace en W6. W7 decide.
 - Las decisiones 3 y 5 de W5 siguen abiertas.
+
+## W7 – correcciones de seguridad
+
+### Correcciones aplicadas
+
+1. **Bandera en el coordinador.** `runtime-coordinator-entrypoint.ts` añade la operación V2 con navegador solo si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale exactamente `true` (parser estricto `resolvePublicAuditV2BrowserEnabled`, que aborta el arranque antes de abrir el socket ante cualquier otro valor). Con la bandera ausente o en `false`, el runner es exactamente el de V1 (solo `execute`), y una petición con clave `budget` recibe `request_invalid`. En `compose.production.yaml`, el servicio `development-security-runtime-coordinator` recibe `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-false}`.
+2. **EPIPE en stdin del adaptador Docker.** `docker-process-adapter.ts` escucha `error` en `child.stdin` y lo trata como `docker_runtime_unavailable`, el mismo camino que el error del proceso. Un proceso que sale sin leer stdin ya no provoca excepción no manejada.
+
+### Pruebas
+
+- `runtime-coordinator-entrypoint.spec.ts`: flag inválido (`TRUE`) rechazado antes de abrir el socket; flag ausente y `false` con runner V1 exacto; flag `true` con operación V2; con socket real, petición `budget` → `request_invalid` con flag ausente y con `false`.
+- `docker-process-adapter.spec.ts`: error de stdin simulado (EPIPE) → `docker_runtime_unavailable`; proceso real que sale sin leer un payload de 8 MiB → `docker_runtime_unavailable`.
+
+### Hallazgos aceptados o pendientes
+
+- **2. Dos claves de almacenamiento publicadas.** Pendiente: decisión del desarrollador sobre rotación o aceptación.
+- **3. `docker.sock` montado en el coordinador, heredado de V1.** Aceptado para esta entrega; sin cambio en W7.
+- **4. Chromium sin sandbox, heredado de V1.** Aceptado para esta entrega; sin cambio en W7.
+- **5. Sin barrido de contenedores huérfanos.** Pendiente; no bloquea W7.
+- **7. Proxy accesible a toda la red de egreso.** Pendiente; no bloquea W7.
+- **9. Falsos negativos por host final tras redirección.** Pendiente; no bloquea W7.
+- **10-13. Hipótesis menores.** Registradas, sin corrección en W7.
+
+### Decisiones pendientes
+
+- La activación de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción sigue siendo decisión del desarrollador; el valor por defecto del compose es `false`.
