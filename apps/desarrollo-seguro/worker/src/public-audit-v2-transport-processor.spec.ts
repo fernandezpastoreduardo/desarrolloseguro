@@ -164,6 +164,20 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect((result.report as { findings: Array<{ findingCode: string }> }).findings.map(({ findingCode }) => findingCode)).not.toContain("http_server_error");
   });
 
+  it("publishes the non-public DNS finding when every answer is non-routable, and none for a blocked or public set", async () => {
+    const withDns = (evidence: Record<string, unknown>) => processor(async () => ({
+      checks: GOOD.map((row) => row.controlId === "DS-DNS-01" ? check("DS-DNS-01", evidence) : row),
+    })).instance.execute(CLAIM, new AbortController().signal);
+    const codes = async (evidence: Record<string, unknown>) => {
+      const result = await withDns(evidence);
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      return (result.report as { findings: Array<{ findingCode: string }> }).findings.map(({ findingCode }) => findingCode);
+    };
+    expect(await codes({ addressClass: "reserved", aRecordCount: 1, aaaaRecordCount: 0 })).toContain("dns_no_public_address");
+    expect(await codes({ addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 })).not.toContain("dns_no_public_address");
+    expect(await codes({ probeErrorCode: "dns_resolution_failed" })).not.toContain("dns_no_public_address");
+  });
+
   it("publishes no finding when the certificate verified", async () => {
     const { instance } = processor(async () => ({ checks: GOOD }));
     const result = await instance.execute(CLAIM, new AbortController().signal);

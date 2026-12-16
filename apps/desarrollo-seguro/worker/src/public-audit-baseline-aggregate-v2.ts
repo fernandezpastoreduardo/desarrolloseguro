@@ -1,8 +1,10 @@
 import {
+  PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
   PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   createPublicAuditCausalValidationV1,
+  evaluatePublicAuditDnsNonPublicFindingV1,
   evaluatePublicAuditHttpServerErrorFindingV1,
   evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
@@ -78,13 +80,20 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(measuredRun, input.createId());
   const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
   const serverErrorFinding = evaluatePublicAuditHttpServerErrorFindingV1(measuredRun, input.createId());
-  const findings = [...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []), ...headerFindings];
+  const dnsFinding = evaluatePublicAuditDnsNonPublicFindingV1(measuredRun, input.createId());
+  const findings = [...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []), ...headerFindings];
   const factGroups = [
     ...(tlsFinding ? [{
       factGroupRef: `tls-certificate-${tlsFinding.findingId}`,
       causalRuleRef: PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
       findingIds: [tlsFinding.findingId],
       evidenceRefs: tlsFinding.evidenceRefs,
+    }] : []),
+    ...(dnsFinding ? [{
+      factGroupRef: `dns-no-public-address-${dnsFinding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
+      findingIds: [dnsFinding.findingId],
+      evidenceRefs: dnsFinding.evidenceRefs,
     }] : []),
     ...(serverErrorFinding ? [{
       factGroupRef: `http-server-error-${serverErrorFinding.findingId}`,

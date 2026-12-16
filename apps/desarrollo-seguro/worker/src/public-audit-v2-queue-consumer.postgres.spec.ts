@@ -82,9 +82,20 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     onProgress: () => undefined,
   });
 
+  const nonPublicDnsProcessor = createPublicAuditV2TransportProcessor({
+    runner: {
+      execute: async () => ({
+        checks: transportChecks.map((check) =>
+          check.controlId === "DS-DNS-01" ? { ...check, evidence: { addressClass: "reserved", aRecordCount: 1, aaaaRecordCount: 0 } } : check) as never,
+      }),
+    },
+    onProgress: () => undefined,
+  });
+
   /** Behaviour is keyed by hostname so jobs left by other suites are processed harmlessly. */
   function execute(claim: PublicAuditProcessorClaimV2): Promise<PublicAuditProcessorResultV2> {
     seen.push(claim);
+    if (claim.hostname.startsWith("realdns-")) return nonPublicDnsProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("real5xx-")) return serverErrorProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("realtls-")) return expiredCertificateProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("real-")) return realProcessor.execute(claim, new AbortController().signal);
@@ -208,6 +219,16 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     const report = await api.query<{ report_json: { findings: Array<Record<string, unknown>> } }>(
       "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
     expect(report.rows[0]!.report_json.findings.map(({ findingCode }) => findingCode)).toContain("http_server_error");
+  });
+
+  it("publishes the non-public DNS finding and serves it through ds_api", async () => {
+    const hostname = host("realdns");
+    const jobId = await enqueue(hostname);
+    const job = await settled(hostname, jobId);
+    expect(job).toMatchObject({ state: "incomplete", public_error_code: null });
+    const report = await api.query<{ report_json: { findings: Array<Record<string, unknown>> } }>(
+      "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
+    expect(report.rows[0]!.report_json.findings.map(({ findingCode }) => findingCode)).toContain("dns_no_public_address");
   });
 
   it("ends failed with the closed code and publishes no report when the processor fails", async () => {

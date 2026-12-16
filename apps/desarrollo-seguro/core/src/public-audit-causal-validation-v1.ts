@@ -7,6 +7,11 @@ import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import type { PublicAuditCausalGroupValidationContextV2 } from "./public-audit-published-report-v2.js";
 import { evaluateRequestedUrlFinalHttp404V1 } from "./public-audit-requested-url-404-v1.js";
 import {
+  PUBLIC_AUDIT_DNS_NON_PUBLIC_FINDING_CODE_V1,
+  PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
+  evaluatePublicAuditDnsNonPublicFindingV1,
+} from "./public-audit-dns-non-public-v1.js";
+import {
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_FINDING_CODE_V1,
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
   evaluatePublicAuditHttpServerErrorFindingV1,
@@ -61,6 +66,30 @@ function validateTlsCertificateGroup(
     return isRecord(published) && isRecord(measurement) && published.type === "tls" && measurement.kind === "tls" &&
       published.phase === "before_consent" && published.hostname === measurement.hostname &&
       published.certificate === measurement.certificate && published.hostnameMatch === measurement.hostnameMatch;
+  });
+}
+
+/** Verifies that an accredited non-public DNS finding is exactly what the measured DNS facts prove. */
+function validateDnsNonPublicGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_DNS_NON_PUBLIC_FINDING_CODE_V1 ||
+      finding.status !== "accredited" || finding.classification !== "technical" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+  const expected = evaluatePublicAuditDnsNonPublicFindingV1(context.run, finding.findingId);
+  if (!expected || expected.severity !== finding.severity ||
+      !sameRefs(expected.evidenceRefs, finding.evidenceRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return expected.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) && published.type === "dns" && measurement.kind === "dns" &&
+      published.phase === "before_consent" && published.hostname === measurement.hostname &&
+      published.addressClass === measurement.addressClass;
   });
 }
 
@@ -121,6 +150,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTlsCertificateGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateDnsNonPublicGroup(group, context);
     }
     if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1 &&
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&

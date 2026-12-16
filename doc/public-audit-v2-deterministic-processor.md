@@ -29,6 +29,10 @@ Si la medición de cabeceras observó el documento principal por HTTPS, cada cab
 
 Si la portada responde directamente con un estado 5xx y la petición HEAD independiente a la misma portada también responde 5xx, el informe publica el hallazgo técnico acreditado «La portada responde con error del servidor» (moderado, sin precepto legal). Un 5xx que el HEAD no confirma queda como dato no disponible y no genera hallazgo. Ambas peticiones son simultáneas: la confirmación descarta fallos de un método, no fallos muy breves del servidor. Especificación: [`public-audit-v2-http-server-error-finding.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-http-server-error-finding.md).
 
+## Dominio que resuelve solo a direcciones no públicas
+
+Si todas las respuestas DNS del dominio son direcciones no accesibles desde internet, el informe publica el hallazgo técnico acreditado «El dominio resuelve solo a direcciones no públicas» (moderado, sin precepto legal). Un dominio que no resuelve, un fallo de resolución o un conjunto con alguna dirección pública no generan hallazgo. Especificación: [`public-audit-v2-dns-non-public-finding.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-dns-non-public-finding.md).
+
 ## Privacidad y límites
 
 Solo se guardan hechos mínimos (versión TLS, fechas del certificado, presencia de cabeceras, códigos de estado). Nunca cuerpos de respuesta ni valores de cookies. Rigen los límites del broker de salida de V1 (24 peticiones y 2 MiB por análisis, IP privadas rechazadas).

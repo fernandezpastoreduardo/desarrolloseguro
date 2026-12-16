@@ -57,6 +57,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Certificado TLS no verificable",
     description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",
   },
+  dns_no_public_address: {
+    title: "El dominio resuelve solo a direcciones no públicas",
+    description: "El DNS del dominio responde únicamente con direcciones que no son accesibles desde internet, por lo que el sitio no puede alcanzarse desde fuera.",
+  },
   http_server_error: {
     title: "La portada responde con error del servidor",
     description: "La portada del dominio respondió con un estado 5xx en dos peticiones independientes, lo que indica un fallo del servidor y no un problema puntual de un método.",

@@ -36,7 +36,7 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
   it("maps an observed baseline without adding or dropping facts", () => {
     expect(adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD), IDS, T)).toEqual({
       ...IDS, requestedHostname: "example.org", observedAt: T,
-      dns: { state: "observed", evidence: { aRecordCount: 1, aaaaRecordCount: 1 } },
+      dns: { state: "observed", evidence: { aRecordCount: 1, aaaaRecordCount: 1, addressClass: "all_public" } },
       tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" } },
       http: { state: "observed", evidence: { statusCode: 200, redirect: null } },
       headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: false, referrerPolicy: true, csp: false } },
@@ -85,5 +85,11 @@ describe("adaptPublicAuditBaselineToCaptureInputV2", () => {
     })), IDS, T);
     expect(input.dns).toEqual({ state: "unavailable", cause: "dns_resolution_blocked" });
     expect(input.http).toEqual({ state: "unavailable", cause: "redirect_metadata_inconsistent" });
+  });
+
+  it("publishes an answer set with no routable address as a measured non-public DNS fact", () => {
+    const input = adaptPublicAuditBaselineToCaptureInputV2(baseline(GOOD.map((row) =>
+      row.controlId === "DS-DNS-01" ? ok("DS-DNS-01", { addressClass: "reserved" as never, aRecordCount: 2, aaaaRecordCount: 1 }) : row)), IDS, T);
+    expect(input.dns).toEqual({ state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 1, addressClass: "contains_non_public" } });
   });
 });

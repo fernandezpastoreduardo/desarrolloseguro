@@ -35,7 +35,7 @@ export type PublicAuditDeterministicRedirectV1 = {
 };
 
 export type PublicAuditDeterministicEvidenceV1 = {
-  addressClass?: "public";
+  addressClass?: "public" | "reserved";
   aRecordCount?: number;
   aaaaRecordCount?: number;
   certificateValid?: boolean;
@@ -354,7 +354,7 @@ function isAllowedValue(field: string, value: unknown): boolean {
   if (["aRecordCount", "aaaaRecordCount"].includes(field)) return Number.isSafeInteger(value) && typeof value === "number" && value >= 0 && value <= 32;
   if (field === "statusCode") return isHttpStatus(value);
   if (field === "redirectStatusCode") return value === null || isHttpStatus(value);
-  if (field === "addressClass") return value === "public";
+  if (field === "addressClass") return value === "public" || value === "reserved";
   if (field === "protocol") return value === "TLSv1.2" || value === "TLSv1.3";
   if (field === "finalScheme") return value === "http" || value === "https";
   if (["requestedHostname", "finalHostname", "redirectFromHostname", "redirectToHostname", "canonicalHostname"].includes(field)) {

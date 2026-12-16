@@ -61,10 +61,16 @@ function requireServerErrorConfirmation(
 function adaptDns(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["dns"] {
   const e = row?.evidence;
   if (row?.status !== "observed") return unavailable("dns", row);
-  if (e?.addressClass !== "public") return { state: "unavailable", cause: "dns_resolution_blocked" };
+  if (e?.addressClass !== "public" && e?.addressClass !== "reserved") return { state: "unavailable", cause: "dns_resolution_blocked" };
   if (typeof e.aRecordCount !== "number" || typeof e.aaaaRecordCount !== "number" ||
       e.aRecordCount + e.aaaaRecordCount < 1) return { state: "unavailable", cause: "dns_metadata_unavailable" };
-  return { state: "observed", evidence: { aRecordCount: e.aRecordCount, aaaaRecordCount: e.aaaaRecordCount } };
+  return {
+    state: "observed",
+    evidence: {
+      aRecordCount: e.aRecordCount, aaaaRecordCount: e.aaaaRecordCount,
+      addressClass: e.addressClass === "public" ? "all_public" : "contains_non_public",
+    },
+  };
 }
 
 function adaptTls(row: PublicAuditDeterministicControlObservationV1 | undefined): PublicAuditBaselineCaptureInputV2["tls"] {

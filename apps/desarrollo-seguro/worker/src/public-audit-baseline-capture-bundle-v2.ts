@@ -18,7 +18,7 @@ export type PublicAuditBaselineCaptureInputV2 = {
   requestedHostname: string;
   /** Canonical UTC instant (milliseconds) at which the single baseline request completed. */
   observedAt: string;
-  dns: PublicAuditBaselineSourceV2<{ aRecordCount: number; aaaaRecordCount: number }>;
+  dns: PublicAuditBaselineSourceV2<{ aRecordCount: number; aaaaRecordCount: number; addressClass: "all_public" | "contains_non_public" }>;
   tls: PublicAuditBaselineSourceV2<{
     protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null;
     certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown";
@@ -120,7 +120,8 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
     dnsResolutions: input.dns.state !== "observed" ? [] : [{
       ...common, sequence: 1, status: "resolved" as const,
       aRecordCount: input.dns.evidence.aRecordCount, aaaaRecordCount: input.dns.evidence.aaaaRecordCount,
-      addressClass: "all_public" as const, authorization: "authorized" as const,
+      addressClass: input.dns.evidence.addressClass,
+      authorization: input.dns.evidence.addressClass === "all_public" ? "authorized" as const : "blocked" as const,
     }],
     tlsConnections: input.tls.state !== "observed" ? [] : [{
       ...common, connectionSequence: 1, observedPhase: "before_consent" as const,
