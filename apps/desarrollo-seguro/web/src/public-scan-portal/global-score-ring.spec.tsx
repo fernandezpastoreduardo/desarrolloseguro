@@ -25,9 +25,9 @@ describe("GlobalScoreRing", () => {
     render(<GlobalScoreRing score={44} status="review" />);
 
     expect(screen.getByRole("img", {
-      name: "Puntuación global provisional basada solo en Ética: 44 de 100 puntos",
+      name: "Puntuación global provisional basada solo en Legalidad: 44 de 100 puntos",
     })).toBeVisible();
-    expect(screen.getByText("Ética")).toBeVisible();
+    expect(screen.getByText("Legalidad")).toBeVisible();
     expect(screen.getByText("44")).toBeVisible();
   });
 

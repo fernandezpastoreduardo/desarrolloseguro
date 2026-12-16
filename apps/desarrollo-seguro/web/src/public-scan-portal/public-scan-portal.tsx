@@ -81,7 +81,7 @@ const ANALYSIS_STATUS_POLL_INTERVAL_MS = 5_000;
 const MAX_ANALYSIS_STATUS_POLLS = 180;
 
 const REPORT_CATEGORIES = [
-  { id: "ethics", label: "Ética", cardTitle: "Legalidad", description: "Compara lo que el sitio cuenta sobre los servicios externos que usa con lo que se observó. Si falta información importante, el informe lo dice.", criteria: ["third-party-data-use", "external-service-transparency", "backend-processor-transparency", "tracking"], controls: ["DS-PRIV-06"] },
+  { id: "ethics", label: "Legalidad", description: "Compara lo que el sitio cuenta sobre los servicios externos que usa con lo que se observó. Si falta información importante, el informe lo dice.", criteria: ["third-party-data-use", "external-service-transparency", "backend-processor-transparency", "tracking"], controls: ["DS-PRIV-06"] },
   { id: "privacy", label: "Privacidad", description: "Comprueba qué datos guarda la página al abrirse, si se conecta con otros servicios y si muestra opciones para rechazarlos.", criteria: ["initial-cookie-risk"], controls: ["DS-PRIV-05"] },
   { id: "security", label: "Seguridad", description: "Comprueba si el sitio se encuentra, si la conexión protege la información y si el navegador recibe barreras frente a algunos ataques.", criteria: ["dns-integrity", "transport-security", "http-availability", "security-headers"], controls: ["DS-DNS-01", "DS-TLS-01", "DS-TLS-02", "DS-HTTP-01", "DS-HDR-01"] },
   { id: "performance", label: "Rendimiento", description: "Mide esta página con Lighthouse en móvil simulado y con una prueba propia en escritorio.", criteria: ["performance"], controls: ["DS-QUAL-02"] },
@@ -721,7 +721,7 @@ function ReportSummary({
               <ReportCategoryCard
                 key={category.id}
                 categoryId={category.id}
-                title={"cardTitle" in category ? category.cardTitle : category.label}
+                title={category.label}
                 label={category.label}
                 score={categoryScore}
                 scoreLabel={categoryScoreLabel}
@@ -980,15 +980,15 @@ function getReportTakeaway(report: PublicReport, state: string): string {
   }
   if (report.globalAssessment.status === "review") {
     if (report.globalAssessment.score !== null) {
-      return "La nota provisional del gráfico se basa solo en Ética porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.";
+      return "La nota provisional del gráfico se basa solo en Legalidad porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.";
     }
     if (state !== "updating") {
       return problems > 0
-        ? `En Ética hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"} y ${unknown} que no se pudo${unknown === 1 ? "" : "n"} comprobar.`
+        ? `En Legalidad hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"} y ${unknown} que no se pudo${unknown === 1 ? "" : "n"} comprobar.`
         : "El informe terminó con comprobaciones sin completar.";
     }
     return problems > 0
-      ? "Hay criterios de Ética que no se cumplen y la revisión sigue en curso."
+      ? "Hay criterios de Legalidad que no se cumplen y la revisión sigue en curso."
       : "La revisión sigue en curso.";
   }
   if (assessed.length === 0) {
@@ -997,14 +997,14 @@ function getReportTakeaway(report: PublicReport, state: string): string {
       : "El informe terminó sin datos suficientes para una valoración.";
   }
   if (problems > 0) {
-    return `En Ética hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"}. Consulta el detalle.`;
+    return `En Legalidad hay ${problems} criterio${problems === 1 ? "" : "s"} que no se cumple${problems === 1 ? "" : "n"}. Consulta el detalle.`;
   }
   if (unknown > 0) {
     return state === "updating"
       ? "Las comprobaciones restantes siguen en curso."
       : "El informe terminó con comprobaciones sin completar.";
   }
-  return "No se detectaron incumplimientos en los criterios de Ética comprobados. Esto no descarta problemas fuera de su alcance.";
+  return "No se detectaron incumplimientos en los criterios de Legalidad comprobados. Esto no descarta problemas fuera de su alcance.";
 }
 
 function getCriterionEvidenceSummary(

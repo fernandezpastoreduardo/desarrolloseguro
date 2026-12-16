@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { AspectProgress } from "./aspect-progress.js";
 import { createInitialPublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 
-const ASPECTS = ["Ética", "Privacidad", "Seguridad", "Rendimiento"];
+const ASPECTS = ["Legalidad", "Privacidad", "Seguridad", "Rendimiento"];
 
 describe("AspectProgress", () => {
   afterEach(cleanup);
@@ -28,7 +28,7 @@ describe("AspectProgress", () => {
     const items = within(list).getAllByRole("listitem");
 
     expect(items.map((item) => item.textContent)).toEqual([
-      "Ética: pendiente",
+      "Legalidad: pendiente",
       "Privacidad: en curso",
       "Seguridad: comprobado",
       "Rendimiento: comprobado",

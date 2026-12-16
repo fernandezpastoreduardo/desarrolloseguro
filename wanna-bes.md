@@ -382,3 +382,12 @@ vivo» usa provisionalmente los textos de la lámina
 usuario revisará titular, cinta de hallazgos, «Cinco lentes», pasos, públicos,
 servicios y llamada final. Al hacerlo, actualizar la home, sus tests y
 `doc/desarrollo-seguro.md`, y eliminar este apartado.
+
+## Rótulo «Ética» en los textos de interpretación del motor
+
+Aplazado en T9g del rediseño (2026-12-16). El informe de `/app/` nombra
+«Legalidad» a la categoría `ethics`, pero los textos `interpretation` de
+`apps/desarrollo-seguro/core/src/domain-ethics-score.ts` aún empiezan por
+«Ética…». Esos textos viajan dentro de los informes guardados, así que
+cambiarlos afecta a datos persistidos y a tests del worker y la API. Al
+abordarlo, decidir si los informes ya publicados conservan su texto.

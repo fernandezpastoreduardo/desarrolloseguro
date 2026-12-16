@@ -361,6 +361,11 @@ Subtareas, en este orden (un commit cada una, con su documentación):
   rótulo «Ética» que quedaba en el resumen). Cada infracción muestra
   conducta, precepto, tipificación, organismo y multa máxima cuando el
   informe trae esos datos; no se inventan datos que el contrato no tenga.
+  Hecho: las infracciones siguen en el cuerpo del informe además de en la
+  tarjeta (norma 19: un incumplimiento acreditado no se esconde tras un
+  clic); los anillos conservan el color por banda porque transmite el
+  nivel. «Evaluación ética» se mantiene como marco general del producto;
+  los textos de interpretación del motor quedan en `wanna-bes.md`.
 
 ### T10 — Documentación humana y cierre
 

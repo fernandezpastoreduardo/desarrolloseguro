@@ -44,7 +44,7 @@ describe("PublicReportHistorySection", () => {
     expect(within(item).getByRole("link")).toHaveAttribute("href", "?report=id%20with%20space");
     expect(within(item).getByText("29 nov 2026, 11:00")).toBeVisible();
     expect(within(item).getByText("Global 52/100")).toBeVisible();
-    expect(within(item).getByText("domain-v5 · Ética 48/100 · Controles observados aprobados")).toBeVisible();
+    expect(within(item).getByText("domain-v5 · Legalidad 48/100 · Controles observados aprobados")).toBeVisible();
   });
 
   it("preserves received ordering and renders plural, non-current and review labels", () => {
@@ -57,6 +57,6 @@ describe("PublicReportHistorySection", () => {
     expect(items[0]).toHaveAttribute("data-current", "false");
     expect(within(items[0]).getByText("En revisión")).toBeVisible();
     expect(within(items[1]).getByText("Sin nota global")).toBeVisible();
-    expect(within(items[1]).getByText(/Ética sin nota · En revisión/)).toBeVisible();
+    expect(within(items[1]).getByText(/Legalidad sin nota · En revisión/)).toBeVisible();
   });
 });

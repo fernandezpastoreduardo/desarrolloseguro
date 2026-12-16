@@ -464,7 +464,7 @@ test(
   const aspectProgress = page.getByRole("list", {
     name: "Progreso de las comprobaciones",
   });
-  await expect(aspectProgress).toContainText("Ética: en curso");
+  await expect(aspectProgress).toContainText("Legalidad: en curso");
   await expect(aspectProgress).toContainText("Privacidad: pendiente");
   await expect(aspectProgress).toContainText("Seguridad: comprobado");
   await expect(aspectProgress).toContainText("Rendimiento: en curso");
@@ -502,9 +502,10 @@ test(
     "fill",
     "rgb(32, 35, 34)",
   );
+  // La línea de estado bajo el título de la tarjeta usa el texto atenuado (lámina T9g).
   await expect(page.locator(".ds-portal__category-heading strong").first()).toHaveCSS(
     "color",
-    "rgb(32, 35, 34)",
+    "rgb(90, 94, 91)",
   );
   const technicalEvidenceSections = page.locator(".ds-portal__technical-details summary");
   await expect(technicalEvidenceSections).toHaveCount(1);
@@ -516,7 +517,7 @@ test(
   await expect(page.getByText("Política que restringe contenido cargado (CSP)")).toBeVisible();
   await page.getByRole("button", { name: "Cerrar detalle" }).click();
   await categoryButtons.nth(0).click();
-  await expect(page.getByRole("dialog", { name: "Ética" })).toBeVisible();
+  await expect(page.getByRole("dialog", { name: "Legalidad" })).toBeVisible();
   await expect(
     page.locator('.ds-portal__category-modal .ds-portal__ethics-criteria li[data-status="fail"] > span').first(),
   ).toHaveText("Problema detectado");
@@ -658,7 +659,7 @@ test("retry submits another analysis request without reloading", async ({ page }
   await expect(page.getByRole("progressbar", { name: "Progreso del análisis" }))
     .toHaveAttribute("data-phase", "queued");
   await expect(page.getByRole("list", { name: "Progreso de las comprobaciones" }))
-    .toContainText("Ética: en curso", { timeout: 10_000 });
+    .toContainText("Legalidad: en curso", { timeout: 10_000 });
   await expect(retry).toHaveCount(0);
   expect(page.url()).toBe(pageUrlBeforeRetry);
   expect(statusReads).toBeGreaterThanOrEqual(3);
