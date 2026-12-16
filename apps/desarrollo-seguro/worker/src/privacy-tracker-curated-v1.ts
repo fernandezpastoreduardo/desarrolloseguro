@@ -13,13 +13,15 @@ import type { PrivacyTrackerCuratedEntry } from "./privacy-tracker-catalog-types
  */
 export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] = [
   {
+    // La ayuda oficial de GA4 declara que sus etiquetas JavaScript usan "first-party cookies" y documenta `_ga` y
+    // `_ga_<container-id>`. Las cookies adicionales de la vinculación con Google Ads no se nombran en esa página.
     providerId: "google-analytics",
     provider: "Google Analytics",
     category: "analytics",
     hostnames: ["google-analytics.com", "analytics.google.com"],
-    cookieNames: [],
-    firstPartyNames: [],
-    sourceUrl: "https://developers.google.com/tag-platform/gtagjs",
+    cookieNames: ["_ga", "_ga_*"],
+    firstPartyNames: ["_ga", "_ga_*"],
+    sourceUrl: "https://support.google.com/analytics/answer/11397207",
     reviewedAt: "2026-12-16",
   },
   {

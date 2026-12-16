@@ -203,8 +203,21 @@ describe("seed and curated composition", () => {
 
 describe("classifyTrackerCookie edge cases", () => {
   it("does not recognize a cookie name for a provider whose cookie list is empty", () => {
-    expect(classifyTrackerCookie("_ga", ".google-analytics.com")).toMatchObject({ recognized: false });
-    expect(classifyTrackerCookie("_ga", "example.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("twclid", ".ads-twitter.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("twclid", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("recognizes the GA4 first-party cookies documented officially, only with the audited site hostname", () => {
+    expect(classifyTrackerCookie("_ga", ".example.com", "www.example.com")).toMatchObject({
+      recognized: true,
+      providerId: "google-analytics",
+      category: "analytics",
+      basis: "first_party_site",
+    });
+    expect(classifyTrackerCookie("_ga_4ZW5GCS16C", "example.com", "example.com")).toMatchObject({ recognized: true, providerId: "google-analytics" });
+    expect(classifyTrackerCookie("_ga", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_gid", "example.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_gat", "example.com", "example.com")).toMatchObject({ recognized: false });
   });
 
   it("recognizes first-party names that the provider documents officially, only with the audited site hostname", () => {
