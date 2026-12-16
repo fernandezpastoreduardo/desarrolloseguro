@@ -9,6 +9,14 @@ export type PublicAuditPublishedCopyV1 = {
   description: string;
 };
 
+/** Condiciones fijas de la medición de hallazgos legales de navegador antes de elegir (descargo visible). */
+export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
+  "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies." as const;
+
+/** Descargo visible de cada hallazgo legal de navegador: hecho medido, no resolución sancionadora. */
+export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
+  "Es un hecho medido, no una resolución sancionadora. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
+
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
   audit_complete: {
     title: "Auditoría completada",
@@ -87,7 +95,7 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
   },
   tracking_storage_before_choice: {
     title: "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
-    description: "Antes de cualquier elección de consentimiento, el navegador registró cookies o almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación o acceso sin consentimiento vulnera el artículo 22.2 de la LSSI. El informe muestra la infracción tipificada, la autoridad competente y la multa legal prevista.",
+    description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. Calificación legal: infracción leve, artículo 38.4.g de la LSSI. La severidad del informe es un criterio interno y no es la calificación legal.",
   },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",

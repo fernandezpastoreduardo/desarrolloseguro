@@ -3,6 +3,7 @@ import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { resolvePublicAuditModelAdvisoryCopyV2 } from "./public-audit-model-advisory-copy-v2.js";
 import {
+  FINDING_SEVERITY_LABEL,
   formatAuditDate,
   getCertaintyLabel,
   getFindingSeverityLabel,
@@ -11,8 +12,11 @@ import {
   getLegalAuthorityLabel,
   getLegalConditionLabel,
   getLegalConductLabel,
+  getLegalTipificationLabel,
   getPhaseLabel,
 } from "./public-audit-report-copy.js";
+import { MeasurementNotes } from "./public-audit-report-measurement-notes.js";
+import { measurementObservedAt } from "./public-audit-report-measurement-date.js";
 
 type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
 type LegalProvision = PublicAuditReport["legalConsequences"][number]["provisions"][number];
@@ -36,12 +40,18 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
                 <h3>{getFindingHeading(finding.classification, copy.title)}</h3>
                 <p>{copy.description}</p>
                 <dl className="ds-audit-report__definition-grid">
-                  <div><dt>Gravedad</dt><dd>{getFindingSeverityLabel(finding.severity)}</dd></div>
+                  <div><dt>{FINDING_SEVERITY_LABEL}</dt><dd>{getFindingSeverityLabel(finding.severity)}</dd></div>
                   <div><dt>Certeza</dt><dd>{getCertaintyLabel(finding.certainty)}</dd></div>
                   <div><dt>Fase</dt><dd>{getPhaseLabel(finding.phase)}</dd></div>
                 </dl>
                 <SourceLinks sourceRefs={finding.sourceRefs} report={report} />
                 <p className="ds-audit-report__muted">Evidencia pública enlazada: {finding.evidenceRefs.length} referencia(s). El contenido bruto no se publica.</p>
+                {finding.classification === "legal" && (
+                  <MeasurementNotes
+                    observedAt={measurementObservedAt("evidence" in report ? report.evidence : undefined, finding.evidenceRefs)}
+                    disclaimer
+                  />
+                )}
               </li>
             );
           })}
@@ -99,7 +109,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
                 const distributionPenalty = "distributionPenalty" in group ? group.distributionPenalty : group.scalePenalty;
                 const distributionLabel = "distributionPenalty" in group ? "Penalización por distribución acreditada" : "Penalización por escala acreditada";
                 return <li key={group.factGroupRef}>
-                  <strong>Grupo de hechos · gravedad {group.severity === "none" ? "ninguna acreditada" : getFindingSeverityLabel(group.severity)}</strong>
+                  <strong>Grupo de hechos · {FINDING_SEVERITY_LABEL}: {group.severity === "none" ? "ninguna acreditada" : getFindingSeverityLabel(group.severity)}</strong>
                   <span>Penalización por consecuencia: {group.consequencePenalty} puntos.</span>
                   <span>{distributionLabel}: {distributionPenalty} puntos.</span>
                 </li>;
@@ -140,6 +150,9 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
                 <article className="ds-audit-report__legal-provision" key={`${provision.lawCode}:${provision.version}:${provision.article}`}>
                   <p><strong>Precepto:</strong> {getLawTitle(provision.lawCode, report)}, art. {provision.article}.</p>
                   <p><strong>Clasificación:</strong> {getConsequenceLabel(provision.classification)}.</p>
+                  {getLegalTipificationLabel(provision.lawCode, provision.article) !== null && (
+                    <p><strong>Calificación legal:</strong> {getLegalTipificationLabel(provision.lawCode, provision.article)}.</p>
+                  )}
                   <p><strong>Organismo competente:</strong> {getLegalAuthorityLabel(provision.competentAuthority.code)}.</p>
                   <p><strong>Vía de actuación:</strong> {getLegalActionRouteLabel(provision.actionRouteCode)}</p>
                   <FineSummary sanction={provision.sanction} />

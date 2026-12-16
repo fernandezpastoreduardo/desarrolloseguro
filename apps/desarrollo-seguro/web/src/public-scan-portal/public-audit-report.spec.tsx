@@ -88,13 +88,13 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
     expect(screen.getByText("Resolución DNS")).toBeInTheDocument();
     expect(screen.getByText(/Host observado: example\.org; estado DNS: resuelto/u)).toBeInTheDocument();
-    expect(screen.getByText(/Gravedad grave: máximo 50\/100/u)).toBeInTheDocument();
+    expect(screen.getByText(/Severidad del informe \(criterio interno\) grave: máximo 50\/100/u)).toBeInTheDocument();
   });
 
   it("shows a critical score cap of 39 without implying certification", () => {
     render(<PublicAuditReportView report={publicAuditReportV2Fixture("critical-cap")} />);
     expect(screen.getByLabelText("Evaluación ética: 39 de 100")).toBeInTheDocument();
-    expect(screen.getByText(/Gravedad crítica: máximo 39\/100/u)).toBeInTheDocument();
+    expect(screen.getByText(/Severidad del informe \(criterio interno\) crítica: máximo 39\/100/u)).toBeInTheDocument();
     expect(screen.getByText(/no es certificación/u)).toBeInTheDocument();
   });
 

@@ -2,14 +2,19 @@
 
 ## Qué detecta
 
-Cuando el navegador registra, antes de que el usuario elija nada en el aviso de cookies, una cookie o una clave de almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales reconocido por el catálogo, el informe muestra un **incumplimiento legal acreditado** por proveedor.
+Cuando el navegador observa, antes de que el usuario elija nada en el aviso de cookies, la instalación de una cookie o una clave de almacenamiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales reconocido por el catálogo, el informe muestra un **incumplimiento legal acreditado** por proveedor.
 
 El hallazgo se llama «Incumplimiento legal acreditado: cookies de seguimiento antes de elegir» y cita:
 
 - la evidencia: las cookies o claves del proveedor en cada rama de la auditoría donde aparecieron antes de elegir;
-- el precepto: artículo 22.2 de la Ley 34/2002 (LSSI), tipificado como infracción leve en el artículo 38.4.g;
-- la multa legal prevista: hasta 30.000 € según el artículo 39 de la LSSI. Es un máximo legal, no una multa impuesta;
-- la autoridad competente: la Agencia Española de Protección de Datos, según el artículo 43.1. Puede actuar de oficio o por denuncia; la denuncia no es necesaria.
+- el precepto: artículo 22.2 de la Ley 34/2002 (LSSI);
+- la calificación legal: **infracción leve**, artículo 38.4.g de la LSSI;
+- la multa legal prevista: hasta 30.000 € según el artículo 39 de la LSSI. Es un máximo legal, no una multa impuesta; la cuantía final depende de los criterios del artículo 40 y no hay resolución;
+- la autoridad competente: la Agencia Española de Protección de Datos, según el artículo 43.1. Puede actuar de oficio o por denuncia; la denuncia no es necesaria;
+- la severidad del informe (`grave`): es un **criterio interno** que pesa en la nota. No es la calificación legal y el informe no la usa como adjetivo de la infracción;
+- la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora; la calificación definitiva corresponde a la AEPD; el informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.
+
+Las condiciones de medición son: observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas, sin interactuar con el aviso de cookies. Si la fecha de observación no puede localizarse en la evidencia citada, el informe lo dice; no usa una fecha por defecto.
 
 ## Qué no detecta
 

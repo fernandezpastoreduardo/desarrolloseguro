@@ -11,6 +11,7 @@ Esta guía explica qué muestra la sección **«Cookies, almacenamiento y tercer
 ## Qué contiene, en orden
 
 1. **Encabezado y explicación.** Indica que lo observado es el estado antes de cualquier elección de consentimiento, y que se publican nombres, dominios y atributos, nunca valores.
+   Después muestra la **fecha de observación** (la más temprana de las filas, en UTC) y las **condiciones de medición**: observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas, sin interactuar con el aviso de cookies. Si ninguna fila trae fecha, lo indica como «Fecha de observación no disponible».
 2. **Totales.** Tres cifras: cookies, claves de almacenamiento y peticiones a terceros.
 3. **Leyenda.**
    - *Reconocido*: figura en nuestro catálogo curado de proveedores de seguimiento, con su categoría.
@@ -53,12 +54,15 @@ El informe solo recibe el identificador de catálogo del proveedor (por ejemplo,
 
 Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **incumplimiento legal acreditado** en la sección de hallazgos, con el título «Incumplimiento legal acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
 
-- **Conducta:** instalación o acceso a cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
-- **Precepto:** Ley 34/2002 (texto consolidado), artículo 38.4.g.
+- **Conducta:** instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
+- **Precepto:** Ley 34/2002 (texto consolidado), artículo 22.2.
 - **Clasificación:** infracción administrativa.
+- **Calificación legal:** infracción leve (artículo 38.4.g de la LSSI).
 - **Organismo competente:** Agencia Española de Protección de Datos (AEPD).
 - **Vía de actuación:** de oficio o por denuncia; la denuncia no es requisito.
 - **Multa máxima prevista:** la cifra máxima que la fuente prevé. No es una sanción impuesta ni automática.
+
+Junto al hallazgo se muestran la fecha de observación, las condiciones de medición y un descargo: es un hecho medido, no una resolución sancionadora, y la calificación definitiva corresponde a la AEPD. La severidad del informe (`grave`) aparece etiquetada como «Severidad del informe (criterio interno)»; es un criterio de la nota, no la calificación legal.
 
 Los incumplimientos legales se nombran como tales cuando la evidencia los acredita. No se presentan como señales ni como riesgos.
 

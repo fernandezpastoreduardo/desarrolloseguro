@@ -11,7 +11,7 @@ import { PublicAuditReportFindingsSection } from "./public-audit-report-findings
 import { PublicAuditReportMeasurementsSection } from "./public-audit-report-measurements-section.js";
 import { PublicAuditReportSourcesSection } from "./public-audit-report-sources-section.js";
 import { PublicAuditReportTimeline } from "./public-audit-report-timeline.js";
-import { formatAuditDate, getCauseLabel, getFindingSeverityLabel, getPhaseLabel, getStageLabel } from "./public-audit-report-copy.js";
+import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getFindingSeverityLabel, getPhaseLabel, getStageLabel } from "./public-audit-report-copy.js";
 import "./public-audit-report.scss";
 
 const SEVERITY_ORDER = { critical: 4, grave: 3, moderate: 2, low: 1 } as const;
@@ -97,7 +97,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
             {leadFinding && (
               <div className="ds-audit-report__lead-finding">
                 <h3>{leadFinding.classification === "legal" ? "Incumplimiento legal acreditado" : resolvePublicAuditFindingCopyV1(leadFinding.findingCode).title}</h3>
-                <p>{getFindingSeverityLabel(leadFinding.severity)} · certeza confirmada · {getPhaseLabel(leadFinding.phase)}</p>
+                <p>{FINDING_SEVERITY_LABEL}: {getFindingSeverityLabel(leadFinding.severity)} · certeza confirmada · {getPhaseLabel(leadFinding.phase)}</p>
               </div>
             )}
             {!canShowScore && (
@@ -109,7 +109,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
               </div>
             )}
             {report.policyVersion === "public-audit-published-report-v2" && report.score.severityCaps.length > 0 && (
-              <div className="ds-audit-report__score-caps" role="group" aria-label="Límites de nota por gravedad acreditada">
+              <div className="ds-audit-report__score-caps" role="group" aria-label="Límites de nota por severidad acreditada">
                 <h3>Límites aplicados por hechos acreditados</h3>
                 <ul>
                   {report.score.severityCaps.map((cap) => {
@@ -119,7 +119,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
                       .filter((finding) => finding !== undefined);
                     return (
                       <li key={cap.factGroupRef}>
-                        <strong>Gravedad {cap.severity === "critical" ? "crítica" : "grave"}: máximo {cap.maximum}/100.</strong>
+                        <strong>{FINDING_SEVERITY_LABEL} {cap.severity === "critical" ? "crítica" : "grave"}: máximo {cap.maximum}/100.</strong>
                         {findings && findings.length > 0 && <span> Grupo causal: {findings.map((finding) => resolvePublicAuditFindingCopyV1(finding.findingCode).title).join("; ")}.</span>}
                         {!findings?.length && <span> Grupo causal acreditado en la rúbrica.</span>}
                       </li>

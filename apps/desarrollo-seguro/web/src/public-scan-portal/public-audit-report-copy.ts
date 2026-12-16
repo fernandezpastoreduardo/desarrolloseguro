@@ -50,7 +50,7 @@ const LEGAL_AUTHORITY_LABELS: Readonly<Record<string, string>> = {
 };
 
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
-  tracker_storage_without_consent: "Instalación o acceso a cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento",
+  tracker_storage_without_consent: "Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento",
 };
 
 const PHASE_LABELS: Record<(typeof AUDIT_PHASES)[number], string> = {
@@ -150,6 +150,18 @@ export function getLegalActionRouteLabel(code: PublicAuditPublishedReportV1["leg
     administrative_procedure: "Procedimiento administrativo.",
     unknown: "Vía de actuación no determinada por la fuente.",
   }[code];
+}
+
+/** Etiqueta fija de la severidad del modelo: criterio interno del informe, nunca calificación legal. */
+export const FINDING_SEVERITY_LABEL = "Severidad del informe (criterio interno)";
+
+/** Calificación legal por precepto (`lawCode:article`). Solo los preceptos con tipificación revisada aparecen. */
+const LEGAL_TIPIFICATION_LABELS: Readonly<Record<string, string>> = {
+  "es-lssi:38.4.g": "infracción leve (art. 38.4.g LSSI)",
+};
+
+export function getLegalTipificationLabel(lawCode: string, article: string): string | null {
+  return LEGAL_TIPIFICATION_LABELS[`${lawCode}:${article}`] ?? null;
 }
 
 export function getFindingSeverityLabel(severity: PublicAuditPublishedReportV1["findings"][number]["severity"]): string {

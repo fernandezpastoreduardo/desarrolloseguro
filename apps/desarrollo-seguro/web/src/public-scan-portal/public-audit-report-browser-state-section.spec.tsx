@@ -100,6 +100,16 @@ describe("PublicAuditReportView browser state integration", () => {
     unmount();
   });
 
+  it("states the measurement date and the clean-profile conditions without any legal wording", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    const section = screen.getByRole("region", { name: "Cookies, almacenamiento y terceros antes de elegir" });
+    expect(within(section).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
+    expect(within(section).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(
+      "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies.",
+    );
+    expect(section).not.toHaveTextContent(/infracción|sancion|acceso a/iu);
+  });
+
   it("keeps reports without browser evidence unchanged", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
     expect(screen.queryByRole("heading", { name: "Cookies, almacenamiento y terceros antes de elegir" })).not.toBeInTheDocument();

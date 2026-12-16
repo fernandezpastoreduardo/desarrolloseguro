@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { browserProviderName } from "./public-audit-report-browser-provider-names.js";
+import { measurementObservedAt } from "./public-audit-report-measurement-date.js";
 
 /**
  * Modelo de presentación de la sección «Cookies, almacenamiento y terceros antes de elegir».
@@ -75,6 +76,8 @@ export type BrowserStateProviderSummary = {
 export type BrowserStateCounts = { cookies: number; storageKeys: number; requests: number };
 
 export type BrowserStateModel = {
+  /** Fecha de observación de las filas mostradas (la más temprana); null si ninguna fila la trae. */
+  observedAt: string | null;
   counts: BrowserStateCounts;
   providers: BrowserStateProviderSummary[];
   unrecognized: BrowserStateCounts;
@@ -109,6 +112,7 @@ export function buildBrowserStateModel(evidence: readonly PublishedEvidence[]): 
   }
 
   return {
+    observedAt: measurementObservedAt(rows, rows.map((row) => row.evidenceRef)),
     counts,
     providers: [...providers.values()].sort((left, right) => left.name.localeCompare(right.name, "es")),
     unrecognized,
