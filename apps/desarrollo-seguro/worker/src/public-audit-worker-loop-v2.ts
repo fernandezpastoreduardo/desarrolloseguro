@@ -2,6 +2,11 @@ import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
 import {
+  type PublicAuditV2BrowserDiagnosticCode,
+  readPublicAuditV2BrowserDiagnostic,
+  type PublicAuditV2BrowserDiagnostic,
+} from "./public-audit-v2-browser-diagnostic.js";
+import {
   RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS,
   RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS,
 } from "./runtime-coordinator-timeouts.js";
@@ -46,6 +51,11 @@ export type PublicAuditProcessorSuccessV2 = {
   captureFacts: Record<string, unknown>;
   report: Record<string, unknown>;
   requestedUrl404Context: PublicAuditRequestedUrl404AdmissionContextV1;
+  /**
+   * Internal closed diagnosis of an incomplete browser observation. Only the loop reads it: it is emitted on the
+   * diagnostic channel and never handed to the report store.
+   */
+  browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
 };
 
 export type PublicAuditProcessorFailureV2 = {
@@ -61,7 +71,10 @@ export type PublicAuditWorkerLoopDiagnosticV2 = {
   stage: "claim" | "heartbeat" | "progress" | "processor" | "publish" | "fail";
   code: "public_store_unavailable" | "public_claim_invalid" | "public_progress_invalid"
     | "public_progress_rejected" | "public_processor_failed" | "public_processor_result_invalid"
-    | "public_publish_failed" | "public_fail_rejected" | "public_job_failed" | "public_job_lease_lost";
+    | "public_publish_failed" | "public_fail_rejected" | "public_job_failed" | "public_job_lease_lost"
+    | "public_browser_observation_incomplete";
+  /** Only with `public_browser_observation_incomplete`: the closed codes of the browser diagnosis. */
+  browserCodes?: PublicAuditV2BrowserDiagnosticCode[];
 };
 
 type PublicAuditJobStorePortV2 = {
@@ -271,6 +284,11 @@ async function executeClaim(
     }
 
     if (shutdownSignal.aborted || processorController.signal.aborted || state.leaseLost || state.storeUnavailable) return;
+    if (parsed.browserDiagnostic !== undefined) {
+      diagnose(dependencies, {
+        stage: "processor", code: "public_browser_observation_incomplete", browserCodes: parsed.browserDiagnostic.codes,
+      });
+    }
     await publishResult(claim, parsed, dependencies);
   } finally {
     acceptingProgress = false;
@@ -426,8 +444,12 @@ function parseClaim(input: unknown): PublicAuditJobClaimV2 | null {
 function parseProcessorResult(input: unknown, claim: PublicAuditJobClaimV2): PublicAuditProcessorResultV2 | null {
   if (!isPlainRecord(input) || input.analysisId !== claim.jobId) return null;
   if (input.outcome === "ready_for_persistence" || input.outcome === "incomplete") {
+    const hasDiagnostic = Object.hasOwn(input, "browserDiagnostic");
+    const diagnosticValid = !hasDiagnostic || (input.outcome === "incomplete" &&
+      readPublicAuditV2BrowserDiagnostic(input.browserDiagnostic) !== null);
+    if (!diagnosticValid) return null;
     if (!exactKeys(input, ["outcome", "analysisId", "runId", "requestId", "reportId", "run", "captureFacts", "report",
-      "requestedUrl404Context"]) ||
+      "requestedUrl404Context"], hasDiagnostic ? ["browserDiagnostic"] : []) ||
         !isUuid(input.runId) || !isUuid(input.requestId) || !isUuid(input.reportId) ||
         new Set([claim.jobId, input.runId, input.requestId, input.reportId]).size !== 4 ||
         !isPlainRecord(input.captureFacts) || !isPlainRecord(input.run) || !isPlainRecord(input.report) ||
@@ -548,9 +570,10 @@ function validTargetUrl(input: unknown, hostname: string): input is string {
   }
 }
 
-function exactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
+function exactKeys(input: Record<string, unknown>, keys: readonly string[], optionalKeys: readonly string[] = []): boolean {
   const actual = Object.keys(input);
-  return actual.length === keys.length && keys.every((key) => Object.hasOwn(input, key));
+  const allowed = [...keys, ...optionalKeys];
+  return actual.every((key) => allowed.includes(key)) && keys.every((key) => Object.hasOwn(input, key));
 }
 
 function isPlainRecord(input: unknown): input is Record<string, unknown> {

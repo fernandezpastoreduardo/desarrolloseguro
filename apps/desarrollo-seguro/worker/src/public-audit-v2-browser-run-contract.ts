@@ -10,7 +10,12 @@ import { OBSERVATION_ISSUE_CODES, type ObservationIssueCode, observationIssues }
  */
 export const PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION = 1;
 export const PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES = 4 * 1024;
-export const PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES = 1024 * 1024;
+/**
+ * Tope de la salida. Con 400 entradas por lista y nombres de 256 caracteres, el peor caso que admite el validador
+ * mide 1 240 514 bytes (caracteres de 4 bytes en UTF-8) y 1 650 114 bytes (sustitutos aislados, escapados como
+ * \uXXXX en JSON): 1 MiB no alcanzaba. Ver la prueba de tamaño del contrato.
+ */
+export const PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES = 2 * 1024 * 1024;
 
 export type PublicAuditV2BrowserRunBudget = {
   timeoutMs: number;

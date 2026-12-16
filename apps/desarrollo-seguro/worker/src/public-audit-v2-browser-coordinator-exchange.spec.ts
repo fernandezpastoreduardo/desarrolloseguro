@@ -95,7 +95,7 @@ describe("createPublicAuditV2BrowserCoordinatorSocketExchange", () => {
     await expect(exchange("{}\n", controller.signal)).rejects.toThrow("request_aborted");
   });
 
-  it("stops reading a response above the 1 MiB contract limit", async () => {
+  it("stops reading a response above the contract output limit", async () => {
     const coordinator = await fakeCoordinator((socket) => {
       socket.on("data", () => {
         socket.write(Buffer.alloc(PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES + 1, "a"));

@@ -10,7 +10,12 @@ import {
   serializePublicAuditV2BrowserRunInput,
   serializePublicAuditV2BrowserRunOutput,
 } from "./public-audit-v2-browser-run-contract.js";
-import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import {
+  MAX_COOKIES,
+  MAX_STORAGE_KEYS,
+  MAX_THIRD_PARTY_REQUESTS,
+  type PublicAuditV2BrowserObservation,
+} from "./public-audit-v2-browser-observation-types.js";
 
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174000";
 const TARGET = "https://example.org/";
@@ -238,5 +243,33 @@ describe("public audit V2 browser run output contract", () => {
   it("never serializes an invalid output", () => {
     expect(issuesOf(() => serializePublicAuditV2BrowserRunOutput(output(observed({ failureCode: "navigation_failed" })), EXPECTED)))
       .toEqual(["observation_failure_code_inconsistent"]);
+  });
+
+  it("fits the largest output the validator admits: 400 entries per list with 256-character names and 253-character hostnames", () => {
+    // Medición de W6 (tamaño real del peor caso válido): 626 114 bytes con ASCII, 831 K con comillas (escapadas),
+    // 1 240 514 con caracteres de 4 bytes y 1 650 114 con sustitutos aislados (cada uno escapado como \uXXXX).
+    // Con el tope anterior de 1 MiB, los dos últimos casos se rechazaban como output_too_large.
+    const hostname = ["a".repeat(63), "b".repeat(63), "c".repeat(63), "d".repeat(57), "com"].join(".");
+    const largest = (unit: string): PublicAuditV2BrowserObservation => {
+      const name = unit.repeat(256);
+      return observed({
+        requestedHostname: hostname,
+        cookies: Array.from({ length: MAX_COOKIES }, () => ({
+          name, domain: hostname, secure: true, httpOnly: true, sameSite: "strict" as const, session: false, setBy: "unknown" as const,
+        })),
+        webStorage: Array.from({ length: MAX_STORAGE_KEYS }, () => ({ storageKind: "indexed_db" as const, keyName: name, hostname })),
+        thirdPartyRequests: Array.from({ length: MAX_THIRD_PARTY_REQUESTS }, () => ({
+          hostname, resourceType: "x".repeat(32), statusCode: 599, outcome: "pending" as const, hasIdentifierParam: true,
+        })),
+      });
+    };
+    const expected = { requestId: REQUEST_ID, targetUrl: `https://${hostname}/` };
+    const sizes = ["a", "\u{1F600}", "\uD800"].map((unit) => {
+      const line = serializePublicAuditV2BrowserRunOutput(output(largest(unit)), expected);
+      expect(parsePublicAuditV2BrowserRunOutputText(line, expected).observation.cookies).toHaveLength(MAX_COOKIES);
+      return Buffer.byteLength(line, "utf8");
+    });
+    expect(sizes.every((size) => size <= PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES)).toBe(true);
+    expect(sizes[2]).toBeGreaterThan(MIB);
   });
 });

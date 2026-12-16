@@ -70,6 +70,67 @@ describe("public audit worker loop V2", () => {
     expect(ports.fail).not.toHaveBeenCalled();
   });
 
+  it("emits the closed browser diagnosis on the internal channel and never hands it to the store", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const aggregate = { ...successResult("incomplete"), browserDiagnostic: { codes: ["navigation_timeout", "proxy_missing"] } };
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => aggregate),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics).toContainEqual({
+      stage: "processor", code: "public_browser_observation_incomplete", browserCodes: ["navigation_timeout", "proxy_missing"],
+    });
+    expect(ports.publish).toHaveBeenCalledWith(claim.jobId, claim.leaseToken,
+      { run: aggregate.run, captureFacts: aggregate.captureFacts, report: aggregate.report },
+      aggregate.requestedUrl404Context);
+    expect(JSON.stringify(ports.publish.mock.calls)).not.toContain("navigation_timeout");
+    expect(ports.fail).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["free text", { codes: ["Chromium crashed at /home/user"] }],
+    ["an empty list", { codes: [] }],
+    ["an extra key", { codes: ["navigation_timeout"], detail: "x" }],
+  ])("fails closed with report_validation_failed when the browser diagnosis carries %s", async (_label, browserDiagnostic) => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => ({ ...successResult("incomplete"), browserDiagnostic })),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.publish).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+  });
+
+  it("rejects a browser diagnosis on a complete result", async () => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => ({ ...successResult("complete"), browserDiagnostic: { codes: ["proxy_missing"] } })),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.publish).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+  });
+
   it("rejects an unknown profile before processor, fail or publisher", async () => {
     const controller = new AbortController();
     const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];

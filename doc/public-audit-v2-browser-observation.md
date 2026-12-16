@@ -38,6 +38,12 @@ La observación devuelve `observed` con sus listas, o `failed` con un código:
 
 Nunca lanza excepciones hacia quien la llama.
 
+## Diagnóstico interno cuando el navegador no llega al informe
+
+El informe público no cambia: si la observación no llega a él, la etapa de captura publica su causa cerrada de siempre (`capture_timeout`, `capture_protocol_failed`, `capture_budget_exceeded` o `capture_observation_incomplete`).
+
+Además, el procesador conserva un diagnóstico interno con una lista cerrada de códigos: los de fallo de navegador de la tabla anterior, los de transporte con el coordinador (`coordinator_unreachable`, `coordinator_socket_untrusted`, `coordinator_request_aborted`, `coordinator_response_too_large`), los de contrato (`coordinator_response_invalid`, `contract_violation`, con el código concreto del contrato) y `observation_unexpected_error` para lo que no estaba previsto. El bucle del worker lo emite por su canal interno de diagnóstico y no lo guarda en el informe ni en la base de datos. Nunca contiene URLs, valores ni texto libre.
+
 ## Limitaciones
 
 - Frames que no exponen su almacenamiento se descartan y cuentan en `discardedEntries`.

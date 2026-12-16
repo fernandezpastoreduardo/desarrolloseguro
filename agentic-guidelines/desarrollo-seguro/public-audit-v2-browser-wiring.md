@@ -77,7 +77,7 @@ Estado: contrato definido y probado en el worker; no cableado. Ni el coordinador
 - `observation` es el resultado de `observePublicAuditV2BeforeChoice` tal como lo define `public-audit-v2-browser-observation-types.ts`.
 - El validador de forma es estricto: rechaza campos desconocidos en el objeto y en cada entrada, enumeraciones fuera de rango, `failureCode` fuera de la lista cerrada, incoherencias entre `status`/`failureCode` y listas (un fallo debe llevar listas vacías), listas por encima de `MAX_COOKIES`, `MAX_STORAGE_KEYS` y `MAX_THIRD_PARTY_REQUESTS`, nombres con caracteres de control o más de 256 caracteres, y marcas temporales que no son ISO 8601 canónicas.
 - Al validar la salida frente a la petición, comprueba que `requestId` coincide y que `requestedHostname` es el host de `targetUrl`.
-- Si la salida supera 1 MiB (UTF-8), se devuelve `output_too_large`. El límite es una cota de seguridad frente a un proceso que emita de más; el tamaño real de un resultado con listas en su límite está pendiente de medir en W6.
+- Si la salida supera 2 MiB (UTF-8), se devuelve `output_too_large`. El límite es una cota de seguridad frente a un proceso que emita de más. Su valor se fijó en W6 con la medición del peor caso válido (ver W6).
 
 ### Errores y diagnóstico
 
@@ -177,8 +177,73 @@ Estado: implementado y probado en el worker y en el coordinador. Nada se activa:
 ### Decisiones pendientes de revisión (para W6 y para el desarrollador)
 
 1. Discriminación por la clave `budget` en el mismo socket, en lugar de un socket o un campo `type` nuevo. Evita tocar la política del socket y el contrato W3 (que rechaza campos extra), pero acopla el reconocimiento a una sola clave.
-2. El fallo de transporte o de contrato llega al procesador como `observeOrNull` → `null` y se publica `capture_observation_incomplete`. El código concreto (`coordinator_unavailable`, `coordinator_socket_untrusted`, etc.) no llega al informe, y tampoco a la telemetría del worker. Regla 23: decidir si se propaga un diagnóstico cerrado.
+2. **Resuelta en W6.** El diagnóstico cerrado ya viaja del cliente al procesador y al bucle (ver W6). El informe público no cambia.
 3. El coordinador acepta cualquier presupuesto dentro de los límites de V1; el entrypoint del navegador rechaza los que no sean máximos (`budget_unsupported`). Decidir si el coordinador debe rechazarlos antes de lanzar la red y el proxy.
-4. El tope de 1 MiB de salida (`output_too_large`) es una salvaguarda: con listas de 400 entradas válidas no se alcanza. W6 debe medir el tamaño real.
+4. **Resuelta en W6.** El tope de salida pasa de 1 MiB a 2 MiB porque el peor caso válido no cabía (ver W6, medición).
 5. Tiempo límite: la ruta V2 usa el de V1 (`RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS` en el coordinador, `RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS` en el cliente). Es mayor de lo necesario para una sola observación de 120 s; decidir si conviene un tope propio.
-6. La ruta V2 no escribe `runtime_coordinator_trace`; sus diagnósticos son solo los códigos de la respuesta.
+6. La ruta V2 no escribe `runtime_coordinator_trace`. Sus diagnósticos son los códigos de la respuesta y, desde W6, el diagnóstico cerrado del procesador.
+
+## W6 (diagnóstico de todas las etapas y recorrido integrado sin Docker; implementado, parte local)
+
+Alcance acordado: la parte local que no necesita Docker. Quedan fuera, por decisión del desarrollador, el recorrido con PostgreSQL y la imagen y el coordinador reales; se ejecutan aparte. W7 (revisión de seguridad y legal) sigue pendiente y no activa nada.
+
+### Diagnóstico cerrado (regla 23)
+
+- Código: `apps/desarrollo-seguro/worker/src/public-audit-v2-browser-diagnostic.ts`. Lista cerrada `PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES`: códigos de transporte (`coordinator_unreachable`, `coordinator_socket_untrusted`, `coordinator_request_aborted`, `coordinator_response_too_large`), de contrato (`coordinator_response_invalid`, `contract_violation`, más los códigos de contrato y observación de W3), de procesamiento (`observation_unexpected_error`, `network_baseline_missing`), y los códigos de fallo de ejecución y de navegador ya existentes (W4 y observación).
+- Forma: `{ codes: [...] }`, lista no vacía, sin duplicados, de códigos de la lista. Sin texto libre, URLs ni valores. `readPublicAuditV2BrowserDiagnostic` rechaza cualquier otra forma.
+- Traducción: el cliente lanza códigos de transporte y de contrato. El diagnóstico los convierte en la lista cerrada. Un error no previsto se convierte en `observation_unexpected_error`, nunca en un fallo genérico del coordinador. Un fallo de navegador `failed` se diagnostica con su propio `failureCode`. Una observación con navegador completada pero sin checkpoint de red se diagnostica como `network_baseline_missing`.
+- Recorrido: el procesador lo añade como campo `browserDiagnostic` del resultado `incomplete` (solo cuando el navegador no llega al informe). El bucle lo valida (forma exacta, códigos cerrados; un diagnóstico en un resultado `complete` o con forma inválida produce `report_validation_failed`), lo emite por su canal interno como `public_browser_observation_incomplete` con `browserCodes`, y **no lo entrega al almacén**: `publishResult` solo lee `run`, `captureFacts`, `report` y `requestedUrl404Context`.
+- Público: la causa de captura publicada no cambia. Los fallos de transporte y de contrato siguen publicándose como `capture_observation_incomplete`, y los de navegador con la tabla de siempre (`BROWSER_FAILURE_CAPTURE_CAUSE`). Ninguna pieza del informe contiene un código interno.
+
+### Medición del tamaño de la salida (regla 23, criterio B)
+
+Medido con `serializePublicAuditV2BrowserRunOutput`, 400 entradas en cada una de las tres listas, 253 caracteres en hostnames y 256 caracteres en nombres:
+
+| Nombres de 256 caracteres | Bytes | Con el tope de 1 MiB |
+| --- | --- | --- |
+| ASCII | 626 114 | cabe |
+| Comillas (escapadas como `\"`) | 830 914 | cabe |
+| Caracteres de 4 bytes en UTF-8 (p. ej. emoji) | 1 240 514 | **no cabe** (`output_too_large`) |
+| Sustitutos aislados (escapados como `\uXXXX`) | 1 650 114 | **no cabe** (`output_too_large`) |
+
+Decisión: el tope pasa a **2 MiB** (`PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES`). Así cabe el peor caso que admite el validador, sin cambiar los límites de listas ni de nombres. El tope se usa igual en el cliente, en el socket del coordinador y en el runner de Docker. La prueba «fits the largest output the validator admits» en `public-audit-v2-browser-run-contract.spec.ts` lo comprueba.
+
+Pendiente, decisión del desarrollador: un nombre de clave de `localStorage` de más de 256 caracteres, o con caracteres no admitidos, hace que la observación entera falle con `web_storage_entry_invalid` en lugar de descartar esa entrada y contarla en `discardedEntries`. Es un fallo cerrado, pero la descarte documentada sería preferible: el informe perdería solo esa entrada.
+
+### Recorrido integrado sin Docker
+
+`apps/desarrollo-seguro/worker/src/public-audit-v2-browser-wiring.integration.spec.ts`. Encadena:
+
+1. Cliente del coordinador (`createPublicAuditV2BrowserCoordinatorClient`, el real).
+2. Transporte simulado que ejecuta de verdad `runPublicAuditV2BrowserExecutor` (el entrypoint V2) con `observePublicAuditV2BeforeChoice` y Chromium real, con `proxyUrl` de loopback y un fixture HTTPS local.
+3. Procesador con navegador (`createPublicAuditV2BrowserProcessorFromCoordinator`) y catálogo de pruebas.
+
+Comprueba cada etapa por separado: entrada (una línea, cuatro claves, sin `proxyUrl`), observación (cookies, almacenamiento, terceros; salida por el proxy), salida (una línea validada, dentro del tope), anotación de reconocimiento (`synthetic-analytics` en los hechos), hallazgo legal (`tracking_storage_before_choice` acreditado, `confirmed_legal_violation`), progreso y publicación (ningún valor secreto).
+
+Fallos por etapa, cada uno con su diagnóstico exacto:
+
+- Proxy inalcanzable: Chromium falla la navegación. Diagnóstico `navigation_failed`; causa pública `capture_protocol_failed`.
+- Salida manipulada (host distinto): el cliente rechaza la respuesta. Diagnóstico `coordinator_response_invalid` + `output_hostname_mismatch`; causa pública `capture_observation_incomplete`.
+- Coordinador caído: diagnóstico `coordinator_unreachable`, sin ninguna ejecución de navegador.
+
+Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es simulada con checks válidos porque el entorno no resuelve red. La navegación, el proxy de salida y el fixture son reales (loopback). El certificado del fixture es autofirmado, generado en un directorio temporal con `openssl` durante la prueba, y el lanzador de pruebas añade `--ignore-certificate-errors`. Nada de eso existe en producción. Si falta Chromium u `openssl`, la suite se omite como las demás pruebas con Chromium.
+
+### Pruebas añadidas o actualizadas
+
+- `public-audit-v2-browser-diagnostic.spec.ts` (nuevo): lista cerrada, traducción de cada mensaje de transporte, error no previsto, listas de fallo, contrato de entrada y de salida, validación de forma.
+- `public-audit-v2-browser-processor.spec.ts`: diagnóstico por cada código de transporte, de fallo de navegador, de contrato y de línea de fallo; `network_baseline_missing`; sin diagnóstico en el caso completo. Las aserciones que buscaban el código interno en todo el resultado se acotan ahora a `run`, `captureFacts` y `report`.
+- `public-audit-worker-loop-v2.spec.ts`: el diagnóstico llega al canal interno y no al almacén; forma inválida y diagnóstico en resultado `complete` producen `report_validation_failed`.
+- `public-audit-v2-browser-run-contract.spec.ts`: peor caso de tamaño dentro del tope.
+- `public-audit-v2-browser-wiring.integration.spec.ts`: recorrido completo y fallos por etapa (arriba).
+
+### Resultados locales
+
+- `tsc --noEmit` (proyecto y `tsconfig.build.json`) sin errores; `eslint --max-warnings=0` sobre los archivos tocados sin errores.
+- `vitest run src scripts` excluyendo los `*.postgres.spec.ts`: 208 archivos y 2062 pruebas en verde.
+- Integración con Chromium real (`public-audit-v2-browser-observation.chromium.integration.spec.ts` y `public-audit-v2-browser-wiring.integration.spec.ts`): en verde con loopback.
+
+### Pendiente
+
+- Recorrido con PostgreSQL, imagen y coordinador reales (`pnpm ci:verify postgres` y prueba de contenedor): lo ejecuta el desarrollador.
+- Activación de flags: no se hace en W6. W7 decide.
+- Las decisiones 3 y 5 de W5 siguen abiertas.
