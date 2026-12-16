@@ -85,23 +85,31 @@ function createDnsLookupLimiter(): DnsLookupLimiter {
 const moduleDnsLookupLimiter = createDnsLookupLimiter();
 
 export type PublicDnsObservation = {
-  addressClass: "public";
+  /** `reserved`: every answer is a well-formed address that is not globally routable. */
+  addressClass: "public" | "reserved";
   aRecordCount: number;
   aaaaRecordCount: number;
 };
 
-/** Resolves and validates all answers while returning counts only. */
+/**
+ * Resolves the answers once and returns counts only. A set whose answers are all well-formed but none globally
+ * routable is a measured fact (`reserved`); a mixed or malformed set is still rejected as a lookup failure.
+ */
 export async function observePublicDns(
   inputHostname: unknown,
   resolver: PublicDnsResolver = defaultResolver,
 ): Promise<PublicDnsObservation> {
-  const addresses = await resolvePublicAddresses(inputHostname, (hostname) =>
+  const answers = await resolveAnswerSet(inputHostname, (hostname) =>
     moduleDnsLookupLimiter.run(() => resolver(hostname)),
   );
+  const routable = answers.filter(({ routable: isRoutable }) => isRoutable);
+  if (routable.length !== 0 && routable.length !== answers.length) {
+    throw createLookupError();
+  }
   return {
-    addressClass: "public",
-    aRecordCount: addresses.filter(({ family }) => family === 4).length,
-    aaaaRecordCount: addresses.filter(({ family }) => family === 6).length,
+    addressClass: routable.length === 0 ? "reserved" : "public",
+    aRecordCount: answers.filter(({ family }) => family === 4).length,
+    aaaaRecordCount: answers.filter(({ family }) => family === 6).length,
   };
 }
 
@@ -169,6 +177,20 @@ async function resolvePublicAddresses(
   inputHostname: unknown,
   resolver: PublicDnsResolver,
 ): Promise<LookupAddress[]> {
+  const answers = await resolveAnswerSet(inputHostname, resolver);
+  if (answers.some(({ routable }) => !routable)) {
+    throw createLookupError();
+  }
+  return answers.map(({ address, family }) => ({ address, family }));
+}
+
+type ClassifiedAnswer = LookupAddress & { routable: boolean };
+
+/** Resolves, bounds, de-duplicates and classifies every answer; malformed answers reject the whole set. */
+async function resolveAnswerSet(
+  inputHostname: unknown,
+  resolver: PublicDnsResolver,
+): Promise<ClassifiedAnswer[]> {
   const hostname = normalizeHostname(inputHostname);
   const answers = await resolveWithTimeout(resolver(hostname));
   if (
@@ -179,10 +201,10 @@ async function resolvePublicAddresses(
     throw createLookupError();
   }
 
-  const validatedAnswers = answers.map(validatePublicAddress);
-  const uniqueAnswers = new Map<string, LookupAddress>();
-  for (const address of validatedAnswers) {
-    uniqueAnswers.set(`${address.family}:${address.address}`, address);
+  const uniqueAnswers = new Map<string, ClassifiedAnswer>();
+  for (const answer of answers) {
+    const classified = classifyAddress(answer);
+    uniqueAnswers.set(`${classified.family}:${classified.address}`, classified);
   }
   return [...uniqueAnswers.values()];
 }
@@ -217,7 +239,7 @@ function failLookup(
   callback(createLookupError(), "", 0);
 }
 
-function validatePublicAddress(input: unknown): LookupAddress {
+function classifyAddress(input: unknown): ClassifiedAnswer {
   if (typeof input !== "object" || input === null || Array.isArray(input)) {
     throw createLookupError();
   }
@@ -231,15 +253,15 @@ function validatePublicAddress(input: unknown): LookupAddress {
   }
 
   const parsed = parseAddress(candidate.address);
-  if (
-    parsed === null ||
-    parsed.family !== candidate.family ||
-    !isGloballyRoutable(parsed)
-  ) {
+  if (parsed === null || parsed.family !== candidate.family) {
     throw createLookupError();
   }
 
-  return { address: candidate.address, family: candidate.family };
+  return {
+    address: candidate.address,
+    family: candidate.family,
+    routable: isGloballyRoutable(parsed),
+  };
 }
 
 function parseAddress(address: string): ParsedAddress | null {

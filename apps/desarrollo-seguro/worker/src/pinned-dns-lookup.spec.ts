@@ -418,4 +418,19 @@ describe("observePublicDns", () => {
       ]),
     ).rejects.toThrow("pinned_dns_lookup_failed");
   });
+
+  it("reports an answer set with no globally routable address as reserved, with counts only", async () => {
+    await expect(
+      observePublicDns(HOSTNAME, async () => [
+        { address: "127.0.0.1", family: 4 },
+        { address: "10.0.0.5", family: 4 },
+        { address: "fd00::1", family: 6 },
+      ]),
+    ).resolves.toEqual({ addressClass: "reserved", aRecordCount: 2, aaaaRecordCount: 1 });
+  });
+
+  it("rejects a malformed or empty answer set instead of classifying it", async () => {
+    await expect(observePublicDns(HOSTNAME, async () => [{ address: "not-an-ip", family: 4 }])).rejects.toThrow("pinned_dns_lookup_failed");
+    await expect(observePublicDns(HOSTNAME, async () => [])).rejects.toThrow("pinned_dns_lookup_failed");
+  });
 });

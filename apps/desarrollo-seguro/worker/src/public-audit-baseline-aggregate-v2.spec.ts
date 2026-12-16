@@ -13,7 +13,7 @@ const IDS = {
 function capture(overrides: Partial<PublicAuditBaselineCaptureInputV2> = {}): PublicAuditBaselineCaptureInputV2 {
   return {
     ...IDS, requestedHostname: "example.org", observedAt: T,
-    dns: { state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 1 } },
+    dns: { state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 1, addressClass: "all_public" } },
     tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" } },
     http: { state: "observed", evidence: { statusCode: 200, redirect: null } },
     headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
