@@ -12,5 +12,5 @@ export function measurementObservedAt(
     .map((row) => ("observedAt" in row && typeof row.observedAt === "string" ? row.observedAt : null))
     .filter((value): value is string => value !== null && Number.isFinite(Date.parse(value)));
   if (instants.length === 0) return null;
-  return instants.reduce((earliest, current) => (Date.parse(current) < Date.parse(earliest) ? current : earliest));
+  return instants.reduce<string>((earliest, current) => (Date.parse(current) < Date.parse(earliest) ? current : earliest), instants[0]);
 }
