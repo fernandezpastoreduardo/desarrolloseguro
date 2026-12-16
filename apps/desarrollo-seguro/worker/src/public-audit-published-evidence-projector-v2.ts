@@ -1,9 +1,12 @@
 import {
+  buildUnrecognizedStorageKeyLabelsV1,
   parsePublicAuditPublishedEvidenceV1,
+  publishedStorageKeyNameV1,
   type PublicAuditCaptureDeterministicFactsV2,
   type PublicAuditDeterministicEvidenceV1,
   type PublicAuditDeterministicMeasurementsV1,
   type PublicAuditPublishedEvidenceV1,
+  type PublicAuditUnrecognizedStorageKeyLabelsV1,
 } from "@desarrolloseguro/core";
 import { createPublicAuditDeterministicEvidenceRefV2 } from "./public-audit-deterministic-measurements-projector-v2.js";
 
@@ -13,7 +16,11 @@ export type PublicAuditPublishedEvidenceProjectionV2 = {
   recipientObservationStatus: "unknown";
 };
 
-/** Projects only validated deterministic evidence; unobserved subsystems remain unknown. */
+/**
+ * Projects only validated deterministic evidence; unobserved subsystems remain unknown. Unrecognized storage keys are
+ * published as labels (see core `public-audit-unrecognized-storage-key-labels-v1`); the real name is used only to
+ * correlate each row with its capture fact.
+ */
 export function projectPublicAuditPublishedEvidenceV2(
   facts: PublicAuditCaptureDeterministicFactsV2,
   measurements: PublicAuditDeterministicMeasurementsV1,
@@ -25,7 +32,10 @@ export function projectPublicAuditPublishedEvidenceV2(
         !Array.isArray(measurements.evidence)) invalid();
 
     const captureRows = flattenFacts(facts);
-    const evidence = measurements.evidence.map((measurement) => projectEvidence(measurement, captureRows));
+    const storageLabels = buildUnrecognizedStorageKeyLabelsV1(
+      measurements.evidence.flatMap((measurement) => measurement.kind === "web_storage" ? [measurement] : []),
+    );
+    const evidence = measurements.evidence.map((measurement) => projectEvidence(measurement, captureRows, storageLabels));
     const parsed = parsePublicAuditPublishedEvidenceV1({
       evidence,
       dataFlows: [],
@@ -117,6 +127,7 @@ type CapturePhaseLike = {
 function projectEvidence(
   measurement: PublicAuditDeterministicEvidenceV1,
   captureRows: readonly CaptureRow[],
+  storageLabels: PublicAuditUnrecognizedStorageKeyLabelsV1,
 ): PublicAuditPublishedEvidenceV1 {
   const matches = captureRows.filter((row) => correlates(measurement, row));
   if (matches.length !== 1) invalid();
@@ -132,7 +143,7 @@ function projectEvidence(
     case "web_storage":
       return {
         ...base, type: "web_storage", hostname: measurement.hostname, storageKind: measurement.storageKind,
-        keyName: measurement.keyName, recognition: publishedRecognition(measurement.recognition),
+        keyName: publishedStorageKeyNameV1(measurement, storageLabels), recognition: publishedRecognition(measurement.recognition),
       };
     case "third_party_request":
       return {

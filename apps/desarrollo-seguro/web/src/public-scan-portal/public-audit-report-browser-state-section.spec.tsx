@@ -75,6 +75,14 @@ describe("PublicAuditReportBrowserStateSection", () => {
     expect(within(seedRow).getByRole("cell", { name: "No reconocido" })).toBeInTheDocument();
   });
 
+  it("explains that unrecognized storage key names are not published and shows only their numbered labels", () => {
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    expect(container.textContent).toContain("no se publican los nombres de las claves de almacenamiento no reconocidas");
+    const table = screen.getByRole("table", { name: "Detalle observado" });
+    expect(within(table).getByRole("rowheader", { name: "clave no reconocida #1" })).toBeInTheDocument();
+    expect(within(table).getByRole("rowheader", { name: "hjSession" })).toBeInTheDocument();
+  });
+
   it("never renders cookie or storage values", () => {
     const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
     expect(container.textContent).not.toMatch(/value|valor=|=\w/iu);

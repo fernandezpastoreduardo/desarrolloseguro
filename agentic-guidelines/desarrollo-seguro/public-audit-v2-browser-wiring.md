@@ -254,6 +254,7 @@ Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es s
 
 1. **Bandera en el coordinador.** `runtime-coordinator-entrypoint.ts` añade la operación V2 con navegador solo si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale exactamente `true` (parser estricto `resolvePublicAuditV2BrowserEnabled`, que aborta el arranque antes de abrir el socket ante cualquier otro valor). Con la bandera ausente o en `false`, el runner es exactamente el de V1 (solo `execute`), y una petición con clave `budget` recibe `request_invalid`. En `compose.production.yaml`, el servicio `development-security-runtime-coordinator` recibe `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-false}`.
 2. **EPIPE en stdin del adaptador Docker.** `docker-process-adapter.ts` escucha `error` en `child.stdin` y lo trata como `docker_runtime_unavailable`, el mismo camino que el error del proceso. Un proceso que sale sin leer stdin ya no provoca excepción no manejada.
+3. **Nombres de claves de almacenamiento no reconocidas (hallazgo 2, decisión del desarrollador por privacidad).** Una clave de `localStorage`, `sessionStorage` o `IndexedDB` no reconocida nunca se publica por su nombre; un sitio puede usar emails, tokens o ids como nombre de clave. Core asigna la etiqueta `clave no reconocida #n` (módulo `public-audit-unrecognized-storage-key-labels-v1.ts`): numeración por orden canónico (tipo de almacenamiento, host, nombre), una etiqueta por identidad dentro del informe, la misma en las dos ramas. Una clave reconocida (origen `curated` con proveedor) conserva su nombre. Las etiquetas se aplican en tres puntos: la evidencia publicada del proyector del worker (`public-audit-published-evidence-projector-v2.ts`), la medición publicada de `parseReport` (`deterministicMeasurements`) y la guarda del parser de evidencia publicada, que rechaza una clave no reconocida con nombre real. El cruce interno entre medición y evidencia usa el nombre real. Los nombres de cookies no cambian. La regla A (`tracker_storage_before_choice_v1`) lee la medición interna y no cambia: sigue acreditando claves reconocidas y nunca cita por nombre una no reconocida.
 
 ### Pruebas
 
@@ -262,13 +263,26 @@ Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es s
 
 ### Hallazgos aceptados o pendientes
 
-- **2. Dos claves de almacenamiento publicadas.** Pendiente: decisión del desarrollador sobre rotación o aceptación.
+- **2. Dos claves de almacenamiento publicadas. Resuelto en W7** (corrección 3): las no reconocidas se publican solo como etiqueta; las reconocidas conservan su nombre.
 - **3. `docker.sock` montado en el coordinador, heredado de V1.** Aceptado para esta entrega; sin cambio en W7.
 - **4. Chromium sin sandbox, heredado de V1.** Aceptado para esta entrega; sin cambio en W7.
 - **5. Sin barrido de contenedores huérfanos.** Pendiente; no bloquea W7.
 - **7. Proxy accesible a toda la red de egreso.** Pendiente; no bloquea W7.
 - **9. Falsos negativos por host final tras redirección.** Pendiente; no bloquea W7.
 - **10-13. Hipótesis menores.** Registradas, sin corrección en W7.
+
+### Pruebas de la corrección 3
+
+- `public-audit-unrecognized-storage-key-labels-v1.spec.ts` (core): numeración canónica independiente del orden de entrada, misma etiqueta para la misma clave en varias ramas y otro host distinto, claves reconocidas sin etiqueta, fallo cerrado sin etiqueta, medición publicada sin nombres reales y medición interna sin cambios.
+- `public-audit-published-report-evidence-v1.spec.ts` (core): una clave no reconocida con nombre real se rechaza (también con `seed`, `#0` y `#01`); una clave reconocida se acepta con su nombre.
+- `public-audit-published-evidence-projector-v2.spec.ts` (worker): reconocida visible, no reconocida etiquetada y sin rastro del nombre real, determinismo ante el orden de las filas, distintas etiquetas para claves distintas, y cruce por nombre real (una medición con otro nombre se rechaza).
+- `public-audit-browser-before-choice-pipeline-v2.spec.ts` (worker, regresión): el nombre no reconocido no aparece en el informe publicado; la medición interna sí lo conserva; la regla A acredita la clave reconocida y no cita por identidad ninguna no reconocida.
+- `public-audit-report-browser-state-presenter.spec.ts` y `public-audit-report-browser-state-section.spec.tsx` (web): la etiqueta se muestra tal cual, la reconocida conserva su nombre, y la sección explica que no se publican los nombres de las claves no reconocidas.
+
+### Pendiente observado en W7 (no corregido)
+
+- **Catálogo en la medición publicada.** El `deterministicMeasurements` del informe conserva `catalogVersion` en el reconocimiento de las filas de navegador; la evidencia publicada sí lo excluye. Medido con una sonda sobre el agregado base: la versión del catálogo aparece en el JSON del informe. Requiere quitar el campo en la medición publicada, decisión que se toma aparte.
+- **El parser público rechaza filas de navegador en la medición.** `validatePublicMeasurements` (core, `public-audit-published-report-v2.ts`) solo admite las filas DS-* de DNS, TLS, HTTP y cabeceras. El cliente web (`public-audit-v2-api.ts`) parsea con ese parser, así que un informe V2 con evidencia de navegador no se leería en el cliente. Bloquea la activación del procesador con navegador; no se corrige en esta tarea.
 
 ### Decisiones pendientes
 

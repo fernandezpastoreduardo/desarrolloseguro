@@ -10,6 +10,10 @@ import {
   PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2,
 } from "./public-audit-browser-before-choice-facts-v2.js";
 import {
+  isRecognizedStorageKeyV1,
+  PUBLIC_AUDIT_UNRECOGNIZED_STORAGE_KEY_LABEL_PATTERN_V1,
+} from "./public-audit-unrecognized-storage-key-labels-v1.js";
+import {
   parsePublicAuditPublishedTrackerRecognitionV1,
   type PublicAuditPublishedTrackerRecognitionV1,
 } from "./public-audit-tracker-recognition-v2.js";
@@ -134,7 +138,11 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicA
   }
   if (input.type === "web_storage") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "storageKind", "keyName", "recognition"]);
-    return { ...base, type: "web_storage", hostname: host(input.hostname), storageKind: enumValue(input.storageKind, PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2), keyName: storageKey(input.keyName), recognition: parsePublicAuditPublishedTrackerRecognitionV1(input.recognition) };
+    const recognition = parsePublicAuditPublishedTrackerRecognitionV1(input.recognition);
+    const keyName = storageKey(input.keyName);
+    // Privacidad: una clave no reconocida solo se publica con su etiqueta, nunca con su nombre real.
+    if (!isRecognizedStorageKeyV1(recognition) && !PUBLIC_AUDIT_UNRECOGNIZED_STORAGE_KEY_LABEL_PATTERN_V1.test(keyName)) invalid();
+    return { ...base, type: "web_storage", hostname: host(input.hostname), storageKind: enumValue(input.storageKind, PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2), keyName, recognition };
   }
   if (input.type === "third_party_request") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"]);

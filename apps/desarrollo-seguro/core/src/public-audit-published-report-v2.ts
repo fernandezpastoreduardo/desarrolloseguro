@@ -19,6 +19,7 @@ import {
 import type { PublicAuditSourceV1 } from "./public-audit-source-registry-v1.js";
 import type { PublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import type { PublicAuditDeterministicMeasurementsV1 } from "./public-audit-deterministic-measurements-v1.js";
+import { publishStorageKeyNamesInMeasurementsV1 } from "./public-audit-unrecognized-storage-key-labels-v1.js";
 import { parsePublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import {
   parsePublicAuditModelAdvisoriesV2,
@@ -298,7 +299,7 @@ function parseReport(
       causalGroupingVersion: PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
       navigationEventsVersion: run.navigationEventsVersion,
       navigationEvents: run.navigationEvents,
-      deterministicMeasurements: run.deterministicMeasurements,
+      deterministicMeasurements: publishStorageKeyNamesInMeasurementsV1(run.deterministicMeasurements),
       factGroups: factGroups,
       modelAdvisories,
       score,
