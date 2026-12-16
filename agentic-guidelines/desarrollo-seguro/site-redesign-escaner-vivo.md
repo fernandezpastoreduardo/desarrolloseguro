@@ -1,6 +1,6 @@
 # Rediseño del sitio: «escáner vivo»
 
-Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; siguiente: T3a.**
+Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a y T3b completadas; siguiente: T4.**
 Fecha: 2026-12-15. Rama de trabajo: `feat/uxui`.
 
 Este documento es la especificación y el plan de ejecución. Está escrito para
@@ -22,6 +22,7 @@ decidas: pregunta al usuario** (AGENTS.md §10 y §11).
 | D9 | **Tipografía: solo pila del sistema**, sin archivos de fuente: texto `-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif`; datos/etiquetas `ui-monospace, "SF Mono", Menlo, Consolas, monospace`. Prohibido `@font-face` y fuentes remotas. Resuelve P3. | Usuario, 2026-12-15. |
 | D10 | **Lighthouse mide también las páginas estáticas** (home primero; después el resto) en móvil y escritorio, **como dato informativo durante el rediseño**: se ejecuta y se informa en cada tarea, pero no bloquea el push. Pasa a bloqueante (≥ 96 en Rendimiento, Accesibilidad y Buenas prácticas) al cerrar el rediseño en T10; antes de eso, cualquier resultado < 96 se reporta al usuario con su causa. `/app/` mantiene su gate bloqueante actual sin cambios. Resuelve P6. | Usuario, 2026-12-15. |
 | D11 | **Copy de la home: se usa tal cual el de la lámina** `references/home-escaner-vivo-v3.html` en T5–T7 (sin reescribirlo ni «mejorarlo»), con dos ajustes obligatorios: dominios de ejemplo `*.example` y etiqueta visible «Ejemplo» en la escena. Es provisional: el usuario lo revisará después de implementar; no se considera copy definitivo en `doc/`. Resuelve P4. | Usuario, 2026-12-15. |
+| D12 | **Vistas interiores: lámina antes de implementar.** Una lámina por tipo de vista (página de contenido —Qué hacemos, Personas, Empresas, Sello, Verificar, Privacidad, Política—; listado —Actualidad—; artículo; vistas del informe en `/app/`), en `agentic-guidelines/desarrollo-seguro/references/`, con ambos temas. Ninguna vista se implementa hasta que su lámina esté aprobada por el usuario. Resuelve P5. | Usuario, 2026-12-16. |
 | D7 | **Los indicadores de infracción conservan en el tema claro exactamente el rojo del oscuro** (`#ff6a55` y sus derivados: sellos «Infracción acreditada», puntos y líneas hacia destinos de datos, cruces de la cinta, filas y etiquetas de incumplimiento). No se oscurecen ni se ajustan por contraste en claro. Es una excepción consciente a la regla de contraste de §4.6 solo para estos indicadores; todo texto que no sea un indicador de infracción sigue obligado a AA. | Usuario, 2026-12-15. |
 
 Referencia visual obligatoria: [`references/home-escaner-vivo-v3.html`](references/home-escaner-vivo-v3.html)
@@ -30,11 +31,7 @@ copies su CSS en línea ni su `<script>` en bloque).
 
 ## 2. Decisiones pendientes (bloquean la tarea indicada)
 
-Pregunta **una por turno** al usuario cuando llegues a la tarea que bloquean.
-
-| # | Pregunta | Bloquea |
-|---|----------|---------|
-| P5 | Orden y forma de adaptar las vistas interiores (Qué hacemos, Personas, Empresas, Actualidad y artículos, Sello, Verificar, Privacidad, Política). Proponer lámina de una vista interior antes de tocarlas. | T9 |
+Ninguna a 2026-12-16 (P1–P6 resueltas en D6–D12). Cualquier duda nueva: pregunta **una por turno** al usuario.
 
 ## 3. Estado actual relevante (comprobado)
 
@@ -589,3 +586,7 @@ Resumen: en tema claro hay **cuatro pares bajo 4.5:1**: tres son indicadores de 
 8. **Ancho de contenedor**: `$content-width: 1280px` (cabecera flotante 1240 px).
 9. **Modo oscuro de `/app/`**: se sustituye la paleta navy por la de §8.1. Los `--ds-*` existentes en `/app/` que colisionan se **reemplazan** por los de §8.1 (no conviven dos significados con el mismo nombre). `/app/` debe leer y escribir `ds-theme` como las estáticas (D8).
 10. **Animaciones de escena**: valores locales en cada parcial SCSS, no tokens globales.
+
+### 8.10 Extensión de tokens para `/app/` (T3b)
+
+Añadidos en `_themes.scss` para los estados del informe: `--ds-status-{pass,fail,unknown,na}-{bg,ink,border}`, `--ds-shadow`, `--ds-chart-na` y tokens de anillo de puntuación. Los `--ds-status-fail-*` **no se redefinen en claro**: conservan el rojo del oscuro (D7). `/app/` carga el mismo `_themes.scss` (vía `apps/desarrollo-seguro/web/src/app-theme.scss`) y aplica el tema antes del primer pintado cargando `/desarrollo-seguro/theme.js` en el `<head>` de su `index.html`; la lógica TS equivalente vive en `src/theme-preference/`.

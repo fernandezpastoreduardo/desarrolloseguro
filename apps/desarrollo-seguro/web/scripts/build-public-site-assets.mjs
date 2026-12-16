@@ -88,14 +88,6 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     await mkdir(dirname(target), { recursive: true });
     await writeFile(target, generated);
   }));
-  const appIndexPath = join(outputDirectory, "index.html");
-  let appIndex = null;
-  try {
-    appIndex = await readFile(appIndexPath, "utf8");
-    await writeFile(appIndexPath, await addScriptIntegrity(appIndex, outputDirectory));
-  } catch (error) {
-    if (!isFileMissing(error)) throw error;
-  }
   await Promise.all(publicScripts.map(async (script) => {
     let source = await readFile(join(repositoryRoot, "desarrollo-seguro", script), "utf8");
     if (script === "badge-widget.js") {
@@ -114,6 +106,15 @@ export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirec
     const target = join(publicSiteDirectory, page);
     await writeFile(target, await addScriptIntegrity(await readFile(target, "utf8"), outputDirectory));
   }));
+  // /app/ referencia theme.js de la web pública: debe existir antes de calcular su integridad.
+  const appIndexPath = join(outputDirectory, "index.html");
+  let appIndex = null;
+  try {
+    appIndex = await readFile(appIndexPath, "utf8");
+    await writeFile(appIndexPath, await addScriptIntegrity(appIndex, outputDirectory));
+  } catch (error) {
+    if (!isFileMissing(error)) throw error;
+  }
   await Promise.all(publicAssets.map(async (asset) => {
     const source = await readFile(join(repositoryRoot, "desarrollo-seguro", asset));
     const target = join(publicSiteDirectory, asset);

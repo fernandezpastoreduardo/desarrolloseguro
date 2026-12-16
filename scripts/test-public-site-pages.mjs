@@ -55,6 +55,14 @@ const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
   .filter((file) => file.endsWith(".scss") && file !== "_themes.scss")
   .map((file) => `desarrollo-seguro/styles/${file}`);
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
+// Los scripts públicos se cargan como scripts clásicos que comparten el ámbito global:
+// un mismo nombre top-level en dos de ellos lanza SyntaxError y rompe el segundo.
+const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "navigation.js"].map(async (file) => {
+  const source = await readFile(`desarrollo-seguro/${file}`, "utf8");
+  return [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gmu)].map(([, name]) => name);
+}));
+const topLevelNames = classicScriptNames.flat();
+assert.equal(new Set(topLevelNames).size, topLevelNames.length, "classic public scripts do not redeclare top-level names");
 
 for (const [index, html] of pageContents.entries()) {
   assert.match(html, /<html lang="es-ES">/u, `${pages[index]} declares Spanish`);
@@ -258,7 +266,21 @@ for (let index = 0; index < allPublicPageContents.length; index += 1) {
     assert.match(currentItems[0][1], /href="\/desarrollo-seguro\/actualidad\.html"/u, "articles mark Actualidad as current");
   }
 }
-assert.match(styles[1], /\$ds-teal:\s*#/u, "the app uses Sass design tokens");
+const appThemeStyles = await readFile("apps/desarrollo-seguro/web/src/app-theme.scss", "utf8");
+assert.match(appThemeStyles, /@use "\.\.\/\.\.\/\.\.\/\.\.\/desarrollo-seguro\/styles\/themes";/u, "the app loads the shared theme partial instead of a copy");
+assert.match(styles[1], /var\(--ds-accent\)/u, "the app reads the shared theme tokens");
+for (const appSassFile of [
+  "apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-portal.scss",
+  "apps/desarrollo-seguro/web/src/public-scan-portal/public-audit-report.scss",
+  "apps/desarrollo-seguro/web/src/public-audit-v2/public-audit-v2-page.scss",
+  "apps/desarrollo-seguro/web/src/public-audit-v2/public-audit-v2-admission.scss",
+  "apps/desarrollo-seguro/web/src/first-entry-notice/first-entry-notice.scss",
+  "apps/desarrollo-seguro/web/src/public-navigation/public-navigation.scss",
+]) {
+  const source = await readFile(appSassFile, "utf8");
+  assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgba?\(|\brgb\(/u, `${appSassFile} has no color literals`);
+  assert.doesNotMatch(source, /\[data-theme="dark"\]|prefers-color-scheme/u, `${appSassFile} has no dark-only rules`);
+}
 assert.match(verificationStyles, /\.verification-panel\[data-state="valid"\]/u, "verification result has a distinct visual approval state");
 assert.match(styles[2], /\.ds-first-entry-notice__dismiss/u, "the public notice uses shared Sass styles");
 assert.match(badgeWidgetStyles, /\.ds-verified-badge__logo/u, "the embedded approval seal styles its logo");

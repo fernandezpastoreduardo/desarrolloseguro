@@ -1,7 +1,3 @@
-$site-paper: #f7f1e8;
-$site-ink: #202322;
-$site-turquoise: #00645f;
-$site-coral: #b83e31;
 
 .ds-public-shell-header {
   position: sticky;
@@ -12,10 +8,10 @@ $site-coral: #b83e31;
   align-items: center;
   justify-content: space-between;
   gap: 32px;
-  border-bottom: 1px solid $site-turquoise;
+  border-bottom: 1px solid var(--ds-accent);
   padding: 16px 64px;
-  color: $site-ink;
-  background: $site-paper;
+  color: var(--ds-text);
+  background: var(--ds-bg);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -24,7 +20,7 @@ $site-coral: #b83e31;
   flex: 0 0 auto;
   align-items: center;
   gap: 10px;
-  color: $site-ink;
+  color: var(--ds-text);
   text-decoration: none;
 }
 
@@ -33,6 +29,11 @@ $site-coral: #b83e31;
   width: 48px;
   height: 38px;
   object-fit: contain;
+}
+
+// El tema oscuro es el defecto: el isotipo se invierte salvo con el tema claro explícito.
+html:not([data-theme="light"]) .ds-public-shell-brand__isotype {
+  filter: brightness(0) invert(1);
 }
 
 .ds-public-shell-brand__wordmark {
@@ -46,7 +47,7 @@ $site-coral: #b83e31;
 }
 
 .ds-public-shell-brand__wordmark strong {
-  color: $site-turquoise;
+  color: var(--ds-accent);
 }
 
 .ds-public-shell-header__nav {
@@ -60,7 +61,7 @@ $site-coral: #b83e31;
 .ds-public-shell-header__nav a {
   position: relative;
   padding-block: 16px;
-  color: $site-ink;
+  color: var(--ds-text);
   font-size: 14px;
   font-weight: 700;
   text-decoration: none;
@@ -69,7 +70,7 @@ $site-coral: #b83e31;
 }
 
 .ds-public-shell-header__nav a:hover {
-  color: $site-turquoise;
+  color: var(--ds-accent);
   text-decoration: underline;
 }
 
@@ -79,10 +80,10 @@ $site-coral: #b83e31;
   flex: 0 0 auto;
   align-items: center;
   justify-content: center;
-  border: 1px solid $site-turquoise;
+  border: 1px solid var(--ds-accent);
   border-radius: 999px;
   padding: 8px 16px;
-  color: $site-ink;
+  color: var(--ds-text);
   background: transparent;
   cursor: pointer;
   font: inherit;
@@ -92,8 +93,8 @@ $site-coral: #b83e31;
 }
 
 .ds-public-shell-header__theme:hover {
-  color: $site-paper;
-  background: $site-ink;
+  color: var(--ds-bg);
+  background: var(--ds-text);
 }
 
 .ds-public-shell-header__cta {
@@ -105,8 +106,8 @@ $site-coral: #b83e31;
   border: 1px solid transparent;
   border-radius: 999px;
   padding: 16px 32px;
-  color: #fff;
-  background: $site-coral;
+  color: var(--ds-btn-text);
+  background: var(--ds-brand);
   font-size: 14px;
   font-weight: 700;
   text-align: center;
@@ -116,10 +117,10 @@ $site-coral: #b83e31;
 }
 
 .ds-public-shell-header__cta:hover {
-  border-color: $site-coral;
-  color: $site-coral;
-  background: $site-paper;
-  box-shadow: 0 6px 16px rgb(32 35 34 / 16%);
+  border-color: var(--ds-accent-strong);
+  color: var(--ds-accent-strong);
+  background: var(--ds-bg);
+  box-shadow: 0 6px 16px var(--ds-card-shadow);
 }
 
 .ds-public-shell-header__menu-toggle,
@@ -132,14 +133,14 @@ $site-coral: #b83e31;
 .ds-public-mobile-nav a:focus-visible,
 .ds-public-mobile-nav button:focus-visible,
 .ds-public-shell-footer a:focus-visible {
-  outline: 3px solid $site-turquoise;
+  outline: 3px solid var(--ds-accent);
   outline-offset: 4px;
 }
 
 .ds-public-shell-footer {
-  border-top: 1px solid $site-turquoise;
-  color: $site-ink;
-  background: $site-paper;
+  border-top: 1px solid var(--ds-accent);
+  color: var(--ds-text);
+  background: var(--ds-bg);
   font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
@@ -162,61 +163,23 @@ $site-coral: #b83e31;
 }
 
 .ds-public-shell-footer__main nav a {
-  color: $site-ink;
+  color: var(--ds-text);
   font-size: 14px;
   text-decoration: none;
 }
 
 .ds-public-shell-footer__main nav a:hover {
-  color: $site-turquoise;
+  color: var(--ds-accent);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
 
 .ds-public-shell-footer__bottom {
-  border-top: 1px solid $site-ink;
+  border-top: 1px solid var(--ds-text);
   padding: 16px;
-  color: $site-ink;
+  color: var(--ds-text);
   font-size: 14px;
   text-align: center;
-}
-
-[data-theme="dark"] .ds-public-shell-header,
-[data-theme="dark"] .ds-public-shell-footer {
-  color: #f7f1e8;
-  background: #171b1a;
-}
-
-[data-theme="dark"] .ds-public-shell-brand {
-  color: #f7f1e8;
-}
-
-[data-theme="dark"] .ds-public-shell-brand__isotype {
-  filter: brightness(0) invert(1);
-}
-
-[data-theme="dark"] .ds-public-shell-brand__wordmark strong {
-  color: #79cec4;
-}
-
-[data-theme="dark"] .ds-public-shell-header__nav a,
-[data-theme="dark"] .ds-public-shell-footer__main nav a,
-[data-theme="dark"] .ds-public-shell-footer__bottom {
-  color: #f7f1e8;
-}
-
-[data-theme="dark"] .ds-public-shell-header__theme {
-  border-color: #79cec4;
-  color: #f7f1e8;
-}
-
-[data-theme="dark"] .ds-public-shell-header__cta:hover {
-  color: #f7f1e8;
-  background: $site-coral;
-}
-
-[data-theme="dark"] .ds-public-shell-footer__bottom {
-  border-color: rgb(247 241 232 / 40%);
 }
 
 @media (max-width: 1120px) {
@@ -259,7 +222,7 @@ $site-coral: #b83e31;
     gap: 6px;
     border: 0;
     padding: 0;
-    color: $site-ink;
+    color: var(--ds-text);
     background: transparent;
     cursor: pointer;
   }
@@ -286,12 +249,12 @@ $site-coral: #b83e31;
     border: 0;
     padding: 88px 24px 24px;
     overflow: auto;
-    color: $site-ink;
-    background: #fff;
+    color: var(--ds-text);
+    background: var(--ds-bg);
   }
 
   .ds-public-mobile-nav::backdrop {
-    background: #fff;
+    background: var(--ds-bg);
   }
 
   .ds-public-mobile-nav__close {
@@ -305,7 +268,7 @@ $site-coral: #b83e31;
     justify-content: center;
     border: 0;
     padding: 0;
-    color: $site-ink;
+    color: var(--ds-text);
     background: transparent;
     cursor: pointer;
     font: inherit;
@@ -323,7 +286,7 @@ $site-coral: #b83e31;
   }
 
   .ds-public-mobile-nav__links a {
-    color: $site-ink;
+    color: var(--ds-text);
     font-size: 24px;
     font-weight: 700;
     text-align: center;
@@ -332,7 +295,7 @@ $site-coral: #b83e31;
   }
 
   .ds-public-mobile-nav__links a:hover {
-    color: $site-turquoise;
+    color: var(--ds-accent);
     text-decoration: underline;
   }
 
@@ -341,13 +304,13 @@ $site-coral: #b83e31;
     width: min(100%, 320px);
     min-height: 48px;
     margin: 32px auto 0;
-    border-color: $site-turquoise;
-    color: $site-ink;
+    border-color: var(--ds-accent);
+    color: var(--ds-text);
   }
 
   .ds-public-mobile-nav > .ds-public-shell-header__theme:hover {
-    color: #fff;
-    background: $site-ink;
+    color: var(--ds-bg);
+    background: var(--ds-text);
   }
 }
 

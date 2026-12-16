@@ -92,8 +92,29 @@
   --ds-photo-shade: rgba(3, 10, 10, 0.95);
   --ds-photo-tint: rgba(0, 100, 95, 0.55);
 
-  // Pieza del logotipo: igual en ambos temas (§8.9.1).
   --ds-logo-tile: #f4efe6;
+
+  // Extensión para el informe de /app/ (no cubierta por §8.1; pendiente de aprobación).
+  // Estados de criterio. El incumplimiento usa el rojo de infracción (D7) en ambos temas.
+  --ds-status-pass-bg: rgba(95, 242, 222, 0.12);
+  --ds-status-pass-ink: #c9fff6;
+  --ds-status-pass-border: rgba(95, 242, 222, 0.4);
+  --ds-status-fail-bg: rgba(255, 106, 85, 0.12);
+  --ds-status-fail-ink: #ffb9ae;
+  --ds-status-fail-border: rgba(255, 106, 85, 0.5);
+  --ds-status-unknown-bg: rgba(255, 200, 80, 0.12);
+  --ds-status-unknown-ink: #ffe0a3;
+  --ds-status-unknown-border: rgba(255, 200, 80, 0.45);
+  --ds-status-na-bg: rgba(255, 255, 255, 0.06);
+  --ds-status-na-ink: #c5cdd8;
+  --ds-status-na-border: rgba(255, 255, 255, 0.2);
+  // Anillos de puntuación: iguales en ambos temas.
+  --ds-score-excellent: #36c96f;
+  --ds-score-good: #c49a26;
+  --ds-score-low: #d94f45;
+  --ds-score-unknown: #8b929a;
+  --ds-chart-na: #7b8490;
+  --ds-shadow: rgba(0, 0, 0, 0.48);
 }
 
 [data-theme="light"] {
@@ -151,4 +172,18 @@
   --ds-ok-border: rgba(0, 100, 95, 0.25);
   --ds-ok-chip-text: #00514d;
   --ds-ok-chip-border: rgba(0, 100, 95, 0.4);
+
+  // Extensión para el informe de /app/ (ver :root). Los estados de incumplimiento
+  // no se redefinen aquí: conservan el rojo del oscuro (D7).
+  --ds-status-pass-bg: #bdeecb;
+  --ds-status-pass-ink: #123e24;
+  --ds-status-pass-border: #83cb96;
+  --ds-status-unknown-bg: #ffe8a8;
+  --ds-status-unknown-ink: #4a3607;
+  --ds-status-unknown-border: #dfbb55;
+  --ds-status-na-bg: #e3e9ef;
+  --ds-status-na-ink: #2f3b48;
+  --ds-status-na-border: #a4b0bc;
+  --ds-shadow: rgba(32, 35, 34, 0.2);
+  --ds-chart-na: #7b8490;
 }

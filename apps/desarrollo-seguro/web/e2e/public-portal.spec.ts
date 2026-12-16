@@ -99,19 +99,21 @@ test("renders the public portal and allows changing its theme", async ({
     ),
   ).toBeVisible();
 
-  const portal = page.locator("main.ds-portal");
+  // Sin cookie, el tema sigue al sistema (Playwright usa "light" por defecto).
+  const root = page.locator("html");
+  await expect(root).toHaveAttribute("data-theme", "light");
   await page.getByRole("button", { name: "Cambiar a modo oscuro" }).click();
-  await expect(portal).toHaveAttribute("data-theme", "dark");
+  expect(await root.getAttribute("data-theme")).toBeNull();
   await expect(page.locator(".ds-portal__search label")).toHaveCSS(
     "color",
-    "rgb(244, 241, 235)",
+    "rgb(232, 243, 241)",
   );
   await expect(page.getByRole("button", { name: "Consultar informe" })).toHaveCSS(
     "background-color",
-    "rgb(142, 216, 205)",
+    "rgb(0, 100, 95)",
   );
   await page.getByRole("button", { name: "Cambiar a modo claro" }).click();
-  await expect(portal).toHaveAttribute("data-theme", "light");
+  await expect(root).toHaveAttribute("data-theme", "light");
   const portalOrigin = new URL(page.url()).origin;
   expect(requests.filter((url) => new URL(url).origin !== portalOrigin)).toEqual([]);
 });
@@ -498,11 +500,11 @@ test(
   await expect(page.locator('.ds-portal__category-score-ring[data-score-band="excellent"]')).toHaveCount(3);
   await expect(page.locator(".ds-portal__category-score-ring-value").first()).toHaveCSS(
     "fill",
-    "rgb(245, 237, 225)",
+    "rgb(32, 35, 34)",
   );
   await expect(page.locator(".ds-portal__category-heading strong").first()).toHaveCSS(
     "color",
-    "rgb(212, 217, 225)",
+    "rgb(32, 35, 34)",
   );
   const technicalEvidenceSections = page.locator(".ds-portal__technical-details summary");
   await expect(technicalEvidenceSections).toHaveCount(1);
@@ -646,7 +648,7 @@ test("retry submits another analysis request without reloading", async ({ page }
   await page.getByRole("button", { name: "Consultar informe" }).click();
   const retry = page.getByRole("button", { name: "Volver a solicitar análisis" });
   await expect(retry).toBeVisible({ timeout: 15_000 });
-  await expect(retry).toHaveCSS("background-color", "rgb(20, 20, 20)");
+  await expect(retry).toHaveCSS("background-color", "rgb(0, 100, 95)");
   await expect(retry).toHaveCSS("border-radius", "20px");
   expect(analysisRequests).toBe(1);
   const pageUrlBeforeRetry = page.url();

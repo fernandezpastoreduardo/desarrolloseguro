@@ -68,6 +68,7 @@ import {
   type PublicReport,
   type PublicReportHistoryEntry,
 } from "./public-scan-contract.js";
+import { useThemePreference } from "../theme-preference/use-theme-preference.js";
 import "./public-scan-portal.scss";
 
 const CLIENT_CERTIFICATION_HOSTNAMES = new Set(["grumphya.com", "desarrolloseguro.org"]);
@@ -107,7 +108,7 @@ export function PublicScanPortal() {
   const [history, setHistory] = useState<PublicReportHistoryEntry[]>([]);
   const [message, setMessage] = useState("");
   const [domainInputInvalid, setDomainInputInvalid] = useState(false);
-  const [darkTheme, setDarkTheme] = useState(false);
+  const { darkTheme, toggleTheme } = useThemePreference();
   const [authorizationConfirmed, setAuthorizationConfirmed] = useState(false);
   const [analysisRequestState, setAnalysisRequestState] =
     useState<AnalysisRequestState | null>(null);
@@ -401,15 +402,12 @@ export function PublicScanPortal() {
   }
 
   return (
-    <main className="ds-portal" data-theme={darkTheme ? "dark" : "light"}>
+    <main className="ds-portal">
       <FirstEntryNotice />
       <a className="ds-portal__skip-link" href="#ds-portal-heading">
         Saltar al contenido
       </a>
-      <PublicSiteHeader
-        darkTheme={darkTheme}
-        onToggleTheme={() => setDarkTheme((current) => !current)}
-      />
+      <PublicSiteHeader darkTheme={darkTheme} onToggleTheme={toggleTheme} />
 
       <section className="ds-portal__hero" aria-labelledby="ds-portal-heading">
         <div className="ds-portal__hero-copy">

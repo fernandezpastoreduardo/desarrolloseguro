@@ -1,7 +1,7 @@
 const THEME_COOKIE = "ds-theme";
 const THEME_COOKIE_PATH = "/";
 const LEGACY_THEME_COOKIE_PATH = "/desarrollo-seguro";
-const ONE_YEAR_IN_SECONDS = 60 * 60 * 24 * 365;
+const THEME_COOKIE_MAX_AGE_SECONDS = 60 * 60 * 24 * 365;
 const THEME_VALUES = ["light", "dark"];
 
 function cookieAttributes(protocol) {
@@ -34,7 +34,7 @@ function systemPrefersLight() {
 
 function writeThemeCookie(theme) {
   const attributes = cookieAttributes(window.location.protocol);
-  document.cookie = `${THEME_COOKIE}=${theme}; Path=${THEME_COOKIE_PATH}; Max-Age=${ONE_YEAR_IN_SECONDS}; ${attributes}`;
+  document.cookie = `${THEME_COOKIE}=${theme}; Path=${THEME_COOKIE_PATH}; Max-Age=${THEME_COOKIE_MAX_AGE_SECONDS}; ${attributes}`;
   // Expira la cookie creada por versiones anteriores con path /desarrollo-seguro.
   document.cookie = `${THEME_COOKIE}=; Path=${LEGACY_THEME_COOKIE_PATH}; Max-Age=0; ${attributes}`;
 }
