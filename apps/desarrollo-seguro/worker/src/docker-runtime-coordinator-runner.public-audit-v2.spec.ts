@@ -1,0 +1,335 @@
+import { EventEmitter } from "node:events";
+import { PassThrough } from "node:stream";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL,
+  runPublicAuditV2BrowserObservation,
+  type PublicAuditV2BrowserObservationOptions,
+} from "./docker-runtime-coordinator-runner.js";
+import {
+  parsePublicAuditV2BrowserRunInput,
+  PublicAuditV2BrowserContractError,
+  PublicAuditV2BrowserRunFailedError,
+  serializePublicAuditV2BrowserRunFailure,
+  type PublicAuditV2BrowserRunInput,
+} from "./public-audit-v2-browser-run-contract.js";
+import { PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES } from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { privacyBrowserArguments, PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT } from "./runtime-container-arguments.js";
+
+const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
+vi.mock("node:child_process", () => ({ spawn: spawnMock }));
+
+const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174000";
+const TARGET_URL = "https://example.org/";
+const BUDGET = { timeoutMs: 120_000, maxRequests: 1000, maxReceivedBytes: 67_108_864 };
+const OPTIONS: PublicAuditV2BrowserObservationOptions = {
+  dockerBinary: "docker",
+  dockerSocketPath: "/var/run/docker.sock",
+  brokerNetwork: "none",
+  privacyBrowserImage: "privacy-browser:test",
+  privacyEgressImage: "privacy-egress:test",
+};
+
+const observation: PublicAuditV2BrowserObservation = {
+  status: "observed",
+  failureCode: null,
+  requestedHostname: "example.org",
+  observedAt: "2026-12-16T10:00:00.000Z",
+  cookies: [],
+  webStorage: [],
+  thirdPartyRequests: [],
+  discardedEntries: 0,
+};
+
+const behavior = {
+  browserOutput: undefined as string | undefined,
+  browserExitCode: 0,
+  browserSpawnError: false,
+  proxyStatsLine: true,
+  proxyBudgetExceeded: false,
+  proxyReceivedBytes: 321,
+  failRemove: new Set<string>(),
+  failNetworkCreate: false,
+  failNetworkRemove: false,
+  proxyStopped: false,
+};
+
+let calls: string[][] = [];
+let browserStdin = "";
+
+function resetBehavior(): void {
+  calls = [];
+  browserStdin = "";
+  Object.assign(behavior, {
+    browserOutput: undefined,
+    browserExitCode: 0,
+    browserSpawnError: false,
+    proxyStatsLine: true,
+    proxyBudgetExceeded: false,
+    proxyReceivedBytes: 321,
+    failRemove: new Set<string>(),
+    failNetworkCreate: false,
+    failNetworkRemove: false,
+    proxyStopped: false,
+  });
+}
+
+class FakeDockerChild extends EventEmitter {
+  readonly stdin = new PassThrough();
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  kill(): boolean {
+    return true;
+  }
+  finish(code: number | null, output = "", errorOutput = ""): void {
+    if (output.length > 0) this.stdout.write(output);
+    this.stdout.end();
+    if (errorOutput.length > 0) this.stderr.write(errorOutput);
+    this.stderr.end();
+    queueMicrotask(() => this.emit("close", code, null));
+  }
+}
+
+beforeEach(() => {
+  resetBehavior();
+  spawnMock.mockReset();
+  spawnMock.mockImplementation((_binary: string, rawArgs: string[]) => {
+    const args = rawArgs[0] === "--host" ? rawArgs.slice(2) : rawArgs;
+    calls.push([...args]);
+    const child = new FakeDockerChild();
+    const name = nameOf(args);
+    const isBrowser = name?.startsWith("development-security-privacy-browser-") === true;
+    if (isBrowser && args[0] === "run") {
+      child.stdin.on("data", (chunk) => {
+        browserStdin += chunk.toString("utf8");
+      });
+      child.stdin.once("end", () => {
+        if (behavior.browserSpawnError) {
+          queueMicrotask(() => child.emit("error", new Error("spawn detail")));
+          return;
+        }
+        child.finish(behavior.browserExitCode, behavior.browserOutput ?? `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation })}\n`);
+      });
+      return child;
+    }
+    queueMicrotask(() => respond(args, child));
+    return child;
+  });
+});
+
+function nameOf(args: string[]): string | undefined {
+  const index = args.indexOf("--name");
+  return index >= 0 ? args[index + 1] : undefined;
+}
+
+function respond(args: string[], child: FakeDockerChild): void {
+  if (args[0] === "network" && args[1] === "create") {
+    child.finish(behavior.failNetworkCreate ? 1 : 0, "network\n", behavior.failNetworkCreate ? "Error response from daemon: boom\n" : "");
+  } else if (args[0] === "run" && args.includes("--detach")) {
+    child.finish(0, "proxy-id\n");
+  } else if (args[0] === "logs") {
+    const ready = '{"event":"privacy_proxy_ready","port":3128}\n';
+    const stats = `{"event":"privacy_proxy_stats","openedConnections":4,"receivedBytes":${behavior.proxyReceivedBytes},"budgetExceeded":${behavior.proxyBudgetExceeded}}\n`;
+    child.finish(0, behavior.proxyStopped ? (behavior.proxyStatsLine ? stats : "") : ready);
+  } else if (args[0] === "stop") {
+    behavior.proxyStopped = true;
+    child.finish(0, "proxy\n");
+  } else if (args[0] === "rm" || (args[0] === "network" && args[1] === "rm")) {
+    const target = args[args.length - 1] as string;
+    const failing = behavior.failRemove.has(target) || (args[0] === "network" && behavior.failNetworkRemove);
+    child.finish(failing ? 1 : 0, "", failing ? "Error response from daemon: resource is in use\n" : "");
+  } else {
+    child.finish(0, "\n");
+  }
+}
+
+function input(): PublicAuditV2BrowserRunInput {
+  return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET });
+}
+
+function removals(): string[] {
+  return calls.filter((args) => args[0] === "rm" || (args[0] === "network" && args[1] === "rm")).map((args) => args[args.length - 1] as string);
+}
+
+function browserRun(): string[] {
+  const run = calls.find((args) => args[0] === "run" && args.includes("--interactive"));
+  if (!run) throw new Error("browser run not issued");
+  return run;
+}
+
+describe("runPublicAuditV2BrowserObservation", () => {
+  it("returns the validated observation and tears down every resource on success", async () => {
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    expect(result).toEqual(observation);
+    const browserName = nameOf(browserRun()) as string;
+    const proxyName = nameOf(calls.find((args) => args[0] === "run" && args.includes("--detach")) ?? []) as string;
+    const networkName = calls.find((args) => args[0] === "network" && args[1] === "create")?.at(-1) as string;
+    expect(networkName).toMatch(/^development-security-privacy-/u);
+    expect(removals()).toEqual([browserName, proxyName, networkName]);
+  });
+
+  it("creates the network internal and attaches the proxy alias the coordinator fixes", async () => {
+    await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    const create = calls.find((args) => args[0] === "network" && args[1] === "create") as string[];
+    expect(create.slice(0, 3)).toEqual(["network", "create", "--internal"]);
+    const connect = calls.find((args) => args[0] === "network" && args[1] === "connect") as string[];
+    expect(connect.slice(0, 4)).toEqual(["network", "connect", "--alias", "privacy-egress"]);
+    expect(PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL).toBe("http://privacy-egress:3128");
+  });
+
+  it("launches the proxy with the same security arguments as V1", async () => {
+    await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    const proxyRun = calls.find((args) => args[0] === "run" && args.includes("--detach")) as string[];
+    const proxyName = nameOf(proxyRun);
+    expect(proxyRun).toEqual([
+      "run", "--detach",
+      "--name", proxyName,
+      "--network", "none",
+      "--read-only",
+      "--user", "1000:1000",
+      "--cap-drop", "ALL",
+      "--security-opt", "no-new-privileges",
+      "--pids-limit", "64",
+      "--memory", "128m",
+      "--cpus", "0.25",
+      "--tmpfs", "/tmp:rw,noexec,nosuid,size=16m,uid=1000,gid=1000",
+      "--env", "DS_PRIVACY_MAX_RECEIVED_BYTES=67108864",
+      "privacy-egress:test",
+    ]);
+  });
+
+  it("runs the browser with V1 security arguments and only the command and the coordinator proxy differing", async () => {
+    await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    const run = browserRun();
+    const name = nameOf(run) as string;
+    const networkName = run[run.indexOf("--network") + 1] as string;
+    const v1 = privacyBrowserArguments(name, networkName, "privacy-browser:test");
+    expect(run.slice(0, v1.length - 1)).toEqual(v1.slice(0, -1));
+    expect(run.slice(v1.length - 1)).toEqual([
+      "--env", "DS_PRIVACY_PROXY_URL=http://privacy-egress:3128",
+      "--entrypoint", "node",
+      "privacy-browser:test",
+      PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT,
+    ]);
+    expect(PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT).toBe("apps/desarrollo-seguro/worker/dist/public-audit-v2-browser-executor-entrypoint.js");
+  });
+
+  it("sends the four-key input contract on stdin and never a proxy from the worker", async () => {
+    await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
+
+    expect(Object.keys(JSON.parse(browserStdin) as object).sort()).toEqual(["budget", "protocolVersion", "requestId", "targetUrl"]);
+    expect(browserStdin).not.toContain("proxyUrl");
+  });
+
+  it("rejects an observation whose hostname does not match the requested target and still removes resources", async () => {
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation: { ...observation, requestedHostname: "other.example" } })}\n`;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserContractError);
+    expect((error as PublicAuditV2BrowserContractError).direction).toBe("output");
+    expect((error as PublicAuditV2BrowserContractError).issues).toEqual(["output_hostname_mismatch"]);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("rejects an output above the V2 maximum with output_too_large", async () => {
+    behavior.browserOutput = "x".repeat(PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES + 1);
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserContractError);
+    expect((error as PublicAuditV2BrowserContractError).issues).toEqual(["output_too_large"]);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("rejects a response with a request id from another run", async () => {
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: "123e4567-e89b-42d3-a456-426614174999", observation })}\n`;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect((error as PublicAuditV2BrowserContractError).issues).toEqual(["output_request_id_mismatch"]);
+  });
+
+  it("rejects non-JSON or empty browser output without accepting it as an observation", async () => {
+    behavior.browserOutput = "not json\n";
+    const invalid = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+    expect((invalid as PublicAuditV2BrowserContractError).issues).toEqual(["json_invalid"]);
+
+    resetBehavior();
+    spawnMock.mockClear();
+    behavior.browserOutput = "";
+    const empty = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+    expect((empty as PublicAuditV2BrowserRunFailedError).codes).toEqual(["browser_run_failed"]);
+  });
+
+  it("surfaces an entrypoint failure line as a closed run failure", async () => {
+    behavior.browserOutput = serializePublicAuditV2BrowserRunFailure(["budget_unsupported"]);
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["budget_unsupported"]);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("fails when the proxy reports a budget overrun and removes resources", async () => {
+    behavior.proxyBudgetExceeded = true;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["proxy_budget_exceeded"]);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("fails closed when the proxy statistics are unavailable", async () => {
+    behavior.proxyStatsLine = false;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["proxy_stats_unavailable"]);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("maps a browser spawn failure to browser_run_failed and removes every resource", async () => {
+    behavior.browserSpawnError = true;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["browser_run_failed"]);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("removes the network and proxy after a failed network creation attempt", async () => {
+    behavior.failNetworkCreate = true;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(Error);
+    expect(calls.some((args) => args[0] === "run")).toBe(false);
+    expect(removals()).toEqual([expect.stringMatching(/^development-security-privacy-/u)]);
+  });
+
+  it("reports cleanup failure when the operation itself succeeded", async () => {
+    behavior.failNetworkRemove = true;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
+    expect((error as PublicAuditV2BrowserRunFailedError).codes).toEqual(["cleanup_failed"]);
+    // Browser and proxy are removed once; the network removal is retried DOCKER_CLEANUP_ATTEMPTS (3) times.
+    expect(removals()).toHaveLength(5);
+  }, 20_000);
+
+  it("does not start any container when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+
+    await expect(runPublicAuditV2BrowserObservation(OPTIONS, input(), controller.signal)).rejects.toThrow("request_aborted");
+    expect(calls).toEqual([]);
+  });
+});

@@ -1,0 +1,148 @@
+import { describe, expect, it, vi } from "vitest";
+import {
+  PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES,
+  runPublicAuditV2BrowserExecutor,
+  type PublicAuditV2BrowserExecutorDependencies,
+} from "./public-audit-v2-browser-executor-entrypoint.js";
+import {
+  parsePublicAuditV2BrowserRunOutputText,
+  readPublicAuditV2BrowserRunFailureText,
+} from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+
+const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174000";
+const TARGET_URL = "https://example.org/";
+const PROXY_URL = "http://privacy-egress:3128";
+const BUDGET = { timeoutMs: 120_000, maxRequests: 1000, maxReceivedBytes: 67_108_864 };
+
+const validInput = JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET });
+
+const observation: PublicAuditV2BrowserObservation = {
+  status: "observed",
+  failureCode: null,
+  requestedHostname: "example.org",
+  observedAt: "2026-12-16T10:00:00.000Z",
+  cookies: [],
+  webStorage: [],
+  thirdPartyRequests: [],
+  discardedEntries: 0,
+};
+
+function dependencies(overrides: Partial<PublicAuditV2BrowserExecutorDependencies> = {}) {
+  const lines: string[] = [];
+  const observe = vi.fn(async () => observation);
+  const deps: PublicAuditV2BrowserExecutorDependencies = {
+    readInput: async () => validInput,
+    writeLine: (line) => lines.push(line),
+    proxyUrl: PROXY_URL,
+    observe,
+    ...overrides,
+  };
+  return { deps, lines, observe };
+}
+
+describe("public audit V2 browser executor entrypoint", () => {
+  it("validates the input, observes with the coordinator proxy and writes only the output contract line", async () => {
+    const { deps, lines, observe } = dependencies();
+
+    const code = await runPublicAuditV2BrowserExecutor(deps);
+
+    expect(code).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({ targetUrl: TARGET_URL, proxyUrl: PROXY_URL, timeoutMs: BUDGET.timeoutMs }));
+    expect(lines).toHaveLength(1);
+    expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation).toEqual(observation);
+  });
+
+  it("writes a failed observation as a valid output, not as a run failure", async () => {
+    const failed: PublicAuditV2BrowserObservation = { ...observation, status: "failed", failureCode: "navigation_timeout" };
+    const { deps, lines } = dependencies({ observe: async () => failed });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation.status).toBe("failed");
+  });
+
+  it("rejects input with extra keys such as a worker-supplied proxy, without observing", async () => {
+    const { deps, lines, observe } = dependencies({
+      readInput: async () => JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, proxyUrl: "http://evil.example:3128" }),
+    });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.inputInvalid);
+    expect(observe).not.toHaveBeenCalled();
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["input_shape_invalid"]);
+  });
+
+  it("reports oversized, empty and non-JSON input with closed codes", async () => {
+    for (const [input, code] of [
+      ["x".repeat(4097), "input_too_large"],
+      ["", "json_invalid"],
+      ["{not json", "json_invalid"],
+    ] as const) {
+      const { deps, lines, observe } = dependencies({ readInput: async () => input });
+
+      expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.inputInvalid);
+      expect(observe).not.toHaveBeenCalled();
+      expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual([code]);
+    }
+  });
+
+  it("reports an unsafe target without echoing it", async () => {
+    const { deps, lines } = dependencies({
+      readInput: async () => JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: "http://127.0.0.1/secret-path", budget: BUDGET }),
+    });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.inputInvalid);
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["target_url_invalid"]);
+    expect(lines[0]).not.toContain("secret-path");
+  });
+
+  it("refuses to run when the proxy is missing, invalid or not http", async () => {
+    for (const [proxyUrl, code] of [
+      [undefined, "proxy_missing"],
+      ["", "proxy_missing"],
+      ["https://privacy-egress:3128", "proxy_invalid"],
+      ["http://user:pass@privacy-egress:3128", "proxy_invalid"],
+    ] as const) {
+      const { deps, lines, observe } = dependencies({ proxyUrl });
+
+      expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+      expect(observe).not.toHaveBeenCalled();
+      expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual([code]);
+    }
+  });
+
+  it("rejects budgets below the V1 maxima instead of silently ignoring them", async () => {
+    const { deps, lines, observe } = dependencies({
+      readInput: async () => JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: { ...BUDGET, maxRequests: 10 } }),
+    });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+    expect(observe).not.toHaveBeenCalled();
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["budget_unsupported"]);
+  });
+
+  it("reports an unexpected observation error as a runtime failure with no output line", async () => {
+    const { deps, lines } = dependencies({ observe: async () => { throw new Error("https://example.org/private?token=1"); } });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["runtime_failed"]);
+    expect(lines[0]).not.toContain("token");
+  });
+
+  it("refuses to emit an observation whose hostname does not match the requested target", async () => {
+    const { deps, lines } = dependencies({
+      observe: async () => ({ ...observation, requestedHostname: "other.example" }),
+    });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["output_hostname_mismatch"]);
+  });
+
+  it("turns a stdin read error into a runtime failure", async () => {
+    const { deps, lines, observe } = dependencies({ readInput: async () => { throw new Error("EPIPE"); } });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+    expect(observe).not.toHaveBeenCalled();
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["runtime_failed"]);
+  });
+});

@@ -90,3 +90,51 @@ Estado: contrato definido y probado en el worker; no cableado. Ni el coordinador
 ### Pruebas exigidas (cubiertas en el spec)
 
 Casos válidos con canonicalización, rechazo de campos extra (incluido `proxyUrl`), presupuestos en el límite y por encima de V1, entradas no numéricas, URLs no públicas (`http:`, IP literales, loopback, `localhost`, host de una etiqueta, usuario, puerto, espacios), tamaños de entrada y salida, códigos de fallo desconocidos, incoherencias de estado, correlación y host, y round-trip de entrada y salida.
+
+## W4 (entrypoint V2 y operación del coordinador; implementado sin cablear)
+
+Estado: implementado y probado en el worker. Nada lo invoca todavía: ni `observePublicAuditV2BrowserObservation` en producción, ni el procesador (W5), ni `compose`, ni `worker-composition`. El Dockerfile no cambia: `tsconfig.build.json` compila `src/**/*.ts`, así que `dist/public-audit-v2-browser-executor-entrypoint.js` entra en la imagen `development-security-privacy-browser` con el resto de `dist`. Los flags V2 siguen en `false`. V1 no cambia: solo se añaden funciones y archivos.
+
+### Entrypoint (`apps/desarrollo-seguro/worker/src/public-audit-v2-browser-executor-entrypoint.ts`)
+
+- Lee una línea JSON por stdin (máximo 4 KiB) y la valida con `parsePublicAuditV2BrowserRunInputText`.
+- Lee el proxy de `DS_PRIVACY_PROXY_URL`. Sin variable, con valor no `http://` o con credenciales, falla sin observar.
+- Rechaza presupuestos que no sean exactamente los máximos de V1 en peticiones y bytes (`budget_unsupported`). La observación solo acepta `timeoutMs` como presupuesto variable; un presupuesto menor se rechazaría en lugar de ignorarse.
+- Llama a `observePublicAuditV2BeforeChoice` con `targetUrl`, `proxyUrl` y `timeoutMs`. Escribe una sola línea: la salida del contrato W3 validada frente a `requestId` y host, o un fallo.
+- Fallo: `{"protocolVersion":1,"failure":{"codes":[…]}}`, con códigos de la lista cerrada `PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES` (contrato W3, observación, `proxy_missing`, `proxy_invalid`, `budget_unsupported`, `runtime_failed`, y los del coordinador). Nunca contiene URLs, valores ni textos libres.
+- Códigos de salida: `0` salida o fallo de observación válida; `2` entrada inválida; `3` configuración inválida (proxy o presupuesto); `1` fallo de ejecución o salida inválida.
+- Guard de ejecución directa igual que `internal-audit-entrypoint.ts`, para que el spec importe sin abrir stdin ni Chromium.
+
+### Contrato de fallo (`public-audit-v2-browser-run-contract.ts`, aditivo)
+
+- `PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES`, `serializePublicAuditV2BrowserRunFailure`, `readPublicAuditV2BrowserRunFailureText` (devuelve `null` si la línea no tiene forma de fallo o trae códigos fuera de la lista).
+- `PublicAuditV2BrowserRunFailedError` lleva `codes`.
+
+### Operación del coordinador (`docker-runtime-coordinator-runner.ts`, `runPublicAuditV2BrowserObservation`)
+
+- Crea la red `--internal`, lanza el proxy `privacy-egress` con los argumentos de V1 y espera su línea `privacy_proxy_ready`. Lanza el navegador con los argumentos de seguridad de V1 (`restrictedPrivacyBrowserArguments`), la misma imagen del navegador y la entrada por stdin.
+- El coordinador fija `DS_PRIVACY_PROXY_URL=http://privacy-egress:3128` con `--env`. La entrada no contiene `proxyUrl`.
+- Con el navegador terminado, lee las estadísticas del proxy. Sin estadísticas: `proxy_stats_unavailable`. Con `budgetExceeded` o bytes por encima del presupuesto: `proxy_budget_exceeded`.
+- Salida vacía: `browser_run_failed`. Línea de fallo: los códigos que traiga. Salida por encima de 1 MiB: `output_too_large`. Salida inválida: `PublicAuditV2BrowserContractError` con sus códigos.
+- Siempre elimina navegador, proxy y red. Si la limpieza falla y la operación había terminado bien, lanza `cleanup_failed`; si había fallo, conserva el fallo original.
+- Una señal abortada antes de empezar no crea ningún recurso.
+
+### Argumentos de contenedor (`runtime-container-arguments.ts`, aditivo)
+
+- `privacyEgressProxyArguments`: mismos argumentos que V1 en el proxy.
+- `publicAuditV2BrowserArguments`: igual que `privacyBrowserArguments` (mismos argumentos restringidos, red y límites), más `--env DS_PRIVACY_PROXY_URL=…`, `--entrypoint node` y la ruta `apps/desarrollo-seguro/worker/dist/public-audit-v2-browser-executor-entrypoint.js` como comando. Es la única diferencia con V1, junto con el comando.
+
+### Pruebas
+
+- `public-audit-v2-browser-executor-entrypoint.spec.ts` (10): entrada válida, fallo de observación como salida válida, campos extra (incluido `proxyUrl` del worker), entrada grande/vacía/no JSON, URL no pública sin eco, proxy ausente o inválido, presupuesto menor, error de observación sin salida, host incoherente, error de lectura de stdin.
+- `docker-runtime-coordinator-runner.public-audit-v2.spec.ts` (16): docker simulado con `spawn` mockeado. Cubre: red interna y alias del proxy, argumentos del proxy idénticos a los de V1, argumentos del navegador idénticos a V1 salvo `--env`, `--entrypoint` y comando, stdin de cuatro claves, host y `requestId` incoherentes, salida excesiva, salida de otro run, salida vacía o no JSON, línea de fallo, presupuesto del proxy, estadísticas ausentes, error de spawn, fallo al crear la red, limpieza fallida, señal abortada.
+- Regresión: `docker-runtime-coordinator-runner.spec.ts`, `runtime-container-arguments.spec.ts`, `public-audit-v2-browser-run-contract.spec.ts`, `public-audit-v2-browser-observation.spec.ts` y `public-audit-v2-browser-processor.spec.ts` pasan sin cambios (176 pruebas con los nuevos).
+- `tsc --noEmit` (proyecto completo y `tsconfig.build.json`) y `eslint --max-warnings=0` sobre los archivos tocados: sin errores.
+
+### Decisiones pendientes de revisión (para W5)
+
+1. `--env DS_PRIVACY_PROXY_URL` explícito en lugar de depender del `ENV` de la imagen. Rompe la igualdad literal con V1 en un solo par; el resto de argumentos es idéntico.
+2. Presupuesto: `maxRequests` y `maxReceivedBytes` no son configurables en `observePublicAuditV2BeforeChoice`. Hoy solo se aceptan los máximos de V1. Si se quiere presupuesto variable, hay que añadir opciones a la observación y al rastreador (W5 o W1).
+3. La línea de fallo y los códigos de salida son decisiones de W4, no parte del contrato W3 original. Quedan documentadas aquí y en el código.
+4. `runtime_failed`, `cleanup_failed` y similares se emiten sin diagnóstico detallado por etapa. El diagnóstico por etapa del recorrido completo queda para W6.
+5. No se ha ejecutado Chromium ni la imagen: W4 no lo requiere. La prueba real del entrypoint dentro del contenedor queda para W6.

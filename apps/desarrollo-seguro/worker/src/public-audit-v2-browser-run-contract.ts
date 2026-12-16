@@ -1,6 +1,6 @@
 import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
-import { type ObservationIssueCode, observationIssues } from "./public-audit-v2-browser-observation-validator.js";
+import { OBSERVATION_ISSUE_CODES, type ObservationIssueCode, observationIssues } from "./public-audit-v2-browser-observation-validator.js";
 
 /**
  * Contrato entre el worker y el coordinador para una observación V2 (especificación W3).
@@ -212,4 +212,59 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
   return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
+}
+
+/**
+ * Códigos cerrados de fallo de ejecución (W4). Los emite el entrypoint V2 y el coordinador en lugar de una salida.
+ * Incluyen todos los códigos de contrato y de observación de entrada/salida, más los propios del proceso.
+ */
+export const PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES = [
+  ...PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES,
+  ...OBSERVATION_ISSUE_CODES,
+  "proxy_missing",
+  "proxy_invalid",
+  "budget_unsupported",
+  "runtime_failed",
+  "browser_run_failed",
+  "proxy_stats_unavailable",
+  "proxy_budget_exceeded",
+  "cleanup_failed",
+] as const;
+
+export type PublicAuditV2BrowserRunFailureCode = (typeof PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES)[number];
+
+const FAILURE_CODE_SET: ReadonlySet<string> = new Set(PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES);
+const MAX_FAILURE_CODES = 16;
+
+/** Fallo de ejecución con códigos cerrados; nunca contiene textos libres. */
+export class PublicAuditV2BrowserRunFailedError extends Error {
+  constructor(readonly codes: readonly PublicAuditV2BrowserRunFailureCode[]) {
+    super(`public_audit_v2_browser_run_failed: ${codes.join(",")}`);
+    this.name = "PublicAuditV2BrowserRunFailedError";
+  }
+}
+
+/** Línea de fallo emitida por el entrypoint: `{"protocolVersion":1,"failure":{"codes":[...]}}`. */
+export function serializePublicAuditV2BrowserRunFailure(codes: readonly PublicAuditV2BrowserRunFailureCode[]): string {
+  return `${JSON.stringify({ protocolVersion: PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION, failure: { codes: [...codes] } })}\n`;
+}
+
+/**
+ * Devuelve los códigos si el texto es una línea de fallo válida; null si el texto no tiene forma de fallo.
+ * Una línea de fallo con códigos desconocidos también devuelve null: no se acepta como fallo ni como salida.
+ */
+export function readPublicAuditV2BrowserRunFailureText(text: string): PublicAuditV2BrowserRunFailureCode[] | null {
+  let value: unknown;
+  try {
+    value = JSON.parse(text) as unknown;
+  } catch {
+    return null;
+  }
+  if (!isRecord(value) || !hasExactKeys(value, ["protocolVersion", "failure"]) || value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) return null;
+  const failure = value.failure;
+  if (!isRecord(failure) || !hasExactKeys(failure, ["codes"]) || !Array.isArray(failure.codes)) return null;
+  const codes = failure.codes as unknown[];
+  if (codes.length === 0 || codes.length > MAX_FAILURE_CODES) return null;
+  if (!codes.every((code): code is PublicAuditV2BrowserRunFailureCode => typeof code === "string" && FAILURE_CODE_SET.has(code))) return null;
+  return codes as PublicAuditV2BrowserRunFailureCode[];
 }
