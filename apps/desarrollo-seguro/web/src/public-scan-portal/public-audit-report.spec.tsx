@@ -2,6 +2,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
+import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 describe("PublicAuditReportView", () => {
@@ -124,5 +125,17 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/No se pudo determinar el destino final/u)).toBeInTheDocument();
     expect(screen.queryByText(/\d+ de 100/u)).not.toBeInTheDocument();
     expect(screen.queryByText("Destino final observado: example.org")).not.toBeInTheDocument();
+  });
+});
+
+describe("technical TLS certificate finding", () => {
+  afterEach(cleanup);
+  it("presents an accredited technical certificate finding without legal wording", () => {
+    const report = structuredClone(publicAuditReportV2Fixture("grave-cap"));
+    const finding = report.findings[0] as Record<string, unknown>;
+    Object.assign(finding, { findingCode: "tls_certificate_expired", classification: "technical", legalBasisRefs: [], severity: "grave" });
+    render(<PublicAuditReportFindingsSection report={report} />);
+    expect(screen.getByRole("heading", { level: 3, name: /certificado/iu })).not.toHaveTextContent(/Incumplimiento legal/u);
+    expect(screen.getByText("Grave")).toBeInTheDocument();
   });
 });
