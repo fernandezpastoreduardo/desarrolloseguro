@@ -7,6 +7,7 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: true,
   retries: 0,
+  globalSetup: "./e2e/home-static-global-setup.mjs",
   workers: 1,
   reporter: "list",
   use: {

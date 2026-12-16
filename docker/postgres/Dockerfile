@@ -1,5 +1,5 @@
 # PostgreSQL 19 and pgvector candidate for the coordinated production upgrade.
-FROM golang:1.27.4-alpine AS gosu-build
+FROM golang:1.27.5-alpine AS gosu-build
 RUN apk add --no-cache git \
   && git clone --depth 1 --branch 1.19 https://github.com/tianon/gosu.git /gosu \
   && test "$(git -C /gosu rev-parse HEAD)" = 6456aaa0f3c854d199d0f037f068eb97515b7513 \

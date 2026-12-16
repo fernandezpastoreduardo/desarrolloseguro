@@ -1,0 +1,470 @@
+@use "tokens" as t;
+
+// Escena «escáner vivo» (lámina v3, .stage). Es una pantalla oscura en ambos temas:
+// solo usa los tokens --ds-screen-* (SPEC §8.2). Animaciones: transform, opacity y stroke-dashoffset.
+// Con prefers-reduced-motion queda estática: detecciones visibles y anillo relleno.
+
+.home-scanner {
+  position: relative;
+  height: 560px;
+  margin: 0;
+  color: var(--ds-screen-text);
+}
+
+.home-scanner__tag {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  padding: 4px 12px;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: t.$radius-pill;
+  background: var(--ds-screen-float);
+  color: var(--ds-screen-accent);
+  font-family: t.$font-mono;
+  font-size: t.$type-mono;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+// Navegador en perspectiva. --home-scanner-travel es el recorrido del haz (alto del navegador).
+.home-scanner__browser {
+  --home-scanner-travel: 470px;
+
+  position: absolute;
+  top: 30px;
+  left: 0;
+  width: 78%;
+  height: 470px;
+  overflow: hidden;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: t.$radius-lg;
+  background: var(--ds-screen-surface);
+  box-shadow: var(--ds-screen-shadow), var(--ds-screen-glow);
+  transform: perspective(1400px) rotateY(-9deg) rotateX(4deg);
+  transform-origin: left center;
+}
+
+.home-scanner__bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--ds-screen-border);
+}
+
+.home-scanner__bar-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--ds-screen-dot);
+}
+
+.home-scanner__url {
+  flex: 1;
+  margin-left: 12px;
+  padding: 5px 12px;
+  border-radius: 8px;
+  background: var(--ds-screen-fill);
+  color: var(--ds-screen-text-muted);
+  font-family: t.$font-mono;
+  font-size: t.$type-mono;
+}
+
+.home-scanner__skeleton {
+  display: grid;
+  gap: 14px;
+  padding: 22px;
+}
+
+.home-scanner__block {
+  height: 84px;
+  border-radius: 8px;
+  background: var(--ds-screen-skeleton);
+}
+
+.home-scanner__block--hero {
+  height: 120px;
+  background: linear-gradient(120deg, var(--ds-screen-skeleton-strong), var(--ds-screen-skeleton-soft));
+}
+
+.home-scanner__row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.home-scanner__line {
+  width: 80%;
+  height: 12px;
+  border-radius: 8px;
+  background: var(--ds-screen-skeleton);
+}
+
+.home-scanner__line--short {
+  width: 55%;
+}
+
+// Haz de escaneo: recorre el navegador de arriba abajo.
+.home-scanner__beam {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  height: 120px;
+  background: var(--ds-screen-beam);
+  transform: translateY(-120px);
+  animation: home-scanner-scan 3.6s t.$motion-ease-scan infinite;
+}
+
+@keyframes home-scanner-scan {
+  to {
+    transform: translateY(var(--home-scanner-travel));
+  }
+}
+
+// Detecciones: aparecen en secuencia mientras pasa el haz.
+.home-scanner__hit {
+  position: absolute;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px 6px 8px;
+  border: 1px solid var(--ds-screen-hit-border);
+  border-radius: 9px;
+  background: var(--ds-screen-hit-bg);
+  color: var(--ds-screen-hit-text);
+  font-family: t.$font-mono;
+  font-size: t.$type-mono;
+  white-space: nowrap;
+  opacity: 0;
+  animation: home-scanner-pop 3.6s infinite;
+
+  &::before {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--ds-danger);
+    box-shadow: 0 0 10px var(--ds-danger);
+    content: "";
+  }
+}
+
+.home-scanner__hit--ok {
+  border-color: var(--ds-screen-ok-border);
+  background: var(--ds-screen-ok-bg);
+  color: var(--ds-screen-ok-text);
+
+  &::before {
+    background: var(--ds-screen-accent);
+    box-shadow: 0 0 10px var(--ds-screen-accent);
+  }
+}
+
+.home-scanner__hit--1 {
+  top: 120px;
+  left: 40px;
+  animation-delay: 0.6s;
+}
+
+.home-scanner__hit--2 {
+  top: 210px;
+  left: 150px;
+  animation-delay: 1.3s;
+}
+
+.home-scanner__hit--3 {
+  top: 300px;
+  left: 70px;
+  animation-delay: 2s;
+}
+
+.home-scanner__hit--4 {
+  top: 390px;
+  left: 150px;
+  animation-delay: 2.6s;
+}
+
+@keyframes home-scanner-pop {
+  0%,
+  12% {
+    opacity: 0;
+    transform: scale(0.85) translateY(6px);
+  }
+
+  20%,
+  86% {
+    opacity: 1;
+    transform: none;
+  }
+
+  100% {
+    opacity: 0;
+  }
+}
+
+// Líneas desde el navegador hacia los destinos de datos.
+.home-scanner__links {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+
+.home-scanner__links path {
+  fill: none;
+  stroke: url(#home-scanner-link-gradient);
+  stroke-width: 1.5;
+  stroke-dasharray: 6 8;
+  animation: home-scanner-flow 1.2s linear infinite;
+}
+
+@keyframes home-scanner-flow {
+  to {
+    stroke-dashoffset: -28px;
+  }
+}
+
+.home-scanner__stop--danger {
+  stop-color: var(--ds-danger);
+}
+
+.home-scanner__stop--accent {
+  stop-color: var(--ds-screen-accent);
+}
+
+.home-scanner__stop--brand {
+  stop-color: var(--ds-brand);
+}
+
+// Destinos de datos (tarjetas flotantes).
+.home-scanner__ext {
+  position: absolute;
+  right: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: 12px;
+  background: var(--ds-screen-float);
+  box-shadow: var(--ds-screen-shadow-small);
+  font-size: t.$type-small;
+}
+
+.home-scanner__ext--1 {
+  top: 40px;
+}
+
+.home-scanner__ext--2 {
+  top: 205px;
+  right: -14px;
+}
+
+.home-scanner__ext--3 {
+  top: 380px;
+}
+
+.home-scanner__ext-name {
+  display: block;
+  font-weight: 700;
+}
+
+.home-scanner__ext-note {
+  display: block;
+  color: var(--ds-screen-text-muted);
+}
+
+.home-scanner__dot {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.home-scanner__dot--danger {
+  background: var(--ds-screen-dot-danger);
+  color: var(--ds-danger);
+}
+
+.home-scanner__dot--ok {
+  background: var(--ds-screen-dot-ok);
+  color: var(--ds-screen-accent);
+}
+
+// Puntuación Ética: el número final está en el HTML; el anillo se rellena por stroke-dashoffset.
+.home-scanner__score {
+  position: absolute;
+  bottom: -6px;
+  left: -30px;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: t.$radius-lg;
+  background: var(--ds-screen-panel);
+  box-shadow: var(--ds-screen-shadow-panel);
+}
+
+.home-scanner__ring {
+  position: relative;
+  flex: none;
+  width: 74px;
+  height: 74px;
+}
+
+.home-scanner__ring svg {
+  width: 74px;
+  height: 74px;
+  transform: rotate(-90deg);
+}
+
+.home-scanner__ring circle {
+  fill: none;
+  stroke-width: 7;
+}
+
+.home-scanner__ring-track {
+  stroke: var(--ds-screen-track);
+}
+
+// Circunferencia de radio 32 (≈ 201): 201 − 88 = 113 ≈ 56 % de relleno.
+.home-scanner__ring-value {
+  stroke: url(#home-scanner-ring-gradient);
+  stroke-linecap: round;
+  stroke-dasharray: 201;
+  stroke-dashoffset: 201;
+  animation: home-scanner-fill 2.4s 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) forwards;
+}
+
+@keyframes home-scanner-fill {
+  to {
+    stroke-dashoffset: 88;
+  }
+}
+
+.home-scanner__score-value {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: t.$type-h3;
+  font-weight: 700;
+}
+
+.home-scanner__score-name {
+  display: block;
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.home-scanner__score-note {
+  display: block;
+  color: var(--ds-screen-text-muted);
+  font-size: t.$type-small;
+}
+
+// Móvil (390 px): escena simplificada. Columna única, navegador a ancho completo,
+// detecciones apiladas, sin líneas y con las tarjetas debajo.
+@media (max-width: 760px) {
+  .home-scanner {
+    display: grid;
+    gap: 16px;
+    height: auto;
+  }
+
+  .home-scanner__tag {
+    position: static;
+    justify-self: start;
+  }
+
+  .home-scanner__browser {
+    --home-scanner-travel: 300px;
+
+    position: relative;
+    top: auto;
+    left: auto;
+    width: 100%;
+    height: 300px;
+    transform: none;
+  }
+
+  .home-scanner__hit {
+    max-width: calc(100% - 24px);
+    font-size: 11px;
+    white-space: normal;
+  }
+
+  .home-scanner__hit--1 {
+    top: 56px;
+    left: 12px;
+  }
+
+  .home-scanner__hit--2 {
+    top: 116px;
+    left: 12px;
+  }
+
+  .home-scanner__hit--3 {
+    top: 176px;
+    left: 12px;
+  }
+
+  .home-scanner__hit--4 {
+    top: 236px;
+    left: 12px;
+  }
+
+  .home-scanner__links {
+    display: none;
+  }
+
+  .home-scanner__ext,
+  .home-scanner__ext--1,
+  .home-scanner__ext--2,
+  .home-scanner__ext--3 {
+    position: relative;
+    top: auto;
+    right: auto;
+    width: 100%;
+  }
+
+  .home-scanner__score {
+    position: relative;
+    top: auto;
+    right: auto;
+    bottom: auto;
+    left: auto;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-scanner__beam,
+  .home-scanner__links path {
+    animation: none;
+  }
+
+  .home-scanner__beam {
+    display: none;
+  }
+
+  .home-scanner__hit {
+    animation: none;
+    opacity: 1;
+  }
+
+  .home-scanner__ring-value {
+    animation: none;
+    stroke-dashoffset: 88;
+  }
+}

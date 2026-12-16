@@ -16,7 +16,7 @@ export function GlobalScoreRing({
   const progress = Math.min(100, Math.max(0, value));
   const accessibleLabel =
     status === "review" && score !== null
-      ? `Puntuación global provisional basada solo en Ética: ${score} de 100 puntos`
+      ? `Puntuación global provisional basada solo en Legalidad: ${score} de 100 puntos`
       : status === "review"
       ? "Puntuación global: en revisión"
       : status === "not_available"
@@ -56,7 +56,7 @@ export function GlobalScoreRing({
         </text>
       </svg>
       <span className="ds-portal__score-ring-caption">
-        {status === "review" && score !== null ? "Ética" : "Valoración global"}
+        {status === "review" && score !== null ? "Legalidad" : "Valoración global"}
       </span>
     </section>
   );

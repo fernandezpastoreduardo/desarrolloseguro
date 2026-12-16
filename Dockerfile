@@ -37,7 +37,7 @@ FROM development AS development-security-build
 RUN pnpm --filter @desarrolloseguro/api build \
   && pnpm --filter @desarrolloseguro/web build
 
-FROM mcr.microsoft.com/playwright:v1.66.0-noble AS development-security-lighthouse
+FROM mcr.microsoft.com/playwright:v1.65.0-noble AS development-security-lighthouse
 
 WORKDIR /workspace
 

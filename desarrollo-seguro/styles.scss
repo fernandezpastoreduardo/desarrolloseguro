@@ -1,8 +1,13 @@
+@use "./styles/themes";
 @use "../apps/desarrollo-seguro/web/src/first-entry-notice/first-entry-notice";
 @use "./styles/foundation";
 @use "./styles/navigation";
 @use "./styles/home";
-@use "./styles/editorial";
-@use "./styles/content-pages";
+@use "./styles/news-list";
+@use "./styles/article";
+@use "./styles/content-view";
+@use "./styles/content-steps";
+@use "./styles/content-pictograms";
+@use "./styles/content-legal";
 @use "./styles/verification";
 @use "./styles/motion";

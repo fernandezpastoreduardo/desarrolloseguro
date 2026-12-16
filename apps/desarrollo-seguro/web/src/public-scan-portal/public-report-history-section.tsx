@@ -31,7 +31,7 @@ export function PublicReportHistorySection({
               <span>{formatPublicDate(entry.completedAt)}</span>
               <strong>{getHistoryGlobalScoreLabel(entry.globalAssessment)}</strong>
               <small>
-                {entry.profileVersion} · Ética {entry.score === null ? "sin nota" : `${entry.score}/100`} · {getHistoryVerdictLabel(entry.verdict)}
+                {entry.profileVersion} · Legalidad {entry.score === null ? "sin nota" : `${entry.score}/100`} · {getHistoryVerdictLabel(entry.verdict)}
               </small>
             </a>
           </li>

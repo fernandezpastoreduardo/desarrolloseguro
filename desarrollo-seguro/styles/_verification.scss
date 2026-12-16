@@ -1,9 +1,166 @@
 @use "tokens" as t;
 
+// Verificador (verificar.html) y sello (sello.html) con la plantilla de contenido: la vista de
+// verificación conserva sus estados y su marcado (ids y data-state que lee verificar.js).
 .verification-route {
   display: grid;
   gap: t.$space-medium;
-  margin-top: t.$space-large;
+  padding-bottom: t.$space-large;
+}
+
+// Visual del sello (sello.html): mismo diseño que antes, con tokens de tema.
+.seal-showcase {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+  align-items: center;
+  gap: t.$space-large;
+  margin-bottom: t.$space-medium;
+}
+
+.seal-visual {
+  position: relative;
+  display: grid;
+  min-height: 415px;
+  place-items: center;
+  overflow: hidden;
+  border-radius: t.$radius-xl;
+  background: var(--ds-screen-surface);
+}
+
+.seal-visual::before {
+  position: absolute;
+  inset: t.$space-medium;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: t.$radius-lg;
+  content: "";
+}
+
+.seal-orbit {
+  position: absolute;
+  width: 300px;
+  height: 300px;
+  border: 1px solid var(--ds-accent-border);
+  border-radius: 50%;
+}
+
+.seal-mark {
+  position: relative;
+  display: grid;
+  width: 176px;
+  height: 176px;
+  align-content: center;
+  justify-items: center;
+  gap: calc(t.$space-small / 2);
+  border: 1px solid var(--ds-btn-text);
+  border-radius: 50%;
+  color: var(--ds-btn-text);
+  background: var(--ds-brand);
+  text-align: center;
+}
+
+.seal-mark > span {
+  color: var(--ds-btn-text);
+  font-size: t.$type-feature;
+  font-weight: 700;
+}
+
+.seal-mark strong,
+.seal-mark small {
+  font-size: t.$type-small;
+  line-height: 1.25;
+}
+
+// El aviso se parte en dos líneas para quedar dentro del círculo.
+.seal-mark small {
+  max-width: 11ch;
+}
+
+.seal-caption {
+  position: absolute;
+  right: t.$space-medium;
+  bottom: t.$space-medium;
+  left: t.$space-medium;
+  color: var(--ds-screen-text);
+  font-size: t.$type-small;
+  font-weight: 700;
+  text-align: center;
+}
+
+.seal-copy {
+  display: grid;
+  align-content: start;
+  gap: t.$space-small;
+
+  h2 {
+    margin: 0;
+    color: var(--ds-text);
+    font-size: t.$type-feature;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+
+  p {
+    color: var(--ds-text-muted);
+    font-size: t.$type-body;
+    line-height: 1.65;
+  }
+
+  // El botón conserva su ancho natural dentro de la columna de texto.
+  .button {
+    justify-self: start;
+  }
+}
+
+.route-link {
+  color: var(--ds-accent);
+  font-weight: 700;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+// Ejemplo de código del widget: se desplaza dentro de la tarjeta en vez de desbordarla.
+.seal-code {
+  max-width: 100%;
+  margin: t.$space-small 0 0;
+  overflow-x: auto;
+  border: 1px solid var(--ds-accent-border);
+  border-radius: t.$radius-md;
+  padding: t.$space-small;
+  background: var(--ds-field);
+
+  code {
+    color: var(--ds-text);
+    font-family: t.$font-mono;
+    font-size: t.$type-small;
+    line-height: 1.6;
+    white-space: pre;
+  }
+}
+
+.seal-caveat {
+  display: grid;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: start;
+  gap: t.$space-small;
+  margin-top: t.$space-medium;
+  border-left: 2px solid var(--ds-accent);
+  padding: t.$space-small 0 t.$space-small t.$space-medium;
+}
+
+.seal-caveat > span {
+  display: grid;
+  width: 23px;
+  height: 23px;
+  place-items: center;
+  border: 1px solid var(--ds-accent);
+  border-radius: 50%;
+  color: var(--ds-accent);
+  font-weight: 800;
+}
+
+.seal-caveat p {
+  margin: 0;
+  font-size: t.$type-small;
 }
 
 .verification-panel {
@@ -11,18 +168,18 @@
   grid-template-columns: 112px minmax(0, 1fr) 48px;
   align-items: center;
   gap: t.$space-medium;
-  border: 1px solid var(--turquoise);
-  border-top: 5px solid var(--ink);
+  border: 1px solid var(--ds-accent-border);
+  border-top: 5px solid var(--ds-text);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .verification-panel[data-state="valid"] {
-  border-top-color: var(--turquoise);
+  border-top-color: var(--ds-accent);
 }
 
 .verification-panel[data-state="invalid"] {
-  border-top-color: var(--coral);
+  border-top-color: var(--ds-danger);
 }
 
 .verification-panel__logo {
@@ -44,37 +201,29 @@
   width: 46px;
   height: 46px;
   place-items: center;
-  border: 1px solid var(--ink);
+  border: 1px solid var(--ds-text);
   border-radius: 50%;
-  color: var(--ink);
-  font-size: t.$type-section;
+  color: var(--ds-text);
+  font-size: t.$type-feature;
   font-weight: 800;
 }
 
 .verification-panel[data-state="valid"] .verification-panel__mark {
-  border-color: var(--turquoise);
-  color: var(--paper);
-  background: var(--turquoise);
-}
-
-html[data-theme="dark"] .verification-panel[data-state="valid"] .verification-panel__mark {
-  color: var(--paper);
-}
-
-html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-panel__mark {
-  color: #ffffff;
+  border-color: var(--ds-brand);
+  color: var(--ds-btn-text);
+  background: var(--ds-brand);
 }
 
 .verification-panel[data-state="invalid"] .verification-panel__mark {
-  border-color: var(--coral);
-  color: var(--paper);
-  background: var(--coral);
+  border-color: var(--ds-danger);
+  color: var(--ds-text);
+  background: var(--ds-danger-bg);
 }
 
 .verification-report {
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-medium;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .verification-report__heading {
@@ -93,15 +242,15 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
   display: grid;
   min-width: 108px;
   justify-items: center;
-  border-left: 1px solid var(--turquoise);
+  border-left: 1px solid var(--ds-accent-border);
   padding-left: t.$space-medium;
   font-size: t.$type-small;
   text-align: center;
 }
 
 .verification-score strong {
-  color: var(--turquoise);
-  font-size: t.$type-section;
+  color: var(--ds-accent);
+  font-size: t.$type-feature;
   line-height: 1.2;
 }
 
@@ -110,25 +259,25 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 0 t.$space-medium;
   margin: 0;
-  border-top: 1px solid var(--turquoise);
+  border-top: 1px solid var(--ds-accent-border);
 }
 
 .verification-details > div {
   display: grid;
   grid-template-columns: minmax(120px, 0.9fr) minmax(0, 1.1fr);
   gap: t.$space-small;
-  border-bottom: 1px solid var(--turquoise);
+  border-bottom: 1px solid var(--ds-accent-border);
   padding-block: t.$space-small;
   font-size: t.$type-small;
 }
 
 .verification-details dt {
-  color: var(--ink);
+  color: var(--ds-text);
 }
 
 .verification-details dd {
   margin: 0;
-  color: var(--ink);
+  color: var(--ds-text);
   font-weight: 700;
   overflow-wrap: anywhere;
 }
@@ -149,9 +298,9 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
 .verification-category {
   display: grid;
   gap: t.$space-small;
-  border: 1px solid var(--turquoise);
+  border: 1px solid var(--ds-accent-border);
   padding: t.$space-small;
-  background: var(--paper);
+  background: var(--ds-surface);
 }
 
 .verification-category strong {
@@ -160,7 +309,7 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
 }
 
 .verification-category span {
-  color: var(--turquoise);
+  color: var(--ds-accent);
   font-size: t.$type-small;
   font-weight: 700;
 }
@@ -196,6 +345,24 @@ html[data-theme="dark"] .verification-panel[data-state="invalid"] .verification-
   .verification-details,
   .verification-categories {
     grid-template-columns: 1fr;
+  }
+
+  .seal-showcase {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .seal-visual {
+    min-height: 340px;
+  }
+
+  .seal-orbit {
+    width: 245px;
+    height: 245px;
+  }
+
+  .seal-mark {
+    width: 150px;
+    height: 150px;
   }
 
   .verification-report__heading {

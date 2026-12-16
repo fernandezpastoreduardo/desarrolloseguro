@@ -1,0 +1,285 @@
+@use "tokens" as t;
+
+// Artículos de Actualidad (T9f, lámina references/vista-articulo-v1.html): portada con el titular
+// sobre la fotografía, cuerpo a ancho de lectura (~68 caracteres), fuentes y «Últimos artículos»
+// a la derecha en escritorio y debajo en móvil. Sin colores literales: solo tokens --ds-* de
+// _themes.scss (SPEC §8). El velo de la portada es oscuro en ambos temas, así que el titular usa
+// --ds-screen-text (siempre claro) con contraste AA sobre el velo.
+
+.article-page {
+  padding-top: 48px;
+}
+
+.article-back {
+  display: inline-block;
+  margin-bottom: t.$space-medium;
+  color: var(--ds-accent);
+  font-size: t.$type-small;
+  font-weight: 700;
+  text-underline-offset: 4px;
+}
+
+.article-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
+  align-items: start;
+  gap: t.$space-large;
+}
+
+.article-main {
+  min-width: 0;
+}
+
+// Portada: fotografía a sangre, velo de marca que se oscurece hacia el titular.
+.article-cover {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  min-height: 460px;
+  align-items: flex-end;
+  margin: 0 0 t.$space-medium;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-2xl;
+  background: var(--ds-screen-surface);
+
+  picture,
+  img,
+  .article-cover__shade {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+
+  img {
+    display: block;
+    object-fit: cover;
+  }
+}
+
+// Velo: sin oscurecer en la parte alta de la foto y casi opaco desde la mitad inferior,
+// donde va el titular. El tinte de marca solo aporta color en la esquina superior izquierda.
+.article-cover__shade {
+  z-index: 1;
+  background:
+    linear-gradient(120deg, var(--ds-photo-tint), transparent 60%),
+    linear-gradient(
+      180deg,
+      transparent 0%,
+      color-mix(in srgb, var(--ds-photo-shade) 92%, transparent) 35%,
+      var(--ds-photo-shade) 100%
+    );
+}
+
+.article-cover__title {
+  position: relative;
+  z-index: 2;
+  padding: 44px;
+}
+
+.article-cover__title h1 {
+  max-width: 22ch;
+  margin: 0;
+  color: var(--ds-screen-text);
+  font-size: t.$type-h2;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  line-height: 1.04;
+  text-wrap: balance;
+  text-shadow: 0 2px 12px var(--ds-photo-shade);
+}
+
+// Cuerpo a ancho de lectura (~68 caracteres por línea).
+.article-body {
+  max-width: 68ch;
+  color: var(--ds-text);
+  font-size: t.$type-body;
+  line-height: 1.75;
+}
+
+.article-body > * {
+  margin: 0 0 t.$space-small;
+}
+
+.article-body .article-lead {
+  color: var(--ds-text);
+  font-size: t.$type-lead;
+  line-height: 1.6;
+}
+
+.article-body h2 {
+  margin: t.$space-large 0 t.$space-small;
+  color: var(--ds-text);
+  font-size: t.$type-feature;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.article-body h3 {
+  margin: 0;
+  color: var(--ds-text);
+  font-size: t.$type-h3;
+  line-height: 1.2;
+}
+
+.article-body ul {
+  margin: 0 0 t.$space-small;
+  padding-left: t.$space-medium;
+}
+
+.article-body li + li {
+  margin-top: t.$space-small;
+}
+
+.article-body a {
+  color: var(--ds-accent);
+  font-weight: 700;
+  text-underline-offset: 3px;
+}
+
+// Fotografía intermedia: mismo tratamiento que la portada, sin texto.
+.article-figure {
+  margin: t.$space-medium 0;
+  overflow: hidden;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-xl;
+
+  picture {
+    display: block;
+  }
+
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 3 / 2;
+    object-fit: cover;
+  }
+}
+
+.incident-list {
+  display: grid;
+  gap: t.$space-medium;
+}
+
+.incident-list article {
+  border-left: 3px solid var(--ds-danger);
+  padding: t.$space-small 0 t.$space-small t.$space-medium;
+}
+
+.incident-list article > * + * {
+  margin-top: t.$space-small;
+}
+
+.incident-list a {
+  color: var(--ds-accent);
+  font-size: t.$type-small;
+  font-weight: 700;
+}
+
+.article-source-note {
+  padding-left: t.$space-medium;
+  border-left: 2px solid var(--ds-accent);
+  color: var(--ds-text-muted);
+  font-size: t.$type-small;
+  line-height: 1.6;
+}
+
+.article-editorial-note {
+  max-width: 68ch;
+  margin-top: t.$space-large;
+  padding-left: t.$space-medium;
+  border-left: 2px solid var(--ds-accent);
+  color: var(--ds-text-muted);
+  font-size: t.$type-small;
+  line-height: 1.6;
+}
+
+.article-back--bottom {
+  margin: t.$space-large 0 0;
+}
+
+// «Últimos artículos»: panel lateral con miniaturas. Sticky solo en escritorio.
+.article-latest {
+  position: sticky;
+  top: 120px;
+  min-width: 0;
+  padding: t.$space-medium;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-xl;
+  background: var(--ds-surface);
+  color: var(--ds-text);
+
+  h2 {
+    margin: 0 0 t.$space-small;
+    color: var(--ds-text);
+    font-size: t.$type-h3;
+    letter-spacing: -0.02em;
+  }
+
+  ol {
+    display: grid;
+    gap: t.$space-small;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+}
+
+.latest-article a {
+  display: grid;
+  grid-template-columns: 92px minmax(0, 1fr);
+  align-items: center;
+  gap: t.$space-small;
+  color: var(--ds-text);
+  font-size: t.$type-body;
+  font-weight: 600;
+  line-height: 1.35;
+  text-decoration: none;
+}
+
+.latest-article a:hover span {
+  color: var(--ds-accent);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.latest-article picture,
+.latest-article img {
+  display: block;
+  width: 92px;
+  height: 70px;
+}
+
+.latest-article img {
+  border-radius: 10px;
+  object-fit: cover;
+}
+
+@media (max-width: 760px) {
+  .article-layout {
+    grid-template-columns: 1fr;
+    gap: t.$space-large;
+  }
+
+  .article-latest {
+    position: static;
+  }
+
+  .article-cover {
+    min-height: 360px;
+  }
+
+  .article-cover__title {
+    padding: t.$space-medium t.$space-small t.$space-small;
+  }
+
+  .article-cover__title h1 {
+    font-size: t.$type-feature;
+  }
+
+  .article-body h2 {
+    font-size: t.$type-h3;
+  }
+}

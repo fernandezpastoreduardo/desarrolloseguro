@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import "./category-details-dialog.scss";
 
 export function CategoryDetailsDialog({
   detailsId,

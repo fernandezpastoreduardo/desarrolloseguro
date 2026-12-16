@@ -1,7 +1,7 @@
 import type { PublicAuditAspect, PublicAuditProgress } from "@desarrolloseguro/core/public-audit-progress";
 
 const ASPECT_LABELS: Array<[PublicAuditAspect, string]> = [
-  ["ethics", "Ética"],
+  ["ethics", "Legalidad"],
   ["privacy", "Privacidad"],
   ["security", "Seguridad"],
   ["performance", "Rendimiento"],

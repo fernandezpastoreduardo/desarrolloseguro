@@ -1,11 +1,8 @@
-$admission-line: #b8c8c5;
-$admission-error: #742d28;
-$admission-error-bg: #fff0ef;
 
 .ds-audit-v2-admission {
   margin-top: 2rem;
   padding: clamp(1rem, 3vw, 1.5rem);
-  border: 1px solid $admission-line;
+  border: 1px solid var(--ds-border);
   border-radius: 0.8rem;
 
   h2,
@@ -25,10 +22,10 @@ $admission-error-bg: #fff0ef;
     input[type="text"] {
       min-height: 3rem;
       padding: 0.65rem 0.8rem;
-      border: 1px solid #718783;
+      border: 1px solid var(--ds-text-muted);
       border-radius: 0.4rem;
-      color: var(--audit-ink);
-      background: var(--audit-paper);
+      color: var(--ds-text);
+      background: var(--ds-surface);
       font: inherit;
     }
 
@@ -36,10 +33,10 @@ $admission-error-bg: #fff0ef;
       justify-self: start;
       min-height: 3rem;
       padding: 0.65rem 1rem;
-      border: 2px solid var(--audit-accent);
+      border: 2px solid var(--ds-accent);
       border-radius: 0.4rem;
-      color: #ffffff;
-      background: var(--audit-accent);
+      color: var(--ds-btn-text);
+      background: var(--ds-brand);
       font: inherit;
       font-weight: 700;
       cursor: pointer;
@@ -65,22 +62,22 @@ $admission-error-bg: #fff0ef;
       width: 1.4rem;
       height: 1.4rem;
       margin-top: 0.2rem;
-      accent-color: var(--audit-accent);
+      accent-color: var(--ds-accent);
     }
   }
 
   &__error {
     margin: 0;
     padding: 0.7rem 0.9rem;
-    border: 1px solid $admission-error;
+    border: 1px solid var(--ds-status-fail-ink);
     border-radius: 0.4rem;
-    color: $admission-error;
-    background: $admission-error-bg;
+    color: var(--ds-status-fail-ink);
+    background: var(--ds-status-fail-bg);
   }
 
   &__hint {
     margin: 0 0 0.75rem;
-    color: var(--audit-muted);
+    color: var(--ds-text-muted);
     font-size: 0.95rem;
   }
 
@@ -101,17 +98,17 @@ $admission-error-bg: #fff0ef;
       gap: 0.4rem 1rem;
       align-items: center;
       padding: 0.75rem 1rem;
-      border: 1px solid $admission-line;
+      border: 1px solid var(--ds-border);
       border-radius: 0.5rem;
-      background: #f8fbfa;
+      background: var(--ds-surface);
     }
 
     button {
       min-height: 2.5rem;
       padding: 0.4rem 0.8rem;
-      border: 2px solid var(--audit-accent);
+      border: 2px solid var(--ds-accent);
       border-radius: 0.4rem;
-      color: var(--audit-accent);
+      color: var(--ds-accent);
       background: transparent;
       font: inherit;
       font-weight: 700;
@@ -122,13 +119,13 @@ $admission-error-bg: #fff0ef;
   &__state {
     padding: 0.15rem 0.6rem;
     border-radius: 999px;
-    color: #ffffff;
-    background: var(--audit-accent);
+    color: var(--ds-btn-text);
+    background: var(--ds-brand);
     font-size: 0.9rem;
     font-weight: 700;
   }
 
   &__detail {
-    color: var(--audit-muted);
+    color: var(--ds-text-muted);
   }
 }

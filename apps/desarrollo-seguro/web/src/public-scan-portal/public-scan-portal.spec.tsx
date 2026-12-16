@@ -1156,7 +1156,7 @@ describe("PublicScanPortal", () => {
     await user.click(screen.getByRole("button", { name: "Cerrar detalle" }));
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     await user.click(categoryButtons[0]);
-    expect(screen.getByRole("dialog", { name: "Ética" })).toBeVisible();
+    expect(screen.getByRole("dialog", { name: "Legalidad" })).toBeVisible();
     expect(screen.getAllByText(/no se pudo completar esta comprobación\. el resultado queda desconocido/i).length).toBeGreaterThan(0);
     await user.click(screen.getByRole("button", { name: "Cerrar detalle" }));
     await user.click(categoryButtons[2]);
@@ -1174,7 +1174,7 @@ describe("PublicScanPortal", () => {
     expect(screen.getByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
     expect(document.querySelector(".ds-portal__score-ring")).toHaveAttribute("data-score-band", "unknown");
     expect(document.querySelectorAll('.ds-portal__category-score-ring[data-score-band="excellent"]')).toHaveLength(1);
-    expect(screen.getByRole("img", { name: "Ética: sin puntuación; 0 de 2 aspectos evaluados" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Legalidad: sin puntuación; 0 de 2 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Privacidad: sin puntuación; 0 de 1 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Seguridad: 100 de 100 puntos; 1 de 4 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Rendimiento: sin puntuación; 0 de 1 aspectos evaluados" })).toBeVisible();
@@ -1313,15 +1313,15 @@ describe("PublicScanPortal", () => {
     render(<PublicScanPortal />);
 
     expect(await screen.findByRole("img", {
-      name: "Puntuación global provisional basada solo en Ética: 44 de 100 puntos",
+      name: "Puntuación global provisional basada solo en Legalidad: 44 de 100 puntos",
     })).toBeVisible();
-    expect(within(document.querySelector(".ds-portal__score-ring") as HTMLElement).getByText("Ética")).toBeVisible();
-    expect(screen.getByText("La nota provisional del gráfico se basa solo en Ética porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.")).toBeVisible();
+    expect(within(document.querySelector(".ds-portal__score-ring") as HTMLElement).getByText("Legalidad")).toBeVisible();
+    expect(screen.getByText("La nota provisional del gráfico se basa solo en Legalidad porque la evaluación de Privacidad no tiene cobertura suficiente. Consulta las áreas y etapas que siguen sin resultado.")).toBeVisible();
     expect(screen.queryByText(/aún se está comprobando/i)).toBeNull();
-    expect(screen.getAllByText("Ética", { exact: true }).length).toBeGreaterThan(0);
-    expect(screen.getAllByRole("img", { name: /Ética:/u }).length).toBeGreaterThan(0);
+    expect(screen.getAllByText("Legalidad", { exact: true }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole("img", { name: /Legalidad:/u }).length).toBeGreaterThan(0);
     expect(screen.getByRole("img", { name: /Privacidad:/u })).toBeVisible();
-    expect(screen.getByText(/La nota global combina por igual Ética y Privacidad/i)).toBeVisible();
+    expect(screen.getByText(/La nota global combina por igual Legalidad y Privacidad/i)).toBeVisible();
   });
 
   it("loads a current v6 result from the hero search with a decimal privacy score", async () => {
@@ -1439,7 +1439,7 @@ describe("PublicScanPortal", () => {
     expect(await screen.findByRole("heading", { name: "Qué significa esta valoración" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Puntuación global: 0 de 100 puntos" })).toBeVisible();
     expect(screen.getAllByText("95.63/100 provisional · 4 de 5 criterios evaluados · 1 sin resultado · 0 no aplican").length).toBeGreaterThan(0);
-    expect(screen.getByRole("img", { name: "Ética: 0 de 100 puntos; 2 de 2 aspectos evaluados" })).toBeVisible();
+    expect(screen.getByRole("img", { name: "Legalidad: 0 de 100 puntos; 2 de 2 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Privacidad: 95.63 de 100 puntos; 4 de 5 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Seguridad: 71 de 100 puntos; 4 de 4 aspectos evaluados" })).toBeVisible();
     expect(screen.getByRole("img", { name: "Rendimiento: 100 de 100 puntos; 1 de 1 aspectos evaluados" })).toBeVisible();
@@ -1696,7 +1696,7 @@ describe("PublicScanPortal", () => {
 
     const progress = await screen.findByRole("list", { name: "Progreso de las comprobaciones" });
     expect(progress.querySelectorAll(".ds-portal__spinner")).toHaveLength(4);
-    expect(progress).toHaveTextContent("Ética: pendiente");
+    expect(progress).toHaveTextContent("Legalidad: pendiente");
     expect(progress).toHaveTextContent("Privacidad: pendiente");
     expect(progress).toHaveTextContent("Seguridad: pendiente");
     expect(progress).toHaveTextContent("Rendimiento: pendiente");

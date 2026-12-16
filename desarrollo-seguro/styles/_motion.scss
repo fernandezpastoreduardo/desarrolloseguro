@@ -1,14 +1,8 @@
 @use "tokens" as t;
 
 @supports (animation-timeline: view()) {
-  .home-area-card,
-  .home-project__intro,
   .home-chapter,
-  .home-participation__content,
-  .news-card,
-  .privacy-card,
-  .method-steps li,
-  .lighthouse-card {
+  .method-steps li {
     animation: section-reveal linear both;
     animation-timeline: view();
     animation-range: entry 0% cover 24%;
@@ -24,6 +18,17 @@
       transform: translateY(0);
     }
   }
+}
+
+// Revelado al hacer scroll (scroll-reveal.js). Solo existe si el script añade js-reveal a <html>:
+// sin JS o con reduced-motion todo el contenido queda visible desde el inicio.
+.js-reveal [data-reveal] {
+  transition: opacity t.$motion-reveal t.$motion-ease-out, transform t.$motion-reveal t.$motion-ease-out;
+}
+
+.js-reveal [data-reveal]:not(.is-visible) {
+  opacity: 0;
+  transform: translateY(t.$space-small);
 }
 
 @media (prefers-reduced-motion: reduce) {

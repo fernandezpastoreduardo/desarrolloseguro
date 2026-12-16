@@ -1,16 +1,16 @@
 # Desarrollo Seguro: alcance actual
 
-Desarrollo Seguro publica páginas de presentación, metodología, privacidad y alcance, información sobre el sello verificable y un portal para consultar informes. El portal permite pegar una dirección web con o sin esquema —si falta, añade HTTPS— o abrirla desde un enlace directo. Si se consulta una URL sin informe, inicia automáticamente el análisis y muestra el resultado al completarse; al consultar una URL con informe, muestra lo guardado. La ruta y la query se conservan y el fragmento se elimina. Para pedir una revisión nueva de una URL que ya tiene informe, la persona debe confirmar que tiene autorización. Mientras se ejecuta el análisis, el portal actualiza el estado sin recargar y muestra por separado el progreso de Ética, Privacidad, Seguridad y Rendimiento.
+Desarrollo Seguro publica páginas de presentación, metodología, privacidad y alcance, información sobre el sello verificable y un portal para consultar informes. El portal permite pegar una dirección web con o sin esquema —si falta, añade HTTPS— o abrirla desde un enlace directo. Si se consulta una URL sin informe, inicia automáticamente el análisis y muestra el resultado al completarse; al consultar una URL con informe, muestra lo guardado. La ruta y la query se conservan y el fragmento se elimina. Para pedir una revisión nueva de una URL que ya tiene informe, la persona debe confirmar que tiene autorización. Mientras se ejecuta el análisis, el portal actualiza el estado sin recargar y muestra por separado el progreso de Legalidad, Privacidad, Seguridad y Rendimiento.
 
 La portada presenta Desarrollo Seguro como una iniciativa abierta de software
 ético. Describe el analizador público de webs, los análisis profundos y la
 adecuación de software existente, y el desarrollo de webs, ecommerce y
 aplicaciones web desde cero. El analizador evalúa aspectos observables de
 seguridad, transparencia, privacidad, cumplimiento legal y rendimiento, y
-calcula una puntuación Ética propia con su rúbrica. La portada incluye además
-secciones que explican por qué este trabajo afecta a personas y empresas. El
-acceso al analizador lleva a `/app/`; esa interfaz queda fuera de los cambios de
-copy de las páginas estáticas.
+calcula una puntuación de Legalidad propia con su rúbrica. La portada incluye
+además secciones que explican por qué este trabajo afecta a personas y
+empresas. El formulario de la portada abre `/app/?url=…` con la dirección
+escrita y el análisis arranca allí como en un enlace directo.
 
 La navegación de las vistas estáticas mantiene los mismos cinco destinos y el
 mismo orden en escritorio y móvil: Inicio, Qué hacemos, Para personas, Para
@@ -23,35 +23,47 @@ a la metodología, privacidad, límites e información del sello. `/app/` y
 `/app/V2/` comparten con las páginas estáticas la misma cabecera, navegación y
 pie: Inicio, Qué hacemos, Para personas, Para empresas, Actualidad, el selector
 de tema y el acceso «Analizar una web». El pie añade la política legal de
-privacidad. Las páginas incluyen un selector de tema claro/oscuro; el modo
-claro se muestra por defecto y el cambio explícito se recuerda entre páginas.
+privacidad. Todas las páginas, también `/app/`, tienen un selector de tema
+claro/oscuro. En la primera visita se sigue la preferencia de color del
+sistema; cuando la persona pulsa el selector, la cookie técnica propia
+`ds-theme` (un año, ruta `/`) recuerda su elección entre páginas y prevalece
+sobre el sistema. El oscuro es la referencia del diseño. Los indicadores de
+infracción (sellos, puntos y chips de incumplimiento) conservan el mismo rojo
+en ambos temas. El sitio usa solo fuentes del sistema.
 
 La política legal de privacidad no ocupa un enlace de navegación principal. Se puede volver a consultar desde el aviso de primera entrada y el footer.
 
-El hero de portada usa una fotografía a sangre con el texto superpuesto en la
-zona de menor detalle. Le siguen el resumen del proyecto, cuatro tarjetas para
-iniciativa, analizador, análisis y adecuación, y desarrollo desde cero, dos
-presentaciones breves que enlazan a las páginas de públicos, una banda
-fotográfica y una llamada a participar. Las
-tarjetas y la navegación se adaptan a escritorio y móvil; las imágenes de las
-tarjetas se extienden a sangre hasta sus bordes superiores.
+La portada sigue la dirección visual «escáner vivo». El hero combina el
+titular, el formulario de análisis con ejemplos rotativos de dirección y un
+escáner animado que muestra un informe de ejemplo con sellos de infracción y
+el destino de los datos. Le siguen una cinta de hallazgos de ejemplo, el
+bloque «Cinco lentes» con las áreas que observa el análisis (infracciones
+legales, consentimiento, seguridad, destino de los datos y rendimiento), los
+pasos del análisis, las presentaciones para personas y
+empresas, los servicios y una llamada final que incluye la invitación a
+participar. Las animaciones se detienen con `prefers-reduced-motion` y el
+contenido es visible sin JavaScript. El copy de la portada es provisional
+hasta su revisión.
 
 Las vistas «Para personas» y «Para empresas» explican por separado cómo el
 software afecta a quienes lo utilizan y qué responsabilidad implica ofrecerlo.
 La primera desarrolla los impactos sobre privacidad, seguridad,
 accesibilidad, consumo de datos y batería, y tiempo. La segunda presenta los
 servicios de análisis, adecuación y desarrollo, además de ejemplos legales
-documentados y sus límites. Ambas abren con fotografías editoriales locales
-relacionadas con sus temas, con escenas y personas distintas dentro de la
-dirección artística común del sitio; WebP se usa con JPEG de respaldo.
+documentados y sus límites. Ambas abren con una cabecera en dos columnas y
+una fotografía editorial local (WebP con JPEG de respaldo), y presentan cada
+idea en una tarjeta numerada con un pictograma. «Qué hacemos», privacidad y
+alcance, la política de privacidad, el sello y la verificación usan la misma
+plantilla de contenido; la política añade un índice de secciones que se
+mantiene a la vista en escritorio.
 
-Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Su H1 «Actualidad, guías e información» aparece en blanco y a tamaño de título de sección dentro del bloque oscuro de tarjetas. Presenta seis artículos en tarjetas editoriales con fotografías locales optimizadas y pertinentes a cada tema, imágenes a sangre y cuerpo claro como las cards de la portada; cada una abre una página con portada fotográfica y titular superpuesto, lectura completa, fuentes y una lista de cinco artículos relacionados. En el móvil, la lista aparece después del artículo. Las tarjetas muestran primero el título, luego la categoría, resumen y botón, sin fecha ni subtítulo secundario. Los botones de acción mantienen el mismo coral, texto centrado y hover invertido del resto del sitio. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega analítica, cookies de terceros ni solicitudes externas; el sitio usa cookies técnicas propias descritas en la política de privacidad. Un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
+Actualidad se encuentra en `/desarrollo-seguro/actualidad.html`. Bajo su H1 «Actualidad, guías e información» presenta el artículo más reciente destacado en horizontal y los otros cinco en una rejilla de tarjetas, con fotografías locales optimizadas y pertinentes a cada tema. Cada tarjeta muestra la categoría, el título, el resumen y el botón de lectura, sin fecha ni subtítulo secundario. Cada artículo abre con una portada fotográfica y el titular sobre un velo que mantiene el contraste en ambos temas; sigue la lectura a ancho cómodo, las fuentes y, al lado en escritorio o debajo en móvil, la lista de últimos artículos. Los artículos se redactan de forma manual y contrastan las afirmaciones con comunicaciones de las entidades u organismos, textos legales, autoridades oficiales y documentación primaria del estándar citado. En incidentes con investigación abierta, el artículo diferencia datos potencialmente afectados de hechos confirmados. La sección no agrega analítica, cookies de terceros ni solicitudes externas; el sitio usa cookies técnicas propias descritas en la política de privacidad. Un proveedor externo solo recibe una solicitud cuando la persona abre voluntariamente su enlace.
 
 El dossier de incidentes incluye una selección, no un registro exhaustivo: solo publica los casos para los que se localizó una comunicación directa de la entidad u organismo y deja fuera las afirmaciones que no pudo confirmar en una fuente primaria. La edición y actualización de las noticias es manual; la automatización y el panel editorial siguen aplazados.
 
 El analizador público permite consultar cualquier URL válida. Cada informe conserva sus datos, puntuaciones, categorías, estados y clasificaciones; las modales de categoría presentan estados y evidencias técnicas con contraste legible en tema claro y oscuro. La ficha estática de prototipo se retiró porque sus cifras eran históricas y no representaban un informe vigente.
 
-El resumen general cuenta criterios superados, incumplimientos detectados y resultados sin completar; estos grupos cubren los ocho criterios de Ética. «Sin resultado» describe una comprobación que el auditor no pudo completar, no un resultado favorable. Legalidad muestra hallazgos jurídicos acreditados aunque otra comprobación técnica quede incompleta. La nota global combina Ética y Privacidad al 50 % cuando ambas tienen cobertura suficiente. Si falta Privacidad o no pudo completarse, muestra como provisional la nota disponible de Ética y lo identifica dentro del gráfico; si Ética tampoco tiene nota, no se inventa una cifra. Un incumplimiento legal acreditado sigue fijando la global en cero. Privacidad muestra su cobertura y no convierte comprobaciones incompletas en una nota favorable. Si la visita inicial completa confirma que no hay cookies ni almacenamiento no técnicos y no existe flujo de consentimiento, el informe explica que no se necesita consentimiento en vez de mostrar «No evaluado». El detalle de Privacidad explica cada criterio y muestra en el mismo modal las capturas de cookies de primera visita, después de aceptar y después de rechazar, incluida la recarga cuando se capturó. Si el auditor no detecta una opción de consentimiento, se indica que esa acción no aplica; si no logra completar una fase, se informa que no hay datos para determinar qué ocurrió. Se muestran cantidades totales, coincidencias del catálogo, muestras acotadas y fuentes oficiales; no se publican valores de cookies. Los informes anteriores conservan sus evidencias originales.
+El resumen general cuenta criterios superados, incumplimientos detectados y resultados sin completar; estos grupos cubren los ocho criterios de Legalidad. «Sin resultado» describe una comprobación que el auditor no pudo completar, no un resultado favorable. Legalidad muestra hallazgos jurídicos acreditados aunque otra comprobación técnica quede incompleta. La nota global combina Legalidad y Privacidad al 50 % cuando ambas tienen cobertura suficiente. Si falta Privacidad o no pudo completarse, muestra como provisional la nota disponible de Legalidad y lo identifica dentro del gráfico; si Legalidad tampoco tiene nota, no se inventa una cifra. Un incumplimiento legal acreditado sigue fijando la global en cero. Privacidad muestra su cobertura y no convierte comprobaciones incompletas en una nota favorable. Si la visita inicial completa confirma que no hay cookies ni almacenamiento no técnicos y no existe flujo de consentimiento, el informe explica que no se necesita consentimiento en vez de mostrar «No evaluado». El detalle de Privacidad explica cada criterio y muestra en el mismo modal las capturas de cookies de primera visita, después de aceptar y después de rechazar, incluida la recarga cuando se capturó. Si el auditor no detecta una opción de consentimiento, se indica que esa acción no aplica; si no logra completar una fase, se informa que no hay datos para determinar qué ocurrió. Se muestran cantidades totales, coincidencias del catálogo, muestras acotadas y fuentes oficiales; no se publican valores de cookies. Los informes anteriores conservan sus evidencias originales.
 
 La nota de Rendimiento promedia móvil y escritorio. La tarjeta muestra las métricas disponibles de cada perfil aunque falte su puntuación; en ese caso también indica el diagnóstico y los datos ausentes. La puntuación móvil sigue los pesos y curvas de Lighthouse 13.6.0 sobre métricas medidas por nuestro Chromium; Speed Index se estima con fotogramas acotados y TBT con la ventana de interactividad. Escritorio conserva la rúbrica anterior. No es un resultado oficial de Lighthouse.
 
@@ -65,7 +77,7 @@ El bloque de inventario backend se titula «Servicios externos utilizados por Gr
 
 Cada proveedor aparece contraído con su nombre y producto visibles. Cuando hay una comparación pública, sus observaciones, finalidades y fuentes oficiales se integran en el desplegable del proveedor correspondiente. Los servicios que solo aparecen en la comparación también tienen su propio desplegable. El resumen general, la versión del catálogo y los dominios externos sin atribución quedan en «Cómo se revisa la información».
 
-En el informe, la tarjeta de Ética aparece titulada «Legalidad». Las cuatro tarjetas muestran sus criterios sin un párrafo de resumen redundante. Durante una actualización, cada criterio visible indica si está pendiente o en curso; Rendimiento muestra ese estado por separado para móvil y escritorio.
+En el informe, la categoría que internamente se llama `ethics` aparece como «Legalidad» en todos los textos. Cada incumplimiento legal acreditado muestra conducta, precepto, tipificación, organismo competente y multa legal máxima, seguidos de los hechos observados y las fuentes oficiales. Las cuatro tarjetas muestran sus criterios sin un párrafo de resumen redundante. Durante una actualización, cada criterio visible indica si está pendiente o en curso; Rendimiento muestra ese estado por separado para móvil y escritorio.
 
 Cuando esos criterios se aprueban, las filas de evidencia muestran «Sin cookies no esenciales instaladas antes de que el usuario las consienta o las rechace.» y «Sin rastreadores conocidos en la página». Si no se aprueban, el informe mantiene etiquetas que no afirman que estén ausentes.
 

@@ -1,0 +1,126 @@
+@use "tokens" as t;
+
+// Campo de análisis reutilizable (hero de la home en T5; llamada final en T7).
+// Funciona sin JS: envía a /app/?url=<valor>. El campo se rota en placeholder, nunca cambia el valor.
+
+@property --home-scan-angle {
+  syntax: "<angle>";
+  inherits: false;
+  initial-value: 0deg;
+}
+
+.home-scan-form {
+  width: 100%;
+  max-width: 560px;
+  margin: 34px 0 0;
+}
+
+// Borde de luz giratorio. En reduced-motion queda como arco estático.
+.home-scan-form__frame {
+  padding: 1.5px;
+  border-radius: t.$radius-lg;
+  background: conic-gradient(
+    from var(--home-scan-angle),
+    var(--ds-border) 0 60%,
+    var(--ds-accent) 80%,
+    var(--ds-border) 100%
+  );
+  animation: home-scan-spin 4s linear infinite;
+}
+
+.home-scan-form__frame:focus-within {
+  outline: 3px solid var(--ds-accent);
+  outline-offset: 4px;
+}
+
+@keyframes home-scan-spin {
+  to {
+    --home-scan-angle: 360deg;
+  }
+}
+
+.home-scan-form__box {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 8px 8px 18px;
+  border-radius: 15px;
+  background: var(--ds-field);
+}
+
+.home-scan-form__field {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+}
+
+// Etiqueta accesible sin texto visible: el campo se identifica igual para lectores de pantalla.
+.home-scan-form__label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.home-scan-form__input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ds-text);
+  font-family: t.$font-mono;
+  font-size: 15px;
+  outline: none;
+}
+
+.home-scan-form__input::placeholder {
+  color: var(--ds-text-muted);
+  opacity: 1;
+}
+
+.home-scan-form__button {
+  padding: 12px 20px;
+  border: 0;
+  border-radius: 12px;
+  background: linear-gradient(180deg, var(--ds-btn-from), var(--ds-btn-to));
+  color: var(--ds-btn-text);
+  font-family: t.$font-text;
+  font-size: 15px;
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--ds-btn-ring), 0 8px 30px var(--ds-btn-glow);
+  cursor: pointer;
+  transition: box-shadow t.$motion-fast, transform t.$motion-fast;
+}
+
+.home-scan-form__button:hover {
+  transform: translateY(-1px);
+  box-shadow: inset 0 0 0 1px var(--ds-btn-ring-hover), 0 12px 40px var(--ds-btn-glow-hover);
+}
+
+.home-scan-form__button:focus-visible {
+  outline: 3px solid var(--ds-accent);
+  outline-offset: 3px;
+}
+
+@media (max-width: 480px) {
+  .home-scan-form__box {
+    padding-left: 14px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-scan-form__frame {
+    animation: none;
+  }
+
+  .home-scan-form__button:hover {
+    transform: none;
+  }
+}
