@@ -2,10 +2,7 @@
 
 @supports (animation-timeline: view()) {
   .home-chapter,
-  .news-card,
-  .privacy-card,
-  .method-steps li,
-  .lighthouse-card {
+  .method-steps li {
     animation: section-reveal linear both;
     animation-timeline: view();
     animation-range: entry 0% cover 24%;

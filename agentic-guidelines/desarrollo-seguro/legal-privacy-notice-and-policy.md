@@ -57,9 +57,11 @@ despliegue actual; no promete prácticas o garantías que no estén configuradas
    auditoría solicitada, separadas del alojamiento y del tratamiento de datos
    alojados.
 7. **Aviso y tema:** no se usan cookies de terceros, publicidad o analítica.
-   Las páginas estáticas abren en modo claro sin crear una cookie. Una elección
+   Sin elección previa, las páginas siguen `prefers-color-scheme` sin crear
+   una cookie (D8 de `site-redesign-escaner-vivo.md`). Una elección
    explícita de tema crea `ds-theme` con valor `light` o `dark`, duración de un
-   año (`Max-Age=31536000`), `Path=/desarrollo-seguro`, `SameSite=Lax` y
+   año (`Max-Age=31536000`), `Path=/` (la cookie antigua con
+   `Path=/desarrollo-seguro` se expira al escribir), `SameSite=Lax` y
    `Secure` únicamente sobre HTTPS. Tras pulsar «Entendido», el aviso se
    recuerda mediante `ds-first-entry-notice-dismissed=1` durante un año, con
    `Path=/`, `SameSite=Lax` y `Secure` sobre HTTPS. No contiene datos personales

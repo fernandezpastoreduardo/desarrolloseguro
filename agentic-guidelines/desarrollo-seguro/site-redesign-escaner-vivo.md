@@ -1,6 +1,6 @@
 # Rediseño del sitio: «escáner vivo»
 
-Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T3a–T8 completadas; láminas de T9 aprobadas; siguiente: T9a.**
+Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T3a–T8 completadas; T9 (vistas interiores) completada; siguiente: T10.**
 Fecha: 2026-12-15. Rama de trabajo: `feat/uxui`.
 
 Este documento es la especificación y el plan de ejecución. Está escrito para
@@ -330,6 +330,8 @@ Reglas comunes a todas las subtareas de T9:
    claro y oscuro de cada página tocada, sin desbordamiento horizontal.
 
 Subtareas, en este orden (un commit cada una, con su documentación):
+(T9c–T9f se implementaron en paralelo y comparten el test de páginas y
+`_motion.scss`, por lo que van en un único commit.)
 
 - **T9a · Públicos** (`para-personas.html`, `para-empresas.html`): plantilla
   de contenido de la lámina (cabecera de página en dos columnas con la foto

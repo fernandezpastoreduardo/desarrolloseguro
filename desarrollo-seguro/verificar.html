@@ -14,13 +14,15 @@
   <body>
     <a class="skip-link" href="#contenido">Saltar al contenido</a>
     <header class="site-header"><a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a><nav class="main-nav" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a aria-current="page" href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a></nav><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo claro">Modo claro</button><a class="header-cta" href="/app/">Analizar una web</a><button class="mobile-nav-toggle" type="button" aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-navigation"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button><dialog class="mobile-nav" id="mobile-navigation" aria-label="Navegación principal"><button class="mobile-nav__close" type="button" aria-label="Cerrar menú" autofocus><span aria-hidden="true">×</span></button><nav class="mobile-nav__links" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a aria-current="page" href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a></nav><button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo claro">Modo claro</button></dialog></header>
-    <main id="contenido" class="page-shell">
-      <section class="inner-hero">
-        <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> COMPROBACIÓN PÚBLICA</p>
-        <h1>Comprueba un <em>sello.</em></h1>
-        <p class="inner-lead">Al abrir esta página consultamos al servidor. Si no podemos confirmar el sello ahora, no lo damos por válido.</p>
+    <main id="contenido">
+      <section class="content-hero content-hero--plain page-shell" aria-labelledby="verifier-title">
+        <div class="content-hero__text">
+          <p class="eyebrow"><span class="eyebrow-dot" aria-hidden="true"></span> COMPROBACIÓN PÚBLICA</p>
+          <h1 id="verifier-title">Comprueba un <em>sello.</em></h1>
+          <p class="content-hero__summary">Al abrir esta página consultamos al servidor. Si no podemos confirmar el sello ahora, no lo damos por válido.</p>
+        </div>
       </section>
-      <section class="seal-content verification-route" aria-labelledby="verification-title">
+      <section class="content-view page-shell verification-route" aria-labelledby="verification-title">
         <div id="verification-panel" class="verification-panel" data-state="pending" role="status" aria-live="polite">
           <img class="verification-panel__logo" src="/desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg" alt="Logotipo de Desarrollo Seguro" />
           <div class="verification-panel__copy">

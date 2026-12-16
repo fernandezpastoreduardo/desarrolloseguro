@@ -48,7 +48,8 @@ const styleSources = [
 const styles = await Promise.all(styleSources.map((path) => readFile(path, "utf8")));
 const designTokens = await readFile("desarrollo-seguro/styles/_tokens.scss", "utf8");
 const navigationStyles = await readFile("desarrollo-seguro/styles/_navigation.scss", "utf8");
-const editorialStyles = await readFile("desarrollo-seguro/styles/_editorial.scss", "utf8");
+const newsListStyles = await readFile("desarrollo-seguro/styles/_news-list.scss", "utf8");
+const articleStyles = await readFile("desarrollo-seguro/styles/_article.scss", "utf8");
 const verificationStyles = await readFile("desarrollo-seguro/styles/_verification.scss", "utf8");
 const themeStyles = await readFile("desarrollo-seguro/styles/_themes.scss", "utf8");
 const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
@@ -77,7 +78,8 @@ for (const [index, html] of pageContents.entries()) {
   assert.equal((html.match(/class="brand-isotype"/gu) ?? []).length, 2, `${pages[index]} uses the icon in its header and footer`);
   assert.doesNotMatch(html, /brand-mark/u, `${pages[index]} does not use the retired placeholder mark`);
   assert.doesNotMatch(html, /href="\/desarrollo-seguro\/styles\.css"/u);
-  if (pages[index] !== "desarrollo-seguro/index.html") {
+  // Excepción autorizada (T9c): el índice lateral de la política enlaza a sus secciones dentro de la misma vista.
+  if (pages[index] !== "desarrollo-seguro/index.html" && pages[index] !== "desarrollo-seguro/politica-de-privacidad.html") {
     assert.doesNotMatch(html, /href="#(?!contenido\b)[^"]+"/u, `${pages[index]} has no section-navigation anchors`);
   }
   assert.match(html, /href="\/desarrollo-seguro\/(?:metodologia|para-personas|para-empresas|actualidad)\.html"/u, `${pages[index]} has the shared section navigation`);
@@ -344,7 +346,7 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
   assert.match(methodology, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, "metodologia loads the card glow and reveal with defer");
   assert.doesNotMatch(main, /method-|section-ordinal|callout-icon|step-no|class="step-mark"/u, "metodologia no longer uses the retired classes");
   const retiredClasses = /method-intro|method-steps|method-callout|method-content|section-ordinal|callout-icon|step-no|step-mark/u;
-  for (const path of [...allPublicPages, "desarrollo-seguro/styles/_content-pages.scss"]) {
+  for (const path of [...allPublicPages, "desarrollo-seguro/styles/_content-legal.scss"]) {
     const content = await readFile(path, "utf8").catch(() => "");
     assert.doesNotMatch(content, retiredClasses, `${path} does not use or define the retired methodology classes`);
   }
@@ -355,6 +357,10 @@ const contentViewStyles = await readFile("desarrollo-seguro/styles/_content-view
 assert.doesNotMatch(contentViewStyles + await readFile("desarrollo-seguro/styles/_content-steps.scss", "utf8") + await readFile("desarrollo-seguro/styles/_content-pictograms.scss", "utf8"), /#[0-9a-fA-F]{3,8}\b|rgba?\(/u, "content view partials use theme tokens only");
 assert.match(methodology, /Qué hacemos|ANÁLISIS · ADECUACIÓN · DESARROLLO/u);
 assert.match(privacy, /Privacidad|privacidad/u);
+const policyAnchors = [...privacyPolicy.matchAll(/<nav class="legal-index"[\s\S]*?<\/nav>/gu)][0]?.[0].matchAll(/href="#([^"]+)"/gu) ?? [];
+const policyAnchorIds = [...policyAnchors].map(([, id]) => id);
+assert.equal(policyAnchorIds.length, 8, "the policy index links to its eight sections");
+for (const id of policyAnchorIds) assert.match(privacyPolicy, new RegExp(`<h2 id="${id}">`, "u"), `policy index target #${id} exists as a section heading`);
 assert.match(privacyPolicy, /Eduardo Fernández Pastor/u);
 assert.match(privacyPolicy, /Avenida de América 46, 4\.º A, 50007 Zaragoza/u);
 assert.match(privacyPolicy, /contacto@desarrolloseguro\.org/u);
@@ -419,19 +425,26 @@ assert.match(navigationStyles, /\.button-primary,\s*\.button-coral,\s*\.header-c
 assert.match(navigationStyles, /\.header-cta:hover\s*\{[^}]*transform:\s*translateY\(-1px\)[^}]*box-shadow:/su, "the header CTA lifts and gains glow on hover");
 assert.match(navigationStyles, /\.button:hover\s*\{[^}]*border-color:\s*var\(--ds-accent\)[^}]*color:\s*var\(--ds-accent\)[^}]*background:\s*var\(--ds-bg\)[^}]*box-shadow:/su, "content buttons keep the palette inversion on hover");
 assert.match(navigationStyles, /\.header-cta,\s*\.button\s*\{[^}]*border:\s*1px solid transparent/su, "buttons reserve a 1px border so hover does not shift their size");
-assert.match(editorialStyles, /\.news-grid\s*\{[^}]*background:\s*var\(--ds-cta-bg\)/su, "Actualidad cards sit on the same dark band token as the home cards");
-assert.match(editorialStyles, /\.news-card\s*\{[^}]*background:\s*var\(--ds-surface\)/su, "Actualidad cards use the same surface token as the home cards");
-assert.match(actuality, /<section class="news-grid page-shell"[^>]*>\s*<h1 class="news-grid__title">Actualidad, guías e información<\/h1>/u, "Actualidad has its requested H1 inside the dark card block");
+assert.match(newsListStyles, /\.news-grid \.news-card \{\s*@include m\.pointer-glow-card;/u, "Actualidad grid cards use the shared pointer-glow card mixin");
+assert.match(newsListStyles, /\.news-card--lead\s*\{[^}]*background:[^;]*var\(--ds-surface\)/su, "the Actualidad lead card uses the surface token of the active theme");
+assert.match(newsListStyles, /\.news-card h2\s*\{[^}]*color:\s*var\(--ds-text\)/su, "Actualidad headings use the active theme text token");
+assert.doesNotMatch(newsListStyles + articleStyles, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/u, "Actualidad partials use no literal colors");
+assert.match(actuality, /<section class="news-view page-shell"[^>]*>\s*<h1 class="news-view__title">Actualidad, guías e información<\/h1>/u, "Actualidad opens its section with the requested H1");
+assert.match(actuality, /<article class="news-card news-card--lead" data-reveal>/u, "Actualidad shows the lead article in horizontal form");
+assert.equal((actuality.match(/<article class="news-card" data-pointer-glow data-reveal>/gu) ?? []).length, 5, "Actualidad grid cards glow with the pointer and reveal on scroll");
+assert.match(actuality, /<div class="news-grid">/u, "Actualidad wraps the five grid cards in the news grid");
+assert.equal((actuality.match(/fetchpriority="high"/gu) ?? []).length, 1, "Actualidad prioritizes only the lead photo");
+assert.match(actuality, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script>\s*<script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, "Actualidad loads the card glow and reveal with defer");
 assert.equal((actuality.match(/<h1\b/gu) ?? []).length, 1, "Actualidad has one H1");
 assert.doesNotMatch(actuality, /news-masthead|news-deck|news-edition|Lo que pasa|CUADERNO DE ACTUALIDAD|EDICIÓN DIGITAL|INFORMACIÓN Y CONTEXTO/u, "the former Actualidad masthead is removed");
-assert.match(editorialStyles, /\.news-grid__title\s*\{[^}]*grid-column:\s*1\s*\/\s*-1;[^}]*color:\s*var\(--ds-text\);[^}]*font-size:\s*t\.\$type-section-legacy;/su, "the Actualidad H1 spans the full grid at the normal section-title size in the text token");
-const newsCards = [...actuality.matchAll(/<article class="news-card[^"]*">([\s\S]*?)<\/article>/gu)];
+assert.match(newsListStyles, /\.news-view__title\s*\{[^}]*color:\s*var\(--ds-text\);[^}]*font-size:\s*t\.\$type-h1;/su, "the Actualidad H1 uses the page-title size in the text token");
+const newsCards = [...actuality.matchAll(/<article class="news-card[^"]*"[^>]*>([\s\S]*?)<\/article>/gu)];
 assert.equal(newsCards.length, 6, "Actualidad contains six article cards");
 for (const [, card] of newsCards) {
   assert.doesNotMatch(card, /<h2><a\b/u, "news card headlines are not plain links");
   assert.match(card, /<picture class="news-card__picture"><source srcset="[^"]+\.webp" type="image\/webp" \/><img class="news-card__image"[^>]+(?:loading="lazy"|fetchpriority="high")/u, "each news card prefers its local WebP photo and retains a JPEG fallback");
-  assert.match(card, /<a class="button button-coral news-card__read"/u, "news cards use the shared action button style");
-  assert.ok(card.indexOf("<h2>") < card.indexOf("class=\"news-card__section\""), "each news card places its title before its editorial label");
+  assert.match(card, /<a class="button(?: button-coral)? news-card__read"/u, "news cards use the shared action button style");
+  assert.ok(card.indexOf("class=\"news-card__section\"") < card.indexOf("<h2>"), "each news card places its editorial label before its title (lámina v1)");
   assert.doesNotMatch(card, /class="news-card__date"/u, "news cards omit the secondary date or metadata line");
 }
 assert.equal((actuality.match(/class="news-card__image"/gu) ?? []).length, 6, "Actualidad has one editorial image for each article card");
@@ -439,7 +452,7 @@ assert.doesNotMatch(actuality, /class="news-card__read"[^>]*>[^<]*<span[^>]*>→
 assert.doesNotMatch(actuality, /class="news-card__read"[^>]*>[^<]*(?:→|↗)/u, "news button text contains no arrow glyphs");
 
 const articleOrder = newsCards.map(([, card]) => {
-  const href = card.match(/<a class="button button-coral news-card__read" href="([^"]+)"/u)?.[1];
+  const href = card.match(/<a class="button(?: button-coral)? news-card__read" href="([^"]+)"/u)?.[1];
   const source = card.match(/<source srcset="([^"]+\.webp)" type="image\/webp" \/>/u)?.[1];
   assert.ok(href, "each card exposes its local article destination");
   assert.ok(source, "each card exposes a WebP thumbnail source");
@@ -480,10 +493,12 @@ for (const { path, html } of articlePageEntries) {
     assert.equal(imageAlt, "", `${path} treats each sidebar thumbnail as decorative beside its linked title`);
   }
 }
-assert.match(editorialStyles, /\.article-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(260px,\s*320px\)/su, "article details use a right sidebar on desktop");
-assert.match(editorialStyles, /\.article-latest\s*\{[^}]*background:\s*var\(--ds-surface\)/su, "the latest articles widget uses the active theme's surface token");
-assert.match(editorialStyles, /\.article-cover__shade\s*\{[^}]*linear-gradient/su, "the cover uses a gradient to preserve headline contrast");
-assert.match(editorialStyles, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.article-layout\s*\{\s*grid-template-columns:\s*1fr/su, "the related articles sidebar stacks below the article on mobile");
+assert.match(articleStyles, /\.article-layout\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+minmax\(260px,\s*320px\)/su, "article details use a right sidebar on desktop");
+assert.match(articleStyles, /\.article-latest\s*\{[^}]*background:\s*var\(--ds-surface\)/su, "the latest articles widget uses the active theme's surface token");
+assert.match(articleStyles, /\.article-cover__shade\s*\{[^}]*linear-gradient/su, "the cover uses a gradient to preserve headline contrast");
+assert.match(articleStyles, /\.article-body\s*\{[^}]*max-width:\s*68ch;/su, "article bodies use a reading width of about 68 characters");
+assert.equal((await readFile("desarrollo-seguro/actualidad/cookies-y-rastreo.html", "utf8")).match(/<figure class="article-figure">/gu)?.length, 1, "the cookies article keeps its one intermediate photograph");
+assert.match(articleStyles, /@media\s*\(max-width:\s*760px\)[\s\S]*?\.article-layout\s*\{\s*grid-template-columns:\s*1fr/su, "the related articles sidebar stacks below the article on mobile");
 for (let index = 0; index < allPublicPageContents.length; index += 1) {
   assert.match(allPublicPageContents[index], /<link rel="icon" type="image\/svg\+xml" href="\/desarrollo-seguro\/assets\/favicon\.svg" \/>/u, `${allPublicPages[index]} declares the local SVG favicon`);
   const nav = allPublicPageContents[index].match(/<nav class="main-nav"[^>]*>([\s\S]*?)<\/nav>/u)?.[1] ?? "";

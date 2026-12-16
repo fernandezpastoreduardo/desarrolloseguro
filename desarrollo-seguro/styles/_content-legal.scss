@@ -1,0 +1,133 @@
+@use "tokens" as t;
+
+// Variante B de la vista de contenido (lámina references/vista-contenido-v1.html): texto legal largo
+// con índice propio. En escritorio el índice queda fijo a la izquierda; en móvil va estático encima.
+// Sin colores literales: solo tokens --ds-* de _themes.scss.
+
+.legal {
+  display: grid;
+  grid-template-columns: 260px minmax(0, 1fr);
+  align-items: start;
+  gap: t.$space-large;
+  padding-block: t.$space-section 0;
+}
+
+.legal-date {
+  margin-top: t.$space-small;
+  color: var(--ds-text-muted);
+  font-size: t.$type-small;
+}
+
+.legal-index {
+  position: sticky;
+  top: 120px;
+  display: grid;
+  gap: t.$space-small;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-xl;
+  padding: t.$space-small;
+  background: var(--ds-surface);
+
+  .eyebrow {
+    padding: 0 12px;
+  }
+
+  ol {
+    display: grid;
+    gap: 4px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  a {
+    display: block;
+    border-radius: t.$radius-md;
+    padding: 9px 12px;
+    color: var(--ds-text-muted);
+    font-size: t.$type-small;
+    line-height: 1.35;
+    transition: background-color t.$motion-fast, color t.$motion-fast;
+  }
+
+  a:hover,
+  a:focus-visible {
+    background: var(--ds-fill);
+    color: var(--ds-text);
+  }
+}
+
+.legal-body {
+  min-width: 0;
+  max-width: 70ch;
+}
+
+.legal-section {
+  padding-bottom: t.$space-medium;
+  margin-bottom: t.$space-medium;
+  border-bottom: 1px solid var(--ds-accent-border);
+
+  .eyebrow {
+    margin-bottom: t.$space-small;
+  }
+
+  // Los enlaces del índice llevan al título de cada sección con su desplazamiento.
+  h2 {
+    scroll-margin-top: 120px;
+    margin: 0 0 t.$space-small;
+    color: var(--ds-text);
+    font-size: t.$type-feature;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+
+  p,
+  li {
+    color: var(--ds-text);
+    font-size: t.$type-body;
+    line-height: 1.75;
+  }
+
+  p {
+    margin: 0 0 t.$space-small;
+  }
+
+  ul {
+    display: grid;
+    gap: t.$space-small;
+    margin: 0 0 t.$space-small;
+    padding-left: t.$space-medium;
+  }
+
+  code {
+    color: var(--ds-accent);
+    font-family: t.$font-mono;
+    font-size: 0.92em;
+  }
+
+  a {
+    color: var(--ds-accent);
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+  }
+}
+
+.legal-cta {
+  margin-top: t.$space-large;
+}
+
+@media (max-width: 820px) {
+  .legal {
+    grid-template-columns: minmax(0, 1fr);
+    gap: t.$space-medium;
+    padding-top: t.$space-large;
+  }
+
+  .legal-index {
+    position: static;
+  }
+
+  .legal-section h2 {
+    font-size: t.$type-h3;
+  }
+}
