@@ -1,0 +1,54 @@
+# Hechos de navegador antes de elegir en el consentimiento (V2)
+
+Desde la primera entrega de la E4, el motor V2 mide qué guarda el navegador **antes** de que el visitante elija nada en el banner de consentimiento. La medición es pasiva: el auditor carga la página con un perfil limpio, observa y registra. No pulsa ningún botón, no acepta ni rechaza, no recarga y no escribe en el perfil.
+
+Estado: contrato de core implementado y probado, con reconocimiento de rastreador en cada hecho. El informe público V2 lo muestra en su sección propia «Cookies, almacenamiento y terceros antes de elegir», descrita en [`public-audit-v2-browser-state-view.md`](public-audit-v2-browser-state-view.md). El hallazgo legal derivado de estos datos se presenta en esa misma vista, dentro de los hallazgos.
+
+Este dato **todavía no llega a los informes de producción**: el procesador que incorpora la observación del navegador no está registrado en el worker (ver [procesador determinista](public-audit-v2-deterministic-processor.md)).
+
+## Qué se mide
+
+Solo en el estado inicial de cada rama de análisis (antes del consentimiento):
+
+| Dato | Qué registra | Ejemplo de lo que sí se guarda |
+| --- | --- | --- |
+| Cookies | Nombre, dominio, si son `Secure`, `HttpOnly`, `SameSite`, de sesión, quién las escribió (el formato admite respuesta HTTP, script o desconocido; hoy el observador registra siempre «desconocido»), si son propias del dominio auditado y, si coinciden con una cookie de un proveedor curado, su proveedor y categoría | `session_pref`, dominio `example.org`, `Secure: sí` |
+| Almacenamiento web | Tipo (`localStorage`, `sessionStorage`, IndexedDB), clave, origen y, si corresponde, proveedor y categoría del rastreador | tipo `local_storage`, clave `theme`, origen `example.org` |
+| Peticiones a terceros | Dominio externo, tipo de recurso, código de respuesta, resultado, si la URL contiene un parámetro con nombre típico de identificador y, si corresponde, proveedor y categoría del rastreador | `cdn.example.net`, script, 200, `identificador: no` |
+
+## Reconocimiento de rastreadores
+
+Cada dato puede llevar una anotación de reconocimiento:
+
+- `curated`: el dominio pertenece a un proveedor identificado (con `providerId`) y a una categoría concreta (`analytics`, `advertising`, `heatmap` o `social`).
+- `seed`: el dominio está en la lista semilla sin proveedor identificado; su categoría es `unclassified_tracker`.
+- Sin anotación (`null`): no reconocido.
+
+El catálogo completo vive en el worker. Core solo comprueba que la anotación tenga la forma y la coherencia correctas.
+
+## Qué nunca se guarda
+
+- Valores de cookies ni de almacenamiento.
+- URLs de peticiones de terceros, ni sus rutas, ni sus parámetros o valores. Solo se registra si existe un parámetro de identificador (`id`, `uid`, `cid`, `gclid`, `fbclid`…), sin decir cuál ni qué valor tiene.
+- Cuerpos de respuesta ni cabeceras con contenido.
+- La versión interna del catálogo de rastreadores no aparece en el informe público; solo proveedor, categoría y origen.
+
+## Qué se publica
+
+Nombres de cookie y claves de almacenamiento sí se publican: son la evidencia del hallazgo y no son datos personales, porque el sistema nunca guarda valores. Lo que no se publica son valores, URLs ni la versión del catálogo.
+
+## Límites
+
+- Máximo 400 cookies, 400 claves de almacenamiento y 400 peticiones de terceros por rama. Si una captura supera un límite, el conjunto entero se rechaza y no se recorta.
+- Los nombres de cookie y las claves de almacenamiento tienen como máximo 128 caracteres.
+- Las cookies se identifican por nombre y dominio. Dos cookies con el mismo nombre en rutas distintas del mismo dominio se cuentan una sola vez: se conserva la primera. Lo mismo ocurre con las claves de almacenamiento repetidas en el mismo tipo, clave y origen. Las repeticiones no aparecen en el informe; solo cuentan como descartadas.
+
+## Cómo interpretar un resultado
+
+- Una lista vacía significa **no observado**, no "no existe". Nunca se afirma que el navegador no guarda nada solo porque una lista esté vacía.
+- "Propia" o "tercero" se decide comparando el dominio exacto con el dominio auditado. Un subdominio propio, como `www.example.org` frente a `example.org`, cuenta como tercero. Esta regla es una limitación conocida, no una conclusión legal.
+
+## Relación con otras partes
+
+- Especificación técnica para agentes: `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-before-choice-facts.md`.
+- Estos datos no tienen ningún control `DS-*` asociado. Solo alimentan el hallazgo legal de cookies de seguimiento antes de elegir, descrito en [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md).

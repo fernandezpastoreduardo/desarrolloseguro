@@ -1,4 +1,19 @@
-import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
+import {
+  PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
+  parsePublicAuditBrowserBeforeChoiceFactsV2,
+  type PublicAuditCaptureCookieFactV2,
+  type PublicAuditCaptureThirdPartyRequestFactV2,
+  type PublicAuditCaptureWebStorageFactV2,
+} from "./public-audit-browser-before-choice-facts-v2.js";
+import {
+  hasExactKeys,
+  isCanonicalHostname,
+  isCanonicalUtc,
+  isIntegerInRange,
+  isNullableIntegerInRange,
+  isOneOf,
+  isRecord,
+} from "./public-audit-strict-guards-v2.js";
 
 export const PUBLIC_AUDIT_CAPTURE_FACTS_VERSION_V2 = 2 as const;
 export const PUBLIC_AUDIT_CAPTURE_BRANCHES_V2 = ["reject", "accept_withdraw"] as const;
@@ -93,6 +108,9 @@ export type PublicAuditCapturePhaseFactsV2 = {
   events: PublicAuditCaptureNetworkFactV2[];
   dnsResolutions: PublicAuditCaptureDnsFactV2[];
   tlsConnections: PublicAuditCaptureTlsFactV2[];
+  cookies: PublicAuditCaptureCookieFactV2[];
+  webStorage: PublicAuditCaptureWebStorageFactV2[];
+  thirdPartyRequests: PublicAuditCaptureThirdPartyRequestFactV2[];
 };
 
 export type PublicAuditCaptureBranchFactsV2<B extends PublicAuditCaptureBranchV2 = PublicAuditCaptureBranchV2> = {
@@ -136,10 +154,7 @@ const SOURCE_CAUSES: readonly PublicAuditCaptureSourceCauseV2[] = [
   "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
   "redirect_metadata_inconsistent", "headers_metadata_unavailable",
 ];
-const RESOURCE_TYPES = [
-  "document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch",
-  "eventsource", "websocket", "manifest", "other",
-] as const;
+const RESOURCE_TYPES = PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2;
 const TLS_PROTOCOLS = ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const;
 
 /** Parses the exact, sanitized V2 capture facts envelope and reconstructs its allowlist. */
@@ -157,8 +172,8 @@ export function parsePublicAuditCaptureDeterministicFactsV2(input: unknown): Pub
         !Array.isArray(input.branches) || input.branches.length !== 2) invalid();
 
     const branches = [
-      parseBranch(input.branches[0], "reject"),
-      parseBranch(input.branches[1], "accept_withdraw"),
+      parseBranch(input.branches[0], "reject", input.requestedHostname),
+      parseBranch(input.branches[1], "accept_withdraw", input.requestedHostname),
     ] as const;
     validateTimeline(branches);
     if (input.captureComplete && branches.some((branch) => branch.phases.some((phase) =>
@@ -183,10 +198,12 @@ export function parsePublicAuditCaptureDeterministicFactsV2(input: unknown): Pub
 function parseBranch<B extends PublicAuditCaptureBranchV2>(
   input: unknown,
   expectedBranch: B,
+  requestedHostname: string,
 ): PublicAuditCaptureBranchFactsV2<B> {
   if (!isRecord(input) || !hasExactKeys(input, ["branch", "phases"]) || input.branch !== expectedBranch ||
       !Array.isArray(input.phases) || input.phases.length !== BRANCH_PHASES[expectedBranch].length) invalid();
-  const phases = input.phases.map((phase, index) => parsePhase(phase, expectedBranch, BRANCH_PHASES[expectedBranch][index]!));
+  const phases = input.phases.map((phase, index) =>
+    parsePhase(phase, expectedBranch, BRANCH_PHASES[expectedBranch][index]!, requestedHostname));
   return { branch: expectedBranch, phases };
 }
 
@@ -194,9 +211,11 @@ function parsePhase(
   input: unknown,
   branch: PublicAuditCaptureBranchV2,
   expectedPhase: PublicAuditCapturePhaseV2,
+  requestedHostname: string,
 ): PublicAuditCapturePhaseFactsV2 {
   if (!isRecord(input) || !hasExactKeys(input, [
     "phase", "checkpoints", "sources", "causes", "events", "dnsResolutions", "tlsConnections",
+    "cookies", "webStorage", "thirdPartyRequests",
   ]) || input.phase !== expectedPhase || !Array.isArray(input.checkpoints) ||
       !Array.isArray(input.events) || !Array.isArray(input.dnsResolutions) || !Array.isArray(input.tlsConnections) ||
       input.events.length > MAX_SOURCE_FACTS_PER_BRANCH || input.dnsResolutions.length > MAX_SOURCE_FACTS_PER_BRANCH ||
@@ -211,7 +230,20 @@ function parsePhase(
   const dnsResolutions = input.dnsResolutions.map((dns) => parseDnsFact(dns, branch, checkpointByName));
   const tlsConnections = input.tlsConnections.map((tls) => parseTlsFact(tls, branch, expectedPhase, checkpointByName));
   if (sources.network === "complete" && events.some(({ outcome }) => outcome === "pending")) invalid();
-  return { phase: expectedPhase, checkpoints, sources, causes, events, dnsResolutions, tlsConnections };
+  const browser = parsePublicAuditBrowserBeforeChoiceFactsV2({
+    cookies: input.cookies,
+    webStorage: input.webStorage,
+    thirdPartyRequests: input.thirdPartyRequests,
+  }, {
+    phase: expectedPhase,
+    requestedHostname,
+    initialObservedAt: checkpointByName.get("initial")?.observedAt ?? null,
+    networkComplete: sources.network === "complete",
+  });
+  return {
+    phase: expectedPhase, checkpoints, sources, causes, events, dnsResolutions, tlsConnections,
+    cookies: browser.cookies, webStorage: browser.webStorage, thirdPartyRequests: browser.thirdPartyRequests,
+  };
 }
 
 function parseCheckpoints(input: unknown[], phase: PublicAuditCapturePhaseV2): PublicAuditCaptureCheckpointFactV2[] {
@@ -521,42 +553,8 @@ function isResponsePhaseAllowed(
   return phases.indexOf(responsePhase as PublicAuditCapturePhaseV2) >= phases.indexOf(phaseAtStart);
 }
 
-function isCanonicalHostname(input: unknown): input is string {
-  return isCanonicalPublicAuditHostname(input);
-}
-
-function isCanonicalUtc(input: unknown): input is string {
-  if (typeof input !== "string" || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u.test(input)) return false;
-  const timestamp = Date.parse(input);
-  return Number.isFinite(timestamp) && new Date(timestamp).toISOString() === input;
-}
-
 function isUuid(input: unknown): input is string {
   return typeof input === "string" && UUID.test(input) && input === input.toLowerCase();
-}
-
-function isIntegerInRange(input: unknown, minimum: number, maximum: number): input is number {
-  return Number.isSafeInteger(input) && (input as number) >= minimum && (input as number) <= maximum;
-}
-
-function isNullableIntegerInRange(input: unknown, minimum: number, maximum: number): input is number | null {
-  return input === null || isIntegerInRange(input, minimum, maximum);
-}
-
-function isOneOf<const Values extends readonly unknown[]>(values: Values, input: unknown): input is Values[number] {
-  return values.includes(input);
-}
-
-function isRecord(input: unknown): input is Record<string, unknown> {
-  if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
-  const prototype = Object.getPrototypeOf(input);
-  return prototype === Object.prototype || prototype === null;
-}
-
-function hasExactKeys(input: unknown, expected: readonly string[]): input is Record<string, unknown> {
-  if (!isRecord(input)) return false;
-  const actual = Reflect.ownKeys(input);
-  return actual.length === expected.length && actual.every((key) => typeof key === "string" && expected.includes(key));
 }
 
 function invalid(): never {

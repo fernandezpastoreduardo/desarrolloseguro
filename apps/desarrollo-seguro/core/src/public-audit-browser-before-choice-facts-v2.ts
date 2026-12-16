@@ -1,0 +1,189 @@
+import {
+  hasExactKeys,
+  isCanonicalHostname,
+  isCanonicalUtc,
+  isNullableIntegerInRange,
+  isOneOf,
+} from "./public-audit-strict-guards-v2.js";
+import {
+  parsePublicAuditTrackerRecognitionV2,
+  type PublicAuditTrackerRecognitionV2,
+} from "./public-audit-tracker-recognition-v2.js";
+
+/**
+ * Hechos de navegador observados en `before_consent` / checkpoint `initial` (E4-1). Observación pasiva: nunca se
+ * guardan valores de cookies ni de almacenamiento, ni URLs de peticiones de terceros.
+ * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-before-choice-facts.md
+ */
+
+export const PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2 = [
+  "document", "stylesheet", "image", "media", "font", "script", "texttrack", "xhr", "fetch",
+  "eventsource", "websocket", "manifest", "other",
+] as const;
+export const PUBLIC_AUDIT_COOKIE_SAME_SITE_V2 = ["strict", "lax", "none", "unspecified"] as const;
+export const PUBLIC_AUDIT_COOKIE_SET_BY_V2 = ["http_response", "script", "unknown"] as const;
+export const PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2 = ["local_storage", "session_storage", "indexed_db"] as const;
+export const PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2 = ["completed", "failed", "blocked", "pending"] as const;
+export const PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_MAX_PER_BRANCH_V2 = 400;
+
+export type PublicAuditCaptureCookieFactV2 = {
+  name: string;
+  domain: string;
+  secure: boolean;
+  httpOnly: boolean;
+  sameSite: (typeof PUBLIC_AUDIT_COOKIE_SAME_SITE_V2)[number];
+  session: boolean;
+  setBy: (typeof PUBLIC_AUDIT_COOKIE_SET_BY_V2)[number];
+  firstParty: boolean;
+  recognition: PublicAuditTrackerRecognitionV2 | null;
+  observedAt: string;
+};
+
+export type PublicAuditCaptureWebStorageFactV2 = {
+  storageKind: (typeof PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2)[number];
+  keyName: string;
+  hostname: string;
+  recognition: PublicAuditTrackerRecognitionV2 | null;
+  observedAt: string;
+};
+
+export type PublicAuditCaptureThirdPartyRequestFactV2 = {
+  hostname: string;
+  resourceType: (typeof PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2)[number];
+  statusCode: number | null;
+  outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number];
+  hasIdentifierParam: boolean;
+  recognition: PublicAuditTrackerRecognitionV2 | null;
+  observedAt: string;
+};
+
+export type PublicAuditCaptureBrowserBeforeChoiceFactsV2 = {
+  cookies: PublicAuditCaptureCookieFactV2[];
+  webStorage: PublicAuditCaptureWebStorageFactV2[];
+  thirdPartyRequests: PublicAuditCaptureThirdPartyRequestFactV2[];
+};
+
+export type PublicAuditBrowserBeforeChoiceContextV2 = {
+  phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
+  requestedHostname: string;
+  /** observedAt del checkpoint `initial` de la fase; null si no hay hora conocida. */
+  initialObservedAt: string | null;
+  /** true si la fuente `network` de la fase está completa (sin `pending`). */
+  networkComplete: boolean;
+};
+
+const COOKIE_KEYS = [
+  "name", "domain", "secure", "httpOnly", "sameSite", "session", "setBy", "firstParty", "recognition", "observedAt",
+];
+const WEB_STORAGE_KEYS = ["storageKind", "keyName", "hostname", "recognition", "observedAt"];
+const THIRD_PARTY_KEYS = ["hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition", "observedAt"];
+const COOKIE_NAME = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]{1,128}$/u;
+
+/** A cookie name is an RFC 6265 token of at most 128 characters: never a value. */
+export function isPublicAuditCookieNameV2(input: unknown): input is string {
+  return typeof input === "string" && COOKIE_NAME.test(input);
+}
+
+/** A storage key is a bounded, printable name: never a value wrapped in whitespace or control characters. */
+export function isPublicAuditStorageKeyV2(input: unknown): input is string {
+  if (typeof input !== "string" || input.trim() !== input) return false;
+  const characters = Array.from(input);
+  return characters.length >= 1 && characters.length <= 128 && characters.every((character) =>
+    !/[\p{Cc}\p{Cf}]/u.test(character));
+}
+
+/**
+ * Parses the three browser lists of one phase. Any element outside `before_consent` with a known initial timestamp,
+ * any mismatched timestamp, duplicate identity, or over-budget list invalidates the whole set.
+ */
+export function parsePublicAuditBrowserBeforeChoiceFactsV2(
+  input: { cookies: unknown; webStorage: unknown; thirdPartyRequests: unknown },
+  context: PublicAuditBrowserBeforeChoiceContextV2,
+): PublicAuditCaptureBrowserBeforeChoiceFactsV2 {
+  const { cookies, webStorage, thirdPartyRequests } = input;
+  if (!Array.isArray(cookies) || !Array.isArray(webStorage) || !Array.isArray(thirdPartyRequests)) invalid();
+  const max = PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_MAX_PER_BRANCH_V2;
+  if (cookies.length > max || webStorage.length > max || thirdPartyRequests.length > max) invalid();
+
+  const allowed = context.phase === "before_consent" && context.initialObservedAt !== null;
+  if (!allowed) {
+    if (cookies.length > 0 || webStorage.length > 0 || thirdPartyRequests.length > 0) invalid();
+    return { cookies: [], webStorage: [], thirdPartyRequests: [] };
+  }
+  const observedAt = context.initialObservedAt as string;
+  const parsedCookies = cookies.map((item) => parseCookie(item, context, observedAt));
+  const parsedStorage = webStorage.map((item) => parseWebStorage(item, observedAt));
+  const parsedThirdParty = thirdPartyRequests.map((item) => parseThirdPartyRequest(item, context, observedAt));
+  assertUnique(parsedCookies.map(({ name, domain }) => `${name}\u0000${domain}`));
+  assertUnique(parsedStorage.map(({ storageKind, keyName, hostname }) => `${storageKind}\u0000${keyName}\u0000${hostname}`));
+  return { cookies: parsedCookies, webStorage: parsedStorage, thirdPartyRequests: parsedThirdParty };
+}
+
+function parseCookie(
+  input: unknown,
+  context: PublicAuditBrowserBeforeChoiceContextV2,
+  observedAt: string,
+): PublicAuditCaptureCookieFactV2 {
+  if (!hasExactKeys(input, COOKIE_KEYS) || !isPublicAuditCookieNameV2(input.name) ||
+      !isCanonicalHostname(input.domain) || typeof input.secure !== "boolean" || typeof input.httpOnly !== "boolean" ||
+      !isOneOf(PUBLIC_AUDIT_COOKIE_SAME_SITE_V2, input.sameSite) || typeof input.session !== "boolean" ||
+      !isOneOf(PUBLIC_AUDIT_COOKIE_SET_BY_V2, input.setBy) || typeof input.firstParty !== "boolean" ||
+      input.observedAt !== observedAt || !isCanonicalUtc(input.observedAt)) invalid();
+  if (input.firstParty !== (input.domain === context.requestedHostname)) invalid();
+  return {
+    name: input.name,
+    domain: input.domain as string,
+    secure: input.secure,
+    httpOnly: input.httpOnly,
+    sameSite: input.sameSite,
+    session: input.session,
+    setBy: input.setBy,
+    firstParty: input.firstParty,
+    recognition: parsePublicAuditTrackerRecognitionV2(input.recognition),
+    observedAt,
+  };
+}
+
+function parseWebStorage(input: unknown, observedAt: string): PublicAuditCaptureWebStorageFactV2 {
+  if (!hasExactKeys(input, WEB_STORAGE_KEYS) || !isOneOf(PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2, input.storageKind) ||
+      !isPublicAuditStorageKeyV2(input.keyName) || !isCanonicalHostname(input.hostname) ||
+      input.observedAt !== observedAt) invalid();
+  return {
+    storageKind: input.storageKind,
+    keyName: input.keyName,
+    hostname: input.hostname as string,
+    recognition: parsePublicAuditTrackerRecognitionV2(input.recognition),
+    observedAt,
+  };
+}
+
+function parseThirdPartyRequest(
+  input: unknown,
+  context: PublicAuditBrowserBeforeChoiceContextV2,
+  observedAt: string,
+): PublicAuditCaptureThirdPartyRequestFactV2 {
+  if (!hasExactKeys(input, THIRD_PARTY_KEYS) || !isCanonicalHostname(input.hostname) ||
+      input.hostname === context.requestedHostname || !isOneOf(PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2, input.resourceType) ||
+      !isNullableIntegerInRange(input.statusCode, 100, 599) ||
+      !isOneOf(PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2, input.outcome) ||
+      typeof input.hasIdentifierParam !== "boolean" || input.observedAt !== observedAt) invalid();
+  if ((input.outcome === "completed") !== (input.statusCode !== null)) invalid();
+  if (input.outcome === "pending" && context.networkComplete) invalid();
+  return {
+    hostname: input.hostname as string,
+    resourceType: input.resourceType,
+    statusCode: input.statusCode as number | null,
+    outcome: input.outcome,
+    hasIdentifierParam: input.hasIdentifierParam,
+    recognition: parsePublicAuditTrackerRecognitionV2(input.recognition),
+    observedAt,
+  };
+}
+
+function assertUnique(keys: readonly string[]): void {
+  if (new Set(keys).size !== keys.length) invalid();
+}
+
+function invalid(): never {
+  throw new Error("public_audit_browser_before_choice_facts_v2_invalid");
+}

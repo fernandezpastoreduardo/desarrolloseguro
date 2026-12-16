@@ -26,6 +26,12 @@ import {
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   evaluatePublicAuditTlsCertificateFindingV1,
 } from "./public-audit-tls-certificate-v1.js";
+import {
+  PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_FINDING_CODE_V1,
+  PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_RULE_V1,
+  buildPublicAuditTrackerStorageFindingV1,
+  collectPublicAuditTrackerStorageProvidersV1,
+} from "./public-audit-tracker-storage-before-choice-v1.js";
 
 const REQUESTED_URL_UNAVAILABLE_404 = "requested_url_unavailable_404_v1";
 
@@ -90,6 +96,40 @@ function validateDnsNonPublicGroup(
     return isRecord(published) && isRecord(measurement) && published.type === "dns" && measurement.kind === "dns" &&
       published.phase === "before_consent" && published.hostname === measurement.hostname &&
       published.addressClass === measurement.addressClass;
+  });
+}
+
+/**
+ * Verifies that an accredited legal tracker-storage finding is exactly what the measured before-choice rows of one
+ * curated provider prove, with the same published evidence and the same recognition.
+ */
+function validateTrackerStorageBeforeChoiceGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_FINDING_CODE_V1 ||
+      finding.status !== "accredited" || finding.classification !== "legal" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent") return false;
+  const provider = collectPublicAuditTrackerStorageProvidersV1(context.run)
+    .find(({ evidenceRefs }) => sameRefs(evidenceRefs, finding.evidenceRefs));
+  if (!provider) return false;
+  const expected = buildPublicAuditTrackerStorageFindingV1(finding.findingId, provider.evidenceRefs);
+  if (expected.severity !== finding.severity || !sameRefs(expected.sourceRefs, finding.sourceRefs) ||
+      !sameRefs(expected.legalBasisRefs, finding.legalBasisRefs) || !sameRefs(provider.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return provider.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) &&
+      (published.type === "cookie" || published.type === "web_storage") && published.type === measurement.kind &&
+      published.phase === "before_consent" && published.hostname === measurement.hostname &&
+      isRecord(published.recognition) && isRecord(measurement.recognition) &&
+      published.recognition.origin === measurement.recognition.origin &&
+      published.recognition.providerId === measurement.recognition.providerId &&
+      published.recognition.category === measurement.recognition.category;
   });
 }
 
@@ -165,6 +205,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateSecurityHeaderGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_STORAGE_BEFORE_CHOICE_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateTrackerStorageBeforeChoiceGroup(group, context);
     }
     if (!isRecord(group) || !Array.isArray(group.findingIds) || !Array.isArray(group.evidenceRefs) ||
         group.causalRuleRef !== REQUESTED_URL_UNAVAILABLE_404 || !isRecord(context) ||

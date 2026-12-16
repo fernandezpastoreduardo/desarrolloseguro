@@ -1,8 +1,23 @@
 import { PUBLIC_AUDIT_CERTAINTIES_V1, PUBLIC_AUDIT_PHASES_V1, type PublicAuditPhaseV1 } from "./public-audit-contract-v1.js";
+import { isRecord } from "./public-audit-strict-guards-v2.js";
+import {
+  isPublicAuditCookieNameV2,
+  isPublicAuditStorageKeyV2,
+  PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
+  PUBLIC_AUDIT_COOKIE_SAME_SITE_V2,
+  PUBLIC_AUDIT_COOKIE_SET_BY_V2,
+  PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2,
+  PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2,
+} from "./public-audit-browser-before-choice-facts-v2.js";
+import {
+  parsePublicAuditPublishedTrackerRecognitionV1,
+  type PublicAuditPublishedTrackerRecognitionV1,
+} from "./public-audit-tracker-recognition-v2.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
   "iframe", "script", "form", "consent", "entity_attribution",
+  "cookie", "web_storage", "third_party_request",
 ] as const;
 export const PUBLIC_AUDIT_DATA_CATEGORIES_V1 = [
   "network_metadata", "cookie_identifier", "storage_identifier", "form_field",
@@ -25,6 +40,9 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "tls"; hostname: string; protocol: "TLSv1" | "TLSv1.1" | "TLSv1.2" | "TLSv1.3" | "other" | null; certificate: "valid" | "invalid" | "expired" | "self_signed" | "unknown"; hostnameMatch: "match" | "mismatch" | "unknown" }
   | { type: "headers"; hostname: string; statusCode: number; hsts: boolean; nosniff: boolean; frameProtection: boolean; referrerPolicy: boolean; csp: boolean }
   | { type: "storage"; hostname: string; storageKind: "cookie" | "local_storage" | "session_storage" | "indexed_db"; operation: "read" | "write" | "delete"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
+  | { type: "cookie"; hostname: string; name: string; secure: boolean; httpOnly: boolean; sameSite: (typeof PUBLIC_AUDIT_COOKIE_SAME_SITE_V2)[number]; session: boolean; setBy: (typeof PUBLIC_AUDIT_COOKIE_SET_BY_V2)[number]; firstParty: boolean; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
+  | { type: "web_storage"; hostname: string; storageKind: (typeof PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2)[number]; keyName: string; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
+  | { type: "third_party_request"; hostname: string; resourceType: (typeof PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2)[number]; statusCode: number | null; outcome: (typeof PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2)[number]; hasIdentifierParam: boolean; recognition: PublicAuditPublishedTrackerRecognitionV1 | null }
   | { type: "websocket"; hostname: string; direction: "opened" | "sent" | "received" | "closed"; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "send_beacon"; hostname: string; outcome: "completed" | "failed" | "blocked"; dataCategory: (typeof PUBLIC_AUDIT_DATA_CATEGORIES_V1)[number] }
   | { type: "iframe" | "script"; hostname: string; outcome: "loaded" | "failed" | "blocked" }
@@ -110,6 +128,18 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicA
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "storageKind", "operation", "dataCategory"]);
     return { ...base, type: "storage", hostname: host(input.hostname), storageKind: enumValue(input.storageKind, ["cookie", "local_storage", "session_storage", "indexed_db"] as const), operation: enumValue(input.operation, ["read", "write", "delete"] as const), dataCategory: dataCategory(input.dataCategory) };
   }
+  if (input.type === "cookie") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "name", "secure", "httpOnly", "sameSite", "session", "setBy", "firstParty", "recognition"]);
+    return { ...base, type: "cookie", hostname: host(input.hostname), name: cookieName(input.name), secure: boolean(input.secure), httpOnly: boolean(input.httpOnly), sameSite: enumValue(input.sameSite, PUBLIC_AUDIT_COOKIE_SAME_SITE_V2), session: boolean(input.session), setBy: enumValue(input.setBy, PUBLIC_AUDIT_COOKIE_SET_BY_V2), firstParty: boolean(input.firstParty), recognition: parsePublicAuditPublishedTrackerRecognitionV1(input.recognition) };
+  }
+  if (input.type === "web_storage") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "storageKind", "keyName", "recognition"]);
+    return { ...base, type: "web_storage", hostname: host(input.hostname), storageKind: enumValue(input.storageKind, PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2), keyName: storageKey(input.keyName), recognition: parsePublicAuditPublishedTrackerRecognitionV1(input.recognition) };
+  }
+  if (input.type === "third_party_request") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"]);
+    return { ...base, type: "third_party_request", hostname: host(input.hostname), resourceType: enumValue(input.resourceType, PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2), statusCode: nullableStatus(input.statusCode), outcome: enumValue(input.outcome, PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2), hasIdentifierParam: boolean(input.hasIdentifierParam), recognition: parsePublicAuditPublishedTrackerRecognitionV1(input.recognition) };
+  }
   if (input.type === "websocket") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "direction", "outcome", "dataCategory"]);
     return { ...base, type: "websocket", hostname: host(input.hostname), direction: enumValue(input.direction, ["opened", "sent", "received", "closed"] as const), outcome: enumValue(input.outcome, ["completed", "failed", "blocked"] as const), dataCategory: dataCategory(input.dataCategory) };
@@ -174,6 +204,8 @@ function parseAttribution(input: unknown, kind: "service" | "organization" | "ju
 function evidenceDataCategory(evidence: PublicAuditPublishedEvidenceV1): string {
   if (evidence.type === "network" || evidence.type === "storage" || evidence.type === "websocket" || evidence.type === "send_beacon") return evidence.dataCategory;
   if (evidence.type === "form") return evidence.dataCategory;
+  // Cookie and storage rows publish state without values: no identifier class can be proven, so it stays unknown.
+  if (evidence.type === "cookie" || evidence.type === "web_storage") return "unknown";
   return "network_metadata";
 }
 
@@ -185,6 +217,16 @@ function references(input: unknown, available: ReadonlySet<string>, required: bo
 
 function dataCategory(input: unknown): PublicAuditPublishedDataFlowV1["dataCategory"] {
   return enumValue(input, PUBLIC_AUDIT_DATA_CATEGORIES_V1);
+}
+
+function cookieName(input: unknown): string {
+  if (!isPublicAuditCookieNameV2(input)) invalid();
+  return input;
+}
+
+function storageKey(input: unknown): string {
+  if (!isPublicAuditStorageKeyV2(input)) invalid();
+  return input;
 }
 
 function host(input: unknown): string {
@@ -241,10 +283,6 @@ function enumValue<const T extends readonly string[]>(input: unknown, values: T)
 
 function isOneOf<const T extends readonly string[]>(values: T, input: unknown): input is T[number] {
   return typeof input === "string" && values.includes(input);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function invalid(): never {

@@ -7,6 +7,7 @@ export const PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1 = Object.freeze([
   "security_header_absent_v1",
   "http_server_error_v1",
   "dns_no_public_address_v1",
+  "tracker_storage_before_choice_v1",
 ] as const);
 
 /** Returns the shared immutable allowlist for a supported grouping version. */

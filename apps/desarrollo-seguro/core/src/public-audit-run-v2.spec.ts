@@ -241,6 +241,9 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
       events: [],
       dnsResolutions: [],
       tlsConnections: [],
+      cookies: [],
+      webStorage: [],
+      thirdPartyRequests: [],
     };
   };
   return {
