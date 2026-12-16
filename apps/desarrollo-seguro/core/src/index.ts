@@ -29,6 +29,7 @@ export * from "./public-audit-published-copy-v1.js";
 export * from "./public-audit-published-report-evidence-v1.js";
 export * from "./public-audit-published-report-legal-v1.js";
 export * from "./public-audit-published-report-v1.js";
+export * from "./public-audit-published-deterministic-measurements-v1.js";
 export * from "./public-audit-published-report-v2.js";
 export * from "./public-audit-requested-url-404-v1.js";
 export * from "./public-audit-tls-certificate-v1.js";

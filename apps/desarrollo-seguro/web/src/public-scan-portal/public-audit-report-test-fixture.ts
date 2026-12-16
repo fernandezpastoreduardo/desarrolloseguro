@@ -315,7 +315,7 @@ function createDeterministicMeasurements(incomplete: boolean) {
       phase: "before_consent",
       status: incomplete ? "unknown" : "observed",
       outcome: incomplete ? "inconclusive" : "observed",
-      causeCode: null,
+      causeCode: incomplete ? "capture_observation_incomplete" : null,
       observedAt: incomplete ? null : timestamp,
       evidenceRefs: incomplete ? [] : [evidenceRef],
     }],

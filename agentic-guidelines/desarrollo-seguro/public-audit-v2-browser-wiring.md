@@ -28,6 +28,7 @@ Estado: especificación. Nada de esto activa V2: `DS_PUBLIC_AUDIT_V2_WORKER_ENAB
 | W5 | Fábrica del procesador con navegador V2 que invoca al coordinador; registro detrás de los flags. | W4 |
 | W6 | Recorrido completo local (PG + coordinador simulado + Chromium real) y diagnóstico de todas las etapas. | W5 |
 | W7 | Revisión de seguridad y legal antes de activar flags (decisión del usuario). | W6 |
+| W8 | Lectura del informe con navegador: parser público y medición publicada sin `catalogVersion`. | W7 |
 
 ## Criterios de aceptación globales
 
@@ -279,10 +280,39 @@ Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es s
 - `public-audit-browser-before-choice-pipeline-v2.spec.ts` (worker, regresión): el nombre no reconocido no aparece en el informe publicado; la medición interna sí lo conserva; la regla A acredita la clave reconocida y no cita por identidad ninguna no reconocida.
 - `public-audit-report-browser-state-presenter.spec.ts` y `public-audit-report-browser-state-section.spec.tsx` (web): la etiqueta se muestra tal cual, la reconocida conserva su nombre, y la sección explica que no se publican los nombres de las claves no reconocidas.
 
-### Pendiente observado en W7 (no corregido)
+### Pendiente observado en W7 (resuelto en W8)
 
-- **Catálogo en la medición publicada.** El `deterministicMeasurements` del informe conserva `catalogVersion` en el reconocimiento de las filas de navegador; la evidencia publicada sí lo excluye. Medido con una sonda sobre el agregado base: la versión del catálogo aparece en el JSON del informe. Requiere quitar el campo en la medición publicada, decisión que se toma aparte.
-- **El parser público rechaza filas de navegador en la medición.** `validatePublicMeasurements` (core, `public-audit-published-report-v2.ts`) solo admite las filas DS-* de DNS, TLS, HTTP y cabeceras. El cliente web (`public-audit-v2-api.ts`) parsea con ese parser, así que un informe V2 con evidencia de navegador no se leería en el cliente. Bloquea la activación del procesador con navegador; no se corrige en esta tarea.
+- **Catálogo en la medición publicada.** Resuelto en W8: ver «W8», punto 2.
+- **El parser público rechaza filas de navegador en la medición.** Resuelto en W8: ver «W8», punto 1.
+
+## W8 – lectura del informe con navegador
+
+Cierra los dos defectos que bloqueaban activar el procesador con navegador. Sin cambios de flags ni de producción.
+
+### Correcciones aplicadas
+
+1. **Parser público y medición publicada admiten filas de navegador.** `validatePublicMeasurements` (core, `public-audit-published-report-v2.ts`) acepta las filas `cookie`, `web_storage` y `third_party_request` de `deterministicMeasurements.evidence` solo en su forma publicada: fase `before_consent`, checkpoint `initial`, reconocimiento con `origin`, `providerId` y `category` (sin `catalogVersion`), y claves no reconocidas solo como etiqueta. Las reglas de campo son las de la evidencia publicada: el parser `parsePublicAuditPublishedEvidenceV1` es el único dueño de ellas. Las claves exactas (`branch`, `checkpoint`, `kind` y cualquier campo extra) se comprueban antes. Una fila desconocida, un campo extra o un `catalogVersion` invalida el informe entero.
+2. **Medición publicada sin `catalogVersion`.** Nuevo módulo `core/src/public-audit-published-deterministic-measurements-v1.ts` (`publishDeterministicMeasurementsV1`): copia la medición del run quitando `catalogVersion` del reconocimiento y aplicando las etiquetas de claves no reconocidas. La medición interna del run no cambia y la validación causal sigue usando la medición completa. El ensamblador del worker (`public-audit-report-assembler-v2.ts`) publica esa forma, y `parseReport` (lectura almacenada y validación de publicación) compara el informe contra esa proyección. Antes, la lectura almacenada comparaba contra la medición completa y fallaba en cuanto había etiquetas o `catalogVersion`.
+3. **Observaciones `DS-*` incompletas.** La regla pública exigía `causeCode: null` en toda observación que no fuera `failed`, y rechazaba las no observadas con causa. El parser interno exige lo contrario: una fila no observada tiene causa y una observada no la tiene. La regla pública pasa a ser la del parser interno (`observationCoherent`). Esto afectaba a cualquier informe V2 incompleto, no solo a los de navegador. La fixture de la web se corrige en consecuencia (`capture_observation_incomplete`).
+
+### Agregado compartido de prueba
+
+`apps/desarrollo-seguro/test-fixtures/public-audit-v2-browser-aggregate.json` es un agregado V2 real (`run`, `captureFacts`, `report`) generado por el pipeline del worker con hechos de navegador y el hallazgo legal `tracking_storage_before_choice`. Lo consumen core, persistence, api y web. `worker/src/public-audit-browser-aggregate-fixture-v2.spec.ts` comprueba que el pipeline sigue produciendo ese JSON; si el pipeline cambia de forma intencionada, regenera con `DS_REGENERATE_PUBLIC_AUDIT_FIXTURES=1` y revisa el diff.
+
+### Pruebas
+
+- Core, `public-audit-published-report-v2-browser.spec.ts`: round-trip del informe completo por el parser público, el almacenado y el causal; el informe publicado no contiene `catalogVersion` ni nombres reales de claves no reconocidas; la validación causal interna falla si el grupo no se verifica; rechazos (`catalogVersion` en el reconocimiento, tipo de fila desconocido, campo extra, enumeración inválida, checkpoint incorrecto, nombre real de clave no reconocida, fila que no coincide con el run) comprobados en los tres parsers cuando procede.
+- Core, `public-audit-published-deterministic-measurements-v1.spec.ts`: la proyección quita `catalogVersion`, etiqueta claves y no muta la medición interna.
+- Worker, `public-audit-browser-aggregate-fixture-v2.spec.ts`: la fixture coincide con el pipeline y el informe no contiene `catalogVersion`.
+- Persistence, `public-audit-v2-report-store.spec.ts`: el informe con navegador pasa la validación antes del SQL y el agregado guardado no contiene `catalogVersion` en el informe. No se ejecutan pruebas PostgreSQL.
+- API, `public-audit-v2-read.service.spec.ts`: lectura almacenada de un informe con navegador y rechazo si la medición publicada trae `catalogVersion`.
+- Web, `public-audit-v2-api.spec.ts`: el cliente lee el informe con navegador y rechaza los mismos casos de forma inválida (`invalid_response`).
+- Regresión: informes V2 sin navegador, informes V1 y la sección de estado de navegador siguen pasando (core `public-audit`, worker `public-audit`, persistence store, api read-v2, web `public-audit-v2` y `public-scan-portal`).
+
+### Pendiente
+
+- Activar `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción sigue siendo decisión del desarrollador.
+- Las decisiones 3 y 5 de W5 siguen abiertas.
 
 ### Decisiones pendientes
 
