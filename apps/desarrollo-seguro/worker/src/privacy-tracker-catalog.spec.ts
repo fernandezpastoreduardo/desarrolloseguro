@@ -207,6 +207,13 @@ describe("classifyTrackerCookie edge cases", () => {
     expect(classifyTrackerCookie("_ga", "example.com", "example.com")).toMatchObject({ recognized: false });
   });
 
+  it("recognizes first-party names that the provider documents officially, only with the audited site hostname", () => {
+    expect(classifyTrackerCookie("_fbp", "example.com", "example.com")).toMatchObject({ recognized: true, providerId: "meta-pixel" });
+    expect(classifyTrackerCookie("_ttp", "example.com", "example.com")).toMatchObject({ recognized: true, providerId: "tiktok-pixel" });
+    expect(classifyTrackerCookie("ttcsid_ABC123", "example.com", "example.com")).toMatchObject({ recognized: true, providerId: "tiktok-pixel" });
+    expect(classifyTrackerCookie("_fbp", "example.com")).toMatchObject({ recognized: false });
+  });
+
   it("matches a prefix pattern only from its full prefix", () => {
     const catalog = createPrivacyTrackerCatalog(SYNTHETIC_CURATED, createPrivacyTrackerSeedV1());
     expect(catalog.classifyTrackerCookie("_sad_prefix", "ads.example.net")).toMatchObject({ recognized: true });
