@@ -22,11 +22,11 @@
   "dependencies": {
     "@desarrolloseguro/core": "workspace:*",
     "@desarrolloseguro/persistence": "workspace:*",
-    "lighthouse": "13.6.0",
+    "lighthouse": "13.8.0",
     "parse5": "8.1.1",
     "pg": "^8.16.3",
     "playwright": "1.66.0",
-    "puppeteer-core": "25.19.0"
+    "puppeteer-core": "26.1.0"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
