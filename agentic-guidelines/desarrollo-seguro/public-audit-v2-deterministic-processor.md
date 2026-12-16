@@ -1,5 +1,13 @@
 # Procesador determinista V2 (entrega V2-3)
 
+> **Estado actual:** implementado y registrado en el worker de producción
+> (`public-audit-v2-processor-registry.ts`), con el consumidor apagado por defecto. Desde V2-3 se
+> añadieron los cortes 3b (hallazgos técnicos de certificado, cabeceras, 5xx y DNS no públicos,
+> descritos en sus especificaciones propias). Las frases «E3 no emite hallazgos» y «no se publica»
+> de este documento describen el alcance original de la entrega. El procesador con navegador
+> (E4-2b) existe pero no está registrado. La medición de la URL pedida como 404 que menciona la
+> sección de medidas no está implementada en el procesador de red.
+
 ## Objetivo
 
 Sustituir el procesador sintético de la cola V2 (entrega V2-2) por un procesador

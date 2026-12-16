@@ -1,9 +1,9 @@
 # Consumidor de la cola V2 (operación)
 
-> **Estado:** implementado y verificado con un procesador **sintético solo de pruebas**.
-> En producción **no hay procesador real todavía**, por lo que la bandera del worker V2
-> está apagada y, si se enciende, el worker se niega a arrancar. Las mediciones reales
-> llegan con la siguiente entrega del motor V2.
+> **Estado:** implementado. En producción el worker V2 tiene registrado el procesador de
+> red (ver [procesador determinista](public-audit-v2-deterministic-processor.md)), pero la
+> bandera `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` viene **apagada por defecto**. Encenderla es
+> una decisión explícita del desarrollador. El procesador con navegador no está registrado.
 
 Esta pieza hace que un análisis solicitado desde `/app/v2/` (ver
 [Solicitar un análisis V2](public-audit-v2-admission.md)) lo recoja un worker, avance por
@@ -14,7 +14,7 @@ la auditoría privada ni el worker de análisis existente.
 
 1. **Reclama** el trabajo más antiguo de la cola con un *lease* (reserva temporal).
 2. **Mantiene el lease** con latidos mientras el procesador trabaja y registra el progreso por
-   etapas (resolución, navegación, captura, consentimiento, comprobaciones, Luna, ensamblado).
+   etapas. El procesador de red informa de navegación, comprobaciones deterministas y ensamblado.
 3. **Publica** el informe en una sola operación atómica bajo el mismo lease, o **falla** el
    trabajo con un código cerrado (`capture_failed`, `report_validation_failed`, etc.).
 4. **Recupera** cada 30 s los trabajos con lease caducado: los devuelve a la cola hasta
@@ -29,9 +29,10 @@ diagnósticos solo contienen etapa y código cerrados: nunca dominio, URL ni tra
 | --- | --- | --- |
 | `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | `false` | `true` activa el consumidor. Cualquier otro valor distinto de `true`/`false` aborta el arranque con `public_audit_v2_worker_flag_invalid`. |
 
-Con la bandera en `true` y sin procesador real registrado el worker aborta con
-`public_audit_v2_processor_unavailable` antes de abrir ningún recurso. **No actives la bandera
-en producción** hasta que exista un procesador real.
+Con la bandera en `true` el consumidor arranca con el procesador de red registrado. Si no hubiera
+procesador, el worker abortaría con `public_audit_v2_processor_unavailable` antes de abrir ningún
+recurso. Activarla en producción, junto con `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, es una decisión
+del desarrollador: hasta entonces los análisis solicitados quedan en cola.
 
 ## Permisos de base de datos
 

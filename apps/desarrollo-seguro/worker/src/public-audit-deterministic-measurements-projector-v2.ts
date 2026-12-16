@@ -19,9 +19,10 @@ const OBSERVATION_VERSION = "public-audit-deterministic-observation-v1" as const
 const CONTROLS: readonly PublicAuditMeasurementControlV1[] = ["DS-DNS-01", "DS-TLS-01", "DS-HTTP-01", "DS-HDR-01"];
 const PHASES: readonly PublicAuditMeasurementPhaseV1[] = ["before_consent", "rejected", "accepted", "withdrawn"];
 const NAMESPACE = "public-audit-measurements-projector-v2";
+type BrowserEvidenceKindV2 = "cookie" | "web_storage" | "third_party_request";
 
 export function createPublicAuditDeterministicEvidenceRefV2(input: {
-  kind: "dns" | "tls" | "http" | "headers";
+  kind: "dns" | "tls" | "http" | "headers" | BrowserEvidenceKindV2;
   branch: PublicAuditCaptureBranchV2;
   phase: PublicAuditMeasurementPhaseV1;
   checkpoint: "initial" | "after_action" | "after_reload";
@@ -141,6 +142,7 @@ function projectEvidence(
         checkpoint: fact.checkpoint, hostname: fact.hostname, protocol: fact.protocol,
         certificate: fact.certificate, hostnameMatch: fact.hostnameMatch,
       });
+      rows.push(...browserEvidenceRows(branch.branch, phaseFacts));
       for (const fact of phaseFacts.events) {
         if (!fact.isMainDocument || fact.documentSequence === null) continue;
         const nav = navigationEvents.documentNavigations.find((event) => event.branch === branch.branch &&
@@ -269,4 +271,39 @@ function deterministicUuid(identity: string): string {
   bytes[8] = (bytes[8]! & 0x3f) | 0x80;
   const hex = bytes.toString("hex");
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
+}
+
+/**
+ * Browser state exists only before any choice, at its single `initial` checkpoint. The position of each row in its
+ * list is its identity, so identical third-party requests stay distinct events. Any list outside that phase fails.
+ */
+function browserEvidenceRows(
+  branch: PublicAuditCaptureBranchV2,
+  phaseFacts: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number],
+): PublicAuditDeterministicEvidenceV1[] {
+  const hasBrowserRows = phaseFacts.cookies.length + phaseFacts.webStorage.length + phaseFacts.thirdPartyRequests.length > 0;
+  if (phaseFacts.phase !== "before_consent") {
+    if (hasBrowserRows) throw new Error("public_audit_browser_evidence_outside_before_consent");
+    return [];
+  }
+  const base = { phase: "before_consent" as const, branch, checkpoint: "initial" as const };
+  return [
+    ...phaseFacts.cookies.map((fact, index) => ({
+      evidenceRef: createPublicAuditDeterministicEvidenceRefV2({ kind: "cookie", ...base, sequence: index + 1 }),
+      kind: "cookie" as const, ...base, observedAt: fact.observedAt, hostname: fact.domain,
+      name: fact.name, secure: fact.secure, httpOnly: fact.httpOnly, sameSite: fact.sameSite,
+      session: fact.session, setBy: fact.setBy, firstParty: fact.firstParty, recognition: fact.recognition,
+    })),
+    ...phaseFacts.webStorage.map((fact, index) => ({
+      evidenceRef: createPublicAuditDeterministicEvidenceRefV2({ kind: "web_storage", ...base, sequence: index + 1 }),
+      kind: "web_storage" as const, ...base, observedAt: fact.observedAt, hostname: fact.hostname,
+      storageKind: fact.storageKind, keyName: fact.keyName, recognition: fact.recognition,
+    })),
+    ...phaseFacts.thirdPartyRequests.map((fact, index) => ({
+      evidenceRef: createPublicAuditDeterministicEvidenceRefV2({ kind: "third_party_request", ...base, sequence: index + 1 }),
+      kind: "third_party_request" as const, ...base, observedAt: fact.observedAt, hostname: fact.hostname,
+      resourceType: fact.resourceType, statusCode: fact.statusCode, outcome: fact.outcome,
+      hasIdentifierParam: fact.hasIdentifierParam, recognition: fact.recognition,
+    })),
+  ];
 }

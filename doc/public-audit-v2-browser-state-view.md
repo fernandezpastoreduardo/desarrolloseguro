@@ -1,0 +1,68 @@
+# Cómo se ve el estado del navegador antes de elegir en el informe público
+
+Esta guía explica qué muestra la sección **«Cookies, almacenamiento y terceros antes de elegir»** del informe público V2 y cómo leerla. El dato de origen (qué se mide y qué nunca se guarda) está en [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md).
+
+## Cuándo aparece
+
+- Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, la sección no se dibuja y el enlace «Cookies y terceros» no aparece en la navegación.
+- Hoy los informes de producción no incluyen esa evidencia, porque el procesador con navegador no está registrado. La vista está lista para mostrarla cuando se active.
+- Su enlace está al final del menú de secciones del informe, junto a «Mediciones».
+
+## Qué contiene, en orden
+
+1. **Encabezado y explicación.** Indica que lo observado es el estado antes de cualquier elección de consentimiento, y que se publican nombres, dominios y atributos, nunca valores.
+2. **Totales.** Tres cifras: cookies, claves de almacenamiento y peticiones a terceros.
+3. **Leyenda.**
+   - *Reconocido*: figura en nuestro catálogo curado de proveedores de seguimiento, con su categoría.
+   - *No reconocido*: no figura en nuestro catálogo curado. Se lista sin atribuirle finalidad ni acusación.
+4. **Reconocidos en nuestro catálogo.** Una tarjeta por proveedor, con:
+   - un icono sencillo según la categoría (barras para analítica, diana para publicidad, cuadrícula para mapa de calor, nodos para red social);
+   - el nombre del proveedor y su categoría en texto;
+   - el número de cookies, claves y peticiones asociadas.
+   Si ningún elemento coincide con el catálogo, el bloque lo dice expresamente.
+5. **No reconocidos en nuestro catálogo.** Solo recuentos, con la misma advertencia de que no se atribuye finalidad ni acusación.
+6. **Detalle observado.** Una tabla con una fila por elemento:
+
+   | Columna | Qué significa |
+   | --- | --- |
+   | Tipo | Cookie, tipo de almacenamiento (local, de sesión, IndexedDB) o petición a un tercero |
+   | Nombre o clave | Nombre de la cookie, clave del almacenamiento o tipo de recurso de la petición |
+   | Dominio | Dominio o origen observado |
+   | Atributos | En cookies, `Secure` y `HttpOnly`. En peticiones, resultado y código HTTP |
+   | Identificador en la URL | Sí o No para peticiones (si la URL contiene un parámetro de identificador). «No aplica» para cookies y almacenamiento |
+   | Reconocimiento | «Reconocido: proveedor» o «No reconocido» |
+
+   La tabla es desplazable en horizontal en pantallas estrechas y se puede recorrer con teclado.
+
+## Qué no se muestra nunca
+
+- Valores de cookies ni de almacenamiento.
+- URLs de peticiones ni sus parámetros.
+- La versión interna del catálogo de rastreadores.
+
+## Cómo leer una lista vacía
+
+Una lista vacía significa **no observado** en esa captura. No significa que el sitio no guarde nada.
+
+## Nombre del proveedor
+
+El informe solo recibe el identificador de catálogo del proveedor (por ejemplo, `google-analytics`), no su nombre comercial. La vista muestra el nombre comercial desde una tabla fija propia de la página (por ejemplo, «Google Analytics», «LinkedIn Insight Tag», «Pinterest Tag»). Esa tabla se mantiene a mano y debe acompañar a los cambios de la curación del catálogo. Si un identificador no aparece en la tabla, se muestra tal cual, sin inventar una capitalización.
+
+## Hallazgo legal relacionado
+
+Cuando la evidencia acredita cookies o almacenamiento de un proveedor de analítica, publicidad, mapa de calor o red social antes de elegir, el informe muestra un **incumplimiento legal acreditado** en la sección de hallazgos, con el título «Incumplimiento legal acreditado: cookies de seguimiento antes de elegir». Su bloque «Normativa y procedimiento» indica:
+
+- **Conducta:** instalación o acceso a cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
+- **Precepto:** Ley 34/2002 (texto consolidado), artículo 38.4.g.
+- **Clasificación:** infracción administrativa.
+- **Organismo competente:** Agencia Española de Protección de Datos (AEPD).
+- **Vía de actuación:** de oficio o por denuncia; la denuncia no es requisito.
+- **Multa máxima prevista:** la cifra máxima que la fuente prevé. No es una sanción impuesta ni automática.
+
+Los incumplimientos legales se nombran como tales cuando la evidencia los acredita. No se presentan como señales ni como riesgos.
+
+## Accesibilidad
+
+- La sección es una región con nombre («Cookies, almacenamiento y terceros antes de elegir»).
+- Los iconos son decorativos: la categoría siempre aparece en texto junto a ellos.
+- La tabla tiene cabeceras de columna y de fila, y el contenedor desplazable es enfocable.

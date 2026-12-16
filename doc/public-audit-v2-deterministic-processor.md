@@ -1,25 +1,27 @@
 # Procesador determinista V2
 
-El worker puede procesar los análisis de `/app/v2/` con mediciones de red deterministas. Está **apagado por defecto** (`DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=false`).
+El worker puede procesar los análisis de `/app/v2/` con mediciones de red deterministas, sin navegador. Es el procesador que se registra en el worker de producción. Está **apagado por defecto** (`DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=false` en Compose de producción): mientras la bandera esté apagada, los análisis solicitados esperan en cola.
 
 ## Qué hace
 
 1. Reclama un análisis de la cola V2 (ver [consumidor de la cola](public-audit-v2-queue-consumer.md)).
-2. Lanza el perfil de transporte `transport-v1` en el contenedor aislado: DNS, TLS, redirecciones y cabeceras de seguridad.
-3. Convierte los hechos mínimos en un informe V2 **incompleto**: estado `incomplete`, puntuación `not_evaluable` y la lista de medidas con su evidencia.
+2. Lanza el perfil de transporte `transport-v1` en el contenedor aislado: DNS y respuesta HTTPS de la portada, certificado y TLS, redirecciones posteriores a la petición HTTPS, y cabeceras de seguridad.
+3. Convierte las mediciones en un informe V2 **incompleto**: estado `incomplete`, sin puntuación numérica (la puntuación es `not_evaluable`) y la lista de medidas con su evidencia.
+4. Publica **hallazgos técnicos acreditados** cuando la medición lo prueba: certificado, cabeceras de seguridad, error de servidor en la portada y dominio que resuelve solo a direcciones no públicas. Cada uno se describe más abajo.
 
 ## Qué no hace todavía
 
-- No emite hallazgos ni puntuación (llegan en una entrega posterior).
-- No usa navegador: no hay cookies, consentimiento, rendimiento ni accesibilidad.
-- No representa la redirección HTTP→HTTPS: la captura inicial es siempre `https://dominio/`.
+- No usa navegador: no hay cookies, almacenamiento, consentimiento, rendimiento ni accesibilidad. El procesador con navegador existe, pero no está registrado en producción.
+- No publica puntuación numérica. En esta fase el informe nunca llega a una cifra, porque falta la observación de consentimiento.
+- No mide la redirección HTTP→HTTPS: la captura inicial es siempre `https://dominio/`.
+- No mide rutas concretas distintas de la portada. Por eso no hay hallazgo de página no disponible (404) en los informes de producción.
 - Si ninguna sonda devuelve datos, el análisis termina `failed` (`capture_failed`) sin informe.
 
 ## Certificado TLS inválido
 
-Si la verificación estricta del certificado falla, la sonda hace un único handshake tolerante adicional (solo lectura, mismo presupuesto) para leer el motivo: caducado, autofirmado, nombre que no coincide u otro motivo de no verificación. Solo se activa para el perfil `transport-v1` que usa V2; `/app/` y sus perfiles `domain-v*` no cambian. Este dato todavía no se publica como hallazgo (siguientes cortes).
+Si la verificación estricta del certificado falla, la sonda hace un único handshake tolerante adicional (solo lectura, mismo presupuesto) para leer el motivo: caducado, autofirmado, nombre que no coincide u otro motivo de no verificación. Solo se activa para el perfil `transport-v1` que usa V2; `/app/` y sus perfiles `domain-v*` no cambian.
 
-Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Los fallos propios del auditor nunca generan hallazgos. La vista del informe lo muestra en «Hallazgos» con el título del certificado y sin la fórmula «Incumplimiento legal acreditado», reservada a hallazgos legales.
+Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado** de gravedad grave (`tls_certificate_expired`, `_self_signed`, `_hostname_mismatch` o `_not_verifiable`), sin precepto legal. Limita la puntuación a 50 cuando exista; el informe sigue siendo incompleto y sin puntuación mientras falten medidas. Si el handshake tolerante no llega a completarse, no hay hallazgo: la medida queda como no disponible, con una causa cerrada (`tls_validation_failed`). Los fallos propios del auditor nunca generan hallazgos. La vista del informe lo muestra en «Hallazgos» con el título del certificado y sin la fórmula «Incumplimiento legal acreditado», reservada a hallazgos legales.
 
 ## Cabeceras de seguridad ausentes
 
@@ -38,3 +40,40 @@ Si todas las respuestas DNS del dominio son direcciones no accesibles desde inte
 Solo se guardan hechos mínimos (versión TLS, fechas del certificado, presencia de cabeceras, códigos de estado). Nunca cuerpos de respuesta ni valores de cookies. Rigen los límites del broker de salida de V1 (24 peticiones y 2 MiB por análisis, IP privadas rechazadas).
 
 Especificación para agentes: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-deterministic-processor.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-deterministic-processor.md).
+
+## Cookies y almacenamiento de rastreadores antes de elegir
+
+> **Estado: pendiente de activación.** El procesador de navegador existe (`createPublicAuditV2BrowserProcessor`), pero no está registrado en producción. Su cableado (imagen del navegador, coordinador y control SSRF por cada salto) espera una decisión del desarrollador. Mientras tanto, los informes de producción no incluyen hechos de navegador y la sección «No usa navegador» de arriba sigue vigente.
+
+Cuando se active, el auditor abre la portada en un navegador efímero y **solo observa**: no acepta, no rechaza, no hace clic y no escribe en el perfil. Registra lo que existe antes de cualquier elección.
+
+### Qué se publica
+
+- **Cookies**: nombre, dominio, atributos (`Secure`, `HttpOnly`, `SameSite`, sesión), si es de primera parte y, si se reconoce, el proveedor del catálogo.
+- **Almacenamiento local, de sesión e IndexedDB**: tipo y nombre de la clave, con su reconocimiento.
+- **Peticiones a terceros**: hostname, tipo de recurso, código de estado y si la URL contenía un parámetro con nombre de identificador. Nunca se publican valores, URLs completas ni cuerpos.
+
+El informe no publica valores de cookies ni de almacenamiento. Una lista vacía significa «no observado», nunca «no existe».
+
+### Qué es un incumplimiento legal acreditado
+
+Un informe lo presenta como **incumplimiento legal acreditado** cuando una cookie o una clave de almacenamiento de un proveedor curado con finalidad analítica, publicitaria, de mapas de calor o social aparece antes de cualquier elección. Se publica **un hallazgo por proveedor**, citando las observaciones de todas las ramas donde aparece.
+
+Base (según [`agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md)):
+
+- Precepto: artículo 22.2 de la Ley 34/2002 (LSSI), fuente `es-lssi`.
+- Tipificación: artículo 38.4.g, calificada como infracción leve por el texto vigente.
+- Sanción: máximo legal de 30.000 € según el artículo 39. No hay mínimo legal en este precepto; el informe muestra el máximo como cifra de referencia, nunca como multa impuesta.
+- Autoridad competente: Agencia Española de Protección de Datos (artículo 43.1). La actuación puede ser de oficio o por denuncia.
+
+El hallazgo tiene gravedad grave y limita la puntuación a 50. El resumen del informe pasa a «Incumplimiento legal acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
+
+### Qué no es un incumplimiento legal acreditado
+
+- Cookies y almacenamiento de proveedores de la semilla sin clasificar: se publican como hechos, sin hallazgo.
+- Cookies no reconocidas (técnicas o exentas): se publican como hechos, sin hallazgo.
+- Peticiones a terceros sin cookie: se publican como hechos medidos, sin hallazgo. La conducta correspondiente sigue pendiente de decisión.
+
+### Si la observación de navegador no llega al informe
+
+El informe sale igualmente, con la parte de red. La línea de tiempo de la etapa de captura muestra la causa cerrada: `capture_timeout` (la portada no cargó a tiempo), `capture_protocol_failed` (el navegador no pudo lanzarse o navegar), `capture_budget_exceeded` (superó el presupuesto de peticiones, cookies o claves) o `capture_observation_incomplete` (observación interrumpida o sin punto de partida de red). El código interno del fallo no se publica.

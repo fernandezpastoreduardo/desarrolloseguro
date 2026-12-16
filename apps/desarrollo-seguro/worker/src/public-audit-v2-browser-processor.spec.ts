@@ -1,0 +1,243 @@
+import { randomUUID } from "node:crypto";
+import { describe, expect, it, vi } from "vitest";
+import type { ScanCheck } from "@desarrolloseguro/persistence";
+import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
+import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
+
+const CLAIM: PublicAuditProcessorClaimV2 = {
+  jobId: "123e4567-e89b-42d3-a456-426614174001", hostname: "example.org", profileVersion: "public-audit-v1",
+  targetUrl: "https://example.org/", leaseToken: "123e4567-e89b-42d3-a456-426614174002",
+  analysisId: "123e4567-e89b-42d3-a456-426614174003",
+};
+
+const CATALOG = createPublicAuditTrackerCatalogV2({
+  curated: [{
+    providerId: "synthetic-analytics", provider: "Synthetic Analytics", category: "analytics",
+    hostnames: ["stats.example.net"], cookieNames: ["_sa"], firstPartyNames: [],
+    sourceUrl: "https://example.net/docs", reviewedAt: "2026-12-16",
+  }],
+  seed: createPrivacyTrackerSeed(new Set(["seed-tracker.example.com"])),
+  catalogVersion: "synthetic-catalog-v1",
+});
+
+const check = (controlId: string, evidence: Record<string, unknown>, method?: string) =>
+  ({ controlId, evidence, ...(method ? { method } : {}) }) as ScanCheck;
+/** Network checks with every header present except CSP, so the technical finding does not hide the legal one. */
+const GOOD: ScanCheck[] = [
+  check("DS-DNS-01", { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }),
+  check("DS-TLS-01", { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }),
+  check("DS-HTTP-01", { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }),
+  check("DS-HDR-01", { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false }),
+];
+
+const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
+const analyticsCookie = { name: "_sa", domain: "stats.example.net", secure: true, httpOnly: false, sameSite: "none" as const, session: false, setBy: "unknown" as const };
+const observed = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
+  status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: OBSERVED_AT,
+  cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+});
+const failedObservation: PublicAuditV2BrowserObservation = {
+  ...observed({ status: "failed", failureCode: "navigation_timeout" }),
+};
+
+function clock() {
+  let tick = Date.parse("2026-12-16T10:00:00.000Z");
+  return () => new Date((tick += 1_000));
+}
+
+function processor(options: {
+  checks?: ScanCheck[];
+  runnerFails?: boolean;
+  observe?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditV2BrowserObservation>;
+}) {
+  const onProgress = vi.fn();
+  const observe = vi.fn(options.observe ?? (async () => observed()));
+  const execute = vi.fn(async () => {
+    if (options.runnerFails) throw new Error("secret internal detail");
+    return { checks: options.checks ?? GOOD };
+  });
+  const instance = createPublicAuditV2BrowserProcessor({
+    runner: { execute } as never,
+    observeBeforeChoice: observe,
+    catalog: CATALOG,
+    onProgress,
+    now: clock(),
+    createId: randomUUID,
+  });
+  return { instance, onProgress, observe, execute };
+}
+
+const signal = () => new AbortController().signal;
+
+describe("createPublicAuditV2BrowserProcessor", () => {
+  it("publishes the accredited legal violation of a curated analytics cookie seen before any choice", async () => {
+    const { instance, observe, onProgress } = processor({
+      observe: async () => observed({ cookies: [analyticsCookie] }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal));
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as {
+      status: string; summaryCode: string; score: { state: string };
+      findings: Array<Record<string, unknown>>; legalConsequences: unknown[]; sources: Array<{ sourceRef: string }>;
+    };
+    expect(report).toMatchObject({ status: "incomplete", summaryCode: "confirmed_legal_violation", score: { state: "not_evaluable" } });
+    expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([expect.objectContaining({
+      findingCode: "tracking_storage_before_choice", status: "accredited", severity: "grave", sourceRefs: ["es-lssi"],
+    })]);
+    expect(report.legalConsequences).toHaveLength(1);
+    expect(report.sources.map(({ sourceRef }) => sourceRef)).toEqual(["es-lssi"]);
+    expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+      { stage: "navigation", code: "started" },
+      { stage: "deterministic_checks", code: "completed" },
+      { stage: "capture", code: "completed" },
+      { stage: "assembly", code: "completed" },
+    ]);
+  });
+
+  it("keeps the network report and the closed capture cause when the browser observation failed, inventing nothing", async () => {
+    const { instance, onProgress } = processor({ observe: async () => failedObservation });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as {
+      status: string; summaryCode: string; findings: Array<{ classification: string; findingCode: string }>;
+      timeline: Array<{ stage: string; causeCode?: string }>; score: { state: string };
+    };
+    expect(report.status).toBe("incomplete");
+    expect(report.score.state).toBe("not_evaluable");
+    expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
+    expect(report.findings.map(({ findingCode }) => findingCode)).toContain("security_header_csp_absent");
+    expect(report.summaryCode).toBe("accredited_findings");
+    expect(report.timeline.find(({ stage }) => stage === "capture")).toMatchObject({ state: "incomplete", causeCode: "capture_timeout" });
+    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
+    expect(JSON.stringify(result)).not.toContain("navigation_timeout");
+  });
+
+  it.each([
+    ["browser_launch_failed", "capture_protocol_failed"],
+    ["navigation_failed", "capture_protocol_failed"],
+    ["navigation_timeout", "capture_timeout"],
+    ["request_budget_exceeded", "capture_budget_exceeded"],
+    ["observation_aborted", "capture_observation_incomplete"],
+    ["observation_read_failed", "capture_observation_incomplete"],
+    ["invalid_target", "capture_protocol_failed"],
+  ] as const)("maps the browser failure %s to the closed capture cause %s", async (failureCode, causeCode) => {
+    const { instance } = processor({ observe: async () => ({ ...failedObservation, failureCode }) });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const timeline = (result.report as { timeline: Array<{ stage: string; causeCode?: string }> }).timeline;
+    expect(timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode });
+    expect(JSON.stringify(result)).not.toContain(failureCode);
+  });
+
+  it("publishes no legal finding for an unrecognized cookie observed before any choice", async () => {
+    const { instance } = processor({
+      observe: async () => observed({
+        cookies: [{ name: "lang", domain: "example.org", secure: true, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
+      }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { summaryCode: string; findings: Array<{ classification: string }> };
+    expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
+    expect(report.summaryCode).toBe("accredited_findings");
+  });
+
+  it("records third-party requests as measured facts without any legal finding when no cookie is involved", async () => {
+    const { instance } = processor({
+      observe: async () => observed({
+        thirdPartyRequests: [{ hostname: "stats.example.net", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: true }],
+      }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as {
+      evidence: Array<{ type: string }>; findings: Array<{ classification: string }>;
+    };
+    expect(report.evidence.map(({ type }) => type)).toContain("third_party_request");
+    expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
+  });
+
+  it("treats a runner that throws as an observation that did not complete, without leaking its detail", async () => {
+    const { instance } = processor({ observe: async () => { throw new Error("chromium stack trace"); } });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(JSON.stringify(result)).not.toContain("chromium stack trace");
+    const timeline = (result.report as { timeline: Array<{ stage: string; causeCode?: string }> }).timeline;
+    expect(timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode: "capture_observation_incomplete" });
+  });
+
+  it("does not attach browser facts without a network checkpoint and says so with the capture cause", async () => {
+    const unavailable = [
+      check("DS-DNS-01", { probeErrorCode: "dns_resolution_failed" }),
+      check("DS-TLS-01", { probeErrorCode: "request_timeout" }),
+      check("DS-HTTP-01", { probeErrorCode: "request_timeout" }),
+      check("DS-HDR-01", { probeErrorCode: "request_timeout" }),
+    ];
+    const { instance, onProgress } = processor({
+      checks: unavailable,
+      observe: async () => observed({ cookies: [analyticsCookie] }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { summaryCode: string; findings: Array<{ classification: string }>; timeline: Array<{ stage: string; causeCode?: string }> };
+    expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
+    expect(report.timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode: "capture_observation_incomplete" });
+    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "partial" });
+  });
+
+  it("fails the job with the closed capture code and never observes the browser when the network run fails", async () => {
+    const { instance, observe } = processor({ runnerFails: true });
+    const result = await instance.execute(CLAIM, signal());
+    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
+    expect(observe).not.toHaveBeenCalled();
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor edge cases", () => {
+  it("keeps the network report when the browser observation returns a legitimate cookie set", async () => {
+    const { instance } = processor({
+      observe: async () => observed({
+        cookies: [
+          { ...analyticsCookie, name: "_sa", domain: "stats.example.net" },
+          { ...analyticsCookie, name: "session_id", domain: "example.org", secure: true, sameSite: "lax" as const },
+        ],
+      }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+  });
+
+  it("publishes the network report when the observer has already kept one cookie per name and domain", async () => {
+    const { instance } = processor({
+      observe: async () => observed({
+        cookies: [{ ...analyticsCookie, name: "sid", domain: "example.org" }],
+        discardedEntries: 1,
+      }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+  });
+
+  it("fails closed with report_validation_failed when an observation repeats a cookie identity, without a partial report", async () => {
+    // La unicidad es responsabilidad del observador; el procesador no la corrige en silencio.
+    const { instance } = processor({
+      observe: async () => observed({
+        cookies: [
+          { ...analyticsCookie, name: "sid", domain: "example.org" },
+          { ...analyticsCookie, name: "sid", domain: "example.org", session: true },
+        ],
+      }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly" });
+  });
+});

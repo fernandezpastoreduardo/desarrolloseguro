@@ -73,6 +73,9 @@ function validBundle() {
       events: [],
       dnsResolutions: [],
       tlsConnections: [],
+      cookies: [],
+      webStorage: [],
+      thirdPartyRequests: [],
     }));
   };
   const deterministicFacts = {

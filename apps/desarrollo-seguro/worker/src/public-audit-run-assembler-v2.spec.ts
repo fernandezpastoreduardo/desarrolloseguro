@@ -301,6 +301,7 @@ function makeBundleInput(navigationFactsEvents: unknown[] = []) {
         tls: "tls_metadata_unavailable", headers: "headers_metadata_unavailable",
       },
       events: [], dnsResolutions: [], tlsConnections: [],
+      cookies: [], webStorage: [], thirdPartyRequests: [],
     }));
   };
   const attributions = [

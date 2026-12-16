@@ -5,6 +5,8 @@ import { PostgresPublicAuditJobStore } from "@desarrolloseguro/persistence/publi
 import { publicAuditV2PersistenceFixture } from "@desarrolloseguro/persistence/public-audit-v2-persistence-fixture";
 import { createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
 import { createPublicAuditV2TransportProcessor } from "./public-audit-v2-transport-processor.js";
+import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 
 /**
@@ -92,9 +94,13 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     onProgress: () => undefined,
   });
 
+  /** Browser processor over the production tracker catalog; the observation runner is synthetic. */
+  let browserProcessor!: ReturnType<typeof createPublicAuditV2BrowserProcessor>;
+
   /** Behaviour is keyed by hostname so jobs left by other suites are processed harmlessly. */
   function execute(claim: PublicAuditProcessorClaimV2): Promise<PublicAuditProcessorResultV2> {
     seen.push(claim);
+    if (claim.hostname.startsWith("realbrowser-")) return browserProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("realdns-")) return nonPublicDnsProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("real5xx-")) return serverErrorProcessor.execute(claim, new AbortController().signal);
     if (claim.hostname.startsWith("realtls-")) return expiredCertificateProcessor.execute(claim, new AbortController().signal);
@@ -123,6 +129,18 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
   }
 
   beforeAll(() => {
+    browserProcessor = createPublicAuditV2BrowserProcessor({
+      runner: { execute: async () => ({ checks: transportChecks as never }) },
+      observeBeforeChoice: async () => ({
+        status: "observed", failureCode: null, requestedHostname: "example.org",
+        observedAt: "2026-12-16T10:00:04.000Z",
+        // Microsoft Clarity is a verified curated heatmap provider: its cookie is a legal violation before any choice.
+        cookies: [{ name: "_clck", domain: "clarity.ms", secure: true, httpOnly: false, sameSite: "none", session: false, setBy: "unknown" }],
+        webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
+      }),
+      catalog: createDefaultPublicAuditTrackerCatalogV2(),
+      onProgress: () => undefined,
+    });
     admin = runtimePool();
     api = runtimePool("ds_api", "desarrollo-seguro-api-test-only");
     worker = runtimePool("ds_worker", "desarrollo-seguro-worker-test-only");
@@ -219,6 +237,24 @@ describePostgres.sequential("public audit V2 queue consumer over PostgreSQL", ()
     const report = await api.query<{ report_json: { findings: Array<Record<string, unknown>> } }>(
       "SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
     expect(report.rows[0]!.report_json.findings.map(({ findingCode }) => findingCode)).toContain("http_server_error");
+  });
+
+  it("publishes the browser-observed legal violation with its consequence and serves it through ds_api", async () => {
+    const hostname = host("realbrowser");
+    const jobId = await enqueue(hostname);
+    const job = await settled(hostname, jobId);
+    expect(job).toMatchObject({ state: "incomplete", public_error_code: null });
+    const report = await api.query<{ report_json: {
+      status: string; summaryCode: string; score: { state: string };
+      findings: Array<Record<string, unknown>>; legalConsequences: unknown[]; sources: Array<{ sourceRef: string }>;
+    } }>("SELECT * FROM public.ds_read_public_audit_report($1::uuid)", [job.report_id]);
+    const json = report.rows[0]!.report_json;
+    expect(json).toMatchObject({ status: "incomplete", summaryCode: "confirmed_legal_violation", score: { state: "not_evaluable" } });
+    expect(json.findings.filter(({ classification }) => classification === "legal")).toEqual([expect.objectContaining({
+      findingCode: "tracking_storage_before_choice", status: "accredited", severity: "grave", sourceRefs: ["es-lssi"],
+    })]);
+    expect(json.legalConsequences).toHaveLength(1);
+    expect(json.sources.map(({ sourceRef }) => sourceRef)).toEqual(["es-lssi"]);
   });
 
   it("publishes the non-public DNS finding and serves it through ds_api", async () => {

@@ -101,9 +101,16 @@ function freezeBundle(bundle: PublicAuditCaptureBundleV2): void {
       }
       for (const row of phase.dnsResolutions) Object.freeze(row);
       for (const row of phase.tlsConnections) Object.freeze(row);
+      for (const row of [...phase.cookies, ...phase.webStorage, ...phase.thirdPartyRequests]) {
+        if (row.recognition) Object.freeze(row.recognition);
+        Object.freeze(row);
+      }
       Object.freeze(phase.events);
       Object.freeze(phase.dnsResolutions);
       Object.freeze(phase.tlsConnections);
+      Object.freeze(phase.cookies);
+      Object.freeze(phase.webStorage);
+      Object.freeze(phase.thirdPartyRequests);
       Object.freeze(phase.sources);
       Object.freeze(phase.causes);
       Object.freeze(phase);

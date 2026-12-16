@@ -8,14 +8,16 @@ import {
   evaluatePublicAuditHttpServerErrorFindingV1,
   evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
+  type PublicAuditCaptureCaptureCauseV2,
   type PublicAuditRunV2,
 } from "@desarrolloseguro/core";
 import {
   createPublicAuditBaselineCaptureBundleV2,
   type PublicAuditBaselineCaptureInputV2,
 } from "./public-audit-baseline-capture-bundle-v2.js";
+import { evaluatePublicAuditBeforeChoiceLegalFindingsV2 } from "./public-audit-before-choice-legal-findings-v2.js";
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
-import { composePublicAuditRunV2 } from "./public-audit-run-composer-v2.js";
+import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
 
 export type PublicAuditBaselineAggregateInputV2 = {
@@ -23,8 +25,10 @@ export type PublicAuditBaselineAggregateInputV2 = {
   reportId: string;
   startedAt: string;
   completedAt: string;
-  /** Returns a fresh UUIDv4 for correlating navigation events. */
+  /** Returns a fresh UUIDv4 for correlating navigation events and findings. */
   createId(): string;
+  /** Closed cause of the capture stage when a capture source (the browser) did not complete; defaults to unreached. */
+  captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
 };
 
 const UNREACHED = "capture_observation_incomplete";
@@ -43,7 +47,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const stages: PublicAuditRunV2["stages"] = [
     { stage: "target_resolution", state: "complete" },
     { stage: "navigation", state: "complete" },
-    { stage: "capture", state: "incomplete", causeCode: UNREACHED },
+    { stage: "capture", state: "incomplete", causeCode: input.captureCauseCode ?? UNREACHED },
     { stage: "consent", state: "incomplete", causeCode: UNREACHED },
     checksComplete
       ? { stage: "deterministic_checks", state: "complete" }
@@ -51,7 +55,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     { stage: "luna_analysis", state: "skipped", causeCode: UNREACHED },
     { stage: "persistence", state: "complete" },
   ];
-  const runComposition = composePublicAuditRunV2({
+  const composeRun = (sources: PublicAuditRunV2["sources"]): PublicAuditRunComposerV2Result => composePublicAuditRunV2({
     bundle,
     navigationEvents,
     runId: capture.runId,
@@ -67,7 +71,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
       before_consent: baselineObserved ? "observed" : "unavailable",
       rejected: "unavailable", accepted: "unavailable", withdrawn: "unavailable",
     },
-    sources: [],
+    sources,
     observations: [],
     coverage: {
       observedControlIds: [],
@@ -76,12 +80,22 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     },
   });
   // Findings are derived only from the measured facts of the run itself; never from the capture input.
+  // Measurements do not depend on the declared sources, so a second composition only adds the legal source.
+  const measuredComposition = composeRun([]);
+  const legal = evaluatePublicAuditBeforeChoiceLegalFindingsV2(measuredComposition.run, input.createId);
+  // The run declares only the reference and version of each source; the report carries the full catalog entry.
+  const runComposition = legal.sources.length === 0
+    ? measuredComposition
+    : composeRun(legal.sources.map(({ sourceRef, version }) => ({ sourceRef, version })));
   const measuredRun = runComposition.run as PublicAuditRunV2;
   const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(measuredRun, input.createId());
   const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
   const serverErrorFinding = evaluatePublicAuditHttpServerErrorFindingV1(measuredRun, input.createId());
   const dnsFinding = evaluatePublicAuditDnsNonPublicFindingV1(measuredRun, input.createId());
-  const findings = [...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []), ...headerFindings];
+  const findings = [
+    ...(dnsFinding ? [dnsFinding] : []), ...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []),
+    ...headerFindings, ...legal.findings,
+  ];
   const factGroups = [
     ...(tlsFinding ? [{
       factGroupRef: `tls-certificate-${tlsFinding.findingId}`,
@@ -107,6 +121,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
       findingIds: [finding.findingId],
       evidenceRefs: finding.evidenceRefs,
     })),
+    ...legal.factGroups,
   ];
   const { run, report } = composePublicAuditReportV2({
     runComposition,
@@ -114,11 +129,17 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     findings,
     modelAdvisories: [],
     factGroups,
-    sources: [],
-    legalConsequences: [],
+    sources: legal.sources,
+    legalConsequences: legal.legalConsequences,
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
-    summaryCode: findings.length > 0 ? "accredited_findings" : "audit_incomplete",
+    summaryCode: summaryCodeFor(findings, legal.findings.length > 0),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
+}
+
+/** An accredited legal violation is the summary whenever one exists; the other findings never downgrade it. */
+function summaryCodeFor(findings: readonly unknown[], hasLegalViolation: boolean) {
+  if (hasLegalViolation) return "confirmed_legal_violation" as const;
+  return findings.length > 0 ? "accredited_findings" as const : "audit_incomplete" as const;
 }

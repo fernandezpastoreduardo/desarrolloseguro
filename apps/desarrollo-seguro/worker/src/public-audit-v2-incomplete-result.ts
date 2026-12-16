@@ -1,0 +1,44 @@
+import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
+import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
+import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import type { PublicAuditV2NetworkMeasurement } from "./public-audit-v2-network-stage.js";
+import type { PublicAuditProcessorSuccessV2 } from "./public-audit-worker-loop-v2.js";
+
+export type PublicAuditIncompleteResultInputV2 = {
+  measurement: PublicAuditV2NetworkMeasurement;
+  /** The capture to assemble: the network measurement, optionally with the browser facts already attached. */
+  capture: PublicAuditBaselineCaptureInputV2;
+  targetUrl: string;
+  captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
+  createId: () => string;
+};
+
+/**
+ * Assembles the unscored, incomplete V2 result shared by every V2 processor. Throws when the aggregate is invalid;
+ * the caller decides the closed failure code.
+ */
+export function assembleIncompleteProcessorResultV2(input: PublicAuditIncompleteResultInputV2): PublicAuditProcessorSuccessV2 {
+  const { measurement, targetUrl } = input;
+  const { run, captureFacts, report } = assemblePublicAuditBaselineAggregateV2({
+    capture: input.capture,
+    reportId: measurement.reportId,
+    startedAt: measurement.startedAt,
+    completedAt: measurement.completedAt,
+    createId: input.createId,
+    captureCauseCode: input.captureCauseCode,
+  });
+  return {
+    outcome: "incomplete",
+    analysisId: measurement.analysisId,
+    runId: measurement.runId,
+    requestId: measurement.requestId,
+    reportId: measurement.reportId,
+    run: run as unknown as Record<string, unknown>,
+    captureFacts: captureFacts as unknown as Record<string, unknown>,
+    report: report as unknown as Record<string, unknown>,
+    requestedUrl404Context: {
+      requestId: measurement.requestId, targetUrl,
+      openedTargetUrls: { reject: targetUrl, accept_withdraw: targetUrl },
+    },
+  };
+}

@@ -142,6 +142,7 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
         branch, connectionSequence: 1, hostname: "example.org", observedPhase: "before_consent", checkpoint: "initial",
         protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match", observedAt: START,
       }],
+      cookies: [], webStorage: [], thirdPartyRequests: [],
     };
     const remaining = branch === "reject" ? ["rejected"] : ["accepted", "after_withdrawal"];
     return [baseline, ...remaining.map((phase) => ({
@@ -151,6 +152,7 @@ function makeFacts(): PublicAuditCaptureDeterministicFactsV2 {
           sourceCauses: { network: null, dns: null, tls: null, headers: null } })),
       sources: { network: "complete", dns: "complete", tls: "complete", headers: "complete" },
       causes: { network: null, dns: null, tls: null, headers: null }, events: [], dnsResolutions: [], tlsConnections: [],
+      cookies: [], webStorage: [], thirdPartyRequests: [],
     }))];
   };
   return {

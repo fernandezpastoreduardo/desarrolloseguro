@@ -43,9 +43,15 @@ type CaptureRow = {
   branch: string;
   phase: string;
   checkpoint: string;
-  kind: "http" | "headers" | "dns" | "tls";
+  kind: "http" | "headers" | "dns" | "tls" | BrowserRowKind;
   value: Record<string, unknown>;
+  /** Identity of browser rows: their 1-based position in the phase list (not present in the DTO). */
+  sequence?: number;
 };
+
+type BrowserRowKind = "cookie" | "web_storage" | "third_party_request";
+type InternalRecognition = NonNullable<Extract<PublicAuditDeterministicEvidenceV1, { kind: "cookie" }>["recognition"]>;
+type PublishedRecognition = Extract<PublicAuditPublishedEvidenceV1, { type: "cookie" }>["recognition"];
 
 function flattenFacts(facts: PublicAuditCaptureDeterministicFactsV2): CaptureRow[] {
   const rows: CaptureRow[] = [];
@@ -61,6 +67,7 @@ function flattenFacts(facts: PublicAuditCaptureDeterministicFactsV2): CaptureRow
           rows.push({ branch: branch.branch, phase: publicPhase(phase.phase), checkpoint: String(value.checkpoint), kind, value });
         }
       }
+      rows.push(...browserRows(branch.branch, phase));
       if (!Array.isArray(phase.events)) invalid();
       for (const value of phase.events) {
         if (!isRecord(value) || value.branch !== branch.branch) invalid();
@@ -74,6 +81,39 @@ function flattenFacts(facts: PublicAuditCaptureDeterministicFactsV2): CaptureRow
   return rows;
 }
 
+/**
+ * Browser lists exist only before any choice with checkpoint `initial`. Each fact row is exposed with `hostname`
+ * (the cookie domain) so it correlates with its measurement; the list position is the identity.
+ */
+function browserRows(branch: string, phase: CapturePhaseLike): CaptureRow[] {
+  if (typeof phase.phase !== "string") invalid();
+  const measuredPhase = publicPhase(phase.phase);
+  const lists: Array<[BrowserRowKind, unknown]> = [
+    ["cookie", phase.cookies], ["web_storage", phase.webStorage], ["third_party_request", phase.thirdPartyRequests],
+  ];
+  const rows: CaptureRow[] = [];
+  for (const [kind, list] of lists) {
+    if (!Array.isArray(list)) invalid();
+    if (list.length > 0 && phase.phase !== "before_consent") invalid();
+    list.forEach((value, index) => {
+      if (!isRecord(value)) invalid();
+      const hostname = kind === "cookie" ? value.domain : value.hostname;
+      rows.push({
+        branch, phase: measuredPhase, checkpoint: "initial", kind,
+        value: { ...value, hostname }, sequence: index + 1,
+      });
+    });
+  }
+  return rows;
+}
+
+type CapturePhaseLike = {
+  phase: unknown;
+  cookies: unknown;
+  webStorage: unknown;
+  thirdPartyRequests: unknown;
+};
+
 function projectEvidence(
   measurement: PublicAuditDeterministicEvidenceV1,
   captureRows: readonly CaptureRow[],
@@ -83,6 +123,23 @@ function projectEvidence(
   const capture = matches[0]!.value;
   const base = { evidenceRef: measurement.evidenceRef, phase: measurement.phase, observedAt: measurement.observedAt };
   switch (measurement.kind) {
+    case "cookie":
+      return {
+        ...base, type: "cookie", hostname: measurement.hostname, name: measurement.name, secure: measurement.secure,
+        httpOnly: measurement.httpOnly, sameSite: measurement.sameSite, session: measurement.session,
+        setBy: measurement.setBy, firstParty: measurement.firstParty, recognition: publishedRecognition(measurement.recognition),
+      };
+    case "web_storage":
+      return {
+        ...base, type: "web_storage", hostname: measurement.hostname, storageKind: measurement.storageKind,
+        keyName: measurement.keyName, recognition: publishedRecognition(measurement.recognition),
+      };
+    case "third_party_request":
+      return {
+        ...base, type: "third_party_request", hostname: measurement.hostname, resourceType: measurement.resourceType,
+        statusCode: measurement.statusCode, outcome: measurement.outcome, hasIdentifierParam: measurement.hasIdentifierParam,
+        recognition: publishedRecognition(measurement.recognition),
+      };
     case "http":
       if (!isOneOf(["GET", "HEAD", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "OTHER"] as const, capture.method)) invalid();
       return {
@@ -114,32 +171,57 @@ function correlates(measurement: PublicAuditDeterministicEvidenceV1, row: Captur
   if (measurement.kind !== row.kind || measurement.branch !== row.branch || measurement.phase !== row.phase ||
       measurement.checkpoint !== row.checkpoint || measurement.hostname !== row.value.hostname ||
       measurement.observedAt !== row.value.observedAt) return false;
-  if (measurement.kind === "http") {
-    return measurement.evidenceRef === evidenceRef(row) && row.value.sequence === measurement.requestSequence &&
-      row.value.documentSequence === measurement.documentSequence &&
-      row.value.scheme === measurement.scheme && row.value.resourceType === measurement.resourceType &&
-      row.value.outcome === measurement.responseOutcome && row.value.statusCode === measurement.statusCode;
+  if (measurement.evidenceRef !== evidenceRef(row)) return false;
+  switch (measurement.kind) {
+    case "http":
+      return row.value.sequence === measurement.requestSequence &&
+        row.value.documentSequence === measurement.documentSequence &&
+        row.value.scheme === measurement.scheme && row.value.resourceType === measurement.resourceType &&
+        row.value.outcome === measurement.responseOutcome && row.value.statusCode === measurement.statusCode;
+    case "dns":
+      return row.value.status === measurement.status &&
+        row.value.aRecordCount === measurement.aRecordCount && row.value.aaaaRecordCount === measurement.aaaaRecordCount &&
+        row.value.addressClass === measurement.addressClass && row.value.authorization === measurement.authorization;
+    case "tls":
+      return row.value.protocol === measurement.protocol && row.value.certificate === measurement.certificate &&
+        row.value.hostnameMatch === measurement.hostnameMatch;
+    case "headers":
+      return row.value.sequence === measurement.requestSequence &&
+        row.value.statusCode === measurement.statusCode &&
+        row.value.securityHeaders !== null && isRecord(row.value.securityHeaders) &&
+        row.value.securityHeaders.hsts === measurement.hsts && row.value.securityHeaders.nosniff === measurement.nosniff &&
+        row.value.securityHeaders.frameProtection === measurement.frameProtection &&
+        row.value.securityHeaders.referrerPolicy === measurement.referrerPolicy && row.value.securityHeaders.csp === measurement.csp;
+    case "cookie":
+      return row.value.name === measurement.name && row.value.secure === measurement.secure &&
+        row.value.httpOnly === measurement.httpOnly && row.value.sameSite === measurement.sameSite &&
+        row.value.session === measurement.session && row.value.setBy === measurement.setBy &&
+        row.value.firstParty === measurement.firstParty && sameInternalRecognition(measurement.recognition, row.value.recognition);
+    case "web_storage":
+      return row.value.storageKind === measurement.storageKind && row.value.keyName === measurement.keyName &&
+        sameInternalRecognition(measurement.recognition, row.value.recognition);
+    case "third_party_request":
+      return row.value.resourceType === measurement.resourceType && row.value.statusCode === measurement.statusCode &&
+        row.value.outcome === measurement.outcome && row.value.hasIdentifierParam === measurement.hasIdentifierParam &&
+        sameInternalRecognition(measurement.recognition, row.value.recognition);
   }
-  if (measurement.kind === "dns") {
-    return measurement.evidenceRef === evidenceRef(row) && row.value.status === measurement.status &&
-      row.value.aRecordCount === measurement.aRecordCount && row.value.aaaaRecordCount === measurement.aaaaRecordCount &&
-      row.value.addressClass === measurement.addressClass && row.value.authorization === measurement.authorization;
-  }
-  if (measurement.kind === "tls") {
-    return measurement.evidenceRef === evidenceRef(row) &&
-      row.value.protocol === measurement.protocol && row.value.certificate === measurement.certificate &&
-      row.value.hostnameMatch === measurement.hostnameMatch;
-  }
-  return measurement.evidenceRef === evidenceRef(row) && row.value.sequence === measurement.requestSequence &&
-    row.value.statusCode === measurement.statusCode &&
-    row.value.securityHeaders !== null && isRecord(row.value.securityHeaders) &&
-    row.value.securityHeaders.hsts === measurement.hsts && row.value.securityHeaders.nosniff === measurement.nosniff &&
-    row.value.securityHeaders.frameProtection === measurement.frameProtection &&
-    row.value.securityHeaders.referrerPolicy === measurement.referrerPolicy && row.value.securityHeaders.csp === measurement.csp;
+}
+
+/** Published recognition drops `catalogVersion`, which stays in the internal measurement only. */
+function publishedRecognition(recognition: InternalRecognition | null): PublishedRecognition {
+  if (recognition === null) return null;
+  return { origin: recognition.origin, providerId: recognition.providerId, category: recognition.category };
+}
+
+function sameInternalRecognition(expected: InternalRecognition | null, actual: unknown): boolean {
+  if (expected === null || actual === null) return expected === actual;
+  if (!isRecord(actual)) return false;
+  return expected.catalogVersion === actual.catalogVersion && expected.origin === actual.origin &&
+    expected.providerId === actual.providerId && expected.category === actual.category;
 }
 
 function evidenceRef(row: CaptureRow): string {
-  const sequence = row.kind === "tls" ? row.value.connectionSequence : row.value.sequence;
+  const sequence = row.sequence ?? (row.kind === "tls" ? row.value.connectionSequence : row.value.sequence);
   if (typeof sequence !== "number") invalid();
   return createPublicAuditDeterministicEvidenceRefV2({
     kind: row.kind,

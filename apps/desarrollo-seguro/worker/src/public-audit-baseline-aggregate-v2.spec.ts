@@ -2,6 +2,11 @@ import { describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
+import {
+  annotateBrowserObservationWithRecognition,
+  createPublicAuditTrackerCatalogV2,
+} from "./public-audit-v2-tracker-recognition-annotator.js";
 
 const T = "2026-12-15T10:00:05.000Z";
 const IDS = {
@@ -19,6 +24,27 @@ function capture(overrides: Partial<PublicAuditBaselineCaptureInputV2> = {}): Pu
     headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
     ...overrides,
   };
+}
+
+const SITE = "example.org";
+const CATALOG = createPublicAuditTrackerCatalogV2({
+  curated: [{
+    providerId: "synthetic-analytics", provider: "Synthetic Analytics", category: "analytics",
+    hostnames: ["stats.example.net"], cookieNames: ["_sa"], firstPartyNames: [],
+    sourceUrl: "https://example.net/docs", reviewedAt: "2026-12-16",
+  }],
+  seed: createPrivacyTrackerSeed(new Set(["seed-tracker.example.com"])),
+  catalogVersion: "synthetic-catalog-v1",
+});
+
+/** Browser facts observed before any choice: one curated analytics cookie set by a third party. */
+function browserWithAnalyticsCookie() {
+  return annotateBrowserObservationWithRecognition({
+    observedAt: T,
+    cookies: [{ name: "_sa", domain: "stats.example.net", secure: true, httpOnly: false, sameSite: "none", session: false, setBy: "unknown" }],
+    webStorage: [],
+    thirdPartyRequests: [],
+  }, SITE, CATALOG);
 }
 
 function aggregate(input: PublicAuditBaselineCaptureInputV2) {
@@ -85,3 +111,61 @@ describe("assemblePublicAuditBaselineAggregateV2", () => {
     expect(run.deterministicMeasurements.evidence.filter(({ kind }) => kind === "dns")).toHaveLength(2);
   });
 });
+
+describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () => {
+  it("publishes an accredited legal violation with its consequence, source and grouped fact, unscored and capped at 50", () => {
+    const { run, report } = aggregate(capture({ browser: browserWithAnalyticsCookie() }));
+
+    expect(report.summaryCode).toBe("confirmed_legal_violation");
+    expect(report.status).toBe("incomplete");
+    expect(report.score).toMatchObject({ state: "not_evaluable", value: null });
+    const legal = report.findings.filter(({ classification }) => classification === "legal");
+    expect(legal).toHaveLength(1);
+    expect(legal[0]).toMatchObject({
+      findingCode: "tracking_storage_before_choice", status: "accredited", severity: "grave", certainty: "confirmed",
+      sourceRefs: ["es-lssi"], legalBasisRefs: ["es-lssi"],
+    });
+    expect(report.legalConsequences).toEqual([expect.objectContaining({ findingId: legal[0]!.findingId })]);
+    expect(report.sources.map(({ sourceRef }) => sourceRef)).toContain("es-lssi");
+    expect(run.sources.map(({ sourceRef }) => sourceRef)).toEqual(["es-lssi"]);
+    expect(report.factGroups).toEqual(expect.arrayContaining([expect.objectContaining({
+      causalRuleRef: "tracker_storage_before_choice_v1", findingIds: [legal[0]!.findingId],
+    })]));
+    expect(report.score.severityCaps).toEqual([expect.objectContaining({ severity: "grave", maximum: 50 })]);
+  });
+
+  it("keeps the technical summary and no legal source when no curated non-necessary row exists", () => {
+    const { run, report } = aggregate(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [] } }));
+
+    expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
+    expect(report.legalConsequences).toEqual([]);
+    expect(report.sources).toEqual([]);
+    expect(run.sources).toEqual([]);
+    // The reference capture has no CSP, so only the technical header finding is accredited.
+    expect(report.summaryCode).toBe("accredited_findings");
+  });
+
+  it("does not accredit an unrecognized cookie even when the browser observed it", () => {
+    const unrecognized = annotateBrowserObservationWithRecognition({
+      observedAt: T,
+      cookies: [{ name: "lang", domain: SITE, secure: true, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
+      webStorage: [], thirdPartyRequests: [],
+    }, SITE, CATALOG);
+    const { report } = aggregate(capture({ browser: unrecognized }));
+    expect(report.findings.map(({ classification }) => classification)).not.toContain("legal");
+    expect(report.summaryCode).not.toBe("confirmed_legal_violation");
+  });
+
+  it("keeps the technical finding in the same report as the legal one", () => {
+    const { report } = aggregate(capture({
+      browser: browserWithAnalyticsCookie(),
+      tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "expired", hostnameMatch: "match" } },
+    }));
+    expect(report.findings.map(({ findingCode }) => findingCode).sort()).toEqual([
+      "security_header_csp_absent", "tls_certificate_expired", "tracking_storage_before_choice",
+    ]);
+    expect(report.summaryCode).toBe("confirmed_legal_violation");
+    expect(report.factGroups).toHaveLength(3);
+  });
+});
+
