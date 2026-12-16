@@ -110,7 +110,7 @@ function BrowserStateTable({ model }: { model: BrowserStateModel }) {
   return (
     <section className="ds-browser-state__block" aria-labelledby="public-audit-browser-state-table">
       <h3 id="public-audit-browser-state-table">Detalle observado</h3>
-      <div className="ds-browser-state__table-wrap" role="region" aria-labelledby="public-audit-browser-state-table" tabIndex={0}>
+      <div className="ds-browser-state__table-wrap">
         <table className="ds-browser-state__table" aria-labelledby="public-audit-browser-state-table">
           <thead>
             <tr>
