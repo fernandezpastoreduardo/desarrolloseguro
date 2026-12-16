@@ -14,6 +14,19 @@
   padding-block: 72px 0;
 }
 
+// Cabecera sin fotografía (metodología): texto a ancho de lectura, una sola columna.
+.content-hero--plain {
+  display: block;
+
+  .content-hero__text {
+    max-width: 880px;
+  }
+
+  h1 {
+    max-width: 22ch;
+  }
+}
+
 .content-hero__summary {
   max-width: 560px;
   margin-top: t.$space-small;
@@ -100,12 +113,36 @@
   margin-bottom: t.$space-small;
 }
 
-.content-card__ordinal {
+.content-card__ordinal,
+.content-intro__ordinal {
   color: var(--ds-accent);
   font-family: t.$font-mono;
   font-size: t.$type-mono;
   font-weight: 600;
   letter-spacing: 0.12em;
+}
+
+// Introducción de sección en texto (sin tarjeta), con el mismo ritmo tipográfico que las tarjetas.
+.content-intro {
+  max-width: 900px;
+  margin-top: t.$space-large;
+  padding-top: t.$space-medium;
+  border-top: 1px solid var(--ds-accent-border);
+
+  h2 {
+    margin: 12px 0 12px;
+    color: var(--ds-text);
+    font-size: t.$type-feature;
+    letter-spacing: -0.03em;
+    line-height: 1.12;
+  }
+
+  p {
+    max-width: 62ch;
+    color: var(--ds-text-muted);
+    font-size: t.$type-body;
+    line-height: 1.65;
+  }
 }
 
 .content-card h2 {

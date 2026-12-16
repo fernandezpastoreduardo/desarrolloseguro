@@ -104,7 +104,7 @@ assert.match(stepsSection, /<h2 id="home-steps-title" class="home-steps__title">
 assert.equal((stepsSection.match(/<li class="home-step">/gu) ?? []).length, 3, "steps section has three steps");
 for (const [title, text] of [
   ["Pega la dirección", "Con o sin https. Solo observamos lo que ve cualquier visitante."],
-  ["Míralo en directo", "Ética, Privacidad, Seguridad y Rendimiento avanzan en paralelo ante tus ojos."],
+  ["Míralo en directo", "Legalidad, Privacidad, Seguridad y Rendimiento avanzan en paralelo ante tus ojos."],
   ["Comparte la evidencia", "Un informe público, con fuentes y un sello verificable para quien lo haga bien."],
 ]) {
   assert.match(stepsSection, new RegExp(`<h3>${title}</h3>\\s*<p>${text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}</p>`, "u"), `step "${title}" uses the reviewed copy`);
@@ -318,9 +318,36 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
   assert.equal((main.match(/<ol class="content-steps">/gu) ?? []).length, expected.steps > 0 ? 1 : 0, `${path} uses the steps variant only where the page has steps`);
   assert.equal((main.match(/<li class="content-step"/gu) ?? []).length, expected.steps, `${path} keeps its ${expected.steps} steps`);
   assert.match(main, /<aside class="content-callout" data-reveal>/u, `${path} closes its content with the callout`);
-  assert.match(main, /<div class="content-cta" data-reveal><p>[^<]+<\/p><a class="button button-primary" href="[^"]+">[^<]+<\/a><\/div>/u, `${path} ends with the call to action row`);
+  assert.match(main, /<div class="content-cta" data-reveal><p>(?:[^<]|<a [^>]*>[^<]*<\/a>)+<\/p><a class="button button-primary" href="[^"]+">[^<]+<\/a><\/div>/u, `${path} ends with the call to action row`);
   assert.doesNotMatch(main, /method-|home-hero__|eyebrow--light|section-ordinal|callout-icon/u, `${path} no longer uses the retired content classes`);
   assert.match(html, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, `${path} loads the card glow and reveal with defer`);
+}
+// T9b · Qué hacemos: cabecera sin fotografía, dos tarjetas con pictograma, introducción en texto,
+// pasos de la variante A y callout final; el copy se mantiene idéntico.
+{
+  const main = methodology.match(/<main id="contenido">[\s\S]*<\/main>/u)?.[0] ?? "";
+  assert.equal((main.match(/<h1\b/gu) ?? []).length, 1, "metodologia has one H1");
+  assert.match(main, /<section class="content-hero content-hero--plain page-shell" aria-labelledby="methodology-title">\s*<div class="content-hero__text">\s*<p class="eyebrow">ANÁLISIS · ADECUACIÓN · DESARROLLO<\/p>\s*<h1 id="methodology-title">Software más ético, desde el análisis hasta su creación\.<\/h1>/u, "metodologia opens with the plain text header");
+  assert.doesNotMatch(main, /<figure|<picture|<img\b/u, "metodologia header has no photograph");
+  const methodologyCards = [...main.matchAll(/<article class="content-card"[^>]*>([\s\S]*?)<\/article>/gu)].map(([, body]) => body);
+  assert.equal(methodologyCards.length, 2, "metodologia has two article cards");
+  ["01 / QUÉ HACEMOS", "02 / ANALIZADOR PÚBLICO"].forEach((ordinal, index) => {
+    assert.match(methodologyCards[index], /<svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false">/u, `metodologia card ${index + 1} has a decorative pictogram`);
+    assert.match(methodologyCards[index], new RegExp(`<p class="content-card__ordinal">${ordinal}</p>`, "u"), `metodologia card ${index + 1} keeps its ordinal`);
+  });
+  assert.match(main, /<div class="content-intro" data-reveal>\s*<p class="content-intro__ordinal">03 \/ EL RECORRIDO<\/p>\s*<h2>De una dirección web a una lectura documentada\.<\/h2>/u, "metodologia introduces the steps in text");
+  assert.equal((main.match(/<ol class="content-steps content-steps--four">/gu) ?? []).length, 1, "metodologia has one four-step list");
+  assert.deepEqual([...main.matchAll(/<span class="content-step__mark">([^<]+)<\/span>/gu)].map(([, mark]) => mark), ["OBJETIVO", "EVIDENCIA", "CRITERIO", "INFORME"], "metodologia keeps its four step marks");
+  assert.equal((main.match(/<li class="content-step"/gu) ?? []).length, 4, "metodologia keeps its four steps");
+  assert.match(main, /<aside class="content-callout" data-reveal>\s*<span class="content-callout__icon" aria-hidden="true">i<\/span>\s*<div><h2>Cómo leer la puntuación de Legalidad<\/h2>/u, "metodologia closes its score explanation as a callout");
+  assert.match(main, /<div class="content-cta" data-reveal><p>[^<]*<a href="\/desarrollo-seguro\/privacidad\.html">Privacidad y alcance<\/a>[^<]*<a href="\/desarrollo-seguro\/sello\.html">Sello e informes<\/a>[^<]*<\/p><a class="button button-primary" href="\/app\/">Analizar una web<\/a><\/div>/u, "metodologia ends with the call to action row");
+  assert.match(methodology, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, "metodologia loads the card glow and reveal with defer");
+  assert.doesNotMatch(main, /method-|section-ordinal|callout-icon|step-no|class="step-mark"/u, "metodologia no longer uses the retired classes");
+  const retiredClasses = /method-intro|method-steps|method-callout|method-content|section-ordinal|callout-icon|step-no|step-mark/u;
+  for (const path of [...allPublicPages, "desarrollo-seguro/styles/_content-pages.scss"]) {
+    const content = await readFile(path, "utf8").catch(() => "");
+    assert.doesNotMatch(content, retiredClasses, `${path} does not use or define the retired methodology classes`);
+  }
 }
 await assert.rejects(access("desarrollo-seguro/styles/_audience-hero.scss"), { code: "ENOENT" });
 assert.doesNotMatch(await readFile("desarrollo-seguro/styles.scss", "utf8") + homeStyles, /audience-hero/u, "no stylesheet imports the retired audience hero");

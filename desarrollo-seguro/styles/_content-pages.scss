@@ -19,97 +19,9 @@
   font-size: t.$type-small;
 }
 
-.method-content,
 .privacy-content,
 .seal-content {
   padding-block: 0 t.$space-large;
-}
-
-.method-intro {
-  display: grid;
-  grid-template-columns: minmax(180px, 0.4fr) minmax(0, 1.6fr);
-  gap: t.$space-large;
-  border-top: 1px solid var(--ds-accent-border);
-  padding-block: t.$space-large;
-}
-
-.section-ordinal,
-.privacy-count {
-  color: var(--ds-accent);
-  font-size: t.$type-small;
-  font-weight: 700;
-}
-
-.method-intro h2 {
-  margin-bottom: t.$space-medium;
-}
-
-.method-intro p {
-  max-width: 900px;
-}
-
-.method-steps {
-  margin: 0;
-  border-top: 1px solid var(--ds-accent-border);
-  padding: 0;
-  list-style: none;
-}
-
-.method-steps li {
-  display: grid;
-  grid-template-columns: 55px minmax(0, 1fr) auto;
-  align-items: start;
-  gap: t.$space-medium;
-  border-bottom: 1px solid var(--ds-accent-border);
-  padding-block: t.$space-medium;
-}
-
-.step-no {
-  color: var(--ds-accent);
-  font-size: t.$type-small;
-  font-weight: 700;
-}
-
-.method-steps h3 {
-  margin-bottom: t.$space-small;
-}
-
-.method-steps p {
-  max-width: 900px;
-}
-
-.step-mark {
-  border: 1px solid var(--ds-accent-border);
-  padding: t.$space-small;
-  color: var(--ds-accent);
-  font-size: t.$type-small;
-  font-weight: 700;
-}
-
-.method-callout {
-  display: grid;
-  grid-template-columns: 42px minmax(0, 1fr);
-  gap: t.$space-medium;
-  margin-top: t.$space-large;
-  padding: t.$space-medium;
-  background: var(--ds-brand);
-  color: var(--ds-btn-text);
-}
-
-.callout-icon {
-  display: grid;
-  width: 35px;
-  height: 35px;
-  place-items: center;
-  border: 1px solid var(--ds-btn-text);
-  border-radius: 50%;
-  color: var(--ds-btn-text);
-  font-weight: 700;
-}
-
-.method-callout h2 {
-  margin-bottom: t.$space-small;
-  color: var(--ds-btn-text);
 }
 
 .method-cta {
@@ -120,6 +32,12 @@
   margin-top: t.$space-large;
   border-top: 1px solid var(--ds-accent-border);
   padding-top: t.$space-medium;
+}
+
+.privacy-count {
+  color: var(--ds-accent);
+  font-size: t.$type-small;
+  font-weight: 700;
 }
 
 .privacy-grid {
@@ -369,27 +287,11 @@
 }
 
 @media (max-width: 760px) {
-  .method-intro,
   .privacy-grid,
   .scope-columns,
   .seal-explainer,
   .lighthouse-evidence__grid {
     grid-template-columns: 1fr;
-  }
-
-  .method-steps li {
-    grid-template-columns: 38px minmax(0, 1fr);
-    gap: t.$space-small;
-  }
-
-  .step-mark {
-    grid-column: 2;
-    justify-self: start;
-  }
-
-  .method-callout {
-    grid-template-columns: 35px minmax(0, 1fr);
-    gap: t.$space-small;
   }
 
   .method-cta {
