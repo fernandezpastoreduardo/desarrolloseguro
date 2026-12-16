@@ -20,7 +20,7 @@
             <p class="home-scan-hero__pill"><i class="home-scan-hero__pill-dot" aria-hidden="true"></i>Analizador público · abierto y sin rastreadores</p>
             <h1 id="home-hero-title" class="home-scan-hero__title">Mira lo que una web <span class="home-scan-hero__accent">hace contigo.</span></h1>
             <p class="home-scan-hero__lead">Radiografiamos cualquier web en tiempo real: cookies, rastreadores, seguridad, servicios externos e infracciones legales acreditadas. Con evidencias.</p>
-            <form class="home-scan-form" action="/app/" method="get" role="search">
+            <form class="home-scan-form" action="/app/" method="get" role="search" aria-label="Analizar una web">
               <div class="home-scan-form__frame">
                 <div class="home-scan-form__box">
                   <label class="home-scan-form__field">
@@ -112,12 +112,12 @@
 
       <section class="home-lenses" aria-labelledby="home-lenses-title">
         <div class="page-shell home-lenses__content">
-          <div class="home-lenses__heading">
+          <div class="home-lenses__heading" data-reveal>
             <p class="eyebrow">Lo que medimos</p>
             <h2 id="home-lenses-title" class="home-lenses__title">Cinco lentes. <span class="home-lenses__title-muted">Una sola verdad verificable.</span></h2>
             <p class="home-lenses__lead">Cada resultado enlaza con su evidencia. Si algo no pudo comprobarse, lo decimos: nunca lo convertimos en un aprobado.</p>
           </div>
-          <div class="home-lenses__grid">
+          <div class="home-lenses__grid" data-reveal>
             <article class="home-lens home-lens--legal" data-pointer-glow>
               <p class="eyebrow">01 · Legalidad</p>
               <h3 class="home-lens__title home-lens__title--feature">Las infracciones, con nombre y apellidos.</h3>
@@ -200,100 +200,115 @@
         </div>
       </section>
 
-      <section class="home-project" aria-labelledby="home-project-title">
-        <div class="page-shell home-project__content">
-          <div class="home-project__intro">
-            <div>
-              <p class="eyebrow">EL PROYECTO</p>
-              <h2 id="home-project-title">Un esfuerzo abierto por una web más segura y comprensible.</h2>
-            </div>
-            <p class="home-project__description">Reunimos conocimiento, herramientas y comunidad para ayudar a que más personas entiendan los riesgos en la web, tomen decisiones informadas y promuevan mejores prácticas de desarrollo.</p>
+      <section class="home-steps" aria-labelledby="home-steps-title">
+        <div class="page-shell home-steps__content">
+          <div class="home-steps__heading" data-reveal>
+            <p class="eyebrow">Cómo funciona</p>
+            <h2 id="home-steps-title" class="home-steps__title">De una URL a un informe <em>en minutos.</em></h2>
+          </div>
+          <div class="home-steps__flow" data-reveal>
+            <span class="home-steps__track" aria-hidden="true"><span class="home-steps__light"></span></span>
+            <ol class="home-steps__list">
+            <li class="home-step">
+              <span class="home-step__number" aria-hidden="true">01</span>
+              <h3>Pega la dirección</h3>
+              <p>Con o sin https. Solo observamos lo que ve cualquier visitante.</p>
+            </li>
+            <li class="home-step">
+              <span class="home-step__number" aria-hidden="true">02</span>
+              <h3>Míralo en directo</h3>
+              <p>Ética, Privacidad, Seguridad y Rendimiento avanzan en paralelo ante tus ojos.</p>
+            </li>
+            <li class="home-step">
+              <span class="home-step__number" aria-hidden="true">03</span>
+              <h3>Comparte la evidencia</h3>
+              <p>Un informe público, con fuentes y un sello verificable para quien lo haga bien.</p>
+            </li>
+            </ol>
           </div>
         </div>
       </section>
 
-      <section class="home-areas" aria-labelledby="home-areas-title">
-        <div class="page-shell home-areas__content">
-          <div class="home-areas__heading">
-            <p class="eyebrow eyebrow--light">EXPLORA EL PROYECTO</p>
-            <h2 id="home-areas-title">Analizar, mejorar y crear software con ética.</h2>
+      <section class="home-audiences" aria-labelledby="home-audiences-title">
+        <div class="page-shell home-audiences__content">
+          <div class="home-audiences__heading" data-reveal>
+            <p class="eyebrow">Para quién</p>
+            <h2 id="home-audiences-title" class="home-audiences__title">La web nos afecta a todos. <em>Desde lados distintos.</em></h2>
           </div>
-          <div class="home-area-grid">
-            <article class="home-area-card">
-              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-initiative.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-initiative.jpg" alt="Tres personas conversan al aire libre junto a un esquema dibujado en papel." width="960" height="640" loading="lazy" decoding="async" /></picture>
-              <div class="home-area-card__body">
-                <h3>La iniciativa</h3>
-                <p>Un proyecto público y colaborativo para promover una web más segura y respetuosa.</p>
-                <a class="button button-coral home-area-card__action" href="/desarrollo-seguro/metodologia.html">Qué hacemos</a>
+          <div class="home-audiences__grid" data-reveal>
+            <a class="home-audience" href="/desarrollo-seguro/para-personas.html">
+              <picture class="home-audience__media"><source srcset="/desarrollo-seguro/assets/home/area-method.webp" type="image/webp" /><img class="home-audience__image" src="/desarrollo-seguro/assets/home/area-method.jpg" alt="Una mujer mayor prueba un terminal de autoservicio mientras una especialista la acompaña." width="960" height="640" loading="lazy" decoding="async" /></picture>
+              <div class="home-audience__body">
+                <p class="eyebrow">Para personas</p>
+                <h3 class="home-audience__title">Tus datos, tu tiempo,<br>tu autonomía.</h3>
+                <p class="home-audience__text">Privacidad, seguridad, accesibilidad, batería… lo que una web mal hecha te cuesta sin que lo veas.</p>
+                <span class="home-audience__link">Por qué te afecta <span aria-hidden="true">→</span></span>
               </div>
-            </article>
-            <article class="home-area-card">
-              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-analysis.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-analysis.jpg" alt="Una analista revisa en una pantalla un informe visual de seguridad y privacidad." width="960" height="640" loading="lazy" decoding="async" /></picture>
-              <div class="home-area-card__body">
-                <h3>Analizador ético de webs</h3>
-                <p>Evalúa aspectos observables de seguridad, transparencia, privacidad, cumplimiento legal y rendimiento, y calcula una puntuación Ética propia con los criterios analizados.</p>
-                <a class="button button-coral home-area-card__action" href="/app/">Analizar una web</a>
+            </a>
+            <a class="home-audience" href="/desarrollo-seguro/para-empresas.html">
+              <picture class="home-audience__media"><source srcset="/desarrollo-seguro/assets/home/area-analysis.webp" type="image/webp" /><img class="home-audience__image" src="/desarrollo-seguro/assets/home/area-analysis.jpg" alt="Una analista revisa en una pantalla un informe visual de seguridad y privacidad." width="960" height="640" loading="lazy" decoding="async" /></picture>
+              <div class="home-audience__body">
+                <p class="eyebrow">Para empresas</p>
+                <h3 class="home-audience__title">La responsabilidad sigue<br>después de publicar.</h3>
+                <p class="home-audience__text">Análisis profundo, adecuación y desarrollo desde cero con la ética como requisito.</p>
+                <span class="home-audience__link">Qué podemos hacer <span aria-hidden="true">→</span></span>
               </div>
-            </article>
-            <article class="home-area-card">
-              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-method.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-method.jpg" alt="Una mujer mayor prueba un terminal de autoservicio mientras una especialista la acompaña." width="960" height="640" loading="lazy" decoding="async" /></picture>
-              <div class="home-area-card__body">
-                <h3>Análisis y adecuación</h3>
-                <p>Podemos analizar a fondo webs, ecommerce y aplicaciones web, y adecuar software existente para mejorar seguridad, privacidad, transparencia, cumplimiento legal y rendimiento.</p>
-                <a class="button button-coral home-area-card__action" href="/desarrollo-seguro/metodologia.html">Qué podemos hacer</a>
-              </div>
-            </article>
-            <article class="home-area-card">
-              <picture class="home-area-card__media"><source srcset="/desarrollo-seguro/assets/home/area-community.webp" type="image/webp" /><img class="home-area-card__image" src="/desarrollo-seguro/assets/home/area-community.jpg" alt="Tres personas diseñan de pie un servicio digital con tarjetas en un espacio comunitario." width="960" height="640" loading="lazy" decoding="async" /></picture>
-              <div class="home-area-card__body">
-                <h3>Desarrollo desde cero</h3>
-                <p>Diseñamos y desarrollamos webs, ecommerce y aplicaciones web desde estas premisas éticas, con el cuidado de las personas como parte del producto.</p>
-                <a class="button button-coral home-area-card__action" href="/desarrollo-seguro/metodologia.html">Conocer los servicios</a>
-              </div>
-            </article>
+            </a>
           </div>
         </div>
       </section>
 
-      <section class="home-project" aria-label="A quién afecta el software ético">
-        <div class="page-shell home-project__content">
-          <div class="home-project__intro">
-            <div>
-              <p class="eyebrow">PARA LAS PERSONAS</p>
-              <h2>La calidad web se traduce en derechos, tiempo y autonomía.</h2>
-              <p>La forma de recoger y compartir tus datos afecta a tu privacidad. Una brecha puede exponer información; una barrera de accesibilidad puede impedirte completar una tarea. Las esperas, los errores y el peso innecesario de una página también los soportas tú.</p>
-              <p>Explicamos estos efectos con claridad y mostramos qué puede comprobar un análisis público, sin confundir una limitación del auditor con un resultado favorable.</p>
-              <a class="home-text-link" href="/desarrollo-seguro/para-personas.html">Por qué importa a las personas</a>
-            </div>
-            <div class="home-project__description">
-              <p class="eyebrow">PARA LAS EMPRESAS</p>
-              <h2>La responsabilidad continúa después de publicar.</h2>
-              <p>Ofrecer un servicio digital implica cuidar los datos que trata, proteger los sistemas, explicar las decisiones que afectan a sus clientes y evitar barreras y demoras innecesarias. Cuando la evidencia acredita una infracción, hay que nombrarla y abordarla con precisión.</p>
-              <p>Podemos analizar a fondo una web, ecommerce o aplicación web, adecuar software existente o desarrollar una solución desde cero con estos criterios presentes desde el diseño.</p>
-              <a class="home-text-link" href="/desarrollo-seguro/para-empresas.html">Responsabilidad de las empresas</a>
-            </div>
+      <section class="home-services" aria-labelledby="home-services-title">
+        <div class="page-shell home-services__content">
+          <div class="home-services__heading" data-reveal>
+            <p class="eyebrow">Qué hacemos</p>
+            <h2 id="home-services-title" class="home-services__title">Analizar. Adecuar. <em>Crear.</em></h2>
           </div>
+          <ul class="home-services__grid" data-reveal>
+            <li class="home-service">
+              <span class="home-service__icon" aria-hidden="true">◎</span>
+              <h3>Analizador público</h3>
+              <p>Un informe abierto de cualquier web, al alcance de cualquiera.</p>
+              <a class="home-service__link" href="/app/">Analizar una web</a>
+            </li>
+            <li class="home-service">
+              <span class="home-service__icon" aria-hidden="true">⟲</span>
+              <h3>Análisis profundo y adecuación</h3>
+              <p>Revisamos tu web, ecommerce o aplicación y corregimos lo que falla.</p>
+              <a class="home-service__link" href="/desarrollo-seguro/metodologia.html">Qué podemos hacer</a>
+            </li>
+            <li class="home-service">
+              <span class="home-service__icon" aria-hidden="true">✦</span>
+              <h3>Desarrollo desde cero</h3>
+              <p>Software con el cuidado de las personas como parte del producto.</p>
+              <a class="home-service__link" href="/desarrollo-seguro/metodologia.html">Conocer los servicios</a>
+            </li>
+          </ul>
         </div>
       </section>
 
-      <section class="home-community-band" aria-label="Nuestro propósito">
-        <picture class="home-community-band__media"><source srcset="/desarrollo-seguro/assets/home/community-band.webp" type="image/webp" /><img class="home-community-band__image" src="/desarrollo-seguro/assets/home/community-band.jpg" alt="Vecinas y vecinos conversan en grupos bajo los árboles de una plaza." width="960" height="540" loading="lazy" decoding="async" /></picture>
-        <div class="home-community-band__content">
-          <p>El software ético cuida de las personas desde las primeras decisiones de diseño y desarrollo.</p>
-        </div>
-      </section>
-
-      <section class="home-participation" aria-labelledby="home-participation-title">
-        <div class="page-shell home-participation__content">
-          <div class="home-participation__heading">
-            <p class="eyebrow">SÚMATE</p>
-            <h2 id="home-participation-title">Participa en una web más segura.</h2>
+      <section class="home-cta" aria-labelledby="home-cta-title">
+        <div class="page-shell">
+          <div class="home-cta__panel" data-reveal>
+            <p class="eyebrow">Tu turno</p>
+            <h2 id="home-cta-title" class="home-cta__title">¿Qué hace tu web cuando nadie mira?</h2>
+            <p class="home-cta__lead">Descúbrelo en minutos. Y si lo hace bien, demuéstralo con el sello.</p>
+            <form class="home-scan-form" action="/app/" method="get" role="search" aria-label="Analizar una web desde la llamada final">
+              <div class="home-scan-form__frame">
+                <div class="home-scan-form__box">
+                  <label class="home-scan-form__field">
+                    <span class="home-scan-form__label">Dirección de tu web para escanearla</span>
+                    <input class="home-scan-form__input" type="text" name="url" inputmode="url" autocomplete="url" required maxlength="2048" placeholder="tu-web.example" />
+                  </label>
+                  <button class="home-scan-form__button" type="submit">Escanear</button>
+                </div>
+              </div>
+            </form>
+            <p class="home-cta__contact"><a href="mailto:contacto@desarrolloseguro.org?subject=Unirme%20a%20la%20comunidad">Unirte a la comunidad</a></p>
           </div>
-          <p class="home-participation__description">Queremos escuchar tus ideas, dudas y propuestas, y contar con más personas que compartan el objetivo de una internet más segura y abierta.</p>
-          <a class="button button-coral" href="mailto:contacto@desarrolloseguro.org?subject=Unirme%20a%20la%20comunidad">Unirte a la comunidad</a>
         </div>
       </section>
     </main>
     <footer class="site-footer"><div class="page-shell footer-main"><a class="brand brand-footer" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a><nav aria-label="Navegación del pie"><a aria-current="page" href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/app/">Analizar una web</a><a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a></nav><a data-ds-verified-badge data-hostname="desarrolloseguro.org" data-token="" hidden></a><script src="/desarrollo-seguro/badge-widget.js" defer></script></div><div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
-  <script src="/desarrollo-seguro/home-placeholder-rotator.js" defer></script><script src="/desarrollo-seguro/pointer-glow.js" defer></script><script src="/desarrollo-seguro/first-entry-notice.js" defer></script><script src="/desarrollo-seguro/navigation.js" defer></script></body>
+  <script src="/desarrollo-seguro/home-placeholder-rotator.js" defer></script><script src="/desarrollo-seguro/pointer-glow.js" defer></script><script src="/desarrollo-seguro/scroll-reveal.js" defer></script><script src="/desarrollo-seguro/first-entry-notice.js" defer></script><script src="/desarrollo-seguro/navigation.js" defer></script></body>
 </html>

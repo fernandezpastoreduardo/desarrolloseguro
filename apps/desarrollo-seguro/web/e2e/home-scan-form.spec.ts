@@ -6,8 +6,19 @@ import { expect, test, type Browser, type Page } from "@playwright/test";
 const ORIGIN = "http://127.0.0.1:4173";
 const HOME_URL = `${ORIGIN}/desarrollo-seguro/`;
 const FIELD_NAME = "Dirección de la web a analizar";
+const FINAL_FIELD_NAME = "Dirección de tu web para escanearla";
+const FINAL_SEARCH_NAME = "Analizar una web desde la llamada final";
 const PORTAL_FIELD_NAME = "URL HTTPS que quieres auditar";
 const HOME_BUILD_DIRECTORY = "home-e2e";
+
+// Hay dos formularios con el mismo botón: cada uno se localiza por su landmark search con nombre exacto.
+function heroSearch(page: Page) {
+  return page.getByRole("search", { name: "Analizar una web", exact: true });
+}
+
+function finalSearch(page: Page) {
+  return page.getByRole("search", { name: FINAL_SEARCH_NAME, exact: true });
+}
 
 async function serveStaticHome(page: Page) {
   const buildRoot = `${test.info().project.outputDir}/${HOME_BUILD_DIRECTORY}`;
@@ -40,7 +51,7 @@ test("a reserved example domain from the home reaches the portal, which rejects 
   // core/scan-target-url.ts rechaza los TLD reservados (.example): el formulario navega, pero /app/ no inicia la consulta.
   const { context, page } = await openHome(browser);
   await page.getByRole("textbox", { name: FIELD_NAME }).fill("tienda.example");
-  await page.getByRole("button", { name: "Escanear" }).click();
+  await heroSearch(page).getByRole("button", { name: "Escanear" }).click();
 
   await expect(page).toHaveURL(`${ORIGIN}/app/?url=tienda.example`);
   await expect(page.getByRole("textbox", { name: PORTAL_FIELD_NAME })).toHaveValue("https://tienda.example");
@@ -57,7 +68,7 @@ test("a public domain sent from the home starts the portal's status lookup for t
   });
 
   await page.getByRole("textbox", { name: FIELD_NAME }).fill("shop.example.org");
-  await page.getByRole("button", { name: "Escanear" }).click();
+  await heroSearch(page).getByRole("button", { name: "Escanear" }).click();
 
   await expect(page).toHaveURL(`${ORIGIN}/app/?url=shop.example.org`);
   await expect(page.getByRole("textbox", { name: PORTAL_FIELD_NAME })).toHaveValue("https://shop.example.org/");
@@ -68,7 +79,7 @@ test("a public domain sent from the home starts the portal's status lookup for t
 
 test("an empty home field is blocked by native validation and does not navigate", async ({ browser }) => {
   const { context, page } = await openHome(browser);
-  await page.getByRole("button", { name: "Escanear" }).click();
+  await heroSearch(page).getByRole("button", { name: "Escanear" }).click();
 
   expect(page.url()).toBe(HOME_URL);
   const valueMissing = await page.getByRole("textbox", { name: FIELD_NAME })
@@ -96,5 +107,23 @@ test("with reduced motion the placeholder stays still", async ({ browser }) => {
   const field = page.getByRole("textbox", { name: FIELD_NAME });
   await page.waitForTimeout(3_200);
   await expect(field).toHaveAttribute("placeholder", "tu-web.example");
+  await context.close();
+});
+
+test("the final call form sends a public domain to /app/ and starts the same lookup", async ({ browser }) => {
+  const { context, page } = await openHome(browser);
+  const statusRequests: string[] = [];
+  await page.route("**/domains/shop.example.org/status*", async (route) => {
+    statusRequests.push(route.request().url());
+    await route.fulfill({ status: 404, contentType: "application/json", body: "{}" });
+  });
+
+  await finalSearch(page).getByRole("textbox", { name: FINAL_FIELD_NAME }).fill("shop.example.org");
+  await finalSearch(page).getByRole("button", { name: "Escanear" }).click();
+
+  await expect(page).toHaveURL(`${ORIGIN}/app/?url=shop.example.org`);
+  await expect(page.getByRole("textbox", { name: PORTAL_FIELD_NAME })).toHaveValue("https://shop.example.org/");
+  await expect.poll(() => statusRequests.length, { timeout: 10_000 }).toBeGreaterThan(0);
+  expect(statusRequests[0]).toContain("targetUrl=https%3A%2F%2Fshop.example.org");
   await context.close();
 });

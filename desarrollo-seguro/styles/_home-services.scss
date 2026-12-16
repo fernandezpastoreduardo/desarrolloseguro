@@ -1,0 +1,116 @@
+@use "tokens" as t;
+
+// Sección «Qué hacemos» (lámina v3, .svc). Tres tarjetas de servicio con icono de trazo y enlace de texto.
+// Cada enlace lleva a una vista existente: /app/ o la metodología. Sin colores literales (SPEC §8).
+
+.home-services {
+  padding-block: t.$space-section t.$space-medium;
+}
+
+.home-services__content {
+  display: flex;
+  flex-direction: column;
+  gap: t.$space-large;
+}
+
+.home-services__heading {
+  display: grid;
+  gap: t.$space-small;
+}
+
+.home-services__title {
+  max-width: 820px;
+  margin: 0;
+  color: var(--ds-text);
+  font-size: t.$type-h2;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.home-services__title em {
+  color: var(--ds-text-muted);
+}
+
+.home-services__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: t.$space-small;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-service {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: t.$space-medium;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-xl;
+  background: var(--ds-surface);
+  transition: transform t.$motion-fast, border-color t.$motion-fast, box-shadow t.$motion-fast;
+}
+
+.home-service:hover {
+  transform: translateY(-6px);
+  border-color: var(--ds-hover-border);
+  box-shadow: 0 30px 80px var(--ds-card-shadow);
+}
+
+.home-service__icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  margin-bottom: 22px;
+  place-items: center;
+  border: 1px solid var(--ds-icon-border);
+  border-radius: 13px;
+  background: linear-gradient(180deg, var(--ds-icon-from), var(--ds-icon-to));
+  color: var(--ds-accent);
+  font-size: t.$type-lead;
+}
+
+.home-service h3 {
+  margin: 0 0 8px;
+  color: var(--ds-text);
+  font-size: t.$type-h3;
+  letter-spacing: -0.02em;
+}
+
+.home-service p {
+  flex: 1;
+  margin: 0;
+  color: var(--ds-text-muted);
+  font-size: t.$type-body;
+}
+
+.home-service__link {
+  margin-top: 22px;
+  color: var(--ds-accent);
+  font-weight: 600;
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+
+.home-service__link:focus-visible {
+  outline: 3px solid var(--ds-accent);
+  outline-offset: 4px;
+}
+
+@media (max-width: 760px) {
+  .home-services__grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .home-service:hover {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-service:hover {
+    transform: none;
+  }
+}

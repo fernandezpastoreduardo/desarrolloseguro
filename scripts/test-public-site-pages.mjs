@@ -57,7 +57,7 @@ const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 // Los scripts públicos se cargan como scripts clásicos que comparten el ámbito global:
 // un mismo nombre top-level en dos de ellos lanza SyntaxError y rompe el segundo.
-const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js", "pointer-glow.js"].map(async (file) => {
+const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js"].map(async (file) => {
   const source = await readFile(`desarrollo-seguro/${file}`, "utf8");
   return [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gmu)].map(([, name]) => name);
 }));
@@ -91,26 +91,47 @@ assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/para-personas\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/para-empresas\.html"/u);
 assert.match(home.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Mira lo que una web hace contigo\./u, "home uses the reviewed headline of the approved visual concept");
-assert.match(home, /href="\/app\/"/u, "home keeps the analysis as one of its service areas");
-assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u, "the method card links to the existing methodology page");
-assert.match(home, /href="mailto:contacto@desarrolloseguro\.org\?subject=Unirme/u, "the participation action reuses the published contact address");
-assert.equal((home.match(/<article class="home-area-card"/gu) ?? []).length, 4, "home shows the four areas from the selected visual concept");
-assert.equal((home.match(/class="button button-coral home-area-card__action"/gu) ?? []).length, 4, "each home area has one action button");
-assert.doesNotMatch(home, /class="(?:button[^"]*|header-cta)"[^>]*>[^<]*<span[^>]*>(?:→|↗)/u, "home buttons have no decorative arrows");
-assert.equal((home.match(/class="home-project"|class="home-areas"|class="home-community-band"|class="home-participation"/gu) ?? []).length, 5, "home keeps its project, areas, community and participation sections below the scanner hero");
-assert.doesNotMatch(home, /home-hero__media|assets\/home\/home-hero\./u, "home no longer uses the retired photographic hero");
-for (const imagePath of [
-  "/desarrollo-seguro/assets/home/area-initiative.jpg",
-  "/desarrollo-seguro/assets/home/area-analysis.jpg",
-  "/desarrollo-seguro/assets/home/area-method.jpg",
-  "/desarrollo-seguro/assets/home/area-community.jpg",
-  "/desarrollo-seguro/assets/home/community-band.jpg",
+// Secciones de la lámina tras las lentes (T7): cómo funciona, públicos, servicios y llamada final.
+const homeSection = (name) => home.match(new RegExp(`<section class="${name}"[\\s\\S]*?</section>`, "u"))?.[0] ?? "";
+const plainText = (markup) => markup.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " ").trim();
+const homeSectionOrder = [...home.matchAll(/<section class="(home-[a-z-]+)"/gu)].map(([, name]) => name);
+assert.deepEqual(homeSectionOrder, ["home-scan-hero", "home-lenses", "home-steps", "home-audiences", "home-services", "home-cta"], "home sections follow the approved order after the lenses");
+const ids = [...home.matchAll(/\sid="([^"]+)"/gu)].map(([, id]) => id);
+assert.equal(new Set(ids).size, ids.length, "home ids are unique");
+assert.doesNotMatch(home, /home-project|home-areas|home-area-card|home-community-band|home-participation|home-text-link|EL PROYECTO|EXPLORA EL PROYECTO|SÚMATE|PARA LAS PERSONAS/u, "the sections replaced by the approved visual concept are gone from the home");
+const stepsSection = homeSection("home-steps");
+assert.match(stepsSection, /<h2 id="home-steps-title" class="home-steps__title">De una URL a un informe <em>en minutos\.<\/em><\/h2>/u, "steps section uses the reviewed title");
+assert.equal((stepsSection.match(/<li class="home-step">/gu) ?? []).length, 3, "steps section has three steps");
+for (const [title, text] of [
+  ["Pega la dirección", "Con o sin https. Solo observamos lo que ve cualquier visitante."],
+  ["Míralo en directo", "Ética, Privacidad, Seguridad y Rendimiento avanzan en paralelo ante tus ojos."],
+  ["Comparte la evidencia", "Un informe público, con fuentes y un sello verificable para quien lo haga bien."],
 ]) {
-  assert.ok(home.includes(`src="${imagePath}"`), `home references local visual asset ${imagePath}`);
+  assert.match(stepsSection, new RegExp(`<h3>${title}</h3>\\s*<p>${text.replace(/[.*+?^${}()|[\]\\]/gu, "\\$&")}</p>`, "u"), `step "${title}" uses the reviewed copy`);
 }
-const homePhotoPaths = [...home.matchAll(/src="\/desarrollo-seguro\/assets\/home\/([^" ]+\.jpg)"/gu)].map(([, image]) => image);
-assert.equal(homePhotoPaths.length, 5, "home uses five editorial photographs below the scanner hero");
-assert.equal(new Set(homePhotoPaths).size, 5, "each home image has its own scene asset");
+assert.match(stepsSection, /<div class="home-steps__flow" data-reveal>\s*<span class="home-steps__track" aria-hidden="true"><span class="home-steps__light"><\/span><\/span>/u, "the light line is decorative and sits in its own revealed flow container");
+const audiencesSection = homeSection("home-audiences");
+assert.match(audiencesSection, /<h2 id="home-audiences-title" class="home-audiences__title">La web nos afecta a todos\. <em>Desde lados distintos\.<\/em><\/h2>/u, "audiences section uses the reviewed title");
+const audiences = [...audiencesSection.matchAll(/<a class="home-audience" href="([^"]+)">([\s\S]*?)<\/a>/gu)];
+assert.deepEqual(audiences.map(([, href]) => href), ["/desarrollo-seguro/para-personas.html", "/desarrollo-seguro/para-empresas.html"], "the two audience cards link to the people and company pages");
+for (const [, , body] of audiences) {
+  assert.match(body, /<picture class="home-audience__media"><source srcset="\/desarrollo-seguro\/assets\/home\/[^"]+\.webp" type="image\/webp" \/><img class="home-audience__image" src="\/desarrollo-seguro\/assets\/home\/[^"]+\.jpg" alt="[^"]{20,}" width="960" height="640" loading="lazy" decoding="async" \/><\/picture>/u, "each audience card uses a WebP source with a JPEG fallback, declared size, lazy loading and a real alt text");
+  assert.match(body, /<h3 class="home-audience__title">/u, "each audience card has a heading");
+}
+assert.deepEqual([...audiencesSection.matchAll(/<img\b[^>]*src="([^"]+)"/gu)].map(([, src]) => src), ["/desarrollo-seguro/assets/home/area-method.jpg", "/desarrollo-seguro/assets/home/area-analysis.jpg"], "the audience cards use the two retained photographs");
+assert.match(audiencesSection, /Por qué te afecta/u, "the people card keeps its reviewed action label");
+assert.match(audiencesSection, /Qué podemos hacer/u, "the company card keeps its reviewed action label");
+const servicesSection = homeSection("home-services");
+assert.match(servicesSection, /<h2 id="home-services-title" class="home-services__title">Analizar\. Adecuar\. <em>Crear\.<\/em><\/h2>/u, "services section uses the reviewed title");
+assert.equal((servicesSection.match(/<li class="home-service">/gu) ?? []).length, 3, "services section has three service cards");
+assert.deepEqual([...servicesSection.matchAll(/<a class="home-service__link" href="([^"]+)">/gu)].map(([, href]) => href), ["/app/", "/desarrollo-seguro/metodologia.html", "/desarrollo-seguro/metodologia.html"], "service cards link to the analyzer and to the methodology page");
+assert.equal((servicesSection.match(/<img\b/gu) ?? []).length, 0, "service cards use glyphs, not photographs");
+const ctaSection = homeSection("home-cta");
+assert.match(ctaSection, /<h2 id="home-cta-title" class="home-cta__title">¿Qué hace tu web cuando nadie mira\?<\/h2>/u, "final call uses the reviewed question");
+assert.match(plainText(ctaSection), /Descúbrelo en minutos\. Y si lo hace bien, demuéstralo con el sello\./u, "final call uses the reviewed lead");
+assert.match(ctaSection, /<a href="mailto:contacto@desarrolloseguro\.org\?subject=Unirme%20a%20la%20comunidad">Unirte a la comunidad<\/a>/u, "the community contact stays as a text link in the final call");
+assert.equal((home.match(/href="mailto:/gu) ?? []).length, 1, "the home has one mailto link");
+assert.equal((home.match(/class="home-scan-form__frame"/gu) ?? []).length, 2, "both scan forms keep the same frame markup");
 // Hero de la home (T5): titular de la lámina, formulario real sin JS y escena de ejemplo.
 const heroSection = home.match(/<section class="home-scan-hero"[\s\S]*?<\/section>/u)?.[0] ?? "";
 assert.ok(heroSection, "home opens with the scanner hero");
@@ -118,13 +139,20 @@ assert.match(heroSection.replace(/<[^>]+>/gu, " ").replace(/\s+/gu, " "), /Mira 
 assert.match(heroSection, /Analizador público · abierto y sin rastreadores/u, "scanner hero keeps the reviewed pill");
 assert.match(heroSection, /Gratis[\s\S]*Sin registro[\s\S]*Evidencia verificable/u, "scanner hero keeps the reviewed meta line");
 const scanForms = home.match(/<form class="home-scan-form"[\s\S]*?<\/form>/gu) ?? [];
-assert.equal(scanForms.length, 1, "home has one scan form");
+assert.equal(scanForms.length, 2, "home has the scan form twice: in the hero and in the final call");
+const scanFormPattern = /^<form class="home-scan-form" action="\/app\/" method="get" role="search" aria-label="[^"]+">\s*<div class="home-scan-form__frame">\s*<div class="home-scan-form__box">\s*<label class="home-scan-form__field">\s*<span class="home-scan-form__label">[^<]+<\/span>\s*<input class="home-scan-form__input" type="text" name="url" inputmode="url" autocomplete="url" required maxlength="2048" placeholder="[^"]+" \/>\s*<\/label>\s*<button class="home-scan-form__button" type="submit">Escanear<\/button>\s*<\/div>\s*<\/div>\s*<\/form>$/u;
+for (const form of scanForms) {
+  assert.match(form, scanFormPattern, "each scan form submits with GET to the app, needs no JavaScript and shares one markup structure");
+  assert.doesNotMatch(form, /\sid="/u, "scan forms have no ids, so the component can be repeated on the page");
+}
+assert.equal(new Set(scanForms.map((form) => form.match(/<span class="home-scan-form__label">([^<]+)</u)?.[1])).size, 2, "each scan field has its own accessible label");
+assert.equal(new Set(scanForms.map((form) => form.match(/aria-label="([^"]+)"/u)?.[1])).size, 2, "each search landmark has its own label");
+assert.match(homeSection("home-scan-hero"), /<form class="home-scan-form"[^>]*role="search" aria-label="Analizar una web">/u, "the hero form keeps its landmark label");
 const [scanForm] = scanForms;
-assert.match(scanForm, /^<form class="home-scan-form" action="\/app\/" method="get" role="search">/u, "scan form submits with GET to the app and needs no JavaScript");
 assert.match(scanForm, /<input class="home-scan-form__input" type="text" name="url" inputmode="url" autocomplete="url" required maxlength="2048" placeholder="[^"]+" \/>/u, "scan field is a required text input named url");
 assert.match(scanForm, /<button class="home-scan-form__button" type="submit">Escanear<\/button>/u, "scan form has a submit button labelled Escanear");
 assert.match(scanForm, /<label class="home-scan-form__field">\s*<span class="home-scan-form__label">[^<]+<\/span>\s*<input/u, "scan field has an accessible label");
-assert.doesNotMatch(scanForm, /\sid="/u, "scan form has no ids, so the component can be repeated on the page");
+assert.match(homeSection("home-cta"), /<form class="home-scan-form"[\s\S]*?<\/form>/u, "the final call carries the scan form");
 const homeCsp = home.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/u)?.[1] ?? "";
 assert.match(homeCsp, /form-action 'self'/u, "home CSP lets its scan form submit to the app");
 assert.doesNotMatch(homeCsp, /form-action 'none'/u, "home CSP no longer blocks the scan form");
@@ -215,12 +243,36 @@ assert.match(rotatorSource, /prefers-reduced-motion: reduce/u, "placeholder rota
 assert.match(rotatorSource, /addEventListener\("focus"/u, "placeholder rotator stops on focus");
 assert.doesNotMatch(rotatorSource, /\.value\s*=|innerHTML|insertAdjacentHTML|\beval\(/u, "placeholder rotator never writes the field value or markup");
 
+// Revelado al hacer scroll (T7): solo oculta contenido si el script añade js-reveal; la cabecera y el hero nunca se ocultan.
+const revealCount = (home.match(/data-reveal/gu) ?? []).length;
+assert.equal(revealCount, 9, "home marks its steps, audiences, services, final call and lenses for the scroll reveal");
+assert.doesNotMatch(homeSection("home-scan-hero"), /data-reveal/u, "the scanner hero is never hidden by the reveal");
+assert.match(home, /<script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, "home loads the scroll reveal with defer");
+const revealSource = await readFile("desarrollo-seguro/scroll-reveal.js", "utf8");
+assert.match(revealSource, /^\(function \w+\(\) \{/mu, "scroll reveal lives in an IIFE with no global names");
+assert.match(revealSource, /new IntersectionObserver\(/u, "scroll reveal uses IntersectionObserver");
+assert.match(revealSource, /prefers-reduced-motion: reduce/u, "scroll reveal respects reduced motion");
+assert.match(revealSource, /document\.documentElement\.classList\.add\("js-reveal"\)/u, "the hidden state exists only after the script marks the document");
+assert.doesNotMatch(revealSource, /innerHTML|insertAdjacentHTML|\beval\(|window\.\w+\s*=(?!=)|globalThis|\.style\./u, "scroll reveal never writes markup, styles or globals");
+const motionStyles = await readFile("desarrollo-seguro/styles/_motion.scss", "utf8");
+assert.match(motionStyles, /\.js-reveal \[data-reveal\]:not\(\.is-visible\)\s*\{\s*opacity: 0;/u, "reveal hides content only under the js-reveal class");
+assert.doesNotMatch(motionStyles, /^\[data-reveal\]/mu, "no reveal rule applies without js-reveal");
+const homeStyles = await readFile("desarrollo-seguro/styles/_home.scss", "utf8");
+for (const partial of ["home-steps", "home-audiences", "home-services", "home-cta"]) {
+  assert.match(homeStyles, new RegExp(`@use "${partial}";`, "u"), `_home.scss uses the ${partial} partial`);
+}
+for (const retiredPartial of ["_home-areas.scss", "_home-project.scss", "_home-community.scss"]) {
+  await assert.rejects(access(`desarrollo-seguro/styles/${retiredPartial}`), { code: "ENOENT" });
+}
+assert.doesNotMatch(homeStyles, /home-areas|home-project|home-community/u, "_home.scss no longer imports the retired home partials");
+for (const retiredImage of ["area-initiative", "area-community", "community-band"]) {
+  assert.doesNotMatch(allPublicMarkup, new RegExp(retiredImage, "u"), `${retiredImage} is no longer referenced by any public page`);
+  await assert.rejects(access(`desarrollo-seguro/assets/home/${retiredImage}.jpg`), { code: "ENOENT" });
+  await assert.rejects(access(`desarrollo-seguro/assets/home/${retiredImage}.webp`), { code: "ENOENT" });
+}
 const imageDescriptions = [
-  ["/desarrollo-seguro/assets/home/area-initiative.jpg", "Tres personas conversan al aire libre junto a un esquema dibujado en papel."],
   ["/desarrollo-seguro/assets/home/area-analysis.jpg", "Una analista revisa en una pantalla un informe visual de seguridad y privacidad."],
   ["/desarrollo-seguro/assets/home/area-method.jpg", "Una mujer mayor prueba un terminal de autoservicio mientras una especialista la acompaña."],
-  ["/desarrollo-seguro/assets/home/area-community.jpg", "Tres personas diseñan de pie un servicio digital con tarjetas en un espacio comunitario."],
-  ["/desarrollo-seguro/assets/home/community-band.jpg", "Vecinas y vecinos conversan en grupos bajo los árboles de una plaza."],
   ["/desarrollo-seguro/assets/audiences/para-personas.jpg", "Una mujer consulta la llegada del autobús en el móvil mientras espera en la parada."],
   ["/desarrollo-seguro/assets/audiences/para-empresas.jpg", "Una librera y una compañera preparan un pedido de comercio electrónico en su tienda."],
   ["/desarrollo-seguro/assets/actualidad/brechas-2026.jpg", "Una técnica revisa un rack de servidores mientras una compañera documenta el incidente."],
@@ -656,19 +708,12 @@ try {
   assert.match(builtAssets, /<svg\b/u, "the Grumphya brand mark is bundled locally");
   await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/assets/fonts/Fredoka-Variable-latin.woff2")), { code: "ENOENT" });
   const assetFiles = await readdir(join(buildDirectory, "assets"));
-  for (const asset of [
-    "area-initiative.jpg",
-    "area-initiative.webp",
-    "area-analysis.jpg",
-    "area-analysis.webp",
-    "area-method.jpg",
-    "area-method.webp",
-    "area-community.jpg",
-    "area-community.webp",
-    "community-band.jpg",
-    "community-band.webp",
-  ]) {
+  for (const asset of ["area-analysis.jpg", "area-analysis.webp", "area-method.jpg", "area-method.webp"]) {
     await access(join(buildDirectory, "desarrollo-seguro/assets/home", asset));
+  }
+  for (const retired of ["area-initiative", "area-community", "community-band"]) {
+    await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/assets/home", `${retired}.jpg`)), { code: "ENOENT" });
+    await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/assets/home", `${retired}.webp`)), { code: "ENOENT" });
   }
   for (const asset of [
     "brechas-2026.jpg",
@@ -709,6 +754,7 @@ try {
   await access(join(buildDirectory, "desarrollo-seguro/first-entry-notice.js"));
   await access(join(buildDirectory, "desarrollo-seguro/home-placeholder-rotator.js"));
   await access(join(buildDirectory, "desarrollo-seguro/pointer-glow.js"));
+  await access(join(buildDirectory, "desarrollo-seguro/scroll-reveal.js"));
   await access(join(buildDirectory, "desarrollo-seguro/politica-de-privacidad.html"));
   await access(join(buildDirectory, "desarrollo-seguro/verificar.js"));
   await access(join(buildDirectory, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg"));
