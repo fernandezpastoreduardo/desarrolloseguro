@@ -67,7 +67,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 
 - Integrada en `assemblePublicAuditBaselineAggregateV2` mediante `public-audit-before-choice-legal-findings-v2.ts`: un hallazgo por proveedor, grupo de hechos, consecuencia `es-lssi` y `summaryCode: "confirmed_legal_violation"`.
 - Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador y activación pendientes: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
-- El parser de consecuencias no tiene campo para la tipificación «leve» ni para el artículo de obligación (22.2). Se registran en esta especificación y no en el esquema.
+- El parser de consecuencias no tiene campo para la tipificación «leve». La vista la presenta desde su tabla de calificaciones por precepto (`getLegalTipificationLabel`, clave `es-lssi:38.4.g`), no desde el esquema. El artículo de obligación (22.2) se registra en esta especificación.
 - Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Solo se activa cuando el procesador con navegador está registrado, lo que hoy no ocurre en producción.
 
 ## Decisión del desarrollador (2026-12-16)
@@ -75,3 +75,47 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 - La regla A es una **infracción acreditada**: cookies o almacenamiento de rastreo detectados antes de cualquier elección de consentimiento, sin interactuar con el aviso, en un navegador limpio. Su severidad sigue siendo `grave` (mínimo del modelo para hallazgos acreditados).
 - Regla B (peticiones sin cookie propia): solo hecho medido; hay que evaluar si la petición lleva identificador o datos del usuario o ejecuta algo.
 - **Requisito futuro, no implementado:** tras rechazar el consentimiento, las cookies de rastreo deben eliminarse; si persisten, es otra infracción. También interesa detectar el cambio a métodos sin cookies (scripts que siguen enviando datos). Exige interactuar con el aviso, lo que la primera entrega excluyó expresamente: necesita toma de requisitos propia (una pregunta por turno) antes de especificarse.
+
+## Revisión jurídica 2026-12-16: descargos y calificación
+
+Decisión del desarrollador. La regla A sigue siendo una infracción acreditada. No cambia qué se detecta ni la severidad del modelo. Cambia cómo se presenta. Esta sección sustituye a los textos anteriores de la regla A donde se opongan.
+
+### Separación de severidad y calificación legal
+
+- La severidad del modelo (`grave`) es un **criterio interno del informe**. Se muestra con esa etiqueta exacta: «Severidad del informe (criterio interno)». Afecta a la nota (rúbrica), no a la calificación legal.
+- La calificación legal se muestra aparte, en el bloque «Normativa y procedimiento», como «Calificación legal: infracción leve (art. 38.4.g LSSI)». Sale de la tabla de precepto `es-lssi` / `38.4.g`.
+- Ningún texto publicado usa «grave», «graves» o «gravedad» como adjetivo o sustantivo de la infracción. Los textos de nota interna (límites por severidad, grupos de hechos de la rúbrica) usan «Severidad del informe (criterio interno)».
+- La cuantía sigue siendo máximo legal de 30.000 € (art. 39.1). La cuantía final depende de los criterios del art. 40 y no hay resolución. La competencia es de la AEPD (art. 43.1).
+
+### Vocabulario de conducta
+
+- Se habla de **instalación observada** de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.
+- No se usa «acceso» como conducta publicada. El código interno `tracker_storage_without_consent` no cambia.
+
+### Descargo visible
+
+Cada hallazgo legal de la regla A muestra, junto a su calificación:
+
+1. Fecha de observación: la del `observedAt` de las filas medidas que cita el hallazgo, en UTC.
+2. Condiciones de medición: navegador de perfil limpio, sin historial ni cookies previas; observación pasiva, sin interactuar con el aviso de cookies.
+3. Texto fijo: «Es un hecho medido, no una resolución sancionadora. La calificación definitiva corresponde a la AEPD. El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.»
+
+Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica expresamente («Fecha de observación no disponible»). No se usa una fecha por defecto.
+
+La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación.
+
+### Textos afectados
+
+- Copia publicada del hallazgo `tracking_storage_before_choice` (`public-audit-published-copy-v1.ts`): descripción con la calificación legal y sin «acceso».
+- Conducta publicada `tracker_storage_without_consent` (copia de la vista): «Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento».
+- Etiquetas de severidad en la vista de hallazgos, en la cabecera del hallazgo principal, en los grupos de la rúbrica y en los límites de nota.
+- Documentación en `doc/public-audit-v2-legal-tracker-findings.md` y `doc/public-audit-v2-browser-state-view.md`.
+
+### Criterios de aceptación
+
+1. El texto publicado no contiene «grave» como adjetivo legal ni la palabra «acceso» como conducta de la regla A.
+2. La vista muestra «Severidad del informe (criterio interno)» y, en el bloque legal, «Calificación legal: infracción leve (art. 38.4.g LSSI)».
+3. Cada hallazgo legal muestra fecha de observación, condiciones de medición y el texto fijo del descargo.
+4. Sin `observedAt` localizable, el descargo indica que la fecha no está disponible.
+5. El modelo (detección, severidad, validación causal, rúbrica) no cambia; solo cambian textos y etiquetas.
+6. Los tests y fixtures que fijaban los textos anteriores se actualizan en la misma tarea.

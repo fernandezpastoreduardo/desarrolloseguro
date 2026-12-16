@@ -6,16 +6,21 @@ import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.j
 
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174201";
 const COOKIE_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174211";
+const OBSERVED_AT = "2026-12-10T10:00:00.000Z";
 
 /**
  * Presentation-only report: the public parser does not accept a legal finding without its measurement chain
  * (cookie rows plus causal validation), which is out of scope here. The findings section does not re-parse the DTO,
  * so the legal finding and its consequence are attached to a parser-valid report in memory.
  */
-function legalPresentationReport(): PublicAuditPublishedReportV2 {
+function legalPresentationReport(observedAt: string | null = OBSERVED_AT): PublicAuditPublishedReportV2 {
   const base = publicAuditReportV2Fixture("complete");
+  const cookieRow: Record<string, unknown> = { ...base.evidence[0], evidenceRef: COOKIE_EVIDENCE_REF, type: "cookie" };
+  if (observedAt === null) delete cookieRow.observedAt;
+  else cookieRow.observedAt = observedAt;
   return {
     ...base,
+    evidence: [cookieRow, ...base.evidence.slice(1)],
     findings: base.findings.map((finding) => ({
       ...finding,
       findingCode: "tracking_storage_before_choice",
@@ -81,10 +86,13 @@ describe("accredited legal finding presentation", () => {
 
     const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
-      "Conducta: Instalación o acceso a cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.",
+      "Conducta: Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento.",
     );
     expect(within(legal).getByText(/Precepto:/u).closest("p")).toHaveTextContent("Precepto: Ley 34/2002 (texto consolidado), art. 38.4.g.");
     expect(within(legal).getByText(/Clasificación:/u).closest("p")).toHaveTextContent("Clasificación: infracción administrativa.");
+    expect(within(legal).getByText(/Calificación legal:/u).closest("p")).toHaveTextContent(
+      "Calificación legal: infracción leve (art. 38.4.g LSSI).",
+    );
     expect(within(legal).getByText(/Organismo competente:/u).closest("p")).toHaveTextContent(
       "Organismo competente: Agencia Española de Protección de Datos (AEPD).",
     );
@@ -97,5 +105,35 @@ describe("accredited legal finding presentation", () => {
   it("keeps the wording contundent: a legal breach, never a signal or a risk", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
     expect(container.textContent).not.toMatch(/señal|riesgo/iu);
+  });
+
+  it("separates the internal severity from the legal qualification and never calls the breach grave", () => {
+    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
+    expect(within(finding).getByText("Severidad del informe (criterio interno)").closest("div")).toHaveTextContent("Grave");
+    expect(container.textContent).not.toMatch(/gravedad/iu);
+    expect(container.textContent).not.toMatch(/acceso a cookies/iu);
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(legal.textContent).not.toMatch(/grave/iu);
+  });
+
+  it("shows the observation date, the clean-profile conditions and the measured-fact disclaimer beside the finding", () => {
+    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
+    expect(within(finding).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
+    expect(within(finding).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(
+      "perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies.",
+    );
+    expect(within(finding).getByText(/Es un hecho medido, no una resolución sancionadora\./u)).toHaveTextContent(
+      "La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD).",
+    );
+    expect(within(finding).getByText(/Es un hecho medido/u)).toHaveTextContent("artículo 22.2 de la LSSI.");
+  });
+
+  it("says the observation date is unavailable instead of inventing one", () => {
+    render(<PublicAuditReportFindingsSection report={legalPresentationReport(null)} />);
+    const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
+    expect(within(finding).getByText("Fecha de observación no disponible.")).toBeInTheDocument();
+    expect(within(finding).queryByText(/Fecha de observación:/u)).not.toBeInTheDocument();
   });
 });

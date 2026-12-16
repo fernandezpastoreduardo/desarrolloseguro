@@ -62,11 +62,11 @@ Un informe lo presenta como **incumplimiento legal acreditado** cuando una cooki
 Base (según [`agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-legal-tracker-findings.md)):
 
 - Precepto: artículo 22.2 de la Ley 34/2002 (LSSI), fuente `es-lssi`.
-- Tipificación: artículo 38.4.g, calificada como infracción leve por el texto vigente.
+- Calificación legal: infracción leve, artículo 38.4.g, por el texto vigente.
 - Sanción: máximo legal de 30.000 € según el artículo 39. No hay mínimo legal en este precepto; el informe muestra el máximo como cifra de referencia, nunca como multa impuesta.
 - Autoridad competente: Agencia Española de Protección de Datos (artículo 43.1). La actuación puede ser de oficio o por denuncia.
 
-El hallazgo tiene gravedad grave y limita la puntuación a 50. El resumen del informe pasa a «Incumplimiento legal acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
+El hallazgo tiene severidad interna `grave` (criterio de la nota, no calificación legal) y limita la puntuación a 50. El resumen del informe pasa a «Incumplimiento legal acreditado» (`confirmed_legal_violation`). El informe sigue siendo incompleto y sin puntuación mientras falten medidas.
 
 ### Qué no es un incumplimiento legal acreditado
 

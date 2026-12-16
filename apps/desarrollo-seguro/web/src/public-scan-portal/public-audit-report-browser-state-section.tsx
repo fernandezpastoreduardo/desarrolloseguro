@@ -1,5 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { BrowserStateCategoryIcon } from "./public-audit-report-browser-state-icon.js";
+import { MeasurementNotes } from "./public-audit-report-measurement-notes.js";
 import {
   buildBrowserStateModel,
   type BrowserStateCounts,
@@ -28,6 +29,7 @@ export function PublicAuditReportBrowserStateSection({ evidence }: { evidence: P
         Cada una aparece con una etiqueta numerada («clave no reconocida #1», «#2»…), que identifica la clave dentro de este informe.
       </p>
 
+      <MeasurementNotes observedAt={model.observedAt} disclaimer={false} />
       <BrowserStateTotals counts={model.counts} />
       <BrowserStateLegend />
 
