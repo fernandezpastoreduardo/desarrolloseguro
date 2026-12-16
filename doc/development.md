@@ -64,11 +64,12 @@ El mensaje técnico de error y el botón de reintento solo se muestran si ese jo
 
 Para el flujo TDD y el análisis estático privado con SonarQube local, consulta [Desarrollo guiado por pruebas](test-driven-development.md) y [SonarQube Community Build local](sonarqube-local.md).
 
-El lockfile fija `cross-spawn` 7.1.0 mediante un override porque ESLint la utiliza
-de forma transitiva. La versión anterior estaba afectada por GHSA-ghv9-86vm-4v8m,
-una inyección de comandos en Windows al ejecutar archivos por lotes. La corrección
-solo afecta a herramientas de desarrollo; la auditoría con el registro actualizado
-se ejecuta con `pnpm ci:verify audit`.
+El workspace fija mediante overrides varias dependencias transitivas de herramientas de
+desarrollo con parche de seguridad: `cross-spawn` 7.1.1 (ESLint; GHSA-ghv9-86vm-4v8m y
+GHSA-w3gc-668g-rf8f), `vite` 7.3.8 (vitest y la web; GHSA-p4f5-76q4-ffq7, ejecución remota en
+el servidor de desarrollo expuesto a la red), `semver` 6.3.2 solo para la rama 6 (Babel) y
+`node-forge` 1.4.4 (scanner de SonarQube). La auditoría con el registro actualizado se ejecuta
+con `pnpm ci:verify audit`.
 
 ## Evidencia temporal del consentimiento
 
