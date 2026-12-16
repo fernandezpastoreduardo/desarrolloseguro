@@ -128,9 +128,10 @@ No se consultan catálogos remotos durante cada análisis.
 
 Incluir Matomo significa únicamente reconocer señales del sitio auditado. No
 instalamos Matomo ni añadimos SDK, cookies, cuentas, endpoints ni telemetría a
-Desarrollo Seguro. Matomo Cloud se reconoce por su host observado; una cookie
-first-party solo se atribuye si ese mismo flujo también contactó un host de
-Matomo verificable. Las instalaciones On-Premise ocultas tras un proxy propio o
+Desarrollo Seguro. Matomo Cloud se reconoce por su host observado (`matomo.cloud`). Las cookies
+`_pk_*` del propio sitio no se atribuyen a Matomo: el catálogo no define
+nombres de primera parte para Matomo, porque la versión autoalojada usa los
+mismos nombres. Las instalaciones On-Premise ocultas tras un proxy propio o
 un endpoint renombrado quedan sin atribución, porque no inspeccionamos rutas.
 La navegación aislada sigue pudiendo contactar destinos que la página analizada
 solicite por sí misma bajo el presupuesto de red publicado; este catálogo no

@@ -1,0 +1,37 @@
+# Catálogo de rastreadores (motor V2)
+
+## Qué es
+
+Un catálogo interno que dice si un hostname o una cookie pertenece a un proveedor de seguimiento conocido. Tiene dos partes:
+
+- **Curación propia** (`src/privacy-tracker-curated-v1.ts`): 15 proveedores frecuentes en sitios españoles (Google Analytics, Google Tag Manager, Google Ads, Meta Pixel, TikTok Pixel, LinkedIn Insight, Microsoft Clarity, Matomo Cloud, HubSpot, Pinterest, Criteo, Taboola, Outbrain, Adobe Analytics, Yandex Metrica). Cada entrada tiene categoría, hostnames, cookies documentadas y la URL oficial de referencia. Meta Pixel se reconoce por `connect.facebook.net` y `facebook.net`; `www.facebook.com` no está en la lista. Matomo Cloud se reconoce por `matomo.cloud` y no tiene nombres de cookie de primera parte, porque la versión autoalojada usa los mismos nombres y atribuiría cookies de sitios ajenos.
+- **Semilla** (`src/privacy-tracker-seed-v1-data.ts`): 143.866 dominios de seguimiento sin clasificar por proveedor.
+
+La curación tiene prioridad sobre la semilla.
+
+## De dónde sale la semilla
+
+Lista `tracking.txt` de The Block List Project, `https://github.com/blocklistproject/Lists`, descargada el 16 de diciembre de 2026. El fichero generado incluye su cabecera de origen.
+
+SHA-256 fijado del fichero verificado: `f1de1c81739ce2480b1dea890e9be6a1212008b19318b585102cc64e7013b0f1`.
+
+Licencia: Unlicense según el LICENSE del repositorio (`blocklistproject/Lists`). La cabecera del fichero descargado indica `License: MIT`. Se conserva ese aviso de origen en la cabecera del módulo generado y no cambia el comportamiento del catálogo. No hay atribución en la interfaz.
+
+## Cómo regenerar la semilla
+
+No hay red en el script. La descarga se hace a mano y el fichero se pasa como argumento, desde `apps/desarrollo-seguro/worker`. El script comprueba el SHA-256 de los bytes recibidos contra el valor fijado y rechaza cualquier fichero distinto con `sha256_mismatch`, sin regenerar nada:
+
+```sh
+curl -fsSL -o /ruta/segura/tracking.txt https://raw.githubusercontent.com/blocklistproject/Lists/master/tracking.txt
+node scripts/generate-privacy-tracker-seed.mjs /ruta/segura/tracking.txt
+```
+
+El script imprime los contadores de descarte (IP, `localhost`, puertos o rutas, líneas malformadas, duplicados) y reescribe `src/privacy-tracker-seed-v1-data.ts`. No edites ese fichero a mano.
+
+## Límites
+
+- Reconocer un host o un nombre de cookie no prueba que se transmitieran datos ni a quién. Solo indica que figura en el catálogo o en una lista de seguimiento.
+- `classifyTrackerHost` devuelve el `providerId` estable del proveedor curado, además de su categoría y del dominio coincidente. El nombre visible puede repetirse entre entradas, por eso no se usa como identificador.
+- Una cookie se reconoce solo si su nombre coincide con uno de los nombres curados (distingue mayúsculas) y además su dominio pertenece al proveedor, o es una cookie de primera parte con uno de los nombres que el proveedor declara como propios. Los proveedores sin nombres verificados en su documentación oficial no tienen cookies registradas.
+- La semilla clasifica dominios sin proveedor identificado, por lo que no permite atribuir una finalidad concreta.
+- Hotjar y X no están incluidos: sus páginas de documentación no se pudieron verificar.

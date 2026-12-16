@@ -1,0 +1,47 @@
+# Catálogo de rastreadores para el motor V2 (E4-0)
+
+Estado: primer lote implementado en `apps/desarrollo-seguro/worker/src`. Está conectado al pipeline de hechos del navegador mediante `public-audit-v2-tracker-recognition-annotator.ts`, pero la observación del navegador no está registrada en producción. La UI no lee el nombre del catálogo: solo publica el identificador del proveedor.
+
+## Alcance
+
+- Clasificar hostnames y cookies observados como pertenecientes a proveedores de seguimiento.
+- Dos fuentes: una curación propia de proveedores frecuentes y una semilla de dominios importada.
+- Módulos puros: sin red, sin estado mutable, sin E/S en tiempo de ejecución.
+
+Fuera de alcance: decidir si una cookie o un host implica tratamiento de datos, medir tráfico, bloquear peticiones o interpretar consentimiento.
+
+## Fuentes y licencia
+
+- Semilla: The Block List Project, lista `tracking.txt` (`https://raw.githubusercontent.com/blocklistproject/Lists/master/tracking.txt`), descargada el 2026-12-16. SHA-256 fijado: `f1de1c81739ce2480b1dea890e9be6a1212008b19318b585102cc64e7013b0f1`. La descarga es manual; el script rechaza cualquier otro fichero con `sha256_mismatch`.
+- Licencia: Unlicense según el LICENSE del repositorio. La cabecera del fichero descargado indica `License: MIT`; ese aviso de origen se conserva en la cabecera de `privacy-tracker-seed-v1-data.ts` y no se resuelve aquí. Sin atribución en la interfaz.
+- Curación propia: cada `sourceUrl` debe responder 200 o redirigir a 200 en la fecha de revisión.
+
+## Reglas
+
+1. La semilla vive en `src/privacy-tracker-seed-v1-data.ts`, generado por `scripts/generate-privacy-tracker-seed.mjs`. Nunca se edita a mano.
+2. El script recibe el fichero descargado como argumento. No hace peticiones de red.
+3. Un dominio de la semilla es una línea de la cadena, en minúsculas, válido por sintaxis, sin duplicados y ordenado. Se descartan IP, `localhost`, entradas con puerto o ruta y líneas malformadas.
+4. Coincidencia de hostnames por sufijo con límite de etiqueta: `api.tracker.com` coincide con `tracker.com`; `nottracker.com` no.
+5. Un hostname se normaliza a minúsculas, sin punto final. Cualquier entrada que no sea string o no sea un hostname válido devuelve "no coincide" y nunca lanza.
+6. Prioridad: la curación propia gana a la semilla. La semilla clasifica como `unclassified_tracker` y sin proveedor.
+7. Una cookie se reconoce solo si su nombre coincide con un patrón curado (exacto o prefijo con `*`, distingue mayúsculas) y además:
+   - su dominio pertenece a los hostnames del proveedor; o
+   - el nombre está en `firstPartyNames`, el llamador indica el hostname del sitio y el dominio de la cookie es ese sitio o un ancestro con al menos dos etiquetas.
+   - Matomo no define `firstPartyNames`: la versión autoalojada usa los mismos nombres y atribuiría cookies de sitios ajenos. Meta Pixel no incluye `www.facebook.com` entre sus hostnames.
+8. Un `cookieNames` vacío significa que no hay nombres verificados en la fuente oficial; no se inventan.
+9. Los datos curados deben tener `reviewedAt` y `sourceUrl` https.
+10. `classifyTrackerHost` devuelve `providerId`, categoría y dominio coincidente para hosts curados. Reconocer un host o un nombre de cookie no prueba transmisión de datos.
+
+## Criterios de aceptación
+
+- La semilla carga más de 1000 dominios sin duplicados.
+- Límites de etiqueta, normalización y entradas hostiles cubiertos por tests.
+- Prioridad curado sobre semilla cubierta por tests.
+- Cookies reconocidas y no reconocidas (nombre distinto, mayúsculas distintas, dominio ajeno, primera parte sin sitio, TLD desnudo) cubiertas por tests.
+- `tsc --noEmit`, `eslint --max-warnings=0 src scripts` y `vitest run src/privacy-tracker` en verde.
+
+## Límites conocidos
+
+- Reconocer un host no prueba qué datos se enviaron ni a quién.
+- Los hostnames curados son endpoints de referencia; no se han verificado por inspección de red en este lote.
+- Hotjar y X no están incluidos: su documentación oficial devolvió 403 a la verificación automática y no pudo comprobarse.

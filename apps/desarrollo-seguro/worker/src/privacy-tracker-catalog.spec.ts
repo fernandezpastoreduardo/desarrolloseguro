@@ -1,0 +1,223 @@
+import { describe, expect, it } from "vitest";
+import { createPrivacyTrackerCatalog, classifyTrackerCookie, classifyTrackerHost, PRIVACY_TRACKER_CURATED_V1 } from "./privacy-tracker-catalog.js";
+import type { PrivacyTrackerCuratedEntry } from "./privacy-tracker-catalog-types.js";
+import { createPrivacyTrackerSeed, createPrivacyTrackerSeedV1, parseSeedDomains } from "./privacy-tracker-seed.js";
+import { PRIVACY_TRACKER_SEED_V1_DOMAINS } from "./privacy-tracker-seed-v1-data.js";
+
+const SYNTHETIC_CURATED: readonly PrivacyTrackerCuratedEntry[] = [
+  {
+    providerId: "synthetic-ads",
+    provider: "Synthetic Ads",
+    category: "advertising",
+    hostnames: ["ads.example.net"],
+    cookieNames: ["_sad", "_sad_prefix*"],
+    firstPartyNames: ["_sad"],
+    sourceUrl: "https://example.net/docs",
+    reviewedAt: "2026-12-16",
+  },
+];
+
+describe("curated tracker data v1", () => {
+  it("contains between 15 and 20 providers with unique ids", () => {
+    expect(PRIVACY_TRACKER_CURATED_V1.length).toBeGreaterThanOrEqual(15);
+    expect(PRIVACY_TRACKER_CURATED_V1.length).toBeLessThanOrEqual(20);
+    const ids = PRIVACY_TRACKER_CURATED_V1.map((entry) => entry.providerId);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("has official https sources, the review date and normalized hostnames", () => {
+    for (const entry of PRIVACY_TRACKER_CURATED_V1) {
+      expect(entry.sourceUrl.startsWith("https://")).toBe(true);
+      expect(entry.reviewedAt).toBe("2026-12-16");
+      expect(entry.hostnames.length).toBeGreaterThan(0);
+      for (const hostname of entry.hostnames) {
+        expect(hostname).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
+      }
+    }
+  });
+
+  it("only marks as first-party names that are also declared cookie names", () => {
+    for (const entry of PRIVACY_TRACKER_CURATED_V1) {
+      for (const name of entry.firstPartyNames) {
+        expect(entry.cookieNames).toContain(name);
+      }
+    }
+  });
+});
+
+describe("classifyTrackerHost", () => {
+  const seedDomain = parseSeedDomains(PRIVACY_TRACKER_SEED_V1_DOMAINS).values().next().value as string;
+
+  it("recognizes a curated provider with its category", () => {
+    expect(classifyTrackerHost("www.google-analytics.com")).toEqual({
+      recognized: true,
+      origin: "curated",
+      providerId: "google-analytics",
+      provider: "Google Analytics",
+      category: "analytics",
+      matchedDomain: "google-analytics.com",
+    });
+  });
+
+  it("gives curated classification priority over the seed", () => {
+    const catalog = createPrivacyTrackerCatalog(
+      SYNTHETIC_CURATED,
+      createPrivacyTrackerSeed(new Set(["ads.example.net", "example.net"])),
+    );
+    expect(catalog.classifyTrackerHost("x.ads.example.net")).toMatchObject({
+      origin: "curated", providerId: "synthetic-ads", provider: "Synthetic Ads", category: "advertising",
+    });
+    expect(catalog.classifyTrackerHost("other.example.net")).toEqual({
+      recognized: true,
+      origin: "seed",
+      providerId: null,
+      provider: null,
+      category: "unclassified_tracker",
+      matchedDomain: "example.net",
+    });
+  });
+
+  it("classifies a seed-only host as unclassified_tracker", () => {
+    expect(classifyTrackerHost(`sub.${seedDomain}`)).toEqual({
+      recognized: true,
+      origin: "seed",
+      providerId: null,
+      provider: null,
+      category: "unclassified_tracker",
+      matchedDomain: seedDomain,
+    });
+  });
+
+  it("does not recognize a host outside curated and seed lists", () => {
+    const notRecognized = { recognized: false, origin: null, providerId: null, provider: null, category: null, matchedDomain: null };
+    expect(classifyTrackerHost("not-a-tracker.invalid")).toEqual(notRecognized);
+    expect(classifyTrackerHost("nottracker-google-analytics.com")).toEqual(notRecognized);
+  });
+
+  it("never throws for hostile or non-string input", () => {
+    for (const value of [undefined, null, 3, {}, "", "a..b", "x/y", "[::1]"]) {
+      expect(classifyTrackerHost(value)).toMatchObject({ recognized: false, origin: null });
+    }
+  });
+
+  it("keeps curated hostnames when combined with the real seed", () => {
+    const catalog = createPrivacyTrackerCatalog(SYNTHETIC_CURATED, createPrivacyTrackerSeedV1());
+    expect(catalog.classifyTrackerHost("ads.example.net")).toMatchObject({ origin: "curated" });
+  });
+
+  it("does not attribute Meta Pixel to the social-plugin domain www.facebook.com, only to its pixel hosts", () => {
+    expect(classifyTrackerHost("www.facebook.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerHost("connect.facebook.net")).toMatchObject({ recognized: true, providerId: "meta-pixel" });
+  });
+
+  it("gives two curated providers with the same visible name distinct identifiers from the matched host", () => {
+    const catalog = createPrivacyTrackerCatalog(
+      [
+        { providerId: "acme-analytics", provider: "Acme", category: "analytics", hostnames: ["a.acme-one.example"], cookieNames: [], firstPartyNames: [], sourceUrl: "https://example.net/a", reviewedAt: "2026-12-16" },
+        { providerId: "acme-advertising", provider: "Acme", category: "advertising", hostnames: ["b.acme-two.example"], cookieNames: [], firstPartyNames: [], sourceUrl: "https://example.net/b", reviewedAt: "2026-12-16" },
+      ],
+      createPrivacyTrackerSeed(new Set()),
+    );
+    expect(catalog.classifyTrackerHost("b.acme-two.example")).toMatchObject({ providerId: "acme-advertising", provider: "Acme" });
+    expect(catalog.classifyTrackerHost("a.acme-one.example")).toMatchObject({ providerId: "acme-analytics", provider: "Acme" });
+  });
+});
+
+describe("classifyTrackerCookie", () => {
+  it("recognizes a curated prefix cookie on a provider domain", () => {
+    const catalog = createPrivacyTrackerCatalog(SYNTHETIC_CURATED, createPrivacyTrackerSeedV1());
+    expect(catalog.classifyTrackerCookie("_sad_prefix_1", "ads.example.net")).toEqual({
+      recognized: true,
+      providerId: "synthetic-ads",
+      provider: "Synthetic Ads",
+      category: "advertising",
+      basis: "provider_domain",
+    });
+  });
+
+  it("recognizes a provider cookie with its own domain from the curated list", () => {
+    expect(classifyTrackerCookie("CLID", ".clarity.ms")).toMatchObject({
+      recognized: true,
+      providerId: "microsoft-clarity",
+      category: "heatmap",
+      basis: "provider_domain",
+    });
+  });
+
+  it("does not recognize Matomo cookie names on the site domain, since self-hosted Matomo uses the same names", () => {
+    expect(classifyTrackerCookie("_pk_id.1.abcd", ".example.com", "shop.example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_pk_id.1.abcd", "matomo.cloud")).toMatchObject({ recognized: true, providerId: "matomo-cloud" });
+  });
+
+  it("recognizes a first-party name only with the site domain", () => {
+    expect(classifyTrackerCookie("_clck", "example.com", "example.com")).toMatchObject({
+      recognized: true,
+      providerId: "microsoft-clarity",
+      basis: "first_party_site",
+    });
+    expect(classifyTrackerCookie("_clck", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_clck", "other.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("accepts a parent cookie domain for the site but never a bare TLD", () => {
+    expect(classifyTrackerCookie("_clck", ".example.com", "shop.example.com")).toMatchObject({
+      recognized: true,
+      basis: "first_party_site",
+    });
+    expect(classifyTrackerCookie("_clck", "com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("does not recognize an unknown name or a name in a different case", () => {
+    expect(classifyTrackerCookie("session_id", "clarity.ms")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("clid", ".clarity.ms")).toMatchObject({ recognized: false });
+  });
+
+  it("does not treat a non-first-party name as first-party", () => {
+    expect(classifyTrackerCookie("CLID", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("does not recognize a provider name on a domain that merely ends with the provider domain", () => {
+    expect(classifyTrackerCookie("CLID", "noclarity.ms")).toMatchObject({ recognized: false });
+  });
+
+  it("never throws for hostile input", () => {
+    const cases: Array<[unknown, unknown, unknown]> = [
+      [undefined, undefined, undefined],
+      [null, "clarity.ms", null],
+      ["", "clarity.ms", undefined],
+      ["CLID", "", undefined],
+      ["CLID", 9, undefined],
+      ["_clck", "example.com", "a..b"],
+    ];
+    for (const [name, domain, site] of cases) {
+      expect(classifyTrackerCookie(name, domain, site)).toMatchObject({ recognized: false, basis: null });
+    }
+  });
+});
+
+describe("seed and curated composition", () => {
+  it("exposes the seed version through the default seed factory", () => {
+    expect(createPrivacyTrackerSeedV1().version).toBe("privacy-tracker-seed-v1");
+  });
+});
+
+describe("classifyTrackerCookie edge cases", () => {
+  it("does not recognize a cookie name for a provider whose cookie list is empty", () => {
+    expect(classifyTrackerCookie("_ga", ".google-analytics.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_ga", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("matches a prefix pattern only from its full prefix", () => {
+    const catalog = createPrivacyTrackerCatalog(SYNTHETIC_CURATED, createPrivacyTrackerSeedV1());
+    expect(catalog.classifyTrackerCookie("_sad_prefix", "ads.example.net")).toMatchObject({ recognized: true });
+    expect(catalog.classifyTrackerCookie("_sad_prefi", "ads.example.net")).toMatchObject({ recognized: false });
+    expect(catalog.classifyTrackerCookie("_sa", "ads.example.net")).toMatchObject({ recognized: false });
+  });
+
+  it("normalizes a first-party site host and cookie domain with a trailing dot before comparing", () => {
+    expect(classifyTrackerCookie("_clck", "example.com.", "EXAMPLE.com.")).toMatchObject({
+      recognized: true,
+      basis: "first_party_site",
+    });
+  });
+});
