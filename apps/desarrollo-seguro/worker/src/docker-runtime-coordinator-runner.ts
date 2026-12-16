@@ -548,7 +548,7 @@ export function createDockerRuntimeSessionFactory(
 }
 
 /** Proxy de egreso que el coordinador fija para el navegador V2: alias del proxy en la red interna (igual que V1). */
-export const PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL = "http://privacy-egress:3128";
+export const PUBLIC_AUDIT_V2_PRIVACY_EGRESS_PROXY_URL = "http://privacy-egress:3128"; // NOSONAR: proxy HTTP en red interna aislada, igual que V1
 const DOCKER_PROXY_OUTPUT_MAX_BYTES = 4 * 1024;
 
 export type PublicAuditV2BrowserObservationOptions = {
