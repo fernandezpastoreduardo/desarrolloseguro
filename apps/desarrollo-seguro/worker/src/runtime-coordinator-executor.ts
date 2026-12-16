@@ -1,7 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { lstat, stat } from "node:fs/promises";
 import { createConnection } from "node:net";
-import { dirname } from "node:path";
 import { normalizeHostname, parseScanTargetUrl } from "@desarrolloseguro/core";
 import type { ScanRunInput } from "@desarrolloseguro/persistence";
 import {
@@ -14,6 +12,7 @@ import {
 import type { TransportV1ScanJob } from "./transport-v1-executor.js";
 import type { ScanExecutor } from "./scan-job-processor.js";
 import { RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
+import { readRuntimeCoordinatorSocketTrust } from "./runtime-coordinator-socket-trust.js";
 import { parsePublicAuditProgressEvent, parseScanFailureDiagnostic, type PublicAuditProgressEvent, type ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import { attachScanFailureDiagnostic } from "./runtime-diagnostics.js";
 
@@ -107,24 +106,11 @@ export class RuntimeCoordinatorExecutor implements ScanExecutor {
   }
 
   async assertReady(): Promise<void> {
-    let socket;
-    let directory;
-    try {
-      socket = await lstat(this.options.socketPath);
-      directory = await stat(dirname(this.options.socketPath));
-    } catch {
+    const trust = await readRuntimeCoordinatorSocketTrust(this.options);
+    if (trust === "unavailable") {
       throw failure("coordinator_unavailable", "executor", "runtime_coordinator_unavailable");
     }
-    if (
-      !socket.isSocket() ||
-      socket.uid !== this.options.expectedSocketUid ||
-      socket.gid !== this.options.expectedSocketGid ||
-      (socket.mode & 0o007) !== 0 ||
-      !directory.isDirectory() ||
-      directory.uid !== this.options.expectedSocketUid ||
-      directory.gid !== this.options.expectedSocketGid ||
-      (directory.mode & 0o027) !== 0
-    ) {
+    if (trust === "untrusted") {
       throw failure("coordinator_socket_untrusted", "executor", "runtime_coordinator_socket_untrusted");
     }
   }

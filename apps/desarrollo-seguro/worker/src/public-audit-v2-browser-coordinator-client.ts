@@ -1,0 +1,51 @@
+import { randomUUID } from "node:crypto";
+import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import {
+  PublicAuditV2BrowserRunFailedError,
+  parsePublicAuditV2BrowserRunOutputText,
+  readPublicAuditV2BrowserRunFailureText,
+  serializePublicAuditV2BrowserRunInput,
+} from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
+
+export type PublicAuditV2BrowserCoordinatorClientOptions = {
+  exchange: PublicAuditV2BrowserCoordinatorExchange;
+  createRequestId?: () => string;
+};
+
+/** Observación antes de elegir: la firma coincide con `observeBeforeChoice` del procesador V2. */
+export type PublicAuditV2BrowserCoordinatorClient = {
+  observe(targetUrl: string, signal: AbortSignal): Promise<PublicAuditV2BrowserObservation>;
+};
+
+/**
+ * Cliente del contrato W3/W4: construye la entrada con el presupuesto máximo de V1, la envía por el transporte
+ * y valida la respuesta frente a su requestId y host. Un fallo del coordinador lanza
+ * `PublicAuditV2BrowserRunFailedError` con códigos cerrados; un contrato roto lanza su error de contrato.
+ */
+export function createPublicAuditV2BrowserCoordinatorClient(
+  options: PublicAuditV2BrowserCoordinatorClientOptions,
+): PublicAuditV2BrowserCoordinatorClient {
+  const createRequestId = options.createRequestId ?? randomUUID;
+  return {
+    async observe(targetUrl, signal) {
+      const canonicalUrl = parseScanTargetUrl(targetUrl).targetUrl;
+      const requestId = createRequestId();
+      const line = serializePublicAuditV2BrowserRunInput({
+        protocolVersion: 1,
+        requestId,
+        targetUrl: canonicalUrl,
+        budget: {
+          timeoutMs: PRIVACY_BROWSER_BUDGET.durationMs,
+          maxRequests: PRIVACY_BROWSER_BUDGET.requests,
+          maxReceivedBytes: PRIVACY_BROWSER_BUDGET.receivedBytes,
+        },
+      });
+      const text = await options.exchange(line, signal);
+      const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
+      if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
+      return parsePublicAuditV2BrowserRunOutputText(text, { requestId, targetUrl: canonicalUrl }).observation;
+    },
+  };
+}

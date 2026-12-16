@@ -138,3 +138,47 @@ Estado: implementado y probado en el worker. Nada lo invoca todavía: ni `observ
 3. La línea de fallo y los códigos de salida son decisiones de W4, no parte del contrato W3 original. Quedan documentadas aquí y en el código.
 4. `runtime_failed`, `cleanup_failed` y similares se emiten sin diagnóstico detallado por etapa. El diagnóstico por etapa del recorrido completo queda para W6.
 5. No se ha ejecutado Chromium ni la imagen: W4 no lo requiere. La prueba real del entrypoint dentro del contenedor queda para W6.
+
+## W5 (fábrica del procesador con navegador y registro detrás de bandera; implementado sin activar)
+
+Estado: implementado y probado en el worker y en el coordinador. Nada se activa: `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale `false` por defecto en Compose y la bandera de consumidor `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` también. Con la bandera de navegador en `false` (o ausente) el registro y el comportamiento son exactamente los de antes: solo se registra el procesador de red.
+
+### Mensaje nuevo del coordinador (aditivo)
+
+- Una petición del socket que contiene la clave `budget` es una observación V2 (`isPublicAuditV2BrowserRequestText`). Ninguna petición V1 tiene esa clave, así que V1 sigue su camino sin cambios.
+- El coordinador valida la entrada con `parsePublicAuditV2BrowserRunInputText` (W3) y ejecuta `runPublicAuditV2BrowserObservation` (W4). Responde una única línea: la salida del contrato W3 (`{protocolVersion, requestId, observation}`) o un fallo `{protocolVersion, failure: {codes}}` con códigos cerrados.
+- Sin operación V2 en el runner, una línea V2 recibe `request_invalid`, igual que antes de W5.
+- La operación V2 se añade en el entrypoint (`withPublicAuditV2BrowserObservation`) sobre el runner Docker; el servidor solo recibe una función `observePublicAuditV2Browser`.
+
+### Worker
+
+- `public-audit-v2-browser-config.ts`: `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`, parseo estricto como el del consumidor (`true`/`false`, ausente = `false`, otro valor aborta con `public_audit_v2_browser_flag_invalid` antes de abrir recursos).
+- `runtime-coordinator-socket-trust.ts`: la comprobación del socket del coordinador, extraída de `RuntimeCoordinatorExecutor.assertReady` y compartida con el cliente V2. Mismos códigos y mismos criterios.
+- `public-audit-v2-browser-coordinator-exchange.ts`: transporte por socket Unix, una petición por conexión, respuesta acotada a 1 MiB, tiempo límite igual que V1 (`RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS`). Errores cerrados sin contenido.
+- `public-audit-v2-browser-coordinator-client.ts`: construye la entrada con el presupuesto máximo de V1 (`PRIVACY_BROWSER_BUDGET`), envía la URL canónica y valida la respuesta frente a `requestId` y host. Un fallo del coordinador lanza `PublicAuditV2BrowserRunFailedError`.
+- `public-audit-v2-browser-processor-from-coordinator.ts`: `createPublicAuditV2BrowserProcessorFromCoordinator`, que construye `createPublicAuditV2BrowserProcessor` con `observeBeforeChoice` sobre el cliente y el catálogo real (`createDefaultPublicAuditTrackerCatalogV2`).
+- `public-audit-v2-processor-registry.ts`: `selectPublicAuditV2ProcessorFactory`. Bandera de navegador apagada: `createPublicAuditV2ProcessorFactory` de siempre. Encendida: procesador con navegador (que también mide la red primero). El consumidor sigue dependiendo de `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED`: con el consumidor apagado, `createPublicAuditV2QueueConsumer` devuelve `null` y no se crea ningún procesador. El catálogo se crea la primera vez que se pide un procesador.
+- `worker-composition.ts` llama a `resolvePublicAuditV2BrowserEnabled` al arrancar (antes de abrir el pool) y usa el selector.
+
+### Criterios de aceptación de W5 (verificados)
+
+- Bandera de navegador en `false`: el registro devuelve el procesador de red con el mismo runner; ninguna prueba de V1 cambia.
+- Tres combinaciones de banderas: (navegador apagado, consumidor encendido) registra el procesador de red; (navegador y consumidor encendidos) registra el procesador con navegador; (navegador encendido, consumidor apagado) no hay consumidor ni procesador.
+- Un viaje completo por socket real (cliente del worker, transporte, servidor del coordinador, ruta V2 y operación simulada) devuelve la observación validada y los fallos con sus códigos.
+- Una entrada con campos extra (por ejemplo `proxyUrl`) se rechaza en el coordinador antes de ejecutar nada.
+
+### Pruebas
+
+- `public-audit-v2-browser-config.spec.ts`, `public-audit-v2-browser-coordinator-client.spec.ts` (transporte simulado), `public-audit-v2-browser-coordinator-exchange.spec.ts` (socket Unix de prueba: permisos, ausencia, aborto, respuesta excesiva, tiempo límite, configuración), `public-audit-v2-browser-processor-from-coordinator.spec.ts`, `public-audit-v2-processor-registry.spec.ts` (tres combinaciones, regresión con bandera apagada, bandera inválida), `runtime-coordinator-public-audit-v2-browser.spec.ts` y `public-audit-v2-browser-coordinator-roundtrip.spec.ts` (recorrido por socket real y regresión V1).
+- Regresión existente en verde: `runtime-coordinator-server`, `runtime-coordinator-executor`, `runtime-coordinator-entrypoint`, `runtime-coordinator-configuration`, `runtime-coordinator-socket-policy`, `runtime-coordinator-trace`, `worker-composition`, `public-audit-v2-queue-consumer`, `public-audit-v2-worker-config`, `public-audit-worker-composition-v2`, `public-audit-v2-browser-processor`, `public-audit-v2-browser-observation`, `public-audit-v2-browser-executor-entrypoint`, `public-audit-v2-browser-run-contract`, `docker-runtime-coordinator-runner` (ambos), `runtime-container-arguments`.
+- `tsc --noEmit` (proyecto y `tsconfig.build.json`) y `eslint --max-warnings=0` sobre los archivos tocados: sin errores.
+- Pendiente de W6: el recorrido completo con PostgreSQL, el coordinador real y Chromium real.
+
+### Decisiones pendientes de revisión (para W6 y para el desarrollador)
+
+1. Discriminación por la clave `budget` en el mismo socket, en lugar de un socket o un campo `type` nuevo. Evita tocar la política del socket y el contrato W3 (que rechaza campos extra), pero acopla el reconocimiento a una sola clave.
+2. El fallo de transporte o de contrato llega al procesador como `observeOrNull` → `null` y se publica `capture_observation_incomplete`. El código concreto (`coordinator_unavailable`, `coordinator_socket_untrusted`, etc.) no llega al informe, y tampoco a la telemetría del worker. Regla 23: decidir si se propaga un diagnóstico cerrado.
+3. El coordinador acepta cualquier presupuesto dentro de los límites de V1; el entrypoint del navegador rechaza los que no sean máximos (`budget_unsupported`). Decidir si el coordinador debe rechazarlos antes de lanzar la red y el proxy.
+4. El tope de 1 MiB de salida (`output_too_large`) es una salvaguarda: con listas de 400 entradas válidas no se alcanza. W6 debe medir el tamaño real.
+5. Tiempo límite: la ruta V2 usa el de V1 (`RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS` en el coordinador, `RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS` en el cliente). Es mayor de lo necesario para una sola observación de 120 s; decidir si conviene un tope propio.
+6. La ruta V2 no escribe `runtime_coordinator_trace`; sus diagnósticos son solo los códigos de la respuesta.

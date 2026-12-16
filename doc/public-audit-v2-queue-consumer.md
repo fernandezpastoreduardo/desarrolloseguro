@@ -28,6 +28,7 @@ diagnósticos solo contienen etapa y código cerrados: nunca dominio, URL ni tra
 | Variable | Valor por defecto | Efecto |
 | --- | --- | --- |
 | `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | `false` | `true` activa el consumidor. Cualquier otro valor distinto de `true`/`false` aborta el arranque con `public_audit_v2_worker_flag_invalid`. |
+| `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` | `false` | `true` registra el procesador V2 con navegador en lugar del de red, solo si el consumidor también está activo. Con `false` el procesador es el de red de siempre. Cualquier otro valor aborta el arranque con `public_audit_v2_browser_flag_invalid`. Está en preparación: no se activa hasta que W6 (recorrido completo) y W7 (revisión de seguridad) estén cerrados. |
 
 Con la bandera en `true` el consumidor arranca con el procesador de red registrado. Si no hubiera
 procesador, el worker abortaría con `public_audit_v2_processor_unavailable` antes de abrir ningún
