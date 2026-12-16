@@ -44,4 +44,5 @@ Fuera de alcance: decidir si una cookie o un host implica tratamiento de datos, 
 
 - Reconocer un host no prueba qué datos se enviaron ni a quién.
 - Los hostnames curados son endpoints de referencia; no se han verificado por inspección de red en este lote.
+- Nombres de cookie verificados en documentación oficial (2026-12-16): Meta `_fbp` (propia del sitio), TikTok `_ttp`, `ttcsid_*`, `ttclid` (propias del sitio) y Clarity `_clck`/`_clsk` (propias del sitio, confirmado en la página oficial). Google Analytics `_ga` y `_ga_<id>` figuran en su ayuda oficial pero no consta literalmente que sean de primera parte, así que no se reconocen por nombre todavía; `_gid` y `_fbc` tampoco.
 - Hotjar y X no están incluidos: su documentación oficial devolvió 403 a la verificación automática y no pudo comprobarse.
