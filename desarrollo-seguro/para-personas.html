@@ -25,28 +25,52 @@
       </dialog>
     </header>
     <main id="contenido">
-      <section class="home-hero" aria-labelledby="audience-hero-title">
-        <picture class="home-hero__media">
-          <source srcset="/desarrollo-seguro/assets/audiences/para-personas.webp" type="image/webp" />
-          <img src="/desarrollo-seguro/assets/audiences/para-personas.jpg" alt="Una mujer consulta la llegada del autobús en el móvil mientras espera en la parada." width="960" height="640" fetchpriority="high" />
-        </picture>
-        <div class="page-shell home-hero__content">
-          <p class="eyebrow eyebrow--light">PARA LAS PERSONAS</p>
-          <h1 id="audience-hero-title"><span class="home-hero__line">La calidad digital</span> <em><span class="home-hero__line">también te afecta.</span></em></h1>
-          <p class="home-hero__summary">Cada día, la privacidad, la seguridad, la accesibilidad y el rendimiento de las webs influyen en tus decisiones, tus tareas y tu tiempo.</p>
-        </div>
-      </section>
-      <section class="method-content page-shell" aria-label="Cómo afecta el software a las personas">
-        <div class="method-intro"><span class="section-ordinal">01 / PRIVACIDAD</span><div><h2>Tus datos y tu capacidad de decidir</h2><p>Al cargar analítica, vídeos, mapas u otros servicios, una web puede transmitir información de la visita a proveedores externos. La política debe permitir entender quién recibe datos y con qué fines. Transmitir datos no demuestra por sí solo que se vendan; una brecha es un hecho distinto. Los muros de consentimiento o pago también pueden presionar para aceptar un seguimiento que no se desea.</p></div></div>
-        <div class="method-intro"><span class="section-ordinal">02 / SEGURIDAD</span><div><h2>Una brecha puede tener consecuencias que duran</h2><p>Quien recoge datos debe protegerlos. Si una brecha los expone, esa información puede facilitar suplantaciones o mensajes de phishing más convincentes. La responsabilidad de proteger los sistemas corresponde a quien trata los datos, no a la persona afectada.</p></div></div>
-        <div class="method-intro"><span class="section-ordinal">03 / ACCESIBILIDAD</span><div><h2>Una barrera puede impedirte usar el servicio</h2><p>Un control que no se puede manejar con teclado, un formulario que no explica sus errores o una navegación confusa pueden dejarte fuera de una tarea. La accesibilidad permite que personas con distintas capacidades y formas de interacción puedan utilizar el servicio.</p></div></div>
-        <div class="method-intro"><span class="section-ordinal">04 / DATOS Y BATERÍA</span><div><h2>Los recursos que carga una página también los pagas tú</h2><p>Imágenes grandes, vídeos y scripts pueden aumentar los datos transferidos y el trabajo que hace el dispositivo. Eso puede consumir más batería y resultar especialmente costoso con una conexión limitada. El efecto depende del dispositivo, la red y lo que la página cargue.</p></div></div>
-        <div class="method-intro"><span class="section-ordinal">05 / TIEMPO Y TAREAS</span><div><h2>Esperas, errores y bloqueos te hacen perder tiempo</h2><p>Una página lenta, un enlace roto o un proceso que falla puede obligarte a repetir pasos o impedir que termines una gestión. La mala calidad técnica no es abstracta: sus consecuencias recaen en quienes intentan usar el servicio.</p></div></div>
-        <aside class="method-callout"><span class="callout-icon" aria-hidden="true">i</span><div><h2>Qué puedes hacer con esta información</h2><p>El analizador público reúne evidencias observables sobre una web y explica qué pudo comprobar y cuáles son sus límites. Puedes usar esa información para tomar decisiones y pedir servicios digitales más seguros, comprensibles, accesibles y respetuosos.</p></div></aside>
-        <div class="method-cta"><p>Conoce qué aspectos observa el analizador y qué servicios ofrecemos.</p><a class="button button-primary" href="/desarrollo-seguro/metodologia.html">Qué hacemos</a></div>
-      </section>
-    </main>
+    <section class="content-hero page-shell" aria-labelledby="audience-hero-title">
+      <div class="content-hero__text">
+        <p class="eyebrow">PARA LAS PERSONAS</p>
+        <h1 id="audience-hero-title">La calidad digital <em>también te afecta.</em></h1>
+        <p class="content-hero__summary">Cada día, la privacidad, la seguridad, la accesibilidad y el rendimiento de las webs influyen en tus decisiones, tus tareas y tu tiempo.</p>
+      </div>
+      <figure class="content-hero__media">
+        <picture><source srcset="/desarrollo-seguro/assets/audiences/para-personas.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/audiences/para-personas.jpg" alt="Una mujer consulta la llegada del autobús en el móvil mientras espera en la parada." width="960" height="640" fetchpriority="high" /></picture>
+      </figure>
+    </section>
+    <section class="content-view page-shell" aria-label="Cómo afecta el software a las personas">
+      <div class="content-cards">
+      <article class="content-card" data-pointer-glow data-reveal>
+        <div class="content-card__head"><p class="content-card__ordinal">01 / PRIVACIDAD</p><svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="content-pict__surface" x="4" y="22" width="34" height="28" rx="6"/><path class="content-pict__line" d="M38 36 L70 14"/><path class="content-pict__line" d="M38 36 L74 36"/><path class="content-pict__line content-pict__alert" d="M38 36 L76 60"/><circle class="content-pict__node" cx="80" cy="12" r="6"/><circle class="content-pict__node" cx="84" cy="36" r="6"/><circle class="content-pict__node content-pict__alert" cx="90" cy="60" r="6"/></svg></div>
+        <h2>Tus datos y tu capacidad de decidir</h2>
+        <p>Al cargar analítica, vídeos, mapas u otros servicios, una web puede transmitir información de la visita a proveedores externos. La política debe permitir entender quién recibe datos y con qué fines. Transmitir datos no demuestra por sí solo que se vendan; una brecha es un hecho distinto. Los muros de consentimiento o pago también pueden presionar para aceptar un seguimiento que no se desea.</p>
+      </article>
+      <article class="content-card" data-pointer-glow data-reveal>
+        <div class="content-card__head"><p class="content-card__ordinal">02 / SEGURIDAD</p><svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><path class="content-pict__surface" d="M56 4 L92 16 V34 C92 52 78 62 56 70 C34 62 20 52 20 34 V16 Z"/><path class="content-pict__line" d="M42 36 L52 46 L72 26"/></svg></div>
+        <h2>Una brecha puede tener consecuencias que duran</h2>
+        <p>Quien recoge datos debe protegerlos. Si una brecha los expone, esa información puede facilitar suplantaciones o mensajes de phishing más convincentes. La responsabilidad de proteger los sistemas corresponde a quien trata los datos, no a la persona afectada.</p>
+      </article>
+      <article class="content-card" data-pointer-glow data-reveal>
+        <div class="content-card__head"><p class="content-card__ordinal">03 / ACCESIBILIDAD</p><svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="content-pict__line content-pict__dash" x="8" y="18" width="52" height="36" rx="12"/><rect class="content-pict__surface" x="14" y="24" width="40" height="24" rx="8"/><path class="content-pict__line" d="M76 14 L76 60 L84 52 L92 68 L97 65 L89 50 L100 50 Z"/></svg></div>
+        <h2>Una barrera puede impedirte usar el servicio</h2>
+        <p>Un control que no se puede manejar con teclado, un formulario que no explica sus errores o una navegación confusa pueden dejarte fuera de una tarea. La accesibilidad permite que personas con distintas capacidades y formas de interacción puedan utilizar el servicio.</p>
+      </article>
+      <article class="content-card" data-pointer-glow data-reveal>
+        <div class="content-card__head"><p class="content-card__ordinal">04 / DATOS Y BATERÍA</p><svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="content-pict__line" x="6" y="20" width="84" height="32" rx="8"/><rect class="content-pict__line" x="92" y="30" width="8" height="12" rx="2"/><rect class="content-pict__surface" x="14" y="28" width="22" height="16" rx="3"/><rect class="content-pict__surface" x="40" y="28" width="22" height="16" rx="3"/><rect class="content-pict__line content-pict__dash content-pict__alert" x="66" y="28" width="16" height="16" rx="3"/></svg></div>
+        <h2>Los recursos que carga una página también los pagas tú</h2>
+        <p>Imágenes grandes, vídeos y scripts pueden aumentar los datos transferidos y el trabajo que hace el dispositivo. Eso puede consumir más batería y resultar especialmente costoso con una conexión limitada. El efecto depende del dispositivo, la red y lo que la página cargue.</p>
+      </article>
+      <article class="content-card" data-pointer-glow data-reveal>
+        <div class="content-card__head"><p class="content-card__ordinal">05 / TIEMPO Y TAREAS</p><svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><circle class="content-pict__line" cx="46" cy="40" r="26"/><path class="content-pict__line" d="M46 40 V24 M46 40 L56 46"/><path class="content-pict__line" d="M42 8 H50 M46 8 V14"/><path class="content-pict__line content-pict__alert" d="M74 22 A30 30 0 0 1 94 58"/><circle class="content-pict__alert-fill" cx="94" cy="58" r="3"/></svg></div>
+        <h2>Esperas, errores y bloqueos te hacen perder tiempo</h2>
+        <p>Una página lenta, un enlace roto o un proceso que falla puede obligarte a repetir pasos o impedir que termines una gestión. La mala calidad técnica no es abstracta: sus consecuencias recaen en quienes intentan usar el servicio.</p>
+      </article>
+      </div>
+      <aside class="content-callout" data-reveal>
+        <span class="content-callout__icon" aria-hidden="true">i</span>
+        <div><h2>Qué puedes hacer con esta información</h2><p>El analizador público reúne evidencias observables sobre una web y explica qué pudo comprobar y cuáles son sus límites. Puedes usar esa información para tomar decisiones y pedir servicios digitales más seguros, comprensibles, accesibles y respetuosos.</p></div>
+      </aside>
+      <div class="content-cta" data-reveal><p>Conoce qué aspectos observa el analizador y qué servicios ofrecemos.</p><a class="button button-primary" href="/desarrollo-seguro/metodologia.html">Qué hacemos</a></div>
+    </section>
+  </main>
     <footer class="site-footer"><div class="page-shell footer-main"><a class="brand brand-footer" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a><nav aria-label="Navegación del pie"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a aria-current="page" href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/app/">Analizar una web</a><a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a></nav><a data-ds-verified-badge data-hostname="desarrolloseguro.org" data-token="" hidden></a><script src="/desarrollo-seguro/badge-widget.js" defer></script></div><div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
-    <script src="/desarrollo-seguro/first-entry-notice.js" defer></script><script src="/desarrollo-seguro/navigation.js" defer></script>
+    <script src="/desarrollo-seguro/pointer-glow.js" defer></script><script src="/desarrollo-seguro/scroll-reveal.js" defer></script><script src="/desarrollo-seguro/first-entry-notice.js" defer></script><script src="/desarrollo-seguro/navigation.js" defer></script>
   </body>
 </html>

@@ -236,7 +236,11 @@ assert.match(tickerStyles, /@media \(prefers-reduced-motion: reduce\)[\s\S]*?\.h
 assert.match(tickerStyles, /\.home-ticker__item--danger \.home-ticker__mark,\s*\.home-ticker__item--danger \.home-ticker__title \{\s*color: var\(--ds-danger\)/u, "infraction findings use the danger token");
 assert.match(lensesStyles, /\.home-lens__stamp \{[^}]*border: 2px solid var\(--ds-danger\)[^}]*color: var\(--ds-danger\)/su, "the infraction stamp uses the danger token in both themes");
 assert.match(lensesStyles, /@media \(max-width: 760px\) \{[\s\S]*?\.home-lenses__grid \{\s*grid-template-columns: minmax\(0, 1fr\)/u, "lenses collapse to one column on narrow screens");
-assert.match(lensesStyles, /&:hover::before \{\s*opacity: 1/u, "lens glow is revealed on hover");
+// El brillo de tarjeta vive en un mixin compartido con la vista de contenido; las lentes lo incluyen.
+const surfaceMixins = await readFile("desarrollo-seguro/styles/_surface-mixins.scss", "utf8");
+assert.match(lensesStyles, /@include m\.pointer-glow-card;/u, "lenses include the shared pointer-glow card mixin");
+assert.match(surfaceMixins, /@mixin pointer-glow-card[\s\S]*?&:hover::before \{\s*opacity: 1/u, "the shared glow card reveals its glow on hover");
+assert.doesNotMatch(surfaceMixins, /#[0-9a-fA-F]{3,8}\b|\brgba?\(/u, "shared surface mixins use design tokens, not colour literals");
 const rotatorSource = await readFile("desarrollo-seguro/home-placeholder-rotator.js", "utf8");
 assert.match(rotatorSource, /^\(function \w+\(\) \{/mu, "placeholder rotator lives in an IIFE with no global names");
 assert.match(rotatorSource, /prefers-reduced-motion: reduce/u, "placeholder rotator respects reduced motion");
@@ -285,6 +289,43 @@ const imageDescriptions = [
 for (const [imagePath, alt] of imageDescriptions) {
   assert.ok(allPublicMarkup.includes(`src="${imagePath}" alt="${alt}"`), `${imagePath} has topic-specific alternative text`);
 }
+// T9a · Públicos: plantilla de contenido (lámina vista-contenido-v1) con los textos actuales.
+const audienceExpectations = {
+  "desarrollo-seguro/para-personas.html": {
+    h2: ["Tus datos y tu capacidad de decidir", "Una brecha puede tener consecuencias que duran", "Una barrera puede impedirte usar el servicio", "Los recursos que carga una página también los pagas tú", "Esperas, errores y bloqueos te hacen perder tiempo"],
+    ordinals: ["01 / PRIVACIDAD", "02 / SEGURIDAD", "03 / ACCESIBILIDAD", "04 / DATOS Y BATERÍA", "05 / TIEMPO Y TAREAS"],
+    steps: 0,
+  },
+  "desarrollo-seguro/para-empresas.html": {
+    h2: ["La calidad se demuestra en cómo funciona el servicio", "Entender antes de cambiar", "Mejorar el software que ya tenéis", "Crear desde el inicio con criterios éticos", "La evidencia permite nombrar incumplimientos concretos"],
+    ordinals: ["01 / RESPONSABILIDAD", "02 / ANÁLISIS", "03 / ADECUACIÓN", "04 / DESARROLLO", "05 / EJEMPLOS LEGALES DOCUMENTADOS"],
+    steps: 3,
+  },
+};
+for (const [path, expected] of Object.entries(audienceExpectations)) {
+  const html = await readFile(path, "utf8");
+  const main = html.match(/<main id="contenido">[\s\S]*<\/main>/u)?.[0] ?? "";
+  assert.equal((main.match(/<h1\b/gu) ?? []).length, 1, `${path} has one H1`);
+  assert.match(main, /<section class="content-hero page-shell" aria-labelledby="audience-hero-title">/u, `${path} opens with the content hero`);
+  assert.match(main, /<figure class="content-hero__media">\s*<picture>\s*<source srcset="\/desarrollo-seguro\/assets\/audiences\/[^"]+\.webp" type="image\/webp" \/>\s*<img src="\/desarrollo-seguro\/assets\/audiences\/[^"]+\.jpg" alt="[^"]{20,}" width="960" height="640" fetchpriority="high" \/>\s*<\/picture>\s*<\/figure>/u, `${path} shows the photograph in a rounded figure with size and priority`);
+  const cards = [...main.matchAll(/<article class="content-card"[^>]*>([\s\S]*?)<\/article>/gu)].map(([, body]) => body);
+  assert.equal(cards.length, 5, `${path} has five article cards`);
+  cards.forEach((body, index) => {
+    assert.match(body, /<svg class="content-pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false">/u, `${path} card ${index + 1} has a decorative pictogram`);
+    assert.match(body, new RegExp(`<p class="content-card__ordinal">${expected.ordinals[index]}</p>`, "u"), `${path} card ${index + 1} keeps its ordinal`);
+    assert.match(body, new RegExp(`<h2>${expected.h2[index]}</h2>`, "u"), `${path} card ${index + 1} keeps its heading`);
+  });
+  assert.equal((main.match(/<ol class="content-steps">/gu) ?? []).length, expected.steps > 0 ? 1 : 0, `${path} uses the steps variant only where the page has steps`);
+  assert.equal((main.match(/<li class="content-step"/gu) ?? []).length, expected.steps, `${path} keeps its ${expected.steps} steps`);
+  assert.match(main, /<aside class="content-callout" data-reveal>/u, `${path} closes its content with the callout`);
+  assert.match(main, /<div class="content-cta" data-reveal><p>[^<]+<\/p><a class="button button-primary" href="[^"]+">[^<]+<\/a><\/div>/u, `${path} ends with the call to action row`);
+  assert.doesNotMatch(main, /method-|home-hero__|eyebrow--light|section-ordinal|callout-icon/u, `${path} no longer uses the retired content classes`);
+  assert.match(html, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, `${path} loads the card glow and reveal with defer`);
+}
+await assert.rejects(access("desarrollo-seguro/styles/_audience-hero.scss"), { code: "ENOENT" });
+assert.doesNotMatch(await readFile("desarrollo-seguro/styles.scss", "utf8") + homeStyles, /audience-hero/u, "no stylesheet imports the retired audience hero");
+const contentViewStyles = await readFile("desarrollo-seguro/styles/_content-view.scss", "utf8");
+assert.doesNotMatch(contentViewStyles + await readFile("desarrollo-seguro/styles/_content-steps.scss", "utf8") + await readFile("desarrollo-seguro/styles/_content-pictograms.scss", "utf8"), /#[0-9a-fA-F]{3,8}\b|rgba?\(/u, "content view partials use theme tokens only");
 assert.match(methodology, /Qué hacemos|ANÁLISIS · ADECUACIÓN · DESARROLLO/u);
 assert.match(privacy, /Privacidad|privacidad/u);
 assert.match(privacyPolicy, /Eduardo Fernández Pastor/u);
@@ -731,10 +772,11 @@ try {
   ]) {
     await access(join(buildDirectory, "desarrollo-seguro/assets/actualidad", asset));
   }
-  assert.match(stylesheet, /\.home-hero__media img/u, "generated Sass keeps the audience hero used by the audience pages");
+  assert.match(stylesheet, /\.content-hero__media img/u, "generated Sass keeps the content-view hero photograph used by the audience pages");
+  assert.match(stylesheet, /\.content-card::before\{[^}]*radial-gradient/u, "generated Sass gives the content cards the pointer glow");
+  assert.doesNotMatch(stylesheet, /home-hero__media|\.home-hero__line/u, "generated Sass no longer carries the retired audience hero");
   assert.match(stylesheet, /\.home-scan-form__input/u, "generated Sass includes the reusable scan form");
   assert.match(stylesheet, /\.home-scanner__ring-value\s*\{[^}]*stroke-dashoffset/su, "generated Sass animates the score ring with stroke-dashoffset");
-  assert.match(stylesheet, /\.home-hero__media::after\s*\{[^}]*linear-gradient/su, "the desktop hero adds a left-side gradient to preserve headline contrast over photography");
   assert.match(stylesheet, /\.news-card__image/u, "generated Sass includes newspaper-style article images");
   assert.match(stylesheet, /@keyframes home-ticker-move/u, "generated Sass includes the findings ticker motion");
   assert.match(stylesheet, /\.home-lens--legal\{[^}]*grid-column:span 4/u, "generated Sass places the legal lens as the wide cell");

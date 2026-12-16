@@ -1,4 +1,5 @@
 @use "tokens" as t;
+@use "surface-mixins" as m;
 
 // Sección «Cinco lentes» (lámina v3, .bento). Seis columnas en escritorio; una columna en 760 px o menos.
 // Las visualizaciones son SVG inline o filas con tokens --ds-*: sin colores literales (SPEC §8).
@@ -47,34 +48,9 @@
 }
 
 .home-lens {
-  position: relative;
-  min-width: 0;
-  overflow: hidden;
+  @include m.pointer-glow-card;
+
   padding: 28px;
-  border: 1px solid var(--ds-border);
-  border-radius: t.$radius-xl;
-  background: linear-gradient(180deg, var(--ds-surface), var(--ds-surface-end));
-  transition: border-color t.$motion-fast;
-
-  // Brillo que sigue al cursor (pointer-glow.js fija --mx y --my). Por debajo del texto.
-  &::before {
-    position: absolute;
-    inset: 0;
-    z-index: 0;
-    background: radial-gradient(400px circle at var(--mx, 50%) var(--my, 50%), var(--ds-cell-glow), transparent 50%);
-    opacity: 0;
-    transition: opacity t.$motion-fast;
-    content: "";
-    pointer-events: none;
-  }
-
-  &:hover {
-    border-color: var(--ds-hover-border);
-  }
-
-  &:hover::before {
-    opacity: 1;
-  }
 }
 
 .home-lens--legal {
@@ -307,12 +283,5 @@
     width: 100%;
     height: auto;
     aspect-ratio: 400 / 110;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-lens,
-  .home-lens::before {
-    transition: none;
   }
 }

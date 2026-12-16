@@ -1,6 +1,6 @@
 # Rediseño del sitio: «escáner vivo»
 
-Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T3a–T8 completadas; siguiente: T9 (láminas).**
+Estado: **plan aprobado en dirección; T1 y T2 completadas y aprobadas; T3a, T3b, T3a–T8 completadas; láminas de T9 aprobadas; siguiente: T9a.**
 Fecha: 2026-12-15. Rama de trabajo: `feat/uxui`.
 
 Este documento es la especificación y el plan de ejecución. Está escrito para
@@ -292,9 +292,75 @@ Formato: Objetivo · Archivos · Pasos · Aceptación · Verificación · Fuera 
 ### T9 — Vistas interiores (una subtarea por vista)
 
 - **Depende de P5.** Una lámina por tipo de vista antes de implementar.
-  Orden sugerido: Qué hacemos → Para personas → Para empresas → Actualidad
-  (listado) → Artículo → Sello/Verificar → Privacidad/Política → vistas del
-  informe en `/app/`.
+- **Láminas aprobadas (usuario, 2026-12-16)** en `references/`:
+  `vista-contenido-v1.html` (páginas de contenido, con variante A «pasos» y
+  variante B «texto legal con índice»), `vista-listado-v1.html`
+  (Actualidad), `vista-articulo-v1.html` (artículo) y
+  `vista-informe-v1.html` (informe de `/app/`).
+
+Reglas comunes a todas las subtareas de T9:
+
+1. **Copy real sin cambios.** Se conserva el texto actual de cada página. De
+   la lámina solo se incorporan los rótulos marcados `<!-- copy nuevo -->`
+   que sean de producto (no los de anotación de la lámina: «Variante A»,
+   «Mismo sistema…», la nota fija «Lámina T9»).
+2. **Cabecera y pie reales (T4).** No se copia la cabecera de la lámina (en
+   móvil se parte en tres filas); se mantiene la de T4 con su menú móvil.
+3. **Estilos.** Un parcial SCSS por tipo de vista, con los tokens de
+   `_themes.scss`/`_tokens.scss`; ningún color literal fuera de
+   `_themes.scss`. Si falta un token, se añade a `_themes.scss` en ambos
+   temas. Los indicadores de infracción usan el rojo del oscuro también en
+   claro (D7). Las vistas rediseñadas dejan de usar `$type-*-legacy`.
+4. **Interacción.** El brillo de tarjetas y la aparición al desplazar
+   reutilizan `pointer-glow.js` y `scroll-reveal.js` de la home; respetan
+   `prefers-reduced-motion` y el contenido es visible sin JavaScript.
+5. **Sin capas decorativas de la lámina que penalicen rendimiento**: la
+   rejilla y la aurora de fondo solo si ya existen en el sistema de la home
+   y sin animaciones adicionales.
+6. **Pictogramas** SVG en línea, `aria-hidden="true"`, con el trazo de la
+   lámina (`stroke` del acento; rojo solo donde signifique infracción o
+   fuga de datos). Para páginas sin pictograma en la lámina se dibujan con
+   el mismo lenguaje: 112×72, trazo 2, sin texto.
+7. **Tests al día (§31).** Se actualizan en la misma subtarea las
+   aserciones de `scripts/test-public-site-pages.mjs` y los e2e que
+   describan el marcado anterior.
+8. **Clases y parciales huérfanos se eliminan** en la subtarea que deja de
+   usarlos.
+9. Verificación de §6 (pasos 1–6) por subtarea; capturas 1440 y 390 en
+   claro y oscuro de cada página tocada, sin desbordamiento horizontal.
+
+Subtareas, en este orden (un commit cada una, con su documentación):
+
+- **T9a · Públicos** (`para-personas.html`, `para-empresas.html`): plantilla
+  de contenido de la lámina (cabecera de página en dos columnas con la foto
+  actual, tarjetas numeradas con pictograma en rejilla de dos columnas,
+  `callout`, fila de llamada a la acción). Los pasos de `para-empresas`
+  usan la variante A. Elimina `_audience-hero.scss`.
+  **Acepta si**: textos idénticos a los actuales; una sola `h1`; tarjetas
+  `article` con `h2`; foto con `alt` actual, `width`/`height` y
+  `fetchpriority="high"`; sin desbordamiento a 390 px.
+  *Nota de implementación (T9a):* títulos de tarjeta en `$type-feature` (34 px; la lámina usa 30 px) y pictogramas nuevos de `para-empresas` pendientes de revisión visual del usuario.
+- **T9b · Qué hacemos** (`metodologia.html`): cabecera de página sin foto
+  (texto a ancho de lectura) y pasos con la variante A; el bloque «Cómo
+  leer la puntuación» como `callout`.
+- **T9c · Privacidad** (`privacidad.html`, `politica-de-privacidad.html`):
+  `privacidad` con tarjetas de la plantilla; la política con la variante B
+  (índice lateral fijo en escritorio, estático en móvil; enlaces del índice
+  a `id` de cada sección, única excepción de anclas autorizada por ser
+  navegación dentro de la misma vista).
+- **T9d · Sello y verificación** (`sello.html`, `verificar.html`): plantilla
+  de contenido; se conserva el visual del sello y todo el comportamiento JS
+  de verificación (estados, mensajes y resultados), solo cambia su estilo.
+- **T9e · Actualidad (listado)** (`actualidad.html`): artículo destacado en
+  horizontal y el resto en rejilla, con las fotos actuales.
+- **T9f · Artículo** (los seis de `actualidad/`): portada con titular sobre
+  la foto, cuerpo a ancho de lectura, fuentes y «Últimos artículos» al lado
+  en escritorio y debajo en móvil.
+- **T9g · Informe de `/app/`**: tarjetas con anillo y ventana de detalle de
+  la lámina. La tarjeta y su resumen se llaman «Legalidad» (se unifica el
+  rótulo «Ética» que quedaba en el resumen). Cada infracción muestra
+  conducta, precepto, tipificación, organismo y multa máxima cuando el
+  informe trae esos datos; no se inventan datos que el contrato no tenga.
 
 ### T10 — Documentación humana y cierre
 

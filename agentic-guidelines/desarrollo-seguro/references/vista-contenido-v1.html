@@ -1,0 +1,285 @@
+<!doctype html><html lang="es"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lámina T9 · Página de contenido · Para personas</title>
+<!-- Prototipo de referencia (T9). No es código de producción: el CSS y el JS van en línea solo por ser lámina. Tokens copiados de home-escaner-vivo-v3.html. -->
+<style>
+:root{color-scheme:dark;--bg:#030a0a;--bg2:#071413;--t:#00645f;--t2:#13a397;--t3:#5ff2de;--c:#ff6a55;--tx:#e8f3f1;--mu:#8aa5a1;--gl:rgba(255,255,255,.05);--bd:rgba(255,255,255,.09);
+--grid:rgba(255,255,255,.09);--aurora-a:rgba(0,100,95,.55);--aurora-b:rgba(19,163,151,.18);--cursor:rgba(95,242,222,.08);--header-bg:rgba(5,16,15,.6);
+--card-a:rgba(255,255,255,.04);--card-b:rgba(255,255,255,.01);--panel:rgba(255,255,255,.02);--ticker-bg:rgba(255,255,255,.02);--row:rgba(255,255,255,.03);
+--cell-glow:rgba(95,242,222,.12);--cell-hover:rgba(95,242,222,.35);--stamp-glow:rgba(255,106,85,.25);--stamp-inset:rgba(255,106,85,.15);
+--bad-tx:#ff6a55;--bad-bg:rgba(255,106,85,.07);--bad-bd:rgba(255,106,85,.3);--bad-chip-tx:#ffb9ae;--bad-chip-bd:rgba(255,106,85,.4);
+--ok-bg:rgba(95,242,222,.06);--ok-bd:rgba(95,242,222,.18);--ok-chip-tx:#bff9ef;--ok-chip-bd:rgba(95,242,222,.4);
+--ic-a:rgba(95,242,222,.2);--ic-b:rgba(0,100,95,.2);--ic-bd:rgba(95,242,222,.3);--k-bg:#061110;--k-bd:rgba(95,242,222,.4);--k-glow:rgba(95,242,222,.2);
+--field:#061110;--cta-bg:#040d0c;--cta-glow:rgba(0,100,95,.8);--cta-bd:rgba(95,242,222,.25);--cta-spin:rgba(95,242,222,.12);
+--sv-shadow:rgba(0,100,95,.25);--note-bg:rgba(5,16,15,.8);--badge-bd:rgba(95,242,222,.3);--tile-glow:rgba(95,242,222,.25);
+--btn-a:#0e8379;--btn-b:#00645f;--btn-glow:rgba(0,180,165,.35);--btn-glow-h:rgba(0,200,185,.5);--btn-ring:rgba(95,242,222,.35);--btn-ring-h:rgba(95,242,222,.6);
+--grad-1:#fff;--grad-2:#5ff2de;--grad-3:#13a397;--grad-4:#fff;--net-line:rgba(95,242,222,.33);--net-node:#0b1a19;
+--bar-a:#5ff2de;--bar-b:#00645f}
+[data-theme="light"]{color-scheme:light;--bg:#f7f1e8;--bg2:#efe7da;--t:#0b7f76;--t3:#00645f;--tx:#202322;--mu:#5a5e5b;--gl:rgba(32,35,34,.05);--bd:rgba(32,35,34,.12);
+--grid:rgba(32,35,34,.06);--aurora-a:rgba(0,100,95,.14);--aurora-b:rgba(19,163,151,.06);--cursor:rgba(0,100,95,.06);--header-bg:rgba(255,253,248,.72);
+--card-a:#fffdf8;--card-b:#fffdf8;--panel:#fffdf8;--ticker-bg:rgba(32,35,34,.03);--row:rgba(32,35,34,.03);
+--cell-glow:rgba(0,100,95,.08);--cell-hover:rgba(0,100,95,.35);
+
+--ok-bg:rgba(0,100,95,.06);--ok-bd:rgba(0,100,95,.25);--ok-chip-tx:#00514d;--ok-chip-bd:rgba(0,100,95,.4);
+--ic-a:rgba(0,100,95,.12);--ic-b:rgba(0,100,95,.06);--ic-bd:rgba(0,100,95,.3);--k-bg:#fffdf8;--k-bd:rgba(0,100,95,.4);--k-glow:rgba(0,100,95,.12);
+--field:#fffdf8;--cta-bg:#fffdf8;--cta-glow:rgba(0,100,95,.1);--cta-bd:rgba(0,100,95,.25);--cta-spin:rgba(0,100,95,.06);
+--sv-shadow:rgba(0,100,95,.12);--note-bg:rgba(255,253,248,.92);--badge-bd:rgba(0,100,95,.35);--tile-glow:rgba(0,100,95,.15);
+--btn-a:#00756e;--btn-b:#00645f;--btn-glow:rgba(0,100,95,.22);--btn-glow-h:rgba(0,100,95,.32);--btn-ring:rgba(255,255,255,.2);--btn-ring-h:rgba(255,255,255,.35);
+--grad-1:#00645f;--grad-2:#0b8077;--grad-3:#00645f;--grad-4:#00645f;--net-line:rgba(0,100,95,.4);--net-node:#fffdf8;
+--bar-a:#0b8077;--bar-b:#00645f}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+body{background:var(--bg);color:var(--tx);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+a{color:inherit;text-decoration:none}
+img{display:block;max-width:100%;height:auto}
+.bg-grid{position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 80% 60% at 50% 0%,#000 30%,transparent 75%);opacity:.5;pointer-events:none}
+.aurora{position:fixed;width:1100px;height:1100px;left:50%;top:-560px;translate:-50% 0;background:radial-gradient(circle,var(--aurora-a),var(--aurora-b) 35%,transparent 65%);filter:blur(40px);pointer-events:none;animation:breathe 9s ease-in-out infinite}
+@keyframes breathe{50%{transform:scale(1.12);opacity:.8}}
+.cursor-glow{position:fixed;width:520px;height:520px;border-radius:50%;background:radial-gradient(circle,var(--cursor),transparent 60%);pointer-events:none;translate:-50% -50%;z-index:0}
+main,header,footer{position:relative;z-index:1}
+.w{max-width:1280px;margin:auto;padding:0 40px}
+/* cabecera flotante (igual que la home) */
+header{position:sticky;top:16px;z-index:50;margin:16px auto 0;max-width:1240px;display:flex;align-items:center;gap:28px;padding:10px 12px 10px 14px;border:1px solid var(--bd);border-radius:18px;background:var(--header-bg);backdrop-filter:blur(16px) saturate(1.4)}
+.logo{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-.01em;white-space:nowrap}
+.logo .tile{width:40px;height:34px;border-radius:9px;background:#f4efe6;display:grid;place-items:center;box-shadow:0 0 24px var(--tile-glow),0 0 0 1px var(--bd);flex:none}
+.logo img{height:24px;width:auto}.logo b{color:var(--t3);font-weight:650}
+header nav{display:flex;gap:6px;margin-left:auto;font-size:14.5px}
+header nav a{padding:8px 14px;border-radius:10px;color:var(--mu);transition:.2s;white-space:nowrap}
+header nav a:hover,header nav a.on{color:var(--tx);background:var(--gl)}
+.theme-toggle{font:inherit;font-size:14px;font-weight:600;padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--gl);color:var(--tx);cursor:pointer;white-space:nowrap;transition:.2s}
+.theme-toggle:hover{border-color:var(--t3)}
+.theme-toggle:focus-visible,.btn:focus-visible,a:focus-visible,input:focus-visible,button:focus-visible{outline:2px solid var(--t3);outline-offset:3px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font:inherit;font-weight:600;font-size:14.5px;padding:11px 18px;border-radius:12px;border:0;background:linear-gradient(180deg,var(--btn-a),var(--btn-b));color:#fff;box-shadow:0 0 0 1px var(--btn-ring) inset,0 8px 30px var(--btn-glow);transition:.25s;cursor:pointer;white-space:nowrap}
+.btn:hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--btn-ring-h) inset,0 12px 40px var(--btn-glow-h)}
+.btn--ghost{background:var(--gl);color:var(--tx);box-shadow:0 0 0 1px var(--bd) inset}
+.btn--ghost:hover{box-shadow:0 0 0 1px var(--t3) inset}
+.eb{font-size:13px;color:var(--t3);letter-spacing:.14em;text-transform:uppercase;font-weight:600}
+h1,h2,h3,h4{font-weight:700;letter-spacing:-.03em;color:var(--tx)}
+h1{font-size:clamp(44px,5.6vw,84px);line-height:.98;letter-spacing:-.035em;margin:22px 0 22px}
+h2{font-size:clamp(28px,3vw,40px);line-height:1.08;margin:12px 0 14px}
+h3{font-size:22px;line-height:1.2;letter-spacing:-.02em;margin:0 0 8px}
+p{color:var(--mu)}
+.grad{background:linear-gradient(100deg,var(--grad-1) 10%,var(--grad-2) 45%,var(--grad-3) 70%,var(--grad-4) 95%);background-size:200% auto;-webkit-background-clip:text;background-clip:text;color:transparent}
+.lead{font-size:19px;color:var(--mu);max-width:560px}
+.pic{position:relative;border-radius:22px;overflow:hidden;border:1px solid var(--bd);background:var(--card-a)}
+.pic img,.pic picture{width:100%;height:100%}
+.pic img{object-fit:cover}
+.card-bg{background:linear-gradient(180deg,var(--card-a),var(--card-b));border:1px solid var(--bd);border-radius:22px}
+.glow{position:relative;overflow:hidden;transition:border-color .3s}
+.glow:before{content:"";position:absolute;inset:0;background:radial-gradient(400px circle at var(--mx,50%) var(--my,50%),var(--cell-glow),transparent 50%);opacity:0;transition:opacity .3s;pointer-events:none}
+.glow:hover{border-color:var(--cell-hover)}.glow:hover:before{opacity:1}
+.glow>*{position:relative}
+.badge-ex{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;border:1px solid var(--badge-bd);color:var(--t3);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+.badge{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--badge-bd);color:var(--t3);font-size:12.5px}
+.rv{opacity:0;transform:translateY(24px);transition:opacity .9s,transform .9s cubic-bezier(.2,.8,.2,1)}
+.rv.in{opacity:1;transform:none}
+footer{margin-top:120px;border-top:1px solid var(--bd);padding:40px 0 40px;color:var(--mu);font-size:14px}
+footer .w.fw{display:flex;align-items:center;gap:32px;flex-wrap:wrap}
+footer nav{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}
+footer .w.fb{margin-top:28px;font-size:13px}
+.note{position:fixed;right:16px;bottom:16px;z-index:60;font-size:12px;color:var(--mu);background:var(--note-bg);border:1px solid var(--bd);padding:8px 12px;border-radius:10px;backdrop-filter:blur(10px)}
+@media (max-width:820px){
+  .w{padding:0 20px}
+  header{flex-wrap:wrap;gap:10px 12px;top:8px;margin-top:8px;padding:10px}
+  header .logo{margin-right:auto}
+  header .btn{padding:9px 12px;font-size:13.5px}
+  header nav{order:5;width:100%;margin:0;overflow-x:auto;padding-bottom:2px}
+  footer nav{margin-left:0}
+  h1{margin-top:14px}
+}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}}
+
+
+.hero-c{display:grid;grid-template-columns:1.05fr 1fr;gap:56px;align-items:center;padding-top:72px}
+.hero-c .pic{aspect-ratio:3/2}
+.hero-c .eb{display:inline-block}
+.sec{padding-top:112px}
+.cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:40px}
+.card{padding:32px}
+.card:nth-child(odd):last-child{grid-column:1/-1}
+.card__head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}
+.card__ord{font-size:12.5px;letter-spacing:.12em;color:var(--t3);font-weight:600}
+.card h2{font-size:clamp(24px,2.4vw,30px);margin:0 0 12px;line-height:1.12}
+.card p{font-size:16.5px;line-height:1.65;max-width:62ch}
+.pict{width:112px;height:72px;flex:none;overflow:visible}
+.pict .fg{fill:none;stroke:var(--t3);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.pict .fl{fill:var(--gl);stroke:var(--t3);stroke-width:1.6}
+.pict .nd{fill:var(--field);stroke:var(--t3);stroke-width:1.6}
+.pict .bad{stroke:var(--bad-tx)}
+.pict .badf{fill:var(--bad-tx)}
+.pict .dash{stroke-dasharray:4 5;opacity:.7}
+.callout{margin-top:16px;display:grid;grid-template-columns:auto 1fr;gap:22px;padding:34px;border-radius:22px;border:1px solid var(--accent-border,var(--badge-bd));background:var(--card-a)}
+.callout__icon{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:20px;color:var(--t3);border:1px solid var(--badge-bd);background:var(--gl)}
+.callout h2{font-size:26px;margin:0 0 10px}
+.callout p{max-width:70ch}
+.cta-row{display:flex;align-items:center;justify-content:space-between;gap:24px;flex-wrap:wrap;margin-top:40px;padding:26px 30px;border-radius:22px;border:1px solid var(--bd);background:var(--panel)}
+.cta-row p{font-size:17px;color:var(--tx);max-width:52ch}
+/* variantes de la plantilla (anotación de la lámina) */
+.variants{margin-top:140px;padding-top:56px;border-top:1px dashed var(--bd)}
+.variant{margin-top:56px}
+.variant>h3{font-size:30px;letter-spacing:-.03em;margin:10px 0 28px;color:var(--tx)}
+.steps{position:relative;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;list-style:none;padding:0;margin:0}
+.steps:before{content:"";position:absolute;top:27px;left:28px;right:28px;height:2px;background:linear-gradient(90deg,var(--t3),var(--t) 70%,transparent);box-shadow:0 0 14px var(--t3)}
+.step{position:relative}
+.step__no{width:56px;height:56px;border-radius:16px;display:grid;place-items:center;font-weight:700;background:var(--k-bg);border:1px solid var(--k-bd);color:var(--t3);box-shadow:0 0 30px var(--k-glow);font-size:15px}
+.step h3{font-size:20px;margin:22px 0 8px}
+.step p{font-size:15.5px;line-height:1.6}
+.step__mark{display:inline-block;margin-top:14px;font-size:11.5px;letter-spacing:.12em;color:var(--t3);border:1px solid var(--badge-bd);border-radius:999px;padding:4px 10px}
+.legal{display:grid;grid-template-columns:260px minmax(0,1fr);gap:56px;align-items:start}
+.legal-index{position:sticky;top:120px;padding:24px;border-radius:18px;border:1px solid var(--bd);background:var(--panel)}
+.legal-index .eb{font-size:12px;display:block;margin-bottom:12px}
+.legal-index ol{list-style:none;display:grid;gap:4px;padding:0}
+.legal-index a{display:block;padding:9px 12px;border-radius:10px;color:var(--mu);font-size:15px;line-height:1.35}
+.legal-index a:hover{background:var(--gl);color:var(--tx)}
+.legal-body{max-width:70ch}
+.legal-body .eb{font-size:12.5px}
+.legal-body h2{font-size:30px;margin:10px 0 14px}
+.legal-body p{font-size:17px;line-height:1.75;color:var(--tx);margin:0 0 16px}
+.legal-body code{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:.92em;color:var(--t3)}
+.legal-body .sect{padding-bottom:36px;margin-bottom:36px;border-bottom:1px solid var(--bd)}
+@media (max-width:820px){
+  .hero-c{grid-template-columns:1fr;gap:32px;padding-top:40px}
+  .cards{grid-template-columns:1fr}
+  .card:nth-child(odd):last-child{grid-column:auto}
+  .card__head{flex-direction:column-reverse}
+  .pict{width:96px;height:64px}
+  .callout{grid-template-columns:1fr;gap:14px;padding:26px}
+  .steps{grid-template-columns:1fr;gap:28px}
+  .steps:before{display:none}
+  .legal{grid-template-columns:1fr;gap:28px}
+  .legal-index{position:static}
+}
+
+</style>
+<div class="bg-grid"></div><div class="aurora"></div><div class="cursor-glow" id="cg"></div>
+<header><a class="logo" href="../../../desarrollo-seguro/index.html" aria-label="Desarrollo Seguro, inicio"><span class="tile"><img src="../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" width="1040" height="828"></span>Desarrollo<b>Seguro</b></a>
+<nav aria-label="Navegación principal"><a href="../../../desarrollo-seguro/index.html">Inicio</a><a href="../../../desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="../../../desarrollo-seguro/para-personas.html" class="on" aria-current="page">Para personas</a><a href="../../../desarrollo-seguro/para-empresas.html">Para empresas</a><a href="../../../desarrollo-seguro/actualidad.html">Actualidad</a></nav><button type="button" class="theme-toggle" aria-label="Cambiar a modo claro">Modo claro</button><a class="btn" href="/app/">Analizar una web →</a></header>
+<main>
+
+<section class="w hero-c">
+  <div>
+    <span class="eb mono">Para las personas</span> <!-- texto real: PARA LAS PERSONAS -->
+    <h1>La calidad digital <span class="grad">también te afecta.</span></h1>
+    <p class="lead">Cada día, la privacidad, la seguridad, la accesibilidad y el rendimiento de las webs influyen en tus decisiones, tus tareas y tu tiempo.</p>
+  </div>
+  <figure class="pic rv">
+    <picture><source srcset="../../../desarrollo-seguro/assets/audiences/para-personas.webp" type="image/webp"><img src="../../../desarrollo-seguro/assets/audiences/para-personas.jpg" alt="Una mujer consulta la llegada del autobús en el móvil mientras espera en la parada." width="960" height="640"></picture>
+  </figure>
+</section>
+
+<section class="w sec" aria-label="Cómo afecta el software a las personas">
+  <div class="cards">
+    <article class="card card-bg glow rv">
+      <div class="card__head"><span class="card__ord mono">01 / PRIVACIDAD</span><svg class="pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="fl" x="4" y="22" width="34" height="28" rx="6"/><path class="fg" d="M38 36 L70 14"/><path class="fg" d="M38 36 L74 36"/><path class="fg bad" d="M38 36 L76 60"/><circle class="nd" cx="80" cy="12" r="6"/><circle class="nd" cx="84" cy="36" r="6"/><circle class="nd bad" cx="90" cy="60" r="6"/></svg></div>
+      <h2>Tus datos y tu capacidad de decidir</h2>
+      <p>Al cargar analítica, vídeos, mapas u otros servicios, una web puede transmitir información de la visita a proveedores externos. La política debe permitir entender quién recibe datos y con qué fines. Transmitir datos no demuestra por sí solo que se vendan; una brecha es un hecho distinto. Los muros de consentimiento o pago también pueden presionar para aceptar un seguimiento que no se desea.</p>
+    </article>
+    <article class="card card-bg glow rv">
+      <div class="card__head"><span class="card__ord mono">02 / SEGURIDAD</span><svg class="pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><path class="fl" d="M56 4 L92 16 V34 C92 52 78 62 56 70 C34 62 20 52 20 34 V16 Z"/><path class="fg" d="M42 36 L52 46 L72 26"/></svg></div>
+      <h2>Una brecha puede tener consecuencias que duran</h2>
+      <p>Quien recoge datos debe protegerlos. Si una brecha los expone, esa información puede facilitar suplantaciones o mensajes de phishing más convincentes. La responsabilidad de proteger los sistemas corresponde a quien trata los datos, no a la persona afectada.</p>
+    </article>
+    <article class="card card-bg glow rv">
+      <div class="card__head"><span class="card__ord mono">03 / ACCESIBILIDAD</span><svg class="pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="fg dash" x="8" y="18" width="52" height="36" rx="12"/><rect class="fl" x="14" y="24" width="40" height="24" rx="8"/><path class="fg" d="M76 14 L76 60 L84 52 L92 68 L97 65 L89 50 L100 50 Z"/></svg></div>
+      <h2>Una barrera puede impedirte usar el servicio</h2>
+      <p>Un control que no se puede manejar con teclado, un formulario que no explica sus errores o una navegación confusa pueden dejarte fuera de una tarea. La accesibilidad permite que personas con distintas capacidades y formas de interacción puedan utilizar el servicio.</p>
+    </article>
+    <article class="card card-bg glow rv">
+      <div class="card__head"><span class="card__ord mono">04 / DATOS Y BATERÍA</span><svg class="pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><rect class="fg" x="6" y="20" width="84" height="32" rx="8"/><rect class="fg" x="92" y="30" width="8" height="12" rx="2"/><rect class="fl" x="14" y="28" width="22" height="16" rx="3"/><rect class="fl" x="40" y="28" width="22" height="16" rx="3"/><rect class="fg dash bad" x="66" y="28" width="16" height="16" rx="3"/></svg></div>
+      <h2>Los recursos que carga una página también los pagas tú</h2>
+      <p>Imágenes grandes, vídeos y scripts pueden aumentar los datos transferidos y el trabajo que hace el dispositivo. Eso puede consumir más batería y resultar especialmente costoso con una conexión limitada. El efecto depende del dispositivo, la red y lo que la página cargue.</p>
+    </article>
+    <article class="card card-bg glow rv">
+      <div class="card__head"><span class="card__ord mono">05 / TIEMPO Y TAREAS</span><svg class="pict" viewBox="0 0 112 72" aria-hidden="true" focusable="false"><circle class="fg" cx="46" cy="40" r="26"/><path class="fg" d="M46 40 V24 M46 40 L56 46"/><path class="fg" d="M42 8 H50 M46 8 V14"/><path class="fg bad" d="M74 22 A30 30 0 0 1 94 58"/><circle class="badf" cx="94" cy="58" r="3"/></svg></div>
+      <h2>Esperas, errores y bloqueos te hacen perder tiempo</h2>
+      <p>Una página lenta, un enlace roto o un proceso que falla puede obligarte a repetir pasos o impedir que termines una gestión. La mala calidad técnica no es abstracta: sus consecuencias recaen en quienes intentan usar el servicio.</p>
+    </article>
+  </div>
+
+  <aside class="callout rv">
+    <span class="callout__icon" aria-hidden="true">i</span>
+    <div>
+      <h2>Qué puedes hacer con esta información</h2>
+      <p>El analizador público reúne evidencias observables sobre una web y explica qué pudo comprobar y cuáles son sus límites. Puedes usar esa información para tomar decisiones y pedir servicios digitales más seguros, comprensibles, accesibles y respetuosos.</p>
+    </div>
+  </aside>
+
+  <div class="cta-row rv">
+    <p>Conoce qué aspectos observa el analizador y qué servicios ofrecemos.</p>
+    <a class="btn" href="../../../desarrollo-seguro/metodologia.html">Qué hacemos</a>
+  </div>
+</section>
+
+<section class="w variants" aria-label="Variantes de la plantilla">
+  <!-- copy nuevo: rótulos de la anotación de lámina (no son copy de producto) -->
+  <span class="eb mono">Variantes de la plantilla</span>
+  <h2>Mismo sistema, otros tipos de sección</h2>
+
+  <div class="variant">
+    <span class="eb mono">Variante A · pasos o metodología</span>
+    <h3>Cómo se lee una web en cuatro etapas</h3>
+    <!-- copy nuevo: título de variante. Pasos y textos: reales de metodologia.html -->
+    <ol class="steps">
+      <li class="step rv"><span class="step__no mono">01</span><h3>Definición del objetivo</h3><p>Se indica una URL HTTPS completa. La comprobación se limita a las rutas y recursos que admite el perfil; no busca redes privadas ni paneles de acceso.</p><span class="step__mark mono">OBJETIVO</span></li>
+      <li class="step rv"><span class="step__no mono">02</span><h3>Comprobaciones visibles</h3><p>Se revisa cómo se localiza el sitio, si la conexión protege los datos, cómo responde el servidor y qué barreras recibe el navegador.</p><span class="step__mark mono">EVIDENCIA</span></li>
+      <li class="step rv"><span class="step__no mono">03</span><h3>Evaluación y contexto</h3><p>Cada criterio indica si se cumple, si no se cumple o si no se pudo comprobar. La falta de datos no cuenta como resultado favorable ni se atribuye al sitio cuando falla la comprobación.</p><span class="step__mark mono">CRITERIO</span></li>
+      <li class="step rv"><span class="step__no mono">04</span><h3>Informe consultable</h3><p>El informe reúne los resultados disponibles, la fecha, las rutas revisadas y las limitaciones para que puedan contrastarse.</p><span class="step__mark mono">INFORME</span></li>
+    </ol>
+  </div>
+
+  <div class="variant">
+    <span class="eb mono">Variante B · aviso legal largo</span>
+    <h3>Política de privacidad: texto extenso con índice propio</h3>
+    <!-- copy nuevo: título de variante. Textos: reales de politica-de-privacidad.html (secciones 03 y 04) -->
+    <div class="legal">
+      <nav class="legal-index" aria-label="Índice de esta página">
+        <!-- copy nuevo: rótulo del índice -->
+        <span class="eb mono">En esta página</span>
+        <ol>
+          <li><a href="#lg-base">03 · Por qué se tratan</a></li>
+          <li><a href="#lg-almacenamiento">04 · Qué queda en el navegador y en el servidor</a></li>
+        </ol>
+      </nav>
+      <article class="legal-body">
+        <div class="sect" id="lg-base">
+          <span class="eb mono">03 · Base jurídica</span>
+          <h2>Por qué se tratan</h2>
+          <p>La base jurídica declarada para prestar el análisis solicitado y publicar su informe es el interés legítimo del responsable, conforme al artículo 6.1.f del RGPD, en ofrecer comprobaciones técnicas públicas y transparentes sobre sitios web. Para los registros de acceso, el interés legítimo es operar, proteger y evitar abusos del servicio. Estos tratamientos se limitan a lo descrito en esta política.</p>
+        </div>
+        <div class="sect" id="lg-almacenamiento">
+          <span class="eb mono">04 · Almacenamiento y conservación</span>
+          <h2>Qué queda en el navegador y en el servidor</h2>
+          <p>Esta web no utiliza cookies de terceros, de publicidad ni de analítica. Utiliza únicamente estas cookies propias de carácter técnico:</p>
+          <p><code>ds-theme</code>: guarda el tema claro u oscuro que eliges con el botón de tema. Solo se crea después de pulsar ese botón; antes de eso, la web sigue la preferencia de color de tu sistema operativo. Su duración es de un año y su alcance es <code>/</code>.</p>
+          <p>Un informe conserva su vigencia durante 60 minutos. Al vencer, deja de ser el informe vigente, pero el enlace público sigue disponible.</p>
+        </div>
+      </article>
+    </div>
+  </div>
+</section>
+</main>
+<footer><div class="w fw"><a class="logo" href="../../../desarrollo-seguro/index.html" aria-label="Desarrollo Seguro, inicio"><span class="tile"><img src="../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" width="1040" height="828"></span>Desarrollo<b>Seguro</b></a><span class="badge mono">● Sin analítica · sin cookies de terceros</span>
+<nav aria-label="Navegación del pie"><a href="../../../desarrollo-seguro/index.html">Qué hacemos</a><a href="../../../desarrollo-seguro/para-personas.html">Personas</a><a href="../../../desarrollo-seguro/para-empresas.html">Empresas</a><a href="../../../desarrollo-seguro/actualidad.html">Actualidad</a><a href="../../../desarrollo-seguro/politica-de-privacidad.html">Privacidad</a></nav></div>
+<div class="w fb">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
+<div class="note">Lámina T9 · página de contenido · datos de ejemplo</div>
+<script>
+
+const cg=document.getElementById('cg');addEventListener('pointermove',e=>{cg.style.left=e.clientX+'px';cg.style.top=e.clientY+'px'});
+document.querySelectorAll('.glow').forEach(c=>c.addEventListener('pointermove',e=>{const r=c.getBoundingClientRect();c.style.setProperty('--mx',e.clientX-r.left+'px');c.style.setProperty('--my',e.clientY-r.top+'px')}));
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+/* tema claro/oscuro: solo atributo en <html>, sin cookies ni almacenamiento (prototipo) */
+const tt=document.querySelector('.theme-toggle');
+function pintaTema(){const claro=document.documentElement.dataset.theme==='light';tt.textContent=claro?'Modo oscuro':'Modo claro';tt.setAttribute('aria-label',claro?'Cambiar a modo oscuro':'Cambiar a modo claro')}
+tt.addEventListener('click',()=>{if(document.documentElement.dataset.theme==='light'){delete document.documentElement.dataset.theme}else{document.documentElement.dataset.theme='light'}pintaTema()});
+pintaTema();
+
+</script>
+<!--
+Contraste (§8.6 de site-redesign-escaner-vivo.md, tokens de la lámina):
+- Texto --tx sobre --bg: 17.61:1 (oscuro) / 14.12:1 (claro).
+- Texto --mu sobre tarjeta: 7.09:1 (oscuro) / 6.48:1 (claro).
+- Acento --t3 sobre tarjeta: 13.54:1 (oscuro) / 6.91:1 (claro).
+- Chip de infracción de la variante legal: no se usa (la vista no tiene indicadores de infracción).
+-->
+</html>

@@ -1,4 +1,5 @@
 @use "tokens" as t;
+@use "surface-mixins" as m;
 
 // Sección «Cómo funciona» (lámina v3, .steps). Tres pasos y una línea de luz que se dibuja al
 // entrar en pantalla: scroll-reveal.js marca .is-visible en .home-steps__flow. Sin colores literales (SPEC §8).
@@ -76,19 +77,9 @@
 }
 
 .home-step__number {
+  @include m.step-number;
+
   position: relative;
-  display: grid;
-  width: 56px;
-  height: 56px;
-  place-items: center;
-  border: 1px solid var(--ds-step-border);
-  border-radius: 16px;
-  background: var(--ds-step-bg);
-  box-shadow: 0 0 30px var(--ds-step-glow);
-  color: var(--ds-accent);
-  font-family: t.$font-mono;
-  font-size: t.$type-body;
-  font-weight: 700;
 }
 
 .home-step h3 {
