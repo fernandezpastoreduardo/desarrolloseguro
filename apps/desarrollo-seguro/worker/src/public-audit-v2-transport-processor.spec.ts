@@ -10,7 +10,7 @@ const CLAIM: PublicAuditProcessorClaimV2 = {
   analysisId: "123e4567-e89b-42d3-a456-426614174003",
 };
 
-const check = (controlId: string, evidence: Record<string, unknown>) => ({ controlId, evidence }) as ScanCheck;
+const check = (controlId: string, evidence: Record<string, unknown>, method?: string) => ({ controlId, evidence, ...(method ? { method } : {}) }) as ScanCheck;
 const GOOD = [
   check("DS-DNS-01", { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }),
   check("DS-TLS-01", { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }),
@@ -135,6 +135,33 @@ describe("createPublicAuditV2TransportProcessor", () => {
       "security_header_csp_absent", "security_header_hsts_absent", "security_header_nosniff_absent", "tls_certificate_expired",
     ]);
     expect(report.factGroups).toHaveLength(4);
+  });
+
+  const withHttp = (head: number, get: number) => [
+    ...GOOD.filter((row) => row.controlId !== "DS-HTTP-01"),
+    check("DS-HTTP-01", { statusCode: head, redirectedToHttps: true, finalScheme: "https" }, "HEAD"),
+    check("DS-HTTP-01", { statusCode: get, redirectedToHttps: true, finalScheme: "https" }, "GET"),
+  ];
+
+  it("publishes the 5xx finding only when HEAD and GET both answered 5xx", async () => {
+    const { instance } = processor(async () => ({ checks: withHttp(503, 500) }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    const report = result.report as { findings: Array<Record<string, unknown>>; factGroups: unknown[] };
+    expect(report.findings).toHaveLength(1);
+    expect(report.findings[0]).toMatchObject({ findingCode: "http_server_error", classification: "technical", status: "accredited", severity: "moderate", legalBasisRefs: [] });
+    expect(report.factGroups).toHaveLength(1);
+  });
+
+  it.each([
+    ["GET 5xx without a confirming HEAD", 200, 503],
+    ["HEAD 5xx without a confirming GET", 503, 200],
+    ["a 404 on both", 404, 404],
+  ])("publishes no 5xx finding for %s", async (_name, head, get) => {
+    const { instance } = processor(async () => ({ checks: withHttp(head, get) }));
+    const result = await instance.execute(CLAIM, new AbortController().signal);
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect((result.report as { findings: Array<{ findingCode: string }> }).findings.map(({ findingCode }) => findingCode)).not.toContain("http_server_error");
   });
 
   it("publishes no finding when the certificate verified", async () => {

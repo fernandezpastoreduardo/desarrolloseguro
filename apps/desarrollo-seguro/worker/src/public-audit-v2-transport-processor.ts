@@ -55,7 +55,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
         const requestId = createId();
         const reportId = createId();
         const capture = adaptPublicAuditBaselineToCaptureInputV2(
-          baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks));
+          baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
         const { run, captureFacts, report } = assemblePublicAuditBaselineAggregateV2({
           capture, reportId, startedAt, completedAt, createId,
         });
@@ -85,4 +85,10 @@ function canonicalInstant(value: Date): string {
 function readCertificateFailureReason(checks: readonly ScanCheck[]): CertificateFailureReason | undefined {
   const value = checks.find((check) => check.controlId === "DS-TLS-01")?.evidence?.certificateFailureReason;
   return CERTIFICATE_FAILURE_REASONS.find((reason) => reason === value);
+}
+
+/** Reads the status of the independent HEAD request to the homepage, the confirmation of a 5xx answer. */
+function readHeadStatusCode(checks: readonly ScanCheck[]): number | undefined {
+  const value = checks.find((check) => check.controlId === "DS-HTTP-01" && check.method === "HEAD")?.evidence?.statusCode;
+  return typeof value === "number" ? value : undefined;
 }

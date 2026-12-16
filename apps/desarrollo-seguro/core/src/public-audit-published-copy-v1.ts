@@ -57,6 +57,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Certificado TLS no verificable",
     description: "La conexión HTTPS no superó la verificación estricta del certificado por un motivo distinto de caducidad, autofirma o nombre.",
   },
+  http_server_error: {
+    title: "La portada responde con error del servidor",
+    description: "La portada del dominio respondió con un estado 5xx en dos peticiones independientes, lo que indica un fallo del servidor y no un problema puntual de un método.",
+  },
   security_header_hsts_absent: {
     title: "Falta la cabecera HSTS",
     description: "La respuesta del sitio por HTTPS no incluye Strict-Transport-Security, que impide que el navegador vuelva a conectar sin cifrar.",

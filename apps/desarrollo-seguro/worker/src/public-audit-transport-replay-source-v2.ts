@@ -12,10 +12,12 @@ type ProbeControl = "DS-DNS-01" | "DS-TLS-01" | "DS-HTTP-01" | "DS-HDR-01";
  * existing deterministic baseline projection can be reused unchanged. It performs no I/O.
  */
 export function createTransportChecksReplaySourceV2(
-  checks: readonly Pick<ScanCheck, "controlId" | "evidence">[],
+  checks: readonly (Pick<ScanCheck, "controlId" | "evidence"> & { method?: string })[],
 ): TransportV1ObservationSource {
   const replay = (controlId: ProbeControl) => async (): Promise<TransportV1ProbeResult> => {
-    const check = checks.find((candidate) => candidate.controlId === controlId);
+    // The baseline observes the homepage with GET; the HEAD row of the same control only confirms a 5xx.
+    const matching = checks.filter((candidate) => candidate.controlId === controlId);
+    const check = matching.find((candidate) => candidate.method === "GET") ?? matching[0];
     const evidence: TransportV1Evidence = {};
     let errorCode: TransportV1ProbeResult["errorCode"];
     for (const [key, value] of Object.entries(check?.evidence ?? {})) {

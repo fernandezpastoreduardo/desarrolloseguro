@@ -25,6 +25,10 @@ Cuando el motivo se conoce, el informe publica un **hallazgo técnico acreditado
 
 Si la medición de cabeceras observó el documento principal por HTTPS, cada cabecera ausente genera su propio **hallazgo técnico acreditado**, sin precepto legal: moderado para HSTS y Content-Security-Policy; leve para nosniff, protección frente a marcos y Referrer-Policy. Si el documento se redirige o la medición no está disponible, no se publica ningún hallazgo de cabeceras. Especificación: [`public-audit-v2-security-header-findings.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-security-header-findings.md).
 
+## Error 5xx en la portada
+
+Si la portada responde directamente con un estado 5xx y la petición HEAD independiente a la misma portada también responde 5xx, el informe publica el hallazgo técnico acreditado «La portada responde con error del servidor» (moderado, sin precepto legal). Un 5xx que el HEAD no confirma queda como dato no disponible y no genera hallazgo. Ambas peticiones son simultáneas: la confirmación descarta fallos de un método, no fallos muy breves del servidor. Especificación: [`public-audit-v2-http-server-error-finding.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-http-server-error-finding.md).
+
 ## Privacidad y límites
 
 Solo se guardan hechos mínimos (versión TLS, fechas del certificado, presencia de cabeceras, códigos de estado). Nunca cuerpos de respuesta ni valores de cookies. Rigen los límites del broker de salida de V1 (24 peticiones y 2 MiB por análisis, IP privadas rechazadas).

@@ -1,7 +1,9 @@
 import {
+  PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
   PUBLIC_AUDIT_SECURITY_HEADER_RULE_V1,
   PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
   createPublicAuditCausalValidationV1,
+  evaluatePublicAuditHttpServerErrorFindingV1,
   evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
   type PublicAuditRunV2,
@@ -75,13 +77,20 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const measuredRun = runComposition.run as PublicAuditRunV2;
   const tlsFinding = evaluatePublicAuditTlsCertificateFindingV1(measuredRun, input.createId());
   const headerFindings = evaluatePublicAuditSecurityHeaderFindingsV1(measuredRun, input.createId);
-  const findings = [...(tlsFinding ? [tlsFinding] : []), ...headerFindings];
+  const serverErrorFinding = evaluatePublicAuditHttpServerErrorFindingV1(measuredRun, input.createId());
+  const findings = [...(tlsFinding ? [tlsFinding] : []), ...(serverErrorFinding ? [serverErrorFinding] : []), ...headerFindings];
   const factGroups = [
     ...(tlsFinding ? [{
       factGroupRef: `tls-certificate-${tlsFinding.findingId}`,
       causalRuleRef: PUBLIC_AUDIT_TLS_CERTIFICATE_RULE_V1,
       findingIds: [tlsFinding.findingId],
       evidenceRefs: tlsFinding.evidenceRefs,
+    }] : []),
+    ...(serverErrorFinding ? [{
+      factGroupRef: `http-server-error-${serverErrorFinding.findingId}`,
+      causalRuleRef: PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
+      findingIds: [serverErrorFinding.findingId],
+      evidenceRefs: serverErrorFinding.evidenceRefs,
     }] : []),
     ...headerFindings.map((finding) => ({
       factGroupRef: `security-header-${finding.findingId}`,
