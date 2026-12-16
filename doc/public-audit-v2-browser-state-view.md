@@ -26,7 +26,7 @@ Esta guía explica qué muestra la sección **«Cookies, almacenamiento y tercer
    | Columna | Qué significa |
    | --- | --- |
    | Tipo | Cookie, tipo de almacenamiento (local, de sesión, IndexedDB) o petición a un tercero |
-   | Nombre o clave | Nombre de la cookie, clave del almacenamiento o tipo de recurso de la petición |
+   | Nombre o clave | Nombre de la cookie, clave del almacenamiento reconocida o tipo de recurso de la petición. La clave de una entrada no reconocida aparece como `clave no reconocida #n` |
    | Dominio | Dominio o origen observado |
    | Atributos | En cookies, `Secure` y `HttpOnly`. En peticiones, resultado y código HTTP |
    | Identificador en la URL | Sí o No para peticiones (si la URL contiene un parámetro de identificador). «No aplica» para cookies y almacenamiento |
@@ -37,6 +37,7 @@ Esta guía explica qué muestra la sección **«Cookies, almacenamiento y tercer
 ## Qué no se muestra nunca
 
 - Valores de cookies ni de almacenamiento.
+- Nombres de claves de `localStorage`, `sessionStorage` o `IndexedDB` que no estén en nuestro catálogo. Un sitio puede usar emails, tokens o identificadores como nombre de clave, así que cada una aparece con una etiqueta numerada (`clave no reconocida #1`, `#2`…). La numeración sigue un orden fijo dentro del informe y la misma clave en varias ramas recibe la misma etiqueta. Las claves reconocidas sí muestran su nombre. Los nombres de cookies se muestran como antes.
 - URLs de peticiones ni sus parámetros.
 - La versión interna del catálogo de rastreadores.
 

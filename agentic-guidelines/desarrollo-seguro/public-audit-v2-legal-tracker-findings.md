@@ -69,3 +69,9 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 - Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador y activación pendientes: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
 - El parser de consecuencias no tiene campo para la tipificación «leve» ni para el artículo de obligación (22.2). Se registran en esta especificación y no en el esquema.
 - Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Solo se activa cuando el procesador con navegador está registrado, lo que hoy no ocurre en producción.
+
+## Decisión del desarrollador (2026-12-16)
+
+- La regla A es una **infracción acreditada**: cookies o almacenamiento de rastreo detectados antes de cualquier elección de consentimiento, sin interactuar con el aviso, en un navegador limpio. Su severidad sigue siendo `grave` (mínimo del modelo para hallazgos acreditados).
+- Regla B (peticiones sin cookie propia): solo hecho medido; hay que evaluar si la petición lleva identificador o datos del usuario o ejecuta algo.
+- **Requisito futuro, no implementado:** tras rechazar el consentimiento, las cookies de rastreo deben eliminarse; si persisten, es otra infracción. También interesa detectar el cambio a métodos sin cookies (scripts que siguen enviando datos). Exige interactuar con el aviso, lo que la primera entrega excluyó expresamente: necesita toma de requisitos propia (una pregunta por turno) antes de especificarse.

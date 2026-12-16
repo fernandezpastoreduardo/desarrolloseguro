@@ -28,6 +28,7 @@ Estado: especificación. Nada de esto activa V2: `DS_PUBLIC_AUDIT_V2_WORKER_ENAB
 | W5 | Fábrica del procesador con navegador V2 que invoca al coordinador; registro detrás de los flags. | W4 |
 | W6 | Recorrido completo local (PG + coordinador simulado + Chromium real) y diagnóstico de todas las etapas. | W5 |
 | W7 | Revisión de seguridad y legal antes de activar flags (decisión del usuario). | W6 |
+| W8 | Lectura del informe con navegador: parser público y medición publicada sin `catalogVersion`. | W7 |
 
 ## Criterios de aceptación globales
 
@@ -247,3 +248,72 @@ Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es s
 - Recorrido con PostgreSQL, imagen y coordinador reales (`pnpm ci:verify postgres` y prueba de contenedor): lo ejecuta el desarrollador.
 - Activación de flags: no se hace en W6. W7 decide.
 - Las decisiones 3 y 5 de W5 siguen abiertas.
+
+## W7 – correcciones de seguridad
+
+### Correcciones aplicadas
+
+1. **Bandera en el coordinador.** `runtime-coordinator-entrypoint.ts` añade la operación V2 con navegador solo si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale exactamente `true` (parser estricto `resolvePublicAuditV2BrowserEnabled`, que aborta el arranque antes de abrir el socket ante cualquier otro valor). Con la bandera ausente o en `false`, el runner es exactamente el de V1 (solo `execute`), y una petición con clave `budget` recibe `request_invalid`. En `compose.production.yaml`, el servicio `development-security-runtime-coordinator` recibe `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-false}`.
+2. **EPIPE en stdin del adaptador Docker.** `docker-process-adapter.ts` escucha `error` en `child.stdin` y lo trata como `docker_runtime_unavailable`, el mismo camino que el error del proceso. Un proceso que sale sin leer stdin ya no provoca excepción no manejada.
+3. **Nombres de claves de almacenamiento no reconocidas (hallazgo 2, decisión del desarrollador por privacidad).** Una clave de `localStorage`, `sessionStorage` o `IndexedDB` no reconocida nunca se publica por su nombre; un sitio puede usar emails, tokens o ids como nombre de clave. Core asigna la etiqueta `clave no reconocida #n` (módulo `public-audit-unrecognized-storage-key-labels-v1.ts`): numeración por orden canónico (tipo de almacenamiento, host, nombre), una etiqueta por identidad dentro del informe, la misma en las dos ramas. Una clave reconocida (origen `curated` con proveedor) conserva su nombre. Las etiquetas se aplican en tres puntos: la evidencia publicada del proyector del worker (`public-audit-published-evidence-projector-v2.ts`), la medición publicada de `parseReport` (`deterministicMeasurements`) y la guarda del parser de evidencia publicada, que rechaza una clave no reconocida con nombre real. El cruce interno entre medición y evidencia usa el nombre real. Los nombres de cookies no cambian. La regla A (`tracker_storage_before_choice_v1`) lee la medición interna y no cambia: sigue acreditando claves reconocidas y nunca cita por nombre una no reconocida.
+
+### Pruebas
+
+- `runtime-coordinator-entrypoint.spec.ts`: flag inválido (`TRUE`) rechazado antes de abrir el socket; flag ausente y `false` con runner V1 exacto; flag `true` con operación V2; con socket real, petición `budget` → `request_invalid` con flag ausente y con `false`.
+- `docker-process-adapter.spec.ts`: error de stdin simulado (EPIPE) → `docker_runtime_unavailable`; proceso real que sale sin leer un payload de 8 MiB → `docker_runtime_unavailable`.
+
+### Hallazgos aceptados o pendientes
+
+- **2. Dos claves de almacenamiento publicadas. Resuelto en W7** (corrección 3): las no reconocidas se publican solo como etiqueta; las reconocidas conservan su nombre.
+- **3. `docker.sock` montado en el coordinador, heredado de V1.** Aceptado para esta entrega; sin cambio en W7.
+- **4. Chromium sin sandbox, heredado de V1.** Aceptado para esta entrega; sin cambio en W7.
+- **5. Sin barrido de contenedores huérfanos.** Pendiente; no bloquea W7.
+- **7. Proxy accesible a toda la red de egreso.** Pendiente; no bloquea W7.
+- **9. Falsos negativos por host final tras redirección.** Pendiente; no bloquea W7.
+- **10-13. Hipótesis menores.** Registradas, sin corrección en W7.
+
+### Pruebas de la corrección 3
+
+- `public-audit-unrecognized-storage-key-labels-v1.spec.ts` (core): numeración canónica independiente del orden de entrada, misma etiqueta para la misma clave en varias ramas y otro host distinto, claves reconocidas sin etiqueta, fallo cerrado sin etiqueta, medición publicada sin nombres reales y medición interna sin cambios.
+- `public-audit-published-report-evidence-v1.spec.ts` (core): una clave no reconocida con nombre real se rechaza (también con `seed`, `#0` y `#01`); una clave reconocida se acepta con su nombre.
+- `public-audit-published-evidence-projector-v2.spec.ts` (worker): reconocida visible, no reconocida etiquetada y sin rastro del nombre real, determinismo ante el orden de las filas, distintas etiquetas para claves distintas, y cruce por nombre real (una medición con otro nombre se rechaza).
+- `public-audit-browser-before-choice-pipeline-v2.spec.ts` (worker, regresión): el nombre no reconocido no aparece en el informe publicado; la medición interna sí lo conserva; la regla A acredita la clave reconocida y no cita por identidad ninguna no reconocida.
+- `public-audit-report-browser-state-presenter.spec.ts` y `public-audit-report-browser-state-section.spec.tsx` (web): la etiqueta se muestra tal cual, la reconocida conserva su nombre, y la sección explica que no se publican los nombres de las claves no reconocidas.
+
+### Pendiente observado en W7 (resuelto en W8)
+
+- **Catálogo en la medición publicada.** Resuelto en W8: ver «W8», punto 2.
+- **El parser público rechaza filas de navegador en la medición.** Resuelto en W8: ver «W8», punto 1.
+
+## W8 – lectura del informe con navegador
+
+Cierra los dos defectos que bloqueaban activar el procesador con navegador. Sin cambios de flags ni de producción.
+
+### Correcciones aplicadas
+
+1. **Parser público y medición publicada admiten filas de navegador.** `validatePublicMeasurements` (core, `public-audit-published-report-v2.ts`) acepta las filas `cookie`, `web_storage` y `third_party_request` de `deterministicMeasurements.evidence` solo en su forma publicada: fase `before_consent`, checkpoint `initial`, reconocimiento con `origin`, `providerId` y `category` (sin `catalogVersion`), y claves no reconocidas solo como etiqueta. Las reglas de campo son las de la evidencia publicada: el parser `parsePublicAuditPublishedEvidenceV1` es el único dueño de ellas. Las claves exactas (`branch`, `checkpoint`, `kind` y cualquier campo extra) se comprueban antes. Una fila desconocida, un campo extra o un `catalogVersion` invalida el informe entero.
+2. **Medición publicada sin `catalogVersion`.** Nuevo módulo `core/src/public-audit-published-deterministic-measurements-v1.ts` (`publishDeterministicMeasurementsV1`): copia la medición del run quitando `catalogVersion` del reconocimiento y aplicando las etiquetas de claves no reconocidas. La medición interna del run no cambia y la validación causal sigue usando la medición completa. El ensamblador del worker (`public-audit-report-assembler-v2.ts`) publica esa forma, y `parseReport` (lectura almacenada y validación de publicación) compara el informe contra esa proyección. Antes, la lectura almacenada comparaba contra la medición completa y fallaba en cuanto había etiquetas o `catalogVersion`.
+3. **Observaciones `DS-*` incompletas.** La regla pública exigía `causeCode: null` en toda observación que no fuera `failed`, y rechazaba las no observadas con causa. El parser interno exige lo contrario: una fila no observada tiene causa y una observada no la tiene. La regla pública pasa a ser la del parser interno (`observationCoherent`). Esto afectaba a cualquier informe V2 incompleto, no solo a los de navegador. La fixture de la web se corrige en consecuencia (`capture_observation_incomplete`).
+
+### Agregado compartido de prueba
+
+`apps/desarrollo-seguro/test-fixtures/public-audit-v2-browser-aggregate.json` es un agregado V2 real (`run`, `captureFacts`, `report`) generado por el pipeline del worker con hechos de navegador y el hallazgo legal `tracking_storage_before_choice`. Lo consumen core, persistence, api y web. `worker/src/public-audit-browser-aggregate-fixture-v2.spec.ts` comprueba que el pipeline sigue produciendo ese JSON; si el pipeline cambia de forma intencionada, regenera con `DS_REGENERATE_PUBLIC_AUDIT_FIXTURES=1` y revisa el diff.
+
+### Pruebas
+
+- Core, `public-audit-published-report-v2-browser.spec.ts`: round-trip del informe completo por el parser público, el almacenado y el causal; el informe publicado no contiene `catalogVersion` ni nombres reales de claves no reconocidas; la validación causal interna falla si el grupo no se verifica; rechazos (`catalogVersion` en el reconocimiento, tipo de fila desconocido, campo extra, enumeración inválida, checkpoint incorrecto, nombre real de clave no reconocida, fila que no coincide con el run) comprobados en los tres parsers cuando procede.
+- Core, `public-audit-published-deterministic-measurements-v1.spec.ts`: la proyección quita `catalogVersion`, etiqueta claves y no muta la medición interna.
+- Worker, `public-audit-browser-aggregate-fixture-v2.spec.ts`: la fixture coincide con el pipeline y el informe no contiene `catalogVersion`.
+- Persistence, `public-audit-v2-report-store.spec.ts`: el informe con navegador pasa la validación antes del SQL y el agregado guardado no contiene `catalogVersion` en el informe. No se ejecutan pruebas PostgreSQL.
+- API, `public-audit-v2-read.service.spec.ts`: lectura almacenada de un informe con navegador y rechazo si la medición publicada trae `catalogVersion`.
+- Web, `public-audit-v2-api.spec.ts`: el cliente lee el informe con navegador y rechaza los mismos casos de forma inválida (`invalid_response`).
+- Regresión: informes V2 sin navegador, informes V1 y la sección de estado de navegador siguen pasando (core `public-audit`, worker `public-audit`, persistence store, api read-v2, web `public-audit-v2` y `public-scan-portal`).
+
+### Pendiente
+
+- Activar `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción sigue siendo decisión del desarrollador.
+- Las decisiones 3 y 5 de W5 siguen abiertas.
+
+### Decisiones pendientes
+
+- La activación de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción sigue siendo decisión del desarrollador; el valor por defecto del compose es `false`.

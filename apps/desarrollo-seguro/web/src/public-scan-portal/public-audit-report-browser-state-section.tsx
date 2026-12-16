@@ -21,7 +21,11 @@ export function PublicAuditReportBrowserStateSection({ evidence }: { evidence: P
       <h2 id="public-audit-browser-state-heading">Cookies, almacenamiento y terceros antes de elegir</h2>
       <p>
         Estos elementos se observaron en el navegador antes de registrar cualquier elección de consentimiento.
-        Se publican nombres de cookies y claves, dominios y atributos. Nunca se publican sus valores.
+        Se publican nombres de cookies, dominios y atributos. Nunca se publican sus valores.
+      </p>
+      <p>
+        Por privacidad, no se publican los nombres de las claves de almacenamiento no reconocidas en nuestro catálogo.
+        Cada una aparece con una etiqueta numerada («clave no reconocida #1», «#2»…), que identifica la clave dentro de este informe.
       </p>
 
       <BrowserStateTotals counts={model.counts} />
@@ -99,7 +103,8 @@ function BrowserStateUnrecognized({ counts }: { counts: BrowserStateCounts }) {
         : (
           <p>
             {counts.cookies} cookie(s), {counts.storageKeys} clave(s) de almacenamiento y {counts.requests} petición(es) a terceros
-            no figuran en nuestro catálogo. Aparecen en el detalle sin atribuirles finalidad ni acusación.
+            no figuran en nuestro catálogo. Aparecen en el detalle sin atribuirles finalidad ni acusación. Las claves de
+            almacenamiento aparecen con su etiqueta numerada, no con su nombre.
           </p>
         )}
     </section>

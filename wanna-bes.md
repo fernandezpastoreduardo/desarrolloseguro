@@ -391,3 +391,7 @@ Aplazado en T9g del rediseño (2026-12-16). El informe de `/app/` nombra
 «Ética…». Esos textos viajan dentro de los informes guardados, así que
 cambiarlos afecta a datos persistidos y a tests del worker y la API. Al
 abordarlo, decidir si los informes ya publicados conservan su texto.
+
+## Auditoría de consentimiento tras rechazar (idea aplazada, 2026-12-16)
+
+Observar qué ocurre al rechazar el consentimiento: comprobar si las cookies de rastreo se eliminan (si persisten, otra infracción) y si el sitio pasa a métodos sin cookies para seguir enviando datos. Requiere interactuar con el aviso de consentimiento, lo que el motor V2 actual no hace; empezar por toma de requisitos.

@@ -208,6 +208,7 @@ services:
       DS_RUNTIME_DOCKER_BINARY: /usr/bin/docker
       DS_RUNTIME_DOCKER_SOCKET: /var/run/docker.sock
       DS_RUNTIME_EGRESS_NETWORK: development-security-egress
+      DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-false}
     volumes:
       - development-security-runtime:/run/development-security
       - /var/run/docker.sock:/var/run/docker.sock

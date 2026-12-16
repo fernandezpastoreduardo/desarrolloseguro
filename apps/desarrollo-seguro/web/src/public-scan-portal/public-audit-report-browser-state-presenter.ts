@@ -160,6 +160,7 @@ function typeLabelOf(row: BrowserStateEvidence): string {
   return "Petición a un tercero";
 }
 
+/** Storage keys arrive already published: the real name when recognized, a numbered label when not (core rule). */
 function nameOf(row: BrowserStateEvidence): string {
   if (row.type === "cookie") return row.name;
   if (row.type === "web_storage") return row.keyName;

@@ -93,6 +93,8 @@ Coherencia estricta:
 
 Cada fila debe reproducir los campos de al menos un hecho de su rama y fase (las peticiones de terceros idénticas pueden repetirse). El reconocimiento se compara campo a campo tras comprobar sus claves exactas; cualquier campo extra o valor que no coincida invalida la fila. Ninguna observación (`DS-*`) usa estos `kind` en esta entrega: son evidencia sin control asociado.
 
+En el informe publicado (W8) la medición se publica sin `catalogVersion`: el reconocimiento tiene solo `origin`, `providerId` y `category`, y las claves no reconocidas aparecen como etiqueta. La validación causal interna sigue usando la medición completa del run. El parser público acepta estas filas solo en esa forma publicada.
+
 ## Evidencia publicada
 
 Se añaden tres tipos a `PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1`. No se reutiliza `storage`: su `operation` (`read|write|delete`) describe accesos y su `dataCategory` exige clasificar cada acceso, mientras que el hecho medido es un estado observado al inicio.

@@ -18,7 +18,11 @@ import {
 } from "./public-audit-score-v2.js";
 import type { PublicAuditSourceV1 } from "./public-audit-source-registry-v1.js";
 import type { PublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
-import type { PublicAuditDeterministicMeasurementsV1 } from "./public-audit-deterministic-measurements-v1.js";
+import {
+  publishDeterministicMeasurementsV1,
+  type PublicAuditPublishedDeterministicMeasurementsV1,
+} from "./public-audit-published-deterministic-measurements-v1.js";
+import { parsePublicAuditPublishedEvidenceV1 } from "./public-audit-published-report-evidence-v1.js";
 import { parsePublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import {
   parsePublicAuditModelAdvisoriesV2,
@@ -39,7 +43,7 @@ export type PublicAuditPublishedReportV2 = Omit<
   causalGroupingVersion: typeof PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1;
   navigationEventsVersion: PublicAuditRunV2["navigationEventsVersion"];
   navigationEvents: PublicAuditNavigationEventsV1;
-  deterministicMeasurements: PublicAuditDeterministicMeasurementsV1;
+  deterministicMeasurements: PublicAuditPublishedDeterministicMeasurementsV1;
   factGroups: PublicAuditFactGroupV2[];
   modelAdvisories: PublicAuditModelAdvisoryV2[];
   rubricVersion: PublicAuditRubricResultV2["rubricVersion"];
@@ -161,7 +165,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       causalGroupingVersion: PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
       navigationEventsVersion: input.navigationEventsVersion as PublicAuditRunV2["navigationEventsVersion"],
       navigationEvents,
-      deterministicMeasurements: input.deterministicMeasurements as PublicAuditDeterministicMeasurementsV1,
+      deterministicMeasurements: input.deterministicMeasurements as PublicAuditPublishedDeterministicMeasurementsV1,
       factGroups,
       modelAdvisories,
       score,
@@ -172,6 +176,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
 }
 
 const MAX_REPORT_BYTES_ITEMS = 10_000;
+const PUBLISHED_BROWSER_KINDS = ["cookie", "web_storage", "third_party_request"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const PUBLIC_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 const REASON_CODE = /^[a-z][a-z0-9]*(?:_[a-z0-9]+){0,15}$/u;
@@ -215,13 +220,14 @@ function parseReport(
 
     const run = context.run;
     validateCauseDiagnostics(input.timeline, input.coverage);
+    const publishedMeasurements = publishDeterministicMeasurementsV1(run.deterministicMeasurements);
     if (input.runId !== run.runId || input.hostname !== run.hostname ||
         input.finalHostname !== run.finalHostname || input.finalScheme !== run.finalScheme ||
         input.profileVersion !== run.profileVersion || input.deterministicRulesVersion !== run.deterministicRulesVersion ||
         input.startedAt !== run.startedAt || input.completedAt !== run.completedAt || input.status !== run.status ||
         input.navigationEventsVersion !== run.navigationEventsVersion ||
         !sameJson(input.navigationEvents, run.navigationEvents) ||
-        !sameJson(input.deterministicMeasurements, run.deterministicMeasurements) ||
+        !sameJson(input.deterministicMeasurements, publishedMeasurements) ||
         !sameJson(input.redirectChain, run.redirectChain) ||
         !sameStages(input.timeline, run.stages) || !sameJson(input.consentStates, run.consentStates) ||
         !sameCoverage(input.coverage, run.coverage) || !sameSources(input.sources, run.sources)) invalid();
@@ -298,7 +304,7 @@ function parseReport(
       causalGroupingVersion: PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1,
       navigationEventsVersion: run.navigationEventsVersion,
       navigationEvents: run.navigationEvents,
-      deterministicMeasurements: run.deterministicMeasurements,
+      deterministicMeasurements: publishedMeasurements,
       factGroups: factGroups,
       modelAdvisories,
       score,
@@ -564,12 +570,39 @@ function validatePublicMeasurements(input: unknown): void {
         row.observedAt !== null && !isCanonicalUtc(row.observedAt) ||
         !isStringReferenceList(row.evidenceRefs, 3_200, PUBLIC_REFERENCE) ||
         row.evidenceRefs.some((ref) => !evidenceRefs.has(ref)) ||
-        row.status === "failed" && row.causeCode === null || row.status !== "failed" && row.causeCode !== null) invalid();
+        !observationCoherent(row)) invalid();
     const key = `${row.controlId}:${row.phase}`;
     if (seenControlPhases.has(key)) invalid();
     seenControlPhases.add(key);
     observationRefs.add(row.observationRef);
   }
+}
+
+/**
+ * Browser rows of the published measurement carry the published recognition (no `catalogVersion`) and exist only in
+ * the before-choice baseline. Their field rules are the published evidence rules, so the published evidence parser
+ * is the single owner of them; the measurement-only keys (`branch`, `checkpoint`, `kind`) are checked here.
+ */
+function validatePublishedBrowserRow(row: Record<string, unknown>): void {
+  if (row.phase !== "before_consent" || row.checkpoint !== "initial") invalid();
+  const { kind, branch, checkpoint, ...evidence } = row;
+  void branch;
+  void checkpoint;
+  parsePublicAuditPublishedEvidenceV1({
+    evidence: [{ ...evidence, type: kind }],
+    dataFlows: [],
+    recipientObservationStatus: "unknown",
+    sourceRefs: [],
+  });
+}
+
+/** Same rule as the internal parser: an observed row has no cause, cites evidence and has a time; any other row has a cause. */
+function observationCoherent(row: Record<string, unknown>): boolean {
+  const evidenceRefs = row.evidenceRefs as unknown[];
+  if (row.status === "observed") {
+    return row.outcome === "observed" && row.causeCode === null && row.observedAt !== null && evidenceRefs.length > 0;
+  }
+  return row.outcome !== "observed" && row.causeCode !== null;
 }
 
 function validateCauseDiagnostics(timeline: unknown, coverage: unknown): void {
@@ -617,10 +650,17 @@ function validateMeasurementEvidence(row: Record<string, unknown>): void {
     tls: ["protocol", "certificate", "hostnameMatch"],
     http: ["documentSequence", "requestSequence", "scheme", "resourceType", "responseOutcome", "statusCode", "transition", "redirectSourceSequence", "toHostname", "toScheme", "initiator"],
     headers: ["requestSequence", "statusCode", "hsts", "nosniff", "frameProtection", "referrerPolicy", "csp"],
+    cookie: ["name", "secure", "httpOnly", "sameSite", "session", "setBy", "firstParty", "recognition"],
+    web_storage: ["storageKind", "keyName", "recognition"],
+    third_party_request: ["resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"],
   };
   const keys = typeKeys[String(row.kind)];
   if (!keys || !hasExactKeys(row, [...base, ...keys]) || !["reject", "accept_withdraw"].includes(String(row.branch)) ||
       !["initial", "after_action", "after_reload"].includes(String(row.checkpoint))) invalid();
+  if (PUBLISHED_BROWSER_KINDS.includes(String(row.kind))) {
+    validatePublishedBrowserRow(row);
+    return;
+  }
   if (row.kind === "dns" && (!["resolved", "resolution_failed"].includes(String(row.status)) ||
       !nullableBoundedInteger(row.aRecordCount, 100_000) || !nullableBoundedInteger(row.aaaaRecordCount, 100_000) ||
       !["all_public", "contains_non_public", "unknown"].includes(String(row.addressClass)) ||

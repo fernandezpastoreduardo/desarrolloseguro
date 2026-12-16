@@ -1,5 +1,6 @@
 import {
   parsePublicAuditPublishedReportV2,
+  publishDeterministicMeasurementsV1,
   calculatePublicAuditRubricV2,
   type PublicAuditFactGroupV2,
   type PublicAuditPublishedReportV2,
@@ -108,7 +109,7 @@ export function assemblePublicAuditReportV2(
       limitations: input.limitations,
       navigationEventsVersion: run.navigationEventsVersion,
       navigationEvents: run.navigationEvents,
-      deterministicMeasurements: run.deterministicMeasurements,
+      deterministicMeasurements: publishDeterministicMeasurementsV1(run.deterministicMeasurements),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,

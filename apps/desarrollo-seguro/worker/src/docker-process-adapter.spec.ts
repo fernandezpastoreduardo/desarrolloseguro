@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import type { ChildProcessWithoutNullStreams } from "node:child_process";
+import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import { PassThrough } from "node:stream";
 import { describe, expect, it, vi } from "vitest";
 import { MAX_DOCKER_COMMAND_OUTPUT_BYTES, runDockerProcess } from "./docker-process-adapter.js";
@@ -119,6 +119,27 @@ describe("Docker process adapter", () => {
       spawnProcess: vi.fn(() => timeoutChild.asChildProcess()), classifyFailure: () => "failed",
     })).rejects.toThrow("docker_command_timeout");
     expect(timeoutChild.killSignals).toEqual(["SIGTERM"]);
+  });
+
+  it("treats a stdin error (EPIPE) as a Docker adapter failure without unhandled exceptions", async () => {
+    const child = new FakeChild();
+    const spawnProcess = vi.fn(() => {
+      queueMicrotask(() => child.stdin.emit("error", Object.assign(new Error("write EPIPE"), { code: "EPIPE" })));
+      return child.asChildProcess();
+    });
+    await expect(runDockerProcess({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"], timeoutMs: 1_000,
+      spawnProcess, classifyFailure: () => "failed",
+    })).rejects.toThrow("docker_runtime_unavailable");
+  });
+
+  it("survives a real process that exits without reading a large stdin payload", async () => {
+    const spawnProcess = vi.fn((_command: string, _args: string[], options: { stdio: ["pipe", "pipe", "pipe"] }) =>
+      spawn(process.execPath, ["-e", "process.exit(0)"], options) as unknown as ChildProcessWithoutNullStreams);
+    await expect(runDockerProcess({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"], timeoutMs: 5_000,
+      input: "x".repeat(8 * 1024 * 1024), spawnProcess, classifyFailure: () => "failed",
+    })).rejects.toThrow("docker_runtime_unavailable");
   });
 });
 

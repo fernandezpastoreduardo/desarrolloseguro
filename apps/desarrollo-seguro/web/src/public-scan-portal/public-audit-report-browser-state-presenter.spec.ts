@@ -42,9 +42,18 @@ describe("buildBrowserStateModel", () => {
   it("marks seed and null recognitions as not recognized in the rows", () => {
     const model = buildBrowserStateModel(browserEvidence());
     const unrecognized = model?.rows.filter((row) => !row.recognized) ?? [];
-    expect(unrecognized.map((row) => row.name)).toEqual(["sesion_publica", "_seed_track", "preferencias", "Petición de imagen"]);
+    expect(unrecognized.map((row) => row.name)).toEqual(["sesion_publica", "_seed_track", "clave no reconocida #1", "Petición de imagen"]);
     expect(unrecognized.every((row) => row.recognitionLabel === "No reconocido")).toBe(true);
     expect(model?.rows.filter((row) => row.recognized).every((row) => row.recognitionLabel.startsWith("Reconocido: "))).toBe(true);
+  });
+
+  it("shows each storage key as published: the label for an unrecognized key, the real name for a recognized one", () => {
+    const model = buildBrowserStateModel(browserEvidence());
+    expect(model?.rows.find((row) => row.name === "clave no reconocida #1")).toMatchObject({
+      typeLabel: "Almacenamiento local", hostname: "example.org", recognized: false,
+    });
+    expect(model?.rows.find((row) => row.name === "hjSession")).toMatchObject({ typeLabel: "IndexedDB", recognized: true });
+    expect(model?.unrecognized.storageKeys).toBe(1);
   });
 
   it("describes Secure and HttpOnly for cookies and the identifier flag only for requests", () => {

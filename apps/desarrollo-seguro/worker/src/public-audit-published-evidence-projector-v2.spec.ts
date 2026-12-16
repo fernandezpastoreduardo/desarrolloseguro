@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type {
   PublicAuditCaptureDeterministicFactsV2,
   PublicAuditDeterministicMeasurementsV1,
+  PublicAuditPublishedEvidenceV1,
 } from "@desarrolloseguro/core";
 import { projectPublicAuditPublishedEvidenceV2 } from "./public-audit-published-evidence-projector-v2.js";
 import { createPublicAuditDeterministicEvidenceRefV2 } from "./public-audit-deterministic-measurements-projector-v2.js";
@@ -96,3 +97,98 @@ function evidenceRef(kind: "http" | "headers" | "dns" | "tls"): string {
     kind, branch: "reject", phase: "before_consent", checkpoint: "initial", sequence: 1,
   });
 }
+
+type StorageEntry = {
+  storageKind: "local_storage" | "session_storage" | "indexed_db";
+  keyName: string;
+  hostname: string;
+  recognition: { catalogVersion: string; origin: "curated" | "seed"; providerId: string | null; category: string } | null;
+};
+
+const HOTJAR = { catalogVersion: "synthetic-v1", origin: "curated", providerId: "hotjar", category: "heatmap" } as const;
+
+/** Browser rows of the before_consent phase: facts and measurement rows built from the same ordered entries. */
+function storageInput(entries: StorageEntry[]): { facts: PublicAuditCaptureDeterministicFactsV2; measurements: PublicAuditDeterministicMeasurementsV1 } {
+  const webStorage = entries.map((entry) => ({ ...entry, observedAt: AT }));
+  const facts = {
+    contractVersion: 2, analysisId: "123e4567-e89b-42d3-a456-426614174220",
+    runId: "123e4567-e89b-42d3-a456-426614174221", requestId: "123e4567-e89b-42d3-a456-426614174222",
+    requestedHostname: "example.org", captureComplete: true, captureCauseCode: null,
+    branches: [
+      { branch: "reject", phases: [{ phase: "before_consent", events: [], dnsResolutions: [], tlsConnections: [],
+        cookies: [], webStorage, thirdPartyRequests: [] }] },
+      { branch: "accept_withdraw", phases: [] },
+    ],
+  } as unknown as PublicAuditCaptureDeterministicFactsV2;
+  const evidence = entries.map((entry, index) => ({
+    evidenceRef: createPublicAuditDeterministicEvidenceRefV2({
+      kind: "web_storage", branch: "reject", phase: "before_consent", checkpoint: "initial", sequence: index + 1,
+    }),
+    kind: "web_storage", branch: "reject", phase: "before_consent", checkpoint: "initial", observedAt: AT,
+    hostname: entry.hostname, storageKind: entry.storageKind, keyName: entry.keyName, recognition: entry.recognition,
+  }));
+  const measurements = {
+    policyVersion: "public-audit-deterministic-measurements-v1", requestId: facts.requestId, observations: [], evidence,
+  } as unknown as PublicAuditDeterministicMeasurementsV1;
+  return { facts, measurements };
+}
+
+/** Published storage names keyed by `host|real name`; evidence keeps the order of the measurement rows. */
+function publishedNames(entries: StorageEntry[]): Map<string, string> {
+  const { facts, measurements } = storageInput(entries);
+  const rows = storageRows(projectPublicAuditPublishedEvidenceV2(facts, measurements).evidence);
+  return new Map(rows.map((row, index) => [`${entries[index]!.hostname}|${entries[index]!.keyName}`, row.keyName]));
+}
+
+function storageRows(evidence: PublicAuditPublishedEvidenceV1[]) {
+  return evidence.filter((row): row is Extract<PublicAuditPublishedEvidenceV1, { type: "web_storage" }> => row.type === "web_storage");
+}
+
+describe("public audit published evidence projector V2: storage key names", () => {
+  const ENTRIES: StorageEntry[] = [
+    { storageKind: "local_storage", keyName: "consent-state", hostname: "example.org", recognition: null },
+    { storageKind: "indexed_db", keyName: "hjSession", hostname: "hotjar.com", recognition: HOTJAR },
+    { storageKind: "local_storage", keyName: "carrito", hostname: "example.org", recognition: null },
+  ];
+
+  it("publishes the real name of a recognized key and a label for each unrecognized one, never the raw name", () => {
+    const { facts, measurements } = storageInput(ENTRIES);
+
+    const result = projectPublicAuditPublishedEvidenceV2(facts, measurements);
+    const rows = storageRows(result.evidence);
+
+    expect(rows.map(({ keyName, recognition }) => [keyName, recognition?.providerId ?? null])).toEqual([
+      ["clave no reconocida #2", null],
+      ["hjSession", "hotjar"],
+      ["clave no reconocida #1", null],
+    ]);
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain("consent-state");
+    expect(serialized).not.toContain("carrito");
+    expect(serialized).not.toContain("catalogVersion");
+  });
+
+  it("is deterministic: the label of a key does not depend on the order of the rows", () => {
+    expect(publishedNames([...ENTRIES].reverse())).toEqual(publishedNames(ENTRIES));
+  });
+
+  it("gives distinct labels to distinct unrecognized keys, including one key seen on another host", () => {
+    const entries: StorageEntry[] = [...ENTRIES, { storageKind: "local_storage", keyName: "consent-state", hostname: "shop.example.org", recognition: null }];
+
+    const names = publishedNames(entries);
+
+    expect(names.get("example.org|carrito")).toBe("clave no reconocida #1");
+    expect(names.get("example.org|consent-state")).toBe("clave no reconocida #2");
+    expect(names.get("shop.example.org|consent-state")).toBe("clave no reconocida #3");
+  });
+
+  it("correlates each row by its real name, so a measurement with a different name is rejected", () => {
+    const { facts, measurements } = storageInput(ENTRIES);
+    (measurements.evidence as unknown as Array<Record<string, unknown>>)[0] = {
+      ...measurements.evidence[0], keyName: "otro-nombre",
+    };
+
+    expect(() => projectPublicAuditPublishedEvidenceV2(facts, measurements))
+      .toThrow("public_audit_published_evidence_projector_v2_invalid");
+  });
+});

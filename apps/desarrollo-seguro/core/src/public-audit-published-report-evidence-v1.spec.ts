@@ -26,9 +26,17 @@ describe("public audit published report evidence v1: browser before-choice types
       sourceRefs: [],
     });
     expect(result.evidence[0]).toMatchObject({ name: "session_pref", recognition: CURATED_PUBLISHED });
-    expect(result.evidence[1]).toMatchObject({ keyName: "theme", recognition: null });
+    expect(result.evidence[1]).toMatchObject({ keyName: "clave no reconocida #1", recognition: null });
     expect(result.evidence[2]).toMatchObject({ recognition: SEED_PUBLISHED });
     expect(JSON.stringify(result.evidence)).not.toContain("catalogVersion");
+  });
+
+  it("publishes the real name of a recognized storage key and only a label for an unrecognized one", () => {
+    const recognized = { ...storageRow(), keyName: "hjSession", recognition: CURATED_PUBLISHED };
+    const result = parsePublicAuditPublishedEvidenceV1({
+      evidence: [recognized], dataFlows: [], recipientObservationStatus: "unknown", sourceRefs: [],
+    });
+    expect(result.evidence[0]).toMatchObject({ type: "web_storage", keyName: "hjSession", recognition: CURATED_PUBLISHED });
   });
 
   it.each([
@@ -42,6 +50,10 @@ describe("public audit published report evidence v1: browser before-choice types
     { evidence: [{ ...storageRow(), keyName: " theme" }] },
     { evidence: [{ ...storageRow(), keyName: "x".repeat(129) }] },
     { evidence: [{ ...storageRow(), keyName: undefined }] },
+    { evidence: [{ ...storageRow(), keyName: "theme" }] },
+    { evidence: [{ ...storageRow(), keyName: "clave no reconocida #0" }] },
+    { evidence: [{ ...storageRow(), keyName: "clave no reconocida #01" }] },
+    { evidence: [{ ...storageRow(), recognition: SEED_PUBLISHED, keyName: "_seed_track" }] },
   ])("rejects incoherent recognitions and unsafe names: %o", ({ evidence }) => {
     expect(() => parsePublicAuditPublishedEvidenceV1({
       evidence, dataFlows: [], recipientObservationStatus: "unknown", sourceRefs: [],
@@ -109,7 +121,7 @@ function cookieRow() {
 function storageRow() {
   return {
     evidenceRef: STORAGE_REF, type: "web_storage", phase: "before_consent", observedAt: OBSERVED_AT,
-    hostname: "example.org", storageKind: "local_storage", keyName: "theme", recognition: null,
+    hostname: "example.org", storageKind: "local_storage", keyName: "clave no reconocida #1", recognition: null,
   };
 }
 
