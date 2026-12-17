@@ -34,7 +34,7 @@ cleanup() {
       resource_name=$(docker inspect --format '{{.Name}}' "$resource_id" 2>/dev/null | sed 's#^/##') || continue
       case "$resource_name" in
         "$DATABASE_CONTAINER_NAME"|"$MIGRATE_CONTAINER_NAME"|"$API_CONTAINER_NAME")
-          docker rm --force "$resource_id" >/dev/null 2>&1 || true
+          docker rm --force --volumes "$resource_id" >/dev/null 2>&1 || true
           ;;
       esac
     done < <(docker ps --all --quiet --filter "label=${RESOURCE_LABEL}=${RUN_ID}" 2>/dev/null || true)

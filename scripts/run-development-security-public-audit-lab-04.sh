@@ -69,7 +69,7 @@ cleanup_labeled_runtime_resources() {
     name="$(docker inspect --format '{{.Name}}' "$id" 2>/dev/null | sed 's#^/##')" || continue
     case "$name" in
       development-security-job-*|development-security-broker-*|development-security-executor-*|development-security-privacy-proxy-*|development-security-privacy-browser-*|"$FIXTURE_CONTAINER"|"$UI_CONTAINER"|"$EGRESS_PROBE_CONTAINER")
-        docker rm --force "$id" >/dev/null 2>&1 || true
+        docker rm --force --volumes "$id" >/dev/null 2>&1 || true
         ;;
       *) printf 'Refusing to remove unexpected labeled container: %s\n' "$name" >&2; return 1 ;;
     esac
