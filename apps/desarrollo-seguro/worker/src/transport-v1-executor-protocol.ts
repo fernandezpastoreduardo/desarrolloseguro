@@ -213,7 +213,8 @@ function parseExecutorResult(
     value.legalCookieFindings !== undefined ||
     value.firstEntryPolicyAccess !== undefined
   ) {
-    if (!isPublicPolicyProfileScanner(profileVersion, value.scannerVersion)) {
+    if (!isPublicPolicyProfileScanner(profileVersion, value.scannerVersion) &&
+        !isTransportV1RuntimeEnrichedScanner(profileVersion, value.scannerVersion)) {
       throw new Error("executor_result_invalid");
     }
   }
@@ -259,6 +260,14 @@ function getExpectedScannerVersion(profileVersion: ScanProfileVersion, hasPublic
 function isPublicPolicyProfileScanner(profileVersion: ScanProfileVersion, scannerVersion: unknown): boolean {
   return (profileVersion === "domain-v4" && scannerVersion === "domain-v4-network-adapter-7") ||
     (profileVersion === "domain-v5" && scannerVersion === "domain-v5-network-adapter-2");
+}
+
+/**
+ * The coordinator runner always completes its result with privacy and first-entry facts, also for the
+ * transport-v1 profile that the V2 network stage requests. Those fields are valid for that scanner.
+ */
+function isTransportV1RuntimeEnrichedScanner(profileVersion: ScanProfileVersion, scannerVersion: unknown): boolean {
+  return profileVersion === "transport-v1" && scannerVersion === "transport-v1-network-adapter-1";
 }
 
 function getExpectedCheckCount(profileVersion: ScanProfileVersion): number {
