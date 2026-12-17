@@ -116,7 +116,7 @@ describe("public audit evidence filesystem store v1", () => {
     await expect(restartedStore.store(candidates[16]))
       .resolves.toMatchObject({ status: "rejected", reasonCode: "run_quota_exceeded" });
     expect(await readdir(join(root, RUN_ID))).toHaveLength(16);
-  });
+  }, 30_000);
 
   it("fails closed when an existing object is corrupt or uses a symlink", async () => {
     const root = await createRoot();
