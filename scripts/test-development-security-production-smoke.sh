@@ -12,6 +12,7 @@ readonly STACK_ID="ds-production-smoke-${GITHUB_RUN_ID:-local}-${GITHUB_RUN_ATTE
 readonly NETWORK_NAME="$STACK_ID-network"
 readonly DATABASE_NAME="$STACK_ID-database"
 readonly API_NAME="$STACK_ID-api"
+readonly EPHEMERAL_LABEL="com.desarrolloseguro.ephemeral=$STACK_ID"
 readonly TEMP_ROOT=$(mktemp -d)
 readonly POSTGRES_IMAGE=${DEVELOPMENT_SECURITY_SMOKE_POSTGRES_IMAGE:-desarrolloseguro-postgres:pg19-candidate}
 readonly ADMIN_PASSWORD='ci-development-security-admin-password'
@@ -62,12 +63,13 @@ chmod 0444 "$TEMP_ROOT/tls/server.key"
 # Let the non-root API process traverse the temporary bind-mount directories.
 chmod 0711 "$TEMP_ROOT" "$TEMP_ROOT/tls" "$TEMP_ROOT/secrets"
 
-docker network create --internal "$NETWORK_NAME" >/dev/null
+docker network create --internal --label "$EPHEMERAL_LABEL" "$NETWORK_NAME" >/dev/null
 docker run --detach \
   --name "$DATABASE_NAME" \
   --network "$NETWORK_NAME" \
   --network-alias db \
   --label "com.desarrolloseguro.smoke.stack=$STACK_ID" \
+  --label "$EPHEMERAL_LABEL" \
   --env POSTGRES_DB=development_security_smoke_admin \
   --env POSTGRES_USER=development_security_smoke_admin \
   --env "POSTGRES_PASSWORD=$ADMIN_PASSWORD" \
@@ -133,6 +135,7 @@ docker create \
   --name "$API_NAME" \
   --network "$NETWORK_NAME" \
   --label "com.desarrolloseguro.smoke.stack=$STACK_ID" \
+  --label "$EPHEMERAL_LABEL" \
   --env NODE_ENV=production \
   --env DS_API_TLS_REQUIRED=true \
   --env DS_API_TLS_CERT_FILE=/tmp/development-security-api.crt \

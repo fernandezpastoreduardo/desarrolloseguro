@@ -35,6 +35,15 @@ están co-localizados con el código.
 - No se instala una dependencia npm nueva ni se cambia ninguna imagen de producción.
 - Leer `SONAR_TOKEN` del archivo local ignorado por Git, pasarlo solo como variable
   de entorno al scanner y no imprimirlo ni incluirlo en argumentos.
+- Procedimiento recurrente versionado: `scripts/run-sonarqube-scan.sh`. Crea el
+  snapshot temporal (exclusiones de `.git`, `node_modules`, `.env*`, `.pnpm-store`,
+  `.scannerwork`, `test-results`, `dist` y `desarrolloseguro.worktrees`), ejecuta el
+  contenedor efímero etiquetado `com.desarrolloseguro.ephemeral` con el snapshot en
+  solo lectura, extrae solo `SONAR_TOKEN` y borra el snapshot en `EXIT`. Debe fallar
+  con mensaje si faltan el token, la imagen, el servidor `UP` o los LCOV.
+- El stack de SonarQube local tiene un único nombre de proyecto Compose
+  (`desarrolloseguro-sonar`, fijado en `compose.sonarqube.local.yaml`) y es compartido
+  por todos los worktrees; no se crean stacks ni volúmenes por directorio.
 - En el snapshot del contenedor, aceptar `SONAR_TOKEN` ya pasado por el entorno;
   el snapshot excluye `.env*`. Cuando se ejecuta en el host sin esa variable, se
   permite la lectura del archivo local ignorado por Git.

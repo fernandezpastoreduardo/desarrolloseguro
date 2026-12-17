@@ -18,6 +18,7 @@ readonly PRIVACY_BROWSER_BASE_IMAGE=${9:?privacy browser base image required}
 readonly RUN_ID="$(openssl rand -hex 16)"
 readonly PROJECT="ds-public-audit-lab-${RUN_ID}"
 readonly LABEL_KEY='com.desarrolloseguro.public-audit-lab.run'
+readonly EPHEMERAL_LABEL="com.desarrolloseguro.ephemeral=${RUN_ID}"
 readonly HOSTNAME="scan-${RUN_ID}.example.net"
 readonly FIXTURE_ALIAS="public-audit-fixture-${RUN_ID}"
 readonly FIXTURE_CONTAINER="${PROJECT}-fixture"
@@ -241,6 +242,7 @@ pnpm lab:build-images -- "$RUN_ID" "$FIXTURE_CERT" "$BROKER_BASE_IMAGE" "$PRIVAC
 docker network create --internal \
   --subnet "$LAB_SUBNET_EDGE" \
   --label "${LABEL_KEY}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --label "com.docker.compose.project=${PROJECT}" \
   --label com.docker.compose.network=development-security-edge \
   "${PROJECT}-edge" >/dev/null
@@ -363,6 +365,7 @@ compose ps --all
 
 docker run --detach --name "$FIXTURE_CONTAINER" \
   --label "${LABEL_KEY}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --network "${PROJECT}-ingress" --network-alias "$FIXTURE_ALIAS" \
   --read-only --user "${FIXTURE_UID}:${FIXTURE_GID}" --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 32 --memory 128m --cpus 0.25 \
@@ -406,6 +409,7 @@ fi
 # only the synthetic hostname and certificate created for this run.
 docker run --rm --name "${PROJECT}-fixture-https-preflight" \
   --label "${LABEL_KEY}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --network "${PROJECT}-egress" --read-only \
   --cap-drop ALL --security-opt no-new-privileges --pids-limit 32 \
   --memory 128m --cpus 0.25 \
@@ -710,6 +714,7 @@ printf 'LAB-04_STAGE stage=browser_container phase=starting\n'
 mkfifo -m 600 "$UI_STDIN"
 docker run --interactive --name "$UI_CONTAINER" \
   --label "${LABEL_KEY}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --network "${PROJECT}-ingress" --read-only \
   --cap-drop ALL --security-opt no-new-privileges --pids-limit 96 \
   --memory 512m --cpus 0.5 --shm-size 128m \
@@ -738,6 +743,7 @@ compose up --detach --force-recreate --wait development-security-runtime-coordin
 # scanner egress. Any HTTP response means the lab has an unexpected route out.
 docker run --rm --name "$EGRESS_PROBE_CONTAINER" --network "${PROJECT}-egress" \
   --label "${LABEL_KEY}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --read-only --cap-drop ALL --security-opt no-new-privileges \
   --pids-limit 32 --memory 64m --cpus 0.1 \
   --tmpfs /tmp:rw,noexec,nosuid,size=8m,uid=1001,gid=1001 \

@@ -47,4 +47,24 @@ const productionStage = dockerfile.match(
 assert.ok(productionStage, "Production image stage must exist");
 assert.doesNotMatch(productionStage[1], /openjdk|java-jre/iu);
 
+const scanScript = await readFile("scripts/run-sonarqube-scan.sh", "utf8");
+
+assert.match(scanScript, /^set -euo pipefail$/mu);
+assert.match(scanScript, /desarrolloseguro-dev:local/u);
+assert.match(scanScript, /SONAR_HOST_URL_IN_CONTAINER=http:\/\/host\.docker\.internal:9000/u);
+assert.match(scanScript, /--exclude='\.git'/u);
+assert.match(scanScript, /--exclude='\.env\*'/u);
+assert.match(scanScript, /--exclude='node_modules'/u);
+assert.match(scanScript, /--exclude='desarrolloseguro\.worktrees'/u);
+assert.match(scanScript, /--mount "type=bind,source=\$SNAPSHOT,target=\/snapshot,readonly"/u);
+assert.match(scanScript, /--env SONAR_TOKEN /u);
+assert.match(scanScript, /com\.desarrolloseguro\.ephemeral=\$RUN_ID/u);
+assert.match(scanScript, /trap cleanup EXIT/u);
+assert.match(scanScript, /node scripts\/run-sonarqube-local\.mjs/u);
+const scanCode = scanScript
+  .split(/\r?\n/u)
+  .filter((line) => !line.trimStart().startsWith("#"))
+  .join("\n");
+assert.doesNotMatch(scanCode, /--env-file|pnpm exec|sonar-scanner-npm\s+-|echo\s+"?\$\{?SONAR_TOKEN|printf.*\$token/u);
+
 process.stdout.write("Local SonarQube privacy policy passed.\n");
