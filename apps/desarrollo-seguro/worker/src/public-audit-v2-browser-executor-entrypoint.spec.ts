@@ -9,6 +9,7 @@ import {
   readPublicAuditV2BrowserRunFailureText,
 } from "./public-audit-v2-browser-run-contract.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import type { ObservePublicAuditV2BeforeChoiceOptions, PublicAuditV2AfterObserve } from "./public-audit-v2-browser-observation.js";
 
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174000";
 const TARGET_URL = "https://example.org/";
@@ -30,7 +31,7 @@ const observation: PublicAuditV2BrowserObservation = {
 
 function dependencies(overrides: Partial<PublicAuditV2BrowserExecutorDependencies> = {}) {
   const lines: string[] = [];
-  const observe = vi.fn(async () => observation);
+  const observe = vi.fn(async (options: ObservePublicAuditV2BeforeChoiceOptions) => (options ? observation : observation));
   const deps: PublicAuditV2BrowserExecutorDependencies = {
     readInput: async () => validInput,
     writeLine: (line) => lines.push(line),
@@ -178,5 +179,45 @@ describe("public audit V2 browser executor entrypoint", () => {
     expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
     expect(observe).not.toHaveBeenCalled();
     expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["runtime_failed"]);
+  });
+});
+
+describe("public audit V2 browser executor afterReject step wiring", () => {
+  const inputWithAfterReject = JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, afterReject: true });
+  const afterStep: PublicAuditV2AfterObserve = async () => ({ status: "control_not_found" });
+
+  it("does not create a step and does not pass one when the flag is absent", async () => {
+    const createAfterObserve = vi.fn(() => afterStep);
+    const { deps, observe } = dependencies({ createAfterObserve });
+    await runPublicAuditV2BrowserExecutor(deps);
+    expect(createAfterObserve).not.toHaveBeenCalled();
+    expect(observe.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ afterObserve: undefined }));
+  });
+
+  it("fails closed with a closed code when afterReject is requested and no step factory is wired", async () => {
+    const { deps, lines, observe } = dependencies({ readInput: async () => inputWithAfterReject });
+    const code = await runPublicAuditV2BrowserExecutor(deps);
+    expect(code).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+    expect(observe).not.toHaveBeenCalled();
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["after_reject_unsupported"]);
+  });
+
+  it("passes the requested flag and the factory's step to observe, and writes the afterReject block", async () => {
+    const createAfterObserve = vi.fn(() => afterStep);
+    const observeWithStep = vi.fn(async (options: { afterObserve?: PublicAuditV2AfterObserve }) => {
+      expect(options.afterObserve).toBe(afterStep);
+      return { ...observation, afterReject: { status: "control_not_found" as const } };
+    });
+    const { deps, lines } = dependencies({ readInput: async () => inputWithAfterReject, createAfterObserve, observe: observeWithStep });
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(createAfterObserve).toHaveBeenCalledWith(expect.objectContaining({ afterReject: true, targetUrl: TARGET_URL }));
+    expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL, afterReject: true }).observation.afterReject)
+      .toEqual({ status: "control_not_found" });
+  });
+
+  it("reports a requested but missing afterReject block as a runtime failure with its closed code", async () => {
+    const { deps, lines } = dependencies({ readInput: async () => inputWithAfterReject, createAfterObserve: () => afterStep });
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["observation_after_reject_missing"]);
   });
 });

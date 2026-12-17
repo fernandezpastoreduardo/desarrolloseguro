@@ -1,0 +1,78 @@
+# Observación V2 tras rechazar el consentimiento (paso 1 de 6)
+
+Decidido con el desarrollador el 2026-12-17. Hoja de ruta: (1) rechazo en el navegador V2 [esta spec], (2) cableado al pipeline tras un flag propio,
+(3) regla «rastreo catalogado presente tras rechazar», (4) regla «peticiones a terceros de rastreo tras rechazar», (5) marca de identificadores
+en esas peticiones, (6) Luna como respaldo. (3)-(5) salen como pendientes de revisión jurídica.
+
+## Alcance de este paso
+
+Tras la observación `before_consent` de [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md), un paso opcional
+localiza el control de rechazo de forma determinista, hace **un único clic**, espera a que la página se calme y vuelve a leer cookies,
+almacenamiento y peticiones de terceros. Produce un bloque `afterReject` en la observación. **No integra nada en el pipeline, no publica
+hallazgos ni cambia el informe público** (pasos 2-5). Sin Luna (paso 6). `/app/`, `internal-audit-*` y `processor-auditor-*` no cambian.
+
+## Dónde vive
+
+- El módulo `public-audit-v2-browser-observation.ts` **sigue sin interactuar**: solo acepta un callback opcional `afterObserve({ page, context, tracker, signal })`
+  que ejecuta antes de cerrar la sesión. Su regla «solo observar» se mantiene; el clic vive en módulos nuevos:
+  - `public-audit-v2-consent-reject-locator.ts`: función pura que elige el control a partir de los nodos de accesibilidad.
+  - `public-audit-v2-consent-reject-step.ts`: orquesta captura AX, localización, clic, reposo y segunda lectura; devuelve `afterReject`.
+- Se reutilizan sin modificarlas `capturePublicAuditConsentUiV1` y `executePublicAuditConsentControlActionV1` (V1 no cambia).
+  `expectedPhase` y el tipo de fase se pasan desde V2; el tipo de V1 no se amplía.
+- `projectCookies` y `readWebStorage` se extraen a un módulo compartido y se usan en ambas lecturas (sin cambiar su comportamiento).
+
+## Localizador determinista
+
+Entrada: nodos AX de la captura (rol, nombre). Candidatos: rol `button` o `link`, nombre normalizado (minúsculas, sin acentos, espacios colapsados,
+sin puntuación final) **igual** a uno de:
+
+`rechazar`, `rechazar todo`, `rechazar todas`, `rechazar todas las cookies`, `rechazar cookies`, `rechazar opcionales`, `rechazar cookies opcionales`,
+`solo necesarias`, `solo las necesarias`, `solo cookies necesarias`, `solo cookies esenciales`, `continuar sin aceptar`, `reject`, `reject all`,
+`reject all cookies`, `decline`, `decline all`, `necessary only`, `only necessary`, `only essential cookies`, `continue without accepting`.
+
+Resultado categórico: `found` (exactamente un candidato), `not_found` (ninguno) o `ambiguous` (más de uno distinto). Nunca coincidencia parcial ni
+heurística de contenido; «Configurar», «Personalizar» o «Gestionar» no cuentan. La lista es cerrada y se amplía solo por decisión expresa.
+
+## Resultado `afterReject`
+
+`status` cerrado: `applied`, `control_not_found`, `control_ambiguous`, `click_not_applied`, `click_uncertain`, `capture_failed`, `reading_failed`.
+Solo `applied` incluye lecturas:
+
+- `cookies` y `webStorage`: estado completo tras el clic (mismas proyecciones y topes que `before_consent`).
+- `thirdPartyRequests`: **solo las peticiones posteriores al clic** (delta), con la misma proyección; el tracker marca el instante del clic.
+- `pageLoad` y `pendingRequestCount` tras el clic, con la misma señal de carga.
+
+Cualquier otro estado no incluye lecturas y **nunca se interpreta como «el sitio no respeta el rechazo»**. Una incertidumbre no es una fase observada.
+
+## Límites y seguridad
+
+- Un solo clic (ya garantizado por la acción V1), timeout 5 s. Presupuesto total 120 s compartido con la observación previa; el reposo tras el clic usa el
+  mismo mecanismo y tope. Si no queda presupuesto, `status: reading_failed`.
+- Mismos topes de cookies, claves, peticiones y bytes, **compartidos** con la observación previa (acumulados).
+- Salida sin URL, valores, textos de la página ni nombres de parámetros. El texto del control no sale de la observación.
+- El contrato de entrada admite `afterReject: true` opcional (por defecto `false`: comportamiento idéntico al actual). El validador de salida acepta
+  `afterReject` solo con ese flag.
+- Sin dependencias nuevas.
+
+## Criterios de aceptación
+
+1. Localizador: tabla de pruebas (un candidato, ninguno, varios distintos, mismo nombre repetido cuenta como ambiguo, nombre parcial no cuenta, rol no permitido no cuenta, acentos y mayúsculas).
+2. Con Chromium real y una página de prueba con banner («Rechazar» siembra/borra cookies de prueba), `afterReject.status` es `applied` y las lecturas reflejan el estado tras el clic; las peticiones tras el clic son delta.
+3. Sin banner: `control_not_found`; con dos controles de rechazo distintos: `control_ambiguous`; sin lecturas en ambos casos.
+4. Con `afterReject: false` o ausente, la salida es byte a byte la actual (regresión) y no hay ninguna llamada de interacción.
+5. La salida serializada no contiene valores ni textos de la página (test con Chromium real).
+6. El contrato y el validador rechazan `afterReject` sin el flag y claves desconocidas.
+7. Suite del worker en verde; V1 y auditoría privada sin cambios (verificado por diff).
+
+## Estado y limitaciones conocidas (paso 1 implementado, 2026-12-18)
+
+El paso existe en `public-audit-v2-consent-reject-step.ts` y el contrato/validador admiten `afterReject`, pero **ningún flujo lo activa** todavía
+(la fábrica `createAfterObserve` del ejecutor no se cablea en `main()` y el coordinador no envía el flag: paso 2).
+
+- El vigilante de carga tras el clic se crea justo antes del clic: una petición de primera parte que ya estuviera abierta antes no cuenta en
+  `pendingRequestCount`. Solo puede dar un falso «completa», nunca una acusación.
+- El delta de peticiones usa el índice previo al clic; si el tracker retira una entrada anterior por un bloqueo tardío, el corte puede perder
+  una petición posterior. Solo falsos negativos.
+- Una captura AX `incomplete` (presupuesto de nodos) se trata como `capture_failed`: no se localiza sobre un árbol truncado.
+- Una segunda navegación tras el clic no reinicia `pageLoad`; sus peticiones sí se cuentan.
+- `PageLoadWatch.markLoaded()` (aditivo) da la página por cargada para acciones que no navegan; el banner que se cierra no emite `load`.

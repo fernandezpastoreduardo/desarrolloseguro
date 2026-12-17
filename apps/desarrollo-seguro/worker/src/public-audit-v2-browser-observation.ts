@@ -1,23 +1,21 @@
-import { chromium, type Browser, type BrowserContext, type Cookie, type Frame, type Page } from "playwright";
-import { isThirdPartyPrivacyHost, normalizeHostname } from "@desarrolloseguro/core";
+import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
-  MAX_COOKIES,
   MAX_OBSERVATION_DURATION_MS,
   MAX_OBSERVATION_REQUESTS,
-  MAX_STORAGE_KEYS,
-  type PublicAuditV2BrowserCookie,
+  type PublicAuditV2AfterReject,
   type PublicAuditV2BrowserFailureCode,
   type PublicAuditV2BrowserObservation,
   type PublicAuditV2BrowserPageLoad,
-  type PublicAuditV2BrowserWebStorageEntry,
 } from "./public-audit-v2-browser-observation-types.js";
 import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
+import { projectCookies, readWebStorage, BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
-import { hostnameFromUrl, isHttpUrl, parseHttpTarget } from "./public-audit-v2-browser-urls.js";
+import { parseHttpTarget } from "./public-audit-v2-browser-urls.js";
 
 export { hasIdentifierParam, IDENTIFIER_PARAM_NAMES } from "./public-audit-v2-browser-urls.js";
 
@@ -68,8 +66,30 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
   quietMaxWaitMs?: number;
   /** Diagnóstico interno de la etapa observe. Solo códigos cerrados y recuentos: nunca URLs ni valores. */
   onDiagnostic?: (diagnostic: PublicAuditV2BrowserObservationDiagnostic) => void;
+  /**
+   * Paso opcional que se ejecuta tras las lecturas de `before_consent` y antes de cerrar la sesión. Su resultado se
+   * devuelve como `afterReject`. Este módulo no interactúa con la página: cualquier interacción vive en el callback.
+   * Si el callback lanza, la observación completa falla con `observation_read_failed`.
+   */
+  afterObserve?: PublicAuditV2AfterObserve;
   now?: () => Date;
 };
+
+/** Contexto que recibe el callback `afterObserve`: la misma sesión, el mismo tracker y los mismos topes compartidos. */
+export type PublicAuditV2AfterObserveContext = {
+  page: Page;
+  context: BrowserContext;
+  /** Tracker de terceros de la observación previa; sus entradas y su contador de bytes siguen acumulándose. */
+  tracker: ThirdPartyRequestTracker;
+  /** Contador compartido de entradas descartadas. */
+  counter: DiscardCounter;
+  /** Señal de parada de la observación (cancelación externa, presupuesto de peticiones o plazo total). */
+  signal: AbortSignal;
+  /** Tiempo total que queda del presupuesto de la observación, en milisegundos, al invocar el callback. */
+  remainingMs: number;
+};
+
+export type PublicAuditV2AfterObserve = (context: PublicAuditV2AfterObserveContext) => Promise<PublicAuditV2AfterReject>;
 
 /** Diagnóstico interno de la etapa observe: `pageLoad` y recuento al cerrar, o la causa de un fallo sin respuesta HTTP. */
 export type PublicAuditV2BrowserObservationDiagnostic = {
@@ -78,16 +98,6 @@ export type PublicAuditV2BrowserObservationDiagnostic = {
   pendingRequestCount: number | null;
   causeCode: NavigationCauseCode | null;
 };
-
-/** Error interno con código cerrado; nunca sale del módulo. */
-class BrowserObservationError extends Error {
-  constructor(
-    readonly failureCode: PublicAuditV2BrowserFailureCode,
-    readonly causeCode: NavigationCauseCode | null = null,
-  ) {
-    super(failureCode);
-  }
-}
 
 type Stage = "setup" | "navigate" | "observe";
 
@@ -192,6 +202,19 @@ export async function observePublicAuditV2BeforeChoice(
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
     options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null });
+    // Se captura antes del paso posterior: el callback sigue acumulando peticiones en el mismo tracker.
+    const thirdPartyRequests = tracker.entries();
+    // Paso posterior opcional (p. ej. rechazo del consentimiento). Sin callback, la salida no cambia.
+    const afterReject = options.afterObserve
+      ? await options.afterObserve({
+          page,
+          context,
+          tracker,
+          counter,
+          signal: stop.signal,
+          remainingMs: Math.max(0, timeoutMs - (performance.now() - startedAt)),
+        })
+      : undefined;
     return {
       status: "observed",
       failureCode: null,
@@ -201,8 +224,9 @@ export async function observePublicAuditV2BeforeChoice(
       pendingRequestCount,
       cookies,
       webStorage,
-      thirdPartyRequests: tracker.entries(),
+      thirdPartyRequests,
       discardedEntries: counter.discardedEntries,
+      ...(afterReject === undefined ? {} : { afterReject }),
     };
   } catch (error) {
     const failureCode = classifyFailure(error, stage, stopReason, options.signal);
@@ -329,116 +353,4 @@ function buildLaunchOptions(proxyServer: string, timeoutMs: number): BrowserLaun
     timeout: timeoutMs,
     proxy: { server: proxyServer, bypass: "<-loopback>" },
   };
-}
-
-function projectSameSite(value: Cookie["sameSite"] | undefined): PublicAuditV2BrowserCookie["sameSite"] {
-  switch (value) {
-    case "Strict":
-      return "strict";
-    case "Lax":
-      return "lax";
-    case "None":
-      return "none";
-    default:
-      return "unspecified";
-  }
-}
-
-/**
- * Proyecta solo metadatos de cookies; el valor se descarta antes de salir de este módulo.
- * Playwright devuelve una entrada por ruta: las que colisionan en (name, domain) se descartan, conservando la primera.
- */
-function projectCookies(cookies: readonly Cookie[], counter: DiscardCounter): PublicAuditV2BrowserCookie[] {
-  const items: PublicAuditV2BrowserCookie[] = [];
-  const identities = new Set<string>();
-  for (const cookie of cookies) {
-    const hostname = hostnameOrNull(cookie.domain.replace(/^\./u, ""));
-    if (hostname === null) {
-      counter.discardedEntries += 1;
-      continue;
-    }
-    const identity = `${cookie.name}\u0000${hostname}`;
-    if (identities.has(identity)) {
-      counter.discardedEntries += 1;
-      continue;
-    }
-    if (items.length >= MAX_COOKIES) throw new BrowserObservationError("request_budget_exceeded");
-    identities.add(identity);
-    items.push({
-      name: cookie.name,
-      domain: hostname,
-      secure: cookie.secure,
-      httpOnly: cookie.httpOnly,
-      sameSite: projectSameSite(cookie.sameSite),
-      session: typeof cookie.expires !== "number" || cookie.expires === -1,
-      setBy: "unknown",
-    });
-  }
-  return items;
-}
-
-function hostnameOrNull(domain: string): string | null {
-  try {
-    return normalizeHostname(domain);
-  } catch {
-    return null;
-  }
-}
-
-type StorageNames = { localKeys: string[]; sessionKeys: string[]; indexedDbNames: Array<string | null> };
-
-/**
- * Lee solo nombres de claves y bases de datos de cada frame http(s); nunca valores.
- * Un frame que no puede exponer su almacenamiento (sandbox, desmontado) se ignora y cuenta como descartado.
- */
-async function readWebStorage(page: Page, counter: DiscardCounter): Promise<PublicAuditV2BrowserWebStorageEntry[]> {
-  const entries: PublicAuditV2BrowserWebStorageEntry[] = [];
-  const identities = new Set<string>();
-  const push = (storageKind: PublicAuditV2BrowserWebStorageEntry["storageKind"], keyName: string, hostname: string): void => {
-    const identity = `${storageKind}\u0000${keyName}\u0000${hostname}`;
-    if (identities.has(identity)) {
-      counter.discardedEntries += 1;
-      return;
-    }
-    if (entries.length >= MAX_STORAGE_KEYS) throw new BrowserObservationError("request_budget_exceeded");
-    identities.add(identity);
-    entries.push({ storageKind, keyName, hostname });
-  };
-  for (const frame of page.frames()) {
-    if (!isHttpUrl(frame.url())) continue;
-    const hostname = hostnameFromUrl(frame.url());
-    if (hostname === null) {
-      counter.discardedEntries += 1;
-      continue;
-    }
-    let names: StorageNames;
-    try {
-      names = await readFrameStorageNames(frame);
-    } catch {
-      counter.discardedEntries += 1;
-      continue;
-    }
-    for (const keyName of names.localKeys) push("local_storage", keyName, hostname);
-    for (const keyName of names.sessionKeys) push("session_storage", keyName, hostname);
-    for (const keyName of names.indexedDbNames) {
-      if (keyName === null || keyName.length === 0) {
-        counter.discardedEntries += 1;
-        continue;
-      }
-      push("indexed_db", keyName, hostname);
-    }
-  }
-  return entries;
-}
-
-async function readFrameStorageNames(frame: Frame): Promise<StorageNames> {
-  return frame.evaluate(async () => {
-    if (typeof indexedDB.databases !== "function") throw new Error("indexeddb_databases_unsupported");
-    const databases = await indexedDB.databases();
-    return {
-      localKeys: Object.keys(localStorage),
-      sessionKeys: Object.keys(sessionStorage),
-      indexedDbNames: databases.map((database) => database.name ?? null),
-    };
-  });
 }

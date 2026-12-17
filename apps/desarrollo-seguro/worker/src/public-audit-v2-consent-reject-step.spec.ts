@@ -1,0 +1,193 @@
+import { EventEmitter } from "node:events";
+import type { BrowserContext, Page, Request } from "playwright";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent-control-action-v1.js";
+import { capturePublicAuditConsentUiV1, type PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
+import type { PublicAuditV2AfterObserveContext } from "./public-audit-v2-browser-observation.js";
+import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2-browser-request-tracker.js";
+import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
+
+vi.mock("./public-audit-consent-ui-capture-v1.js", () => ({ capturePublicAuditConsentUiV1: vi.fn() }));
+vi.mock("./public-audit-consent-control-action-v1.js", () => ({ executePublicAuditConsentControlActionV1: vi.fn() }));
+
+/*
+ * Dobles de la lógica de estados: la captura y la acción V1 se sustituyen; el localizador, el vigilante de carga, el
+ * tracker y los lectores de estado son los reales, alimentados por una página que emite eventos de red.
+ */
+
+const REJECT_NODE = { role: "button", text: "Rechazar todo", states: {} };
+
+function capture(overrides: Partial<PublicAuditConsentUiCaptureV1> = {}): PublicAuditConsentUiCaptureV1 {
+  return {
+    status: "complete",
+    causeCode: null,
+    phase: "before_consent",
+    viewport: { width: 800, height: 600 },
+    screenshot: new Uint8Array([1]),
+    nodes: [REJECT_NODE],
+    ...overrides,
+  };
+}
+
+function fakeRequest(url: string): Request {
+  return {
+    url: () => url,
+    resourceType: () => "image",
+    sizes: async () => ({ responseBodySize: 0, responseHeadersSize: 0 }),
+  } as unknown as Request;
+}
+
+type Harness = {
+  page: EventEmitter;
+  session: { send: ReturnType<typeof vi.fn>; detach: ReturnType<typeof vi.fn> };
+  browserContext: { newCDPSession: ReturnType<typeof vi.fn>; cookies: ReturnType<typeof vi.fn> };
+  tracker: ThirdPartyRequestTracker;
+  counter: DiscardCounter;
+  signal: AbortSignal;
+};
+
+function harness(): Harness {
+  const page = new EventEmitter();
+  Object.assign(page, { frames: () => [], url: () => "https://fixture.example.net/" });
+  const counter: DiscardCounter = { discardedEntries: 0 };
+  const tracker = new ThirdPartyRequestTracker("fixture.example.net", counter);
+  tracker.attach(page as unknown as Page);
+  const session = { send: vi.fn(async () => ({ nodes: [] })), detach: vi.fn(async () => undefined) };
+  const browserContext = {
+    newCDPSession: vi.fn(async () => session),
+    cookies: vi.fn(async () => [{ name: "ds_after", domain: ".fixture.example.net", secure: false, httpOnly: true, sameSite: "Lax", expires: -1 }]),
+  };
+  return { page, session, browserContext, tracker, counter, signal: new AbortController().signal };
+}
+
+function contextOf(h: Harness, remainingMs = 60_000): PublicAuditV2AfterObserveContext {
+  return {
+    page: h.page as unknown as Page,
+    context: h.browserContext as unknown as BrowserContext,
+    tracker: h.tracker,
+    counter: h.counter,
+    signal: h.signal,
+    remainingMs,
+  };
+}
+
+/** Simula un clic aplicado que dispara una petición de terceros ya terminada. */
+function applyClickWithRequest(h: Harness, url: string): void {
+  vi.mocked(executePublicAuditConsentControlActionV1).mockImplementation(async () => {
+    const request = fakeRequest(url);
+    h.page.emit("request", request);
+    h.page.emit("requestfinished", request);
+    return { status: "applied" };
+  });
+}
+
+describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
+  beforeEach(() => {
+    vi.mocked(capturePublicAuditConsentUiV1).mockReset();
+    vi.mocked(executePublicAuditConsentControlActionV1).mockReset();
+  });
+
+  it.each(["failed", "incomplete"] as const)("devuelve capture_failed cuando la captura queda %s", async (status) => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ status, screenshot: null }));
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+    expect(h.session.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("devuelve capture_failed si no se puede abrir la sesión CDP", async () => {
+    const h = harness();
+    h.browserContext.newCDPSession.mockRejectedValue(new Error("closed"));
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    expect(capturePublicAuditConsentUiV1).not.toHaveBeenCalled();
+  });
+
+  it("devuelve control_not_found sin ningún clic", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [{ role: "button", text: "Configurar", states: {} }] }));
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "control_not_found" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+    expect(h.browserContext.cookies).not.toHaveBeenCalled();
+  });
+
+  it("devuelve control_ambiguous con dos controles de rechazo distintos", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
+      nodes: [REJECT_NODE, { role: "button", text: "Solo necesarias", states: {} }],
+    }));
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "control_ambiguous" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+
+  it("pasa a la acción V1 solo la selección de rechazo, la fase antes del consentimiento y la intención admitida", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [{ role: "link", text: "Rechazar", states: {} }] }));
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_not_actionable" });
+
+    await createPublicAuditV2RejectAfterObserve()(contextOf(h));
+
+    expect(executePublicAuditConsentControlActionV1).toHaveBeenCalledWith(expect.objectContaining({
+      selection: { intent: "reject_consent", role: "link", label: "Rechazar", nodeIndex: 0 },
+      allowedIntents: ["reject_consent"],
+      expectedPhase: "before_consent",
+    }));
+  });
+
+  it.each([
+    ["not_applied", "click_not_applied"],
+    ["uncertain", "click_uncertain"],
+  ] as const)("la acción %s produce %s sin lecturas", async (actionStatus, expected) => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+    vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue(
+      actionStatus === "uncertain"
+        ? { status: "uncertain", causeCode: "consent_action_outcome_uncertain" }
+        : { status: "not_applied", causeCode: "consent_control_stale" },
+    );
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: expected });
+    expect(h.browserContext.cookies).not.toHaveBeenCalled();
+  });
+
+  it("tras un clic aplicado devuelve lecturas y solo las peticiones posteriores al clic", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+    h.page.emit("request", fakeRequest("http://tracker.example.org/before.gif"));
+    h.page.emit("requestfinished", fakeRequest("http://tracker.example.org/before.gif"));
+    applyClickWithRequest(h, "http://ads.example.com/after.gif");
+
+    const result = await createPublicAuditV2RejectAfterObserve()(contextOf(h));
+
+    expect(result).toEqual({
+      status: "applied",
+      cookies: [{ name: "ds_after", domain: "fixture.example.net", secure: false, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" }],
+      webStorage: [],
+      thirdPartyRequests: [{ hostname: "ads.example.com", resourceType: "image", statusCode: null, outcome: "pending", hasIdentifierParam: false }],
+      pageLoad: "complete",
+      pendingRequestCount: 0,
+    });
+    expect(h.session.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("devuelve reading_failed si la lectura de cookies falla tras el clic", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+    applyClickWithRequest(h, "http://ads.example.com/after.gif");
+    h.browserContext.cookies.mockRejectedValue(new Error("boom"));
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "reading_failed" });
+    expect(h.session.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("devuelve reading_failed sin presupuesto y no hace ningún clic", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+
+    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h, 0))).resolves.toEqual({ status: "reading_failed" });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+});

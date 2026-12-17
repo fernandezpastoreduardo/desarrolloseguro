@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import type { Browser } from "playwright";
 import { describe, expect, it, vi } from "vitest";
 import {
@@ -10,6 +11,7 @@ import {
   type BrowserLaunchOptions,
   type BrowserLauncher,
 } from "./public-audit-v2-browser-observation.js";
+import type { PublicAuditV2AfterReject } from "./public-audit-v2-browser-observation-types.js";
 import {
   MAX_COOKIES,
   MAX_OBSERVATION_DURATION_MS,
@@ -909,5 +911,97 @@ describe("observePublicAuditV2BeforeChoice hostile and edge inputs", () => {
     expect(result.thirdPartyRequests).toEqual([
       expect.objectContaining({ hostname: "tracker.example.org", outcome: "pending" }),
     ]);
+  });
+});
+
+describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
+  const NON_APPLIED: PublicAuditV2AfterReject = { status: "control_not_found" };
+
+  it("keeps the output exactly as before when no step is given: no afterReject key", async () => {
+    const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    const result = await observe(harness);
+    expect(result.status).toBe("observed");
+    expect(Object.keys(result).sort()).toEqual(
+      ["cookies", "discardedEntries", "failureCode", "observedAt", "pageLoad", "pendingRequestCount", "requestedHostname", "status", "thirdPartyRequests", "webStorage"].sort(),
+    );
+    expect(result).not.toHaveProperty("afterReject");
+  });
+
+  it("attaches the step result as afterReject and runs it before the session is closed", async () => {
+    const afterObserve = vi.fn(async () => NON_APPLIED);
+    const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    const result = await observe(harness, { afterObserve });
+    expect(afterObserve).toHaveBeenCalledTimes(1);
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toEqual(NON_APPLIED);
+    expect(harness.browser.close).toHaveBeenCalled();
+  });
+
+  it("passes the live page, context, shared tracker and counter, with a non-aborted signal and a remaining budget", async () => {
+    const seen: Array<Record<string, unknown>> = [];
+    const afterObserve = vi.fn(async (ctx: Record<string, unknown>) => {
+      seen.push(ctx);
+      return NON_APPLIED;
+    });
+    const harness = createHarness();
+    await observe(harness, { afterObserve, timeoutMs: 60_000 });
+    const ctx = seen[0] as {
+      page: unknown; context: unknown; tracker: { entries(): unknown[] }; counter: { discardedEntries: number };
+      signal: AbortSignal; remainingMs: number;
+    };
+    expect(ctx.page).toBe(harness.page);
+    expect(ctx.context).toBe(harness.context);
+    expect(typeof ctx.tracker.entries).toBe("function");
+    expect(ctx.counter).toEqual({ discardedEntries: 0 });
+    expect(ctx.signal.aborted).toBe(false);
+    expect(ctx.remainingMs).toBeGreaterThan(0);
+    expect(ctx.remainingMs).toBeLessThanOrEqual(60_000);
+  });
+
+  it("keeps before_consent third-party requests frozen: requests seen by the step stay out of the first reading", async () => {
+    let seenByStep: unknown[] = [];
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", new FakeRequest("https://early.example.org/a.js"));
+      },
+    });
+    const result = await observe(harness, {
+      afterObserve: async ({ tracker }) => {
+        harness.page.emit("request", new FakeRequest("https://late.example.net/b.js"));
+        seenByStep = tracker.entries();
+        return NON_APPLIED;
+      },
+    });
+    expect(result.thirdPartyRequests.map(({ hostname }) => hostname)).toEqual(["early.example.org"]);
+    expect(seenByStep.map((entry) => (entry as { hostname: string }).hostname)).toEqual(["early.example.org", "late.example.net"]);
+  });
+
+  it("does not run the step when the first observation fails", async () => {
+    const afterObserve = vi.fn(async () => NON_APPLIED);
+    const harness = createHarness({ gotoError: Object.assign(new Error("net::ERR_NAME_NOT_RESOLVED"), { name: "Error" }) });
+    const result = await observe(harness, { afterObserve });
+    expect(result.status).toBe("failed");
+    expect(afterObserve).not.toHaveBeenCalled();
+    expect(result).not.toHaveProperty("afterReject");
+  });
+
+  it("turns a throwing step into observation_read_failed without leaking its message", async () => {
+    const harness = createHarness({ cookies: [thirdPartyCookieWith({})] });
+    const result = await observe(harness, {
+      afterObserve: async () => {
+        throw new Error("https://leak.example.net/?secret=SECRET_QUERY_VALUE_55");
+      },
+    });
+    expect(result.status).toBe("failed");
+    expect(result.failureCode).toBe("observation_read_failed");
+    expect(JSON.stringify(result)).not.toContain("SECRET_QUERY_VALUE_55");
+    expect(harness.browser.close).toHaveBeenCalled();
+  });
+
+  it("contains no interaction calls in the observation or reader modules", () => {
+    for (const file of ["public-audit-v2-browser-observation.ts", "public-audit-v2-browser-state-readers.ts"]) {
+      const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
+      expect(source, file).not.toMatch(/\.(click|fill|type|press|check|tap|hover|dispatchEvent|selectOption|setInputFiles)\(/u);
+    }
   });
 });

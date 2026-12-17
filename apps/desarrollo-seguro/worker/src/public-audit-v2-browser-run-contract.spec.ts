@@ -376,3 +376,47 @@ describe("public audit V2 browser run output contract", () => {
     expect(sizes[2]).toBeGreaterThan(MIB);
   });
 });
+
+describe("public audit V2 browser afterReject flag in the run contract", () => {
+  it("defaults to absent (false) and keeps the canonical input unchanged when the flag is not sent", () => {
+    const parsed = parsePublicAuditV2BrowserRunInput(input());
+    expect(parsed).not.toHaveProperty("afterReject");
+    expect(serializePublicAuditV2BrowserRunInput(parsed)).not.toContain("afterReject");
+  });
+
+  it("accepts afterReject true and carries it through the serialized line", () => {
+    const line = serializePublicAuditV2BrowserRunInput(input({ afterReject: true }));
+    expect(parsePublicAuditV2BrowserRunInputText(line).afterReject).toBe(true);
+    expect(serializePublicAuditV2BrowserRunInput(parsePublicAuditV2BrowserRunInputText(line))).toBe(line);
+  });
+
+  it("accepts afterReject false as an explicit value without adding it to the canonical form", () => {
+    expect(parsePublicAuditV2BrowserRunInput(input({ afterReject: false }))).not.toHaveProperty("afterReject");
+  });
+
+  it("rejects a non-boolean afterReject with a closed code, without echoing it", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput(input({ afterReject: "yes" })))).toEqual(["input_after_reject_invalid"]);
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput(input({ afterReject: 1 })))).toEqual(["input_after_reject_invalid"]);
+  });
+
+  it("still rejects unknown keys next to the optional afterReject", () => {
+    expect(() => parsePublicAuditV2BrowserRunInput(input({ afterReject: true, afterRejectMode: "click" })))
+      .toThrow(/input_shape_invalid/u);
+  });
+
+  it("accepts an applied afterReject in the output only when the expectation requested it", () => {
+    const withStep = observed({ afterReject: { status: "control_not_found" } });
+    expect(parsePublicAuditV2BrowserRunOutput(output(withStep), { ...EXPECTED, afterReject: true }).observation.afterReject)
+      .toEqual({ status: "control_not_found" });
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(withStep), EXPECTED))).toEqual(["observation_after_reject_unexpected"]);
+  });
+
+  it("requires afterReject on an observed output when requested", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(observed()), { ...EXPECTED, afterReject: true })))
+      .toEqual(["observation_after_reject_missing"]);
+  });
+
+  it("keeps a failed output without afterReject valid when requested", () => {
+    expect(parsePublicAuditV2BrowserRunOutput(output(failedObserved()), { ...EXPECTED, afterReject: true }).observation.status).toBe("failed");
+  });
+});

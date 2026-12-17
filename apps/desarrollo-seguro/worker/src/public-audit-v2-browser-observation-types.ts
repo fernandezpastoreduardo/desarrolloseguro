@@ -79,4 +79,36 @@ export type PublicAuditV2BrowserObservation = {
    * para el diagnóstico interno. Nunca forma parte del informe publicado.
    */
   navigationCauseCode?: NavigationCauseCode;
+  /**
+   * Solo si se pidió `afterReject` en la entrada: lectura posterior al clic de rechazo (paso de consentimiento).
+   * Ausente cuando no se pidió; nunca contiene textos, URLs ni valores.
+   */
+  afterReject?: PublicAuditV2AfterReject;
 };
+
+/** Estados cerrados del rechazo. Una incertidumbre nunca es una fase observada: solo `applied` incluye lecturas. */
+export const PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES = [
+  "control_not_found",
+  "control_ambiguous",
+  "click_not_applied",
+  "click_uncertain",
+  "capture_failed",
+  "reading_failed",
+] as const;
+
+export type PublicAuditV2AfterRejectNonAppliedStatus = (typeof PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES)[number];
+
+/**
+ * Resultado de la observación posterior al rechazo. Solo `applied` trae lecturas: cookies y almacenamiento con los
+ * mismos topes que la observación previa, peticiones de terceros posteriores al clic (delta) y carga tras el clic.
+ */
+export type PublicAuditV2AfterReject =
+  | {
+      status: "applied";
+      cookies: PublicAuditV2BrowserCookie[];
+      webStorage: PublicAuditV2BrowserWebStorageEntry[];
+      thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
+      pageLoad: PublicAuditV2BrowserPageLoad;
+      pendingRequestCount: number;
+    }
+  | { status: PublicAuditV2AfterRejectNonAppliedStatus };

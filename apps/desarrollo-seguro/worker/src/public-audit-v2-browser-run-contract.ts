@@ -29,6 +29,8 @@ export type PublicAuditV2BrowserRunInput = {
   /** URL https pública, ya canonicalizada con `parseScanTargetUrl`. */
   targetUrl: string;
   budget: PublicAuditV2BrowserRunBudget;
+  /** Pide la observación posterior al rechazo del consentimiento. Ausente equivale a false; canónico: solo aparece si es true. */
+  afterReject?: true;
 };
 
 export type PublicAuditV2BrowserRunOutput = {
@@ -40,6 +42,8 @@ export type PublicAuditV2BrowserRunOutput = {
 export type PublicAuditV2BrowserRunExpectation = {
   requestId: string;
   targetUrl: string;
+  /** Debe coincidir con la entrada: si es true, la observación observada debe traer `afterReject`. Por defecto false. */
+  afterReject?: boolean;
 };
 
 /** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
@@ -55,6 +59,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "budget_timeout_out_of_range",
   "budget_requests_out_of_range",
   "budget_bytes_out_of_range",
+  "input_after_reject_invalid",
   "output_shape_invalid",
   "output_request_id_mismatch",
   "output_hostname_mismatch",
@@ -76,16 +81,19 @@ export class PublicAuditV2BrowserContractError extends Error {
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
+/** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
+const INPUT_OPTIONAL_KEYS = ["afterReject"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 
 /** Valida una entrada de ejecución ya decodificada y devuelve su forma canónica. */
 export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2BrowserRunInput {
   const issues = new Set<PublicAuditV2BrowserContractIssue>();
-  if (!isRecord(value) || !hasExactKeys(value, INPUT_KEYS)) throw contractError("input", ["input_shape_invalid"]);
+  if (!isRecord(value) || !hasOnlyKeys(value, INPUT_KEYS, INPUT_OPTIONAL_KEYS)) throw contractError("input", ["input_shape_invalid"]);
 
   if (value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) issues.add("protocol_version_invalid");
   if (!isUuid(value.requestId)) issues.add("request_id_invalid");
+  const afterReject = parseAfterReject(value, issues);
 
   let targetUrl = "";
   try {
@@ -101,7 +109,16 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     requestId: value.requestId as string,
     targetUrl,
     budget,
+    ...(afterReject ? { afterReject: true as const } : {}),
   };
+}
+
+/** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
+function parseAfterReject(value: Record<string, unknown>, issues: Set<PublicAuditV2BrowserContractIssue>): boolean {
+  if (!Object.hasOwn(value, "afterReject")) return false;
+  if (typeof value.afterReject === "boolean") return value.afterReject;
+  issues.add("input_after_reject_invalid");
+  return false;
 }
 
 /** Decodifica el texto de entrada (una línea JSON), acota su tamaño y valida su contenido. */
@@ -134,7 +151,8 @@ export function parsePublicAuditV2BrowserRunOutput(
   if (!isUuid(value.requestId)) issues.add("request_id_invalid");
   else if (value.requestId !== expected.requestId) issues.add("output_request_id_mismatch");
 
-  for (const issue of observationIssues(value.observation)) issues.add(issue);
+  const afterRejectRequested = expected.afterReject === true;
+  for (const issue of observationIssues(value.observation, { afterRejectRequested })) issues.add(issue);
   if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {
     issues.add("output_hostname_mismatch");
   }
@@ -219,6 +237,11 @@ function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): 
   return Object.keys(value).length === keys.length && keys.every((key) => Object.hasOwn(value, key));
 }
 
+function hasOnlyKeys(value: Record<string, unknown>, required: readonly string[], optional: readonly string[]): boolean {
+  return required.every((key) => Object.hasOwn(value, key)) &&
+    Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
+}
+
 /**
  * Códigos cerrados de fallo de ejecución (W4). Los emite el entrypoint V2 y el coordinador en lugar de una salida.
  * Incluyen todos los códigos de contrato y de observación de entrada/salida, más los propios del proceso.
@@ -229,6 +252,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES = [
   "proxy_missing",
   "proxy_invalid",
   "budget_unsupported",
+  "after_reject_unsupported",
   "runtime_failed",
   "browser_run_failed",
   "proxy_stats_unavailable",

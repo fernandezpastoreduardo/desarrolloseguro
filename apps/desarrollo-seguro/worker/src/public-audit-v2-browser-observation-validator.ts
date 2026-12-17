@@ -2,6 +2,7 @@ import {
   MAX_COOKIES,
   MAX_STORAGE_KEYS,
   MAX_THIRD_PARTY_REQUESTS,
+  PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES,
   PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
 } from "./public-audit-v2-browser-observation-types.js";
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
@@ -29,6 +30,10 @@ export const OBSERVATION_ISSUE_CODES = [
   "web_storage_entry_invalid",
   "third_party_requests_limit_exceeded",
   "third_party_requests_entry_invalid",
+  "observation_after_reject_unexpected",
+  "observation_after_reject_missing",
+  "after_reject_shape_invalid",
+  "after_reject_status_invalid",
 ] as const;
 
 export type ObservationIssueCode = (typeof OBSERVATION_ISSUE_CODES)[number];
@@ -39,8 +44,14 @@ const OBSERVATION_KEYS = [
 ] as const;
 const COOKIE_KEYS = ["name", "domain", "secure", "httpOnly", "sameSite", "session", "setBy"] as const;
 const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
-/** Campo opcional: solo aparece en fallos de navegación sin respuesta HTTP o de arranque (causa interna). */
-const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode"] as const;
+/**
+ * Campos opcionales: `navigationCauseCode` solo aparece en fallos de navegación sin respuesta HTTP o de arranque
+ * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
+ */
+const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject"] as const;
+const AFTER_REJECT_APPLIED_KEYS = ["status", "cookies", "webStorage", "thirdPartyRequests", "pageLoad", "pendingRequestCount"] as const;
+const AFTER_REJECT_NON_APPLIED_KEYS = ["status"] as const;
+const AFTER_REJECT_STATUS_VALUES: readonly unknown[] = ["applied", ...PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES];
 const NAVIGATION_FAILURE_CODES: readonly unknown[] = ["navigation_failed", "navigation_timeout", "navigation_no_response"];
 /** `setup_timeout` solo puede acompañar al fallo de arranque del navegador; el resto de causas, solo a fallos de navegación. */
 const SETUP_FAILURE_CODE = "browser_launch_failed";
@@ -57,11 +68,20 @@ const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[
 const NAME_PATTERN = /^[^\p{Cc}]{0,256}$/u;
 const RESOURCE_TYPE_PATTERN = /^[a-z]{1,32}$/u;
 
+/** Qué se pidió en la entrada: el validador acepta `afterReject` solo si la entrada lo solicitó. */
+export type ObservationValidationOptions = {
+  afterRejectRequested: boolean;
+};
+
 /**
  * Devuelve los incumplimientos de forma de un resultado de observación (vacío si es válido).
  * Valida tipos, enumeraciones, límites de listas y coherencia entre status, failureCode y listas.
+ * `afterReject` solo se admite si `afterRejectRequested` es true; con ese flag, debe estar en toda observación observada.
  */
-export function observationIssues(value: unknown): ObservationIssueCode[] {
+export function observationIssues(
+  value: unknown,
+  options: ObservationValidationOptions = { afterRejectRequested: false },
+): ObservationIssueCode[] {
   const issues = new Set<ObservationIssueCode>();
   if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
@@ -79,6 +99,7 @@ export function observationIssues(value: unknown): ObservationIssueCode[] {
   if (!Number.isSafeInteger(discardedEntries) || (discardedEntries as number) < 0) issues.add("observation_discarded_entries_invalid");
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   checkNavigationCause(value, status, failureCode, issues);
+  checkAfterReject(value, status, options.afterRejectRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -111,6 +132,47 @@ function checkPageLoad(
     issues.add("observation_pending_request_count_invalid");
   }
   if (pageLoad === "complete" && pendingRequestCount !== 0) issues.add("observation_page_load_inconsistent");
+}
+
+/**
+ * `afterReject` solo existe en observaciones observadas y con el paso pedido. Pedido y observado exige la presencia;
+ * en cualquier otro caso su presencia es un incumplimiento. El resultado se valida con forma estricta por status.
+ */
+function checkAfterReject(
+  value: Record<string, unknown>,
+  status: unknown,
+  requested: boolean,
+  issues: Set<ObservationIssueCode>,
+): void {
+  const expected = requested && status === "observed";
+  if (!Object.hasOwn(value, "afterReject")) {
+    if (expected) issues.add("observation_after_reject_missing");
+    return;
+  }
+  if (!expected) {
+    issues.add("observation_after_reject_unexpected");
+    return;
+  }
+  for (const issue of afterRejectIssues(value.afterReject)) issues.add(issue);
+}
+
+function afterRejectIssues(value: unknown): ObservationIssueCode[] {
+  if (!isRecord(value)) return ["after_reject_shape_invalid"];
+  if (!AFTER_REJECT_STATUS_VALUES.includes(value.status)) return ["after_reject_status_invalid"];
+  if (value.status !== "applied") {
+    return hasExactKeys(value, AFTER_REJECT_NON_APPLIED_KEYS) ? [] : ["after_reject_shape_invalid"];
+  }
+  if (!hasExactKeys(value, AFTER_REJECT_APPLIED_KEYS)) return ["after_reject_shape_invalid"];
+  if (!Array.isArray(value.cookies) || !Array.isArray(value.webStorage) || !Array.isArray(value.thirdPartyRequests)) {
+    return ["after_reject_shape_invalid"];
+  }
+  // Mismos topes y mismas reglas de forma de entrada que la observación previa, con sus propios códigos de lista.
+  const issues = new Set<ObservationIssueCode>();
+  checkList(value.cookies, MAX_COOKIES, "cookies", isCookie, issues);
+  checkList(value.webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
+  checkList(value.thirdPartyRequests, MAX_THIRD_PARTY_REQUESTS, "third_party_requests", isThirdPartyRequest, issues);
+  checkPageLoad("observed", value.pageLoad, value.pendingRequestCount, issues);
+  return [...issues];
 }
 
 /** La causa interna solo puede acompañar a un fallo de navegación; nunca a un resultado observado. */
