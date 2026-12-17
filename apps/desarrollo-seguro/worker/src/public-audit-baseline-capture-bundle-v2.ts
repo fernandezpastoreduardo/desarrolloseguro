@@ -149,6 +149,7 @@ function unreachedPhase(phase: "rejected" | "accepted" | "after_withdrawal", che
     })),
     sources: { network: "incomplete", dns: "incomplete", tls: "incomplete", headers: "incomplete" },
     causes,
+    browserLoadComplete: true,
     events: [],
     dnsResolutions: [],
     tlsConnections: [],
@@ -166,9 +167,10 @@ function browserBeforeChoiceFacts(
   browser: PublicAuditBrowserAnnotatedFactsV2 | undefined,
   initialObservedAt: string | null,
 ) {
-  if (browser === undefined) return { cookies: [], webStorage: [], thirdPartyRequests: [] };
+  if (browser === undefined) return { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true };
   if (initialObservedAt === null) throw new Error("public_audit_baseline_browser_without_initial_checkpoint");
   return {
+    browserLoadComplete: browser.browserLoadComplete,
     cookies: browser.cookies.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
     webStorage: browser.webStorage.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
     thirdPartyRequests: browser.thirdPartyRequests.map((fact) => ({ ...fact, observedAt: initialObservedAt })),

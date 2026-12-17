@@ -105,6 +105,11 @@ export type PublicAuditCapturePhaseFactsV2 = {
   checkpoints: PublicAuditCaptureCheckpointFactV2[];
   sources: Record<"network" | "dns" | "tls" | "headers", "complete" | "incomplete">;
   causes: Record<"network" | "dns" | "tls" | "headers", PublicAuditCaptureSourceCauseV2 | null>;
+  /**
+   * Carga del navegador completa (`pageLoad` "complete") en la fase. Ausente en bundles anteriores: se trata como true,
+   * es decir, la regla estricta de `pending` de siempre.
+   */
+  browserLoadComplete: boolean;
   events: PublicAuditCaptureNetworkFactV2[];
   dnsResolutions: PublicAuditCaptureDnsFactV2[];
   tlsConnections: PublicAuditCaptureTlsFactV2[];
@@ -154,6 +159,10 @@ const SOURCE_CAUSES: readonly PublicAuditCaptureSourceCauseV2[] = [
   "tls_metadata_unavailable", "tls_validation_failed", "http_metadata_unavailable",
   "redirect_metadata_inconsistent", "headers_metadata_unavailable",
 ];
+const PHASE_KEYS = [
+  "phase", "checkpoints", "sources", "causes", "events", "dnsResolutions", "tlsConnections",
+  "cookies", "webStorage", "thirdPartyRequests",
+] as const;
 const RESOURCE_TYPES = PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2;
 const TLS_PROTOCOLS = ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const;
 
@@ -213,16 +222,15 @@ function parsePhase(
   expectedPhase: PublicAuditCapturePhaseV2,
   requestedHostname: string,
 ): PublicAuditCapturePhaseFactsV2 {
-  if (!isRecord(input) || !hasExactKeys(input, [
-    "phase", "checkpoints", "sources", "causes", "events", "dnsResolutions", "tlsConnections",
-    "cookies", "webStorage", "thirdPartyRequests",
-  ]) || input.phase !== expectedPhase || !Array.isArray(input.checkpoints) ||
+  if (!isRecord(input) || !(hasExactKeys(input, PHASE_KEYS) || hasExactKeys(input, [...PHASE_KEYS, "browserLoadComplete"]))
+    || input.phase !== expectedPhase || !Array.isArray(input.checkpoints) ||
       !Array.isArray(input.events) || !Array.isArray(input.dnsResolutions) || !Array.isArray(input.tlsConnections) ||
       input.events.length > MAX_SOURCE_FACTS_PER_BRANCH || input.dnsResolutions.length > MAX_SOURCE_FACTS_PER_BRANCH ||
       input.tlsConnections.length > MAX_SOURCE_FACTS_PER_BRANCH) invalid();
 
   const checkpoints = parseCheckpoints(input.checkpoints, expectedPhase);
   const sources = parseSources(input.sources);
+  const browserLoadComplete = parseBrowserLoadComplete(input);
   const causes = parseCauses(input.causes, sources);
   validateCheckpointSourceSummaries(checkpoints, sources, causes);
   const checkpointByName = new Map(checkpoints.map((checkpoint) => [checkpoint.checkpoint, checkpoint]));
@@ -239,11 +247,19 @@ function parsePhase(
     requestedHostname,
     initialObservedAt: checkpointByName.get("initial")?.observedAt ?? null,
     networkComplete: sources.network === "complete",
+    browserLoadComplete,
   });
   return {
-    phase: expectedPhase, checkpoints, sources, causes, events, dnsResolutions, tlsConnections,
+    phase: expectedPhase, checkpoints, sources, causes, browserLoadComplete, events, dnsResolutions, tlsConnections,
     cookies: browser.cookies, webStorage: browser.webStorage, thirdPartyRequests: browser.thirdPartyRequests,
   };
+}
+
+/** Ausente en bundles anteriores al campo: se interpreta como carga completa (regla estricta). */
+function parseBrowserLoadComplete(input: Record<string, unknown>): boolean {
+  if (!("browserLoadComplete" in input)) return true;
+  if (typeof input.browserLoadComplete !== "boolean") invalid();
+  return input.browserLoadComplete;
 }
 
 function parseCheckpoints(input: unknown[], phase: PublicAuditCapturePhaseV2): PublicAuditCaptureCheckpointFactV2[] {

@@ -28,9 +28,9 @@ const SYNTHETIC_CATALOG: PublicAuditTrackerCatalogV2 = createPublicAuditTrackerC
 });
 
 function observation(overrides: Partial<PublicAuditV2BrowserObservation> = {}): Pick<
-  PublicAuditV2BrowserObservation, "observedAt" | "cookies" | "webStorage" | "thirdPartyRequests"
+  PublicAuditV2BrowserObservation, "observedAt" | "pageLoad" | "cookies" | "webStorage" | "thirdPartyRequests"
 > {
-  return { observedAt: OBSERVED_AT, cookies: [], webStorage: [], thirdPartyRequests: [], ...overrides };
+  return { observedAt: OBSERVED_AT, pageLoad: "complete", cookies: [], webStorage: [], thirdPartyRequests: [], ...overrides };
 }
 
 const cookie = (name: string, domain: string) => ({
@@ -177,5 +177,14 @@ describe("annotateBrowserObservationWithRecognition edge cases", () => {
       observation({ thirdPartyRequests: [request("b.acme-two.example")] }), SITE, catalog,
     );
     expect(result.thirdPartyRequests[0]?.recognition).toMatchObject({ providerId: "acme-advertising", category: "advertising" });
+  });
+});
+
+describe("annotateBrowserObservationWithRecognition browser load", () => {
+  it("publishes browserLoadComplete from pageLoad: complete is true, incomplete is false", () => {
+    expect(annotateBrowserObservationWithRecognition(observation({ pageLoad: "complete" }), SITE, SYNTHETIC_CATALOG)
+      .browserLoadComplete).toBe(true);
+    expect(annotateBrowserObservationWithRecognition(observation({ pageLoad: "incomplete" }), SITE, SYNTHETIC_CATALOG)
+      .browserLoadComplete).toBe(false);
   });
 });

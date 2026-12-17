@@ -41,6 +41,7 @@ const CATALOG = createPublicAuditTrackerCatalogV2({
 function browserWithAnalyticsCookie() {
   return annotateBrowserObservationWithRecognition({
     observedAt: T,
+    pageLoad: "complete",
     cookies: [{ name: "_sa", domain: "stats.example.net", secure: true, httpOnly: false, sameSite: "none", session: false, setBy: "unknown" }],
     webStorage: [],
     thirdPartyRequests: [],
@@ -135,7 +136,7 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
   });
 
   it("keeps the technical summary and no legal source when no curated non-necessary row exists", () => {
-    const { run, report } = aggregate(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [] } }));
+    const { run, report } = aggregate(capture({ browser: { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true } }));
 
     expect(report.findings.filter(({ classification }) => classification === "legal")).toEqual([]);
     expect(report.legalConsequences).toEqual([]);
@@ -148,6 +149,7 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
   it("does not accredit an unrecognized cookie even when the browser observed it", () => {
     const unrecognized = annotateBrowserObservationWithRecognition({
       observedAt: T,
+      pageLoad: "complete",
       cookies: [{ name: "lang", domain: SITE, secure: true, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
       webStorage: [], thirdPartyRequests: [],
     }, SITE, CATALOG);

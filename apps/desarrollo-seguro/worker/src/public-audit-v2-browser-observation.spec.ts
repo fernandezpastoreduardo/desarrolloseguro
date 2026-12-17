@@ -2,6 +2,8 @@ import type { Browser } from "playwright";
 import { describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_OBSERVATION_TIMEOUT_MS,
+  DEFAULT_QUIET_MAX_WAIT_MS,
+  DEFAULT_QUIET_WINDOW_MS,
   hasIdentifierParam,
   IDENTIFIER_PARAM_NAMES,
   observePublicAuditV2BeforeChoice,
@@ -94,6 +96,10 @@ class FakePage {
   /** URL de la página principal tras la navegación; por defecto la solicitada, o la que el test fije (redirección). */
   finalUrl = "";
   closed = false;
+  /** Código HTTP de la respuesta del documento principal; `null` simula una navegación sin respuesta. */
+  statusCode: number | null = 200;
+  /** Si `false`, la página nunca dispara `load` (simula un recurso colgado). */
+  loadEvent = true;
 
   constructor(
     private readonly frameList: FakeFrame[],
@@ -107,10 +113,13 @@ class FakePage {
   emit(event: string, arg: unknown): void {
     for (const listener of this.listeners.get(event) ?? []) listener(arg);
   }
-  async goto(url: string, options: unknown): Promise<void> {
+  async goto(url: string, options: unknown): Promise<FakeResponse | null> {
     this.gotoCalls.push({ url, options });
     this.finalUrl = url;
     await this.onGoto(this);
+    if (this.loadEvent) this.emit("load", undefined);
+    if (this.statusCode === null) return null;
+    return new FakeResponse(new FakeRequest(url, "document"), this.statusCode);
   }
   url(): string {
     return this.finalUrl;
@@ -161,6 +170,10 @@ type HarnessOptions = {
   onGoto?: (page: FakePage) => Promise<void>;
   launchError?: Error;
   gotoError?: Error;
+  /** Código HTTP del documento principal; `null` para una navegación sin respuesta. Por defecto 200. */
+  status?: number | null;
+  /** `false` para que la página no dispare `load`. Por defecto `true`. */
+  loadEvent?: boolean;
 };
 
 function createHarness(options: HarnessOptions = {}) {
@@ -177,6 +190,8 @@ function createHarness(options: HarnessOptions = {}) {
     },
     contextEmit,
   );
+  page.statusCode = options.status === undefined ? 200 : options.status;
+  page.loadEvent = options.loadEvent ?? true;
   const routes: { handler?: RouteHandler } = {};
   const context = {
     cookies: vi.fn(async () => {
@@ -222,7 +237,8 @@ function observe(
     proxyUrl: PROXY_URL,
     signal: new AbortController().signal,
     launcher: harness.launcher as unknown as BrowserLauncher,
-    settleMs: 0,
+    quietWindowMs: 0,
+    quietMaxWaitMs: 200,
     now,
     ...overrides,
   });
@@ -394,14 +410,15 @@ describe("observePublicAuditV2BeforeChoice", () => {
     expect(harness.launcher).not.toHaveBeenCalled();
   });
 
-  it("aborts during settle, closes browser and context, and reports observation_aborted", async () => {
+  it("aborts while waiting for the network to settle, closes browser and context, and reports observation_aborted", async () => {
     const controller = new AbortController();
     const harness = createHarness({
-      onGoto: async () => {
-        controller.abort();
+      onGoto: async (page) => {
+        page.emit("request", new FakeRequest("https://cdn.example.net/slow.js"));
+        setTimeout(() => controller.abort(), 10);
       },
     });
-    const result = await observe(harness, { signal: controller.signal, settleMs: 10_000 });
+    const result = await observe(harness, { signal: controller.signal, quietWindowMs: 10_000, quietMaxWaitMs: 10_000 });
     expect(result).toMatchObject({ status: "failed", failureCode: "observation_aborted" });
     expect(harness.context.close).toHaveBeenCalledTimes(1);
     expect(harness.browser.close).toHaveBeenCalledTimes(1);
@@ -422,7 +439,8 @@ describe("observePublicAuditV2BeforeChoice", () => {
       proxyUrl: PROXY_URL,
       signal: controller.signal,
       launcher: launcher as unknown as BrowserLauncher,
-      settleMs: 0,
+      quietWindowMs: 0,
+      quietMaxWaitMs: 200,
       now,
     });
     releaseLaunch(browser as unknown as Browser);
@@ -442,11 +460,14 @@ describe("observePublicAuditV2BeforeChoice", () => {
     expect(harness.browser.close).toHaveBeenCalledTimes(1);
   });
 
-  it("maps other navigation errors to navigation_failed and passes the timeout to goto", async () => {
-    const harness = createHarness({ gotoError: new Error("net::ERR_NAME_NOT_RESOLVED") });
-    const result = await observe(harness, { timeoutMs: 1234 });
-    expect(result).toMatchObject({ status: "failed", failureCode: "navigation_failed" });
-    expect(harness.page.gotoCalls).toEqual([{ url: "https://example.es/", options: { waitUntil: "load", timeout: 1234 } }]);
+  it("maps an immediate network error without response to navigation_failed with a closed internal cause, and passes the timeout to goto", async () => {
+    const harness = createHarness({ gotoError: new Error("net::ERR_NAME_NOT_RESOLVED at https://example.es/") });
+    const onDiagnostic = vi.fn();
+    const result = await observe(harness, { timeoutMs: 1234, onDiagnostic });
+    expect(result).toMatchObject({ status: "failed", failureCode: "navigation_failed", pageLoad: null, pendingRequestCount: null });
+    expect(harness.page.gotoCalls).toEqual([{ url: "https://example.es/", options: { waitUntil: "commit", timeout: 1234 } }]);
+    expect(onDiagnostic).toHaveBeenCalledWith({ stage: "observe", pageLoad: null, pendingRequestCount: null, causeCode: "navigation_dns_failed" });
+    expect(JSON.stringify(result)).not.toContain("ERR_NAME");
     expect(harness.context.close).toHaveBeenCalledTimes(1);
   });
 
@@ -454,6 +475,30 @@ describe("observePublicAuditV2BeforeChoice", () => {
     const harness = createHarness({ launchError: new Error("executable missing") });
     const result = await observe(harness);
     expect(result).toMatchObject({ status: "failed", failureCode: "browser_launch_failed", requestedHostname: "example.es" });
+  });
+
+  it("records setup_timeout as the internal cause when the browser launch times out, without leaking the raw error", async () => {
+    const timeout = new Error("browserType.launch: Timeout 1234ms exceeded at /private/path");
+    timeout.name = "TimeoutError";
+    const onDiagnostic = vi.fn();
+    const harness = createHarness({ launchError: timeout });
+    const result = await observe(harness, { onDiagnostic });
+    expect(result).toMatchObject({ status: "failed", failureCode: "browser_launch_failed", pageLoad: null, pendingRequestCount: null });
+    expect(onDiagnostic).toHaveBeenCalledWith({ stage: "observe", pageLoad: null, pendingRequestCount: null, causeCode: "setup_timeout" });
+    expect(JSON.stringify(result)).not.toContain("private/path");
+  });
+
+  it("maps a launch that outlives the whole budget to browser_launch_failed with setup_timeout, not navigation_timeout", async () => {
+    const onDiagnostic = vi.fn();
+    const launcher = vi.fn(() => new Promise<Browser>((_resolve, reject) => setTimeout(() => reject(new Error("closed")), 200)));
+    const result = await observe(createHarness(), {
+      launcher: launcher as unknown as BrowserLauncher,
+      timeoutMs: 20,
+      quietMaxWaitMs: 0,
+      onDiagnostic,
+    });
+    expect(result).toMatchObject({ status: "failed", failureCode: "browser_launch_failed", pageLoad: null, pendingRequestCount: null });
+    expect(onDiagnostic).toHaveBeenCalledWith({ stage: "observe", pageLoad: null, pendingRequestCount: null, causeCode: "setup_timeout" });
   });
 
   it("passes the timeout to the browser launch, so a hung launch cannot outlive the observation budget", async () => {
@@ -482,7 +527,7 @@ describe("observePublicAuditV2BeforeChoice", () => {
     expect(harness.page.closed).toBe(false);
   });
 
-  it("maps a failing cookie read after the load to observation_read_failed, not to navigation_failed", async () => {
+  it("maps a failing cookie read after the load to observation_read_failed", async () => {
     const harness = createHarness({ cookiesError: new Error("Target page, context or browser has been closed") });
     const result = await observe(harness);
     expect(result).toMatchObject({ status: "failed", failureCode: "observation_read_failed" });
@@ -558,11 +603,14 @@ describe("observePublicAuditV2BeforeChoice", () => {
   });
 
   it("fails with navigation_timeout when the whole observation exceeds its deadline, and closes the browser", async () => {
+    const onDiagnostic = vi.fn();
     const harness = createHarness({
       onGoto: () => new Promise<void>((_resolve, reject) => setTimeout(() => reject(new Error("closed")), 200)),
     });
-    const result = await observe(harness, { timeoutMs: 20 });
+    // Con quietMaxWaitMs a 0 el tope de seguridad coincide con timeoutMs: la parada por plazo gana sobre el error.
+    const result = await observe(harness, { timeoutMs: 20, quietMaxWaitMs: 0, onDiagnostic });
     expect(result).toMatchObject({ status: "failed", failureCode: "navigation_timeout" });
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ causeCode: "navigation_deadline_exceeded" }));
     expect(harness.browser.close).toHaveBeenCalledTimes(1);
   });
 
@@ -630,6 +678,153 @@ describe("observePublicAuditV2BeforeChoice", () => {
   it("stamps observedAt with the injected clock in UTC ISO format", async () => {
     const result = await observe(createHarness());
     expect(result.observedAt).toBe("2026-12-16T10:00:00.000Z");
+  });
+});
+
+describe("observePublicAuditV2BeforeChoice page load completeness", () => {
+  it("cuts the quiet wait at the total budget and reports an incomplete observed load, never a failure", async () => {
+    const onDiagnostic = vi.fn();
+    const hanging = new FakeRequest("https://cdn.example.net/hang.js", "fetch");
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", hanging);
+      },
+    });
+    // El plazo de reposo (5 s) es mayor que el presupuesto total (60 ms): manda el presupuesto.
+    const started = performance.now();
+    const result = await observe(harness, { timeoutMs: 60, quietWindowMs: 10, quietMaxWaitMs: 5_000, onDiagnostic });
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(result).toMatchObject({ status: "observed", failureCode: null, pageLoad: "incomplete", pendingRequestCount: 1 });
+    expect(onDiagnostic).toHaveBeenCalledWith({ stage: "observe", pageLoad: "incomplete", pendingRequestCount: 1, causeCode: null });
+    expect(harness.browser.close).toHaveBeenCalledTimes(1);
+  });
+
+  it("uses 1 000 ms of quiet window and a 30 000 ms maximum wait from load by default", () => {
+    expect(DEFAULT_QUIET_WINDOW_MS).toBe(1_000);
+    expect(DEFAULT_QUIET_MAX_WAIT_MS).toBe(30_000);
+  });
+
+  it("reports a complete load when the page finishes its requests before the quiet window ends", async () => {
+    const script = new FakeRequest("https://example.es/app.js", "script", 10);
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", script);
+        page.emit("requestfinished", script);
+      },
+    });
+    const result = await observe(harness, { quietWindowMs: 20 });
+    expect(result).toMatchObject({ status: "observed", failureCode: null, pageLoad: "complete", pendingRequestCount: 0 });
+  });
+
+  it("reports an incomplete load with the open request counted when the network never calms down", async () => {
+    const hanging = new FakeRequest(`https://cdn.example.net/poll.js?GCLID=${SECRET_QUERY}`, "fetch");
+    const harness = createHarness({
+      cookies: [thirdPartyCookieWith({})],
+      onGoto: async (page) => {
+        page.emit("request", hanging);
+      },
+    });
+    const result = await observe(harness, { quietWindowMs: 10, quietMaxWaitMs: 50 });
+    expect(result).toMatchObject({
+      status: "observed",
+      pageLoad: "incomplete",
+      pendingRequestCount: 1,
+      thirdPartyRequests: [expect.objectContaining({ hostname: "cdn.example.net", outcome: "pending" })],
+    });
+    expect(result.cookies).toHaveLength(1);
+    expect(JSON.stringify(result)).not.toContain(SECRET_QUERY);
+  });
+
+  it("restarts the quiet window with a request that opens after load and completes before the window ends", async () => {
+    const late = new FakeRequest("https://cdn.example.net/late.js", "script", 5);
+    const harness = createHarness({
+      onGoto: async (page) => {
+        setTimeout(() => page.emit("request", late), 20);
+        setTimeout(() => {
+          page.emit("response", new FakeResponse(late, 200));
+          page.emit("requestfinished", late);
+        }, 60);
+      },
+    });
+    const result = await observe(harness, { quietWindowMs: 100, quietMaxWaitMs: 5_000 });
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete", pendingRequestCount: 0 });
+    expect(result.thirdPartyRequests).toEqual([
+      { hostname: "cdn.example.net", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: false },
+    ]);
+  });
+
+  it.each([
+    [399, "complete"],
+    [404, "incomplete"],
+    [503, "incomplete"],
+  ])("gives pageLoad %s for HTTP %i of the main document even when load and quiet window succeed", async (status, pageLoad) => {
+    const harness = createHarness({
+      status,
+      cookies: [thirdPartyCookieWith({})],
+      frames: [new FakeFrame("https://example.es/", { localKeys: ["theme"], sessionKeys: [], indexedDbNames: [] })],
+    });
+    const result = await observe(harness);
+    expect(result).toMatchObject({
+      status: "observed",
+      pageLoad,
+      pendingRequestCount: 0,
+      webStorage: [expect.objectContaining({ keyName: "theme" })],
+    });
+    expect(result.cookies).toHaveLength(1);
+  });
+
+  it("observes the load as incomplete when load does not arrive within timeoutMs but the document responded", async () => {
+    const stuck = new FakeRequest("https://cdn.example.net/stuck.js", "script");
+    const onDiagnostic = vi.fn();
+    const harness = createHarness({
+      loadEvent: false,
+      cookies: [thirdPartyCookieWith({})],
+      onGoto: async (page) => {
+        page.emit("request", stuck);
+      },
+    });
+    const result = await observe(harness, { timeoutMs: 30, quietMaxWaitMs: 200, onDiagnostic });
+    expect(result).toMatchObject({
+      status: "observed",
+      failureCode: null,
+      pageLoad: "incomplete",
+      thirdPartyRequests: [expect.objectContaining({ hostname: "cdn.example.net", outcome: "pending" })],
+    });
+    expect(result.pendingRequestCount).toBeGreaterThan(0);
+    expect(result.cookies).toHaveLength(1);
+    expect(onDiagnostic).toHaveBeenCalledWith({
+      stage: "observe",
+      pageLoad: "incomplete",
+      pendingRequestCount: result.pendingRequestCount,
+      causeCode: null,
+    });
+    expect(JSON.stringify(onDiagnostic.mock.calls)).not.toContain("cdn.example.net");
+  });
+
+  it("fails with navigation_no_response and no page load when goto returns no response object", async () => {
+    const onDiagnostic = vi.fn();
+    const harness = createHarness({ status: null });
+    const result = await observe(harness, { onDiagnostic });
+    expect(result).toEqual(expect.objectContaining({
+      status: "failed",
+      failureCode: "navigation_no_response",
+      pageLoad: null,
+      pendingRequestCount: null,
+      cookies: [],
+    }));
+    expect(onDiagnostic).toHaveBeenCalledWith({ stage: "observe", pageLoad: null, pendingRequestCount: null, causeCode: "navigation_no_response" });
+    expect(Object.keys(result)).not.toContain("causeCode");
+  });
+
+  it("records a closed cause for a navigation that never sends headers, without leaking the raw error", async () => {
+    const timeout = new Error("page.goto: Timeout 120000ms exceeded at https://example.es/");
+    timeout.name = "TimeoutError";
+    const onDiagnostic = vi.fn();
+    const harness = createHarness({ gotoError: timeout });
+    const result = await observe(harness, { onDiagnostic });
+    expect(result).toMatchObject({ status: "failed", failureCode: "navigation_timeout", pageLoad: null, pendingRequestCount: null });
+    expect(onDiagnostic).toHaveBeenCalledWith(expect.objectContaining({ causeCode: "navigation_timeout_without_headers" }));
+    expect(JSON.stringify(result)).not.toContain("Timeout");
   });
 });
 

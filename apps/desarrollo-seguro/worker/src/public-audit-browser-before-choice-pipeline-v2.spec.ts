@@ -51,6 +51,7 @@ const CATALOG = createPublicAuditTrackerCatalogV2({
 function annotatedBrowser(): PublicAuditBrowserAnnotatedFactsV2 {
   return annotateBrowserObservationWithRecognition({
     observedAt: T,
+    pageLoad: "complete",
     cookies: [
       { name: "_sad", domain: "ads.example.net", secure: true, httpOnly: false, sameSite: "none", session: false, setBy: "unknown" },
       { name: "session", domain: SITE, secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" },

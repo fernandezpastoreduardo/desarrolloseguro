@@ -70,6 +70,11 @@ export type PublicAuditBrowserBeforeChoiceContextV2 = {
   initialObservedAt: string | null;
   /** true si la fuente `network` de la fase está completa (sin `pending`). */
   networkComplete: boolean;
+  /**
+   * true si la carga del navegador terminó (`pageLoad` "complete"). Un hecho de tercero `pending` solo es válido
+   * cuando la carga es incompleta. Independiente de `networkComplete`.
+   */
+  browserLoadComplete: boolean;
 };
 
 const COOKIE_KEYS = [
@@ -168,7 +173,7 @@ function parseThirdPartyRequest(
       !isOneOf(PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2, input.outcome) ||
       typeof input.hasIdentifierParam !== "boolean" || input.observedAt !== observedAt) invalid();
   if ((input.outcome === "completed") !== (input.statusCode !== null)) invalid();
-  if (input.outcome === "pending" && context.networkComplete) invalid();
+  if (input.outcome === "pending" && context.browserLoadComplete) invalid();
   return {
     hostname: input.hostname as string,
     resourceType: input.resourceType,

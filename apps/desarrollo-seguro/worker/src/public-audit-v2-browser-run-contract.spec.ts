@@ -31,12 +31,20 @@ function observed(overrides: Partial<PublicAuditV2BrowserObservation> = {}): Pub
     status: "observed",
     failureCode: null,
     requestedHostname: "example.org",
-    observedAt: "2026-12-16T10:00:00.000Z",
+    pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:00.000Z",
     cookies: [{ name: "session", domain: "example.org", secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" }],
     webStorage: [{ storageKind: "local_storage", keyName: "theme", hostname: "example.org" }],
     thirdPartyRequests: [{ hostname: "tracker.example.net", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: true }],
     discardedEntries: 0,
     ...overrides,
+  };
+}
+
+/** Resultado fallido: sin listas y con la carga y el recuento en null, como exige el contrato. */
+function failedObserved(failureCode: PublicAuditV2BrowserObservation["failureCode"] = "navigation_timeout"): PublicAuditV2BrowserObservation {
+  return {
+    ...observed(), status: "failed", failureCode, pageLoad: null, pendingRequestCount: null,
+    cookies: [], webStorage: [], thirdPartyRequests: [],
   };
 }
 
@@ -55,6 +63,52 @@ function issuesOf(run: () => unknown): string[] {
   }
   throw new Error("expected a PublicAuditV2BrowserContractError");
 }
+
+describe("public audit V2 browser navigation cause in the output", () => {
+  const navigationFailed = (overrides: Partial<PublicAuditV2BrowserObservation>): PublicAuditV2BrowserObservation => observed({
+    status: "failed", failureCode: "navigation_failed", pageLoad: null, pendingRequestCount: null,
+    cookies: [], webStorage: [], thirdPartyRequests: [], ...overrides,
+  });
+
+  it("accepts a closed navigation cause on a failed navigation without response", () => {
+    const line = serializePublicAuditV2BrowserRunOutput({ protocolVersion: 1, requestId: REQUEST_ID, observation: navigationFailed({ navigationCauseCode: "navigation_proxy_failed" }) }, EXPECTED);
+    expect(parsePublicAuditV2BrowserRunOutputText(line, EXPECTED).observation.navigationCauseCode).toBe("navigation_proxy_failed");
+  });
+
+  it("rejects a navigation cause on an observed result or on a non-navigation failure", () => {
+    const observedWithCause = { ...observed(), navigationCauseCode: "navigation_dns_failed" };
+    const nonNavigation = navigationFailed({ failureCode: "browser_launch_failed", navigationCauseCode: "navigation_dns_failed" });
+    for (const observation of [observedWithCause, nonNavigation]) {
+      expect(() => parsePublicAuditV2BrowserRunOutput({ protocolVersion: 1, requestId: REQUEST_ID, observation }, EXPECTED))
+        .toThrow(PublicAuditV2BrowserContractError);
+      expect(() => parsePublicAuditV2BrowserRunOutput({ protocolVersion: 1, requestId: REQUEST_ID, observation }, EXPECTED))
+        .toThrow(/observation_navigation_cause_invalid/u);
+    }
+  });
+
+  it("accepts setup_timeout only on a browser_launch_failed, and rejects it on a navigation failure", () => {
+    const setup = navigationFailed({ failureCode: "browser_launch_failed", navigationCauseCode: "setup_timeout" });
+    expect(parsePublicAuditV2BrowserRunOutputText(
+      serializePublicAuditV2BrowserRunOutput({ protocolVersion: 1, requestId: REQUEST_ID, observation: setup }, EXPECTED),
+      EXPECTED,
+    ).observation.navigationCauseCode).toBe("setup_timeout");
+    const onNavigation = navigationFailed({ failureCode: "navigation_timeout", navigationCauseCode: "setup_timeout" });
+    expect(() => parsePublicAuditV2BrowserRunOutput({ protocolVersion: 1, requestId: REQUEST_ID, observation: onNavigation }, EXPECTED))
+      .toThrow(/observation_navigation_cause_invalid/u);
+  });
+
+  it("rejects a navigation cause outside the closed list, without echoing it", () => {
+    const observation = { ...navigationFailed({}), navigationCauseCode: "https://example.org/secret" };
+    let message = "";
+    try {
+      parsePublicAuditV2BrowserRunOutput({ protocolVersion: 1, requestId: REQUEST_ID, observation }, EXPECTED);
+    } catch (error) {
+      message = (error as Error).message;
+    }
+    expect(message).toContain("observation_navigation_cause_invalid");
+    expect(message).not.toContain("example.org");
+  });
+});
 
 describe("public audit V2 browser run input contract", () => {
   it("accepts a public https target and canonicalizes it like V1", () => {
@@ -164,25 +218,74 @@ describe("public audit V2 browser run output contract", () => {
   });
 
   it("accepts a failed observation with a closed failure code and empty lists", () => {
-    const failed = observed({ status: "failed", failureCode: "navigation_timeout", cookies: [], webStorage: [], thirdPartyRequests: [] });
+    const failed = failedObserved("navigation_timeout");
     expect(parsePublicAuditV2BrowserRunOutput(output(failed), EXPECTED).observation.failureCode).toBe("navigation_timeout");
   });
 
+  it("accepts a failed observation with the no-response code and null page load fields", () => {
+    expect(parsePublicAuditV2BrowserRunOutput(output(failedObserved("navigation_no_response")), EXPECTED).observation.failureCode)
+      .toBe("navigation_no_response");
+  });
+
+  it("accepts a failed observation with the immediate network error code and null page load fields", () => {
+    expect(parsePublicAuditV2BrowserRunOutput(output(failedObserved("navigation_failed")), EXPECTED).observation.failureCode)
+      .toBe("navigation_failed");
+  });
+
+  it("accepts an incomplete page load with pending requests, and a complete one with none", () => {
+    const incomplete = observed({ pageLoad: "incomplete", pendingRequestCount: 2 });
+    expect(parsePublicAuditV2BrowserRunOutput(output(incomplete), EXPECTED).observation.pageLoad).toBe("incomplete");
+    expect(parsePublicAuditV2BrowserRunOutput(output(observed()), EXPECTED).observation.pendingRequestCount).toBe(0);
+  });
+
+  it("rejects a page load outside the closed values and a page load on a failed result", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(observed({ pageLoad: "partial" as never })), EXPECTED)))
+      .toEqual(["observation_page_load_invalid"]);
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(observed({ pageLoad: null })), EXPECTED)))
+      .toEqual(["observation_page_load_invalid"]);
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output({ ...failedObserved(), pageLoad: "complete" }), EXPECTED)))
+      .toEqual(["observation_page_load_invalid"]);
+  });
+
+  it("rejects a pending count on a failed result and a count that is not a non-negative integer on an observed one", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output({ ...failedObserved(), pendingRequestCount: 0 }), EXPECTED)))
+      .toEqual(["observation_pending_request_count_invalid"]);
+    for (const pendingRequestCount of [null, -1, 1.5, "2", Number.MAX_SAFE_INTEGER + 1]) {
+      expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(
+        output(observed({ pageLoad: "incomplete", pendingRequestCount: pendingRequestCount as never })), EXPECTED,
+      ))).toEqual(["observation_pending_request_count_invalid"]);
+    }
+  });
+
+  it("rejects a complete page load that still has pending requests", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(observed({ pendingRequestCount: 1 })), EXPECTED)))
+      .toEqual(["observation_page_load_inconsistent"]);
+  });
+
+  it("rejects a result without the page load fields instead of filling them in", () => {
+    const withoutPageLoad: Record<string, unknown> = { ...observed() };
+    delete withoutPageLoad.pageLoad;
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(withoutPageLoad), EXPECTED))).toEqual(["observation_shape_invalid"]);
+    const withoutPending: Record<string, unknown> = { ...observed() };
+    delete withoutPending.pendingRequestCount;
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(withoutPending), EXPECTED))).toEqual(["observation_shape_invalid"]);
+  });
+
   it("rejects failure codes outside the closed list", () => {
-    const unknownCode = observed({ status: "failed", failureCode: "boom" as never, cookies: [], webStorage: [], thirdPartyRequests: [] });
+    const unknownCode = failedObserved("boom" as never);
     expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(unknownCode), EXPECTED))).toEqual(["observation_failure_code_invalid"]);
   });
 
   it("rejects an observed result that carries a failure code, and a failed one without it", () => {
     expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(observed({ failureCode: "navigation_failed" })), EXPECTED)))
       .toEqual(["observation_failure_code_inconsistent"]);
-    const failedWithoutCode = observed({ status: "failed", cookies: [], webStorage: [], thirdPartyRequests: [] });
+    const failedWithoutCode = { ...failedObserved(), failureCode: null };
     expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(failedWithoutCode), EXPECTED)))
       .toEqual(["observation_failure_code_inconsistent"]);
   });
 
   it("rejects a failed observation that still carries observed lists", () => {
-    const failed = observed({ status: "failed", failureCode: "navigation_failed" });
+    const failed = { ...failedObserved(), cookies: observed().cookies };
     expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(failed), EXPECTED))).toEqual(["observation_failed_lists_not_empty"]);
   });
 
@@ -241,7 +344,7 @@ describe("public audit V2 browser run output contract", () => {
   });
 
   it("never serializes an invalid output", () => {
-    expect(issuesOf(() => serializePublicAuditV2BrowserRunOutput(output(observed({ failureCode: "navigation_failed" })), EXPECTED)))
+    expect(issuesOf(() => serializePublicAuditV2BrowserRunOutput(output(observed({ failureCode: "navigation_timeout" })), EXPECTED)))
       .toEqual(["observation_failure_code_inconsistent"]);
   });
 

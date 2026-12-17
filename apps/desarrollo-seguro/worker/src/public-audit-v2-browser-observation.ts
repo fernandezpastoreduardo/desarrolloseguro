@@ -10,9 +10,12 @@ import {
   type PublicAuditV2BrowserCookie,
   type PublicAuditV2BrowserFailureCode,
   type PublicAuditV2BrowserObservation,
+  type PublicAuditV2BrowserPageLoad,
   type PublicAuditV2BrowserWebStorageEntry,
 } from "./public-audit-v2-browser-observation-types.js";
 import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
+import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
+import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { hostnameFromUrl, isHttpUrl, parseHttpTarget } from "./public-audit-v2-browser-urls.js";
 
@@ -20,7 +23,10 @@ export { hasIdentifierParam, IDENTIFIER_PARAM_NAMES } from "./public-audit-v2-br
 
 /** Tiempo total de la observación; coincide con `PRIVACY_BROWSER_BUDGET.durationMs` de core. */
 export const DEFAULT_OBSERVATION_TIMEOUT_MS = MAX_OBSERVATION_DURATION_MS;
-export const DEFAULT_OBSERVATION_SETTLE_MS = 2_000;
+/** Ventana de reposo de red tras el evento `load`: sin peticiones abiertas durante este tiempo. */
+export const DEFAULT_QUIET_WINDOW_MS = 1_000;
+/** Plazo máximo, desde `load`, para que la red se calme. Si no se cumple, la carga es incompleta. */
+export const DEFAULT_QUIET_MAX_WAIT_MS = 30_000;
 
 const LAUNCH_ARGS = [
   "--disable-background-networking",
@@ -51,15 +57,34 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
   proxyUrl: string;
   signal: AbortSignal;
   launcher?: BrowserLauncher;
-  /** Tiempo total de la observación. Se limita a `MAX_OBSERVATION_DURATION_MS`. */
+  /**
+   * Tiempo total de la observación, desde su inicio: manda sobre cualquier otro plazo (navegación, `load` y reposo).
+   * Se limita a `MAX_OBSERVATION_DURATION_MS`.
+   */
   timeoutMs?: number;
-  settleMs?: number;
+  /** Ventana de reposo de red tras `load`. Por defecto `DEFAULT_QUIET_WINDOW_MS`. */
+  quietWindowMs?: number;
+  /** Plazo máximo del reposo desde `load`, dentro del tiempo total. Por defecto `DEFAULT_QUIET_MAX_WAIT_MS`. */
+  quietMaxWaitMs?: number;
+  /** Diagnóstico interno de la etapa observe. Solo códigos cerrados y recuentos: nunca URLs ni valores. */
+  onDiagnostic?: (diagnostic: PublicAuditV2BrowserObservationDiagnostic) => void;
   now?: () => Date;
+};
+
+/** Diagnóstico interno de la etapa observe: `pageLoad` y recuento al cerrar, o la causa de un fallo sin respuesta HTTP. */
+export type PublicAuditV2BrowserObservationDiagnostic = {
+  stage: "observe";
+  pageLoad: PublicAuditV2BrowserPageLoad | null;
+  pendingRequestCount: number | null;
+  causeCode: NavigationCauseCode | null;
 };
 
 /** Error interno con código cerrado; nunca sale del módulo. */
 class BrowserObservationError extends Error {
-  constructor(readonly failureCode: PublicAuditV2BrowserFailureCode) {
+  constructor(
+    readonly failureCode: PublicAuditV2BrowserFailureCode,
+    readonly causeCode: NavigationCauseCode | null = null,
+  ) {
     super(failureCode);
   }
 }
@@ -88,14 +113,19 @@ export async function observePublicAuditV2BeforeChoice(
   if (options.signal.aborted) return failedObservation("observation_aborted", requestedHostname, 0, now);
 
   const timeoutMs = Math.min(options.timeoutMs ?? DEFAULT_OBSERVATION_TIMEOUT_MS, MAX_OBSERVATION_DURATION_MS);
-  const settleMs = options.settleMs ?? DEFAULT_OBSERVATION_SETTLE_MS;
+  const startedAt = performance.now();
+  const quietWindowMs = options.quietWindowMs ?? DEFAULT_QUIET_WINDOW_MS;
+  const quietMaxWaitMs = options.quietMaxWaitMs ?? DEFAULT_QUIET_MAX_WAIT_MS;
   const launcher = options.launcher ?? defaultLauncher;
   // Parada interna: se dispara con la señal externa, con el tiempo total o con el presupuesto de peticiones.
   const stop = new AbortController();
   const stopReason: StopReason = { deadlineExceeded: false, budgetExceeded: false };
   const forwardExternalAbort = (): void => stop.abort();
   options.signal.addEventListener("abort", forwardExternalAbort, { once: true });
+  // Presupuesto total: cubre el lanzamiento, la navegación y la espera de carga. Durante la observación posterior a la
+  // respuesta lo corta el vigilante de carga (`PageLoadWatch`), que da la carga por incompleta sin abortar la lectura.
   const deadline = setTimeout(() => {
+    if (stage === "observe") return;
     stopReason.deadlineExceeded = true;
     stop.abort();
   }, timeoutMs);
@@ -118,6 +148,7 @@ export async function observePublicAuditV2BeforeChoice(
   };
   stop.signal.addEventListener("abort", onStop, { once: true });
   let stage: Stage = "setup";
+  let watch: PageLoadWatch | undefined;
   try {
     const browser = await launcher(buildLaunchOptions(proxyServer, timeoutMs));
     session.attachBrowser(browser);
@@ -137,11 +168,22 @@ export async function observePublicAuditV2BeforeChoice(
     closeNewPagesExcept(context, page);
     tracker.attach(page);
     stage = "navigate";
-    await page.goto(href, { waitUntil: "load", timeout: timeoutMs });
+    // Se espera la respuesta HTTP (commit) y no `load`, para distinguir una navegación sin respuesta de una carga que
+    // no llega a `load` dentro del presupuesto. El evento `load` y el reposo de red se miden con `PageLoadWatch`.
+    const remainingMs = Math.max(1, timeoutMs - (performance.now() - startedAt));
+    const loadWatch = new PageLoadWatch({ budgetMs: remainingMs, quietWindowMs, quietMaxWaitMs, signal: stop.signal });
+    watch = loadWatch;
+    loadWatch.attach(page);
+    const response = await page.goto(href, { waitUntil: "commit", timeout: timeoutMs });
     throwIfAborted(stop.signal);
+    if (response === null) throw new BrowserObservationError("navigation_no_response", "navigation_no_response");
+    const statusCode = response.status();
     stage = "observe";
     tracker.adoptFinalHostname(page.url());
-    await delay(settleMs, stop.signal);
+    const loadOutcome = await loadWatch.waitForLoad();
+    const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
+    const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
+    const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
     throwIfAborted(stop.signal);
@@ -149,24 +191,55 @@ export async function observePublicAuditV2BeforeChoice(
     if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
+    options.onDiagnostic?.({ stage: "observe", pageLoad, pendingRequestCount, causeCode: null });
     return {
       status: "observed",
       failureCode: null,
       requestedHostname,
       observedAt: now().toISOString(),
+      pageLoad,
+      pendingRequestCount,
       cookies,
       webStorage,
       thirdPartyRequests: tracker.entries(),
       discardedEntries: counter.discardedEntries,
     };
   } catch (error) {
-    return failedObservation(classifyFailure(error, stage, stopReason, options.signal), requestedHostname, counter.discardedEntries, now);
+    const failureCode = classifyFailure(error, stage, stopReason, options.signal);
+    const causeCode = internalCauseFor(failureCode, stage, error, stopReason);
+    if (causeCode !== null) options.onDiagnostic?.({ stage: "observe", pageLoad: null, pendingRequestCount: null, causeCode });
+    return failedObservation(failureCode, requestedHostname, counter.discardedEntries, now);
   } finally {
     clearTimeout(deadline);
+    watch?.dispose();
     options.signal.removeEventListener("abort", forwardExternalAbort);
     stop.signal.removeEventListener("abort", onStop);
     await session.close();
   }
+}
+
+/**
+ * Causa interna del fallo, si la tiene: un timeout durante el arranque del navegador (`setup_timeout`) o un fallo de
+ * navegación sin respuesta. Nunca sale al resultado público.
+ */
+function internalCauseFor(
+  failureCode: PublicAuditV2BrowserFailureCode,
+  stage: Stage,
+  error: unknown,
+  stopReason: StopReason,
+): NavigationCauseCode | null {
+  if (stage === "setup") {
+    return failureCode === "browser_launch_failed" && (stopReason.deadlineExceeded || isTimeoutError(error)) ? "setup_timeout" : null;
+  }
+  const navigationFailed = failureCode === "navigation_timeout" || failureCode === "navigation_failed" || failureCode === "navigation_no_response";
+  return navigationFailed && stage === "navigate" ? navigationCauseFor(error, stopReason) : null;
+}
+
+/** Causa interna de un fallo de navegación: la parada por plazo gana sobre el error que provoca el cierre. */
+function navigationCauseFor(error: unknown, stopReason: StopReason): NavigationCauseCode {
+  if (stopReason.deadlineExceeded) return "navigation_deadline_exceeded";
+  if (error instanceof BrowserObservationError && error.causeCode !== null) return error.causeCode;
+  return navigationCauseOf(error);
 }
 
 /**
@@ -217,6 +290,8 @@ function failedObservation(
     failureCode,
     requestedHostname,
     observedAt: now().toISOString(),
+    pageLoad: null,
+    pendingRequestCount: null,
     cookies: [],
     webStorage: [],
     thirdPartyRequests: [],
@@ -232,10 +307,13 @@ function classifyFailure(
   externalSignal: AbortSignal,
 ): PublicAuditV2BrowserFailureCode {
   if (stopReason.budgetExceeded) return "request_budget_exceeded";
-  if (stopReason.deadlineExceeded) return "navigation_timeout";
+  if (stopReason.deadlineExceeded) return stage === "setup" ? "browser_launch_failed" : "navigation_timeout";
   if (externalSignal.aborted) return "observation_aborted";
   if (error instanceof BrowserObservationError) return error.failureCode;
+  // Un plazo agotado durante el arranque es un fallo de lanzamiento, no de navegación (`setup_timeout` como causa interna).
   if (stage === "setup") return "browser_launch_failed";
+  // Sin respuesta HTTP del documento principal: un timeout de navegación es navigation_timeout; cualquier otro error
+  // inmediato de red (conexión rechazada, DNS, proxy inalcanzable) es navigation_failed.
   if (stage === "navigate") return isTimeoutError(error) ? "navigation_timeout" : "navigation_failed";
   return "observation_read_failed";
 }
@@ -251,25 +329,6 @@ function buildLaunchOptions(proxyServer: string, timeoutMs: number): BrowserLaun
     timeout: timeoutMs,
     proxy: { server: proxyServer, bypass: "<-loopback>" },
   };
-}
-
-/** Espera `ms` o rechaza si la señal se aborta; el rechazo se clasifica por el motivo de parada. */
-function delay(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) {
-      reject(new Error("observation_aborted"));
-      return;
-    }
-    const onAbort = (): void => {
-      clearTimeout(timer);
-      reject(new Error("observation_aborted"));
-    };
-    const timer = setTimeout(() => {
-      signal.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    signal.addEventListener("abort", onAbort, { once: true });
-  });
 }
 
 function projectSameSite(value: Cookie["sameSite"] | undefined): PublicAuditV2BrowserCookie["sameSite"] {

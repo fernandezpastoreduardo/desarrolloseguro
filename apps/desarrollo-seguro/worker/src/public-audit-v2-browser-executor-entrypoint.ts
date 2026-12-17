@@ -8,6 +8,7 @@ import {
 import {
   observePublicAuditV2BeforeChoice,
   type ObservePublicAuditV2BeforeChoiceOptions,
+  type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import {
@@ -68,6 +69,9 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
     return fail(deps, ["budget_unsupported"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
   }
 
+  // El diagnóstico interno de observe no se publica: viaja con la observación fallida como causa cerrada, y el
+  // worker lo añade a su diagnóstico interno junto al código de fallo.
+  const diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
   let observation: PublicAuditV2BrowserObservation;
   try {
     observation = await deps.observe({
@@ -75,10 +79,12 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       proxyUrl: deps.proxyUrl,
       timeoutMs: input.budget.timeoutMs,
       signal: new AbortController().signal,
+      onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
     });
   } catch {
     return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
   }
+  observation = withNavigationCause(observation, diagnostics);
 
   let line: string;
   try {
@@ -91,6 +97,16 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   }
   deps.writeLine(line);
   return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
+}
+
+/** Adjunta la causa interna de navegación a un fallo `failed`; el resto de observaciones no cambian. */
+function withNavigationCause(
+  observation: PublicAuditV2BrowserObservation,
+  diagnostics: readonly PublicAuditV2BrowserObservationDiagnostic[],
+): PublicAuditV2BrowserObservation {
+  const causeCode = diagnostics.find((diagnostic) => diagnostic.causeCode !== null)?.causeCode ?? null;
+  if (observation.status !== "failed" || causeCode === null) return observation;
+  return { ...observation, navigationCauseCode: causeCode };
 }
 
 function fail(

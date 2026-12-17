@@ -395,3 +395,11 @@ abordarlo, decidir si los informes ya publicados conservan su texto.
 ## Auditoría de consentimiento tras rechazar (idea aplazada, 2026-12-16)
 
 Observar qué ocurre al rechazar el consentimiento: comprobar si las cookies de rastreo se eliminan (si persisten, otra infracción) y si el sitio pasa a métodos sin cookies para seguir enviando datos. Requiere interactuar con el aviso de consentimiento, lo que el motor V2 actual no hace; empezar por toma de requisitos.
+
+## Carga incompleta en el informe público
+
+Aplazado por decisión del usuario (2026-12-17). Hoy una carga incompleta de la portada (`pageLoad: "incomplete"`, ver [`public-audit-v2-browser-load-complete.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-load-complete.md)) solo aparece en el diagnóstico interno y el informe público no cambia. Al retomarlo, la carga incompleta debe cambiar la causa de captura pública y mostrarse al público, con una revisión aparte del código de causas de fallo (`PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES`), de la tabla `BROWSER_FAILURE_CAPTURE_CAUSE` y de las pruebas del informe.
+
+## Atribuir carga incompleta a mala implementación
+
+Aplazado por decisión del usuario (2026-12-17). Valorar si una carga incompleta de la portada puede atribuirse a una mala implementación de la web o a algo evidenciable, y en qué condiciones. Una carga incompleta puede deberse también a terceros, a la red o a la propia observación, así que no debe presentarse como incumplimiento sin evidencia demostrable (regla 19 de `AGENTS.md`). Requiere toma de requisitos antes de definir criterios y evidencias.

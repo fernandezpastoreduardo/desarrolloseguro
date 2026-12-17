@@ -40,11 +40,12 @@ const GOOD: ScanCheck[] = [
 const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
 const analyticsCookie = { name: "_sa", domain: "stats.example.net", secure: true, httpOnly: false, sameSite: "none" as const, session: false, setBy: "unknown" as const };
 const observed = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
-  status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: OBSERVED_AT,
+  status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: OBSERVED_AT,
   cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
 });
 const failedObservation: PublicAuditV2BrowserObservation = {
-  ...observed({ status: "failed", failureCode: "navigation_timeout" }),
+  ...observed({ status: "failed", failureCode: "navigation_timeout", pageLoad: null, pendingRequestCount: null }),
+  cookies: [], webStorage: [], thirdPartyRequests: [],
 };
 
 function clock() {
@@ -105,6 +106,21 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     ]);
   });
 
+  it("adds the closed navigation cause to the internal diagnosis without changing the published capture cause", async () => {
+    const withCause: PublicAuditV2BrowserObservation = {
+      ...failedObservation, failureCode: "navigation_failed", navigationCauseCode: "navigation_proxy_failed",
+    };
+    const { instance } = processor({ observe: async () => withCause });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect(result).toMatchObject({ browserDiagnostic: { codes: ["navigation_failed", "navigation_proxy_failed"] } });
+    const report = result.report as { timeline: Array<{ stage: string; causeCode?: string }> };
+    expect(report.timeline.find(({ stage }) => stage === "capture")).toMatchObject({ causeCode: "capture_protocol_failed" });
+    expect(JSON.stringify(report)).not.toContain("navigation_proxy_failed");
+  });
+
   it("keeps the network report and the closed capture cause when the browser observation failed, inventing nothing", async () => {
     const { instance, onProgress } = processor({ observe: async () => failedObservation });
 
@@ -129,6 +145,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
   it.each([
     ["browser_launch_failed", "capture_protocol_failed"],
     ["navigation_failed", "capture_protocol_failed"],
+    ["navigation_no_response", "capture_timeout"],
     ["navigation_timeout", "capture_timeout"],
     ["request_budget_exceeded", "capture_budget_exceeded"],
     ["observation_aborted", "capture_observation_incomplete"],
@@ -292,6 +309,16 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     });
     const result = await instance.execute(CLAIM, signal());
     expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+  });
+
+  it("publishes an incomplete page load with the same facts and no diagnosis, without changing the public cause", async () => {
+    const { instance, onProgress } = processor({
+      observe: async () => observed({ pageLoad: "incomplete", pendingRequestCount: 2 }),
+    });
+    const result = await instance.execute(CLAIM, signal());
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    expect(result).not.toHaveProperty("browserDiagnostic");
+    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
   });
 
   it("publishes the network report when the observer has already kept one cookie per name and domain", async () => {

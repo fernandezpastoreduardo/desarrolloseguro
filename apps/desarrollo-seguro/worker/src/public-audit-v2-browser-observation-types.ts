@@ -1,4 +1,5 @@
 import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
+import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 
 /** Límites de cada lista del resultado. Superarlos produce un fallo cerrado, nunca un recorte silencioso. */
 export const MAX_COOKIES = 400;
@@ -16,6 +17,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES = [
   "browser_launch_failed",
   "navigation_failed",
   "navigation_timeout",
+  "navigation_no_response",
   "request_budget_exceeded",
   "observation_aborted",
   "observation_read_failed",
@@ -48,15 +50,22 @@ export type PublicAuditV2BrowserThirdPartyRequest = {
   hasIdentifierParam: boolean;
 };
 
+/** Carga de la portada: completa si llegó `load`, la red quedó en reposo y el documento principal respondió con código < 400. */
+export type PublicAuditV2BrowserPageLoad = "complete" | "incomplete";
+
 /**
  * Resultado de observar una portada antes de cualquier elección del usuario.
- * Cuando status es "failed", las listas van vacías y failureCode indica el motivo.
+ * Cuando status es "failed", las listas van vacías, failureCode indica el motivo y pageLoad y pendingRequestCount son null.
  */
 export type PublicAuditV2BrowserObservation = {
   status: "observed" | "failed";
   failureCode: PublicAuditV2BrowserFailureCode | null;
   requestedHostname: string;
   observedAt: string;
+  /** Solo en "observed". "incomplete" marca que los datos reflejan la portada hasta el cierre, no la carga completa. */
+  pageLoad: PublicAuditV2BrowserPageLoad | null;
+  /** Peticiones abiertas al cerrar la observación: 0 si pageLoad es "complete". Solo un recuento, sin URLs. */
+  pendingRequestCount: number | null;
   cookies: PublicAuditV2BrowserCookie[];
   webStorage: PublicAuditV2BrowserWebStorageEntry[];
   thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
@@ -65,4 +74,9 @@ export type PublicAuditV2BrowserObservation = {
    * la puerta de peticiones. Una petición bloqueada nunca se observa como hecho.
    */
   discardedEntries: number;
+  /**
+   * Solo en "failed" con navegación sin respuesta HTTP: causa interna cerrada que el ejecutor transporta al worker
+   * para el diagnóstico interno. Nunca forma parte del informe publicado.
+   */
+  navigationCauseCode?: NavigationCauseCode;
 };

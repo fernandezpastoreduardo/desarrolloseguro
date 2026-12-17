@@ -91,6 +91,7 @@ const BROWSER_FAILURE_CAPTURE_CAUSE: Record<PublicAuditV2BrowserFailureCode, Pub
   browser_launch_failed: "capture_protocol_failed",
   navigation_failed: "capture_protocol_failed",
   navigation_timeout: "capture_timeout",
+  navigation_no_response: "capture_timeout",
   request_budget_exceeded: "capture_budget_exceeded",
   observation_aborted: "capture_observation_incomplete",
   observation_read_failed: "capture_observation_incomplete",
@@ -118,7 +119,7 @@ async function withBrowserObservation(
     return {
       capture: measurement.capture, progressCode: "failed",
       captureCauseCode: BROWSER_FAILURE_CAPTURE_CAUSE[observation.failureCode!],
-      diagnostic: diagnoseBrowserFailure(observation.failureCode!),
+      diagnostic: diagnoseBrowserFailure(observation.failureCode!, observation.navigationCauseCode),
     };
   }
   if (!networkAttempted(measurement.capture)) {

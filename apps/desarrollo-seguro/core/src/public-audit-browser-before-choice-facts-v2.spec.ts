@@ -11,6 +11,7 @@ const CONTEXT: PublicAuditBrowserBeforeChoiceContextV2 = {
   requestedHostname: "example.org",
   initialObservedAt: OBSERVED_AT,
   networkComplete: true,
+  browserLoadComplete: true,
 };
 
 describe("public audit browser before-choice facts v2", () => {
@@ -88,14 +89,23 @@ describe("public audit browser before-choice facts v2", () => {
     )).toThrow();
   });
 
-  it("rejects pending third-party requests when the network source is complete", () => {
+  it("rejects pending third-party requests when the browser load is complete, whatever the network source says", () => {
     const pending = thirdParty({ outcome: "pending", statusCode: null });
-    expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
-      { cookies: [], webStorage: [], thirdPartyRequests: [pending] }, CONTEXT,
-    )).toThrow();
-    expect(parsePublicAuditBrowserBeforeChoiceFactsV2(
-      { cookies: [], webStorage: [], thirdPartyRequests: [pending] }, { ...CONTEXT, networkComplete: false },
-    ).thirdPartyRequests).toHaveLength(1);
+    for (const networkComplete of [true, false]) {
+      expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+        { cookies: [], webStorage: [], thirdPartyRequests: [pending] }, { ...CONTEXT, networkComplete, browserLoadComplete: true },
+      )).toThrow();
+    }
+  });
+
+  it("accepts pending third-party requests when the browser load is incomplete, whatever the network source says", () => {
+    const pending = thirdParty({ outcome: "pending", statusCode: null });
+    for (const networkComplete of [true, false]) {
+      expect(parsePublicAuditBrowserBeforeChoiceFactsV2(
+        { cookies: [], webStorage: [], thirdPartyRequests: [pending] },
+        { ...CONTEXT, networkComplete, browserLoadComplete: false },
+      ).thirdPartyRequests).toHaveLength(1);
+    }
   });
 
   it("rejects duplicated cookie identities and storage identities, but allows repeated request events", () => {
