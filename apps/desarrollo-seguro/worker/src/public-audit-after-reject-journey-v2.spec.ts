@@ -66,20 +66,35 @@ function baselineBrowser() {
   }, SITE, CATALOG);
 }
 
-function capture(afterReject: boolean): PublicAuditBaselineCaptureInputV2 {
+/** Baseline without the tracker cookie: isolates the request-only scenario from any cookie finding. */
+function baselineBrowserWithoutTrackerCookie() {
+  return annotateBrowserObservationWithRecognition({
+    observedAt: BASELINE_AT, pageLoad: "complete",
+    cookies: [{ name: "session", domain: SITE, secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" }],
+    webStorage: [{ storageKind: "local_storage", keyName: "consent-state", hostname: SITE }],
+    thirdPartyRequests: [],
+  }, SITE, CATALOG);
+}
+
+type AfterRejectScenario = "none" | "cookie_and_request" | "request_only";
+
+function capture(scenario: AfterRejectScenario, baseline = baselineBrowser()): PublicAuditBaselineCaptureInputV2 {
   const base: PublicAuditBaselineCaptureInputV2 = {
     ...IDS, requestedHostname: SITE, observedAt: BASELINE_AT,
     dns: { state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 0, addressClass: "all_public" } },
     tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" } },
     http: { state: "observed", evidence: { statusCode: 200, redirect: null } },
     headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
-    browser: baselineBrowser(),
+    browser: baseline,
   };
-  if (!afterReject) return base;
-  // Post-click reading: a tracker cookie that only appears after rejecting, plus one delta third-party request.
+  if (scenario === "none") return base;
+  // Post-click reading (delta): a tracker cookie that only appears after rejecting, and/or one third-party request.
+  const cookies = scenario === "cookie_and_request"
+    ? [{ name: "_sad", domain: THIRD_PARTY, secure: true, httpOnly: false, sameSite: "none" as const, session: false, setBy: "unknown" as const }]
+    : [];
   const applied = {
     status: "applied" as const, observedAt: AFTER_CLICK_AT,
-    cookies: [{ name: "_sad", domain: THIRD_PARTY, secure: true, httpOnly: false, sameSite: "none" as const, session: false, setBy: "unknown" as const }],
+    cookies,
     webStorage: [],
     thirdPartyRequests: [{ hostname: THIRD_PARTY, resourceType: "image", statusCode: 200, outcome: "completed" as const, hasIdentifierParam: false }],
     pageLoad: "complete" as const, pendingRequestCount: 0,
@@ -99,9 +114,9 @@ function sequentialId(): () => string {
   };
 }
 
-function aggregate(afterReject: boolean) {
+function aggregate(scenario: AfterRejectScenario, baseline = baselineBrowser()) {
   return assemblePublicAuditBaselineAggregateV2({
-    capture: capture(afterReject), reportId: IDS.reportId, startedAt: START, completedAt: END, createId: sequentialId(),
+    capture: capture(scenario, baseline), reportId: IDS.reportId, startedAt: START, completedAt: END, createId: sequentialId(),
   });
 }
 
@@ -114,7 +129,7 @@ function parsePublished(result: ReturnType<typeof aggregate>) {
 
 describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => {
   it("publishes the rejected phase: the report validates and the rejected facts are visible", () => {
-    const result = aggregate(true);
+    const result = aggregate("cookie_and_request");
     const report = parsePublished(result);
 
     expect(report.consentStates.rejected).toBe("observed");
@@ -129,7 +144,7 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
   });
 
   it("keeps the report incomplete and the consent stage incomplete: accept and withdraw are still missing", () => {
-    const report = parsePublished(aggregate(true));
+    const report = parsePublished(aggregate("cookie_and_request"));
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(report.status).toBe("incomplete");
     expect(report.consentStates.accepted).toBe("unavailable");
@@ -137,8 +152,9 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
   });
 
   it("accredits the persisting tracker cookie as a legal finding of the rejected phase, validated by the report", () => {
-    const report = parsePublished(aggregate(true));
-    const afterRejectLegal = report.findings.filter((finding) => finding.classification === "legal" && finding.phase === "rejected");
+    const report = parsePublished(aggregate("cookie_and_request"));
+    const afterRejectLegal = report.findings.filter((finding) =>
+      finding.classification === "legal" && finding.phase === "rejected" && finding.status === "accredited");
     expect(afterRejectLegal).toEqual([expect.objectContaining({
       findingCode: "tracking_storage_persists_after_reject", status: "accredited", severity: "grave", certainty: "confirmed",
     })]);
@@ -146,9 +162,44 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
       expect.arrayContaining(["tracker_storage_without_consent", "tracker_storage_after_reject"]));
   });
 
+  it("publishes the request after reject as a pending candidate that does not change the score or the legal sections", () => {
+    const report = parsePublished(aggregate("cookie_and_request"));
+    const candidates = report.findings.filter((finding) => finding.status === "candidate");
+    expect(candidates).toEqual([expect.objectContaining({
+      findingCode: "tracking_request_after_reject", classification: "legal", phase: "rejected",
+      status: "candidate", certainty: "possible", sourceRefs: [], legalBasisRefs: [],
+    })]);
+    expect(report.legalConsequences.some(({ findingId }) => candidates.some((candidate) => candidate.findingId === findingId))).toBe(false);
+  });
+
+  it("a request after reject alone validates, keeps the summary and the score of the same run without it", () => {
+    const withoutTrackerCookie = baselineBrowserWithoutTrackerCookie();
+    const requestOnly = parsePublished(aggregate("request_only", withoutTrackerCookie));
+    const baselineOnly = parsePublished(aggregate("none", withoutTrackerCookie));
+
+    expect(requestOnly.summaryCode).toBe(baselineOnly.summaryCode);
+    expect(requestOnly.summaryCode).not.toBe("confirmed_legal_violation");
+    expect(requestOnly.findings.filter((finding) => finding.status === "candidate")).toEqual([expect.objectContaining({
+      findingCode: "tracking_request_after_reject", status: "candidate", phase: "rejected",
+    })]);
+    expect(requestOnly.legalConsequences).toEqual([]);
+    // The candidate's own fact group is uncredited (severity none, no penalty); the rest of the rubric is unchanged.
+    const candidateGroups = requestOnly.rubric.groups.filter(({ factGroupRef }) => factGroupRef.startsWith("tracker-request-after-reject-"));
+    expect(candidateGroups).toEqual([expect.objectContaining({ severity: "none", consequencePenalty: 0, distributionPenalty: 0 })]);
+    const credited = (rubric: typeof baselineOnly.rubric) => rubric.groups
+      .filter(({ factGroupRef }) => !factGroupRef.startsWith("tracker-request-after-reject-"))
+      .map(({ severity, consequencePenalty, distributionPenalty }) => ({ severity, consequencePenalty, distributionPenalty }));
+    expect(credited(requestOnly.rubric)).toEqual(credited(baselineOnly.rubric));
+    expect(requestOnly.rubric.score).toBe(baselineOnly.rubric.score);
+    expect(requestOnly.score).toEqual(baselineOnly.score);
+    const accredited = (findings: typeof baselineOnly.findings) => findings.filter((finding) => finding.status === "accredited")
+      .map(({ findingCode, severity, phase }) => ({ findingCode, severity, phase }));
+    expect(accredited(requestOnly.findings)).toEqual(accredited(baselineOnly.findings));
+  });
+
   it("without the post-click reading the aggregate is byte-identical to the shared fixture", () => {
-    const serialized = `${JSON.stringify(aggregate(false), null, 2)}\n`;
+    const serialized = `${JSON.stringify(aggregate("none"), null, 2)}\n`;
     expect(serialized).toBe(readFileSync(FIXTURE_URL, "utf8"));
-    expect(parsePublished(aggregate(false)).consentStates.rejected).toBe("unavailable");
+    expect(parsePublished(aggregate("none")).consentStates.rejected).toBe("unavailable");
   });
 });

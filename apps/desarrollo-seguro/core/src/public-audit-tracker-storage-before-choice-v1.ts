@@ -42,17 +42,26 @@ export function trackerStorageProviderIdV1(evidence: MeasuredEvidenceV1): string
 }
 
 /**
- * Criterio de reconocimiento compartido con la regla posterior al rechazo: cookie o almacenamiento web curado de una
- * categoría no necesaria, sin proveedor exento. No mira fase ni rama; cada regla fija su propia fase.
+ * Criterio de reconocimiento compartido por las reglas posteriores al rechazo: reconocimiento curado de una categoría
+ * no necesaria, sin proveedor exento. No mira tipo de fila, fase ni rama; cada regla fija su propio filtro.
  */
-export function recognizedNonNecessaryTrackerProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
-  if (evidence.kind !== "cookie" && evidence.kind !== "web_storage") return null;
-  const recognition = evidence.recognition;
+export function recognizedNonNecessaryProviderIdForRecognitionV1(
+  recognition: { origin: string; providerId: string | null; category: string } | null,
+): string | null {
   if (recognition === null || recognition.origin !== "curated" || recognition.providerId === null) return null;
   if ((PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1 as readonly string[]).includes(recognition.providerId)) return null;
   return (PUBLIC_AUDIT_TRACKER_STORAGE_NON_NECESSARY_CATEGORIES_V1 as readonly string[]).includes(recognition.category)
     ? recognition.providerId
     : null;
+}
+
+/**
+ * Criterio de reconocimiento de una fila `cookie` o `web_storage`. Lo usan la regla A y la regla de cookies tras
+ * rechazar; no mira fase ni rama.
+ */
+export function recognizedNonNecessaryTrackerProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
+  if (evidence.kind !== "cookie" && evidence.kind !== "web_storage") return null;
+  return recognizedNonNecessaryProviderIdForRecognitionV1(evidence.recognition);
 }
 
 /** Groups qualifying rows by provider, in provider order. A provider with rows in one branch alone still qualifies. */

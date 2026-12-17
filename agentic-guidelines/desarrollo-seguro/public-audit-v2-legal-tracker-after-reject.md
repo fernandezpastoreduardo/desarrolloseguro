@@ -15,7 +15,7 @@ El texto de esta regla es **texto derivado de la regla A, pendiente de revisión
 
 Convierte las filas de medición de navegador de la rama `reject`, en la fase `rejected` (checkpoint `after_action`), en hallazgos legales acreditados. Solo cubre cookies y almacenamiento web reconocidos por el catálogo curado.
 
-No cubre: peticiones de terceros tras rechazar (regla de la fase siguiente, pendiente), marca de identificadores (paso 5), ramas `accept_withdraw` ni las fases `accepted`/`after_withdrawal`, ni la interpretación del CMP.
+No cubre: peticiones de terceros tras rechazar (candidato pendiente de revisión jurídica, [`public-audit-v2-tracker-request-after-reject.md`](public-audit-v2-tracker-request-after-reject.md)), marca de identificadores (paso 5), ramas `accept_withdraw` ni las fases `accepted`/`after_withdrawal`, ni la interpretación del CMP.
 
 ## Regla: `tracker_storage_after_reject_v1`
 

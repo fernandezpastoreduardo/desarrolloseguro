@@ -70,6 +70,12 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
                   <p>{copy.description}</p>
                   <p>{getCertaintyLabel(finding.certainty)} · {getPhaseLabel(finding.phase)}</p>
                   <p>Este candidato no se presenta como hecho acreditado y no forma parte de la puntuación.</p>
+                  {finding.classification === "legal" && (
+                    <MeasurementNotes
+                      observedAt={measurementObservedAt("evidence" in report ? report.evidence : undefined, finding.evidenceRefs)}
+                      disclaimer={false}
+                    />
+                  )}
                 </li>
               );
             })}

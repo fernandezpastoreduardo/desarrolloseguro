@@ -9,6 +9,7 @@ import {
   evaluatePublicAuditSecurityHeaderFindingsV1,
   evaluatePublicAuditTlsCertificateFindingV1,
   type PublicAuditCaptureCaptureCauseV2,
+  type PublicAuditFindingV1,
   type PublicAuditRunV2,
 } from "@desarrolloseguro/core";
 import {
@@ -135,13 +136,19 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     legalConsequences: legal.legalConsequences,
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
-    summaryCode: summaryCodeFor(findings, legal.findings.length > 0),
+    summaryCode: summaryCodeFor(findings),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
 }
 
-/** An accredited legal violation is the summary whenever one exists; the other findings never downgrade it. */
-function summaryCodeFor(findings: readonly unknown[], hasLegalViolation: boolean) {
-  if (hasLegalViolation) return "confirmed_legal_violation" as const;
-  return findings.length > 0 ? "accredited_findings" as const : "audit_incomplete" as const;
+/**
+ * Only accredited findings define the summary. An accredited legal violation is the summary whenever one exists; the
+ * other accredited findings never downgrade it. Candidates (pending legal review) never change the summary.
+ */
+function summaryCodeFor(findings: readonly PublicAuditFindingV1[]) {
+  const accredited = findings.filter(({ status }) => status === "accredited");
+  if (accredited.some(({ classification, certainty }) => classification === "legal" && certainty === "confirmed")) {
+    return "confirmed_legal_violation" as const;
+  }
+  return accredited.length > 0 ? "accredited_findings" as const : "audit_incomplete" as const;
 }
