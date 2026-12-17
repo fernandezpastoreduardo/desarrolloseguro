@@ -79,3 +79,11 @@ El hallazgo tiene severidad interna `grave` (criterio de la nota, no calificaci�
 ### Si la observación de navegador no llega al informe
 
 El informe sale igualmente, con la parte de red. La línea de tiempo de la etapa de captura muestra la causa cerrada: `capture_timeout` (la portada no cargó a tiempo), `capture_protocol_failed` (el navegador no pudo lanzarse o navegar), `capture_budget_exceeded` (superó el presupuesto de peticiones, cookies o claves) o `capture_observation_incomplete` (observación interrumpida o sin punto de partida de red). El código interno del fallo no se publica.
+
+## Qué dice el informe cuando una etapa queda incompleta
+
+La cronología y «Observaciones no completadas» explican la causa con un texto propio (no «Causa técnica registrada.»):
+`capture_observation_incomplete` («la observación de esta etapa no se completó»), `capture_timeout` (la página no cargó a
+tiempo), `capture_protocol_failed` (el navegador no pudo abrir o recorrer la página), `capture_budget_exceeded` (se superaron
+los límites de peticiones o tamaño) y `assessment_incomplete`. Un código desconocido conserva el texto genérico. Hoy, un
+informe V2 sale incompleto por diseño porque los pasos posteriores a la elección de consentimiento aún no se ejecutan.

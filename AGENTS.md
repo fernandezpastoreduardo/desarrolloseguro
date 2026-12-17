@@ -65,6 +65,10 @@ Estas normas definen el proceso vigente para todos los agentes y prevalecen sobr
 4. **`main` local debe reflejar al remoto.** Comprueba y comunica la diferencia `ahead/behind` antes de trabajar. No uses `main` como rama de implementación ni dejes allí una pila de commits locales, aunque sean pequeños. Mantén la copia de `main` limpia y sincronizada con `origin/main`; desarrolla en worktrees/ramas de entrega basados en la punta remota. Si hay trabajo histórico pendiente (incluidos los 337 commits locales), consérvalo en una referencia de respaldo verificable y extrae solo unidades funcionales pequeñas, con comportamiento y pruebas, hacia ramas basadas en el `main` actual. Nunca publiques esos commits en bloque, los descartes sin respaldo, ni dejes la divergencia acumulándose. Antes de normalizar una copia divergente, identifica cambios locales y referencias de respaldo; reconcilia sin pisar trabajo y verifica al final que `main` vuelve a estar alineada con el remoto.
 5. **Commits revisables.** Agrupa código, pruebas y las notas de documentación necesarias para explicar la misma unidad funcional en un commit pequeño. No hagas commits solo de documentación durante una implementación; deja esos apuntes junto a su cambio funcional correspondiente. Mantén cada tarea comprobable y evita pasar una hora de implementación sin producir un resultado verificable.
 
+## Reparto de trabajo
+
+- **El agente principal planifica y orquesta; la ejecución de las tareas se delega en subagentes Haiku** (`model: haiku`). El agente principal define el alcance y los criterios de aceptación, **verifica en el código y con las pruebas los informes de los subagentes** (no los da por buenos) y decide cuándo hay commit, push y deploy. Esta norma es permanente: el usuario no tiene que repetirla en cada petición.
+
 ## Proceso para cada cambio
 
 1. Contrasta la petición con el plan vigente y aclara cualquier hueco de concepto.
