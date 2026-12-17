@@ -274,19 +274,22 @@ function deterministicUuid(identity: string): string {
 }
 
 /**
- * Browser state exists only before any choice, at its single `initial` checkpoint. The position of each row in its
- * list is its identity, so identical third-party requests stay distinct events. Any list outside that phase fails.
+ * Browser state exists only in the phases that admit it, each at its own checkpoint: `before_consent`/`initial` and
+ * `rejected`/`after_action`. The position of each row in its list is its identity, so identical third-party requests
+ * stay distinct events. Any list in another phase fails.
  */
 function browserEvidenceRows(
   branch: PublicAuditCaptureBranchV2,
   phaseFacts: PublicAuditCaptureDeterministicFactsV2["branches"][number]["phases"][number],
 ): PublicAuditDeterministicEvidenceV1[] {
   const hasBrowserRows = phaseFacts.cookies.length + phaseFacts.webStorage.length + phaseFacts.thirdPartyRequests.length > 0;
-  if (phaseFacts.phase !== "before_consent") {
-    if (hasBrowserRows) throw new Error("public_audit_browser_evidence_outside_before_consent");
+  if (phaseFacts.phase !== "before_consent" && phaseFacts.phase !== "rejected") {
+    if (hasBrowserRows) throw new Error("public_audit_browser_evidence_outside_browser_phases");
     return [];
   }
-  const base = { phase: "before_consent" as const, branch, checkpoint: "initial" as const };
+  const base = phaseFacts.phase === "before_consent"
+    ? { phase: "before_consent" as const, branch, checkpoint: "initial" as const }
+    : { phase: "rejected" as const, branch, checkpoint: "after_action" as const };
   return [
     ...phaseFacts.cookies.map((fact, index) => ({
       evidenceRef: createPublicAuditDeterministicEvidenceRefV2({ kind: "cookie", ...base, sequence: index + 1 }),

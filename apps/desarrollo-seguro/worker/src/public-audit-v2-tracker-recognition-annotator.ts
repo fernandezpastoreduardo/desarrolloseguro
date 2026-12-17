@@ -8,7 +8,7 @@ import {
 } from "./privacy-tracker-catalog.js";
 import { createPrivacyTrackerSeedV1, type PrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { PRIVACY_TRACKER_SEED_V1_DOMAINS } from "./privacy-tracker-seed-v1-data.js";
-import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import type { PublicAuditV2AfterReject, PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 
 /**
  * Anota la observación pasiva de navegador con los hechos del contrato V2 (E4-1c):
@@ -65,6 +65,22 @@ export function createPublicAuditTrackerCatalogV2(input: {
     classifier: createPrivacyTrackerCatalog(input.curated, input.seed),
     catalogVersion: input.catalogVersion,
   };
+}
+
+/** Lectura posterior al rechazo cuando el clic se aplicó (`afterReject.status === "applied"`). */
+export type PublicAuditAppliedAfterRejectV2 = Extract<PublicAuditV2AfterReject, { status: "applied" }>;
+
+/**
+ * Anota la lectura `applied` posterior al rechazo con la misma regla que la observación previa al consentimiento
+ * (`firstParty` y `recognition`). Las listas son solo las peticiones de terceros posteriores al clic (delta).
+ * El `observedAt` que devuelve el resultado es el de cada hecho; el checkpoint `after_action` lo aporta el bundle.
+ */
+export function annotateAfterRejectWithRecognition(
+  afterReject: PublicAuditAppliedAfterRejectV2,
+  siteHostname: string,
+  catalog: PublicAuditTrackerCatalogV2,
+): PublicAuditBrowserBeforeChoiceFactsV2 {
+  return annotateBrowserObservationWithRecognition(afterReject, siteHostname, catalog);
 }
 
 /** Catálogo por defecto (curación v1 + semilla v1). La versión deriva del contenido, así que cambiar datos la cambia. */

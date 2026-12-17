@@ -77,6 +77,21 @@ describe("buildBrowserStateModel", () => {
   });
 });
 
+describe("buildBrowserStateModel by phase", () => {
+  it("builds the model of one phase only and never mixes the other phase's rows", () => {
+    const before = browserEvidence();
+    const rejectedRow = { ...before.find((row) => row.type === "cookie")!, phase: "rejected", evidenceRef: "123e4567-e89b-42d3-a456-426614174399" };
+    const model = buildBrowserStateModel([...before, rejectedRow] as Evidence, "rejected");
+    expect(model?.counts).toEqual({ cookies: 1, storageKeys: 0, requests: 0 });
+    expect(model?.rows.map((row) => row.evidenceRef)).toEqual(["123e4567-e89b-42d3-a456-426614174399"]);
+    expect(buildBrowserStateModel(before, "rejected")).toBeNull();
+  });
+
+  it("defaults to the state before any choice", () => {
+    expect(buildBrowserStateModel(browserEvidence())).toEqual(buildBrowserStateModel(browserEvidence(), "before_consent"));
+  });
+});
+
 describe("buildBrowserStateModel edge cases", () => {
   it("returns null for an empty evidence list", () => {
     expect(buildBrowserStateModel([])).toBeNull();

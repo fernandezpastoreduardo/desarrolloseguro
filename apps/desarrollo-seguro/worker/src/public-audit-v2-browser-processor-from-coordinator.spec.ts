@@ -97,11 +97,12 @@ describe("createPublicAuditV2BrowserProcessorFromCoordinator", () => {
 
 describe("createPublicAuditV2BrowserProcessorFromCoordinator: paso 2a afterReject", () => {
   const MARKER_COOKIE = "ds_after_reject_marker";
+  // This processor reads the real clock: the post-click reading must come after the network measurement it follows.
   const OBSERVATION_WITH_AFTER_REJECT: PublicAuditV2BrowserObservation = {
     ...OBSERVATION,
     afterReject: {
       status: "applied",
-      observedAt: "2026-12-16T10:00:09.000Z",
+      observedAt: new Date(Date.now() + 60_000).toISOString(),
       cookies: [{ name: MARKER_COOKIE, domain: "example.org", secure: false, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
       webStorage: [],
       thirdPartyRequests: [],
@@ -119,7 +120,7 @@ describe("createPublicAuditV2BrowserProcessorFromCoordinator: paso 2a afterRejec
     expect(exchange.mock.calls[0][0]).not.toContain("afterReject");
   });
 
-  it("with the flag on, asks for afterReject and the processor ignores it: the report keeps only the before_consent facts", async () => {
+  it("with the flag on, asks for afterReject and publishes the applied reading in the rejected phase", async () => {
     const exchange = coordinatorReplying((requestId) => JSON.stringify({
       protocolVersion: 1, requestId, observation: OBSERVATION_WITH_AFTER_REJECT,
     }) + "\n");
@@ -130,8 +131,10 @@ describe("createPublicAuditV2BrowserProcessorFromCoordinator: paso 2a afterRejec
     expect(JSON.parse(exchange.mock.calls[0][0]).afterReject).toBe(true);
     expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
     expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
+    expect(report.consentStates.rejected).toBe("observed");
     const serialized = JSON.stringify(result);
-    expect(serialized).not.toContain(MARKER_COOKIE);
+    expect(serialized).toContain(MARKER_COOKIE);
     expect(serialized).not.toContain("afterReject");
   });
 });

@@ -38,6 +38,11 @@ export type PublicAuditBaselineCaptureInputV2 = {
    * quedan vacías: no observado. Se vuelca en ambas ramas con el `observedAt` del checkpoint inicial.
    */
   browser?: PublicAuditBrowserAnnotatedFactsV2;
+  /**
+   * Estado del navegador tras el clic de rechazo (fase `rejected`, checkpoint `after_action`), ya anotado. `observedAt`
+   * es el fin de la lectura posterior al clic. Ausente: la fase `rejected` queda sin alcanzar.
+   */
+  browserAfterReject?: PublicAuditBrowserAnnotatedFactsV2 & { observedAt: string };
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;
@@ -69,7 +74,7 @@ export function createPublicAuditBaselineCaptureBundleV2(input: PublicAuditBasel
       captureComplete: false,
       captureCauseCode: UNREACHED,
       branches: [
-        { branch: "reject", phases: [baselinePhase("reject", input), unreachedPhase("rejected", ["after_action"])] },
+        { branch: "reject", phases: [baselinePhase("reject", input), rejectedPhase(input)] },
         {
           branch: "accept_withdraw",
           phases: [
@@ -138,6 +143,38 @@ function baselinePhase(branch: Branch, input: PublicAuditBaselineCaptureInputV2)
       hostnameMatch: input.tls.evidence.hostnameMatch,
     }],
   };
+}
+
+/**
+ * Fase `rejected`: sin lectura posterior al clic queda sin alcanzar. Con ella, el checkpoint `after_action` está completo
+ * y solo aporta hechos de navegador; la red, DNS, TLS y cabeceras no se miden tras el rechazo, así que sus fuentes
+ * quedan incompletas con la causa sin alcanzar (nunca se presentan como medidas).
+ */
+function rejectedPhase(input: PublicAuditBaselineCaptureInputV2) {
+  const after = input.browserAfterReject;
+  if (after === undefined) return unreachedPhase("rejected", ["after_action"]);
+  if (input.browser === undefined || !attempted(input)) throw new Error("public_audit_baseline_browser_without_initial_checkpoint");
+  const causes = { network: UNREACHED, dns: UNREACHED, tls: UNREACHED, headers: UNREACHED };
+  const observedAt = after.observedAt;
+  return {
+    phase: "rejected" as const,
+    checkpoints: [{
+      checkpoint: "after_action" as const, status: "complete" as const, observedAt, causeCode: null, sourceCauses: causes,
+    }],
+    sources: { network: "incomplete", dns: "incomplete", tls: "incomplete", headers: "incomplete" },
+    causes,
+    browserLoadComplete: after.browserLoadComplete,
+    events: [],
+    dnsResolutions: [],
+    tlsConnections: [],
+    cookies: after.cookies.map((fact) => ({ ...fact, observedAt })),
+    webStorage: after.webStorage.map((fact) => ({ ...fact, observedAt })),
+    thirdPartyRequests: after.thirdPartyRequests.map((fact) => ({ ...fact, observedAt })),
+  };
+}
+
+function attempted(input: PublicAuditBaselineCaptureInputV2): boolean {
+  return [input.dns, input.tls, input.http, input.headers].some(({ state }) => state === "observed");
 }
 
 function unreachedPhase(phase: "rejected" | "accepted" | "after_withdrawal", checkpoints: string[]) {

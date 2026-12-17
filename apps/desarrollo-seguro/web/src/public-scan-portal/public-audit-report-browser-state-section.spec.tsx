@@ -117,6 +117,43 @@ describe("PublicAuditReportView browser state integration", () => {
   });
 });
 
+describe("PublicAuditReportBrowserStateSection after rejecting (phase rejected)", () => {
+  afterEach(cleanup);
+
+  /** Two post-click rows derived from the before-choice fixture, with their own identities and phase. */
+  function evidenceWithRejected(rejected: "two" | "none") {
+    const before = publicAuditReportV2Fixture("browser-state").evidence;
+    if (rejected === "none") return before;
+    const after = before.filter((row) => row.type === "cookie").slice(0, 2).map((row, index) => ({
+      ...row, phase: "rejected", observedAt: "2026-12-16T10:00:09.000Z",
+      evidenceRef: `123e4567-e89b-42d3-a456-42661417030${index}`,
+    }));
+    return [...before, ...after] as typeof before;
+  }
+
+  it("shows the post-click state under its own heading, with its own totals and without mixing the before-choice rows", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} phase="rejected" />);
+
+    const section = screen.getByRole("region", { name: "Cookies, almacenamiento y terceros tras rechazar" });
+    expect(section).toHaveAttribute("id", "public-audit-browser-state-rejected");
+    expect(screen.getByText("Estado observado tras rechazar")).toBeInTheDocument();
+    const totals = screen.getByLabelText("Totales observados");
+    expect(within(totals).getByText("Cookies").closest("div")).toHaveTextContent("2");
+    // Only the two post-click cookies are listed: the before-choice storage and request rows stay out of this section.
+    const table = screen.getByRole("table", { name: "Detalle observado" });
+    expect(within(table).getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("keeps the before-choice section unchanged and renders nothing for the rejected phase when there is no post-click state", () => {
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("none")} phase="rejected" />);
+    expect(container).toBeEmptyDOMElement();
+    cleanup();
+    render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} />);
+    expect(screen.getByRole("region", { name: "Cookies, almacenamiento y terceros antes de elegir" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Totales observados")).toHaveTextContent("3");
+  });
+});
+
 describe("PublicAuditReportBrowserStateSection hostile input", () => {
   afterEach(cleanup);
 

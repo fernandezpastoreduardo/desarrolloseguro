@@ -3,6 +3,7 @@ import { BrowserStateCategoryIcon } from "./public-audit-report-browser-state-ic
 import { MeasurementNotes } from "./public-audit-report-measurement-notes.js";
 import {
   buildBrowserStateModel,
+  type BrowserStatePhase,
   type BrowserStateCounts,
   type BrowserStateModel,
   type BrowserStateProviderSummary,
@@ -10,19 +11,46 @@ import {
 import "./public-audit-report-browser-state.scss";
 
 export const BROWSER_STATE_SECTION_ID = "public-audit-browser-state";
+export const BROWSER_STATE_REJECTED_SECTION_ID = "public-audit-browser-state-rejected";
 
-/** Renders nothing when the report has no browser evidence, so reports without a browser capture stay unchanged. */
-export function PublicAuditReportBrowserStateSection({ evidence }: { evidence: PublicAuditPublishedReportV2["evidence"] }) {
-  const model = buildBrowserStateModel(evidence);
+/** Copy of each phase: the same structure, with the wording of the moment in which the state was observed. */
+const SECTION_COPY: Readonly<Record<BrowserStatePhase, {
+  id: string; headingId: string; eyebrow: string; heading: string; intro: string;
+}>> = {
+  before_consent: {
+    id: BROWSER_STATE_SECTION_ID,
+    headingId: "public-audit-browser-state-heading",
+    eyebrow: "Estado observado antes de elegir",
+    heading: "Cookies, almacenamiento y terceros antes de elegir",
+    intro: "Estos elementos se observaron en el navegador antes de registrar cualquier elección de consentimiento.",
+  },
+  rejected: {
+    id: BROWSER_STATE_REJECTED_SECTION_ID,
+    headingId: "public-audit-browser-state-rejected-heading",
+    eyebrow: "Estado observado tras rechazar",
+    heading: "Cookies, almacenamiento y terceros tras rechazar",
+    intro: "Estos elementos se observaron en el navegador después de rechazar el consentimiento, con un único clic en el control de rechazo.",
+  },
+};
+
+/**
+ * Renders nothing when the report has no browser evidence of `phase`, so reports without that capture stay unchanged.
+ * The default phase is the state before any choice; `rejected` shows the state after rejecting.
+ */
+export function PublicAuditReportBrowserStateSection({
+  evidence, phase = "before_consent",
+}: { evidence: PublicAuditPublishedReportV2["evidence"]; phase?: BrowserStatePhase }) {
+  const model = buildBrowserStateModel(evidence, phase);
   if (model === null) return null;
+  const copy = SECTION_COPY[phase];
 
   return (
-    <section className="ds-audit-report__section ds-browser-state" id={BROWSER_STATE_SECTION_ID} aria-labelledby="public-audit-browser-state-heading">
-      <p className="ds-audit-report__eyebrow">Estado observado antes de elegir</p>
-      <h2 id="public-audit-browser-state-heading">Cookies, almacenamiento y terceros antes de elegir</h2>
+    <section className="ds-audit-report__section ds-browser-state" id={copy.id} aria-labelledby={copy.headingId}>
+      <p className="ds-audit-report__eyebrow">{copy.eyebrow}</p>
+      <h2 id={copy.headingId}>{copy.heading}</h2>
       <p>
-        Estos elementos se observaron en el navegador antes de registrar cualquier elección de consentimiento.
-        Se publican nombres de cookies, dominios y atributos. Nunca se publican sus valores.
+        {copy.intro}
+        {" "}Se publican nombres de cookies, dominios y atributos. Nunca se publican sus valores.
       </p>
       <p>
         Por privacidad, no se publican los nombres de las claves de almacenamiento no reconocidas en nuestro catálogo.
