@@ -6,7 +6,7 @@ Fuente transversal: [`agentic-guidelines/legal-evidence-and-sanctions.md`](../le
 
 ## Alcance
 
-Convierte hechos de navegador medidos antes de cualquier elección (E4-1, filas `cookie` y `web_storage` de la fase `before_consent`, checkpoint `initial`) en hallazgos legales acreditados. Solo cubre la regla A. No cubre hallazgos técnicos, ni consentimiento posterior al rechazo, ni la interpretación del CMP.
+Convierte hechos de navegador medidos antes de cualquier elección (E4-1, filas `cookie` y `web_storage` de la fase `before_consent`, checkpoint `initial`) en hallazgos legales acreditados. Solo cubre la regla A. No cubre hallazgos técnicos, ni consentimiento posterior al rechazo, ni la interpretación del CMP. El consentimiento posterior al rechazo tiene su propia regla, derivada de esta: [`public-audit-v2-legal-tracker-after-reject.md`](public-audit-v2-legal-tracker-after-reject.md).
 
 ## Regla A: `tracker_storage_before_choice_v1`
 

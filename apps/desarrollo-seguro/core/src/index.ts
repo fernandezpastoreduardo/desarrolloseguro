@@ -40,6 +40,8 @@ export * from "./public-audit-browser-before-choice-facts-v2.js";
 export * from "./public-audit-tracker-recognition-v2.js";
 export * from "./public-audit-tracker-storage-before-choice-v1.js";
 export * from "./public-audit-tracker-storage-legal-basis-v1.js";
+export * from "./public-audit-tracker-storage-after-reject-v1.js";
+export * from "./public-audit-tracker-storage-after-reject-legal-basis-v1.js";
 export * from "./public-audit-unrecognized-storage-key-labels-v1.js";
 export * from "./public-audit-rubric-v1.js";
 export * from "./public-audit-rubric-v2.js";

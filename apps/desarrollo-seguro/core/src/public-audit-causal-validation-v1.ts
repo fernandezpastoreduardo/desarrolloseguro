@@ -32,6 +32,12 @@ import {
   buildPublicAuditTrackerStorageFindingV1,
   collectPublicAuditTrackerStorageProvidersV1,
 } from "./public-audit-tracker-storage-before-choice-v1.js";
+import {
+  PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_FINDING_CODES_V1,
+  PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_RULE_V1,
+  buildPublicAuditTrackerStorageAfterRejectFindingV1,
+  collectPublicAuditTrackerStorageAfterRejectGroupsV1,
+} from "./public-audit-tracker-storage-after-reject-v1.js";
 
 const REQUESTED_URL_UNAVAILABLE_404 = "requested_url_unavailable_404_v1";
 
@@ -133,6 +139,44 @@ function validateTrackerStorageBeforeChoiceGroup(
   });
 }
 
+/**
+ * Verifies that an accredited after-reject tracker-storage finding is exactly what the measured `rejected` rows of one
+ * curated provider prove, plus, for `persists`, their `before_consent` equivalents of the `reject` branch.
+ */
+function validateTrackerStorageAfterRejectGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || !(PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_FINDING_CODES_V1 as readonly string[]).includes(finding.findingCode) ||
+      finding.status !== "accredited" || finding.classification !== "legal" ||
+      finding.certainty !== "confirmed" || finding.phase !== "rejected") return false;
+  const expected = collectPublicAuditTrackerStorageAfterRejectGroupsV1(context.run)
+    .find((candidate) => candidate.findingCode === finding.findingCode && sameRefs(candidate.evidenceRefs, finding.evidenceRefs));
+  if (!expected) return false;
+  const built = buildPublicAuditTrackerStorageAfterRejectFindingV1(finding.findingId, expected.findingCode, expected.evidenceRefs);
+  if (built.severity !== finding.severity || !sameRefs(built.sourceRefs, finding.sourceRefs) ||
+      !sameRefs(built.legalBasisRefs, finding.legalBasisRefs) || !sameRefs(expected.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return expected.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) &&
+      (published.type === "cookie" || published.type === "web_storage") && published.type === measurement.kind &&
+      published.phase === measurement.phase && published.hostname === measurement.hostname &&
+      sameRecognition(published.recognition, measurement.recognition);
+  });
+}
+
+/** Both rows are unrecognized, or both carry the same origin, provider and category. */
+function sameRecognition(published: unknown, measured: unknown): boolean {
+  if (published === null || measured === null) return published === measured;
+  return isRecord(published) && isRecord(measured) && published.origin === measured.origin &&
+    published.providerId === measured.providerId && published.category === measured.category;
+}
+
 /** Verifies that an accredited 5xx finding is exactly what the measured homepage facts prove. */
 function validateHttpServerErrorGroup(
   group: PublicAuditFactGroupV2,
@@ -210,6 +254,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTrackerStorageBeforeChoiceGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateTrackerStorageAfterRejectGroup(group, context);
     }
     if (!isRecord(group) || !Array.isArray(group.findingIds) || !Array.isArray(group.evidenceRefs) ||
         group.causalRuleRef !== REQUESTED_URL_UNAVAILABLE_404 || !isRecord(context) ||

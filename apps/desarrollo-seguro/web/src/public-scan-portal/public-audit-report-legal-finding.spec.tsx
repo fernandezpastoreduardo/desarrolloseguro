@@ -13,7 +13,19 @@ const OBSERVED_AT = "2026-12-10T10:00:00.000Z";
  * (cookie rows plus causal validation), which is out of scope here. The findings section does not re-parse the DTO,
  * so the legal finding and its consequence are attached to a parser-valid report in memory.
  */
-function legalPresentationReport(observedAt: string | null = OBSERVED_AT): PublicAuditPublishedReportV2 {
+type LegalVariant = {
+  findingCode: string;
+  phase: "before_consent" | "rejected";
+  conductCode: string;
+};
+const BEFORE_CHOICE_VARIANT: LegalVariant = {
+  findingCode: "tracking_storage_before_choice", phase: "before_consent", conductCode: "tracker_storage_without_consent",
+};
+
+function legalPresentationReport(
+  observedAt: string | null = OBSERVED_AT,
+  variant: LegalVariant = BEFORE_CHOICE_VARIANT,
+): PublicAuditPublishedReportV2 {
   const base = publicAuditReportV2Fixture("complete");
   const cookieRow: Record<string, unknown> = { ...base.evidence[0], evidenceRef: COOKIE_EVIDENCE_REF, type: "cookie" };
   if (observedAt === null) delete cookieRow.observedAt;
@@ -23,7 +35,8 @@ function legalPresentationReport(observedAt: string | null = OBSERVED_AT): Publi
     evidence: [cookieRow, ...base.evidence.slice(1)],
     findings: base.findings.map((finding) => ({
       ...finding,
-      findingCode: "tracking_storage_before_choice",
+      findingCode: variant.findingCode,
+      phase: variant.phase,
       classification: "legal",
       severity: "grave",
       evidenceRefs: [COOKIE_EVIDENCE_REF],
@@ -46,7 +59,7 @@ function legalPresentationReport(observedAt: string | null = OBSERVED_AT): Publi
     }],
     legalConsequences: [{
       findingId: FINDING_ID,
-      conductCode: "tracker_storage_without_consent",
+      conductCode: variant.conductCode,
       provisions: [{
         lawCode: "es-lssi",
         version: "es-lssi-v1",
@@ -135,5 +148,24 @@ describe("accredited legal finding presentation", () => {
     const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
     expect(within(finding).getByText("Fecha de observación no disponible.")).toBeInTheDocument();
     expect(within(finding).queryByText(/Fecha de observación:/u)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["tracking_storage_persists_after_reject", "Incumplimiento legal acreditado: cookies de seguimiento tras rechazar",
+      "Siguen presentes cookies o almacenamiento de seguimiento tras rechazar"],
+    ["tracking_storage_appears_after_reject", "Incumplimiento legal acreditado: cookies de seguimiento que aparecen tras rechazar",
+      "Aparecen cookies o almacenamiento de seguimiento tras rechazar"],
+  ])("presents the after-reject code %s with its own title, the rejected phase and its conduct", (findingCode, title, explanation) => {
+    const report = legalPresentationReport(OBSERVED_AT, {
+      findingCode, phase: "rejected", conductCode: "tracker_storage_after_reject",
+    });
+    render(<PublicAuditReportFindingsSection report={report} />);
+    const finding = screen.getByRole("heading", { level: 3, name: title }).closest("li")!;
+    expect(within(finding).getByText(explanation, { exact: false })).toBeInTheDocument();
+    expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
+      "Conducta: Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento.",
+    );
   });
 });

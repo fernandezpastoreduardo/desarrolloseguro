@@ -136,6 +136,16 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     expect(report.consentStates.withdrawn).toBe("unavailable");
   });
 
+  it("accredits the persisting tracker cookie as a legal finding of the rejected phase, validated by the report", () => {
+    const report = parsePublished(aggregate(true));
+    const afterRejectLegal = report.findings.filter((finding) => finding.classification === "legal" && finding.phase === "rejected");
+    expect(afterRejectLegal).toEqual([expect.objectContaining({
+      findingCode: "tracking_storage_persists_after_reject", status: "accredited", severity: "grave", certainty: "confirmed",
+    })]);
+    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toEqual(
+      expect.arrayContaining(["tracker_storage_without_consent", "tracker_storage_after_reject"]));
+  });
+
   it("without the post-click reading the aggregate is byte-identical to the shared fixture", () => {
     const serialized = `${JSON.stringify(aggregate(false), null, 2)}\n`;
     expect(serialized).toBe(readFileSync(FIXTURE_URL, "utf8"));

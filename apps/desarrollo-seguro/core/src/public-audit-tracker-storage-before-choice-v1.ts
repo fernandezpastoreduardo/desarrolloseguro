@@ -37,8 +37,16 @@ export type PublicAuditTrackerStorageProviderV1 = {
  * or null. Only `cookie` and `web_storage` rows of `before_consent`/`initial` can qualify.
  */
 export function trackerStorageProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
-  if (evidence.kind !== "cookie" && evidence.kind !== "web_storage") return null;
   if (evidence.phase !== "before_consent" || evidence.checkpoint !== "initial") return null;
+  return recognizedNonNecessaryTrackerProviderIdV1(evidence);
+}
+
+/**
+ * Criterio de reconocimiento compartido con la regla posterior al rechazo: cookie o almacenamiento web curado de una
+ * categoría no necesaria, sin proveedor exento. No mira fase ni rama; cada regla fija su propia fase.
+ */
+export function recognizedNonNecessaryTrackerProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
+  if (evidence.kind !== "cookie" && evidence.kind !== "web_storage") return null;
   const recognition = evidence.recognition;
   if (recognition === null || recognition.origin !== "curated" || recognition.providerId === null) return null;
   if ((PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1 as readonly string[]).includes(recognition.providerId)) return null;
