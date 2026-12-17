@@ -58,7 +58,7 @@ const staticStyleSources = (await readdir("desarrollo-seguro/styles"))
 const badgeWidgetStyles = await readFile("desarrollo-seguro/badge-widget.scss", "utf8");
 // Los scripts públicos se cargan como scripts clásicos que comparten el ámbito global:
 // un mismo nombre top-level en dos de ellos lanza SyntaxError y rompe el segundo.
-const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation-capability.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js"].map(async (file) => {
+const classicScriptNames = await Promise.all(["theme.js", "first-entry-notice.js", "home-placeholder-rotator.js", "meadow.js", "navigation-capability.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js"].map(async (file) => {
   const source = await readFile(`desarrollo-seguro/${file}`, "utf8");
   return [...source.matchAll(/^(?:const|let|function) ([A-Za-z_$][\w$]*)/gmu)].map(([, name]) => name);
 }));
@@ -89,6 +89,25 @@ for (const [index, html] of pageContents.entries()) {
   assert.doesNotMatch(html, /no realiza análisis|no genera resultados|aún no consulta sitios|no ofrece\s+informes operativos|no está activo/u, `${pages[index]} does not claim the scanner is non-operational`);
 }
 
+// Hierba y erizo (meadow-hedgehog.md): todas las páginas públicas cargan el script con defer y sin scripts en línea.
+for (const [index, html] of allPublicPageContents.entries()) {
+  assert.equal((html.match(/<script src="\/desarrollo-seguro\/meadow\.js" defer><\/script>/gu) ?? []).length, 1, `${allPublicPages[index]} loads the meadow once with defer`);
+  assert.doesNotMatch(html, /<script(?![^>]*\bsrc=)[^>]*>/u, `${allPublicPages[index]} has no inline script`);
+}
+const meadowScript = await readFile("desarrollo-seguro/meadow.js", "utf8");
+assert.match(meadowScript, /^\(function meadow\(\) \{/mu, "meadow.js is an IIFE that declares no globals");
+assert.doesNotMatch(meadowScript, /innerHTML|insertAdjacentHTML|data:/u, "meadow.js builds its SVG with DOM APIs and no data: URLs");
+assert.match(meadowScript, /\(prefers-reduced-motion: reduce\)/u, "meadow.js follows the reduced-motion preference");
+assert.match(meadowScript, /aria-hidden", "true"/u, "the meadow is decorative for assistive technology");
+const meadowStyles = await readFile("desarrollo-seguro/styles/_meadow.scss", "utf8");
+const meadowBlock = meadowStyles.match(/\.meadow \{[^}]*\}/u)?.[0] ?? "";
+assert.match(meadowBlock, /pointer-events: none;/u, "the meadow never blocks pointer events");
+assert.match(meadowBlock, /z-index: 10;/u, "the meadow stays below the header and dialogs");
+assert.match(meadowStyles, /body \{\s*padding-bottom: 96px;/u, "the body reserves room so the meadow never covers the last content");
+assert.match(meadowStyles, /\.meadow\.is-animated \.sway \{/u, "the sway runs only after the deferred start");
+assert.match(meadowScript, /ANIMATION_START_DELAY_MS = 1000/u, "the static meadow defers its animation after load");
+assert.match(themeStyles, /--ds-meadow: #ffffff;[\s\S]*--ds-meadow-back-opacity: 0\.32;/u, "the dark theme sets the white meadow tokens");
+assert.match(themeStyles, /\[data-theme="light"\] \{[\s\S]*--ds-meadow: #000000;[\s\S]*--ds-meadow-back-opacity: 0\.22;/u, "the light theme sets the black meadow tokens");
 assert.match(home, /href="\/desarrollo-seguro\/metodologia\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/para-personas\.html"/u);
 assert.match(home, /href="\/desarrollo-seguro\/para-empresas\.html"/u);
@@ -846,6 +865,7 @@ try {
   const builtFavicon = await readFile(join(buildDirectory, "desarrollo-seguro/assets/favicon.svg"), "utf8");
   assert.match(builtFavicon, /<svg\b[^>]*width="64" height="64"/u, "the favicon is bundled as a compact square SVG");
   await access(join(buildDirectory, "desarrollo-seguro/navigation.js"));
+  await access(join(buildDirectory, "desarrollo-seguro/meadow.js"));
   const builtWidget = await readFile(join(buildDirectory, "desarrollo-seguro/badge-widget.js"), "utf8");
   assert.doesNotMatch(builtWidget, /const BADGE_WIDGET_(?:STYLES|LOGO_SVG) = "__DS_BADGE_WIDGET_/u, "the build injects Sass and the approved logo into the standalone widget");
   assert.match(builtWidget, /\.ds-verified-badge__logo/u, "the public widget ships with its compiled SCSS");

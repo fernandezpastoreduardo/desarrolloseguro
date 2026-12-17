@@ -1,0 +1,167 @@
+// Hierba y erizo del borde inferior (agentic-guidelines/desarrollo-seguro/meadow-hedgehog.md).
+// Hoja compartida: la usan styles.scss (páginas estáticas) y apps/.../src/meadow/meadow.scss (React).
+// Los colores llegan solo como tokens definidos en _themes.scss.
+
+// Reserva para que la hierba no tape el final del contenido.
+body {
+  padding-bottom: 96px;
+}
+
+.meadow {
+  position: fixed;
+  z-index: 10;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  height: 64px;
+  overflow: hidden;
+  pointer-events: none; // nunca bloquea clics ni scroll
+  color: var(--ds-meadow);
+}
+
+.meadow svg.grass {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.meadow .grass--back {
+  opacity: var(--ds-meadow-back-opacity);
+}
+
+.meadow .grass--back,
+.meadow .grass--front {
+  fill: currentColor;
+}
+
+// Brisa: inclinación muy lenta de la capa trasera.
+// La brisa solo corre tras la carga (clase is-animated, la pone el script): ver meadow-hedgehog.md.
+.meadow .sway {
+  transform-origin: 50% 100%;
+  transform-box: fill-box;
+}
+
+.meadow.is-animated .sway {
+  animation: meadow-sway 7s ease-in-out infinite alternate;
+}
+
+.meadow.is-animated .sway:nth-child(2n) {
+  animation-duration: 9s;
+  animation-delay: -3s;
+}
+
+.meadow.is-animated .sway:nth-child(3n) {
+  animation-duration: 11s;
+  animation-delay: -5s;
+}
+
+@keyframes meadow-sway {
+  from {
+    transform: skewX(-4deg);
+  }
+
+  to {
+    transform: skewX(4deg);
+  }
+}
+
+// Erizo: 96 × 62 px. Las patas recorren 4 poses por pasos.
+.hog {
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  width: 96px;
+  height: 62px;
+  will-change: transform;
+}
+
+.hog-face {
+  width: 100%;
+  height: 100%;
+  transition: transform 0.25s ease;
+}
+
+.hog.is-left .hog-face {
+  transform: scaleX(-1);
+}
+
+.hog-svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  overflow: visible;
+  fill: currentColor;
+  fill-rule: evenodd;
+}
+
+.hog.is-walking .hog-svg {
+  animation: hog-bob 0.6s steps(1, end) infinite;
+}
+
+.hog.is-walking .hog-foot--a {
+  animation: hog-foot-a 0.6s steps(1, end) infinite;
+}
+
+.hog.is-walking .hog-foot--b {
+  animation: hog-foot-b 0.6s steps(1, end) infinite;
+}
+
+@keyframes hog-bob {
+  0%,
+  50% {
+    transform: translateY(0);
+  }
+
+  25%,
+  75% {
+    transform: translateY(-1px);
+  }
+}
+
+@keyframes hog-foot-a {
+  0% {
+    transform: translate(18px, 0);
+  }
+
+  25% {
+    transform: translate(0, -20px);
+  }
+
+  50% {
+    transform: translate(-16px, 0);
+  }
+
+  75% {
+    transform: translate(0, 0);
+  }
+}
+
+@keyframes hog-foot-b {
+  0% {
+    transform: translate(-16px, 0);
+  }
+
+  25% {
+    transform: translate(0, 0);
+  }
+
+  50% {
+    transform: translate(18px, 0);
+  }
+
+  75% {
+    transform: translate(0, -20px);
+  }
+}
+
+// Movimiento reducido: sin brisa ni patas (el JS tampoco mueve al erizo).
+@media (prefers-reduced-motion: reduce) {
+  .meadow .sway,
+  .hog.is-walking .hog-svg,
+  .hog.is-walking .hog-svg * {
+    animation: none;
+  }
+}

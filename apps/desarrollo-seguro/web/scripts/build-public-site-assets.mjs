@@ -25,7 +25,7 @@ const htmlPages = [
   "sello.html",
   "verificar.html",
 ];
-const publicScripts = ["badge-widget.js", "first-entry-notice.js", "home-placeholder-rotator.js", "navigation-capability.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js", "theme.js", "verificar.js"];
+const publicScripts = ["badge-widget.js", "first-entry-notice.js", "home-placeholder-rotator.js", "meadow.js", "navigation-capability.js", "navigation.js", "pointer-glow.js", "scroll-reveal.js", "theme.js", "verificar.js"];
 const publicAssets = [
   "assets/desarrollo-seguro-logo-v1.svg",
   "assets/desarrollo-seguro-isotype-v1.svg",
