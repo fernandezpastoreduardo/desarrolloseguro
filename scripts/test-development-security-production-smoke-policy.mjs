@@ -77,7 +77,7 @@ assert.match(smokeScript, /!response\.ok/);
 assert.match(smokeScript, /body\.status !== "ok"/);
 assert.doesNotMatch(smokeScript, /curl|wget|--publish/u);
 assert.match(smokeScript, /trap cleanup EXIT/);
-assert.match(smokeScript, /docker rm --force "\$API_NAME" "\$DATABASE_NAME"/);
+assert.match(smokeScript, /docker rm --force --volumes "\$API_NAME" "\$DATABASE_NAME"/);
 assert.match(smokeScript, /docker network rm "\$NETWORK_NAME"/);
 assert.match(smokeScript, /rm -rf -- "\$TEMP_ROOT"/);
 assert.doesNotMatch(

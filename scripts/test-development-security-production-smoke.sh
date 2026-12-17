@@ -20,7 +20,7 @@ readonly DATABASE_PASSWORD='ci-development-security-password'
 cleanup() {
   local status=$?
   trap - EXIT
-  docker rm --force "$API_NAME" "$DATABASE_NAME" >/dev/null 2>&1 || true
+  docker rm --force --volumes "$API_NAME" "$DATABASE_NAME" >/dev/null 2>&1 || true
   docker network rm "$NETWORK_NAME" >/dev/null 2>&1 || true
   rm -rf -- "$TEMP_ROOT"
   exit "$status"

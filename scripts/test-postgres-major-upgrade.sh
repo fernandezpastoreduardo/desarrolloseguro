@@ -21,8 +21,8 @@ cleanup() {
   local status=$?
   trap - EXIT ERR
   set +e
-  if (( started_target == 1 )); then docker rm --force "$TARGET_CONTAINER" >/dev/null 2>&1; fi
-  if (( started_source == 1 )); then docker rm --force "$SOURCE_CONTAINER" >/dev/null 2>&1; fi
+  if (( started_target == 1 )); then docker rm --force --volumes "$TARGET_CONTAINER" >/dev/null 2>&1; fi
+  if (( started_source == 1 )); then docker rm --force --volumes "$SOURCE_CONTAINER" >/dev/null 2>&1; fi
   docker volume rm "$TARGET_VOLUME" "$SOURCE_VOLUME" >/dev/null 2>&1
   exit "$status"
 }
