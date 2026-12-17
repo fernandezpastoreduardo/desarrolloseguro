@@ -186,6 +186,14 @@
   color: var(--ds-text);
   background: var(--ds-bg);
   font: 1rem/1.6 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+
+  // La cabecera y el pie compartidos dependen del modelo de caja border-box (igual que .ds-portal);
+  // sin este reinicio el CTA suma su padding y borde a los 44px del control y mide 68px.
+  *,
+  *::before,
+  *::after {
+    box-sizing: border-box;
+  }
 }
 
 .ds-audit-v2-report-page__navigation {
