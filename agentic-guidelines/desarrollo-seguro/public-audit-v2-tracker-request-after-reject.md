@@ -3,6 +3,7 @@
 Estado: **pendiente de revisión jurídica**. Hallazgo no acreditado: se publica como candidato, sin precepto, sin multa, sin organismo y sin consecuencia legal. Decisión del desarrollador (2026-12-17).
 
 Base de hechos: [`public-audit-v2-rejected-phase-facts.md`](public-audit-v2-rejected-phase-facts.md) (filas `third_party_request` de `rejected`/`after_action`, delta posterior al clic, publicadas desde el paso 2b).
+Regla hermana (paso 5, con identificador): [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (`tracker_identifier_after_reject_v1`).
 Regla hermana, ya acreditada: [`public-audit-v2-legal-tracker-after-reject.md`](public-audit-v2-legal-tracker-after-reject.md) (`tracker_storage_after_reject_v1`, cookies y almacenamiento).
 Regla A: [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md).
 Fuente transversal: [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md).

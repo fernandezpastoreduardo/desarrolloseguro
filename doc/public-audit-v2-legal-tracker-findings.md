@@ -49,6 +49,16 @@ Solo cuentan las peticiones posteriores al clic de rechazo. No hace falta una co
 
 Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md).
 
+## Peticiones con identificador tras rechazar (pendiente de revisión jurídica)
+
+Es una variante de la sección anterior. Si, tras rechazar, una petición a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo incluía un parámetro que identifica al usuario o al cliente, el informe muestra un **candidato** «Peticiones con identificador a un proveedor de rastreo tras rechazar el consentimiento», una entrada por proveedor.
+
+El criterio para encontrar el parámetro es una lista cerrada de nombres de parámetro de consulta. El informe solo guarda si lo hubo, nunca la URL, el nombre ni el valor.
+
+Es un hallazgo **no acreditado**, con el mismo tratamiento que el candidato anterior: aparece en «Pendiente de confirmar», con certeza «Posible» y fase «Tras rechazar», no tiene precepto, calificación, multa, autoridad ni consecuencia legal, y no entra en la nota ni en el resumen. Si un proveedor tiene peticiones con y sin identificador, este candidato cita solo las que lo llevan, y el candidato anterior sigue citando todas.
+
+Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-identifier-after-reject.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-identifier-after-reject.md).
+
 ## Estado
 
 Implementado en el núcleo y con pruebas, y conectado a la composición del informe V2 del worker. Solo puede aparecer cuando el informe incluye la observación del navegador antes de elegir. Las variantes tras rechazar solo aparecen con la lectura posterior al rechazo activada. Esa observación todavía no está registrada en producción (ver [procesador determinista](public-audit-v2-deterministic-processor.md)), así que hoy ningún informe de producción contiene este hallazgo.

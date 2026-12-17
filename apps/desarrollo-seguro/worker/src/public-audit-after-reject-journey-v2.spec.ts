@@ -76,7 +76,7 @@ function baselineBrowserWithoutTrackerCookie() {
   }, SITE, CATALOG);
 }
 
-type AfterRejectScenario = "none" | "cookie_and_request" | "request_only";
+type AfterRejectScenario = "none" | "cookie_and_request" | "request_only" | "identifier_request_only";
 
 function capture(scenario: AfterRejectScenario, baseline = baselineBrowser()): PublicAuditBaselineCaptureInputV2 {
   const base: PublicAuditBaselineCaptureInputV2 = {
@@ -96,7 +96,10 @@ function capture(scenario: AfterRejectScenario, baseline = baselineBrowser()): P
     status: "applied" as const, observedAt: AFTER_CLICK_AT,
     cookies,
     webStorage: [],
-    thirdPartyRequests: [{ hostname: THIRD_PARTY, resourceType: "image", statusCode: 200, outcome: "completed" as const, hasIdentifierParam: false }],
+    thirdPartyRequests: [{
+      hostname: THIRD_PARTY, resourceType: "image", statusCode: 200, outcome: "completed" as const,
+      hasIdentifierParam: scenario === "identifier_request_only",
+    }],
     pageLoad: "complete" as const, pendingRequestCount: 0,
   };
   return {
@@ -201,5 +204,36 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     const serialized = `${JSON.stringify(aggregate("none"), null, 2)}\n`;
     expect(serialized).toBe(readFileSync(FIXTURE_URL, "utf8"));
     expect(parsePublished(aggregate("none")).consentStates.rejected).toBe("unavailable");
+  });
+
+  it("a request with an identifier parameter after reject validates, adds only candidates, and keeps the summary, score and legal sections of the same run without it", () => {
+    const withoutTrackerCookie = baselineBrowserWithoutTrackerCookie();
+    const identifierOnly = parsePublished(aggregate("identifier_request_only", withoutTrackerCookie));
+    const baselineOnly = parsePublished(aggregate("none", withoutTrackerCookie));
+
+    const identifierRows = identifierOnly.evidence.filter((row) => row.type === "third_party_request" && row.phase === "rejected");
+    expect(identifierRows).toEqual([expect.objectContaining({ hasIdentifierParam: true })]);
+    const candidates = identifierOnly.findings.filter((finding) => finding.status === "candidate");
+    expect(candidates.map(({ findingCode }) => findingCode).sort()).toEqual([
+      "tracking_identifier_request_after_reject", "tracking_request_after_reject",
+    ]);
+    expect(candidates.find(({ findingCode }) => findingCode === "tracking_identifier_request_after_reject")).toEqual(
+      expect.objectContaining({ classification: "legal", phase: "rejected", certainty: "possible", sourceRefs: [], legalBasisRefs: [] }));
+    expect(identifierOnly.legalConsequences).toEqual([]);
+
+    expect(identifierOnly.summaryCode).toBe(baselineOnly.summaryCode);
+    expect(identifierOnly.summaryCode).not.toBe("confirmed_legal_violation");
+    const candidateGroups = identifierOnly.rubric.groups.filter(({ factGroupRef }) => factGroupRef.startsWith("tracker-identifier-after-reject-"));
+    expect(candidateGroups).toEqual([expect.objectContaining({ severity: "none", consequencePenalty: 0, distributionPenalty: 0 })]);
+    const credited = (rubric: typeof baselineOnly.rubric) => rubric.groups
+      .filter(({ factGroupRef }) => !factGroupRef.startsWith("tracker-request-after-reject-") &&
+        !factGroupRef.startsWith("tracker-identifier-after-reject-"))
+      .map(({ severity, consequencePenalty, distributionPenalty }) => ({ severity, consequencePenalty, distributionPenalty }));
+    expect(credited(identifierOnly.rubric)).toEqual(credited(baselineOnly.rubric));
+    expect(identifierOnly.rubric.score).toBe(baselineOnly.rubric.score);
+    expect(identifierOnly.score).toEqual(baselineOnly.score);
+    const accredited = (findings: typeof baselineOnly.findings) => findings.filter((finding) => finding.status === "accredited")
+      .map(({ findingCode, severity, phase }) => ({ findingCode, severity, phase }));
+    expect(accredited(identifierOnly.findings)).toEqual(accredited(baselineOnly.findings));
   });
 });
