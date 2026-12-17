@@ -5,7 +5,7 @@ Esta guía explica qué muestra la sección **«Cookies, almacenamiento y tercer
 ## Cuándo aparece
 
 - Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, la sección no se dibuja y el enlace «Cookies y terceros» no aparece en la navegación.
-- Hoy los informes de producción no incluyen esa evidencia, porque el procesador con navegador no está registrado. La vista está lista para mostrarla cuando se active.
+- Los informes de producción incluyen esa evidencia desde desde el 2026-12-17, porque el procesador con navegador está activado. La vista la muestra cuando está presente.
 - Su enlace está al final del menú de secciones del informe, junto a «Mediciones».
 
 ## Qué contiene, en orden

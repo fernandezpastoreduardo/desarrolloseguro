@@ -42,6 +42,6 @@ No cambia `/app/`, `internal-audit-*`, `processor-auditor-*`, la V1 de producci�
 
 ## Límites
 
-- El procesador no está registrado en `public-audit-v2-processor-registry.ts` ni activado por defecto.
+- El procesador está registrado en `public-audit-v2-processor-registry.ts` detrás de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`, activado en producción desde el 2026-12-17 (valor por defecto `true` en Compose).
 - Un fallo del navegador se distingue solo en la causa de la etapa `capture`; no hay código de fallo propio publicado.
 - Peticiones a terceros sin cookie: sin conducta legal definida (regla B bloqueada).

@@ -3,8 +3,7 @@
 > **Estado actual:** implementado. El worker registra el procesador de red de V2-3
 > (`public-audit-v2-processor-registry.ts`), así que la advertencia «sin procesador real no hay
 > producción» de este documento ya no describe la composición actual. La bandera
-> `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` sigue apagada por defecto en Compose de producción, y el
-> procesador con navegador no está registrado.
+> `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` está activada en Compose de producción desde el 2026-12-17 (valor por defecto `true`), y el procesador con navegador también.
 
 ## Objetivo
 
@@ -21,7 +20,7 @@ sintético que existe únicamente en tests.
   auditoría privada (`internal-audit-*`, `processor-auditor-*`) ni scheduler,
   sello o certificación.
 - El loop V2 se compone detrás de `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED`
-  (`true`/`false`, por defecto `false`; otro valor aborta el arranque con
+  (`true`/`false`; por defecto `false` en el código si la variable falta y `true` en Compose de producción desde el 2026-12-17; otro valor aborta el arranque con
   `public_audit_v2_worker_flag_invalid`).
 - **Sin procesador real no hay producción.** Con la bandera en `true` y sin
   procesador de producción registrado, el worker aborta el arranque con

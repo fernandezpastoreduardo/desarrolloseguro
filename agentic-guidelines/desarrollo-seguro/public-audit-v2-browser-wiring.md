@@ -1,6 +1,6 @@
 # Cableado de producción del navegador V2 (plan por entregas)
 
-Estado: especificación. Nada de esto activa V2: `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED`, `…_ADMISSION_ENABLED` y `…_READ_ENABLED` siguen en `false`. `/app/` (V1) y la auditoría privada no se tocan.
+Estado: especificación; activada en producción desde el 2026-12-17. `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED`, `…_ADMISSION_ENABLED`, `…_BROWSER_ENABLED` y `…_READ_ENABLED` valen `true` por defecto en `compose.production.yaml`; sin variable, el código arranca con `false` (excepto lectura, que no cambia). `/app/` (V1) y la auditoría privada no se tocan.
 
 ## Hechos verificados en el código (mapa del 2026-12-16)
 
@@ -140,9 +140,9 @@ Estado: implementado y probado en el worker. Nada lo invoca todavía: ni `observ
 4. `runtime_failed`, `cleanup_failed` y similares se emiten sin diagnóstico detallado por etapa. El diagnóstico por etapa del recorrido completo queda para W6.
 5. No se ha ejecutado Chromium ni la imagen: W4 no lo requiere. La prueba real del entrypoint dentro del contenedor queda para W6.
 
-## W5 (fábrica del procesador con navegador y registro detrás de bandera; implementado sin activar)
+## W5 (fábrica del procesador con navegador y registro detrás de bandera; implementado y activado en producción desde el 2026-12-17)
 
-Estado: implementado y probado en el worker y en el coordinador. Nada se activa: `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale `false` por defecto en Compose y la bandera de consumidor `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` también. Con la bandera de navegador en `false` (o ausente) el registro y el comportamiento son exactamente los de antes: solo se registra el procesador de red.
+Estado: implementado y probado en el worker y en el coordinador. Activado en producción desde el 2026-12-17: `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` y la bandera de consumidor `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` valen `true` por defecto en Compose de producción. Sin la variable o con `false`, el registro y el comportamiento son exactamente los de antes: solo se registra el procesador de red.
 
 ### Mensaje nuevo del coordinador (aditivo)
 
@@ -253,7 +253,7 @@ Sustitutos, declarados en la prueba: la línea base de red (DNS, TLS, HTTP) es s
 
 ### Correcciones aplicadas
 
-1. **Bandera en el coordinador.** `runtime-coordinator-entrypoint.ts` añade la operación V2 con navegador solo si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale exactamente `true` (parser estricto `resolvePublicAuditV2BrowserEnabled`, que aborta el arranque antes de abrir el socket ante cualquier otro valor). Con la bandera ausente o en `false`, el runner es exactamente el de V1 (solo `execute`), y una petición con clave `budget` recibe `request_invalid`. En `compose.production.yaml`, el servicio `development-security-runtime-coordinator` recibe `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-false}`.
+1. **Bandera en el coordinador.** `runtime-coordinator-entrypoint.ts` añade la operación V2 con navegador solo si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale exactamente `true` (parser estricto `resolvePublicAuditV2BrowserEnabled`, que aborta el arranque antes de abrir el socket ante cualquier otro valor). Con la bandera ausente o en `false`, el runner es exactamente el de V1 (solo `execute`), y una petición con clave `budget` recibe `request_invalid`. En `compose.production.yaml`, el servicio `development-security-runtime-coordinator` recibe `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: ${DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-true}`.
 2. **EPIPE en stdin del adaptador Docker.** `docker-process-adapter.ts` escucha `error` en `child.stdin` y lo trata como `docker_runtime_unavailable`, el mismo camino que el error del proceso. Un proceso que sale sin leer stdin ya no provoca excepción no manejada.
 3. **Nombres de claves de almacenamiento no reconocidas (hallazgo 2, decisión del desarrollador por privacidad).** Una clave de `localStorage`, `sessionStorage` o `IndexedDB` no reconocida nunca se publica por su nombre; un sitio puede usar emails, tokens o ids como nombre de clave. Core asigna la etiqueta `clave no reconocida #n` (módulo `public-audit-unrecognized-storage-key-labels-v1.ts`): numeración por orden canónico (tipo de almacenamiento, host, nombre), una etiqueta por identidad dentro del informe, la misma en las dos ramas. Una clave reconocida (origen `curated` con proveedor) conserva su nombre. Las etiquetas se aplican en tres puntos: la evidencia publicada del proyector del worker (`public-audit-published-evidence-projector-v2.ts`), la medición publicada de `parseReport` (`deterministicMeasurements`) y la guarda del parser de evidencia publicada, que rechaza una clave no reconocida con nombre real. El cruce interno entre medición y evidencia usa el nombre real. Los nombres de cookies no cambian. La regla A (`tracker_storage_before_choice_v1`) lee la medición interna y no cambia: sigue acreditando claves reconocidas y nunca cita por nombre una no reconocida.
 
@@ -311,9 +311,9 @@ Cierra los dos defectos que bloqueaban activar el procesador con navegador. Sin 
 
 ### Pendiente
 
-- Activar `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción sigue siendo decisión del desarrollador.
+- La activación de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción la decidió el desarrollador desde el 2026-12-17; el rollback está en `doc/ci-cd.md`.
 - Las decisiones 3 y 5 de W5 siguen abiertas.
 
 ### Decisiones pendientes
 
-- La activación de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción sigue siendo decisión del desarrollador; el valor por defecto del compose es `false`.
+- La activación de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` en producción quedó decidida por el desarrollador desde el 2026-12-17; el valor por defecto del compose es `true`.
