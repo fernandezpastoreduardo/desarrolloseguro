@@ -8,6 +8,7 @@ import {
 import {
   observePublicAuditV2BeforeChoice,
   type ObservePublicAuditV2BeforeChoiceOptions,
+  type PublicAuditV2AfterObserve,
   type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
@@ -37,6 +38,11 @@ export type PublicAuditV2BrowserExecutorDependencies = {
   /** Proxy fijado por el coordinador en `DS_PRIVACY_PROXY_URL`. Nunca lo envía el worker. */
   proxyUrl: string | undefined;
   observe(options: ObservePublicAuditV2BeforeChoiceOptions): Promise<PublicAuditV2BrowserObservation>;
+  /**
+   * Punto de cableado del paso posterior al rechazo. Solo se usa si la entrada pide `afterReject`. Si la entrada lo pide
+   * y no hay fábrica, el ejecutor falla cerrado con `after_reject_unsupported` en lugar de omitir el bloque en silencio.
+   */
+  createAfterObserve?: (input: PublicAuditV2BrowserRunInput) => PublicAuditV2AfterObserve;
 };
 
 /**
@@ -69,6 +75,14 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
     return fail(deps, ["budget_unsupported"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
   }
 
+  let afterObserve: PublicAuditV2AfterObserve | undefined;
+  if (input.afterReject === true) {
+    afterObserve = deps.createAfterObserve?.(input);
+    if (afterObserve === undefined) {
+      return fail(deps, ["after_reject_unsupported"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+    }
+  }
+
   // El diagnóstico interno de observe no se publica: viaja con la observación fallida como causa cerrada, y el
   // worker lo añade a su diagnóstico interno junto al código de fallo.
   const diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
@@ -80,6 +94,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       timeoutMs: input.budget.timeoutMs,
       signal: new AbortController().signal,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
+      afterObserve,
     });
   } catch {
     return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
@@ -90,7 +105,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   try {
     line = serializePublicAuditV2BrowserRunOutput(
       { protocolVersion: 1, requestId: input.requestId, observation },
-      { requestId: input.requestId, targetUrl: input.targetUrl },
+      { requestId: input.requestId, targetUrl: input.targetUrl, afterReject: input.afterReject === true },
     );
   } catch (error) {
     return fail(deps, codesOf(error), PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);

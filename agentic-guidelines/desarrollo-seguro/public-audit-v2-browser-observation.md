@@ -21,7 +21,7 @@ La puerta de peticiones reutiliza `installRequestGate` (`privacy-browser-request
 
 ## Reglas
 
-1. **Solo observar.** Prohibido hacer click, rellenar, pulsar teclas, hacer hover o seguir enlaces. Ninguna llamada de interacción puede aparecer en el código del módulo.
+1. **Solo observar.** (La interacción tras rechazar vive en módulos aparte, ver [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md); este módulo solo invoca el callback opcional `afterObserve`.) Prohibido hacer click, rellenar, pulsar teclas, hacer hover o seguir enlaces. Ninguna llamada de interacción puede aparecer en el código del módulo.
 2. **Contexto nuevo.** Cada observación usa un `BrowserContext` nuevo, sin estado de almacenamiento previo. Se cierra siempre (contexto y navegador) en `finally` y también al abortar.
 3. **Sin valores.** Nunca se guardan valores de cookies, de claves de almacenamiento, URLs completas, valores de parámetros ni cuerpos de respuesta. Las cookies se proyectan solo a `name`, `domain`, `secure`, `httpOnly`, `sameSite` y `session` (`expires === -1` o ausente).
 4. **Parámetros de identificador.** `hasIdentifierParam` es `true` si algún nombre de parámetro de consulta, en minúsculas, está en la lista cerrada `IDENTIFIER_PARAM_NAMES`. Solo se devuelve el booleano.

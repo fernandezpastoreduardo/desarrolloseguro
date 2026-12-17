@@ -87,6 +87,14 @@ export class PageLoadWatch {
     return this.quietDeferred.promise;
   }
 
+  /**
+   * Da la página por cargada sin esperar `load`: para una acción que no navega (p. ej. un banner que se cierra en la
+   * propia página). La ventana de reposo arranca en este instante. Sin efecto si `load` ya llegó.
+   */
+  markLoaded(): void {
+    this.onLoad();
+  }
+
   dispose(): void {
     this.clearTimers();
     this.options.signal.removeEventListener("abort", this.onAbort);

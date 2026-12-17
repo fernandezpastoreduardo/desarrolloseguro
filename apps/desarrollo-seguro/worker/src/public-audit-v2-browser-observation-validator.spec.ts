@@ -1,0 +1,150 @@
+import { describe, expect, it } from "vitest";
+import { observationIssues } from "./public-audit-v2-browser-observation-validator.js";
+import {
+  MAX_COOKIES,
+  MAX_STORAGE_KEYS,
+  MAX_THIRD_PARTY_REQUESTS,
+  PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES,
+} from "./public-audit-v2-browser-observation-types.js";
+
+const REQUESTED = { afterRejectRequested: true } as const;
+const NOT_REQUESTED = { afterRejectRequested: false } as const;
+
+const COOKIE = { name: "session", domain: "example.es", secure: true, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" };
+const STORAGE = { storageKind: "local_storage", keyName: "theme", hostname: "example.es" };
+const THIRD_PARTY = { hostname: "tracker.example.net", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: false };
+
+function observed(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    status: "observed",
+    failureCode: null,
+    requestedHostname: "example.es",
+    observedAt: "2026-12-17T10:00:00.000Z",
+    pageLoad: "complete",
+    pendingRequestCount: 0,
+    cookies: [COOKIE],
+    webStorage: [STORAGE],
+    thirdPartyRequests: [THIRD_PARTY],
+    discardedEntries: 0,
+    ...overrides,
+  };
+}
+
+function applied(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    status: "applied",
+    cookies: [COOKIE],
+    webStorage: [STORAGE],
+    thirdPartyRequests: [THIRD_PARTY],
+    pageLoad: "complete",
+    pendingRequestCount: 0,
+    ...overrides,
+  };
+}
+
+function failed(): Record<string, unknown> {
+  return {
+    ...observed(),
+    status: "failed",
+    failureCode: "navigation_timeout",
+    pageLoad: null,
+    pendingRequestCount: null,
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
+  };
+}
+
+describe("observation validator: afterReject presence and flag", () => {
+  it("accepts an observation without afterReject when none was requested", () => {
+    expect(observationIssues(observed(), NOT_REQUESTED)).toEqual([]);
+    expect(observationIssues(observed())).toEqual([]);
+  });
+
+  it("accepts an applied afterReject on an observed result when requested", () => {
+    expect(observationIssues(observed({ afterReject: applied() }), REQUESTED)).toEqual([]);
+  });
+
+  it("accepts every closed non-applied status when requested", () => {
+    for (const status of PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES) {
+      expect(observationIssues(observed({ afterReject: { status } }), REQUESTED), status).toEqual([]);
+    }
+  });
+
+  it("rejects afterReject when it was not requested, even if well formed", () => {
+    expect(observationIssues(observed({ afterReject: applied() }), NOT_REQUESTED)).toEqual(["observation_after_reject_unexpected"]);
+    expect(observationIssues(observed({ afterReject: { status: "click_uncertain" } }))).toEqual(["observation_after_reject_unexpected"]);
+  });
+
+  it("rejects afterReject on a failed observation, which never reaches the step", () => {
+    expect(observationIssues({ ...failed(), afterReject: { status: "reading_failed" } }, REQUESTED)).toEqual(["observation_after_reject_unexpected"]);
+  });
+
+  it("requires afterReject on an observed result when requested, and never fills it in", () => {
+    expect(observationIssues(observed(), REQUESTED)).toEqual(["observation_after_reject_missing"]);
+  });
+
+  it("does not require afterReject on a failed observation even when requested", () => {
+    expect(observationIssues(failed(), REQUESTED)).toEqual([]);
+  });
+});
+
+describe("observation validator: afterReject strict shape", () => {
+  it("rejects unknown status values without echoing them", () => {
+    const issues = observationIssues(observed({ afterReject: { status: "https://leak.example.net/secret" } }), REQUESTED);
+    expect(issues).toEqual(["after_reject_status_invalid"]);
+  });
+
+  it("rejects a non-object afterReject", () => {
+    expect(observationIssues(observed({ afterReject: "applied" }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+    expect(observationIssues(observed({ afterReject: null }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects unknown fields on an applied result, including URLs and page text", () => {
+    expect(observationIssues(observed({ afterReject: applied({ url: "https://example.es/" }) }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+    expect(observationIssues(observed({ afterReject: applied({ discardedEntries: 0 }) }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects an applied result without its reading fields instead of filling them", () => {
+    const withoutPageLoad: Record<string, unknown> = { ...applied() };
+    delete withoutPageLoad.pageLoad;
+    expect(observationIssues(observed({ afterReject: withoutPageLoad }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects extra fields on non-applied results", () => {
+    expect(observationIssues(observed({ afterReject: { status: "control_ambiguous", cookies: [] } }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects applied lists that are not arrays", () => {
+    expect(observationIssues(observed({ afterReject: applied({ cookies: "none" }) }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects a complete page load with pending requests and an invalid page load value", () => {
+    expect(observationIssues(observed({ afterReject: applied({ pendingRequestCount: 1 }) }), REQUESTED)).toEqual(["observation_page_load_inconsistent"]);
+    expect(observationIssues(observed({ afterReject: applied({ pageLoad: "partial" }) }), REQUESTED)).toEqual(["observation_page_load_invalid"]);
+  });
+});
+
+describe("observation validator: afterReject uses the same caps as before_consent", () => {
+  it("accepts exactly the maxima and rejects one more entry in each list", () => {
+    const cookies = Array.from({ length: MAX_COOKIES }, (_, index) => ({ ...COOKIE, name: `c${index}` }));
+    const storage = Array.from({ length: MAX_STORAGE_KEYS }, (_, index) => ({ ...STORAGE, keyName: `k${index}` }));
+    const third = Array.from({ length: MAX_THIRD_PARTY_REQUESTS }, (_, index) => ({ ...THIRD_PARTY, hostname: `t${index}.example.net` }));
+    expect(observationIssues(observed({ afterReject: applied({ cookies, webStorage: storage, thirdPartyRequests: third }) }), REQUESTED)).toEqual([]);
+    expect(observationIssues(observed({ afterReject: applied({ cookies: [...cookies, COOKIE] }) }), REQUESTED)).toEqual(["cookies_limit_exceeded"]);
+    expect(observationIssues(observed({ afterReject: applied({ webStorage: [...storage, STORAGE] }) }), REQUESTED)).toEqual(["web_storage_limit_exceeded"]);
+    expect(observationIssues(observed({ afterReject: applied({ thirdPartyRequests: [...third, THIRD_PARTY] }) }), REQUESTED)).toEqual(["third_party_requests_limit_exceeded"]);
+  });
+
+  it("rejects malformed entries inside the applied lists", () => {
+    expect(observationIssues(observed({ afterReject: applied({ cookies: [{ ...COOKIE, value: "x" }] }) }), REQUESTED)).toEqual(["cookies_entry_invalid"]);
+    expect(observationIssues(observed({ afterReject: applied({ thirdPartyRequests: [{ ...THIRD_PARTY, url: "https://x.example.net/" }] }) }), REQUESTED))
+      .toEqual(["third_party_requests_entry_invalid"]);
+  });
+});
+
+describe("observation validator: unknown top-level fields", () => {
+  it("still rejects unknown top-level keys next to afterReject", () => {
+    expect(observationIssues(observed({ afterReject: applied(), rawHtml: "<html>" }), REQUESTED)).toEqual(["observation_shape_invalid"]);
+  });
+});
