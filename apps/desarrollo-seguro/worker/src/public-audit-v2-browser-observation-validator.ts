@@ -34,6 +34,7 @@ export const OBSERVATION_ISSUE_CODES = [
   "observation_after_reject_missing",
   "after_reject_shape_invalid",
   "after_reject_status_invalid",
+  "after_reject_observed_at_invalid",
 ] as const;
 
 export type ObservationIssueCode = (typeof OBSERVATION_ISSUE_CODES)[number];
@@ -49,7 +50,9 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
  */
 const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject"] as const;
-const AFTER_REJECT_APPLIED_KEYS = ["status", "cookies", "webStorage", "thirdPartyRequests", "pageLoad", "pendingRequestCount"] as const;
+const AFTER_REJECT_APPLIED_KEYS = [
+  "status", "observedAt", "cookies", "webStorage", "thirdPartyRequests", "pageLoad", "pendingRequestCount",
+] as const;
 const AFTER_REJECT_NON_APPLIED_KEYS = ["status"] as const;
 const AFTER_REJECT_STATUS_VALUES: readonly unknown[] = ["applied", ...PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES];
 const NAVIGATION_FAILURE_CODES: readonly unknown[] = ["navigation_failed", "navigation_timeout", "navigation_no_response"];
@@ -169,6 +172,7 @@ function afterRejectIssues(value: unknown): ObservationIssueCode[] {
   }
   // Mismos topes y mismas reglas de forma de entrada que la observación previa, con sus propios códigos de lista.
   const issues = new Set<ObservationIssueCode>();
+  if (!isIsoTimestamp(value.observedAt)) issues.add("after_reject_observed_at_invalid");
   checkList(value.cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(value.webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
   checkList(value.thirdPartyRequests, MAX_THIRD_PARTY_REQUESTS, "third_party_requests", isThirdPartyRequest, issues);

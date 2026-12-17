@@ -607,7 +607,11 @@ export async function runPublicAuditV2BrowserObservation(
     if (text.trim().length === 0) throw new PublicAuditV2BrowserRunFailedError(["browser_run_failed"]);
     const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
     if (failureCodes) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
-    observation = parsePublicAuditV2BrowserRunOutputText(text, { requestId: input.requestId, targetUrl: input.targetUrl }).observation;
+    observation = parsePublicAuditV2BrowserRunOutputText(text, {
+      requestId: input.requestId,
+      targetUrl: input.targetUrl,
+      afterReject: input.afterReject === true,
+    }).observation;
   } catch (error) {
     operationError = error;
   }

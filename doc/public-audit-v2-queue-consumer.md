@@ -28,6 +28,7 @@ diagnósticos solo contienen etapa y código cerrados: nunca dominio, URL ni tra
 | Variable | Valor por defecto | Efecto |
 | --- | --- | --- |
 | `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | `false` en código; `true` en Compose de producción desde el 2026-12-17 | `true` activa el consumidor. Cualquier otro valor distinto de `true`/`false` aborta el arranque con `public_audit_v2_worker_flag_invalid`. |
+| `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` | `false` en código y en Compose; solo tiene efecto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` | `true` pide al navegador la observación posterior al rechazo del consentimiento. El coordinador rechaza esas peticiones con `after_reject_disabled` si su propia bandera está apagada. En el paso 2a el informe no cambia. Cualquier otro valor aborta el arranque. |
 | `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` | `false` en código; `true` en Compose de producción desde el 2026-12-17 | `true` registra el procesador V2 con navegador en lugar del de red, solo si el consumidor también está activo. Con `false` el procesador es el de red de siempre. Cualquier otro valor aborta el arranque con `public_audit_v2_browser_flag_invalid`. |
 
 Con la bandera en `true` el consumidor arranca con el procesador de red registrado. Si no hubiera

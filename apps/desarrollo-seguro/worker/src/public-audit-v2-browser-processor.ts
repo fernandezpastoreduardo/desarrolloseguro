@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-browser-coordinator-client.js";
 import type {
   PublicAuditV2BrowserFailureCode,
   PublicAuditV2BrowserObservation,
@@ -30,7 +31,16 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * Observation runner, injected and mandatory. Production wiring (image, coordinator, per-hop SSRF) is pending a
    * decision of the developer; this processor is not registered by default.
    */
-  observeBeforeChoice(targetUrl: string, signal: AbortSignal): Promise<PublicAuditV2BrowserObservation>;
+  observeBeforeChoice(
+    targetUrl: string,
+    signal: AbortSignal,
+    options: PublicAuditV2BrowserObserveOptions,
+  ): Promise<PublicAuditV2BrowserObservation>;
+  /**
+   * Pide la observación posterior al rechazo del consentimiento (paso 2a). Con `false` (defecto) la entrada no cambia.
+   * El resultado `afterReject` no entra en el informe todavía: el anotador solo lee las observaciones previas al consentimiento.
+   */
+  afterReject?: boolean;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   now?: () => Date;
@@ -143,7 +153,7 @@ async function observeBrowser(
 ): Promise<BrowserObservationAttempt> {
   let observation: PublicAuditV2BrowserObservation;
   try {
-    observation = await dependencies.observeBeforeChoice(targetUrl, signal);
+    observation = await dependencies.observeBeforeChoice(targetUrl, signal, { afterReject: dependencies.afterReject === true });
   } catch (error) {
     return { diagnostic: diagnoseBrowserObservationError(error) };
   }

@@ -12,7 +12,8 @@ import {
   resolveRuntimeCoordinatorConfiguration,
   type RuntimeCoordinatorConfiguration,
 } from "./runtime-coordinator-configuration.js";
-import { resolvePublicAuditV2BrowserEnabled } from "./public-audit-v2-browser-config.js";
+import { resolvePublicAuditV2BrowserEnabled, resolvePublicAuditV2BrowserRejectEnabled } from "./public-audit-v2-browser-config.js";
+import { guardPublicAuditV2AfterRejectRequests } from "./runtime-coordinator-public-audit-v2-browser.js";
 
 type RuntimeCoordinatorServer = Awaited<ReturnType<typeof listenRuntimeCoordinator>>;
 
@@ -27,7 +28,8 @@ export async function startRuntimeCoordinator(
 ): Promise<RuntimeCoordinatorServer> {
   const configuration = resolveRuntimeCoordinatorConfiguration(environment);
   const browserEnabled = resolvePublicAuditV2BrowserEnabled(environment);
-  const runner = dependencies.createRunner?.(configuration) ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled);
+  const rejectEnabled = resolvePublicAuditV2BrowserRejectEnabled(environment);
+  const runner = dependencies.createRunner?.(configuration) ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
     {
@@ -46,6 +48,7 @@ export async function startRuntimeCoordinator(
 function createDefaultRuntimeCoordinatorRunner(
   configuration: RuntimeCoordinatorConfiguration,
   browserEnabled: boolean,
+  rejectEnabled: boolean,
 ): RuntimeCoordinatorRunner {
   const runner = createDockerRuntimeCoordinatorRunner(
     createDockerRuntimeSessionFactory({
@@ -59,7 +62,7 @@ function createDefaultRuntimeCoordinatorRunner(
     }),
   );
   if (!browserEnabled) return runner;
-  return withPublicAuditV2BrowserObservation(runner, {
+  return withPublicAuditV2BrowserObservation(runner, rejectEnabled, {
     dockerBinary: configuration.dockerBinary,
     dockerSocketPath: configuration.dockerSocketPath,
     brokerNetwork: configuration.egressNetwork,
@@ -71,11 +74,15 @@ function createDefaultRuntimeCoordinatorRunner(
 /** Añade la operación V2 con navegador al runner Docker; V1 no cambia. */
 function withPublicAuditV2BrowserObservation(
   runner: RuntimeCoordinatorRunner,
+  rejectEnabled: boolean,
   options: PublicAuditV2BrowserObservationOptions,
 ): RuntimeCoordinatorRunner {
   return {
     ...runner,
-    observePublicAuditV2Browser: (input, signal) => runPublicAuditV2BrowserObservation(options, input, signal),
+    observePublicAuditV2Browser: guardPublicAuditV2AfterRejectRequests(
+      (input, signal) => runPublicAuditV2BrowserObservation(options, input, signal),
+      rejectEnabled,
+    ),
   };
 }
 

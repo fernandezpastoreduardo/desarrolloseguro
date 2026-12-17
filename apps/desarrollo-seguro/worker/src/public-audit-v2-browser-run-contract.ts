@@ -253,6 +253,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES = [
   "proxy_invalid",
   "budget_unsupported",
   "after_reject_unsupported",
+  "after_reject_disabled",
   "runtime_failed",
   "browser_run_failed",
   "proxy_stats_unavailable",

@@ -15,7 +15,7 @@ import { refreshProviderCatalog } from "./provider-catalog-refresh.js";
 import { selectPublicAuditV2ProcessorFactory } from "./public-audit-v2-processor-registry.js";
 import { createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
 import { resolvePublicAuditV2WorkerEnabled } from "./public-audit-v2-worker-config.js";
-import { resolvePublicAuditV2BrowserEnabled } from "./public-audit-v2-browser-config.js";
+import { resolvePublicAuditV2BrowserEnabled, resolvePublicAuditV2BrowserRejectEnabled } from "./public-audit-v2-browser-config.js";
 import { createJsonLineInternalAuditDiagnostic } from "./internal-audit-diagnostic-telemetry.js";
 
 export function createScanWorker(
@@ -24,6 +24,7 @@ export function createScanWorker(
 ) {
   resolvePublicAuditV2WorkerEnabled(environment);
   resolvePublicAuditV2BrowserEnabled(environment);
+  resolvePublicAuditV2BrowserRejectEnabled(environment);
   const configuration = resolveScanWorkerConfiguration(environment);
   const pool = new Pool(resolveScanWorkerPoolConfig(environment));
   const store = new PostgresScanStore(pool);

@@ -9,3 +9,15 @@ export function resolvePublicAuditV2BrowserEnabled(environment: NodeJS.ProcessEn
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_flag_invalid");
 }
+
+/**
+ * Bandera del paso 2a de la observación posterior al rechazo. Apagada por defecto. Solo tiene efecto si
+ * `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: sin navegador V2 no se pide ninguna observación de rechazo.
+ * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
+ */
+export function resolvePublicAuditV2BrowserRejectEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_browser_reject_flag_invalid");
+}

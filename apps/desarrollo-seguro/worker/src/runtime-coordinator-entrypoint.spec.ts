@@ -82,6 +82,30 @@ describe("startRuntimeCoordinator", () => {
     expect(listen).not.toHaveBeenCalled();
   });
 
+  it("rejects an invalid reject flag before opening the socket (paso 2a)", async () => {
+    const listen = vi.fn();
+
+    await expect(
+      startRuntimeCoordinator({ ...ENVIRONMENT, DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "1" }, {
+        listen: listen as never,
+      }),
+    ).rejects.toThrow("public_audit_v2_browser_reject_flag_invalid");
+    expect(listen).not.toHaveBeenCalled();
+  });
+
+  it("fails closed on afterReject requests while the reject flag is off, before any Docker resource (paso 2a)", async () => {
+    const { listen, runnerOf } = capturingListen();
+
+    await startRuntimeCoordinator({ ...ENVIRONMENT, DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true" }, { listen: listen as never });
+
+    const observe = runnerOf().observePublicAuditV2Browser;
+    if (observe === undefined) throw new Error("expected the V2 operation");
+    const input = { protocolVersion: 1, requestId: "123e4567-e89b-42d3-a456-426614174050", targetUrl: "https://example.org/", budget: {
+      timeoutMs: 120000, maxRequests: 1000, maxReceivedBytes: 67108864,
+    }, afterReject: true } as never;
+    await expect(observe(input, new AbortController().signal)).rejects.toMatchObject({ codes: ["after_reject_disabled"] });
+  });
+
   it.each([
     ["absent", {}],
     ["false", { DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "false" }],

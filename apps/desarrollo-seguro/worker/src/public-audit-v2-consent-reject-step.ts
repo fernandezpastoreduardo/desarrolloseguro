@@ -26,11 +26,11 @@ import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reje
 const REJECT_INTENT = "reject_consent";
 
 /** Fábrica inyectable en el entrypoint: crea el paso posterior al rechazo para una observación. */
-export function createPublicAuditV2RejectAfterObserve(): PublicAuditV2AfterObserve {
-  return (context) => runRejectStep(context);
+export function createPublicAuditV2RejectAfterObserve(now: () => Date = () => new Date()): PublicAuditV2AfterObserve {
+  return (context) => runRejectStep(context, now);
 }
 
-async function runRejectStep(context: PublicAuditV2AfterObserveContext): Promise<PublicAuditV2AfterReject> {
+async function runRejectStep(context: PublicAuditV2AfterObserveContext, now: () => Date): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
   try {
@@ -39,7 +39,7 @@ async function runRejectStep(context: PublicAuditV2AfterObserveContext): Promise
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline);
+    return await rejectAndRead(context, session, deadline, now);
   } finally {
     await session.detach().catch(() => undefined);
   }
@@ -49,6 +49,7 @@ async function rejectAndRead(
   context: PublicAuditV2AfterObserveContext,
   session: CDPSession,
   deadline: number,
+  now: () => Date,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
   const capture = await capturePublicAuditConsentUiV1({ page, session });
@@ -92,7 +93,7 @@ async function rejectAndRead(
     const loadOutcome = await watch.waitForLoad();
     if (loadOutcome !== "loaded") return { status: "reading_failed" };
     const quiet = await watch.waitForQuiet();
-    return await readAfterClick(context, watch, quiet, clickIndex);
+    return await readAfterClick(context, watch, quiet, clickIndex, now);
   } catch {
     // Parada de la observación durante la espera o lectura: el clic pudo ocurrir, pero no hay lectura válida.
     return { status: "reading_failed" };
@@ -106,6 +107,7 @@ async function readAfterClick(
   watch: PageLoadWatch,
   quiet: "complete" | "incomplete",
   clickIndex: number,
+  now: () => Date,
 ): Promise<PublicAuditV2AfterReject> {
   const { tracker, counter, page } = context;
   await tracker.settleByteCounts();
@@ -117,6 +119,7 @@ async function readAfterClick(
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" ? "complete" : "incomplete";
     return {
       status: "applied",
+      observedAt: now().toISOString(),
       cookies,
       webStorage,
       thirdPartyRequests: tracker.entries().slice(clickIndex),

@@ -33,7 +33,7 @@ function coordinatorReplying(answer: (requestId: string) => string) {
   });
 }
 
-function build(exchange: PublicAuditV2BrowserCoordinatorExchange) {
+function build(exchange: PublicAuditV2BrowserCoordinatorExchange, afterReject?: boolean) {
   const onProgress = vi.fn();
   const execute = vi.fn(async () => ({ checks: NETWORK_CHECKS }));
   const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
@@ -42,6 +42,7 @@ function build(exchange: PublicAuditV2BrowserCoordinatorExchange) {
     catalog: createDefaultPublicAuditTrackerCatalogV2(),
     onProgress,
     exchange,
+    afterReject,
   });
   return { processor, onProgress, execute };
 }
@@ -93,3 +94,45 @@ describe("createPublicAuditV2BrowserProcessorFromCoordinator", () => {
     })).toThrow("public_audit_v2_browser_coordinator_config_invalid");
   });
 });
+
+describe("createPublicAuditV2BrowserProcessorFromCoordinator: paso 2a afterReject", () => {
+  const MARKER_COOKIE = "ds_after_reject_marker";
+  const OBSERVATION_WITH_AFTER_REJECT: PublicAuditV2BrowserObservation = {
+    ...OBSERVATION,
+    afterReject: {
+      status: "applied",
+      observedAt: "2026-12-16T10:00:09.000Z",
+      cookies: [{ name: MARKER_COOKIE, domain: "example.org", secure: false, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
+      webStorage: [],
+      thirdPartyRequests: [],
+      pageLoad: "complete",
+      pendingRequestCount: 0,
+    },
+  };
+
+  it("sends no afterReject when the flag is off, as before", async () => {
+    const exchange = coordinatorReplying((requestId) => JSON.stringify({ protocolVersion: 1, requestId, observation: OBSERVATION }) + "\n");
+    const { processor } = build(exchange);
+
+    await processor.execute(CLAIM, new AbortController().signal);
+
+    expect(exchange.mock.calls[0][0]).not.toContain("afterReject");
+  });
+
+  it("with the flag on, asks for afterReject and the processor ignores it: the report keeps only the before_consent facts", async () => {
+    const exchange = coordinatorReplying((requestId) => JSON.stringify({
+      protocolVersion: 1, requestId, observation: OBSERVATION_WITH_AFTER_REJECT,
+    }) + "\n");
+    const { processor, onProgress } = build(exchange, true);
+
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+
+    expect(JSON.parse(exchange.mock.calls[0][0]).afterReject).toBe(true);
+    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    const serialized = JSON.stringify(result);
+    expect(serialized).not.toContain(MARKER_COOKIE);
+    expect(serialized).not.toContain("afterReject");
+  });
+});
+

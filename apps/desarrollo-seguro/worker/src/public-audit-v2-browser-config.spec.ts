@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolvePublicAuditV2BrowserEnabled } from "./public-audit-v2-browser-config.js";
+import { resolvePublicAuditV2BrowserEnabled, resolvePublicAuditV2BrowserRejectEnabled } from "./public-audit-v2-browser-config.js";
 
 describe("resolvePublicAuditV2BrowserEnabled", () => {
   it("is disabled by default and when false", () => {
@@ -16,3 +16,17 @@ describe("resolvePublicAuditV2BrowserEnabled", () => {
       .toThrow("public_audit_v2_browser_flag_invalid");
   });
 });
+
+describe("resolvePublicAuditV2BrowserRejectEnabled", () => {
+  it("is disabled by default and when false, and enabled only by the exact value true", () => {
+    expect(resolvePublicAuditV2BrowserRejectEnabled({})).toBe(false);
+    expect(resolvePublicAuditV2BrowserRejectEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "false" })).toBe(false);
+    expect(resolvePublicAuditV2BrowserRejectEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "true" })).toBe(true);
+  });
+
+  it.each(["TRUE", "1", "", "yes", " true"])("rejects %j with its own closed code", (value) => {
+    expect(() => resolvePublicAuditV2BrowserRejectEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: value }))
+      .toThrow("public_audit_v2_browser_reject_flag_invalid");
+  });
+});
+

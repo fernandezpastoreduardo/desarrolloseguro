@@ -1,5 +1,6 @@
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
 import {
   MAX_OBSERVATION_RECEIVED_BYTES,
   MAX_OBSERVATION_REQUESTS,
@@ -163,6 +164,7 @@ async function main(): Promise<number> {
     },
     proxyUrl: process.env.DS_PRIVACY_PROXY_URL,
     observe: observePublicAuditV2BeforeChoice,
+    createAfterObserve: () => createPublicAuditV2RejectAfterObserve(),
   });
 }
 
