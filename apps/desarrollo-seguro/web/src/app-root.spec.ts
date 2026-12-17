@@ -6,6 +6,9 @@ describe("public application routing", () => {
     expect(isPublicAuditV2Path("/app/v2")).toBe(true);
     expect(isPublicAuditV2Path("/app/v2/")).toBe(true);
     expect(isPublicAuditV2Path("/app/v2/reports/example")).toBe(true);
+    expect(isPublicAuditV2Path("/app/V2/")).toBe(true);
+    expect(isPublicAuditV2Path("/app/V2")).toBe(true);
+    expect(isPublicAuditV2Path("/app/V20/")).toBe(false);
     expect(isPublicAuditV2Path("/app/")).toBe(false);
     expect(isPublicAuditV2Path("/app/?audit-report=123")).toBe(false);
     expect(isPublicAuditV2Path("/app/v20/")).toBe(false);

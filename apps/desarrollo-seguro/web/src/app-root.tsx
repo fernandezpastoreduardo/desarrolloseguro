@@ -3,7 +3,8 @@ import { PublicScanPortal } from "./public-scan-portal/public-scan-portal.js";
 import { Meadow } from "./meadow/meadow.js";
 
 export function isPublicAuditV2Path(pathname: string): boolean {
-  return pathname === "/app/v2" || pathname.startsWith("/app/v2/");
+  const normalized = pathname.toLowerCase();
+  return normalized === "/app/v2" || normalized.startsWith("/app/v2/");
 }
 
 export function DevelopmentSecurityApp() {

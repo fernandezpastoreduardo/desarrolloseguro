@@ -11,7 +11,7 @@ solicitud. No cambia el portal `/app/` ni la auditoría privada.
 
 ## Cómo se usa
 
-1. Abre `/app/v2/` y busca la sección **Solicitar análisis**.
+1. Abre `/app/v2/` (también vale `/app/V2/`: la ruta no distingue mayúsculas) y busca la sección **Solicitar análisis**.
 2. Escribe el dominio (por ejemplo `example.org`). Solo se analiza el dominio, no una ruta.
 3. Marca la casilla de autorización y pulsa **Solicitar análisis**. Cualquier persona puede
    solicitar el análisis de cualquier dominio público; no hace falta cuenta.
