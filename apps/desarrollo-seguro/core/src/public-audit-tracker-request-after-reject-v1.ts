@@ -44,7 +44,7 @@ export function collectPublicAuditTrackerRequestAfterRejectGroupsV1(
  * `third_party_request` rows of `rejected`/`after_action` in the `reject` branch qualify; cookies and storage belong to
  * rule `tracker_storage_after_reject_v1`.
  */
-function trackerRequestAfterRejectProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
+export function trackerRequestAfterRejectProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
   if (evidence.kind !== "third_party_request") return null;
   if (evidence.phase !== "rejected" || evidence.checkpoint !== "after_action" || evidence.branch !== "reject") return null;
   return recognizedNonNecessaryProviderIdForRecognitionV1(evidence.recognition);

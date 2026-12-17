@@ -109,6 +109,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Peticiones a un proveedor de rastreo tras rechazar el consentimiento",
     description: "Tras rechazar el consentimiento se observaron peticiones a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo curado. Pendiente de revisión jurídica; no se atribuye aún una infracción.",
   },
+  tracking_identifier_request_after_reject: {
+    title: "Peticiones con identificador a un proveedor de rastreo tras rechazar el consentimiento",
+    description: "Tras rechazar el consentimiento se observaron peticiones a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo curado que incluyen un parámetro identificador de usuario o de cliente. Pendiente de revisión jurídica; no se atribuye aún una infracción.",
+  },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",
     description: "Se observó actividad clasificada como seguimiento antes de registrar la elección de consentimiento. Es una señal no acreditada: no demuestra por sí sola una cookie ni un almacenamiento instalados, por lo que no se califica como infracción. Cuando el navegador demuestra esa instalación, se publica como hallazgo legal aparte.",
