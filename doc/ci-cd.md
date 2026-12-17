@@ -81,3 +81,7 @@ evidencia persistida contiene solo contadores y estados agregados. Véase
 [transparencia de políticas públicas](transparencia-politicas-publicas.md).
 
 Los builds Docker comparten un store de pnpm mediante una caché BuildKit (`--mount=type=cache`) para no descargar varias veces las mismas dependencias dentro del job de imágenes. La caché no se conserva entre ejecuciones ni cubre las capas de parches del sistema, que se reconstruyen siempre con `--pull` para que Trivy vea el estado real.
+
+## Rollback de los flags V2
+
+Desde el 2026-12-17 los flags públicos de V2 (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` y `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`) están activados en producción: su valor por defecto en `compose.production.yaml` es `true`. Para apagarlos, cambia ese valor por defecto a `false` en el Compose y redespliega. Apagar el consumidor deja los análisis solicitados en cola; apagar la admisión devuelve 404 en las rutas de solicitud. `/app/` (V1) y la auditoría privada no dependen de estos flags y no cambian al apagarlos.

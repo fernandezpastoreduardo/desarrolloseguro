@@ -1,11 +1,11 @@
 # Procesador determinista V2 (entrega V2-3)
 
 > **Estado actual:** implementado y registrado en el worker de producción
-> (`public-audit-v2-processor-registry.ts`), con el consumidor apagado por defecto. Desde V2-3 se
+> (`public-audit-v2-processor-registry.ts`), con el consumidor activado en producción desde el 2026-12-17. Desde V2-3 se
 > añadieron los cortes 3b (hallazgos técnicos de certificado, cabeceras, 5xx y DNS no públicos,
 > descritos en sus especificaciones propias). Las frases «E3 no emite hallazgos» y «no se publica»
 > de este documento describen el alcance original de la entrega. El procesador con navegador
-> (E4-2b) existe pero no está registrado. La medición de la URL pedida como 404 que menciona la
+> (E4-2b) está registrado en producción desde el 2026-12-17 detrás de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`. La medición de la URL pedida como 404 que menciona la
 > sección de medidas no está implementada en el procesador de red.
 
 ## Objetivo
@@ -64,9 +64,7 @@ entregas V2-4 en adelante. La persona que lo solicita (ciudadana o empresa) ve e
   `public-audit-deterministic-baseline-v1`); si una pieza reutilizada no cumple los
   límites anteriores, se endurece en esa pieza, no se duplica.
 - Bandera: el procesador se registra en `public-audit-v2-processor-registry.ts`. El
-  consumidor sigue apagado por defecto (`DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=false`) y la
-  admisión también. **Activarlas en producción es una decisión posterior y explícita** del
-  desarrollador, después de verificar el recorrido completo.
+  consumidor y la admisión están activados en producción desde el 2026-12-17 por decisión del desarrollador (`DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true` por defecto en `compose.production.yaml`; sin variable, el código arranca con `false`). Para apagarlos, fijar `false` y redesplegar.
 - Cambios en `/app/v2/` limitados a mostrar la lista de medidas del informe `incomplete`.
   Sin puntuación, sin ranking, sin comparación entre dominios.
 - Fuera de alcance: navegador, cookies, consentimiento, Luna, rendimiento, accesibilidad,

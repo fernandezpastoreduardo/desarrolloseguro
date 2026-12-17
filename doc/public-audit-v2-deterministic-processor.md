@@ -1,6 +1,6 @@
 # Procesador determinista V2
 
-El worker puede procesar los análisis de `/app/v2/` con mediciones de red deterministas, sin navegador. Es el procesador que se registra en el worker de producción. Está **apagado por defecto** (`DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=false` en Compose de producción): mientras la bandera esté apagada, los análisis solicitados esperan en cola.
+El worker puede procesar los análisis de `/app/v2/` con mediciones de red deterministas, sin navegador. Es el procesador que se registra en el worker de producción. Está **activado en producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true` por defecto en Compose de producción). Si la bandera se apaga, los análisis solicitados esperan en cola. Para apagarla, fija `false` y redespliega (ver [rollback de los flags V2](ci-cd.md#rollback-de-los-flags-v2)).
 
 ## Qué hace
 
@@ -11,7 +11,7 @@ El worker puede procesar los análisis de `/app/v2/` con mediciones de red deter
 
 ## Qué no hace todavía
 
-- No usa navegador: no hay cookies, almacenamiento, consentimiento, rendimiento ni accesibilidad. El procesador con navegador existe, pero no está registrado en producción.
+- No usa navegador: no hay cookies, almacenamiento, consentimiento, rendimiento ni accesibilidad. El procesador con navegador existe y está registrado en producción desde el 2026-12-17.
 - No publica puntuación numérica. En esta fase el informe nunca llega a una cifra, porque falta la observación de consentimiento.
 - No mide la redirección HTTP→HTTPS: la captura inicial es siempre `https://dominio/`.
 - No mide rutas concretas distintas de la portada. Por eso no hay hallazgo de página no disponible (404) en los informes de producción.
@@ -43,7 +43,7 @@ Especificación para agentes: [`agentic-guidelines/desarrollo-seguro/public-audi
 
 ## Cookies y almacenamiento de rastreadores antes de elegir
 
-> **Estado: pendiente de activación.** El procesador de navegador existe (`createPublicAuditV2BrowserProcessor`), pero no está registrado en producción. Su cableado (imagen del navegador, coordinador y control SSRF por cada salto) espera una decisión del desarrollador. Mientras tanto, los informes de producción no incluyen hechos de navegador y la sección «No usa navegador» de arriba sigue vigente.
+> **Estado: activado en producción desde el 2026-12-17.** El procesador de navegador (`createPublicAuditV2BrowserProcessor`) está registrado detrás de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`, que vale `true` por defecto en Compose de producción. Los informes de análisis con navegador incluyen hechos de navegador; la sección «No usa navegador» de arriba describe solo el procesador determinista de red.
 
 Cuando se active, el auditor abre la portada en un navegador efímero y **solo observa**: no acepta, no rechaza, no hace clic y no escribe en el perfil. Registra lo que existe antes de cualquier elección.
 

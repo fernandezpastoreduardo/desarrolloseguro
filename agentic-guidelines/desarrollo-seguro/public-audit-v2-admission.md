@@ -1,7 +1,7 @@
 # Admisión de análisis V2 y estado del trabajo (entrega V2-1)
 
-> **Estado actual:** la admisión está implementada y apagada por defecto. El consumidor V2-2 y el
-> procesador de red V2-3 ya están registrados en el worker; un análisis solo avanza si
+> **Estado actual:** la admisión está implementada y activada en producción desde el 2026-12-17. El consumidor V2-2 y el
+> procesador de red V2-3 están registrados en el worker y activados desde esa fecha; un análisis avanza mientras
 > `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true`. Las frases de este documento sobre «sin worker» describen
 > el corte V2-1 y no el estado de producción actual.
 
@@ -23,13 +23,12 @@ mediciones ni publica informes: eso llega con el worker V2 (entrega V2-2).
 - Sin dependencias nuevas. Estilos solo en SCSS.
 - Puede pedir análisis cualquier persona sobre cualquier dominio, con la misma
   confirmación de autorización explícita que exige V1. Sin cuentas ni cookies.
-- La bandera de admisión es independiente de la de lectura y está **apagada por
-  defecto**. Sin worker, un trabajo encolado no avanza; por eso no se activa en
-  producción hasta la entrega V2-2.
+- La bandera de admisión es independiente de la de lectura y está **activada en
+  producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED=true` por defecto en Compose). Sin worker activo, un trabajo encolado no avanza; por eso ambas banderas se activan juntas.
 
 ## API
 
-Bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`: ausente o `false` apaga; `true`
+Bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` (en Compose de producción vale `true` por defecto desde el 2026-12-17; para apagarla, fijar `false` y redesplegar): ausente o `false` apaga; `true`
 enciende; cualquier otro valor aborta el arranque con
 `public_audit_v2_admission_flag_invalid`. Con la bandera apagada las dos rutas
 siguientes responden 404. Se registran en un controlador propio; el controlador

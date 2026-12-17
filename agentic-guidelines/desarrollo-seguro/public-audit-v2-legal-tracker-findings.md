@@ -1,6 +1,6 @@
 # Hallazgos legales de rastreadores antes de elegir (E4-3, motor V2)
 
-Estado: regla A implementada en `apps/desarrollo-seguro/core/src`. Regla B bloqueada, pendiente de decisión del desarrollador.
+Estado: regla A implementada en `apps/desarrollo-seguro/core/src`. Regla B bloqueada, pendiente de decisión del desarrollador. Revisión jurídica de la regla A realizada; el desarrollador activó V2 en producción desde el 2026-12-17.
 
 Fuente transversal: [`agentic-guidelines/legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md). Base de cookies: [`legal-cookie-audit.md`](legal-cookie-audit.md).
 
@@ -70,7 +70,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 - Integrada en `assemblePublicAuditBaselineAggregateV2` mediante `public-audit-before-choice-legal-findings-v2.ts`: un hallazgo por proveedor, grupo de hechos, consecuencia `es-lssi` y `summaryCode: "confirmed_legal_violation"`.
 - Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador y activación pendientes: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
 - El parser de consecuencias no tiene campo para la tipificación «leve». La vista la presenta desde su tabla de calificaciones por precepto (`getLegalTipificationLabel`, clave `es-lssi:38.4.g`), no desde el esquema. El artículo de obligación (22.2) se registra en esta especificación.
-- Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Solo se activa cuando el procesador con navegador está registrado, lo que hoy no ocurre en producción.
+- Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Se activa cuando el procesador con navegador está registrado, lo que ocurre en producción desde el 2026-12-17 (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose).
 
 ## Decisión del desarrollador (2026-12-16)
 

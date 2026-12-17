@@ -1,6 +1,6 @@
 # Solicitar un análisis V2 y seguir su estado
 
-> **Estado:** la solicitud y el seguimiento están implementados, pero **apagados por defecto**.
+> **Estado:** la solicitud y el seguimiento están implementados y **activados en producción desde el 2026-12-17**.
 > Un análisis solicitado solo avanza si el consumidor del worker V2 está encendido (ver
 > [consumidor de la cola](public-audit-v2-queue-consumer.md)); mientras tanto queda «En cola».
 > Cuando avanza, lo ejecuta el procesador de red descrito en el
@@ -41,11 +41,11 @@ y se vacía al recargar. Los informes publicados siguen en el historial del domi
 
 ## Operación
 
-- La bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` (`true` o `false`, por defecto `false`)
+- La bandera `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED` (`true` o `false`; en Compose de producción vale `true` por defecto desde el 2026-12-17; sin la variable, la API arranca con `false`)
   activa las dos rutas de la API, independientemente de la bandera de lectura. Cualquier otro
-  valor impide arrancar la API. Compose de producción la deja apagada. **Solo debe encenderse
+  valor impide arrancar la API. Compose de producción la deja encendida desde el 2026-12-17; para apagarla, fija `false` y redespliega. **Solo debe encenderse
   junto con `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true`**: sin consumidor activo, los trabajos no
-  avanzan y la cola se llena. Ambas activaciones son decisiones del desarrollador.
+  avanzan y la cola se llena. Ambas activaciones fueron decididas por el desarrollador desde el 2026-12-17.
 - Rutas, bajo `/api/desarrollo-seguro/v1/public-audit-v2/`:
   `POST domains/:hostname/analysis-requests` y `GET domains/:hostname/jobs/:jobId`.
 - El rol de base de datos de la API puede encolar y leer el estado; no puede reclamar,

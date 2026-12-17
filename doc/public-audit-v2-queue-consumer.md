@@ -2,8 +2,8 @@
 
 > **Estado:** implementado. En producción el worker V2 tiene registrado el procesador de
 > red (ver [procesador determinista](public-audit-v2-deterministic-processor.md)), pero la
-> bandera `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` viene **apagada por defecto**. Encenderla es
-> una decisión explícita del desarrollador. El procesador con navegador no está registrado.
+> bandera `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` está **activada en producción desde el 2026-12-17** (`true` por defecto en Compose). Apagarla es
+> una decisión explícita del desarrollador: fija `false` y redespliega. El procesador con navegador también está registrado en producción desde esa fecha.
 
 Esta pieza hace que un análisis solicitado desde `/app/v2/` (ver
 [Solicitar un análisis V2](public-audit-v2-admission.md)) lo recoja un worker, avance por
@@ -27,13 +27,13 @@ diagnósticos solo contienen etapa y código cerrados: nunca dominio, URL ni tra
 
 | Variable | Valor por defecto | Efecto |
 | --- | --- | --- |
-| `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | `false` | `true` activa el consumidor. Cualquier otro valor distinto de `true`/`false` aborta el arranque con `public_audit_v2_worker_flag_invalid`. |
-| `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` | `false` | `true` registra el procesador V2 con navegador en lugar del de red, solo si el consumidor también está activo. Con `false` el procesador es el de red de siempre. Cualquier otro valor aborta el arranque con `public_audit_v2_browser_flag_invalid`. Está en preparación: no se activa hasta que W6 (recorrido completo) y W7 (revisión de seguridad) estén cerrados. |
+| `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` | `false` en código; `true` en Compose de producción desde el 2026-12-17 | `true` activa el consumidor. Cualquier otro valor distinto de `true`/`false` aborta el arranque con `public_audit_v2_worker_flag_invalid`. |
+| `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` | `false` en código; `true` en Compose de producción desde el 2026-12-17 | `true` registra el procesador V2 con navegador en lugar del de red, solo si el consumidor también está activo. Con `false` el procesador es el de red de siempre. Cualquier otro valor aborta el arranque con `public_audit_v2_browser_flag_invalid`. |
 
 Con la bandera en `true` el consumidor arranca con el procesador de red registrado. Si no hubiera
 procesador, el worker abortaría con `public_audit_v2_processor_unavailable` antes de abrir ningún
-recurso. Activarla en producción, junto con `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, es una decisión
-del desarrollador: hasta entonces los análisis solicitados quedan en cola.
+recurso. Está activada en producción desde el 2026-12-17, junto con `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, por decisión
+del desarrollador; con ella apagada, los análisis solicitados quedan en cola.
 
 ## Permisos de base de datos
 
