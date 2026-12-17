@@ -31,6 +31,11 @@ const CAUSE_LABELS: Record<string, string> = {
   model_unavailable: "El análisis asistido no estuvo disponible.",
   analysis_timeout: "Se agotó el tiempo disponible para el análisis.",
   persistence_failed: "No se pudo validar o guardar el informe.",
+  capture_observation_incomplete: "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar.",
+  capture_timeout: "La página no cargó dentro del tiempo disponible.",
+  capture_protocol_failed: "El navegador de captura no pudo abrir o recorrer la página.",
+  capture_budget_exceeded: "La observación superó los límites de peticiones o de tamaño y se detuvo.",
+  assessment_incomplete: "La evaluación no pudo completarse con la evidencia disponible.",
 };
 
 const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][number], string> = {

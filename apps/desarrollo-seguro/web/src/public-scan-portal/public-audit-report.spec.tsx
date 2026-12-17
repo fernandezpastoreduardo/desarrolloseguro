@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
+import { getCauseLabel } from "./public-audit-report-copy.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
 describe("PublicAuditReportView", () => {
@@ -137,5 +138,43 @@ describe("technical TLS certificate finding", () => {
     render(<PublicAuditReportFindingsSection report={report} />);
     expect(screen.getByRole("heading", { level: 3, name: /certificado/iu })).not.toHaveTextContent(/Incumplimiento legal/u);
     expect(screen.getByText("Grave")).toBeInTheDocument();
+  });
+});
+
+describe("cause labels in the public report", () => {
+  afterEach(cleanup);
+
+  it.each([
+    ["capture_observation_incomplete", "La observación de esta etapa no se completó: hay pasos que todavía no se han podido observar."],
+    ["capture_timeout", "La página no cargó dentro del tiempo disponible."],
+    ["capture_protocol_failed", "El navegador de captura no pudo abrir o recorrer la página."],
+    ["capture_budget_exceeded", "La observación superó los límites de peticiones o de tamaño y se detuvo."],
+    ["assessment_incomplete", "La evaluación no pudo completarse con la evidencia disponible."],
+  ])("maps %s to its agreed text", (code, text) => {
+    expect(getCauseLabel(code)).toBe(text);
+  });
+
+  it("keeps the generic text for an unknown cause code", () => {
+    expect(getCauseLabel("unknown_future_code")).toBe("Causa técnica registrada.");
+    expect(getCauseLabel(null)).toBe("");
+  });
+
+  it("explains capture_observation_incomplete in the timeline and in unobserved observations of a V2 report", () => {
+    const report = structuredClone(publicAuditReportV2Fixture("incomplete")) as unknown as {
+      timeline: Array<{ stage: string; causeCode?: string }>;
+      coverage: { unobserved: Array<{ causeCode: string }> };
+    };
+    const captureStage = report.timeline.find((stage) => stage.stage === "capture");
+    expect(captureStage).toBeDefined();
+    captureStage!.causeCode = "capture_observation_incomplete";
+    report.coverage.unobserved = report.coverage.unobserved.map((item) => ({ ...item, causeCode: "capture_observation_incomplete" }));
+
+    render(<PublicAuditReportView report={report as never} />);
+
+    const timeline = screen.getByRole("list", { name: "Cronología de la auditoría" });
+    expect(within(timeline).getByText(getCauseLabel("capture_observation_incomplete"))).toBeInTheDocument();
+    const unobservedHeading = screen.getByRole("heading", { name: "Observaciones no completadas" });
+    const unobservedBlock = unobservedHeading.parentElement;
+    expect(unobservedBlock).toHaveTextContent(getCauseLabel("capture_observation_incomplete"));
   });
 });
