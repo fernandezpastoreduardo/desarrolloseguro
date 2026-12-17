@@ -1,3 +1,4 @@
+@use "sass:list";
 @use "tokens" as t;
 
 // Cabecera flotante (lámina v3): translúcida, borde fino y radio. Las medidas
@@ -41,6 +42,24 @@
   object-fit: contain;
   background: var(--ds-logo-tile);
   box-shadow: 0 0 24px var(--ds-tile-glow), 0 0 0 1px var(--ds-border);
+}
+
+// En la cabecera el isotipo ocupa toda la altura interior del header y va a sangre
+// de su borde izquierdo: el brand anula el padding vertical e izquierdo del header.
+// La altura es fija (control + padding vertical) para evitar porcentajes circulares.
+.site-header .brand {
+  $pad-y: list.nth(t.$chrome-padding, 1) * -1;
+  $pad-left: list.nth(t.$chrome-padding, 4) * -1;
+  align-self: stretch;
+  margin: $pad-y 0 $pad-y $pad-left;
+}
+
+.site-header .brand-isotype {
+  height: t.$chrome-control-height + 2 * list.nth(t.$chrome-padding, 1);
+  width: auto;
+  aspect-ratio: 1040 / 828;
+  border-radius: t.$chrome-radius 0 0 t.$chrome-radius;
+  box-shadow: 0 0 24px var(--ds-tile-glow);
 }
 
 .brand-wordmark {
@@ -394,6 +413,15 @@
     width: 36px;
     height: 30px;
     padding: 4px;
+  }
+
+  // Cabecera móvil: control de 48px más padding vertical, y padding izquierdo de 12px.
+  .site-header .brand {
+    margin-left: -12px;
+  }
+
+  .site-header .brand-isotype {
+    height: 68px;
   }
 
   .brand-wordmark {

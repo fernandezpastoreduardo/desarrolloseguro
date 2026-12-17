@@ -22,7 +22,7 @@ además el acceso al analizador y la política legal de privacidad.
 a la metodología, privacidad, límites e información del sello. `/app/` y
 `/app/V2/` comparten con las páginas estáticas la misma cabecera, navegación y
 pie: Inicio, Qué hacemos, Para personas, Para empresas, Actualidad, el selector
-de tema y el acceso «Analizar una web». El pie añade la política legal de
+de tema y el acceso «Analizar una web». El isotipo de la cabecera ocupa toda su altura interior, a sangre del borde izquierdo; en el pie conserva su tamaño reducido. El pie añade la política legal de
 privacidad. Todas las páginas, también `/app/`, tienen un selector de tema
 claro/oscuro. En la primera visita se sigue la preferencia de color del
 sistema; cuando la persona pulsa el selector, la cookie técnica propia

@@ -245,6 +245,8 @@ assert.match(pointerGlowSource, /matchMedia\("\(pointer: fine\)"\)/u, "pointer g
 assert.match(pointerGlowSource, /prefers-reduced-motion: reduce/u, "pointer glow respects reduced motion");
 assert.match(pointerGlowSource, /event\.pointerType !== "mouse"/u, "pointer glow ignores touch and pen input");
 assert.doesNotMatch(pointerGlowSource, /innerHTML|insertAdjacentHTML|\beval\(|window\.\w+\s*=(?!=)|globalThis/u, "pointer glow never writes markup or globals");
+const heroStyles = await readFile("desarrollo-seguro/styles/_home-hero.scss", "utf8");
+assert.match(heroStyles, /\.home-scan-hero\s*\{[^}]*margin-top:\s*-68px/su, "the scan hero starts 68px under the sticky header");
 const lensesStyles = await readFile("desarrollo-seguro/styles/_home-lenses.scss", "utf8");
 const tickerStyles = await readFile("desarrollo-seguro/styles/_home-ticker.scss", "utf8");
 for (const [file, source] of [["_home-lenses.scss", lensesStyles], ["_home-ticker.scss", tickerStyles]]) {
@@ -436,6 +438,8 @@ assert.match(navigationStyles, /\.main-nav a:hover,\s*\.main-nav a\[aria-current
 assert.match(navigationStyles, /\.site-header\s*\{[^}]*border-radius:\s*t\.\$chrome-radius[^}]*backdrop-filter:/su, "the header is a floating translucent card with the shared radius");
 assert.match(navigationStyles, /\.brand-isotype\s*\{[^}]*background:\s*var\(--ds-logo-tile\)/su, "the isotype sits on the logo tile in both themes");
 assert.doesNotMatch(navigationStyles, /invert\(1\)/u, "the isotype is not inverted for the dark theme");
+assert.match(navigationStyles, /\.site-header \.brand-isotype\s*\{[^}]*height:\s*t\.\$chrome-control-height \+ 2 \* list\.nth\(t\.\$chrome-padding, 1\)/su, "the header isotype fills the header's inner height");
+assert.match(navigationStyles, /\.site-header \.brand\s*\{[^}]*align-self:\s*stretch/su, "the header brand stretches to bleed against the header edge");
 assert.match(navigationStyles, /@media \(prefers-reduced-motion: reduce\)/u, "navigation motion is disabled under reduced motion");
 assert.match(navigationStyles, /\.brand-wordmark__development\s*\{[^}]*color:\s*var\(--ds-text\)/su, "the wordmark uses the active theme's text color for Desarrollo");
 assert.match(navigationStyles, /\.brand-wordmark__security\s*\{[^}]*color:\s*var\(--ds-accent\)/su, "the wordmark uses the active theme's accent color for Seguro");
@@ -543,6 +547,10 @@ for (const appSassFile of [
   assert.doesNotMatch(source, /#[0-9a-fA-F]{3,8}\b|rgba?\(|\brgb\(/u, `${appSassFile} has no color literals`);
   assert.doesNotMatch(source, /\[data-theme="dark"\]|prefers-color-scheme/u, `${appSassFile} has no dark-only rules`);
 }
+const v2PageStyles = await readFile("apps/desarrollo-seguro/web/src/public-audit-v2/public-audit-v2-page.scss", "utf8");
+const appNavigationStyles = await readFile("apps/desarrollo-seguro/web/src/public-navigation/public-navigation.scss", "utf8");
+assert.match(v2PageStyles, /\.ds-audit-v2-shell\s*\{[\s\S]*?\*,\s*\*::before,\s*\*::after\s*\{\s*box-sizing:\s*border-box;/u, "the v2 shell resets box-sizing so the shared header CTA keeps its 44px control");
+assert.match(appNavigationStyles, /\.ds-public-shell-header\s*\{[^}]*line-height:\s*normal;/su, "the shared header fixes its line-height so host views with 1.6 leading keep the 44px CTA");
 assert.match(verificationStyles, /\.verification-panel\[data-state="valid"\]/u, "verification result has a distinct visual approval state");
 assert.match(styles[2], /\.ds-first-entry-notice__dismiss/u, "the public notice uses shared Sass styles");
 assert.match(badgeWidgetStyles, /\.ds-verified-badge__logo/u, "the embedded approval seal styles its logo");

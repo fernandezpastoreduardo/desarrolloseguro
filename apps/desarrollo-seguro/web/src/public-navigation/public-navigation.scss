@@ -1,3 +1,4 @@
+@use "sass:list";
 @use "../../../../../desarrollo-seguro/styles/tokens" as t;
 
 // Misma cabecera flotante y pie que las páginas estáticas (SPEC T4). Las medidas
@@ -19,6 +20,9 @@
   color: var(--ds-text);
   background: var(--ds-header);
   font-family: t.$font-text;
+  // Fija la altura de línea que usan las vistas con su propio line-height (p. ej. /app/v2/, 1.6):
+  // así el CTA mide su control de 44px exactos en todas las vistas.
+  line-height: normal;
   -webkit-backdrop-filter: t.$chrome-blur;
   backdrop-filter: t.$chrome-blur;
 }
@@ -43,6 +47,24 @@
   object-fit: contain;
   background: var(--ds-logo-tile);
   box-shadow: 0 0 24px var(--ds-tile-glow), 0 0 0 1px var(--ds-border);
+}
+
+// En la cabecera el isotipo ocupa toda la altura interior del header y va a sangre
+// de su borde izquierdo: el brand anula el padding vertical e izquierdo del header.
+// La altura es fija (control + padding vertical) para evitar porcentajes circulares.
+.ds-public-shell-header .ds-public-shell-brand {
+  $pad-y: list.nth(t.$chrome-padding, 1) * -1;
+  $pad-left: list.nth(t.$chrome-padding, 4) * -1;
+  align-self: stretch;
+  margin: $pad-y 0 $pad-y $pad-left;
+}
+
+.ds-public-shell-header .ds-public-shell-brand__isotype {
+  height: t.$chrome-control-height + 2 * list.nth(t.$chrome-padding, 1);
+  width: auto;
+  aspect-ratio: 1040 / 828;
+  border-radius: t.$chrome-radius 0 0 t.$chrome-radius;
+  box-shadow: 0 0 24px var(--ds-tile-glow);
 }
 
 .ds-public-shell-brand__wordmark {
@@ -328,6 +350,15 @@
     width: 36px;
     height: 30px;
     padding: 4px;
+  }
+
+  // Cabecera móvil: control de 48px más padding vertical, y padding izquierdo de 12px.
+  .ds-public-shell-header .ds-public-shell-brand {
+    margin-left: -12px;
+  }
+
+  .ds-public-shell-header .ds-public-shell-brand__isotype {
+    height: 68px;
   }
 
   .ds-public-shell-brand__wordmark {
