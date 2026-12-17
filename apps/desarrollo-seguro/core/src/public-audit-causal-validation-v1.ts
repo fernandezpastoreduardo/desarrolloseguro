@@ -38,6 +38,13 @@ import {
   buildPublicAuditTrackerStorageAfterRejectFindingV1,
   collectPublicAuditTrackerStorageAfterRejectGroupsV1,
 } from "./public-audit-tracker-storage-after-reject-v1.js";
+import {
+  PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_CERTAINTY_V1,
+  PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1,
+  PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1,
+  buildPublicAuditTrackerRequestAfterRejectFindingV1,
+  collectPublicAuditTrackerRequestAfterRejectGroupsV1,
+} from "./public-audit-tracker-request-after-reject-v1.js";
 
 const REQUESTED_URL_UNAVAILABLE_404 = "requested_url_unavailable_404_v1";
 
@@ -170,6 +177,37 @@ function validateTrackerStorageAfterRejectGroup(
   });
 }
 
+/**
+ * Verifies that a candidate after-reject request finding is exactly what the measured `rejected` request rows of one
+ * curated provider prove. A candidate has no legal basis and no consequence; it is never accredited here.
+ */
+function validateTrackerRequestAfterRejectGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1 ||
+      finding.status !== "candidate" || finding.classification !== "legal" ||
+      finding.certainty !== PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_CERTAINTY_V1 || finding.phase !== "rejected" ||
+      finding.sourceRefs.length !== 0 || finding.legalBasisRefs.length !== 0) return false;
+  const provider = collectPublicAuditTrackerRequestAfterRejectGroupsV1(context.run)
+    .find(({ evidenceRefs }) => sameRefs(evidenceRefs, finding.evidenceRefs));
+  if (!provider) return false;
+  const expected = buildPublicAuditTrackerRequestAfterRejectFindingV1(finding.findingId, provider.evidenceRefs);
+  if (expected.severity !== finding.severity || !sameRefs(provider.evidenceRefs, group.evidenceRefs)) return false;
+  const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
+  return provider.evidenceRefs.every((evidenceRef) => {
+    const published = publishedEvidence.get(evidenceRef);
+    const measurement = measured.get(evidenceRef);
+    return isRecord(published) && isRecord(measurement) &&
+      published.type === "third_party_request" && measurement.kind === "third_party_request" &&
+      published.phase === "rejected" && measurement.phase === "rejected" &&
+      published.hostname === measurement.hostname && sameRecognition(published.recognition, measurement.recognition);
+  });
+}
+
 /** Both rows are unrecognized, or both carry the same origin, provider and category. */
 function sameRecognition(published: unknown, measured: unknown): boolean {
   if (published === null || measured === null) return published === measured;
@@ -254,6 +292,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTrackerStorageBeforeChoiceGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateTrackerRequestAfterRejectGroup(group, context);
     }
     if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_RULE_V1 &&
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&

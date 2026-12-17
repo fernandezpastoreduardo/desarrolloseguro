@@ -45,6 +45,8 @@ La consecuencia publicada (`legalConsequences`) se construye en `public-audit-tr
 
 No se implementa. Motivo: ni `legal-evidence-and-sanctions.md` ni `legal-cookie-audit.md` definen un precepto para una petición a un tercero reconocido antes de elegir sin cookie propia. La tabla de cookies solo cubre peticiones posteriores al rechazo. Las menciones a RGPD arts. 5, 6, 7 y 25 y LOPDGDD son de evaluación condicional, sin supuesto ni sanción documentados para esta conducta.
 
+Las peticiones posteriores al rechazo sí tienen regla propia, todavía sin base legal definida y publicada solo como candidato «pendiente de revisión jurídica»: [`public-audit-v2-tracker-request-after-reject.md`](public-audit-v2-tracker-request-after-reject.md). No resuelve la regla B.
+
 Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierParam`) a un proveedor reconocido, antes de elegir, debe ser un incumplimiento autónomo con base RGPD/LOPDGDD, o solo corroborar el hallazgo de la regla A?
 
 ## Validación causal

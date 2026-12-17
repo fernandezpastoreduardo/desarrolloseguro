@@ -4,10 +4,12 @@ import {
   evaluatePublicAuditBeforeChoiceLegalFindingsV2,
   type PublicAuditBeforeChoiceLegalFindingsV2,
 } from "./public-audit-before-choice-legal-findings-v2.js";
+import { evaluatePublicAuditTrackerRequestAfterRejectFindingsV2 } from "./public-audit-tracker-request-after-reject-findings-v2.js";
 
 /**
- * Hallazgos legales acreditados de todas las reglas de rastreadores (antes de elegir y tras rechazar) sobre un run.
- * Compone las dos reglas sin duplicar la fuente legal: ambas citan la misma entrada del catálogo.
+ * Hallazgos de todas las reglas de rastreadores (antes de elegir y tras rechazar) sobre un run. Las reglas acreditadas
+ * (cookies y almacenamiento) citan la fuente legal; el candidato de peticiones tras rechazar no tiene fuente ni
+ * consecuencia y queda como hallazgo pendiente de revisión jurídica.
  */
 export function evaluatePublicAuditLegalFindingsV2(
   run: Pick<PublicAuditRunV2, "deterministicMeasurements">,
@@ -15,9 +17,10 @@ export function evaluatePublicAuditLegalFindingsV2(
 ): PublicAuditBeforeChoiceLegalFindingsV2 {
   const beforeChoice = evaluatePublicAuditBeforeChoiceLegalFindingsV2(run, createId);
   const afterReject = evaluatePublicAuditAfterRejectLegalFindingsV2(run, createId);
+  const requestAfterReject = evaluatePublicAuditTrackerRequestAfterRejectFindingsV2(run, createId);
   return {
-    findings: [...beforeChoice.findings, ...afterReject.findings],
-    factGroups: [...beforeChoice.factGroups, ...afterReject.factGroups],
+    findings: [...beforeChoice.findings, ...afterReject.findings, ...requestAfterReject.findings],
+    factGroups: [...beforeChoice.factGroups, ...afterReject.factGroups, ...requestAfterReject.factGroups],
     legalConsequences: [...beforeChoice.legalConsequences, ...afterReject.legalConsequences],
     sources: uniqueSources([...beforeChoice.sources, ...afterReject.sources]),
   };

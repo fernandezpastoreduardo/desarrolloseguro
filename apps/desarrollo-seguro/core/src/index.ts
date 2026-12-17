@@ -42,6 +42,7 @@ export * from "./public-audit-tracker-storage-before-choice-v1.js";
 export * from "./public-audit-tracker-storage-legal-basis-v1.js";
 export * from "./public-audit-tracker-storage-after-reject-v1.js";
 export * from "./public-audit-tracker-storage-after-reject-legal-basis-v1.js";
+export * from "./public-audit-tracker-request-after-reject-v1.js";
 export * from "./public-audit-unrecognized-storage-key-labels-v1.js";
 export * from "./public-audit-rubric-v1.js";
 export * from "./public-audit-rubric-v2.js";
