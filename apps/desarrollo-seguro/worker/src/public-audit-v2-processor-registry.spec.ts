@@ -81,4 +81,27 @@ describe("V2 processor registry with the browser flag", () => {
     expect(transportProcessor).not.toHaveBeenCalled();
     expect(browserProcessor).not.toHaveBeenCalled();
   });
+
+  it("paso 2a: the reject flag reaches the browser processor only with the browser flag on", () => {
+    const browserOn = { DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true" };
+
+    registeredMarker(browserOn);
+    expect(browserProcessor.mock.calls[0][0]).toMatchObject({ afterReject: false });
+
+    browserProcessor.mockClear();
+    registeredMarker({ ...browserOn, DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "false" });
+    expect(browserProcessor.mock.calls[0][0]).toMatchObject({ afterReject: false });
+
+    browserProcessor.mockClear();
+    registeredMarker({ ...browserOn, DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "true" });
+    expect(browserProcessor.mock.calls[0][0]).toMatchObject({ afterReject: true });
+  });
+
+  it("paso 2a: an invalid reject flag fails before any browser processor is selected", () => {
+    expect(() => selectPublicAuditV2ProcessorFactory(
+      { DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "TRUE" },
+      DEPENDENCIES,
+    )).toThrow("public_audit_v2_browser_reject_flag_invalid");
+    expect(browserProcessor).not.toHaveBeenCalled();
+  });
 });

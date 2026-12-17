@@ -3,7 +3,7 @@ import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import { createPublicAuditV2BrowserCoordinatorClient } from "./public-audit-v2-browser-coordinator-client.js";
 import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
 import { PublicAuditV2BrowserRunFailedError } from "./public-audit-v2-browser-run-contract.js";
-import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import type { PublicAuditV2AfterReject, PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 
 const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174010";
 const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
@@ -117,5 +117,74 @@ describe("createPublicAuditV2BrowserCoordinatorClient", () => {
 
     await expect(client.observe("https://example.org/", new AbortController().signal))
       .rejects.toThrow("coordinator_unavailable");
+  });
+});
+
+describe("createPublicAuditV2BrowserCoordinatorClient: paso 2a afterReject", () => {
+  const AFTER_REJECT: PublicAuditV2AfterReject = {
+    status: "applied",
+    observedAt: "2026-12-16T10:00:09.000Z",
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
+    pageLoad: "complete",
+    pendingRequestCount: 0,
+  };
+
+  it("omits afterReject from the request line when the option is absent or false", async () => {
+    const exchange = simulatedExchange((line) => JSON.stringify({
+      protocolVersion: 1,
+      requestId: requestOf(line).requestId,
+      observation: observation(),
+    }) + "\n");
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    await client.observe("https://example.org/", new AbortController().signal);
+    await client.observe("https://example.org/", new AbortController().signal, { afterReject: false });
+
+    expect(exchange.mock.calls[0][0]).not.toContain("afterReject");
+    expect(exchange.mock.calls[1][0]).not.toContain("afterReject");
+  });
+
+  it("sends afterReject true and accepts the observation that carries it", async () => {
+    const exchange = simulatedExchange((line) => JSON.stringify({
+      protocolVersion: 1,
+      requestId: requestOf(line).requestId,
+      observation: observation({ afterReject: AFTER_REJECT }),
+    }) + "\n");
+    const client = createPublicAuditV2BrowserCoordinatorClient({ exchange, createRequestId: () => REQUEST_ID });
+
+    const result = await client.observe("https://example.org/", new AbortController().signal, { afterReject: true });
+
+    expect(JSON.parse(exchange.mock.calls[0][0]).afterReject).toBe(true);
+    expect(result.afterReject).toEqual(AFTER_REJECT);
+  });
+
+  it("rejects an observation carrying afterReject when the request did not ask for it", async () => {
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: simulatedExchange((line) => JSON.stringify({
+        protocolVersion: 1,
+        requestId: requestOf(line).requestId,
+        observation: observation({ afterReject: AFTER_REJECT }),
+      }) + "\n"),
+      createRequestId: () => REQUEST_ID,
+    });
+
+    await expect(client.observe("https://example.org/", new AbortController().signal))
+      .rejects.toThrow("observation_after_reject_unexpected");
+  });
+
+  it("rejects an asked observation that comes back without afterReject", async () => {
+    const client = createPublicAuditV2BrowserCoordinatorClient({
+      exchange: simulatedExchange((line) => JSON.stringify({
+        protocolVersion: 1,
+        requestId: requestOf(line).requestId,
+        observation: observation(),
+      }) + "\n"),
+      createRequestId: () => REQUEST_ID,
+    });
+
+    await expect(client.observe("https://example.org/", new AbortController().signal, { afterReject: true }))
+      .rejects.toThrow("observation_after_reject_missing");
   });
 });

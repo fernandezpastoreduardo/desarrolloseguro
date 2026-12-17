@@ -17,6 +17,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   onProgress(progress: { stage: string; code: string }): void;
   /** Transporte inyectable para pruebas; en producción se crea el socket protegido a partir de `coordinator`. */
   exchange?: PublicAuditV2BrowserCoordinatorExchange;
+  /** Pide `afterReject` a la observación del coordinador (paso 2a). Apagado por defecto. */
+  afterReject?: boolean;
 };
 
 /** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
@@ -29,6 +31,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     runner: options.runner,
     catalog: options.catalog,
     onProgress: options.onProgress,
-    observeBeforeChoice: (targetUrl, signal) => client.observe(targetUrl, signal),
+    afterReject: options.afterReject,
+    observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
   });
 }

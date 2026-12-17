@@ -33,6 +33,7 @@ function observed(overrides: Record<string, unknown> = {}): Record<string, unkno
 function applied(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
     status: "applied",
+    observedAt: "2026-12-17T10:00:00.000Z",
     cookies: [COOKIE],
     webStorage: [STORAGE],
     thirdPartyRequests: [THIRD_PARTY],
@@ -146,5 +147,15 @@ describe("observation validator: afterReject uses the same caps as before_consen
 describe("observation validator: unknown top-level fields", () => {
   it("still rejects unknown top-level keys next to afterReject", () => {
     expect(observationIssues(observed({ afterReject: applied(), rawHtml: "<html>" }), REQUESTED)).toEqual(["observation_shape_invalid"]);
+  });
+});
+
+describe("observation validator: afterReject observedAt", () => {
+  it("requires observedAt in the applied block, in canonical ISO form", () => {
+    expect(observationIssues(observed({ afterReject: applied({ observedAt: "not-a-date" }) }), REQUESTED))
+      .toEqual(["after_reject_observed_at_invalid"]);
+    const withoutObservedAt = applied();
+    delete withoutObservedAt.observedAt;
+    expect(observationIssues(observed({ afterReject: withoutObservedAt }), REQUESTED)).toEqual(["after_reject_shape_invalid"]);
   });
 });

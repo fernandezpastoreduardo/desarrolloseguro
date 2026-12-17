@@ -76,3 +76,39 @@ El paso existe en `public-audit-v2-consent-reject-step.ts` y el contrato/validad
 - Una captura AX `incomplete` (presupuesto de nodos) se trata como `capture_failed`: no se localiza sobre un árbol truncado.
 - Una segunda navegación tras el clic no reinicia `pageLoad`; sus peticiones sí se cuentan.
 - `PageLoadWatch.markLoaded()` (aditivo) da la página por cargada para acciones que no navegan; el banner que se cierra no emite `load`.
+
+## Paso 2a: cableado con flag (2026-12-17)
+
+Cablea de punta a punta la petición de `afterReject`, detrás de una bandera propia apagada por defecto. **No cambia el informe
+publicado**: el procesador valida la observación y descarta `afterReject` (el anotador solo lee lo previo al consentimiento). El
+paso 2b decidirá cómo se anota en el informe.
+
+- **Bandera** `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED`: `true` o `false` estrictos, por defecto `false`. Solo tiene efecto si
+  `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`. Un valor inválido aborta el arranque antes de abrir recursos
+  (`public_audit_v2_browser_reject_flag_invalid` en el worker; mismo patrón en el coordinador). Se lee en el worker (composición
+  y registro del procesador) y en el coordinador (arranque del runner).
+- **Worker**: con la bandera activa, el procesador pide `afterReject: true` en la entrada del cliente; con ella apagada la entrada
+  no contiene la clave (idéntica a hoy). La expectativa de la salida exige el bloque solo si se pidió.
+- **Coordinador (frontera de confianza)**: si recibe `afterReject: true` con su propia bandera apagada, responde con el fallo
+  cerrado `after_reject_disabled` y no lanza ningún recurso Docker.
+- **Ejecutor**: `main()` registra la fábrica `createPublicAuditV2RejectAfterObserve`; sin petición de `afterReject` no se usa.
+- **Contrato del tipo `afterReject.applied`**: añade `observedAt` (ISO canónico, fin de la lectura posterior al clic). El
+  validador rechaza su ausencia o un formato no canónico con `after_reject_observed_at_invalid` o `after_reject_shape_invalid`.
+- **Compose**: `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` con `:-false` en coordinador y worker; la política de Compose lo verifica.
+
+### Criterios de aceptación del paso 2a
+
+1. Con la bandera apagada, la entrada del worker, la salida del coordinador y el informe son idénticos a los de hoy (pruebas de
+   cliente, procesador, coordinador y recorrido por socket).
+2. Con la bandera activa en worker y coordinador, una observación con `afterReject` atraviesa el socket y llega al procesador,
+   que no la publica (prueba de recorrido).
+3. El coordinador con la bandera apagada rechaza `afterReject: true` con `after_reject_disabled` sin ejecutar la operación.
+4. Una entrada que pide `afterReject` sin bloque en la salida falla con `observation_after_reject_missing`.
+5. `observedAt` es obligatorio en el bloque `applied` y sigue el formato canónico.
+6. La política de Compose (`scripts/test-development-security-compose-policy.mjs`) exige el flag con `:-false` en ambos servicios.
+
+### Pendiente (paso 2b)
+
+- Decidir cómo se anota `afterReject` en el informe (sin reglas de cumplimiento aún: pasos 3 a 5).
+- Validación con Chromium real del clic y del flag activo en el entorno de laboratorio.
+

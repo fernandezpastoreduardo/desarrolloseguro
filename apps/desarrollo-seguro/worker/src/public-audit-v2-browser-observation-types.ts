@@ -105,6 +105,8 @@ export type PublicAuditV2AfterRejectNonAppliedStatus = (typeof PUBLIC_AUDIT_V2_A
 export type PublicAuditV2AfterReject =
   | {
       status: "applied";
+      /** Instante canónico ISO del fin de la lectura posterior al clic (mismo formato que `observedAt` de la observación). */
+      observedAt: string;
       cookies: PublicAuditV2BrowserCookie[];
       webStorage: PublicAuditV2BrowserWebStorageEntry[];
       thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];

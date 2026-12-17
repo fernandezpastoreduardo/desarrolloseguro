@@ -3,6 +3,7 @@ import { PublicAuditV2BrowserRunFailedError } from "./public-audit-v2-browser-ru
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   answerPublicAuditV2BrowserRequest,
+  guardPublicAuditV2AfterRejectRequests,
   isPublicAuditV2BrowserRequestText,
   type PublicAuditV2BrowserObserve,
 } from "./runtime-coordinator-public-audit-v2-browser.js";
@@ -84,5 +85,59 @@ describe("answerPublicAuditV2BrowserRequest", () => {
     expect(JSON.parse(aborted)).toEqual({ protocolVersion: 1, failure: { codes: ["runtime_failed"] } });
     expect(JSON.parse(unknown)).toEqual({ protocolVersion: 1, failure: { codes: ["browser_run_failed"] } });
     expect(unknown).not.toContain("docker");
+  });
+});
+
+const AFTER_REJECT_OBSERVATION: PublicAuditV2BrowserObservation = {
+  ...observation,
+  afterReject: {
+    status: "applied",
+    observedAt: "2026-12-16T10:00:09.000Z",
+    cookies: [],
+    webStorage: [],
+    thirdPartyRequests: [],
+    pageLoad: "complete",
+    pendingRequestCount: 0,
+  },
+};
+
+describe("paso 2a: afterReject en el coordinador", () => {
+  it("passes an afterReject request through the answer and returns the observation that carries it", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => AFTER_REJECT_OBSERVATION);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput({ afterReject: true }), observe, new AbortController().signal);
+
+    expect(observe.mock.calls[0][0]).toMatchObject({ afterReject: true });
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, requestId: REQUEST_ID, observation: AFTER_REJECT_OBSERVATION });
+  });
+
+  it("with its flag on, forwards afterReject requests to the observation", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => AFTER_REJECT_OBSERVATION);
+    const guarded = guardPublicAuditV2AfterRejectRequests(observe, true);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput({ afterReject: true }), guarded, new AbortController().signal);
+
+    expect(observe).toHaveBeenCalledOnce();
+    expect(JSON.parse(line)).toMatchObject({ observation: { afterReject: { status: "applied" } } });
+  });
+
+  it("with its flag off, refuses afterReject with a closed code and never runs the observation", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => AFTER_REJECT_OBSERVATION);
+    const guarded = guardPublicAuditV2AfterRejectRequests(observe, false);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput({ afterReject: true }), guarded, new AbortController().signal);
+
+    expect(observe).not.toHaveBeenCalled();
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, failure: { codes: ["after_reject_disabled"] } });
+  });
+
+  it("with its flag off, still answers requests without afterReject exactly as before", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => observation);
+    const guarded = guardPublicAuditV2AfterRejectRequests(observe, false);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput(), guarded, new AbortController().signal);
+
+    expect(observe).toHaveBeenCalledOnce();
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, requestId: REQUEST_ID, observation });
   });
 });

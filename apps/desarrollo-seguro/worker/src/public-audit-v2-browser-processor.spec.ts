@@ -56,6 +56,7 @@ function clock() {
 function processor(options: {
   checks?: ScanCheck[];
   runnerFails?: boolean;
+  afterReject?: boolean;
   observe?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -67,6 +68,7 @@ function processor(options: {
   const instance = createPublicAuditV2BrowserProcessor({
     runner: { execute } as never,
     observeBeforeChoice: observe,
+    afterReject: options.afterReject,
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -85,7 +87,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
 
     const result = await instance.execute(CLAIM, signal());
 
-    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal));
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
     expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
     if (result.outcome !== "incomplete") throw new Error("expected incomplete");
     const report = result.report as {
@@ -344,5 +346,22 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     });
     const result = await instance.execute(CLAIM, signal());
     expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly" });
+  });
+
+  it("paso 2a: with the flag on it asks for afterReject, and the report never carries the afterReject facts", async () => {
+    const afterReject = {
+      status: "applied" as const, observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
+      thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
+    };
+    const { instance, observe } = processor({
+      afterReject: true,
+      observe: async () => observed({ afterReject }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: true });
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    expect(JSON.stringify(result)).not.toContain("afterReject");
   });
 });

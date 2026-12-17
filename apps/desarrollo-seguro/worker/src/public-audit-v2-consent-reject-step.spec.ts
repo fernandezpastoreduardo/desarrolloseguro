@@ -160,10 +160,11 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     h.page.emit("requestfinished", fakeRequest("http://tracker.example.org/before.gif"));
     applyClickWithRequest(h, "http://ads.example.com/after.gif");
 
-    const result = await createPublicAuditV2RejectAfterObserve()(contextOf(h));
+    const result = await createPublicAuditV2RejectAfterObserve(() => new Date("2026-12-17T10:00:00.000Z"))(contextOf(h));
 
     expect(result).toEqual({
       status: "applied",
+      observedAt: "2026-12-17T10:00:00.000Z",
       cookies: [{ name: "ds_after", domain: "fixture.example.net", secure: false, httpOnly: true, sameSite: "lax", session: true, setBy: "unknown" }],
       webStorage: [],
       thirdPartyRequests: [{ hostname: "ads.example.com", resourceType: "image", statusCode: null, outcome: "pending", hasIdentifierParam: false }],

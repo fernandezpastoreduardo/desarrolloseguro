@@ -158,6 +158,10 @@ function browserRun(): string[] {
   return run;
 }
 
+function inputWithAfterReject(): PublicAuditV2BrowserRunInput {
+  return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, afterReject: true });
+}
+
 describe("runPublicAuditV2BrowserObservation", () => {
   it("returns the validated observation and tears down every resource on success", async () => {
     const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal);
@@ -331,5 +335,26 @@ describe("runPublicAuditV2BrowserObservation", () => {
 
     await expect(runPublicAuditV2BrowserObservation(OPTIONS, input(), controller.signal)).rejects.toThrow("request_aborted");
     expect(calls).toEqual([]);
+  });
+
+  it("paso 2a: an afterReject request returns the observation that carries the block", async () => {
+    const afterReject = {
+      status: "applied" as const, observedAt: "2026-12-16T10:00:09.000Z", cookies: [], webStorage: [],
+      thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
+    };
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation: { ...observation, afterReject } })}\n`;
+
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, inputWithAfterReject(), new AbortController().signal);
+
+    expect(result.afterReject).toEqual(afterReject);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("paso 2a: an afterReject request whose output lacks the block fails with its closed code and removes resources", async () => {
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, inputWithAfterReject(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserContractError);
+    expect((error as PublicAuditV2BrowserContractError).issues).toEqual(["observation_after_reject_missing"]);
+    expect(removals()).toHaveLength(3);
   });
 });

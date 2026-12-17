@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  readPublicAuditV2BrowserRunFailureText,
   parsePublicAuditV2BrowserRunInput,
   parsePublicAuditV2BrowserRunInputText,
   parsePublicAuditV2BrowserRunOutput,
@@ -418,5 +419,12 @@ describe("public audit V2 browser afterReject flag in the run contract", () => {
 
   it("keeps a failed output without afterReject valid when requested", () => {
     expect(parsePublicAuditV2BrowserRunOutput(output(failedObserved()), { ...EXPECTED, afterReject: true }).observation.status).toBe("failed");
+  });
+});
+
+describe("paso 2a: código cerrado del coordinador con la bandera de rechazo apagada", () => {
+  it("accepts after_reject_disabled as a closed failure code", () => {
+    const line = `${JSON.stringify({ protocolVersion: 1, failure: { codes: ["after_reject_disabled"] } })}\n`;
+    expect(readPublicAuditV2BrowserRunFailureText(line)).toEqual(["after_reject_disabled"]);
   });
 });

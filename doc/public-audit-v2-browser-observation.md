@@ -131,3 +131,5 @@ Además, el procesador conserva un diagnóstico interno con una lista cerrada de
 Módulo aislado con pruebas unitarias y una prueba con Chromium real. El procesador con navegador está implementado y registrado en el worker detrás de un flag de configuración. Los flags siguen desactivados, así que hoy su salida no aparece en ningún informe ni hallazgo de producción.
 
 Para el contrato técnico y las reglas de implementación, véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md` y `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-load-complete.md`.
+
+Nota del paso 2a (rechazo del consentimiento): con `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED=true` el worker pide al navegador la observación posterior al rechazo (`afterReject`). Esa bandera está apagada por defecto y el informe no cambia todavía: el bloque se valida y se descarta antes de anotar el informe. Véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md`.

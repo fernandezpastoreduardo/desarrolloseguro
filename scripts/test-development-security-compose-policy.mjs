@@ -148,6 +148,8 @@ assert.match(api, /DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_WORKER_ENABLED:-true\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED:-true\}/u);
+assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED:-false\}/u);
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED:-false\}/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);
 assert.match(processorAuditor, /release_attestation_public\.pem/u);

@@ -221,3 +221,21 @@ describe("public audit V2 browser executor afterReject step wiring", () => {
     expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["observation_after_reject_missing"]);
   });
 });
+
+describe("paso 2a: la fábrica de producción del ejecutor", () => {
+  it("creates a reject step that the executor accepts as createAfterObserve", async () => {
+    const { createPublicAuditV2RejectAfterObserve } = await import("./public-audit-v2-consent-reject-step.js");
+    const createAfterObserve = vi.fn(() => createPublicAuditV2RejectAfterObserve());
+    const { deps, lines } = dependencies({
+      readInput: async () => JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, afterReject: true }),
+      createAfterObserve,
+      observe: async (options) => {
+        expect(typeof options.afterObserve).toBe("function");
+        return { ...observation, afterReject: { status: "control_not_found" as const } };
+      },
+    });
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(createAfterObserve).toHaveBeenCalledOnce();
+    expect(lines).toHaveLength(1);
+  });
+});
