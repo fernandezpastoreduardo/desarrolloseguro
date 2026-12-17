@@ -13,7 +13,7 @@ import {
 } from "./docker-runtime-coordinator-runner.js";
 import type { RuntimeDiagnosticEvent } from "./runtime-diagnostics.js";
 import { readScanFailureDiagnostic } from "./runtime-diagnostics.js";
-import type { TransportV1ExecutorRequest } from "./transport-v1-executor-protocol.js";
+import { parseTransportV1ExecutorResponse, type TransportV1ExecutorRequest } from "./transport-v1-executor-protocol.js";
 import type { PrivacyBrowserFlowObservation, PrivacyBrowserObservation } from "./privacy-browser-observer.js";
 
 const { spawnMock } = vi.hoisted(() => ({ spawnMock: vi.fn() }));
@@ -301,6 +301,31 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
       stage: "privacy_browser_observation",
       code: "executor_response_too_large",
     });
+  });
+
+  it("produces a transport-v1 result the coordinator server accepts end to end", async () => {
+    const factory = {
+      create: vi.fn().mockResolvedValue({
+        execute: vi.fn().mockResolvedValue({
+          protocolVersion: 1,
+          requestId: REQUEST.requestId,
+          result: JSON.parse(JSON.stringify(makeResult())) as unknown,
+        }),
+        observePrivacy: vi.fn().mockResolvedValue(undefined),
+        close: vi.fn().mockResolvedValue(undefined),
+      }),
+    };
+
+    const result = await createDockerRuntimeCoordinatorRunner(factory).execute(REQUEST, new AbortController().signal);
+
+    // The same validation the coordinator server applies before answering the worker (V2 network stage).
+    const parsed = parseTransportV1ExecutorResponse(
+      { protocolVersion: 1, requestId: REQUEST.requestId, result: JSON.parse(JSON.stringify(result)) as unknown },
+      REQUEST.requestId,
+      "transport-v1",
+      "/",
+    );
+    expect("result" in parsed).toBe(true);
   });
 
   it("preserves allowlisted Docker failure categories for browser observation", async () => {
