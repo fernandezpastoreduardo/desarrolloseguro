@@ -5,7 +5,7 @@ Esta guía explica qué muestra la sección **«Cookies, almacenamiento y tercer
 ## Cuándo aparece
 
 - Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, la sección no se dibuja y el enlace «Cookies y terceros» no aparece en la navegación.
-- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (por defecto, apagada) y el clic de rechazo se aplicó, el informe incluye una segunda sección, **«Cookies, almacenamiento y terceros tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, la sección no se dibuja. Esta segunda sección no tiene enlace propio en el menú de secciones.
+- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye una segunda sección, **«Cookies, almacenamiento y terceros tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, la sección no se dibuja. Esta segunda sección no tiene enlace propio en el menú de secciones.
 - Los informes de producción incluyen esa evidencia desde desde el 2026-12-17, porque el procesador con navegador está activado. La vista la muestra cuando está presente.
 - Su enlace está al final del menú de secciones del informe, junto a «Mediciones».
 

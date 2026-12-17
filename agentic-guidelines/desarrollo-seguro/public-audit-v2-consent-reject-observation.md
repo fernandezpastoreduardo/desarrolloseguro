@@ -83,7 +83,7 @@ Cablea de punta a punta la petición de `afterReject`, detrás de una bandera pr
 publicado**: el procesador valida la observación y descarta `afterReject` (el anotador solo lee lo previo al consentimiento). El
 paso 2b decidirá cómo se anota en el informe.
 
-- **Bandera** `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED`: `true` o `false` estrictos, por defecto `false`. Solo tiene efecto si
+- **Bandera** `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED`: `true` o `false` estrictos. Por defecto en código `false`; en Compose de producción `:-true` desde 2026-12-18 (decisión explícita del desarrollador). Rollback: fijar `false` en el Compose y redesplegar; con `false` el informe vuelve a ser el anterior. Solo tiene efecto si
   `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`. Un valor inválido aborta el arranque antes de abrir recursos
   (`public_audit_v2_browser_reject_flag_invalid` en el worker; mismo patrón en el coordinador). Se lee en el worker (composición
   y registro del procesador) y en el coordinador (arranque del runner).
@@ -94,7 +94,8 @@ paso 2b decidirá cómo se anota en el informe.
 - **Ejecutor**: `main()` registra la fábrica `createPublicAuditV2RejectAfterObserve`; sin petición de `afterReject` no se usa.
 - **Contrato del tipo `afterReject.applied`**: añade `observedAt` (ISO canónico, fin de la lectura posterior al clic). El
   validador rechaza su ausencia o un formato no canónico con `after_reject_observed_at_invalid` o `after_reject_shape_invalid`.
-- **Compose**: `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` con `:-false` en coordinador y worker; la política de Compose lo verifica.
+- **Compose**: `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` con `:-true` en coordinador y worker desde 2026-12-18 (antes `:-false`, valor con el que se cerró este paso); la política de Compose lo verifica.
+- **Estado de producción (2026-12-18)**: bandera activada. Limitación vigente: el respaldo con Luna (paso 6) no está implementado. Si el localizador determinista no encuentra un control de rechazo claro, el informe no publica fase «tras rechazar» (`control_not_found`) y no se afirma nada sobre el sitio.
 
 ### Criterios de aceptación del paso 2a
 

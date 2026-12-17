@@ -392,9 +392,13 @@ Aplazado en T9g del rediseño (2026-12-16). El informe de `/app/` nombra
 cambiarlos afecta a datos persistidos y a tests del worker y la API. Al
 abordarlo, decidir si los informes ya publicados conservan su texto.
 
-## Auditoría de consentimiento tras rechazar (idea aplazada, 2026-12-16)
+## Auditoría de consentimiento tras rechazar: pendiente (2026-12-18)
 
-Observar qué ocurre al rechazar el consentimiento: comprobar si las cookies de rastreo se eliminan (si persisten, otra infracción) y si el sitio pasa a métodos sin cookies para seguir enviando datos. Requiere interactuar con el aviso de consentimiento, lo que el motor V2 actual no hace; empezar por toma de requisitos.
+El rechazo del consentimiento y la publicación de la fase «tras rechazar» ya están activos en producción. Queda pendiente:
+
+- **Respaldo con Luna** del localizador determinista de controles de rechazo. Requiere clave de OpenAI de pago, salida de red del worker hacia ese servicio y una decisión de privacidad sobre el envío de capturas. Hoy, si no hay un control de rechazo claro, el informe no publica fase «tras rechazar» (`control_not_found`).
+- **Interacción de aceptación y de retirada del consentimiento**: observar qué ocurre al aceptar y al retirar el consentimiento, no solo al rechazarlo. Requiere toma de requisitos antes de definir alcance.
+- **Revisión jurídica** de los hallazgos candidatos de los pasos 4 y 5 (rastreadores tras rechazar), que hoy se derivan del texto de antes de elegir.
 
 ## Carga incompleta en el informe público
 
