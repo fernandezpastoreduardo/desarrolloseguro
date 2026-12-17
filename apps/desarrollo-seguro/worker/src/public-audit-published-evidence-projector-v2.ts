@@ -92,11 +92,13 @@ function flattenFacts(facts: PublicAuditCaptureDeterministicFactsV2): CaptureRow
 }
 
 /**
- * Browser lists exist only before any choice with checkpoint `initial`. Each fact row is exposed with `hostname`
- * (the cookie domain) so it correlates with its measurement; the list position is the identity.
+ * Browser lists exist only in the phases that admit browser facts, each at its own checkpoint (`before_consent`/`initial`
+ * and `rejected`/`after_action`). Each fact row is exposed with `hostname` (the cookie domain) so it correlates with its
+ * measurement; the list position is the identity.
  */
 function browserRows(branch: string, phase: CapturePhaseLike): CaptureRow[] {
   if (typeof phase.phase !== "string") invalid();
+  const checkpoint = BROWSER_FACT_CHECKPOINT_BY_PHASE[phase.phase];
   const measuredPhase = publicPhase(phase.phase);
   const lists: Array<[BrowserRowKind, unknown]> = [
     ["cookie", phase.cookies], ["web_storage", phase.webStorage], ["third_party_request", phase.thirdPartyRequests],
@@ -104,18 +106,25 @@ function browserRows(branch: string, phase: CapturePhaseLike): CaptureRow[] {
   const rows: CaptureRow[] = [];
   for (const [kind, list] of lists) {
     if (!Array.isArray(list)) invalid();
-    if (list.length > 0 && phase.phase !== "before_consent") invalid();
+    if (list.length > 0 && checkpoint === undefined) invalid();
+    if (checkpoint === undefined) continue;
     list.forEach((value, index) => {
       if (!isRecord(value)) invalid();
       const hostname = kind === "cookie" ? value.domain : value.hostname;
       rows.push({
-        branch, phase: measuredPhase, checkpoint: "initial", kind,
+        branch, phase: measuredPhase, checkpoint, kind,
         value: { ...value, hostname }, sequence: index + 1,
       });
     });
   }
   return rows;
 }
+
+/** Checkpoint where each browser-fact phase is measured. Other phases carry no browser rows. */
+const BROWSER_FACT_CHECKPOINT_BY_PHASE: Partial<Record<string, "initial" | "after_action">> = {
+  before_consent: "initial",
+  rejected: "after_action",
+};
 
 type CapturePhaseLike = {
   phase: unknown;

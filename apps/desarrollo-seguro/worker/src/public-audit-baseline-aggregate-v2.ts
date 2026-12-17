@@ -69,7 +69,9 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     stages,
     consentStates: {
       before_consent: baselineObserved ? "observed" : "unavailable",
-      rejected: "unavailable", accepted: "unavailable", withdrawn: "unavailable",
+      // Observed only with the rejected browser checkpoint; the consent stage stays incomplete (accept/withdraw missing).
+      rejected: capture.browserAfterReject === undefined ? "unavailable" : "observed",
+      accepted: "unavailable", withdrawn: "unavailable",
     },
     sources,
     observations: [],

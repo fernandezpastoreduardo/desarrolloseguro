@@ -88,9 +88,18 @@ export function isBrowserStateEvidence(evidence: PublishedEvidence): evidence is
   return evidence.type === "cookie" || evidence.type === "web_storage" || evidence.type === "third_party_request";
 }
 
-/** Returns null when the report carries no browser evidence, so the section is not rendered at all. */
-export function buildBrowserStateModel(evidence: readonly PublishedEvidence[]): BrowserStateModel | null {
-  const rows = evidence.filter(isBrowserStateEvidence);
+/** Phases that carry browser evidence: before any choice, and after rejecting the consent. */
+export type BrowserStatePhase = "before_consent" | "rejected";
+
+/**
+ * Returns null when the report carries no browser evidence of that phase, so the section is not rendered at all.
+ * Rows of the other phase are never mixed into this model.
+ */
+export function buildBrowserStateModel(
+  evidence: readonly PublishedEvidence[],
+  phase: BrowserStatePhase = "before_consent",
+): BrowserStateModel | null {
+  const rows = evidence.filter((row): row is BrowserStateEvidence => isBrowserStateEvidence(row) && row.phase === phase);
   if (rows.length === 0) return null;
 
   const providers = new Map<string, BrowserStateProviderSummary>();

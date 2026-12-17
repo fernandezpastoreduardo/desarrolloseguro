@@ -149,6 +149,7 @@ function ValidatedPublicAuditReport({ report }: { report: PublicAuditReport }) {
             <PublicAuditReportMeasurementsSection report={report} />
           )}
           <PublicAuditReportBrowserStateSection evidence={report.evidence} />
+          <PublicAuditReportBrowserStateSection evidence={report.evidence} phase="rejected" />
         </div>
       </main>
       <footer className="ds-audit-report__footer">

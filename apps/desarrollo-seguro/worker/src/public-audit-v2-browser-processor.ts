@@ -21,6 +21,7 @@ import {
 } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import {
+  annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
   type PublicAuditTrackerCatalogV2,
 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -38,7 +39,7 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   ): Promise<PublicAuditV2BrowserObservation>;
   /**
    * Pide la observación posterior al rechazo del consentimiento (paso 2a). Con `false` (defecto) la entrada no cambia.
-   * El resultado `afterReject` no entra en el informe todavía: el anotador solo lee las observaciones previas al consentimiento.
+   * Solo una lectura `applied` entra en el informe, en la fase `rejected` (paso 2b-ii).
    */
   afterReject?: boolean;
   catalog: PublicAuditTrackerCatalogV2;
@@ -69,7 +70,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement);
         dependencies.onProgress({ stage: "capture", code: browser.progressCode });
         const result = assembleIncompleteProcessorResultV2({
-          measurement, capture: browser.capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
+          measurement: runEndingAt(measurement, browser.lastObservedAt), capture: browser.capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
         });
         dependencies.onProgress({ stage: "assembly", code: "completed" });
@@ -81,8 +82,19 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
   };
 }
 
+/**
+ * The run ends when its last observation ends: the post-click reading of `rejected` happens after the network
+ * measurement, so the window must cover it (core rejects evidence outside `[startedAt, completedAt]`). Nothing else moves.
+ */
+function runEndingAt(measurement: PublicAuditV2NetworkMeasurement, lastObservedAt: string | undefined): PublicAuditV2NetworkMeasurement {
+  if (lastObservedAt === undefined || Date.parse(lastObservedAt) <= Date.parse(measurement.completedAt)) return measurement;
+  return { ...measurement, completedAt: lastObservedAt };
+}
+
 type BrowserOutcome = {
   capture: PublicAuditBaselineCaptureInputV2;
+  /** Instant of the last browser reading that entered the report (`afterReject` applied), if any. */
+  lastObservedAt?: string;
   /** Closed capture cause published on the capture stage when the browser evidence did not reach the report. */
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
   /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
@@ -139,6 +151,18 @@ async function withBrowserObservation(
     };
   }
   const browser = annotateBrowserObservationWithRecognition(observation, claim.hostname, dependencies.catalog);
+  const afterReject = observation.afterReject;
+  // Solo una lectura `applied` entra en el informe; cualquier otro estado deja la fase rejected sin alcanzar.
+  if (afterReject?.status === "applied") {
+    const browserAfterReject = {
+      ...annotateAfterRejectWithRecognition(afterReject, claim.hostname, dependencies.catalog),
+      observedAt: afterReject.observedAt,
+    };
+    return {
+      capture: { ...measurement.capture, browser, browserAfterReject }, progressCode: "completed",
+      lastObservedAt: afterReject.observedAt,
+    };
+  }
   return { capture: { ...measurement.capture, browser }, progressCode: "completed" };
 }
 

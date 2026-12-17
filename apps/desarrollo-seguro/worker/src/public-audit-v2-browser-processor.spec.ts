@@ -348,7 +348,21 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "report_validation_failed", stage: "assembly" });
   });
 
-  it("paso 2a: with the flag on it asks for afterReject, and the report never carries the afterReject facts", async () => {
+  it("paso 2b-ii: a non-applied afterReject publishes nothing in the rejected phase", async () => {
+    const { instance } = processor({
+      afterReject: true,
+      observe: async () => observed({ afterReject: { status: "control_not_found" } }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
+    expect(report.consentStates.rejected).toBe("unavailable");
+    expect(JSON.stringify(result)).not.toContain(analyticsCookie.name);
+  });
+
+  it("paso 2b-ii: with the flag on it asks for afterReject and publishes the applied reading as the rejected phase", async () => {
     const afterReject = {
       status: "applied" as const, observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
       thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
@@ -362,6 +376,8 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
 
     expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: true });
     expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+    const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
+    expect(report.consentStates.rejected).toBe("observed");
     expect(JSON.stringify(result)).not.toContain("afterReject");
   });
 });

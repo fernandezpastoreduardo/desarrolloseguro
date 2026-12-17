@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
+  annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
   createDefaultPublicAuditTrackerCatalogV2,
   createPublicAuditTrackerCatalogV2,
@@ -186,5 +187,38 @@ describe("annotateBrowserObservationWithRecognition browser load", () => {
       .browserLoadComplete).toBe(true);
     expect(annotateBrowserObservationWithRecognition(observation({ pageLoad: "incomplete" }), SITE, SYNTHETIC_CATALOG)
       .browserLoadComplete).toBe(false);
+  });
+});
+
+describe("annotateAfterRejectWithRecognition (paso 2b-ii)", () => {
+  const AFTER_REJECT_AT = "2026-12-16T10:00:09.000Z";
+
+  it("annotates the post-click reading with the same rules as before consent, and keeps its own instant", () => {
+    const result = annotateAfterRejectWithRecognition({
+      status: "applied", observedAt: AFTER_REJECT_AT,
+      cookies: [cookie("_sad", "ads.example.net"), cookie("consent", SITE)],
+      webStorage: [{ storageKind: "local_storage", keyName: "consent-state", hostname: SITE }],
+      thirdPartyRequests: [{
+        hostname: "ads.example.net", resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: false,
+      }],
+      pageLoad: "complete", pendingRequestCount: 0,
+    }, SITE, SYNTHETIC_CATALOG);
+
+    expect(result.browserLoadComplete).toBe(true);
+    expect(result.cookies.map(({ name, firstParty, observedAt }) => ({ name, firstParty, observedAt }))).toEqual([
+      { name: "_sad", firstParty: false, observedAt: AFTER_REJECT_AT },
+      { name: "consent", firstParty: true, observedAt: AFTER_REJECT_AT },
+    ]);
+    expect(result.cookies[0]!.recognition).toMatchObject({ origin: "curated", providerId: "synthetic-ads", category: "advertising" });
+    expect(result.webStorage[0]).toMatchObject({ keyName: "consent-state", observedAt: AFTER_REJECT_AT });
+    expect(result.thirdPartyRequests[0]).toMatchObject({ hostname: "ads.example.net", observedAt: AFTER_REJECT_AT });
+  });
+
+  it("carries an incomplete post-click load as browserLoadComplete false", () => {
+    const result = annotateAfterRejectWithRecognition({
+      status: "applied", observedAt: AFTER_REJECT_AT, cookies: [], webStorage: [], thirdPartyRequests: [],
+      pageLoad: "incomplete", pendingRequestCount: 2,
+    }, SITE, SYNTHETIC_CATALOG);
+    expect(result.browserLoadComplete).toBe(false);
   });
 });
