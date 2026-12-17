@@ -44,6 +44,23 @@ const run = (...evidence: Row[]) => ({ deterministicMeasurements: { evidence } }
 const idFor = (providerId: string) => providerId === "example-ads" ? OTHER_FINDING_ID : FINDING_ID;
 
 describe("tracker storage before choice rule A", () => {
+  it.each(["google-tag-manager", "matomo-cloud"])(
+    "does not accredit %s, a provider whose consent exemption is not ruled out",
+    (providerId) => {
+      const exempt = { ...ANALYTICS, providerId };
+      const rows = [cookie("ev-a", { recognition: exempt }), storage("ev-b", { recognition: exempt })];
+      expect(collectPublicAuditTrackerStorageProvidersV1(run(...rows))).toEqual([]);
+      expect(evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(run(...rows), idFor)).toEqual([]);
+    },
+  );
+
+  it("still accredits other providers when an exemption candidate appears beside them", () => {
+    const exempt = { ...ANALYTICS, providerId: "matomo-cloud" };
+    const findings = evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(
+      run(cookie("ev-a", { recognition: exempt }), cookie("ev-b", { recognition: ADS })), idFor);
+    expect(findings.map((finding) => finding.evidenceRefs)).toEqual([["ev-b"]]);
+  });
+
   it("accredits one legal finding for a curated non-necessary cookie before any choice", () => {
     const findings = evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(run(cookie("ev-a")), idFor);
     expect(findings).toEqual([{

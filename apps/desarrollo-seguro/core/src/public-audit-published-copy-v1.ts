@@ -15,7 +15,7 @@ export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
 
 /** Descargo visible de cada hallazgo legal de navegador: hecho medido, no resolución sancionadora. */
 export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
-  "Es un hecho medido, no una resolución sancionadora. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
+  "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
 
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
   audit_complete: {

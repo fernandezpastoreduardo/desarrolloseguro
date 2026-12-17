@@ -19,6 +19,7 @@ Las condiciones de medición son: observación pasiva en un navegador de perfil 
 ## Qué no detecta
 
 - Cookies técnicas o exentas, que no tienen reconocimiento de proveedor de seguimiento.
+- Google Tag Manager y Matomo Cloud. El primero es un contenedor de etiquetas que no prueba por sí solo qué finalidad tiene lo que carga; el segundo puede configurarse como medición de audiencia anónima, que podría estar exenta de consentimiento. Mientras no haya revisión jurídica, ante esa duda el informe no los trata como infracción. Sus cookies y claves siguen apareciendo como hechos medidos. Google Analytics, HubSpot, Adobe Analytics y Yandex Metrica sí se tratan como infracción.
 - Proveedores de la semilla sin clasificar. Solo cuentan los proveedores curados.
 - Peticiones de red a terceros sin cookie propia antes de elegir. Se publican solo como hecho medido; el desarrollador decidió (2026-12-16) no tratarlas como infracción propia.
 - Actividad después de rechazar el consentimiento: aún no se audita; está anotada como idea aplazada en `wanna-bes.md`.
