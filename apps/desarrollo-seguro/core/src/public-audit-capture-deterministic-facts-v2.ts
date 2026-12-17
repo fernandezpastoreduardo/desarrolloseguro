@@ -1,5 +1,7 @@
 import {
+  PUBLIC_AUDIT_BROWSER_FACT_CHECKPOINT_BY_PHASE_V2,
   PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
+  isPublicAuditBrowserFactPhaseV2,
   parsePublicAuditBrowserBeforeChoiceFactsV2,
   type PublicAuditCaptureCookieFactV2,
   type PublicAuditCaptureThirdPartyRequestFactV2,
@@ -238,6 +240,10 @@ function parsePhase(
   const dnsResolutions = input.dnsResolutions.map((dns) => parseDnsFact(dns, branch, checkpointByName));
   const tlsConnections = input.tlsConnections.map((tls) => parseTlsFact(tls, branch, expectedPhase, checkpointByName));
   if (sources.network === "complete" && events.some(({ outcome }) => outcome === "pending")) invalid();
+  // Browser facts are measured only where the phase admits them (before_consent/initial, rejected/after_action).
+  const factsCheckpoint = isPublicAuditBrowserFactPhaseV2(expectedPhase)
+    ? PUBLIC_AUDIT_BROWSER_FACT_CHECKPOINT_BY_PHASE_V2[expectedPhase]
+    : null;
   const browser = parsePublicAuditBrowserBeforeChoiceFactsV2({
     cookies: input.cookies,
     webStorage: input.webStorage,
@@ -245,7 +251,7 @@ function parsePhase(
   }, {
     phase: expectedPhase,
     requestedHostname,
-    initialObservedAt: checkpointByName.get("initial")?.observedAt ?? null,
+    factsObservedAt: factsCheckpoint === null ? null : checkpointByName.get(factsCheckpoint)?.observedAt ?? null,
     networkComplete: sources.network === "complete",
     browserLoadComplete,
   });
@@ -486,9 +492,14 @@ function parseTlsFact(
   };
 }
 
+/**
+ * Checkpoint timestamps must not decrease inside each branch. The order between branches is not an invariant: the
+ * `accept_withdraw` branch reuses the single baseline observation (`before_consent`/`initial`), which may precede the
+ * `reject` branch's `after_action` checkpoint.
+ */
 function validateTimeline(branches: readonly PublicAuditCaptureBranchFactsV2[]): void {
-  let previousTimestamp = Number.NEGATIVE_INFINITY;
   for (const branch of branches) {
+    let previousTimestamp = Number.NEGATIVE_INFINITY;
     const eventSequences = new Map<string, Set<number>>();
     const dnsSequences = new Map<string, Set<number>>();
     const previousEventSequence = new Map<string, number>();

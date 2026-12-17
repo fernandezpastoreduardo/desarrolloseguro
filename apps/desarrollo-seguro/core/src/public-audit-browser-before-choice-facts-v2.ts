@@ -11,9 +11,11 @@ import {
 } from "./public-audit-tracker-recognition-v2.js";
 
 /**
- * Hechos de navegador observados en `before_consent` / checkpoint `initial` (E4-1). Observación pasiva: nunca se
- * guardan valores de cookies ni de almacenamiento, ni URLs de peticiones de terceros.
+ * Hechos de navegador observados en `before_consent` / checkpoint `initial` (E4-1) y en `rejected` / checkpoint
+ * `after_action` (paso 2b-i tras rechazar). Observación pasiva: nunca se guardan valores de cookies ni de
+ * almacenamiento, ni URLs de peticiones de terceros.
  * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-before-choice-facts.md
+ * y agentic-guidelines/desarrollo-seguro/public-audit-v2-rejected-phase-facts.md
  */
 
 export const PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2 = [
@@ -25,6 +27,16 @@ export const PUBLIC_AUDIT_COOKIE_SET_BY_V2 = ["http_response", "script", "unknow
 export const PUBLIC_AUDIT_WEB_STORAGE_KINDS_V2 = ["local_storage", "session_storage", "indexed_db"] as const;
 export const PUBLIC_AUDIT_THIRD_PARTY_OUTCOMES_V2 = ["completed", "failed", "blocked", "pending"] as const;
 export const PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_MAX_PER_BRANCH_V2 = 400;
+
+/** Fases que pueden llevar hechos de navegador, cada una con el único checkpoint donde se miden. */
+export type PublicAuditBrowserFactPhaseV2 = "before_consent" | "rejected";
+export const PUBLIC_AUDIT_BROWSER_FACT_CHECKPOINT_BY_PHASE_V2: Readonly<
+  Record<PublicAuditBrowserFactPhaseV2, "initial" | "after_action">
+> = Object.freeze({ before_consent: "initial", rejected: "after_action" });
+
+export function isPublicAuditBrowserFactPhaseV2(input: unknown): input is PublicAuditBrowserFactPhaseV2 {
+  return input === "before_consent" || input === "rejected";
+}
 
 export type PublicAuditCaptureCookieFactV2 = {
   name: string;
@@ -66,8 +78,11 @@ export type PublicAuditCaptureBrowserBeforeChoiceFactsV2 = {
 export type PublicAuditBrowserBeforeChoiceContextV2 = {
   phase: "before_consent" | "rejected" | "accepted" | "after_withdrawal";
   requestedHostname: string;
-  /** observedAt del checkpoint `initial` de la fase; null si no hay hora conocida. */
-  initialObservedAt: string | null;
+  /**
+   * observedAt del checkpoint donde se miden los hechos de la fase (`initial` en `before_consent`,
+   * `after_action` en `rejected`); null si no hay hora conocida o la fase no admite hechos de navegador.
+   */
+  factsObservedAt: string | null;
   /** true si la fuente `network` de la fase está completa (sin `pending`). */
   networkComplete: boolean;
   /**
@@ -98,8 +113,9 @@ export function isPublicAuditStorageKeyV2(input: unknown): input is string {
 }
 
 /**
- * Parses the three browser lists of one phase. Any element outside `before_consent` with a known initial timestamp,
- * any mismatched timestamp, duplicate identity, or over-budget list invalidates the whole set.
+ * Parses the three browser lists of one phase. Lists are allowed only in `before_consent` and `rejected`, and only
+ * with a known timestamp for their checkpoint. Any element in another phase, any mismatched timestamp, duplicate
+ * identity, or over-budget list invalidates the whole set.
  */
 export function parsePublicAuditBrowserBeforeChoiceFactsV2(
   input: { cookies: unknown; webStorage: unknown; thirdPartyRequests: unknown },
@@ -110,12 +126,12 @@ export function parsePublicAuditBrowserBeforeChoiceFactsV2(
   const max = PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_MAX_PER_BRANCH_V2;
   if (cookies.length > max || webStorage.length > max || thirdPartyRequests.length > max) invalid();
 
-  const allowed = context.phase === "before_consent" && context.initialObservedAt !== null;
+  const allowed = isPublicAuditBrowserFactPhaseV2(context.phase) && context.factsObservedAt !== null;
   if (!allowed) {
     if (cookies.length > 0 || webStorage.length > 0 || thirdPartyRequests.length > 0) invalid();
     return { cookies: [], webStorage: [], thirdPartyRequests: [] };
   }
-  const observedAt = context.initialObservedAt as string;
+  const observedAt = context.factsObservedAt as string;
   const parsedCookies = cookies.map((item) => parseCookie(item, context, observedAt));
   const parsedStorage = webStorage.map((item) => parseWebStorage(item, observedAt));
   const parsedThirdParty = thirdPartyRequests.map((item) => parseThirdPartyRequest(item, context, observedAt));

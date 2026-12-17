@@ -9,7 +9,7 @@ const OBSERVED_AT = "2026-12-11T10:00:00.000Z";
 const CONTEXT: PublicAuditBrowserBeforeChoiceContextV2 = {
   phase: "before_consent",
   requestedHostname: "example.org",
-  initialObservedAt: OBSERVED_AT,
+  factsObservedAt: OBSERVED_AT,
   networkComplete: true,
   browserLoadComplete: true,
 };
@@ -20,19 +20,57 @@ describe("public audit browser before-choice facts v2", () => {
     expect(parsePublicAuditBrowserBeforeChoiceFactsV2(input, CONTEXT)).toEqual(input);
   });
 
-  it("accepts empty lists in every phase and requires them empty outside before_consent", () => {
+  it("accepts empty lists in every phase and requires them empty outside before_consent and rejected", () => {
     const empty = { cookies: [], webStorage: [], thirdPartyRequests: [] };
-    expect(parsePublicAuditBrowserBeforeChoiceFactsV2(empty, { ...CONTEXT, phase: "accepted" })).toEqual(empty);
+    for (const phase of ["accepted", "after_withdrawal"] as const) {
+      expect(parsePublicAuditBrowserBeforeChoiceFactsV2(empty, { ...CONTEXT, phase })).toEqual(empty);
+      expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+        { ...empty, cookies: [cookie()] }, { ...CONTEXT, phase },
+      )).toThrow("public_audit_browser_before_choice_facts_v2_invalid");
+      expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+        { ...empty, webStorage: [storage()] }, { ...CONTEXT, phase },
+      )).toThrow("public_audit_browser_before_choice_facts_v2_invalid");
+      expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+        { ...empty, thirdPartyRequests: [thirdParty()] }, { ...CONTEXT, phase },
+      )).toThrow("public_audit_browser_before_choice_facts_v2_invalid");
+    }
+  });
 
+  it("accepts browser facts in the rejected phase when they carry the after_action timestamp", () => {
+    const input = { cookies: [cookie()], webStorage: [storage()], thirdPartyRequests: [thirdParty()] };
+    expect(parsePublicAuditBrowserBeforeChoiceFactsV2(input, { ...CONTEXT, phase: "rejected" })).toEqual(input);
+  });
+
+  it("rejects rejected-phase facts without a known after_action timestamp", () => {
     expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
-      { ...empty, cookies: [cookie()] }, { ...CONTEXT, phase: "rejected" },
+      { cookies: [], webStorage: [storage()], thirdPartyRequests: [] },
+      { ...CONTEXT, phase: "rejected", factsObservedAt: null },
     )).toThrow("public_audit_browser_before_choice_facts_v2_invalid");
   });
 
-  it("requires a known initial timestamp before accepting any fact", () => {
+  it("rejects rejected-phase facts whose timestamp is not the after_action one", () => {
     expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
-      { cookies: [], webStorage: [storage()], thirdPartyRequests: [] },
-      { ...CONTEXT, initialObservedAt: null },
+      { cookies: [cookie()], webStorage: [], thirdPartyRequests: [] },
+      { ...CONTEXT, phase: "rejected", factsObservedAt: "2026-12-11T10:00:05.000Z" },
+    )).toThrow("public_audit_browser_before_choice_facts_v2_invalid");
+  });
+
+  it("applies the pending rule per phase: a rejected-phase pending request is invalid when that load is complete", () => {
+    const pending = thirdParty({ outcome: "pending", statusCode: null });
+    expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+      { cookies: [], webStorage: [], thirdPartyRequests: [pending] }, { ...CONTEXT, phase: "rejected", browserLoadComplete: true },
+    )).toThrow("public_audit_browser_before_choice_facts_v2_invalid");
+    expect(parsePublicAuditBrowserBeforeChoiceFactsV2(
+      { cookies: [], webStorage: [], thirdPartyRequests: [pending] }, { ...CONTEXT, phase: "rejected", browserLoadComplete: false },
+    ).thirdPartyRequests).toHaveLength(1);
+  });
+
+  it("keeps the before_consent contract unchanged: a rejected-phase rule does not relax it", () => {
+    expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+      { cookies: [], webStorage: [], thirdPartyRequests: [] }, { ...CONTEXT, phase: "before_consent", factsObservedAt: null },
+    )).not.toThrow();
+    expect(() => parsePublicAuditBrowserBeforeChoiceFactsV2(
+      { cookies: [], webStorage: [storage()], thirdPartyRequests: [] }, { ...CONTEXT, factsObservedAt: null },
     )).toThrow();
   });
 

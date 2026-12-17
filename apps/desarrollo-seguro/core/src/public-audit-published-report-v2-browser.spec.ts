@@ -148,6 +148,29 @@ describe("public audit published report V2 with browser facts", () => {
     expect(() => parsePublicAuditStoredReportV2(input.report, storedContext(run))).toThrow();
   });
 
+  it("accepts a browser row measured after rejecting (rejected/after_action) and rejects other phase/checkpoint pairs", () => {
+    const rejectedRow = (overrides: Row): Row => ({
+      ...rowsOf(SOURCE.report, "cookie")[0],
+      evidenceRef: "7d1f0c3e-2b8a-4c5d-9e6f-1a2b3c4d5e6f",
+      ...overrides,
+    });
+
+    const accepted = aggregate();
+    accepted.report.deterministicMeasurements.evidence.push(rejectedRow({ phase: "rejected", checkpoint: "after_action" }));
+    expect(() => parsePublicAuditPublicReportV2(accepted.report)).not.toThrow();
+
+    for (const overrides of [
+      { phase: "rejected", checkpoint: "initial" },
+      { phase: "before_consent", checkpoint: "after_action" },
+      { phase: "accepted", checkpoint: "after_action" },
+      { phase: "withdrawn", checkpoint: "after_reload" },
+    ]) {
+      const invalid = aggregate();
+      invalid.report.deterministicMeasurements.evidence.push(rejectedRow(overrides));
+      expect(() => parsePublicAuditPublicReportV2(invalid.report), JSON.stringify(overrides)).toThrow();
+    }
+  });
+
   it("rejects a published browser row that does not match the run measurement", () => {
     const input = aggregate();
     const run = runOf(input);

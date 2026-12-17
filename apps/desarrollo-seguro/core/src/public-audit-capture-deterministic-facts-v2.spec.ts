@@ -1,4 +1,8 @@
 import { describe, expect, it } from "vitest";
+import type {
+  PublicAuditCaptureCookieFactV2,
+  PublicAuditCaptureThirdPartyRequestFactV2,
+} from "./public-audit-browser-before-choice-facts-v2.js";
 import {
   parsePublicAuditCaptureDeterministicFactsV2,
   type PublicAuditCaptureDeterministicFactsV2,
@@ -110,17 +114,30 @@ describe("public audit capture deterministic facts v2", () => {
     invalidDate.branches[0].phases[0]!.checkpoints[0]!.observedAt = "2026-02-31T10:00:00.000Z";
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(invalidDate)).toThrow();
 
-    const reversedBranches = validFacts();
-    reversedBranches.branches[1].phases[0]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:00.000Z";
-    reversedBranches.branches[1].phases[1]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:01.000Z";
-    reversedBranches.branches[1].phases[2]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:02.000Z";
-    reversedBranches.branches[1].phases[2]!.checkpoints[1]!.observedAt = "2026-12-11T09:00:03.000Z";
-    expect(() => parsePublicAuditCaptureDeterministicFactsV2(reversedBranches)).toThrow();
+    const reversedWithinBranch = validFacts();
+    // Inside accept_withdraw: the accepted after_action is earlier than the before_consent initial that precedes it.
+    reversedWithinBranch.branches[1].phases[1]!.checkpoints[0]!.observedAt = "2026-12-11T09:00:00.000Z";
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(reversedWithinBranch)).toThrow();
 
     const sameSnapshotEvents = validFacts();
     sameSnapshotEvents.branches[0].phases[0]!.events = [networkEvent(1), networkEvent(2)];
     expect(parsePublicAuditCaptureDeterministicFactsV2(sameSnapshotEvents).branches[0].phases[0]!.events)
       .toHaveLength(2);
+  });
+
+  it("keeps the timeline inside each branch: within-branch decreasing order is invalid", () => {
+    const decreasingInsideReject = validFacts();
+    decreasingInsideReject.branches[0].phases[1]!.checkpoints[0]!.observedAt = "2026-12-11T09:59:59.000Z";
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(decreasingInsideReject)).toThrow();
+  });
+
+  it("accepts a reject after_action later than the accept_withdraw baseline it shares (no cross-branch order)", () => {
+    // The accept_withdraw branch reuses the single baseline observation (10:00:02), taken before the click (10:00:05).
+    const sharedBaselineBeforeClick = validFacts();
+    sharedBaselineBeforeClick.branches[0].phases[1]!.checkpoints[0]!.observedAt = "2026-12-11T10:00:05.000Z";
+    const parsed = parsePublicAuditCaptureDeterministicFactsV2(sharedBaselineBeforeClick);
+    expect(parsed.branches[0].phases[1]!.checkpoints[0]!.observedAt).toBe("2026-12-11T10:00:05.000Z");
+    expect(parsed.branches[1].phases[0]!.checkpoints[0]!.observedAt).toBe("2026-12-11T10:00:02.000Z");
   });
 
   it("binds events, DNS and TLS evidence to the enclosing branch, phase, checkpoint, and time", () => {
@@ -349,6 +366,39 @@ describe("public audit capture deterministic facts v2", () => {
     const missingList = validFacts() as unknown as { branches: Array<{ phases: Array<Record<string, unknown>> }> };
     delete missingList.branches[0]!.phases[0]!.webStorage;
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(missingList)).toThrow();
+  });
+
+  it("carries browser facts in the rejected phase only at its after_action timestamp, with its own load flag", () => {
+    const rejectedCookie = (observedAt: string): PublicAuditCaptureCookieFactV2 => ({
+      name: "session_pref", domain: "example.org", secure: true, httpOnly: false, sameSite: "lax",
+      session: false, setBy: "http_response", firstParty: true, recognition: null, observedAt,
+    });
+    const pendingThird = (observedAt: string): PublicAuditCaptureThirdPartyRequestFactV2 => ({
+      hostname: "cdn.example.net", resourceType: "script", statusCode: null, outcome: "pending",
+      hasIdentifierParam: false, recognition: null, observedAt,
+    });
+
+    const valid = validFacts();
+    valid.branches[0].phases[1]!.cookies = [rejectedCookie("2026-12-11T10:00:01.000Z")];
+    const parsed = parsePublicAuditCaptureDeterministicFactsV2(valid);
+    expect(parsed.branches[0].phases[1]!.cookies).toHaveLength(1);
+
+    const wrongTime = validFacts();
+    wrongTime.branches[0].phases[1]!.cookies = [rejectedCookie(BASE_TIME)];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(wrongTime)).toThrow();
+
+    const pendingComplete = validFacts();
+    pendingComplete.branches[0].phases[1]!.thirdPartyRequests = [pendingThird("2026-12-11T10:00:01.000Z")];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(pendingComplete)).toThrow();
+
+    const pendingIncomplete = validFacts();
+    pendingIncomplete.branches[0].phases[1]!.thirdPartyRequests = [pendingThird("2026-12-11T10:00:01.000Z")];
+    pendingIncomplete.branches[0].phases[1]!.browserLoadComplete = false;
+    expect(parsePublicAuditCaptureDeterministicFactsV2(pendingIncomplete).branches[0].phases[1]!.thirdPartyRequests).toHaveLength(1);
+
+    const acceptedAfterAction = validFacts();
+    acceptedAfterAction.branches[1].phases[1]!.cookies = [rejectedCookie("2026-12-11T10:00:03.000Z")];
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(acceptedAfterAction)).toThrow();
   });
 });
 

@@ -23,6 +23,7 @@ import {
   type PublicAuditPublishedDeterministicMeasurementsV1,
 } from "./public-audit-published-deterministic-measurements-v1.js";
 import { parsePublicAuditPublishedEvidenceV1 } from "./public-audit-published-report-evidence-v1.js";
+import { isPublicAuditBrowserEvidencePhaseCheckpointV1 } from "./public-audit-browser-before-choice-measurements-v1.js";
 import { parsePublicAuditNavigationEventsV1 } from "./public-audit-navigation-events-v1.js";
 import {
   parsePublicAuditModelAdvisoriesV2,
@@ -580,11 +581,11 @@ function validatePublicMeasurements(input: unknown): void {
 
 /**
  * Browser rows of the published measurement carry the published recognition (no `catalogVersion`) and exist only in
- * the before-choice baseline. Their field rules are the published evidence rules, so the published evidence parser
+ * the before-choice baseline (`before_consent`) or after rejecting (`rejected`). Their field rules are the published evidence rules, so the published evidence parser
  * is the single owner of them; the measurement-only keys (`branch`, `checkpoint`, `kind`) are checked here.
  */
 function validatePublishedBrowserRow(row: Record<string, unknown>): void {
-  if (row.phase !== "before_consent" || row.checkpoint !== "initial") invalid();
+  if (!isPublicAuditBrowserEvidencePhaseCheckpointV1(row.phase, row.checkpoint)) invalid();
   const { kind, branch, checkpoint, ...evidence } = row;
   void branch;
   void checkpoint;

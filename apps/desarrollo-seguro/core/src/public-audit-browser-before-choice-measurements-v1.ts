@@ -3,6 +3,9 @@ import type {
   PublicAuditCaptureDeterministicFactsV2,
 } from "./public-audit-capture-deterministic-facts-v2.js";
 import {
+  PUBLIC_AUDIT_BROWSER_FACT_CHECKPOINT_BY_PHASE_V2,
+  isPublicAuditBrowserFactPhaseV2,
+  type PublicAuditBrowserFactPhaseV2,
   PUBLIC_AUDIT_COOKIE_SAME_SITE_V2,
   PUBLIC_AUDIT_COOKIE_SET_BY_V2,
   PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2,
@@ -16,18 +19,21 @@ import {
 import { hasExactKeys, isOneOf } from "./public-audit-strict-guards-v2.js";
 
 /**
- * Evidencia medida de navegador antes de cualquier elección (E4-1). Cada fila debe coincidir exactamente con un
- * hecho de su rama en `before_consent`/`initial`. No tiene control `DS-*` asociado: es evidencia sin observación.
+ * Evidencia medida de navegador antes de cualquier elección (E4-1) y tras rechazar (paso 2b-i). Cada fila debe
+ * coincidir exactamente con un hecho de su rama en su fase y checkpoint: `before_consent`/`initial` o
+ * `rejected`/`after_action`. No tiene control `DS-*` asociado: es evidencia sin observación.
  */
 
 export const PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_EVIDENCE_KINDS_V1 = ["cookie", "web_storage", "third_party_request"] as const;
 
-type EvidenceBaseV1 = {
+type EvidencePhaseCheckpointV1 =
+  | { phase: "before_consent"; checkpoint: "initial" }
+  | { phase: "rejected"; checkpoint: "after_action" };
+
+type EvidenceBaseV1 = EvidencePhaseCheckpointV1 & {
   evidenceRef: string;
-  phase: "before_consent";
   observedAt: string;
   branch: PublicAuditCaptureBranchV2;
-  checkpoint: "initial";
   hostname: string;
 };
 
@@ -68,6 +74,15 @@ type DistributiveOmit<T, K extends PropertyKey> = T extends unknown ? Omit<T, K>
 /** Fila de hecho sin referencia: lo que una evidencia debe reproducir exactamente. */
 type FactRowV1 = DistributiveOmit<PublicAuditBrowserBeforeChoiceEvidenceV1, "evidenceRef">;
 
+function phaseCheckpointRowV1(phase: PublicAuditBrowserFactPhaseV2): EvidencePhaseCheckpointV1 {
+  return phase === "before_consent" ? { phase, checkpoint: "initial" } : { phase, checkpoint: "after_action" };
+}
+
+/** True only for the phase/checkpoint pairs where browser facts are measured (see the rejected-phase spec). */
+export function isPublicAuditBrowserEvidencePhaseCheckpointV1(phase: unknown, checkpoint: unknown): boolean {
+  return isPublicAuditBrowserFactPhaseV2(phase) && PUBLIC_AUDIT_BROWSER_FACT_CHECKPOINT_BY_PHASE_V2[phase] === checkpoint;
+}
+
 export type PublicAuditBrowserBeforeChoiceFactIndexV1 = {
   cookie: FactRowV1[];
   web_storage: FactRowV1[];
@@ -81,27 +96,32 @@ const FIELD_KEYS = {
   third_party_request: ["resourceType", "statusCode", "outcome", "hasIdentifierParam", "recognition"],
 } as const satisfies Record<(typeof PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_EVIDENCE_KINDS_V1)[number], readonly string[]>;
 
-/** Indexes the before-choice rows of the capture facts. Only `before_consent`/`initial` rows can exist. */
+/**
+ * Indexes the browser rows of the capture facts. Only `before_consent`/`initial` and `rejected`/`after_action` rows
+ * can exist; the other phases carry empty lists by contract, so they add no rows.
+ */
 export function indexPublicAuditBrowserBeforeChoiceFactsV1(
   facts: PublicAuditCaptureDeterministicFactsV2,
 ): PublicAuditBrowserBeforeChoiceFactIndexV1 {
   const index: PublicAuditBrowserBeforeChoiceFactIndexV1 = { cookie: [], web_storage: [], third_party_request: [] };
   for (const branch of facts.branches) {
     for (const phase of branch.phases) {
+      if (!isPublicAuditBrowserFactPhaseV2(phase.phase)) continue;
+      const where = phaseCheckpointRowV1(phase.phase);
       for (const fact of phase.cookies) index.cookie.push({
-        kind: "cookie", phase: "before_consent", observedAt: fact.observedAt, branch: branch.branch,
-        checkpoint: "initial", hostname: fact.domain, name: fact.name, secure: fact.secure,
+        kind: "cookie", ...where, observedAt: fact.observedAt, branch: branch.branch,
+        hostname: fact.domain, name: fact.name, secure: fact.secure,
         httpOnly: fact.httpOnly, sameSite: fact.sameSite, session: fact.session, setBy: fact.setBy,
         firstParty: fact.firstParty, recognition: fact.recognition,
       });
       for (const fact of phase.webStorage) index.web_storage.push({
-        kind: "web_storage", phase: "before_consent", observedAt: fact.observedAt, branch: branch.branch,
-        checkpoint: "initial", hostname: fact.hostname, storageKind: fact.storageKind, keyName: fact.keyName,
+        kind: "web_storage", ...where, observedAt: fact.observedAt, branch: branch.branch,
+        hostname: fact.hostname, storageKind: fact.storageKind, keyName: fact.keyName,
         recognition: fact.recognition,
       });
       for (const fact of phase.thirdPartyRequests) index.third_party_request.push({
-        kind: "third_party_request", phase: "before_consent", observedAt: fact.observedAt, branch: branch.branch,
-        checkpoint: "initial", hostname: fact.hostname, resourceType: fact.resourceType,
+        kind: "third_party_request", ...where, observedAt: fact.observedAt, branch: branch.branch,
+        hostname: fact.hostname, resourceType: fact.resourceType,
         statusCode: fact.statusCode, outcome: fact.outcome, hasIdentifierParam: fact.hasIdentifierParam,
         recognition: fact.recognition,
       });
@@ -120,6 +140,7 @@ export function parsePublicAuditBrowserBeforeChoiceEvidenceV1(
 ): PublicAuditBrowserBeforeChoiceEvidenceV1 {
   if (!isOneOf(PUBLIC_AUDIT_BROWSER_BEFORE_CHOICE_EVIDENCE_KINDS_V1, input.kind)) invalid();
   const kind = input.kind;
+  if (!isPublicAuditBrowserEvidencePhaseCheckpointV1(input.phase, input.checkpoint)) invalid();
   const keys = [...BASE_KEYS, ...FIELD_KEYS[kind]];
   if (!hasExactKeys(input, keys) || typeof input.evidenceRef !== "string") invalid();
   // A recognition is an object: an exact key set is checked first, then compared field by field with the fact.
