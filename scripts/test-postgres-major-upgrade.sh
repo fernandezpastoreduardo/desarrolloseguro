@@ -9,6 +9,7 @@ readonly SOURCE_CONTAINER="$RUN_ID-source"
 readonly TARGET_CONTAINER="$RUN_ID-target"
 readonly SOURCE_VOLUME="$RUN_ID-source-data"
 readonly TARGET_VOLUME="$RUN_ID-target-data"
+readonly EPHEMERAL_LABEL="com.desarrolloseguro.ephemeral=$RUN_ID"
 readonly DATABASE_NAME=desarrollo_seguro
 readonly APPLICATION_ROLE=ds_migrator
 readonly ADMIN_ROLE=ds_bootstrap
@@ -30,13 +31,14 @@ trap cleanup EXIT
 
 docker image inspect "$SOURCE_IMAGE" >/dev/null 2>&1 || docker pull "$SOURCE_IMAGE"
 docker image inspect "$TARGET_IMAGE" >/dev/null 2>&1 || docker pull "$TARGET_IMAGE"
-docker volume create "$SOURCE_VOLUME" >/dev/null
-docker volume create "$TARGET_VOLUME" >/dev/null
+docker volume create --label "$EPHEMERAL_LABEL" "$SOURCE_VOLUME" >/dev/null
+docker volume create --label "$EPHEMERAL_LABEL" "$TARGET_VOLUME" >/dev/null
 
 start_database() {
   local name=$1 volume=$2 mount_path=$3 image=$4 user=$5 database=$6
   docker run --detach \
     --name "$name" \
+    --label "$EPHEMERAL_LABEL" \
     --env "POSTGRES_USER=$user" \
     --env "POSTGRES_PASSWORD=$FIXTURE_PASSWORD" \
     --env "POSTGRES_DB=$database" \

@@ -1,3 +1,7 @@
+# Proyecto Compose fijo: todos los worktrees comparten este único stack y sus
+# volúmenes (desarrolloseguro-sonar_*). No cambiar sin migrar el histórico.
+name: desarrolloseguro-sonar
+
 services:
   development-security-sonar-database:
     image: postgres:17-alpine

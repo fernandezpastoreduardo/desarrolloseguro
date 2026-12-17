@@ -14,6 +14,7 @@ readonly POSTGRES_IMAGE=${2:-${DEVELOPMENT_SECURITY_LAB_POSTGRES_IMAGE:-desarrol
 readonly RUN_ID="$(openssl rand -hex 10)"
 readonly STACK_ID="ds-public-audit-lab-${RUN_ID}"
 readonly RESOURCE_LABEL='com.desarrolloseguro.public-audit-lab.run'
+readonly EPHEMERAL_LABEL="com.desarrolloseguro.ephemeral=${RUN_ID}"
 readonly NETWORK_NAME="${STACK_ID}-network"
 readonly VOLUME_NAME="${STACK_ID}-postgres"
 readonly DATABASE_CONTAINER_NAME="${STACK_ID}-database"
@@ -111,13 +112,14 @@ printf '%s\n' "postgresql://ds_retention:${RETENTION_PASSWORD}@${DATABASE_HOST}:
 printf '%s\n' "$BADGE_TOKEN" > "$TEMP_ROOT/secrets/development_security_badge_issuer_token"
 chmod 0444 "$TEMP_ROOT/secrets"/*
 
-docker network create --internal --label "${RESOURCE_LABEL}=${RUN_ID}" "$NETWORK_NAME" >/dev/null
-docker volume create --label "${RESOURCE_LABEL}=${RUN_ID}" "$VOLUME_NAME" >/dev/null
+docker network create --internal --label "${RESOURCE_LABEL}=${RUN_ID}" --label "$EPHEMERAL_LABEL" "$NETWORK_NAME" >/dev/null
+docker volume create --label "${RESOURCE_LABEL}=${RUN_ID}" --label "$EPHEMERAL_LABEL" "$VOLUME_NAME" >/dev/null
 
 # TLS is enabled before PostgreSQL accepts any network connections. The
 # database hostname and certificate SAN match production configuration.
 docker run --detach --name "$DATABASE_CONTAINER_NAME" \
   --label "${RESOURCE_LABEL}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --network "$NETWORK_NAME" --network-alias "$DATABASE_HOST" \
   --volume "${VOLUME_NAME}:/var/lib/postgresql" \
   --volume "$TEMP_ROOT/tls:/run/lab-tls:ro" \
@@ -155,6 +157,7 @@ fi
 run_database_provisioning() {
   docker run --detach --name "$MIGRATE_CONTAINER_NAME" \
     --label "${RESOURCE_LABEL}=${RUN_ID}" \
+    --label "$EPHEMERAL_LABEL" \
     --network "$NETWORK_NAME" --user node \
     --volume "$TEMP_ROOT/secrets:/run/secrets:ro" \
     --env NODE_ENV=production \
@@ -193,6 +196,7 @@ fi
 
 docker run --detach --name "$API_CONTAINER_NAME" \
   --label "${RESOURCE_LABEL}=${RUN_ID}" \
+  --label "$EPHEMERAL_LABEL" \
   --network "$NETWORK_NAME" --network-alias development-security-api \
   --volume "$TEMP_ROOT/secrets:/run/secrets:ro" \
   --env NODE_ENV=production --env DS_API_PORT=3001 \

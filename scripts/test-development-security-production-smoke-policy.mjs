@@ -24,6 +24,14 @@ assert.ok(apiLaunch, "the smoke must start the supplied production API image");
 
 assert.match(smokeScript, /set -Eeuo pipefail/);
 assert.match(smokeScript, /umask 077/);
+assert.match(
+  smokeScript,
+  /readonly EPHEMERAL_LABEL="com\.desarrolloseguro\.ephemeral=\$STACK_ID"/u,
+  "smoke resources must carry the ephemeral run label",
+);
+assert.match(smokeScript, /docker network create --internal --label "\$EPHEMERAL_LABEL" "\$NETWORK_NAME"/u);
+assert.match(databaseLaunch[1], /--label "\$EPHEMERAL_LABEL"/u);
+assert.match(apiLaunch[1], /--label "\$EPHEMERAL_LABEL"/u);
 assert.match(smokeScript, /wait_for_postgres\(\)[\s\S]*consecutive_successes[\s\S]*consecutive_successes >= 2/u);
 assert.match(
   smokeScript,
