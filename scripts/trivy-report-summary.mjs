@@ -4,18 +4,55 @@ import { pathToFileURL } from "node:url";
 
 const BLOCKING_SEVERITIES = new Set(["HIGH", "CRITICAL"]);
 
-export function summarizeTrivyReports(reports) {
+/**
+ * Excepciones temporales y acotadas (CVE + imagen + paquetes + caducidad). Una excepción caducada deja de aplicarse
+ * y el hallazgo vuelve a bloquear. Decisión del desarrollador (2026-12-17): la web es un piloto con noindex y los
+ * despliegues de hoy no se detienen por una CVE sin parche publicado en el escáner.
+ * CVE-2026-150246 (shadow, escalada local): Ubuntu 24.04 la declara corregida en 1:4.13+dfsg1-4ubuntu3.4, la versión
+ * instalada, así que el aviso parece un desfase de la base de Trivy. El contenedor no ejecuta `usermod` con
+ * argumentos controlables. Retirar cuando Trivy deje de señalarla.
+ */
+export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
+  Object.freeze({
+    vulnerabilityId: "CVE-2026-150246",
+    imagePrefix: "desarrolloseguro-privacy-browser:",
+    packages: Object.freeze(["login", "passwd"]),
+    expiresOn: "2026-12-18",
+  }),
+]);
+
+function isAccepted(finding, imageName, exceptions, today) {
+  return exceptions.some(
+    (exception) =>
+      today <= exception.expiresOn &&
+      finding.VulnerabilityID === exception.vulnerabilityId &&
+      imageName.startsWith(exception.imagePrefix) &&
+      exception.packages.includes(finding.PkgName),
+  );
+}
+
+export function summarizeTrivyReports(
+  reports,
+  { exceptions = TRIVY_ACCEPTED_EXCEPTIONS, today = new Date().toISOString().slice(0, 10) } = {},
+) {
   const lines = [];
   let failed = false;
 
   for (const { fileName, report } of reports) {
+    const imageName = report.ArtifactName || fileName.replace(/\.json$/, "");
     const findings = [];
+    const accepted = new Set();
     for (const result of report.Results ?? []) {
       for (const vulnerability of result.Vulnerabilities ?? []) {
         if (!BLOCKING_SEVERITIES.has(vulnerability.Severity)) continue;
+        if (isAccepted(vulnerability, imageName, exceptions, today)) {
+          accepted.add(`${vulnerability.VulnerabilityID} ${vulnerability.PkgName}`);
+          continue;
+        }
         findings.push(vulnerability);
       }
     }
+    for (const entry of [...accepted].sort()) lines.push(`${imageName}: accepted temporary exception ${entry}.`);
 
     const uniqueFindings = new Map();
     for (const finding of findings) {
@@ -27,7 +64,6 @@ export function summarizeTrivyReports(reports) {
       uniqueFindings.set(key, finding);
     }
 
-    const imageName = report.ArtifactName || fileName.replace(/\.json$/, "");
     if (uniqueFindings.size === 0) {
       lines.push(`${imageName}: no HIGH or CRITICAL vulnerabilities.`);
       continue;

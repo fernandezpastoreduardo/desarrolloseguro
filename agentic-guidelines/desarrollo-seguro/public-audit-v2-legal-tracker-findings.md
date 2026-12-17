@@ -24,6 +24,8 @@ Reglas de agrupación:
 - Cita las filas del proveedor de todas las ramas donde aparecen antes de elegir. Basta una rama para acreditar el hallazgo; si aparece en ambas, se citan las dos.
 - La condición de primera o tercera parte no exime: una cookie de primera parte reconocida como seguimiento también cualifica.
 
+Excepción (decisión del desarrollador, 2026-12-17): los proveedores `google-tag-manager` y `matomo-cloud` no cualifican aunque su categoría sea `analytics`. Un gestor de etiquetas no prueba por sí solo la finalidad de lo que carga, y Matomo puede configurarse como medición anónima exenta de consentimiento. Sus filas se siguen publicando como hechos medidos. Mientras no haya revisión jurídica, la duda sobre la exención se resuelve sin infracción. Lista en `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1`. Los demás proveedores de analítica (Google Analytics, HubSpot, Adobe Analytics, Yandex Metrica) siguen cualificando.
+
 No cualifican: `origin: "seed"` (categoría sin clasificar), filas sin reconocimiento (cookies técnicas o exentas, que el catálogo no reconoce como seguimiento), filas de otra fase o checkpoint, y peticiones de terceros.
 
 ### Base legal
@@ -58,7 +60,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 
 1. Una cookie curada de analítica antes de elegir produce un hallazgo legal por proveedor con su base `es-lssi`.
 2. Filas de ambas ramas del mismo proveedor se citan en un único hallazgo.
-3. Solo afecta a las categorías analytics, advertising, heatmap y social con origen curado. Seed, sin reconocimiento, otra fase, checkpoint distinto y peticiones no producen hallazgo.
+3. Solo afecta a las categorías analytics, advertising, heatmap y social con origen curado. Seed, sin reconocimiento, otra fase, checkpoint distinto, peticiones y los proveedores con posible exención (`google-tag-manager`, `matomo-cloud`) no producen hallazgo.
 4. El validador rechaza severidad alterada, referencias incompletas, reconocimiento o hostname publicado distintos, filas medidas ausentes y clasificación no legal.
 5. Un hallazgo legal acreditado sin consecuencia legal hace fallar el parseo del informe.
 6. La consecuencia legal y el copy pasan el parser real; la rúbrica da 50 con severidad `grave`.
@@ -98,7 +100,7 @@ Cada hallazgo legal de la regla A muestra, junto a su calificación:
 
 1. Fecha de observación: la del `observedAt` de las filas medidas que cita el hallazgo, en UTC.
 2. Condiciones de medición: navegador de perfil limpio, sin historial ni cookies previas; observación pasiva, sin interactuar con el aviso de cookies.
-3. Texto fijo: «Es un hecho medido, no una resolución sancionadora. La calificación definitiva corresponde a la AEPD. El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.»
+3. Texto fijo: «Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros (decisión del desarrollador, 2026-12-17, pendiente de revisión jurídica). La calificación definitiva corresponde a la AEPD. El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.»
 
 Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica expresamente («Fecha de observación no disponible»). No se usa una fecha por defecto.
 

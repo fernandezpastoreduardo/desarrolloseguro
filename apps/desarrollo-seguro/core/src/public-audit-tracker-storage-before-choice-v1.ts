@@ -13,6 +13,17 @@ export const PUBLIC_AUDIT_TRACKER_STORAGE_NON_NECESSARY_CATEGORIES_V1 = [
   "analytics", "advertising", "heatmap", "social",
 ] as const;
 
+/**
+ * Proveedores curados que NO generan hallazgo acreditado aunque su categoría sea no necesaria (decisión del
+ * desarrollador, 2026-12-17: ante la duda de exención, sin infracción hasta la revisión jurídica):
+ * - `google-tag-manager`: contenedor de etiquetas; su presencia no prueba la finalidad de lo que carga.
+ * - `matomo-cloud`: medición de audiencia que puede configurarse de forma anónima y exenta del consentimiento.
+ * Sus filas siguen publicándose como hechos medidos; solo se excluye el hallazgo legal.
+ */
+export const PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1 = [
+  "google-tag-manager", "matomo-cloud",
+] as const;
+
 type MeasuredEvidenceV1 = PublicAuditRunV2["deterministicMeasurements"]["evidence"][number];
 
 export type PublicAuditTrackerStorageProviderV1 = {
@@ -30,6 +41,7 @@ export function trackerStorageProviderIdV1(evidence: MeasuredEvidenceV1): string
   if (evidence.phase !== "before_consent" || evidence.checkpoint !== "initial") return null;
   const recognition = evidence.recognition;
   if (recognition === null || recognition.origin !== "curated" || recognition.providerId === null) return null;
+  if ((PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1 as readonly string[]).includes(recognition.providerId)) return null;
   return (PUBLIC_AUDIT_TRACKER_STORAGE_NON_NECESSARY_CATEGORIES_V1 as readonly string[]).includes(recognition.category)
     ? recognition.providerId
     : null;
