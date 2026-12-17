@@ -24,11 +24,12 @@ export type PublicAuditBrowserWebStorageFactV2 = PhaseFacts["webStorage"][number
 export type PublicAuditBrowserThirdPartyRequestFactV2 = PhaseFacts["thirdPartyRequests"][number];
 export type PublicAuditBrowserRecognitionV2 = NonNullable<PublicAuditBrowserCookieFactV2["recognition"]>;
 
-/** Las tres listas de una fase, con `observedAt` (checkpoint `initial`). */
+/** Las tres listas de una fase, con `observedAt` (checkpoint `initial`), y si la carga del navegador terminó. */
 export type PublicAuditBrowserBeforeChoiceFactsV2 = {
   cookies: PublicAuditBrowserCookieFactV2[];
   webStorage: PublicAuditBrowserWebStorageFactV2[];
   thirdPartyRequests: PublicAuditBrowserThirdPartyRequestFactV2[];
+  browserLoadComplete: boolean;
 };
 
 /** Las mismas listas sin `observedAt`: el worker lo toma del checkpoint al volcarlas en la fase. */
@@ -36,6 +37,8 @@ export type PublicAuditBrowserAnnotatedFactsV2 = {
   cookies: Array<Omit<PublicAuditBrowserCookieFactV2, "observedAt">>;
   webStorage: Array<Omit<PublicAuditBrowserWebStorageFactV2, "observedAt">>;
   thirdPartyRequests: Array<Omit<PublicAuditBrowserThirdPartyRequestFactV2, "observedAt">>;
+  /** `pageLoad === "complete"` de la observación: la carga del navegador terminó. Viaja en la fase del bundle. */
+  browserLoadComplete: boolean;
 };
 
 /**
@@ -50,7 +53,7 @@ export type PublicAuditTrackerCatalogV2 = {
 
 export type PublicAuditBrowserAnnotationInputV2 = Pick<
   PublicAuditV2BrowserObservation,
-  "observedAt" | "cookies" | "webStorage" | "thirdPartyRequests"
+  "observedAt" | "pageLoad" | "cookies" | "webStorage" | "thirdPartyRequests"
 >;
 
 export function createPublicAuditTrackerCatalogV2(input: {
@@ -89,6 +92,7 @@ export function annotateBrowserObservationWithRecognition(
 ): PublicAuditBrowserBeforeChoiceFactsV2 {
   const observedAt = observation.observedAt;
   return {
+    browserLoadComplete: observation.pageLoad === "complete",
     cookies: observation.cookies.map((cookie) => ({
       name: cookie.name,
       domain: cookie.domain,

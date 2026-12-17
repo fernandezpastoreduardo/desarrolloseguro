@@ -674,6 +674,7 @@
               "tls": null,
               "headers": null
             },
+            "browserLoadComplete": true,
             "events": [
               {
                 "branch": "reject",
@@ -839,6 +840,7 @@
               "tls": "capture_observation_incomplete",
               "headers": "capture_observation_incomplete"
             },
+            "browserLoadComplete": true,
             "events": [],
             "dnsResolutions": [],
             "tlsConnections": [],
@@ -879,6 +881,7 @@
               "tls": null,
               "headers": null
             },
+            "browserLoadComplete": true,
             "events": [
               {
                 "branch": "accept_withdraw",
@@ -1056,6 +1059,7 @@
               "tls": "capture_observation_incomplete",
               "headers": "capture_observation_incomplete"
             },
+            "browserLoadComplete": true,
             "events": [],
             "dnsResolutions": [],
             "tlsConnections": [],
@@ -1103,6 +1107,7 @@
               "tls": "capture_observation_incomplete",
               "headers": "capture_observation_incomplete"
             },
+            "browserLoadComplete": true,
             "events": [],
             "dnsResolutions": [],
             "tlsConnections": [],

@@ -21,7 +21,7 @@ const NETWORK_CHECKS: ScanCheck[] = [
 ];
 
 const OBSERVATION: PublicAuditV2BrowserObservation = {
-  status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: "2026-12-16T10:00:04.000Z",
+  status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:04.000Z",
   cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
 };
 

@@ -10,6 +10,8 @@ Esta entrega solo define y mide. No publica hallazgos, no evalúa cumplimiento l
 
 Cada fase de rama de `PublicAuditCapturePhaseFactsV2` gana tres listas obligatorias: `cookies`, `webStorage` y `thirdPartyRequests`. Solo pueden contener elementos en `before_consent` (checkpoint `initial`). En el resto de fases deben llegar vacías.
 
+Cada fase gana además `browserLoadComplete` (boolean). Vale `pageLoad === "complete"` de la observación del navegador: `true` si la carga terminó, `false` si quedó incompleta (ver `public-audit-v2-browser-load-complete.md`). Es aditivo: un bundle sin el campo se interpreta como `true`, es decir, con la regla estricta de `pending`. Las fases sin observación del navegador llevan `true`. El campo no altera `networkComplete` ni `sources.network`.
+
 ### CookieFact
 
 | Campo | Tipo | Regla |
@@ -46,7 +48,7 @@ Unicidad: `(storageKind, keyName, hostname)` no se repite dentro de una fase.
 | `hostname` | string | Hostname canónico distinto de `requestedHostname`. |
 | `resourceType` | enum de `PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2` | Igual que los hechos de red. |
 | `statusCode` | `100..599` \| `null` | Obligatorio si `outcome` es `completed`; `null` en el resto. |
-| `outcome` | `completed` \| `failed` \| `blocked` \| `pending` | `pending` no es válido si la fuente `network` de la fase está completa. |
+| `outcome` | `completed` \| `failed` \| `blocked` \| `pending` | `pending` solo es válido si `browserLoadComplete` de la fase es `false` (carga del navegador incompleta). No depende de la fuente `network`. |
 | `hasIdentifierParam` | boolean | La URL contiene un parámetro con nombre típico de identificador (`id`, `uid`, `cid`, `gclid`, `fbclid`, etc.). La URL y sus valores **no** se publican ni se guardan. |
 | `recognition` | Reconocimiento \| `null` | Anotado por el worker. |
 | `observedAt` | UTC canónico | Igual al checkpoint `initial`. |
@@ -112,7 +114,7 @@ Categoría de datos para flujos: `cookie` y `web_storage` → `unknown` (sin cla
 ## Criterios de aceptación
 
 1. Core: un informe con los tres tipos de hecho válidos se parsea sin cambios.
-2. Claves extra, valores fuera de rango, enumeraciones inválidas, hostnames con URL, `keyName` de 129 caracteres, `statusCode` 99, `firstParty` incoherente, `observedAt` que no coincide, listas no vacías fuera de `before_consent`, `pending` con fuente de red completa y reconocimiento incoherente se rechazan.
+2. Claves extra, valores fuera de rango, enumeraciones inválidas, hostnames con URL, `keyName` de 129 caracteres, `statusCode` 99, `firstParty` incoherente, `observedAt` que no coincide, listas no vacías fuera de `before_consent`, `pending` con la carga del navegador completa (`browserLoadComplete: true`) y reconocimiento incoherente se rechazan.
 3. Duplicados de `(name, domain)` y de `(storageKind, keyName, hostname)` se rechazan.
 4. Límite: 400 elementos aceptados, 401 rechazados en cada lista.
 5. Mediciones: cada fila coincide con su hecho, incluido el reconocimiento; una fila manipulada se rechaza.

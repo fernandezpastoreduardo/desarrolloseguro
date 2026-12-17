@@ -21,7 +21,7 @@ const observation: PublicAuditV2BrowserObservation = {
   status: "observed",
   failureCode: null,
   requestedHostname: "example.org",
-  observedAt: "2026-12-16T10:00:00.000Z",
+  pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:00.000Z",
   cookies: [],
   webStorage: [],
   thirdPartyRequests: [],
@@ -55,11 +55,45 @@ describe("public audit V2 browser executor entrypoint", () => {
   });
 
   it("writes a failed observation as a valid output, not as a run failure", async () => {
-    const failed: PublicAuditV2BrowserObservation = { ...observation, status: "failed", failureCode: "navigation_timeout" };
+    const failed: PublicAuditV2BrowserObservation = {
+      ...observation, status: "failed", failureCode: "navigation_timeout", pageLoad: null, pendingRequestCount: null,
+      cookies: [], webStorage: [], thirdPartyRequests: [],
+    };
     const { deps, lines } = dependencies({ observe: async () => failed });
 
     expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
     expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation.status).toBe("failed");
+  });
+
+  it("carries the closed navigation cause from observe's internal diagnostic to the output, never a raw detail", async () => {
+    const failed: PublicAuditV2BrowserObservation = {
+      ...observation, status: "failed", failureCode: "navigation_failed", pageLoad: null, pendingRequestCount: null,
+      cookies: [], webStorage: [], thirdPartyRequests: [],
+    };
+    const observe = vi.fn(async (options: Parameters<PublicAuditV2BrowserExecutorDependencies["observe"]>[0]) => {
+      options.onDiagnostic?.({ stage: "observe", pageLoad: null, pendingRequestCount: null, causeCode: "navigation_dns_failed" });
+      return failed;
+    });
+    const { deps, lines } = dependencies({ observe });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(observe).toHaveBeenCalledWith(expect.objectContaining({ onDiagnostic: expect.any(Function) }));
+    const output = parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation;
+    expect(output).toMatchObject({ status: "failed", failureCode: "navigation_failed", navigationCauseCode: "navigation_dns_failed" });
+    expect(lines[0]).not.toContain("example.org:");
+  });
+
+  it("does not attach a navigation cause to an observed result", async () => {
+    const { deps, lines } = dependencies({
+      observe: async (options) => {
+        options.onDiagnostic?.({ stage: "observe", pageLoad: "complete", pendingRequestCount: 0, causeCode: null });
+        return observation;
+      },
+    });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL }).observation)
+      .not.toHaveProperty("navigationCauseCode");
   });
 
   it("rejects input with extra keys such as a worker-supplied proxy, without observing", async () => {

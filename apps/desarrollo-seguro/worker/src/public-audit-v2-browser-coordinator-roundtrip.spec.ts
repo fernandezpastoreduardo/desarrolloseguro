@@ -23,7 +23,7 @@ afterEach(async () => {
 });
 
 const OBSERVATION: PublicAuditV2BrowserObservation = {
-  status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: "2026-12-16T10:00:04.000Z",
+  status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: "2026-12-16T10:00:04.000Z",
   cookies: [{ name: "_sa", domain: "example.org", secure: true, httpOnly: false, sameSite: "lax", session: true, setBy: "unknown" }],
   webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
 };

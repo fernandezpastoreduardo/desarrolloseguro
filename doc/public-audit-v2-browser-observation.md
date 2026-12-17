@@ -7,6 +7,7 @@ Módulo del worker que abre la portada de un sitio en un navegador nuevo y regis
 - Cookies: nombre, dominio, atributos `Secure`, `HttpOnly` y `SameSite`, y si son de sesión.
 - Almacenamiento: nombres de claves de `localStorage`, `sessionStorage` y bases de `IndexedDB`, con el hostname del origen.
 - Peticiones a otros hostnames: hostname, tipo de recurso, código de respuesta, resultado (completada, fallida o pendiente) y si la URL incluye un parámetro típico de identificador (`uid`, `gclid`, `fbclid`, etc.).
+- Si la carga de la portada terminó (`pageLoad`) y cuántas peticiones seguían abiertas al cerrar (`pendingRequestCount`). Ver [Carga completa de la portada](#carga-completa-de-la-portada).
 
 ## Qué no hace
 
@@ -17,21 +18,92 @@ Módulo del worker que abre la portada de un sitio en un navegador nuevo y regis
 - No envía ni observa peticiones que no sean de lectura (GET y HEAD) a http(s) en los puertos 80 y 443. Esas peticiones se bloquean y se cuentan como descartadas; no aparecen como terceros.
 - Cada observación usa un perfil nuevo, sin datos de visitas anteriores, y lo cierra al terminar o al abortar.
 
+## Carga completa de la portada
+
+Una observación `observed` indica si la portada terminó de cargarse con el campo `pageLoad`:
+
+- **`complete`**: el evento `load` del documento principal se disparó y después hubo una ventana de **1 000 ms seguidos sin peticiones abiertas** en ningún frame de la portada. Además, el código HTTP final del documento principal es menor que 400.
+- **`incomplete`**: no se cumple alguna de esas condiciones. Ver los casos concretos en la tabla de abajo.
+
+Cómo se calcula:
+
+- Una petición está abierta desde que se inicia hasta que termina o falla.
+- La ventana de reposo empieza en `load` si no hay peticiones abiertas en ese momento, o al cerrarse la última petición abierta. Cada petición nueva que se abre durante la ventana la reinicia.
+- El reposo tiene un plazo de **30 s desde `load`**. Si la ventana no se completa en ese plazo, la carga es `incomplete`.
+- El **presupuesto total de la observación** (120 s desde su inicio) manda siempre sobre la navegación y el reposo; la lectura final de cookies y almacenamiento queda fuera del tope. Si se agota durante el reposo, la observación cierra como `incomplete` con los datos reunidos hasta ese momento.
+- No se mira el estado del DOM (`document.readyState`) ni lo que se ve en la página. Solo cuentan los eventos de red y de carga.
+
+Campos del resultado:
+
+| Campo | Valor en `observed` | Valor en `failed` |
+| --- | --- | --- |
+| `pageLoad` | `complete` o `incomplete` | `null` |
+| `pendingRequestCount` | Número de peticiones abiertas al cerrar la observación. Vale `0` cuando `pageLoad` es `complete`. Es solo un recuento: no incluye URLs, hosts ni nombres de recurso. | `null` |
+
+### Qué pasa en cada caso
+
+| Situación | Resultado |
+| --- | --- |
+| `load` y reposo completados, código HTTP menor que 400 | `observed`, `pageLoad: complete`, `pendingRequestCount: 0` |
+| `load` disparado, pero una petición sigue abierta más allá de los 30 s del reposo | `observed`, `pageLoad: incomplete`, `pendingRequestCount` mayor que 0 |
+| El documento principal responde con 4xx o 5xx | `observed`, `pageLoad: incomplete`, aunque la red se calme. Cuenta como carga incompleta. |
+| Respuesta HTTP recibida, pero `load` no llega dentro del presupuesto total | `observed`, `pageLoad: incomplete`, con las peticiones abiertas en ese momento. No es un fallo. |
+| Sin respuesta HTTP y el presupuesto se agota antes de la respuesta (por ejemplo, un servidor que no envía cabeceras) | `failed`, código `navigation_timeout` |
+| Sin respuesta HTTP por un error inmediato de red (conexión rechazada, nombre no resuelto, proxy inalcanzable) | `failed`, código `navigation_failed` |
+| La navegación termina sin objeto de respuesta | `failed`, código `navigation_no_response` |
+
+En los tres casos de `failed` sin respuesta HTTP, `pageLoad` y `pendingRequestCount` valen `null`.
+
+### Qué ve el informe público
+
+Nada cambia en esta fase. Una observación con `pageLoad: incomplete` produce el mismo informe que hoy:
+
+- Cookies, almacenamiento y terceros se publican tal como se observaron hasta el cierre. No se descartan ni se rellenan. Las peticiones que siguen abiertas aparecen en las peticiones de terceros con resultado `pending`.
+- Los fallos sin respuesta HTTP se traducen a las causas públicas: `navigation_timeout` y `navigation_no_response` dan `capture_timeout`; `navigation_failed` y `browser_launch_failed` dan `capture_protocol_failed`. Un timeout durante el arranque del navegador antes publicaba `capture_timeout` y ahora publica `capture_protocol_failed`.
+- El informe no muestra si la carga fue completa ni el número de peticiones abiertas. Mostrar esa señal en el informe público queda aplazado.
+
+### Qué queda solo en el diagnóstico interno
+
+La etapa `observe` registra en el diagnóstico interno:
+
+- `pageLoad` y `pendingRequestCount`, sin URLs.
+- En un fallo sin respuesta HTTP, la causa interna de navegación (lista cerrada abajo).
+
+Causas internas de navegación sin respuesta:
+
+- `setup_timeout`: plazo agotado durante el arranque del navegador (fallo `browser_launch_failed`).
+- `navigation_no_response`: la navegación terminó sin objeto de respuesta.
+- `navigation_timeout_without_headers`: plazo de navegación agotado sin cabeceras.
+- `navigation_deadline_exceeded`: el presupuesto total cortó la navegación.
+- `navigation_dns_failed`, `navigation_proxy_failed`, `navigation_connection_failed`: errores de red reconocidos por el mensaje de Playwright. El mensaje no se guarda.
+- `navigation_other_error`: cualquier otro error de navegación.
+
+Estos códigos nunca aparecen en el informe público ni contienen URLs, hosts, cookies, almacenamiento ni texto crudo del error del navegador.
+
+### Limitaciones de la señal de carga
+
+- **Peticiones que no terminan.** Long-polling, WebSockets, `EventSource` y balizas de analítica pueden mantener peticiones abiertas. Esas portadas no llegan a reposo, agotan el plazo de 30 s y quedan como `incomplete`. Es el comportamiento esperado, pero puede ser frecuente en portadas reales.
+- **Peticiones lanzadas tarde.** Solo se miden las peticiones que ocurren dentro de la ventana de reposo. Una petición que JavaScript lanza después no se detecta. Por tanto `complete` no garantiza que la portada no vaya a cargar nada más.
+- **Trabajo sin red.** Renderizado, temporizadores y animaciones no producen eventos de red. Una página que tarda en pintar sin pedir nada puede aparecer como completa.
+- **Redirecciones.** Cada salto es una petición nueva y reinicia la ventana. La ventana se mide sobre el host final.
+- **Sin muestreo de DOM.** Ninguna señal lee el contenido de la página.
+
 ## Límites
 
-Si una lista supera 400 elementos, la observación termina como fallida con el código `request_budget_exceeded`. No se entrega una lista recortada. Lo mismo ocurre con más de 1000 peticiones o más de 64 MiB recibidos. El tiempo total máximo es de 120 segundos; si se agota, el resultado es `navigation_timeout`. Estos límites coinciden con los de la V1.
+Si una lista supera 400 elementos, la observación termina como fallida con el código `request_budget_exceeded`. No se entrega una lista recortada. Lo mismo ocurre con más de 1000 peticiones o más de 64 MiB recibidos. El tiempo total máximo es de 120 segundos. Si se agota antes de recibir respuesta HTTP, el resultado es `navigation_timeout`; si se agota con respuesta HTTP, la observación cierra como `observed` con `pageLoad: incomplete`. Estos límites coinciden con los de la V1.
 
 ## Resultado
 
-La observación devuelve `observed` con sus listas, o `failed` con un código:
+La observación devuelve `observed` con sus listas, `pageLoad` y `pendingRequestCount`, o `failed` con un código:
 
 | Código | Significado |
 | --- | --- |
 | `invalid_target` | La dirección no es http(s) o su host no se puede normalizar. No se abre ningún navegador. |
 | `invalid_proxy` | El proxy de egreso no es una dirección `http://` válida. No se abre ningún navegador. |
-| `browser_launch_failed` | No se pudo lanzar el navegador o crear el contexto o la página. |
-| `navigation_timeout` | La observación superó su tiempo total (120 segundos como máximo). |
-| `navigation_failed` | Otro fallo al cargar la portada. |
+| `browser_launch_failed` | No se pudo lanzar el navegador o crear el contexto o la página. Incluye el caso en que el arranque agota el presupuesto total de la observación. |
+| `navigation_timeout` | El servidor no envió respuesta HTTP dentro del plazo, o el presupuesto total de 120 segundos se agotó antes de esa respuesta. |
+| `navigation_failed` | Error de red inmediato al cargar la portada, como una conexión rechazada, un nombre no resuelto o un proxy inalcanzable. |
+| `navigation_no_response` | El navegador terminó la carga sin ninguna respuesta de la portada. |
 | `observation_read_failed` | Falló la lectura de cookies o del estado tras la carga. |
 | `request_budget_exceeded` | Se superó algún límite de 400 elementos, 1000 peticiones o 64 MiB recibidos. |
 | `observation_aborted` | La señal de cancelación llegó en cualquier etapa. |
@@ -42,7 +114,7 @@ Nunca lanza excepciones hacia quien la llama.
 
 El informe público no cambia: si la observación no llega a él, la etapa de captura publica su causa cerrada de siempre (`capture_timeout`, `capture_protocol_failed`, `capture_budget_exceeded` o `capture_observation_incomplete`).
 
-Además, el procesador conserva un diagnóstico interno con una lista cerrada de códigos: los de fallo de navegador de la tabla anterior, los de transporte con el coordinador (`coordinator_unreachable`, `coordinator_socket_untrusted`, `coordinator_request_aborted`, `coordinator_response_too_large`), los de contrato (`coordinator_response_invalid`, `contract_violation`, con el código concreto del contrato) y `observation_unexpected_error` para lo que no estaba previsto. El bucle del worker lo emite por su canal interno de diagnóstico y no lo guarda en el informe ni en la base de datos. Nunca contiene URLs, valores ni texto libre.
+Además, el procesador conserva un diagnóstico interno con una lista cerrada de códigos: los de fallo de navegador de la tabla anterior, la causa interna de navegación de la sección de carga completa, los de transporte con el coordinador (`coordinator_unreachable`, `coordinator_socket_untrusted`, `coordinator_request_aborted`, `coordinator_response_too_large`), los de contrato (`coordinator_response_invalid`, `contract_violation`, con el código concreto del contrato) y `observation_unexpected_error` para lo que no estaba previsto. El bucle del worker lo emite por su canal interno de diagnóstico y no lo guarda en el informe ni en la base de datos. Nunca contiene URLs, valores ni texto libre.
 
 ## Limitaciones
 
@@ -52,9 +124,10 @@ Además, el procesador conserva un diagnóstico interno con una lista cerrada de
 - Las ventanas emergentes abiertas por la portada se cierran. El contexto no admite descargas y bloquea service workers.
 - El tiempo de lanzamiento del navegador cuenta dentro del mismo tiempo total. Si se cancela durante el lanzamiento, el navegador que se devuelva se cierra.
 - Las peticiones bloqueadas no se describen como hechos. Por eso una portada que depende de balizas POST puede mostrar menos terceros de los que intenta cargar.
+- La señal de carga completa tiene las limitaciones de la sección anterior.
 
 ## Estado
 
-Módulo aislado con pruebas unitarias y una prueba con Chromium real. Lo usa el procesador con navegador, que está implementado pero **no está registrado** en el worker de producción. Por eso hoy su salida no aparece en ningún informe ni hallazgo.
+Módulo aislado con pruebas unitarias y una prueba con Chromium real. El procesador con navegador está implementado y registrado en el worker detrás de un flag de configuración. Los flags siguen desactivados, así que hoy su salida no aparece en ningún informe ni hallazgo de producción.
 
-Para el contrato técnico y las reglas de implementación, véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md`.
+Para el contrato técnico y las reglas de implementación, véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md` y `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-load-complete.md`.

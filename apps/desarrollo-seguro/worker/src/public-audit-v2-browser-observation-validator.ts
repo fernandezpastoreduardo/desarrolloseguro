@@ -4,6 +4,7 @@ import {
   MAX_THIRD_PARTY_REQUESTS,
   PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
 } from "./public-audit-v2-browser-observation-types.js";
+import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
 
 /**
  * Códigos cerrados de incumplimiento del resultado de observación. Nunca contienen valores observados:
@@ -18,6 +19,10 @@ export const OBSERVATION_ISSUE_CODES = [
   "observation_hostname_invalid",
   "observation_observed_at_invalid",
   "observation_discarded_entries_invalid",
+  "observation_page_load_invalid",
+  "observation_pending_request_count_invalid",
+  "observation_page_load_inconsistent",
+  "observation_navigation_cause_invalid",
   "cookies_limit_exceeded",
   "cookies_entry_invalid",
   "web_storage_limit_exceeded",
@@ -29,15 +34,22 @@ export const OBSERVATION_ISSUE_CODES = [
 export type ObservationIssueCode = (typeof OBSERVATION_ISSUE_CODES)[number];
 
 const OBSERVATION_KEYS = [
-  "status", "failureCode", "requestedHostname", "observedAt", "cookies", "webStorage", "thirdPartyRequests", "discardedEntries",
+  "status", "failureCode", "requestedHostname", "observedAt", "pageLoad", "pendingRequestCount",
+  "cookies", "webStorage", "thirdPartyRequests", "discardedEntries",
 ] as const;
 const COOKIE_KEYS = ["name", "domain", "secure", "httpOnly", "sameSite", "session", "setBy"] as const;
 const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
+/** Campo opcional: solo aparece en fallos de navegación sin respuesta HTTP o de arranque (causa interna). */
+const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode"] as const;
+const NAVIGATION_FAILURE_CODES: readonly unknown[] = ["navigation_failed", "navigation_timeout", "navigation_no_response"];
+/** `setup_timeout` solo puede acompañar al fallo de arranque del navegador; el resto de causas, solo a fallos de navegación. */
+const SETUP_FAILURE_CODE = "browser_launch_failed";
 const THIRD_PARTY_KEYS = ["hostname", "resourceType", "statusCode", "outcome", "hasIdentifierParam"] as const;
 
 const SAME_SITE_VALUES: readonly unknown[] = ["strict", "lax", "none", "unspecified"];
 const STORAGE_KIND_VALUES: readonly unknown[] = ["local_storage", "session_storage", "indexed_db"];
 const OUTCOME_VALUES: readonly unknown[] = ["completed", "failed", "blocked", "pending"];
+const PAGE_LOAD_VALUES: readonly unknown[] = ["complete", "incomplete"];
 
 /** Nombre DNS en minúsculas, sin punto final ni IP literal; el dominio público se valida después en el flujo. */
 const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/u;
@@ -51,9 +63,12 @@ const RESOURCE_TYPE_PATTERN = /^[a-z]{1,32}$/u;
  */
 export function observationIssues(value: unknown): ObservationIssueCode[] {
   const issues = new Set<ObservationIssueCode>();
-  if (!isRecord(value) || !hasExactKeys(value, OBSERVATION_KEYS)) return ["observation_shape_invalid"];
+  if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
-  const { status, failureCode, requestedHostname, observedAt, cookies, webStorage, thirdPartyRequests, discardedEntries } = value;
+  const {
+    status, failureCode, requestedHostname, observedAt, pageLoad, pendingRequestCount,
+    cookies, webStorage, thirdPartyRequests, discardedEntries,
+  } = value;
   if (status !== "observed" && status !== "failed") issues.add("observation_status_invalid");
   if (failureCode !== null && !PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES.includes(failureCode as never)) {
     issues.add("observation_failure_code_invalid");
@@ -62,6 +77,8 @@ export function observationIssues(value: unknown): ObservationIssueCode[] {
   if (!isHostname(requestedHostname)) issues.add("observation_hostname_invalid");
   if (!isIsoTimestamp(observedAt)) issues.add("observation_observed_at_invalid");
   if (!Number.isSafeInteger(discardedEntries) || (discardedEntries as number) < 0) issues.add("observation_discarded_entries_invalid");
+  checkPageLoad(status, pageLoad, pendingRequestCount, issues);
+  checkNavigationCause(value, status, failureCode, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -71,6 +88,47 @@ export function observationIssues(value: unknown): ObservationIssueCode[] {
     issues.add("observation_failed_lists_not_empty");
   }
   return [...issues];
+}
+
+/**
+ * Coherencia de la carga: en "observed" pageLoad es complete o incomplete y el recuento es un entero >= 0; en "failed"
+ * ambos son null. "complete" exige cero peticiones abiertas. Un valor incoherente nunca se corrige: se rechaza.
+ */
+function checkPageLoad(
+  status: unknown,
+  pageLoad: unknown,
+  pendingRequestCount: unknown,
+  issues: Set<ObservationIssueCode>,
+): void {
+  if (status === "failed") {
+    if (pageLoad !== null) issues.add("observation_page_load_invalid");
+    if (pendingRequestCount !== null) issues.add("observation_pending_request_count_invalid");
+    return;
+  }
+  if (status !== "observed") return;
+  if (!PAGE_LOAD_VALUES.includes(pageLoad)) issues.add("observation_page_load_invalid");
+  if (!Number.isSafeInteger(pendingRequestCount) || (pendingRequestCount as number) < 0) {
+    issues.add("observation_pending_request_count_invalid");
+  }
+  if (pageLoad === "complete" && pendingRequestCount !== 0) issues.add("observation_page_load_inconsistent");
+}
+
+/** La causa interna solo puede acompañar a un fallo de navegación; nunca a un resultado observado. */
+function checkNavigationCause(
+  value: Record<string, unknown>,
+  status: unknown,
+  failureCode: unknown,
+  issues: Set<ObservationIssueCode>,
+): void {
+  if (!Object.hasOwn(value, "navigationCauseCode")) return;
+  const cause = value.navigationCauseCode;
+  const isSetupCause = cause === "setup_timeout";
+  const pairedWithFailure = isSetupCause
+    ? failureCode === SETUP_FAILURE_CODE
+    : NAVIGATION_FAILURE_CODES.includes(failureCode);
+  if (status !== "failed" || !NAVIGATION_CAUSE_CODES.includes(cause as never) || !pairedWithFailure) {
+    issues.add("observation_navigation_cause_invalid");
+  }
 }
 
 function checkList(
@@ -124,6 +182,11 @@ function isIsoTimestamp(value: unknown): boolean {
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function hasOnlyKeys(value: Record<string, unknown>, required: readonly string[], optional: readonly string[]): boolean {
+  return required.every((key) => Object.hasOwn(value, key)) &&
+    Object.keys(value).every((key) => required.includes(key) || optional.includes(key));
 }
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {

@@ -9,7 +9,7 @@ const REQUEST_ID = "123e4567-e89b-42d3-a456-426614174010";
 const OBSERVED_AT = "2026-12-16T10:00:04.000Z";
 
 const observation = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
-  status: "observed", failureCode: null, requestedHostname: "example.org", observedAt: OBSERVED_AT,
+  status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0, observedAt: OBSERVED_AT,
   cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
 });
 

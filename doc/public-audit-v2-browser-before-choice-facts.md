@@ -4,7 +4,7 @@ Desde la primera entrega de la E4, el motor V2 mide qué guarda el navegador **a
 
 Estado: contrato de core implementado y probado, con reconocimiento de rastreador en cada hecho. El informe público V2 lo muestra en su sección propia «Cookies, almacenamiento y terceros antes de elegir», descrita en [`public-audit-v2-browser-state-view.md`](public-audit-v2-browser-state-view.md). El hallazgo legal derivado de estos datos se presenta en esa misma vista, dentro de los hallazgos.
 
-Este dato **todavía no llega a los informes de producción**: el procesador que incorpora la observación del navegador no está registrado en el worker (ver [procesador determinista](public-audit-v2-deterministic-processor.md)).
+Este dato **todavía no llega a los informes de producción**: el procesador que incorpora la observación del navegador solo se registra en el worker con su flag activado, y los flags siguen desactivados (ver [procesador determinista](public-audit-v2-deterministic-processor.md)).
 
 ## Qué se mide
 
@@ -46,9 +46,11 @@ Nombres de cookie y claves de almacenamiento sí se publican: son la evidencia d
 ## Cómo interpretar un resultado
 
 - Una lista vacía significa **no observado**, no "no existe". Nunca se afirma que el navegador no guarda nada solo porque una lista esté vacía.
+- Si la portada no terminó de cargarse (`browserLoadComplete` vale `false` en la fase), las listas son lo observado hasta el cierre de la observación. Una petición de tercero que seguía abierta aparece como `pending`. El detalle de qué cuenta como carga completa está en [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md#carga-completa-de-la-portada).
 - "Propia" o "tercero" se decide comparando el dominio exacto con el dominio auditado. Un subdominio propio, como `www.example.org` frente a `example.org`, cuenta como tercero. Esta regla es una limitación conocida, no una conclusión legal.
 
 ## Relación con otras partes
 
+- Observación del navegador que produce estos hechos, incluida la señal de carga completa: [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md).
 - Especificación técnica para agentes: `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-before-choice-facts.md`.
 - Estos datos no tienen ningún control `DS-*` asociado. Solo alimentan el hallazgo legal de cookies de seguimiento antes de elegir, descrito en [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md).

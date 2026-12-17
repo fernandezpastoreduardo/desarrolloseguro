@@ -7,6 +7,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
+import {
+  createPublicAuditCausalValidationV1,
+  parsePublicAuditPublishedReportV2,
+  type PublicAuditRunV2,
+} from "@desarrolloseguro/core";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessorFromCoordinator } from "./public-audit-v2-browser-processor-from-coordinator.js";
@@ -26,9 +31,9 @@ import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-rec
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 
 /*
- * Recorrido V2 de navegador, de extremo a extremo y sin Docker (W6):
- *   cliente del coordinador -> transporte simulado que ejecuta de verdad el entrypoint V2 (entrada validada,
- *   observación con Chromium real, salida validada) -> procesador con navegador -> hechos, anotación y hallazgo legal.
+ * Recorrido V2 de navegador, de extremo a extremo y sin Docker (W6 y especificación de carga completa):
+ *   observación con Chromium real -> ejecutor (entrada y salida validadas) -> cliente del coordinador -> procesador
+ *   -> agregado -> informe publicado, parseado con el parser público V2.
  * Sustitutos, declarados: la línea base de red (DNS, TLS, HTTP) se simula con checks válidos porque este entorno no
  * resuelve red; la navegación, el proxy de salida y el certificado del fixture son reales (loopback). El certificado
  * es autofirmado, generado en un directorio temporal durante la prueba, y el lanzador de pruebas añade
@@ -42,12 +47,22 @@ const CLAIM: PublicAuditProcessorClaimV2 = {
 };
 const FIXTURE_HOST = "scan-fixture.example.net";
 const TRACKER_HOST = "stats.example.net";
+const TRACKER_URL = `https://${TRACKER_HOST}`;
 const SECRET_COOKIE = "ds-secret-cookie-value-7f3a";
 const SECRET_TRACKER_COOKIE = "ds-secret-tracker-cookie-44e1";
 const SECRET_STORAGE = "ds-secret-storage-value-91bc";
 const SECRET_QUERY = "ds-secret-query-value-55";
-const SETTLE_MS = 200;
+/** Ventana de reposo corta: los casos completos terminan en fracciones de segundo. */
+const QUIET_WINDOW_MS = 200;
+/** Plazo de reposo corto para los casos de carga incompleta. */
+const QUIET_MAX_WAIT_MS = 1_500;
+/** Presupuesto total corto: cada caso dura pocos segundos aunque algo quede colgado. */
+const SHORT_TIMEOUT_MS = 8_000;
+/** Respuesta de la petición tardía: cerrada 800 ms después de `load` (la petición sale a los 300 ms). */
+const LATE_RESPONSE_MS = 500;
+const LATE_REQUEST_DELAY_MS = 300;
 const PIXEL = Buffer.from("GIF89a");
+const CAUSAL = createPublicAuditCausalValidationV1();
 const chromiumAvailable = existsSync(chromium.executablePath());
 const opensslAvailable = (() => {
   try {
@@ -75,8 +90,18 @@ const GOOD_NETWORK: ScanCheck[] = [
   { controlId: "DS-HDR-01", evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
 ] as unknown as ScanCheck[];
 
+/** Claves de nivel superior del informe publicado V2 que se comparan entre casos: el contrato público no cambia. */
+const PUBLISHED_REPORT_KEYS = [
+  "coverage", "dataFlows", "deterministicMeasurements", "diagnostics", "legalConsequences", "limitations",
+  "navigationEvents", "navigationEventsVersion", "policyVersion", "recipientObservationStatus", "reportId",
+];
+
 /** Lo que cada etapa del recorrido dejó registrado, para comprobarlo por separado. */
 type Trace = { inputLine?: string; exitCode?: number; outputLine?: string; proxiedHosts: string[] };
+/** Comportamiento de la portada de fixture: cada modo prepara un caso del recorrido. */
+type FixtureMode = "complete" | "hanging_third_party" | "server_error" | "late_request" | "blocked_post";
+/** Valores cortos inyectados en la observación; el presupuesto de contrato sigue siendo el de producción. */
+type Timing = { timeoutMs?: number; quietMaxWaitMs?: number };
 
 describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browser wiring: end-to-end without Docker", () => {
   let certificateDirectory: string;
@@ -103,8 +128,11 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
     rmSync(certificateDirectory, { recursive: true, force: true });
   });
 
-  /** Fixture HTTPS local: la portada y el píxel de terceros (que fija una cookie de seguimiento). */
-  async function startFixture(): Promise<number> {
+  /**
+   * Fixture HTTPS local: la portada y los recursos de terceros. Cada modo cambia solo la conducta de la portada o de
+   * las peticiones que dispara; el píxel de terceros fija siempre una cookie de seguimiento.
+   */
+  async function startFixture(mode: FixtureMode): Promise<number> {
     const fixture = createHttpsServer(certificate, (request, response) => {
       const path = new URL(request.url ?? "/", "https://fixture.invalid").pathname;
       if (path === "/pixel.gif") {
@@ -115,14 +143,25 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
         response.end(PIXEL);
         return;
       }
+      if (path === "/hang") return; // Nunca responde: la petición queda abierta hasta cerrar el fixture.
+      if (path === "/late") {
+        setTimeout(() => {
+          response.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
+          response.end("late");
+        }, LATE_RESPONSE_MS);
+        return;
+      }
+      if (path === "/collect") {
+        response.writeHead(200, { "content-type": "text/plain", "access-control-allow-origin": "*" });
+        response.end("ok");
+        return;
+      }
       if (path === "/") {
-        response.writeHead(200, {
+        response.writeHead(mode === "server_error" ? 500 : 200, {
           "content-type": "text/html; charset=utf-8",
           "set-cookie": `ds_public_session=${SECRET_COOKIE}; Path=/; Secure; HttpOnly; SameSite=Lax`,
         });
-        response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
-<script>localStorage.setItem("ds_public_key", "${SECRET_STORAGE}"); sessionStorage.setItem("ds_session_key", "${SECRET_STORAGE}");</script>
-<img alt="" src="https://${TRACKER_HOST}/pixel.gif?uid=${SECRET_QUERY}"></main></body></html>`);
+        response.end(portadaHtml(mode));
         return;
       }
       response.writeHead(404);
@@ -167,7 +206,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
    * Transporte simulado del coordinador: ejecuta de verdad el entrypoint V2 con la misma proxyUrl que fijaría el
    * coordinador y con la observación real. Registra la línea de entrada y la de salida de cada etapa.
    */
-  function coordinatorExchange(proxyUrl: string, trace: Trace): PublicAuditV2BrowserCoordinatorExchange {
+  function coordinatorExchange(proxyUrl: string, trace: Trace, timing: Timing = {}): PublicAuditV2BrowserCoordinatorExchange {
     return async (line) => {
       trace.inputLine = line;
       let outputLine = "";
@@ -178,7 +217,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
         },
         proxyUrl,
         observe: (options) => observePublicAuditV2BeforeChoice({
-          ...options, signal: new AbortController().signal, launcher: testLauncher, settleMs: SETTLE_MS,
+          ...options, signal: new AbortController().signal, launcher: testLauncher, quietWindowMs: QUIET_WINDOW_MS, ...timing,
         }),
       });
       trace.outputLine = outputLine;
@@ -198,84 +237,104 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
     return { processor, onProgress };
   }
 
+  /** Recorre todo el camino para un modo de fixture y devuelve las etapas registradas y el resultado final. */
+  async function runCase(mode: FixtureMode, timing: Timing = {}) {
+    const trace: Trace = { proxiedHosts: [] };
+    const fixturePort = await startFixture(mode);
+    const proxyPort = await startTunnelProxy(fixturePort, trace);
+    const { processor, onProgress } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace, timing));
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+    return { trace, result, onProgress };
+  }
+
   it("runs the whole path on Chromium through the proxy and checks every stage, ending in the published facts", { timeout: 120_000 }, async () => {
     const trace: Trace = { proxiedHosts: [] };
-    const fixturePort = await startFixture();
+    const fixturePort = await startFixture("complete");
     const proxyPort = await startTunnelProxy(fixturePort, trace);
     const { processor, onProgress } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace));
 
     const result = await processor.execute(CLAIM, new AbortController().signal);
 
-    // 1. Entrada: una línea, cuatro claves, validada por el contrato; ninguna proxyUrl viaja desde el worker.
-    if (trace.inputLine === undefined) throw new Error("stage input was not reached");
-    expect(trace.inputLine.endsWith("\n")).toBe(true);
-    expect(Object.keys(JSON.parse(trace.inputLine) as object).sort()).toEqual(["budget", "protocolVersion", "requestId", "targetUrl"]);
-    expect(parsePublicAuditV2BrowserRunInputText(trace.inputLine).targetUrl).toBe(CLAIM.targetUrl);
+    withStages(trace, result, () => {
+      // 1. Entrada: una línea, cuatro claves, validada por el contrato; ninguna proxyUrl viaja desde el worker.
+      if (trace.inputLine === undefined) throw new Error("stage input was not reached");
+      expect(trace.inputLine.endsWith("\n")).toBe(true);
+      expect(Object.keys(JSON.parse(trace.inputLine) as object).sort()).toEqual(["budget", "protocolVersion", "requestId", "targetUrl"]);
+      expect(parsePublicAuditV2BrowserRunInputText(trace.inputLine).targetUrl).toBe(CLAIM.targetUrl);
 
-    // 2. Observación: Chromium salió por el proxy y los hechos llegaron con sus valores descartados.
-    expect(trace.exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
-    expect(trace.proxiedHosts).toEqual(expect.arrayContaining([FIXTURE_HOST, TRACKER_HOST]));
+      // 2. Observación: Chromium salió por el proxy; la carga es completa y no queda ninguna petición abierta.
+      expect(trace.exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+      expect(trace.proxiedHosts).toEqual(expect.arrayContaining([FIXTURE_HOST, TRACKER_HOST]));
 
-    // 3. Salida: una línea validada frente a la petición, dentro del tope.
-    if (trace.outputLine === undefined) throw new Error("stage output was not reached");
-    expect(Buffer.byteLength(trace.outputLine, "utf8")).toBeLessThanOrEqual(PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES);
-    const output = parsePublicAuditV2BrowserRunOutputText(trace.outputLine, { requestId: requestIdOf(trace.inputLine), targetUrl: CLAIM.targetUrl });
-    const observation: PublicAuditV2BrowserObservation = output.observation;
-    expect(observation).toMatchObject({ status: "observed", failureCode: null, requestedHostname: FIXTURE_HOST });
-    expect(observation.cookies).toEqual(expect.arrayContaining([
-      expect.objectContaining({ name: "_sa", domain: TRACKER_HOST, setBy: "unknown" }),
-      expect.objectContaining({ name: "ds_public_session", domain: FIXTURE_HOST, httpOnly: true }),
-    ]));
-    expect(observation.webStorage).toEqual(expect.arrayContaining([
-      { storageKind: "local_storage", keyName: "ds_public_key", hostname: FIXTURE_HOST },
-    ]));
-    expect(observation.thirdPartyRequests).toEqual(expect.arrayContaining([
-      expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "image", statusCode: 200, outcome: "completed", hasIdentifierParam: true }),
-    ]));
+      // 3. Salida: una línea validada frente a la petición, dentro del tope.
+      if (trace.outputLine === undefined) throw new Error("stage output was not reached");
+      expect(Buffer.byteLength(trace.outputLine, "utf8")).toBeLessThanOrEqual(PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES);
+      const output = parsePublicAuditV2BrowserRunOutputText(trace.outputLine, { requestId: requestIdOf(trace.inputLine), targetUrl: CLAIM.targetUrl });
+      const observation: PublicAuditV2BrowserObservation = output.observation;
+      expect(observation).toMatchObject({ status: "observed", failureCode: null, requestedHostname: FIXTURE_HOST, pageLoad: "complete", pendingRequestCount: 0 });
+      expect(observation.cookies).toEqual(expect.arrayContaining([
+        expect.objectContaining({ name: "_sa", domain: TRACKER_HOST, setBy: "unknown" }),
+        expect.objectContaining({ name: "ds_public_session", domain: FIXTURE_HOST, httpOnly: true }),
+      ]));
+      expect(observation.webStorage).toEqual(expect.arrayContaining([
+        { storageKind: "local_storage", keyName: "ds_public_key", hostname: FIXTURE_HOST },
+      ]));
+      expect(observation.thirdPartyRequests).toEqual(expect.arrayContaining([
+        expect.objectContaining({ hostname: TRACKER_HOST, resourceType: "image", statusCode: 200, outcome: "completed", hasIdentifierParam: true }),
+      ]));
 
-    // 4. Anotación de reconocimiento y 5. hallazgo legal: el resultado publicado lo lleva; ningún valor.
-    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
-    expect(result).not.toHaveProperty("browserDiagnostic");
-    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
-    expect(JSON.stringify(result.captureFacts)).toContain("synthetic-analytics");
-    const findings = (result.report as { findings: Array<{ classification: string; findingCode: string; status: string }> }).findings;
-    expect(findings.filter(({ classification }) => classification === "legal")).toEqual([expect.objectContaining({
-      findingCode: "tracking_storage_before_choice", status: "accredited",
-    })]);
-    expect((result.report as { summaryCode: string }).summaryCode).toBe("confirmed_legal_violation");
-    expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
-      { stage: "navigation", code: "started" },
-      { stage: "deterministic_checks", code: "completed" },
-      { stage: "capture", code: "completed" },
-      { stage: "assembly", code: "completed" },
-    ]);
-    const published = publishedText(result);
-    for (const secret of [SECRET_COOKIE, SECRET_TRACKER_COOKIE, SECRET_STORAGE, SECRET_QUERY]) {
-      expect(published).not.toContain(secret);
-    }
+      // 4. Anotación de reconocimiento y 5. hallazgo legal: el resultado publicado lo lleva; ningún valor.
+      expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
+      expect(result).not.toHaveProperty("browserDiagnostic");
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(JSON.stringify(result.captureFacts)).toContain("synthetic-analytics");
+      const findings = (result.report as { findings: Array<{ classification: string; findingCode: string; status: string }> }).findings;
+      expect(findings.filter(({ classification }) => classification === "legal")).toEqual([expect.objectContaining({
+        findingCode: "tracking_storage_before_choice", status: "accredited",
+      })]);
+      expect((result.report as { summaryCode: string }).summaryCode).toBe("confirmed_legal_violation");
+      expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+        { stage: "navigation", code: "started" },
+        { stage: "deterministic_checks", code: "completed" },
+        { stage: "capture", code: "completed" },
+        { stage: "assembly", code: "completed" },
+      ]);
+      // 6. El informe publicado es válido frente al parser público V2.
+      expectParsedPublishedReport(result);
+      const published = publishedText(result);
+      for (const secret of [SECRET_COOKIE, SECRET_TRACKER_COOKIE, SECRET_STORAGE, SECRET_QUERY]) {
+        expect(published).not.toContain(secret);
+      }
+    });
   });
 
-  it("publishes the closed capture cause and a closed diagnosis when the proxy cannot be reached", { timeout: 120_000 }, async () => {
+  it("publishes the closed capture cause and keeps the closed navigation cause internal when the proxy cannot be reached", { timeout: 120_000 }, async () => {
     const trace: Trace = { proxiedHosts: [] };
     const closedPort = await unusedPort();
     const { processor, onProgress } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${closedPort}`, trace));
 
     const result = await processor.execute(CLAIM, new AbortController().signal);
 
-    expect(trace.exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
-    expect(trace.proxiedHosts).toEqual([]);
-    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
-    expect(result.browserDiagnostic?.codes).toHaveLength(1);
-    // Chromium no alcanza el proxy: la navegación falla con su código cerrado, sin detalle de red en el informe.
-    expect(result.browserDiagnostic).toEqual({ codes: ["navigation_failed"] });
-    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
-    expect(timelineCause(result)).toBe("capture_protocol_failed");
-    expect(publishedText(result)).not.toContain("navigation_failed");
+    withStages(trace, result, () => {
+      expect(trace.exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+      expect(trace.proxiedHosts).toEqual([]);
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      // Chromium no alcanza el proxy: el código de fallo y la causa interna de navegación viajan al diagnóstico interno.
+      expect(result.browserDiagnostic).toEqual({ codes: ["navigation_failed", "navigation_proxy_failed"] });
+      expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
+      // La causa pública no cambia: capture_protocol_failed, sin los códigos internos en el informe.
+      expect(timelineCause(result)).toBe("capture_protocol_failed");
+      const published = publishedText(result);
+      expect(published).not.toContain("navigation_failed");
+      expect(published).not.toContain("navigation_proxy_failed");
+      expect(published).not.toContain("ERR_");
+      expect(published).not.toContain(`127.0.0.1:${closedPort}`);
+    });
   });
 
   it("keeps the coordinator response contract and reports the closed issue when the output is tampered", { timeout: 120_000 }, async () => {
     const trace: Trace = { proxiedHosts: [] };
-    const fixturePort = await startFixture();
+    const fixturePort = await startFixture("complete");
     const proxyPort = await startTunnelProxy(fixturePort, trace);
     const honest = coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace);
     const tampered: PublicAuditV2BrowserCoordinatorExchange = async (line, signal) => {
@@ -288,12 +347,14 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
 
     const result = await processor.execute(CLAIM, new AbortController().signal);
 
-    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
-    expect(result).toMatchObject({ browserDiagnostic: { codes: ["coordinator_response_invalid", "output_hostname_mismatch"] } });
-    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
-    expect(timelineCause(result)).toBe("capture_observation_incomplete");
-    expect(publishedText(result)).not.toContain("output_hostname_mismatch");
-    expect(publishedText(result)).not.toContain("otro.example.net");
+    withStages(trace, result, () => {
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result).toMatchObject({ browserDiagnostic: { codes: ["coordinator_response_invalid", "output_hostname_mismatch"] } });
+      expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
+      expect(timelineCause(result)).toBe("capture_observation_incomplete");
+      expect(publishedText(result)).not.toContain("output_hostname_mismatch");
+      expect(publishedText(result)).not.toContain("otro.example.net");
+    });
   });
 
   it("reports coordinator_unreachable without any browser run when the transport is down", async () => {
@@ -304,13 +365,161 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
 
     const result = await processor.execute(CLAIM, new AbortController().signal);
 
-    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
-    expect(result).toMatchObject({ browserDiagnostic: { codes: ["coordinator_unreachable"] } });
-    expect(timelineCause(result)).toBe("capture_observation_incomplete");
-    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
-    expect(publishedText(result)).not.toContain("coordinator_unreachable");
+    withStages({ proxiedHosts: [] }, result, () => {
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      expect(result).toMatchObject({ browserDiagnostic: { codes: ["coordinator_unreachable"] } });
+      expect(timelineCause(result)).toBe("capture_observation_incomplete");
+      expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "failed" });
+      expect(publishedText(result)).not.toContain("coordinator_unreachable");
+    });
+  });
+
+  it("completes the load with the network at rest: pageLoad complete, no open requests, valid published report", { timeout: 120_000 }, async () => {
+    const { trace, result } = await runCase("complete");
+
+    withStages(trace, result, () => {
+      const observation = observationOf(trace);
+      expect(observation).toMatchObject({ status: "observed", pageLoad: "complete", pendingRequestCount: 0 });
+      expect(result.outcome).toBe("incomplete");
+      expectParsedPublishedReport(result);
+    });
+  });
+
+  it("keeps a third-party request that hangs after load as pending: observed, incomplete, same published contract", { timeout: 120_000 }, async () => {
+    const { trace, result } = await runCase("hanging_third_party", { timeoutMs: SHORT_TIMEOUT_MS, quietMaxWaitMs: QUIET_MAX_WAIT_MS });
+
+    withStages(trace, result, () => {
+      const observation = observationOf(trace);
+      expect(observation).toMatchObject({ status: "observed", failureCode: null, pageLoad: "incomplete" });
+      expect(observation.pendingRequestCount).toBeGreaterThan(0);
+      expect(observation.thirdPartyRequests).toEqual(expect.arrayContaining([
+        expect.objectContaining({ hostname: TRACKER_HOST, outcome: "pending" }),
+      ]));
+      // El diagnóstico interno no añade causa: una carga incompleta observada no cambia el informe publicado.
+      expect(result).not.toHaveProperty("browserDiagnostic");
+      expectParsedPublishedReport(result);
+      expect(publishedText(result)).not.toContain(SECRET_QUERY);
+    });
+  });
+
+  it("marks a 500 home page as incomplete while the published report stays valid", { timeout: 120_000 }, async () => {
+    const { trace, result } = await runCase("server_error");
+
+    withStages(trace, result, () => {
+      const observation = observationOf(trace);
+      expect(observation).toMatchObject({ status: "observed", failureCode: null, pageLoad: "incomplete", pendingRequestCount: 0 });
+      expect(result).not.toHaveProperty("browserDiagnostic");
+      expectParsedPublishedReport(result);
+    });
+  });
+
+  it("keeps the page complete when a late request restarts the quiet window and closes before the deadline", { timeout: 120_000 }, async () => {
+    const { trace, result } = await runCase("late_request");
+
+    withStages(trace, result, () => {
+      const observation = observationOf(trace);
+      expect(observation).toMatchObject({ status: "observed", pageLoad: "complete", pendingRequestCount: 0 });
+      expect(observation.thirdPartyRequests).toEqual(expect.arrayContaining([
+        expect.objectContaining({ hostname: TRACKER_HOST, outcome: "completed", statusCode: 200 }),
+      ]));
+      expectParsedPublishedReport(result);
+    });
+  });
+
+  it("does not count a request blocked by the request gate as open, so the page still completes", { timeout: 120_000 }, async () => {
+    const { trace, result } = await runCase("blocked_post");
+
+    withStages(trace, result, () => {
+      const observation = observationOf(trace);
+      expect(observation).toMatchObject({ status: "observed", pageLoad: "complete", pendingRequestCount: 0 });
+      expect(observation.thirdPartyRequests).not.toEqual(expect.arrayContaining([
+        expect.objectContaining({ outcome: "pending" }),
+      ]));
+      // Una petición bloqueada por la puerta nunca es un hecho: cuenta como descartada, no como abierta ni observada.
+      expect(observation.discardedEntries).toBeGreaterThan(0);
+      expectParsedPublishedReport(result);
+    });
   });
 });
+
+/** Observación de la etapa de salida del recorrido, o un error que indica que la etapa no se alcanzó. */
+function observationOf(trace: Trace): PublicAuditV2BrowserObservation {
+  if (trace.inputLine === undefined || trace.outputLine === undefined) throw new Error("stage output was not reached");
+  return parsePublicAuditV2BrowserRunOutputText(trace.outputLine, {
+    requestId: requestIdOf(trace.inputLine), targetUrl: CLAIM.targetUrl,
+  }).observation;
+}
+
+/** Portada de fixture: el píxel de terceros siempre; cada modo añade solo la conducta de su caso. */
+function portadaHtml(mode: FixtureMode): string {
+  const behaviour: Record<FixtureMode, string> = {
+    complete: "",
+    server_error: "",
+    hanging_third_party: `window.addEventListener("load", () => { void fetch("${TRACKER_URL}/hang?uid=${SECRET_QUERY}"); });`,
+    late_request: `window.addEventListener("load", () => { setTimeout(() => { void fetch("${TRACKER_URL}/late"); }, ${LATE_REQUEST_DELAY_MS}); });`,
+    blocked_post: `window.addEventListener("load", () => { void fetch("${TRACKER_URL}/collect", { method: "POST", mode: "no-cors", body: "x" }).catch(() => undefined); });`,
+  };
+  return `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<script>localStorage.setItem("ds_public_key", "${SECRET_STORAGE}"); sessionStorage.setItem("ds_session_key", "${SECRET_STORAGE}");${behaviour[mode]}</script>
+<img alt="" src="${TRACKER_URL}/pixel.gif?uid=${SECRET_QUERY}"></main></body></html>`;
+}
+
+/** Valida el informe publicado con el parser público V2 y comprueba que sus claves de nivel superior son las del contrato. */
+function expectParsedPublishedReport(result: PublicAuditProcessorResultV2): void {
+  if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+  const report = parsePublicAuditPublishedReportV2(result.report, {
+    run: result.run as unknown as PublicAuditRunV2,
+    causalRuleRefs: CAUSAL.causalRuleRefs,
+    validateCausalGroup: CAUSAL.validateCausalGroup,
+  });
+  expect(Object.keys(report).sort()).toEqual(expect.arrayContaining(PUBLISHED_REPORT_KEYS));
+}
+
+/**
+ * Estado de todas las etapas del recorrido. Se añade a cualquier fallo del caso para ver de un vistazo en qué etapa
+ * se rompió el camino (regla 23 de AGENTS.md). Nunca incluye cookies, almacenamiento ni cuerpos de respuesta.
+ */
+function stageReport(trace: Trace, result: PublicAuditProcessorResultV2 | undefined): string {
+  return JSON.stringify({
+    entrada: trace.inputLine === undefined ? "no_alcanzada" : "enviada",
+    ejecutor: trace.exitCode ?? "no_alcanzado",
+    salida: trace.outputLine === undefined ? "no_alcanzada" : summarizeOutput(trace.outputLine),
+    destinosProxy: trace.proxiedHosts,
+    resultado: result === undefined ? "no_alcanzado" : summarizeResult(result),
+  });
+}
+
+function summarizeOutput(line: string): unknown {
+  const parsed = JSON.parse(line) as { observation?: PublicAuditV2BrowserObservation; protocolVersion?: number };
+  const observation = parsed.observation;
+  if (observation === undefined) return { linea: "fallo_de_ejecucion" };
+  return {
+    status: observation.status,
+    failureCode: observation.failureCode,
+    navigationCauseCode: observation.navigationCauseCode ?? null,
+    pageLoad: observation.pageLoad,
+    pendingRequestCount: observation.pendingRequestCount,
+    terceros: observation.thirdPartyRequests.map(({ hostname, outcome }) => ({ hostname, outcome })),
+  };
+}
+
+function summarizeResult(result: PublicAuditProcessorResultV2): unknown {
+  return {
+    outcome: result.outcome,
+    browserDiagnostic: result.outcome === "incomplete" ? result.browserDiagnostic ?? null : null,
+    causaCaptura: timelineCause(result) ?? null,
+  };
+}
+
+/** Ejecuta las aserciones del caso y, si fallan, añade el estado de todas las etapas al mensaje. */
+function withStages(trace: Trace, result: PublicAuditProcessorResultV2 | undefined, assertions: () => void): void {
+  try {
+    assertions();
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error);
+    throw new Error(`${message}\nEstado de las etapas: ${stageReport(trace, result)}`, { cause: error });
+  }
+}
 
 function requestIdOf(inputLine: string): string {
   return (JSON.parse(inputLine) as { requestId: string }).requestId;
@@ -351,6 +560,8 @@ function closeServer(server: Server | HttpsServer): Promise<void> {
       resolve();
       return;
     }
+    // Las peticiones colgadas (fixture /hang) mantienen sockets abiertos: se cierran antes de esperar al servidor.
+    server.closeAllConnections();
     server.close((error) => (error ? reject(error) : resolve()));
   });
 }

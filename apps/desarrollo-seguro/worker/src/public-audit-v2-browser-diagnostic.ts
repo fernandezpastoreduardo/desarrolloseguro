@@ -1,4 +1,5 @@
 import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
+import { NAVIGATION_CAUSE_CODES, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES } from "./public-audit-v2-browser-observation-types.js";
 import {
   PublicAuditV2BrowserContractError,
@@ -30,6 +31,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
+  ...NAVIGATION_CAUSE_CODES,
 ] as const;
 
 export type PublicAuditV2BrowserDiagnosticCode = (typeof PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES)[number];
@@ -65,9 +67,15 @@ export function diagnoseBrowserObservationError(error: unknown): PublicAuditV2Br
   return diagnosticOf(["observation_unexpected_error"]);
 }
 
-/** Diagnóstico de un fallo de navegador que la observación devuelve como resultado `failed`. */
-export function diagnoseBrowserFailure(failureCode: PublicAuditV2BrowserFailureCode): PublicAuditV2BrowserDiagnostic {
-  return diagnosticOf([failureCode]);
+/**
+ * Diagnóstico de un fallo de navegador que la observación devuelve como resultado `failed`. La causa interna de la
+ * navegación, si existe, se añade junto al código de fallo.
+ */
+export function diagnoseBrowserFailure(
+  failureCode: PublicAuditV2BrowserFailureCode,
+  navigationCauseCode?: NavigationCauseCode,
+): PublicAuditV2BrowserDiagnostic {
+  return diagnosticOf(navigationCauseCode === undefined ? [failureCode] : [failureCode, navigationCauseCode]);
 }
 
 /** Diagnóstico de un resultado de observación que no cumple la forma mínima (no es ni observed ni failed). */

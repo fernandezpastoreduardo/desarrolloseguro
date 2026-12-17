@@ -60,6 +60,51 @@ describe("public audit capture deterministic facts v2", () => {
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(otherBranchPlaceholder)).toThrow();
   });
 
+  describe("browser load completeness of a phase", () => {
+    it("rejects a pending third-party request when the browser load is complete", () => {
+      const facts = validFacts();
+      const before = facts.branches[0].phases[0]!;
+      before.thirdPartyRequests = [{
+        hostname: "ads.example.net", resourceType: "script", statusCode: null, outcome: "pending",
+        hasIdentifierParam: false, recognition: null, observedAt: before.checkpoints[0]!.observedAt!,
+      }];
+      expect(() => parsePublicAuditCaptureDeterministicFactsV2(facts)).toThrow("public_audit_capture_deterministic_facts_v2_invalid");
+    });
+
+    it("accepts a pending third-party request when the browser load is incomplete and publishes the flag", () => {
+      const facts = validFacts();
+      const before = facts.branches[0].phases[0]!;
+      before.browserLoadComplete = false;
+      before.thirdPartyRequests = [{
+        hostname: "ads.example.net", resourceType: "script", statusCode: null, outcome: "pending",
+        hasIdentifierParam: false, recognition: null, observedAt: before.checkpoints[0]!.observedAt!,
+      }];
+      const parsed = parsePublicAuditCaptureDeterministicFactsV2(facts);
+      expect(parsed.branches[0].phases[0]!.browserLoadComplete).toBe(false);
+      expect(parsed.branches[0].phases[0]!.thirdPartyRequests[0]!.outcome).toBe("pending");
+    });
+
+    it("treats a bundle without the field as complete, so pending facts stay rejected", () => {
+      const facts = validFacts();
+      const before = facts.branches[0].phases[0]! as Partial<PublicAuditCapturePhaseFactsV2>;
+      delete before.browserLoadComplete;
+      before.thirdPartyRequests = [{
+        hostname: "ads.example.net", resourceType: "script", statusCode: null, outcome: "pending",
+        hasIdentifierParam: false, recognition: null, observedAt: facts.branches[0].phases[0]!.checkpoints[0]!.observedAt!,
+      }];
+      expect(() => parsePublicAuditCaptureDeterministicFactsV2(facts)).toThrow("public_audit_capture_deterministic_facts_v2_invalid");
+      const withoutPending = validFacts();
+      delete (withoutPending.branches[0].phases[0] as Partial<PublicAuditCapturePhaseFactsV2>).browserLoadComplete;
+      expect(parsePublicAuditCaptureDeterministicFactsV2(withoutPending).branches[0].phases[0]!.browserLoadComplete).toBe(true);
+    });
+
+    it("rejects a non-boolean flag", () => {
+      const facts = validFacts();
+      (facts.branches[0].phases[0] as unknown as { browserLoadComplete: unknown }).browserLoadComplete = "false";
+      expect(() => parsePublicAuditCaptureDeterministicFactsV2(facts)).toThrow("public_audit_capture_deterministic_facts_v2_invalid");
+    });
+  });
+
   it("requires canonical timestamps and a nondecreasing sequential timeline", () => {
     const invalidDate = validFacts();
     invalidDate.branches[0].phases[0]!.checkpoints[0]!.observedAt = "2026-02-31T10:00:00.000Z";
@@ -350,6 +395,7 @@ function emptyPhase(
     })),
     sources: { network: "complete" as const, dns: "complete" as const, tls: "complete" as const, headers: "complete" as const },
     causes: { network: null, dns: null, tls: null, headers: null },
+    browserLoadComplete: true,
     events: [],
     dnsResolutions: [],
     tlsConnections: [],

@@ -37,9 +37,9 @@ La puerta de peticiones reutiliza `installRequestGate` (`privacy-browser-request
 
 ## Entrada y salida
 
-Entrada: `{ targetUrl, proxyUrl (obligatoria), signal, launcher?, timeoutMs? (120000, máximo 120000), settleMs? (2000), now? }`.
+Entrada: `{ targetUrl, proxyUrl (obligatoria), signal, launcher?, timeoutMs? (120000, máximo 120000; tiempo total de la observación, que manda sobre cualquier otro plazo), quietWindowMs? (1000, ventana de reposo de red tras `load`), quietMaxWaitMs? (30000, tope del reposo desde `load`), onDiagnostic?, now? }`. No existe `settleMs`.
 
-Salida: `PublicAuditV2BrowserObservation` con `status` (`observed` | `failed`), `failureCode`, `requestedHostname`, `observedAt` (UTC ISO con milisegundos), `cookies`, `webStorage`, `thirdPartyRequests` y `discardedEntries`.
+Salida: `PublicAuditV2BrowserObservation` con `status` (`observed` | `failed`), `failureCode`, `requestedHostname`, `observedAt` (UTC ISO con milisegundos), `pageLoad` (`complete` | `incomplete`, `null` si falla), `pendingRequestCount` (`null` si falla), `cookies`, `webStorage`, `thirdPartyRequests` y `discardedEntries`.
 
 ## Códigos de fallo
 
@@ -48,8 +48,9 @@ Salida: `PublicAuditV2BrowserObservation` con `status` (`observed` | `failed`), 
 | `invalid_target` | La `targetUrl` no es http(s) o su host no se puede normalizar. No se lanza navegador; `requestedHostname` va vacío. |
 | `invalid_proxy` | `proxyUrl` no es `http://` válida (sin credenciales, ruta, consulta ni fragmento). No se lanza navegador. |
 | `browser_launch_failed` | Fallo al lanzar el navegador, crear contexto o página. |
-| `navigation_timeout` | El tiempo total de la observación (`timeoutMs`, máximo 120 s) se agota. |
-| `navigation_failed` | Otro fallo de navegación distinto del timeout. |
+| `navigation_timeout` | Se agota el tiempo total de la observación (`timeoutMs`, máximo 120 s) o el plazo de navegación sin cabeceras HTTP. |
+| `navigation_failed` | Error inmediato de red sin respuesta HTTP que no es un timeout (conexión rechazada, DNS, proxy inalcanzable). |
+| `navigation_no_response` | `goto` devuelve `null`: la navegación termina sin objeto de respuesta. |
 | `request_budget_exceeded` | Se supera alguno de los límites de listas, de 1000 peticiones o de 64 MiB recibidos. |
 | `observation_read_failed` | Error al leer cookies o el estado global tras la carga. |
 | `observation_aborted` | La señal se aborta en cualquier etapa. |
