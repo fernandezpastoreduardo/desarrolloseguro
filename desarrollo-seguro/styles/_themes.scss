@@ -104,6 +104,10 @@
 
   --ds-logo-tile: #f4efe6;
 
+  // Hierba y erizo del borde inferior (meadow-hedgehog.md): blanco en oscuro.
+  --ds-meadow: #ffffff;
+  --ds-meadow-back-opacity: 0.32;
+
   // Extensión para el informe de /app/ (no cubierta por §8.1; pendiente de aprobación).
   // Estados de criterio. El incumplimiento usa el rojo de infracción (D7) en ambos temas.
   --ds-status-pass-bg: rgba(95, 242, 222, 0.12);
@@ -196,4 +200,8 @@
   --ds-status-na-border: #a4b0bc;
   --ds-shadow: rgba(32, 35, 34, 0.2);
   --ds-chart-na: #7b8490;
+
+  // Hierba y erizo del borde inferior (meadow-hedgehog.md): negro en el claro.
+  --ds-meadow: #000000;
+  --ds-meadow-back-opacity: 0.22;
 }
