@@ -80,9 +80,10 @@ export type ObservationValidationOptions = {
  */
 export function observationIssues(
   value: unknown,
-  options: ObservationValidationOptions = { afterRejectRequested: false },
+  options?: ObservationValidationOptions,
 ): ObservationIssueCode[] {
   const issues = new Set<ObservationIssueCode>();
+  const afterRejectRequested = options?.afterRejectRequested ?? false;
   if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
   const {
@@ -99,7 +100,7 @@ export function observationIssues(
   if (!Number.isSafeInteger(discardedEntries) || (discardedEntries as number) < 0) issues.add("observation_discarded_entries_invalid");
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   checkNavigationCause(value, status, failureCode, issues);
-  checkAfterReject(value, status, options.afterRejectRequested, issues);
+  checkAfterReject(value, status, afterRejectRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
