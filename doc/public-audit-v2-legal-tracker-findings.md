@@ -61,4 +61,4 @@ Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-
 
 ## Estado
 
-Implementado en el núcleo y con pruebas, y conectado a la composición del informe V2 del worker. Solo puede aparecer cuando el informe incluye la observación del navegador antes de elegir. Las variantes tras rechazar solo aparecen con la lectura posterior al rechazo activada. Esa observación todavía no está registrada en producción (ver [procesador determinista](public-audit-v2-deterministic-processor.md)), así que hoy ningún informe de producción contiene este hallazgo.
+Implementado en el núcleo y con pruebas, y conectado a la composición del informe V2 del worker. Solo puede aparecer cuando el informe incluye la observación del navegador antes de elegir. Las variantes tras rechazar solo aparecen con la lectura posterior al rechazo activada, que está activada en producción desde 2026-12-18. Aun así, el hallazgo solo aparece si el localizador determinista encuentra un control de rechazo claro (ver [procesador determinista](public-audit-v2-deterministic-processor.md)); si no lo encuentra, el informe no publica fase «tras rechazar».
