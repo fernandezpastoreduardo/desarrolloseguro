@@ -1,4 +1,8 @@
-import { resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import {
+  PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+  removePublicAuditLegalConsequenceBlockV1,
+  resolvePublicAuditFindingCopyV1,
+} from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { resolvePublicAuditModelAdvisoryCopyV2 } from "./public-audit-model-advisory-copy-v2.js";
@@ -20,7 +24,6 @@ import { MeasurementNotes } from "./public-audit-report-measurement-notes.js";
 import { measurementObservedAt } from "./public-audit-report-measurement-date.js";
 
 type PublicAuditReport = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
-type LegalProvision = PublicAuditReport["legalConsequences"][number]["provisions"][number];
 
 export function PublicAuditReportFindingsSection({ report }: { report: PublicAuditReport }) {
   const accredited = report.findings.filter(({ status }) => status === "accredited");
@@ -39,7 +42,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
               <li className="ds-audit-report__finding" key={finding.findingId}>
                 <p className="ds-audit-report__finding-state">{getFindingStatusLabel(finding.status)}</p>
                 <h3>{getFindingHeading(finding.classification, copy.title)}</h3>
-                <p>{copy.description}</p>
+                <p>{removePublicAuditLegalConsequenceBlockV1(copy.description)}</p>
                 <dl className="ds-audit-report__definition-grid">
                   <div><dt>{FINDING_SEVERITY_LABEL}</dt><dd>{getFindingSeverityLabel(finding.severity)}</dd></div>
                   <div><dt>Certeza</dt><dd>{getCertaintyLabel(finding.certainty)}</dd></div>
@@ -68,7 +71,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
               return (
                 <li className="ds-audit-report__finding" key={finding.findingId}>
                   <h3>{copy.title}</h3>
-                  <p>{copy.description}</p>
+                  <p>{removePublicAuditLegalConsequenceBlockV1(copy.description)}</p>
                   <p>{getCertaintyLabel(finding.certainty)} · {getPhaseLabel(finding.phase)}</p>
                   <IdentifierProofLine evidenceRefs={finding.evidenceRefs} report={report} />
                   <p>Este candidato no se presenta como hecho acreditado y no forma parte de la puntuación.</p>
@@ -155,6 +158,7 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
     <section className="ds-audit-report__legal" aria-labelledby="public-audit-legal-heading">
       <p className="ds-audit-report__eyebrow">Normativa y procedimiento</p>
       <h3 id="public-audit-legal-heading">Incumplimientos legales acreditados y consecuencias previstas</h3>
+      <p>{PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}</p>
       <ul className="ds-audit-report__finding-list">
         {report.legalConsequences.map((consequence) => {
           const finding = findings.get(consequence.findingId);
@@ -171,7 +175,6 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
                   )}
                   <p><strong>Organismo competente:</strong> {getLegalAuthorityLabel(provision.competentAuthority.code)}.</p>
                   <p><strong>Vía de actuación:</strong> {getLegalActionRouteLabel(provision.actionRouteCode)}</p>
-                  <FineSummary sanction={provision.sanction} />
                   <ul>
                     {provision.sanction.conditionCodes.map((code) => <li key={code}>{getLegalConditionLabel(code)}</li>)}
                   </ul>
@@ -183,24 +186,7 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
           );
         })}
       </ul>
-      <p>La cuantía indicada describe la escala prevista por la fuente; no es una sanción impuesta ni automática.</p>
     </section>
-  );
-}
-
-type PublishedSanction = LegalProvision["sanction"];
-
-/** A maximum-only sanction is presented as the legal maximum, never as an imposed or minimum amount. */
-function FineSummary({ sanction }: { sanction: PublishedSanction }) {
-  const { currency, minimumAmount, maximumAmount, percentageOfTurnover } = sanction;
-  if (maximumAmount !== null && minimumAmount === null) {
-    const turnover = percentageOfTurnover === null ? "" : ` o ${percentageOfTurnover}% de la facturación`;
-    return <p><strong>Multa máxima prevista:</strong> {formatMoney(maximumAmount, currency)}{turnover}.</p>;
-  }
-  return (
-    <p>
-      <strong>Escala económica:</strong> {formatSanction(currency, minimumAmount, maximumAmount, percentageOfTurnover)}.
-    </p>
   );
 }
 
@@ -230,21 +216,4 @@ function getConsequenceLabel(value: PublicAuditPublishedReportV1["legalConsequen
     civil_liability: "responsabilidad civil",
     other: "consecuencia prevista por la fuente",
   }[value];
-}
-
-function formatSanction(currency: string, minimum: number | null, maximum: number | null, percentage: number | null): string {
-  const amounts = minimum !== null && maximum !== null
-    ? `${formatMoney(minimum, currency)}–${formatMoney(maximum, currency)}`
-    : maximum !== null ? `hasta ${formatMoney(maximum, currency)}`
-      : minimum !== null ? `desde ${formatMoney(minimum, currency)}` : "";
-  const turnover = percentage === null ? "" : `${percentage}% de la facturación`;
-  return [amounts, turnover].filter(Boolean).join(" o ");
-}
-
-function formatMoney(value: number, currency: string): string {
-  try {
-    return new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(value);
-  } catch {
-    return `${value} ${currency}`;
-  }
 }

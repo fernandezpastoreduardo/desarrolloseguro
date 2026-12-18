@@ -3,6 +3,7 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public
 import { afterEach, describe, expect, it } from "vitest";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
+import { PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174201";
 const COOKIE_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174211";
@@ -94,8 +95,8 @@ describe("accredited legal finding presentation", () => {
     expect(screen.queryByText(/Incumplimiento legal acreditado: Incumplimiento legal acreditado/u)).not.toBeInTheDocument();
   });
 
-  it("shows precepto, competent authority, action route and the maximum fine with the legal disclaimer", () => {
-    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+  it("shows precepto, competent authority and action route once, with the common legal block as the only fine notice", () => {
+    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
 
     const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
     expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
@@ -103,16 +104,31 @@ describe("accredited legal finding presentation", () => {
     );
     expect(within(legal).getByText(/Precepto:/u).closest("p")).toHaveTextContent("Precepto: Ley 34/2002 (texto consolidado), art. 38.4.g.");
     expect(within(legal).getByText(/Clasificación:/u).closest("p")).toHaveTextContent("Clasificación: infracción administrativa.");
-    expect(within(legal).getByText(/Calificación legal:/u).closest("p")).toHaveTextContent(
+    const provision = within(legal).getByText(/Precepto:/u).closest("article")!;
+    expect(within(provision).getByText(/Calificación legal:/u).closest("p")).toHaveTextContent(
       "Calificación legal: infracción leve (art. 38.4.g LSSI).",
     );
-    expect(within(legal).getByText(/Organismo competente:/u).closest("p")).toHaveTextContent(
+    expect(within(provision).getByText(/Organismo competente:/u).closest("p")).toHaveTextContent(
       "Organismo competente: Agencia Española de Protección de Datos (AEPD).",
     );
-    expect(within(legal).getByText(/Vía de actuación:/u).closest("p")).toHaveTextContent("De oficio o por denuncia; la denuncia no es requisito.");
-    expect(within(legal).getByText(/Multa máxima prevista:/u).closest("p")).toHaveTextContent("Multa máxima prevista: 30.000,00 €.");
-    expect(within(legal).getByText(/no es una sanción impuesta ni automática/u)).toBeInTheDocument();
+    expect(within(provision).getByText(/Vía de actuación:/u).closest("p")).toHaveTextContent("De oficio o por denuncia; la denuncia no es requisito.");
+    const block = within(legal).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
+    expect(block).toHaveLength(1);
+    expect(block[0]).toHaveTextContent("Multa máxima legal: 30.000 €, conforme al artículo 39.1.c.");
+    expect(block[0]).toHaveTextContent("no se acumula automáticamente con otros hallazgos.");
+    expect(within(legal).queryByText(/Multa máxima prevista:/u)).not.toBeInTheDocument();
     expect(within(legal).queryByText(/Escala económica/u)).not.toBeInTheDocument();
+    expect(container.textContent?.match(/Multa máxima/gu)).toHaveLength(1);
+  });
+
+  it("lists each legal finding with its own text only, without the common legal block", () => {
+    const { container } = render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const finding = screen.getByRole("heading", { level: 3, name: /cookies de seguimiento antes de elegir/iu }).closest("li")!;
+    expect(within(finding).getByText(/instalación observada de cookies/u)).toBeInTheDocument();
+    expect(within(finding).queryByText(/Calificación legal/u)).toBeNull();
+    expect(within(finding).queryByText(/Multa/u)).toBeNull();
+    expect(within(finding).queryByText(/no se acumula/u)).toBeNull();
+    expect(container.textContent?.match(/no se acumula automáticamente/gu)).toHaveLength(1);
   });
 
   it("keeps the wording contundent: a legal breach, never a signal or a risk", () => {
