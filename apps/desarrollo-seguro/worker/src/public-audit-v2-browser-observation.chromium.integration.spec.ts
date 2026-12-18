@@ -257,6 +257,89 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(JSON.stringify(result)).not.toContain("ds-sent-other-77");
   });
 
+  /**
+   * Observa una portada cuyo script decide el identificador enviado a un proveedor catalogado. El script corre en cada
+   * carga: la recarga repite lo que la página conserva en `window.name` y el contexto limpio empieza sin nada.
+   */
+  async function observeRepeatable(pageScript: string) {
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/collect")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<script>${pageScript} document.write('<img alt="" src="http://${ANALYTICS_HOST}/collect?uid=' + id + '">');</script></main></body></html>`);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxiedHostnames: string[] = [];
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (launchOptions) => chromium.launch(launchOptions),
+      timeoutMs: 30_000,
+      cookieless: {
+        catalog: createDefaultPublicAuditTrackerCatalogV2(),
+        writeDiagnostic: (diagnostic: PublicAuditV2CookielessDiagnostic) => diagnostics.push(diagnostic),
+      },
+    });
+    return { result, diagnostics };
+  }
+
+  const REPEATED_SCRIPT = `var id = window.name.length >= 8 ? window.name : (window.name = "ds-rep-" + Math.random().toString(36).slice(2));`;
+
+  it("publishes a repeated proof for an identifier the client keeps across reloads and that a clean context does not have", { timeout: 60_000 }, async () => {
+    const { result, diagnostics } = await observeRepeatable(REPEATED_SCRIPT);
+
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [{ providerId: "hotjar", proof: "repeated" }] });
+    // Las cargas auxiliares no cambian la observación: solo consta la primera carga.
+    expect(result.thirdPartyRequests).toEqual([
+      { hostname: ANALYTICS_HOST, resourceType: "image", statusCode: 200, outcome: "completed", hasIdentifierParam: true },
+    ]);
+    expect(diagnostics).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("uid");
+  });
+
+  it("publishes no provider when the identifier changes on every load", { timeout: 60_000 }, async () => {
+    const { result, diagnostics } = await observeRepeatable(`var id = "ds-dist-" + Math.random().toString(36).slice(2);`);
+
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("publishes no provider when a fixed site parameter also appears in the clean context, without leaking it", { timeout: 60_000 }, async () => {
+    const { result, diagnostics } = await observeRepeatable(`var id = "ds-site-fixed-0001";`);
+
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(diagnostics).toEqual([]);
+    expect(JSON.stringify({ result, diagnostics })).not.toContain("ds-site-fixed-0001");
+  });
+
+  it("publishes both proofs when the identifier is stored in localStorage and also repeats without being stored", { timeout: 60_000 }, async () => {
+    const { result, diagnostics } = await observeRepeatable(
+      `var id = window.name.length >= 8 ? window.name : (window.name = "ds-both-" + Math.random().toString(36).slice(2)); localStorage.setItem("ds_visitor", id);`,
+    );
+
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [{ providerId: "hotjar", proof: "both" }] });
+    expect(diagnostics).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("ds-both-");
+  });
+
   it("omits cookielessIdentifier entirely when the option is absent", { timeout: 60_000 }, async () => {
     const { result } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: false });
 

@@ -1,5 +1,7 @@
 import {
+  PUBLIC_AUDIT_V2_COOKIELESS_PROOFS,
   PUBLIC_AUDIT_V2_COOKIELESS_STATUSES,
+  type PublicAuditV2CookielessProof,
   MAX_COOKIES,
   MAX_STORAGE_KEYS,
   MAX_THIRD_PARTY_REQUESTS,
@@ -201,16 +203,17 @@ function cookielessIssues(value: unknown): ObservationIssueCode[] {
   if (!PUBLIC_AUDIT_V2_COOKIELESS_STATUSES.includes(value.status as never)) return ["cookieless_status_invalid"];
   const providers = value.providers;
   if (!Array.isArray(providers) || providers.length > MAX_COOKIELESS_PROVIDERS) return ["cookieless_providers_invalid"];
-  // Solo un resultado `measured` puede traer proveedores; los estados sin medición los traen vacíos.
-  if (value.status !== "measured" && providers.length > 0) return ["cookieless_providers_invalid"];
+  // Sin medición de la bandera no hay proveedores; un estado no medido solo trae pruebas ya completadas, nunca `both`.
+  if (value.status === "not_measured_disabled" && providers.length > 0) return ["cookieless_providers_invalid"];
   if (!providers.every(isCookielessProvider) || !isStrictlyAscendingProviderIds(providers)) return ["cookieless_providers_invalid"];
+  if (value.status !== "measured" && providers.some((provider) => provider.proof === "both")) return ["cookieless_providers_invalid"];
   return [];
 }
 
-function isCookielessProvider(value: unknown): boolean {
+function isCookielessProvider(value: unknown): value is { providerId: string; proof: PublicAuditV2CookielessProof } {
   return isRecord(value) && hasExactKeys(value, COOKIELESS_PROVIDER_KEYS) &&
     typeof value.providerId === "string" && COOKIELESS_PROVIDER_ID_PATTERN.test(value.providerId) &&
-    value.proof === "stored";
+    PUBLIC_AUDIT_V2_COOKIELESS_PROOFS.includes(value.proof as never);
 }
 
 /** Orden ascendente estricto: sin duplicados y en orden fijo, para que el resultado sea determinista. */

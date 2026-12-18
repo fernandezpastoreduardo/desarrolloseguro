@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en tres piezas. C1 (huellas) está implementada. **C2a** (medición antes de elegir, tras bandera) está implementada y se describe abajo. Pendientes: **C2b** (recarga, contexto limpio, prueba «repetido» y presupuesto de 30 s) y **C3** (regla, hallazgos y copy).
+Estado: **en preparación**. Entrega en tres piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera) y **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera) están implementadas. Pendiente: **C3** (regla, hallazgos y copy).
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -50,13 +50,13 @@ Alcance: medir, en la observación previa a la elección, la prueba «almacenado
 
 ### Contrato publicado
 
-Campo opcional `cookielessIdentifier` de la observación. Solo aparece en observaciones `observed` cuando la medición se pidió; si no se pidió, el campo está **ausente** (no se emite `not_measured_disabled`, estado reservado en el contrato).
+Campo opcional `cookielessIdentifier` de la observación. Solo aparece en observaciones `observed` cuando la medición se pidió; si no se pidió, el campo está **ausente** (no se emite `not_measured_disabled`, estado reservado en el contrato). Desde C2b el contrato es el de la sección de C2b.
 
 ```
-cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_measured_failed", providers: [{ providerId, proof: "stored" }] }
+cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_measured_budget" | "not_measured_failed", providers: [{ providerId, proof: "stored" | "repeated" | "both" }] }
 ```
 
-- `providers` va ordenado por `providerId`, sin duplicados, y solo con `measured`. Máximo 64 entradas. `proof` es siempre `"stored"` en C2a.
+- `providers` va ordenado por `providerId`, sin duplicados. Máximo 64 entradas. La semántica completa de estado y prueba está en la pieza C2b. En C2a, `proof` es `"stored"`.
 - Un fallo de lectura de valores o de huellas da `not_measured_failed` sin proveedores; la observación sigue `observed` y no se oculta el fallo. El diagnóstico interno es `{ type, stage, causeCode }` con códigos cerrados (`stored_values_read_failed`, `fingerprint_failed`), sin valores, URLs ni nombres de parámetro.
 - El validador exige el campo en toda observación `observed` con la medición pedida (`observation_cookieless_missing`) y lo rechaza si no se pidió (`observation_cookieless_unexpected`).
 
@@ -72,20 +72,62 @@ cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_meas
 - Chromium real: un valor de ≥ 8 caracteres guardado en `localStorage` y enviado como `uid` a un host catalogado produce `providers: [{ providerId, proof: "stored" }]`; un valor enviado distinto no produce proveedores; ni el resultado serializado ni los diagnósticos contienen el valor.
 - Contrato: validador, entrada canónica (`cookieless` solo si es true) y expectativa de salida; coordinador con `cookieless_disabled`; test de política de Compose con `:-false` en coordinador y worker.
 
-## Medición y presupuesto (C2b, pendiente)
+## Pieza C2b: prueba «repetido», contexto limpio y presupuesto (implementada tras bandera)
 
-- La medición requiere una segunda carga en el mismo contexto y una carga en un contexto limpio.
-- Añade como máximo **30 s por análisis**. Si no cabe en ese presupuesto, el estado es `not_measured_budget` y **no hay hallazgo**.
-- Va tras el flag `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **apagado por defecto**. Con el flag apagado, el estado es `not_measured_disabled` y no hay hallazgo.
-- Si la medición falla por cualquier otra causa, el estado es `not_measured_failed` y no hay hallazgo.
-- Solo `measured` puede producir hallazgos.
+Alcance: la prueba «repetido» (recarga en el mismo contexto y carga en un contexto limpio), el criterio de respuesta real (aplicado también a «almacenado») y la semántica de estado. No incluye hallazgos, copy ni cambios en el informe (C3).
 
-| Estado | Significado | Hallazgo |
+### Prueba «repetido»
+
+- Tras la carga y las lecturas actuales, y antes de elegir, la observación:
+  1. **Recarga** la página en el mismo contexto (`page.reload`) y registra las peticiones a proveedores del catálogo de esa carga.
+  2. Abre un **contexto limpio** nuevo (sin cookies ni almacenamiento) con la misma fábrica de contexto que la observación (misma política de red, SSRF, bloqueos, User-Agent y viewport) y carga la URL final, registrando sus peticiones.
+  3. Calcula huellas con el **mismo generador** de la observación (misma sal) para la primera carga, la recarga y el contexto limpio.
+- Un proveedor acredita «repetido» si alguna huella de su petición válida aparece en la primera carga **y** en la recarga, y no aparece en **ninguna** petición válida del contexto limpio (`hasRepeatedIdentifierAbsentFromCleanContext`, decidido por proveedor).
+- Una carga que no llega a `load` y a reposo dentro de su plazo se considera **incompleta**: la prueba queda `failed`. Ausencia en un contexto limpio incompleto no es evidencia de ausencia.
+- El contexto limpio se cierra **siempre** (en `finally`), también en fallo, presupuesto o parada.
+- La observación pausa su propio registro de peticiones durante la prueba: la recarga y el contexto limpio no añaden entradas a `thirdPartyRequests`, no cambian `discardedEntries` ni la lista de terceros que usan las reglas A y B.
+
+### Criterio de petición válida (C2b, aplicado también a «almacenado»)
+
+Solo cuenta una petición a un proveedor del catálogo con **respuesta real del servidor**: código 2xx o 3xx y sin la cabecera `non-authoritative-reason: HSTS`. No cuentan:
+
+- Las redirecciones internas de Chromium por HSTS (307 con esa cabecera): son del navegador, no del proveedor.
+- Las respuestas 4xx y 5xx.
+- Las peticiones fallidas, bloqueadas o pendientes.
+
+Lo que se decide aquí solo afecta a la medición sin cookies. Las listas de terceros de la observación (`thirdPartyRequests`, que usan las reglas A y B) no cambian. Pendiente de decisión para C3: esas reglas siguen contando como `completed` las redirecciones internas de HSTS.
+
+### Presupuesto
+
+- Toda la prueba «repetido» (recarga y contexto limpio) tiene un tope de **30 s desde su inicio**, con una señal de aborto cooperativa. Al agotarse, la prueba es `budget` y el contexto limpio se cierra.
+- La carrera con el presupuesto no espera a que la operación pendiente de Playwright termine: la prueba devuelve `budget` y el cierre de la sesión libera lo que quede.
+- La observación se detiene igual que antes si la puerta de peticiones supera su presupuesto compartido (`request_budget_exceeded`); las peticiones de las cargas auxiliares cuentan para ese presupuesto.
+
+### Semántica de estado (C2b)
+
+El estado y los proveedores se combinan en `buildCookielessIdentifier` (función pura):
+
+| Estado | Cuándo | Proveedores |
 | --- | --- | --- |
-| `measured` | La medición se completó dentro del presupuesto | Sí, si se cumple una prueba |
-| `not_measured_budget` | No cabe en 30 s | No |
-| `not_measured_disabled` | Flag apagado | No |
-| `not_measured_failed` | Fallo de la medición | No |
+| `measured` | «almacenado» y «repetido» completadas | Con `stored`, `repeated` o `both`. |
+| `not_measured_budget` | «repetido» agotó el presupuesto y «almacenado» se completó | Los acreditados por «almacenado» (`stored`). |
+| `not_measured_failed` | Falló alguna prueba | Los acreditados por la prueba que sí se completó (`stored` o `repeated`). |
+| `not_measured_disabled` | Bandera apagada | Ninguno (el campo no se publica). |
+
+- Un fallo real tiene prioridad sobre el presupuesto agotado.
+- Una prueba completada es evidencia positiva independiente: sus proveedores se conservan aunque la otra no se complete. `both` solo aparece en `measured`.
+- `measured` no implica hallazgo: el campo sigue sin generar hallazgos ni cambiar el informe (C3).
+
+### Diagnósticos (códigos cerrados)
+
+Etapas `repeat_reload` y `repeat_clean_context`. Causas: `reload_failed`, `clean_context_failed`, `load_incomplete`, `budget_exceeded`, `probe_aborted`. Nunca valores, URLs, nombres de parámetro ni huellas.
+
+### Criterios de aceptación de C2b
+
+- Unitarios (sin navegador): combinación de `stored`, `repeated` y `both`; exclusiones de GTM y Matomo; presupuesto agotado (la prueba responde sin esperar a la operación pendiente); fallo de recarga (no abre el contexto limpio); fallo de apertura y de carga del contexto limpio; cierre del contexto limpio siempre; carga incompleta como `failed`; parada de la observación como `probe_aborted`; criterio de respuesta real frente a HSTS 307 y 404/500; pausa del tracker.
+- Chromium real con páginas y servidores loopback: identificador generado y persistido por el cliente (en `window.name`) que se repite en la recarga y no aparece en el contexto limpio → `repeated`; valor distinto en cada carga → sin proveedor; valor fijo del sitio en el contexto limpio → sin proveedor; valor en `localStorage` y repetido → `both`. Ni el resultado ni los diagnósticos contienen el valor.
+- Limitación de verificación: la redirección HSTS interna de Chromium no se pudo reproducir en el laboratorio local (HSTS no se almacena con certificados sin confianza). Su exclusión se verifica con la cabecera `non-authoritative-reason` en pruebas unitarias.
+- Validador: acepta `not_measured_budget` y `not_measured_failed` con proveedores `stored` o `repeated`; rechaza `both` fuera de `measured` y proveedores con `not_measured_disabled`.
 
 ## Regla de hallazgos y copy (C3)
 

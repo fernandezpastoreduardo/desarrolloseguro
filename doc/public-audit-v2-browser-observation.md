@@ -144,10 +144,24 @@ Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
   que aparece tras cientos de otros elementos de la página sigue siendo localizable. Si la página tiene más de 512 botones o enlaces, la lectura
   se considera incompleta, no se hace clic y el informe no publica esa fase. El motivo queda solo en el registro técnico del worker.
 
-## Seguimiento sin cookies (en preparación)
+## Seguimiento sin cookies
 
-Está en preparación una regla que detectará si un proveedor de seguimiento recibe un identificador que se repite entre cargas o que coincide con un valor guardado en el navegador. Hoy la observación previa a la elección puede medir la segunda parte, la coincidencia con valores guardados, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`. Esa bandera está **apagada** en producción: sin ella el informe no cambia.
+Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` **activa**, la observación previa a la elección mide si un proveedor de seguimiento del catálogo curado recibe un identificador del visitante que no depende de las cookies. La bandera está **apagada** en producción: sin ella el campo `cookielessIdentifier` no aparece y el informe no cambia.
 
-Con la bandera activa, la observación registra por proveedor del catálogo curado si una petición completada le envió un identificador que coincide con un valor guardado en `localStorage`, `sessionStorage` o cookies del sitio. Solo se miden identificadores de al menos 8 caracteres, y se leen como máximo 64 valores de hasta 512 caracteres. El resultado es solo el nombre del proveedor y la prueba («almacenado»): nunca valores, huellas ni URLs.
+Con la bandera activa se hacen dos pruebas sobre cada proveedor:
 
-Lo que **no** hace todavía: no genera hallazgos, no aparece en el informe público, no mide la prueba «repetido» ni recarga la página. Esas piezas siguen pendientes. Detalle técnico en [`agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md).
+- **Prueba «almacenado»:** una petición completada al proveedor lleva un identificador igual a un valor de al menos 8 caracteres guardado en `localStorage`, `sessionStorage` o cookies del sitio. Se leen como máximo 64 valores de hasta 512 caracteres.
+- **Prueba «repetido»:** tras la carga, la página se recarga en el mismo navegador y la URL final se carga en un contexto limpio (sin cookies ni almacenamiento). Un identificador que aparece en la carga y en la recarga, pero no en el contexto limpio, acredita el proveedor.
+
+Solo cuenta una petición con respuesta real del servidor (2xx o 3xx). No cuentan las peticiones fallidas, bloqueadas o pendientes, ni las redirecciones internas del navegador por HSTS.
+
+El resultado es, por proveedor, solo el nombre del proveedor y la prueba que lo acredita: «almacenado», «repetido» o ambas. Un estado indica si la medición está completa:
+
+| Estado | Significado |
+| --- | --- |
+| `measured` | Las dos pruebas se completaron. |
+| `not_measured_budget` | La prueba «repetido» no cabe en 30 segundos. Los proveedores ya acreditados por «almacenado» se mantienen. |
+| `not_measured_failed` | Alguna prueba falló o la carga no se completó. Los proveedores ya acreditados por la otra prueba se mantienen. |
+| `not_measured_disabled` | Bandera apagada (no se publica en el resultado). |
+
+Lo que **no** hace todavía: no genera hallazgos, no cambia el informe público y no aparece en él. La regla y su texto llegarán en una pieza posterior, con revisión jurídica. Detalle técnico en [`agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md).

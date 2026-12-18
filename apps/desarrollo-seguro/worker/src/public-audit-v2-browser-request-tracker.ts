@@ -15,6 +15,9 @@ export type DiscardCounter = { discardedEntries: number };
  */
 export type TrackedRequestListener = (request: Request, entry: PublicAuditV2BrowserThirdPartyRequest) => void;
 
+/** Aviso opcional por cada respuesta de una petición registrada. Solo recibe la respuesta viva; no la guarda. */
+export type TrackedResponseListener = (response: Response, entry: PublicAuditV2BrowserThirdPartyRequest) => void;
+
 /**
  * Registra peticiones de terceros (hostname distinto del auditado) con metadatos mínimos, y acumula los bytes
  * recibidos para el presupuesto. No bloquea ni modifica: el bloqueo lo hace la puerta de peticiones, que avisa con
@@ -32,6 +35,13 @@ export class ThirdPartyRequestTracker {
   private readonly ownHostnames: Set<string>;
   private receivedBytes = 0;
   private byteCountFailed = false;
+  private paused = false;
+  private readonly handlers = {
+    request: (request: Request) => this.onRequest(request),
+    response: (response: Response) => this.onResponse(response),
+    requestfailed: (request: Request) => this.onRequestFailed(request),
+    requestfinished: (request: Request) => this.onRequestFinished(request),
+  };
   /** True cuando se superó un presupuesto (terceros o bytes); a partir de entonces no se registra nada más. */
   overflowed = false;
 
@@ -39,15 +49,37 @@ export class ThirdPartyRequestTracker {
     private readonly requestedHostname: string,
     private readonly counter: DiscardCounter,
     private readonly onTrackedRequest?: TrackedRequestListener,
+    private readonly onTrackedResponse?: TrackedResponseListener,
   ) {
     this.ownHostnames = new Set([requestedHostname]);
   }
 
   attach(page: Page): void {
-    page.on("request", (request) => this.onRequest(request));
-    page.on("response", (response) => this.onResponse(response));
-    page.on("requestfailed", (request) => this.onRequestFailed(request));
-    page.on("requestfinished", (request) => this.onRequestFinished(request));
+    page.on("request", this.handlers.request);
+    page.on("response", this.handlers.response);
+    page.on("requestfailed", this.handlers.requestfailed);
+    page.on("requestfinished", this.handlers.requestfinished);
+  }
+
+  /** Deja de escuchar la página. Las entradas ya registradas se conservan. */
+  detach(page: Page): void {
+    page.off("request", this.handlers.request);
+    page.off("response", this.handlers.response);
+    page.off("requestfailed", this.handlers.requestfailed);
+    page.off("requestfinished", this.handlers.requestfinished);
+  }
+
+  /**
+   * Suspende el registro de peticiones y de bloqueos: mientras dure, la página no añade entradas ni cuenta descartes.
+   * Los bytes sí se siguen sumando al presupuesto. Se usa para cargas auxiliares (prueba «repetido») que no deben
+   * alterar la observación.
+   */
+  pause(): void {
+    this.paused = true;
+  }
+
+  resume(): void {
+    this.paused = false;
   }
 
   entries(): PublicAuditV2BrowserThirdPartyRequest[] {
@@ -66,6 +98,7 @@ export class ThirdPartyRequestTracker {
   markBlocked(request: Request): void {
     if (this.blockedRequests.has(request)) return;
     this.blockedRequests.add(request);
+    if (this.paused) return;
     this.counter.discardedEntries += 1;
     const entry = this.byRequest.get(request);
     if (entry === undefined) return;
@@ -95,7 +128,7 @@ export class ThirdPartyRequestTracker {
   }
 
   private onRequest(request: Request): void {
-    if (this.overflowed || this.blockedRequests.has(request)) return;
+    if (this.paused || this.overflowed || this.blockedRequests.has(request)) return;
     const hostname = hostnameFromUrl(request.url());
     if (hostname === null) {
       this.counter.discardedEntries += 1;
@@ -127,6 +160,7 @@ export class ThirdPartyRequestTracker {
     if (!entry) return;
     entry.statusCode = response.status();
     entry.outcome = "completed";
+    this.onTrackedResponse?.(response, entry);
   }
 
   private onRequestFailed(request: Request): void {
