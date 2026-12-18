@@ -8,6 +8,10 @@ import {
   type PublicAuditCaptureWebStorageFactV2,
 } from "./public-audit-browser-before-choice-facts-v2.js";
 import {
+  parsePublicAuditIdentifierTransmissionV1,
+  type PublicAuditIdentifierTransmissionV1,
+} from "./public-audit-identifier-transmission-v1.js";
+import {
   hasExactKeys,
   isCanonicalHostname,
   isCanonicalUtc,
@@ -118,6 +122,15 @@ export type PublicAuditCapturePhaseFactsV2 = {
   cookies: PublicAuditCaptureCookieFactV2[];
   webStorage: PublicAuditCaptureWebStorageFactV2[];
   thirdPartyRequests: PublicAuditCaptureThirdPartyRequestFactV2[];
+  /**
+   * Medición sin cookies (C3b-1). Solo en `before_consent`, y solo si la observación la pidió: ausente en otro caso.
+   * `observedAt` es el del checkpoint `initial`.
+   */
+  identifierTransmission?: PublicAuditCaptureIdentifierTransmissionFactV2;
+};
+
+export type PublicAuditCaptureIdentifierTransmissionFactV2 = PublicAuditIdentifierTransmissionV1 & {
+  observedAt: string;
 };
 
 export type PublicAuditCaptureBranchFactsV2<B extends PublicAuditCaptureBranchV2 = PublicAuditCaptureBranchV2> = {
@@ -165,6 +178,7 @@ const PHASE_KEYS = [
   "phase", "checkpoints", "sources", "causes", "events", "dnsResolutions", "tlsConnections",
   "cookies", "webStorage", "thirdPartyRequests",
 ] as const;
+const OPTIONAL_PHASE_KEYS = ["browserLoadComplete", "identifierTransmission"] as const;
 const RESOURCE_TYPES = PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2;
 const TLS_PROTOCOLS = ["TLSv1", "TLSv1.1", "TLSv1.2", "TLSv1.3", "other"] as const;
 
@@ -224,7 +238,7 @@ function parsePhase(
   expectedPhase: PublicAuditCapturePhaseV2,
   requestedHostname: string,
 ): PublicAuditCapturePhaseFactsV2 {
-  if (!isRecord(input) || !(hasExactKeys(input, PHASE_KEYS) || hasExactKeys(input, [...PHASE_KEYS, "browserLoadComplete"]))
+  if (!isRecord(input) || !hasPhaseKeys(input)
     || input.phase !== expectedPhase || !Array.isArray(input.checkpoints) ||
       !Array.isArray(input.events) || !Array.isArray(input.dnsResolutions) || !Array.isArray(input.tlsConnections) ||
       input.events.length > MAX_SOURCE_FACTS_PER_BRANCH || input.dnsResolutions.length > MAX_SOURCE_FACTS_PER_BRANCH ||
@@ -255,10 +269,35 @@ function parsePhase(
     networkComplete: sources.network === "complete",
     browserLoadComplete,
   });
+  const identifierTransmission = Object.hasOwn(input, "identifierTransmission")
+    ? parseIdentifierTransmissionFact(input.identifierTransmission, expectedPhase, checkpointByName)
+    : undefined;
   return {
     phase: expectedPhase, checkpoints, sources, causes, browserLoadComplete, events, dnsResolutions, tlsConnections,
     cookies: browser.cookies, webStorage: browser.webStorage, thirdPartyRequests: browser.thirdPartyRequests,
+    ...(identifierTransmission === undefined ? {} : { identifierTransmission }),
   };
+}
+
+/** Claves obligatorias de una fase; `browserLoadComplete` e `identifierTransmission` son opcionales y no admiten extras. */
+function hasPhaseKeys(input: Record<string, unknown>): boolean {
+  const allowed: readonly string[] = [...PHASE_KEYS, ...OPTIONAL_PHASE_KEYS];
+  return PHASE_KEYS.every((key) => Object.hasOwn(input, key)) &&
+    Reflect.ownKeys(input).every((key) => typeof key === "string" && allowed.includes(key));
+}
+
+/** La medición sin cookies solo existe en `before_consent` y se fecha en su checkpoint `initial` completo. */
+function parseIdentifierTransmissionFact(
+  input: unknown,
+  phase: PublicAuditCapturePhaseV2,
+  checkpointByName: ReadonlyMap<PublicAuditCaptureCheckpointV2, PublicAuditCaptureCheckpointFactV2>,
+): PublicAuditCaptureIdentifierTransmissionFactV2 {
+  const initial = checkpointByName.get("initial");
+  if (phase !== "before_consent" || initial?.status !== "complete" || initial.observedAt === null ||
+      !isRecord(input) || !hasExactKeys(input, ["observedAt", "status", "providers"]) ||
+      input.observedAt !== initial.observedAt) invalid();
+  const { status, providers } = parsePublicAuditIdentifierTransmissionV1({ status: input.status, providers: input.providers });
+  return { observedAt: initial.observedAt, status, providers };
 }
 
 /** Ausente en bundles anteriores al campo: se interpreta como carga completa (regla estricta). */

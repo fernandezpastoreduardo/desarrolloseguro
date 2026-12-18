@@ -37,6 +37,8 @@ El catálogo completo vive en el worker. Core solo comprueba que la anotación t
 
 Nombres de cookie y claves de almacenamiento sí se publican: son la evidencia del hallazgo y no son datos personales, porque el sistema nunca guarda valores. Lo que no se publica son valores, URLs ni la versión del catálogo.
 
+Cuando la medición sin cookies está activa, el informe añade antes de elegir el estado de esa medición y, por proveedor acreditado, su identificador y la prueba que lo acredita (`identificador transmitido a un proveedor (medido)`). Es evidencia categórica sin hallazgo asociado; no se publica ningún valor ni huella. Detalle en [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md#seguimiento-sin-cookies).
+
 ## Límites
 
 - Máximo 400 cookies, 400 claves de almacenamiento y 400 peticiones de terceros por rama. Si una captura supera un límite, el conjunto entero se rechaza y no se recorta.

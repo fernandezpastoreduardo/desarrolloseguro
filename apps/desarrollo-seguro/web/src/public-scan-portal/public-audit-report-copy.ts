@@ -138,7 +138,22 @@ export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidenc
     cookie: "Cookie",
     web_storage: "Almacenamiento web",
     third_party_request: "Petición a un tercero",
+    identifier_measurement: "Medición de identificadores sin cookies",
+    identifier_transmission: "Identificador transmitido a un proveedor (medido)",
   }[type];
+}
+
+const IDENTIFIER_MEASUREMENT_STATUS_LABELS = {
+  measured: "Medición completa",
+  not_measured_budget: "Medición incompleta: se agotó el tiempo",
+  not_measured_failed: "Medición incompleta: falló una prueba",
+} as const;
+
+/** Dato que identifica cada fila de evidencia: el host, o para la medición sin cookies, el proveedor o su estado. */
+export function getEvidenceSubjectLabel(item: PublicAuditPublishedReportV1["evidence"][number]): string {
+  if (item.type === "identifier_transmission") return item.providerId;
+  if (item.type === "identifier_measurement") return IDENTIFIER_MEASUREMENT_STATUS_LABELS[item.status];
+  return item.hostname;
 }
 
 export function getLegalAuthorityLabel(code: string): string {

@@ -211,6 +211,10 @@ function browserBeforeChoiceFacts(
     cookies: browser.cookies.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
     webStorage: browser.webStorage.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
     thirdPartyRequests: browser.thirdPartyRequests.map((fact) => ({ ...fact, observedAt: initialObservedAt })),
+    // La medición sin cookies (C3b-1) se fecha en el checkpoint inicial, igual que los hechos de navegador.
+    ...(browser.identifierTransmission === undefined ? {} : {
+      identifierTransmission: { ...browser.identifierTransmission, observedAt: initialObservedAt },
+    }),
   };
 }
 

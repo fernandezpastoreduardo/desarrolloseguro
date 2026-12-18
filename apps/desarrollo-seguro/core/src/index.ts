@@ -19,6 +19,7 @@ export * from "./public-audit-score-v1.js";
 export * from "./public-audit-source-registry-v1.js";
 export * from "./hostname-policy.js";
 export * from "./public-audit-capture-deterministic-facts-v2.js";
+export * from "./public-audit-identifier-transmission-v1.js";
 export * from "./public-audit-causal-rule-catalog-v1.js";
 export * from "./public-audit-causal-validation-v1.js";
 export * from "./public-audit-deterministic-measurements-v1.js";

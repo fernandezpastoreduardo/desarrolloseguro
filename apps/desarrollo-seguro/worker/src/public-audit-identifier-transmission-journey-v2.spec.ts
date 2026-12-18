@@ -1,0 +1,144 @@
+import {
+  createPublicAuditCausalValidationV1,
+  parsePublicAuditCaptureDeterministicFactsV2,
+  parsePublicAuditPublishedReportV2,
+  parsePublicAuditRunV2,
+  type PublicAuditPublishedReportV2,
+} from "@desarrolloseguro/core";
+import { describe, expect, it } from "vitest";
+import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
+import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
+import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
+import {
+  annotateBrowserObservationWithRecognition,
+  createPublicAuditTrackerCatalogV2,
+  type PublicAuditTrackerCatalogV2,
+} from "./public-audit-v2-tracker-recognition-annotator.js";
+import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
+
+/**
+ * Recorrido de la medición sin cookies (C3b-1): observación → anotación → bundle → agregado → informe publicado validado.
+ * Sin el campo `cookielessIdentifier` el informe no cambia. Con él, aparecen solo filas categóricas antes de elegir.
+ */
+
+const START = "2026-12-16T10:00:00.000Z";
+const END = "2026-12-16T10:00:10.000Z";
+const OBSERVED_AT = "2026-12-16T10:00:05.000Z";
+const SITE = "example.org";
+const THIRD_PARTY = "ads.example.net";
+const IDS = {
+  analysisId: "123e4567-e89b-42d3-a456-426614174030",
+  runId: "123e4567-e89b-42d3-a456-426614174031",
+  requestId: "123e4567-e89b-42d3-a456-426614174032",
+  reportId: "123e4567-e89b-42d3-a456-426614174033",
+};
+
+const CATALOG: PublicAuditTrackerCatalogV2 = createPublicAuditTrackerCatalogV2({
+  curated: [{
+    providerId: "synthetic-ads", provider: "Synthetic Ads", category: "advertising",
+    hostnames: [THIRD_PARTY], cookieNames: ["_sad"], firstPartyNames: ["_sad"],
+    sourceUrl: "https://example.net/docs", reviewedAt: "2026-12-16",
+  }],
+  seed: createPrivacyTrackerSeed(new Set(["seed-tracker.example.com"])),
+  catalogVersion: "synthetic-catalog-v1",
+});
+
+/** Synthetic identifier value: it never enters the observation, so it must never reach the published report. */
+const SYNTHETIC_VALUE = "SYNTHETIC-VALUE-98765432";
+
+function observation(cookielessIdentifier?: PublicAuditV2CookielessIdentifier) {
+  return {
+    observedAt: OBSERVED_AT, pageLoad: "complete" as const,
+    cookies: [{ name: "session", domain: SITE, secure: true, httpOnly: true, sameSite: "lax" as const, session: true, setBy: "unknown" as const }],
+    webStorage: [{ storageKind: "local_storage" as const, keyName: "consent-state", hostname: SITE }],
+    thirdPartyRequests: [{ hostname: THIRD_PARTY, resourceType: "script" as const, statusCode: 200, outcome: "completed" as const, hasIdentifierParam: true }],
+    ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
+  };
+}
+
+function capture(cookielessIdentifier?: PublicAuditV2CookielessIdentifier): PublicAuditBaselineCaptureInputV2 {
+  return {
+    ...IDS, requestedHostname: SITE, observedAt: OBSERVED_AT,
+    dns: { state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 0, addressClass: "all_public" } },
+    tls: { state: "observed", evidence: { protocol: "TLSv1.3", certificate: "valid", hostnameMatch: "match" } },
+    http: { state: "observed", evidence: { statusCode: 200, redirect: null } },
+    headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
+    browser: annotateBrowserObservationWithRecognition(observation(cookielessIdentifier), SITE, CATALOG),
+  };
+}
+
+function sequentialId(): () => string {
+  let next = 0;
+  return () => {
+    next += 1;
+    return `123e4567-e89b-42d3-a456-${String(next).padStart(12, "0")}`;
+  };
+}
+
+const CAUSAL = createPublicAuditCausalValidationV1();
+
+function publish(cookielessIdentifier?: PublicAuditV2CookielessIdentifier) {
+  const result = assemblePublicAuditBaselineAggregateV2({
+    capture: capture(cookielessIdentifier), reportId: IDS.reportId, startedAt: START, completedAt: END, createId: sequentialId(),
+  });
+  const run = parsePublicAuditRunV2(result.run, { facts: parsePublicAuditCaptureDeterministicFactsV2(result.captureFacts) });
+  const report: PublicAuditPublishedReportV2 = parsePublicAuditPublishedReportV2(result.report, {
+    run, causalRuleRefs: CAUSAL.causalRuleRefs, validateCausalGroup: CAUSAL.validateCausalGroup,
+  });
+  return { result, report };
+}
+
+function identifierRows(report: PublicAuditPublishedReportV2) {
+  return report.evidence.filter((row) => row.type === "identifier_measurement" || row.type === "identifier_transmission");
+}
+
+describe("V2 recorrido de la medición sin cookies en el informe (C3b-1)", () => {
+  it("leaves the report unchanged when the measurement is absent", () => {
+    const { result, report } = publish();
+    expect(identifierRows(report)).toEqual([]);
+    expect(Object.hasOwn(result.captureFacts.branches[0].phases[0]!, "identifierTransmission")).toBe(false);
+    expect(report.findings).toEqual(publish().report.findings);
+  });
+
+  it("publishes a measured state with its provider and proof, with no finding", () => {
+    const { report, result } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }] });
+    expect(identifierRows(report)).toEqual([
+      expect.objectContaining({ type: "identifier_measurement", status: "measured", phase: "before_consent", observedAt: OBSERVED_AT }),
+      expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "both", phase: "before_consent" }),
+    ]);
+    expect(report.findings).toEqual(publish().report.findings);
+    expect(report.consentStates).toEqual(publish().report.consentStates);
+    expect(result.captureFacts.branches[1].phases[0]!.identifierTransmission).toEqual({
+      observedAt: OBSERVED_AT, status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }],
+    });
+  });
+
+  it("publishes a measured state without providers as a measurement row only", () => {
+    const { report } = publish({ status: "measured", providers: [] });
+    expect(identifierRows(report)).toEqual([expect.objectContaining({ type: "identifier_measurement", status: "measured" })]);
+  });
+
+  it("keeps the not measured state distinct from a measured one, with the proofs it allows", () => {
+    const { report } = publish({ status: "not_measured_budget", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    expect(identifierRows(report)).toEqual([
+      expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget" }),
+      expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "stored" }),
+    ]);
+    const failed = publish({ status: "not_measured_failed", providers: [] });
+    expect(identifierRows(failed.report)).toEqual([expect.objectContaining({ type: "identifier_measurement", status: "not_measured_failed" })]);
+  });
+
+  it("keeps the serialized report free of values and fingerprints", () => {
+    const { result, report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    const serialized = JSON.stringify({ report, captureFacts: result.captureFacts });
+    expect(serialized).not.toContain(SYNTHETIC_VALUE);
+    expect(serialized).not.toMatch(/fingerprint|salt|hmac/iu);
+    for (const row of identifierRows(report)) {
+      expect(Object.keys(row).sort()).toEqual(
+        row.type === "identifier_measurement"
+          ? ["evidenceRef", "observedAt", "phase", "status", "type"]
+          : ["evidenceRef", "observedAt", "phase", "proof", "providerId", "type"],
+      );
+    }
+  });
+});

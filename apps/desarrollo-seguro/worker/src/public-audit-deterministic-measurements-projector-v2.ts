@@ -22,7 +22,7 @@ const NAMESPACE = "public-audit-measurements-projector-v2";
 type BrowserEvidenceKindV2 = "cookie" | "web_storage" | "third_party_request";
 
 export function createPublicAuditDeterministicEvidenceRefV2(input: {
-  kind: "dns" | "tls" | "http" | "headers" | BrowserEvidenceKindV2;
+  kind: "dns" | "tls" | "http" | "headers" | BrowserEvidenceKindV2 | "identifier_measurement" | "identifier_transmission";
   branch: PublicAuditCaptureBranchV2;
   phase: PublicAuditMeasurementPhaseV1;
   checkpoint: "initial" | "after_action" | "after_reload";
