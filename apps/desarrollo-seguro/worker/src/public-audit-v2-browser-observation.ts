@@ -11,6 +11,11 @@ import {
   type PublicAuditV2BrowserPageLoad,
 } from "./public-audit-v2-browser-observation-types.js";
 import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
+import {
+  CookielessIdentifierMeasurement,
+  type PublicAuditV2CookielessOptions,
+} from "./public-audit-v2-cookieless-measurement.js";
+import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
 import { projectCookies, readWebStorage, BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
@@ -72,6 +77,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Si el callback lanza, la observación completa falla con `observation_read_failed`.
    */
   afterObserve?: PublicAuditV2AfterObserve;
+  /**
+   * Medición sin cookies (C2a), antes de elegir. Ausente = no se mide y el resultado no trae `cookielessIdentifier`.
+   * Solo lee y compara huellas; el catálogo reconoce los hosts de las peticiones de terceros.
+   */
+  cookieless?: PublicAuditV2CookielessOptions;
   now?: () => Date;
 };
 
@@ -151,7 +161,8 @@ export async function observePublicAuditV2BeforeChoice(
     signalHosts: new Set(),
     overflow: false,
   };
-  const tracker = new ThirdPartyRequestTracker(requestedHostname, counter);
+  const cookieless = options.cookieless === undefined ? undefined : new CookielessIdentifierMeasurement(options.cookieless);
+  const tracker = new ThirdPartyRequestTracker(requestedHostname, counter, (request, entry) => cookieless?.recordTrackedRequest(request, entry));
   const session = new BrowserSession();
   const onStop = (): void => {
     void session.close();
@@ -198,6 +209,10 @@ export async function observePublicAuditV2BeforeChoice(
     const cookies = projectCookies(await context.cookies(), counter);
     throwIfAborted(stop.signal);
     const webStorage = await readWebStorage(page, counter);
+    // Antes de la lista de terceros: la medición cierra con las peticiones `completed` que el tracker tiene en este punto.
+    const cookielessIdentifier = cookieless === undefined
+      ? undefined
+      : await cookieless.complete(() => readStoredIdentifierValues(page, context), tracker.entries());
     if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
@@ -227,6 +242,7 @@ export async function observePublicAuditV2BeforeChoice(
       thirdPartyRequests,
       discardedEntries: counter.discardedEntries,
       ...(afterReject === undefined ? {} : { afterReject }),
+      ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
     };
   } catch (error) {
     const failureCode = classifyFailure(error, stage, stopReason, options.signal);

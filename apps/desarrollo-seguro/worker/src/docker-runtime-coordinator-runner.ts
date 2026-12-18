@@ -611,6 +611,7 @@ export async function runPublicAuditV2BrowserObservation(
       requestId: input.requestId,
       targetUrl: input.targetUrl,
       afterReject: input.afterReject === true,
+      cookieless: input.cookieless === true,
     }).observation;
   } catch (error) {
     operationError = error;

@@ -12,8 +12,15 @@ import {
   resolveRuntimeCoordinatorConfiguration,
   type RuntimeCoordinatorConfiguration,
 } from "./runtime-coordinator-configuration.js";
-import { resolvePublicAuditV2BrowserEnabled, resolvePublicAuditV2BrowserRejectEnabled } from "./public-audit-v2-browser-config.js";
-import { guardPublicAuditV2AfterRejectRequests } from "./runtime-coordinator-public-audit-v2-browser.js";
+import {
+  resolvePublicAuditV2BrowserCookielessEnabled,
+  resolvePublicAuditV2BrowserEnabled,
+  resolvePublicAuditV2BrowserRejectEnabled,
+} from "./public-audit-v2-browser-config.js";
+import {
+  guardPublicAuditV2AfterRejectRequests,
+  guardPublicAuditV2CookielessRequests,
+} from "./runtime-coordinator-public-audit-v2-browser.js";
 
 type RuntimeCoordinatorServer = Awaited<ReturnType<typeof listenRuntimeCoordinator>>;
 
@@ -29,7 +36,9 @@ export async function startRuntimeCoordinator(
   const configuration = resolveRuntimeCoordinatorConfiguration(environment);
   const browserEnabled = resolvePublicAuditV2BrowserEnabled(environment);
   const rejectEnabled = resolvePublicAuditV2BrowserRejectEnabled(environment);
-  const runner = dependencies.createRunner?.(configuration) ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled);
+  const cookielessEnabled = resolvePublicAuditV2BrowserCookielessEnabled(environment);
+  const runner = dependencies.createRunner?.(configuration)
+    ?? createDefaultRuntimeCoordinatorRunner(configuration, browserEnabled, rejectEnabled, cookielessEnabled);
   const listen = dependencies.listen ?? listenRuntimeCoordinator;
   return listen(
     {
@@ -49,6 +58,7 @@ function createDefaultRuntimeCoordinatorRunner(
   configuration: RuntimeCoordinatorConfiguration,
   browserEnabled: boolean,
   rejectEnabled: boolean,
+  cookielessEnabled: boolean,
 ): RuntimeCoordinatorRunner {
   const runner = createDockerRuntimeCoordinatorRunner(
     createDockerRuntimeSessionFactory({
@@ -62,7 +72,7 @@ function createDefaultRuntimeCoordinatorRunner(
     }),
   );
   if (!browserEnabled) return runner;
-  return withPublicAuditV2BrowserObservation(runner, rejectEnabled, {
+  return withPublicAuditV2BrowserObservation(runner, rejectEnabled, cookielessEnabled, {
     dockerBinary: configuration.dockerBinary,
     dockerSocketPath: configuration.dockerSocketPath,
     brokerNetwork: configuration.egressNetwork,
@@ -75,13 +85,16 @@ function createDefaultRuntimeCoordinatorRunner(
 function withPublicAuditV2BrowserObservation(
   runner: RuntimeCoordinatorRunner,
   rejectEnabled: boolean,
+  cookielessEnabled: boolean,
   options: PublicAuditV2BrowserObservationOptions,
 ): RuntimeCoordinatorRunner {
+  const observe = (input: Parameters<typeof runPublicAuditV2BrowserObservation>[1], signal: AbortSignal) =>
+    runPublicAuditV2BrowserObservation(options, input, signal);
   return {
     ...runner,
-    observePublicAuditV2Browser: guardPublicAuditV2AfterRejectRequests(
-      (input, signal) => runPublicAuditV2BrowserObservation(options, input, signal),
-      rejectEnabled,
+    observePublicAuditV2Browser: guardPublicAuditV2CookielessRequests(
+      guardPublicAuditV2AfterRejectRequests(observe, rejectEnabled),
+      cookielessEnabled,
     ),
   };
 }

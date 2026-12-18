@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en tres piezas. Pendientes: **C2** (medición en el navegador) y **C3** (regla, hallazgos y copy). Solo C1 está especificada para implementación y se describe abajo.
+Estado: **en preparación**. Entrega en tres piezas. C1 (huellas) está implementada. **C2a** (medición antes de elegir, tras bandera) está implementada y se describe abajo. Pendientes: **C2b** (recarga, contexto limpio, prueba «repetido» y presupuesto de 30 s) y **C3** (regla, hallazgos y copy).
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -32,7 +32,47 @@ No cubre cookies ni almacenamiento como hallazgo propio (eso son las reglas A y 
 - La sal y los valores no salen del módulo que los genera: no hay getters de la sal, `toJSON` ni `toString` que los expongan.
 - Solo se publica el resultado categórico (`measured`, la prueba acreditada, el proveedor y el parámetro-grupo), nunca huellas ni nombres ni valores.
 
-## Medición y presupuesto (C2)
+## Pieza C2a: medición antes de elegir (implementada tras bandera)
+
+Alcance: medir, en la observación previa a la elección, la prueba «almacenado» por proveedor. No incluye la recarga, el contexto limpio ni la prueba «repetido» (C2b), ni hallazgos, ni cambios en el informe (C3).
+
+### Bandera
+
+- `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`: `true` o `false` estrictos. Apagada por defecto en código y `:-false` en `compose.production.yaml` (no se activa en producción). Cualquier otro valor aborta el arranque con `public_audit_v2_browser_cookieless_flag_invalid`.
+- Cableado como la bandera de rechazo: configuración, cliente, procesador, registro, guardia del coordinador (`cookieless_disabled` si la bandera del coordinador está apagada) y ejecutor. La entrada del contrato lleva `cookieless: true` solo cuando se pide; ausente equivale a false.
+
+### Qué mide
+
+- Por cada petición de tercero **completada** (`outcome === "completed"`) cuyo host reconoce el catálogo curado como proveedor de finalidad no necesaria (reutiliza `recognizedNonNecessaryProviderIdForRecognitionV1` de core y `hostRecognition` del anotador; se excluyen GTM y Matomo Cloud), se extraen huellas de sus parámetros identificadores (`extractIdentifierFingerprints`, mismos nombres y mínimo de 8 caracteres).
+- Tras la carga y antes de elegir, se leen valores de `localStorage`, `sessionStorage` y cookies del sitio. Límites: solo valores de 8 a 512 caracteres, como máximo 64 en total (prioridad localStorage, sessionStorage, cookies). Los valores que superan 512 caracteres se descartan enteros, nunca se recortan.
+- Un proveedor cuenta si alguna de sus peticiones completadas tiene una huella igual a una huella de valor guardado (`hasStoredValueMatch`).
+- El generador de huellas se crea una vez por observación y se descarta con ella. Las URLs no se guardan: el tracker avisa con la petición viva y solo se conservan huellas y el proveedor.
+
+### Contrato publicado
+
+Campo opcional `cookielessIdentifier` de la observación. Solo aparece en observaciones `observed` cuando la medición se pidió; si no se pidió, el campo está **ausente** (no se emite `not_measured_disabled`, estado reservado en el contrato).
+
+```
+cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_measured_failed", providers: [{ providerId, proof: "stored" }] }
+```
+
+- `providers` va ordenado por `providerId`, sin duplicados, y solo con `measured`. Máximo 64 entradas. `proof` es siempre `"stored"` en C2a.
+- Un fallo de lectura de valores o de huellas da `not_measured_failed` sin proveedores; la observación sigue `observed` y no se oculta el fallo. El diagnóstico interno es `{ type, stage, causeCode }` con códigos cerrados (`stored_values_read_failed`, `fingerprint_failed`), sin valores, URLs ni nombres de parámetro.
+- El validador exige el campo en toda observación `observed` con la medición pedida (`observation_cookieless_missing`) y lo rechaza si no se pidió (`observation_cookieless_unexpected`).
+
+### Qué no hace C2a
+
+- No genera hallazgos ni cambia el informe público: el worker descarta el campo al anotar.
+- No mide la prueba «repetido» ni recarga la página (C2b).
+- No publica valores, huellas, sal, nombres de parámetro ni URLs. Solo el estado y el identificador de proveedor.
+
+### Criterios de aceptación de C2a
+
+- Unitarios: extracción de peticiones catalogadas frente a no catalogadas, GTM y Matomo excluidos, peticiones no completadas ignoradas, coincidencia sí/no, valores cortos ignorados en ambos lados, límites de 512 caracteres y 64 valores, fallo de lectura y de huellas con diagnóstico sin datos, serialización sin valores, bandera apagada sin campo.
+- Chromium real: un valor de ≥ 8 caracteres guardado en `localStorage` y enviado como `uid` a un host catalogado produce `providers: [{ providerId, proof: "stored" }]`; un valor enviado distinto no produce proveedores; ni el resultado serializado ni los diagnósticos contienen el valor.
+- Contrato: validador, entrada canónica (`cookieless` solo si es true) y expectativa de salida; coordinador con `cookieless_disabled`; test de política de Compose con `:-false` en coordinador y worker.
+
+## Medición y presupuesto (C2b, pendiente)
 
 - La medición requiere una segunda carga en el mismo contexto y una carga en un contexto limpio.
 - Añade como máximo **30 s por análisis**. Si no cabe en ese presupuesto, el estado es `not_measured_budget` y **no hay hallazgo**.
@@ -51,7 +91,7 @@ No cubre cookies ni almacenamiento como hallazgo propio (eso son las reglas A y 
 
 Pendiente. Se definirá en C3, con el texto público revisado por el abogado antes de activar el flag. Incluirá: un hallazgo por fase y proveedor, precepto LSSI 22.2, organismo competente y prueba acreditada. No se activa el flag hasta esa revisión.
 
-## Pieza C1: módulo de huellas (esta entrega)
+## Pieza C1: módulo de huellas (implementada)
 
 Alcance exacto: solo funciones puras y el generador de huellas. No se conecta al navegador, a las reglas, al informe ni a flags. No cambia `hasIdentifierParam`.
 

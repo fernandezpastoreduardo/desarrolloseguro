@@ -31,6 +31,8 @@ export type PublicAuditV2BrowserRunInput = {
   budget: PublicAuditV2BrowserRunBudget;
   /** Pide la observación posterior al rechazo del consentimiento. Ausente equivale a false; canónico: solo aparece si es true. */
   afterReject?: true;
+  /** Pide la medición sin cookies (C2a). Ausente equivale a false; canónico: solo aparece si es true. */
+  cookieless?: true;
 };
 
 export type PublicAuditV2BrowserRunOutput = {
@@ -44,6 +46,8 @@ export type PublicAuditV2BrowserRunExpectation = {
   targetUrl: string;
   /** Debe coincidir con la entrada: si es true, la observación observada debe traer `afterReject`. Por defecto false. */
   afterReject?: boolean;
+  /** Debe coincidir con la entrada: si es true, la observación observada debe traer `cookielessIdentifier`. Por defecto false. */
+  cookieless?: boolean;
 };
 
 /** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
@@ -60,6 +64,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "budget_requests_out_of_range",
   "budget_bytes_out_of_range",
   "input_after_reject_invalid",
+  "input_cookieless_invalid",
   "output_shape_invalid",
   "output_request_id_mismatch",
   "output_hostname_mismatch",
@@ -82,7 +87,7 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 
@@ -93,7 +98,8 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
 
   if (value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) issues.add("protocol_version_invalid");
   if (!isUuid(value.requestId)) issues.add("request_id_invalid");
-  const afterReject = parseAfterReject(value, issues);
+  const afterReject = parseOptionalFlag(value, "afterReject", "input_after_reject_invalid", issues);
+  const cookieless = parseOptionalFlag(value, "cookieless", "input_cookieless_invalid", issues);
 
   let targetUrl = "";
   try {
@@ -110,14 +116,20 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     targetUrl,
     budget,
     ...(afterReject ? { afterReject: true as const } : {}),
+    ...(cookieless ? { cookieless: true as const } : {}),
   };
 }
 
 /** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
-function parseAfterReject(value: Record<string, unknown>, issues: Set<PublicAuditV2BrowserContractIssue>): boolean {
-  if (!Object.hasOwn(value, "afterReject")) return false;
-  if (typeof value.afterReject === "boolean") return value.afterReject;
-  issues.add("input_after_reject_invalid");
+function parseOptionalFlag(
+  value: Record<string, unknown>,
+  key: "afterReject" | "cookieless",
+  issue: PublicAuditV2BrowserRunIssueCode,
+  issues: Set<PublicAuditV2BrowserContractIssue>,
+): boolean {
+  if (!Object.hasOwn(value, key)) return false;
+  if (typeof value[key] === "boolean") return value[key] as boolean;
+  issues.add(issue);
   return false;
 }
 
@@ -152,7 +164,8 @@ export function parsePublicAuditV2BrowserRunOutput(
   else if (value.requestId !== expected.requestId) issues.add("output_request_id_mismatch");
 
   const afterRejectRequested = expected.afterReject === true;
-  for (const issue of observationIssues(value.observation, { afterRejectRequested })) issues.add(issue);
+  const cookielessRequested = expected.cookieless === true;
+  for (const issue of observationIssues(value.observation, { afterRejectRequested, cookielessRequested })) issues.add(issue);
   if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {
     issues.add("output_hostname_mismatch");
   }
@@ -254,6 +267,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES = [
   "budget_unsupported",
   "after_reject_unsupported",
   "after_reject_disabled",
+  "cookieless_disabled",
   "runtime_failed",
   "browser_run_failed",
   "proxy_stats_unavailable",

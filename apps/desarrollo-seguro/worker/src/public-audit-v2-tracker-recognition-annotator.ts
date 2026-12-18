@@ -183,7 +183,8 @@ function storageRecognition(
     ?? cookieRecognition({ name: entry.keyName, domain: entry.hostname }, siteHostname, catalog);
 }
 
-function hostRecognition(hostname: string, catalog: PublicAuditTrackerCatalogV2): PublicAuditBrowserRecognitionV2 | null {
+/** Reconocimiento de un host del catálogo (curado o semilla); `null` si no se reconoce. Lo usa la medición sin cookies. */
+export function hostRecognition(hostname: string, catalog: PublicAuditTrackerCatalogV2): PublicAuditBrowserRecognitionV2 | null {
   const classification = catalog.classifier.classifyTrackerHost(hostname);
   if (!classification.recognized) return null;
   if (classification.origin === "seed") {

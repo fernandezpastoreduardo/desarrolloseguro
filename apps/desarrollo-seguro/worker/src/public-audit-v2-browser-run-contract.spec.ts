@@ -428,3 +428,27 @@ describe("paso 2a: código cerrado del coordinador con la bandera de rechazo apa
     expect(readPublicAuditV2BrowserRunFailureText(line)).toEqual(["after_reject_disabled"]);
   });
 });
+
+describe("run contract: medición sin cookies (C2a)", () => {
+  const BASE = {
+    protocolVersion: 1,
+    requestId: "123e4567-e89b-42d3-a456-426614174020",
+    targetUrl: "https://example.org/",
+    budget: { timeoutMs: 120000, maxRequests: 1000, maxReceivedBytes: 67108864 },
+  };
+
+  it("keeps cookieless canonical: absent when false, true only when requested", () => {
+    expect(parsePublicAuditV2BrowserRunInput({ ...BASE, cookieless: false })).not.toHaveProperty("cookieless");
+    expect(parsePublicAuditV2BrowserRunInput({ ...BASE, cookieless: true })).toMatchObject({ cookieless: true });
+  });
+
+  it("rejects a non-boolean cookieless with its own closed code", () => {
+    expect(() => parsePublicAuditV2BrowserRunInput({ ...BASE, cookieless: "yes" }))
+      .toThrow(PublicAuditV2BrowserContractError);
+    try {
+      parsePublicAuditV2BrowserRunInput({ ...BASE, cookieless: "yes" });
+    } catch (error) {
+      expect((error as PublicAuditV2BrowserContractError).issues).toEqual(["input_cookieless_invalid"]);
+    }
+  });
+});

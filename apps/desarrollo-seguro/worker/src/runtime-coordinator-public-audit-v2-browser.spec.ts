@@ -4,6 +4,7 @@ import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-
 import {
   answerPublicAuditV2BrowserRequest,
   guardPublicAuditV2AfterRejectRequests,
+  guardPublicAuditV2CookielessRequests,
   isPublicAuditV2BrowserRequestText,
   type PublicAuditV2BrowserObserve,
 } from "./runtime-coordinator-public-audit-v2-browser.js";
@@ -139,5 +140,41 @@ describe("paso 2a: afterReject en el coordinador", () => {
 
     expect(observe).toHaveBeenCalledOnce();
     expect(JSON.parse(line)).toEqual({ protocolVersion: 1, requestId: REQUEST_ID, observation });
+  });
+});
+
+describe("guardPublicAuditV2CookielessRequests: medición sin cookies (C2a)", () => {
+  const COOKIELESS_OBSERVATION: PublicAuditV2BrowserObservation = {
+    ...observation,
+    cookielessIdentifier: { status: "measured", providers: [] },
+  };
+
+  it("with its flag on, forwards cookieless requests to the observation", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => COOKIELESS_OBSERVATION);
+    const guarded = guardPublicAuditV2CookielessRequests(observe, true);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput({ cookieless: true }), guarded, new AbortController().signal);
+
+    expect(observe).toHaveBeenCalledOnce();
+    expect(JSON.parse(line)).toMatchObject({ requestId: REQUEST_ID, observation: { cookielessIdentifier: { status: "measured" } } });
+  });
+
+  it("with its flag off, refuses cookieless requests with a closed code and never runs the observation", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => COOKIELESS_OBSERVATION);
+    const guarded = guardPublicAuditV2CookielessRequests(observe, false);
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput({ cookieless: true }), guarded, new AbortController().signal);
+
+    expect(observe).not.toHaveBeenCalled();
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, failure: { codes: ["cookieless_disabled"] } });
+  });
+
+  it("with its flag off, still answers requests without cookieless", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => COOKIELESS_OBSERVATION);
+    const guarded = guardPublicAuditV2CookielessRequests(observe, false);
+
+    await answerPublicAuditV2BrowserRequest(validInput(), guarded, new AbortController().signal);
+
+    expect(observe).toHaveBeenCalledOnce();
   });
 });

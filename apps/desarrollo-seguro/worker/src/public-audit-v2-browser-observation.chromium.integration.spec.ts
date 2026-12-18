@@ -8,6 +8,8 @@ import {
   type BrowserLauncher,
   type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
+import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-measurement.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
  * Chromium real contra un servidor loopback, a través de un proxy HTTP loopback mínimo que este test levanta.
@@ -20,6 +22,8 @@ const TRACKER_HOST = "tracker.example.org";
 const SECRET_COOKIE = "ds-secret-cookie-value-7f3a";
 const SECRET_STORAGE = "ds-secret-storage-value-91bc";
 const SECRET_QUERY = "ds-secret-query-value-55";
+const ANALYTICS_HOST = "static.hotjar.com";
+const VISITOR_VALUE = "ds-visitor-id-30411";
 const chromiumAvailable = existsSync(chromium.executablePath());
 
 describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromium integration", () => {
@@ -179,6 +183,85 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(serialized).not.toContain(SECRET_COOKIE);
     expect(serialized).not.toContain(SECRET_STORAGE);
     expect(serialized).not.toContain(SECRET_QUERY);
+  });
+
+  /** Observa una portada que guarda `storedValue` en localStorage y envía `sentValue` a un proveedor catalogado. */
+  async function observeCookieless(options: { storedValue: string; sentValue: string; cookieless: boolean }) {
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/collect")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<script>localStorage.setItem("ds_visitor", "${options.storedValue}");</script>
+<img alt="" src="http://${ANALYTICS_HOST}/collect?uid=${options.sentValue}"></main></body></html>`);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxiedHostnames: string[] = [];
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (launchOptions) => chromium.launch(launchOptions),
+      timeoutMs: 30_000,
+      ...(options.cookieless
+        ? {
+            cookieless: {
+              catalog: createDefaultPublicAuditTrackerCatalogV2(),
+              writeDiagnostic: (diagnostic: PublicAuditV2CookielessDiagnostic) => diagnostics.push(diagnostic),
+            },
+          }
+        : {}),
+    });
+    return { result, diagnostics, proxiedHostnames };
+  }
+
+  it("measures, with the cookieless option, a completed provider request that sends a stored identifier, without leaking it", { timeout: 60_000 }, async () => {
+    const { result, diagnostics, proxiedHostnames } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: true });
+
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
+    expect(result.cookielessIdentifier).toEqual({
+      status: "measured",
+      providers: [{ providerId: "hotjar", proof: "stored" }],
+    });
+    expect(result.thirdPartyRequests).toEqual([
+      { hostname: ANALYTICS_HOST, resourceType: "image", statusCode: 200, outcome: "completed", hasIdentifierParam: true },
+    ]);
+    expect(proxiedHostnames).toEqual(expect.arrayContaining([ANALYTICS_HOST]));
+    expect(diagnostics).toEqual([]);
+    const serialized = JSON.stringify({ result, diagnostics });
+    expect(serialized).not.toContain(VISITOR_VALUE);
+    expect(serialized).not.toContain("uid");
+  });
+
+  it("publishes no provider when the identifier sent to the provider does not match any stored value", { timeout: 60_000 }, async () => {
+    const { result, diagnostics } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: "ds-sent-other-77", cookieless: true });
+
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(diagnostics).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain("ds-sent-other-77");
+  });
+
+  it("omits cookielessIdentifier entirely when the option is absent", { timeout: 60_000 }, async () => {
+    const { result } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: false });
+
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
+    expect(result).not.toHaveProperty("cookielessIdentifier");
   });
 });
 
