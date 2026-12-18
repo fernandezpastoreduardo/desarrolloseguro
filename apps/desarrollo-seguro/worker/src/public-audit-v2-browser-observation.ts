@@ -17,7 +17,7 @@ import {
   CookielessIdentifierMeasurement,
   type PublicAuditV2CookielessOptions,
 } from "./public-audit-v2-cookieless-measurement.js";
-import { buildCookielessIdentifier, type RepeatProofOutcome } from "./public-audit-v2-cookieless-result.js";
+import { buildCookielessIdentifier, type CookielessProofs } from "./public-audit-v2-cookieless-result.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
@@ -224,16 +224,16 @@ export async function observePublicAuditV2BeforeChoice(
     let cookielessIdentifier: PublicAuditV2CookielessIdentifier | undefined;
     if (cookieless !== undefined) {
       const entries = tracker.entries();
-      const stored = await cookieless.measureStored(() => readStoredIdentifierValues(page, context), entries);
-      // La prueba «repetido» recarga y abre un contexto limpio: ni sus peticiones ni sus bloqueos entran en la observación.
+      // La recarga y el contexto limpio no son peticiones de la observación: ni sus peticiones ni sus bloqueos entran en ella.
       watch?.dispose();
       tracker.pause();
-      let repeat: RepeatProofOutcome;
+      let proofs: CookielessProofs;
       try {
-        repeat = await cookieless.measureRepeated({
+        proofs = await cookieless.measureProofs({
           page,
           requestedHostname,
           entries,
+          readStoredValues: () => readStoredIdentifierValues(page, context),
           signal: stop.signal,
           quietWindowMs,
           quietMaxWaitMs,
@@ -248,7 +248,7 @@ export async function observePublicAuditV2BeforeChoice(
       } finally {
         tracker.resume();
       }
-      cookielessIdentifier = buildCookielessIdentifier(stored, repeat);
+      cookielessIdentifier = buildCookielessIdentifier(proofs.stored, proofs.repeat);
     }
     if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");

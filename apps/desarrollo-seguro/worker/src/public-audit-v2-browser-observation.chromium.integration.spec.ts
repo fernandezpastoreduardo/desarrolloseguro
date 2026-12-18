@@ -186,7 +186,12 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
   });
 
   /** Observa una portada que guarda `storedValue` en localStorage y envía `sentValue` a un proveedor catalogado. */
-  async function observeCookieless(options: { storedValue: string; sentValue: string; cookieless: boolean }) {
+  async function observeCookieless(options: { storedValue: string; sentValue: string; cookieless: boolean; writeOnlyOnReload?: boolean }) {
+    // Por defecto la primera carga guarda el valor y lo envía. Con `writeOnlyOnReload`, solo la recarga lo escribe y lo envía.
+    const body = options.writeOnlyOnReload
+      ? `<script>if (performance.getEntriesByType("navigation")[0].type === "reload") { localStorage.setItem("ds_visitor", "${options.storedValue}"); new Image().src = "http://${ANALYTICS_HOST}/collect?uid=${options.sentValue}"; }</script>`
+      : `<script>localStorage.setItem("ds_visitor", "${options.storedValue}");</script>
+<img alt="" src="http://${ANALYTICS_HOST}/collect?uid=${options.sentValue}">`;
     const fixture = createServer((request, response) => {
       if (request.url?.startsWith("/collect")) {
         response.writeHead(200, { "content-type": "image/gif" });
@@ -196,8 +201,7 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
       if (request.url === "/") {
         response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
         response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
-<script>localStorage.setItem("ds_visitor", "${options.storedValue}");</script>
-<img alt="" src="http://${ANALYTICS_HOST}/collect?uid=${options.sentValue}"></main></body></html>`);
+${body}</main></body></html>`);
         return;
       }
       response.writeHead(404);
@@ -246,6 +250,15 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     const serialized = JSON.stringify({ result, diagnostics });
     expect(serialized).not.toContain(VISITOR_VALUE);
     expect(serialized).not.toContain("uid");
+  });
+
+  it("does not prove storage for a value that only the reload writes and sends, because it was not stored before that request", { timeout: 60_000 }, async () => {
+    const { result, diagnostics } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: true, writeOnlyOnReload: true });
+
+    expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(diagnostics).toEqual([]);
+    expect(JSON.stringify(result)).not.toContain(VISITOR_VALUE);
   });
 
   it("publishes no provider when the identifier sent to the provider does not match any stored value", { timeout: 60_000 }, async () => {

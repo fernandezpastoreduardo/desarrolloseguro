@@ -150,8 +150,10 @@ Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` **activa**, la ob
 
 Con la bandera activa se hacen dos pruebas sobre cada proveedor:
 
-- **Prueba «almacenado»:** una petición completada al proveedor lleva un identificador igual a un valor de al menos 8 caracteres guardado en `localStorage`, `sessionStorage` o cookies del sitio. Se leen como máximo 64 valores de hasta 512 caracteres.
+- **Prueba «almacenado»:** la página se recarga y una petición válida de esa recarga a un proveedor lleva un identificador igual a un valor de al menos 8 caracteres que **ya estaba guardado en `localStorage`, `sessionStorage` o cookies del sitio antes de la recarga**. Se leen como máximo 64 valores de hasta 512 caracteres. Si la lectura previa falla, la prueba queda sin resultado y se indica como fallo; si la recarga no cabe en el tiempo, queda como presupuesto agotado.
 - **Prueba «repetido»:** tras la carga, la página se recarga en el mismo navegador y la URL final se carga en un contexto limpio (sin cookies ni almacenamiento). Un identificador que aparece en la carga y en la recarga, pero no en el contexto limpio, acredita el proveedor.
+
+Ambas pruebas comparten la misma recarga y el mismo límite de 30 segundos. Un valor que la propia recarga escribe no cuenta como almacenado previo, aunque la recarga lo envíe.
 
 Solo cuenta una petición con respuesta real del servidor (2xx o 3xx). No cuentan las peticiones fallidas, bloqueadas o pendientes, ni las redirecciones internas del navegador por HSTS.
 

@@ -3,8 +3,9 @@ import type { BrowserContext, Page, Request, Response } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
-import { CookielessIdentifierMeasurement, type RepeatMeasurementInput } from "./public-audit-v2-cookieless-measurement.js";
+import { CookielessIdentifierMeasurement, type CookielessProofInput } from "./public-audit-v2-cookieless-measurement.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
+import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
@@ -88,12 +89,17 @@ type Scenario = {
   firstUrls: string[];
   reload?: (page: FakePage) => Promise<void>;
   clean?: "fail-new-page" | ((page: FakePage, url: string) => Promise<void>);
+  /** Lector de valores guardados; por defecto no hay ninguno. Se llama antes de la recarga. */
+  readStored?: StoredValuesReader;
   budgetMs?: number;
   quietMaxWaitMs?: number;
   signal?: AbortSignal;
 };
 
-/** Ejecuta la prueba sobre una primera carga con `firstUrls` y devuelve el resultado, el contexto limpio y los diagnósticos. */
+/**
+ * Ejecuta las pruebas sobre una primera carga con `firstUrls`. Devuelve la prueba «repetido» (`outcome`), la prueba
+ * «almacenado» (`stored`), el contexto limpio y los diagnósticos.
+ */
 async function runProbe(scenario: Scenario) {
   const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
   const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
@@ -113,10 +119,11 @@ async function runProbe(scenario: Scenario) {
   const contexts: FakeContext[] = [];
   const cleanContext = new FakeContext(scenario.clean === "fail-new-page" ? "fail-new-page" : cleanNavigation);
   contexts.push(cleanContext);
-  const input: RepeatMeasurementInput = {
+  const input: CookielessProofInput = {
     page: firstPage as unknown as Page,
     requestedHostname: HOST,
     entries: firstTracker.entries(),
+    readStoredValues: scenario.readStored ?? (async () => []),
     openCleanContext: async () => cleanContext as unknown as BrowserContext,
     signal: scenario.signal ?? new AbortController().signal,
     quietWindowMs: 5,
@@ -128,8 +135,8 @@ async function runProbe(scenario: Scenario) {
     await (scenario.reload ?? (async (page: FakePage) => loadWith(page, scenario.firstUrls.map((url) => ({ url })))))(firstPage);
     return null;
   };
-  const outcome = await measurement.measureRepeated(input);
-  return { outcome, diagnostics, cleanContext, contexts, cleanPages: cleanContext.pages };
+  const proofs = await measurement.measureProofs(input);
+  return { outcome: proofs.repeat, stored: proofs.stored, diagnostics, cleanContext, contexts, cleanPages: cleanContext.pages };
 }
 
 describe("prueba «repetido» (C2b)", () => {
@@ -185,7 +192,8 @@ describe("prueba «repetido» (C2b)", () => {
       throw new Error("reload exploded");
     };
     let opened = false;
-    const outcome = await measurement.measureRepeated({
+    const { repeat: outcome } = await measurement.measureProofs({
+      readStoredValues: async () => [],
       page: firstPage as unknown as Page,
       requestedHostname: HOST,
       entries: [],
@@ -208,7 +216,8 @@ describe("prueba «repetido» (C2b)", () => {
     const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
     const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
     const firstPage = new FakePage(START_URL, { reload: async (page) => loadWith(page, []), goto: async () => undefined });
-    const outcome = await measurement.measureRepeated({
+    const { repeat: outcome } = await measurement.measureProofs({
+      readStoredValues: async () => [],
       page: firstPage as unknown as Page,
       requestedHostname: HOST,
       entries: [],
@@ -308,6 +317,139 @@ describe("prueba «repetido» (C2b)", () => {
     emitProviderRequest(page, PROVIDER_URL("ds-after-detach-0010"));
 
     expect(tracker.entries().map((entry) => entry.outcome)).toEqual(["completed"]);
+  });
+});
+
+describe("prueba «almacenado» con criterio temporal (instantánea antes de la recarga)", () => {
+  const STORED_DIAGNOSTIC = (causeCode: PublicAuditV2CookielessDiagnostic["causeCode"]): PublicAuditV2CookielessDiagnostic => ({
+    type: "public_audit_v2_cookieless_identifier",
+    stage: "stored_values",
+    causeCode,
+  });
+
+  it("publishes a provider whose reload request carries a value already stored before the reload", async () => {
+    const value = "ds-stored-cid-0001";
+    const { stored } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => [value],
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0002") }]),
+    });
+
+    expect(stored).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+  });
+
+  it("does not publish a value that the reload itself writes, even when the reload sends it", async () => {
+    const value = "ds-written-late-0003";
+    const storage: string[] = [];
+    const { stored, outcome, diagnostics } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => [...storage],
+      reload: async (page) => {
+        storage.push(value);
+        loadWith(page, [{ url: PROVIDER_URL(value) }]);
+      },
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0004") }]),
+    });
+
+    expect(stored).toEqual({ status: "completed", providerIds: [], fingerprintsByProvider: {} });
+    expect(outcome.status).toBe("completed");
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("does not publish a value in the snapshot when the reload does not send it", async () => {
+    const value = "ds-snapshot-only-0005";
+    const { stored } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => [value],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-reload-other-0006") }]),
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0007") }]),
+    });
+
+    expect(stored).toEqual({ status: "completed", providerIds: [], fingerprintsByProvider: {} });
+  });
+
+  it("applies the real-response criterion to the reload: an HSTS internal 307 does not prove storage", async () => {
+    const value = "ds-stored-hsts-0008";
+    const { stored } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => [value],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL(value), status: 307, headers: { "non-authoritative-reason": "HSTS" } }]),
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0009") }]),
+    });
+
+    expect(stored).toEqual({ status: "completed", providerIds: [], fingerprintsByProvider: {} });
+  });
+
+  it("reads the snapshot before the reload starts", async () => {
+    const order: string[] = [];
+    await runProbe({
+      firstUrls: [PROVIDER_URL("ds-order-cid-0010")],
+      readStored: async () => {
+        order.push("read");
+        return [];
+      },
+      reload: async (page) => {
+        order.push("reload");
+        loadWith(page, []);
+      },
+      clean: async (page) => loadWith(page, []),
+    });
+
+    expect(order).toEqual(["read", "reload"]);
+  });
+
+  it("reports stored as failed with a closed diagnostic when the snapshot cannot be read, and still runs the repeat test", async () => {
+    const value = "ds-stored-read-0011";
+    const { stored, outcome, diagnostics } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => {
+        throw new Error(`SecurityError ${value}`);
+      },
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL(value) }]),
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0012") }]),
+    });
+
+    expect(stored).toEqual({ status: "failed" });
+    expect(outcome).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+    expect(diagnostics).toEqual([STORED_DIAGNOSTIC("stored_values_read_failed")]);
+    expect(JSON.stringify(diagnostics)).not.toContain(value);
+  });
+
+  it("reports stored as failed when the reload fails, without a stored proof", async () => {
+    const { stored, outcome } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-stored-reload-0013")],
+      readStored: async () => ["ds-stored-reload-0013"],
+      reload: async () => {
+        throw new Error("reload exploded");
+      },
+    });
+
+    expect(stored).toEqual({ status: "failed" });
+    expect(outcome).toEqual({ status: "failed" });
+  });
+
+  it("reports stored as budget when the snapshot never settles within the budget", async () => {
+    const { stored, outcome, diagnostics } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-stored-budget-0014")],
+      readStored: () => never() as unknown as Promise<string[]>,
+      budgetMs: 80,
+    });
+
+    expect(stored).toEqual({ status: "budget" });
+    expect(outcome).toEqual({ status: "budget" });
+    expect(diagnostics).toEqual([STORED_DIAGNOSTIC("budget_exceeded")]);
+  });
+
+  it("keeps the stored proof when the clean context fails afterwards, because it is independent evidence", async () => {
+    const value = "ds-stored-clean-0015";
+    const { stored, outcome } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => [value],
+      clean: "fail-new-page",
+    });
+
+    expect(stored).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+    expect(outcome).toEqual({ status: "failed" });
   });
 });
 

@@ -48,6 +48,15 @@ describe("buildCookielessIdentifier", () => {
     });
   });
 
+  it("is not_measured_budget when the reload never ran for the stored test, and keeps the repeated proofs", () => {
+    const identifier = buildCookielessIdentifier(
+      { status: "budget" },
+      { status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: ["fp-repeat"] } },
+    );
+
+    expect(identifier).toEqual({ status: "not_measured_budget", providers: [{ providerId: "hotjar", proof: "repeated" }] });
+  });
+
   it("has no providers with not_measured_budget when nothing was proven", () => {
     expect(buildCookielessIdentifier(NONE, { status: "budget" })).toEqual({ status: "not_measured_budget", providers: [] });
   });

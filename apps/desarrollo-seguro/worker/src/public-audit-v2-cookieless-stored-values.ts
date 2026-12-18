@@ -13,6 +13,9 @@ import { MIN_IDENTIFIER_VALUE_LENGTH } from "./public-audit-v2-identifier-finger
 export const MAX_STORED_VALUE_CHARS = 512;
 export const MAX_STORED_VALUES = 64;
 
+/** Lector de valores guardados, inyectable: en producción lee la página y las cookies; en pruebas, una lista fija. */
+export type StoredValuesReader = () => Promise<string[]>;
+
 type StorageBounds = { minLength: number; maxChars: number; maxValues: number };
 
 const BOUNDS: StorageBounds = {

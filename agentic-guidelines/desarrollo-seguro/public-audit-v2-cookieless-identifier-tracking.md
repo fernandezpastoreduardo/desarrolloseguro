@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, tras la misma bandera; el acreditado queda pendiente, ver la sección) están implementadas. Pendiente: el hallazgo acreditado y **C3 tras rechazar**.
+Estado: **en preparación**. Entrega en piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, tras la misma bandera; el acreditado queda pendiente, ver la sección) están implementadas. La **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga) está implementada tras la misma bandera. Pendiente: el hallazgo acreditado y **C3 tras rechazar**.
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -44,8 +44,7 @@ Alcance: medir, en la observación previa a la elección, la prueba «almacenado
 ### Qué mide
 
 - Por cada petición de tercero **completada** (`outcome === "completed"`) cuyo host reconoce el catálogo curado como proveedor de finalidad no necesaria (reutiliza `recognizedNonNecessaryProviderIdForRecognitionV1` de core y `hostRecognition` del anotador; se excluyen GTM y Matomo Cloud), se extraen huellas de sus parámetros identificadores (`extractIdentifierFingerprints`, mismos nombres y mínimo de 8 caracteres).
-- Tras la carga y antes de elegir, se leen valores de `localStorage`, `sessionStorage` y cookies del sitio. Límites: solo valores de 8 a 512 caracteres, como máximo 64 en total (prioridad localStorage, sessionStorage, cookies). Los valores que superan 512 caracteres se descartan enteros, nunca se recortan.
-- Un proveedor cuenta si alguna de sus peticiones completadas tiene una huella igual a una huella de valor guardado (`hasStoredValueMatch`).
+- **Superado por la sección «Prueba almacenada: criterio temporal»:** la lectura ya no se hace tras la primera carga sino **antes de la recarga**, y la comparación ya no se hace contra la primera carga. Límites de la lectura (vigentes): solo valores de 8 a 512 caracteres, como máximo 64 en total (prioridad localStorage, sessionStorage, cookies). Los valores que superan 512 caracteres se descartan enteros, nunca se recortan.
 - El generador de huellas se crea una vez por observación y se descarta con ella. Las URLs no se guardan: el tracker avisa con la petición viva y solo se conservan huellas y el proveedor.
 
 ### Contrato publicado
@@ -79,7 +78,8 @@ Alcance: la prueba «repetido» (recarga en el mismo contexto y carga en un cont
 ### Prueba «repetido»
 
 - Tras la carga y las lecturas actuales, y antes de elegir, la observación:
-  1. **Recarga** la página en el mismo contexto (`page.reload`) y registra las peticiones a proveedores del catálogo de esa carga.
+  0. **Instantánea** de los valores guardados (criterio temporal de «almacenado»; ver su sección), justo antes de la recarga.
+  1. **Recarga** la página en el mismo contexto (`page.reload`) y registra las peticiones a proveedores del catálogo de esa carga. Esta misma recarga es la que acredita «almacenado».
   2. Abre un **contexto limpio** nuevo (sin cookies ni almacenamiento) con la misma fábrica de contexto que la observación (misma política de red, SSRF, bloqueos, User-Agent y viewport) y carga la URL final, registrando sus peticiones.
   3. Calcula huellas con el **mismo generador** de la observación (misma sal) para la primera carga, la recarga y el contexto limpio.
 - Un proveedor acredita «repetido» si alguna huella de su petición válida aparece en la primera carga **y** en la recarga, y no aparece en **ninguna** petición válida del contexto limpio (`hasRepeatedIdentifierAbsentFromCleanContext`, decidido por proveedor).
@@ -128,6 +128,44 @@ Etapas `repeat_reload` y `repeat_clean_context`. Causas: `reload_failed`, `clean
 - Chromium real con páginas y servidores loopback: identificador generado y persistido por el cliente (en `window.name`) que se repite en la recarga y no aparece en el contexto limpio → `repeated`; valor distinto en cada carga → sin proveedor; valor fijo del sitio en el contexto limpio → sin proveedor; valor en `localStorage` y repetido → `both`. Ni el resultado ni los diagnósticos contienen el valor.
 - Limitación de verificación: la redirección HSTS interna de Chromium no se pudo reproducir en el laboratorio local (HSTS no se almacena con certificados sin confianza). Su exclusión se verifica con la cabecera `non-authoritative-reason` en pruebas unitarias.
 - Validador: acepta `not_measured_budget` y `not_measured_failed` con proveedores `stored` o `repeated`; rechaza `both` fuera de `measured` y proveedores con `not_measured_disabled`.
+
+## Prueba almacenada: criterio temporal (corrección tras el dictamen de 2026-12-18)
+
+Sustituye la comparación de «almacenado» contra la primera carga (C2a). Un valor leído después de la primera carga y comparado con sus peticiones no demuestra que existiera **antes** de que empezara la petición: podría haberlo escrito la propia respuesta o el script tras esa petición. Esta prueba exige la prueba temporal.
+
+### Mecánica
+
+- Un único recorrido con la prueba «repetido» (C2b): la observación lee el almacenamiento **justo antes** de iniciar la recarga (instantánea) y después recarga. No hay una segunda recarga: «almacenado» y «repetido» comparten la misma recarga y el mismo presupuesto de 30 s.
+- La instantánea usa la misma lectura que antes (`readStoredIdentifierValues`: localStorage, sessionStorage y cookies; límites de 8 a 512 caracteres y 64 valores) y se convierte en huellas HMAC con la sal de la observación. Nunca guarda ni publica valores.
+- Un proveedor es **«almacenado»** solo si una petición **válida** de la recarga (criterio de respuesta real de C2b) lleva una huella presente en la instantánea. Así queda demostrado que el valor existía antes de que empezara esa petición.
+- Las huellas de «almacenado» son las de la recarga que coinciden. La correlación `both` sigue exigiendo la **misma** huella en «almacenado» y en «repetido» (sin cambios).
+- Un valor que la propia recarga escribe y envía no cuenta: no estaba en la instantánea.
+
+### Estados
+
+| Caso | Resultado de «almacenado» |
+| --- | --- |
+| Instantánea leída y recarga completada | `completed`, con los proveedores que cumplen el criterio. |
+| La lectura previa falla | `failed`. Diagnóstico `stage: stored_values`, `causeCode: stored_values_read_failed`. La recarga **sigue** para «repetido», que es independiente. |
+| La recarga falla o su carga queda incompleta | `failed`. |
+| El presupuesto de 30 s se agota antes de completar la recarga | `budget`. Diagnóstico con la etapa en curso. |
+| Parada de la observación | `failed` (`probe_aborted`), como «repetido». |
+
+- Un fallo real tiene prioridad sobre el presupuesto. Una prueba completada se conserva aunque la otra no se complete: si la recarga se completó y «repetido» falla en el contexto limpio, «almacenado» sigue `completed`.
+- Nunca se publica «sin hallazgo» cuando la recarga no se ejecutó: el estado es `budget` o `failed`.
+- La forma de salida no cambia (`StoredProofOutcome`, con `budget` añadido): las reglas aguas abajo (`both` por huella, candidato antes de elegir) siguen igual.
+
+### Límites de la prueba
+
+- Demuestra que el valor estaba en el almacenamiento antes de la petición de la **recarga**. No acredita quién lo escribió ni por qué mecanismo: esa parte corresponde al acreditado (mecanismo de acceso al terminal, pendiente).
+- Sigue sin ser un hallazgo: el candidato y el acreditado se rigen por las secciones de C3b-2 y de pendientes.
+
+### Criterios de aceptación
+
+- Módulo (sin navegador, `public-audit-v2-cookieless-repeat.spec.ts`): un valor en la instantánea y enviado por la recarga → `stored`; un valor que la recarga escribe y envía → no `stored`; un valor en la instantánea que la recarga no envía → no `stored`; la lectura ocurre antes de la recarga (orden); fallo de lectura → `failed` con `stored_values_read_failed` y «repetido» sigue; criterio de respuesta real (HSTS 307) aplicado a la recarga; recarga fallida → `failed`; instantánea que no llega a resolverse → `budget` con `budget_exceeded` en `stored_values`; un contexto limpio fallido no anula «almacenado» completado.
+- Módulo (`public-audit-v2-cookieless-measurement.spec.ts`): fallo de huellas en la primera carga → ambas pruebas `failed`, sin tocar la página, sin valores en diagnósticos.
+- Resultado combinado (`public-audit-v2-cookieless-result.spec.ts`): «almacenado» en `budget` con «repetido» completada → `not_measured_budget` con sus proveedores `repeated`.
+- Chromium real (`public-audit-v2-browser-observation.chromium.integration.spec.ts`): valor guardado antes de la recarga y enviado en ella → `stored`; un valor que solo la recarga escribe y envía → `measured` sin proveedores; ni el resultado ni los diagnósticos contienen el valor. Este último caso es un guardia de contrato: no distingue por sí solo del código anterior, que tampoco acreditaba esa carga.
 
 ## Pieza C3b-1: evidencia medida publicada antes de elegir (implementada tras bandera)
 
@@ -200,7 +238,7 @@ Títulos comunes: «Transmisión de un posible identificador de seguimiento sin 
 
 Queda fuera de esta pieza y debe definirse antes de cualquier hallazgo acreditado:
 
-1. **Prueba temporal de «almacenado»:** que el valor estuviera en el almacenamiento **antes de iniciarse la petición** (por ejemplo, una instantánea previa a la recarga), y no solo tras la carga.
+1. ~~Prueba temporal de «almacenado»~~ **Implementada** en la sección «Prueba almacenada: criterio temporal» (instantánea previa a la recarga). Queda como condición de partida del acreditado, no como pendiente.
 2. **Finalidad no exenta versionada** por proveedor, endpoint y parámetro, con su regla y su revisión.
 3. **Evidencia del mecanismo de acceso al terminal** (qué lo lee o lo escribe), distinta de la mera repetición del valor.
 4. **Variante tras rechazar**: petición iniciada tras el rechazo y contexto limpio en condiciones equivalentes de rechazo.

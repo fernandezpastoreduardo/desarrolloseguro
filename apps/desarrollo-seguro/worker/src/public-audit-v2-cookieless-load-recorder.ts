@@ -62,22 +62,6 @@ export class CookielessLoadRecorder {
     record.realResponse = isRealNetworkResponse(response.status(), response.headers());
   }
 
-  /** Proveedores cuya petición válida lleva una huella igual a una de `storedFingerprints` (prueba «almacenado»). */
-  /** Proveedores con una petición válida cuya huella coincide con un valor guardado, y esas huellas por proveedor. */
-  storedMatchesByProvider(
-    entries: readonly PublicAuditV2BrowserThirdPartyRequest[],
-    storedFingerprints: readonly string[],
-  ): Record<string, string[]> {
-    const matches: Record<string, string[]> = {};
-    const stored = new Set(storedFingerprints);
-    for (const record of this.validRecords(entries)) {
-      const matched = record.fingerprints.filter((fingerprint) => stored.has(fingerprint));
-      if (matched.length === 0) continue;
-      matches[record.providerId] = [...new Set([...(matches[record.providerId] ?? []), ...matched])];
-    }
-    return matches;
-  }
-
   /** Huellas de las peticiones válidas agrupadas por proveedor (entrada de la prueba «repetido»). */
   fingerprintsByProvider(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): Map<string, string[]> {
     const byProvider = new Map<string, string[]>();
