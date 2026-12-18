@@ -170,6 +170,10 @@ function rejectedPhase(input: PublicAuditBaselineCaptureInputV2) {
     cookies: after.cookies.map((fact) => ({ ...fact, observedAt })),
     webStorage: after.webStorage.map((fact) => ({ ...fact, observedAt })),
     thirdPartyRequests: after.thirdPartyRequests.map((fact) => ({ ...fact, observedAt })),
+    // La medición sin cookies tras rechazar se fecha en el checkpoint `after_action`, igual que sus hechos de navegador.
+    ...(after.identifierTransmission === undefined ? {} : {
+      identifierTransmission: { ...after.identifierTransmission, observedAt },
+    }),
   };
 }
 

@@ -6,7 +6,8 @@ export type CookielessDiagnosticStage =
   | "request_fingerprint"
   | "stored_values"
   | "repeat_reload"
-  | "repeat_clean_context";
+  | "repeat_clean_context"
+  | "after_reject_reload";
 
 export type CookielessDiagnosticCause =
   | "fingerprint_failed"

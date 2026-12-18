@@ -229,6 +229,25 @@ describe("accredited legal finding presentation", () => {
     expect(within(finding).queryByText(/Multa máxima prevista/u)).toBeNull();
   });
 
+  it("presents the accredited identifier finding after rejecting in the accredited list, with its phase and its conduct", () => {
+    const report = legalPresentationReport(OBSERVED_AT, {
+      findingCode: "tracking_identifier_after_reject", phase: "rejected", conductCode: "tracker_identifier_after_reject",
+    });
+    render(<PublicAuditReportFindingsSection report={report} />);
+    const finding = screen.getByRole("heading", {
+      level: 3,
+      name: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
+    }).closest("li")!;
+    expect(within(finding).getByText("Acreditado")).toBeInTheDocument();
+    expect(within(finding).getByText("Fase").closest("div")).toHaveTextContent("Tras rechazar");
+    expect(within(finding).getByText(/Después de rechazar el consentimiento, se acreditó el acceso/u)).toBeInTheDocument();
+    expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
+      "Conducta: Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento.",
+    );
+  });
+
   it("presents the repeated identifier candidate in the pending section with its observed proof, with no legal wording or fine", () => {
     const base = legalPresentationReport(OBSERVED_AT, {
       findingCode: "tracking_identifier_candidate_repeated", phase: "before_consent", conductCode: "tracker_identifier_without_consent",

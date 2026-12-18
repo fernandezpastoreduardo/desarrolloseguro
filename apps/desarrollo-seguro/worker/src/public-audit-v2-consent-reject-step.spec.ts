@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent-control-action-v1.js";
 import { capturePublicAuditConsentUiV1, type PublicAuditConsentUiCaptureV1 } from "./public-audit-consent-ui-capture-v1.js";
 import type { PublicAuditV2AfterObserveContext } from "./public-audit-v2-browser-observation.js";
+import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
 import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2-browser-request-tracker.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
 
@@ -250,5 +251,72 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
 
     await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h, 0))).resolves.toEqual({ status: "reading_failed" });
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+
+  describe("medición sin cookies tras rechazar", () => {
+    const MEASURED: PublicAuditV2CookielessIdentifier = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] };
+
+    it("añade la prueba «almacenado» solo tras un clic aplicado, leída después de la lectura posterior", async () => {
+      const h = harness();
+      vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+      applyClickWithRequest(h, "http://ads.example.com/after.gif");
+      const order: string[] = [];
+      const measure = vi.fn(async () => {
+        order.push("measure");
+        return MEASURED;
+      });
+      h.browserContext.cookies.mockImplementation(async () => {
+        order.push("cookies");
+        return [];
+      });
+
+      const result = await createPublicAuditV2RejectAfterObserve()({ ...contextOf(h), measureCookielessAfterReject: measure });
+
+      expect(result).toEqual(expect.objectContaining({ status: "applied", cookielessIdentifier: MEASURED }));
+      expect(measure).toHaveBeenCalledTimes(1);
+      expect(order).toEqual(["cookies", "measure"]);
+    });
+
+    it.each([
+      ["el control no se encuentra", null],
+      ["el clic no se aplicó", "click_not_applied"],
+    ] as const)("no mide cuando %s", async (_label, expected) => {
+      const h = harness();
+      const measure = vi.fn(async () => MEASURED);
+      if (expected === null) {
+        vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ nodes: [] }));
+      } else {
+        vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+        vi.mocked(executePublicAuditConsentControlActionV1).mockResolvedValue({ status: "not_applied", causeCode: "consent_control_stale" });
+      }
+
+      const result = await createPublicAuditV2RejectAfterObserve()({ ...contextOf(h), measureCookielessAfterReject: measure });
+
+      expect(result.status).not.toBe("applied");
+      expect(measure).not.toHaveBeenCalled();
+    });
+
+    it("no añade el campo cuando la medición no se pidió", async () => {
+      const h = harness();
+      vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+      applyClickWithRequest(h, "http://ads.example.com/after.gif");
+
+      const result = await createPublicAuditV2RejectAfterObserve()(contextOf(h));
+
+      expect(Object.hasOwn(result, "cookielessIdentifier")).toBe(false);
+    });
+
+    it("no mide si la lectura posterior al clic falla", async () => {
+      const h = harness();
+      vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+      applyClickWithRequest(h, "http://ads.example.com/after.gif");
+      h.browserContext.cookies.mockRejectedValue(new Error("boom"));
+      const measure = vi.fn(async () => MEASURED);
+
+      const result = await createPublicAuditV2RejectAfterObserve()({ ...contextOf(h), measureCookielessAfterReject: measure });
+
+      expect(result).toEqual({ status: "reading_failed" });
+      expect(measure).not.toHaveBeenCalled();
+    });
   });
 });

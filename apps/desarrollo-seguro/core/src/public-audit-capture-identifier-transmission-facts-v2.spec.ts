@@ -67,11 +67,28 @@ describe("public audit capture deterministic facts v2: identifierTransmission (C
     }))).toThrow();
   });
 
-  it("rejects the measurement outside before_consent", () => {
+  it("accepts the measurement in rejected, dated at after_action, and keeps it in the parsed phase", () => {
     const withRejected = envelope({});
     (withRejected as { branches: Array<{ phases: Array<Record<string, unknown>> }> }).branches[0]!.phases[1] = {
       ...phase("rejected", LATER), identifierTransmission: { observedAt: LATER, ...MEASURED },
     };
+    const parsed = parsePublicAuditCaptureDeterministicFactsV2(withRejected);
+    expect(parsed.branches[0]!.phases[1]!.identifierTransmission).toEqual({ observedAt: LATER, ...MEASURED });
+  });
+
+  it("rejects the rejected-phase measurement dated at another instant than its after_action checkpoint", () => {
+    const withRejected = envelope({});
+    (withRejected as { branches: Array<{ phases: Array<Record<string, unknown>> }> }).branches[0]!.phases[1] = {
+      ...phase("rejected", LATER), identifierTransmission: { observedAt: BASE_TIME, ...MEASURED },
+    };
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(withRejected)).toThrow();
+  });
+
+  it("rejects the measurement in phases other than before_consent and rejected", () => {
+    const withAccepted = envelope({});
+    (withAccepted as { branches: Array<{ phases: Array<Record<string, unknown>> }> }).branches[0]!.phases[1] = {
+      ...phase("accepted", LATER, LATER), identifierTransmission: { observedAt: LATER, ...MEASURED },
+    };
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(withAccepted)).toThrow();
   });
 });

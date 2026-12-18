@@ -97,6 +97,11 @@ export type PublicAuditV2AfterObserveContext = {
   signal: AbortSignal;
   /** Tiempo total que queda del presupuesto de la observación, en milisegundos, al invocar el callback. */
   remainingMs: number;
+  /**
+   * Medición sin cookies tras rechazar (prueba «almacenado»). Solo existe si la observación pidió la medición sin cookies.
+   * Pausa el tracker durante su recarga: sus peticiones no entran en las listas de la observación.
+   */
+  measureCookielessAfterReject?: () => Promise<PublicAuditV2CookielessIdentifier>;
 };
 
 export type PublicAuditV2AfterObserve = (context: PublicAuditV2AfterObserveContext) => Promise<PublicAuditV2AfterReject>;
@@ -265,6 +270,11 @@ export async function observePublicAuditV2BeforeChoice(
           counter,
           signal: stop.signal,
           remainingMs: Math.max(0, timeoutMs - (performance.now() - startedAt)),
+          ...(cookieless === undefined ? {} : {
+            measureCookielessAfterReject: () => measureCookielessAfterReject(cookieless, {
+              page, context, tracker, requestedHostname, signal: stop.signal, quietWindowMs, quietMaxWaitMs,
+            }),
+          }),
         })
       : undefined;
     return {
@@ -292,6 +302,37 @@ export async function observePublicAuditV2BeforeChoice(
     options.signal.removeEventListener("abort", forwardExternalAbort);
     stop.signal.removeEventListener("abort", onStop);
     await session.close();
+  }
+}
+
+/**
+ * Prueba «almacenado» tras rechazar. El tracker se pausa durante la recarga para que sus peticiones no entren en las
+ * listas de la observación; la pausa se levanta siempre.
+ */
+async function measureCookielessAfterReject(
+  cookieless: CookielessIdentifierMeasurement,
+  input: {
+    page: Page;
+    context: BrowserContext;
+    tracker: ThirdPartyRequestTracker;
+    requestedHostname: string;
+    signal: AbortSignal;
+    quietWindowMs: number;
+    quietMaxWaitMs: number;
+  },
+): Promise<PublicAuditV2CookielessIdentifier> {
+  input.tracker.pause();
+  try {
+    return await cookieless.measureAfterReject({
+      page: input.page,
+      requestedHostname: input.requestedHostname,
+      readStoredValues: () => readStoredIdentifierValues(input.page, input.context),
+      signal: input.signal,
+      quietWindowMs: input.quietWindowMs,
+      quietMaxWaitMs: input.quietMaxWaitMs,
+    });
+  } finally {
+    input.tracker.resume();
   }
 }
 

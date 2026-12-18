@@ -5,6 +5,7 @@ import {
   type PublicAuditBeforeChoiceLegalFindingsV2,
 } from "./public-audit-before-choice-legal-findings-v2.js";
 import { evaluatePublicAuditTrackerIdentifierAfterRejectFindingsV2 } from "./public-audit-tracker-identifier-after-reject-findings-v2.js";
+import { evaluatePublicAuditTrackerIdentifierAccreditedAfterRejectLegalFindingsV2 } from "./public-audit-tracker-identifier-accredited-after-reject-legal-findings-v2.js";
 import { evaluatePublicAuditTrackerIdentifierBeforeChoiceLegalFindingsV2 } from "./public-audit-tracker-identifier-before-choice-legal-findings-v2.js";
 import { evaluatePublicAuditTrackerIdentifierCandidateFindingsV2 } from "./public-audit-tracker-identifier-candidate-before-choice-findings-v2.js";
 import { evaluatePublicAuditTrackerRequestAfterRejectFindingsV2 } from "./public-audit-tracker-request-after-reject-findings-v2.js";
@@ -25,22 +26,26 @@ export function evaluatePublicAuditLegalFindingsV2(
   const beforeChoice = evaluatePublicAuditBeforeChoiceLegalFindingsV2(run, createId);
   const identifierAccredited = evaluatePublicAuditTrackerIdentifierBeforeChoiceLegalFindingsV2(identifierEvidence, createId);
   const identifierCandidate = evaluatePublicAuditTrackerIdentifierCandidateFindingsV2(identifierEvidence, createId);
+  const identifierAcceptedAfterReject = evaluatePublicAuditTrackerIdentifierAccreditedAfterRejectLegalFindingsV2(identifierEvidence, createId);
   const afterReject = evaluatePublicAuditAfterRejectLegalFindingsV2(run, createId);
   const requestAfterReject = evaluatePublicAuditTrackerRequestAfterRejectFindingsV2(run, createId);
   const identifierAfterReject = evaluatePublicAuditTrackerIdentifierAfterRejectFindingsV2(run, createId);
   return {
     findings: [
       ...beforeChoice.findings, ...identifierAccredited.findings, ...afterReject.findings, ...requestAfterReject.findings,
-      ...identifierAfterReject.findings, ...identifierCandidate.findings,
+      ...identifierAfterReject.findings, ...identifierCandidate.findings, ...identifierAcceptedAfterReject.findings,
     ],
     factGroups: [
       ...beforeChoice.factGroups, ...identifierAccredited.factGroups, ...afterReject.factGroups, ...requestAfterReject.factGroups,
-      ...identifierAfterReject.factGroups, ...identifierCandidate.factGroups,
+      ...identifierAfterReject.factGroups, ...identifierCandidate.factGroups, ...identifierAcceptedAfterReject.factGroups,
     ],
     legalConsequences: [
       ...beforeChoice.legalConsequences, ...identifierAccredited.legalConsequences, ...afterReject.legalConsequences,
+      ...identifierAcceptedAfterReject.legalConsequences,
     ],
-    sources: uniqueSources([...beforeChoice.sources, ...identifierAccredited.sources, ...afterReject.sources]),
+    sources: uniqueSources([
+      ...beforeChoice.sources, ...identifierAccredited.sources, ...afterReject.sources, ...identifierAcceptedAfterReject.sources,
+    ]),
   };
 }
 

@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en piezas. La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido», tras la misma bandera) y el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir») están implementadas. La **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga) está implementada tras la misma bandera. Pendiente: la **variante tras rechazar** (C3 tras rechazar) y el resto de la lista de pendientes de la sección «Pendiente tras el hallazgo acreditado».
+Estado: **en preparación**. Entrega en piezas. La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido», tras la misma bandera) y el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir») están implementadas. La **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga) está implementada tras la misma bandera. La **variante tras rechazar** (prueba «almacenado» tras el rechazo verificado y hallazgo ACREDITADO `tracking_identifier_after_reject`, sección «Variante tras rechazar») está implementada tras la misma bandera. Pendiente: el resto de la lista de pendientes de la sección «Pendiente tras el hallazgo acreditado».
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -238,7 +238,7 @@ Títulos comunes: «Transmisión de un posible identificador de seguimiento sin 
 
 El hallazgo acreditado de «almacenado» y «ambas» está implementado (sección «Acreditado antes de elegir»). Queda explícitamente **no hecho**:
 
-1. **Variante tras rechazar** (no implementada): una petición iniciada tras el rechazo y un contexto limpio en condiciones equivalentes de rechazo. Hasta entonces no hay ni hallazgo acreditado ni candidato de identificador después de rechazar.
+1. **Variante tras rechazar, límites abiertos** (implementada; ver «Variante tras rechazar»): no hay prueba «repetido» tras rechazar ni contexto limpio; no se decide aún si el acreditado tras rechazar y el candidato por URL tras rechazar (`tracker_identifier_after_reject_v1`) deben fusionarse para el mismo proveedor; y en Chromium real el caso positivo de Google Analytics sigue sin poder verificarse por la limitación HSTS.
 2. **Finalidad no exenta ampliada**: la tabla `identifier-purpose-rules-v1` solo tiene Google Analytics. Ampliarla exige fuentes oficiales por proveedor (sección «Finalidad no exenta» y `wanna-bes.md`).
 3. **Decisión sobre la nota**: si los hallazgos acreditados de varios proveedores, o de la regla A y de esta regla, deben seguir acumulando penalización en la rúbrica (hoy un grupo grave fija el tope en 50, y un segundo grupo lo lleva a 0). Mientras no se decida, el tratamiento es el de la regla A.
 4. **Mecanismo de acceso al terminal**: el dictamen jurídico (2026-12-18) permite acreditar con la prueba temporal de «almacenado» y la finalidad no exenta. No se añade una evidencia separada de qué lee o escribe el mecanismo. Si el abogado exige esa evidencia, reabrir esta decisión antes de ampliar el alcance.
@@ -299,6 +299,62 @@ Caso `stored` o `both` con huellas distintas: el combinador (`public-audit-v2-co
 - No cubre la variante tras rechazar.
 - No cambia `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, que sigue apagada por defecto y en producción.
 - No cambia la nota por sí misma: la acumulación de penalizaciones queda pendiente (decisión 3).
+
+## Variante tras rechazar (`tracker_identifier_accredited_after_reject_v1`, implementada tras bandera)
+
+Alcance: la prueba «almacenado» con una petición iniciada DESPUÉS del rechazo verificado, y el hallazgo ACREDITADO por proveedor en la fase `rejected`. Es una pieza independiente de la medición antes de elegir: sus evidencias van separadas y no mezcla filas con la fase `before_consent`.
+
+### Condiciones de medición
+
+- Solo si el paso de rechazo se ejecutó y quedó verificado: `afterReject.status === "applied"` (la acción de consentimiento revalida el clic). Con cualquier otro estado (`control_not_found`, `control_ambiguous`, `click_not_applied`, `click_uncertain`, `capture_failed`, `reading_failed`) la medición tras rechazar es **no medida**: no genera hallazgo ni filas de esa fase.
+- Requiere la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` (la misma, sin bandera nueva). Apagada, no hay campo ni filas.
+- Tras la lectura posterior al clic (cookies, almacenamiento y peticiones del delta, que no cambian):
+  0. **Instantánea** de los valores guardados (`readStoredIdentifierValues`, mismos límites) justo antes de la recarga.
+  1. **Recarga** de la página ya tras el rechazo, con el tracker en pausa (sus peticiones no entran en las listas de la observación). Cuenta como «almacenado» una petición válida (criterio de respuesta real de C2b) con una huella presente en la instantánea y de finalidad `non_exempt_tracking` (`identifier-purpose-rules-v1`).
+- **Presupuesto propio de 15 s** desde el inicio de la prueba (`COOKIELESS_AFTER_REJECT_BUDGET_MS`), con señal cooperativa. No comparte el presupuesto de 30 s de «repetido» antes de elegir. Si la instantánea no se lee, no hay recarga y la prueba es `failed`.
+- **Sin prueba «repetido» ni contexto limpio tras rechazar.** Reproducir el estado de rechazo en un contexto limpio no es fiable (límite documentado): no se hace. Por tanto, tras rechazar no hay candidato «repetido» y `both` no aparece en esta fase.
+- Misma sal de huellas que la observación.
+
+### Estados y contrato
+
+- La medición va en la lectura `afterReject` (`applied`) como `cookielessIdentifier`, solo con la prueba `stored`:
+  - `measured`: la recarga se completó. Puede traer proveedores o ninguno (medido sin hallazgo).
+  - `not_measured_budget`: el presupuesto de 15 s se agotó. Sin proveedores.
+  - `not_measured_failed`: lectura de la instantánea, recarga o carga incompleta fallida. Sin proveedores.
+- El validador exige el campo en una lectura `applied` solo si la medición tras rechazar se pidió, y rechaza `repeated`, `both` y `not_measured_disabled` (`after_reject_cookieless_invalid`).
+- Diagnósticos internos nuevos (códigos cerrados, sin valores): etapa `after_reject_reload` con `reload_failed`, `load_incomplete`, `budget_exceeded`, `probe_aborted`; etapa `stored_values` con `stored_values_read_failed`.
+
+### Hechos y filas publicadas
+
+- El hecho de captura de la fase `rejected` (checkpoint `after_action`) lleva `identifierTransmission` opcional con el `observedAt` de ese checkpoint, igual que `before_consent` lo lleva en `initial`. Ausente sin medición.
+- Filas `identifier_measurement` e `identifier_transmission` con `phase: "rejected"`, desde la rama `reject`. Se validan por fase: como mucho una medición por fase, y cada transmisión necesita la medición de su misma fase. Las filas de `before_consent` no cambian.
+- `dataCategory` `unknown`. Sin valores, huellas, sal, nombres de parámetro, URLs ni nombres de cookie o de clave.
+
+### Regla y hallazgo
+
+- Regla: `tracker_identifier_accredited_after_reject_v1`. Se usa este nombre porque `tracker_identifier_after_reject_v1` ya es la regla CANDIDATA por URL tras rechazar (`tracking_identifier_request_after_reject`).
+- Código: `tracking_identifier_after_reject`. Clasificación `legal`, fase `rejected`, estado `accredited`, severidad `grave`, certeza `confirmed`.
+- Entrada: exactamente una `identifier_measurement` de la fase `rejected` con estado `measured` y, por proveedor no exento (`google-tag-manager` y `matomo-cloud` quedan fuera), su `identifier_transmission` con prueba `stored`. Un hallazgo por proveedor. `evidenceRefs`: la fila de transmisión y la medición tras rechazar.
+- Fundamento y consecuencia: los de la regla antes de elegir (LSSI art. 22.2; tipificación 38.4.g; máximo legal de 30.000 € según 39.1.c; AEPD según 43.1; vía de oficio o denuncia), con la conducta `tracker_identifier_after_reject`. Sin acumulación automática.
+- Texto publicado (`tracking_identifier_after_reject`): título «Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento»; descripción «Después de rechazar el consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI.» más el bloque jurídico común. Conducta en la web: «Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento».
+- Validación causal: recalcula el hallazgo desde las filas `rejected` medidas; exige `accredited`, `confirmed`, fase `rejected` y `evidenceRefs` exactas.
+- Módulos: core `public-audit-tracker-identifier-accredited-after-reject-v1.ts`; compartido `public-audit-identifier-before-choice-rows-v1.ts` (ahora por fase, sin cambiar el comportamiento antes de elegir); worker `public-audit-tracker-identifier-accredited-after-reject-legal-findings-v2.ts`, fusionado en `public-audit-legal-findings-v2.ts`; prueba `public-audit-v2-cookieless-after-reject.ts`.
+
+### Sin doble hallazgo y convivencia
+
+- Un proveedor puede tener, tras rechazar, el hallazgo acreditado (esta regla) y el candidato por URL (`tracker_identifier_after_reject_v1`). Son hechos distintos: uno mide la transmisión de un valor almacenado y el otro la presencia de un parámetro identificador en una petición. **Decisión pendiente:** no se fusionan. Ambos aparecen, cada uno en su sección (acreditado y «Pendiente de confirmar»), y su acumulación en la nota queda en la decisión 3 de «Pendiente tras el hallazgo acreditado».
+- En la misma fase no puede haber acreditado y candidato «repetido» para un proveedor: tras rechazar no hay candidato «repetido».
+
+### Criterios de aceptación
+
+- Core: `stored` tras rechazar produce hallazgo acreditado con `[fila de transmisión, medición rejected]`; `repeated`, `budget`, `failed`, sin medición, dos mediciones de la misma fase, filas `before_consent` y proveedores exentos no producen; la consecuencia coincide con la de antes de elegir salvo la conducta; la validación acepta el grupo correcto y rechaza degradarlo o citar filas de otra fase. La lista causal incluye la regla.
+- Filas: la validación admite una medición y sus transmisiones en `rejected` y rechaza una transmisión sin medición de su fase; una medición por fase.
+- Worker, módulo sin navegador (`public-audit-v2-cookieless-after-reject.spec.ts`): valor en la instantánea enviado por la recarga → `stored`; valor escrito y enviado por la recarga → sin proveedor; valor de la instantánea no enviado → sin proveedor; HSTS 307 no cuenta; instantánea ilegible → `failed` sin recarga; recarga fallida → `failed`; instantánea o recarga que no llegan → `budget`; parada → `probe_aborted`; sin valores en diagnósticos.
+- Worker, reject-step (`public-audit-v2-consent-reject-step.spec.ts`): la medición se pide solo tras un clic `applied`, después de la lectura posterior; no se pide con control no encontrado, clic no aplicado o lectura fallida; sin la medición pedida no hay campo.
+- Worker, recorrido sin navegador (`public-audit-identifier-transmission-journey-v2.spec.ts`): la fase `rejected` produce sus filas en `after_action`, un hallazgo acreditado con su conducta y `confirmed_legal_violation`; antes y tras rechazar son hallazgos separados; estado no medido sin hallazgo; sin medición el informe no cambia; el valor sintético no aparece en el informe.
+- Worker, validador y contrato de la salida: lectura `applied` con la medición solo si se pidió; `repeated`, `both` y `not_measured_disabled` rechazados.
+- Chromium real (`public-audit-v2-consent-reject-step.chromium.integration.spec.ts`): tras un rechazo aplicado, la portada escribe un valor en `localStorage`, la recarga se ejecuta y la medición publica `measured` sin proveedores (el host no está en el catálogo) y sin valores. **Límite:** el caso positivo con Google Analytics no se puede comprobar en Chromium real por la limitación HSTS de `identifier-purpose-rules-v1`; se cubre con el módulo sin navegador.
+- Con la bandera apagada no hay campo, filas ni hallazgos y los fixtures no cambian.
 
 ## Finalidad no exenta por proveedor, endpoint y parámetro (`identifier-purpose-rules-v1`, implementada)
 

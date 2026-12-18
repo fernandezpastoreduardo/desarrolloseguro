@@ -45,6 +45,12 @@ import {
   collectPublicAuditTrackerIdentifierBeforeChoiceGroupsV1,
 } from "./public-audit-tracker-identifier-before-choice-v1.js";
 import {
+  PUBLIC_AUDIT_TRACKER_IDENTIFIER_ACCREDITED_AFTER_REJECT_FINDING_CODE_V1,
+  PUBLIC_AUDIT_TRACKER_IDENTIFIER_ACCREDITED_AFTER_REJECT_RULE_V1,
+  buildPublicAuditTrackerIdentifierAccreditedAfterRejectFindingV1,
+  collectPublicAuditTrackerIdentifierAccreditedAfterRejectGroupsV1,
+} from "./public-audit-tracker-identifier-accredited-after-reject-v1.js";
+import {
   PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_FINDING_CODES_V1,
   PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_RULE_V1,
   buildPublicAuditTrackerStorageAfterRejectFindingV1,
@@ -203,6 +209,28 @@ function validateTrackerIdentifierBeforeChoiceGroup(
     .find(({ evidenceRefs }) => sameRefs(evidenceRefs, finding.evidenceRefs));
   if (!provider) return false;
   const expected = buildPublicAuditTrackerIdentifierBeforeChoiceFindingV1(finding.findingId, provider.evidenceRefs);
+  return expected.severity === finding.severity && sameRefs(expected.sourceRefs, finding.sourceRefs) &&
+    sameRefs(expected.legalBasisRefs, finding.legalBasisRefs) && sameRefs(provider.evidenceRefs, group.evidenceRefs);
+}
+
+/**
+ * Verifies that an accredited identifier-transmission finding after rejecting is exactly what the published `rejected`
+ * rows prove: a `measured` measurement and the `stored` or `both` transmission row of one curated provider. Recomputes
+ * severity, legal basis and certainty; the phase must be `rejected`.
+ */
+function validateTrackerIdentifierAccreditedAfterRejectGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_TRACKER_IDENTIFIER_ACCREDITED_AFTER_REJECT_FINDING_CODE_V1 ||
+      finding.status !== "accredited" || finding.classification !== "legal" ||
+      finding.certainty !== "confirmed" || finding.phase !== "rejected") return false;
+  const provider = collectPublicAuditTrackerIdentifierAccreditedAfterRejectGroupsV1(context.evidence)
+    .find(({ evidenceRefs }) => sameRefs(evidenceRefs, finding.evidenceRefs));
+  if (!provider) return false;
+  const expected = buildPublicAuditTrackerIdentifierAccreditedAfterRejectFindingV1(finding.findingId, provider.evidenceRefs);
   return expected.severity === finding.severity && sameRefs(expected.sourceRefs, finding.sourceRefs) &&
     sameRefs(expected.legalBasisRefs, finding.legalBasisRefs) && sameRefs(provider.evidenceRefs, group.evidenceRefs);
 }
@@ -402,6 +430,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTrackerIdentifierBeforeChoiceGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_IDENTIFIER_ACCREDITED_AFTER_REJECT_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateTrackerIdentifierAccreditedAfterRejectGroup(group, context);
     }
     if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_IDENTIFIER_CANDIDATE_BEFORE_CHOICE_RULE_V1 &&
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&

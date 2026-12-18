@@ -13,6 +13,8 @@ import {
 import { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import type { BrowserContext, Page } from "playwright";
 import { runCookielessProofProbe, type RepeatProbeDeps } from "./public-audit-v2-cookieless-repeat.js";
+import { afterRejectCookielessIdentifier, runStoredProofAfterReject } from "./public-audit-v2-cookieless-after-reject.js";
+import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
 import type { CookielessProofs } from "./public-audit-v2-cookieless-result.js";
 import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -48,6 +50,18 @@ export type CookielessProofInput = {
   budgetMs?: number;
 };
 
+/** Entrada de la prueba «almacenado» tras rechazar: la página ya tras el clic verificado y sus límites de espera. */
+export type CookielessAfterRejectInput = {
+  page: Page;
+  requestedHostname: string;
+  readStoredValues: StoredValuesReader;
+  signal: AbortSignal;
+  quietWindowMs: number;
+  quietMaxWaitMs: number;
+  /** Presupuesto de la prueba; por defecto `COOKIELESS_AFTER_REJECT_BUDGET_MS`. */
+  budgetMs?: number;
+};
+
 export class CookielessIdentifierMeasurement {
   private readonly fingerprinter: IdentifierFingerprinter = createIdentifierFingerprinter();
   private readonly emit: CookielessDiagnosticEmitter;
@@ -70,6 +84,25 @@ export class CookielessIdentifierMeasurement {
 
   recordTrackedResponse(response: Response, entry: PublicAuditV2BrowserThirdPartyRequest): void {
     this.firstLoad.recordTrackedResponse(response, entry);
+  }
+
+  /**
+   * Prueba «almacenado» tras rechazar (variante posterior al rechazo verificado). Misma prueba temporal que antes de elegir,
+   * sin «repetido» ni contexto limpio, con presupuesto propio. Solo se llama cuando el rechazo quedó aplicado.
+   */
+  async measureAfterReject(input: CookielessAfterRejectInput): Promise<PublicAuditV2CookielessIdentifier> {
+    const outcome = await runStoredProofAfterReject({
+      page: input.page,
+      requestedHostname: input.requestedHostname,
+      readStoredFingerprints: async () => fingerprintStoredValues(await input.readStoredValues(), this.fingerprinter),
+      createRecorder: () => this.createLoadRecorder(),
+      signal: input.signal,
+      emit: this.emit,
+      quietWindowMs: input.quietWindowMs,
+      quietMaxWaitMs: input.quietMaxWaitMs,
+      ...(input.budgetMs === undefined ? {} : { budgetMs: input.budgetMs }),
+    });
+    return afterRejectCookielessIdentifier(outcome);
   }
 
   /** Huellas de la primera carga por proveedor: entrada de la prueba «repetido». */

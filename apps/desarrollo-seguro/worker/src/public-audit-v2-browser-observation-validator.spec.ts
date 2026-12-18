@@ -210,3 +210,42 @@ describe("observationIssues: medición sin cookies (C2a)", () => {
     expect(observationIssues({ ...OBSERVED, cookielessIdentifier }, COOKIELESS_REQUESTED)).toEqual([issue]);
   });
 });
+
+describe("observationIssues: medición sin cookies tras rechazar", () => {
+  const BOTH_REQUESTED = { afterRejectRequested: true, cookielessRequested: true } as const;
+  const STORED = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;
+  /** Con la medición pedida, la observación trae también su medición antes de elegir. */
+  const observedWithBefore = (overrides: Record<string, unknown>) =>
+    observed({ cookielessIdentifier: { status: "measured", providers: [] }, ...overrides });
+
+  it("accepts an applied reading that carries its after-reject measurement when both were requested", () => {
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: STORED }) }), BOTH_REQUESTED)).toEqual([]);
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: { status: "not_measured_budget", providers: [] } }) }), BOTH_REQUESTED))
+      .toEqual([]);
+  });
+
+  it("requires the after-reject measurement in an applied reading when it was requested", () => {
+    expect(observationIssues(observedWithBefore({ afterReject: applied() }), BOTH_REQUESTED)).toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects the after-reject measurement when it was not requested", () => {
+    expect(observationIssues(observed({ afterReject: applied({ cookielessIdentifier: STORED }) }), REQUESTED))
+      .toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects proofs other than stored after rejecting, and the disabled status", () => {
+    const repeated = { status: "measured", providers: [{ providerId: "google-analytics", proof: "repeated" }] };
+    const both = { status: "measured", providers: [{ providerId: "google-analytics", proof: "both" }] };
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: repeated }) }), BOTH_REQUESTED))
+      .toEqual(["after_reject_cookieless_invalid"]);
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: both }) }), BOTH_REQUESTED))
+      .toEqual(["after_reject_cookieless_invalid"]);
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: { status: "not_measured_disabled", providers: [] } }) }), BOTH_REQUESTED))
+      .toEqual(["after_reject_cookieless_invalid"]);
+  });
+
+  it("rejects the field on a non-applied status", () => {
+    expect(observationIssues(observedWithBefore({ afterReject: { status: "click_uncertain", cookielessIdentifier: STORED } }), BOTH_REQUESTED))
+      .toEqual(["after_reject_shape_invalid"]);
+  });
+});

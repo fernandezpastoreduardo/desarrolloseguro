@@ -15,6 +15,7 @@ import {
   type PublicAuditTrackerCatalogV2,
 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
+import { annotateAfterRejectWithRecognition, type PublicAuditAppliedAfterRejectV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /**
  * Recorrido de la medición sin cookies (C3b-1): observación → anotación → bundle → agregado → informe publicado validado.
@@ -58,7 +59,10 @@ function observation(cookielessIdentifier?: PublicAuditV2CookielessIdentifier) {
   };
 }
 
-function capture(cookielessIdentifier?: PublicAuditV2CookielessIdentifier): PublicAuditBaselineCaptureInputV2 {
+function capture(
+  cookielessIdentifier?: PublicAuditV2CookielessIdentifier,
+  afterRejectCookieless?: PublicAuditV2CookielessIdentifier,
+): PublicAuditBaselineCaptureInputV2 {
   return {
     ...IDS, requestedHostname: SITE, observedAt: OBSERVED_AT,
     dns: { state: "observed", evidence: { aRecordCount: 2, aaaaRecordCount: 0, addressClass: "all_public" } },
@@ -66,7 +70,17 @@ function capture(cookielessIdentifier?: PublicAuditV2CookielessIdentifier): Publ
     http: { state: "observed", evidence: { statusCode: 200, redirect: null } },
     headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: false } },
     browser: annotateBrowserObservationWithRecognition(observation(cookielessIdentifier), SITE, CATALOG),
+    ...(afterRejectCookieless === undefined ? {} : { browserAfterReject: afterRejectBrowserFacts(afterRejectCookieless) }),
   };
+}
+
+/** Lectura posterior al rechazo aplicada, anotada igual que el procesador (`annotateAfterRejectWithRecognition`). */
+function afterRejectBrowserFacts(cookielessIdentifier: PublicAuditV2CookielessIdentifier) {
+  const applied: PublicAuditAppliedAfterRejectV2 = {
+    status: "applied", observedAt: "2026-12-16T10:00:07.000Z", cookies: [], webStorage: [], thirdPartyRequests: [],
+    pageLoad: "complete", pendingRequestCount: 0, cookielessIdentifier,
+  };
+  return { ...annotateAfterRejectWithRecognition(applied, SITE, CATALOG), observedAt: applied.observedAt };
 }
 
 function sequentialId(): () => string {
@@ -79,9 +93,9 @@ function sequentialId(): () => string {
 
 const CAUSAL = createPublicAuditCausalValidationV1();
 
-function publish(cookielessIdentifier?: PublicAuditV2CookielessIdentifier) {
+function publish(cookielessIdentifier?: PublicAuditV2CookielessIdentifier, afterRejectCookieless?: PublicAuditV2CookielessIdentifier) {
   const result = assemblePublicAuditBaselineAggregateV2({
-    capture: capture(cookielessIdentifier), reportId: IDS.reportId, startedAt: START, completedAt: END, createId: sequentialId(),
+    capture: capture(cookielessIdentifier, afterRejectCookieless), reportId: IDS.reportId, startedAt: START, completedAt: END, createId: sequentialId(),
   });
   const run = parsePublicAuditRunV2(result.run, { facts: parsePublicAuditCaptureDeterministicFactsV2(result.captureFacts) });
   const report: PublicAuditPublishedReportV2 = parsePublicAuditPublishedReportV2(result.report, {
@@ -174,3 +188,59 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
     }
   });
 });
+
+describe("V2 recorrido de la medición sin cookies tras rechazar (variante posterior al rechazo)", () => {
+  const AFTER_STORED: PublicAuditV2CookielessIdentifier = { status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] };
+
+  it("publishes the rejected-phase rows at after_action and one accredited finding for a stored provider after rejecting", () => {
+    const { report, result } = publish(undefined, AFTER_STORED);
+    const rejectedRows = identifierRows(report).filter((row) => row.phase === "rejected");
+    expect(rejectedRows).toEqual([
+      expect.objectContaining({ type: "identifier_measurement", status: "measured", phase: "rejected" }),
+      expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "stored", phase: "rejected" }),
+    ]);
+    const measurementRef = rejectedRows[0]!.evidenceRef;
+    const transmissionRef = rejectedRows[1]!.evidenceRef;
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject")).toEqual([
+      expect.objectContaining({
+        classification: "legal", status: "accredited", certainty: "confirmed", phase: "rejected", severity: "grave",
+        evidenceRefs: [transmissionRef, measurementRef], sourceRefs: ["es-lssi"], legalBasisRefs: ["es-lssi"],
+      }),
+    ]);
+    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_after_reject");
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([]);
+    expect(report.summaryCode).toBe("confirmed_legal_violation");
+    expect(result.captureFacts.branches[0]!.phases[1]!.identifierTransmission).toEqual({
+      observedAt: "2026-12-16T10:00:07.000Z", status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }],
+    });
+  });
+
+  it("keeps the before-choice and after-reject measurements apart, each with its own accredited finding and its own phase", () => {
+    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] }, AFTER_STORED);
+    const before = report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice");
+    const after = report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject");
+    expect(before).toEqual([expect.objectContaining({ phase: "before_consent", status: "accredited" })]);
+    expect(after).toEqual([expect.objectContaining({ phase: "rejected", status: "accredited" })]);
+    expect(before[0]!.evidenceRefs.some((ref) => after[0]!.evidenceRefs.includes(ref))).toBe(false);
+  });
+
+  it("publishes a not measured state after rejecting as a row only, with no finding", () => {
+    const { report } = publish(undefined, { status: "not_measured_budget", providers: [] });
+    expect(identifierRows(report).filter((row) => row.phase === "rejected")).toEqual([
+      expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget", phase: "rejected" }),
+    ]);
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject")).toEqual([]);
+  });
+
+  it("leaves the report unchanged when the after-reject measurement is absent", () => {
+    const withoutMeasurement = publish();
+    expect(identifierRows(withoutMeasurement.report).filter((row) => row.phase === "rejected")).toEqual([]);
+    expect(withoutMeasurement.report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject")).toEqual([]);
+  });
+
+  it("keeps the serialized report free of the synthetic value", () => {
+    const { result, report } = publish(undefined, AFTER_STORED);
+    expect(JSON.stringify({ report, captureFacts: result.captureFacts })).not.toContain(SYNTHETIC_VALUE);
+  });
+});
+
