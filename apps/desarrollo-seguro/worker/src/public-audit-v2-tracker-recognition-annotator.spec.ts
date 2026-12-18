@@ -118,6 +118,26 @@ describe("annotateBrowserObservationWithRecognition", () => {
     ]);
   });
 
+  it("recognizes a Hotjar sessionStorage key by its name on the site origin, as the same name is recognized in a cookie", () => {
+    const result = annotateBrowserObservationWithRecognition(observation({
+      webStorage: [{ storageKind: "session_storage", keyName: "_hjSessionStorageTest", hostname: SITE }],
+      cookies: [cookie("_hjSessionStorageTest", SITE)],
+    }), SITE, createDefaultPublicAuditTrackerCatalogV2());
+
+    expect(result.webStorage[0]!.recognition).toEqual({
+      catalogVersion: expect.any(String), origin: "curated", providerId: "hotjar", category: "heatmap",
+    });
+    expect(result.cookies[0]!.recognition).toMatchObject({ origin: "curated", providerId: "hotjar", category: "heatmap" });
+  });
+
+  it("keeps a web storage key with an unknown name on the site origin without recognition", () => {
+    const result = annotateBrowserObservationWithRecognition(observation({
+      webStorage: [{ storageKind: "session_storage", keyName: "_hjSessionStorageTestX", hostname: SITE }],
+    }), SITE, createDefaultPublicAuditTrackerCatalogV2());
+
+    expect(result.webStorage[0]!.recognition).toBeNull();
+  });
+
   it("fails closed when a third-party resource type is outside the core contract", () => {
     expect(() => annotateBrowserObservationWithRecognition(observation({
       thirdPartyRequests: [{

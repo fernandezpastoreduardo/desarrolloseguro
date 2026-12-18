@@ -125,7 +125,7 @@ export function annotateBrowserObservationWithRecognition(
       storageKind: entry.storageKind,
       keyName: entry.keyName,
       hostname: entry.hostname,
-      recognition: hostRecognition(entry.hostname, catalog),
+      recognition: storageRecognition(entry, siteHostname, catalog),
       observedAt,
     })),
     thirdPartyRequests: observation.thirdPartyRequests.map((request) => ({
@@ -165,6 +165,22 @@ function cookieRecognition(
     providerId: classification.providerId,
     category: classification.category,
   };
+}
+
+/**
+ * Una clave de almacenamiento web se reconoce por su host (como una petición) o, si el host no reconoce nada, por su
+ * nombre con la misma regla que una cookie: el nombre declarado del proveedor en el dominio del proveedor o, en el
+ * origen del sitio, un nombre de primera parte declarado (p. ej. `_hjSessionStorageTest`, comprobación de Hotjar
+ * que el código de seguimiento escribe en `sessionStorage` del propio sitio). Se reutiliza `cookieRecognition` porque
+ * el catálogo declara nombres de cookie, no de almacenamiento.
+ */
+function storageRecognition(
+  entry: { keyName: string; hostname: string },
+  siteHostname: string,
+  catalog: PublicAuditTrackerCatalogV2,
+): PublicAuditBrowserRecognitionV2 | null {
+  return hostRecognition(entry.hostname, catalog)
+    ?? cookieRecognition({ name: entry.keyName, domain: entry.hostname }, siteHostname, catalog);
 }
 
 function hostRecognition(hostname: string, catalog: PublicAuditTrackerCatalogV2): PublicAuditBrowserRecognitionV2 | null {

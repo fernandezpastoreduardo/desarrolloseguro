@@ -30,7 +30,11 @@ Excepción (decisión del desarrollador, 2026-12-17): los proveedores `google-ta
 
 Lo acreditado no depende solo de que el proveedor esté en el catálogo: se mira la finalidad de cada cookie o clave. Una lista cerrada y versionada (`PUBLIC_AUDIT_TRACKER_STORAGE_PURPOSE_UNDETERMINED_NAMES_V1`, en `public-audit-tracker-storage-purpose-undetermined-v1.ts`) marca los nombres cuya finalidad no está determinada:
 
-- Hotjar: `_hjCookieTest`, `_hjLocalStorageTest`, `_hjTLDTest` (comprobaciones de disponibilidad) y `_hjClosedSurveyInvites`, `_hjDonePolls`, `_hjMinimizedPolls` (estado de encuestas).
+- Hotjar: `_hjClosedSurveyInvites`, `_hjDonePolls`, `_hjMinimizedPolls` (estado de encuestas).
+
+Las comprobaciones técnicas de Hotjar (`_hjCookieTest`, `_hjLocalStorageTest`, `_hjSessionStorageTest`, `_hjTLDTest`) no están en la lista y sí generan hallazgo (ampliación del dictamen, 2026-12-18, decisión del desarrollador): no son exentas aunque no guarden identificador, porque lo determinante es la necesidad estricta para el servicio solicitado por el usuario, no la función técnica ni la duración.
+
+Decisión jurídica 2026-12-18 (ampliación): las comprobaciones técnicas de Hotjar (`_hjCookieTest`, `_hjLocalStorageTest`, `_hjSessionStorageTest`, `_hjTLDTest`) **no están en la lista y sí generan hallazgo**. `_hjSessionStorageTest` es una comprobación que el código de seguimiento escribe en `sessionStorage` (valor habitual `1`, duración inferior a 100 ms). Fundamento: art. 22.2 LSSI y art. 5.3 ePrivacy. Lo determinante es si el almacenamiento es estrictamente necesario para el servicio que pide el usuario, no si la herramienta de analítica funciona sin él. El CEPD aclara que no hay duración mínima, cantidad mínima ni exigencia de dato personal, así que que solo guarde un `1` o se elimine al instante no es una exención. La clave se reconoce como cualquier cookie de Hotjar con el mismo nombre (ver `public-audit-v2-browser-before-choice-facts.md`, «Reconocimiento de rastreador»).
 
 Criterio: una fila cuyo nombre (cookie `name`, almacenamiento web `keyName`) coincide con la lista de su proveedor, tras normalizar a minúsculas, no cualifica para la regla A ni para `tracker_storage_after_reject_v1`. No es una exención: su finalidad simplemente no está determinada. La exclusión se aplica en la función compartida de reconocimiento de almacenamiento (`recognizedNonNecessaryTrackerProviderIdV1`), que usan ambas reglas. Las peticiones de terceros no se ven afectadas, porque no tienen nombre de cookie.
 
@@ -73,7 +77,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 1. Una cookie curada de analítica antes de elegir produce un hallazgo legal por proveedor con su base `es-lssi`.
 2. Filas de ambas ramas del mismo proveedor se citan en un único hallazgo.
 3. Solo afecta a las categorías analytics, advertising, heatmap y social con origen curado. Seed, sin reconocimiento, otra fase, checkpoint distinto, peticiones y los proveedores con posible exención (`google-tag-manager`, `matomo-cloud`) no producen hallazgo.
-3b. Finalidad no determinada: una cookie `_hjCookieTest` de Hotjar sola no produce hallazgo y sigue medida. Una cookie `_hjSessionUser_123` de Hotjar produce hallazgo citando solo su fila. Si aparecen ambas, el hallazgo cita solo la fila de seguimiento. El nombre `_hjCookieTest` bajo otro proveedor sí produce hallazgo. La coincidencia no distingue mayúsculas (`_HJCOOKIETEST` no produce hallazgo).
+3b. Finalidad no determinada: una cookie `_hjDonePolls` de Hotjar sola no produce hallazgo y sigue medida. Una cookie `_hjCookieTest` de Hotjar sí produce hallazgo. Una cookie `_hjSessionUser_123` de Hotjar produce hallazgo, y si aparecen ambas el hallazgo cita las dos filas de Hotjar. El nombre `_hjDonePolls` bajo otro proveedor sí produce hallazgo. La coincidencia no distingue mayúsculas (`_HJDONEPOLLS` no produce hallazgo).
 4. El validador rechaza severidad alterada, referencias incompletas, reconocimiento o hostname publicado distintos, filas medidas ausentes y clasificación no legal.
 5. Un hallazgo legal acreditado sin consecuencia legal hace fallar el parseo del informe.
 6. La consecuencia legal y el copy pasan el parser real; la rúbrica da 50 con severidad `grave`.
