@@ -66,7 +66,7 @@ Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-
 
 ## Transmisión de un identificador antes de elegir
 
-Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **apagada en producción**). Si la medición está completa (`measured`) y un proveedor de analítica, publicidad o mapas de calor del catálogo recibe, antes de cualquier elección, un valor del navegador, el informe muestra una entrada por proveedor según la prueba que lo acredita. Cada proveedor aparece como mucho una vez.
+Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **activada en producción desde el 2026-12-18**). Si la medición está completa (`measured`) y un proveedor de analítica, publicidad o mapas de calor del catálogo recibe, antes de cualquier elección, un valor del navegador, el informe muestra una entrada por proveedor según la prueba que lo acredita. Cada proveedor aparece como mucho una vez.
 
 ### Hallazgo acreditado: prueba «almacenado»
 
@@ -87,7 +87,7 @@ Si la prueba es solo «repetido» (el valor se repite entre cargas y no aparece 
 
 ## Transmisión de un identificador tras rechazar
 
-Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **apagada en producción**) y solo si el rechazo del consentimiento se aplicó y quedó verificado. Tras el rechazo, la portada se vuelve a cargar y se comprueba si un valor guardado en el navegador vuelve a salir hacia un proveedor de analítica, publicidad o mapas de calor del catálogo.
+Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **activada en producción desde el 2026-12-18**) y solo si el rechazo del consentimiento se aplicó y quedó verificado. Tras el rechazo, la portada se vuelve a cargar y se comprueba si un valor guardado en el navegador vuelve a salir hacia un proveedor de analítica, publicidad o mapas de calor del catálogo.
 
 - Solo se mide la prueba «almacenado»: el valor ya estaba guardado antes de la recarga posterior al rechazo. No hay prueba «repetido» ni contexto limpio tras rechazar, porque reproducir el estado de rechazo en un contexto limpio no es fiable. Por eso no aparece ningún candidato de esta fase.
 - Si la recarga no cabe en 15 segundos, la medición queda como «presupuesto agotado»; si falla, como «fallida». En esos casos no hay hallazgo y el informe no afirma nada sobre el sitio tras rechazar.
