@@ -17,8 +17,8 @@ export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
 export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
   "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
 
-/** Bloque jurídico común de los hallazgos de almacenamiento tras rechazar (aplicable si resulta la legislación española). */
-const AFTER_REJECT_LEGAL_BLOCK_V1 =
+/** Bloque jurídico común de los hallazgos legales acreditados con consecuencia LSSI (aplicable si resulta la legislación española). */
+const LEGAL_CONSEQUENCE_BLOCK_V1 =
   "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal, no a una sanción impuesta. La aplicación de este bloque requiere que resulte aplicable la legislación española; la mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
 
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
@@ -103,11 +103,16 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
   },
   tracking_storage_persists_after_reject: {
     title: "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
-    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + AFTER_REJECT_LEGAL_BLOCK_V1,
+    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_storage_appears_after_reject: {
     title: "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
-    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + AFTER_REJECT_LEGAL_BLOCK_V1,
+    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
+  },
+  tracking_identifier_transmitted_before_choice: {
+    // PROVISIONAL: texto pendiente de revisión jurídica antes de activar DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED.
+    title: "Incumplimiento legal acreditado: identificador del terminal transmitido a un proveedor de seguimiento sin consentimiento",
+    description: "Antes de que el usuario eligiera, se observó que un identificador procedente del navegador se transmitía a un proveedor de analítica, publicidad o mapas de calor del catálogo. El valor se repetía entre cargas y no aparecía en un contexto limpio, o coincidía con un valor almacenado en el dispositivo. Esa transmisión sin consentimiento utiliza información del equipo terminal y incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_request_after_reject: {
     title: "Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento",

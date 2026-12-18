@@ -168,4 +168,33 @@ describe("accredited legal finding presentation", () => {
       "Conducta: Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento.",
     );
   });
+
+  it("presents the identifier transmission finding with its title, its conduct and the proof that accredits it, with no value", () => {
+    const base = legalPresentationReport(OBSERVED_AT, {
+      findingCode: "tracking_identifier_transmitted_before_choice", phase: "before_consent", conductCode: "tracker_identifier_transmitted",
+    });
+    const report = {
+      ...base,
+      evidence: [
+        {
+          evidenceRef: COOKIE_EVIDENCE_REF, type: "identifier_transmission", phase: "before_consent",
+          observedAt: OBSERVED_AT, providerId: "alpha-ads", proof: "both",
+        },
+        ...base.evidence.slice(1),
+      ],
+    } as unknown as PublicAuditPublishedReportV2;
+    const { container } = render(<PublicAuditReportFindingsSection report={report} />);
+    const finding = screen.getByRole("heading", {
+      level: 3,
+      name: "Incumplimiento legal acreditado: identificador del terminal transmitido a un proveedor de seguimiento sin consentimiento",
+    }).closest("li")!;
+    expect(within(finding).getByText(/Prueba acreditada:/u).closest("p")).toHaveTextContent(
+      "Prueba acreditada: Coincide con un valor almacenado y además se repite entre cargas.",
+    );
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
+      "Conducta: Transmisión de un identificador del terminal a un proveedor de seguimiento antes de cualquier elección de consentimiento.",
+    );
+    expect(container.textContent).not.toMatch(/alpha-ads|hmac|fingerprint/iu);
+  });
 });

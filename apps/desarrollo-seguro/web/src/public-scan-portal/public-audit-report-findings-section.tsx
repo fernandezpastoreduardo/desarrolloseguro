@@ -8,6 +8,7 @@ import {
   getCertaintyLabel,
   getFindingSeverityLabel,
   getFindingStatusLabel,
+  getIdentifierProofLabel,
   getLegalActionRouteLabel,
   getLegalAuthorityLabel,
   getLegalConditionLabel,
@@ -44,6 +45,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
                   <div><dt>Certeza</dt><dd>{getCertaintyLabel(finding.certainty)}</dd></div>
                   <div><dt>Fase</dt><dd>{getPhaseLabel(finding.phase)}</dd></div>
                 </dl>
+                <IdentifierProofLine evidenceRefs={finding.evidenceRefs} report={report} />
                 <SourceLinks sourceRefs={finding.sourceRefs} report={report} />
                 <p className="ds-audit-report__muted">Evidencia pública enlazada: {finding.evidenceRefs.length} referencia(s). El contenido bruto no se publica.</p>
                 {finding.classification === "legal" && (
@@ -128,6 +130,14 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
       </details>
     </section>
   );
+}
+
+/** Muestra la prueba de una transmisión de identificador enlazada al hallazgo (C3b-2). Sin fila, no muestra nada. */
+function IdentifierProofLine({ evidenceRefs, report }: { evidenceRefs: string[]; report: PublicAuditReport }) {
+  if (!("evidence" in report)) return null;
+  const row = report.evidence.find((item) => evidenceRefs.includes(item.evidenceRef) && item.type === "identifier_transmission");
+  if (!row || row.type !== "identifier_transmission") return null;
+  return <p><strong>Prueba acreditada:</strong> {getIdentifierProofLabel(row.proof)}.</p>;
 }
 
 const LEGAL_FINDING_PREFIX = "Incumplimiento legal acreditado";

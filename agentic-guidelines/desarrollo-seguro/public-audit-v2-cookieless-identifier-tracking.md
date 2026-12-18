@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en tres piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera) y **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) están implementadas. Pendiente: **C3b-2 / C3** (regla, hallazgos y copy legal).
+Estado: **en preparación**. Entrega en piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo legal acreditado antes de elegir, tras la misma bandera, con texto provisional) están implementadas. Pendiente: **C3 tras rechazar** (regla de transmisión tras rechazar, hallazgos y copy), y la decisión sobre la suma de consecuencias (ver C3b-2).
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -163,9 +163,42 @@ Solo datos categóricos. Nunca aparecen valores, huellas, sal, nombres de parám
 - Fixtures: con el campo ausente el agregado compartido es idéntico.
 - Web: las dos filas se muestran con copy neutro («Identificador transmitido a un proveedor (medido)» y «Medición de identificadores sin cookies»), sin lenguaje legal ni hallazgos.
 
-## Regla de hallazgos y copy (C3)
+## Pieza C3b-2: hallazgo legal acreditado antes de elegir (implementada tras bandera; texto PROVISIONAL)
 
-Pendiente. Se definirá en C3, con el texto público revisado por el abogado antes de activar el flag. Incluirá: un hallazgo por fase y proveedor, precepto LSSI 22.2, organismo competente y prueba acreditada. No se activa el flag hasta esa revisión.
+Alcance: convertir la evidencia medida de C3b-1 en un hallazgo legal acreditado, **solo** en la fase `before_consent`. Tras rechazar queda para una pieza posterior.
+
+### Regla
+
+- Identificador de regla: `tracker_identifier_transmitted_before_choice_v1`. Código de hallazgo: `tracking_identifier_transmitted_before_choice`. Conducta publicada: `tracker_identifier_transmitted`.
+- Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1): una `identifier_measurement` y, por proveedor, una `identifier_transmission`.
+- **Solo con `status: measured`.** Con `not_measured_budget` o `not_measured_failed` no hay hallazgo, aunque existan filas de proveedor. Sin medición, o con más de una medición en la fase, no hay hallazgo.
+- Un hallazgo por proveedor. Un proveedor exento (`google-tag-manager`, `matomo-cloud`) no genera hallazgo aunque tenga fila.
+- Forma del hallazgo: estatus `accredited`, clasificación `legal`, fase `before_consent`, severidad `grave` (criterio interno, como la regla A), certeza `confirmed`, `sourceRefs` y `legalBasisRefs` = `es-lssi`.
+- `evidenceRefs`: la fila `identifier_transmission` del proveedor y la fila `identifier_measurement` medida.
+- La prueba que acredita (`stored`, `repeated` o `both`) se publica en la fila de transmisión. El informe la muestra como «Prueba acreditada» junto al hallazgo. Nunca se publican valores, huellas, sal, nombres de parámetro ni URLs.
+- Consecuencia legal: reutiliza el bloque de la regla A (LSSI art. 22.2; infracción leve, art. 38.4.g; máximo legal 30.000 € según art. 39.1.c; AEPD según art. 43.1). Solo cambia `conductCode` a `tracker_identifier_transmitted`. Sin multa RGPD.
+- Validación causal: el grupo se recalcula desde las filas publicadas de `before_consent`. Debe existir una medición `measured` y la fila de transmisión del proveedor con su prueba. Cualquier otra combinación falla.
+- Resumen: el hallazgo es un hallazgo legal acreditado y confirmado, como las reglas A y B. Si es el único, el resumen es `confirmed_legal_violation`.
+- Con la bandera apagada no hay evidencia y, por tanto, no hay hallazgo. Los fixtures compartidos no cambian.
+
+### Texto público (PROVISIONAL)
+
+Entrada `tracking_identifier_transmitted_before_choice` en `public-audit-published-copy-v1.ts`. Título: «Incumplimiento legal acreditado: identificador del terminal transmitido a un proveedor de seguimiento sin consentimiento». Descripción: transmisión antes de la elección de un identificador del navegador a un proveedor del catálogo, con la prueba (repetido entre cargas y ausente en un contexto limpio, o coincidente con un valor almacenado), seguida del bloque jurídico común. **Este texto es provisional y debe revisarlo el abogado antes de encender `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`.** La revisión se registra aquí, no en el texto público.
+
+### Decisión pendiente: suma de consecuencias
+
+Dictamen recibido: no se suman multas máximas por proveedor, cookie o fase de observación.
+
+- **Multas.** Hoy no se suman. El core y el worker no agregan importes: cada consecuencia legal conserva su propio `sanction`. La web muestra «Multa máxima prevista» por cada consecuencia (`web/src/public-scan-portal/public-audit-report-findings-section.tsx`, `FineSummary`). Con dos proveedores, o con A más B, el informe muestra varias entradas de 30.000 € cada una, y un lector podría sumarlas. La regla nueva sigue el mismo mecanismo y no cambia A ni B.
+- **Nota.** La nota sí acumula penalizaciones por grupo de hechos: `core/src/public-audit-rubric-v2.ts` suma `consequencePenalty` y `distributionPenalty` de cada grupo, y un grupo `grave` tiene 50 puntos y tope 50. Cada hallazgo de esta regla es su propio grupo. Un grupo grave fija el tope de la nota en 50; un segundo grupo grave resta otros 50 puntos y la nota queda en 0. Por tanto, una medición `measured` con un proveedor más una regla A acreditada ya lleva la nota a 0.
+- **Pendiente de decidir por el coordinador:** (a) si el informe debe añadir una aclaración visible de no acumulación de máximos; (b) si la acumulación de penalizaciones de la nota por varios proveedores es la deseada. No se cambia el comportamiento de A ni B.
+
+### Criterios de aceptación de C3b-2
+
+- Core: la regla reconoce solo filas `measured`; no genera hallazgo con `budget`, `failed`, sin medición o con dos mediciones; excluye GTM y Matomo; un hallazgo por proveedor con sus dos filas; el hallazgo tiene la forma indicada; la consecuencia reutiliza el bloque de la regla A y cambia solo `conductCode`; la validación causal acepta el grupo correcto y rechaza cuando falta la medición `measured`, falta la fila o las referencias no coinciden; el copy registra el código con el texto indicado; la lista causal incluye la regla.
+- Worker: el hallazgo se produce desde la evidencia publicada para «almacenado», «repetido» y «ambas»; sin medición `measured` no hay hallazgo; sin evidencia el resultado es vacío; el recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) produce el hallazgo y la consecuencia, y el resumen es `confirmed_legal_violation`; el informe serializado no contiene valores ni huellas.
+- Web: el hallazgo aparece como los demás hallazgos acreditados, con su título, la prueba acreditada y su conducta; no aparece ninguna palabra de valor ni huella.
+- Con la bandera apagada los fixtures y el informe no cambian.
 
 ## Pieza C1: módulo de huellas (implementada)
 

@@ -11,6 +11,7 @@ export const PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1 = Object.freeze([
   "tracker_storage_after_reject_v1",
   "tracker_request_after_reject_v1",
   "tracker_identifier_after_reject_v1",
+  "tracker_identifier_transmitted_before_choice_v1",
 ] as const);
 
 /** Returns the shared immutable allowlist for a supported grouping version. */
