@@ -113,6 +113,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento",
     description: "Después de ejecutar el rechazo del consentimiento se observaron peticiones a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.",
   },
+  tracking_request_attempt_after_reject: {
+    title: "Intentos de conexión a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento",
+    description: "Después de ejecutar el rechazo del consentimiento se observó un intento de conexión a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La petición no llegó a completarse, por lo que no se acredita transmisión alguna. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.",
+  },
   tracking_identifier_request_after_reject: {
     title: "Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento",
     description: "Después de ejecutar el rechazo del consentimiento se observaron peticiones a proveedores asociados a tecnologías de seguimiento que incluían parámetros habitualmente utilizados para transportar identificadores. La presencia de dichos parámetros no acredita por sí sola la transmisión de identificadores personales ni la existencia de una infracción legal.",

@@ -33,6 +33,40 @@ describe("evaluatePublicAuditTrackerRequestAfterRejectFindingsV2", () => {
   });
 });
 
+describe("evaluatePublicAuditTrackerRequestAfterRejectFindingsV2 outcomes", () => {
+  it("cites only the completed requests of a provider that also has blocked ones", () => {
+    const result = evaluatePublicAuditTrackerRequestAfterRejectFindingsV2(measured(
+      request("ev-blocked", { outcome: "blocked", statusCode: null }),
+      request("ev-done"),
+    ), ids);
+    expect(result.findings).toEqual([expect.objectContaining({ findingCode: "tracking_request_after_reject", evidenceRefs: ["ev-done"] })]);
+    expect(result.factGroups[0]).toMatchObject({ evidenceRefs: ["ev-done"], causalRuleRef: "tracker_request_after_reject_v1" });
+  });
+
+  it("publishes a blocked-only provider as an attempt candidate that cites its attempted rows", () => {
+    const result = evaluatePublicAuditTrackerRequestAfterRejectFindingsV2(measured(
+      request("ev-blocked", { outcome: "blocked", statusCode: null }),
+      request("ev-failed", { outcome: "failed", statusCode: null }),
+    ), ids);
+    expect(result.findings).toEqual([expect.objectContaining({
+      findingCode: "tracking_request_attempt_after_reject", status: "candidate", certainty: "possible",
+      evidenceRefs: ["ev-blocked", "ev-failed"], sourceRefs: [], legalBasisRefs: [],
+    })]);
+    expect(result.factGroups).toEqual([{
+      factGroupRef: `tracker-request-after-reject-${ids()}`, causalRuleRef: "tracker_request_after_reject_v1",
+      findingIds: [ids()], evidenceRefs: ["ev-blocked", "ev-failed"],
+    }]);
+  });
+
+  it("never emits both codes for the same provider", () => {
+    const result = evaluatePublicAuditTrackerRequestAfterRejectFindingsV2(measured(
+      request("ev-pending", { outcome: "pending", statusCode: null }),
+      request("ev-done"),
+    ), ids);
+    expect(result.findings.map(({ findingCode }) => findingCode)).toEqual(["tracking_request_after_reject"]);
+  });
+});
+
 describe("evaluatePublicAuditLegalFindingsV2 with the request rule", () => {
   it("adds the candidate without adding a legal source or a consequence", () => {
     let next = 0;

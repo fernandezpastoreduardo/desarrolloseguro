@@ -40,7 +40,6 @@ import {
 } from "./public-audit-tracker-storage-after-reject-v1.js";
 import {
   PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_CERTAINTY_V1,
-  PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1,
   PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1,
   buildPublicAuditTrackerRequestAfterRejectFindingV1,
   collectPublicAuditTrackerRequestAfterRejectGroupsV1,
@@ -194,15 +193,15 @@ function validateTrackerRequestAfterRejectGroup(
 ): boolean {
   if (group.findingIds.length !== 1) return false;
   const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
-  if (!finding || finding.findingCode !== PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1 ||
-      finding.status !== "candidate" || finding.classification !== "legal" ||
+  if (!finding || finding.status !== "candidate" || finding.classification !== "legal" ||
       finding.certainty !== PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_CERTAINTY_V1 || finding.phase !== "rejected" ||
       finding.sourceRefs.length !== 0 || finding.legalBasisRefs.length !== 0) return false;
   const provider = collectPublicAuditTrackerRequestAfterRejectGroupsV1(context.run)
     .find(({ evidenceRefs }) => sameRefs(evidenceRefs, finding.evidenceRefs));
   if (!provider) return false;
-  const expected = buildPublicAuditTrackerRequestAfterRejectFindingV1(finding.findingId, provider.evidenceRefs);
-  if (expected.severity !== finding.severity || !sameRefs(provider.evidenceRefs, group.evidenceRefs)) return false;
+  const expected = buildPublicAuditTrackerRequestAfterRejectFindingV1(finding.findingId, provider);
+  if (expected.findingCode !== finding.findingCode || expected.severity !== finding.severity ||
+      !sameRefs(provider.evidenceRefs, group.evidenceRefs)) return false;
   const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
   const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
   return provider.evidenceRefs.every((evidenceRef) => {
@@ -211,6 +210,7 @@ function validateTrackerRequestAfterRejectGroup(
     return isRecord(published) && isRecord(measurement) &&
       published.type === "third_party_request" && measurement.kind === "third_party_request" &&
       published.phase === "rejected" && measurement.phase === "rejected" &&
+      published.outcome === measurement.outcome &&
       published.hostname === measurement.hostname && sameRecognition(published.recognition, measurement.recognition);
   });
 }
@@ -242,6 +242,7 @@ function validateTrackerIdentifierAfterRejectGroup(
     return isRecord(published) && isRecord(measurement) &&
       published.type === "third_party_request" && measurement.kind === "third_party_request" &&
       published.phase === "rejected" && measurement.phase === "rejected" &&
+      published.outcome === "completed" && measurement.outcome === "completed" &&
       published.hostname === measurement.hostname && published.hasIdentifierParam === true &&
       measurement.hasIdentifierParam === true && sameRecognition(published.recognition, measurement.recognition);
   });

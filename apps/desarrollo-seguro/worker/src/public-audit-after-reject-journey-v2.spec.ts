@@ -76,7 +76,7 @@ function baselineBrowserWithoutTrackerCookie() {
   }, SITE, CATALOG);
 }
 
-type AfterRejectScenario = "none" | "cookie_and_request" | "request_only" | "identifier_request_only";
+type AfterRejectScenario = "none" | "cookie_and_request" | "request_only" | "identifier_request_only" | "request_blocked_only";
 
 function capture(scenario: AfterRejectScenario, baseline = baselineBrowser()): PublicAuditBaselineCaptureInputV2 {
   const base: PublicAuditBaselineCaptureInputV2 = {
@@ -96,10 +96,13 @@ function capture(scenario: AfterRejectScenario, baseline = baselineBrowser()): P
     status: "applied" as const, observedAt: AFTER_CLICK_AT,
     cookies,
     webStorage: [],
-    thirdPartyRequests: [{
-      hostname: THIRD_PARTY, resourceType: "image", statusCode: 200, outcome: "completed" as const,
-      hasIdentifierParam: scenario === "identifier_request_only",
-    }],
+    thirdPartyRequests: [scenario === "request_blocked_only"
+      // A request the auditor blocked: never effected, so it is an attempt and carries no transmitted identifier.
+      ? { hostname: THIRD_PARTY, resourceType: "image", statusCode: null, outcome: "blocked" as const, hasIdentifierParam: true }
+      : {
+        hostname: THIRD_PARTY, resourceType: "image", statusCode: 200, outcome: "completed" as const,
+        hasIdentifierParam: scenario === "identifier_request_only",
+      }],
     pageLoad: "complete" as const, pendingRequestCount: 0,
   };
   return {
@@ -198,6 +201,24 @@ describe("V2 recorrido con la lectura posterior al rechazo (paso 2b-ii)", () => 
     const accredited = (findings: typeof baselineOnly.findings) => findings.filter((finding) => finding.status === "accredited")
       .map(({ findingCode, severity, phase }) => ({ findingCode, severity, phase }));
     expect(accredited(requestOnly.findings)).toEqual(accredited(baselineOnly.findings));
+  });
+
+  it("a request blocked by the auditor after reject is published as an attempt candidate, not as a transmission, and validates", () => {
+    const withoutTrackerCookie = baselineBrowserWithoutTrackerCookie();
+    const blockedOnly = parsePublished(aggregate("request_blocked_only", withoutTrackerCookie));
+    const baselineOnly = parsePublished(aggregate("none", withoutTrackerCookie));
+
+    const candidates = blockedOnly.findings.filter((finding) => finding.status === "candidate");
+    expect(candidates).toEqual([expect.objectContaining({
+      findingCode: "tracking_request_attempt_after_reject", classification: "legal", phase: "rejected",
+      certainty: "possible", sourceRefs: [], legalBasisRefs: [],
+    })]);
+    expect(blockedOnly.evidence.filter((row) => row.type === "third_party_request" && row.phase === "rejected")).toEqual([
+      expect.objectContaining({ outcome: "blocked", statusCode: null }),
+    ]);
+    expect(blockedOnly.legalConsequences).toEqual([]);
+    expect(blockedOnly.summaryCode).toBe(baselineOnly.summaryCode);
+    expect(blockedOnly.score).toEqual(baselineOnly.score);
   });
 
   it("without the post-click reading the aggregate is byte-identical to the shared fixture", () => {
