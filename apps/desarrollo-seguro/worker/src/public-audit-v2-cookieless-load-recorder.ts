@@ -1,7 +1,7 @@
 import type { Request, Response } from "playwright";
 import { recognizedNonNecessaryProviderIdForRecognitionV1 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
-import { hasStoredValueMatch, extractIdentifierFingerprints, type IdentifierFingerprinter } from "./public-audit-v2-identifier-fingerprints.js";
+import { extractIdentifierFingerprints, type IdentifierFingerprinter } from "./public-audit-v2-identifier-fingerprints.js";
 import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
 import type { CookielessDiagnosticEmitter } from "./public-audit-v2-cookieless-diagnostics.js";
 import { hostRecognition, type PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -63,8 +63,19 @@ export class CookielessLoadRecorder {
   }
 
   /** Proveedores cuya petición válida lleva una huella igual a una de `storedFingerprints` (prueba «almacenado»). */
-  providersMatchingStored(entries: readonly PublicAuditV2BrowserThirdPartyRequest[], storedFingerprints: readonly string[]): string[] {
-    return [...new Set(this.validRecords(entries).filter((record) => hasStoredValueMatch(record.fingerprints, storedFingerprints)).map((record) => record.providerId))];
+  /** Proveedores con una petición válida cuya huella coincide con un valor guardado, y esas huellas por proveedor. */
+  storedMatchesByProvider(
+    entries: readonly PublicAuditV2BrowserThirdPartyRequest[],
+    storedFingerprints: readonly string[],
+  ): Record<string, string[]> {
+    const matches: Record<string, string[]> = {};
+    const stored = new Set(storedFingerprints);
+    for (const record of this.validRecords(entries)) {
+      const matched = record.fingerprints.filter((fingerprint) => stored.has(fingerprint));
+      if (matched.length === 0) continue;
+      matches[record.providerId] = [...new Set([...(matches[record.providerId] ?? []), ...matched])];
+    }
+    return matches;
   }
 
   /** Huellas de las peticiones válidas agrupadas por proveedor (entrada de la prueba «repetido»). */

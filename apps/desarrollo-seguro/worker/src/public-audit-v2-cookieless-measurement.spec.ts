@@ -43,7 +43,7 @@ async function complete(
   entries: readonly PublicAuditV2BrowserThirdPartyRequest[],
 ): Promise<PublicAuditV2CookielessIdentifier> {
   const stored = await measurement.measureStored(readStoredValues, entries);
-  return buildCookielessIdentifier(stored, { status: "completed", providerIds: [] });
+  return buildCookielessIdentifier(stored, { status: "completed", providerIds: [], fingerprintsByProvider: {} });
 }
 
 /** Respuesta viva mínima: estado y cabeceras, como las expone Playwright. */

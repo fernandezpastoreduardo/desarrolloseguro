@@ -90,9 +90,18 @@ export function hasRepeatedIdentifierAbsentFromCleanContext(
   secondLoad: readonly string[],
   cleanContext: readonly string[],
 ): boolean {
+  return repeatedIdentifierFingerprints(firstLoad, secondLoad, cleanContext).length > 0;
+}
+
+/** Huellas (sin repetir) presentes en la primera carga y en la recarga, y ausentes del contexto limpio. */
+export function repeatedIdentifierFingerprints(
+  firstLoad: readonly string[],
+  secondLoad: readonly string[],
+  cleanContext: readonly string[],
+): string[] {
   const second = new Set(secondLoad);
   const clean = new Set(cleanContext);
-  return firstLoad.some((fingerprint) => second.has(fingerprint) && !clean.has(fingerprint));
+  return [...new Set(firstLoad.filter((fingerprint) => second.has(fingerprint) && !clean.has(fingerprint)))];
 }
 
 /**

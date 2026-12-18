@@ -1,12 +1,17 @@
 import { describe, expect, it } from "vitest";
 import { buildCookielessIdentifier } from "./public-audit-v2-cookieless-result.js";
 
+const stored = (providers: Record<string, string[]>) => ({
+  status: "completed" as const, providerIds: Object.keys(providers), fingerprintsByProvider: providers,
+});
+const repeated = (providers: Record<string, string[]>) => ({
+  status: "completed" as const, providerIds: Object.keys(providers), fingerprintsByProvider: providers,
+});
+const NONE = { status: "completed" as const, providerIds: [], fingerprintsByProvider: {} };
+
 describe("buildCookielessIdentifier", () => {
-  it("is measured with the proof `both` when both tests complete and a provider satisfies both", () => {
-    expect(buildCookielessIdentifier(
-      { status: "completed", providerIds: ["hotjar"] },
-      { status: "completed", providerIds: ["hotjar", "meta-pixel"] },
-    )).toEqual({
+  it("publishes `both` only when one and the same fingerprint satisfies stored and repeated", () => {
+    expect(buildCookielessIdentifier(stored({ hotjar: ["fp-1"] }), repeated({ hotjar: ["fp-1"], "meta-pixel": ["fp-9"] }))).toEqual({
       status: "measured",
       providers: [
         { providerId: "hotjar", proof: "both" },
@@ -15,29 +20,40 @@ describe("buildCookielessIdentifier", () => {
     });
   });
 
+  it("publishes `stored` when stored and repeated hold on different fingerprints of the same provider, never `both`", () => {
+    expect(buildCookielessIdentifier(stored({ hotjar: ["fp-stored"] }), repeated({ hotjar: ["fp-repeated"] }))).toEqual({
+      status: "measured",
+      providers: [{ providerId: "hotjar", proof: "stored" }],
+    });
+  });
+
+  it("publishes `repeated` when only the repeat test proves the provider", () => {
+    expect(buildCookielessIdentifier(NONE, repeated({ hotjar: ["fp-1"] }))).toEqual({
+      status: "measured",
+      providers: [{ providerId: "hotjar", proof: "repeated" }],
+    });
+  });
+
   it("is measured with `stored` only when the repeat test completes without providers", () => {
-    expect(buildCookielessIdentifier({ status: "completed", providerIds: ["google-analytics"] }, { status: "completed", providerIds: [] })).toEqual({
+    expect(buildCookielessIdentifier(stored({ "google-analytics": ["fp-1"] }), NONE)).toEqual({
       status: "measured",
       providers: [{ providerId: "google-analytics", proof: "stored" }],
     });
   });
 
   it("keeps the stored proofs as not_measured_budget when the repeat test runs out of budget", () => {
-    expect(buildCookielessIdentifier({ status: "completed", providerIds: ["hotjar"] }, { status: "budget" })).toEqual({
+    expect(buildCookielessIdentifier(stored({ hotjar: ["fp-1"] }), { status: "budget" })).toEqual({
       status: "not_measured_budget",
       providers: [{ providerId: "hotjar", proof: "stored" }],
     });
   });
 
   it("has no providers with not_measured_budget when nothing was proven", () => {
-    expect(buildCookielessIdentifier({ status: "completed", providerIds: [] }, { status: "budget" })).toEqual({
-      status: "not_measured_budget",
-      providers: [],
-    });
+    expect(buildCookielessIdentifier(NONE, { status: "budget" })).toEqual({ status: "not_measured_budget", providers: [] });
   });
 
   it("keeps repeated proofs as not_measured_failed when the stored test failed", () => {
-    expect(buildCookielessIdentifier({ status: "failed" }, { status: "completed", providerIds: ["hotjar"] })).toEqual({
+    expect(buildCookielessIdentifier({ status: "failed" }, repeated({ hotjar: ["fp-1"] }))).toEqual({
       status: "not_measured_failed",
       providers: [{ providerId: "hotjar", proof: "repeated" }],
     });
@@ -45,13 +61,13 @@ describe("buildCookielessIdentifier", () => {
 
   it("gives a real failure precedence over an exhausted budget", () => {
     expect(buildCookielessIdentifier({ status: "failed" }, { status: "budget" })).toEqual({ status: "not_measured_failed", providers: [] });
-    expect(buildCookielessIdentifier({ status: "completed", providerIds: [] }, { status: "failed" })).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(buildCookielessIdentifier(NONE, { status: "failed" })).toEqual({ status: "not_measured_failed", providers: [] });
   });
 
   it("sorts providers by identifier without duplicates", () => {
     const result = buildCookielessIdentifier(
-      { status: "completed", providerIds: ["meta-pixel", "hotjar"] },
-      { status: "completed", providerIds: ["hotjar", "linkedin-insight"] },
+      stored({ "meta-pixel": ["fp-1"], hotjar: ["fp-2"] }),
+      repeated({ hotjar: ["fp-3"], "linkedin-insight": ["fp-4"] }),
     );
     expect(result.providers.map((provider) => provider.providerId)).toEqual(["hotjar", "linkedin-insight", "meta-pixel"]);
   });

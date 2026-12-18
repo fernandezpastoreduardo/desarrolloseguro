@@ -169,12 +169,14 @@ describe("accredited legal finding presentation", () => {
     );
   });
 
-  it("presents the identifier transmission finding with its title, its conduct and the proof that accredits it, with no value", () => {
+  it("presents the identifier candidate in the pending section with its observed proof, with no legal wording or fine", () => {
     const base = legalPresentationReport(OBSERVED_AT, {
-      findingCode: "tracking_identifier_transmitted_before_choice", phase: "before_consent", conductCode: "tracker_identifier_transmitted",
+      findingCode: "tracking_identifier_candidate_both", phase: "before_consent", conductCode: "tracker_storage_without_consent",
     });
     const report = {
       ...base,
+      findings: base.findings.map((finding) => ({ ...finding, status: "candidate", certainty: "possible", sourceRefs: [], legalBasisRefs: [] })),
+      legalConsequences: [],
       evidence: [
         {
           evidenceRef: COOKIE_EVIDENCE_REF, type: "identifier_transmission", phase: "before_consent",
@@ -184,17 +186,15 @@ describe("accredited legal finding presentation", () => {
       ],
     } as unknown as PublicAuditPublishedReportV2;
     const { container } = render(<PublicAuditReportFindingsSection report={report} />);
-    const finding = screen.getByRole("heading", {
+    const candidate = screen.getByRole("heading", {
       level: 3,
-      name: "Incumplimiento legal acreditado: identificador del terminal transmitido a un proveedor de seguimiento sin consentimiento",
+      name: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
     }).closest("li")!;
-    expect(within(finding).getByText(/Prueba acreditada:/u).closest("p")).toHaveTextContent(
-      "Prueba acreditada: Coincide con un valor almacenado y además se repite entre cargas.",
+    expect(within(candidate).getByText(/Prueba observada:/u).closest("p")).toHaveTextContent(
+      "Prueba observada: Coincide con un valor almacenado y además se repite entre cargas.",
     );
-    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
-    expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
-      "Conducta: Transmisión de un identificador del terminal a un proveedor de seguimiento antes de cualquier elección de consentimiento.",
-    );
-    expect(container.textContent).not.toMatch(/alpha-ads|hmac|fingerprint/iu);
+    expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" })).toBeNull();
+    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Incumplimiento legal acreditado|alpha-ads|hmac|fingerprint/iu);
   });
 });

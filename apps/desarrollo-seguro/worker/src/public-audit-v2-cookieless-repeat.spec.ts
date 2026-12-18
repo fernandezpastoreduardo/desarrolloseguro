@@ -140,7 +140,7 @@ describe("prueba «repetido» (C2b)", () => {
       clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-22") }]),
     });
 
-    expect(outcome).toEqual({ status: "completed", providerIds: ["hotjar"] });
+    expect(outcome).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
     expect(diagnostics).toEqual([]);
     expect(cleanContext.closed).toBe(true);
   });
@@ -152,7 +152,7 @@ describe("prueba «repetido» (C2b)", () => {
       clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-load-0003") }]),
     });
 
-    expect(outcome).toEqual({ status: "completed", providerIds: [] });
+    expect(outcome).toEqual({ status: "completed", providerIds: [], fingerprintsByProvider: {} });
   });
 
   it("does not report a fixed site parameter that also appears in the clean context", async () => {
@@ -163,7 +163,7 @@ describe("prueba «repetido» (C2b)", () => {
       clean: async (page) => loadWith(page, [{ url: PROVIDER_URL(fixed) }]),
     });
 
-    expect(outcome).toEqual({ status: "completed", providerIds: [] });
+    expect(outcome).toEqual({ status: "completed", providerIds: [], fingerprintsByProvider: {} });
   });
 
   it("does not count an HSTS internal redirect as a valid request", async () => {
@@ -174,7 +174,7 @@ describe("prueba «repetido» (C2b)", () => {
       clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0004") }]),
     });
 
-    expect(outcome).toEqual({ status: "completed", providerIds: [] });
+    expect(outcome).toEqual({ status: "completed", providerIds: [], fingerprintsByProvider: {} });
   });
 
   it("reports not completed as failed when the reload fails, and never opens the clean context", async () => {

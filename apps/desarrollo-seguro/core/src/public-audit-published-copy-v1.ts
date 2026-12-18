@@ -109,10 +109,17 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
     description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
   },
-  tracking_identifier_transmitted_before_choice: {
-    // PROVISIONAL: texto pendiente de revisión jurídica antes de activar DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED.
-    title: "Incumplimiento legal acreditado: identificador del terminal transmitido a un proveedor de seguimiento sin consentimiento",
-    description: "Antes de que el usuario eligiera, se observó que un identificador procedente del navegador se transmitía a un proveedor de analítica, publicidad o mapas de calor del catálogo. El valor se repetía entre cargas y no aparecía en un contexto limpio, o coincidía con un valor almacenado en el dispositivo. Esa transmisión sin consentimiento utiliza información del equipo terminal y incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
+  tracking_identifier_candidate_stored: {
+    title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
+    description: "Durante la navegación analizada se observó la transmisión de un valor que coincide con información almacenada en el navegador. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",
+  },
+  tracking_identifier_candidate_repeated: {
+    title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
+    description: "Durante la navegación analizada se observó la transmisión de un valor que se repite entre cargas y no se observó en un contexto limpio. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",
+  },
+  tracking_identifier_candidate_both: {
+    title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
+    description: "Durante la navegación analizada se observó la transmisión de un valor que coincide con información almacenada en el navegador y que se repite entre cargas sin observarse en un contexto limpio. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",
   },
   tracking_request_after_reject: {
     title: "Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento",

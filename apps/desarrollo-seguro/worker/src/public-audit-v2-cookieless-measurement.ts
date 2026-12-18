@@ -112,7 +112,8 @@ export class CookielessIdentifierMeasurement {
       return { status: "failed" };
     }
     if (this.firstLoad.failed) return { status: "failed" };
-    return { status: "completed", providerIds: this.firstLoad.providersMatchingStored(entries, stored) };
+    const fingerprintsByProvider = this.firstLoad.storedMatchesByProvider(entries, stored);
+    return { status: "completed", providerIds: Object.keys(fingerprintsByProvider), fingerprintsByProvider };
   }
 }
 
