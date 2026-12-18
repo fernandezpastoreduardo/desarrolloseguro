@@ -207,3 +207,50 @@ describe("tracker storage before choice rule A", () => {
     });
   });
 });
+
+describe("tracker storage before choice rule A: purpose not determined", () => {
+  const HOTJAR = { catalogVersion: "privacy-tracker-catalog-v1", origin: "curated", providerId: "hotjar", category: "heatmap" };
+
+  it("does not accredit a Hotjar availability check alone, but keeps its row measured", () => {
+    const rows = [cookie("ev-test", { name: "_hjCookieTest", recognition: HOTJAR, hostname: "example.com" })];
+    expect(collectPublicAuditTrackerStorageProvidersV1(run(...rows))).toEqual([]);
+    expect(evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(run(...rows), idFor)).toEqual([]);
+  });
+
+  it("does not accredit the Hotjar survey state keys nor the local storage test key", () => {
+    const rows = [
+      cookie("ev-1", { name: "_hjClosedSurveyInvites", recognition: HOTJAR }),
+      cookie("ev-2", { name: "_hjDonePolls", recognition: HOTJAR }),
+      cookie("ev-3", { name: "_hjMinimizedPolls", recognition: HOTJAR }),
+      cookie("ev-4", { name: "_hjTLDTest", recognition: HOTJAR }),
+      storage("ev-5", { keyName: "_hjLocalStorageTest", recognition: HOTJAR }),
+    ];
+    expect(evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(run(...rows), idFor)).toEqual([]);
+  });
+
+  it("accredits a Hotjar identifier cookie and cites only that row when a test key is also measured", () => {
+    const rows = [
+      cookie("ev-test", { name: "_hjCookieTest", recognition: HOTJAR }),
+      cookie("ev-track", { name: "_hjSessionUser_123", recognition: HOTJAR }),
+    ];
+    const findings = evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(run(...rows), idFor);
+    expect(findings.map((finding) => finding.evidenceRefs)).toEqual([["ev-track"]]);
+  });
+
+  it("accredits a Hotjar identifier cookie alone", () => {
+    const findings = evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(
+      run(cookie("ev-track", { name: "_hjSessionUser_123", recognition: HOTJAR })), idFor);
+    expect(findings).toHaveLength(1);
+  });
+
+  it("does not exclude a purpose-undetermined name recognized under another provider", () => {
+    const findings = evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(
+      run(cookie("ev-other", { name: "_hjCookieTest", recognition: ANALYTICS })), idFor);
+    expect(findings.map((finding) => finding.evidenceRefs)).toEqual([["ev-other"]]);
+  });
+
+  it("matches the names case-insensitively", () => {
+    const rows = [cookie("ev-upper", { name: "_HJCOOKIETEST", recognition: HOTJAR })];
+    expect(evaluatePublicAuditTrackerStorageBeforeChoiceFindingsV1(run(...rows), idFor)).toEqual([]);
+  });
+});

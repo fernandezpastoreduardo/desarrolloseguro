@@ -225,3 +225,52 @@ describe("tracker storage after reject rule (tracker_storage_after_reject_v1)", 
     });
   });
 });
+
+describe("tracker storage after reject: purpose not determined", () => {
+  const HOTJAR = { catalogVersion: "privacy-tracker-catalog-v1", origin: "curated", providerId: "hotjar", category: "heatmap" };
+
+  it("does not accredit a Hotjar test key that appears after rejecting, nor a survey state key", () => {
+    const rows = [
+      cookie("ev-test", { name: "_hjCookieTest", recognition: HOTJAR }),
+      cookie("ev-poll", { name: "_hjDonePolls", recognition: HOTJAR }),
+      storage("ev-storage", { keyName: "_hjLocalStorageTest", recognition: HOTJAR }),
+    ];
+    expect(collectPublicAuditTrackerStorageAfterRejectGroupsV1(run(...rows))).toEqual([]);
+    expect(evaluatePublicAuditTrackerStorageAfterRejectFindingsV1(run(...rows), idFor)).toEqual([]);
+  });
+
+  it("accredits a Hotjar identifier cookie that appears after rejecting and cites only that row", () => {
+    const rows = [
+      cookie("ev-test", { name: "_hjCookieTest", recognition: HOTJAR }),
+      cookie("ev-track", { name: "_hjSessionUser_123", recognition: HOTJAR }),
+    ];
+    expect(collectPublicAuditTrackerStorageAfterRejectGroupsV1(run(...rows))).toEqual([{
+      findingCode: "tracking_storage_appears_after_reject", providerId: "hotjar", evidenceRefs: ["ev-track"],
+    }]);
+  });
+
+  it("does not exclude a purpose-undetermined name recognized under another provider", () => {
+    const groups = collectPublicAuditTrackerStorageAfterRejectGroupsV1(run(
+      cookie("ev-other", { name: "_hjCookieTest", recognition: ANALYTICS }),
+    ));
+    expect(groups).toEqual([{
+      findingCode: "tracking_storage_appears_after_reject", providerId: "example-analytics", evidenceRefs: ["ev-other"],
+    }]);
+  });
+
+  it("keeps the identifier as appearing when only a purpose-undetermined key was measured before the choice", () => {
+    const groups = collectPublicAuditTrackerStorageAfterRejectGroupsV1(run(
+      before(cookie("ev-test", { name: "_hjCookieTest", recognition: HOTJAR }), { evidenceRef: "ev-test-before" }),
+      cookie("ev-test", { name: "_hjCookieTest", recognition: HOTJAR }),
+      cookie("ev-track", { name: "_hjSessionUser_123", recognition: HOTJAR }),
+    ));
+    expect(groups).toEqual([{
+      findingCode: "tracking_storage_appears_after_reject", providerId: "hotjar", evidenceRefs: ["ev-track"],
+    }]);
+  });
+
+  it("matches the names case-insensitively", () => {
+    const rows = [cookie("ev-upper", { name: "_hjtldtest", recognition: HOTJAR })];
+    expect(evaluatePublicAuditTrackerStorageAfterRejectFindingsV1(run(...rows), idFor)).toEqual([]);
+  });
+});

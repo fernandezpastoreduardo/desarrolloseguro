@@ -1,6 +1,7 @@
 import type { PublicAuditFindingV1 } from "./public-audit-findings-v1.js";
 import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import { PUBLIC_AUDIT_TRACKER_STORAGE_LEGAL_SOURCE_REF_V1 } from "./public-audit-tracker-storage-legal-basis-v1.js";
+import { isPurposeUndeterminedStorageNameV1 } from "./public-audit-tracker-storage-purpose-undetermined-v1.js";
 
 /**
  * Regla A (`tracker_storage_before_choice_v1`): una cookie o clave de almacenamiento reconocida por el catálogo
@@ -56,12 +57,16 @@ export function recognizedNonNecessaryProviderIdForRecognitionV1(
 }
 
 /**
- * Criterio de reconocimiento de una fila `cookie` o `web_storage`. Lo usan la regla A y la regla de cookies tras
- * rechazar; no mira fase ni rama.
+ * Criterio de reconocimiento de una fila `cookie` o `web_storage`. Lo usan la regla A y la regla de almacenamiento
+ * tras rechazar; no mira fase ni rama. Excluye los nombres de finalidad no determinada del proveedor
+ * (`PUBLIC_AUDIT_TRACKER_STORAGE_PURPOSE_UNDETERMINED_NAMES_V1`): la fila sigue medida, pero no genera hallazgo.
  */
 export function recognizedNonNecessaryTrackerProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
   if (evidence.kind !== "cookie" && evidence.kind !== "web_storage") return null;
-  return recognizedNonNecessaryProviderIdForRecognitionV1(evidence.recognition);
+  const providerId = recognizedNonNecessaryProviderIdForRecognitionV1(evidence.recognition);
+  if (providerId === null) return null;
+  const name = evidence.kind === "cookie" ? evidence.name : evidence.keyName;
+  return isPurposeUndeterminedStorageNameV1(providerId, name) ? null : providerId;
 }
 
 /** Groups qualifying rows by provider, in provider order. A provider with rows in one branch alone still qualifies. */
