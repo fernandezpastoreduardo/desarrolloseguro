@@ -12,15 +12,20 @@ import type {
  * - Si la prueba «repetido» no se completó (presupuesto o fallo), los proveedores con prueba «almacenado» ya obtenida
  *   se conservan: son evidencia positiva independiente. Lo mismo a la inversa con «repetido» completada.
  * - Un fallo real (cualquiera de las dos) tiene prioridad sobre el presupuesto agotado.
- * - Función pura: no toca navegador ni valores; solo identificadores de proveedor.
+ * - `both` solo si una MISMA huella cumple «almacenado» y «repetido». Si las dos pruebas recaen en huellas distintas
+ *   del mismo proveedor, se publica `stored` (prueba más fuerte de las dos) y nunca `both`.
+ * - Función pura: no toca navegador ni valores. Las huellas solo viajan en memoria y nunca se publican.
  */
 
+/** Huellas por proveedor que cumplen cada prueba. Las claves son los proveedores de `providerIds`. */
+export type ProofFingerprintsByProvider = Readonly<Record<string, readonly string[]>>;
+
 export type StoredProofOutcome =
-  | { status: "completed"; providerIds: readonly string[] }
+  | { status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider }
   | { status: "failed" };
 
 export type RepeatProofOutcome =
-  | { status: "completed"; providerIds: readonly string[] }
+  | { status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider }
   | { status: "budget" }
   | { status: "failed" };
 
@@ -28,20 +33,19 @@ export function buildCookielessIdentifier(
   stored: StoredProofOutcome,
   repeat: RepeatProofOutcome,
 ): PublicAuditV2CookielessIdentifier {
-  const proofs = new Map<string, Set<"stored" | "repeated">>();
-  const addProof = (providerIds: readonly string[], proof: "stored" | "repeated"): void => {
-    for (const providerId of providerIds) {
-      const current = proofs.get(providerId) ?? new Set<"stored" | "repeated">();
-      current.add(proof);
-      proofs.set(providerId, current);
-    }
-  };
-  if (stored.status === "completed") addProof(stored.providerIds, "stored");
-  if (repeat.status === "completed") addProof(repeat.providerIds, "repeated");
-
-  const providers: PublicAuditV2CookielessProvider[] = [...proofs.keys()].sort(compareText).map((providerId) => ({
+  const storedByProvider = stored.status === "completed" ? stored.fingerprintsByProvider : {};
+  const repeatedByProvider = repeat.status === "completed" ? repeat.fingerprintsByProvider : {};
+  const storedIds = stored.status === "completed" ? stored.providerIds : [];
+  const repeatedIds = repeat.status === "completed" ? repeat.providerIds : [];
+  const providerIds = [...new Set([...storedIds, ...repeatedIds])].sort(compareText);
+  const providers: PublicAuditV2CookielessProvider[] = providerIds.map((providerId) => ({
     providerId,
-    proof: proofOf(proofs.get(providerId)!),
+    proof: proofOf(
+      storedIds.includes(providerId),
+      repeatedIds.includes(providerId),
+      storedByProvider[providerId] ?? [],
+      repeatedByProvider[providerId] ?? [],
+    ),
   }));
   return { status: statusOf(stored, repeat), providers };
 }
@@ -52,9 +56,20 @@ function statusOf(stored: StoredProofOutcome, repeat: RepeatProofOutcome): Publi
   return "not_measured_budget";
 }
 
-function proofOf(proofs: ReadonlySet<"stored" | "repeated">): PublicAuditV2CookielessProof {
-  if (proofs.has("stored") && proofs.has("repeated")) return "both";
-  return proofs.has("stored") ? "stored" : "repeated";
+/**
+ * Prueba publicada de un proveedor. `both` exige una huella común a ambas pruebas; con pruebas en huellas distintas
+ * se publica `stored`, y solo «repetido» publica `repeated`.
+ */
+function proofOf(
+  hasStored: boolean,
+  hasRepeated: boolean,
+  storedFingerprints: readonly string[],
+  repeatedFingerprints: readonly string[],
+): PublicAuditV2CookielessProof {
+  if (hasStored && hasRepeated && storedFingerprints.some((fingerprint) => repeatedFingerprints.includes(fingerprint))) {
+    return "both";
+  }
+  return hasStored ? "stored" : "repeated";
 }
 
 function compareText(left: string, right: string): number {

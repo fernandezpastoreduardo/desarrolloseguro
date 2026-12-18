@@ -8,6 +8,7 @@ import {
   getCertaintyLabel,
   getFindingSeverityLabel,
   getFindingStatusLabel,
+  getIdentifierProofLabel,
   getLegalActionRouteLabel,
   getLegalAuthorityLabel,
   getLegalConditionLabel,
@@ -69,6 +70,7 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
                   <h3>{copy.title}</h3>
                   <p>{copy.description}</p>
                   <p>{getCertaintyLabel(finding.certainty)} · {getPhaseLabel(finding.phase)}</p>
+                  <IdentifierProofLine evidenceRefs={finding.evidenceRefs} report={report} />
                   <p>Este candidato no se presenta como hecho acreditado y no forma parte de la puntuación.</p>
                   {finding.classification === "legal" && (
                     <MeasurementNotes
@@ -128,6 +130,14 @@ export function PublicAuditReportFindingsSection({ report }: { report: PublicAud
       </details>
     </section>
   );
+}
+
+/** Muestra la prueba observada de una transmisión de identificador enlazada al candidato (C3b-2). Sin fila, no muestra nada. */
+function IdentifierProofLine({ evidenceRefs, report }: { evidenceRefs: string[]; report: PublicAuditReport }) {
+  if (!("evidence" in report)) return null;
+  const row = report.evidence.find((item) => evidenceRefs.includes(item.evidenceRef) && item.type === "identifier_transmission");
+  if (!row || row.type !== "identifier_transmission") return null;
+  return <p><strong>Prueba observada:</strong> {getIdentifierProofLabel(row.proof)}.</p>;
 }
 
 const LEGAL_FINDING_PREFIX = "Incumplimiento legal acreditado";

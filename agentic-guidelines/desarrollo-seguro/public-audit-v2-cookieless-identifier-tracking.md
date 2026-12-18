@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en tres piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera) y **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) están implementadas. Pendiente: **C3b-2 / C3** (regla, hallazgos y copy legal).
+Estado: **en preparación**. Entrega en piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, tras la misma bandera; el acreditado queda pendiente, ver la sección) están implementadas. Pendiente: el hallazgo acreditado y **C3 tras rechazar**.
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -163,9 +163,57 @@ Solo datos categóricos. Nunca aparecen valores, huellas, sal, nombres de parám
 - Fixtures: con el campo ausente el agregado compartido es idéntico.
 - Web: las dos filas se muestran con copy neutro («Identificador transmitido a un proveedor (medido)» y «Medición de identificadores sin cookies»), sin lenguaje legal ni hallazgos.
 
-## Regla de hallazgos y copy (C3)
+## Pieza C3b-2: candidato de transmisión de identificador antes de elegir (implementada tras bandera)
 
-Pendiente. Se definirá en C3, con el texto público revisado por el abogado antes de activar el flag. Incluirá: un hallazgo por fase y proveedor, precepto LSSI 22.2, organismo competente y prueba acreditada. No se activa el flag hasta esa revisión.
+Alcance: convertir la evidencia medida de C3b-1 en un hallazgo **candidato** (no acreditado), **solo** en la fase `before_consent`. Tras rechazar queda para una pieza posterior.
+
+Esta pieza se rehízo tras el dictamen jurídico del 2026-12-18. Con lo que mide hoy el código no se puede publicar un incumplimiento **acreditado**: (a) «repetido» no acredita por sí solo el acceso al terminal; (b) «almacenado» solo vale con evidencia temporal de que el valor ya estaba en el almacenamiento antes de la petición (hoy se lee tras la carga), y además falta acreditar la finalidad no exenta por proveedor, endpoint y parámetro; (c) «ambas» solo es doble corroboración si recaen sobre la misma huella. Por eso la regla genera candidatos, y el acreditado queda pendiente (lista más abajo).
+
+### Regla
+
+- Identificador de regla: `tracker_identifier_candidate_before_choice_v1`. Códigos de hallazgo según la prueba observada: `tracking_identifier_candidate_stored`, `tracking_identifier_candidate_repeated` y `tracking_identifier_candidate_both`.
+- Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1): una `identifier_measurement` y, por proveedor, una `identifier_transmission`.
+- **Solo con `status: measured`.** Con `not_measured_budget` o `not_measured_failed` no hay candidato, aunque existan filas de proveedor. Sin medición, o con más de una medición en la fase, no hay candidato.
+- Un candidato por proveedor. Un proveedor exento (`google-tag-manager`, `matomo-cloud`) no genera candidato.
+- Forma del candidato: estatus `candidate`, clasificación `legal`, fase `before_consent`, severidad `grave` (como los candidatos tras rechazar), certeza `possible`, `sourceRefs` y `legalBasisRefs` vacíos.
+- `evidenceRefs`: la fila `identifier_transmission` del proveedor y la fila `identifier_measurement` medida.
+- **Sin consecuencia legal, sin precepto, sin multa y sin autoridad.** No entra en el resumen (`confirmed_legal_violation` no se alcanza), ni en la nota (la rúbrica solo puntúa hallazgos acreditados), ni en las fuentes del informe.
+- La prueba observada se publica en la fila de transmisión. La web la muestra como «Prueba observada» en la sección «Pendiente de confirmar». Nunca se publican valores, huellas, sal, nombres de parámetro ni URLs.
+- Validación causal: el grupo se recalcula desde las filas publicadas de `before_consent`. Debe existir una medición `measured`, la fila de transmisión del proveedor, y el código debe coincidir con su prueba observada. Cualquier otra combinación falla.
+- Con la bandera apagada no hay evidencia y, por tanto, no hay candidato. Los fixtures compartidos no cambian.
+
+### Correlación de la prueba `both` (corrección C3b-2)
+
+La combinación de pruebas se hace **por huella antes de agregar por proveedor** (`worker/src/public-audit-v2-cookieless-result.ts`):
+
+- `both` solo si una **misma** huella cumple «almacenado» y «repetido».
+- Si las dos pruebas recaen en huellas distintas del mismo proveedor, se publica `stored` (prueba más fuerte de las dos) y nunca `both`.
+- Solo «repetido» publica `repeated`; solo «almacenado» publica `stored`.
+
+Las huellas viajan en memoria entre las pruebas y el combinador, nunca se publican.
+
+### Textos públicos de candidato
+
+Títulos comunes: «Transmisión de un posible identificador de seguimiento sin consentimiento previo». Descripciones (texto del abogado, adaptado a la prueba observada, sin enumerar pruebas no obtenidas): se encuentran en `public-audit-published-copy-v1.ts`, con los códigos `tracking_identifier_candidate_*`. Todos terminan con «No se atribuye una infracción legal.».
+
+### Pendiente para acreditar (no implementado)
+
+Queda fuera de esta pieza y debe definirse antes de cualquier hallazgo acreditado:
+
+1. **Prueba temporal de «almacenado»:** que el valor estuviera en el almacenamiento **antes de iniciarse la petición** (por ejemplo, una instantánea previa a la recarga), y no solo tras la carga.
+2. **Finalidad no exenta versionada** por proveedor, endpoint y parámetro, con su regla y su revisión.
+3. **Evidencia del mecanismo de acceso al terminal** (qué lo lee o lo escribe), distinta de la mera repetición del valor.
+4. **Variante tras rechazar**: petición iniciada tras el rechazo y contexto limpio en condiciones equivalentes de rechazo.
+5. **Texto acreditado definitivo del abogado**: «Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento»; «Durante la navegación analizada, sin haberse otorgado consentimiento, …».
+6. **Bloque legal con la frase de no acumulación** de máximos, que el dictamen exige («No se sumarán multas máximas por cada proveedor, cookie o fase de observación»). Con candidatos no hay consecuencias que sumar; el hallazgo acreditado sí las tendrá.
+7. **Decisión sobre la nota:** si los hallazgos acreditados de varios proveedores deben seguir acumulando penalización en la rúbrica (hoy un grupo grave fija el tope en 50, y un segundo grupo lo lleva a 0).
+
+### Criterios de aceptación de C3b-2
+
+- Core: la regla reconoce solo filas `measured`; no genera candidato con `budget`, `failed`, sin medición o con dos mediciones; excluye GTM y Matomo; un candidato por proveedor con su código de prueba; el candidato no tiene fuente, base legal ni consecuencia; la validación causal acepta el grupo correcto y rechaza la falta de medición `measured`, la fila ausente, un código que no coincide con la prueba o referencias ajenas; el copy registra los tres códigos con los textos indicados; la lista causal incluye la regla.
+- Worker: el candidato se produce desde la evidencia publicada para «almacenado», «repetido» y «ambas»; sin medición `measured` no hay candidato; sin evidencia el resultado es vacío; el recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) produce el candidato sin consecuencia y el resumen no cambia; el informe serializado no contiene valores ni huellas. La correlación `both` por huella: misma huella → `both`; huellas distintas → `stored`; solo repetido → `repeated`.
+- Web: el candidato aparece en «Pendiente de confirmar» con «Prueba observada», sin lenguaje legal, sin multa y sin entrar en los incumplimientos acreditados.
+- Con la bandera apagada los fixtures y el informe no cambian.
 
 ## Pieza C1: módulo de huellas (implementada)
 

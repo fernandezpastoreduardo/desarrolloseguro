@@ -6,7 +6,7 @@ import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2
 import type { CookielessDiagnosticCause, CookielessDiagnosticEmitter, CookielessDiagnosticStage } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import type { RepeatProofOutcome } from "./public-audit-v2-cookieless-result.js";
-import { hasRepeatedIdentifierAbsentFromCleanContext } from "./public-audit-v2-identifier-fingerprints.js";
+import { repeatedIdentifierFingerprints } from "./public-audit-v2-identifier-fingerprints.js";
 
 /**
  * Prueba «repetido» (C2b, spec: public-audit-v2-cookieless-identifier-tracking.md).
@@ -117,10 +117,13 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
 
   const reloaded = reloadRecorder.fingerprintsByProvider(reloadEntries);
   const cleaned = [...cleanRecorder.fingerprintsByProvider(cleanEntries).values()].flat();
-  const providerIds = [...deps.firstLoad.keys()]
-    .filter((providerId) => hasRepeatedIdentifierAbsentFromCleanContext(deps.firstLoad.get(providerId) ?? [], reloaded.get(providerId) ?? [], cleaned))
-    .sort(compareText);
-  return { status: "completed", providerIds };
+  const fingerprintsByProvider: Record<string, string[]> = {};
+  for (const providerId of [...deps.firstLoad.keys()].sort(compareText)) {
+    const fingerprints = repeatedIdentifierFingerprints(deps.firstLoad.get(providerId) ?? [], reloaded.get(providerId) ?? [], cleaned);
+    if (fingerprints.length > 0) fingerprintsByProvider[providerId] = fingerprints;
+  }
+  const providerIds = Object.keys(fingerprintsByProvider);
+  return { status: "completed", providerIds, fingerprintsByProvider };
 }
 
 /** Orden determinista por código de unidad UTF-16, sin depender del locale. */

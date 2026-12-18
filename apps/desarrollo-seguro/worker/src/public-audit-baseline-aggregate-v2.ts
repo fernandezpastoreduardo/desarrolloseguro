@@ -17,6 +17,7 @@ import {
   type PublicAuditBaselineCaptureInputV2,
 } from "./public-audit-baseline-capture-bundle-v2.js";
 import { evaluatePublicAuditLegalFindingsV2 } from "./public-audit-legal-findings-v2.js";
+import { projectIdentifierTransmissionEvidenceV2 } from "./public-audit-identifier-transmission-evidence-projector-v2.js";
 import { projectPublicAuditNavigationFactsToEventsV1 } from "./public-audit-navigation-facts-projector-v2.js";
 import { composePublicAuditRunV2, type PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 import { composePublicAuditReportV2 } from "./public-audit-report-composer-v2.js";
@@ -85,7 +86,11 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   // Findings are derived only from the measured facts of the run itself; never from the capture input.
   // Measurements do not depend on the declared sources, so a second composition only adds the legal source.
   const measuredComposition = composeRun([]);
-  const legal = evaluatePublicAuditLegalFindingsV2(measuredComposition.run, input.createId);
+  const legal = evaluatePublicAuditLegalFindingsV2(
+    measuredComposition.run,
+    input.createId,
+    projectIdentifierTransmissionEvidenceV2(measuredComposition.captureFacts),
+  );
   // The run declares only the reference and version of each source; the report carries the full catalog entry.
   const runComposition = legal.sources.length === 0
     ? measuredComposition

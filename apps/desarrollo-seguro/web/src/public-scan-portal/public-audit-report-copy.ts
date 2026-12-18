@@ -160,6 +160,17 @@ export function getLegalAuthorityLabel(code: string): string {
   return LEGAL_AUTHORITY_LABELS[code] ?? `Autoridad no catalogada en esta versión (${code})`;
 }
 
+/** Prueba que acredita una transmisión de identificador (C3b-2). Solo el tipo de prueba; nunca valores ni huellas. */
+const IDENTIFIER_PROOF_LABELS: Readonly<Record<string, string>> = {
+  stored: "Coincide con un valor almacenado en el dispositivo",
+  repeated: "Se repite entre cargas y no aparece en un contexto limpio",
+  both: "Coincide con un valor almacenado y además se repite entre cargas",
+};
+
+export function getIdentifierProofLabel(proof: string): string {
+  return IDENTIFIER_PROOF_LABELS[proof] ?? "Prueba no catalogada en esta versión";
+}
+
 export function getLegalConductLabel(code: string): string {
   return LEGAL_CONDUCT_LABELS[code] ?? "Conducta no catalogada en esta versión";
 }

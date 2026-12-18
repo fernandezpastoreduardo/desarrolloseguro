@@ -168,4 +168,33 @@ describe("accredited legal finding presentation", () => {
       "Conducta: Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento.",
     );
   });
+
+  it("presents the identifier candidate in the pending section with its observed proof, with no legal wording or fine", () => {
+    const base = legalPresentationReport(OBSERVED_AT, {
+      findingCode: "tracking_identifier_candidate_both", phase: "before_consent", conductCode: "tracker_storage_without_consent",
+    });
+    const report = {
+      ...base,
+      findings: base.findings.map((finding) => ({ ...finding, status: "candidate", certainty: "possible", sourceRefs: [], legalBasisRefs: [] })),
+      legalConsequences: [],
+      evidence: [
+        {
+          evidenceRef: COOKIE_EVIDENCE_REF, type: "identifier_transmission", phase: "before_consent",
+          observedAt: OBSERVED_AT, providerId: "alpha-ads", proof: "both",
+        },
+        ...base.evidence.slice(1),
+      ],
+    } as unknown as PublicAuditPublishedReportV2;
+    const { container } = render(<PublicAuditReportFindingsSection report={report} />);
+    const candidate = screen.getByRole("heading", {
+      level: 3,
+      name: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
+    }).closest("li")!;
+    expect(within(candidate).getByText(/Prueba observada:/u).closest("p")).toHaveTextContent(
+      "Prueba observada: Coincide con un valor almacenado y además se repite entre cargas.",
+    );
+    expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" })).toBeNull();
+    expect(container.textContent).not.toMatch(/Multa|LSSI|artículo 22|Incumplimiento legal acreditado|alpha-ads|hmac|fingerprint/iu);
+  });
 });

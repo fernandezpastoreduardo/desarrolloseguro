@@ -18,7 +18,7 @@ import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browse
 
 /**
  * Recorrido de la medición sin cookies (C3b-1): observación → anotación → bundle → agregado → informe publicado validado.
- * Sin el campo `cookielessIdentifier` el informe no cambia. Con él, aparecen solo filas categóricas antes de elegir.
+ * Sin el campo `cookielessIdentifier` el informe no cambia. Con él, aparecen filas categóricas antes de elegir y, si la medición es `measured`, un hallazgo candidato por proveedor, no acreditado (C3b-2).
  */
 
 const START = "2026-12-16T10:00:00.000Z";
@@ -92,7 +92,7 @@ function identifierRows(report: PublicAuditPublishedReportV2) {
   return report.evidence.filter((row) => row.type === "identifier_measurement" || row.type === "identifier_transmission");
 }
 
-describe("V2 recorrido de la medición sin cookies en el informe (C3b-1)", () => {
+describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)", () => {
   it("leaves the report unchanged when the measurement is absent", () => {
     const { result, report } = publish();
     expect(identifierRows(report)).toEqual([]);
@@ -100,22 +100,40 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1)", () =>
     expect(report.findings).toEqual(publish().report.findings);
   });
 
-  it("publishes a measured state with its provider and proof, with no finding", () => {
+  it("publishes a measured state with its provider and proof, and one candidate finding that is not accredited", () => {
     const { report, result } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }] });
     expect(identifierRows(report)).toEqual([
       expect.objectContaining({ type: "identifier_measurement", status: "measured", phase: "before_consent", observedAt: OBSERVED_AT }),
       expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "both", phase: "before_consent" }),
     ]);
-    expect(report.findings).toEqual(publish().report.findings);
+    const transmissionRef = identifierRows(report).find((row) => row.type === "identifier_transmission")!.evidenceRef;
+    const measurementRef = identifierRows(report).find((row) => row.type === "identifier_measurement")!.evidenceRef;
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_candidate_both")).toEqual([
+      expect.objectContaining({
+        classification: "legal", status: "candidate", certainty: "possible", phase: "before_consent",
+        evidenceRefs: [transmissionRef, measurementRef], sourceRefs: [], legalBasisRefs: [],
+      }),
+    ]);
+    expect(report.summaryCode).not.toBe("confirmed_legal_violation");
+    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).not.toContain("tracker_identifier_transmitted");
     expect(report.consentStates).toEqual(publish().report.consentStates);
     expect(result.captureFacts.branches[1].phases[0]!.identifierTransmission).toEqual({
       observedAt: OBSERVED_AT, status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }],
     });
   });
 
-  it("publishes a measured state without providers as a measurement row only", () => {
+  it("keeps a single candidate for one measured provider and none for a budget state", () => {
+    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_candidate_stored")).toHaveLength(1);
+    const budget = publish({ status: "not_measured_budget", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    expect(budget.report.findings).toEqual(publish().report.findings);
+    expect(budget.report.legalConsequences).toEqual(publish().report.legalConsequences);
+  });
+
+  it("publishes a measured state without providers as a measurement row only, with no finding", () => {
     const { report } = publish({ status: "measured", providers: [] });
     expect(identifierRows(report)).toEqual([expect.objectContaining({ type: "identifier_measurement", status: "measured" })]);
+    expect(report.findings).toEqual(publish().report.findings);
   });
 
   it("keeps the not measured state distinct from a measured one, with the proofs it allows", () => {
