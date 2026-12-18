@@ -22,12 +22,25 @@ const SESSION_PARAM_NAMES = ["sid", "sessionid"] as const;
  */
 const AMBIGUOUS_PARAM_NAMES = ["id", "vid", "cd"] as const;
 
-/** Nombres que, con valor no vacío, marcan `hasIdentifierParam`. */
-export const COUNTING_IDENTIFIER_PARAM_NAMES: ReadonlySet<string> = new Set<string>([
-  ...CLICK_AD_PARAM_NAMES,
-  ...USER_OR_CLIENT_PARAM_NAMES,
-  ...SESSION_PARAM_NAMES,
+/** Grupo de un nombre que cuenta como identificador. */
+export type IdentifierParamGroup = "click" | "user_or_client" | "session";
+
+const COUNTING_GROUP_BY_NAME: ReadonlyMap<string, IdentifierParamGroup> = new Map<string, IdentifierParamGroup>([
+  ...CLICK_AD_PARAM_NAMES.map((name): [string, IdentifierParamGroup] => [name, "click"]),
+  ...USER_OR_CLIENT_PARAM_NAMES.map((name): [string, IdentifierParamGroup] => [name, "user_or_client"]),
+  ...SESSION_PARAM_NAMES.map((name): [string, IdentifierParamGroup] => [name, "session"]),
 ]);
+
+/** Nombres que, con valor no vacío, marcan `hasIdentifierParam`. */
+export const COUNTING_IDENTIFIER_PARAM_NAMES: ReadonlySet<string> = new Set<string>(COUNTING_GROUP_BY_NAME.keys());
+
+/**
+ * Grupo de un nombre (en minúsculas) de la lista que cuenta, o null si el nombre no cuenta.
+ * Los nombres ambiguos devuelven null: no son identificadores por sí solos.
+ */
+export function identifierParamGroup(lowerCaseName: string): IdentifierParamGroup | null {
+  return COUNTING_GROUP_BY_NAME.get(lowerCaseName) ?? null;
+}
 
 /** Nombres ambiguos: no marcan `hasIdentifierParam` por sí solos. */
 export const AMBIGUOUS_IDENTIFIER_PARAM_NAMES: ReadonlySet<string> = new Set<string>(AMBIGUOUS_PARAM_NAMES);

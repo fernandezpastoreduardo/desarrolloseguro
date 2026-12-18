@@ -143,3 +143,7 @@ Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
 - La lectura del árbol de accesibilidad para este paso solo recoge botones y enlaces (hasta 512) y no toma captura de pantalla. Así, un banner
   que aparece tras cientos de otros elementos de la página sigue siendo localizable. Si la página tiene más de 512 botones o enlaces, la lectura
   se considera incompleta, no se hace clic y el informe no publica esa fase. El motivo queda solo en el registro técnico del worker.
+
+## Seguimiento sin cookies (en preparación)
+
+Está en preparación una regla que detectará si un proveedor de seguimiento recibe un identificador que se repite entre cargas o que coincide con un valor guardado en el navegador. Hoy solo existe el módulo de huellas que la sustenta (`public-audit-v2-identifier-fingerprints.ts`): compara identificadores mediante huellas con sal aleatoria, sin guardar ni publicar valores. No está conectado a la observación del navegador, no genera hallazgos y no hay ninguna medición en producción. Detalle técnico en [`agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md).
