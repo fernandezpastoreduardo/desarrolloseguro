@@ -146,7 +146,7 @@ Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
 
 ## Seguimiento sin cookies
 
-Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` **activa**, la observación previa a la elección mide si un proveedor de seguimiento del catálogo curado recibe un identificador del visitante que no depende de las cookies. La bandera está **apagada** en producción: sin ella el campo `cookielessIdentifier` no aparece y el informe no cambia.
+Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` **activa**, la observación previa a la elección mide si un proveedor de seguimiento del catálogo curado recibe un identificador del visitante que no depende de las cookies. La bandera está **activada** en producción desde el 2026-12-18. Con la bandera apagada el campo `cookielessIdentifier` no aparece y el informe no cambia. Con ella activa, el análisis añade hasta ~45 s (30 s de la prueba «repetido» antes de elegir y 15 s de la prueba tras rechazar), con presupuesto aislado del principal.
 
 Con la bandera activa se hacen dos pruebas sobre cada proveedor:
 

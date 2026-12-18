@@ -38,7 +38,7 @@ Alcance: medir, en la observación previa a la elección, la prueba «almacenado
 
 ### Bandera
 
-- `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`: `true` o `false` estrictos. Apagada por defecto en código y `:-false` en `compose.production.yaml` (no se activa en producción). Cualquier otro valor aborta el arranque con `public_audit_v2_browser_cookieless_flag_invalid`.
+- `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`: `true` o `false` estrictos. `false` por defecto en código (mismo patrón que los demás flags V2) y `:-true` en `compose.production.yaml` desde el 2026-12-18 (abierta en producción por decisión del desarrollador). Apagado en caliente: fijar `false` en el entorno del servidor y recrear coordinador y worker. Cualquier otro valor aborta el arranque con `public_audit_v2_browser_cookieless_flag_invalid`.
 - Cableado como la bandera de rechazo: configuración, cliente, procesador, registro, guardia del coordinador (`cookieless_disabled` si la bandera del coordinador está apagada) y ejecutor. La entrada del contrato lleva `cookieless: true` solo cuando se pide; ausente equivale a false.
 
 ### Qué mide
@@ -69,7 +69,7 @@ cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_meas
 
 - Unitarios: extracción de peticiones catalogadas frente a no catalogadas, GTM y Matomo excluidos, peticiones no completadas ignoradas, coincidencia sí/no, valores cortos ignorados en ambos lados, límites de 512 caracteres y 64 valores, fallo de lectura y de huellas con diagnóstico sin datos, serialización sin valores, bandera apagada sin campo.
 - Chromium real: un valor de ≥ 8 caracteres guardado en `localStorage` y enviado como `uid` a un host catalogado produce `providers: [{ providerId, proof: "stored" }]`; un valor enviado distinto no produce proveedores; ni el resultado serializado ni los diagnósticos contienen el valor.
-- Contrato: validador, entrada canónica (`cookieless` solo si es true) y expectativa de salida; coordinador con `cookieless_disabled`; test de política de Compose con `:-false` en coordinador y worker.
+- Contrato: validador, entrada canónica (`cookieless` solo si es true) y expectativa de salida; coordinador con `cookieless_disabled`; test de política de Compose con `:-true` en coordinador y worker.
 
 ## Pieza C2b: prueba «repetido», contexto limpio y presupuesto (implementada tras bandera)
 
@@ -318,7 +318,7 @@ Caso `stored` o `both` con huellas distintas: el combinador (`public-audit-v2-co
 ### Lo que no hace
 
 - No cubre la variante tras rechazar.
-- No cambia `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, que sigue apagada por defecto y en producción.
+- No cambia `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, que sigue siendo `false` por defecto en código y está abierta en producción desde el 2026-12-18.
 - No cambia la nota por sí misma: la acumulación de penalizaciones queda pendiente (decisión 3).
 
 ## Variante tras rechazar (`tracker_identifier_accredited_after_reject_v1`, implementada tras bandera)
