@@ -9,13 +9,13 @@ Fuente transversal: [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sa
 
 ## Aviso de origen del texto
 
-El texto de esta regla es **texto derivado de la regla A, pendiente de revisión jurídica específica**. El abogado revisó el texto de la regla A (2026-12-16), no este. La publicación como hallazgo acreditado se decide por el desarrollador (2026-12-17) porque es el mismo hecho legal que la regla A: instalación o permanencia de cookies o almacenamiento de seguimiento sin consentimiento, según el artículo 22.2 de la LSSI.
+El texto de esta regla deriva de la regla A. Revisión jurídica de interpretación y redacción concluida el 2026-12-18; la acreditación técnica sigue condicionada por el dictamen. La publicación como hallazgo acreditado se decidió por el desarrollador (2026-12-17) porque es el mismo hecho legal que la regla A: instalación o permanencia de cookies o almacenamiento de seguimiento sin consentimiento, según el artículo 22.2 de la LSSI.
 
 ## Alcance
 
 Convierte las filas de medición de navegador de la rama `reject`, en la fase `rejected` (checkpoint `after_action`), en hallazgos legales acreditados. Solo cubre cookies y almacenamiento web reconocidos por el catálogo curado.
 
-No cubre: peticiones de terceros tras rechazar (candidato pendiente de revisión jurídica, [`public-audit-v2-tracker-request-after-reject.md`](public-audit-v2-tracker-request-after-reject.md)), marca de identificadores (paso 5), ramas `accept_withdraw` ni las fases `accepted`/`after_withdrawal`, ni la interpretación del CMP.
+No cubre: peticiones de terceros tras rechazar (candidato sin precepto ni multa, [`public-audit-v2-tracker-request-after-reject.md`](public-audit-v2-tracker-request-after-reject.md)), marca de identificadores (paso 5), ramas `accept_withdraw` ni las fases `accepted`/`after_withdrawal`, ni la interpretación del CMP.
 
 ## Regla: `tracker_storage_after_reject_v1`
 
@@ -65,10 +65,10 @@ Misma que la regla A: LSSI art. 22.2; tipificación art. 38.4.g (infracción lev
 
 ### Textos publicados
 
-Copia por código (texto en español, sin la palabra «acceso» y sin «grave» como adjetivo legal):
+Copia por código (texto en español, según el dictamen de 2026-12-18). Ambos hallazgos comparten el mismo bloque jurídico común: «Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal, no a una sanción impuesta. La aplicación de este bloque requiere que resulte aplicable la legislación española; la mera accesibilidad de una web desde España no resulta suficiente para determinarlo.»
 
-- `tracking_storage_persists_after_reject`: título «Incumplimiento legal acreditado: cookies de seguimiento tras rechazar». Explicación: siguen presentes cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales tras rechazar el consentimiento. Es la misma instalación observada antes de elegir. Calificación legal: infracción leve, artículo 38.4.g de la LSSI.
-- `tracking_storage_appears_after_reject`: título «Incumplimiento legal acreditado: cookies de seguimiento que aparecen tras rechazar». Explicación: tras rechazar el consentimiento aparecen cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales que no se observaron antes de elegir. Calificación legal: infracción leve, artículo 38.4.g de la LSSI.
+- `tracking_storage_persists_after_reject`: título «Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo». Descripción: «Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI.» más el bloque común.
+- `tracking_storage_appears_after_reject`: título «Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo». Descripción: «Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI.» más el bloque común.
 - Conducta publicada (`tracker_storage_after_reject`): «Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento».
 
 ### Validación causal
@@ -96,4 +96,4 @@ Copia por código (texto en español, sin la palabra «acceso» y sin «grave» 
 
 - Sin dependencias nuevas.
 - Sin cambios en la observación, en el procesador ni en las fases `accepted` y `after_withdrawal`.
-- El texto es derivado de la regla A y queda pendiente de revisión jurídica específica antes de considerarse revisado.
+- Revisión jurídica de interpretación y redacción concluida el 2026-12-18 (dictamen). La acreditación técnica sigue condicionada por el dictamen: no se cambian aquí reglas de acreditación ni de catálogo.

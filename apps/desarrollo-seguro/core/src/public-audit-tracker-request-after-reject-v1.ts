@@ -5,8 +5,8 @@ import { recognizedNonNecessaryProviderIdForRecognitionV1 } from "./public-audit
 /**
  * Regla `tracker_request_after_reject_v1`: petición a un host de un proveedor curado de rastreo (analítica, publicidad,
  * mapas de calor o redes sociales), medida tras la acción de rechazo (fase `rejected`, checkpoint `after_action`, rama
- * `reject`). Es un hallazgo candidato «pendiente de revisión jurídica»: sin precepto, sin consecuencia legal y sin
- * efecto en la nota. Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md
+ * `reject`). Es un hallazgo candidato: sin precepto, sin multa, sin organismo y sin consecuencia legal. Su texto se
+ * revisó jurídicamente el 2026-12-18. Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md
  */
 export const PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1 = "tracker_request_after_reject_v1" as const;
 export const PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1 = "tracking_request_after_reject" as const;

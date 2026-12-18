@@ -36,9 +36,9 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
   it("registers the rule in the causal allowlist and a Spanish candidate copy without legal-infringement wording", () => {
     expect(PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1).toContain(PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1);
     const copy = resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1);
-    expect(copy.title).toBe("Peticiones a un proveedor de rastreo tras rechazar el consentimiento");
-    expect(copy.description).toContain("Pendiente de revisión jurídica; no se atribuye aún una infracción.");
-    expect(`${copy.title} ${copy.description}`).not.toMatch(/Incumplimiento legal|multa|acceso/u);
+    expect(copy.title).toBe("Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento");
+    expect(copy.description).toContain("No se atribuye una infracción legal.");
+    expect(`${copy.title} ${copy.description}`).not.toMatch(/Incumplimiento legal|multa|LSSI|artículo 22/u);
   });
 
   it("produces one candidate per provider that qualifies, citing every qualifying row", () => {

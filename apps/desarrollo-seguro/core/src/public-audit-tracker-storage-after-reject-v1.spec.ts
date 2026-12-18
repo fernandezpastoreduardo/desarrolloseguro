@@ -52,9 +52,9 @@ describe("tracker storage after reject rule (tracker_storage_after_reject_v1)", 
   it("registers the rule in the causal allowlist and fixed Spanish copy for both codes", () => {
     expect(PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1).toContain(PUBLIC_AUDIT_TRACKER_STORAGE_AFTER_REJECT_RULE_V1);
     expect(resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_STORAGE_PERSISTS_AFTER_REJECT_FINDING_CODE_V1).title)
-      .toBe("Incumplimiento legal acreditado: cookies de seguimiento tras rechazar");
+      .toBe("Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo");
     expect(resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_STORAGE_APPEARS_AFTER_REJECT_FINDING_CODE_V1).title)
-      .toBe("Incumplimiento legal acreditado: cookies de seguimiento que aparecen tras rechazar");
+      .toBe("Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo");
   });
 
   it("accredits an appearing tracker cookie that was not measured before the choice", () => {

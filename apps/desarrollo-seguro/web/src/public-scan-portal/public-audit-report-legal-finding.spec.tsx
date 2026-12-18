@@ -151,10 +151,10 @@ describe("accredited legal finding presentation", () => {
   });
 
   it.each([
-    ["tracking_storage_persists_after_reject", "Incumplimiento legal acreditado: cookies de seguimiento tras rechazar",
-      "Siguen presentes cookies o almacenamiento de seguimiento tras rechazar"],
-    ["tracking_storage_appears_after_reject", "Incumplimiento legal acreditado: cookies de seguimiento que aparecen tras rechazar",
-      "Aparecen cookies o almacenamiento de seguimiento tras rechazar"],
+    ["tracking_storage_persists_after_reject", "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
+      "Dicho almacenamiento continuaba presente después de rechazarlo."],
+    ["tracking_storage_appears_after_reject", "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
+      "Después de ejecutar el rechazo del consentimiento se acreditó la instalación"],
   ])("presents the after-reject code %s with its own title, the rejected phase and its conduct", (findingCode, title, explanation) => {
     const report = legalPresentationReport(OBSERVED_AT, {
       findingCode, phase: "rejected", conductCode: "tracker_storage_after_reject",

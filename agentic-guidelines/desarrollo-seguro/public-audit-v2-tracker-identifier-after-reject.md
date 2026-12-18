@@ -1,6 +1,8 @@
 # Peticiones con identificador a proveedores de rastreo tras rechazar (V2, paso 5 de 6)
 
-Estado: **pendiente de revisión jurídica**. Hallazgo no acreditado: se publica como candidato, sin precepto, sin multa, sin organismo y sin consecuencia legal. Decisión del desarrollador (2026-12-17).
+Estado: candidato. Hallazgo no acreditado: se publica como candidato, sin precepto, sin multa, sin organismo y sin consecuencia legal. Decisión del desarrollador (2026-12-17).
+
+Nota: revisión jurídica de interpretación y redacción concluida el 2026-12-18; la acreditación técnica sigue condicionada por el dictamen. Los candidatos C y D (esta regla y la de peticiones) siguen sin precepto, sin multa y sin efecto en la nota.
 
 Hermana del paso 4: [`public-audit-v2-tracker-request-after-reject.md`](public-audit-v2-tracker-request-after-reject.md) (`tracker_request_after_reject_v1`, código `tracking_request_after_reject`). Este hallazgo reutiliza su criterio de cualificación y añade el parámetro identificador.
 Base de hechos: [`public-audit-v2-rejected-phase-facts.md`](public-audit-v2-rejected-phase-facts.md).
@@ -12,7 +14,7 @@ Fuente transversal: [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sa
 
 Convierte las peticiones a un host de un proveedor del catálogo curado de rastreo, medidas tras la acción de rechazo y cuya URL llevaba un parámetro identificador de usuario o de cliente, en un **hallazgo candidato** («pendiente de confirmar»). No cubre las peticiones sin identificador (eso es la regla del paso 4), ni cookies ni almacenamiento, ni peticiones antes de elegir, ni las ramas `accept_withdraw` ni las fases `accepted` y `after_withdrawal`.
 
-El parámetro se mide con `hasIdentifierParam`: es `true` si algún nombre de parámetro de consulta, en minúsculas, está en la lista cerrada `IDENTIFIER_PARAM_NAMES`. Nunca se guardan URL, nombres ni valores de parámetros. El campo ya viaja en la medición (`deterministicMeasurements`) y en la evidencia publicada de `third_party_request`; esta regla no añade campos.
+El parámetro se mide con `hasIdentifierParam`: es `true` si algún parámetro de consulta cuyo nombre, en minúsculas, está en la lista cerrada `IDENTIFIER_PARAM_NAMES` tiene un valor no vacío (tras quitar espacios). `?id=` o `?gclid=` sin valor dan `false`; en un parámetro repetido basta con que uno de los valores no esté vacío. La lista no cambia en esta revisión. Nunca se guardan URL, nombres ni valores de parámetros. El campo ya viaja en la medición (`deterministicMeasurements`) y en la evidencia publicada de `third_party_request`; esta regla no añade campos.
 
 ## Regla: `tracker_identifier_after_reject_v1`
 
@@ -42,9 +44,9 @@ Reglas de agrupación:
 ### Copy publicado
 
 - Código `tracking_identifier_request_after_reject`.
-- Título: «Peticiones con identificador a un proveedor de rastreo tras rechazar el consentimiento».
-- Descripción: «Tras rechazar el consentimiento se observaron peticiones a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo curado que incluyen un parámetro identificador de usuario o de cliente. Pendiente de revisión jurídica; no se atribuye aún una infracción.»
-- No usa «infracción», «incumplimiento», «multa» ni «acceso» como calificación.
+- Título: «Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento».
+- Descripción: «Después de ejecutar el rechazo del consentimiento se observaron peticiones a proveedores asociados a tecnologías de seguimiento que incluían parámetros habitualmente utilizados para transportar identificadores. La presencia de dichos parámetros no acredita por sí sola la transmisión de identificadores personales ni la existencia de una infracción legal.»
+- La descripción no califica el hecho como incumplimiento ni menciona multa ni precepto.
 
 ### Presentación
 
@@ -71,7 +73,8 @@ Reglas de agrupación:
 6. El candidato no cambia la nota, no cambia el resumen y no aparece en «Normativa y procedimiento».
 7. El validador rechaza fase, código, certeza, severidad, referencias (incluidas las filas sin identificador), hostname, reconocimiento o marca de identificador distintos, y filas medidas ausentes. No acepta el grupo del paso 4 como propio.
 8. El informe con una petición con identificador tras rechazar y sin cookies acreditadas valida con `parsePublicAuditPublishedReportV2`. Su resumen y su nota son los de la misma medición sin esa petición, y no tiene consecuencias legales.
-9. La vista muestra el candidato en «Pendiente de confirmar» con el copy anterior.
+9. La vista muestra el candidato en «Pendiente de confirmar» con el copy vigente.
+10. `hasIdentifierParam` es `false` para `?id=`, `?gclid=` y `?id=%20`, y `true` para `?id=&id=42`. Los nombres en mayúsculas se comparan en minúsculas (`?UID=1`). Ningún valor se guarda ni se devuelve.
 
 ## Límites
 

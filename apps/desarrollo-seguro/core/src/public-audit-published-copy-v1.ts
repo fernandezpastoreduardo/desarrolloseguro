@@ -17,6 +17,10 @@ export const PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1 =
 export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
   "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
 
+/** Bloque jurídico común de los hallazgos de almacenamiento tras rechazar (aplicable si resulta la legislación española). */
+const AFTER_REJECT_LEGAL_BLOCK_V1 =
+  "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal, no a una sanción impuesta. La aplicación de este bloque requiere que resulte aplicable la legislación española; la mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
+
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
   audit_complete: {
     title: "Auditoría completada",
@@ -98,20 +102,20 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. Calificación legal: infracción leve, artículo 38.4.g de la LSSI. La severidad del informe es un criterio interno y no es la calificación legal.",
   },
   tracking_storage_persists_after_reject: {
-    title: "Incumplimiento legal acreditado: cookies de seguimiento tras rechazar",
-    description: "Siguen presentes cookies o almacenamiento de seguimiento tras rechazar el consentimiento, de un proveedor de analítica, publicidad, mapas de calor o redes sociales, ya observados antes de elegir. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. Calificación legal: infracción leve, artículo 38.4.g de la LSSI. La severidad del informe es un criterio interno y no es la calificación legal.",
+    title: "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
+    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + AFTER_REJECT_LEGAL_BLOCK_V1,
   },
   tracking_storage_appears_after_reject: {
-    title: "Incumplimiento legal acreditado: cookies de seguimiento que aparecen tras rechazar",
-    description: "Aparecen cookies o almacenamiento de seguimiento tras rechazar el consentimiento, de un proveedor de analítica, publicidad, mapas de calor o redes sociales, que no se observaron antes de elegir. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. Calificación legal: infracción leve, artículo 38.4.g de la LSSI. La severidad del informe es un criterio interno y no es la calificación legal.",
+    title: "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
+    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + AFTER_REJECT_LEGAL_BLOCK_V1,
   },
   tracking_request_after_reject: {
-    title: "Peticiones a un proveedor de rastreo tras rechazar el consentimiento",
-    description: "Tras rechazar el consentimiento se observaron peticiones a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo curado. Pendiente de revisión jurídica; no se atribuye aún una infracción.",
+    title: "Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento",
+    description: "Después de ejecutar el rechazo del consentimiento se observaron peticiones a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.",
   },
   tracking_identifier_request_after_reject: {
-    title: "Peticiones con identificador a un proveedor de rastreo tras rechazar el consentimiento",
-    description: "Tras rechazar el consentimiento se observaron peticiones a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo curado que incluyen un parámetro identificador de usuario o de cliente. Pendiente de revisión jurídica; no se atribuye aún una infracción.",
+    title: "Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento",
+    description: "Después de ejecutar el rechazo del consentimiento se observaron peticiones a proveedores asociados a tecnologías de seguimiento que incluían parámetros habitualmente utilizados para transportar identificadores. La presencia de dichos parámetros no acredita por sí sola la transmisión de identificadores personales ni la existencia de una infracción legal.",
   },
   tracking_before_consent: {
     title: "Seguimiento antes de una elección",
