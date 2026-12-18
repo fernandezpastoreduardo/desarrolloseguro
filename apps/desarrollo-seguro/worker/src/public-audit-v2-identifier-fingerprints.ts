@@ -49,15 +49,23 @@ export function createIdentifierFingerprinter(): IdentifierFingerprinter {
 }
 
 /**
- * Huellas de los parámetros identificadores de una URL. Solo cuentan los nombres de
+ * Huella de un parámetro identificador junto con su nombre (en minúsculas). El nombre solo vive en memoria para
+ * clasificar la finalidad; nunca se publica.
+ */
+export interface IdentifierCandidate extends IdentifierFingerprint {
+  paramName: string;
+}
+
+/**
+ * Huellas y nombres de los parámetros identificadores de una URL. Solo cuentan los nombres de
  * COUNTING_IDENTIFIER_PARAM_NAMES (sin distinguir mayúsculas) con un valor de al menos
  * MIN_IDENTIFIER_VALUE_LENGTH caracteres tras `trim`. Una URL inválida lanza el error de `new URL`.
  */
-export function extractIdentifierFingerprints(
+export function extractIdentifierCandidates(
   urlInput: string,
   fingerprinter: IdentifierFingerprinter,
-): IdentifierFingerprint[] {
-  const result: IdentifierFingerprint[] = [];
+): IdentifierCandidate[] {
+  const result: IdentifierCandidate[] = [];
   for (const [name, value] of new URL(urlInput).searchParams) {
     const lowerName = name.toLowerCase();
     if (!COUNTING_IDENTIFIER_PARAM_NAMES.has(lowerName)) continue;
@@ -65,9 +73,17 @@ export function extractIdentifierFingerprints(
     if (!isCountableIdentifierValue(trimmed)) continue;
     const paramGroup = identifierParamGroup(lowerName);
     if (paramGroup === null) continue;
-    result.push({ paramGroup, fingerprint: fingerprinter.fingerprint(trimmed) });
+    result.push({ paramName: lowerName, paramGroup, fingerprint: fingerprinter.fingerprint(trimmed) });
   }
   return result;
+}
+
+/** Huellas de los parámetros identificadores de una URL, sin nombres. Ver `extractIdentifierCandidates`. */
+export function extractIdentifierFingerprints(
+  urlInput: string,
+  fingerprinter: IdentifierFingerprinter,
+): IdentifierFingerprint[] {
+  return extractIdentifierCandidates(urlInput, fingerprinter).map(({ paramGroup, fingerprint }) => ({ paramGroup, fingerprint }));
 }
 
 /** Huellas de valores almacenados (localStorage, sessionStorage, cookies). Aplica el mismo mínimo de caracteres. */

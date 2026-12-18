@@ -16,7 +16,7 @@ import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-trac
 
 const HOST = "scan-fixture.example.net";
 const START_URL = `https://${HOST}/`;
-const PROVIDER_URL = (value: string) => `https://static.hotjar.com/collect?uid=${value}`;
+const PROVIDER_URL = (value: string) => `https://www.google-analytics.com/g/collect?cid=${value}`;
 const CATALOG = createDefaultPublicAuditTrackerCatalogV2();
 
 type Navigation = {
@@ -147,7 +147,7 @@ describe("prueba «repetido» (C2b)", () => {
       clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-22") }]),
     });
 
-    expect(outcome).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+    expect(outcome).toEqual({ status: "completed", providerIds: ["google-analytics"], fingerprintsByProvider: { "google-analytics": [expect.any(String)] } });
     expect(diagnostics).toEqual([]);
     expect(cleanContext.closed).toBe(true);
   });
@@ -335,7 +335,7 @@ describe("prueba «almacenado» con criterio temporal (instantánea antes de la 
       clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0002") }]),
     });
 
-    expect(stored).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+    expect(stored).toEqual({ status: "completed", providerIds: ["google-analytics"], fingerprintsByProvider: { "google-analytics": [expect.any(String)] } });
   });
 
   it("does not publish a value that the reload itself writes, even when the reload sends it", async () => {
@@ -410,7 +410,7 @@ describe("prueba «almacenado» con criterio temporal (instantánea antes de la 
     });
 
     expect(stored).toEqual({ status: "failed" });
-    expect(outcome).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+    expect(outcome).toEqual({ status: "completed", providerIds: ["google-analytics"], fingerprintsByProvider: { "google-analytics": [expect.any(String)] } });
     expect(diagnostics).toEqual([STORED_DIAGNOSTIC("stored_values_read_failed")]);
     expect(JSON.stringify(diagnostics)).not.toContain(value);
   });
@@ -448,7 +448,7 @@ describe("prueba «almacenado» con criterio temporal (instantánea antes de la 
       clean: "fail-new-page",
     });
 
-    expect(stored).toEqual({ status: "completed", providerIds: ["hotjar"], fingerprintsByProvider: { hotjar: [expect.any(String)] } });
+    expect(stored).toEqual({ status: "completed", providerIds: ["google-analytics"], fingerprintsByProvider: { "google-analytics": [expect.any(String)] } });
     expect(outcome).toEqual({ status: "failed" });
   });
 });
