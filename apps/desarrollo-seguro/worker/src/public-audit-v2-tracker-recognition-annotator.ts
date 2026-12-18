@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
-import type { PublicAuditCaptureDeterministicFactsV2 } from "@desarrolloseguro/core";
+import type { PublicAuditCaptureDeterministicFactsV2, PublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
+import { parsePublicAuditIdentifierTransmissionV1 } from "@desarrolloseguro/core";
 import {
   createPrivacyTrackerCatalog,
   PRIVACY_TRACKER_CURATED_V1,
@@ -30,6 +31,8 @@ export type PublicAuditBrowserBeforeChoiceFactsV2 = {
   webStorage: PublicAuditBrowserWebStorageFactV2[];
   thirdPartyRequests: PublicAuditBrowserThirdPartyRequestFactV2[];
   browserLoadComplete: boolean;
+  /** Medición sin cookies (C3b-1), solo si la observación la trae. Categórica: estado y proveedores con prueba. */
+  identifierTransmission?: PublicAuditIdentifierTransmissionV1;
 };
 
 /** Las mismas listas sin `observedAt`: el worker lo toma del checkpoint al volcarlas en la fase. */
@@ -39,6 +42,8 @@ export type PublicAuditBrowserAnnotatedFactsV2 = {
   thirdPartyRequests: Array<Omit<PublicAuditBrowserThirdPartyRequestFactV2, "observedAt">>;
   /** `pageLoad === "complete"` de la observación: la carga del navegador terminó. Viaja en la fase del bundle. */
   browserLoadComplete: boolean;
+  /** Medición sin cookies (C3b-1): sin fecha, el bundle la fecha en el checkpoint `initial`. Ausente sin medición. */
+  identifierTransmission?: PublicAuditIdentifierTransmissionV1;
 };
 
 /**
@@ -53,7 +58,7 @@ export type PublicAuditTrackerCatalogV2 = {
 
 export type PublicAuditBrowserAnnotationInputV2 = Pick<
   PublicAuditV2BrowserObservation,
-  "observedAt" | "pageLoad" | "cookies" | "webStorage" | "thirdPartyRequests"
+  "observedAt" | "pageLoad" | "cookies" | "webStorage" | "thirdPartyRequests" | "cookielessIdentifier"
 >;
 
 export function createPublicAuditTrackerCatalogV2(input: {
@@ -137,7 +142,19 @@ export function annotateBrowserObservationWithRecognition(
       recognition: hostRecognition(request.hostname, catalog),
       observedAt,
     })),
+    ...identifierTransmissionOf(observation),
   };
+}
+
+/**
+ * Pasa al informe solo la medición sin cookies que la observación trae (ausente si la bandera estuvo apagada). Se
+ * valida con el contrato de core: el estado `not_measured_disabled` no se publica y falla aquí.
+ */
+function identifierTransmissionOf(
+  observation: PublicAuditBrowserAnnotationInputV2,
+): { identifierTransmission?: PublicAuditIdentifierTransmissionV1 } {
+  if (observation.cookielessIdentifier === undefined) return {};
+  return { identifierTransmission: parsePublicAuditIdentifierTransmissionV1(observation.cookielessIdentifier) };
 }
 
 /** Mismo conjunto cerrado que `PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2` de core. Un valor ajeno falla, no se recorta. */

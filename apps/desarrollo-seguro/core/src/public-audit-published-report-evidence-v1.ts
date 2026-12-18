@@ -17,12 +17,22 @@ import {
   parsePublicAuditPublishedTrackerRecognitionV1,
   type PublicAuditPublishedTrackerRecognitionV1,
 } from "./public-audit-tracker-recognition-v2.js";
+import {
+  isIdentifierProofAllowedForStatusV1,
+  PUBLIC_AUDIT_IDENTIFIER_MEASUREMENT_STATUSES_V1,
+  PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1,
+  type PublicAuditIdentifierMeasurementStatusV1,
+  type PublicAuditIdentifierProofV1,
+} from "./public-audit-identifier-transmission-v1.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
   "iframe", "script", "form", "consent", "entity_attribution",
   "cookie", "web_storage", "third_party_request",
+  "identifier_measurement", "identifier_transmission",
 ] as const;
+/** Filas de la medición sin cookies (C3b-1). Solo existen en `before_consent`; no declaran categoría de dato. */
+const IDENTIFIER_PROVIDER_ID = /^[a-z0-9-]{1,64}$/u;
 export const PUBLIC_AUDIT_DATA_CATEGORIES_V1 = [
   "network_metadata", "cookie_identifier", "storage_identifier", "form_field",
   "websocket_payload", "beacon_payload", "unknown",
@@ -53,6 +63,8 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "form"; hostname: string; action: "synthetic_blocked" | "synthetic_observed"; dataCategory: "form_field" | "unknown" }
   | { type: "consent"; hostname: string; action: "reject_optional" | "accept_all" | "withdraw"; outcome: "performed" | "not_found" | "ambiguous" }
   | { type: "entity_attribution"; hostname: string; attribute: "service" | "organization" | "jurisdiction"; value: string; sourceRefs: string[] }
+  | { type: "identifier_measurement"; status: PublicAuditIdentifierMeasurementStatusV1 }
+  | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
 );
 
 export type PublicAuditPublishedRecipientAttributionV1 = {
@@ -95,6 +107,7 @@ export function parsePublicAuditPublishedEvidenceV1(input: PublicAuditPublishedE
     const evidence = input.evidence.map((item) => parseEvidence(item, sourceRefs));
     const evidenceByRef = new Map(evidence.map((item) => [item.evidenceRef, item]));
     if (evidenceByRef.size !== evidence.length) invalid();
+    validateIdentifierRows(evidence);
     if (!Array.isArray(input.dataFlows) || input.dataFlows.length > MAX_FLOWS) invalid();
     const dataFlows = input.dataFlows.map((item) => parseDataFlow(item, evidenceByRef, sourceRefs));
     if (new Set(dataFlows.map((flow) => `${flow.phase}:${flow.dataCategory}:${flow.destinationHostname}:${flow.evidenceRefs.join(",")}`)).size !== dataFlows.length) invalid();
@@ -168,6 +181,16 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicA
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "action", "outcome"]);
     return { ...base, type: "consent", hostname: host(input.hostname), action: enumValue(input.action, ["reject_optional", "accept_all", "withdraw"] as const), outcome: enumValue(input.outcome, ["performed", "not_found", "ambiguous"] as const) };
   }
+  if (input.type === "identifier_measurement") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "status"]);
+    if (base.phase !== "before_consent") invalid();
+    return { ...base, type: "identifier_measurement", status: enumValue(input.status, PUBLIC_AUDIT_IDENTIFIER_MEASUREMENT_STATUSES_V1) };
+  }
+  if (input.type === "identifier_transmission") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof"]);
+    if (base.phase !== "before_consent" || typeof input.providerId !== "string" || !IDENTIFIER_PROVIDER_ID.test(input.providerId)) invalid();
+    return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1) };
+  }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
   const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);
   if (entitySourceRefs.length === 0 || !isSafeName(input.value)) invalid();
@@ -182,7 +205,7 @@ function parseDataFlow(input: unknown, evidenceByRef: ReadonlyMap<string, Public
   const destinationHostname = host(input.destinationHostname);
   const evidenceRefs = references(input.evidenceRefs, new Set(evidenceByRef.keys()), true);
   const flowEvidence = evidenceRefs.map((ref) => evidenceByRef.get(ref)!);
-  if (!flowEvidence.some((evidence) => evidence.phase === phase && evidence.hostname === destinationHostname && evidenceDataCategory(evidence) === category)) invalid();
+  if (!flowEvidence.some((evidence) => evidence.phase === phase && "hostname" in evidence && evidence.hostname === destinationHostname && evidenceDataCategory(evidence) === category)) invalid();
   if (!isRecord(input.recipient)) invalid();
   const recipientKeys = ["service", "organization", "jurisdiction"];
   if (Object.keys(input.recipient).some((key) => !recipientKeys.includes(key))) invalid();
@@ -209,7 +232,29 @@ function parseAttribution(input: unknown, kind: "service" | "organization" | "ju
   return { name: input.name, evidenceRefs, sourceRefs: citedSources };
 }
 
+type IdentifierMeasurementRowV1 = Extract<PublicAuditPublishedEvidenceV1, { type: "identifier_measurement" }>;
+type IdentifierTransmissionRowV1 = Extract<PublicAuditPublishedEvidenceV1, { type: "identifier_transmission" }>;
+
+/**
+ * La medición sin cookies se publica como mucho una vez (`identifier_measurement`). Cada proveedor acreditado
+ * (`identifier_transmission`) necesita esa medición, no repite proveedor y su prueba es coherente con el estado.
+ */
+function validateIdentifierRows(evidence: readonly PublicAuditPublishedEvidenceV1[]): void {
+  const measurements = evidence.filter((row): row is IdentifierMeasurementRowV1 => row.type === "identifier_measurement");
+  const transmissions = evidence.filter((row): row is IdentifierTransmissionRowV1 => row.type === "identifier_transmission");
+  if (measurements.length > 1) invalid();
+  if (transmissions.length > 0 && measurements.length === 0) invalid();
+  const measured = measurements[0];
+  const providers = new Set<string>();
+  for (const row of transmissions) {
+    if (measured === undefined || row.phase !== measured.phase || !isIdentifierProofAllowedForStatusV1(measured.status, row.proof) ||
+        providers.has(row.providerId)) invalid();
+    providers.add(row.providerId);
+  }
+}
+
 function evidenceDataCategory(evidence: PublicAuditPublishedEvidenceV1): string {
+  if (evidence.type === "identifier_measurement" || evidence.type === "identifier_transmission") return "unknown";
   if (evidence.type === "network" || evidence.type === "storage" || evidence.type === "websocket" || evidence.type === "send_beacon") return evidence.dataCategory;
   if (evidence.type === "form") return evidence.dataCategory;
   // Cookie and storage rows publish state without values: no identifier class can be proven, so it stays unknown.

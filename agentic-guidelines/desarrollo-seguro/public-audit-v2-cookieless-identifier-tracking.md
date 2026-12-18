@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en tres piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera) y **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera) están implementadas. Pendiente: **C3** (regla, hallazgos y copy).
+Estado: **en preparación**. Entrega en tres piezas. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera) y **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) están implementadas. Pendiente: **C3b-2 / C3** (regla, hallazgos y copy legal).
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -128,6 +128,40 @@ Etapas `repeat_reload` y `repeat_clean_context`. Causas: `reload_failed`, `clean
 - Chromium real con páginas y servidores loopback: identificador generado y persistido por el cliente (en `window.name`) que se repite en la recarga y no aparece en el contexto limpio → `repeated`; valor distinto en cada carga → sin proveedor; valor fijo del sitio en el contexto limpio → sin proveedor; valor en `localStorage` y repetido → `both`. Ni el resultado ni los diagnósticos contienen el valor.
 - Limitación de verificación: la redirección HSTS interna de Chromium no se pudo reproducir en el laboratorio local (HSTS no se almacena con certificados sin confianza). Su exclusión se verifica con la cabecera `non-authoritative-reason` en pruebas unitarias.
 - Validador: acepta `not_measured_budget` y `not_measured_failed` con proveedores `stored` o `repeated`; rechaza `both` fuera de `measured` y proveedores con `not_measured_disabled`.
+
+## Pieza C3b-1: evidencia medida publicada antes de elegir (implementada tras bandera)
+
+Alcance: llevar el resultado categórico de la medición sin cookies (`cookielessIdentifier`, C2a/C2b) hasta la evidencia pública del informe V2, **solo** en la fase `before_consent` (checkpoint `initial`). No incluye regla, hallazgos, códigos de hallazgo ni texto legal (C3b-2 / C3), ni la fase tras rechazar.
+
+### Forma de la evidencia medida
+
+Dos filas nuevas en `evidence` del informe publicado (`parsePublicAuditPublishedEvidenceV1`):
+
+- `identifier_measurement`: una por informe, con el estado de la medición. Campos: `evidenceRef`, `type`, `phase` (`before_consent`), `observedAt` y `status` (`measured` | `not_measured_budget` | `not_measured_failed`). Sirve para distinguir «medido sin hallazgo» (`measured` sin filas de proveedor) de «no medido».
+- `identifier_transmission`: una por proveedor acreditado. Campos: `evidenceRef`, `type`, `phase` (`before_consent`), `observedAt`, `providerId` (identificador del catálogo, `^[a-z0-9-]{1,64}$`) y `proof` (`stored` | `repeated` | `both`).
+
+Solo datos categóricos. Nunca aparecen valores, huellas, sal, nombres de parámetro, URLs, nombres de cookie ni de clave de almacenamiento.
+
+### Reglas
+
+- Coherencia estado-prueba (la misma tabla que C2b): `measured` admite `stored`, `repeated` y `both`; `not_measured_budget` solo `stored`; `not_measured_failed` admite `stored` o `repeated`, nunca `both`.
+- `providers` por fase: `providerId` único y sin duplicados; el orden de publicación es el de `providerId` ascendente.
+- Cada `identifier_transmission` necesita una `identifier_measurement` en su fase. Como máximo una `identifier_measurement` por fase.
+- Ambas filas se publican solo desde la rama `reject`. La observación previa a la elección es una única medición y las dos ramas comparten sus hechos de navegador; la rama viaja en la identidad de `evidenceRef` pero la fila no se duplica (decisión de C3b-1, distinta de las filas de cookies, que sí se duplican por rama).
+- `dataCategory` de estas filas: `unknown` (no declaran categoría de dato ni flujo; `dataFlows` sigue vacío).
+- Una observación sin `cookielessIdentifier` (bandera apagada) no produce ninguna de las dos filas. El fixture compartido `test-fixtures/public-audit-v2-browser-aggregate.json` y el resto de fixtures no cambian byte a byte.
+
+### Causalidad y contrato de hechos
+
+- El campo viaja en la fase `before_consent` de los hechos de captura como `identifierTransmission` (opcional, ausente sin medición): `{ observedAt, status, providers }`. Solo se acepta en `before_consent` y su `observedAt` debe coincidir con el del checkpoint `initial` completo.
+- La medición no tiene su propio checkpoint: se atribuye al checkpoint `initial` de la observación previa a la elección.
+
+### Criterios de aceptación
+
+- Core: la nueva fila acepta exactamente sus campos; rechaza campos extra, `providerId` no canónico, `proof` fuera del conjunto, `both` fuera de `measured`, `stored`-only violado en `budget`, filas sin medición, dos medidas en una fase y `providerId` duplicado; el hecho de captura acepta la clave opcional solo en `before_consent` con el `observedAt` correcto y su ausencia no cambia la salida.
+- Worker: anotación con y sin campo; bundle volcado en `before_consent`; proyector de filas (sin filas si falta el campo, estados no medidos, proveedores ordenados); recorrido completo observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2` validado; ni el informe serializado ni los diagnósticos contienen valores ni huellas.
+- Fixtures: con el campo ausente el agregado compartido es idéntico.
+- Web: las dos filas se muestran con copy neutro («Identificador transmitido a un proveedor (medido)» y «Medición de identificadores sin cookies»), sin lenguaje legal ni hallazgos.
 
 ## Regla de hallazgos y copy (C3)
 

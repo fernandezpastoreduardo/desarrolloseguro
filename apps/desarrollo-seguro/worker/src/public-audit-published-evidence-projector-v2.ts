@@ -9,6 +9,7 @@ import {
   type PublicAuditUnrecognizedStorageKeyLabelsV1,
 } from "@desarrolloseguro/core";
 import { createPublicAuditDeterministicEvidenceRefV2 } from "./public-audit-deterministic-measurements-projector-v2.js";
+import { projectIdentifierTransmissionEvidenceV2 } from "./public-audit-identifier-transmission-evidence-projector-v2.js";
 
 export type PublicAuditPublishedEvidenceProjectionV2 = {
   evidence: PublicAuditPublishedEvidenceV1[];
@@ -35,7 +36,10 @@ export function projectPublicAuditPublishedEvidenceV2(
     const storageLabels = buildUnrecognizedStorageKeyLabelsV1(
       measurements.evidence.flatMap((measurement) => measurement.kind === "web_storage" ? [measurement] : []),
     );
-    const evidence = measurements.evidence.map((measurement) => projectEvidence(measurement, captureRows, storageLabels));
+    const evidence = [
+      ...measurements.evidence.map((measurement) => projectEvidence(measurement, captureRows, storageLabels)),
+      ...projectIdentifierTransmissionEvidenceV2(facts),
+    ];
     const parsed = parsePublicAuditPublishedEvidenceV1({
       evidence,
       dataFlows: [],

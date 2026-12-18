@@ -1,6 +1,13 @@
 import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
-import { getCertaintyLabel, getDataCategoryLabel, getEvidenceTypeLabel, getPhaseLabel, getRecipientObservationLabel } from "./public-audit-report-copy.js";
+import {
+  getCertaintyLabel,
+  getDataCategoryLabel,
+  getEvidenceSubjectLabel,
+  getEvidenceTypeLabel,
+  getPhaseLabel,
+  getRecipientObservationLabel,
+} from "./public-audit-report-copy.js";
 
 export function PublicAuditReportDataSection({ report }: { report: PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2 }) {
   return (
@@ -48,7 +55,7 @@ export function PublicAuditReportDataSection({ report }: { report: PublicAuditPu
             <li key={item.evidenceRef}>
               <strong>{getEvidenceTypeLabel(item.type)}</strong>
               <span>{getPhaseLabel(item.phase)}</span>
-              <span>{item.hostname}</span>
+              <span>{getEvidenceSubjectLabel(item)}</span>
             </li>
           ))}
         </ul>
