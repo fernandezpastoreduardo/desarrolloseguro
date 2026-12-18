@@ -59,6 +59,8 @@ Las peticiones idénticas en contenido pueden repetirse (son eventos, no identid
 
 Core no importa el catálogo de rastreadores (vive en el worker, unos 143.000 dominios). El worker anota cada hecho con su reconocimiento y core valida solo la forma. `null` significa «no reconocido».
 
+Claves de almacenamiento web (`web_storage`): primero se aplica el reconocimiento del host (`hostname` de la fila). Si el host no reconoce nada, la clave se clasifica con la misma regla que una cookie de ese nombre (`classifyTrackerCookie(keyName, hostname, siteHostname)`): el nombre debe estar declarado en `cookieNames` del proveedor y el host pertenecer a sus dominios, o bien estar en `firstParty` y el origen ser el del sitio auditado. El catálogo declara nombres de cookie, no de almacenamiento, por eso se reutiliza esa regla. Una clave no declarada sigue sin reconocimiento. Caso de referencia: `_hjSessionStorageTest` en `sessionStorage` del sitio auditado se reconoce como `hotjar`.
+
 | Campo | Regla |
 | --- | --- |
 | `catalogVersion` | 1 a 64 caracteres, charset `[a-z0-9.-]`. Solo medición interna. |

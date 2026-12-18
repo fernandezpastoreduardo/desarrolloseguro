@@ -35,7 +35,7 @@ Una fila `cookie` o `web_storage` cualifica cuando cumple todo lo siguiente:
 - Su proveedor no está en `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1` (`google-tag-manager`, `matomo-cloud`). Esa exclusión es la de la regla A.
 - Su nombre no figura en `PUBLIC_AUDIT_TRACKER_STORAGE_PURPOSE_UNDETERMINED_NAMES_V1` para su proveedor (finalidad no determinada, dictamen de 2026-12-18). Es el mismo criterio de la regla A, aplicado por la misma función compartida.
 
-Finalidad no determinada: las filas `rejected` de nombres de la lista (Hotjar: `_hjCookieTest`, `_hjLocalStorageTest`, `_hjTLDTest`, `_hjClosedSurveyInvites`, `_hjDonePolls`, `_hjMinimizedPolls`) no generan hallazgo, ni de persistencia ni de aparición. Siguen publicadas como hechos medidos. Los identificadores de seguimiento de Hotjar siguen cualificando.
+Finalidad no determinada: las filas `rejected` de nombres de la lista (Hotjar: `_hjClosedSurveyInvites`, `_hjDonePolls`, `_hjMinimizedPolls`, estado de encuestas) no generan hallazgo, ni de persistencia ni de aparición. Siguen publicadas como hechos medidos. Los identificadores de seguimiento de Hotjar siguen cualificando. Las comprobaciones técnicas de Hotjar (`_hjCookieTest`, `_hjLocalStorageTest`, `_hjSessionStorageTest`, `_hjTLDTest`) no están en la lista y sí cualifican, tanto si persisten como si aparecen tras rechazar. Motivo (dictamen jurídico 2026-12-18 y su ampliación, decisión del desarrollador): no son cookies ni claves exentas; no son necesarias para el servicio que pide el usuario y no se han solicitado ni consentido, aunque no guarden identificador ni duren más de unos milisegundos.
 
 Identidad de una fila (criterio de persistencia):
 
@@ -89,7 +89,7 @@ Copia por código (texto en español, según el dictamen de 2026-12-18). Ambos h
 2. La misma cookie también presente en `before_consent` de la rama `reject` produce `tracking_storage_persists_after_reject` y cita las dos filas.
 3. Un proveedor con filas que persisten y otras que aparecen produce dos hallazgos, uno por código.
 4. No cualifican: fila con fase `before_consent` (la regla A la trata aparte), fila de rama `accept_withdraw` en fase `rejected`, origen `seed`, sin reconocimiento, categoría no necesaria, `google-tag-manager` y `matomo-cloud`, nombres de finalidad no determinada, y peticiones de terceros.
-4b. Finalidad no determinada: una cookie `_hjCookieTest` de Hotjar que aparece tras rechazar no produce hallazgo y sigue medida. Una cookie `_hjSessionUser_123` que aparece tras rechazar produce `tracking_storage_appears_after_reject` citando solo su fila. La misma cookie de prueba bajo otro proveedor sí produce hallazgo. La coincidencia no distingue mayúsculas.
+4b. Finalidad no determinada: una cookie `_hjDonePolls` de Hotjar que aparece tras rechazar no produce hallazgo y sigue medida. Una cookie `_hjCookieTest` que aparece tras rechazar sí produce `tracking_storage_appears_after_reject`. La misma cookie de encuestas bajo otro proveedor sí produce hallazgo. La coincidencia no distingue mayúsculas.
 5. Sin filas `rejected`, el resultado es vacío y el informe es idéntico al actual (regresión).
 6. El validador rechaza severidad alterada, referencias incompletas, código o fase distintos, reconocimiento u hostname publicado distintos, filas medidas ausentes y clasificación no legal.
 7. La regla A no cambia: sus salidas y sus fixtures son idénticos.
