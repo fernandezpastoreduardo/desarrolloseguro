@@ -26,7 +26,17 @@ Reglas de agrupación:
 
 Excepción (decisión del desarrollador, 2026-12-17): los proveedores `google-tag-manager` y `matomo-cloud` no cualifican aunque su categoría sea `analytics`. Un gestor de etiquetas no prueba por sí solo la finalidad de lo que carga, y Matomo puede configurarse como medición anónima exenta de consentimiento. Sus filas se siguen publicando como hechos medidos. Mientras no haya revisión jurídica, la duda sobre la exención se resuelve sin infracción. Lista en `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1`. Los demás proveedores de analítica (Google Analytics, HubSpot, Adobe Analytics, Yandex Metrica) siguen cualificando.
 
-No cualifican: `origin: "seed"` (categoría sin clasificar), filas sin reconocimiento (cookies técnicas o exentas, que el catálogo no reconoce como seguimiento), filas de otra fase o checkpoint, y peticiones de terceros.
+### Finalidad no determinada (dictamen jurídico, 2026-12-18)
+
+Lo acreditado no depende solo de que el proveedor esté en el catálogo: se mira la finalidad de cada cookie o clave. Una lista cerrada y versionada (`PUBLIC_AUDIT_TRACKER_STORAGE_PURPOSE_UNDETERMINED_NAMES_V1`, en `public-audit-tracker-storage-purpose-undetermined-v1.ts`) marca los nombres cuya finalidad no está determinada:
+
+- Hotjar: `_hjCookieTest`, `_hjLocalStorageTest`, `_hjTLDTest` (comprobaciones de disponibilidad) y `_hjClosedSurveyInvites`, `_hjDonePolls`, `_hjMinimizedPolls` (estado de encuestas).
+
+Criterio: una fila cuyo nombre (cookie `name`, almacenamiento web `keyName`) coincide con la lista de su proveedor, tras normalizar a minúsculas, no cualifica para la regla A ni para `tracker_storage_after_reject_v1`. No es una exención: su finalidad simplemente no está determinada. La exclusión se aplica en la función compartida de reconocimiento de almacenamiento (`recognizedNonNecessaryTrackerProviderIdV1`), que usan ambas reglas. Las peticiones de terceros no se ven afectadas, porque no tienen nombre de cookie.
+
+Estas filas siguen publicándose como hechos medidos, igual que Google Tag Manager y Matomo Cloud, sin hallazgo. Los identificadores de seguimiento de Hotjar (por ejemplo `_hjSessionUser_*`, `_hjSession_*`) siguen generando hallazgo. El nombre de una lista aplica solo a su proveedor: el mismo nombre reconocido bajo otro proveedor no se excluye.
+
+No cualifican: `origin: "seed"` (categoría sin clasificar), filas sin reconocimiento (cookies técnicas o exentas, que el catálogo no reconoce como seguimiento), filas de otra fase o checkpoint, peticiones de terceros, y las filas de finalidad no determinada anteriores.
 
 ### Base legal
 
@@ -63,6 +73,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 1. Una cookie curada de analítica antes de elegir produce un hallazgo legal por proveedor con su base `es-lssi`.
 2. Filas de ambas ramas del mismo proveedor se citan en un único hallazgo.
 3. Solo afecta a las categorías analytics, advertising, heatmap y social con origen curado. Seed, sin reconocimiento, otra fase, checkpoint distinto, peticiones y los proveedores con posible exención (`google-tag-manager`, `matomo-cloud`) no producen hallazgo.
+3b. Finalidad no determinada: una cookie `_hjCookieTest` de Hotjar sola no produce hallazgo y sigue medida. Una cookie `_hjSessionUser_123` de Hotjar produce hallazgo citando solo su fila. Si aparecen ambas, el hallazgo cita solo la fila de seguimiento. El nombre `_hjCookieTest` bajo otro proveedor sí produce hallazgo. La coincidencia no distingue mayúsculas (`_HJCOOKIETEST` no produce hallazgo).
 4. El validador rechaza severidad alterada, referencias incompletas, reconocimiento o hostname publicado distintos, filas medidas ausentes y clasificación no legal.
 5. Un hallazgo legal acreditado sin consecuencia legal hace fallar el parseo del informe.
 6. La consecuencia legal y el copy pasan el parser real; la rúbrica da 50 con severidad `grave`.
