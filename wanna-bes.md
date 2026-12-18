@@ -398,7 +398,8 @@ El rechazo del consentimiento y la publicación de la fase «tras rechazar» ya 
 
 - **Respaldo con Luna** del localizador determinista de controles de rechazo. Requiere clave de OpenAI de pago, salida de red del worker hacia ese servicio y una decisión de privacidad sobre el envío de capturas. Hoy, si no hay un control de rechazo claro, el informe no publica fase «tras rechazar» (`control_not_found`).
 - **Interacción de aceptación y de retirada del consentimiento**: observar qué ocurre al aceptar y al retirar el consentimiento, no solo al rechazarlo. Requiere toma de requisitos antes de definir alcance.
-- **Pendientes del dictamen jurídico** (la revisión de interpretación y redacción se concluyó el 2026-12-18): catálogo por cookie y finalidad; procedimiento de rectificación; regla de seguimiento sin cookies (CEPD 2/2023); y vía RGPD.
+- **Pendientes del dictamen jurídico** (la revisión de interpretación y redacción se concluyó el 2026-12-18): catálogo por cookie y finalidad; regla de seguimiento sin cookies (CEPD 2/2023); y vía RGPD.
+- **Retirada o anotación de informes publicados** (2026-12-18): el procedimiento interno y el aviso público de revisión ya existen ([spec](agentic-guidelines/desarrollo-seguro/public-audit-finding-rectification-procedure.md), [doc](doc/rectificacion-de-hallazgos.md)). Falta la capacidad técnica: `ds_public_audit_reports` es inmutable (trigger `ds_reject_report_mutation`), no hay función para retirar ni reemitir un informe, el informe público no muestra marca de rectificación y la aplicación no fija `opted_out_at`. Requiere una spec propia antes de implementarse.
 
 ## Carga incompleta en el informe público
 
