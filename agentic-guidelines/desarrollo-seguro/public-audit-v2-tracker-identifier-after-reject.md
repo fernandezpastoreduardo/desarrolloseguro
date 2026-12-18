@@ -14,7 +14,22 @@ Fuente transversal: [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sa
 
 Convierte las peticiones a un host de un proveedor del catálogo curado de rastreo, medidas tras la acción de rechazo y cuya URL llevaba un parámetro identificador de usuario o de cliente, en un **hallazgo candidato** («pendiente de confirmar»). No cubre las peticiones sin identificador (eso es la regla del paso 4), ni cookies ni almacenamiento, ni peticiones antes de elegir, ni las ramas `accept_withdraw` ni las fases `accepted` y `after_withdrawal`.
 
-El parámetro se mide con `hasIdentifierParam`: es `true` si algún parámetro de consulta cuyo nombre, en minúsculas, está en la lista cerrada `IDENTIFIER_PARAM_NAMES` tiene un valor no vacío (tras quitar espacios). `?id=` o `?gclid=` sin valor dan `false`; en un parámetro repetido basta con que uno de los valores no esté vacío. La lista no cambia en esta revisión. Nunca se guardan URL, nombres ni valores de parámetros. El campo ya viaja en la medición (`deterministicMeasurements`) y en la evidencia publicada de `third_party_request`; esta regla no añade campos.
+El parámetro se mide con `hasIdentifierParam`: es `true` si algún parámetro de consulta cuyo nombre, en minúsculas, está en la lista cerrada de nombres que cuentan tiene un valor no vacío (tras quitar espacios). `?id=` o `?gclid=` sin valor dan `false`; en un parámetro repetido basta con que uno de los valores no esté vacío. Nunca se guardan URL, nombres ni valores de parámetros.
+
+### Grupos de nombres (decisión tras el dictamen jurídico de 2026-12-18)
+
+La lista vive en un módulo propio del worker (`public-audit-v2-identifier-param-names.ts`) y se divide en cuatro grupos cerrados. El dictamen los clasifica; la lista es un detector preliminar y no prueba que se transmita un identificador personal.
+
+| Grupo | Nombres | ¿Cuenta por sí solo? |
+|---|---|---|
+| Clic publicitario | `gclid`, `fbclid`, `msclkid`, `ttclid` | Sí |
+| Usuario o cliente | `uid`, `user_id`, `userid`, `cid`, `clientid`, `client_id`, `_ga`, `visitor` | Sí |
+| Sesión | `sid`, `sessionid` | Sí |
+| Ambiguos | `id` (puede ser un recurso), `vid` (un vídeo), `cd` (una dimensión de analítica) | No |
+
+Regla de ambiguos: un parámetro del grupo ambiguo **no basta por sí solo** para que `hasIdentifierParam` sea `true`. Solo cuenta si, además, hay otro parámetro de los grupos que cuentan con valor no vacío. Así, `?id=5`, `?vid=9` o `?cd=1` dan `false`, y `?id=5&uid=7` da `true`. Los tres grupos que cuentan marcan `true` con cualquier valor no vacío.
+
+El contrato no cambia: `hasIdentifierParam` sigue siendo un booleano, y no se publican nombres, valores ni URLs. El cambio afecta también al campo `hasIdentifierParam` de las peticiones de terceros medidas antes de elegir, que deja de marcar `true` por `id`, `vid` o `cd` solos. El campo ya viaja en la medición (`deterministicMeasurements`) y en la evidencia publicada de `third_party_request`; esta regla no añade campos.
 
 ## Regla: `tracker_identifier_after_reject_v1`
 
@@ -75,12 +90,15 @@ Reglas de agrupación:
 7. El validador rechaza fase, código, certeza, severidad, referencias (incluidas las filas sin identificador), hostname, reconocimiento o marca de identificador distintos, y filas medidas ausentes. No acepta el grupo del paso 4 como propio.
 8. El informe con una petición con identificador tras rechazar y sin cookies acreditadas valida con `parsePublicAuditPublishedReportV2`. Su resumen y su nota son los de la misma medición sin esa petición, y no tiene consecuencias legales.
 9. La vista muestra el candidato en «Pendiente de confirmar» con el copy vigente.
-10. `hasIdentifierParam` es `false` para `?id=`, `?gclid=` y `?id=%20`, y `true` para `?id=&id=42`. Los nombres en mayúsculas se comparan en minúsculas (`?UID=1`). Ningún valor se guarda ni se devuelve.
+10. `hasIdentifierParam` es `false` para `?gclid=`, `?uid=+` y `?id=%20`, y `true` para `?uid=42&id=`. Los nombres en mayúsculas se comparan en minúsculas (`?UID=1`, `?GCLID=abc`). Ningún valor se guarda ni se devuelve.
+10a. Cada grupo que cuenta (clic publicitario, usuario o cliente, sesión) marca `true` con un valor no vacío: `?fbclid=1`, `?uid=abc`, `?sid=7`.
+10b. Los nombres ambiguos solos no marcan `true`: `?id=5`, `?vid=9` y `?cd=1` dan `false`. Combinados con un nombre que cuenta, sí: `?id=5&uid=7` da `true`.
+10c. Un nombre ambiguo con valor vacío no cambia el resultado de los demás parámetros: `?id=&uid=` da `false`.
 11. Una petición con identificador bloqueada, fallida o pendiente tras rechazar no produce este hallazgo. Si el proveedor solo tiene esas filas, no hay hallazgo con identificador (el del paso 4 sí puede existir, con código de intento).
 12. Un proveedor con una petición con identificador completada y otra bloqueada cita solo la completada.
 
 ## Límites
 
 - Sin dependencias nuevas.
-- Sin cambios en la observación, en el procesador, ni en la lista `IDENTIFIER_PARAM_NAMES`.
+- Sin cambios en la observación ni en el procesador. Solo cambia la clasificación de nombres de la lista, según los grupos de esta especificación.
 - Sin revisión jurídica no se añade precepto, multa, organismo ni `legalConsequences`. Cambiar ese estado requiere decisión del desarrollador y revisión jurídica.
