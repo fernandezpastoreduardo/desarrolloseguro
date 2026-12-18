@@ -133,3 +133,10 @@ Módulo aislado con pruebas unitarias y una prueba con Chromium real. El procesa
 Para el contrato técnico y las reglas de implementación, véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md` y `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-load-complete.md`.
 
 Nota del paso 2a (rechazo del consentimiento): con `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED=true` el worker pide al navegador la observación posterior al rechazo (`afterReject`). La bandera está activada en producción desde 2026-12-18 (en código sigue `false` por defecto). Con ella activa, el bloque posterior al rechazo se valida, se anota y publica como fase «tras rechazar» solo si el localizador determinista encuentra un control de rechazo claro; si no, el informe no publica esa fase (`control_not_found`). Con `false` el informe vuelve a ser el anterior. Véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md`.
+
+Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
+
+- Por **nombre**: un botón o enlace cuyo texto coincide exactamente con una de las frases de rechazo previstas en seis idiomas (español, inglés, francés, alemán, italiano y portugués), ignorando mayúsculas, acentos y puntuación final. Por ejemplo «Rechazar todo», «Refuser tout» o «Alle ablehnen».
+- Por **identificador de la herramienta de consentimiento**: si el texto no coincide, se mira el identificador técnico del botón de los dos gestores de consentimiento conocidos (OneTrust y Cookiebot). Solo se usa para encontrar el botón; nunca aparece en el informe.
+- Si el control encontrado no es único (por ejemplo, dos botones de rechazo distintos), el informe no publica la fase «tras rechazar».
+- Si la página tiene un botón de rechazo sin texto reconocible y sin un identificador conocido, no se encuentra y el informe no publica esa fase.

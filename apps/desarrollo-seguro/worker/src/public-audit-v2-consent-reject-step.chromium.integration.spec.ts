@@ -152,6 +152,45 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     expect(JSON.stringify(result)).not.toContain("Solo necesarias");
   });
 
+  it("applies the reject click on a button without a recognized name, located by its OneTrust id", { timeout: 60_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/beacon.gif")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url !== "/by-id") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(page(`<button type="button" id="onetrust-reject-all-handler">Opciones</button>${BANNER_SCRIPT}`));
+    });
+    const { proxyUrl } = await startFixtureAndProxy(fixture);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/by-id`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      afterObserve: createPublicAuditV2RejectAfterObserve(),
+    });
+
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name)).toEqual(["ds_after_reject"]);
+    // Delta: la baliza que dispara el clic es la única petición de tercero posterior.
+    expect(result.afterReject.thirdPartyRequests).toHaveLength(1);
+    // El identificador DOM y el nombre del botón no salen en la observación.
+    const serialized = JSON.stringify(result);
+    for (const secret of ["onetrust-reject-all-handler", "Opciones", AFTER_COOKIE_VALUE, SECRET_STORAGE]) {
+      expect(serialized).not.toContain(secret);
+    }
+  });
+
   /** Levanta el servidor de fixtures y un proxy HTTP que reenvía las peticiones absolutas a él. */
   async function startFixtureAndProxy(fixture: Server): Promise<{ proxyUrl: string; proxiedHostnames: string[] }> {
     servers.push(fixture);
