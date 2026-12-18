@@ -10,14 +10,17 @@ const BLOCKING_SEVERITIES = new Set(["HIGH", "CRITICAL"]);
  * despliegues de hoy no se detienen por una CVE sin parche publicado en el escáner.
  * CVE-2026-150246 (shadow, escalada local): Ubuntu 24.04 la declara corregida en 1:4.13+dfsg1-4ubuntu3.4, la versión
  * instalada, así que el aviso parece un desfase de la base de Trivy. El contenedor no ejecuta `usermod` con
- * argumentos controlables. Retirar cuando Trivy deje de señalarla.
+ * argumentos controlables. Decisión del desarrollador (2026-12-18): mantener la excepción en periodos de 24 h mientras
+ * no exista parche aplicable; en cada renovación se comprueba si lo hay. El 2026-12-18 se verificó que Ubuntu noble
+ * sigue declarando corregida la versión instalada 1:4.13+dfsg1-4ubuntu3.4 y que no hay versión más nueva. Retirar
+ * cuando Trivy deje de señalarla o exista un parche aplicable.
  */
 export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
   Object.freeze({
     vulnerabilityId: "CVE-2026-150246",
     imagePrefix: "desarrolloseguro-privacy-browser:",
     packages: Object.freeze(["login", "passwd"]),
-    expiresOn: "2026-12-18",
+    expiresOn: "2026-12-19",
   }),
 ]);
 

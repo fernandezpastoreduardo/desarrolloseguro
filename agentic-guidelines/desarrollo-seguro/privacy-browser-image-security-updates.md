@@ -11,6 +11,14 @@ La imagen `development-security-privacy-browser`, basada en Playwright para Ubun
 - Mantener la eliminación de paquetes multimedia que no necesita este navegador y limpiar las listas APT al terminar.
 - No debilitar ni omitir el umbral Trivy HIGH/CRITICAL.
 
+## Excepción temporal CVE-2026-150246
+
+- La única excepción vigente está definida en `scripts/trivy-report-summary.mjs` (CVE, imagen, paquetes `login` y `passwd`, y fecha de caducidad). No se amplía a otras imágenes, paquetes ni CVE sin nueva decisión del desarrollador.
+- Decisión del desarrollador (2026-12-18): mantener la excepción en periodos de 24 h mientras no exista parche aplicable.
+- Regla de renovación: cada 24 h, antes de extender `expiresOn`, comprobar que Ubuntu noble sigue sin parche aplicable para la versión instalada y que Trivy no deja de señalarla. Si existe parche aplicable, aplicarlo en la imagen y retirar la excepción en lugar de renovarla.
+- Verificación del 2026-12-18: Ubuntu noble declara corregida la versión instalada `1:4.13+dfsg1-4ubuntu3.4` y no hay versión más nueva.
+- Caducada la excepción, el hallazgo vuelve a bloquear el gate.
+
 ## Criterios de aceptación
 
 - La imagen `development-security-privacy-browser` se construye correctamente desde la base actualizada.
