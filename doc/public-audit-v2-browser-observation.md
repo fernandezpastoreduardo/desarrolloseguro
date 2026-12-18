@@ -155,6 +155,12 @@ Con la bandera activa se hacen dos pruebas sobre cada proveedor:
 
 Ambas pruebas comparten la misma recarga y el mismo límite de 30 segundos. Un valor que la propia recarga escribe no cuenta como almacenado previo, aunque la recarga lo envíe.
 
+Las pruebas auxiliares tienen su propio presupuesto, separado del de la observación:
+
+- Cada prueba admite como máximo 300 peticiones y 16 MiB recibidos. Esas peticiones no cuentan para los límites de la observación principal (1000 peticiones y 64 MiB), y tampoco sus bytes.
+- Ninguna prueba auxiliar termina después de los 100 segundos desde el inicio de la observación. Si ya no queda tiempo, la prueba no se ejecuta.
+- Si una prueba supera su cupo, solo esa prueba queda sin medir (`budget`). La carga principal, sus peticiones de terceros y el resto de la medición se conservan y la observación no falla.
+
 Solo cuenta una petición con respuesta real del servidor (2xx o 3xx). No cuentan las peticiones fallidas, bloqueadas o pendientes, ni las redirecciones internas del navegador por HSTS.
 
 El resultado es, por proveedor, solo el nombre del proveedor y la prueba que lo acredita: «almacenado», «repetido» o ambas. Un estado indica si la medición está completa:
@@ -162,7 +168,7 @@ El resultado es, por proveedor, solo el nombre del proveedor y la prueba que lo 
 | Estado | Significado |
 | --- | --- |
 | `measured` | Las dos pruebas se completaron. |
-| `not_measured_budget` | La prueba «repetido» no cabe en 30 segundos. Los proveedores ya acreditados por «almacenado» se mantienen. |
+| `not_measured_budget` | La prueba «repetido» no cabe en su tiempo o en su cupo de peticiones y bytes, o no queda tiempo en el tope de 100 segundos. Los proveedores ya acreditados por «almacenado» se mantienen. |
 | `not_measured_failed` | Alguna prueba falló o la carga no se completó. Los proveedores ya acreditados por la otra prueba se mantienen. |
 | `not_measured_disabled` | Bandera apagada (no se publica en el resultado). |
 

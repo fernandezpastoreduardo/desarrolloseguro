@@ -10,6 +10,7 @@ import {
 } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-measurement.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import { COOKIELESS_AUX_MAX_REQUESTS } from "./public-audit-v2-cookieless-aux-budget.js";
 
 /*
  * Chromium real contra un servidor loopback, a través de un proxy HTTP loopback mínimo que este test levanta.
@@ -384,6 +385,58 @@ ${body}</main></body></html>`);
     expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "both" }] });
     expect(diagnostics).toEqual([]);
     expect(JSON.stringify(result)).not.toContain("ds-both-");
+  });
+
+  it("degrades only the reload proof when its own request budget overflows in real Chromium, and keeps the main load", { timeout: 90_000 }, async () => {
+    // La primera carga hace pocas peticiones; la recarga dispara más peticiones que el cupo auxiliar admite. Sin HSTS:
+    // los hosts son loopback del fixture, no proveedores del catálogo.
+    const beaconCount = COOKIELESS_AUX_MAX_REQUESTS + 20;
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/beacon.gif") || request.url?.startsWith("/pixel.gif")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<script>
+if (performance.getEntriesByType("navigation")[0].type === "reload") {
+  for (let index = 0; index < ${beaconCount}; index += 1) new Image().src = "/beacon.gif?i=" + index;
+}
+</script>
+<img alt="" src="http://${TRACKER_HOST}/pixel.gif?id=1"></main></body></html>`);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxiedHostnames: string[] = [];
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (launchOptions) => chromium.launch(launchOptions),
+      timeoutMs: 80_000,
+      cookieless: {
+        catalog: createDefaultPublicAuditTrackerCatalogV2(),
+        writeDiagnostic: (diagnostic: PublicAuditV2CookielessDiagnostic) => diagnostics.push(diagnostic),
+      },
+    });
+
+    expect(result).toMatchObject({ status: "observed", cookielessIdentifier: { status: "not_measured_budget", providers: [] } });
+    expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: TRACKER_HOST, statusCode: 200, outcome: "completed" })]);
+    expect(result.discardedEntries).toBe(0);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
+    expect(proxiedHostnames).toEqual(expect.arrayContaining([FIXTURE_HOST, TRACKER_HOST]));
   });
 
   it("omits cookielessIdentifier entirely when the option is absent", { timeout: 60_000 }, async () => {

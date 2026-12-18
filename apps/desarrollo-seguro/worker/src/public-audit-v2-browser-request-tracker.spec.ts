@@ -117,3 +117,48 @@ describe("ThirdPartyRequestTracker: redirecciones de red normales", () => {
     expect(onTrackedResponse.mock.calls[0]![1]).toEqual(entry);
   });
 });
+
+/** Petición terminada con bytes declarados: solo importa para el recuento de bytes. */
+function fakeSizedRequest(url: string, bytes: number): Request {
+  return {
+    url: () => url,
+    resourceType: () => "fetch",
+    sizes: async () => ({ responseBodySize: bytes, responseHeadersSize: 0 }),
+  } as unknown as Request;
+}
+
+describe("ThirdPartyRequestTracker: bytes de cargas auxiliares", () => {
+  it("does not add the bytes of a request finished while paused to the main budget", async () => {
+    const { page, tracker } = setup();
+    tracker.pause();
+    page.emit("requestfinished", fakeSizedRequest("https://static.hotjar.com/big.bin", 64 * 1024 * 1024 + 1));
+    await tracker.settleByteCounts();
+    tracker.resume();
+
+    expect(tracker.overflowed).toBe(false);
+    expect(tracker.readFailed).toBe(false);
+  });
+
+  it("keeps counting bytes of requests finished after resume", async () => {
+    const { page, tracker } = setup();
+    tracker.pause();
+    tracker.resume();
+    page.emit("requestfinished", fakeSizedRequest("https://static.hotjar.com/big.bin", 64 * 1024 * 1024 + 1));
+    await tracker.settleByteCounts();
+
+    expect(tracker.overflowed).toBe(true);
+  });
+
+  it("reports the bytes of a counted request to the auxiliary sink, and none of a paused one", async () => {
+    const page = new FakePage();
+    const sink = vi.fn();
+    const tracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0 }, undefined, undefined, sink);
+    tracker.attach(page as unknown as Page);
+    page.emit("requestfinished", fakeSizedRequest("https://static.hotjar.com/a.js", 120));
+    tracker.pause();
+    page.emit("requestfinished", fakeSizedRequest("https://static.hotjar.com/b.js", 500));
+    await tracker.settleByteCounts();
+
+    expect(sink.mock.calls).toEqual([[120]]);
+  });
+});

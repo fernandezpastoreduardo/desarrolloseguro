@@ -4,6 +4,7 @@ import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
 import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2-browser-request-tracker.js";
 import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import type { CookielessDiagnosticCause } from "./public-audit-v2-cookieless-diagnostics.js";
+import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
 
 /**
  * Carga auxiliar compartida por las pruebas sin cookies (recarga y contexto limpio de «repetido»; recarga de «almacenado»
@@ -25,6 +26,8 @@ export type LoadOptions = {
   quietMaxWaitMs: number;
   signal: AbortSignal;
   remainingMs: () => number;
+  /** Cupo de la prueba auxiliar: los bytes de esta carga suman aquí, no en el contador principal. */
+  budget: CookielessAuxBudget;
 };
 
 /**
@@ -43,6 +46,7 @@ export async function loadOnce(
     counter,
     (request, entry) => recorder.recordTrackedRequest(request, entry),
     (response, entry) => recorder.recordTrackedResponse(response, entry),
+    (bytes) => options.budget.addReceivedBytes(bytes),
   );
   const watch = new PageLoadWatch({ budgetMs: options.remainingMs(), quietWindowMs: options.quietWindowMs, quietMaxWaitMs: options.quietMaxWaitMs, signal: options.signal });
   tracker.attach(page);

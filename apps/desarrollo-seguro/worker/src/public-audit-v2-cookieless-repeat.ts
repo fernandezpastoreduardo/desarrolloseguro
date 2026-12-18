@@ -5,7 +5,8 @@ import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-r
 import type { CookielessProofs, RepeatProofOutcome, StoredProofOutcome } from "./public-audit-v2-cookieless-result.js";
 import { storedProofFromReload } from "./public-audit-v2-cookieless-stored-proof.js";
 import { repeatedIdentifierFingerprints } from "./public-audit-v2-identifier-fingerprints.js";
-import { loadOnce, ProbeStepFailure, raceAbort } from "./public-audit-v2-cookieless-load.js";
+import { loadOnce, ProbeStepFailure, raceAbort, type LoadOptions } from "./public-audit-v2-cookieless-load.js";
+import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
 
 /**
  * Pruebas sin cookies de una observación (C2b y criterio temporal de «almacenado»; spec:
@@ -43,7 +44,10 @@ export type RepeatProbeDeps = {
   emit: CookielessDiagnosticEmitter;
   quietWindowMs: number;
   quietMaxWaitMs: number;
+  /** Tiempo de esta prueba. `0` o menos: no se ejecuta (la prueba sale en `budget`). */
   budgetMs?: number;
+  /** Cupo propio de peticiones y bytes de la prueba; su agotamiento degrada solo esta prueba. */
+  budget: CookielessAuxBudget;
 };
 
 /** Una huella de la carga no se pudo calcular: el registro ya emitió su diagnóstico. */
@@ -58,10 +62,15 @@ type ProbeState = {
 
 export async function runCookielessProofProbe(deps: RepeatProbeDeps): Promise<CookielessProofs> {
   const budgetMs = deps.budgetMs ?? COOKIELESS_REPEAT_BUDGET_MS;
+  // Sin tiempo no se toca la página: la prueba sale en `budget` antes de cualquier lectura o recarga.
+  if (budgetMs <= 0) {
+    deps.emit("repeat_reload", "budget_exceeded");
+    return { stored: { status: "budget" }, repeat: { status: "budget" } };
+  }
   const startedAt = performance.now();
   const budget = new AbortController();
   const budgetTimer = setTimeout(() => budget.abort(), budgetMs);
-  const signal = AbortSignal.any([budget.signal, deps.signal]);
+  const signal = AbortSignal.any([budget.signal, deps.budget.signal, deps.signal]);
   const state: ProbeState = { stage: "stored_values", clean: undefined, stored: undefined };
   const startUrl = deps.page.url();
   const work = runSteps(deps, state, { signal, startUrl, startedAt, budgetMs });
@@ -71,7 +80,8 @@ export async function runCookielessProofProbe(deps: RepeatProbeDeps): Promise<Co
     return await raceAbort(work, signal);
   } catch (error) {
     const elapsedMs = performance.now() - startedAt;
-    if (budget.signal.aborted || elapsedMs >= budgetMs) {
+    // Agotar el cupo propio (peticiones o bytes) o el tiempo degrada solo esta prueba; lo medido antes se conserva.
+    if (budget.signal.aborted || elapsedMs >= budgetMs || deps.budget.exhausted) {
       deps.emit(state.stage, "budget_exceeded");
       return { stored: state.stored ?? { status: "budget" }, repeat: { status: "budget" } };
     }
@@ -94,7 +104,14 @@ type RunContext = { signal: AbortSignal; startUrl: string; startedAt: number; bu
 
 async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContext): Promise<CookielessProofs> {
   const remainingMs = (): number => Math.max(1, run.budgetMs - (performance.now() - run.startedAt));
-  const loadOptions = { requestedHostname: deps.requestedHostname, quietWindowMs: deps.quietWindowMs, quietMaxWaitMs: deps.quietMaxWaitMs, signal: run.signal, remainingMs };
+  const loadOptions: LoadOptions = {
+    requestedHostname: deps.requestedHostname,
+    quietWindowMs: deps.quietWindowMs,
+    quietMaxWaitMs: deps.quietMaxWaitMs,
+    signal: run.signal,
+    remainingMs,
+    budget: deps.budget,
+  };
 
   // Instantánea previa a la recarga: el valor debe existir ya aquí para que la petición de la recarga lo acredite.
   const snapshot = await takeStoredSnapshot(deps, run.signal);

@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import type { Browser } from "playwright";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_OBSERVATION_TIMEOUT_MS,
   DEFAULT_QUIET_MAX_WAIT_MS,
@@ -12,6 +12,8 @@ import {
 } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2AfterReject } from "./public-audit-v2-browser-observation-types.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import { COOKIELESS_AUX_HARD_DEADLINE_MS, COOKIELESS_AUX_MAX_REQUESTS } from "./public-audit-v2-cookieless-aux-budget.js";
+import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
 import {
   MAX_COOKIES,
   MAX_OBSERVATION_DURATION_MS,
@@ -106,10 +108,14 @@ class FakePage {
   /** Si `false`, la página nunca dispara `load` (simula un recurso colgado). */
   loadEvent = true;
 
+  /** Número de recargas de la página (prueba sin cookies). */
+  reloads = 0;
+
   constructor(
     private readonly frameList: FakeFrame[],
     private readonly onGoto: (page: FakePage) => Promise<void>,
     private readonly contextEmit: (event: string, arg: unknown) => void,
+    private readonly onReload: (page: FakePage) => Promise<void> = async () => undefined,
   ) {}
 
   on(event: string, listener: Listener): void {
@@ -125,6 +131,17 @@ class FakePage {
     if (this.loadEvent) this.emit("load", undefined);
     if (this.statusCode === null) return null;
     return new FakeResponse(new FakeRequest(url, "document"), this.statusCode);
+  }
+  /** Recarga: peticiones que el test emite, luego `load` como en el navegador. */
+  async reload(): Promise<FakeResponse> {
+    this.reloads += 1;
+    await this.onReload(this);
+    this.emit("load", undefined);
+    return new FakeResponse(new FakeRequest(this.finalUrl, "document"), 200);
+  }
+  /** Lectura de almacenamiento de la página: vacía, salvo que el test la sustituya. */
+  async evaluate(): Promise<{ local: string[]; session: string[] }> {
+    return { local: [], session: [] };
   }
   url(): string {
     return this.finalUrl;
@@ -179,6 +196,8 @@ type HarnessOptions = {
   status?: number | null;
   /** `false` para que la página no dispare `load`. Por defecto `true`. */
   loadEvent?: boolean;
+  /** Peticiones que emite cada recarga de la página, a través de la puerta del contexto principal. */
+  onReload?: (page: FakePage) => Promise<void>;
 };
 
 function createHarness(options: HarnessOptions = {}) {
@@ -194,6 +213,7 @@ function createHarness(options: HarnessOptions = {}) {
       await options.onGoto?.(current);
     },
     contextEmit,
+    async (current) => options.onReload?.(current),
   );
   page.statusCode = options.status === undefined ? 200 : options.status;
   page.loadEvent = options.loadEvent ?? true;
@@ -683,6 +703,113 @@ describe("observePublicAuditV2BeforeChoice", () => {
   it("stamps observedAt with the injected clock in UTC ISO format", async () => {
     const result = await observe(createHarness());
     expect(result.observedAt).toBe("2026-12-16T10:00:00.000Z");
+  });
+});
+
+/*
+ * Cargas auxiliares sin cookies con su cupo propio: el desbordamiento o el tope de tiempo degradan solo la prueba que
+ * lo sufre; la carga principal y las filas ya medidas se conservan y el contador principal no cambia. Sin navegador.
+ */
+describe("observePublicAuditV2BeforeChoice: presupuesto propio de las pruebas sin cookies", () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  /** Recarga que agota el cupo de peticiones: el test emite más peticiones que el cupo admite. */
+  function overflowingReload(harness: () => ReturnType<typeof createHarness>): () => Promise<void> {
+    return async () => {
+      for (let index = 0; index <= COOKIELESS_AUX_MAX_REQUESTS; index += 1) {
+        await harness().intercept(new FakeRequest(`https://example.es/reload-${index}.js`));
+      }
+    };
+  }
+
+  it("degrades only the reload proof when its request budget overflows, and keeps the main load", async () => {
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", new FakeRequest("https://tracker.example.org/t.js?id=1"));
+      },
+      onReload: overflowingReload(() => harness),
+    });
+
+    const result = await observe(harness, {
+      cookieless: { catalog: createDefaultPublicAuditTrackerCatalogV2(), writeDiagnostic: (value) => diagnostics.push(value) },
+    });
+
+    // La carga principal se mide antes de las pruebas: la petición del tracker sigue abierta y así queda registrada.
+    expect(result).toMatchObject({
+      status: "observed",
+      pageLoad: "incomplete",
+      pendingRequestCount: 1,
+      discardedEntries: 0,
+      cookielessIdentifier: { status: "not_measured_budget", providers: [] },
+    });
+    expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: "tracker.example.org", outcome: "pending" })]);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
+  });
+
+  it("degrades only the after-reject proof when its request budget overflows, and keeps the observation and the main gate", async () => {
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+    const routeOutcomesAfterProof: string[] = [];
+    const harness = createHarness({
+      onGoto: async (page) => {
+        page.emit("request", new FakeRequest("https://tracker.example.org/t.js?id=1"));
+      },
+      onReload: overflowingReload(() => harness),
+    });
+
+    const result = await observe(harness, {
+      cookieless: { catalog: createDefaultPublicAuditTrackerCatalogV2(), writeDiagnostic: (value) => diagnostics.push(value) },
+      afterObserve: async (context) => {
+        if (context.measureCookielessAfterReject === undefined) throw new Error("cookieless_measurement_missing");
+        const identifier = await context.measureCookielessAfterReject();
+        // Una petición posterior de la página principal sigue admitida: el cupo auxiliar no consumió el principal.
+        const route = await harness.intercept(new FakeRequest("https://example.es/after-reject.js"));
+        routeOutcomesAfterProof.push(...route.outcomes);
+        return {
+          status: "applied",
+          observedAt: FIXED_NOW.toISOString(),
+          cookies: [],
+          webStorage: [],
+          thirdPartyRequests: [],
+          pageLoad: "complete",
+          pendingRequestCount: 0,
+          cookielessIdentifier: identifier,
+        };
+      },
+    });
+
+    expect(result).toMatchObject({
+      status: "observed",
+      afterReject: { status: "applied", cookielessIdentifier: { status: "not_measured_budget", providers: [] } },
+    });
+    expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: "tracker.example.org" })]);
+    expect(routeOutcomesAfterProof).toEqual(["fallback"]);
+    expect(diagnostics.filter((value) => value.stage === "after_reject_reload")).toEqual([
+      { type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" },
+    ]);
+  });
+
+  it("does not start an auxiliary proof once the hard deadline has passed, and reloads nothing", async () => {
+    const realNow = performance.now.bind(performance);
+    let offset = 0;
+    vi.spyOn(performance, "now").mockImplementation(() => realNow() + offset);
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+    const harness = createHarness({
+      // La observación ya superó el tope duro cuando empieza la medición sin cookies.
+      onGoto: async () => {
+        offset = COOKIELESS_AUX_HARD_DEADLINE_MS;
+      },
+    });
+
+    const result = await observe(harness, {
+      cookieless: { catalog: createDefaultPublicAuditTrackerCatalogV2(), writeDiagnostic: (value) => diagnostics.push(value) },
+    });
+
+    expect(result).toMatchObject({ status: "observed", cookielessIdentifier: { status: "not_measured_budget", providers: [] } });
+    expect(harness.page.reloads).toBe(0);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
   });
 });
 
