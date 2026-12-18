@@ -1,4 +1,5 @@
 import {
+  PUBLIC_AUDIT_V2_COOKIELESS_STATUSES,
   MAX_COOKIES,
   MAX_STORAGE_KEYS,
   MAX_THIRD_PARTY_REQUESTS,
@@ -35,6 +36,11 @@ export const OBSERVATION_ISSUE_CODES = [
   "after_reject_shape_invalid",
   "after_reject_status_invalid",
   "after_reject_observed_at_invalid",
+  "observation_cookieless_missing",
+  "observation_cookieless_unexpected",
+  "cookieless_shape_invalid",
+  "cookieless_status_invalid",
+  "cookieless_providers_invalid",
 ] as const;
 
 export type ObservationIssueCode = (typeof OBSERVATION_ISSUE_CODES)[number];
@@ -49,7 +55,12 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  * Campos opcionales: `navigationCauseCode` solo aparece en fallos de navegación sin respuesta HTTP o de arranque
  * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
  */
-const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject"] as const;
+const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject", "cookielessIdentifier"] as const;
+const COOKIELESS_KEYS = ["status", "providers"] as const;
+const COOKIELESS_PROVIDER_KEYS = ["providerId", "proof"] as const;
+/** Tope de proveedores publicables en la medición sin cookies; por encima el resultado es inválido, nunca se recorta. */
+export const MAX_COOKIELESS_PROVIDERS = 64;
+const COOKIELESS_PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const AFTER_REJECT_APPLIED_KEYS = [
   "status", "observedAt", "cookies", "webStorage", "thirdPartyRequests", "pageLoad", "pendingRequestCount",
 ] as const;
@@ -71,9 +82,10 @@ const HOSTNAME_PATTERN = /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[
 const NAME_PATTERN = /^[^\p{Cc}]{0,256}$/u;
 const RESOURCE_TYPE_PATTERN = /^[a-z]{1,32}$/u;
 
-/** Qué se pidió en la entrada: el validador acepta `afterReject` solo si la entrada lo solicitó. */
+/** Qué se pidió en la entrada: el validador acepta `afterReject` y `cookielessIdentifier` solo si la entrada los solicitó. */
 export type ObservationValidationOptions = {
   afterRejectRequested: boolean;
+  cookielessRequested?: boolean;
 };
 
 /**
@@ -87,6 +99,7 @@ export function observationIssues(
 ): ObservationIssueCode[] {
   const issues = new Set<ObservationIssueCode>();
   const afterRejectRequested = options?.afterRejectRequested ?? false;
+  const cookielessRequested = options?.cookielessRequested ?? false;
   if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
   const {
@@ -104,6 +117,7 @@ export function observationIssues(
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   checkNavigationCause(value, status, failureCode, issues);
   checkAfterReject(value, status, afterRejectRequested, issues);
+  checkCookieless(value, status, cookielessRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -158,6 +172,51 @@ function checkAfterReject(
     return;
   }
   for (const issue of afterRejectIssues(value.afterReject)) issues.add(issue);
+}
+
+/**
+ * `cookielessIdentifier` solo existe en observaciones observadas con la medición pedida. Pedida y observada exige la
+ * presencia; en cualquier otro caso su presencia es un incumplimiento.
+ */
+function checkCookieless(
+  value: Record<string, unknown>,
+  status: unknown,
+  requested: boolean,
+  issues: Set<ObservationIssueCode>,
+): void {
+  const expected = requested && status === "observed";
+  if (!Object.hasOwn(value, "cookielessIdentifier")) {
+    if (expected) issues.add("observation_cookieless_missing");
+    return;
+  }
+  if (!expected) {
+    issues.add("observation_cookieless_unexpected");
+    return;
+  }
+  for (const issue of cookielessIssues(value.cookielessIdentifier)) issues.add(issue);
+}
+
+function cookielessIssues(value: unknown): ObservationIssueCode[] {
+  if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return ["cookieless_shape_invalid"];
+  if (!PUBLIC_AUDIT_V2_COOKIELESS_STATUSES.includes(value.status as never)) return ["cookieless_status_invalid"];
+  const providers = value.providers;
+  if (!Array.isArray(providers) || providers.length > MAX_COOKIELESS_PROVIDERS) return ["cookieless_providers_invalid"];
+  // Solo un resultado `measured` puede traer proveedores; los estados sin medición los traen vacíos.
+  if (value.status !== "measured" && providers.length > 0) return ["cookieless_providers_invalid"];
+  if (!providers.every(isCookielessProvider) || !isStrictlyAscendingProviderIds(providers)) return ["cookieless_providers_invalid"];
+  return [];
+}
+
+function isCookielessProvider(value: unknown): boolean {
+  return isRecord(value) && hasExactKeys(value, COOKIELESS_PROVIDER_KEYS) &&
+    typeof value.providerId === "string" && COOKIELESS_PROVIDER_ID_PATTERN.test(value.providerId) &&
+    value.proof === "stored";
+}
+
+/** Orden ascendente estricto: sin duplicados y en orden fijo, para que el resultado sea determinista. */
+function isStrictlyAscendingProviderIds(providers: readonly unknown[]): boolean {
+  const ids = providers.map((provider) => (provider as { providerId: string }).providerId);
+  return ids.every((id, index) => index === 0 || ids[index - 1]! < id);
 }
 
 function afterRejectIssues(value: unknown): ObservationIssueCode[] {

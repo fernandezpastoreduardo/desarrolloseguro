@@ -21,3 +21,15 @@ export function resolvePublicAuditV2BrowserRejectEnabled(environment: NodeJS.Pro
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_reject_flag_invalid");
 }
+
+/**
+ * Bandera de la medición sin cookies (C2a): identificadores transmitidos a proveedores y valores guardados. Apagada por
+ * defecto. Solo tiene efecto si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`; el coordinador la comprueba también.
+ * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
+ */
+export function resolvePublicAuditV2BrowserCookielessEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_browser_cookieless_flag_invalid");
+}

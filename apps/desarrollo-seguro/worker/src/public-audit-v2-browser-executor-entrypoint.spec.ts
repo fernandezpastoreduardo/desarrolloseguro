@@ -239,3 +239,33 @@ describe("paso 2a: la fábrica de producción del ejecutor", () => {
     expect(lines).toHaveLength(1);
   });
 });
+
+describe("C2a: medición sin cookies en el ejecutor", () => {
+  const inputWithCookieless = JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, cookieless: true });
+  const measured = { status: "measured" as const, providers: [{ providerId: "hotjar", proof: "stored" as const }] };
+
+  it("does not pass a cookieless option when the input does not request it", async () => {
+    const { deps, observe } = dependencies();
+    await runPublicAuditV2BrowserExecutor(deps);
+    expect(observe.mock.calls[0]?.[0]).not.toHaveProperty("cookieless");
+  });
+
+  it("passes the catalog to observe when cookieless is requested, and writes the categorical result", async () => {
+    const catalog = { classifier: {} as never, catalogVersion: "test-catalog" };
+    const observeWithMeasurement = vi.fn(async (options: ObservePublicAuditV2BeforeChoiceOptions) => {
+      expect(options.cookieless?.catalog).toBe(catalog);
+      return { ...observation, cookielessIdentifier: measured };
+    });
+    const { deps, lines } = dependencies({ readInput: async () => inputWithCookieless, observe: observeWithMeasurement, catalog });
+
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+    expect(parsePublicAuditV2BrowserRunOutputText(lines[0] as string, { requestId: REQUEST_ID, targetUrl: TARGET_URL, cookieless: true }).observation.cookielessIdentifier)
+      .toEqual(measured);
+  });
+
+  it("reports a requested but missing cookielessIdentifier as a runtime failure with its closed code", async () => {
+    const { deps, lines } = dependencies({ readInput: async () => inputWithCookieless });
+    expect(await runPublicAuditV2BrowserExecutor(deps)).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+    expect(readPublicAuditV2BrowserRunFailureText(lines[0] as string)).toEqual(["observation_cookieless_missing"]);
+  });
+});

@@ -84,6 +84,28 @@ export type PublicAuditV2BrowserObservation = {
    * Ausente cuando no se pidió; nunca contiene textos, URLs ni valores.
    */
   afterReject?: PublicAuditV2AfterReject;
+  /**
+   * Solo si se pidió la medición sin cookies (C2a) y la observación fue `observed`. Solo categórico: proveedores con
+   * prueba «almacenado». Nunca valores, huellas, sal, nombres de parámetro ni URLs.
+   */
+  cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
+};
+
+/** Estados de la medición sin cookies. `not_measured_disabled` queda reservado: con la bandera apagada el campo no aparece. */
+export const PUBLIC_AUDIT_V2_COOKIELESS_STATUSES = ["measured", "not_measured_disabled", "not_measured_failed"] as const;
+
+export type PublicAuditV2CookielessStatus = (typeof PUBLIC_AUDIT_V2_COOKIELESS_STATUSES)[number];
+
+/** Proveedor del catálogo curado cuya petición completada lleva un identificador igual a un valor guardado. */
+export type PublicAuditV2CookielessProvider = {
+  providerId: string;
+  proof: "stored";
+};
+
+export type PublicAuditV2CookielessIdentifier = {
+  status: PublicAuditV2CookielessStatus;
+  /** Ordenados por `providerId`, sin duplicados. Vacío si el estado no es `measured`. */
+  providers: PublicAuditV2CookielessProvider[];
 };
 
 /** Estados cerrados del rechazo. Una incertidumbre nunca es una fase observada: solo `applied` incluye lecturas. */

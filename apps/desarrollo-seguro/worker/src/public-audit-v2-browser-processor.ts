@@ -42,6 +42,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * Solo una lectura `applied` entra en el informe, en la fase `rejected` (paso 2b-ii).
    */
   afterReject?: boolean;
+  /** Pide la medición sin cookies (C2a). Con `false` (defecto) la entrada no cambia. Sus resultados no entran en el informe todavía. */
+  cookieless?: boolean;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   now?: () => Date;
@@ -177,7 +179,10 @@ async function observeBrowser(
 ): Promise<BrowserObservationAttempt> {
   let observation: PublicAuditV2BrowserObservation;
   try {
-    observation = await dependencies.observeBeforeChoice(targetUrl, signal, { afterReject: dependencies.afterReject === true });
+    observation = await dependencies.observeBeforeChoice(targetUrl, signal, {
+      afterReject: dependencies.afterReject === true,
+      ...(dependencies.cookieless === true ? { cookieless: true } : {}),
+    });
   } catch (error) {
     return { diagnostic: diagnoseBrowserObservationError(error) };
   }

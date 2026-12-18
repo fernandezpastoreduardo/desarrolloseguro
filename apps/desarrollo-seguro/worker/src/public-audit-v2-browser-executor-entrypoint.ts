@@ -13,6 +13,7 @@ import {
   type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
+import { createDefaultPublicAuditTrackerCatalogV2, type PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import {
   PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES,
   PublicAuditV2BrowserContractError,
@@ -44,6 +45,11 @@ export type PublicAuditV2BrowserExecutorDependencies = {
    * y no hay fábrica, el ejecutor falla cerrado con `after_reject_unsupported` en lugar de omitir el bloque en silencio.
    */
   createAfterObserve?: (input: PublicAuditV2BrowserRunInput) => PublicAuditV2AfterObserve;
+  /**
+   * Catálogo para la medición sin cookies (C2a). Solo se usa si la entrada la pide; si falta, se crea el catálogo
+   * por defecto. El ejecutor no decide la bandera: la frontera del coordinador ya la comprobó.
+   */
+  catalog?: PublicAuditTrackerCatalogV2;
 };
 
 /**
@@ -84,6 +90,11 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
     }
   }
 
+  // La medición sin cookies no tiene fábrica de paso posterior: se pide por la entrada y usa el catálogo del ejecutor.
+  const cookieless = input.cookieless === true
+    ? { catalog: deps.catalog ?? createDefaultPublicAuditTrackerCatalogV2() }
+    : undefined;
+
   // El diagnóstico interno de observe no se publica: viaja con la observación fallida como causa cerrada, y el
   // worker lo añade a su diagnóstico interno junto al código de fallo.
   const diagnostics: PublicAuditV2BrowserObservationDiagnostic[] = [];
@@ -96,6 +107,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       signal: new AbortController().signal,
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
       afterObserve,
+      ...(cookieless === undefined ? {} : { cookieless }),
     });
   } catch {
     return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
@@ -106,7 +118,12 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   try {
     line = serializePublicAuditV2BrowserRunOutput(
       { protocolVersion: 1, requestId: input.requestId, observation },
-      { requestId: input.requestId, targetUrl: input.targetUrl, afterReject: input.afterReject === true },
+      {
+        requestId: input.requestId,
+        targetUrl: input.targetUrl,
+        afterReject: input.afterReject === true,
+        cookieless: input.cookieless === true,
+      },
     );
   } catch (error) {
     return fail(deps, codesOf(error), PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);

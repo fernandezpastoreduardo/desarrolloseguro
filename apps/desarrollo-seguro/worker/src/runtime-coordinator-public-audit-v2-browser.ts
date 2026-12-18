@@ -45,6 +45,20 @@ export function guardPublicAuditV2AfterRejectRequests(
 }
 
 /**
+ * Frontera de confianza de la medición sin cookies (C2a): el coordinador solo ejecuta `cookieless` si su bandera
+ * `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` está activa. Con la bandera apagada responde `cookieless_disabled`.
+ */
+export function guardPublicAuditV2CookielessRequests(
+  observe: PublicAuditV2BrowserObserve,
+  cookielessEnabled: boolean,
+): PublicAuditV2BrowserObserve {
+  return async (input, signal) => {
+    if (input.cookieless === true && !cookielessEnabled) throw new PublicAuditV2BrowserRunFailedError(["cookieless_disabled"]);
+    return observe(input, signal);
+  };
+}
+
+/**
  * Responde a una petición V2 con una única línea: la salida validada o el fallo con códigos cerrados.
  * Nunca rechaza: cada error se traduce a códigos del contrato, sin URLs ni valores.
  */
@@ -63,7 +77,12 @@ export async function answerPublicAuditV2BrowserRequest(
     const observation = await observe(input, signal);
     return serializePublicAuditV2BrowserRunOutput(
       { protocolVersion: 1, requestId: input.requestId, observation },
-      { requestId: input.requestId, targetUrl: input.targetUrl, afterReject: input.afterReject === true },
+      {
+        requestId: input.requestId,
+        targetUrl: input.targetUrl,
+        afterReject: input.afterReject === true,
+        cookieless: input.cookieless === true,
+      },
     );
   } catch (error) {
     return serializePublicAuditV2BrowserRunFailure(failureCodesOf(error));

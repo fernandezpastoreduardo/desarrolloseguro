@@ -17,6 +17,8 @@ export type PublicAuditV2BrowserCoordinatorClientOptions = {
 /** Opciones de la observación. `afterReject: false` (o ausente) no cambia la entrada ni la expectativa. */
 export type PublicAuditV2BrowserObserveOptions = {
   afterReject?: boolean;
+  /** Pide la medición sin cookies (C2a). `false` o ausente no cambia la entrada ni la expectativa. */
+  cookieless?: boolean;
 };
 
 /** Observación antes de elegir: la firma coincide con `observeBeforeChoice` del procesador V2. */
@@ -42,6 +44,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const canonicalUrl = parseScanTargetUrl(targetUrl).targetUrl;
       const requestId = createRequestId();
       const afterReject = observeOptions?.afterReject === true;
+      const cookieless = observeOptions?.cookieless === true;
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
@@ -52,11 +55,12 @@ export function createPublicAuditV2BrowserCoordinatorClient(
           maxReceivedBytes: PRIVACY_BROWSER_BUDGET.receivedBytes,
         },
         ...(afterReject ? { afterReject: true as const } : {}),
+        ...(cookieless ? { cookieless: true as const } : {}),
       });
       const text = await options.exchange(line, signal);
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
-      return parsePublicAuditV2BrowserRunOutputText(text, { requestId, targetUrl: canonicalUrl, afterReject }).observation;
+      return parsePublicAuditV2BrowserRunOutputText(text, { requestId, targetUrl: canonicalUrl, afterReject, cookieless }).observation;
     },
   };
 }

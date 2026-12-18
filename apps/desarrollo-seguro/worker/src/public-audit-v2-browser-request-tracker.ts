@@ -10,6 +10,12 @@ import { hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-u
 export type DiscardCounter = { discardedEntries: number };
 
 /**
+ * Aviso opcional por cada petición de tercero registrada, con su URL viva (solo en memoria). El receptor no debe
+ * guardar la URL: la medición sin cookies extrae huellas y descarta la URL.
+ */
+export type TrackedRequestListener = (request: Request, entry: PublicAuditV2BrowserThirdPartyRequest) => void;
+
+/**
  * Registra peticiones de terceros (hostname distinto del auditado) con metadatos mínimos, y acumula los bytes
  * recibidos para el presupuesto. No bloquea ni modifica: el bloqueo lo hace la puerta de peticiones, que avisa con
  * `markBlocked`. Nunca guarda URLs ni valores.
@@ -32,6 +38,7 @@ export class ThirdPartyRequestTracker {
   constructor(
     private readonly requestedHostname: string,
     private readonly counter: DiscardCounter,
+    private readonly onTrackedRequest?: TrackedRequestListener,
   ) {
     this.ownHostnames = new Set([requestedHostname]);
   }
@@ -112,6 +119,7 @@ export class ThirdPartyRequestTracker {
     };
     this.items.push(entry);
     this.byRequest.set(request, entry);
+    this.onTrackedRequest?.(request, entry);
   }
 
   private onResponse(response: Response): void {

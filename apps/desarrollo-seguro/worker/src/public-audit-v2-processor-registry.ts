@@ -1,6 +1,10 @@
 import { createPublicAuditV2TransportProcessor, type PublicAuditTransportRunnerV2 } from "./public-audit-v2-transport-processor.js";
 import type { PublicAuditWorkerCompositionDependenciesV2 } from "./public-audit-worker-composition-v2.js";
-import { resolvePublicAuditV2BrowserEnabled, resolvePublicAuditV2BrowserRejectEnabled } from "./public-audit-v2-browser-config.js";
+import {
+  resolvePublicAuditV2BrowserCookielessEnabled,
+  resolvePublicAuditV2BrowserEnabled,
+  resolvePublicAuditV2BrowserRejectEnabled,
+} from "./public-audit-v2-browser-config.js";
 import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
@@ -40,13 +44,18 @@ export function selectPublicAuditV2ProcessorFactory(
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {
     return createPublicAuditV2ProcessorFactory(dependencies.transportRunner);
   }
-  return createPublicAuditV2BrowserProcessorFactory(dependencies, resolvePublicAuditV2BrowserRejectEnabled(environment));
+  return createPublicAuditV2BrowserProcessorFactory(
+    dependencies,
+    resolvePublicAuditV2BrowserRejectEnabled(environment),
+    resolvePublicAuditV2BrowserCookielessEnabled(environment),
+  );
 }
 
 /** El catálogo de rastreadores se crea la primera vez que el consumidor pide un procesador, no antes. */
 function createPublicAuditV2BrowserProcessorFactory(
   dependencies: PublicAuditV2ProcessorRegistryDependencies,
   afterReject: boolean,
+  cookieless: boolean,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress) => {
@@ -56,6 +65,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       coordinator: dependencies.browserCoordinator,
       catalog,
       afterReject,
+      cookieless,
       onProgress: (progress) => onProgress(progress),
     });
   };

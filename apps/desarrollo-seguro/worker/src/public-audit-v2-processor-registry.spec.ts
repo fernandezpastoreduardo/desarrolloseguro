@@ -97,6 +97,25 @@ describe("V2 processor registry with the browser flag", () => {
     expect(browserProcessor.mock.calls[0][0]).toMatchObject({ afterReject: true });
   });
 
+  it("C2a: the cookieless flag reaches the browser processor only with the browser flag on, and is off by default", () => {
+    const browserOn = { DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true" };
+
+    registeredMarker(browserOn);
+    expect(browserProcessor.mock.calls[0][0]).toMatchObject({ cookieless: false });
+
+    browserProcessor.mockClear();
+    registeredMarker({ ...browserOn, DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: "true" });
+    expect(browserProcessor.mock.calls[0][0]).toMatchObject({ cookieless: true });
+  });
+
+  it("C2a: an invalid cookieless flag fails before any browser processor is selected", () => {
+    expect(() => selectPublicAuditV2ProcessorFactory(
+      { DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: "yes" },
+      DEPENDENCIES,
+    )).toThrow("public_audit_v2_browser_cookieless_flag_invalid");
+    expect(browserProcessor).not.toHaveBeenCalled();
+  });
+
   it("paso 2a: an invalid reject flag fails before any browser processor is selected", () => {
     expect(() => selectPublicAuditV2ProcessorFactory(
       { DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: "TRUE" },
