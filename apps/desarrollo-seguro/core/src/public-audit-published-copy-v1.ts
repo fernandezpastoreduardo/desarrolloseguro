@@ -18,8 +18,8 @@ export const PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1 =
   "Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI." as const;
 
 /** Bloque jurídico común de los hallazgos legales acreditados con consecuencia LSSI (aplicable si resulta la legislación española). */
-const LEGAL_CONSEQUENCE_BLOCK_V1 =
-  "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal, no a una sanción impuesta. La aplicación de este bloque requiere que resulte aplicable la legislación española; la mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
+export const PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1 =
+  "Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos. La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.";
 
 const SUMMARY_COPY: Record<(typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number], Omit<PublicAuditPublishedCopyV1, "policyVersion">> = {
   audit_complete: {
@@ -99,15 +99,15 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
   },
   tracking_storage_before_choice: {
     title: "Incumplimiento legal acreditado: cookies de seguimiento antes de elegir",
-    description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. Calificación legal: infracción leve, artículo 38.4.g de la LSSI. La severidad del informe es un criterio interno y no es la calificación legal.",
+    description: "Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_storage_persists_after_reject: {
     title: "Incumplimiento legal acreditado: almacenamiento de seguimiento sin consentimiento que persiste tras el rechazo",
-    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
+    description: "Durante la navegación analizada se detectó la instalación de cookies o tecnologías de almacenamiento con una finalidad de seguimiento no exenta antes de obtener el consentimiento. Dicho almacenamiento continuaba presente después de rechazarlo. La instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_storage_appears_after_reject: {
     title: "Incumplimiento legal acreditado: instalación de almacenamiento de seguimiento sin consentimiento tras el rechazo",
-    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + LEGAL_CONSEQUENCE_BLOCK_V1,
+    description: "Después de ejecutar el rechazo del consentimiento se acreditó la instalación de cookies o tecnologías de almacenamiento destinadas a una finalidad de seguimiento no exenta. Esta instalación sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
   tracking_identifier_candidate_stored: {
     title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
@@ -149,6 +149,15 @@ export function resolvePublicAuditSummaryCopyV1(
   summaryCode: (typeof PUBLIC_AUDIT_PUBLISHED_SUMMARY_CODES_V1)[number],
 ): PublicAuditPublishedCopyV1 {
   return { policyVersion: PUBLIC_AUDIT_PUBLISHED_COPY_VERSION_V1, ...SUMMARY_COPY[summaryCode] };
+}
+
+/**
+ * Quita del texto de un hallazgo el bloque jurídico común, que la presentación muestra una sola vez en la
+ * sección legal. El dato publicado conserva el bloque íntegro; esta función solo separa la descripción propia.
+ */
+export function removePublicAuditLegalConsequenceBlockV1(description: string): string {
+  const suffix = ` ${PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}`;
+  return description.endsWith(suffix) ? description.slice(0, -suffix.length) : description;
 }
 
 /** Unknown finding codes receive fixed copy; their raw value is never returned to presentation. */

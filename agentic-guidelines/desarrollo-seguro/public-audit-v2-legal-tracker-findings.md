@@ -51,7 +51,8 @@ Desde `legal-cookie-audit.md`, fila «Instalar o acceder a cookies no exentas an
 - Multa: máximo legal de 30.000 € según art. 39. No hay mínimo legal en este precepto; el informe no muestra un mínimo.
 - Competencia: AEPD, art. 43.1.
 - Vía de actuación: de oficio o por denuncia (`ex_officio_or_complaint`). La denuncia no es requisito.
-- La cuantía se muestra como máximo legal, no como multa impuesta.
+- La cuantía se muestra como máximo legal previsto para este tipo de infracción, no como multa impuesta, y no se acumula automáticamente con otros hallazgos.
+- El bloque legal requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.
 
 La consecuencia publicada (`legalConsequences`) se construye en `public-audit-tracker-storage-legal-basis-v1.ts` y pasa el parser real de consecuencias legales.
 
@@ -123,9 +124,17 @@ Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica
 
 La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las mismas condiciones de medición y la fecha de observación.
 
+### Presentación del bloque común (2026-12-18)
+
+- El texto publicado de cada hallazgo legal conserva el bloque jurídico común íntegro (`PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, en `public-audit-published-copy-v1.ts`). El dato no se recorta.
+- La lista de hallazgos muestra solo la descripción propia del hallazgo: `removePublicAuditLegalConsequenceBlockV1` separa el bloque sin duplicar su texto.
+- El bloque completo se muestra una sola vez, en la sección «Normativa y procedimiento». Ahí es el único aviso de cuantía.
+- No se muestra importe por hallazgo ni sumas. La línea «Multa máxima prevista» por precepto se elimina porque el bloque común ya la cubre; la cuantía es el máximo legal por tipo de infracción y no se acumula automáticamente con otros hallazgos.
+- Criterios de aceptación de esta presentación: (a) ningún hallazgo de la lista contiene «Calificación legal» ni «no se acumula»; (b) el bloque aparece una vez en el informe; (c) el dato publicado contiene el bloque íntegro; (d) no aparece «Multa máxima prevista» en ningún hallazgo.
+
 ### Textos afectados
 
-- Copia publicada del hallazgo `tracking_storage_before_choice` (`public-audit-published-copy-v1.ts`): descripción con la calificación legal y sin «acceso».
+- Copia publicada del hallazgo `tracking_storage_before_choice` (`public-audit-published-copy-v1.ts`): descripción con el bloque jurídico común (calificación legal, máximo legal previsto, no acumulación y aplicabilidad de la legislación española) y sin «acceso».
 - Conducta publicada `tracker_storage_without_consent` (copia de la vista): «Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento».
 - Etiquetas de severidad en la vista de hallazgos, en la cabecera del hallazgo principal, en los grupos de la rúbrica y en los límites de nota.
 - Documentación en `doc/public-audit-v2-legal-tracker-findings.md` y `doc/public-audit-v2-browser-state-view.md`.
