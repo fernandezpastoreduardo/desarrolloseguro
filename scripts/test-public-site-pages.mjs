@@ -346,7 +346,7 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
   assert.match(html, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, `${path} loads the card glow and reveal with defer`);
 }
 // T9b · Qué hacemos: cabecera sin fotografía, dos tarjetas con pictograma, introducción en texto,
-// pasos de la variante A y callout final; el copy se mantiene idéntico.
+// pasos de la variante A, callout final y, tras el aviso de rectificación, lista de corrección.
 {
   const main = methodology.match(/<main id="contenido">[\s\S]*<\/main>/u)?.[0] ?? "";
   assert.equal((main.match(/<h1\b/gu) ?? []).length, 1, "metodologia has one H1");
@@ -359,9 +359,17 @@ for (const [path, expected] of Object.entries(audienceExpectations)) {
     assert.match(methodologyCards[index], new RegExp(`<p class="content-card__ordinal">${ordinal}</p>`, "u"), `metodologia card ${index + 1} keeps its ordinal`);
   });
   assert.match(main, /<div class="content-intro" data-reveal>\s*<p class="content-intro__ordinal">03 \/ EL RECORRIDO<\/p>\s*<h2>De una dirección web a una lectura documentada\.<\/h2>/u, "metodologia introduces the steps in text");
-  assert.equal((main.match(/<ol class="content-steps content-steps--four">/gu) ?? []).length, 1, "metodologia has one four-step list");
-  assert.deepEqual([...main.matchAll(/<span class="content-step__mark">([^<]+)<\/span>/gu)].map(([, mark]) => mark), ["OBJETIVO", "EVIDENCIA", "CRITERIO", "INFORME"], "metodologia keeps its four step marks");
-  assert.equal((main.match(/<li class="content-step"/gu) ?? []).length, 4, "metodologia keeps its four steps");
+  assert.equal((main.match(/<ol class="content-steps content-steps--four">/gu) ?? []).length, 2, "metodologia has the recorrido list and the correction list");
+  assert.deepEqual([...main.matchAll(/<span class="content-step__mark">([^<]+)<\/span>/gu)].map(([, mark]) => mark), ["OBJETIVO", "EVIDENCIA", "CRITERIO", "INFORME", "SOLICITUD", "VERIFICACIÓN", "DECISIÓN", "RESPUESTA"], "metodologia keeps its step marks in order");
+  assert.equal((main.match(/<li class="content-step"/gu) ?? []).length, 8, "metodologia has its eight steps (recorrido and correction)");
+  assert.match(main, /<div class="content-intro" data-reveal>\s*<svg class="content-pict"[^>]*>[\s\S]*?<\/svg>\s*<p class="content-intro__ordinal">04 \/ SI UN INFORME ES ERRÓNEO<\/p>\s*<h2>Puedes pedir la revisión de un hallazgo\.<\/h2>/u, "metodologia introduces the correction procedure with a pictogram");
+  assert.match(main, /<a href="mailto:contacto@desarrolloseguro\.org">contacto@desarrolloseguro\.org<\/a>/u, "metodologia names the only public correction channel");
+  assert.match(main, /plazo objetivo de 10 días hábiles/u, "metodologia states the objective response period");
+  assert.match(main, /No retiramos un incumplimiento legal acreditado solo porque no estés de acuerdo con su calificación/u, "metodologia states that accredited findings are not withdrawn for disagreement");
+  assert.match(main, /Revisamos la evidencia y te enviamos una decisión motivada: mantener el hallazgo o reconocer el error\./u, "metodologia step 03 describes the review and motivated decision");
+  assert.match(main, /publicamos un informe nuevo corregido y te lo comunicamos; el informe anterior caduca según la retención\./u, "metodologia step 03 states that a corrected report is published as a new report");
+  assert.doesNotMatch(main, /retiramos el hallazgo|lo indicamos en el informe|anotar|retirar el hallazgo/u, "metodologia does not promise withdrawal or annotation of published reports");
+  assert.doesNotMatch(main, /<form\b|<input\b|<textarea\b/u, "metodologia offers no correction form");
   assert.match(main, /<aside class="content-callout" data-reveal>\s*<span class="content-callout__icon" aria-hidden="true">i<\/span>\s*<div><h2>Cómo leer la puntuación de Legalidad<\/h2>/u, "metodologia closes its score explanation as a callout");
   assert.match(main, /<div class="content-cta" data-reveal><p>[^<]*<a href="\/desarrollo-seguro\/privacidad\.html">Privacidad y alcance<\/a>[^<]*<a href="\/desarrollo-seguro\/sello\.html">Sello e informes<\/a>[^<]*<\/p><a class="button button-primary" href="\/app\/">Analizar una web<\/a><\/div>/u, "metodologia ends with the call to action row");
   assert.match(methodology, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script><script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, "metodologia loads the card glow and reveal with defer");
