@@ -1,124 +1,118 @@
-import type { Request } from "playwright";
-import { recognizedNonNecessaryProviderIdForRecognitionV1 } from "@desarrolloseguro/core";
-import type {
-  PublicAuditV2BrowserThirdPartyRequest,
-  PublicAuditV2CookielessIdentifier,
-  PublicAuditV2CookielessProvider,
-} from "./public-audit-v2-browser-observation-types.js";
+import type { Request, Response } from "playwright";
+import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import {
   createIdentifierFingerprinter,
-  extractIdentifierFingerprints,
   fingerprintStoredValues,
-  hasStoredValueMatch,
   type IdentifierFingerprinter,
 } from "./public-audit-v2-identifier-fingerprints.js";
-import { hostRecognition, type PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import {
+  createCookielessDiagnosticEmitter,
+  type CookielessDiagnosticEmitter,
+  type PublicAuditV2CookielessDiagnosticWriter,
+} from "./public-audit-v2-cookieless-diagnostics.js";
+import { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
+import type { BrowserContext, Page } from "playwright";
+import { runRepeatedIdentifierProbe, type RepeatProbeDeps } from "./public-audit-v2-cookieless-repeat.js";
+import type { RepeatProofOutcome, StoredProofOutcome } from "./public-audit-v2-cookieless-result.js";
+import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+export type { PublicAuditV2CookielessDiagnostic, PublicAuditV2CookielessDiagnosticWriter } from "./public-audit-v2-cookieless-diagnostics.js";
 
 /**
- * Medición sin cookies, pieza C2a (spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md).
- * Mide, antes de elegir, qué proveedores del catálogo curado reciben en una petición completada un identificador cuyo
- * valor coincide con un valor guardado en el navegador (prueba «almacenado»).
+ * Medición sin cookies (spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md).
+ * Coordina una observación: el generador de huellas (una sal por observación), el registro de la primera carga y la
+ * prueba «almacenado» (C2a). La prueba «repetido» (C2b) usa el mismo generador a través de `createLoadRecorder`.
  *
- * Privacidad: los valores y las URLs no salen de este módulo. Solo se comparan huellas HMAC con una sal de 32 bytes
- * creada una vez por observación; el resultado publicado es categórico (estado y proveedor). Los diagnósticos llevan
- * solo códigos cerrados.
+ * Privacidad: valores y URLs no salen de este módulo; solo huellas HMAC y códigos de diagnóstico cerrados.
  */
 
-export type CookielessDiagnosticStage = "request_fingerprint" | "stored_values";
-export type CookielessDiagnosticCause = "fingerprint_failed" | "stored_values_read_failed";
-
-/** Diagnóstico seguro de la medición: solo etapa y causa cerradas. Nunca valores, URLs ni nombres de parámetro. */
-export type PublicAuditV2CookielessDiagnostic = {
-  type: "public_audit_v2_cookieless_identifier";
-  stage: CookielessDiagnosticStage;
-  causeCode: CookielessDiagnosticCause;
-};
-
-export type PublicAuditV2CookielessDiagnosticWriter = (diagnostic: PublicAuditV2CookielessDiagnostic) => void;
-
-/** Opciones de la medición: catálogo para reconocer hosts y, opcionalmente, el escritor de diagnósticos. */
 export type PublicAuditV2CookielessOptions = {
   catalog: PublicAuditTrackerCatalogV2;
   writeDiagnostic?: PublicAuditV2CookielessDiagnosticWriter;
 };
 
-type ProviderRecord = { providerId: string; fingerprints: string[] };
-
 /** Lector de valores guardados, inyectable: en producción lee la página y las cookies; en pruebas, una lista fija. */
 export type StoredValuesReader = () => Promise<string[]>;
 
-/**
- * Una medición por observación. El generador de huellas se crea aquí, una vez, y se descarta con el objeto. El listener
- * del tracker llama a `recordTrackedRequest` con la URL viva: solo se guardan huellas y el proveedor.
- */
+/** Entrada de la prueba «repetido» desde la observación: la página, sus peticiones de la primera carga y el contexto limpio. */
+export type RepeatMeasurementInput = {
+  page: Page;
+  requestedHostname: string;
+  /** Peticiones de la primera carga, en el orden del tracker. */
+  entries: readonly PublicAuditV2BrowserThirdPartyRequest[];
+  /** Fábrica de contexto limpio con la misma política de red; el llamador lo registra para cerrarlo siempre. */
+  openCleanContext: () => Promise<BrowserContext>;
+  signal: AbortSignal;
+  quietWindowMs: number;
+  quietMaxWaitMs: number;
+  budgetMs?: number;
+};
+
 export class CookielessIdentifierMeasurement {
   private readonly fingerprinter: IdentifierFingerprinter = createIdentifierFingerprinter();
-  private readonly recordsByEntry = new Map<PublicAuditV2BrowserThirdPartyRequest, ProviderRecord>();
-  private requestFailed = false;
+  private readonly emit: CookielessDiagnosticEmitter;
+  private readonly firstLoad: CookielessLoadRecorder;
 
-  constructor(private readonly options: PublicAuditV2CookielessOptions) {}
+  constructor(private readonly options: PublicAuditV2CookielessOptions) {
+    this.emit = createCookielessDiagnosticEmitter(options.writeDiagnostic);
+    this.firstLoad = this.createLoadRecorder();
+  }
 
-  /**
-   * Registra las huellas de una petición de tercero si su host pertenece a un proveedor no necesario del catálogo
-   * curado (con las exclusiones de GTM y Matomo Cloud). Cualquier fallo queda marcado y no se oculta.
-   */
+  /** Registro de una carga adicional (recarga o contexto limpio) que comparte la sal de la observación. */
+  createLoadRecorder(): CookielessLoadRecorder {
+    return new CookielessLoadRecorder({ catalog: this.options.catalog, fingerprinter: this.fingerprinter, emit: this.emit });
+  }
+
+  /** Registra la primera carga: la petición viva solo aporta huellas y proveedor. */
   recordTrackedRequest(request: Request, entry: PublicAuditV2BrowserThirdPartyRequest): void {
-    if (this.requestFailed) return;
-    try {
-      const providerId = recognizedNonNecessaryProviderIdForRecognitionV1(hostRecognition(entry.hostname, this.options.catalog));
-      if (providerId === null) return;
-      const fingerprints = extractIdentifierFingerprints(request.url(), this.fingerprinter).map((item) => item.fingerprint);
-      this.recordsByEntry.set(entry, { providerId, fingerprints });
-    } catch {
-      this.requestFailed = true;
-      this.emit("request_fingerprint", "fingerprint_failed");
-    }
+    this.firstLoad.recordTrackedRequest(request, entry);
+  }
+
+  recordTrackedResponse(response: Response, entry: PublicAuditV2BrowserThirdPartyRequest): void {
+    this.firstLoad.recordTrackedResponse(response, entry);
+  }
+
+  /** Huellas de la primera carga por proveedor: entrada de la prueba «repetido». */
+  firstLoadFingerprints(entries: readonly PublicAuditV2BrowserThirdPartyRequest[]): Map<string, string[]> {
+    return this.firstLoad.fingerprintsByProvider(entries);
+  }
+
+  /** Prueba «repetido» (C2b). Si la primera carga no es fiable, no se intenta: el resultado es `failed`. */
+  async measureRepeated(input: RepeatMeasurementInput): Promise<RepeatProofOutcome> {
+    if (this.firstLoad.failed) return { status: "failed" };
+    const deps: RepeatProbeDeps = {
+      page: input.page,
+      requestedHostname: input.requestedHostname,
+      firstLoad: this.firstLoadFingerprints(input.entries),
+      createRecorder: () => this.createLoadRecorder(),
+      openCleanContext: input.openCleanContext,
+      signal: input.signal,
+      emit: this.emit,
+      quietWindowMs: input.quietWindowMs,
+      quietMaxWaitMs: input.quietMaxWaitMs,
+      ...(input.budgetMs === undefined ? {} : { budgetMs: input.budgetMs }),
+    };
+    return runRepeatedIdentifierProbe(deps);
   }
 
   /**
-   * Resultado categórico. Solo cuentan las peticiones que quedaron `completed` en el tracker al cerrar la observación.
-   * Un fallo de lectura o de huellas da `not_measured_failed`, sin proveedores.
+   * Prueba «almacenado» (C2a): proveedores cuya petición válida de la primera carga lleva un identificador igual a un
+   * valor guardado. Un fallo de lectura o de huellas da `failed`, sin proveedores.
    */
-  async complete(
+  async measureStored(
     readStoredValues: StoredValuesReader,
     entries: readonly PublicAuditV2BrowserThirdPartyRequest[],
-  ): Promise<PublicAuditV2CookielessIdentifier> {
-    if (this.requestFailed) return failedResult();
+  ): Promise<StoredProofOutcome> {
+    if (this.firstLoad.failed) return { status: "failed" };
     let stored: string[];
     try {
       stored = fingerprintStoredValues(await readStoredValues(), this.fingerprinter);
     } catch {
       this.emit("stored_values", "stored_values_read_failed");
-      return failedResult();
+      return { status: "failed" };
     }
-    const providerIds = new Set<string>();
-    for (const entry of entries) {
-      if (entry.outcome !== "completed") continue;
-      const record = this.recordsByEntry.get(entry);
-      if (record !== undefined && hasStoredValueMatch(record.fingerprints, stored)) providerIds.add(record.providerId);
-    }
-    return { status: "measured", providers: toProviders(providerIds) };
-  }
-
-  private emit(stage: CookielessDiagnosticStage, causeCode: CookielessDiagnosticCause): void {
-    const write = this.options.writeDiagnostic ?? writeStderrDiagnostic;
-    write({ type: "public_audit_v2_cookieless_identifier", stage, causeCode });
+    if (this.firstLoad.failed) return { status: "failed" };
+    return { status: "completed", providerIds: this.firstLoad.providersMatchingStored(entries, stored) };
   }
 }
 
-/** Por defecto, una línea JSON en stderr, como el resto de diagnósticos internos del ejecutor. */
-const writeStderrDiagnostic: PublicAuditV2CookielessDiagnosticWriter = (diagnostic) => {
-  process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
-};
-
-function failedResult(): PublicAuditV2CookielessIdentifier {
-  return { status: "not_measured_failed", providers: [] };
-}
-
-function toProviders(providerIds: ReadonlySet<string>): PublicAuditV2CookielessProvider[] {
-  return [...providerIds].sort(compareText).map((providerId) => ({ providerId, proof: "stored" }));
-}
-
-function compareText(left: string, right: string): number {
-  return left < right ? -1 : left > right ? 1 : 0;
-}

@@ -1,10 +1,12 @@
-import type { Request } from "playwright";
+import type { Request, Response } from "playwright";
 import { describe, expect, it } from "vitest";
-import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
+import type { PublicAuditV2BrowserThirdPartyRequest, PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
 import {
   CookielessIdentifierMeasurement,
   type PublicAuditV2CookielessDiagnostic,
+  type StoredValuesReader,
 } from "./public-audit-v2-cookieless-measurement.js";
+import { buildCookielessIdentifier } from "./public-audit-v2-cookieless-result.js";
 import { MAX_STORED_VALUES, MAX_STORED_VALUE_CHARS, selectStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
@@ -30,7 +32,23 @@ function track(
 ): PublicAuditV2BrowserThirdPartyRequest {
   const item = entry(new URL(url).hostname, outcome);
   measurement.recordTrackedRequest(fakeRequest(url), item);
+  if (outcome === "completed") measurement.recordTrackedResponse(fakeResponse(200), item);
   return item;
+}
+
+/** Resultado categórico de la prueba «almacenado» sola (la prueba «repetido» se da por completada sin proveedores). */
+async function complete(
+  measurement: CookielessIdentifierMeasurement,
+  readStoredValues: StoredValuesReader,
+  entries: readonly PublicAuditV2BrowserThirdPartyRequest[],
+): Promise<PublicAuditV2CookielessIdentifier> {
+  const stored = await measurement.measureStored(readStoredValues, entries);
+  return buildCookielessIdentifier(stored, { status: "completed", providerIds: [] });
+}
+
+/** Respuesta viva mínima: estado y cabeceras, como las expone Playwright. */
+function fakeResponse(status: number, headers: Record<string, string> = {}): Response {
+  return { status: () => status, headers: () => headers } as unknown as Response;
 }
 
 function measurementWithDiagnostics() {
@@ -44,7 +62,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const { measurement } = measurementWithDiagnostics();
     const item = track(measurement, `https://www.google-analytics.com/collect?uid=${STORED_ID}`);
 
-    const result = await measurement.complete(async () => [STORED_ID], [item]);
+    const result = await complete(measurement, async () => [STORED_ID], [item]);
 
     expect(result).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] });
   });
@@ -53,7 +71,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const { measurement } = measurementWithDiagnostics();
     const item = track(measurement, `https://www.google-analytics.com/collect?uid=ds-sent-other-77`);
 
-    const result = await measurement.complete(async () => [STORED_ID], [item]);
+    const result = await complete(measurement, async () => [STORED_ID], [item]);
 
     expect(result).toEqual({ status: "measured", providers: [] });
   });
@@ -62,7 +80,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const { measurement } = measurementWithDiagnostics();
     const item = track(measurement, `https://www.google-analytics.com/collect?uid=${STORED_ID}`, outcome);
 
-    const result = await measurement.complete(async () => [STORED_ID], [item]);
+    const result = await complete(measurement, async () => [STORED_ID], [item]);
 
     expect(result.providers).toEqual([]);
   });
@@ -71,7 +89,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const { measurement } = measurementWithDiagnostics();
     const item = track(measurement, `http://tracker.example.org/pixel.gif?uid=${STORED_ID}`);
 
-    const result = await measurement.complete(async () => [STORED_ID], [item]);
+    const result = await complete(measurement, async () => [STORED_ID], [item]);
 
     expect(result.providers).toEqual([]);
   });
@@ -81,7 +99,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const gtm = track(measurement, `https://www.googletagmanager.com/gtm.js?uid=${STORED_ID}`);
     const matomo = track(measurement, `https://cdn.matomo.cloud/matomo.js?uid=${STORED_ID}`);
 
-    const result = await measurement.complete(async () => [STORED_ID], [gtm, matomo]);
+    const result = await complete(measurement, async () => [STORED_ID], [gtm, matomo]);
 
     expect(result.providers).toEqual([]);
   });
@@ -91,7 +109,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const ambiguous = track(measurement, `https://www.google-analytics.com/collect?id=${STORED_ID}`);
     const short = track(measurement, "https://www.google-analytics.com/collect?uid=1234567");
 
-    const result = await measurement.complete(async () => [STORED_ID, "1234567"], [ambiguous, short]);
+    const result = await complete(measurement, async () => [STORED_ID, "1234567"], [ambiguous, short]);
 
     expect(result.providers).toEqual([]);
   });
@@ -100,7 +118,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const { measurement, diagnostics } = measurementWithDiagnostics();
     const item = track(measurement, `https://www.google-analytics.com/collect?uid=${STORED_ID}`);
 
-    const result = await measurement.complete(async () => {
+    const result = await complete(measurement, async () => {
       throw new Error(`SecurityError ${STORED_ID}`);
     }, [item]);
 
@@ -114,7 +132,7 @@ describe("CookielessIdentifierMeasurement", () => {
     const broken = { url: () => { throw new Error(`boom ${STORED_ID}`); } } as unknown as Request;
     measurement.recordTrackedRequest(broken, entry("www.google-analytics.com"));
 
-    const result = await measurement.complete(async () => [STORED_ID], []);
+    const result = await complete(measurement, async () => [STORED_ID], []);
 
     expect(result).toEqual({ status: "not_measured_failed", providers: [] });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "request_fingerprint", causeCode: "fingerprint_failed" }]);
@@ -125,12 +143,55 @@ describe("CookielessIdentifierMeasurement", () => {
     const { measurement, diagnostics } = measurementWithDiagnostics();
     const item = track(measurement, `https://www.google-analytics.com/collect?uid=${STORED_ID}`);
 
-    const result = await measurement.complete(async () => [STORED_ID], [item]);
+    const result = await complete(measurement, async () => [STORED_ID], [item]);
 
     const serialized = JSON.stringify({ result, diagnostics });
     expect(serialized).not.toContain(STORED_ID);
     expect(serialized).not.toContain("uid");
     expect(serialized).not.toContain("collect");
+  });
+});
+
+describe("CookielessIdentifierMeasurement response criterion", () => {
+  /** Registra una petición del proveedor con la respuesta indicada y devuelve la entrada del tracker. */
+  function trackWithResponse(
+    measurement: CookielessIdentifierMeasurement,
+    status: number,
+    headers: Record<string, string> = {},
+  ): PublicAuditV2BrowserThirdPartyRequest {
+    const url = `https://www.google-analytics.com/collect?uid=${STORED_ID}`;
+    const item = entry("www.google-analytics.com");
+    measurement.recordTrackedRequest(fakeRequest(url), item);
+    measurement.recordTrackedResponse(fakeResponse(status, headers), item);
+    return item;
+  }
+
+  it.each([
+    ["a real 200", 200, {}],
+    ["a real 302 from the provider", 302, {}],
+  ])("counts %s", async (_label, status, headers) => {
+    const { measurement } = measurementWithDiagnostics();
+    const item = trackWithResponse(measurement, status, headers);
+
+    expect(await complete(measurement, async () => [STORED_ID], [item])).toEqual({
+      status: "measured",
+      providers: [{ providerId: "google-analytics", proof: "stored" }],
+    });
+  });
+
+  it("does not count the internal HSTS 307 that Chromium issues before the real request", async () => {
+    const { measurement } = measurementWithDiagnostics();
+    const item = trackWithResponse(measurement, 307, { "non-authoritative-reason": "HSTS" });
+
+    expect((await complete(measurement, async () => [STORED_ID], [item])).providers).toEqual([]);
+  });
+
+  it("does not count a provider answer of 404 or 500", async () => {
+    const { measurement } = measurementWithDiagnostics();
+    const notFound = trackWithResponse(measurement, 404);
+    const broken = trackWithResponse(measurement, 500);
+
+    expect((await complete(measurement, async () => [STORED_ID], [notFound, broken])).providers).toEqual([]);
   });
 });
 

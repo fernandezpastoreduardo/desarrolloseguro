@@ -1,0 +1,336 @@
+import { EventEmitter } from "node:events";
+import type { BrowserContext, Page, Request, Response } from "playwright";
+import { describe, expect, it } from "vitest";
+import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
+import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
+import { CookielessIdentifierMeasurement, type RepeatMeasurementInput } from "./public-audit-v2-cookieless-measurement.js";
+import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
+import { isRealNetworkResponse } from "./public-audit-v2-cookieless-load-recorder.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+/*
+ * Prueba «repetido» (C2b) con páginas y contextos falsos: los eventos de red se emiten a mano, así se comprueban
+ * presupuesto, fallos, cierre del contexto limpio y el criterio de respuesta real sin depender de Chromium.
+ */
+
+const HOST = "scan-fixture.example.net";
+const START_URL = `https://${HOST}/`;
+const PROVIDER_URL = (value: string) => `https://static.hotjar.com/collect?uid=${value}`;
+const CATALOG = createDefaultPublicAuditTrackerCatalogV2();
+
+type Navigation = {
+  reload: (page: FakePage) => Promise<void>;
+  goto: (page: FakePage, url: string) => Promise<void>;
+};
+
+class FakePage extends EventEmitter {
+  constructor(private currentUrl: string, private readonly navigation: Navigation) {
+    super();
+  }
+
+  url(): string {
+    return this.currentUrl;
+  }
+
+  async reload(): Promise<null> {
+    await this.navigation.reload(this);
+    return null;
+  }
+
+  async goto(url: string): Promise<null> {
+    this.currentUrl = url;
+    await this.navigation.goto(this, url);
+    return null;
+  }
+}
+
+class FakeContext extends EventEmitter {
+  closed = false;
+  readonly pages: FakePage[] = [];
+
+  constructor(private readonly navigation: Navigation | "fail-new-page") {
+    super();
+  }
+
+  async newPage(): Promise<FakePage> {
+    if (this.navigation === "fail-new-page") throw new Error("new page failed");
+    const page = new FakePage(START_URL, this.navigation);
+    this.pages.push(page);
+    return page;
+  }
+
+  async close(): Promise<void> {
+    this.closed = true;
+  }
+}
+
+/** Petición viva con su respuesta: emite `request`, `response` y `requestfinished` como Playwright. */
+function emitProviderRequest(page: EventEmitter, url: string, status = 200, headers: Record<string, string> = {}): void {
+  const request = {
+    url: () => url,
+    resourceType: () => "image",
+    sizes: async () => ({ responseBodySize: 0, responseHeadersSize: 0 }),
+  } as unknown as Request;
+  const response = { status: () => status, headers: () => headers, request: () => request } as unknown as Response;
+  page.emit("request", request);
+  page.emit("response", response);
+  page.emit("requestfinished", request);
+}
+
+function loadWith(page: EventEmitter, requests: Array<{ url: string; status?: number; headers?: Record<string, string> }>): void {
+  for (const item of requests) emitProviderRequest(page, item.url, item.status, item.headers);
+  page.emit("load");
+}
+
+const never = (): Promise<void> => new Promise<void>(() => undefined);
+
+type Scenario = {
+  firstUrls: string[];
+  reload?: (page: FakePage) => Promise<void>;
+  clean?: "fail-new-page" | ((page: FakePage, url: string) => Promise<void>);
+  budgetMs?: number;
+  quietMaxWaitMs?: number;
+  signal?: AbortSignal;
+};
+
+/** Ejecuta la prueba sobre una primera carga con `firstUrls` y devuelve el resultado, el contexto limpio y los diagnósticos. */
+async function runProbe(scenario: Scenario) {
+  const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+  const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
+  const firstPage = new FakePage(START_URL, { reload: async () => undefined, goto: async () => undefined });
+  const entries: PublicAuditV2BrowserThirdPartyRequest[] = [];
+  const firstTracker = new ThirdPartyRequestTracker(HOST, { discardedEntries: 0 }, (request, entry) => {
+    entries.push(entry);
+    measurement.recordTrackedRequest(request, entry);
+  }, (response, entry) => measurement.recordTrackedResponse(response, entry));
+  firstTracker.attach(firstPage as unknown as Page);
+  loadWith(firstPage, scenario.firstUrls.map((url) => ({ url })));
+
+  const cleanNavigation: Navigation = {
+    reload: async () => undefined,
+    goto: scenario.clean === undefined || scenario.clean === "fail-new-page" ? async () => undefined : scenario.clean,
+  };
+  const contexts: FakeContext[] = [];
+  const cleanContext = new FakeContext(scenario.clean === "fail-new-page" ? "fail-new-page" : cleanNavigation);
+  contexts.push(cleanContext);
+  const input: RepeatMeasurementInput = {
+    page: firstPage as unknown as Page,
+    requestedHostname: HOST,
+    entries: firstTracker.entries(),
+    openCleanContext: async () => cleanContext as unknown as BrowserContext,
+    signal: scenario.signal ?? new AbortController().signal,
+    quietWindowMs: 5,
+    quietMaxWaitMs: scenario.quietMaxWaitMs ?? 1_000,
+    budgetMs: scenario.budgetMs ?? 2_000,
+  };
+  // La recarga usa el mismo escenario: la página primera responde a `reload` con las peticiones que indique el test.
+  firstPage.reload = async () => {
+    await (scenario.reload ?? (async (page: FakePage) => loadWith(page, scenario.firstUrls.map((url) => ({ url })))))(firstPage);
+    return null;
+  };
+  const outcome = await measurement.measureRepeated(input);
+  return { outcome, diagnostics, cleanContext, contexts, cleanPages: cleanContext.pages };
+}
+
+describe("prueba «repetido» (C2b)", () => {
+  it("reports a provider whose identifier repeats on reload and is absent from a clean context", async () => {
+    const value = "ds-repeat-cid-0001";
+    const { outcome, diagnostics, cleanContext } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-22") }]),
+    });
+
+    expect(outcome).toEqual({ status: "completed", providerIds: ["hotjar"] });
+    expect(diagnostics).toEqual([]);
+    expect(cleanContext.closed).toBe(true);
+  });
+
+  it("does not report a provider whose identifier changes on every load", async () => {
+    const { outcome } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-first-load-0001")],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-reload-load-0002") }]),
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-load-0003") }]),
+    });
+
+    expect(outcome).toEqual({ status: "completed", providerIds: [] });
+  });
+
+  it("does not report a fixed site parameter that also appears in the clean context", async () => {
+    const fixed = "ds-site-fixed-0001";
+    const { outcome } = await runProbe({
+      firstUrls: [PROVIDER_URL(fixed)],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL(fixed) }]),
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL(fixed) }]),
+    });
+
+    expect(outcome).toEqual({ status: "completed", providerIds: [] });
+  });
+
+  it("does not count an HSTS internal redirect as a valid request", async () => {
+    const value = "ds-repeat-cid-0002";
+    const { outcome } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL(value), status: 307, headers: { "non-authoritative-reason": "HSTS" } }]),
+      clean: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-clean-other-0004") }]),
+    });
+
+    expect(outcome).toEqual({ status: "completed", providerIds: [] });
+  });
+
+  it("reports not completed as failed when the reload fails, and never opens the clean context", async () => {
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+    const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
+    const firstPage = new FakePage(START_URL, { reload: async () => undefined, goto: async () => undefined });
+    firstPage.reload = async () => {
+      throw new Error("reload exploded");
+    };
+    let opened = false;
+    const outcome = await measurement.measureRepeated({
+      page: firstPage as unknown as Page,
+      requestedHostname: HOST,
+      entries: [],
+      openCleanContext: async () => {
+        opened = true;
+        return new FakeContext("fail-new-page") as unknown as BrowserContext;
+      },
+      signal: new AbortController().signal,
+      quietWindowMs: 5,
+      quietMaxWaitMs: 1_000,
+      budgetMs: 2_000,
+    });
+
+    expect(outcome).toEqual({ status: "failed" });
+    expect(opened).toBe(false);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "reload_failed" }]);
+  });
+
+  it("reports failed with a closed cause when the clean context cannot be opened", async () => {
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+    const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
+    const firstPage = new FakePage(START_URL, { reload: async (page) => loadWith(page, []), goto: async () => undefined });
+    const outcome = await measurement.measureRepeated({
+      page: firstPage as unknown as Page,
+      requestedHostname: HOST,
+      entries: [],
+      openCleanContext: async () => {
+        throw new Error("gated context refused");
+      },
+      signal: new AbortController().signal,
+      quietWindowMs: 5,
+      quietMaxWaitMs: 1_000,
+      budgetMs: 2_000,
+    });
+
+    expect(outcome).toEqual({ status: "failed" });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_clean_context", causeCode: "clean_context_failed" }]);
+  });
+
+  it("closes the clean context even when its load fails", async () => {
+    const { outcome, diagnostics, cleanContext } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-repeat-cid-0003")],
+      clean: "fail-new-page",
+    });
+
+    expect(outcome).toEqual({ status: "failed" });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_clean_context", causeCode: "clean_context_failed" }]);
+    expect(cleanContext.closed).toBe(true);
+  });
+
+  it("reports budget when the reload never settles, within the budget and without waiting for it", async () => {
+    const started = performance.now();
+    const { outcome, diagnostics, cleanPages } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-repeat-cid-0004")],
+      reload: () => never(),
+      budgetMs: 80,
+    });
+
+    expect(outcome).toEqual({ status: "budget" });
+    expect(performance.now() - started).toBeLessThan(1_000);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
+    expect(cleanPages).toEqual([]);
+  });
+
+  it("reports budget during the clean context load and still closes that context", async () => {
+    const { outcome, diagnostics, cleanContext } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-repeat-cid-0005")],
+      clean: () => never(),
+      budgetMs: 150,
+    });
+
+    expect(outcome).toEqual({ status: "budget" });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_clean_context", causeCode: "budget_exceeded" }]);
+    expect(cleanContext.closed).toBe(true);
+  });
+
+  it("reports an incomplete clean load as failed, because a missing request is not evidence of absence", async () => {
+    const { outcome, diagnostics, cleanContext } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-repeat-cid-0006")],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-repeat-cid-0006") }]),
+      clean: async (page) => {
+        // La carga llega a `load` pero deja una petición abierta que nunca termina: el reposo no se completa.
+        emitOpenRequest(page);
+        page.emit("load");
+      },
+      quietMaxWaitMs: 30,
+    });
+
+    expect(outcome).toEqual({ status: "failed" });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_clean_context", causeCode: "load_incomplete" }]);
+    expect(cleanContext.closed).toBe(true);
+  });
+
+  it("reports probe_aborted when the observation is stopped", async () => {
+    const controller = new AbortController();
+    const { outcome, diagnostics } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-repeat-cid-0007")],
+      reload: async () => {
+        controller.abort();
+        await never();
+      },
+      signal: controller.signal,
+      budgetMs: 2_000,
+    });
+
+    expect(outcome).toEqual({ status: "failed" });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "probe_aborted" }]);
+  });
+
+  it("does not record the reload in the observation tracker once it is paused", () => {
+    const counter = { discardedEntries: 0 };
+    const page = new FakePage(START_URL, { reload: async () => undefined, goto: async () => undefined });
+    const tracker = new ThirdPartyRequestTracker(HOST, counter);
+    tracker.attach(page as unknown as Page);
+    tracker.pause();
+    emitProviderRequest(page, PROVIDER_URL("ds-paused-cid-0008"));
+    tracker.resume();
+    emitProviderRequest(page, PROVIDER_URL("ds-live-cid-0009"));
+    tracker.detach(page as unknown as Page);
+    emitProviderRequest(page, PROVIDER_URL("ds-after-detach-0010"));
+
+    expect(tracker.entries().map((entry) => entry.outcome)).toEqual(["completed"]);
+  });
+});
+
+describe("isRealNetworkResponse", () => {
+  it.each([
+    [200, {}, true],
+    [204, {}, true],
+    [302, {}, true],
+    [307, { "non-authoritative-reason": "HSTS" }, false],
+    [404, {}, false],
+    [500, {}, false],
+    [0, {}, false],
+  ])("status %i with headers %j is real: %s", (status, headers, expected) => {
+    expect(isRealNetworkResponse(status, headers)).toBe(expected);
+  });
+});
+
+/** Petición abierta que nunca se cierra: mantiene el reposo de red en curso. */
+function emitOpenRequest(page: EventEmitter): void {
+  const request = {
+    url: () => PROVIDER_URL("ds-open-cid-0011"),
+    resourceType: () => "image",
+    sizes: async () => ({ responseBodySize: 0, responseHeadersSize: 0 }),
+  } as unknown as Request;
+  page.emit("request", request);
+}

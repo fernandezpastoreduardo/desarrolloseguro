@@ -1,7 +1,7 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright";
+import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
 import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
-import { installRequestGate, type PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
+import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
   MAX_OBSERVATION_DURATION_MS,
   MAX_OBSERVATION_REQUESTS,
@@ -9,12 +9,15 @@ import {
   type PublicAuditV2BrowserFailureCode,
   type PublicAuditV2BrowserObservation,
   type PublicAuditV2BrowserPageLoad,
+  type PublicAuditV2CookielessIdentifier,
 } from "./public-audit-v2-browser-observation-types.js";
 import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
+import { createGatedObservationContext, closeNewPagesExcept } from "./public-audit-v2-browser-context.js";
 import {
   CookielessIdentifierMeasurement,
   type PublicAuditV2CookielessOptions,
 } from "./public-audit-v2-cookieless-measurement.js";
+import { buildCookielessIdentifier, type RepeatProofOutcome } from "./public-audit-v2-cookieless-result.js";
 import { readStoredIdentifierValues } from "./public-audit-v2-cookieless-stored-values.js";
 import { navigationCauseOf, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page-load-watch.js";
@@ -38,9 +41,6 @@ const LAUNCH_ARGS = [
   "--no-first-run",
   "--disable-dev-shm-usage",
 ];
-
-/** Contexto sin descargas ni service workers: la observación no persiste ni ejecuta código de fondo. */
-const CONTEXT_OPTIONS = { acceptDownloads: false, serviceWorkers: "block" } as const;
 
 export type BrowserLaunchOptions = {
   headless: true;
@@ -162,8 +162,19 @@ export async function observePublicAuditV2BeforeChoice(
     overflow: false,
   };
   const cookieless = options.cookieless === undefined ? undefined : new CookielessIdentifierMeasurement(options.cookieless);
-  const tracker = new ThirdPartyRequestTracker(requestedHostname, counter, (request, entry) => cookieless?.recordTrackedRequest(request, entry));
+  const tracker = new ThirdPartyRequestTracker(
+    requestedHostname,
+    counter,
+    (request, entry) => cookieless?.recordTrackedRequest(request, entry),
+    (response, entry) => cookieless?.recordTrackedResponse(response, entry),
+  );
   const session = new BrowserSession();
+  // Presupuesto de peticiones: la puerta avisa de cada bloqueo y la observación se detiene al superarlo.
+  const enforceRequestBudget = (): void => {
+    if (!gate.hasExceededBudget()) return;
+    stopReason.budgetExceeded = true;
+    stop.abort();
+  };
   const onStop = (): void => {
     void session.close();
   };
@@ -174,16 +185,16 @@ export async function observePublicAuditV2BeforeChoice(
     const browser = await launcher(buildLaunchOptions(proxyServer, timeoutMs));
     session.attachBrowser(browser);
     throwIfAborted(stop.signal);
-    const context = await browser.newContext(CONTEXT_OPTIONS);
-    session.attachContext(context);
-    throwIfAborted(stop.signal);
-    await installRequestGate(context, gate, ledger, (request) => {
-      tracker.markBlocked(request);
-      if (gate.hasExceededBudget()) {
-        stopReason.budgetExceeded = true;
-        stop.abort();
-      }
+    const context = await createGatedObservationContext(browser, {
+      gate,
+      ledger,
+      onBlocked: (request: Request) => {
+        tracker.markBlocked(request);
+        enforceRequestBudget();
+      },
+      onCreated: (created) => session.attachContext(created),
     });
+    throwIfAborted(stop.signal);
     const page = await context.newPage();
     throwIfAborted(stop.signal);
     closeNewPagesExcept(context, page);
@@ -210,9 +221,35 @@ export async function observePublicAuditV2BeforeChoice(
     throwIfAborted(stop.signal);
     const webStorage = await readWebStorage(page, counter);
     // Antes de la lista de terceros: la medición cierra con las peticiones `completed` que el tracker tiene en este punto.
-    const cookielessIdentifier = cookieless === undefined
-      ? undefined
-      : await cookieless.complete(() => readStoredIdentifierValues(page, context), tracker.entries());
+    let cookielessIdentifier: PublicAuditV2CookielessIdentifier | undefined;
+    if (cookieless !== undefined) {
+      const entries = tracker.entries();
+      const stored = await cookieless.measureStored(() => readStoredIdentifierValues(page, context), entries);
+      // La prueba «repetido» recarga y abre un contexto limpio: ni sus peticiones ni sus bloqueos entran en la observación.
+      watch?.dispose();
+      tracker.pause();
+      let repeat: RepeatProofOutcome;
+      try {
+        repeat = await cookieless.measureRepeated({
+          page,
+          requestedHostname,
+          entries,
+          signal: stop.signal,
+          quietWindowMs,
+          quietMaxWaitMs,
+          openCleanContext: () =>
+            createGatedObservationContext(browser, {
+              gate,
+              ledger,
+              onBlocked: enforceRequestBudget,
+              onCreated: (created) => session.attachExtraContext(created),
+            }),
+        });
+      } finally {
+        tracker.resume();
+      }
+      cookielessIdentifier = buildCookielessIdentifier(stored, repeat);
+    }
     if (stopReason.budgetExceeded || tracker.overflowed) throw new BrowserObservationError("request_budget_exceeded");
     if (tracker.readFailed) throw new BrowserObservationError("observation_read_failed");
     throwIfAborted(stop.signal);
@@ -290,6 +327,8 @@ function navigationCauseFor(error: unknown, stopReason: StopReason): NavigationC
 class BrowserSession {
   private browser: Browser | undefined;
   private context: BrowserContext | undefined;
+  /** Contextos auxiliares (prueba «repetido»): se cierran junto con la sesión aunque la prueba siga en curso. */
+  private readonly extraContexts = new Set<BrowserContext>();
 
   attachBrowser(browser: Browser): void {
     this.browser = browser;
@@ -299,10 +338,17 @@ class BrowserSession {
     this.context = context;
   }
 
+  attachExtraContext(context: BrowserContext): void {
+    this.extraContexts.add(context);
+  }
+
   async close(): Promise<void> {
     const { context, browser } = this;
     this.context = undefined;
     this.browser = undefined;
+    const extras = [...this.extraContexts];
+    this.extraContexts.clear();
+    await Promise.all(extras.map((extra) => extra.close().catch(() => undefined)));
     await context?.close().catch(() => undefined);
     await browser?.close().catch(() => undefined);
   }
@@ -313,12 +359,6 @@ function throwIfAborted(signal: AbortSignal): void {
 }
 
 /** Cierra cualquier página del contexto que no sea la auditada (popups y ventanas abiertas por la portada). */
-function closeNewPagesExcept(context: BrowserContext, auditedPage: Page): void {
-  context.on("page", (popup) => {
-    if (popup !== auditedPage) void popup.close().catch(() => undefined);
-  });
-}
-
 function failedObservation(
   failureCode: PublicAuditV2BrowserFailureCode,
   requestedHostname: string,

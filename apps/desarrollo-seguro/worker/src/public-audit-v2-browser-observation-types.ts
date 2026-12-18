@@ -91,20 +91,37 @@ export type PublicAuditV2BrowserObservation = {
   cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
 };
 
-/** Estados de la medición sin cookies. `not_measured_disabled` queda reservado: con la bandera apagada el campo no aparece. */
-export const PUBLIC_AUDIT_V2_COOKIELESS_STATUSES = ["measured", "not_measured_disabled", "not_measured_failed"] as const;
+/**
+ * Estados de la medición sin cookies. `not_measured_disabled` queda reservado: con la bandera apagada el campo no aparece.
+ * `measured` solo si la prueba «almacenado» y la prueba «repetido» se completaron (spec C2b).
+ */
+export const PUBLIC_AUDIT_V2_COOKIELESS_STATUSES = [
+  "measured",
+  "not_measured_disabled",
+  "not_measured_budget",
+  "not_measured_failed",
+] as const;
 
 export type PublicAuditV2CookielessStatus = (typeof PUBLIC_AUDIT_V2_COOKIELESS_STATUSES)[number];
 
-/** Proveedor del catálogo curado cuya petición completada lleva un identificador igual a un valor guardado. */
+/** Pruebas que acreditan un proveedor: «almacenado», «repetido» o ambas (solo posible en `measured`). */
+export const PUBLIC_AUDIT_V2_COOKIELESS_PROOFS = ["stored", "repeated", "both"] as const;
+
+export type PublicAuditV2CookielessProof = (typeof PUBLIC_AUDIT_V2_COOKIELESS_PROOFS)[number];
+
+/** Proveedor del catálogo curado con una petición válida que lleva un identificador que cumple una prueba. */
 export type PublicAuditV2CookielessProvider = {
   providerId: string;
-  proof: "stored";
+  proof: PublicAuditV2CookielessProof;
 };
 
+/**
+ * Resultado categórico. `providers` va ordenado por `providerId`, sin duplicados. Con estado `measured` puede traer
+ * cualquier prueba; con un estado no medido solo trae las pruebas ya completadas (`stored` o `repeated`, nunca `both`):
+ * son evidencia positiva independiente y no convierten la medición en `measured`.
+ */
 export type PublicAuditV2CookielessIdentifier = {
   status: PublicAuditV2CookielessStatus;
-  /** Ordenados por `providerId`, sin duplicados. Vacío si el estado no es `measured`. */
   providers: PublicAuditV2CookielessProvider[];
 };
 
