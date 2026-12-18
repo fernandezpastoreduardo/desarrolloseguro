@@ -29,7 +29,7 @@ El catálogo completo vive en el worker. Core solo comprueba que la anotación t
 ## Qué nunca se guarda
 
 - Valores de cookies ni de almacenamiento.
-- URLs de peticiones de terceros, ni sus rutas, ni sus parámetros o valores. Solo se registra si existe un parámetro de identificador (`id`, `uid`, `cid`, `gclid`, `fbclid`…), sin decir cuál ni qué valor tiene.
+- URLs de peticiones de terceros, ni sus rutas, ni sus parámetros o valores. Solo se registra si existe un parámetro de identificador (`uid`, `cid`, `gclid`, `fbclid`…; `id`, `vid` y `cd` no bastan por sí solos), sin decir cuál ni qué valor tiene.
 - Cuerpos de respuesta ni cabeceras con contenido.
 - La versión interna del catálogo de rastreadores no aparece en el informe público; solo proveedor, categoría y origen.
 

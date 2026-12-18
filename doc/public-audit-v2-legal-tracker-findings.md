@@ -56,7 +56,7 @@ Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-
 
 Es una variante de la sección anterior. Si, tras rechazar, una petición **efectuada** (completada) a un proveedor de analítica, publicidad o mapas de calor del catálogo incluía un parámetro habitualmente usado para transportar identificadores con valor no vacío, una petición bloqueada o fallida no transmitió ese identificador y no cuenta, el informe muestra un **candidato** «Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento», una entrada por proveedor.
 
-El criterio para encontrar el parámetro es una lista cerrada de nombres de parámetro de consulta; un parámetro sin valor no cuenta. El informe solo guarda si lo hubo, nunca la URL, el nombre ni el valor.
+El criterio para encontrar el parámetro es una lista cerrada de nombres de parámetro de consulta; un parámetro sin valor no cuenta. Los nombres `id`, `vid` y `cd` no se consideran por sí solos: solo cuentan si la misma petición lleva también otro parámetro identificador con valor. El informe solo guarda si lo hubo, nunca la URL, el nombre ni el valor.
 
 Es un hallazgo **no acreditado**, con el mismo tratamiento que el candidato anterior: aparece en «Pendiente de confirmar», con certeza «Posible» y fase «Tras rechazar». Su descripción indica que la presencia de esos parámetros no acredita por sí sola la transmisión de identificadores personales ni una infracción legal. No tiene precepto, calificación, multa, autoridad ni consecuencia legal, y no entra en la nota ni en el resumen. Si un proveedor tiene peticiones con y sin identificador, este candidato cita solo las que lo llevan, y el candidato anterior sigue citando todas.
 

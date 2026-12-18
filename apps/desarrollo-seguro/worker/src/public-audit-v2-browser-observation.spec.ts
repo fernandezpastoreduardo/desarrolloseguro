@@ -6,7 +6,6 @@ import {
   DEFAULT_QUIET_MAX_WAIT_MS,
   DEFAULT_QUIET_WINDOW_MS,
   hasIdentifierParam,
-  IDENTIFIER_PARAM_NAMES,
   observePublicAuditV2BeforeChoice,
   type BrowserLaunchOptions,
   type BrowserLauncher,
@@ -360,10 +359,10 @@ describe("observePublicAuditV2BeforeChoice", () => {
   it("detects identifier parameters from the closed list only", () => {
     expect(hasIdentifierParam("https://t.example.org/p?UID=1")).toBe(true);
     expect(hasIdentifierParam("https://t.example.org/p?fbclid=1")).toBe(true);
-    expect(hasIdentifierParam("https://t.example.org/p?cd=1")).toBe(true);
+    expect(hasIdentifierParam("https://t.example.org/p?cd=1")).toBe(false);
+    expect(hasIdentifierParam("https://t.example.org/p?id=5&uid=7")).toBe(true);
     expect(hasIdentifierParam("https://t.example.org/p?utm_source=a&page=2")).toBe(false);
     expect(hasIdentifierParam("https://t.example.org/p")).toBe(false);
-    expect(IDENTIFIER_PARAM_NAMES.has("ga")).toBe(false);
   });
 
   it("fails with request_budget_exceeded instead of truncating third-party requests", async () => {
@@ -832,7 +831,7 @@ describe("observePublicAuditV2BeforeChoice page load completeness", () => {
 
 describe("observePublicAuditV2BeforeChoice hostile and edge inputs", () => {
   it("does not record the hostname of a URL with credentials, nor its userinfo", async () => {
-    const leaking = new FakeRequest("https://user:SECRET_USERINFO@tracker.example.org/p.gif?id=1", "image");
+    const leaking = new FakeRequest("https://user:SECRET_USERINFO@tracker.example.org/p.gif?uid=1", "image");
     const harness = createHarness({
       onGoto: async (page) => {
         page.emit("request", leaking);
