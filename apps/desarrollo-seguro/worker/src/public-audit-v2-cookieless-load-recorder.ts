@@ -2,6 +2,7 @@ import type { Request, Response } from "playwright";
 import { recognizedNonNecessaryProviderIdForRecognitionV1 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import { hasStoredValueMatch, extractIdentifierFingerprints, type IdentifierFingerprinter } from "./public-audit-v2-identifier-fingerprints.js";
+import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
 import type { CookielessDiagnosticEmitter } from "./public-audit-v2-cookieless-diagnostics.js";
 import { hostRecognition, type PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
@@ -25,13 +26,6 @@ type LoadRecord = {
   fingerprints: string[];
   realResponse: boolean;
 };
-
-/** Decide si una respuesta del servidor es real (2xx/3xx) y no una redirección interna de Chromium por HSTS. */
-export function isRealNetworkResponse(status: number, headers: Readonly<Record<string, string>>): boolean {
-  if (status < 200 || status > 399) return false;
-  const reason = headers["non-authoritative-reason"];
-  return reason === undefined || reason.trim().toUpperCase() !== "HSTS";
-}
 
 export class CookielessLoadRecorder {
   private readonly records = new Map<PublicAuditV2BrowserThirdPartyRequest, LoadRecord>();

@@ -5,6 +5,7 @@ import {
   type PublicAuditV2BrowserThirdPartyRequest,
 } from "./public-audit-v2-browser-observation-types.js";
 import { hasIdentifierParam, hostnameFromUrl } from "./public-audit-v2-browser-urls.js";
+import { isChromiumHstsInternalRedirect } from "./public-audit-v2-network-response.js";
 
 /** Contador compartido de entradas descartadas por la observación. */
 export type DiscardCounter = { discardedEntries: number };
@@ -156,11 +157,25 @@ export class ThirdPartyRequestTracker {
   }
 
   private onResponse(response: Response): void {
-    const entry = this.byRequest.get(response.request());
+    const request = response.request();
+    const entry = this.byRequest.get(request);
     if (!entry) return;
+    if (isChromiumHstsInternalRedirect(response.headers())) {
+      this.retractInternalHstsLeg(request, entry);
+      return;
+    }
     entry.statusCode = response.status();
     entry.outcome = "completed";
     this.onTrackedResponse?.(response, entry);
+  }
+
+  /**
+   * Retira la pierna interna que Chromium genera por HSTS: no es una petición efectuada al proveedor, así que no se
+   * lista ni se cuenta como descartada. La petición `https` que la sustituye llega como petición propia.
+   */
+  private retractInternalHstsLeg(request: Request, entry: PublicAuditV2BrowserThirdPartyRequest): void {
+    this.byRequest.delete(request);
+    this.items.splice(this.items.indexOf(entry), 1);
   }
 
   private onRequestFailed(request: Request): void {

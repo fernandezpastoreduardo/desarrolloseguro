@@ -76,6 +76,9 @@ class FakeResponse {
   status(): number {
     return this.code;
   }
+  headers(): Record<string, string> {
+    return {};
+  }
 }
 
 class FakeFrame {

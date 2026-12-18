@@ -39,6 +39,7 @@ Una fila `third_party_request` cualifica cuando cumple todo lo siguiente:
 
 - Fase `rejected`, checkpoint `after_action`, rama `reject`.
 - `outcome === "completed"`. Una petición bloqueada, fallida o pendiente no se efectuó, así que no transmite ningún identificador y no cualifica. Sus filas siguen siendo evidencia del código de intento de la regla del paso 4.
+  Una redirección interna de Chromium por HSTS (307 con `non-authoritative-reason: HSTS`) no es una petición efectuada: la observación no la registra como fila, así que tampoco cualifica. Cuenta la petición `https` que la sustituye, si lleva identificador y tuvo respuesta real.
 - `hasIdentifierParam === true`.
 - `recognition` no nula, `origin: "curated"`, `providerId` no nulo y categoría `analytics`, `advertising`, `heatmap` o `social`.
 - Su proveedor no está en `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1` (`google-tag-manager`, `matomo-cloud`). La lista y el criterio de cualificación son los compartidos con el paso 4; no se duplican.
