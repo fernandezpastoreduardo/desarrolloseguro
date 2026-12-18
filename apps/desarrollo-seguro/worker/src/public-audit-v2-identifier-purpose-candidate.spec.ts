@@ -12,6 +12,7 @@ import {
   repeatedIdentifierFingerprints,
   type IdentifierFingerprinter,
 } from "./public-audit-v2-identifier-fingerprints.js";
+import { evaluatePublicAuditTrackerIdentifierBeforeChoiceLegalFindingsV2 } from "./public-audit-tracker-identifier-before-choice-legal-findings-v2.js";
 import { evaluatePublicAuditTrackerIdentifierCandidateFindingsV2 } from "./public-audit-tracker-identifier-candidate-before-choice-findings-v2.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
@@ -82,7 +83,7 @@ const NO_REPEAT: RepeatProofOutcome = { status: "completed", providerIds: [], fi
 const NO_STORED: StoredProofOutcome = { status: "completed", providerIds: [], fingerprintsByProvider: {} };
 
 describe("finalidad no exenta en la medición y en la regla candidata", () => {
-  it("a stored Google Analytics cid is non_exempt: the proof counts and the candidate is produced", () => {
+  it("a stored Google Analytics cid is non_exempt: the proof counts and the accredited finding is produced, with no candidate", () => {
     const fingerprinter = createIdentifierFingerprinter();
     const snapshot = fingerprintStoredValues([VALUE], fingerprinter);
     const reload = recordLoad(fingerprinter, [{ url: GA_URL(VALUE), hostname: "www.google-analytics.com" }]);
@@ -90,9 +91,10 @@ describe("finalidad no exenta en la medición y en la regla candidata", () => {
     const rows = publishedRows(stored, NO_REPEAT);
 
     expect(rows.find((row) => row.type === "identifier_transmission")).toMatchObject({ providerId: "google-analytics", proof: "stored" });
-    const candidate = evaluatePublicAuditTrackerIdentifierCandidateFindingsV2(rows, ids());
-    expect(candidate.findings).toEqual([expect.objectContaining({ findingCode: "tracking_identifier_candidate_stored", status: "candidate" })]);
-    expect(candidate.findings[0]!.evidenceRefs).toEqual(["t-google-analytics", "m-1"]);
+    const accredited = evaluatePublicAuditTrackerIdentifierBeforeChoiceLegalFindingsV2(rows, ids());
+    expect(accredited.findings).toEqual([expect.objectContaining({ findingCode: "tracking_identifier_before_choice", status: "accredited", certainty: "confirmed" })]);
+    expect(accredited.findings[0]!.evidenceRefs).toEqual(["t-google-analytics", "m-1"]);
+    expect(evaluatePublicAuditTrackerIdentifierCandidateFindingsV2(rows, ids()).findings).toEqual([]);
   });
 
   it("a repeated Google Analytics cid (same first and reload, absent from a clean context) is candidate repeated", () => {

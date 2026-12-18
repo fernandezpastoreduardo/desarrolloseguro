@@ -209,9 +209,29 @@ describe("accredited legal finding presentation", () => {
     );
   });
 
-  it("presents the identifier candidate in the pending section with its observed proof, with no legal wording or fine", () => {
+  it("presents the accredited identifier finding in the accredited list and its legal block, not in the pending section", () => {
+    const report = legalPresentationReport(OBSERVED_AT, {
+      findingCode: "tracking_identifier_before_choice", phase: "before_consent", conductCode: "tracker_identifier_without_consent",
+    });
+    render(<PublicAuditReportFindingsSection report={report} />);
+    const finding = screen.getByRole("heading", {
+      level: 3,
+      name: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento",
+    }).closest("li")!;
+    expect(within(finding).getByText("Acreditado")).toBeInTheDocument();
+    expect(within(finding).getByText(/Durante la navegación analizada, sin haberse otorgado consentimiento/u)).toBeInTheDocument();
+    expect(within(finding).getByText(/Es un hecho medido, no una resolución sancionadora\./u)).toBeInTheDocument();
+    expect(screen.queryByText(/Pendiente de confirmar/u)).toBeNull();
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(within(legal).getByText(/Conducta:/u).closest("p")).toHaveTextContent(
+      "Conducta: Acceso a información del equipo terminal y transmisión de un identificador de seguimiento antes de cualquier elección de consentimiento.",
+    );
+    expect(within(finding).queryByText(/Multa máxima prevista/u)).toBeNull();
+  });
+
+  it("presents the repeated identifier candidate in the pending section with its observed proof, with no legal wording or fine", () => {
     const base = legalPresentationReport(OBSERVED_AT, {
-      findingCode: "tracking_identifier_candidate_both", phase: "before_consent", conductCode: "tracker_storage_without_consent",
+      findingCode: "tracking_identifier_candidate_repeated", phase: "before_consent", conductCode: "tracker_identifier_without_consent",
     });
     const report = {
       ...base,
@@ -220,7 +240,7 @@ describe("accredited legal finding presentation", () => {
       evidence: [
         {
           evidenceRef: COOKIE_EVIDENCE_REF, type: "identifier_transmission", phase: "before_consent",
-          observedAt: OBSERVED_AT, providerId: "alpha-ads", proof: "both",
+          observedAt: OBSERVED_AT, providerId: "alpha-ads", proof: "repeated",
         },
         ...base.evidence.slice(1),
       ],
@@ -231,7 +251,7 @@ describe("accredited legal finding presentation", () => {
       name: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
     }).closest("li")!;
     expect(within(candidate).getByText(/Prueba observada:/u).closest("p")).toHaveTextContent(
-      "Prueba observada: Coincide con un valor almacenado y además se repite entre cargas.",
+      "Prueba observada: Se repite entre cargas y no aparece en un contexto limpio.",
     );
     expect(within(candidate).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" })).toBeNull();

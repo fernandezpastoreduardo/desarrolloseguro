@@ -15,15 +15,11 @@ const ids = () => {
 };
 const EMPTY_RUN = { deterministicMeasurements: { evidence: [] } } as never;
 
-describe("tracker identifier candidate before choice findings (C3b-2, candidato)", () => {
-  it.each([
-    ["stored", "tracking_identifier_candidate_stored"],
-    ["repeated", "tracking_identifier_candidate_repeated"],
-    ["both", "tracking_identifier_candidate_both"],
-  ] as const)("produces a candidate with code for proof %s, citing the provider and measurement rows", (proof, code) => {
-    const result = evaluatePublicAuditTrackerIdentifierCandidateFindingsV2([measurement(), transmission("t-ads", "example-ads", proof)], ids());
+describe("tracker identifier candidate before choice findings (C3b-2, candidato: repeated)", () => {
+  it("produces a candidate with the repeated code, citing the provider and measurement rows", () => {
+    const result = evaluatePublicAuditTrackerIdentifierCandidateFindingsV2([measurement(), transmission("t-ads", "example-ads", "repeated")], ids());
     expect(result.findings).toEqual([expect.objectContaining({
-      findingCode: code, classification: "legal", status: "candidate", certainty: "possible", severity: "grave",
+      findingCode: "tracking_identifier_candidate_repeated", classification: "legal", status: "candidate", certainty: "possible", severity: "grave",
       evidenceRefs: ["t-ads", MEASUREMENT], sourceRefs: [], legalBasisRefs: [],
     })]);
     expect(result.factGroups).toEqual([expect.objectContaining({
@@ -33,11 +29,17 @@ describe("tracker identifier candidate before choice findings (C3b-2, candidato)
     })]);
   });
 
+  it("produces no candidate for stored or both: those providers are accredited instead", () => {
+    expect(evaluatePublicAuditTrackerIdentifierCandidateFindingsV2(
+      [measurement(), transmission("t-s", "example-ads", "stored"), transmission("t-b", "example-analytics", "both")], ids(),
+    )).toEqual({ findings: [], factGroups: [] });
+  });
+
   it.each([
     ["budget", measurement("not_measured_budget")],
     ["failed", measurement("not_measured_failed")],
-  ])("produces no candidate when the measurement is %s, even with a stored provider row", (_label, row) => {
-    expect(evaluatePublicAuditTrackerIdentifierCandidateFindingsV2([row, transmission("t", "example-ads", "stored")], ids()))
+  ])("produces no candidate when the measurement is %s, even with a repeated provider row", (_label, row) => {
+    expect(evaluatePublicAuditTrackerIdentifierCandidateFindingsV2([row, transmission("t", "example-ads", "repeated")], ids()))
       .toEqual({ findings: [], factGroups: [] });
   });
 
@@ -46,10 +48,10 @@ describe("tracker identifier candidate before choice findings (C3b-2, candidato)
     expect(evaluatePublicAuditLegalFindingsV2(EMPTY_RUN, ids(), [])).toEqual(evaluatePublicAuditLegalFindingsV2(EMPTY_RUN, ids()));
   });
 
-  it("adds the candidate without any legal consequence or source to the combined findings", () => {
-    const combined = evaluatePublicAuditLegalFindingsV2(EMPTY_RUN, ids(), [measurement(), transmission("t", "example-ads", "both")]);
+  it("adds the repeated candidate without any legal consequence or source to the combined findings", () => {
+    const combined = evaluatePublicAuditLegalFindingsV2(EMPTY_RUN, ids(), [measurement(), transmission("t", "example-ads", "repeated")]);
     expect(combined.findings.map(({ findingCode, status }) => ({ findingCode, status }))).toEqual([
-      { findingCode: "tracking_identifier_candidate_both", status: "candidate" },
+      { findingCode: "tracking_identifier_candidate_repeated", status: "candidate" },
     ]);
     expect(combined.legalConsequences).toEqual([]);
     expect(combined.sources).toEqual([]);

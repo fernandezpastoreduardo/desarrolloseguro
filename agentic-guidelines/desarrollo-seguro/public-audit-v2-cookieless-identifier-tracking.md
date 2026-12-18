@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en piezas. La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, tras la misma bandera; el acreditado queda pendiente, ver la sección) están implementadas. La **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga) está implementada tras la misma bandera. Pendiente: el hallazgo acreditado y **C3 tras rechazar**.
+Estado: **en preparación**. Entrega en piezas. La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido», tras la misma bandera) y el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir») están implementadas. La **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga) está implementada tras la misma bandera. Pendiente: la **variante tras rechazar** (C3 tras rechazar) y el resto de la lista de pendientes de la sección «Pendiente tras el hallazgo acreditado».
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -209,7 +209,7 @@ Esta pieza se rehízo tras el dictamen jurídico del 2026-12-18. Con lo que mide
 
 ### Regla
 
-- Identificador de regla: `tracker_identifier_candidate_before_choice_v1`. Códigos de hallazgo según la prueba observada: `tracking_identifier_candidate_stored`, `tracking_identifier_candidate_repeated` y `tracking_identifier_candidate_both`.
+- Identificador de regla: `tracker_identifier_candidate_before_choice_v1`. Único código de hallazgo: `tracking_identifier_candidate_repeated`. Las pruebas «almacenado» y «ambas» no generan candidato: pasan a la regla acreditada (sección «Acreditado antes de elegir»). Así cada proveedor tiene como mucho un hallazgo antes de elegir por identificador.
 - Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1): una `identifier_measurement` y, por proveedor, una `identifier_transmission`.
 - **Solo con `status: measured`.** Con `not_measured_budget` o `not_measured_failed` no hay candidato, aunque existan filas de proveedor. Sin medición, o con más de una medición en la fase, no hay candidato.
 - Un candidato por proveedor. Un proveedor exento (`google-tag-manager`, `matomo-cloud`) no genera candidato.
@@ -232,26 +232,73 @@ Las huellas viajan en memoria entre las pruebas y el combinador, nunca se public
 
 ### Textos públicos de candidato
 
-Títulos comunes: «Transmisión de un posible identificador de seguimiento sin consentimiento previo». Descripciones (texto del abogado, adaptado a la prueba observada, sin enumerar pruebas no obtenidas): se encuentran en `public-audit-published-copy-v1.ts`, con los códigos `tracking_identifier_candidate_*`. Todos terminan con «No se atribuye una infracción legal.».
+Títulos comunes: «Transmisión de un posible identificador de seguimiento sin consentimiento previo». Descripción del candidato «repetido» (texto del abogado, sin enumerar pruebas no obtenidas): en `public-audit-published-copy-v1.ts`, con el código `tracking_identifier_candidate_repeated`. Termina con «No se atribuye una infracción legal.».
 
-### Pendiente para acreditar (no implementado)
+### Pendiente tras el hallazgo acreditado
 
-Queda fuera de esta pieza y debe definirse antes de cualquier hallazgo acreditado:
+El hallazgo acreditado de «almacenado» y «ambas» está implementado (sección «Acreditado antes de elegir»). Queda explícitamente **no hecho**:
 
-1. ~~Prueba temporal de «almacenado»~~ **Implementada** en la sección «Prueba almacenada: criterio temporal» (instantánea previa a la recarga). Queda como condición de partida del acreditado, no como pendiente.
-2. **Finalidad no exenta versionada** por proveedor, endpoint y parámetro: **tabla y clasificador implementados** (`identifier-purpose-rules-v1`, sección «Finalidad no exenta»), con semilla solo de Google Analytics. Falta ampliar la tabla con fuentes oficiales de cada proveedor pendiente (ver la sección y `wanna-bes.md`).
-3. **Evidencia del mecanismo de acceso al terminal** (qué lo lee o lo escribe), distinta de la mera repetición del valor.
-4. **Variante tras rechazar**: petición iniciada tras el rechazo y contexto limpio en condiciones equivalentes de rechazo.
-5. **Texto acreditado definitivo del abogado**: «Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento»; «Durante la navegación analizada, sin haberse otorgado consentimiento, …».
-6. **Bloque legal con la frase de no acumulación** de máximos, que el dictamen exige («No se sumarán multas máximas por cada proveedor, cookie o fase de observación»). Con candidatos no hay consecuencias que sumar; el hallazgo acreditado sí las tendrá.
-7. **Decisión sobre la nota:** si los hallazgos acreditados de varios proveedores deben seguir acumulando penalización en la rúbrica (hoy un grupo grave fija el tope en 50, y un segundo grupo lo lleva a 0).
+1. **Variante tras rechazar** (no implementada): una petición iniciada tras el rechazo y un contexto limpio en condiciones equivalentes de rechazo. Hasta entonces no hay ni hallazgo acreditado ni candidato de identificador después de rechazar.
+2. **Finalidad no exenta ampliada**: la tabla `identifier-purpose-rules-v1` solo tiene Google Analytics. Ampliarla exige fuentes oficiales por proveedor (sección «Finalidad no exenta» y `wanna-bes.md`).
+3. **Decisión sobre la nota**: si los hallazgos acreditados de varios proveedores, o de la regla A y de esta regla, deben seguir acumulando penalización en la rúbrica (hoy un grupo grave fija el tope en 50, y un segundo grupo lo lleva a 0). Mientras no se decida, el tratamiento es el de la regla A.
+4. **Mecanismo de acceso al terminal**: el dictamen jurídico (2026-12-18) permite acreditar con la prueba temporal de «almacenado» y la finalidad no exenta. No se añade una evidencia separada de qué lee o escribe el mecanismo. Si el abogado exige esa evidencia, reabrir esta decisión antes de ampliar el alcance.
 
 ### Criterios de aceptación de C3b-2
 
 - Core: la regla reconoce solo filas `measured`; no genera candidato con `budget`, `failed`, sin medición o con dos mediciones; excluye GTM y Matomo; un candidato por proveedor con su código de prueba; el candidato no tiene fuente, base legal ni consecuencia; la validación causal acepta el grupo correcto y rechaza la falta de medición `measured`, la fila ausente, un código que no coincide con la prueba o referencias ajenas; el copy registra los tres códigos con los textos indicados; la lista causal incluye la regla.
-- Worker: el candidato se produce desde la evidencia publicada para «almacenado», «repetido» y «ambas»; sin medición `measured` no hay candidato; sin evidencia el resultado es vacío; el recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) produce el candidato sin consecuencia y el resumen no cambia; el informe serializado no contiene valores ni huellas. La correlación `both` por huella: misma huella → `both`; huellas distintas → `stored`; solo repetido → `repeated`.
+- Worker: el candidato se produce desde la evidencia publicada solo para «repetido» (las pruebas «almacenado» y «ambas» pasan a la regla acreditada); sin medición `measured` no hay candidato; sin evidencia el resultado es vacío; el recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) produce el candidato sin consecuencia y el resumen no cambia; el informe serializado no contiene valores ni huellas. La correlación `both` por huella: misma huella → `both`; huellas distintas → `stored`; solo repetido → `repeated`.
 - Web: el candidato aparece en «Pendiente de confirmar» con «Prueba observada», sin lenguaje legal, sin multa y sin entrar en los incumplimientos acreditados.
 - Con la bandera apagada los fixtures y el informe no cambian.
+
+## Acreditado antes de elegir (`tracker_identifier_before_choice_v1`, implementado)
+
+Alcance: convertir en **hallazgo legal acreditado** la transmisión de un identificador antes de elegir cuya prueba incluye «almacenado» (`stored` o `both`). Solo actúa antes de elegir. No cambia las pruebas, la bandera ni la finalidad no exenta. Base: el dictamen jurídico (2026-12-18, ampliación) permite acreditar bajo las condiciones de «almacenado» temporal y finalidad no exenta.
+
+### Regla
+
+- Identificador: `tracker_identifier_before_choice_v1`. Código de hallazgo: `tracking_identifier_before_choice`. Clasificación `legal`, fase `before_consent`, estado `accredited`, certeza `confirmed`, severidad `grave`.
+- Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1). Exactamente una `identifier_measurement` con estado `measured` y, por proveedor, sus `identifier_transmission` con prueba `stored` o `both`. Sin medición `measured` no hay hallazgo.
+- Un hallazgo por proveedor. `google-tag-manager` y `matomo-cloud` no generan hallazgo (lista `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1`).
+- `evidenceRefs`: la fila `identifier_transmission` del proveedor y la fila `identifier_measurement`, igual que el candidato.
+- Fundamento y consecuencia: los de la regla A (LSSI art. 22.2; tipificación art. 38.4.g; máximo legal de 30.000 € según art. 39.1; AEPD según art. 43.1; vía de oficio o denuncia). Sin acumulación automática: el bloque común lo indica. Solo cambia la conducta publicada: `tracker_identifier_without_consent`.
+- Módulos: core `public-audit-tracker-identifier-before-choice-v1.ts` (regla, consecuencia y validación causal) y `public-audit-identifier-before-choice-rows-v1.ts` (filas medidas, compartido con el candidato). Worker `public-audit-tracker-identifier-before-choice-legal-findings-v2.ts`, fusionado en `public-audit-legal-findings-v2.ts`. La regla A no cambia.
+
+### Casos de la prueba publicada
+
+| Prueba publicada | Resultado |
+| --- | --- |
+| `stored` | Acreditado. El valor estaba en el almacenamiento antes de la petición de la recarga. |
+| `both` | Acreditado. Una **misma** huella cumple «almacenado» y «repetido». |
+| `repeated` | Solo candidato (`tracking_identifier_candidate_repeated`). Nunca acreditado. |
+
+Caso `stored` o `both` con huellas distintas: el combinador (`public-audit-v2-cookieless-result.ts`) publica `stored` y nunca `both`. El hallazgo se acredita **solo por «almacenado»**, con la huella del almacenado. La prueba «repetido» de esas huellas distintas no se publica ni suma.
+
+### Sin doble hallazgo
+
+- Cada transmisión publicada tiene una única prueba. `stored` y `both` van a la regla acreditada; `repeated` va al candidato. Un mismo proveedor no puede tener acreditado y candidato a la vez, y la regla candidata no emite `stored` ni `both`.
+- Este hallazgo es independiente de `tracking_storage_before_choice` (regla A). Un proveedor puede tener los dos. Ambos tienen el mismo tratamiento en el resumen y en la nota; la acumulación de penalización queda en la decisión 3 de «Pendiente tras el hallazgo acreditado».
+
+### Validación causal
+
+`validateTrackerIdentifierBeforeChoiceGroup` (core) acepta el grupo solo si el hallazgo es acreditado, legal, confirmado, de fase `before_consent` y código `tracking_identifier_before_choice`; si sus `evidenceRefs` coinciden con la medición `measured` y la transmisión `stored` o `both` de un proveedor no exento; y si severidad, fuentes y base legal coinciden con el cálculo. Un hallazgo degradado a candidato o con otras filas se rechaza.
+
+### Textos y presentación
+
+- Copia publicada `tracking_identifier_before_choice` (`public-audit-published-copy-v1.ts`): título «Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento». Descripción: «Durante la navegación analizada, sin haberse otorgado consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI.» seguida del bloque jurídico común `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`.
+- Web: aparece en la lista de «Hallazgos» acreditados con su descargo y sus referencias, y su consecuencia en «Normativa y procedimiento» (conducta «Acceso a información del equipo terminal y transmisión de un identificador de seguimiento antes de cualquier elección de consentimiento»). No muestra multa por hallazgo. El candidato «repetido» sigue en «Pendiente de confirmar».
+
+### Criterios de aceptación
+
+- Core: `stored` y `both` producen hallazgo acreditado con `[fila de transmisión, medición]`; `repeated` no; `budget`, `failed`, sin medición, dos mediciones, otra fase y proveedores exentos no producen. La consecuencia coincide con la de la regla A salvo la conducta. El texto pasa el parser de copia y consecuencias. La validación acepta el grupo correcto y rechaza degradarlo a candidato o citar otras filas. La lista causal incluye la regla.
+- Worker: la evaluación combinada produce el acreditado y el candidato «repetido» por separado. El recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) con `both` produce `tracking_identifier_before_choice` con `summaryCode: confirmed_legal_violation` y ningún candidato; con `repeated`, solo el candidato y sin consecuencia.
+- Web: el acreditado aparece en la lista de acreditados con su título y su conducta, y no en «Pendiente de confirmar»; el candidato «repetido» sigue con «Prueba observada» y sin lenguaje legal.
+- Con la bandera apagada, fixtures e informe no cambian.
+
+### Lo que no hace
+
+- No cubre la variante tras rechazar.
+- No cambia `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, que sigue apagada por defecto y en producción.
+- No cambia la nota por sí misma: la acumulación de penalizaciones queda pendiente (decisión 3).
 
 ## Finalidad no exenta por proveedor, endpoint y parámetro (`identifier-purpose-rules-v1`, implementada)
 
@@ -305,7 +352,7 @@ Este mismo comportamiento puede afectar a una petición real `http://` de Google
 
 - Tabla: solo hay entradas de `google-analytics` con `purpose: "tracking"`; hosts, rutas y parámetros en minúsculas; la versión es `identifier-purpose-rules-v1`.
 - Clasificador (módulo): coincidencia exacta → `non_exempt_tracking`; subdominio legítimo → `non_exempt_tracking`; `evilgoogle-analytics.com` y `google-analytics.com.evil.example` → `undetermined`; ruta distinta o con prefijo engañoso → `undetermined`; parámetro distinto (`uid`, `_ga`) → `undetermined`; proveedor no listado (Meta, HubSpot, Hotjar, GTM) → `undetermined`.
-- Integración (sin navegador): una petición de Google Analytics con `cid` guardado antes de la recarga produce `stored` y la regla candidata `tracking_identifier_candidate_stored`; un `cid` repetido y ausente del contexto limpio produce `repeated`; un `uid` de Google Analytics, o cualquier identificador de Hotjar, no produce proveedor ni candidato, y solo deja el diagnóstico `purpose_undetermined` sin valores; una petición con `cid` y `uid` cuenta solo el `cid`.
+- Integración (sin navegador): una petición de Google Analytics con `cid` guardado antes de la recarga produce `stored` y el hallazgo acreditado `tracking_identifier_before_choice`; un `cid` repetido y ausente del contexto limpio produce `repeated` y solo el candidato `tracking_identifier_candidate_repeated`; un `uid` de Google Analytics, o cualquier identificador de Hotjar, no produce proveedor ni candidato, y solo deja el diagnóstico `purpose_undetermined` sin valores; una petición con `cid` y `uid` cuenta solo el `cid`.
 - Chromium real: Hotjar (`uid`) guardado y enviado → `measured` sin proveedores y diagnóstico `purpose_undetermined`, sin valores en el resultado. Los casos de Google Analytics por http quedan omitidos por la limitación HSTS.
 - Sin cambios en el informe con la bandera apagada, ni en los fixtures compartidos.
 
