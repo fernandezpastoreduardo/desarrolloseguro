@@ -20,14 +20,23 @@ import type {
 /** Huellas por proveedor que cumplen cada prueba. Las claves son los proveedores de `providerIds`. */
 export type ProofFingerprintsByProvider = Readonly<Record<string, readonly string[]>>;
 
+/**
+ * Prueba «almacenado» (C3b-2 correctiva, spec: sección «Prueba almacenada: criterio temporal»). Sale de la recarga: el
+ * valor debe estar en el almacenamiento ANTES de la petición de la recarga y la petición debe ser válida. Si la recarga
+ * no llega a ejecutarse por presupuesto, el estado es `budget`; un fallo real (lectura, recarga) es `failed`.
+ */
 export type StoredProofOutcome =
   | { status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider }
+  | { status: "budget" }
   | { status: "failed" };
 
 export type RepeatProofOutcome =
   | { status: "completed"; providerIds: readonly string[]; fingerprintsByProvider: ProofFingerprintsByProvider }
   | { status: "budget" }
   | { status: "failed" };
+
+/** Resultado de las dos pruebas de una observación, producido por la misma recarga y tomado en un único recorrido. */
+export type CookielessProofs = { stored: StoredProofOutcome; repeat: RepeatProofOutcome };
 
 export function buildCookielessIdentifier(
   stored: StoredProofOutcome,

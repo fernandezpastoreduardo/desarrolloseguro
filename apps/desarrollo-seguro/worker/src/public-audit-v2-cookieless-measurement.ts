@@ -12,16 +12,17 @@ import {
 } from "./public-audit-v2-cookieless-diagnostics.js";
 import { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import type { BrowserContext, Page } from "playwright";
-import { runRepeatedIdentifierProbe, type RepeatProbeDeps } from "./public-audit-v2-cookieless-repeat.js";
-import type { RepeatProofOutcome, StoredProofOutcome } from "./public-audit-v2-cookieless-result.js";
+import { runCookielessProofProbe, type RepeatProbeDeps } from "./public-audit-v2-cookieless-repeat.js";
+import type { CookielessProofs } from "./public-audit-v2-cookieless-result.js";
+import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 export type { PublicAuditV2CookielessDiagnostic, PublicAuditV2CookielessDiagnosticWriter } from "./public-audit-v2-cookieless-diagnostics.js";
 
 /**
  * Medición sin cookies (spec: agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md).
- * Coordina una observación: el generador de huellas (una sal por observación), el registro de la primera carga y la
- * prueba «almacenado» (C2a). La prueba «repetido» (C2b) usa el mismo generador a través de `createLoadRecorder`.
+ * Coordina una observación: el generador de huellas (una sal por observación), el registro de la primera carga y las
+ * pruebas «almacenado» (con instantánea previa a la recarga) y «repetido», que comparten una única recarga.
  *
  * Privacidad: valores y URLs no salen de este módulo; solo huellas HMAC y códigos de diagnóstico cerrados.
  */
@@ -31,15 +32,14 @@ export type PublicAuditV2CookielessOptions = {
   writeDiagnostic?: PublicAuditV2CookielessDiagnosticWriter;
 };
 
-/** Lector de valores guardados, inyectable: en producción lee la página y las cookies; en pruebas, una lista fija. */
-export type StoredValuesReader = () => Promise<string[]>;
-
-/** Entrada de la prueba «repetido» desde la observación: la página, sus peticiones de la primera carga y el contexto limpio. */
-export type RepeatMeasurementInput = {
+/** Entrada de las pruebas sin cookies desde la observación: la página, sus peticiones de la primera carga y el contexto limpio. */
+export type CookielessProofInput = {
   page: Page;
   requestedHostname: string;
   /** Peticiones de la primera carga, en el orden del tracker. */
   entries: readonly PublicAuditV2BrowserThirdPartyRequest[];
+  /** Lector de valores guardados, llamado antes de la recarga (instantánea temporal de «almacenado»). */
+  readStoredValues: StoredValuesReader;
   /** Fábrica de contexto limpio con la misma política de red; el llamador lo registra para cerrarlo siempre. */
   openCleanContext: () => Promise<BrowserContext>;
   signal: AbortSignal;
@@ -77,13 +77,17 @@ export class CookielessIdentifierMeasurement {
     return this.firstLoad.fingerprintsByProvider(entries);
   }
 
-  /** Prueba «repetido» (C2b). Si la primera carga no es fiable, no se intenta: el resultado es `failed`. */
-  async measureRepeated(input: RepeatMeasurementInput): Promise<RepeatProofOutcome> {
-    if (this.firstLoad.failed) return { status: "failed" };
+  /**
+   * Pruebas «almacenado» y «repetido» de la observación, con una sola recarga (spec: «Prueba almacenada: criterio
+   * temporal»). Si la primera carga no es fiable, no se intenta nada: ambas pruebas son `failed`.
+   */
+  async measureProofs(input: CookielessProofInput): Promise<CookielessProofs> {
+    if (this.firstLoad.failed) return { stored: { status: "failed" }, repeat: { status: "failed" } };
     const deps: RepeatProbeDeps = {
       page: input.page,
       requestedHostname: input.requestedHostname,
       firstLoad: this.firstLoadFingerprints(input.entries),
+      readStoredFingerprints: async () => fingerprintStoredValues(await input.readStoredValues(), this.fingerprinter),
       createRecorder: () => this.createLoadRecorder(),
       openCleanContext: input.openCleanContext,
       signal: input.signal,
@@ -92,28 +96,6 @@ export class CookielessIdentifierMeasurement {
       quietMaxWaitMs: input.quietMaxWaitMs,
       ...(input.budgetMs === undefined ? {} : { budgetMs: input.budgetMs }),
     };
-    return runRepeatedIdentifierProbe(deps);
-  }
-
-  /**
-   * Prueba «almacenado» (C2a): proveedores cuya petición válida de la primera carga lleva un identificador igual a un
-   * valor guardado. Un fallo de lectura o de huellas da `failed`, sin proveedores.
-   */
-  async measureStored(
-    readStoredValues: StoredValuesReader,
-    entries: readonly PublicAuditV2BrowserThirdPartyRequest[],
-  ): Promise<StoredProofOutcome> {
-    if (this.firstLoad.failed) return { status: "failed" };
-    let stored: string[];
-    try {
-      stored = fingerprintStoredValues(await readStoredValues(), this.fingerprinter);
-    } catch {
-      this.emit("stored_values", "stored_values_read_failed");
-      return { status: "failed" };
-    }
-    if (this.firstLoad.failed) return { status: "failed" };
-    const fingerprintsByProvider = this.firstLoad.storedMatchesByProvider(entries, stored);
-    return { status: "completed", providerIds: Object.keys(fingerprintsByProvider), fingerprintsByProvider };
+    return runCookielessProofProbe(deps);
   }
 }
-

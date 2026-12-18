@@ -71,7 +71,7 @@ Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS
 - **No es un hallazgo acreditado.** No tiene precepto, calificación, multa ni autoridad, no cuenta en el resumen ni en la nota, y su texto termina diciendo que no se atribuye una infracción legal. La certeza es «Posible».
 - La entrada indica la prueba observada: el valor coincide con información almacenada en el navegador, se repite entre cargas sin observarse en un contexto limpio, o ambas. Las dos pruebas solo cuentan como «ambas» si recaen sobre el mismo valor; si recaen sobre valores distintos del mismo proveedor, se indica solo la prueba de almacenamiento. No se publica ningún valor ni huella.
 - Si la medición no está completa (presupuesto agotado o fallo), no hay candidato, aunque el informe muestre el proveedor como evidencia.
-- **Qué falta para acreditarlo** (pendiente, sin fecha): comprobar que el valor estaba almacenado antes de la petición, definir la finalidad no exenta por proveedor, endpoint y parámetro, y acreditar el mecanismo de acceso al equipo terminal. Lista completa en la especificación `agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`.
+- **Qué falta para acreditarlo** (pendiente, sin fecha): definir la finalidad no exenta por proveedor, endpoint y parámetro, y acreditar el mecanismo de acceso al equipo terminal. La prueba «almacenado» ya exige que el valor estuviera guardado antes de la petición de la recarga. Lista completa en la especificación `agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md`.
 
 ## Estado
 
