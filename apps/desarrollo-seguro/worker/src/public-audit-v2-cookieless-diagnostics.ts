@@ -15,7 +15,8 @@ export type CookielessDiagnosticCause =
   | "clean_context_failed"
   | "load_incomplete"
   | "budget_exceeded"
-  | "probe_aborted";
+  | "probe_aborted"
+  | "purpose_undetermined";
 
 export type PublicAuditV2CookielessDiagnostic = {
   type: "public_audit_v2_cookieless_identifier";
