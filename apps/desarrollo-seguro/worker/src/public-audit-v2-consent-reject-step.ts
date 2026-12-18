@@ -52,7 +52,7 @@ async function rejectAndRead(
   now: () => Date,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const capture = await capturePublicAuditConsentUiV1({ page, session });
+  const capture = await capturePublicAuditConsentUiV1({ page, session, includeDomIds: true });
   if (capture.status !== "complete") return { status: "capture_failed" };
 
   const location = locatePublicAuditV2RejectControl(capture.nodes);

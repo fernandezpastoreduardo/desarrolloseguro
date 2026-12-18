@@ -23,15 +23,71 @@ hallazgos ni cambia el informe público** (pasos 2-5). Sin Luna (paso 6). `/app/
 
 ## Localizador determinista
 
-Entrada: nodos AX de la captura (rol, nombre). Candidatos: rol `button` o `link`, nombre normalizado (minúsculas, sin acentos, espacios colapsados,
-sin puntuación final) **igual** a uno de:
+Entrada: nodos AX de la captura (rol, nombre y, si se pidió, `domId`). Solo son candidatos los nodos de rol `button` o `link`. Un nodo
+es candidato si cumple **una** de estas dos vías (ambas exactas, sin coincidencia parcial ni heurística de contenido):
 
-`rechazar`, `rechazar todo`, `rechazar todas`, `rechazar todas las cookies`, `rechazar cookies`, `rechazar opcionales`, `rechazar cookies opcionales`,
-`solo necesarias`, `solo las necesarias`, `solo cookies necesarias`, `solo cookies esenciales`, `continuar sin aceptar`, `reject`, `reject all`,
-`reject all cookies`, `decline`, `decline all`, `necessary only`, `only necessary`, `only essential cookies`, `continue without accepting`.
+1. **Vía por nombre.** El nombre normalizado (minúsculas, sin acentos, espacios colapsados, sin puntuación final) es **igual** a uno de los
+   nombres de la lista cerrada `PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES`.
+2. **Vía por identificador DOM.** El `domId` es **igual** (sensible a mayúsculas) a uno de los identificadores de la lista cerrada
+   `PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS`.
 
-Resultado categórico: `found` (exactamente un candidato), `not_found` (ninguno) o `ambiguous` (más de uno distinto). Nunca coincidencia parcial ni
-heurística de contenido; «Configurar», «Personalizar» o «Gestionar» no cuentan. La lista es cerrada y se amplía solo por decisión expresa.
+Lista cerrada de nombres (agrupados por idioma; la comparación es sobre la forma normalizada):
+
+- es: `Rechazar`, `Rechazar todo`, `Rechazar todas`, `Rechazar todas las cookies`, `Rechazar cookies`, `Rechazar opcionales`,
+  `Rechazar cookies opcionales`, `Denegar`, `Denegar todo`, `No acepto`, `Solo necesarias`, `Solo las necesarias`, `Solo cookies necesarias`,
+  `Solo cookies esenciales`, `Continuar sin aceptar`.
+- en: `Reject`, `Reject all`, `Reject all cookies`, `Decline`, `Decline all`, `Refuse`, `Refuse all`, `Deny`, `Deny all`, `Necessary only`,
+  `Only necessary`, `Only essential cookies`, `Continue without accepting`.
+- fr: `Refuser`, `Refuser tout`, `Tout refuser`, `Refuser les cookies`, `Uniquement les cookies nécessaires`, `Continuer sans accepter`.
+- de: `Ablehnen`, `Alle ablehnen`, `Alle Cookies ablehnen`, `Nur notwendige`, `Nur notwendige Cookies`, `Nur erforderliche Cookies`.
+- it: `Rifiuta`, `Rifiuta tutto`, `Rifiuta tutti`, `Rifiuta tutti i cookie`, `Solo necessari`, `Solo cookie necessari`, `Continua senza accettare`.
+- pt: `Rejeitar`, `Rejeitar tudo`, `Rejeitar todos`, `Rejeitar todos os cookies`, `Recusar`, `Recusar tudo`, `Apenas necessários`,
+  `Continuar sem aceitar`.
+
+Lista cerrada de identificadores DOM (solo CMP con identificador público y documentado por su proveedor):
+
+- `onetrust-reject-all-handler` (OneTrust). Fuente: tabla «CSS Selectors for OneTrust CMP Buttons», «Reject All», en la documentación oficial
+  [Cookie Consent Integration with Adobe Launch](https://docs.onetrust.com/en/consent--preferences/cookie-consent/third-party-integrations-and-blocking-guidance/cookie-consent-integration-with-adobe-launch),
+  verificada el 2026-12-18.
+- `CybotCookiebotDialogBodyButtonDecline` (Cookiebot). Fuente: artículo de soporte de Cookiebot
+  [«Can I build my own fully customized cookie consent banner?»](https://support.cookiebot.com/hc/en-us/articles/360003921454-Can-I-build-my-own-fully-customized-cookie-consent-banner-Cookiebot-Admin),
+  que lo lista como botón de rechazo del diálogo. Verificado solo por el extracto de búsqueda (la página respondió 403 a la lectura directa).
+
+Excluido: `didomi-notice-disagree-button` (Didomi). La documentación web de Didomi consultada (look-and-feel) no menciona ese identificador;
+no se incorpora hasta que su proveedor lo documente.
+
+Reglas de resolución:
+
+- Se combinan los candidatos de ambas vías. Ningún candidato → `not_found`. Un único nodo candidato (aunque cumpla las dos vías) → `found`.
+  Más de un nodo distinto → `ambiguous`. Un nombre que casa en un nodo y un identificador que casa en otro nodo distinto **es** ambigüedad:
+  no hay prioridad entre vías.
+- Un identificador desconocido no cuenta; un nodo con identificador de lista y rol no permitido no cuenta.
+- Un nodo localizado por identificador con nombre accesible vacío no puede clicarse con la acción V1 (que exige nombre no vacío y lo
+  usa para revalidar): el clic devuelve `click_not_applied`. Es un fallo cerrado, no una interpretación.
+- Nunca se publica ni se guarda el `domId`. Solo se usa para localizar y el informe no lo contiene.
+
+«Configurar», «Personalizar» o «Gestionar» no cuentan. La lista se amplía solo por decisión expresa del desarrollador; cada identificador
+nuevo exige cita de la documentación oficial del proveedor en esta spec.
+
+### Obtención del identificador DOM
+
+- Solo si la captura se pide con `includeDomIds: true` (por defecto `false`; la salida V1 no cambia y no tiene la propiedad `domId`).
+- Para cada nodo `button`/`link` se usa su `backendDOMNodeId` del árbol AX y `DOM.describeNode` (`depth: 0`) por CDP; se lee el atributo `id`.
+- Presupuesto: como máximo 64 consultas, 1 s por consulta y 3 s en total. Lo que no cabe en el presupuesto queda `null`.
+- Fallo seguro: una consulta que falla, expira o devuelve una forma inesperada deja `domId: null` en ese nodo. Si todas fallan, la captura
+  sigue como `complete` y el localizador actúa solo con nombres. Ningún fallo de lectura de ids aborta la captura.
+- Un identificador solo se acepta si cumple `^[A-Za-z][A-Za-z0-9_-]*$` y mide como máximo 128 caracteres; si no, queda `null`.
+
+### Criterios de aceptación de la ampliación (2026-12-18)
+
+1. Nombres: cada variante de la lista se localiza en su forma normalizada; subcadenas y frases con texto extra no cuentan (tests del localizador).
+2. Identificadores: `onetrust-reject-all-handler` y `CybotCookiebotDialogBodyButtonDecline` localizan sin texto reconocible; un identificador
+   fuera de lista no cuenta; la comparación es exacta.
+3. Prioridad: nombre e identificador en nodos distintos → `ambiguous`; un mismo nodo que casa por ambas vías → `found`.
+4. Lector CDP: éxito, fallo parcial, fallo total, forma malformada, presupuesto de 64 consultas (tests con sesión simulada).
+5. Chromium real: un botón «Opciones» con id `onetrust-reject-all-handler` recibe el único clic y produce `applied` con lecturas; la salida no contiene
+   el identificador ni el nombre del botón.
+6. Captura V1 sin `includeDomIds` idéntica (sus tests no cambian). El `domId` no aparece en ningún tipo publicado ni en el informe.
 
 ## Resultado `afterReject`
 

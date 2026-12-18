@@ -1,5 +1,6 @@
 import type { Locator } from "playwright";
 import type { PublicAuditCdpSessionV1 } from "./public-audit-cdp-network-interceptor-v1.js";
+import { readPublicAuditConsentDomIdsV1 } from "./public-audit-consent-dom-ids-v1.js";
 
 const MAX_SCREENSHOT_BYTES = 512 * 1024;
 const MAX_NODES = 256;
@@ -35,6 +36,8 @@ export type PublicAuditConsentUiNodeV1 = {
   role: string;
   text: string;
   states: Record<string, boolean>;
+  /** Solo si la captura se pidió con `includeDomIds`. Sirve para localizar; nunca se publica ni se guarda. */
+  domId?: string | null;
 };
 
 export type PublicAuditConsentUiCaptureV1 = {
@@ -50,6 +53,8 @@ export async function capturePublicAuditConsentUiV1(options: {
   page: PublicAuditConsentUiPageV1;
   session: PublicAuditCdpSessionV1;
   phase?: PublicAuditConsentUiCaptureV1["phase"];
+  /** Por defecto `false`: la salida no incluye `domId` y es idéntica a la captura sin identificadores. */
+  includeDomIds?: boolean;
 }): Promise<PublicAuditConsentUiCaptureV1> {
   const phase = options.phase ?? "before_consent";
   const viewport = readViewport(options.page);
@@ -68,18 +73,35 @@ export async function capturePublicAuditConsentUiV1(options: {
     if (screenshot.byteLength > MAX_SCREENSHOT_BYTES || projected.exceeded) {
       return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
+    if (options.includeDomIds === true) await attachDomIds(options.session, projected);
     return result(phase, "complete", null, viewport, screenshot, projected.nodes);
   } catch {
     return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
   }
 }
 
+type ProjectedTreeV1 = {
+  nodes: PublicAuditConsentUiNodeV1[];
+  /** `backendDOMNodeId` de cada nodo proyectado (solo para botones y enlaces; `null` en el resto). */
+  backendNodeIds: Array<number | null>;
+  exceeded: boolean;
+};
+
+/** Añade `domId` a cada nodo proyectado. Un fallo de lectura deja `null`; nunca aborta la captura. */
+async function attachDomIds(session: PublicAuditCdpSessionV1, projected: ProjectedTreeV1): Promise<void> {
+  const read = await readPublicAuditConsentDomIdsV1({ session, backendNodeIds: projected.backendNodeIds });
+  projected.nodes.forEach((node, index) => {
+    node.domId = read.ids[index] ?? null;
+  });
+}
+
 async function projectTree(
   value: unknown,
   page: PublicAuditConsentUiPageV1,
-): Promise<{ nodes: PublicAuditConsentUiNodeV1[]; exceeded: boolean }> {
+): Promise<ProjectedTreeV1> {
   if (!isRecord(value) || !Array.isArray(value.nodes)) throw new Error("public_audit_accessibility_tree_invalid");
   const nodes: PublicAuditConsentUiNodeV1[] = [];
+  const backendNodeIds: Array<number | null> = [];
   const visibilityChecks: Array<{ index: number; role: "checkbox" | "switch"; name: string }> = [];
   let textBytes = 0;
   let exceeded = false;
@@ -106,13 +128,18 @@ async function projectTree(
       }
     }
     nodes.push({ role, text, states });
+    backendNodeIds.push(role === "button" || role === "link" ? readBackendNodeId(rawNode.backendDOMNodeId) : null);
   }
   await Promise.all(visibilityChecks.map(async ({ index, role, name }) => {
     const node = nodes[index];
     if (!node) return;
     node.states.visible = await isUniquelyVisibleAccessibleControl(page, role, name);
   }));
-  return { nodes, exceeded };
+  return { nodes, backendNodeIds, exceeded };
+}
+
+function readBackendNodeId(value: unknown): number | null {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : null;
 }
 
 async function isUniquelyVisibleAccessibleControl(
