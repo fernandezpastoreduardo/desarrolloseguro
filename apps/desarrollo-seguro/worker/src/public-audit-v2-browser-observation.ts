@@ -1,6 +1,9 @@
 import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
 import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
+import { CookielessAuxBudget, auxProbeBudgetMs } from "./public-audit-v2-cookieless-aux-budget.js";
+import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat.js";
+import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
 import {
   MAX_OBSERVATION_DURATION_MS,
@@ -231,8 +234,10 @@ export async function observePublicAuditV2BeforeChoice(
       const entries = tracker.entries();
       // La recarga y el contexto limpio no son peticiones de la observación: ni sus peticiones ni sus bloqueos entran en ella.
       watch?.dispose();
-      tracker.pause();
+      const auxBudget = new CookielessAuxBudget();
       let proofs: CookielessProofs;
+      tracker.pause();
+      gate.enterAuxiliaryBudget(auxBudget);
       try {
         proofs = await cookieless.measureProofs({
           page,
@@ -242,6 +247,8 @@ export async function observePublicAuditV2BeforeChoice(
           signal: stop.signal,
           quietWindowMs,
           quietMaxWaitMs,
+          budget: auxBudget,
+          budgetMs: auxProbeBudgetMs(COOKIELESS_REPEAT_BUDGET_MS, performance.now() - startedAt),
           openCleanContext: () =>
             createGatedObservationContext(browser, {
               gate,
@@ -251,6 +258,7 @@ export async function observePublicAuditV2BeforeChoice(
             }),
         });
       } finally {
+        gate.exitAuxiliaryBudget();
         tracker.resume();
       }
       cookielessIdentifier = buildCookielessIdentifier(proofs.stored, proofs.repeat);
@@ -272,7 +280,8 @@ export async function observePublicAuditV2BeforeChoice(
           remainingMs: Math.max(0, timeoutMs - (performance.now() - startedAt)),
           ...(cookieless === undefined ? {} : {
             measureCookielessAfterReject: () => measureCookielessAfterReject(cookieless, {
-              page, context, tracker, requestedHostname, signal: stop.signal, quietWindowMs, quietMaxWaitMs,
+              page, context, tracker, gate, requestedHostname, signal: stop.signal, quietWindowMs, quietMaxWaitMs,
+              budgetMs: auxProbeBudgetMs(COOKIELESS_AFTER_REJECT_BUDGET_MS, performance.now() - startedAt),
             }),
           }),
         })
@@ -306,8 +315,8 @@ export async function observePublicAuditV2BeforeChoice(
 }
 
 /**
- * Prueba «almacenado» tras rechazar. El tracker se pausa durante la recarga para que sus peticiones no entren en las
- * listas de la observación; la pausa se levanta siempre.
+ * Prueba «almacenado» tras rechazar, con su cupo propio. El tracker y el gate principal quedan en pausa o fuera del
+ * cupo durante la recarga: sus peticiones y bytes no entran en la observación; ambos se restauran siempre.
  */
 async function measureCookielessAfterReject(
   cookieless: CookielessIdentifierMeasurement,
@@ -315,13 +324,17 @@ async function measureCookielessAfterReject(
     page: Page;
     context: BrowserContext;
     tracker: ThirdPartyRequestTracker;
+    gate: PrivacyBrowserRequestGate;
     requestedHostname: string;
     signal: AbortSignal;
     quietWindowMs: number;
     quietMaxWaitMs: number;
+    budgetMs: number;
   },
 ): Promise<PublicAuditV2CookielessIdentifier> {
+  const auxBudget = new CookielessAuxBudget();
   input.tracker.pause();
+  input.gate.enterAuxiliaryBudget(auxBudget);
   try {
     return await cookieless.measureAfterReject({
       page: input.page,
@@ -330,8 +343,11 @@ async function measureCookielessAfterReject(
       signal: input.signal,
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,
+      budget: auxBudget,
+      budgetMs: input.budgetMs,
     });
   } finally {
+    input.gate.exitAuxiliaryBudget();
     input.tracker.resume();
   }
 }

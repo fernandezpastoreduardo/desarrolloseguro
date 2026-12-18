@@ -7,6 +7,14 @@ export type PrivacyBrowserRequestDecision = {
   reason: "allowed_read" | "allowed_preference_preflight" | "allowed_preference_write" | "request_budget_exceeded" | "target_blocked" | "method_blocked";
 };
 
+/**
+ * Cupo propio de una prueba auxiliar. Mientras está activo, las peticiones cuentan aquí y no en el contador principal.
+ * `countRequest` devuelve `false` cuando el cupo ya no admite más peticiones; la petición se bloquea.
+ */
+export type AuxiliaryRequestCounter = {
+  countRequest(): boolean;
+};
+
 export type PrivacyBrowserRequestGateOptions = {
   requestedHostname: string;
   isThirdPartyHost: (requestedHostname: string, observedHostname: string) => boolean;
@@ -21,6 +29,7 @@ export class PrivacyBrowserRequestGate {
   private allowedPreferenceWrites = 0;
   private preferenceWriteUntil = 0;
   private budgetExceeded = false;
+  private auxiliary: AuxiliaryRequestCounter | undefined;
 
   constructor(private readonly options: PrivacyBrowserRequestGateOptions) {
     if (!Number.isSafeInteger(options.maxRequests) || options.maxRequests < 1) {
@@ -40,12 +49,29 @@ export class PrivacyBrowserRequestGate {
     this.preferenceWriteUntil = 0;
   }
 
+  /**
+   * Activa el cupo de una prueba auxiliar: las peticiones que llegan mientras dura cuentan solo en ese cupo. Al
+   * desactivarlo, el contador principal queda como estaba antes de activarlo.
+   */
+  enterAuxiliaryBudget(counter: AuxiliaryRequestCounter): void {
+    this.auxiliary = counter;
+  }
+
+  exitAuxiliaryBudget(): void {
+    this.auxiliary = undefined;
+  }
+
   inspect(urlInput: string, methodInput: string): PrivacyBrowserRequestDecision {
-    this.requests += 1;
-    if (this.requests > this.options.maxRequests) {
-      this.budgetExceeded = true;
-      this.preferenceWriteUntil = 0;
-      return decision(false, null, null, "request_budget_exceeded");
+    if (this.auxiliary !== undefined) {
+      // Un cupo auxiliar agotado no toca el presupuesto principal: solo degrada la prueba que lo usa.
+      if (!this.auxiliary.countRequest()) return decision(false, null, null, "request_budget_exceeded");
+    } else {
+      this.requests += 1;
+      if (this.requests > this.options.maxRequests) {
+        this.budgetExceeded = true;
+        this.preferenceWriteUntil = 0;
+        return decision(false, null, null, "request_budget_exceeded");
+      }
     }
 
     const method = methodInput.toUpperCase();

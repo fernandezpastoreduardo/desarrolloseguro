@@ -1,4 +1,5 @@
 import { EventEmitter } from "node:events";
+import { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
 import type { Page, Request, Response } from "playwright";
 import { describe, expect, it } from "vitest";
 import { CookielessIdentifierMeasurement, type CookielessAfterRejectInput } from "./public-audit-v2-cookieless-measurement.js";
@@ -54,6 +55,7 @@ type Scenario = {
   reload?: (page: FakePage) => Promise<void>;
   budgetMs?: number;
   signal?: AbortSignal;
+  budget?: CookielessAuxBudget;
 };
 
 /** Ejecuta la medición tras rechazar sobre una página falsa y devuelve el resultado publicable y los diagnósticos. */
@@ -68,6 +70,7 @@ async function runAfterReject(scenario: Scenario) {
     readStoredValues: scenario.readStored ?? (async () => []),
     signal: scenario.signal ?? new AbortController().signal,
     quietWindowMs: 5,
+    budget: scenario.budget ?? new CookielessAuxBudget(),
     quietMaxWaitMs: 1_000,
   };
   const identifier = await measurement.measureAfterReject({ ...input, ...(scenario.budgetMs === undefined ? {} : { budgetMs: scenario.budgetMs }) });
@@ -205,5 +208,51 @@ describe("traducción de la prueba tras rechazar a la medición publicable", () 
       .toEqual({ status: "measured", providers: [] });
     expect(afterRejectCookielessIdentifier({ status: "budget" })).toEqual({ status: "not_measured_budget", providers: [] });
     expect(afterRejectCookielessIdentifier({ status: "failed" })).toEqual({ status: "not_measured_failed", providers: [] });
+  });
+});
+
+/** Recarga con bytes declarados: solo cuenta para el cupo de bytes de la prueba. */
+function emitSizedRequest(page: EventEmitter, url: string, bytes: number): void {
+  const request = {
+    url: () => url,
+    resourceType: () => "fetch",
+    sizes: async () => ({ responseBodySize: bytes, responseHeadersSize: 0 }),
+  } as unknown as Request;
+  const response = { status: () => 200, headers: () => ({}), request: () => request } as unknown as Response;
+  page.emit("request", request);
+  page.emit("response", response);
+  page.emit("requestfinished", request);
+}
+
+describe("presupuesto propio de la prueba «almacenado» tras rechazar", () => {
+  it("degrades to not measured budget when its reload overflows its own budget, with a closed diagnostic", async () => {
+    const value = "ds-after-overflow-0001";
+    const { identifier, diagnostics } = await runAfterReject({
+      readStored: async () => [value],
+      budget: new CookielessAuxBudget(300, 100),
+      reload: async (page) => {
+        emitSizedRequest(page, PROVIDER_URL(value), 200);
+        page.emit("load");
+      },
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
+  });
+
+  it("does not read the stored values or reload when the probe has no time left", async () => {
+    let reads = 0;
+    const { identifier, diagnostics, reloads } = await runAfterReject({
+      budgetMs: 0,
+      readStored: async () => {
+        reads += 1;
+        return [];
+      },
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
+    expect(reads).toBe(0);
+    expect(reloads).toBe(0);
   });
 });

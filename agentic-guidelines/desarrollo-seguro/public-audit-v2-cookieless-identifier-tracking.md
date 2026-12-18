@@ -101,7 +101,7 @@ Lo que se decide aquí solo afecta a la medición sin cookies. Las listas de ter
 
 - Toda la prueba «repetido» (recarga y contexto limpio) tiene un tope de **30 s desde su inicio**, con una señal de aborto cooperativa. Al agotarse, la prueba es `budget` y el contexto limpio se cierra.
 - La carrera con el presupuesto no espera a que la operación pendiente de Playwright termine: la prueba devuelve `budget` y el cierre de la sesión libera lo que quede.
-- La observación se detiene igual que antes si la puerta de peticiones supera su presupuesto compartido (`request_budget_exceeded`); las peticiones de las cargas auxiliares cuentan para ese presupuesto.
+- Las peticiones y bytes de las cargas auxiliares **no** cuentan para el presupuesto principal de la observación. Cada prueba auxiliar tiene su propio cupo (sección «Presupuesto de las pruebas auxiliares»). Solo el tráfico de la observación principal puede detener la observación con `request_budget_exceeded`.
 
 ### Semántica de estado (C2b)
 
@@ -128,6 +128,27 @@ Etapas `repeat_reload` y `repeat_clean_context`. Causas: `reload_failed`, `clean
 - Chromium real con páginas y servidores loopback: identificador generado y persistido por el cliente (en `window.name`) que se repite en la recarga y no aparece en el contexto limpio → `repeated`; valor distinto en cada carga → sin proveedor; valor fijo del sitio en el contexto limpio → sin proveedor; valor en `localStorage` y repetido → `both`. Ni el resultado ni los diagnósticos contienen el valor.
 - Limitación de verificación: la redirección HSTS interna de Chromium no se pudo reproducir en el laboratorio local (HSTS no se almacena con certificados sin confianza). Su exclusión se verifica con la cabecera `non-authoritative-reason` en pruebas unitarias.
 - Validador: acepta `not_measured_budget` y `not_measured_failed` con proveedores `stored` o `repeated`; rechaza `both` fuera de `measured` y proveedores con `not_measured_disabled`.
+
+## Presupuesto de las pruebas auxiliares
+
+Alcance: las cargas auxiliares sin cookies (recarga y contexto limpio de «repetido» y «almacenado», y recarga de «almacenado» tras rechazar). Corrige un fallo anterior en el que una prueba auxiliar que superaba el presupuesto principal hacía fallar toda la observación y perdía la carga principal ya medida.
+
+### Reglas
+
+- **Cupo propio por prueba auxiliar:** 300 peticiones y 16 MiB recibidos (cabeceras y cuerpo). Son constantes con nombre en `public-audit-v2-cookieless-aux-budget.ts`. Cada prueba (la de antes de elegir y la de tras rechazar) tiene un cupo nuevo.
+- **Aislamiento:** mientras una prueba auxiliar se ejecuta, sus peticiones cuentan solo en su cupo, y sus bytes no suman al contador de bytes ni al de peticiones de la observación principal. Al terminar la prueba, el estado del contador principal es el mismo que antes de empezarla.
+- **Degradación:** al agotarse el cupo, la prueba queda `budget` (o `not_measured_budget` en la variante tras rechazar) con el diagnóstico `budget_exceeded` de su etapa. La observación principal, su carga y sus filas ya medidas se conservan, y la observación no falla.
+- **Tope duro de tiempo:** ninguna prueba auxiliar puede terminar después de 100 s desde el inicio de la observación (`COOKIELESS_AUX_HARD_DEADLINE_MS`). El tiempo de cada prueba es el menor entre su tope propio (30 s la de antes de elegir, 15 s la de tras rechazar) y lo que queda hasta ese tope. Si no queda tiempo, la prueba no se ejecuta: no lee el almacenamiento ni recarga la página, y sale en `budget` con `budget_exceeded`.
+- **Tras rechazar:** la prueba es una carga más, sin excepciones. Su desbordamiento no altera la lectura posterior al clic ni las peticiones de terceros ya capturadas.
+
+### Criterios de aceptación
+
+- Módulo (`public-audit-v2-cookieless-aux-budget.spec.ts`): el cupo admite exactamente 300 peticiones y bloquea la 301; los bytes que superan 16 MiB agotan el cupo; el cupo agotado aborta su señal y rechaza las peticiones siguientes; el tope duro devuelve 0 pasados los 100 s y recorta la prueba a lo que queda.
+- Puerta de peticiones (mismo archivo): las peticiones auxiliares cuentan en el cupo y no en el contador principal; el desbordamiento auxiliar bloquea la petición pero no marca el presupuesto principal como superado; tras la prueba la puerta principal sigue admitiendo peticiones.
+- Pruebas auxiliares sin navegador (`public-audit-v2-cookieless-repeat.spec.ts`, `public-audit-v2-cookieless-after-reject.spec.ts`): desbordamiento de bytes durante la recarga → `budget` con `repeat_reload`; desbordamiento durante el contexto limpio → «almacenado» `completed` se conserva y «repetido» es `budget` con `repeat_clean_context`; sin tiempo, la prueba no lee, no recarga y no abre contexto; la prueba tras rechazar desbordada → `not_measured_budget` con `after_reject_reload`.
+- Observación sin navegador (`public-audit-v2-browser-observation.spec.ts`): desbordamiento de peticiones durante la recarga → `observed`, `not_measured_budget`, la petición del tracker principal se conserva y no hay descartes; desbordamiento durante la prueba tras rechazar → la observación sigue `observed`, la prueba queda `not_measured_budget`, y una petición posterior de la página principal sigue admitida; con el tope duro superado, no hay recarga y la medición sale en `budget`.
+- Chromium real (`public-audit-v2-browser-observation.chromium.integration.spec.ts`): una recarga que emite más peticiones que el cupo auxiliar deja la prueba en `not_measured_budget`, conserva la petición del tracker de la carga principal con respuesta 200 y no añade descartes.
+- Tracker (`public-audit-v2-browser-request-tracker`): los bytes de una petición terminada con el tracker en pausa no suman al contador principal ni a su presupuesto; los de una carga auxiliar sí suman al cupo de esa carga.
 
 ## Prueba almacenada: criterio temporal (corrección tras el dictamen de 2026-12-18)
 

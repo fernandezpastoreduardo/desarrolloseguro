@@ -51,6 +51,8 @@ export class ThirdPartyRequestTracker {
     private readonly counter: DiscardCounter,
     private readonly onTrackedRequest?: TrackedRequestListener,
     private readonly onTrackedResponse?: TrackedResponseListener,
+    /** Aviso con los bytes de cada petición contada. Lo usan las cargas auxiliares para su cupo propio. */
+    private readonly onReceivedBytes?: (bytes: number) => void,
   ) {
     this.ownHostnames = new Set([requestedHostname]);
   }
@@ -184,18 +186,25 @@ export class ThirdPartyRequestTracker {
     entry.outcome = "failed";
   }
 
-  /** Suma cabeceras y cuerpo recibidos de cada petición terminada; si se supera el presupuesto, se marca. */
+  /**
+   * Suma cabeceras y cuerpo recibidos de cada petición terminada; si se supera el presupuesto, se marca. Una petición que
+   * termina con el tracker en pausa (carga auxiliar) no suma nada aquí: el contador principal no cambia.
+   */
   private onRequestFinished(request: Request): void {
     if (this.blockedRequests.has(request)) return;
+    const counted = !this.paused;
     const pending: Promise<void> = request
       .sizes()
       .then(
         (sizes) => {
-          this.receivedBytes += sizes.responseBodySize + sizes.responseHeadersSize;
+          if (!counted) return;
+          const bytes = sizes.responseBodySize + sizes.responseHeadersSize;
+          this.receivedBytes += bytes;
+          this.onReceivedBytes?.(bytes);
           if (this.receivedBytes > MAX_OBSERVATION_RECEIVED_BYTES) this.overflowed = true;
         },
         () => {
-          this.byteCountFailed = true;
+          if (counted) this.byteCountFailed = true;
         },
       )
       .finally(() => {

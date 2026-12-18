@@ -232,6 +232,17 @@ describe("V2 recorrido de la medición sin cookies tras rechazar (variante poste
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject")).toEqual([]);
   });
 
+  it("keeps the before-choice finding when the after-reject proof overflows its own budget, and publishes that state as a row only", () => {
+    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] }, { status: "not_measured_budget", providers: [] });
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([
+      expect.objectContaining({ phase: "before_consent", status: "accredited" }),
+    ]);
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject")).toEqual([]);
+    expect(identifierRows(report).filter((row) => row.phase === "rejected")).toEqual([
+      expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget", phase: "rejected" }),
+    ]);
+  });
+
   it("leaves the report unchanged when the after-reject measurement is absent", () => {
     const withoutMeasurement = publish();
     expect(identifierRows(withoutMeasurement.report).filter((row) => row.phase === "rejected")).toEqual([]);

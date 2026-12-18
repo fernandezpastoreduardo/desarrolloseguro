@@ -2,6 +2,7 @@ import type { Page } from "playwright";
 import type { CookielessDiagnosticCause, CookielessDiagnosticEmitter, CookielessDiagnosticStage } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import { loadOnce, ProbeStepFailure, raceAbort, type LoadOptions } from "./public-audit-v2-cookieless-load.js";
+import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
 import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
 import type { StoredProofOutcome } from "./public-audit-v2-cookieless-result.js";
 import { storedProofFromReload } from "./public-audit-v2-cookieless-stored-proof.js";
@@ -30,7 +31,10 @@ export type AfterRejectStoredProofDeps = {
   emit: CookielessDiagnosticEmitter;
   quietWindowMs: number;
   quietMaxWaitMs: number;
+  /** Tiempo de la prueba. `0` o menos: no se ejecuta (sale en `budget`, sin leer ni recargar). */
   budgetMs?: number;
+  /** Cupo propio de peticiones y bytes de la prueba; su agotamiento degrada solo esta prueba. */
+  budget: CookielessAuxBudget;
 };
 
 /** Fallo de la recarga o de la lectura con la etapa en curso; el registro de huellas ya emitió su diagnóstico. */
@@ -39,17 +43,22 @@ class RecorderFailure extends Error {}
 /** Resultado de la prueba tras rechazar: reutiliza la forma de «almacenado» de antes de elegir. */
 export async function runStoredProofAfterReject(deps: AfterRejectStoredProofDeps): Promise<StoredProofOutcome> {
   const budgetMs = deps.budgetMs ?? COOKIELESS_AFTER_REJECT_BUDGET_MS;
+  if (budgetMs <= 0) {
+    deps.emit("after_reject_reload", "budget_exceeded");
+    return { status: "budget" };
+  }
   const startedAt = performance.now();
   const budget = new AbortController();
   const budgetTimer = setTimeout(() => budget.abort(), budgetMs);
-  const signal = AbortSignal.any([budget.signal, deps.signal]);
+  const signal = AbortSignal.any([budget.signal, deps.budget.signal, deps.signal]);
   const state: { stage: CookielessDiagnosticStage } = { stage: "stored_values" };
   const work = runAfterRejectSteps(deps, state, { signal, budgetMs, startedAt });
   work.catch(() => undefined);
   try {
     return await raceAbort(work, signal);
   } catch (error) {
-    if (budget.signal.aborted || performance.now() - startedAt >= budgetMs) {
+    // Agotar el cupo propio o el tiempo degrada solo esta prueba; la observación y su carga principal se conservan.
+    if (budget.signal.aborted || performance.now() - startedAt >= budgetMs || deps.budget.exhausted) {
       deps.emit(state.stage, "budget_exceeded");
       return { status: "budget" };
     }
@@ -91,6 +100,7 @@ async function runAfterRejectSteps(
     quietMaxWaitMs: deps.quietMaxWaitMs,
     signal: run.signal,
     remainingMs,
+    budget: deps.budget,
   };
   const recorder = deps.createRecorder();
   const entries = await loadOnce(deps.page, recorder, options, (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
