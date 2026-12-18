@@ -105,12 +105,8 @@ describe("accredited legal finding presentation", () => {
     expect(within(legal).getByText(/Precepto:/u).closest("p")).toHaveTextContent("Precepto: Ley 34/2002 (texto consolidado), art. 38.4.g.");
     expect(within(legal).getByText(/Clasificación:/u).closest("p")).toHaveTextContent("Clasificación: infracción administrativa.");
     const provision = within(legal).getByText(/Precepto:/u).closest("article")!;
-    expect(within(provision).getByText(/Calificación legal:/u).closest("p")).toHaveTextContent(
-      "Calificación legal: infracción leve (art. 38.4.g LSSI).",
-    );
-    expect(within(provision).getByText(/Organismo competente:/u).closest("p")).toHaveTextContent(
-      "Organismo competente: Agencia Española de Protección de Datos (AEPD).",
-    );
+    expect(within(provision).queryByText(/Calificación legal:/u)).toBeNull();
+    expect(within(provision).queryByText(/Organismo competente:/u)).toBeNull();
     expect(within(provision).getByText(/Vía de actuación:/u).closest("p")).toHaveTextContent("De oficio o por denuncia; la denuncia no es requisito.");
     const block = within(legal).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1);
     expect(block).toHaveLength(1);
@@ -119,6 +115,34 @@ describe("accredited legal finding presentation", () => {
     expect(within(legal).queryByText(/Multa máxima prevista:/u)).not.toBeInTheDocument();
     expect(within(legal).queryByText(/Escala económica/u)).not.toBeInTheDocument();
     expect(container.textContent?.match(/Multa máxima/gu)).toHaveLength(1);
+    expect(container.textContent?.match(/Calificación legal:/gu)).toHaveLength(1);
+    expect(container.textContent?.match(/Organismo competente:/gu)).toHaveLength(1);
+  });
+
+  it("shows the common block once with observation date, methodology versions, legal evidence refs and the rectification route", () => {
+    render(<PublicAuditReportFindingsSection report={legalPresentationReport()} />);
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(within(legal).getByText("Fecha de observación").closest("div")).toHaveTextContent("10 dic 2026, 10:00 UTC");
+    expect(within(legal).getByText("Versión de metodología").closest("div")).toHaveTextContent(
+      "Reglas public-audit-rules-v1 · Rúbrica public-audit-rubric-v2",
+    );
+    const refs = within(legal).getByRole("list", { name: "Referencias de evidencia de los hallazgos legales" });
+    expect(within(refs).getAllByRole("listitem").map((item) => item.textContent)).toEqual([COOKIE_EVIDENCE_REF]);
+    expect(within(legal).getByText(/Referencias de evidencia usadas por los hallazgos legales/u)).toBeInTheDocument();
+    const link = within(legal).getByRole("link", { name: "procedimiento habilitado por Desarrollo Seguro" });
+    expect(link).toHaveAttribute("href", "/desarrollo-seguro/metodologia.html#si-un-informe-es-erroneo");
+    expect(link.closest("p")?.textContent).toBe(
+      "Los hallazgos se fundamentan en evidencias técnicas obtenidas durante la auditoría y en la metodología vigente en la fecha indicada. El titular del servicio puede solicitar su revisión o rectificación mediante el procedimiento habilitado por Desarrollo Seguro.",
+    );
+    expect(within(legal).getAllByText(PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1)).toHaveLength(1);
+  });
+
+  it("labels the audit completion date when the cited evidence has no observation date", () => {
+    render(<PublicAuditReportFindingsSection report={legalPresentationReport(null)} />);
+    const legal = screen.getByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" }).closest("section")!;
+    expect(within(legal).getByText("Fecha de observación").closest("div")).toHaveTextContent(
+      "fecha de finalización de la auditoría; las evidencias citadas no tienen fecha de observación",
+    );
   });
 
   it("lists each legal finding with its own text only, without the common legal block", () => {

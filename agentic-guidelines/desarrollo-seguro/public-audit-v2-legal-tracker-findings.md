@@ -87,7 +87,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 
 - Integrada en `assemblePublicAuditBaselineAggregateV2` mediante `public-audit-before-choice-legal-findings-v2.ts`: un hallazgo por proveedor, grupo de hechos, consecuencia `es-lssi` y `summaryCode: "confirmed_legal_violation"`.
 - Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador y activación pendientes: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
-- El parser de consecuencias no tiene campo para la tipificación «leve». La vista la presenta desde su tabla de calificaciones por precepto (`getLegalTipificationLabel`, clave `es-lssi:38.4.g`), no desde el esquema. El artículo de obligación (22.2) se registra en esta especificación.
+- El parser de consecuencias no tiene campo para la tipificación «leve». La calificación se presenta solo en el bloque legal común de «Normativa y procedimiento» (texto fijo `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`), no por precepto desde la tabla de calificaciones (`getLegalTipificationLabel`, clave `es-lssi:38.4.g`), que la vista ya no usa en el informe. El artículo de obligación (22.2) se registra en esta especificación.
 - Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Se activa cuando el procesador con navegador está registrado, lo que ocurre en producción desde el 2026-12-17 (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose).
 
 ## Decisión del desarrollador (2026-12-16)
@@ -103,7 +103,7 @@ Decisión del desarrollador. La regla A sigue siendo una infracción acreditada.
 ### Separación de severidad y calificación legal
 
 - La severidad del modelo (`grave`) es un **criterio interno del informe**. Se muestra con esa etiqueta exacta: «Severidad del informe (criterio interno)». Afecta a la nota (rúbrica), no a la calificación legal.
-- La calificación legal se muestra aparte, en el bloque «Normativa y procedimiento», como «Calificación legal: infracción leve (art. 38.4.g LSSI)». Sale de la tabla de precepto `es-lssi` / `38.4.g`.
+- La calificación legal se muestra una sola vez, en el bloque común de «Normativa y procedimiento», dentro del texto fijo «Calificación legal: infracción leve, artículo 38.4.g de la LSSI».
 - Ningún texto publicado usa «grave», «graves» o «gravedad» como adjetivo o sustantivo de la infracción. Los textos de nota interna (límites por severidad, grupos de hechos de la rúbrica) usan «Severidad del informe (criterio interno)».
 - La cuantía sigue siendo máximo legal de 30.000 € (art. 39.1). La cuantía final depende de los criterios del art. 40 y no hay resolución. La competencia es de la AEPD (art. 43.1).
 
@@ -131,6 +131,18 @@ La sección «Cookies, almacenamiento y terceros antes de elegir» muestra las m
 - El bloque completo se muestra una sola vez, en la sección «Normativa y procedimiento». Ahí es el único aviso de cuantía.
 - No se muestra importe por hallazgo ni sumas. La línea «Multa máxima prevista» por precepto se elimina porque el bloque común ya la cubre; la cuantía es el máximo legal por tipo de infracción y no se acumula automáticamente con otros hallazgos.
 - Criterios de aceptación de esta presentación: (a) ningún hallazgo de la lista contiene «Calificación legal» ni «no se acumula»; (b) el bloque aparece una vez en el informe; (c) el dato publicado contiene el bloque íntegro; (d) no aparece «Multa máxima prevista» en ningún hallazgo.
+
+### Bloque común de «Normativa y procedimiento» (2026-12-18)
+
+Componente `LegalReportCommonBlock` (`public-audit-report-legal-common-block.tsx`), con sus datos en `getLegalReportCommonFacts` (`public-audit-report-legal-common-facts.ts`). Se muestra una sola vez, dentro de la sección «Normativa y procedimiento», solo si hay consecuencias legales. Campos usados, todos ya publicados en el informe:
+
+- **Fecha de observación:** el `observedAt` más temprano de las evidencias citadas por los hallazgos de clasificación `legal` (`measurementObservedAt`), en UTC. Si ninguna evidencia citada tiene fecha, se usa `completedAt` de la auditoría y se indica expresamente que es la fecha de finalización. Si tampoco hay fecha válida, muestra «Fecha de observación no disponible en el informe». Nunca se inventa una fecha.
+- **Versión de metodología:** `deterministicRulesVersion` (reglas) y `rubricVersion` (rúbrica), mostrados con su código.
+- **Referencias de evidencia:** `evidenceRefs` de los hallazgos legales, sin repetir, en el orden de aparición. Sin referencias, lo indica.
+- **Criterio legal:** el texto íntegro `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`.
+- **Procedimiento de rectificación:** la frase fija «Los hallazgos se fundamentan en evidencias técnicas obtenidas durante la auditoría y en la metodología vigente en la fecha indicada. El titular del servicio puede solicitar su revisión o rectificación mediante el procedimiento habilitado por Desarrollo Seguro.», con enlace («procedimiento habilitado por Desarrollo Seguro») a `/desarrollo-seguro/metodologia.html#si-un-informe-es-erroneo`. Ese ancla es el apartado «Si un informe es erróneo» de la metodología.
+
+Criterios de aceptación: (e) el bloque común aparece una vez y contiene cada campo anterior; (f) la fecha usa `observedAt` de las evidencias legales y, sin ella, la fecha de finalización etiquetada; (g) las referencias son los `evidenceRefs` únicos de los hallazgos legales, sin los de hallazgos técnicos; (h) la frase de procedimiento coincide literalmente y el enlace apunta al ancla; (i) el resto de `Calificación legal` y `Organismo competente` deja de aparecer por precepto.
 
 ### Textos afectados
 
