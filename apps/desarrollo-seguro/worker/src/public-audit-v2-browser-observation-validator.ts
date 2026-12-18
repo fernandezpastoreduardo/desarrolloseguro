@@ -36,6 +36,7 @@ export const OBSERVATION_ISSUE_CODES = [
   "observation_after_reject_unexpected",
   "observation_after_reject_missing",
   "after_reject_shape_invalid",
+  "after_reject_cookieless_invalid",
   "after_reject_status_invalid",
   "after_reject_observed_at_invalid",
   "observation_cookieless_missing",
@@ -66,6 +67,8 @@ const COOKIELESS_PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const AFTER_REJECT_APPLIED_KEYS = [
   "status", "observedAt", "cookies", "webStorage", "thirdPartyRequests", "pageLoad", "pendingRequestCount",
 ] as const;
+/** Tras rechazar, la medición sin cookies solo tiene la prueba «almacenado»: nunca `repeated` ni `both`. */
+const AFTER_REJECT_COOKIELESS_KEYS = [...AFTER_REJECT_APPLIED_KEYS, "cookielessIdentifier"] as const;
 const AFTER_REJECT_NON_APPLIED_KEYS = ["status"] as const;
 const AFTER_REJECT_STATUS_VALUES: readonly unknown[] = ["applied", ...PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES];
 const NAVIGATION_FAILURE_CODES: readonly unknown[] = ["navigation_failed", "navigation_timeout", "navigation_no_response"];
@@ -118,7 +121,7 @@ export function observationIssues(
   if (!Number.isSafeInteger(discardedEntries) || (discardedEntries as number) < 0) issues.add("observation_discarded_entries_invalid");
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   checkNavigationCause(value, status, failureCode, issues);
-  checkAfterReject(value, status, afterRejectRequested, issues);
+  checkAfterReject(value, status, afterRejectRequested, cookielessRequested, issues);
   checkCookieless(value, status, cookielessRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
@@ -162,6 +165,7 @@ function checkAfterReject(
   value: Record<string, unknown>,
   status: unknown,
   requested: boolean,
+  cookielessRequested: boolean,
   issues: Set<ObservationIssueCode>,
 ): void {
   const expected = requested && status === "observed";
@@ -173,7 +177,7 @@ function checkAfterReject(
     issues.add("observation_after_reject_unexpected");
     return;
   }
-  for (const issue of afterRejectIssues(value.afterReject)) issues.add(issue);
+  for (const issue of afterRejectIssues(value.afterReject, cookielessRequested)) issues.add(issue);
 }
 
 /**
@@ -222,13 +226,18 @@ function isStrictlyAscendingProviderIds(providers: readonly unknown[]): boolean 
   return ids.every((id, index) => index === 0 || ids[index - 1]! < id);
 }
 
-function afterRejectIssues(value: unknown): ObservationIssueCode[] {
+function afterRejectIssues(value: unknown, cookielessRequested: boolean): ObservationIssueCode[] {
   if (!isRecord(value)) return ["after_reject_shape_invalid"];
   if (!AFTER_REJECT_STATUS_VALUES.includes(value.status)) return ["after_reject_status_invalid"];
   if (value.status !== "applied") {
     return hasExactKeys(value, AFTER_REJECT_NON_APPLIED_KEYS) ? [] : ["after_reject_shape_invalid"];
   }
-  if (!hasExactKeys(value, AFTER_REJECT_APPLIED_KEYS)) return ["after_reject_shape_invalid"];
+  // Con la medición pedida, una lectura `applied` trae su medición tras rechazar; sin pedirla, no puede traerla.
+  const keys = cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS;
+  if (!hasExactKeys(value, keys)) return ["after_reject_shape_invalid"];
+  if (cookielessRequested && !afterRejectCookielessIssuesAreEmpty(value.cookielessIdentifier)) {
+    return ["after_reject_cookieless_invalid"];
+  }
   if (!Array.isArray(value.cookies) || !Array.isArray(value.webStorage) || !Array.isArray(value.thirdPartyRequests)) {
     return ["after_reject_shape_invalid"];
   }
@@ -240,6 +249,13 @@ function afterRejectIssues(value: unknown): ObservationIssueCode[] {
   checkList(value.thirdPartyRequests, MAX_THIRD_PARTY_REQUESTS, "third_party_requests", isThirdPartyRequest, issues);
   checkPageLoad("observed", value.pageLoad, value.pendingRequestCount, issues);
   return [...issues];
+}
+
+/** Tras rechazar solo cabe la prueba «almacenado» (proveedor `stored`), con el estado y la coherencia de la medición. */
+function afterRejectCookielessIssuesAreEmpty(value: unknown): boolean {
+  if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return false;
+  if (value.status === "not_measured_disabled" || cookielessIssues(value).length > 0) return false;
+  return (value.providers as Array<{ proof: string }>).every((provider) => provider.proof === "stored");
 }
 
 /** La causa interna solo puede acompañar a un fallo de navegación; nunca a un resultado observado. */

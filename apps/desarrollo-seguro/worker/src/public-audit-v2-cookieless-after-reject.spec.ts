@@ -1,0 +1,209 @@
+import { EventEmitter } from "node:events";
+import type { Page, Request, Response } from "playwright";
+import { describe, expect, it } from "vitest";
+import { CookielessIdentifierMeasurement, type CookielessAfterRejectInput } from "./public-audit-v2-cookieless-measurement.js";
+import { afterRejectCookielessIdentifier } from "./public-audit-v2-cookieless-after-reject.js";
+import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+
+/*
+ * Prueba «almacenado» tras rechazar (variante posterior al rechazo) con una página falsa: los eventos de red se emiten a
+ * mano. Comprueba la instantánea antes de la recarga, el criterio de respuesta real, los fallos con causa cerrada y el
+ * presupuesto propio. No hay prueba «repetido» ni contexto limpio en esta fase.
+ */
+
+const HOST = "scan-fixture.example.net";
+const START_URL = `https://${HOST}/`;
+const PROVIDER_URL = (value: string) => `https://www.google-analytics.com/g/collect?cid=${value}`;
+const CATALOG = createDefaultPublicAuditTrackerCatalogV2();
+
+class FakePage extends EventEmitter {
+  reloads = 0;
+  reloadImpl: (page: FakePage) => Promise<void> = async () => undefined;
+
+  url(): string {
+    return START_URL;
+  }
+
+  async reload(): Promise<null> {
+    this.reloads += 1;
+    await this.reloadImpl(this);
+    return null;
+  }
+}
+
+function emitProviderRequest(page: EventEmitter, url: string, status = 200, headers: Record<string, string> = {}): void {
+  const request = {
+    url: () => url,
+    resourceType: () => "image",
+    sizes: async () => ({ responseBodySize: 0, responseHeadersSize: 0 }),
+  } as unknown as Request;
+  const response = { status: () => status, headers: () => headers, request: () => request } as unknown as Response;
+  page.emit("request", request);
+  page.emit("response", response);
+  page.emit("requestfinished", request);
+}
+
+function loadWith(page: EventEmitter, requests: Array<{ url: string; status?: number; headers?: Record<string, string> }>): void {
+  for (const item of requests) emitProviderRequest(page, item.url, item.status, item.headers);
+  page.emit("load");
+}
+
+type Scenario = {
+  readStored?: CookielessAfterRejectInput["readStoredValues"];
+  reload?: (page: FakePage) => Promise<void>;
+  budgetMs?: number;
+  signal?: AbortSignal;
+};
+
+/** Ejecuta la medición tras rechazar sobre una página falsa y devuelve el resultado publicable y los diagnósticos. */
+async function runAfterReject(scenario: Scenario) {
+  const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+  const measurement = new CookielessIdentifierMeasurement({ catalog: CATALOG, writeDiagnostic: (value) => diagnostics.push(value) });
+  const page = new FakePage();
+  page.reloadImpl = scenario.reload ?? (async (current) => loadWith(current, []));
+  const input: CookielessAfterRejectInput = {
+    page: page as unknown as Page,
+    requestedHostname: HOST,
+    readStoredValues: scenario.readStored ?? (async () => []),
+    signal: scenario.signal ?? new AbortController().signal,
+    quietWindowMs: 5,
+    quietMaxWaitMs: 1_000,
+  };
+  const identifier = await measurement.measureAfterReject({ ...input, ...(scenario.budgetMs === undefined ? {} : { budgetMs: scenario.budgetMs }) });
+  return { identifier, diagnostics, reloads: page.reloads };
+}
+
+const NEVER = (): Promise<never> => new Promise<never>(() => undefined);
+
+describe("prueba «almacenado» tras rechazar", () => {
+  it("publishes a provider whose reload request carries a value already stored before the reload", async () => {
+    const value = "ds-after-stored-0001";
+    const { identifier, diagnostics, reloads } = await runAfterReject({
+      readStored: async () => [value],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL(value) }]),
+    });
+
+    expect(reloads).toBe(1);
+    expect(identifier).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] });
+    expect(diagnostics).toEqual([]);
+  });
+
+  it("does not publish a value that the reload itself writes and sends", async () => {
+    const value = "ds-after-written-0002";
+    const storage: string[] = [];
+    const { identifier } = await runAfterReject({
+      readStored: async () => [...storage],
+      reload: async (page) => {
+        storage.push(value);
+        loadWith(page, [{ url: PROVIDER_URL(value) }]);
+      },
+    });
+
+    expect(identifier).toEqual({ status: "measured", providers: [] });
+  });
+
+  it("does not publish a value in the snapshot that the reload does not send", async () => {
+    const value = "ds-after-snapshot-0003";
+    const { identifier } = await runAfterReject({
+      readStored: async () => [value],
+      reload: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-after-other-0004") }]),
+    });
+
+    expect(identifier).toEqual({ status: "measured", providers: [] });
+  });
+
+  it("applies the real-response criterion: an HSTS internal 307 does not prove storage", async () => {
+    const value = "ds-after-hsts-0005";
+    const { identifier } = await runAfterReject({
+      readStored: async () => [value],
+      reload: async (page) => loadWith(page, [
+        { url: PROVIDER_URL(value), status: 307, headers: { "non-authoritative-reason": "HSTS" } },
+      ]),
+    });
+
+    expect(identifier).toEqual({ status: "measured", providers: [] });
+  });
+
+  it("reports failed without reloading when the snapshot cannot be read, with a closed diagnostic", async () => {
+    const { identifier, diagnostics, reloads } = await runAfterReject({
+      readStored: async () => {
+        throw new Error("storage unreadable");
+      },
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(reloads).toBe(0);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "stored_values", causeCode: "stored_values_read_failed" }]);
+  });
+
+  it("reports failed with the after-reject reload stage when the reload throws", async () => {
+    const { identifier, diagnostics } = await runAfterReject({
+      readStored: async () => ["ds-after-reload-0006"],
+      reload: async () => {
+        throw new Error("reload exploded");
+      },
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "reload_failed" }]);
+  });
+
+  it("reports budget when the snapshot never settles within the budget, without reloading", async () => {
+    const { identifier, diagnostics, reloads } = await runAfterReject({
+      readStored: NEVER as unknown as CookielessAfterRejectInput["readStoredValues"],
+      budgetMs: 80,
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(reloads).toBe(0);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "stored_values", causeCode: "budget_exceeded" }]);
+  });
+
+  it("reports budget when the reload never settles within its own budget", async () => {
+    const { identifier, diagnostics } = await runAfterReject({
+      readStored: async () => ["ds-after-budget-0007"],
+      reload: NEVER as unknown as (page: FakePage) => Promise<void>,
+      budgetMs: 80,
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
+  });
+
+  it("reports probe_aborted when the observation is stopped", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const { identifier, diagnostics } = await runAfterReject({
+      readStored: async () => ["ds-after-abort-0008"],
+      signal: controller.signal,
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(diagnostics.map((diagnostic) => diagnostic.causeCode)).toEqual(["probe_aborted"]);
+  });
+
+  it("never writes the value or the fingerprint into its diagnostics", async () => {
+    const value = "ds-after-leak-0009";
+    const { diagnostics } = await runAfterReject({
+      readStored: async () => [value],
+      reload: async () => {
+        throw new Error(value);
+      },
+    });
+
+    expect(JSON.stringify(diagnostics)).not.toContain(value);
+  });
+});
+
+describe("traducción de la prueba tras rechazar a la medición publicable", () => {
+  it("maps a completed proof to measured with stored providers only, and failures or budget to no providers", () => {
+    expect(afterRejectCookielessIdentifier({
+      status: "completed", providerIds: ["google-analytics"], fingerprintsByProvider: { "google-analytics": ["f"] },
+    })).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] });
+    expect(afterRejectCookielessIdentifier({ status: "completed", providerIds: [], fingerprintsByProvider: {} }))
+      .toEqual({ status: "measured", providers: [] });
+    expect(afterRejectCookielessIdentifier({ status: "budget" })).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(afterRejectCookielessIdentifier({ status: "failed" })).toEqual({ status: "not_measured_failed", providers: [] });
+  });
+});

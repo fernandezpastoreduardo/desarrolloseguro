@@ -31,7 +31,7 @@ export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "cookie", "web_storage", "third_party_request",
   "identifier_measurement", "identifier_transmission",
 ] as const;
-/** Filas de la medición sin cookies (C3b-1). Solo existen en `before_consent`; no declaran categoría de dato. */
+/** Filas de la medición sin cookies (C3b-1 y tras rechazar). Solo existen en `before_consent` o `rejected`; no declaran categoría de dato. */
 const IDENTIFIER_PROVIDER_ID = /^[a-z0-9-]{1,64}$/u;
 export const PUBLIC_AUDIT_DATA_CATEGORIES_V1 = [
   "network_metadata", "cookie_identifier", "storage_identifier", "form_field",
@@ -183,12 +183,12 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicA
   }
   if (input.type === "identifier_measurement") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "status"]);
-    if (base.phase !== "before_consent") invalid();
+    if (!isIdentifierPhase(base.phase)) invalid();
     return { ...base, type: "identifier_measurement", status: enumValue(input.status, PUBLIC_AUDIT_IDENTIFIER_MEASUREMENT_STATUSES_V1) };
   }
   if (input.type === "identifier_transmission") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof"]);
-    if (base.phase !== "before_consent" || typeof input.providerId !== "string" || !IDENTIFIER_PROVIDER_ID.test(input.providerId)) invalid();
+    if (!isIdentifierPhase(base.phase) || typeof input.providerId !== "string" || !IDENTIFIER_PROVIDER_ID.test(input.providerId)) invalid();
     return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1) };
   }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
@@ -235,21 +235,32 @@ function parseAttribution(input: unknown, kind: "service" | "organization" | "ju
 type IdentifierMeasurementRowV1 = Extract<PublicAuditPublishedEvidenceV1, { type: "identifier_measurement" }>;
 type IdentifierTransmissionRowV1 = Extract<PublicAuditPublishedEvidenceV1, { type: "identifier_transmission" }>;
 
+/** Fases que admiten filas de identificador: antes de elegir y tras rechazar (checkpoint `after_action`). */
+function isIdentifierPhase(phase: PublicAuditPhaseV1): boolean {
+  return phase === "before_consent" || phase === "rejected";
+}
+
 /**
- * La medición sin cookies se publica como mucho una vez (`identifier_measurement`). Cada proveedor acreditado
- * (`identifier_transmission`) necesita esa medición, no repite proveedor y su prueba es coherente con el estado.
+ * La medición sin cookies se publica como mucho una vez por fase (`identifier_measurement`). Cada proveedor acreditado
+ * (`identifier_transmission`) necesita la medición de su misma fase, no repite proveedor dentro de la fase y su prueba
+ * es coherente con el estado.
  */
 function validateIdentifierRows(evidence: readonly PublicAuditPublishedEvidenceV1[]): void {
   const measurements = evidence.filter((row): row is IdentifierMeasurementRowV1 => row.type === "identifier_measurement");
   const transmissions = evidence.filter((row): row is IdentifierTransmissionRowV1 => row.type === "identifier_transmission");
-  if (measurements.length > 1) invalid();
-  if (transmissions.length > 0 && measurements.length === 0) invalid();
-  const measured = measurements[0];
-  const providers = new Set<string>();
+  const measuredByPhase = new Map<string, IdentifierMeasurementRowV1>();
+  for (const row of measurements) {
+    if (measuredByPhase.has(row.phase)) invalid();
+    measuredByPhase.set(row.phase, row);
+  }
+  const providersByPhase = new Map<string, Set<string>>();
   for (const row of transmissions) {
-    if (measured === undefined || row.phase !== measured.phase || !isIdentifierProofAllowedForStatusV1(measured.status, row.proof) ||
-        providers.has(row.providerId)) invalid();
+    const measured = measuredByPhase.get(row.phase);
+    if (measured === undefined || !isIdentifierProofAllowedForStatusV1(measured.status, row.proof)) invalid();
+    const providers = providersByPhase.get(row.phase) ?? new Set<string>();
+    if (providers.has(row.providerId)) invalid();
     providers.add(row.providerId);
+    providersByPhase.set(row.phase, providers);
   }
 }
 

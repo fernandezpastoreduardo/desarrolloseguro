@@ -39,6 +39,30 @@ describe("public audit published evidence v1: identifier rows (C3b-1)", () => {
     expect(parse([measurement("not_measured_failed"), transmission("alpha-ads", "repeated", ALPHA_REF)]).evidence).toHaveLength(2);
   });
 
+  it("publishes one measurement per phase: before_consent and rejected each keep their own providers", () => {
+    const REJECTED_MEASUREMENT_REF = "c0000000-0000-4000-8000-000000000020";
+    const REJECTED_ALPHA_REF = "c0000000-0000-4000-8000-000000000021";
+    const result = parse([
+      measurement("measured"),
+      transmission("alpha-ads", "repeated", ALPHA_REF),
+      measurement("measured", "rejected", REJECTED_MEASUREMENT_REF),
+      transmission("alpha-ads", "stored", REJECTED_ALPHA_REF, "rejected"),
+    ]);
+    expect(result.evidence).toHaveLength(4);
+  });
+
+  it("rejects a rejected-phase provider row without a measurement in the same phase", () => {
+    expect(() => parse([measurement("measured"), transmission("alpha-ads", "stored", ALPHA_REF, "rejected")])).toThrow();
+  });
+
+  it("rejects a second measurement in the same phase even when the other phase has one", () => {
+    expect(() => parse([
+      measurement("measured"),
+      measurement("measured", "rejected", BETA_REF),
+      measurement("measured", "rejected", ALPHA_REF),
+    ])).toThrow();
+  });
+
   it("rejects a provider row without its measurement row", () => {
     expect(() => parse([transmission("alpha-ads", "stored", ALPHA_REF)])).toThrow();
   });
@@ -58,9 +82,9 @@ describe("public audit published evidence v1: identifier rows (C3b-1)", () => {
     expect(() => parse([measurement("not_measured_failed"), transmission("alpha-ads", "both", ALPHA_REF)])).toThrow();
   });
 
-  it("rejects the rows outside before_consent, extra fields and non-canonical provider identifiers", () => {
-    expect(() => parse([measurement("measured", "rejected")])).toThrow();
-    expect(() => parse([measurement("measured"), transmission("alpha-ads", "stored", ALPHA_REF, "rejected")])).toThrow();
+  it("rejects the rows outside before_consent and rejected, extra fields and non-canonical provider identifiers", () => {
+    expect(() => parse([measurement("measured", "accepted")])).toThrow();
+    expect(() => parse([measurement("measured"), transmission("alpha-ads", "stored", ALPHA_REF, "accepted")])).toThrow();
     expect(() => parse([{ ...measurement("measured"), hostname: "ads.example.net" }])).toThrow();
     expect(() => parse([measurement("measured"), { ...transmission("alpha-ads", "stored", ALPHA_REF), value: "abc12345" }])).toThrow();
     expect(() => parse([measurement("measured"), transmission("Alpha Ads", "stored", ALPHA_REF)])).toThrow();

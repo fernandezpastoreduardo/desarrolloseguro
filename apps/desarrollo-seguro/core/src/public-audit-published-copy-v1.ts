@@ -113,6 +113,10 @@ const FINDING_COPY: Readonly<Record<string, Omit<PublicAuditPublishedCopyV1, "po
     title: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento sin consentimiento",
     description: "Durante la navegación analizada, sin haberse otorgado consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   },
+  tracking_identifier_after_reject: {
+    title: "Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento",
+    description: "Después de rechazar el consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI. " + PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
+  },
   tracking_identifier_candidate_repeated: {
     title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
     description: "Durante la navegación analizada se observó la transmisión de un valor que se repite entre cargas y no se observó en un contexto limpio. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",

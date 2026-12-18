@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
  * Chromium real contra un servidor loopback, a través de un proxy HTTP loopback que este test levanta. Sin red externa.
@@ -270,6 +271,46 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     const proxyPort = await listen(proxy);
     return { proxyUrl: `http://127.0.0.1:${proxyPort}`, proxiedHostnames };
   }
+  it("measures the stored-identifier proof after a verified reject in real Chromium, without publishing any value", { timeout: 60_000 }, async () => {
+    // El clic escribe un valor en localStorage y la portada lo envía al cargarse si existe. Un proveedor sin catálogo
+    // no cuenta: la prueba real confirma el mecanismo (instantánea, recarga y lectura), no la acreditación (límite HSTS).
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/beacon.gif")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url === "/after-reject-cookieless") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(page(`<button type="button">Rechazar</button>
+<script>
+const stored = localStorage.getItem("ds_uid");
+if (stored) { const beacon = new Image(); beacon.src = "http://${TRACKER_HOST}/beacon.gif?uid=" + stored; }
+document.querySelector("button").addEventListener("click", () => { localStorage.setItem("ds_uid", "${SECRET_STORAGE}"); });
+</script>`));
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    const { proxyUrl } = await startFixtureAndProxy(fixture);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/after-reject-cookieless`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 40_000,
+      cookieless: { catalog: createDefaultPublicAuditTrackerCatalogV2() },
+      afterObserve: createPublicAuditV2RejectAfterObserve(),
+    });
+
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(JSON.stringify(result)).not.toContain(SECRET_STORAGE);
+  });
 });
 
 function trackConnections(server: Server, sockets: Socket[]): void {

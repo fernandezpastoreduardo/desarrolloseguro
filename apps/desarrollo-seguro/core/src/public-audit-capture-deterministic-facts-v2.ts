@@ -123,8 +123,8 @@ export type PublicAuditCapturePhaseFactsV2 = {
   webStorage: PublicAuditCaptureWebStorageFactV2[];
   thirdPartyRequests: PublicAuditCaptureThirdPartyRequestFactV2[];
   /**
-   * Medición sin cookies (C3b-1). Solo en `before_consent`, y solo si la observación la pidió: ausente en otro caso.
-   * `observedAt` es el del checkpoint `initial`.
+   * Medición sin cookies (C3b-1 y tras rechazar). Solo en `before_consent` (checkpoint `initial`) o `rejected` (checkpoint
+   * `after_action`), y solo si la observación la pidió: ausente en otro caso. `observedAt` es el de ese checkpoint.
    */
   identifierTransmission?: PublicAuditCaptureIdentifierTransmissionFactV2;
 };
@@ -286,19 +286,29 @@ function hasPhaseKeys(input: Record<string, unknown>): boolean {
     Reflect.ownKeys(input).every((key) => typeof key === "string" && allowed.includes(key));
 }
 
-/** La medición sin cookies solo existe en `before_consent` y se fecha en su checkpoint `initial` completo. */
+/**
+ * La medición sin cookies existe en `before_consent` (fechada en su checkpoint `initial`) y tras rechazar (fechada en
+ * `after_action`). Cada fase fecha la medición en su propio checkpoint completo.
+ */
 function parseIdentifierTransmissionFact(
   input: unknown,
   phase: PublicAuditCapturePhaseV2,
   checkpointByName: ReadonlyMap<PublicAuditCaptureCheckpointV2, PublicAuditCaptureCheckpointFactV2>,
 ): PublicAuditCaptureIdentifierTransmissionFactV2 {
-  const initial = checkpointByName.get("initial");
-  if (phase !== "before_consent" || initial?.status !== "complete" || initial.observedAt === null ||
+  const checkpointName = IDENTIFIER_MEASUREMENT_CHECKPOINT_BY_PHASE[phase];
+  const checkpoint = checkpointName === undefined ? undefined : checkpointByName.get(checkpointName);
+  if (checkpoint?.status !== "complete" || checkpoint.observedAt === null ||
       !isRecord(input) || !hasExactKeys(input, ["observedAt", "status", "providers"]) ||
-      input.observedAt !== initial.observedAt) invalid();
+      input.observedAt !== checkpoint.observedAt) invalid();
   const { status, providers } = parsePublicAuditIdentifierTransmissionV1({ status: input.status, providers: input.providers });
-  return { observedAt: initial.observedAt, status, providers };
+  return { observedAt: checkpoint.observedAt, status, providers };
 }
+
+/** Checkpoint que fecha la medición sin cookies de cada fase admitida. */
+const IDENTIFIER_MEASUREMENT_CHECKPOINT_BY_PHASE: Partial<Record<PublicAuditCapturePhaseV2, PublicAuditCaptureCheckpointV2>> = {
+  before_consent: "initial",
+  rejected: "after_action",
+};
 
 /** Ausente en bundles anteriores al campo: se interpreta como carga completa (regla estricta). */
 function parseBrowserLoadComplete(input: Record<string, unknown>): boolean {

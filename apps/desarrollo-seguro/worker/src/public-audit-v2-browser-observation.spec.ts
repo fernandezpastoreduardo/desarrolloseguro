@@ -11,6 +11,7 @@ import {
   type BrowserLauncher,
 } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2AfterReject } from "./public-audit-v2-browser-observation-types.js";
+import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import {
   MAX_COOKIES,
   MAX_OBSERVATION_DURATION_MS,
@@ -998,6 +999,32 @@ describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
     expect(result.failureCode).toBe("observation_read_failed");
     expect(JSON.stringify(result)).not.toContain("SECRET_QUERY_VALUE_55");
     expect(harness.browser.close).toHaveBeenCalled();
+  });
+
+  it("offers the after-reject cookieless measurement only when the cookieless option was given, and resumes the tracker after it", async () => {
+    const CATALOG_OPTION = { catalog: createDefaultPublicAuditTrackerCatalogV2() };
+    const withoutOption: Array<Record<string, unknown>> = [];
+    await observe(createHarness(), {
+      afterObserve: async (ctx) => {
+        withoutOption.push(ctx);
+        return NON_APPLIED;
+      },
+    });
+    expect(withoutOption[0]!.measureCookielessAfterReject).toBeUndefined();
+
+    const harness = createHarness();
+    const seen: Array<Record<string, unknown>> = [];
+    await observe(harness, {
+      cookieless: CATALOG_OPTION,
+      afterObserve: async (ctx) => {
+        seen.push(ctx);
+        return NON_APPLIED;
+      },
+    });
+    const measure = seen[0]!.measureCookielessAfterReject as () => Promise<unknown>;
+    expect(typeof measure).toBe("function");
+    // Con la página falsa la lectura de almacenamiento no es válida: la prueba responde fallida sin valores y sin lanzar.
+    await expect(measure()).resolves.toEqual({ status: "not_measured_failed", providers: [] });
   });
 
   it("contains no interaction calls in the observation or reader modules", () => {

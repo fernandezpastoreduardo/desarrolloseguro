@@ -1,13 +1,11 @@
 import type { BrowserContext, Page } from "playwright";
 import { closeNewPagesExcept } from "./public-audit-v2-browser-context.js";
-import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
-import { PageLoadWatch } from "./public-audit-v2-browser-page-load-watch.js";
-import { ThirdPartyRequestTracker, type DiscardCounter } from "./public-audit-v2-browser-request-tracker.js";
 import type { CookielessDiagnosticCause, CookielessDiagnosticEmitter, CookielessDiagnosticStage } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import type { CookielessProofs, RepeatProofOutcome, StoredProofOutcome } from "./public-audit-v2-cookieless-result.js";
 import { storedProofFromReload } from "./public-audit-v2-cookieless-stored-proof.js";
 import { repeatedIdentifierFingerprints } from "./public-audit-v2-identifier-fingerprints.js";
+import { loadOnce, ProbeStepFailure, raceAbort } from "./public-audit-v2-cookieless-load.js";
 
 /**
  * Pruebas sin cookies de una observación (C2b y criterio temporal de «almacenado»; spec:
@@ -47,13 +45,6 @@ export type RepeatProbeDeps = {
   quietMaxWaitMs: number;
   budgetMs?: number;
 };
-
-/** Fallo de un paso con causa cerrada; el resto de errores se clasifican por etapa. */
-class ProbeStepFailure extends Error {
-  constructor(readonly causeCode: CookielessDiagnosticCause) {
-    super(causeCode);
-  }
-}
 
 /** Una huella de la carga no se pudo calcular: el registro ya emitió su diagnóstico. */
 class RecorderFailure extends Error {}
@@ -166,62 +157,6 @@ function compareText(left: string, right: string): number {
   return left < right ? -1 : left > right ? 1 : 0;
 }
 
-type LoadOptions = {
-  requestedHostname: string;
-  quietWindowMs: number;
-  quietMaxWaitMs: number;
-  signal: AbortSignal;
-  remainingMs: () => number;
-};
-
-/**
- * Una carga auxiliar: navega, espera `load` y el reposo de red, y devuelve las peticiones registradas. El tracker y el
- * vigilante se quitan siempre de la página al terminar, para que no sigan escuchando después de la prueba.
- */
-async function loadOnce(
-  page: Page,
-  recorder: CookielessLoadRecorder,
-  options: LoadOptions,
-  navigate: (timeoutMs: number) => Promise<unknown>,
-): Promise<PublicAuditV2BrowserThirdPartyRequest[]> {
-  const counter: DiscardCounter = { discardedEntries: 0 };
-  const tracker = new ThirdPartyRequestTracker(
-    options.requestedHostname,
-    counter,
-    (request, entry) => recorder.recordTrackedRequest(request, entry),
-    (response, entry) => recorder.recordTrackedResponse(response, entry),
-  );
-  const watch = new PageLoadWatch({ budgetMs: options.remainingMs(), quietWindowMs: options.quietWindowMs, quietMaxWaitMs: options.quietMaxWaitMs, signal: options.signal });
-  tracker.attach(page);
-  watch.attach(page);
-  try {
-    await navigate(options.remainingMs());
-    tracker.adoptFinalHostname(page.url());
-    if ((await watch.waitForLoad()) !== "loaded") throw new ProbeStepFailure("load_incomplete");
-    if ((await watch.waitForQuiet()) !== "complete") throw new ProbeStepFailure("load_incomplete");
-    return tracker.entries();
-  } finally {
-    watch.dispose();
-    tracker.detach(page);
-  }
-}
-
 function asStepFailure(error: unknown, causeCode: CookielessDiagnosticCause): Error {
   return error instanceof ProbeStepFailure || error instanceof RecorderFailure ? (error as Error) : new ProbeStepFailure(causeCode);
-}
-
-/**
- * Rechaza cuando la señal combinada (presupuesto o parada de la observación) se activa, sin esperar a que la operación
- * pendiente de Playwright termine. La clasificación del motivo la hace el llamador mirando cada señal por separado.
- */
-function raceAbort<T>(work: Promise<T>, signal: AbortSignal): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const onAbort = (): void => reject(new Error("cookieless_repeat_aborted"));
-    if (signal.aborted) {
-      onAbort();
-      return;
-    }
-    signal.addEventListener("abort", onAbort, { once: true });
-    work.then(resolve, reject).finally(() => signal.removeEventListener("abort", onAbort));
-  });
 }

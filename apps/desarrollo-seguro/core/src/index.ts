@@ -47,6 +47,7 @@ export * from "./public-audit-tracker-request-after-reject-v1.js";
 export * from "./public-audit-tracker-identifier-after-reject-v1.js";
 export * from "./public-audit-tracker-identifier-candidate-before-choice-v1.js";
 export * from "./public-audit-tracker-identifier-before-choice-v1.js";
+export * from "./public-audit-tracker-identifier-accredited-after-reject-v1.js";
 export * from "./public-audit-unrecognized-storage-key-labels-v1.js";
 export * from "./public-audit-rubric-v1.js";
 export * from "./public-audit-rubric-v2.js";

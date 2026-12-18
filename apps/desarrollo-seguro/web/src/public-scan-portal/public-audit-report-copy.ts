@@ -58,6 +58,7 @@ const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
   tracker_storage_without_consent: "Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento",
   tracker_storage_after_reject: "Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento",
   tracker_identifier_without_consent: "Acceso a información del equipo terminal y transmisión de un identificador de seguimiento antes de cualquier elección de consentimiento",
+  tracker_identifier_after_reject: "Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento",
 };
 
 const PHASE_LABELS: Record<(typeof AUDIT_PHASES)[number], string> = {

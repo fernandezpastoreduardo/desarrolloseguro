@@ -3,21 +3,32 @@ import { PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1 } from ".
 
 type IdentifierTransmissionRowV1 = Extract<PublicAuditPublishedEvidenceV1, { type: "identifier_transmission" }>;
 
+/** Fases en las que la medición sin cookies puede publicarse: antes de elegir y tras rechazar (checkpoint `after_action`). */
+export type IdentifierMeasuredPhaseV1 = "before_consent" | "rejected";
+
 /**
- * Filas de la medición sin cookies antes de elegir (C3b-1) que sostienen las reglas de identificador antes de elegir
- * (candidata `tracker_identifier_candidate_before_choice_v1` y acreditada `tracker_identifier_before_choice_v1`).
- * Devuelve la medición `measured` y sus transmisiones de proveedores no exentos, o `null` si no hay exactamente una
- * medición `measured` en `before_consent`: el estado no medido nunca produce hallazgos. Nunca lee valores ni huellas.
+ * Filas de la medición sin cookies (C3b-1) de UNA fase que sostienen las reglas de identificador (candidatas y
+ * acreditadas). Devuelve la medición `measured` de esa fase y sus transmisiones de proveedores no exentos, o `null` si no
+ * hay exactamente una medición `measured` en esa fase: el estado no medido nunca produce hallazgos. Nunca lee valores ni
+ * huellas.
  */
-export function measuredIdentifierTransmissionsBeforeChoiceV1(
+export function measuredIdentifierTransmissionsInPhaseV1(
   evidence: readonly PublicAuditPublishedEvidenceV1[],
+  phase: IdentifierMeasuredPhaseV1,
 ): { measurementRef: string; transmissions: IdentifierTransmissionRowV1[] } | null {
-  const measurements = evidence.filter((row) => row.type === "identifier_measurement" && row.phase === "before_consent");
+  const measurements = evidence.filter((row) => row.type === "identifier_measurement" && row.phase === phase);
   if (measurements.length !== 1) return null;
   const measurement = measurements[0]!;
   if (measurement.type !== "identifier_measurement" || measurement.status !== "measured") return null;
   const exempt = PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1 as readonly string[];
   const transmissions = evidence.filter((row): row is IdentifierTransmissionRowV1 =>
-    row.type === "identifier_transmission" && row.phase === "before_consent" && !exempt.includes(row.providerId));
+    row.type === "identifier_transmission" && row.phase === phase && !exempt.includes(row.providerId));
   return { measurementRef: measurement.evidenceRef, transmissions };
+}
+
+/** Atajo de la fase antes de elegir (comportamiento previo, sin cambios). */
+export function measuredIdentifierTransmissionsBeforeChoiceV1(
+  evidence: readonly PublicAuditPublishedEvidenceV1[],
+): { measurementRef: string; transmissions: IdentifierTransmissionRowV1[] } | null {
+  return measuredIdentifierTransmissionsInPhaseV1(evidence, "before_consent");
 }

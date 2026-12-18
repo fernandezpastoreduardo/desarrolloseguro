@@ -138,13 +138,25 @@ async function rejectAndRead(
     const loadOutcome = await watch.waitForLoad();
     if (loadOutcome !== "loaded") return { status: "reading_failed" };
     const quiet = await watch.waitForQuiet();
-    return await readAfterClick(context, watch, quiet, clickIndex, now);
+    return await withCookielessAfterReject(context, await readAfterClick(context, watch, quiet, clickIndex, now));
   } catch {
     // Parada de la observación durante la espera o lectura: el clic pudo ocurrir, pero no hay lectura válida.
     return { status: "reading_failed" };
   } finally {
     watch.dispose();
   }
+}
+
+/**
+ * Solo tras un rechazo aplicado (lectura `applied`, verificada por la acción de consentimiento) y con la medición sin
+ * cookies pedida, añade la prueba «almacenado» posterior al rechazo. Cualquier otro estado no mide nada.
+ */
+async function withCookielessAfterReject(
+  context: PublicAuditV2AfterObserveContext,
+  result: PublicAuditV2AfterReject,
+): Promise<PublicAuditV2AfterReject> {
+  if (result.status !== "applied" || context.measureCookielessAfterReject === undefined) return result;
+  return { ...result, cookielessIdentifier: await context.measureCookielessAfterReject() };
 }
 
 function captureDiagnostic(

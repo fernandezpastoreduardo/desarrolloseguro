@@ -452,3 +452,31 @@ describe("run contract: medición sin cookies (C2a)", () => {
     }
   });
 });
+
+describe("public audit V2 browser cookieless measurement after reject in the run contract", () => {
+  const AFTER_STORED = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] };
+  const appliedWith = (cookielessIdentifier?: Record<string, unknown>) => ({
+    status: "applied", observedAt: "2026-12-16T10:00:07.000Z", cookies: [], webStorage: [], thirdPartyRequests: [],
+    pageLoad: "complete", pendingRequestCount: 0, ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
+  });
+  const withBefore = (afterReject: unknown) => observed({
+    cookielessIdentifier: { status: "measured", providers: [] }, afterReject,
+  } as Partial<PublicAuditV2BrowserObservation>);
+  const BOTH = { expected: { ...EXPECTED, afterReject: true, cookieless: true } };
+
+  it("round-trips an applied reading with its after-reject measurement when both were requested", () => {
+    const line = serializePublicAuditV2BrowserRunOutput(output(withBefore(appliedWith(AFTER_STORED))), BOTH.expected);
+    expect(JSON.parse(line).observation.afterReject.cookielessIdentifier).toEqual(AFTER_STORED);
+  });
+
+  it("rejects an applied reading without its measurement when cookieless was requested", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutputText(JSON.stringify(output(withBefore(appliedWith()))), BOTH.expected)))
+      .toEqual(["after_reject_shape_invalid"]);
+  });
+
+  it("rejects the after-reject measurement when cookieless was not requested", () => {
+    const line = JSON.stringify(output(observed({ afterReject: appliedWith(AFTER_STORED) } as Partial<PublicAuditV2BrowserObservation>)));
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutputText(line, { ...EXPECTED, afterReject: true })))
+      .toEqual(["after_reject_shape_invalid"]);
+  });
+});

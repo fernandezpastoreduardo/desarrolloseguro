@@ -151,5 +151,10 @@ export type PublicAuditV2AfterReject =
       thirdPartyRequests: PublicAuditV2BrowserThirdPartyRequest[];
       pageLoad: PublicAuditV2BrowserPageLoad;
       pendingRequestCount: number;
+      /**
+       * Solo si se pidió la medición sin cookies y el rechazo quedó aplicado: prueba «almacenado» tras rechazar (una
+       * recarga posterior al rechazo). Sin prueba «repetido» en esta fase. Solo categórico; nunca valores ni huellas.
+       */
+      cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
     }
   | { status: PublicAuditV2AfterRejectNonAppliedStatus };
