@@ -20,18 +20,18 @@ const MEASUREMENT_REF = "m-1";
 
 const measurement = (status: "measured" | "not_measured_budget" | "not_measured_failed" = "measured", evidenceRef = MEASUREMENT_REF) =>
   ({ evidenceRef, type: "identifier_measurement", phase: "before_consent", observedAt: AT, status }) as PublicAuditPublishedEvidenceV1;
-const transmission = (evidenceRef: string, providerId: string, proof: "stored" | "repeated" | "both" = "stored", phase = "before_consent") =>
+const transmission = (evidenceRef: string, providerId: string, proof: "stored" | "repeated" | "both" = "repeated", phase = "before_consent") =>
   ({ evidenceRef, type: "identifier_transmission", phase, observedAt: AT, providerId, proof }) as PublicAuditPublishedEvidenceV1;
 const idFor = (group: { providerId: string }) => group.providerId === "example-ads" ? OTHER_FINDING_ID : FINDING_ID;
 
-describe("tracker identifier candidate before choice (C3b-2, candidate)", () => {
-  it("produces one candidate per provider with the code of its observed proof, citing its row and the measurement", () => {
+describe("tracker identifier candidate before choice (C3b-2, candidate: repeated only)", () => {
+  it("produces one candidate per repeated provider, citing its row and the measurement", () => {
     const findings = evaluatePublicAuditTrackerIdentifierCandidateFindingsV1([
-      measurement(), transmission("t-ads", "example-ads", "repeated"), transmission("t-an", "example-analytics", "both"),
+      measurement(), transmission("t-ads", "example-ads", "repeated"), transmission("t-an", "example-analytics", "repeated"),
     ], idFor);
     expect(findings).toEqual([
       buildPublicAuditTrackerIdentifierCandidateFindingV1(OTHER_FINDING_ID, "tracking_identifier_candidate_repeated", ["t-ads", MEASUREMENT_REF]),
-      buildPublicAuditTrackerIdentifierCandidateFindingV1(FINDING_ID, "tracking_identifier_candidate_both", ["t-an", MEASUREMENT_REF]),
+      buildPublicAuditTrackerIdentifierCandidateFindingV1(FINDING_ID, "tracking_identifier_candidate_repeated", ["t-an", MEASUREMENT_REF]),
     ]);
     expect(findings[0]).toEqual({
       findingId: OTHER_FINDING_ID,
@@ -47,22 +47,18 @@ describe("tracker identifier candidate before choice (C3b-2, candidate)", () => 
     });
   });
 
-  it("maps each proof to its own code", () => {
-    expect(PUBLIC_AUDIT_TRACKER_IDENTIFIER_CANDIDATE_FINDING_CODES_V1).toEqual({
-      stored: "tracking_identifier_candidate_stored",
-      repeated: "tracking_identifier_candidate_repeated",
-      both: "tracking_identifier_candidate_both",
-    });
-    const codes = ["stored", "repeated", "both"].map((proof) =>
-      collectPublicAuditTrackerIdentifierCandidateGroupsV1([measurement(), transmission("t", "example-ads", proof as "stored")])[0]!.findingCode);
-    expect(codes).toEqual(["tracking_identifier_candidate_stored", "tracking_identifier_candidate_repeated", "tracking_identifier_candidate_both"]);
+  it("never produces a candidate for stored or both: those are accredited by the sibling rule", () => {
+    expect(PUBLIC_AUDIT_TRACKER_IDENTIFIER_CANDIDATE_FINDING_CODES_V1).toEqual({ repeated: "tracking_identifier_candidate_repeated" });
+    expect(collectPublicAuditTrackerIdentifierCandidateGroupsV1([
+      measurement(), transmission("t-stored", "example-ads", "stored"), transmission("t-both", "example-analytics", "both"),
+    ])).toEqual([]);
   });
 
   it.each([
     ["budget", measurement("not_measured_budget")],
     ["failed", measurement("not_measured_failed")],
-  ])("produces no candidate when the measurement is %s, even with a stored provider row", (_label, row) => {
-    expect(evaluatePublicAuditTrackerIdentifierCandidateFindingsV1([row, transmission("t", "example-ads", "stored")], idFor)).toEqual([]);
+  ])("produces no candidate when the measurement is %s, even with a repeated provider row", (_label, row) => {
+    expect(evaluatePublicAuditTrackerIdentifierCandidateFindingsV1([row, transmission("t", "example-ads", "repeated")], idFor)).toEqual([]);
   });
 
   it("produces no candidate without a measurement row, without provider rows, or with a second measurement", () => {
@@ -75,40 +71,30 @@ describe("tracker identifier candidate before choice (C3b-2, candidate)", () => 
 
   it("ignores transmission rows outside before_consent and exempt providers", () => {
     const rows = [
-      measurement(), transmission("t-rejected", "example-ads", "stored", "rejected"),
-      transmission("t-gtm", "google-tag-manager"), transmission("t-matomo", "matomo-cloud", "both"),
+      measurement(), transmission("t-rejected", "example-ads", "repeated", "rejected"),
+      transmission("t-gtm", "google-tag-manager", "repeated"), transmission("t-matomo", "matomo-cloud", "repeated"),
     ];
     expect(collectPublicAuditTrackerIdentifierCandidateGroupsV1(rows)).toEqual([]);
   });
 
   it("keeps no value or fingerprint field in the groups", () => {
-    const groups = collectPublicAuditTrackerIdentifierCandidateGroupsV1([measurement(), transmission("t", "example-ads", "both")]);
+    const groups = collectPublicAuditTrackerIdentifierCandidateGroupsV1([measurement(), transmission("t", "example-ads", "repeated")]);
     expect(groups).toEqual([{
-      providerId: "example-ads", proof: "both", findingCode: "tracking_identifier_candidate_both", evidenceRefs: ["t", MEASUREMENT_REF],
+      providerId: "example-ads", proof: "repeated", findingCode: "tracking_identifier_candidate_repeated", evidenceRefs: ["t", MEASUREMENT_REF],
     }]);
     expect(JSON.stringify(groups)).not.toMatch(/value|fingerprint|salt|hmac/iu);
   });
 
-  it("registers the rule in the causal allowlist and the three provisional-free candidate copies", () => {
+  it("registers the rule in the causal allowlist and keeps the repeated candidate copy without legal text", () => {
     expect(PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1).toContain(PUBLIC_AUDIT_TRACKER_IDENTIFIER_CANDIDATE_BEFORE_CHOICE_RULE_V1);
-    const title = "Transmisión de un posible identificador de seguimiento sin consentimiento previo";
-    expect(resolvePublicAuditFindingCopyV1("tracking_identifier_candidate_stored")).toMatchObject({
-      title,
-      description: "Durante la navegación analizada se observó la transmisión de un valor que coincide con información almacenada en el navegador. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",
-    });
-    expect(resolvePublicAuditFindingCopyV1("tracking_identifier_candidate_repeated")).toMatchObject({
-      title,
+    expect(resolvePublicAuditFindingCopyV1("tracking_identifier_candidate_repeated")).toEqual({
+      policyVersion: "public-audit-published-copy-v1",
+      title: "Transmisión de un posible identificador de seguimiento sin consentimiento previo",
       description: "Durante la navegación analizada se observó la transmisión de un valor que se repite entre cargas y no se observó en un contexto limpio. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",
     });
-    expect(resolvePublicAuditFindingCopyV1("tracking_identifier_candidate_both")).toMatchObject({
-      title,
-      description: "Durante la navegación analizada se observó la transmisión de un valor que coincide con información almacenada en el navegador y que se repite entre cargas sin observarse en un contexto limpio. La evidencia disponible no acredita suficientemente el mecanismo de acceso al equipo terminal o su finalidad no exenta. No se atribuye una infracción legal.",
-    });
-    for (const code of ["stored", "repeated", "both"] as const) {
-      const description = resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_IDENTIFIER_CANDIDATE_FINDING_CODES_V1[code]).description;
-      expect(description).not.toMatch(/artículo 22\.2|Calificación legal|Multa|sanción impuesta/iu);
-      expect(description).toContain("No se atribuye una infracción legal.");
-    }
+    const description = resolvePublicAuditFindingCopyV1("tracking_identifier_candidate_repeated").description;
+    expect(description).not.toMatch(/artículo 22\.2|Calificación legal|Multa|sanción impuesta/iu);
+    expect(description).toContain("No se atribuye una infracción legal.");
   });
 
   describe("causal validation", () => {
@@ -124,7 +110,7 @@ describe("tracker identifier candidate before choice (C3b-2, candidate)", () => 
       findings: parsePublicAuditFindingsV1(findings, { evidenceRefs: ["t-ads", MEASUREMENT_REF], sourceRefs: [] }),
     }) as unknown as Parameters<typeof validatePublicAuditCausalGroupV1>[1];
 
-    it("accepts a candidate that corresponds to a measured provider row with its code", () => {
+    it("accepts a candidate that corresponds to a measured repeated provider row with its code", () => {
       expect(validatePublicAuditCausalGroupV1(group, context())).toBe(true);
     });
 
@@ -134,9 +120,9 @@ describe("tracker identifier candidate before choice (C3b-2, candidate)", () => 
       expect(validatePublicAuditCausalGroupV1(group, context([measurement()]))).toBe(false);
     });
 
-    it("rejects a candidate whose code does not match the observed proof, or that cites other rows", () => {
-      const wrongCode = buildPublicAuditTrackerIdentifierCandidateFindingV1(OTHER_FINDING_ID, "tracking_identifier_candidate_both", ["t-ads", MEASUREMENT_REF]);
-      expect(validatePublicAuditCausalGroupV1(group, context(evidence, [wrongCode]))).toBe(false);
+    it("rejects a candidate whose provider row is now stored or both, or that cites other rows", () => {
+      const storedRows = [measurement(), transmission("t-ads", "example-ads", "stored")];
+      expect(validatePublicAuditCausalGroupV1(group, context(storedRows))).toBe(false);
       expect(validatePublicAuditCausalGroupV1({ ...group, evidenceRefs: ["t-ads"] }, context())).toBe(false);
     });
   });

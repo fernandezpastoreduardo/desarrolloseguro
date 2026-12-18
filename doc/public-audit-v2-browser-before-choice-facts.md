@@ -37,7 +37,7 @@ El catálogo completo vive en el worker. Core solo comprueba que la anotación t
 
 Nombres de cookie y claves de almacenamiento sí se publican: son la evidencia del hallazgo y no son datos personales, porque el sistema nunca guarda valores. Lo que no se publica son valores, URLs ni la versión del catálogo.
 
-Cuando la medición sin cookies está activa, el informe añade antes de elegir el estado de esa medición y, por proveedor acreditado, su identificador y la prueba que lo acredita (`identificador transmitido a un proveedor (medido)`). Es evidencia categórica; si la medición está completa, cada proveedor puede aparecer además como candidato no acreditado (ver [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md#transmisión-de-un-identificador-antes-de-elegir)). No se publica ningún valor ni huella. Detalle en [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md#seguimiento-sin-cookies).
+Cuando la medición sin cookies está activa, el informe añade antes de elegir el estado de esa medición y, por proveedor con transmisión medida, su identificador y la prueba observada (`identificador transmitido a un proveedor (medido)`). Es evidencia categórica; si la medición está completa, cada proveedor puede aparecer además como hallazgo legal acreditado (prueba «almacenado») o como candidato no acreditado (prueba «repetido») (ver [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md#transmisión-de-un-identificador-antes-de-elegir)). No se publica ningún valor ni huella. Detalle en [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md#seguimiento-sin-cookies).
 
 ## Límites
 

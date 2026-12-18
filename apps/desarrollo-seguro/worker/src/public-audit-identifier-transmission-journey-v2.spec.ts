@@ -18,7 +18,9 @@ import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browse
 
 /**
  * Recorrido de la medición sin cookies (C3b-1): observación → anotación → bundle → agregado → informe publicado validado.
- * Sin el campo `cookielessIdentifier` el informe no cambia. Con él, aparecen filas categóricas antes de elegir y, si la medición es `measured`, un hallazgo candidato por proveedor, no acreditado (C3b-2).
+ * Sin el campo `cookielessIdentifier` el informe no cambia. Con él, aparecen filas categóricas antes de elegir. Si la medición es
+ * `measured`, cada proveedor con prueba «almacenado» o «ambas» produce un hallazgo acreditado (C3b-2 y acreditado) y uno con
+ * prueba «repetido» produce un candidato no acreditado.
  */
 
 const START = "2026-12-16T10:00:00.000Z";
@@ -100,7 +102,7 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
     expect(report.findings).toEqual(publish().report.findings);
   });
 
-  it("publishes a measured state with its provider and proof, and one candidate finding that is not accredited", () => {
+  it("publishes a measured state with its provider and proof, and one accredited finding for a stored-and-repeated provider", () => {
     const { report, result } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }] });
     expect(identifierRows(report)).toEqual([
       expect.objectContaining({ type: "identifier_measurement", status: "measured", phase: "before_consent", observedAt: OBSERVED_AT }),
@@ -108,23 +110,35 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
     ]);
     const transmissionRef = identifierRows(report).find((row) => row.type === "identifier_transmission")!.evidenceRef;
     const measurementRef = identifierRows(report).find((row) => row.type === "identifier_measurement")!.evidenceRef;
-    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_candidate_both")).toEqual([
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([
       expect.objectContaining({
-        classification: "legal", status: "candidate", certainty: "possible", phase: "before_consent",
-        evidenceRefs: [transmissionRef, measurementRef], sourceRefs: [], legalBasisRefs: [],
+        classification: "legal", status: "accredited", certainty: "confirmed", phase: "before_consent", severity: "grave",
+        evidenceRefs: [transmissionRef, measurementRef], sourceRefs: ["es-lssi"], legalBasisRefs: ["es-lssi"],
       }),
     ]);
-    expect(report.summaryCode).not.toBe("confirmed_legal_violation");
-    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).not.toContain("tracker_identifier_transmitted");
+    expect(report.findings.filter((finding) => finding.findingCode.startsWith("tracking_identifier_candidate"))).toEqual([]);
+    expect(report.summaryCode).toBe("confirmed_legal_violation");
+    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_without_consent");
     expect(report.consentStates).toEqual(publish().report.consentStates);
     expect(result.captureFacts.branches[1].phases[0]!.identifierTransmission).toEqual({
       observedAt: OBSERVED_AT, status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }],
     });
   });
 
-  it("keeps a single candidate for one measured provider and none for a budget state", () => {
+  it("publishes one candidate, and no accredited finding, for a repeated-only provider in a measured state", () => {
+    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "repeated" }] });
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_candidate_repeated")).toEqual([
+      expect.objectContaining({ classification: "legal", status: "candidate", certainty: "possible", phase: "before_consent", sourceRefs: [], legalBasisRefs: [] }),
+    ]);
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([]);
+    expect(report.legalConsequences.map(({ conductCode }) => conductCode)).not.toContain("tracker_identifier_without_consent");
+    expect(report.summaryCode).not.toBe("confirmed_legal_violation");
+  });
+
+  it("keeps a single accredited finding for one measured stored provider, and none for a budget state", () => {
     const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
-    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_candidate_stored")).toHaveLength(1);
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toHaveLength(1);
+    expect(report.findings.filter((finding) => finding.findingCode.startsWith("tracking_identifier_candidate"))).toEqual([]);
     const budget = publish({ status: "not_measured_budget", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
     expect(budget.report.findings).toEqual(publish().report.findings);
     expect(budget.report.legalConsequences).toEqual(publish().report.legalConsequences);

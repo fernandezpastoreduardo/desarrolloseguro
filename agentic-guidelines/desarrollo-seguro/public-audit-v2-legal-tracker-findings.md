@@ -64,6 +64,15 @@ Las peticiones posteriores al rechazo sí tienen regla propia, sin precepto ni m
 
 Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierParam`) a un proveedor reconocido, antes de elegir, debe ser un incumplimiento autónomo con base RGPD/LOPDGDD, o solo corroborar el hallazgo de la regla A?
 
+## Identificador transmitido antes de elegir (acreditado y candidato)
+
+Solo con la medición sin cookies activa (bandera apagada por defecto). Dos reglas sobre las mismas filas publicadas de `before_consent`, disjuntas por prueba:
+
+- `tracker_identifier_before_choice_v1` (acreditado, código `tracking_identifier_before_choice`): prueba «almacenado» (`stored`) o «ambas» (`both`). Mismo fundamento y consecuencia que la regla A (LSSI 22.2, 38.4.g, 39.1, 43.1; sin acumulación). Conducta `tracker_identifier_without_consent`.
+- `tracker_identifier_candidate_before_choice_v1` (candidato, código `tracking_identifier_candidate_repeated`): prueba «repetido». Sin precepto, sin multa y fuera del resumen y de la nota.
+
+Especificación, criterios y pendientes (variante tras rechazar, ampliación de finalidad no exenta, decisión sobre la nota y mecanismo de acceso): [`public-audit-v2-cookieless-identifier-tracking.md`](public-audit-v2-cookieless-identifier-tracking.md), secciones «Acreditado antes de elegir» y «Pendiente tras el hallazgo acreditado».
+
 ## Validación causal
 
 `validatePublicAuditCausalGroupV1` recalcula el hallazgo desde la medición. Acepta el grupo solo si:
