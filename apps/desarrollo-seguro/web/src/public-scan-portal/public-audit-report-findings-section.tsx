@@ -1,5 +1,4 @@
 import {
-  PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1,
   removePublicAuditLegalConsequenceBlockV1,
   resolvePublicAuditFindingCopyV1,
 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
@@ -14,12 +13,11 @@ import {
   getFindingStatusLabel,
   getIdentifierProofLabel,
   getLegalActionRouteLabel,
-  getLegalAuthorityLabel,
   getLegalConditionLabel,
   getLegalConductLabel,
-  getLegalTipificationLabel,
   getPhaseLabel,
 } from "./public-audit-report-copy.js";
+import { LegalReportCommonBlock } from "./public-audit-report-legal-common-block.js";
 import { MeasurementNotes } from "./public-audit-report-measurement-notes.js";
 import { measurementObservedAt } from "./public-audit-report-measurement-date.js";
 
@@ -158,7 +156,7 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
     <section className="ds-audit-report__legal" aria-labelledby="public-audit-legal-heading">
       <p className="ds-audit-report__eyebrow">Normativa y procedimiento</p>
       <h3 id="public-audit-legal-heading">Incumplimientos legales acreditados y consecuencias previstas</h3>
-      <p>{PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1}</p>
+      <LegalReportCommonBlock report={report} />
       <ul className="ds-audit-report__finding-list">
         {report.legalConsequences.map((consequence) => {
           const finding = findings.get(consequence.findingId);
@@ -170,10 +168,6 @@ function LegalConsequences({ report }: { report: PublicAuditReport }) {
                 <article className="ds-audit-report__legal-provision" key={`${provision.lawCode}:${provision.version}:${provision.article}`}>
                   <p><strong>Precepto:</strong> {getLawTitle(provision.lawCode, report)}, art. {provision.article}.</p>
                   <p><strong>Clasificación:</strong> {getConsequenceLabel(provision.classification)}.</p>
-                  {getLegalTipificationLabel(provision.lawCode, provision.article) !== null && (
-                    <p><strong>Calificación legal:</strong> {getLegalTipificationLabel(provision.lawCode, provision.article)}.</p>
-                  )}
-                  <p><strong>Organismo competente:</strong> {getLegalAuthorityLabel(provision.competentAuthority.code)}.</p>
                   <p><strong>Vía de actuación:</strong> {getLegalActionRouteLabel(provision.actionRouteCode)}</p>
                   <ul>
                     {provision.sanction.conditionCodes.map((code) => <li key={code}>{getLegalConditionLabel(code)}</li>)}
