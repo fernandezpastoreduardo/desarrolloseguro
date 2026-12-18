@@ -86,6 +86,21 @@ describe("tracker identifier request after reject rule (tracker_identifier_after
     ))).toEqual([]);
   });
 
+  it("ignores identifier rows whose request was not completed, since no identifier is transmitted", () => {
+    expect(evaluatePublicAuditTrackerIdentifierAfterRejectFindingsV1(run(
+      request("ev-blocked", { outcome: "blocked", statusCode: null }),
+      request("ev-failed", { outcome: "failed", statusCode: null }),
+      request("ev-pending", { outcome: "pending", statusCode: null }),
+    ), idFor)).toEqual([]);
+  });
+
+  it("cites only the completed identifier rows of a provider that also has blocked ones", () => {
+    expect(collectPublicAuditTrackerIdentifierAfterRejectGroupsV1(run(
+      request("ev-blocked", { outcome: "blocked", statusCode: null }),
+      request("ev-done"),
+    ))).toEqual([{ providerId: "example-analytics", evidenceRefs: ["ev-done"] }]);
+  });
+
   it("ignores rows outside the rejected phase, the after_action checkpoint and the reject branch", () => {
     const disqualified = [
       request("ev-before", { phase: "before_consent", checkpoint: "initial" }),
@@ -133,7 +148,7 @@ describe("tracker identifier request after reject rule (tracker_identifier_after
   describe("causal validation", () => {
     const measured = [request("ev-1"), request("ev-2"), request("ev-3", { resourceType: "image", hasIdentifierParam: false })];
     const published = (refs: string[], changes: Record<string, unknown> = {}) => refs.map((evidenceRef) => ({
-      evidenceRef, type: "third_party_request", phase: "rejected", hostname: "tracker.example", hasIdentifierParam: true,
+      evidenceRef, type: "third_party_request", phase: "rejected", hostname: "tracker.example", outcome: "completed", hasIdentifierParam: true,
       recognition: { origin: "curated", providerId: "example-analytics", category: "analytics" }, ...changes,
     }));
     const finding = buildPublicAuditTrackerIdentifierAfterRejectFindingV1(FINDING_ID, ["ev-1", "ev-2"]);

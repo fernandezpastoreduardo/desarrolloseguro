@@ -7,6 +7,7 @@ import type { PublicAuditRunV2 } from "./public-audit-run-v2.js";
 import {
   PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1,
   PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1,
+  PUBLIC_AUDIT_TRACKER_REQUEST_ATTEMPT_AFTER_REJECT_FINDING_CODE_V1,
   buildPublicAuditTrackerRequestAfterRejectFindingV1,
   collectPublicAuditTrackerRequestAfterRejectGroupsV1,
   evaluatePublicAuditTrackerRequestAfterRejectFindingsV1,
@@ -29,6 +30,7 @@ const cookie = (evidenceRef: string, changes: Record<string, unknown> = {}): Row
   hostname: "tracker.example", name: "_ta", secure: true, httpOnly: false, sameSite: "lax", session: false,
   setBy: "http_response", firstParty: false, recognition: ANALYTICS, ...changes,
 });
+const ANALYTICS_PUBLISHED = { origin: "curated", providerId: "example-analytics", category: "analytics" };
 const run = (...evidence: Row[]) => ({ deterministicMeasurements: { evidence } }) as unknown as PublicAuditRunV2;
 const idFor = () => FINDING_ID;
 
@@ -38,6 +40,13 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
     const copy = resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_FINDING_CODE_V1);
     expect(copy.title).toBe("Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento");
     expect(copy.description).toContain("No se atribuye una infracción legal.");
+    expect(`${copy.title} ${copy.description}`).not.toMatch(/Incumplimiento legal|multa|LSSI|artículo 22/u);
+  });
+
+  it("registers a Spanish attempt copy that says the request was not completed and nothing is transmitted", () => {
+    const copy = resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_REQUEST_ATTEMPT_AFTER_REJECT_FINDING_CODE_V1);
+    expect(copy.title).toBe("Intentos de conexión a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento");
+    expect(copy.description).toBe("Después de ejecutar el rechazo del consentimiento se observó un intento de conexión a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La petición no llegó a completarse, por lo que no se acredita transmisión alguna. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.");
     expect(`${copy.title} ${copy.description}`).not.toMatch(/Incumplimiento legal|multa|LSSI|artículo 22/u);
   });
 
@@ -58,6 +67,50 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
     }]);
   });
 
+  it("cites only the completed rows when a provider has both completed and blocked requests", () => {
+    const findings = evaluatePublicAuditTrackerRequestAfterRejectFindingsV1(run(
+      request("ev-blocked", { outcome: "blocked", statusCode: null }),
+      request("ev-done"),
+      request("ev-failed", { outcome: "failed", statusCode: null }),
+    ), idFor);
+    expect(findings).toHaveLength(1);
+    expect(findings[0]).toMatchObject({ findingCode: "tracking_request_after_reject", evidenceRefs: ["ev-done"] });
+  });
+
+  it("reports a provider whose requests were only attempted with the attempt code and the attempted rows", () => {
+    const findings = evaluatePublicAuditTrackerRequestAfterRejectFindingsV1(run(
+      request("ev-blocked", { outcome: "blocked", statusCode: null }),
+      request("ev-failed", { outcome: "failed", statusCode: null }),
+      request("ev-pending", { outcome: "pending", statusCode: null }),
+    ), idFor);
+    expect(findings).toEqual([expect.objectContaining({
+      findingCode: "tracking_request_attempt_after_reject",
+      status: "candidate",
+      certainty: "possible",
+      evidenceRefs: ["ev-blocked", "ev-failed", "ev-pending"],
+      sourceRefs: [],
+      legalBasisRefs: [],
+    })]);
+  });
+
+  it("keeps one finding per provider: attempt code for a blocked-only provider, completed code for another", () => {
+    const groups = collectPublicAuditTrackerRequestAfterRejectGroupsV1(run(
+      request("ev-ads-blocked", { recognition: ADS, outcome: "blocked", statusCode: null }),
+      request("ev-analytics-done"),
+      request("ev-analytics-failed", { outcome: "failed", statusCode: null }),
+    ));
+    expect(groups).toEqual([
+      { providerId: "example-ads", kind: "attempt", evidenceRefs: ["ev-ads-blocked"] },
+      { providerId: "example-analytics", kind: "completed", evidenceRefs: ["ev-analytics-done"] },
+    ]);
+  });
+
+  it("treats a pending request as an attempt, never as a transmission", () => {
+    expect(collectPublicAuditTrackerRequestAfterRejectGroupsV1(run(
+      request("ev-pending", { outcome: "pending", statusCode: null }),
+    ))).toEqual([{ providerId: "example-analytics", kind: "attempt", evidenceRefs: ["ev-pending"] }]);
+  });
+
   it("orders providers by identifier and keeps one candidate per provider", () => {
     const groups = collectPublicAuditTrackerRequestAfterRejectGroupsV1(run(
       request("ev-ads", { recognition: ADS }),
@@ -65,8 +118,8 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
       request("ev-ads-2", { recognition: ADS }),
     ));
     expect(groups).toEqual([
-      { providerId: "example-ads", evidenceRefs: ["ev-ads", "ev-ads-2"] },
-      { providerId: "example-analytics", evidenceRefs: ["ev-analytics"] },
+      { providerId: "example-ads", kind: "completed", evidenceRefs: ["ev-ads", "ev-ads-2"] },
+      { providerId: "example-analytics", kind: "completed", evidenceRefs: ["ev-analytics"] },
     ]);
   });
 
@@ -112,7 +165,7 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
   });
 
   it("builds a candidate that never carries a legal basis, a source or accredited status", () => {
-    const finding = buildPublicAuditTrackerRequestAfterRejectFindingV1(FINDING_ID, ["ev-1"]);
+    const finding = buildPublicAuditTrackerRequestAfterRejectFindingV1(FINDING_ID, { kind: "completed", evidenceRefs: ["ev-1"] });
     expect(finding).toMatchObject({ status: "candidate", certainty: "possible", sourceRefs: [], legalBasisRefs: [] });
     expect(() => parsePublicAuditFindingsV1([finding], { evidenceRefs: ["ev-1"], sourceRefs: [] })).not.toThrow();
   });
@@ -120,10 +173,10 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
   describe("causal validation", () => {
     const measured = [request("ev-1"), request("ev-2", { resourceType: "image", hasIdentifierParam: false })];
     const published = (refs: string[], changes: Record<string, unknown> = {}) => refs.map((evidenceRef) => ({
-      evidenceRef, type: "third_party_request", phase: "rejected", hostname: "tracker.example",
+      evidenceRef, type: "third_party_request", phase: "rejected", hostname: "tracker.example", outcome: "completed",
       recognition: { origin: "curated", providerId: "example-analytics", category: "analytics" }, ...changes,
     }));
-    const finding = buildPublicAuditTrackerRequestAfterRejectFindingV1(FINDING_ID, ["ev-1", "ev-2"]);
+    const finding = buildPublicAuditTrackerRequestAfterRejectFindingV1(FINDING_ID, { kind: "completed", evidenceRefs: ["ev-1", "ev-2"] });
     const group = {
       factGroupRef: "tracker-request-after-reject-1", causalRuleRef: PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1,
       findingIds: [FINDING_ID], evidenceRefs: ["ev-1", "ev-2"],
@@ -164,6 +217,29 @@ describe("tracker request after reject rule (tracker_request_after_reject_v1)", 
 
     it("rejects a group whose measured rows are missing", () => {
       expect(validate({ measured: [request("ev-1")] })).toBe(false);
+    });
+
+    it("accepts the attempt code only for a provider without completed requests", () => {
+      const blockedRows = [
+        request("ev-1", { outcome: "blocked", statusCode: null }),
+        request("ev-2", { outcome: "failed", statusCode: null }),
+      ];
+      const attempt = buildPublicAuditTrackerRequestAfterRejectFindingV1(FINDING_ID, { kind: "attempt", evidenceRefs: ["ev-1", "ev-2"] });
+      const attemptPublished = [
+        { evidenceRef: "ev-1", type: "third_party_request", phase: "rejected", hostname: "tracker.example", outcome: "blocked", recognition: ANALYTICS_PUBLISHED },
+        { evidenceRef: "ev-2", type: "third_party_request", phase: "rejected", hostname: "tracker.example", outcome: "failed", recognition: ANALYTICS_PUBLISHED },
+      ];
+      const attemptGroup = { ...group, factGroupRef: "tracker-request-after-reject-attempt" };
+      expect(validatePublicAuditCausalGroupV1(attemptGroup as never, {
+        run: run(...blockedRows), findings: [attempt], evidence: attemptPublished,
+      } as never)).toBe(true);
+      expect(validatePublicAuditCausalGroupV1(group as never, {
+        run: run(...measured), findings: [attempt], evidence: published(["ev-1", "ev-2"]),
+      } as never)).toBe(false);
+    });
+
+    it("rejects a published row whose outcome differs from the measurement", () => {
+      expect(validate({ evidence: published(["ev-1", "ev-2"], { outcome: "blocked" }) })).toBe(false);
     });
   });
 });

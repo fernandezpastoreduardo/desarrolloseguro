@@ -8,7 +8,9 @@ import {
 
 /**
  * Hallazgos candidatos (pendientes de revisión jurídica) de la regla `tracker_request_after_reject_v1`: peticiones a
- * proveedores de rastreo medidas tras rechazar. No tienen precepto, consecuencia legal ni fuente, y no afectan a la nota.
+ * proveedores de rastreo medidas tras rechazar. Un proveedor con peticiones completadas produce
+ * `tracking_request_after_reject`; uno sin completadas, pero con intentos (fallidos, bloqueados o pendientes), produce
+ * `tracking_request_attempt_after_reject`. No tienen precepto, consecuencia legal ni fuente, y no afectan a la nota.
  * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md
  *
  * Solo evalúa; no mide ni publica. Sin filas que cualifiquen devuelve listas vacías.

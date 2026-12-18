@@ -8,16 +8,17 @@ const FINDING_ID = "123e4567-e89b-42d3-a456-426614174301";
 const REQUEST_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174311";
 const OBSERVED_AT = "2026-12-10T10:00:00.000Z";
 const CANDIDATE_TITLE = "Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento";
+const ATTEMPT_TITLE = "Intentos de conexión a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento";
 
 /**
  * Presentation-only report with the candidate of rule `tracker_request_after_reject_v1`: a pending legal review, with
  * no source, no legal basis and no legal consequence. The section does not re-parse the DTO.
  */
-function requestCandidateReport(observedAt: string | null = OBSERVED_AT): PublicAuditPublishedReportV2 {
+function requestCandidateReport(observedAt: string | null = OBSERVED_AT, attempt = false): PublicAuditPublishedReportV2 {
   const base = publicAuditReportV2Fixture("complete");
   const requestRow: Record<string, unknown> = {
     ...base.evidence[0], evidenceRef: REQUEST_EVIDENCE_REF, type: "third_party_request", phase: "rejected",
-    resourceType: "script", statusCode: 200, outcome: "completed", hasIdentifierParam: false,
+    resourceType: "script", statusCode: attempt ? null : 200, outcome: attempt ? "blocked" : "completed", hasIdentifierParam: false,
     recognition: { origin: "curated", providerId: "example-analytics", category: "analytics" },
   };
   if (observedAt === null) delete requestRow.observedAt;
@@ -27,7 +28,7 @@ function requestCandidateReport(observedAt: string | null = OBSERVED_AT): Public
     evidence: [requestRow, ...base.evidence.slice(1)],
     findings: [{
       findingId: FINDING_ID,
-      findingCode: "tracking_request_after_reject",
+      findingCode: attempt ? "tracking_request_attempt_after_reject" : "tracking_request_after_reject",
       classification: "legal",
       phase: "rejected",
       status: "candidate",
@@ -67,6 +68,17 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
     const { container } = render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
     expect(screen.queryByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Incumplimiento legal acreditado|Multa máxima prevista|Calificación legal/u);
+  });
+
+  it("renders an attempt that was not completed with its own copy, never as a transmission", () => {
+    render(<PublicAuditReportFindingsSection report={requestCandidateReport(OBSERVED_AT, true)} />);
+    const pending = screen.getByText("Pendiente de confirmar (1)").closest("details")!;
+    const finding = within(pending).getByRole("heading", { level: 3, name: ATTEMPT_TITLE }).closest("li")!;
+    expect(within(finding).getByText(/La petición no llegó a completarse, por lo que no se acredita transmisión alguna\./u))
+      .toBeInTheDocument();
+    expect(within(finding).getByText(/Posible · Tras rechazar/u)).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: CANDIDATE_TITLE })).not.toBeInTheDocument();
+    expect(screen.queryByText("No hay hallazgos acreditados en este informe.")).toBeInTheDocument();
   });
 
   it("says the observation date is unavailable instead of inventing one", () => {

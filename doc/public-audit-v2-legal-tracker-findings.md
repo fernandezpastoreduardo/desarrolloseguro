@@ -45,13 +45,15 @@ Si, tras rechazar, el navegador registra una petición a un host de un proveedor
 
 Es un hallazgo **no acreditado**. El informe lo muestra en «Pendiente de confirmar», con su certeza («Posible») y su fase («Tras rechazar»), y dice que la evidencia no acredita por sí sola almacenamiento o acceso no autorizado y que no se atribuye una infracción legal. No tiene precepto, calificación, multa, autoridad ni consecuencia legal, y no entra en la nota ni en el resumen.
 
-Solo cuentan las peticiones posteriores al clic de rechazo. No hace falta una cookie propia ni inspeccionar parámetros. La sección de estado del navegador muestra, fila a fila, si la petición llevaba un identificador en la URL; ese dato no cambia si el candidato existe. Google Tag Manager y Matomo Cloud no producen candidato, por la misma razón que en la sección anterior.
+Solo cuentan las peticiones posteriores al clic de rechazo.
+
+Hay que distinguir **petición efectuada** de **intento**. Si el proveedor tiene al menos una petición completada, el candidato es «Peticiones a proveedores…» y cita solo las completadas. Si todas sus peticiones fueron bloqueadas por el propio auditor, fallaron o quedaron pendientes, no hubo transmisión: el candidato es «Intentos de conexión a proveedores…», con un texto que dice que la petición no llegó a completarse y que no se acredita transmisión alguna. Nunca aparecen los dos para el mismo proveedor. No hace falta una cookie propia ni inspeccionar parámetros. La sección de estado del navegador muestra, fila a fila, si la petición llevaba un identificador en la URL; ese dato no cambia si el candidato existe. Google Tag Manager y Matomo Cloud no producen candidato, por la misma razón que en la sección anterior.
 
 Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md`](../agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-request-after-reject.md).
 
 ## Peticiones con parámetros potencialmente identificativos tras rechazar (candidato)
 
-Es una variante de la sección anterior. Si, tras rechazar, una petición a un proveedor de analítica, publicidad o mapas de calor del catálogo incluía un parámetro habitualmente usado para transportar identificadores con valor no vacío, el informe muestra un **candidato** «Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento», una entrada por proveedor.
+Es una variante de la sección anterior. Si, tras rechazar, una petición **efectuada** (completada) a un proveedor de analítica, publicidad o mapas de calor del catálogo incluía un parámetro habitualmente usado para transportar identificadores con valor no vacío, una petición bloqueada o fallida no transmitió ese identificador y no cuenta, el informe muestra un **candidato** «Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento», una entrada por proveedor.
 
 El criterio para encontrar el parámetro es una lista cerrada de nombres de parámetro de consulta; un parámetro sin valor no cuenta. El informe solo guarda si lo hubo, nunca la URL, el nombre ni el valor.
 

@@ -23,6 +23,7 @@ Código de hallazgo: `tracking_identifier_request_after_reject`. Un hallazgo por
 Una fila `third_party_request` cualifica cuando cumple todo lo siguiente:
 
 - Fase `rejected`, checkpoint `after_action`, rama `reject`.
+- `outcome === "completed"`. Una petición bloqueada, fallida o pendiente no se efectuó, así que no transmite ningún identificador y no cualifica. Sus filas siguen siendo evidencia del código de intento de la regla del paso 4.
 - `hasIdentifierParam === true`.
 - `recognition` no nula, `origin: "curated"`, `providerId` no nulo y categoría `analytics`, `advertising`, `heatmap` o `social`.
 - Su proveedor no está en `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1` (`google-tag-manager`, `matomo-cloud`). La lista y el criterio de cualificación son los compartidos con el paso 4; no se duplican.
@@ -61,13 +62,13 @@ Reglas de agrupación:
 - El hallazgo es legal, candidato, de certeza `possible`, de fase `rejected` y código `tracking_identifier_request_after_reject`, sin `sourceRefs` ni `legalBasisRefs`.
 - Sus `evidenceRefs` coinciden exactamente con las filas con identificador que la medición acredita para ese proveedor, y las del grupo también.
 - Severidad igual a la calculada.
-- Cada fila publicada es `third_party_request`, de fase `rejected`, con `hasIdentifierParam: true`, el mismo hostname y el mismo reconocimiento que la medición.
+- Cada fila publicada es `third_party_request`, de fase `rejected`, resultado `completed`, con `hasIdentifierParam: true`, el mismo hostname y el mismo reconocimiento que la medición.
 
 ## Criterios de aceptación
 
 1. Una petición `third_party_request` curada de analítica o publicidad, medida tras rechazar con `hasIdentifierParam: true`, produce un hallazgo candidato por proveedor, con `status: "candidate"`, certeza `possible`, sin `sourceRefs`, sin `legalBasisRefs` y sin consecuencia legal.
 2. Varias peticiones con identificador del mismo proveedor se citan en un único hallazgo, en orden de medición.
-3. No cualifican: `hasIdentifierParam: false`; cookies y almacenamiento; ramas `accept_withdraw`; fase distinta de `rejected`; checkpoint distinto de `after_action`; origen `seed`; sin reconocimiento; categorías no necesarias; `google-tag-manager` y `matomo-cloud`.
+3. No cualifican: `hasIdentifierParam: false`; resultado distinto de `completed` (bloqueada, fallida o pendiente); cookies y almacenamiento; ramas `accept_withdraw`; fase distinta de `rejected`; checkpoint distinto de `after_action`; origen `seed`; sin reconocimiento; categorías no necesarias; `google-tag-manager` y `matomo-cloud`.
 4. Un proveedor con peticiones con y sin identificador produce este hallazgo con las filas con identificador y el del paso 4 con todas.
 5. Sin filas que cualifiquen, el resultado es vacío y el informe es idéntico al actual (regresión).
 6. El candidato no cambia la nota, no cambia el resumen y no aparece en «Normativa y procedimiento».
@@ -75,6 +76,8 @@ Reglas de agrupación:
 8. El informe con una petición con identificador tras rechazar y sin cookies acreditadas valida con `parsePublicAuditPublishedReportV2`. Su resumen y su nota son los de la misma medición sin esa petición, y no tiene consecuencias legales.
 9. La vista muestra el candidato en «Pendiente de confirmar» con el copy vigente.
 10. `hasIdentifierParam` es `false` para `?id=`, `?gclid=` y `?id=%20`, y `true` para `?id=&id=42`. Los nombres en mayúsculas se comparan en minúsculas (`?UID=1`). Ningún valor se guarda ni se devuelve.
+11. Una petición con identificador bloqueada, fallida o pendiente tras rechazar no produce este hallazgo. Si el proveedor solo tiene esas filas, no hay hallazgo con identificador (el del paso 4 sí puede existir, con código de intento).
+12. Un proveedor con una petición con identificador completada y otra bloqueada cita solo la completada.
 
 ## Límites
 

@@ -398,7 +398,7 @@ El rechazo del consentimiento y la publicación de la fase «tras rechazar» ya 
 
 - **Respaldo con Luna** del localizador determinista de controles de rechazo. Requiere clave de OpenAI de pago, salida de red del worker hacia ese servicio y una decisión de privacidad sobre el envío de capturas. Hoy, si no hay un control de rechazo claro, el informe no publica fase «tras rechazar» (`control_not_found`).
 - **Interacción de aceptación y de retirada del consentimiento**: observar qué ocurre al aceptar y al retirar el consentimiento, no solo al rechazarlo. Requiere toma de requisitos antes de definir alcance.
-- **Revisión jurídica** de los hallazgos candidatos de los pasos 4 y 5 (rastreadores tras rechazar), que hoy se derivan del texto de antes de elegir.
+- **Pendientes del dictamen jurídico** (la revisión de interpretación y redacción se concluyó el 2026-12-18): catálogo por cookie y finalidad; reclasificar los parámetros de la regla de identificador tras rechazar; procedimiento de rectificación; regla de seguimiento sin cookies (CEPD 2/2023); y vía RGPD.
 
 ## Carga incompleta en el informe público
 

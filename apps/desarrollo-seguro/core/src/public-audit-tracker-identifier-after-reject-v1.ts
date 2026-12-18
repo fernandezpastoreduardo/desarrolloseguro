@@ -42,10 +42,13 @@ export function collectPublicAuditTrackerIdentifierAfterRejectGroupsV1(
 
 /**
  * Returns the curated provider of a measured row that qualifies for the request rule (same criteria as
- * `tracker_request_after_reject_v1`) and whose URL carried an identifier parameter, or null.
+ * `tracker_request_after_reject_v1`), was completed (an identifier is not transmitted when the request was not
+ * effected) and whose URL carried an identifier parameter, or null.
  */
 function trackerIdentifierAfterRejectProviderIdV1(evidence: MeasuredEvidenceV1): string | null {
-  if (evidence.kind !== "third_party_request" || evidence.hasIdentifierParam !== true) return null;
+  if (evidence.kind !== "third_party_request" || evidence.outcome !== "completed" || evidence.hasIdentifierParam !== true) {
+    return null;
+  }
   return trackerRequestAfterRejectProviderIdV1(evidence);
 }
 

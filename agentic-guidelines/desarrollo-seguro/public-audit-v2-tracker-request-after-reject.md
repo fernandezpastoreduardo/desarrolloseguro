@@ -22,14 +22,20 @@ Código de hallazgo: `tracking_request_after_reject`. Un hallazgo por proveedor.
 
 Una fila `third_party_request` cualifica cuando cumple todo lo siguiente:
 
-- Fase `rejected`, checkpoint `after_action`, rama `reject`.
+- Fase `rejected`, checkpoint `after_action`, rama `reject`. Cualquier `outcome` (`completed`, `failed`, `blocked` o `pending`) cualifica; el código del hallazgo depende del resultado (ver «Reglas de resultado»).
 - `recognition` no nula, `origin: "curated"`, `providerId` no nulo y categoría `analytics`, `advertising`, `heatmap` o `social`.
 - Su proveedor no está en `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1` (`google-tag-manager`, `matomo-cloud`). La lista y el criterio de reconocimiento son los compartidos con la regla A y la regla de cookies tras rechazar; no se duplican.
+
+Reglas de resultado (`outcome`), por proveedor:
+
+- Si existe al menos una petición `completed` del proveedor, el hallazgo es `tracking_request_after_reject` y cita solo las filas `completed`, en orden de medición, sin duplicados.
+- Si no hay ninguna `completed`, pero sí filas `failed`, `blocked` o `pending`, el hallazgo es `tracking_request_attempt_after_reject` y cita esas filas.
+- Nunca aparecen los dos códigos para el mismo proveedor. Una petición bloqueada por el propio auditor o no completada no es una transmisión efectuada: su copy dice que la petición no llegó a completarse.
 
 Reglas de agrupación:
 
 - Un hallazgo por `providerId`, ordenado por proveedor (texto ascendente).
-- Las referencias del hallazgo son las filas que cualifican del proveedor, en orden de aparición en la medición, sin duplicados.
+- Las referencias del hallazgo son las filas que cualifican del proveedor para su código, en orden de aparición en la medición, sin duplicados.
 - Una fila `cookie` o `web_storage` nunca cualifica para esta regla.
 
 ### Atributos del hallazgo
@@ -42,10 +48,16 @@ Reglas de agrupación:
 
 ### Copy publicado
 
-- Código `tracking_request_after_reject`.
+- Código `tracking_request_after_reject` (peticiones completadas).
 - Título: «Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento».
 - Descripción: «Después de ejecutar el rechazo del consentimiento se observaron peticiones a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.»
 - La descripción no califica el hecho como incumplimiento ni menciona multa ni precepto; su frase «No se atribuye una infracción legal» es negativa. El copy de la regla hermana no cambia.
+
+### Código de intento: `tracking_request_attempt_after_reject`
+
+- Mismo régimen de candidato: `classification: "legal"`, `phase: "rejected"`, `status: "candidate"`, `certainty: "possible"`, `severity: "grave"`, sin `sourceRefs`, sin `legalBasisRefs`, sin consecuencia legal, con un grupo de hechos `causalRuleRef: tracker_request_after_reject_v1` (la misma regla; no hay regla nueva).
+- Título: «Intentos de conexión a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento».
+- Descripción: «Después de ejecutar el rechazo del consentimiento se observó un intento de conexión a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La petición no llegó a completarse, por lo que no se acredita transmisión alguna. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.»
 
 ### Presentación
 
@@ -57,11 +69,11 @@ Reglas de agrupación:
 
 `validatePublicAuditCausalGroupV1` recalcula el grupo desde la medición. Acepta el grupo solo si:
 
-- El hallazgo es legal, candidato, de certeza `possible`, de fase `rejected` y código `tracking_request_after_reject`.
+- El hallazgo es legal, candidato, de certeza `possible`, de fase `rejected` y su código es el que corresponde al resultado medido del proveedor (`tracking_request_after_reject` si hay completadas; `tracking_request_attempt_after_reject` si no).
 - Sin precepto: `sourceRefs` y `legalBasisRefs` vacíos.
 - Sus `evidenceRefs` coinciden exactamente con las filas que la medición acredita para ese proveedor, y las del grupo también.
 - Severidad igual a la calculada.
-- Cada fila publicada es `third_party_request` con el mismo hostname, fase y reconocimiento que la medición.
+- Cada fila publicada es `third_party_request` con el mismo hostname, fase, resultado y reconocimiento que la medición.
 
 ## Regla B bloqueada (sin cambios)
 
@@ -77,6 +89,12 @@ La petición a un tercero antes de elegir sin cookie propia sigue bloqueada. No 
 6. El validador rechaza fase, código, certeza, severidad, referencias, hostname o reconocimiento distintos, y filas medidas ausentes.
 7. El informe con una petición tras rechazar y sin cookies acreditadas valida con `parsePublicAuditPublishedReportV2`; su resumen y su nota son los de la misma medición sin la petición.
 8. La vista muestra el candidato en «Pendiente de confirmar» con el copy anterior.
+9. Solo completadas: un proveedor con peticiones `completed` produce `tracking_request_after_reject` citando solo esas filas.
+10. Solo bloqueadas: un proveedor con peticiones `blocked` (sin completadas) produce `tracking_request_attempt_after_reject` citando esas filas; el copy dice que la petición no llegó a completarse.
+11. Mezcla: un proveedor con completadas y bloqueadas produce solo `tracking_request_after_reject`, citando solo las completadas. Nunca ambos códigos para el mismo proveedor.
+12. Fallida y pendiente: `failed` y `pending`, sin completadas, producen `tracking_request_attempt_after_reject` con todas esas filas.
+13. El validador rechaza el código de intento cuando el proveedor tiene peticiones completadas, y el código de completadas cuando solo hay intentos.
+14. Un informe con una petición bloqueada tras rechazar valida y no cambia resumen ni nota respecto de la misma medición sin ella.
 
 ## Límites
 
