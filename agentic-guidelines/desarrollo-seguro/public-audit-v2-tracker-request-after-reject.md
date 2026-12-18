@@ -31,6 +31,7 @@ Reglas de resultado (`outcome`), por proveedor:
 - Si existe al menos una petición `completed` del proveedor, el hallazgo es `tracking_request_after_reject` y cita solo las filas `completed`, en orden de medición, sin duplicados.
 - Si no hay ninguna `completed`, pero sí filas `failed`, `blocked` o `pending`, el hallazgo es `tracking_request_attempt_after_reject` y cita esas filas.
 - Nunca aparecen los dos códigos para el mismo proveedor. Una petición bloqueada por el propio auditor o no completada no es una transmisión efectuada: su copy dice que la petición no llegó a completarse.
+- Criterio de petición efectuada (decisión 2026-12-18): una `completed` cuenta como efectuada solo si hubo respuesta real del servidor. La redirección interna de Chromium por HSTS (307 con `non-authoritative-reason: HSTS`) no sale a la red y no es una petición al proveedor: la observación no la registra como fila, así que no cualifica ni como `completed` ni como intento. La petición `https` que la sustituye sí es una fila propia. Un proveedor cuya única pierna fuera esa redirección no produce hallazgo.
 
 Reglas de agrupación:
 
@@ -94,6 +95,7 @@ La petición a un tercero antes de elegir sin cookie propia sigue bloqueada. No 
 11. Mezcla: un proveedor con completadas y bloqueadas produce solo `tracking_request_after_reject`, citando solo las completadas. Nunca ambos códigos para el mismo proveedor.
 12. Fallida y pendiente: `failed` y `pending`, sin completadas, producen `tracking_request_attempt_after_reject` con todas esas filas.
 13. El validador rechaza el código de intento cuando el proveedor tiene peticiones completadas, y el código de completadas cuando solo hay intentos.
+15. Pierna interna de HSTS: una redirección interna de Chromium por HSTS no genera fila; un proveedor con solo esa pierna no produce hallazgo, y con la petición `https` posterior completada produce `tracking_request_after_reject` citando solo esa petición.
 14. Un informe con una petición bloqueada tras rechazar valida y no cambia resumen ni nota respecto de la misma medición sin ella.
 
 ## Límites

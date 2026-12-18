@@ -5,7 +5,7 @@ import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-br
 import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
 import { CookielessIdentifierMeasurement, type RepeatMeasurementInput } from "./public-audit-v2-cookieless-measurement.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
-import { isRealNetworkResponse } from "./public-audit-v2-cookieless-load-recorder.js";
+import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
