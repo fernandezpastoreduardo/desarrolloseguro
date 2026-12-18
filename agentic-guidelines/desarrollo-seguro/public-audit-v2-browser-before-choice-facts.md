@@ -49,7 +49,7 @@ Unicidad: `(storageKind, keyName, hostname)` no se repite dentro de una fase.
 | `resourceType` | enum de `PUBLIC_AUDIT_CAPTURE_RESOURCE_TYPES_V2` | Igual que los hechos de red. |
 | `statusCode` | `100..599` \| `null` | Obligatorio si `outcome` es `completed`; `null` en el resto. |
 | `outcome` | `completed` \| `failed` \| `blocked` \| `pending` | `pending` solo es válido si `browserLoadComplete` de la fase es `false` (carga del navegador incompleta). No depende de la fuente `network`. |
-| `hasIdentifierParam` | boolean | La URL contiene un parámetro con nombre típico de identificador (`id`, `uid`, `cid`, `gclid`, `fbclid`, etc.). La URL y sus valores **no** se publican ni se guardan. |
+| `hasIdentifierParam` | boolean | La URL contiene un parámetro con nombre típico de identificador (`uid`, `cid`, `gclid`, `fbclid`, etc.; `id`, `vid` y `cd` no bastan por sí solos). La URL y sus valores **no** se publican ni se guardan. |
 | `recognition` | Reconocimiento \| `null` | Anotado por el worker. |
 | `observedAt` | UTC canónico | Igual al checkpoint `initial`. |
 
