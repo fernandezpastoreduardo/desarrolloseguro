@@ -91,9 +91,69 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     const h = harness();
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ status, screenshot: null }));
 
-    await expect(createPublicAuditV2RejectAfterObserve()(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
     expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
     expect(h.session.detach).toHaveBeenCalledTimes(1);
+  });
+
+  it("captura ambas veces solo botones y enlaces, sin pantalla y con identificadores DOM", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({ screenshot: null }));
+    vi.mocked(executePublicAuditConsentControlActionV1).mockImplementation(async (options) => {
+      await options.captureCurrent();
+      return { status: "applied" };
+    });
+
+    await createPublicAuditV2RejectAfterObserve(undefined, vi.fn())(contextOf(h));
+
+    const expected = { includeDomIds: true, includeScreenshot: false, projection: "reject_controls" };
+    expect(vi.mocked(capturePublicAuditConsentUiV1).mock.calls.map(([options]) => options)).toEqual([
+      expect.objectContaining(expected),
+      expect.objectContaining(expected),
+    ]);
+  });
+
+  it("registra un diagnóstico seguro con la causa cuando la captura inicial queda incompleta", async () => {
+    const h = harness();
+    const writeDiagnostic = vi.fn();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture({
+      status: "incomplete",
+      causeCode: "capture_budget_exceeded",
+      screenshot: null,
+      nodes: Array.from({ length: 512 }, () => REJECT_NODE),
+    }));
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "capture_failed" });
+    expect(writeDiagnostic).toHaveBeenCalledTimes(1);
+    expect(writeDiagnostic).toHaveBeenCalledWith({
+      type: "public_audit_v2_reject_capture",
+      stage: "before_click",
+      status: "incomplete",
+      causeCode: "capture_budget_exceeded",
+      projectedNodes: 512,
+    });
+    expect(executePublicAuditConsentControlActionV1).not.toHaveBeenCalled();
+  });
+
+  it("registra la causa de una captura de verificación incompleta sin cambiar el estado capture_failed", async () => {
+    const h = harness();
+    const writeDiagnostic = vi.fn();
+    vi.mocked(capturePublicAuditConsentUiV1)
+      .mockResolvedValueOnce(capture({ screenshot: null }))
+      .mockResolvedValueOnce(capture({ status: "failed", causeCode: "capture_protocol_failed", screenshot: null, nodes: [] }));
+    vi.mocked(executePublicAuditConsentControlActionV1).mockImplementation(async (options) => {
+      await options.captureCurrent();
+      return { status: "not_applied", causeCode: "consent_control_stale" };
+    });
+
+    await expect(createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic)(contextOf(h))).resolves.toEqual({ status: "click_not_applied" });
+    expect(writeDiagnostic).toHaveBeenCalledWith({
+      type: "public_audit_v2_reject_capture",
+      stage: "before_verify",
+      status: "failed",
+      causeCode: "capture_protocol_failed",
+      projectedNodes: 0,
+    });
   });
 
   it("devuelve capture_failed si no se puede abrir la sesión CDP", async () => {

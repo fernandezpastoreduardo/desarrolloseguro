@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { AddressInfo, Socket } from "node:net";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice } from "./public-audit-v2-browser-observation.js";
 import { createPublicAuditV2RejectAfterObserve } from "./public-audit-v2-consent-reject-step.js";
@@ -189,6 +189,73 @@ describe.skipIf(!chromiumAvailable)("public audit V2 consent reject step Chromiu
     for (const secret of ["onetrust-reject-all-handler", "Opciones", AFTER_COOKIE_VALUE, SECRET_STORAGE]) {
       expect(serialized).not.toContain(secret);
     }
+  });
+
+  it("applies the reject click when the banner comes after more than 300 accessibility nodes", { timeout: 60_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/beacon.gif")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url !== "/late-banner") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      // Árbol grande antes del banner: con la proyección estándar (256 nodos) el banner quedaba fuera de la captura.
+      const filler = Array.from({ length: 320 }, (_, index) => `<h2>Seccion ${index}</h2>`).join("");
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(page(`${filler}<button type="button">Rechazar</button>${BANNER_SCRIPT}`));
+    });
+    const { proxyUrl } = await startFixtureAndProxy(fixture);
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/late-banner`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, vi.fn()),
+    });
+
+    expect(result.status).toBe("observed");
+    expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
+    if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
+    expect(result.afterReject.cookies.map((cookie) => cookie.name)).toEqual(["ds_after_reject"]);
+  });
+
+  it("reports capture_failed with its budget cause when the reject controls exceed their own limit", { timeout: 60_000 }, async () => {
+    const fixture = createServer((request, response) => {
+      if (request.url !== "/too-many-controls") {
+        response.writeHead(404);
+        response.end();
+        return;
+      }
+      const controls = Array.from({ length: 520 }, (_, index) => `<button type="button">Control ${index}</button>`).join("");
+      response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+      response.end(page(`${controls}<button type="button">Rechazar</button>`));
+    });
+    const { proxyUrl } = await startFixtureAndProxy(fixture);
+    const writeDiagnostic = vi.fn();
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/too-many-controls`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      launcher: (options) => chromium.launch(options),
+      timeoutMs: 30_000,
+      afterObserve: createPublicAuditV2RejectAfterObserve(undefined, writeDiagnostic),
+    });
+
+    expect(result.afterReject).toEqual({ status: "capture_failed" });
+    expect(writeDiagnostic).toHaveBeenCalledWith(expect.objectContaining({
+      type: "public_audit_v2_reject_capture",
+      stage: "before_click",
+      status: "incomplete",
+      causeCode: "capture_budget_exceeded",
+    }));
+    expect(JSON.stringify(writeDiagnostic.mock.calls)).not.toContain("Control 1");
   });
 
   /** Levanta el servidor de fixtures y un proxy HTTP que reenvía las peticiones absolutas a él. */

@@ -11,7 +11,9 @@ no supera 512 KiB. La proyección permite roles semánticos revisados y estados
 booleanos concretos; omite IDs, atributos, URLs, valores de campos y nodos
 ignorados, con límites de 256 nodos, 16 KiB de texto y 512 caracteres por
 nombre. Si excede una cuota no recorta silenciosamente el artefacto: devuelve
-`incomplete` con `capture_budget_exceeded` y omite la imagen. Si el viewport o
+`incomplete` con `capture_budget_exceeded` y omite la imagen. El paso de rechazo
+del flujo V2 usa una proyección propia (solo botones y enlaces, hasta 512, sin
+imagen); la captura V1 por defecto no cambia. Si el viewport o
 el protocolo de accesibilidad no están disponibles, devuelve `failed` con un
 código categórico sin el detalle crudo de la excepción.
 

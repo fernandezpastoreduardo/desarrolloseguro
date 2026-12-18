@@ -140,3 +140,6 @@ Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
 - Por **identificador de la herramienta de consentimiento**: si el texto no coincide, se mira el identificador técnico del botón de los dos gestores de consentimiento conocidos (OneTrust y Cookiebot). Solo se usa para encontrar el botón; nunca aparece en el informe.
 - Si el control encontrado no es único (por ejemplo, dos botones de rechazo distintos), el informe no publica la fase «tras rechazar».
 - Si la página tiene un botón de rechazo sin texto reconocible y sin un identificador conocido, no se encuentra y el informe no publica esa fase.
+- La lectura del árbol de accesibilidad para este paso solo recoge botones y enlaces (hasta 512) y no toma captura de pantalla. Así, un banner
+  que aparece tras cientos de otros elementos de la página sigue siendo localizable. Si la página tiene más de 512 botones o enlaces, la lectura
+  se considera incompleta, no se hace clic y el informe no publica esa fase. El motivo queda solo en el registro técnico del worker.
