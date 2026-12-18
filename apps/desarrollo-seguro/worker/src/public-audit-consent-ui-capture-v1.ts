@@ -4,6 +4,8 @@ import { readPublicAuditConsentDomIdsV1 } from "./public-audit-consent-dom-ids-v
 
 const MAX_SCREENSHOT_BYTES = 512 * 1024;
 const MAX_NODES = 256;
+/** Proyección `reject_controls`: solo botones y enlaces, con presupuesto propio para no ocultar el banner. */
+const MAX_REJECT_CONTROL_NODES = 512;
 const MAX_TEXT_BYTES = 16 * 1024;
 const MAX_TEXT_LENGTH = 512;
 const URL_PATTERN = /(?:https?:\/\/|www\.)[^\s<>"']+|\b(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/giu;
@@ -14,6 +16,7 @@ const ALLOWED_ROLES = new Set([
   "switch", "radio", "generic", "list", "listitem", "menu", "menuitem", "tab", "tablist",
   "status", "alert", "img", "navigation", "main", "region",
 ]);
+const REJECT_CONTROL_ROLES = new Set(["button", "link"]);
 const ALLOWED_STATES = new Set(["checked", "disabled", "expanded", "focused", "selected"]);
 
 type PublicAuditConsentUiAccessibleLocatorV1 = Pick<Locator, "count" | "isVisible">;
@@ -40,6 +43,12 @@ export type PublicAuditConsentUiNodeV1 = {
   domId?: string | null;
 };
 
+/**
+ * `standard`: todos los roles permitidos, hasta 256 nodos (V1 y captura privada). `reject_controls`: solo botones y
+ * enlaces, hasta 512 nodos; es la proyección que usa el paso de rechazo V2, donde el banner puede aparecer tarde.
+ */
+export type PublicAuditConsentUiProjectionV1 = "standard" | "reject_controls";
+
 export type PublicAuditConsentUiCaptureV1 = {
   status: "complete" | "incomplete" | "failed";
   causeCode: "capture_budget_exceeded" | "capture_protocol_failed" | null;
@@ -55,22 +64,21 @@ export async function capturePublicAuditConsentUiV1(options: {
   phase?: PublicAuditConsentUiCaptureV1["phase"];
   /** Por defecto `false`: la salida no incluye `domId` y es idéntica a la captura sin identificadores. */
   includeDomIds?: boolean;
+  /** Por defecto `true`. Con `false` no se toma ni se cuenta la captura de pantalla; `screenshot` sale `null`. */
+  includeScreenshot?: boolean;
+  /** Por defecto `standard`. */
+  projection?: PublicAuditConsentUiProjectionV1;
 }): Promise<PublicAuditConsentUiCaptureV1> {
   const phase = options.phase ?? "before_consent";
   const viewport = readViewport(options.page);
   if (!viewport) return result(phase, "failed", "capture_protocol_failed", null, null, []);
+  const includeScreenshot = options.includeScreenshot ?? true;
+  const projection = options.projection ?? "standard";
   try {
-    const screenshot = await options.page.screenshot({
-      fullPage: false,
-      type: "png",
-      animations: "disabled",
-      caret: "hide",
-      mask: MASK_SELECTORS.map((selector) => options.page.locator(selector)),
-      maskColor: "#000000",
-    });
+    const screenshot = includeScreenshot ? await takeScreenshot(options.page) : null;
     const accessibility = await options.session.send("Accessibility.getFullAXTree", {});
-    const projected = await projectTree(accessibility, options.page);
-    if (screenshot.byteLength > MAX_SCREENSHOT_BYTES || projected.exceeded) {
+    const projected = await projectTree(accessibility, options.page, projection);
+    if ((screenshot !== null && screenshot.byteLength > MAX_SCREENSHOT_BYTES) || projected.exceeded) {
       return result(phase, "incomplete", "capture_budget_exceeded", viewport, null, projected.nodes);
     }
     if (options.includeDomIds === true) await attachDomIds(options.session, projected);
@@ -78,6 +86,17 @@ export async function capturePublicAuditConsentUiV1(options: {
   } catch {
     return result(phase, "failed", "capture_protocol_failed", viewport, null, []);
   }
+}
+
+function takeScreenshot(page: PublicAuditConsentUiPageV1): Promise<Uint8Array> {
+  return page.screenshot({
+    fullPage: false,
+    type: "png",
+    animations: "disabled",
+    caret: "hide",
+    mask: MASK_SELECTORS.map((selector) => page.locator(selector)),
+    maskColor: "#000000",
+  });
 }
 
 type ProjectedTreeV1 = {
@@ -98,8 +117,11 @@ async function attachDomIds(session: PublicAuditCdpSessionV1, projected: Project
 async function projectTree(
   value: unknown,
   page: PublicAuditConsentUiPageV1,
+  projection: PublicAuditConsentUiProjectionV1,
 ): Promise<ProjectedTreeV1> {
   if (!isRecord(value) || !Array.isArray(value.nodes)) throw new Error("public_audit_accessibility_tree_invalid");
+  const rejectOnly = projection === "reject_controls";
+  const nodeLimit = rejectOnly ? MAX_REJECT_CONTROL_NODES : MAX_NODES;
   const nodes: PublicAuditConsentUiNodeV1[] = [];
   const backendNodeIds: Array<number | null> = [];
   const visibilityChecks: Array<{ index: number; role: "checkbox" | "switch"; name: string }> = [];
@@ -109,12 +131,13 @@ async function projectTree(
     if (!isRecord(rawNode) || rawNode.ignored === true) continue;
     const role = readAxValue(rawNode.role);
     if (!role || !ALLOWED_ROLES.has(role)) continue;
+    if (rejectOnly && !REJECT_CONTROL_ROLES.has(role)) continue;
     const rawText = (readAxValue(rawNode.name) ?? "")
       .replace(URL_PATTERN, "[URL omitida]")
       .replace(QUERY_PATTERN, "[consulta omitida]");
     const text = truncateUtf8(rawText, MAX_TEXT_LENGTH);
     const bytes = Buffer.byteLength(text, "utf8");
-    if (nodes.length >= MAX_NODES || textBytes + bytes > MAX_TEXT_BYTES) {
+    if (nodes.length >= nodeLimit || textBytes + bytes > MAX_TEXT_BYTES) {
       exceeded = true;
       break;
     }

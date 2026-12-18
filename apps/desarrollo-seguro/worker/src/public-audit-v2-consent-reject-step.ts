@@ -1,6 +1,9 @@
 import type { CDPSession } from "playwright";
 import { executePublicAuditConsentControlActionV1 } from "./public-audit-consent-control-action-v1.js";
-import { capturePublicAuditConsentUiV1 } from "./public-audit-consent-ui-capture-v1.js";
+import {
+  capturePublicAuditConsentUiV1,
+  type PublicAuditConsentUiCaptureV1,
+} from "./public-audit-consent-ui-capture-v1.js";
 import {
   DEFAULT_QUIET_MAX_WAIT_MS,
   DEFAULT_QUIET_WINDOW_MS,
@@ -25,12 +28,46 @@ import { locatePublicAuditV2RejectControl } from "./public-audit-v2-consent-reje
 /** Intención única admitida por la acción V1: el control elegido debe ser de rechazo. */
 const REJECT_INTENT = "reject_consent";
 
+/**
+ * Captura del paso de rechazo: sin captura de pantalla y solo con botones y enlaces. El banner puede llegar tarde en
+ * el árbol de accesibilidad de páginas grandes; con la proyección estándar su límite de 256 nodos lo ocultaba.
+ */
+const REJECT_CAPTURE_OPTIONS = {
+  includeDomIds: true,
+  includeScreenshot: false,
+  projection: "reject_controls",
+} as const;
+
+/** Diagnóstico seguro de una captura no completa: solo estado, causa cerrada y recuento. Nunca datos de la página. */
+export type PublicAuditV2RejectCaptureDiagnostic = {
+  type: "public_audit_v2_reject_capture";
+  stage: "before_click" | "before_verify";
+  /** Estado de la captura; el diagnóstico solo se emite cuando no es `complete`. */
+  status: PublicAuditConsentUiCaptureV1["status"];
+  causeCode: PublicAuditConsentUiCaptureV1["causeCode"];
+  projectedNodes: number;
+};
+
+/** Escritor del diagnóstico. Por defecto escribe una línea JSON en stderr, como el resto de diagnósticos del worker. */
+export type PublicAuditV2RejectDiagnosticWriter = (diagnostic: PublicAuditV2RejectCaptureDiagnostic) => void;
+
+const writeStderrDiagnostic: PublicAuditV2RejectDiagnosticWriter = (diagnostic) => {
+  process.stderr.write(`${JSON.stringify(diagnostic)}\n`);
+};
+
 /** Fábrica inyectable en el entrypoint: crea el paso posterior al rechazo para una observación. */
-export function createPublicAuditV2RejectAfterObserve(now: () => Date = () => new Date()): PublicAuditV2AfterObserve {
-  return (context) => runRejectStep(context, now);
+export function createPublicAuditV2RejectAfterObserve(
+  now: () => Date = () => new Date(),
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter = writeStderrDiagnostic,
+): PublicAuditV2AfterObserve {
+  return (context) => runRejectStep(context, now, writeDiagnostic);
 }
 
-async function runRejectStep(context: PublicAuditV2AfterObserveContext, now: () => Date): Promise<PublicAuditV2AfterReject> {
+async function runRejectStep(
+  context: PublicAuditV2AfterObserveContext,
+  now: () => Date,
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
+): Promise<PublicAuditV2AfterReject> {
   const deadline = performance.now() + context.remainingMs;
   let session: CDPSession;
   try {
@@ -39,7 +76,7 @@ async function runRejectStep(context: PublicAuditV2AfterObserveContext, now: () 
     return { status: "capture_failed" };
   }
   try {
-    return await rejectAndRead(context, session, deadline, now);
+    return await rejectAndRead(context, session, deadline, now, writeDiagnostic);
   } finally {
     await session.detach().catch(() => undefined);
   }
@@ -50,10 +87,14 @@ async function rejectAndRead(
   session: CDPSession,
   deadline: number,
   now: () => Date,
+  writeDiagnostic: PublicAuditV2RejectDiagnosticWriter,
 ): Promise<PublicAuditV2AfterReject> {
   const { page, signal } = context;
-  const capture = await capturePublicAuditConsentUiV1({ page, session, includeDomIds: true });
-  if (capture.status !== "complete") return { status: "capture_failed" };
+  const capture = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+  if (capture.status !== "complete") {
+    writeDiagnostic(captureDiagnostic("before_click", capture));
+    return { status: "capture_failed" };
+  }
 
   const location = locatePublicAuditV2RejectControl(capture.nodes);
   if (location.status === "not_found") return { status: "control_not_found" };
@@ -83,7 +124,11 @@ async function rejectAndRead(
       selection: { intent: REJECT_INTENT, role: location.role, label: node.text, nodeIndex: location.nodeIndex },
       allowedIntents: [REJECT_INTENT],
       expectedPhase: "before_consent",
-      captureCurrent: () => capturePublicAuditConsentUiV1({ page, session }),
+      captureCurrent: async () => {
+        const current = await capturePublicAuditConsentUiV1({ page, session, ...REJECT_CAPTURE_OPTIONS });
+        if (current.status !== "complete") writeDiagnostic(captureDiagnostic("before_verify", current));
+        return current;
+      },
       signal,
     });
     if (action.status === "not_applied") return { status: "click_not_applied" };
@@ -100,6 +145,19 @@ async function rejectAndRead(
   } finally {
     watch.dispose();
   }
+}
+
+function captureDiagnostic(
+  stage: PublicAuditV2RejectCaptureDiagnostic["stage"],
+  capture: PublicAuditConsentUiCaptureV1,
+): PublicAuditV2RejectCaptureDiagnostic {
+  return {
+    type: "public_audit_v2_reject_capture",
+    stage,
+    status: capture.status,
+    causeCode: capture.causeCode,
+    projectedNodes: capture.nodes.length,
+  };
 }
 
 async function readAfterClick(

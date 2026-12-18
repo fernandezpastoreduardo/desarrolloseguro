@@ -17,8 +17,10 @@ hallazgos ni cambia el informe público** (pasos 2-5). Sin Luna (paso 6). `/app/
   que ejecuta antes de cerrar la sesión. Su regla «solo observar» se mantiene; el clic vive en módulos nuevos:
   - `public-audit-v2-consent-reject-locator.ts`: función pura que elige el control a partir de los nodos de accesibilidad.
   - `public-audit-v2-consent-reject-step.ts`: orquesta captura AX, localización, clic, reposo y segunda lectura; devuelve `afterReject`.
-- Se reutilizan sin modificarlas `capturePublicAuditConsentUiV1` y `executePublicAuditConsentControlActionV1` (V1 no cambia).
-  `expectedPhase` y el tipo de fase se pasan desde V2; el tipo de V1 no se amplía.
+- Se reutilizan `capturePublicAuditConsentUiV1` y `executePublicAuditConsentControlActionV1`. Su comportamiento por defecto no cambia
+  (V1 y auditoría privada siguen byte a byte). Los cambios son aditivos y los describe la sección «Captura del paso de rechazo»:
+  opciones `includeScreenshot` y `projection` en la captura, y en el ejecutor se retira la exigencia de captura de pantalla y el tope
+  `nodeIndex < 256`. `expectedPhase` y el tipo de fase se pasan desde V2; el tipo de V1 no se amplía.
 - `projectCookies` y `readWebStorage` se extraen a un módulo compartido y se usan en ambas lecturas (sin cambiar su comportamiento).
 
 ## Localizador determinista
@@ -120,6 +122,31 @@ Cualquier otro estado no incluye lecturas y **nunca se interpreta como «el siti
 6. El contrato y el validador rechazan `afterReject` sin el flag y claves desconocidas.
 7. Suite del worker en verde; V1 y auditoría privada sin cambios (verificado por diff).
 
+## Captura del paso de rechazo (2026-12-18)
+
+Motivo: en producción, `capture_budget_exceeded` impedía localizar el control. En cubbe.es el árbol AX llegaba a 256 nodos antes
+del banner (CookieYes «Reject All» y WebToffee «Rechazar»); en casarurallola.com el árbol llegaba a 190 nodos y no hay banner.
+
+- `capturePublicAuditConsentUiV1` acepta dos opciones nuevas, con valor por defecto que conserva el comportamiento V1:
+  - `includeScreenshot` (por defecto `true`). Con `false` no se llama a `page.screenshot`, no se cuenta el tope de 512 KB y `screenshot` es `null`.
+  - `projection` (por defecto `standard`: roles permitidos, 256 nodos). `reject_controls` proyecta **solo** nodos `button` y `link`, con tope
+    propio de 512 nodos. Mismo tope de 16 KB de texto, misma sanitización de URL y consultas, mismos estados (sin `visible`, porque no aplica).
+- El paso de rechazo hace **las dos capturas** (la inicial y la de verificación de la acción V1) con `includeScreenshot: false`,
+  `projection: "reject_controls"` e `includeDomIds: true`. Así los índices `nodeIndex` de ambas referencian la misma proyección.
+- El ejecutor V1 ya no exige `screenshot !== null` (una captura `complete` es la garantía; en V1 `complete` siempre incluye pantalla, así que el
+  comportamiento de V1 no cambia) y su `nodeIndex` ya no tiene tope de 256: lo valida el propio índice de la captura.
+- Diagnóstico ante captura no completa: el paso escribe **una línea JSON en stderr** con `type: "public_audit_v2_reject_capture"`,
+  `stage` (`before_click` o `before_verify`), `status`, `causeCode` (`capture_budget_exceeded` o `capture_protocol_failed`) y el recuento
+  de nodos proyectados. Nunca contiene textos ni valores. El resultado `afterReject` sigue siendo `capture_failed`: el estado cerrado no
+  cambia y el diagnóstico solo distingue la causa en el registro del worker.
+- Criterios de aceptación adicionales:
+  1. Opción `includeScreenshot: false`: no se toma captura, no cuenta su tope y `screenshot` es `null`.
+  2. Proyección `reject_controls`: un botón al final de más de 256 nodos totales se captura; los nodos de otros roles se ignoran; más de 512 controles
+     da `capture_budget_exceeded`; el tope de 16 KB de texto se mantiene.
+  3. Proyección `standard` y opciones por defecto: salida idéntica a la V1 (test de comparación).
+  4. Paso de rechazo: ambas capturas usan la proyección y las opciones; una captura incompleta da `capture_failed` con diagnóstico de causa.
+  5. Chromium real: un banner tras más de 300 nodos recibe el clic y produce `applied`; con más de 512 controles produce `capture_failed` con causa.
+
 ## Estado y limitaciones conocidas (paso 1 implementado, 2026-12-18)
 
 El paso existe en `public-audit-v2-consent-reject-step.ts` y el contrato/validador admiten `afterReject`, pero **ningún flujo lo activa** todavía
@@ -129,7 +156,8 @@ El paso existe en `public-audit-v2-consent-reject-step.ts` y el contrato/validad
   `pendingRequestCount`. Solo puede dar un falso «completa», nunca una acusación.
 - El delta de peticiones usa el índice previo al clic; si el tracker retira una entrada anterior por un bloqueo tardío, el corte puede perder
   una petición posterior. Solo falsos negativos.
-- Una captura AX `incomplete` (presupuesto de nodos) se trata como `capture_failed`: no se localiza sobre un árbol truncado.
+- Una captura AX `incomplete` (presupuesto de nodos o de texto de los controles) se trata como `capture_failed`: no se localiza sobre un árbol
+  truncado. Desde 2026-12-18 la proyección de controles reduce ese caso a páginas con más de 512 botones o enlaces.
 - Una segunda navegación tras el clic no reinicia `pageLoad`; sus peticiones sí se cuentan.
 - `PageLoadWatch.markLoaded()` (aditivo) da la página por cargada para acciones que no navegan; el banner que se cierra no emite `load`.
 

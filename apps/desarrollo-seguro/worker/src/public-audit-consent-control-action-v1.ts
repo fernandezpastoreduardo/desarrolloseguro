@@ -62,7 +62,9 @@ export async function executePublicAuditConsentControlActionV1(options: {
   }
   if (options.signal.aborted) return notApplied("consent_action_cancelled");
   const node = latest.nodes[options.selection.nodeIndex];
-  if (latest.status !== "complete" || latest.phase !== expectedPhase || latest.screenshot === null ||
+  // Una captura `complete` es la garantía de cobertura: la captura de pantalla es opcional (`includeScreenshot`)
+  // y su presencia ya no se exige aquí. Para capturas V1 (con pantalla) `complete` implica pantalla, así que no cambia.
+  if (latest.status !== "complete" || latest.phase !== expectedPhase ||
       !node || node.role !== options.selection.role || node.text !== options.selection.label ||
       node.states.disabled === true) {
     return notApplied("consent_control_stale");
@@ -88,7 +90,7 @@ function isValidSelection(
 ): boolean {
   return allowedIntents.includes(value.intent) && (value.role === "button" || value.role === "link") &&
     typeof value.label === "string" && value.label.trim().length > 0 &&
-    Number.isSafeInteger(value.nodeIndex) && value.nodeIndex >= 0 && value.nodeIndex < 256;
+    Number.isSafeInteger(value.nodeIndex) && value.nodeIndex >= 0;
 }
 
 function notApplied(

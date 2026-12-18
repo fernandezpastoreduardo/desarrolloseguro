@@ -152,6 +152,94 @@ describe("public audit consent UI capture v1", () => {
     expect(JSON.stringify(result)).not.toContain("secret CDP detail");
   });
 
+  it("skips the screenshot entirely when includeScreenshot is false and does not count its bytes", async () => {
+    const page = new FakePage(new Uint8Array(512 * 1024 + 1));
+    const session = new FakeSession(tree([node("1", "button", "Reject all")]));
+    const result = await capturePublicAuditConsentUiV1({ page, session, includeScreenshot: false });
+
+    expect(result).toMatchObject({ status: "complete", causeCode: null, screenshot: null });
+    expect(result.nodes).toEqual([{ role: "button", text: "Reject all", states: {} }]);
+    expect(page.screenshotOptions).toBeUndefined();
+    expect(session.methods).toEqual(["Accessibility.getFullAXTree"]);
+  });
+
+  it("keeps the standard projection by default byte for byte the same as an explicit standard projection", async () => {
+    const build = () => [
+      node("1", "dialog", "Cookie settings"),
+      node("2", "button", "Reject optional cookies"),
+      node("3", "link", "Privacy"),
+    ];
+    const byDefault = await capturePublicAuditConsentUiV1({
+      page: new FakePage(new Uint8Array([1])),
+      session: new FakeSession(tree(build())),
+    });
+    const explicit = await capturePublicAuditConsentUiV1({
+      page: new FakePage(new Uint8Array([1])),
+      session: new FakeSession(tree(build())),
+      includeScreenshot: true,
+      projection: "standard",
+    });
+
+    expect(JSON.stringify(explicit)).toBe(JSON.stringify(byDefault));
+    expect(byDefault.nodes.map(({ role }) => role)).toEqual(["dialog", "button", "link"]);
+  });
+
+  it("standard projection still reports budget exceeded when a late banner sits beyond 256 nodes", async () => {
+    const nodes = [
+      ...Array.from({ length: 300 }, (_, index) => node(String(index), "heading", `heading-${index}`)),
+      node("banner", "button", "Reject All"),
+    ];
+    const result = await capturePublicAuditConsentUiV1({ page: new FakePage(new Uint8Array([1])), session: new FakeSession(tree(nodes)) });
+
+    expect(result).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+    expect(result.nodes.some(({ text }) => text === "Reject All")).toBe(false);
+  });
+
+  it("reject_controls projection captures a late button beyond 256 total nodes and ignores other roles", async () => {
+    const nodes = [
+      ...Array.from({ length: 300 }, (_, index) => node(String(index), "heading", `heading-${index}`)),
+      node("text", "text", "Some paragraph"),
+      node("link", "link", "Privacy policy"),
+      node("banner", "button", "Reject All"),
+    ];
+    const session = new FakeSession(tree(nodes));
+    const page = new FakePage(new Uint8Array([1]));
+    const result = await capturePublicAuditConsentUiV1({ page, session, includeScreenshot: false, projection: "reject_controls" });
+
+    expect(result).toMatchObject({ status: "complete", causeCode: null, screenshot: null });
+    expect(result.nodes).toEqual([
+      { role: "link", text: "Privacy policy", states: {} },
+      { role: "button", text: "Reject All", states: {} },
+    ]);
+    expect(page.screenshotOptions).toBeUndefined();
+  });
+
+  it("reject_controls projection reports budget exceeded above its own 512 control limit", async () => {
+    const nodes = Array.from({ length: 513 }, (_, index) => node(String(index), "button", `Button ${index}`));
+    const result = await capturePublicAuditConsentUiV1({
+      page: new FakePage(new Uint8Array([1])),
+      session: new FakeSession(tree(nodes)),
+      includeScreenshot: false,
+      projection: "reject_controls",
+    });
+
+    expect(result).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+    expect(result.nodes).toHaveLength(512);
+  });
+
+  it("reject_controls projection keeps the 16 KB text budget for controls", async () => {
+    // Cada nombre se trunca a 512 caracteres; 33 nodos de 512 bytes superan los 16 KB de texto con pocos nodos.
+    const nodes = Array.from({ length: 33 }, (_, index) => node(String(index), "button", "y".repeat(512)));
+    const result = await capturePublicAuditConsentUiV1({
+      page: new FakePage(new Uint8Array([1])),
+      session: new FakeSession(tree(nodes)),
+      includeScreenshot: false,
+      projection: "reject_controls",
+    });
+
+    expect(result).toMatchObject({ status: "incomplete", causeCode: "capture_budget_exceeded" });
+  });
+
   it("fails closed when viewport dimensions are unavailable", async () => {
     const page = new FakePage(new Uint8Array([1]));
     page.viewport = null;
