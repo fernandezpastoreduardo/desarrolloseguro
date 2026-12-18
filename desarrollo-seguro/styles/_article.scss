@@ -178,6 +178,66 @@
   font-weight: 700;
 }
 
+// Tabla de patrones: envoltorio con desplazamiento propio para no ensanchar la página en móvil.
+.article-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--ds-border);
+  border-radius: t.$radius-xl;
+}
+
+.article-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: t.$type-small;
+  line-height: 1.5;
+
+  th,
+  td {
+    padding: t.$space-small t.$space-medium;
+    border-bottom: 1px solid var(--ds-border);
+    text-align: left;
+    vertical-align: top;
+  }
+
+  th {
+    color: var(--ds-text-muted);
+    font-weight: 700;
+  }
+
+  td {
+    color: var(--ds-text);
+  }
+
+  tbody tr:last-child td {
+    border-bottom: 0;
+  }
+}
+
+// Recuadro de límites: mismo tratamiento de superficie y acento que el resto de notas del artículo.
+.article-box {
+  margin: t.$space-large 0 0;
+  padding: t.$space-medium;
+  border: 1px solid var(--ds-accent-border);
+  border-radius: t.$radius-xl;
+  background: var(--ds-surface);
+
+  h2 {
+    margin: 0 0 t.$space-small;
+    color: var(--ds-text);
+    font-size: t.$type-h3;
+    letter-spacing: -0.02em;
+  }
+
+  ul {
+    margin: 0;
+    padding-left: t.$space-medium;
+  }
+
+  li + li {
+    margin-top: t.$space-small;
+  }
+}
+
 .article-source-note {
   padding-left: t.$space-medium;
   border-left: 2px solid var(--ds-accent);

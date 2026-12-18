@@ -1,0 +1,146 @@
+<!doctype html>
+<html lang="es-ES">
+  <head><link rel="icon" type="image/svg+xml" href="/desarrollo-seguro/assets/favicon.svg" /><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><meta name="robots" content="noindex, nofollow" /><meta name="description" content="Seis patrones de las brechas comunicadas en diciembre de 2026, con fuentes, fuerza de cada caso y límites de lo publicado." /><title>Seis patrones en las brechas de diciembre · Actualidad · Desarrollo Seguro</title>
+    <script src="/desarrollo-seguro/theme.js"></script><script src="/desarrollo-seguro/navigation-capability.js"></script>
+    <link rel="stylesheet" href="/app/site.css" /></head>
+  <body><a class="skip-link" href="#contenido">Saltar al contenido</a>
+    <header class="site-header"><a class="brand" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a>
+      <nav class="main-nav" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a aria-current="page" href="/desarrollo-seguro/actualidad.html">Actualidad</a></nav>
+      <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo claro">Modo claro</button><a class="header-cta" href="/app/">Analizar una web</a><button class="mobile-nav-toggle" type="button" aria-label="Abrir menú" aria-haspopup="dialog" aria-expanded="false" aria-controls="mobile-navigation"><span aria-hidden="true"></span><span aria-hidden="true"></span><span aria-hidden="true"></span></button>
+      <dialog class="mobile-nav" id="mobile-navigation" aria-label="Navegación principal"><button class="mobile-nav__close" type="button" aria-label="Cerrar menú" autofocus><span aria-hidden="true">×</span></button>
+        <nav class="mobile-nav__links" aria-label="Navegación principal"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a aria-current="page" href="/desarrollo-seguro/actualidad.html">Actualidad</a></nav>
+        <button class="theme-toggle" type="button" data-theme-toggle aria-label="Cambiar a modo claro">Modo claro</button></dialog>
+    </header>
+    <main id="contenido" class="article-page page-shell"><a class="article-back" href="/desarrollo-seguro/actualidad.html">← Volver a Actualidad</a>
+      <div class="article-layout">
+        <div class="article-main">
+          <article>
+            <figure class="article-cover"><picture><source srcset="/desarrollo-seguro/assets/actualidad/brechas-2026.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/actualidad/brechas-2026.jpg" alt="Una técnica revisa un rack de servidores mientras una compañera documenta el incidente." width="960" height="640" fetchpriority="high" /></picture>
+              <div class="article-cover__shade" aria-hidden="true"></div>
+              <figcaption class="article-cover__title">
+                <h1>Seis patrones en las brechas de diciembre: de las consultas masivas al compromiso de terceros</h1>
+              </figcaption>
+            </figure>
+            <div class="article-body">
+              <p class="article-lead">Durante diciembre de 2026 varias organizaciones comunicaron accesos no autorizados o incidentes de seguridad con datos personales, de pago o de cuentas. Esta guía agrupa los casos verificables en seis patrones según el tipo de dato o la vía que describen sus propias fuentes. Es una lectura editorial: los patrones no implican que los casos compartan causa, autor ni método.</p>
+              <figure class="article-figure"><img src="/desarrollo-seguro/assets/actualidad/patrones-brechas-2026.svg" alt="Esquema con seis tarjetas numeradas: 01, consultas masivas no autorizadas; 02, compromiso de terceros; 03, exposición de credenciales; 04, exposición de datos financieros; 05, acceso a repositorios documentales; 06, exposición de datos especialmente sensibles." width="960" height="640" loading="lazy" decoding="async" /></figure>
+              <h2>Los seis patrones</h2>
+              <div class="article-table-wrap">
+                <table class="article-table">
+                  <thead><tr><th scope="col">Patrón</th><th scope="col">Casos</th></tr></thead>
+                  <tbody>
+                    <tr><td>Consultas masivas no autorizadas</td><td>Agencia Tributaria</td></tr>
+                    <tr><td>Compromiso de terceros</td><td>SEUR; Chollometro; plataforma de aficionados de LaLiga (caso del CD Eldense)</td></tr>
+                    <tr><td>Exposición de credenciales</td><td>Renfe</td></tr>
+                    <tr><td>Exposición de datos financieros</td><td>Redsys</td></tr>
+                    <tr><td>Acceso a repositorios documentales</td><td>Aena</td></tr>
+                    <tr><td>Exposición de datos especialmente sensibles</td><td>HM Hospitales</td></tr>
+                  </tbody>
+                </table>
+              </div>
+              <p class="article-source-note">SEUR figura en el patrón de compromiso de terceros por la atribución que recogen algunos medios; su aviso oficial no indica la causa.</p>
+              <h2>Casos, uno por uno</h2>
+              <p>Cada bloque indica la fecha, los datos descritos y lo que dijo la entidad. La etiqueta de fuerza distingue el aviso oficial enlazado, la comunicación privada recibida por el editor y lo que solo recoge la prensa.</p>
+              <div class="incident-list">
+                <article>
+                  <h3>Agencia Tributaria · consultas masivas no autorizadas a la ayuda del modelo 289</h3>
+                  <p><strong>Fecha:</strong> consultas entre el 4 y el 9 de diciembre de 2026, según el aviso publicado el 17 de diciembre de 2026.</p>
+                  <p><strong>Datos:</strong> según el aviso, al introducir un NIF la herramienta completaba nombre y apellidos o razón social. Se usaron certificados electrónicos válidos de colaboradores sociales que «podrían haber sido sustraídos».</p>
+                  <p><strong>Qué dijo la entidad:</strong> no ha publicado el número de consultas ni de personas. Indicó que por esa vía no se veían declaraciones, cuentas ni contraseñas, y que nombre y NIF no permiten acceder a la sede ni hacer trámites.</p>
+                  <p class="article-source-note">Fuerza de la fuente: aviso de la entidad en su sede electrónica, que el editor no ha consultado directamente. Recogido por la prensa: <a href="https://www.eldiario.es/economia/agencia-tributaria-reconoce-acceso-masivo-no-autorizado-datos-personales-web_1_13744963.html" target="_blank" rel="noopener noreferrer">eldiario.es</a> e <a href="https://www.infobae.com/espana/agencias/2026/12/17/agencia-tributaria-sufrio-en-su-web-consultas-masivas-no-autorizadas-de-datos-personales/" target="_blank" rel="noopener noreferrer">Infobae</a>. Según medios.</p>
+                </article>
+                <article>
+                  <h3>SEUR · compromiso de terceros en la web SEUR Pro</h3>
+                  <p><strong>Fecha:</strong> el aviso oficial está actualizado al 12 de diciembre de 2026. No indica la fecha del incidente.</p>
+                  <p><strong>Datos:</strong> según el aviso, datos de contacto, envíos creados en la herramienta y datos de cliente.</p>
+                  <p><strong>Qué dijo la entidad:</strong> comunicó un incidente de seguridad de la información en la web SEUR Pro. El aviso no indica la causa.</p>
+                  <p><strong>Causa atribuida por medios:</strong> algunos medios la atribuyen a una vulnerabilidad de un tercero, según <a href="https://www.opensecurity.es" target="_blank" rel="noopener noreferrer">OpenSecurity</a>. Esa atribución no procede de la entidad.</p>
+                  <p class="article-source-note">Fuerza de la fuente: <a href="https://www.seur.com/es/informacion-servicios" target="_blank" rel="noopener noreferrer">aviso oficial de SEUR</a> enlazado para los datos y el incidente; la causa, según medios.</p>
+                </article>
+                <article>
+                  <h3>Chollometro · acceso a la base de usuarios a través de una herramienta externa</h3>
+                  <p><strong>Fecha:</strong> según el aviso, el acceso no autorizado comenzó la noche del 3 al 4 de diciembre de 2026 y se descubrió el 16 de diciembre en una auditoría de seguridad rutinaria.</p>
+                  <p><strong>Datos:</strong> según el aviso, se copiaron nombre de usuario, correo electrónico, identificador interno, hash de la contraseña y, en algunos casos, la fecha de registro.</p>
+                  <p><strong>Qué dijo la entidad:</strong> el acceso se produjo a través de una herramienta de software de un proveedor externo, usada internamente. No nombra al proveedor. No detectó indicios de modificación de cuentas. Desactivó la herramienta, cambió credenciales internas e informó a la autoridad de protección de datos competente (BayLDA).</p>
+                  <p class="article-source-note">Fuerza de la fuente: aviso recibido por correo por el editor. Es una comunicación privada sin enlace público y no es consultable mediante URL.</p>
+                </article>
+                <article>
+                  <h3>CD Eldense · plataforma de aficionados gestionada por LaLiga</h3>
+                  <p>Un tercero accedió y extrajo datos identificativos y de contacto de aficionados registrados en esa plataforma, según el comunicado del club. Ese comunicado señala que, según la información disponible entonces, no se vieron comprometidas contraseñas ni datos bancarios o de pago. El caso y sus fechas se describen en el <a href="/desarrollo-seguro/actualidad/brechas-2026.html">informe de brechas</a>.</p>
+                  <p class="article-source-note">Fuerza de la fuente: comunicado oficial del club enlazado en el informe de brechas.</p>
+                </article>
+                <article>
+                  <h3>Renfe · acceso a sistemas de venta de billetes</h3>
+                  <p>Renfe describe en su notificación un acceso no autorizado que podría afectar a datos identificativos y de contacto, a información sobre billetes y viajes y, potencialmente, a contraseñas protegidas criptográficamente. Detalle y enlace en el <a href="/desarrollo-seguro/actualidad/brechas-2026.html">informe de brechas</a>.</p>
+                  <p class="article-source-note">Fuerza de la fuente: notificación oficial de Renfe enlazada en el informe de brechas.</p>
+                </article>
+                <article>
+                  <h3>Redsys · intrusión en la pasarela de comercio electrónico</h3>
+                  <p><strong>Fecha:</strong> la intrusión se detectó y neutralizó el 30 de noviembre de 2026. Redsys lo comunicó el 14 de diciembre de 2026.</p>
+                  <p><strong>Datos:</strong> Redsys indica que unas 500.000 tarjetas podrían estar comprometidas (397.000 nacionales y 103.000 internacionales, según Redsys). Podrían verse afectados el número, la caducidad y el CVV/CVC. Descarta que afecte a tiendas físicas, a Bizum y a las tarjetas guardadas.</p>
+                  <p><strong>Qué dijo la entidad:</strong> no ha identificado operaciones fraudulentas. Informó al CNPIC, a la Oficina de Coordinación de Ciberseguridad, a la AEPD y al Banco de España.</p>
+                  <p><strong>Discrepancia:</strong> según El Confidencial, citando fuentes bancarias, la cifra sería de 2 a 3 millones de tarjetas. Redsys mantiene la suya. Esa cifra de prensa no está enlazada en este artículo.</p>
+                  <p class="article-source-note">Fuerza de la fuente: comunicado de Redsys del 14 de diciembre de 2026, recogido por la prensa; el original no está enlazado. Coberturas: <a href="https://www.eldiario.es/tecnologia/ciberataque-redsys-no-comunico-si-tarjeta-afectada_1_13737392.html" target="_blank" rel="noopener noreferrer">eldiario.es</a> y <a href="https://www.redseguridad.com/actualidad/ciberataque-redsys-claves-numero-afectados_20261215.html" target="_blank" rel="noopener noreferrer">Red Seguridad</a>.</p>
+                </article>
+                <article>
+                  <h3>Aena · acceso a varios repositorios documentales</h3>
+                  <p><strong>Fecha:</strong> según el comunicado de Aena, la entidad supo del incidente el 14 de diciembre de 2026 y lo comunicó el 16 de diciembre.</p>
+                  <p><strong>Datos:</strong> el comunicado habla de información filtrada de varios repositorios documentales, sin precisar documentos ni personas. Según medios, la información incluiría nombres, correos, teléfonos y matrículas; ese detalle no aparece en el comunicado.</p>
+                  <p><strong>Qué dijo la entidad:</strong> un agente externo accedió sin autorización. La operativa es normal y la investigación sigue abierta. Avisó a la Policía Nacional, a la AEPD, al CCN-CERT, a la Oficina de Coordinación de Ciberseguridad y al CNPIC.</p>
+                  <p class="article-source-note">Fuerza de la fuente: <a href="https://www.aena.es/es/prensa/comunicado-de-prensa-de-aena-del-16-12-2026.html" target="_blank" rel="noopener noreferrer">comunicado oficial de Aena</a> enlazado. Los datos concretos, según medios: <a href="https://xataka.com/seguridad/aena-seur-confirman-incidentes-seguridad-plena-oleada-ciberataques-empresas-espanolas" target="_blank" rel="noopener noreferrer">Xataka</a>.</p>
+                </article>
+                <article>
+                  <h3>HM Hospitales · publicación de datos de pacientes</h3>
+                  <p><strong>Fecha:</strong> la entidad tuvo conocimiento el 4 de diciembre de 2026 y envió un correo a pacientes el 11 de diciembre. La prensa lo difundió el 12 de diciembre.</p>
+                  <p><strong>Datos:</strong> según la comunicación, terceros publicaron en internet, sin autorización, nombre, apellidos, DNI, información asistencial de la historia clínica, teléfono, correo electrónico y dirección postal.</p>
+                  <p><strong>Qué dijo la entidad:</strong> lo comunicó a la AEPD, a INCIBE y a las fuerzas de seguridad. No ha afectado a su actividad asistencial. No publicó el número de personas afectadas.</p>
+                  <p class="article-source-note">Fuerza de la fuente: aviso de la entidad a pacientes, recogido por la prensa. Coberturas: <a href="https://www.infobae.com/espana/agencias/2026/12/12/hm-hospitales-alerta-del-robo-de-datos-de-sus-pacientes-y-pide-extremar-la-precaucion/" target="_blank" rel="noopener noreferrer">Infobae</a> e <a href="https://www.infosalus.com/actualidad/noticia-hm-hospitales-comunica-pacientes-filtracion-datos-personales-salud-pide-extremar-precauciones-20261212171303.html" target="_blank" rel="noopener noreferrer">Infosalus</a>. Según medios.</p>
+                </article>
+              </div>
+              <p class="article-source-note">Casos en seguimiento: hay otros incidentes publicados en prensa que aún no tienen una fuente primaria verificada por el editor. No se describen aquí.</p>
+              <aside class="article-box" aria-labelledby="unknown-title">
+                <h2 id="unknown-title">Qué no sabemos</h2>
+                <ul>
+                  <li>Si los casos comparten causa. Los patrones son una agrupación editorial; las fuentes no lo establecen.</li>
+                  <li>Cuántas personas están afectadas. La Agencia Tributaria, Aena y HM Hospitales no han publicado ese número. En Redsys, su comunicado habla de unas 500.000 tarjetas potencialmente comprometidas; la prensa cita 2 a 3 millones según fuentes bancarias.</li>
+                  <li>Si los datos publicados o copiados se han usado para fraudes. Solo Redsys informa de que no ha identificado operaciones fraudulentas.</li>
+                  <li>Qué documentos y qué personas se vieron afectados en Aena. Su comunicado indica que la investigación sigue abierta y no los precisa.</li>
+                </ul>
+              </aside>
+              <h2>Consejos prácticos para personas</h2>
+              <ol>
+                <li>Verifica cualquier aviso en el canal oficial de la entidad, no a través de enlaces o teléfonos incluidos en el propio mensaje.</li>
+                <li>Si reutilizas una contraseña, cámbiala en ese servicio y en los demás donde la uses. Activa la verificación en dos pasos cuando esté disponible.</li>
+                <li>Si el aviso menciona tu tarjeta, revisa los movimientos y contacta con tu banco ante cargos que no reconozcas.</li>
+                <li>Desconfía de mensajes que usen tus datos de pedido, de cita o de identidad para pedirte contraseñas, códigos o datos de pago. Contrasta antes con la entidad por su canal oficial.</li>
+                <li>Si consideras que tus datos se han expuesto y la entidad no responde, puedes reclamar ante la AEPD. Consulta las <a href="/desarrollo-seguro/actualidad/vias-legales-brecha.html">vías legales</a> disponibles.</li>
+              </ol>
+              <p class="article-source-note">Fuentes: los casos enlazan a comunicados oficiales, avisos de entidades o coberturas de prensa indicadas en cada bloque. Los avisos recibidos por correo por el editor son comunicaciones privadas sin enlace público.</p>
+            </div>
+            <p class="article-editorial-note">Información general basada en las fuentes enlazadas. Las circunstancias pueden cambiar; este contenido no sustituye una consulta profesional.</p>
+          </article>
+          <a class="article-back article-back--bottom" href="/desarrollo-seguro/actualidad.html">← Volver a Actualidad</a></div>
+        <aside class="article-latest" aria-labelledby="latest-articles-title">
+          <h2 id="latest-articles-title">Últimos artículos</h2>
+          <ol>
+            <li class="latest-article"><a href="/desarrollo-seguro/actualidad/brechas-2026.html" aria-label="Leer: Brechas de datos: casos comunicados y lo que se sabe"><picture><source srcset="/desarrollo-seguro/assets/actualidad/brechas-2026.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/actualidad/brechas-2026.jpg" alt="" width="96" height="72" loading="lazy" decoding="async" /></picture><span>Brechas de datos: casos comunicados y lo que se sabe</span></a></li>
+            <li class="latest-article"><a href="/desarrollo-seguro/actualidad/riesgos-tras-una-brecha.html" aria-label="Leer: Recibiste un aviso de brecha: riesgos posibles y pasos útiles"><picture><source srcset="/desarrollo-seguro/assets/actualidad/aviso-brecha.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/actualidad/aviso-brecha.jpg" alt="" width="96" height="72" loading="lazy" decoding="async" /></picture><span>Recibiste un aviso de brecha: riesgos posibles y pasos útiles</span></a></li>
+            <li class="latest-article"><a href="/desarrollo-seguro/actualidad/rastreo-en-internet.html" aria-label="Leer: Qué información puede salir de una web al usar servicios externos"><picture><source srcset="/desarrollo-seguro/assets/actualidad/servicios-externos.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/actualidad/servicios-externos.jpg" alt="" width="96" height="72" loading="lazy" decoding="async" /></picture><span>Qué información puede salir de una web al usar servicios externos</span></a></li>
+            <li class="latest-article"><a href="/desarrollo-seguro/actualidad/vias-legales-brecha.html" aria-label="Leer: Qué vías existen si una empresa expone tus datos"><picture><source srcset="/desarrollo-seguro/assets/actualidad/vias-legales-brecha.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/actualidad/vias-legales-brecha.jpg" alt="" width="96" height="72" loading="lazy" decoding="async" /></picture><span>Qué vías existen si una empresa expone tus datos</span></a></li>
+            <li class="latest-article"><a href="/desarrollo-seguro/actualidad/cookies-y-rastreo.html" aria-label="Leer: Cookies y rastreo: cómo reducir la huella al navegar"><picture><source srcset="/desarrollo-seguro/assets/actualidad/cookies-rastreo.webp" type="image/webp" /><img src="/desarrollo-seguro/assets/actualidad/cookies-rastreo.jpg" alt="" width="96" height="72" loading="lazy" decoding="async" /></picture><span>Cookies y rastreo: cómo reducir la huella al navegar</span></a></li>
+          </ol>
+        </aside>
+      </div>
+    </main>
+    <footer class="site-footer">
+      <div class="page-shell footer-main"><a class="brand brand-footer" href="/desarrollo-seguro/" aria-label="Desarrollo Seguro, inicio"><img class="brand-isotype" src="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" aria-hidden="true" width="1040" height="828" /><span class="brand-wordmark" aria-label="DesarrolloSeguro"><span class="brand-wordmark__development">Desarrollo</span><span class="brand-wordmark__security">Seguro</span></span></a>
+        <nav aria-label="Navegación del pie"><a href="/desarrollo-seguro/">Inicio</a><a href="/desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="/desarrollo-seguro/para-personas.html">Para personas</a><a href="/desarrollo-seguro/para-empresas.html">Para empresas</a><a aria-current="page" href="/desarrollo-seguro/actualidad.html">Actualidad</a><a href="/app/">Analizar una web</a><a href="/desarrollo-seguro/politica-de-privacidad.html">Política de privacidad</a></nav>
+        <a data-ds-verified-badge data-hostname="desarrolloseguro.org" data-token="" hidden></a>
+        <script src="/desarrollo-seguro/badge-widget.js" defer></script>
+      </div>
+      <div class="footer-bottom">© Desarrollo Seguro · desarrolloseguro.org</div>
+    </footer>
+    <script src="/desarrollo-seguro/navigation.js" defer></script>
+    <script src="/desarrollo-seguro/first-entry-notice.js" defer></script>
+  <script src="/desarrollo-seguro/meadow.js" defer></script></body>
+</html>

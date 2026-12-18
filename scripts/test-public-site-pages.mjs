@@ -21,6 +21,7 @@ const allPublicPages = [
   "desarrollo-seguro/para-empresas.html",
   "desarrollo-seguro/actualidad.html",
   "desarrollo-seguro/actualidad/brechas-2026.html",
+  "desarrollo-seguro/actualidad/patrones-brechas-diciembre-2026.html",
   "desarrollo-seguro/actualidad/riesgos-tras-una-brecha.html",
   "desarrollo-seguro/actualidad/rastreo-en-internet.html",
   "desarrollo-seguro/actualidad/vias-legales-brecha.html",
@@ -462,15 +463,15 @@ assert.match(newsListStyles, /\.news-card h2\s*\{[^}]*color:\s*var\(--ds-text\)/
 assert.doesNotMatch(newsListStyles + articleStyles, /#[0-9a-fA-F]{3,8}\b|rgba?\(|hsla?\(/u, "Actualidad partials use no literal colors");
 assert.match(actuality, /<section class="news-view page-shell"[^>]*>\s*<h1 class="news-view__title">Actualidad, guías e información<\/h1>/u, "Actualidad opens its section with the requested H1");
 assert.match(actuality, /<article class="news-card news-card--lead" data-reveal>/u, "Actualidad shows the lead article in horizontal form");
-assert.equal((actuality.match(/<article class="news-card" data-pointer-glow data-reveal>/gu) ?? []).length, 5, "Actualidad grid cards glow with the pointer and reveal on scroll");
-assert.match(actuality, /<div class="news-grid">/u, "Actualidad wraps the five grid cards in the news grid");
+assert.equal((actuality.match(/<article class="news-card" data-pointer-glow data-reveal>/gu) ?? []).length, 6, "Actualidad grid cards glow with the pointer and reveal on scroll");
+assert.match(actuality, /<div class="news-grid">/u, "Actualidad wraps the six grid cards in the news grid");
 assert.equal((actuality.match(/fetchpriority="high"/gu) ?? []).length, 1, "Actualidad prioritizes only the lead photo");
 assert.match(actuality, /<script src="\/desarrollo-seguro\/pointer-glow\.js" defer><\/script>\s*<script src="\/desarrollo-seguro\/scroll-reveal\.js" defer><\/script>/u, "Actualidad loads the card glow and reveal with defer");
 assert.equal((actuality.match(/<h1\b/gu) ?? []).length, 1, "Actualidad has one H1");
 assert.doesNotMatch(actuality, /news-masthead|news-deck|news-edition|Lo que pasa|CUADERNO DE ACTUALIDAD|EDICIÓN DIGITAL|INFORMACIÓN Y CONTEXTO/u, "the former Actualidad masthead is removed");
 assert.match(newsListStyles, /\.news-view__title\s*\{[^}]*color:\s*var\(--ds-text\);[^}]*font-size:\s*t\.\$type-h1;/su, "the Actualidad H1 uses the page-title size in the text token");
 const newsCards = [...actuality.matchAll(/<article class="news-card[^"]*"[^>]*>([\s\S]*?)<\/article>/gu)];
-assert.equal(newsCards.length, 6, "Actualidad contains six article cards");
+assert.equal(newsCards.length, 7, "Actualidad contains seven article cards");
 for (const [, card] of newsCards) {
   assert.doesNotMatch(card, /<h2><a\b/u, "news card headlines are not plain links");
   assert.match(card, /<picture class="news-card__picture"><source srcset="[^"]+\.webp" type="image\/webp" \/><img class="news-card__image"[^>]+(?:loading="lazy"|fetchpriority="high")/u, "each news card prefers its local WebP photo and retains a JPEG fallback");
@@ -478,7 +479,7 @@ for (const [, card] of newsCards) {
   assert.ok(card.indexOf("class=\"news-card__section\"") < card.indexOf("<h2>"), "each news card places its editorial label before its title (lámina v1)");
   assert.doesNotMatch(card, /class="news-card__date"/u, "news cards omit the secondary date or metadata line");
 }
-assert.equal((actuality.match(/class="news-card__image"/gu) ?? []).length, 6, "Actualidad has one editorial image for each article card");
+assert.equal((actuality.match(/class="news-card__image"/gu) ?? []).length, 7, "Actualidad has one editorial image for each article card");
 assert.doesNotMatch(actuality, /class="news-card__read"[^>]*>[^<]*<span[^>]*>→/u, "news buttons have no decorative arrows");
 assert.doesNotMatch(actuality, /class="news-card__read"[^>]*>[^<]*(?:→|↗)/u, "news button text contains no arrow glyphs");
 
@@ -489,8 +490,8 @@ const articleOrder = newsCards.map(([, card]) => {
   assert.ok(source, "each card exposes a WebP thumbnail source");
   return { href, source };
 });
-assert.equal(articlePageEntries.length, 6, "Actualidad has six article detail pages");
-assert.equal(new Set(articleOrder.map(({ source }) => source)).size, 6, "each Actualidad topic has its own editorial image");
+assert.equal(articlePageEntries.length, 7, "Actualidad has seven article detail pages");
+assert.equal(new Set(articleOrder.map(({ source }) => source)).size, 7, "each Actualidad topic has its own editorial image");
 assert.ok(articleOrder.every(({ source }) => source.startsWith("/desarrollo-seguro/assets/actualidad/")), "each Actualidad topic uses its own editorial asset collection");
 for (const { path, html } of articlePageEntries) {
   const articleHref = `/${path.replace(/\.html$/u, ".html")}`;
@@ -509,7 +510,9 @@ for (const { path, html } of articlePageEntries) {
   assert.ok(coverImage, `${path} keeps its correctly sized local JPEG fallback and descriptive alternative text`);
   assert.equal(coverSource?.replace(/\.webp$/u, ".jpg"), coverImage?.[1], `${path} WebP cover has a matching JPEG fallback`);
   const cardSource = articleOrder.find(({ href }) => href === articleHref)?.source;
-  assert.equal(coverSource, cardSource, `${path} uses the same photo as its Actualidad card`);
+  // El artículo de patrones usa como portada la fotografía del dossier de brechas: su tarjeta es el diagrama, que no sirve como fondo con velo.
+  const expectedCoverSource = path.endsWith("patrones-brechas-diciembre-2026.html") ? "/desarrollo-seguro/assets/actualidad/brechas-2026.webp" : cardSource;
+  assert.equal(coverSource, expectedCoverSource, `${path} uses its Actualidad card photo, or the dossier photo when the card is a diagram`);
   assert.equal(relatedEntries.length, 5, `${path} has five linked thumbnail articles`);
   assert.deepEqual(relatedHrefs, expectedHrefs, `${path} follows Actualidad's editorial order and omits itself`);
   for (const [, href, webp, jpeg, title] of relatedEntries) {
@@ -834,6 +837,9 @@ try {
     await assert.rejects(access(join(buildDirectory, "desarrollo-seguro/assets/home", `${retired}.webp`)), { code: "ENOENT" });
   }
   for (const asset of [
+    "patrones-brechas-2026.jpg",
+    "patrones-brechas-2026.webp",
+    "patrones-brechas-2026.svg",
     "brechas-2026.jpg",
     "brechas-2026.webp",
     "aviso-brecha.jpg",
