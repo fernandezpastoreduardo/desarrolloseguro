@@ -40,8 +40,13 @@ export function isHttpUrl(urlInput: string): boolean {
   }
 }
 
-/** Indica si algún nombre de parámetro de la consulta está en la lista cerrada. No guarda nombres ni valores. */
+/**
+ * Indica si algún parámetro de la consulta cuyo nombre está en la lista cerrada tiene un valor no vacío (tras trim).
+ * `?id=` o `?id=%20` no cuentan. El valor se mira solo en memoria; nunca se guarda ni se devuelve.
+ */
 export function hasIdentifierParam(urlInput: string): boolean {
-  const names = Array.from(new URL(urlInput).searchParams.keys());
-  return names.some((name) => IDENTIFIER_PARAM_NAMES.has(name.toLowerCase()));
+  for (const [name, value] of new URL(urlInput).searchParams) {
+    if (IDENTIFIER_PARAM_NAMES.has(name.toLowerCase()) && value.trim() !== "") return true;
+  }
+  return false;
 }

@@ -1,6 +1,8 @@
 # Peticiones a proveedores de rastreo tras rechazar (V2, paso 4 de 6)
 
-Estado: **pendiente de revisión jurídica**. Hallazgo no acreditado: se publica como candidato, sin precepto, sin multa, sin organismo y sin consecuencia legal. Decisión del desarrollador (2026-12-17).
+Estado: candidato. Hallazgo no acreditado: se publica como candidato, sin precepto, sin multa, sin organismo y sin consecuencia legal. Decisión del desarrollador (2026-12-17).
+
+Nota: revisión jurídica de interpretación y redacción concluida el 2026-12-18; la acreditación técnica sigue condicionada por el dictamen. Los candidatos C y D (esta regla y la de identificador) siguen sin precepto, sin multa y sin efecto en la nota.
 
 Base de hechos: [`public-audit-v2-rejected-phase-facts.md`](public-audit-v2-rejected-phase-facts.md) (filas `third_party_request` de `rejected`/`after_action`, delta posterior al clic, publicadas desde el paso 2b).
 Regla hermana (paso 5, con identificador): [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (`tracker_identifier_after_reject_v1`).
@@ -41,9 +43,9 @@ Reglas de agrupación:
 ### Copy publicado
 
 - Código `tracking_request_after_reject`.
-- Título: «Peticiones a un proveedor de rastreo tras rechazar el consentimiento».
-- Descripción: «Tras rechazar el consentimiento se observaron peticiones a un proveedor de analítica, publicidad, mapas de calor o redes sociales del catálogo curado. Pendiente de revisión jurídica; no se atribuye aún una infracción.»
-- No usa «infracción», «incumplimiento», «multa» ni «acceso» como calificación. El copy de la regla hermana no cambia.
+- Título: «Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento».
+- Descripción: «Después de ejecutar el rechazo del consentimiento se observaron peticiones a dominios asociados a proveedores de analítica, publicidad o mapas de calor. La evidencia disponible no acredita por sí sola el almacenamiento o acceso no autorizado a información del equipo terminal. No se atribuye una infracción legal.»
+- La descripción no califica el hecho como incumplimiento ni menciona multa ni precepto; su frase «No se atribuye una infracción legal» es negativa. El copy de la regla hermana no cambia.
 
 ### Presentación
 

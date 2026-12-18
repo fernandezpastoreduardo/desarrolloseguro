@@ -37,9 +37,9 @@ describe("tracker identifier request after reject rule (tracker_identifier_after
   it("registers the rule in the causal allowlist and a Spanish candidate copy without legal-infringement wording", () => {
     expect(PUBLIC_AUDIT_CAUSAL_RULE_REFS_V1).toContain(PUBLIC_AUDIT_TRACKER_IDENTIFIER_AFTER_REJECT_RULE_V1);
     const copy = resolvePublicAuditFindingCopyV1(PUBLIC_AUDIT_TRACKER_IDENTIFIER_AFTER_REJECT_FINDING_CODE_V1);
-    expect(copy.title).toBe("Peticiones con identificador a un proveedor de rastreo tras rechazar el consentimiento");
-    expect(copy.description).toContain("incluyen un parámetro identificador de usuario o de cliente");
-    expect(copy.description).toContain("Pendiente de revisión jurídica; no se atribuye aún una infracción.");
+    expect(copy.title).toBe("Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento");
+    expect(copy.description).toContain("parámetros habitualmente utilizados para transportar identificadores");
+    expect(copy.description).toContain("no acredita por sí sola la transmisión de identificadores personales");
     expect(`${copy.title} ${copy.description}`).not.toMatch(/Incumplimiento legal|multa|acceso/u);
   });
 

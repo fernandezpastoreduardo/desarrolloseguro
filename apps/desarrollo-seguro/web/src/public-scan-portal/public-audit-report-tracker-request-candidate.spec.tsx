@@ -7,7 +7,7 @@ import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.j
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174301";
 const REQUEST_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174311";
 const OBSERVED_AT = "2026-12-10T10:00:00.000Z";
-const CANDIDATE_TITLE = "Peticiones a un proveedor de rastreo tras rechazar el consentimiento";
+const CANDIDATE_TITLE = "Peticiones a proveedores asociados a tecnologías de seguimiento tras rechazar el consentimiento";
 
 /**
  * Presentation-only report with the candidate of rule `tracker_request_after_reject_v1`: a pending legal review, with
@@ -50,7 +50,7 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
     expect(screen.getByText("No hay hallazgos acreditados en este informe.")).toBeInTheDocument();
     const pending = screen.getByText("Pendiente de confirmar (1)").closest("details")!;
     const finding = within(pending).getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
-    expect(within(finding).getByText(/Pendiente de revisión jurídica; no se atribuye aún una infracción\./u)).toBeInTheDocument();
+    expect(within(finding).getByText(/No se atribuye una infracción legal\./u)).toBeInTheDocument();
     expect(within(finding).getByText(/Posible · Tras rechazar/u)).toBeInTheDocument();
     expect(within(finding).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
   });

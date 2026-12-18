@@ -10,7 +10,7 @@ import { evaluatePublicAuditTrackerRequestAfterRejectFindingsV2 } from "./public
 /**
  * Hallazgos de todas las reglas de rastreadores (antes de elegir y tras rechazar) sobre un run. Las reglas acreditadas
  * (cookies y almacenamiento) citan la fuente legal; el candidato de peticiones tras rechazar no tiene fuente ni
- * consecuencia y queda como hallazgo pendiente de revisión jurídica. Lo mismo para la petición con identificador.
+ * consecuencia y queda como hallazgo candidato. Lo mismo para la petición con parámetro identificador.
  */
 export function evaluatePublicAuditLegalFindingsV2(
   run: Pick<PublicAuditRunV2, "deterministicMeasurements">,

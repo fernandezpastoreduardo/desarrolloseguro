@@ -7,7 +7,7 @@ import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.j
 const FINDING_ID = "123e4567-e89b-42d3-a456-426614174302";
 const REQUEST_EVIDENCE_REF = "123e4567-e89b-42d3-a456-426614174312";
 const OBSERVED_AT = "2026-12-10T10:00:00.000Z";
-const CANDIDATE_TITLE = "Peticiones con identificador a un proveedor de rastreo tras rechazar el consentimiento";
+const CANDIDATE_TITLE = "Peticiones con parámetros potencialmente identificativos tras rechazar el consentimiento";
 
 /**
  * Presentation-only report with the candidate of rule `tracker_identifier_after_reject_v1`: a pending legal review, with
@@ -48,8 +48,8 @@ describe("pending identifier request candidate after rejecting (tracker_identifi
     expect(screen.getByText("No hay hallazgos acreditados en este informe.")).toBeInTheDocument();
     const pending = screen.getByText("Pendiente de confirmar (1)").closest("details")!;
     const finding = within(pending).getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
-    expect(within(finding).getByText(/incluyen un parámetro identificador de usuario o de cliente/u)).toBeInTheDocument();
-    expect(within(finding).getByText(/Pendiente de revisión jurídica; no se atribuye aún una infracción\./u)).toBeInTheDocument();
+    expect(within(finding).getByText(/parámetros habitualmente utilizados para transportar identificadores/u)).toBeInTheDocument();
+    expect(within(finding).getByText(/no acredita por sí sola la transmisión de identificadores personales/u)).toBeInTheDocument();
     expect(within(finding).getByText(/Posible · Tras rechazar/u)).toBeInTheDocument();
     expect(within(finding).getByText(/no se presenta como hecho acreditado/u)).toBeInTheDocument();
   });
