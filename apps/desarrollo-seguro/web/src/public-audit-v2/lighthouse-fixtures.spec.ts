@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { parsePublicAuditPublicReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
-import { publicAuditReportV2Fixture } from "../public-scan-portal/public-audit-report-test-fixture";
+import { publicAuditReportV2Fixture } from "./report/public-audit-report-test-fixture.js";
 import { createPublicAuditV2AdmissionApi } from "./public-audit-v2-admission-api";
 import reportSource from "../../../../../scripts/fixtures/public-audit-v2-report.json?raw";
 import jobSource from "../../../../../scripts/fixtures/public-audit-v2-job-running.json?raw";
