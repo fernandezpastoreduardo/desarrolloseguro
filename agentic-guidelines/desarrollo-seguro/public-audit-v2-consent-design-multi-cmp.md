@@ -1,7 +1,7 @@
 # V2: diseño del consentimiento y varios CMP simultáneos
 
-Estado: **especificación, no implementada** (2026-12-19; actualizada tras el dictamen #5 del mismo día). Pendiente de aprobación del
-desarrollador. Ninguna tarea de la sección «Troceo» se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
+Estado: **especificación, no implementada** (2026-12-19; actualizada tras el dictamen #5 del mismo día). Tareas 3 a 9 del troceo
+aplazadas a `wanna-bes.md` por decisión del desarrollador (2026-12-19); la tarea 2 figura como fusionada (PR #234). Ninguna tarea de la sección «Troceo» se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
 
 Fuentes de decisión: entrevista de requisitos del 2026-12-19 (12 respuestas, una pregunta por turno), decisiones del 2026-12-18 sobre
 cubbe.es, dictamen #3 del abogado sobre diseño del consentimiento (2026-12-18) y dictamen #5 del abogado sobre varios CMP (2026-12-19).
@@ -349,19 +349,19 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 1. **Spec (este documento).** Pendiente de aprobación del desarrollador.
 2. **Localizador por mecanismo.** `public-audit-v2-consent-reject-locator.ts`: diferenciar candidatos cuando hay más de uno, sin devolver
-   `ambiguous` por defecto. Sin dependencias de preguntas abiertas.
+   `ambiguous` por defecto. Sin dependencias de preguntas abiertas. **Fusionada (PR #234).**
 3. **Motor multi-CMP.** Detección por estructura, orden fijo y escenarios 1 a 4 con resultados comprobados o «no evaluados». Sin publicar nada.
-   Depende de 1 y 2.
+   Depende de 1 y 2. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
 4. **Aviso.** Bloque «Varios controles de consentimiento simultáneos» (texto D) con los CMP y el resultado de cada escenario. Sin peso en la
-   puntuación. Depende de 3.
-5. **Igualdad de opciones, nivel A.** Hechos de acceso y datos visuales medidos, presentados solo como datos. Depende de 3.
-6. **Enlace a la política, nivel B.** Inspección mínima, tabla de casos y texto C. Depende de 3.
+   puntuación. Depende de 3. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
+5. **Igualdad de opciones, nivel A.** Hechos de acceso y datos visuales medidos, presentados solo como datos. Depende de 3. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
+6. **Enlace a la política, nivel B.** Inspección mínima, tabla de casos y texto C. Depende de 3. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
 7. **Contraste, nivel C.** Medición con referencia WCAG 1.4.3, tabla de resultados y texto B. Incluye la medición específica de CMP dentro de
-   iframes, sin quitar la protección de `public-audit-consent-ui-capture-v1.ts`. Depende de 3.
-8. **Inconsistencia entre políticas, nivel C.** Candidato y texto A, con evidencia mínima. Depende de 3.
+   iframes, sin quitar la protección de `public-audit-consent-ui-capture-v1.ts`. Depende de 3. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
+8. **Inconsistencia entre políticas, nivel C.** Candidato y texto A, con evidencia mínima. Depende de 3. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
 9. **Capturas y retención.** Almacenamiento interno con recorte al banner y acceso restringido, retención de 30 días, reclamación abierta y
    revisión técnica propia de privacidad (decisión complementaria 4). Depende de 3. No se activa ninguna captura antes de documentar sus medidas
-   de privacidad en `doc/`.
+   de privacidad en `doc/`. **Aplazada a `wanna-bes.md` por decisión del desarrollador (2026-12-19).**
 
 Dependencias: la 2 no depende de la 1 salvo por la aprobación de esta spec. La 3 depende de la 1 y la 2. Las tareas 4 a 9 dependen de la 3.
 Los candidatos de nivel C (tareas 7 y 8) publican solo sus textos aprobados y solo cuando se cumplen sus condiciones.
