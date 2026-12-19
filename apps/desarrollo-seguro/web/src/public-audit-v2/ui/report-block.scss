@@ -1,0 +1,67 @@
+@use "../styles/report-tokens" as tk;
+
+// Lámina UI-0: .block.card
+.ds-report-block {
+  margin-top: tk.$space-l * 0.625;
+  padding: tk.$space-l * 0.875;
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-card;
+  background: linear-gradient(180deg, var(--ds-surface), var(--ds-surface-end));
+
+  @media (max-width: tk.$breakpoint-mobile) {
+    padding: tk.$space-m + 2px;
+    border-radius: tk.$radius-card-mobile;
+  }
+
+  &[data-level="legal-proven"] {
+    border-color: var(--ds-danger-border);
+    background: var(--ds-danger-bg);
+  }
+
+  &__header {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: tk.$space-m + 2px;
+    align-items: center;
+    margin-bottom: tk.$space-m - 2px;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: 1fr;
+      gap: tk.$space-2xs;
+    }
+
+    // Sin pictograma, el encabezado ocupa todo el ancho.
+    &:not(:has(> svg)) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__eyebrow {
+    margin: 0;
+    color: var(--ds-accent);
+    font-size: tk.$type-note;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &[data-level="legal-proven"] &__eyebrow {
+    color: var(--ds-danger-ink);
+  }
+
+  &__title {
+    margin: tk.$space-3xs 0 tk.$space-2xs + 2px;
+    color: var(--ds-text);
+    font-size: tk.$type-section-title;
+    font-weight: 700;
+    letter-spacing: -0.03em;
+    line-height: 1.1;
+  }
+
+  &__badges {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: tk.$space-2xs;
+  }
+}

@@ -1,0 +1,52 @@
+@use "../styles/report-tokens" as tk;
+
+// Lámina UI-0: details.tech
+.ds-report-tech {
+  margin-top: tk.$space-m - 2px;
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-control + 2px;
+  background: var(--ds-row);
+
+  &__summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: tk.$space-xs;
+    padding: tk.$space-xs tk.$space-s;
+    color: var(--ds-text);
+    font-size: tk.$type-note + 1.5px;
+    font-weight: 600;
+    list-style: none;
+    cursor: pointer;
+
+    &::-webkit-details-marker {
+      display: none;
+    }
+
+    &::after {
+      content: "+";
+      color: var(--ds-accent);
+      font-family: tk.$font-mono;
+      font-size: 18px;
+    }
+  }
+
+  &[open] > &__summary::after {
+    content: "\2212";
+  }
+
+  &__body {
+    display: grid;
+    gap: tk.$space-2xs;
+    padding: 0 tk.$space-s tk.$space-s;
+    color: var(--ds-text-muted);
+    font-family: tk.$font-mono;
+    font-size: tk.$type-small;
+    overflow-wrap: anywhere;
+
+    b {
+      color: var(--ds-text);
+      font-weight: 600;
+    }
+  }
+}

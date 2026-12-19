@@ -68,6 +68,8 @@
   --ds-danger-chip-border: rgba(255, 106, 85, 0.4);
   --ds-danger-glow: rgba(255, 106, 85, 0.25);
   --ds-danger-inset: rgba(255, 106, 85, 0.15);
+  // Texto de infracción legible sobre el fondo del tema (lámina UI-0 de V2): claro en oscuro, rojo oscuro en claro.
+  --ds-danger-ink: #ffb9ae;
 
   // Zona pantalla: siempre oscura, en ambos temas (§8.2).
   --ds-screen-text: #e8f3f1;
@@ -133,6 +135,8 @@
 
 [data-theme="light"] {
   color-scheme: light;
+
+  --ds-danger-ink: #8a1d0e;
 
   --ds-bg: #f7f1e8;
   --ds-grid-line: rgba(32, 35, 34, 0.06);
