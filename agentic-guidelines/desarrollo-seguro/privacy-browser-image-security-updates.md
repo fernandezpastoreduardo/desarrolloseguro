@@ -17,7 +17,8 @@ La imagen `development-security-privacy-browser`, basada en Playwright para Ubun
 - Decisión del desarrollador (2026-12-18): mantener la excepción en periodos de 24 h mientras no exista parche aplicable.
 - Regla de renovación: cada 24 h, antes de extender `expiresOn`, comprobar que Ubuntu noble sigue sin parche aplicable para la versión instalada y que Trivy no deja de señalarla. Si existe parche aplicable, aplicarlo en la imagen y retirar la excepción en lugar de renovarla.
 - Verificación del 2026-12-18: Ubuntu noble declara corregida la versión instalada `1:4.13+dfsg1-4ubuntu3.4` y no hay versión más nueva.
-- Verificación del 2026-12-19: se mantiene la misma situación (versión instalada declarada corregida, sin versión posterior; Trivy sigue señalándola). Caducidad renovada hasta el 2026-12-20.
+- Verificación del 2026-12-19: se mantiene la misma situación (versión instalada declarada corregida, sin versión posterior; Trivy sigue señalándola). Caducidad renovada hasta el 2026-12-20 (extendida hasta el 2026-12-21 en la segunda verificación del día).
+- Verificación del 2026-12-19 (segunda del día: investigación de la versión corregida y de trivy-db #726): se mantiene la misma situación (versión instalada declarada corregida, sin versión posterior; Trivy sigue señalándola por desfase de su base, issue aquasecurity/trivy-db #726). Caducidad renovada hasta el 2026-12-21.
 - Caducada la excepción, el hallazgo vuelve a bloquear el gate.
 
 ## Criterios de aceptación
