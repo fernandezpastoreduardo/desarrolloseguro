@@ -1,6 +1,6 @@
 # V2: laboratorio de rendimiento propio
 
-Estado: **especificación; tarea 2 (contrato de salida) implementada en core, resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **especificación; tareas 2 (contrato de salida, core) y 3 (métricas puras, worker) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes: entrevista de requisitos de rendimiento del 2026-12-19 (ocho respuestas, una pregunta por turno, recogidas en «Decisiones del usuario»). La puntuación por dimensiones y la nota final se definen en [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md); esta spec solo entrega el valor de rendimiento (0-100) y su publicación.
 
@@ -109,6 +109,26 @@ Propuestas del implementador de la tarea 2, no del usuario. Ya están implementa
 6. **Versión de puntuación.** `scoringVersion` es siempre `scan-performance-v1`.
 7. **Precisión numérica.** Tiempos y CLS admiten decimales; peso y puntuación son solo enteros.
 
+## Decisiones propias de la tarea 3 (pendientes de confirmar)
+
+Propuestas del implementador de la tarea 3, no del usuario. Cada una queda abierta hasta que el desarrollador la apruebe o la cambie. Las decisiones ya tomadas por el usuario (TBT hasta el cierre de la ventana, peso por bytes recibidos) no aparecen aquí.
+
+1. **Ventana de medición.** Cierra en `loadEventEndMs + 5 000 ms`. Las entradas posteriores al cierre no cuentan para FCP, LCP, CLS ni TBT. Sin `loadEventEndMs` válido, esas cuatro métricas salen `null` (depende de la pregunta 2).
+2. **LCP.** «Última entrada» se implementa como el candidato de mayor `startTime` dentro de la ventana. Con entradas en orden cronológico coincide con Lighthouse; con entradas desordenadas da el mismo resultado.
+3. **CLS, límites de ventana.** Se agrupa como Lighthouse: se ordenan los cambios por `startTime`, se ignoran los `hadRecentInput`, y un cambio abre ventana nueva si el hueco con el anterior supera 1 000 ms o si supera 5 000 ms desde el primer cambio de la ventana. La spec escribe «≤» en ambos límites (el hueco de exactamente 1 000 ms y la ventana de exactamente 5 000 ms siguen en la misma ventana). Lighthouse compara con «<». Pendiente: elegir «≤» (texto de esta spec) o «<» (Lighthouse) en el límite exacto.
+4. **TBT, recorte.** Cada tarea larga se recorta a `[FCP, cierre de la ventana]` y se le restan 50 ms del solapamiento resultante, como hace Lighthouse al recortar en el TTI. Sin FCP dentro de la ventana, el TBT sale `null`. El valor no se redondea (el contrato admite decimales).
+5. **Fail-closed.** Una entrada malformada (NaN, infinito, negativa, tipo incorrecto o instante desordenado en un campo obligatorio) anula la métrica completa, no solo esa entrada. Nunca se sustituye por un valor por defecto.
+6. **Ausencias y casos vacíos.**
+   - FCP: `null` sin entrada, con más de una o fuera de la ventana.
+   - LCP: `null` sin candidato dentro de la ventana.
+   - CLS: `0` sin cambios válidos (medido, no ausente).
+   - TBT: `0` sin tareas largas (medido, no ausente).
+   - TTFB: exactamente una entrada de navegación; con cero o varias, `null`.
+   - Peso: `null` sin peticiones terminadas, porque el documento siempre debe contarse.
+7. **Forma del agregador.** `computePublicAuditV2PerformanceMetrics` devuelve solo las seis métricas, cada una `number | null`. No deriva `status`, `score` ni `scoringVersion`; eso corresponde a las tareas 5 y 6.
+8. **Contrato de core no importado.** `public-audit-performance-measurement-v1.ts` no se exporta desde el índice raíz de `@desarrolloseguro/core` ni desde su mapa `exports`, así que el worker define su propio tipo de salida con las mismas claves. Pendiente: exportarlo desde core (cambio pequeño) para que el worker compruebe la forma en compilación.
+9. **Cotas.** El agregador no aplica las cotas del contrato (60 000 ms, 24 MiB, CLS ≤ 10). Esas cotas las aplica el parser de core al publicar. Pendiente: confirmar que el parser es el único punto de validación de cotas.
+
 ## Criterios de aceptación
 
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
@@ -129,7 +149,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 1. **Spec (este documento).** Pendiente de aprobación.
 2. **Contrato de salida.** Tipos de `performance_measurement`, estados, parser y pruebas de contrato en core. Depende de 1. **Implementada en core** (contrato de salida v1, campo opcional `performanceMeasurements` del informe V2, sin efecto con el campo ausente).
-3. **Métricas puras.** Cálculo de FCP, LCP, CLS, TBT, TTFB y peso desde entradas de observador, con pruebas de módulo. Depende de 1. Puede ejecutarse en paralelo con 4 y 5.
+3. **Métricas puras.** Cálculo de FCP, LCP, CLS, TBT, TTFB y peso desde entradas de observador, con pruebas de módulo. Depende de 1. Puede ejecutarse en paralelo con 4 y 5. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-metrics-*.ts`, con `computePublicAuditV2PerformanceMetrics` como agregador; 47 pruebas de módulo, sin navegador). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 3».
 4. **Presupuesto de la etapa.** Cupos por perfil, agregado y tiempo límite, con el patrón de las auxiliares de cookies. Depende de 1. Puede ejecutarse en paralelo con 3 y 5.
 5. **Puntuación versionada.** Etiqueta `scan-performance-v1` y prueba de paridad con V1. Depende de 1. Puede ejecutarse en paralelo con 3 y 4.
 6. **Colector de navegador.** Contexto por perfil, limitación CDP, observadores y prueba Chromium con fixture. Depende de 2, 3 y 4.
@@ -140,10 +160,10 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 Preguntas reales que la entrevista no resuelve. Cada una indica qué tarea bloquea.
 
-1. **TBT sin TTI.** La API del navegador no expone Time to Interactive. ¿La ventana de TBT termina en el cierre de la ventana de P3, o se usa otro criterio propio? Bloquea la tarea 3.
+1. **Cerrada (2026-12-19): TBT sin TTI.** La ventana de TBT termina al cierre de la ventana de P3 (5 s tras `load`). Es una aproximación propia, porque la API del navegador no expone TTI; se documenta en el código de la tarea 3.
 2. **Ventana de 5 s.** ¿Aprobar P3 o fijar otra duración tras `load`? Bloquea la tarea 6.
 3. **Valores de limitación.** ¿Aprobar los valores de referencia de P1 o usar otros? Bloquea la tarea 6.
-4. **Peso transferido.** ¿Se mide con los bytes recibidos que cuenta el cupo (cabeceras y cuerpo) o con `transferSize` de la navegación y de los recursos? Las dos cifras difieren, y la V1 no lo define. Bloquea la tarea 3.
+4. **Cerrada (2026-12-19): peso transferido.** Se usan los bytes realmente recibidos (cabeceras y cuerpo), los mismos que cuenta el cupo, no `transferSize`. Implementado en la tarea 3.
 5. **Umbrales en escritorio.** Los umbrales de la V1 son únicos. ¿Se usan también para escritorio o se fijan otros con versión propia? Bloquea la tarea 5.
 6. **Contraste con Lighthouse.** La puerta del CI mide `/app/` y `/app/v2/`, no los dominios auditados. ¿El contraste manual de la decisión 8 se hace sobre páginas de laboratorio con fixtures? Afecta a la aceptación 11.
 7. **Momento de la medición.** ¿Se mide la carga inicial sin interacción (P3) aunque el sitio muestre un banner de consentimiento? Confirmar que la etapa mide la página tal como carga.
