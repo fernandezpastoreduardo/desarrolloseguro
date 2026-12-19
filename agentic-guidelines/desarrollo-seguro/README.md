@@ -37,3 +37,5 @@ El código del escáner admite observaciones reales en el broker aislado. Las pr
 - [`operations.md`](operations.md): Compose, secretos y operación.
 - [`test-plan.md`](test-plan.md): cobertura de pruebas y gates pendientes.
 - [`public-audit-v2-consent-design-multi-cmp.md`](public-audit-v2-consent-design-multi-cmp.md): especificación (no implementada) del diseño del consentimiento y de varios CMP simultáneos en V2.
+- [`public-audit-v2-legitimate-interest-options.md`](public-audit-v2-legitimate-interest-options.md): especificación (no implementada) de las opciones de interés legítimo activas tras rechazar el consentimiento en V2.
+- [`public-audit-v2-abusive-practices.md`](public-audit-v2-abusive-practices.md): especificación (no implementada) de las prácticas abusivas de consentimiento en V2: número de proveedores, muro de pago, cookies mal clasificadas y elementos ocultos.
