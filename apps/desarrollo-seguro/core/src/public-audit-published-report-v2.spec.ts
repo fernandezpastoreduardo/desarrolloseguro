@@ -81,6 +81,55 @@ describe("public audit published report v2", () => {
     }
   });
 
+  it("keeps reports without performance measurements identical and reads the optional field in both parsers", () => {
+    const { report, run } = validReport();
+    const rows = [
+      {
+        evidenceRef: EVIDENCE_ID, profile: "mobile", throttling: "mobile_slow_4g_cpu4x", status: "measured",
+        observedAt: AT,
+        metrics: { fcpMs: 1800, lcpMs: 2500, tbtMs: 200, cls: 0.1, ttfbMs: 800, transferBytes: 1600000 },
+        score: 90, scoringVersion: "scan-performance-v1",
+      },
+      {
+        evidenceRef: EVIDENCE_ID, profile: "desktop", throttling: "none", status: "not_measured_budget",
+        observedAt: AT,
+        metrics: { fcpMs: null, lcpMs: null, tbtMs: null, cls: null, ttfbMs: null, transferBytes: null },
+        score: null, scoringVersion: "scan-performance-v1",
+      },
+    ];
+    const withRows = { ...structuredClone(report), performanceMeasurements: rows };
+
+    expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("performanceMeasurements");
+    expect(parsePublicAuditPublicReportV2(withRows).performanceMeasurements).toEqual(rows);
+    expect(parsePublicAuditPublishedReportV2(withRows, context(run)).performanceMeasurements).toEqual(rows);
+    expect(parsePublicAuditStoredReportV2(withRows, { run, causalRuleRefs: [RULE] }).performanceMeasurements).toEqual(rows);
+    expect(parsePublicAuditStoredReportV2(report, { run, causalRuleRefs: [RULE] })).not.toHaveProperty("performanceMeasurements");
+  });
+
+  it("rejects performance measurements that break the row contract in both parsers", () => {
+    const { report, run } = validReport();
+    const valid = {
+      evidenceRef: EVIDENCE_ID, profile: "desktop", throttling: "none", status: "not_measured_failed",
+      observedAt: AT,
+      metrics: { fcpMs: null, lcpMs: null, tbtMs: null, cls: null, ttfbMs: null, transferBytes: null },
+      score: null, scoringVersion: "scan-performance-v1",
+    };
+    const mobile = { ...valid, profile: "mobile", throttling: "mobile_slow_4g_cpu4x" };
+    const badSets: unknown[] = [
+      [valid],
+      [valid, { ...valid }],
+      [valid, { ...mobile, url: "https://example.test/subrecurso.js" }],
+      [valid, { ...mobile, status: "measured" }],
+      [valid, { ...mobile, evidenceRef: "123e4567-e89b-42d3-a456-426614174999" }],
+    ];
+    for (const bad of badSets) {
+      const candidate = { ...structuredClone(report), performanceMeasurements: bad };
+      expect(() => parsePublicAuditPublicReportV2(candidate)).toThrow();
+      expect(() => parsePublicAuditPublishedReportV2(candidate, context(run))).toThrow();
+      expect(() => parsePublicAuditStoredReportV2(candidate, { run, causalRuleRefs: [RULE] })).toThrow();
+    }
+  });
+
   it("preserves Luna advisories as referenced, non-scoring report data", () => {
     const { report, run } = validReport();
     report.modelAdvisories = [{

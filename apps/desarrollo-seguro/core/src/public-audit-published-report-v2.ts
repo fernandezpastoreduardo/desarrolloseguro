@@ -30,6 +30,10 @@ import {
   type PublicAuditModelAdvisoryV2,
 } from "./public-audit-model-advisories-v2.js";
 import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
+import {
+  parsePublicAuditPerformanceMeasurementsV1,
+} from "./public-audit-performance-measurement-parser-v1.js";
+import type { PublicAuditPerformanceMeasurementV1 } from "./public-audit-performance-measurement-v1.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
@@ -59,7 +63,9 @@ export type PublicAuditPublishedReportV2 = Omit<
   factGroups: PublicAuditFactGroupV2[];
   modelAdvisories: PublicAuditModelAdvisoryV2[];
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
-  rubricVersion: PublicAuditRubricResultV2["rubricVersion"];
+  /** Opcional: una fila por perfil (móvil y escritorio) cuando la etapa de rendimiento está activa. Ver contrato v1. */
+  performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  rubricVersion:PublicAuditRubricResultV2["rubricVersion"];
   rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
   timeline: Array<PublicAuditPublishedReportV1["timeline"][number] & { diagnosticCode?: "assessment_incomplete" }>;
@@ -112,7 +118,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -182,6 +188,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       factGroups,
       modelAdvisories,
       ...optionalLegitimateInterestOptions(input),
+      ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       score,
     };
   } catch {
@@ -227,7 +234,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -322,6 +329,7 @@ function parseReport(
       factGroups: factGroups,
       modelAdvisories,
       ...optionalLegitimateInterestOptions(input),
+      ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
       score,
     };
   } catch {
@@ -849,6 +857,17 @@ function optionalLegitimateInterestOptions(
       !isBoundedText(value.blockTitle) || !isBoundedText(value.text)) invalid();
   return {
     legitimateInterestOptions: { phase: "F0", blockTitle: value.blockTitle as string, text: value.text as string },
+  };
+}
+
+/** Campo opcional: ausente = sin clave en el DTO (informes anteriores). Presente = exactamente una fila por perfil. */
+function optionalPerformanceMeasurements(
+  input: Record<string, unknown>,
+  evidenceRefs: readonly string[],
+): { performanceMeasurements?: PublicAuditPerformanceMeasurementV1[] } {
+  if (!Object.hasOwn(input, "performanceMeasurements")) return {};
+  return {
+    performanceMeasurements: parsePublicAuditPerformanceMeasurementsV1(input.performanceMeasurements, { evidenceRefs }),
   };
 }
 

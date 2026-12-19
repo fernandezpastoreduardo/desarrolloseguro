@@ -1,6 +1,6 @@
 # V2: laboratorio de rendimiento propio
 
-Estado: **especificación, no implementada** (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **especificación; tarea 2 (contrato de salida) implementada en core, resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes: entrevista de requisitos de rendimiento del 2026-12-19 (ocho respuestas, una pregunta por turno, recogidas en «Decisiones del usuario»). La puntuación por dimensiones y la nota final se definen en [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md); esta spec solo entrega el valor de rendimiento (0-100) y su publicación.
 
@@ -97,6 +97,18 @@ Agotar el cupo de un perfil no consume el del otro. La etapa no suma a los conta
 
 **P12. Bandera.** `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED`, apagada por defecto y apagada en `compose.production.yaml`. Con la bandera apagada no se abre ningún contexto de rendimiento ni cambia el informe.
 
+## Contrato de salida: decisiones de implementación pendientes de confirmar
+
+Propuestas del implementador de la tarea 2, no del usuario. Ya están implementadas en core (`apps/desarrollo-seguro/core/src/public-audit-performance-measurement-{v1,limits-v1,primitives-v1,parser-v1}.ts` y `public-audit-published-report-v2.ts`). Cada una queda como pregunta abierta hasta que el desarrollador la apruebe o la cambie.
+
+1. **Forma del campo.** `performanceMeasurements` es un array de exactamente dos filas, una por perfil (`mobile` y `desktop`), sin repetidos.
+2. **Puntuación.** `score` es un entero 0-100 en las filas `measured` y `null` en `not_measured_budget` y `not_measured_failed`.
+3. **Referencia de evidencia.** `evidenceRef` es un UUID que debe existir en la evidencia publicada del informe.
+4. **Cotas.** Tiempos (FCP, LCP, TBT, TTFB): 0-60.000 ms. Peso: 0-24 MiB. CLS: 0-10 (máximo arbitrario; la spec no fija uno). Puntuación: 0-100.
+5. **Emparejamiento fijo.** Móvil siempre con `mobile_slow_4g_cpu4x` y escritorio siempre con `none`. Cualquier otra combinación se rechaza.
+6. **Versión de puntuación.** `scoringVersion` es siempre `scan-performance-v1`.
+7. **Precisión numérica.** Tiempos y CLS admiten decimales; peso y puntuación son solo enteros.
+
 ## Criterios de aceptación
 
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
@@ -116,7 +128,7 @@ Agotar el cupo de un perfil no consume el del otro. La etapa no suma a los conta
 Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar.
 
 1. **Spec (este documento).** Pendiente de aprobación.
-2. **Contrato de salida.** Tipos de `performance_measurement`, estados, parser y pruebas de contrato en core. Depende de 1.
+2. **Contrato de salida.** Tipos de `performance_measurement`, estados, parser y pruebas de contrato en core. Depende de 1. **Implementada en core** (contrato de salida v1, campo opcional `performanceMeasurements` del informe V2, sin efecto con el campo ausente).
 3. **Métricas puras.** Cálculo de FCP, LCP, CLS, TBT, TTFB y peso desde entradas de observador, con pruebas de módulo. Depende de 1. Puede ejecutarse en paralelo con 4 y 5.
 4. **Presupuesto de la etapa.** Cupos por perfil, agregado y tiempo límite, con el patrón de las auxiliares de cookies. Depende de 1. Puede ejecutarse en paralelo con 3 y 5.
 5. **Puntuación versionada.** Etiqueta `scan-performance-v1` y prueba de paridad con V1. Depende de 1. Puede ejecutarse en paralelo con 3 y 4.

@@ -453,3 +453,7 @@ implementación propia, y Lighthouse real solo se usará en CI como puerta de
 calidad, según [`lighthouse-laboratory.md`](agentic-guidelines/desarrollo-seguro/lighthouse-laboratory.md).
 Antes de retirarlas, comprobar que ningún otro módulo las importa y que el
 lockfile y los gates de CI siguen funcionando sin ellas en producción.
+
+## Motor multi-CMP del diseño del consentimiento (tareas 3-9)
+
+Aplazado por decisión del desarrollador (2026-12-19), porque «no es una situación normal». La spec [`public-audit-v2-consent-design-multi-cmp.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-design-multi-cmp.md) y el dictamen #5 quedan como referencia. El localizador por mecanismo (tarea 2) ya está fusionado y producción no lo usa; el motor requiere que la captura entregue geometría, visibilidad y clave de mecanismo por control.
