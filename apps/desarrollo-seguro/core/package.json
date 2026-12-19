@@ -64,6 +64,10 @@
       "types": "./dist/public-audit-performance-measurement-v1.d.ts",
       "import": "./dist/public-audit-performance-measurement-v1.js"
     },
+    "./public-audit-performance-measurement-parser-v1": {
+      "types": "./dist/public-audit-performance-measurement-parser-v1.d.ts",
+      "import": "./dist/public-audit-performance-measurement-parser-v1.js"
+    },
     "./public-audit-performance-score-v1": {
       "types": "./dist/public-audit-performance-score-v1.d.ts",
       "import": "./dist/public-audit-performance-score-v1.js"
