@@ -1,6 +1,23 @@
 # V2: interfaz del informe y del análisis en curso para personas no técnicas
 
-Estado: **especificación, no implementada** (2026-12-19). Ninguna tarea se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`) y hasta que la lámina de la tarea UI-0 esté aprobada (decisión D12 de [`site-redesign-escaner-vivo.md`](site-redesign-escaner-vivo.md)). Lo marcado como «PROPUESTA» no es una decisión: queda sujeto a las preguntas abiertas del final. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
+Estado: **especificación, no implementada** (2026-12-19). Ninguna tarea se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`) y hasta que la lámina de la tarea UI-0 esté aprobada (decisión D12 de [`site-redesign-escaner-vivo.md`](site-redesign-escaner-vivo.md)). Las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0). Lo que sigue marcado como «PROPUESTA» es el aspecto visual concreto, que se valida con la lámina UI-0. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
+
+## 0. Decisiones del desarrollador (2026-12-19)
+
+Respuestas a las preguntas abiertas P1–P10 de la primera versión de este plan, tal como se registraron. No se reabren.
+
+| # | Pregunta | Decisión |
+|---|---|---|
+| D-UI-1 | P1 · Resultados parciales durante el análisis | **A.** Por ahora, solo los pasos del análisis, con mejor experiencia visual. Los resultados parciales llegarán después, con una spec aparte que amplíe el contrato del trabajo (API y worker). |
+| D-UI-2 | P2 · ¿El progreso es una vista propia? | **A.** Vista propia con URL `/app/v2/?audit-job=<id>&audit-host=<dominio>`, que sobrevive a las recargas sin guardar nada en el navegador. |
+| D-UI-3 | P3 · Al terminar el análisis | **B.** El informe se abre **automáticamente**. Al abrirse, el foco pasa al `h1` del informe y un aviso `aria-live` lo anuncia a los lectores de pantalla. |
+| D-UI-4 | P4 · Índice dentro del informe | **B (sin anclas).** No hay anclas ni índice dentro del informe (la norma 28 se mantiene). Los bloques van en secuencia y se acortan con plegables. |
+| D-UI-5 | P5 · Dirección visual | **A.** Lenguaje de `references/vista-informe-v1.html` (anillos, fichas, tarjetas), sin ventanas modales para lo legal, y una «zona pantalla» oscura (`--ds-screen-*`) para el progreso. El orquestador presenta la lámina UI-0 al desarrollador para su aprobación. |
+| D-UI-6 | P6 · Registro del copy | Los títulos y los textos breves generales van en lenguaje llano. Lo que queda en un plegable, con más información, va en lenguaje técnico. Todo dentro de los límites de lo aprobado por el abogado y de lo que se infiere de ello. |
+| D-UI-7 | P7 · Nombre de la nota | **A.** «Evaluación ética: N de 100», con las dimensiones debajo cuando existan. |
+| D-UI-8 | P8 · Detalle técnico | **A.** Se conserva todo el detalle técnico en plegables **cerrados por defecto**. |
+| D-UI-9 | P9 · Interés legítimo | **A.** `legitimateInterestOptions` se muestra ya, en su bloque propio (UI-15), sin esperar a la bandera. El orquestador gestiona la activación de `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` en producción. |
+| D-UI-10 | P10 · Vista de entrada | **B.** Dos vistas separadas: «Solicitar análisis» y «Consultar historial». |
 
 ## Objetivo
 
@@ -15,7 +32,7 @@ La vista debe seguir la estética del resto del sitio (dirección «escáner viv
 
 Dentro de alcance:
 
-- Vista de entrada de `/app/v2/` (solicitar análisis y consultar historial), vista de progreso del análisis y vista del informe V2.
+- Vistas de `/app/v2/`: solicitar análisis, consultar historial (dos vistas separadas, D-UI-10), progreso del análisis (vista con URL propia, D-UI-2) e informe.
 - Código de `apps/desarrollo-seguro/web/src/public-audit-v2/` y los módulos de `public-scan-portal/` que **solo** usa el informe V2 (inventario en §2.3).
 - Copy de interfaz no jurídico (rótulos, explicaciones llanas, estados).
 - Pruebas unitarias, de Chromium real y objetivo Lighthouse del informe.
@@ -150,7 +167,7 @@ Añadir un dato nuevo = añadir un presentador, un componente y una entrada del 
 | `ScoreRing` | Nota 0-100 o estado «Sin nota» con motivo. | Equivalente textual «N de 100»; nunca «100 %». |
 | `PhaseJourney` | Diagrama de las cuatro fases del consentimiento con su estado. | Lista ordenada semántica; el diagrama es decorativo encima de ella. |
 | `StageTrack` | Pasos del análisis en curso con su estado. | `ol`; paso actual con `aria-current="step"`. |
-| `TechnicalDetails` | Plegable `details/summary` para datos técnicos. | **Nunca** contiene un incumplimiento legal acreditado ni su texto jurídico (norma 19). |
+| `TechnicalDetails` | Plegable `details/summary` para datos técnicos, en lenguaje técnico (D-UI-6). | Cerrado por defecto (D-UI-8). **Nunca** contiene un incumplimiento legal acreditado ni su texto jurídico (norma 19). |
 | `ResponsiveTable` | Tablas de evidencia; en móvil, filas apiladas con etiqueta por celda. | `th scope`, sin desbordamiento a 390 px. |
 | `Pictogram` | SVG en línea por concepto (cookie, tercero, candado, reloj, escudo…). | `aria-hidden="true"`, 112×72, trazo 2, acento; rojo solo para infracción (regla 6 de T9). |
 
@@ -161,7 +178,7 @@ Añadir un dato nuevo = añadir un presentador, un componente y una entrada del 
 - Mixins: se reutiliza `_surface-mixins.scss` (`pointer-glow-card`) en lugar de copiar reglas. Un mixin nuevo de V2 vive en `public-audit-v2/styles/`.
 - SCSS exclusivo (norma 8); un parcial por componente.
 
-### 4.4 Vocabulario cerrado de estados (copy de interfaz, PROPUESTA hasta validar textos con el desarrollador)
+### 4.4 Vocabulario cerrado de estados (copy de interfaz; registro según D-UI-6, textos finales en la lámina UI-0)
 
 | Estado interno | Rótulo | Explicación llana | Señal visual |
 |---|---|---|---|
@@ -192,20 +209,27 @@ La interfaz los importa desde su origen y los pinta sin cortarlos, resumirlos ni
 - Prohibido en todo texto de interfaz nuevo: «ilegal» o «ilegalmente», «vende datos», atribuir a un proveedor un tratamiento no observado, «el proveedor recibió datos» si la petición no se completó, «grave/gravedad» como calificación legal (la severidad es criterio interno), «sanción impuesta».
 - Cuantías: la única cifra económica visible es la que ya contiene `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, una vez. La interfaz no calcula, suma, multiplica ni muestra importes por hallazgo, ni cuantías en los bloques de interés legítimo, prácticas abusivas, diseño del consentimiento o accesibilidad.
 - Accesibilidad (dictamen #9): en ese bloque, prohibidos «accesible» referido al sitio, «cumple», «certificada» y «100 %»; ni sanciones, ni organismos, ni régimen jurídico.
-- Nota: «Evaluación ética» o el rótulo que se decida (pregunta abierta), nunca «certificación» ni «sello».
+- Nota: «Evaluación ética: N de 100» (D-UI-7), nunca «certificación» ni «sello».
+- Registro (D-UI-6): llano en títulos y textos breves; técnico dentro de los plegables. Ninguno de los dos registros puede ir más allá de lo aprobado por el abogado o de lo que se infiere de ello: una explicación llana no añade calificaciones, atribuciones ni consecuencias.
 - Progreso: sin porcentajes ni tiempos estimados (no hay base observable); se muestran pasos.
 
 ## 6. Estructura de las vistas (PROPUESTA, se valida con la lámina UI-0)
 
-### 6.1 Vista de progreso
+### 6.1 Vista de progreso (D-UI-1, D-UI-2, D-UI-3, D-UI-5)
+
+- **Ruta:** `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Al admitirse una solicitud, la vista «Solicitar análisis» navega a esta URL. Una recarga reanuda el sondeo con el mismo identificador. No se escribe nada en cookies, `localStorage`, `sessionStorage` ni IndexedDB. El identificador y el dominio de la URL se validan como hoy (UUID y `normalizePublicAuditHostname`) antes de consultar la API.
+- **Zona pantalla:** el bloque de pasos se pinta como una «pantalla» oscura con los tokens `--ds-screen-*`, en ambos temas.
 
 1. **Cabecera de estado:** dominio, estado llano («En cola», «Analizando», «Terminado», «Terminado con partes sin comprobar», «No se pudo terminar»), hora de inicio y tiempo transcurrido desde `startedAt`.
-2. **`StageTrack`:** las siete etapas con nombre llano y una frase de qué hace cada una. Las anteriores a la actual figuran como «Hecho» solo si el contrato lo garantiza (pregunta abierta: hoy no se publica el resultado de etapas pasadas); la actual muestra su `code` traducido (`started` → «En curso», `partial` → «Incompleto», `unavailable` → «No disponible», `failed` → «No se completó»); las siguientes, «Pendiente».
+2. **`StageTrack`:** las siete etapas con un nombre llano y una frase de qué hace cada una. Las etapas anteriores a la actual figuran como «Superado», sin afirmar su resultado, porque el contrato no publica el resultado de las etapas pasadas (D-UI-1). La actual muestra su `code` traducido (`started` → «En curso», `partial` → «Incompleto», `unavailable` → «No disponible», `failed` → «No se completó»). Las siguientes, «Pendiente». Sin porcentajes ni estimaciones de tiempo.
 3. **Qué estamos comprobando:** pictograma y explicación llana de la etapa actual.
-4. **Resultado:** al terminar, botón/enlace al informe; si falla, motivo llano (`ERROR_LABELS`) y qué puede hacer la persona.
-5. **Aviso de sesión:** que la lista se vacía al recargar (o la alternativa que se decida).
+4. **Al terminar (D-UI-3):** con `complete` o `incomplete`, la vista sustituye la URL por la del informe (`history.replaceState`, para que «Atrás» no vuelva a un análisis terminado) y lo carga sin recargar la página. Al pintarse el informe, el foco pasa a su `h1` (`tabIndex={-1}`) y una región `aria-live="polite"` anuncia «El análisis ha terminado. Se muestra el informe de <dominio>.». Con `failed`, no hay redirección: se muestra el motivo llano (`ERROR_LABELS`) y qué puede hacer la persona (volver a solicitar o consultar el historial).
+5. **Seguimiento detenido:** si se alcanza el máximo de sondeos, se muestra el estado y un botón «Seguir comprobando».
+6. **Anuncios:** `aria-live="polite"` solo cuando cambia el paso o el estado; nunca en cada sondeo.
 
 ### 6.2 Vista del informe (orden de bloques)
+
+Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia; para acortar la vista, el detalle de cada bloque va en `TechnicalDetails` cerrado por defecto (D-UI-8). Lo que nunca se pliega: el veredicto y los incumplimientos legales acreditados con su descargo (norma 19), y el bloque común de «Normativa y procedimiento».
 
 | Orden | Bloque | Datos | Visual |
 |---|---|---|---|
@@ -226,6 +250,19 @@ La interfaz los importa desde su origen y los pinta sin cortarlos, resumirlos ni
 | 140 | Qué se pudo comprobar y qué no | `coverage`, `limitations`, `diagnostics` | Lista medido/no medido |
 | 150 | Cómo se hizo | `timeline`, `redirectChain`, `navigationEvents`, rúbrica | `TechnicalDetails` |
 | 160 | Fuentes | `sources` | Lista |
+
+Un enlace al historial del dominio («Ver otros informes de <dominio>») lleva a la vista «Consultar historial»; no es un ancla.
+
+### 6.3 Vistas de entrada (D-UI-10)
+
+Dos vistas separadas, cada una con su `h1` y su URL:
+
+| Vista | Ruta (PROPUESTA) | Contenido |
+|---|---|---|
+| Solicitar análisis | `/app/v2/` | Qué hace el análisis (pictograma y tres frases llanas), dominio, casilla de autorización con el texto actual (es condición de admisión y no cambia) y botón. Al admitirse, navega a la vista de progreso. Enlace a «Consultar historial». |
+| Consultar historial | `/app/v2/?audit-host=<dominio>` (formulario sin dominio: `/app/v2/?view=history`) | Formulario de dominio y lista de informes (fecha, estado llano, «Evaluación ética: N de 100» o «Sin nota» con motivo). Sin informes: explicación y enlace a «Solicitar análisis». |
+
+La ruta concreta del historial vacío se fija en la lámina UI-0; las rutas con `audit-host`, `audit-report` y `audit-job` no cambian de significado.
 
 ## 7. Criterio de maquetación para datos futuros
 
@@ -248,9 +285,9 @@ Cualquier dato nuevo del informe se formatea así, sin rediseñar:
 | Unitarias de componente | roles, nombres, jerarquía de encabezados, texto de estado visible, `aria-current`, `aria-live` | Vitest + Testing Library |
 | Textos literales | cada texto de §5.1 aparece íntegro e igual al origen; bloque común una sola vez | Vitest, `legal-texts.spec.ts` |
 | Vocabulario | el texto renderizado de cada fixture no contiene términos prohibidos de §5.2; «€» solo dentro del bloque común | Vitest, utilidad `assertPublishedVocabulary` |
-| Chromium real | progreso → informe con API simulada; teclado; tema claro/oscuro; reduced-motion; `scrollWidth === innerWidth` a 390 px; cero peticiones externas | Playwright e2e (`e2e/public-audit-v2-*.spec.ts`), acceso a loopback |
+| Chromium real | solicitud → vista de progreso (URL propia, recarga) → apertura automática del informe con foco en el `h1` y aviso `aria-live`; sin anclas en el informe; plegables cerrados por defecto; teclado; tema claro/oscuro; reduced-motion; `scrollWidth === innerWidth` a 390 px; cero peticiones externas | Playwright e2e (`e2e/public-audit-v2-*.spec.ts`), acceso a loopback |
 | Capturas | 390 y 1440, claro y oscuro, por vista tocada, revisadas | Playwright con `viewport` (nunca `chrome --window-size`), fuera del repo |
-| Lighthouse | `/app/v2/` entrada, informe con fixture y progreso con fixture; ≥ 96 en Rendimiento, Accesibilidad y Buenas prácticas, móvil y escritorio | `scripts/lighthouse-lab.mjs` en CI y local; requiere que el laboratorio sirva un fixture de API (tarea UI-3) |
+| Lighthouse | `/app/v2/` solicitar análisis, historial, informe con fixture y progreso con fixture (`?audit-job=`, trabajo en `running`); ≥ 96 en Rendimiento, Accesibilidad y Buenas prácticas, móvil y escritorio | `scripts/lighthouse-lab.mjs` en CI y local; requiere que el laboratorio sirva un fixture de API (tarea UI-3) |
 | Regresión V1 | `/app/` intacto | `git diff --stat` sin rutas V1 + suite web completa |
 | Calidad estática | lint, typecheck, Sonar local | `eslint`, `tsc`, `scripts/run-sonarqube-scan.sh` |
 
@@ -258,6 +295,8 @@ Cualquier dato nuevo del informe se formatea así, sin rediseñar:
 
 1. Ningún archivo de `/app/` V1, auditoría privada, worker, API ni core cambia (salvo un token añadido en `_themes.scss`).
 2. Una sola cabecera y un solo pie (los del sitio) en todos los estados de `/app/v2/`; un solo `h1` por estado.
+2a. Ningún enlace de ancla ni índice dentro del informe (D-UI-4); el detalle técnico, en plegables cerrados por defecto.
+2b. Al terminar un análisis, el informe se abre solo, con el foco en su `h1` y un aviso `aria-live` (D-UI-3).
 3. Los textos de §5.1 se muestran íntegros; la prueba de vocabulario pasa en todos los fixtures.
 4. Un incumplimiento legal acreditado es visible sin interacción en el bloque 20.
 5. Cada bloque muestra su estado con el vocabulario de §4.4; nada no medido se presenta como favorable.
@@ -268,4 +307,4 @@ Cualquier dato nuevo del informe se formatea así, sin rediseñar:
 
 ## 10. Preguntas abiertas
 
-Ver la lista priorizada en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md#preguntas-abiertas). Ninguna se responde por inferencia (normas 10 y 11).
+P1–P10 están resueltas (§0). Pendiente fuera de esta spec: la spec de resultados parciales durante el análisis (D-UI-1, opción B de la versión anterior), que requiere cambios de API y worker. Cualquier duda nueva se plantea una por turno (normas 10 y 11) y no se responde por inferencia.
