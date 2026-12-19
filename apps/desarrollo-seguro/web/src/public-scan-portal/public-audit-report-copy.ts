@@ -151,10 +151,32 @@ const IDENTIFIER_MEASUREMENT_STATUS_LABELS = {
   not_measured_failed: "Medición incompleta: falló una prueba",
 } as const;
 
+/**
+ * Línea neutra de una medición sin cookies con alguna prueba completada y la otra no. Si «almacenado» se completó, sus
+ * proveedores siguen publicados y la línea solo dice que falta «repetido» (y al revés).
+ */
+const IDENTIFIER_MEASUREMENT_PARTIAL_LABELS = {
+  stored: "Medición incompleta: la prueba de repetición no pudo completarse",
+  repeated: "Medición incompleta: la prueba de almacenamiento no pudo completarse",
+} as const;
+
+/** Texto de una medición sin cookies según su estado y las pruebas completadas. Nunca contiene valores ni huellas. */
+export function getIdentifierMeasurementLabel(measurement: {
+  status: keyof typeof IDENTIFIER_MEASUREMENT_STATUS_LABELS;
+  completedProofs: readonly ("stored" | "repeated")[];
+}): string {
+  if (measurement.status === "measured") return IDENTIFIER_MEASUREMENT_STATUS_LABELS.measured;
+  const stored = measurement.completedProofs.includes("stored");
+  const repeated = measurement.completedProofs.includes("repeated");
+  if (stored && !repeated) return IDENTIFIER_MEASUREMENT_PARTIAL_LABELS.stored;
+  if (repeated && !stored) return IDENTIFIER_MEASUREMENT_PARTIAL_LABELS.repeated;
+  return IDENTIFIER_MEASUREMENT_STATUS_LABELS[measurement.status];
+}
+
 /** Dato que identifica cada fila de evidencia: el host, o para la medición sin cookies, el proveedor o su estado. */
 export function getEvidenceSubjectLabel(item: PublicAuditPublishedReportV1["evidence"][number]): string {
   if (item.type === "identifier_transmission") return item.providerId;
-  if (item.type === "identifier_measurement") return IDENTIFIER_MEASUREMENT_STATUS_LABELS[item.status];
+  if (item.type === "identifier_measurement") return getIdentifierMeasurementLabel(item);
   return item.hostname;
 }
 

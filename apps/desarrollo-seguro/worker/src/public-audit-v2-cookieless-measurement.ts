@@ -18,7 +18,7 @@ import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browse
 import type { CookielessProofs } from "./public-audit-v2-cookieless-result.js";
 import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
-import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
+import type { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 
 export type { PublicAuditV2CookielessDiagnostic, PublicAuditV2CookielessDiagnosticWriter } from "./public-audit-v2-cookieless-diagnostics.js";
 
@@ -50,8 +50,8 @@ export type CookielessProofInput = {
   quietMaxWaitMs: number;
   /** Tiempo de la prueba «repetido»/«almacenado» antes de elegir; `0` = no se ejecuta. */
   budgetMs?: number;
-  /** Cupo propio de peticiones y bytes de esta prueba auxiliar. */
-  budget: CookielessAuxBudget;
+  /** Cupos de las cargas auxiliares de esta prueba: cada carga abre el suyo. */
+  stages: CookielessAuxStages;
 };
 
 /** Entrada de la prueba «almacenado» tras rechazar: la página ya tras el clic verificado y sus límites de espera. */
@@ -64,8 +64,8 @@ export type CookielessAfterRejectInput = {
   quietMaxWaitMs: number;
   /** Presupuesto de la prueba; por defecto `COOKIELESS_AFTER_REJECT_BUDGET_MS`. `0` = no se ejecuta. */
   budgetMs?: number;
-  /** Cupo propio de peticiones y bytes de esta prueba auxiliar. */
-  budget: CookielessAuxBudget;
+  /** Cupo propio de la recarga tras rechazar. */
+  stages: CookielessAuxStages;
 };
 
 export class CookielessIdentifierMeasurement {
@@ -107,7 +107,7 @@ export class CookielessIdentifierMeasurement {
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,
       ...(input.budgetMs === undefined ? {} : { budgetMs: input.budgetMs }),
-      budget: input.budget,
+      stages: input.stages,
     });
     return afterRejectCookielessIdentifier(outcome);
   }
@@ -135,7 +135,7 @@ export class CookielessIdentifierMeasurement {
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,
       ...(input.budgetMs === undefined ? {} : { budgetMs: input.budgetMs }),
-      budget: input.budget,
+      stages: input.stages,
     };
     return runCookielessProofProbe(deps);
   }

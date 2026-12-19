@@ -117,7 +117,7 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
   });
 
   it("publishes a measured state with its provider and proof, and one accredited finding for a stored-and-repeated provider", () => {
-    const { report, result } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }] });
+    const { report, result } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "both" }] });
     expect(identifierRows(report)).toEqual([
       expect.objectContaining({ type: "identifier_measurement", status: "measured", phase: "before_consent", observedAt: OBSERVED_AT }),
       expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "both", phase: "before_consent" }),
@@ -135,12 +135,12 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
     expect(report.legalConsequences.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_without_consent");
     expect(report.consentStates).toEqual(publish().report.consentStates);
     expect(result.captureFacts.branches[1].phases[0]!.identifierTransmission).toEqual({
-      observedAt: OBSERVED_AT, status: "measured", providers: [{ providerId: "synthetic-ads", proof: "both" }],
+      observedAt: OBSERVED_AT, status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "both" }],
     });
   });
 
   it("publishes one candidate, and no accredited finding, for a repeated-only provider in a measured state", () => {
-    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "repeated" }] });
+    const { report } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "repeated" }] });
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_candidate_repeated")).toEqual([
       expect.objectContaining({ classification: "legal", status: "candidate", certainty: "possible", phase: "before_consent", sourceRefs: [], legalBasisRefs: [] }),
     ]);
@@ -149,40 +149,50 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
     expect(report.summaryCode).not.toBe("confirmed_legal_violation");
   });
 
-  it("keeps a single accredited finding for one measured stored provider, and none for a budget state", () => {
-    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+  it("keeps a single accredited finding for one measured stored provider, and none for a budget state without completed proofs", () => {
+    const { report } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toHaveLength(1);
     expect(report.findings.filter((finding) => finding.findingCode.startsWith("tracking_identifier_candidate"))).toEqual([]);
-    const budget = publish({ status: "not_measured_budget", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    const budget = publish({ status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(budget.report.findings).toEqual(publish().report.findings);
     expect(budget.report.legalConsequences).toEqual(publish().report.legalConsequences);
   });
 
+  it("accredits the stored provider when stored is completed and repeated is not measured, without publishing repeated", () => {
+    const { report } = publish({ status: "not_measured_budget", completedProofs: ["stored"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    expect(identifierRows(report)).toEqual([
+      expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget", completedProofs: ["stored"] }),
+      expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "stored" }),
+    ]);
+    expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toHaveLength(1);
+    expect(report.findings.filter((finding) => finding.findingCode.startsWith("tracking_identifier_candidate"))).toEqual([]);
+  });
+
   it("publishes a measured state without providers as a measurement row only, with no finding", () => {
-    const { report } = publish({ status: "measured", providers: [] });
+    const { report } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] });
     expect(identifierRows(report)).toEqual([expect.objectContaining({ type: "identifier_measurement", status: "measured" })]);
     expect(report.findings).toEqual(publish().report.findings);
   });
 
   it("keeps the not measured state distinct from a measured one, with the proofs it allows", () => {
-    const { report } = publish({ status: "not_measured_budget", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    const { report } = publish({ status: "not_measured_budget", completedProofs: ["stored"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
     expect(identifierRows(report)).toEqual([
       expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget" }),
       expect.objectContaining({ type: "identifier_transmission", providerId: "synthetic-ads", proof: "stored" }),
     ]);
-    const failed = publish({ status: "not_measured_failed", providers: [] });
+    const failed = publish({ status: "not_measured_failed", completedProofs: [], providers: [] });
     expect(identifierRows(failed.report)).toEqual([expect.objectContaining({ type: "identifier_measurement", status: "not_measured_failed" })]);
   });
 
   it("keeps the serialized report free of values and fingerprints", () => {
-    const { result, report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    const { result, report } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
     const serialized = JSON.stringify({ report, captureFacts: result.captureFacts });
     expect(serialized).not.toContain(SYNTHETIC_VALUE);
     expect(serialized).not.toMatch(/fingerprint|salt|hmac/iu);
     for (const row of identifierRows(report)) {
       expect(Object.keys(row).sort()).toEqual(
         row.type === "identifier_measurement"
-          ? ["evidenceRef", "observedAt", "phase", "status", "type"]
+          ? ["completedProofs", "evidenceRef", "observedAt", "phase", "status", "type"]
           : ["evidenceRef", "observedAt", "phase", "proof", "providerId", "type"],
       );
     }
@@ -190,7 +200,7 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
 });
 
 describe("V2 recorrido de la medición sin cookies tras rechazar (variante posterior al rechazo)", () => {
-  const AFTER_STORED: PublicAuditV2CookielessIdentifier = { status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] };
+  const AFTER_STORED: PublicAuditV2CookielessIdentifier = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] };
 
   it("publishes the rejected-phase rows at after_action and one accredited finding for a stored provider after rejecting", () => {
     const { report, result } = publish(undefined, AFTER_STORED);
@@ -211,12 +221,12 @@ describe("V2 recorrido de la medición sin cookies tras rechazar (variante poste
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([]);
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(result.captureFacts.branches[0]!.phases[1]!.identifierTransmission).toEqual({
-      observedAt: "2026-12-16T10:00:07.000Z", status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }],
+      observedAt: "2026-12-16T10:00:07.000Z", status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }],
     });
   });
 
   it("keeps the before-choice and after-reject measurements apart, each with its own accredited finding and its own phase", () => {
-    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] }, AFTER_STORED);
+    const { report } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] }, AFTER_STORED);
     const before = report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice");
     const after = report.findings.filter((finding) => finding.findingCode === "tracking_identifier_after_reject");
     expect(before).toEqual([expect.objectContaining({ phase: "before_consent", status: "accredited" })]);
@@ -225,7 +235,7 @@ describe("V2 recorrido de la medición sin cookies tras rechazar (variante poste
   });
 
   it("publishes a not measured state after rejecting as a row only, with no finding", () => {
-    const { report } = publish(undefined, { status: "not_measured_budget", providers: [] });
+    const { report } = publish(undefined, { status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(identifierRows(report).filter((row) => row.phase === "rejected")).toEqual([
       expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget", phase: "rejected" }),
     ]);
@@ -233,7 +243,7 @@ describe("V2 recorrido de la medición sin cookies tras rechazar (variante poste
   });
 
   it("keeps the before-choice finding when the after-reject proof overflows its own budget, and publishes that state as a row only", () => {
-    const { report } = publish({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] }, { status: "not_measured_budget", providers: [] });
+    const { report } = publish({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] }, { status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([
       expect.objectContaining({ phase: "before_consent", status: "accredited" }),
     ]);

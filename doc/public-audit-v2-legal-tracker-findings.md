@@ -66,7 +66,7 @@ Especificación: [`agentic-guidelines/desarrollo-seguro/public-audit-v2-tracker-
 
 ## Transmisión de un identificador antes de elegir
 
-Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **activada en producción desde el 2026-12-18**). Si la medición está completa (`measured`) y un proveedor de analítica, publicidad o mapas de calor del catálogo recibe, antes de cualquier elección, un valor del navegador, el informe muestra una entrada por proveedor según la prueba que lo acredita. Cada proveedor aparece como mucho una vez.
+Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`, **activada en producción desde el 2026-12-18**). Si «almacenado» se completó (la medición está completa, `measured`, o solo le falta «repetido» por presupuesto o fallo) y un proveedor de analítica, publicidad o mapas de calor del catálogo recibe, antes de cualquier elección, un valor del navegador, el informe muestra una entrada por proveedor según la prueba que lo acredita. Cada proveedor aparece como mucho una vez.
 
 ### Hallazgo acreditado: prueba «almacenado»
 

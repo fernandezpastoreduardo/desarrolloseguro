@@ -6,7 +6,7 @@ import type { PublicAuditPublishedEvidenceV1 } from "@desarrolloseguro/core";
 const AT = "2026-12-18T10:00:00.000Z";
 const MEASUREMENT = "r-m-1";
 const measurement = (status = "measured", phase = "rejected"): PublicAuditPublishedEvidenceV1 =>
-  ({ evidenceRef: phase === "rejected" ? MEASUREMENT : "b-m", type: "identifier_measurement", phase, observedAt: AT, status }) as PublicAuditPublishedEvidenceV1;
+  ({ evidenceRef: phase === "rejected" ? MEASUREMENT : "b-m", type: "identifier_measurement", phase, observedAt: AT, status, completedProofs: status === "measured" ? ["stored"] : [] }) as PublicAuditPublishedEvidenceV1;
 const transmission = (evidenceRef: string, providerId: string, proof: string, phase = "rejected"): PublicAuditPublishedEvidenceV1 =>
   ({ evidenceRef, type: "identifier_transmission", phase, observedAt: AT, providerId, proof }) as PublicAuditPublishedEvidenceV1;
 
@@ -48,7 +48,7 @@ describe("hallazgo acreditado tras rechazar (worker)", () => {
     const merged = evaluatePublicAuditLegalFindingsV2(
       { deterministicMeasurements: { evidence: [] } } as never,
       createId,
-      [measurement(), transmission("r-t", "google-analytics", "both")],
+      [measurement(), transmission("r-t", "google-analytics", "stored")],
     );
     expect(merged.findings.map(({ findingCode }) => findingCode)).toContain("tracking_identifier_after_reject");
     expect(merged.legalConsequences.map(({ conductCode }) => conductCode)).toContain("tracker_identifier_after_reject");

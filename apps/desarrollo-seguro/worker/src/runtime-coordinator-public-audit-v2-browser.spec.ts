@@ -146,7 +146,7 @@ describe("paso 2a: afterReject en el coordinador", () => {
 describe("guardPublicAuditV2CookielessRequests: medición sin cookies (C2a)", () => {
   const COOKIELESS_OBSERVATION: PublicAuditV2BrowserObservation = {
     ...observation,
-    cookielessIdentifier: { status: "measured", providers: [] },
+    cookielessIdentifier: { status: "measured", completedProofs: ["stored", "repeated"], providers: [] },
   };
 
   it("with its flag on, forwards cookieless requests to the observation", async () => {

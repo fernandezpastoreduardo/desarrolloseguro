@@ -4,6 +4,7 @@ import {
   COOKIELESS_AUX_MAX_RECEIVED_BYTES,
   COOKIELESS_AUX_MAX_REQUESTS,
   CookielessAuxBudget,
+  CookielessAuxStages,
   auxProbeBudgetMs,
 } from "./public-audit-v2-cookieless-aux-budget.js";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
@@ -16,9 +17,9 @@ import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
 const isThirdParty = (requested: string, observed: string): boolean => requested !== observed;
 
 describe("CookielessAuxBudget", () => {
-  it("publishes the documented caps: 300 requests and 16 MiB per auxiliary probe", () => {
-    expect(COOKIELESS_AUX_MAX_REQUESTS).toBe(300);
-    expect(COOKIELESS_AUX_MAX_RECEIVED_BYTES).toBe(16 * 1024 * 1024);
+  it("publishes the documented caps: 500 requests and 24 MiB per auxiliary stage", () => {
+    expect(COOKIELESS_AUX_MAX_REQUESTS).toBe(500);
+    expect(COOKIELESS_AUX_MAX_RECEIVED_BYTES).toBe(24 * 1024 * 1024);
   });
 
   it("admits exactly its request cap and aborts its own signal on the next request", () => {
@@ -123,5 +124,37 @@ describe("PrivacyBrowserRequestGate con cupo auxiliar", () => {
     expect(gate.inspect("https://example.es/main-1.js", "GET").allowed).toBe(true);
     expect(gate.inspect("https://example.es/main-2.js", "GET")).toMatchObject({ allowed: false, reason: "request_budget_exceeded" });
     expect(gate.hasExceededBudget()).toBe(true);
+  });
+});
+
+describe("CookielessAuxStages (cupo propio por etapa)", () => {
+  it("opens a fresh budget for each stage, so an exhausted stage does not consume the next one", () => {
+    const stages = new CookielessAuxStages(2, 1_000);
+    const reload = stages.openStage();
+    reload.countRequest();
+    reload.countRequest();
+    expect(reload.countRequest()).toBe(false);
+    expect(stages.exhausted).toBe(true);
+
+    const clean = stages.openStage();
+    expect(clean.exhausted).toBe(false);
+    expect(clean.countRequest()).toBe(true);
+    expect(clean.countRequest()).toBe(true);
+    expect(clean.signal.aborted).toBe(false);
+  });
+
+  it("counts requests only in the active stage and blocks requests while no stage is open", () => {
+    const stages = new CookielessAuxStages(5, 1_000);
+    expect(stages.countRequest()).toBe(false);
+    const reload = stages.openStage();
+    expect(stages.countRequest()).toBe(true);
+    expect(reload.requestCount).toBe(1);
+  });
+
+  it("uses the production caps when no limits are given", () => {
+    const stages = new CookielessAuxStages();
+    const stage = stages.openStage();
+    for (let index = 0; index < COOKIELESS_AUX_MAX_REQUESTS; index += 1) expect(stage.countRequest()).toBe(true);
+    expect(stage.countRequest()).toBe(false);
   });
 });

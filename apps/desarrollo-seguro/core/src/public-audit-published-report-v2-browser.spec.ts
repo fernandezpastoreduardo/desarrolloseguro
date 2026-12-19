@@ -90,6 +90,31 @@ describe("public audit published report V2 with browser facts", () => {
     expect(publishDeterministicMeasurementsV1(run.deterministicMeasurements)).toEqual(input.report.deterministicMeasurements);
   });
 
+  it("keeps reading complete reports published before completedProofs existed, deriving the proofs conservatively", () => {
+    const LEGACY_REF = "c0000000-0000-4000-8000-000000000030";
+    for (const [status, expected] of [["measured", ["stored", "repeated"]], ["not_measured_budget", []]] as const) {
+      const input = aggregate();
+      const run = runOf(input);
+      // Fila `identifier_measurement` con la forma anterior al campo `completedProofs` (informes del 2026-12-19).
+      (input.report.evidence as Row[]).push({
+        evidenceRef: LEGACY_REF, type: "identifier_measurement", phase: "before_consent",
+        observedAt: "2026-12-16T10:00:01.000Z", status,
+      });
+
+      const publicReport = parsePublicAuditPublicReportV2(input.report);
+      const storedReport = parsePublicAuditStoredReportV2(input.report, storedContext(run));
+      const publishedReport = parsePublishedFor(input.report, run);
+
+      for (const parsed of [publicReport, storedReport, publishedReport]) {
+        expect(parsed.reportId).toBe(input.report.reportId);
+        expect(parsed.evidence.find((row) => row.evidenceRef === LEGACY_REF)).toEqual({
+          evidenceRef: LEGACY_REF, type: "identifier_measurement", phase: "before_consent",
+          observedAt: "2026-12-16T10:00:01.000Z", status, completedProofs: [...expected],
+        });
+      }
+    }
+  });
+
   it("keeps the internal causal check on the complete measurement that carries catalogVersion", () => {
     const input = aggregate();
     const run = runOf(input);

@@ -743,7 +743,7 @@ describe("observePublicAuditV2BeforeChoice: presupuesto propio de las pruebas si
       pageLoad: "incomplete",
       pendingRequestCount: 1,
       discardedEntries: 0,
-      cookielessIdentifier: { status: "not_measured_budget", providers: [] },
+      cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] },
     });
     expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: "tracker.example.org", outcome: "pending" })]);
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
@@ -782,7 +782,7 @@ describe("observePublicAuditV2BeforeChoice: presupuesto propio de las pruebas si
 
     expect(result).toMatchObject({
       status: "observed",
-      afterReject: { status: "applied", cookielessIdentifier: { status: "not_measured_budget", providers: [] } },
+      afterReject: { status: "applied", cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] } },
     });
     expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: "tracker.example.org" })]);
     expect(routeOutcomesAfterProof).toEqual(["fallback"]);
@@ -807,7 +807,7 @@ describe("observePublicAuditV2BeforeChoice: presupuesto propio de las pruebas si
       cookieless: { catalog: createDefaultPublicAuditTrackerCatalogV2(), writeDiagnostic: (value) => diagnostics.push(value) },
     });
 
-    expect(result).toMatchObject({ status: "observed", cookielessIdentifier: { status: "not_measured_budget", providers: [] } });
+    expect(result).toMatchObject({ status: "observed", cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] } });
     expect(harness.page.reloads).toBe(0);
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
   });
@@ -1151,7 +1151,7 @@ describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
     const measure = seen[0]!.measureCookielessAfterReject as () => Promise<unknown>;
     expect(typeof measure).toBe("function");
     // Con la página falsa la lectura de almacenamiento no es válida: la prueba responde fallida sin valores y sin lanzar.
-    await expect(measure()).resolves.toEqual({ status: "not_measured_failed", providers: [] });
+    await expect(measure()).resolves.toEqual({ status: "not_measured_failed", completedProofs: [], providers: [] });
   });
 
   it("contains no interaction calls in the observation or reader modules", () => {

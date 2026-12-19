@@ -64,7 +64,7 @@ const ids = () => {
 function publishedRows(stored: StoredProofOutcome, repeat: RepeatProofOutcome): PublicAuditPublishedEvidenceV1[] {
   const identifier = buildCookielessIdentifier(stored, repeat);
   const rows: PublicAuditPublishedEvidenceV1[] = [
-    { evidenceRef: "m-1", type: "identifier_measurement", phase: "before_consent", observedAt: AT, status: identifier.status } as PublicAuditPublishedEvidenceV1,
+    { evidenceRef: "m-1", type: "identifier_measurement", phase: "before_consent", observedAt: AT, status: identifier.status, completedProofs: identifier.completedProofs } as PublicAuditPublishedEvidenceV1,
   ];
   for (const provider of identifier.providers) {
     rows.push({

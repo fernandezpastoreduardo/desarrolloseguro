@@ -6,8 +6,13 @@ const MEASUREMENT_REF = "c0000000-0000-4000-8000-000000000010";
 const ALPHA_REF = "c0000000-0000-4000-8000-000000000011";
 const BETA_REF = "c0000000-0000-4000-8000-000000000012";
 
-function measurement(status = "measured", phase = "before_consent", ref = MEASUREMENT_REF) {
-  return { evidenceRef: ref, type: "identifier_measurement", phase, observedAt: OBSERVED_AT, status };
+function measurement(
+  status = "measured",
+  phase = "before_consent",
+  ref = MEASUREMENT_REF,
+  completedProofs: string[] = status === "measured" ? ["stored", "repeated"] : [],
+) {
+  return { evidenceRef: ref, type: "identifier_measurement", phase, observedAt: OBSERVED_AT, status, completedProofs };
 }
 
 function transmission(providerId: string, proof: string, ref: string, phase = "before_consent") {
@@ -35,8 +40,9 @@ describe("public audit published evidence v1: identifier rows (C3b-1)", () => {
   });
 
   it("accepts the not measured states with their allowed proofs", () => {
-    expect(parse([measurement("not_measured_budget"), transmission("alpha-ads", "stored", ALPHA_REF)]).evidence).toHaveLength(2);
-    expect(parse([measurement("not_measured_failed"), transmission("alpha-ads", "repeated", ALPHA_REF)]).evidence).toHaveLength(2);
+    expect(parse([measurement("not_measured_budget", "before_consent", MEASUREMENT_REF, ["stored"]), transmission("alpha-ads", "stored", ALPHA_REF)]).evidence).toHaveLength(2);
+    expect(parse([measurement("not_measured_failed", "before_consent", MEASUREMENT_REF, ["repeated"]), transmission("alpha-ads", "repeated", ALPHA_REF)]).evidence).toHaveLength(2);
+    expect(() => parse([measurement("not_measured_budget", "before_consent", MEASUREMENT_REF, []), transmission("alpha-ads", "stored", ALPHA_REF)])).toThrow();
   });
 
   it("publishes one measurement per phase: before_consent and rejected each keep their own providers", () => {
@@ -89,5 +95,70 @@ describe("public audit published evidence v1: identifier rows (C3b-1)", () => {
     expect(() => parse([measurement("measured"), { ...transmission("alpha-ads", "stored", ALPHA_REF), value: "abc12345" }])).toThrow();
     expect(() => parse([measurement("measured"), transmission("Alpha Ads", "stored", ALPHA_REF)])).toThrow();
     expect(() => parse([measurement("disabled")])).toThrow();
+  });
+
+  it("rejects a not measured state that publishes both completed proofs", () => {
+    expect(() => parse([measurement("not_measured_budget", "before_consent", MEASUREMENT_REF, ["stored", "repeated"])])).toThrow();
+    expect(() => parse([measurement("not_measured_failed", "before_consent", MEASUREMENT_REF, ["stored", "repeated"])])).toThrow();
+  });
+
+  it("rejects a measured state without stored or with a duplicated proof", () => {
+    expect(() => parse([measurement("measured", "before_consent", MEASUREMENT_REF, ["repeated"])])).toThrow();
+    expect(() => parse([measurement("measured", "before_consent", MEASUREMENT_REF, ["stored", "stored"])])).toThrow();
+  });
+});
+
+/** Fila anterior a `completedProofs` (informes publicados antes de ese campo): sin el campo. */
+function legacyMeasurement(status: string, phase = "before_consent", ref = MEASUREMENT_REF) {
+  return { evidenceRef: ref, type: "identifier_measurement", phase, observedAt: OBSERVED_AT, status };
+}
+
+describe("public audit published evidence v1: legacy identifier measurement rows without completedProofs", () => {
+  it("derives both completed proofs for a measured legacy row", () => {
+    const result = parse([legacyMeasurement("measured")]);
+    expect(result.evidence).toEqual([measurement("measured")]);
+  });
+
+  it("derives no completed proofs for a not measured legacy row without providers", () => {
+    expect(parse([legacyMeasurement("not_measured_budget")]).evidence).toEqual([
+      measurement("not_measured_budget", "before_consent", MEASUREMENT_REF, []),
+    ]);
+    expect(parse([legacyMeasurement("not_measured_failed")]).evidence).toEqual([
+      measurement("not_measured_failed", "before_consent", MEASUREMENT_REF, []),
+    ]);
+  });
+
+  it("derives the completed proof that a provider of the same phase needs in a not measured legacy row", () => {
+    const result = parse([legacyMeasurement("not_measured_budget"), transmission("alpha-ads", "stored", ALPHA_REF)]);
+    expect(result.evidence[0]).toEqual(measurement("not_measured_budget", "before_consent", MEASUREMENT_REF, ["stored"]));
+    expect(parse([legacyMeasurement("not_measured_failed"), transmission("alpha-ads", "repeated", ALPHA_REF)]).evidence)
+      .toHaveLength(2);
+  });
+
+  it("derives the repeated proof from a repeated provider in a not measured legacy row", () => {
+    expect(parse([legacyMeasurement("not_measured_failed"), transmission("alpha-ads", "repeated", ALPHA_REF)]).evidence[0])
+      .toEqual(measurement("not_measured_failed", "before_consent", MEASUREMENT_REF, ["repeated"]));
+  });
+
+  it("rejects a legacy not measured row whose provider needs both proofs, which would be incoherent with its status", () => {
+    expect(() => parse([legacyMeasurement("not_measured_budget"), transmission("alpha-ads", "both", ALPHA_REF)])).toThrow();
+    expect(() => parse([legacyMeasurement("not_measured_failed"), transmission("alpha-ads", "both", ALPHA_REF)])).toThrow();
+  });
+
+  it("rejects a legacy not measured row whose providers would complete both proofs", () => {
+    expect(() => parse([
+      legacyMeasurement("not_measured_budget"),
+      transmission("alpha-ads", "stored", ALPHA_REF),
+      transmission("beta-metrics", "repeated", BETA_REF),
+    ])).toThrow();
+  });
+
+  it("still requires the explicit field to be coherent with the status when present", () => {
+    expect(() => parse([measurement("measured", "before_consent", MEASUREMENT_REF, ["repeated"])])).toThrow();
+    expect(() => parse([{ ...legacyMeasurement("not_measured_budget"), completedProofs: ["stored", "repeated"] }])).toThrow();
+  });
+
+  it("does not accept an unknown status in a legacy row", () => {
+    expect(() => parse([legacyMeasurement("disabled")])).toThrow();
   });
 });

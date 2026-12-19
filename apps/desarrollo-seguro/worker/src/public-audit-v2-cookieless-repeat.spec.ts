@@ -3,7 +3,7 @@ import type { BrowserContext, Page, Request, Response } from "playwright";
 import { describe, expect, it } from "vitest";
 import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-browser-observation-types.js";
 import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
-import { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
+import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import { CookielessIdentifierMeasurement, type CookielessProofInput } from "./public-audit-v2-cookieless-measurement.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
@@ -95,7 +95,7 @@ type Scenario = {
   budgetMs?: number;
   quietMaxWaitMs?: number;
   signal?: AbortSignal;
-  budget?: CookielessAuxBudget;
+  stages?: CookielessAuxStages;
 };
 
 /**
@@ -129,7 +129,7 @@ async function runProbe(scenario: Scenario) {
     openCleanContext: async () => cleanContext as unknown as BrowserContext,
     signal: scenario.signal ?? new AbortController().signal,
     quietWindowMs: 5,
-    budget: scenario.budget ?? new CookielessAuxBudget(),
+    stages: scenario.stages ?? new CookielessAuxStages(),
     quietMaxWaitMs: scenario.quietMaxWaitMs ?? 1_000,
     budgetMs: scenario.budgetMs ?? 2_000,
   };
@@ -206,7 +206,7 @@ describe("prueba «repetido» (C2b)", () => {
       },
       signal: new AbortController().signal,
       quietWindowMs: 5,
-      budget: new CookielessAuxBudget(),
+      stages: new CookielessAuxStages(),
       quietMaxWaitMs: 1_000,
       budgetMs: 2_000,
     });
@@ -230,7 +230,7 @@ describe("prueba «repetido» (C2b)", () => {
       },
       signal: new AbortController().signal,
       quietWindowMs: 5,
-      budget: new CookielessAuxBudget(),
+      stages: new CookielessAuxStages(),
       quietMaxWaitMs: 1_000,
       budgetMs: 2_000,
     });
@@ -501,7 +501,7 @@ describe("presupuesto propio de la prueba «repetido» (degrada solo esta prueba
     const { outcome, stored, diagnostics, cleanPages } = await runProbe({
       firstUrls: [PROVIDER_URL(value)],
       readStored: async () => [value],
-      budget: new CookielessAuxBudget(300, 100),
+      stages: new CookielessAuxStages(300, 100),
       reload: async (page) => {
         emitSizedRequest(page, PROVIDER_URL(value), 200);
         page.emit("load");
@@ -519,7 +519,7 @@ describe("presupuesto propio de la prueba «repetido» (degrada solo esta prueba
     const { outcome, stored, diagnostics, cleanContext } = await runProbe({
       firstUrls: [PROVIDER_URL(value)],
       readStored: async () => [value],
-      budget: new CookielessAuxBudget(300, 100),
+      stages: new CookielessAuxStages(300, 100),
       reload: async (page) => loadWith(page, [{ url: PROVIDER_URL(value) }]),
       clean: async (page) => {
         emitSizedRequest(page, PROVIDER_URL("ds-overflow-clean-other"), 200);
@@ -530,6 +530,29 @@ describe("presupuesto propio de la prueba «repetido» (degrada solo esta prueba
     expect(stored).toMatchObject({ status: "completed", providerIds: ["google-analytics"] });
     expect(outcome).toEqual({ status: "budget" });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_clean_context", causeCode: "budget_exceeded" }]);
+    expect(cleanContext.closed).toBe(true);
+  });
+
+  it("gives the clean context its own cap: bytes that fill the reload do not shorten the clean context", async () => {
+    // Cada etapa tiene su cupo: 60 + 60 bytes superan los 100 de un cupo compartido, pero cada carga queda dentro del suyo.
+    const value = "ds-per-stage-reload-0001";
+    const { outcome, stored, diagnostics, cleanContext } = await runProbe({
+      firstUrls: [PROVIDER_URL(value)],
+      readStored: async () => [value],
+      stages: new CookielessAuxStages(300, 100),
+      reload: async (page) => {
+        emitSizedRequest(page, PROVIDER_URL(value), 60);
+        page.emit("load");
+      },
+      clean: async (page) => {
+        emitSizedRequest(page, PROVIDER_URL("ds-per-stage-clean-other"), 60);
+        page.emit("load");
+      },
+    });
+
+    expect(stored).toMatchObject({ status: "completed", providerIds: ["google-analytics"] });
+    expect(outcome.status).toBe("completed");
+    expect(diagnostics).toEqual([]);
     expect(cleanContext.closed).toBe(true);
   });
 

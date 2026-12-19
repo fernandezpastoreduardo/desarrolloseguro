@@ -104,6 +104,11 @@ export const PUBLIC_AUDIT_V2_COOKIELESS_STATUSES = [
 
 export type PublicAuditV2CookielessStatus = (typeof PUBLIC_AUDIT_V2_COOKIELESS_STATUSES)[number];
 
+/** Pruebas que se completaron. `stored` aparece aunque «repetido» no se haya podido medir, y viceversa. */
+export const PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS = ["stored", "repeated"] as const;
+
+export type PublicAuditV2CookielessCompletedProof = (typeof PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS)[number];
+
 /** Pruebas que acreditan un proveedor: «almacenado», «repetido» o ambas (solo posible en `measured`). */
 export const PUBLIC_AUDIT_V2_COOKIELESS_PROOFS = ["stored", "repeated", "both"] as const;
 
@@ -116,12 +121,13 @@ export type PublicAuditV2CookielessProvider = {
 };
 
 /**
- * Resultado categórico. `providers` va ordenado por `providerId`, sin duplicados. Con estado `measured` puede traer
- * cualquier prueba; con un estado no medido solo trae las pruebas ya completadas (`stored` o `repeated`, nunca `both`):
- * son evidencia positiva independiente y no convierten la medición en `measured`.
+ * Resultado categórico. `completedProofs` dice qué pruebas se completaron (en orden canónico); `measured` exige las dos
+ * y, sin «almacenado» completada, no hay `measured`. `providers` va ordenado por `providerId`, sin duplicados. Cada
+ * proveedor solo lleva pruebas completadas: son evidencia positiva independiente y no convierten la medición en `measured`.
  */
 export type PublicAuditV2CookielessIdentifier = {
   status: PublicAuditV2CookielessStatus;
+  completedProofs: PublicAuditV2CookielessCompletedProof[];
   providers: PublicAuditV2CookielessProvider[];
 };
 

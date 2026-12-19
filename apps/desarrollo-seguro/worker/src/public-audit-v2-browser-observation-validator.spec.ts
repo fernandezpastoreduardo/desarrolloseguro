@@ -166,7 +166,7 @@ describe("observationIssues: medición sin cookies (C2a)", () => {
     pageLoad: "complete", pendingRequestCount: 0, cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0,
   };
   const COOKIELESS_REQUESTED = { afterRejectRequested: false, cookielessRequested: true } as const;
-  const COOKIELESS_MEASURED = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;
+  const COOKIELESS_MEASURED = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;
 
   it("accepts a measured result when it was requested, and the absence of the field when it was not", () => {
     expect(observationIssues({ ...OBSERVED, cookielessIdentifier: COOKIELESS_MEASURED }, COOKIELESS_REQUESTED)).toEqual([]);
@@ -174,13 +174,13 @@ describe("observationIssues: medición sin cookies (C2a)", () => {
   });
 
   it("accepts a both-proof measured result and keeps stored or repeated proofs on a non-measured status", () => {
-    const both = { status: "measured", providers: [{ providerId: "hotjar", proof: "both" }] };
-    const storedOnBudget = { status: "not_measured_budget", providers: [{ providerId: "google-analytics", proof: "stored" }] };
-    const repeatedOnFailed = { status: "not_measured_failed", providers: [{ providerId: "hotjar", proof: "repeated" }] };
+    const both = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "hotjar", proof: "both" }] };
+    const storedOnBudget = { status: "not_measured_budget", completedProofs: ["stored"], providers: [{ providerId: "google-analytics", proof: "stored" }] };
+    const repeatedOnFailed = { status: "not_measured_failed", completedProofs: ["repeated"], providers: [{ providerId: "hotjar", proof: "repeated" }] };
     expect(observationIssues({ ...OBSERVED, cookielessIdentifier: both }, COOKIELESS_REQUESTED)).toEqual([]);
     expect(observationIssues({ ...OBSERVED, cookielessIdentifier: storedOnBudget }, COOKIELESS_REQUESTED)).toEqual([]);
     expect(observationIssues({ ...OBSERVED, cookielessIdentifier: repeatedOnFailed }, COOKIELESS_REQUESTED)).toEqual([]);
-    expect(observationIssues({ ...OBSERVED, cookielessIdentifier: { status: "not_measured_budget", providers: [] } }, COOKIELESS_REQUESTED)).toEqual([]);
+    expect(observationIssues({ ...OBSERVED, cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] } }, COOKIELESS_REQUESTED)).toEqual([]);
   });
 
   it("requires the field in an observed result when the measurement was requested", () => {
@@ -198,14 +198,14 @@ describe("observationIssues: medición sin cookies (C2a)", () => {
   });
 
   it.each([
-    ["a status outside the closed set", { status: "measured_by_guess", providers: [] }, "cookieless_status_invalid"],
-    ["extra keys", { status: "measured", providers: [], values: [] }, "cookieless_shape_invalid"],
-    ["a `both` proof on a failed measurement", { status: "not_measured_failed", providers: [{ providerId: "google-analytics", proof: "both" }] }, "cookieless_providers_invalid"],
-    ["providers on a disabled measurement", { status: "not_measured_disabled", providers: [{ providerId: "google-analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
-    ["an unsorted provider list", { status: "measured", providers: [{ providerId: "meta-pixel", proof: "stored" }, { providerId: "google-analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
-    ["a duplicated provider", { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }, { providerId: "google-analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
-    ["a proof other than stored, repeated or both", { status: "measured", providers: [{ providerId: "google-analytics", proof: "value" }] }, "cookieless_providers_invalid"],
-    ["a providerId with uppercase or spaces", { status: "measured", providers: [{ providerId: "Google Analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
+    ["a status outside the closed set", { status: "measured_by_guess", completedProofs: [], providers: [] }, "cookieless_status_invalid"],
+    ["extra keys", { status: "measured", completedProofs: ["stored", "repeated"], providers: [], values: [] }, "cookieless_shape_invalid"],
+    ["a `both` proof on a failed measurement", { status: "not_measured_failed", completedProofs: ["stored"], providers: [{ providerId: "google-analytics", proof: "both" }] }, "cookieless_providers_invalid"],
+    ["providers on a disabled measurement", { status: "not_measured_disabled", completedProofs: [], providers: [{ providerId: "google-analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
+    ["an unsorted provider list", { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "meta-pixel", proof: "stored" }, { providerId: "google-analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
+    ["a duplicated provider", { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "stored" }, { providerId: "google-analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
+    ["a proof other than stored, repeated or both", { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "value" }] }, "cookieless_providers_invalid"],
+    ["a providerId with uppercase or spaces", { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "Google Analytics", proof: "stored" }] }, "cookieless_providers_invalid"],
   ])("rejects %s", (_label, cookielessIdentifier, issue) => {
     expect(observationIssues({ ...OBSERVED, cookielessIdentifier }, COOKIELESS_REQUESTED)).toEqual([issue]);
   });
@@ -213,14 +213,16 @@ describe("observationIssues: medición sin cookies (C2a)", () => {
 
 describe("observationIssues: medición sin cookies tras rechazar", () => {
   const BOTH_REQUESTED = { afterRejectRequested: true, cookielessRequested: true } as const;
-  const STORED = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;
+  const STORED = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;
+  /** Tras rechazar solo hay «almacenado»: nunca «repetido» completada. */
+  const AFTER_STORED = { status: "measured", completedProofs: ["stored"], providers: [{ providerId: "google-analytics", proof: "stored" }] } as const;
   /** Con la medición pedida, la observación trae también su medición antes de elegir. */
   const observedWithBefore = (overrides: Record<string, unknown>) =>
-    observed({ cookielessIdentifier: { status: "measured", providers: [] }, ...overrides });
+    observed({ cookielessIdentifier: { status: "measured", completedProofs: ["stored", "repeated"], providers: [] }, ...overrides });
 
   it("accepts an applied reading that carries its after-reject measurement when both were requested", () => {
-    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: STORED }) }), BOTH_REQUESTED)).toEqual([]);
-    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: { status: "not_measured_budget", providers: [] } }) }), BOTH_REQUESTED))
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: AFTER_STORED }) }), BOTH_REQUESTED)).toEqual([]);
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] } }) }), BOTH_REQUESTED))
       .toEqual([]);
   });
 
@@ -234,13 +236,13 @@ describe("observationIssues: medición sin cookies tras rechazar", () => {
   });
 
   it("rejects proofs other than stored after rejecting, and the disabled status", () => {
-    const repeated = { status: "measured", providers: [{ providerId: "google-analytics", proof: "repeated" }] };
-    const both = { status: "measured", providers: [{ providerId: "google-analytics", proof: "both" }] };
+    const repeated = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "repeated" }] };
+    const both = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "both" }] };
     expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: repeated }) }), BOTH_REQUESTED))
       .toEqual(["after_reject_cookieless_invalid"]);
     expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: both }) }), BOTH_REQUESTED))
       .toEqual(["after_reject_cookieless_invalid"]);
-    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: { status: "not_measured_disabled", providers: [] } }) }), BOTH_REQUESTED))
+    expect(observationIssues(observedWithBefore({ afterReject: applied({ cookielessIdentifier: { status: "not_measured_disabled", completedProofs: [], providers: [] } }) }), BOTH_REQUESTED))
       .toEqual(["after_reject_cookieless_invalid"]);
   });
 

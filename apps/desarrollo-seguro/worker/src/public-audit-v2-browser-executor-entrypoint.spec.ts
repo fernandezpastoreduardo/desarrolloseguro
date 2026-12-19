@@ -242,7 +242,7 @@ describe("paso 2a: la fábrica de producción del ejecutor", () => {
 
 describe("C2a: medición sin cookies en el ejecutor", () => {
   const inputWithCookieless = JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, cookieless: true });
-  const measured = { status: "measured" as const, providers: [{ providerId: "hotjar", proof: "stored" as const }] };
+  const measured = { status: "measured" as const, completedProofs: ["stored", "repeated"] as ["stored", "repeated"], providers: [{ providerId: "hotjar", proof: "stored" as const }] };
 
   it("does not pass a cookieless option when the input does not request it", async () => {
     const { deps, observe } = dependencies();

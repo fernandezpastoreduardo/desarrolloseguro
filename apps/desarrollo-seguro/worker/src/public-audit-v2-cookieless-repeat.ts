@@ -6,7 +6,7 @@ import type { CookielessProofs, RepeatProofOutcome, StoredProofOutcome } from ".
 import { storedProofFromReload } from "./public-audit-v2-cookieless-stored-proof.js";
 import { repeatedIdentifierFingerprints } from "./public-audit-v2-identifier-fingerprints.js";
 import { loadOnce, ProbeStepFailure, raceAbort, type LoadOptions } from "./public-audit-v2-cookieless-load.js";
-import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
+import type { CookielessAuxBudget, CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 
 /**
  * Pruebas sin cookies de una observación (C2b y criterio temporal de «almacenado»; spec:
@@ -18,7 +18,8 @@ import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budge
  *    en la instantánea) y «repetido» (huella presente también en la primera carga).
  * 3. **Contexto limpio** con la misma política de red: «repetido» exige que la huella no aparezca allí.
  *
- * Presupuesto total de 30 s desde el inicio: al agotarse, `budget`. Cualquier fallo o carga incompleta da `failed`:
+ * Cada carga (recarga y contexto limpio) tiene su cupo auxiliar propio. Presupuesto total de 30 s desde el inicio: al
+ * agotarse, `budget`. Cualquier fallo o carga incompleta da `failed`:
  * nunca se acusa con evidencia parcial. Si falla la lectura previa, «almacenado» es `failed` (diagnóstico
  * `stored_values_read_failed`), pero la recarga sigue para la prueba «repetido», que es independiente.
  * El contexto limpio se cierra siempre. Este módulo no conoce la política de red: la recibe como fábrica de contexto.
@@ -46,8 +47,8 @@ export type RepeatProbeDeps = {
   quietMaxWaitMs: number;
   /** Tiempo de esta prueba. `0` o menos: no se ejecuta (la prueba sale en `budget`). */
   budgetMs?: number;
-  /** Cupo propio de peticiones y bytes de la prueba; su agotamiento degrada solo esta prueba. */
-  budget: CookielessAuxBudget;
+  /** Cupos auxiliares de la prueba: la recarga y el contexto limpio abren cada uno el suyo. Su agotamiento degrada solo esta prueba. */
+  stages: CookielessAuxStages;
 };
 
 /** Una huella de la carga no se pudo calcular: el registro ya emitió su diagnóstico. */
@@ -68,12 +69,18 @@ export async function runCookielessProofProbe(deps: RepeatProbeDeps): Promise<Co
     return { stored: { status: "budget" }, repeat: { status: "budget" } };
   }
   const startedAt = performance.now();
-  const budget = new AbortController();
-  const budgetTimer = setTimeout(() => budget.abort(), budgetMs);
-  const signal = AbortSignal.any([budget.signal, deps.budget.signal, deps.signal]);
+  // `halt` se aborta por tiempo o al agotarse el cupo de cualquier etapa; detiene el trabajo en curso.
+  const halt = new AbortController();
+  const budgetTimer = setTimeout(() => halt.abort(), budgetMs);
+  const signal = AbortSignal.any([halt.signal, deps.signal]);
   const state: ProbeState = { stage: "stored_values", clean: undefined, stored: undefined };
   const startUrl = deps.page.url();
-  const work = runSteps(deps, state, { signal, startUrl, startedAt, budgetMs });
+  const openStage = (): CookielessAuxBudget => {
+    const stageBudget = deps.stages.openStage();
+    stageBudget.signal.addEventListener("abort", () => halt.abort(), { once: true });
+    return stageBudget;
+  };
+  const work = runSteps(deps, state, { signal, startUrl, startedAt, budgetMs, openStage });
   // Si el presupuesto o la parada ganan la carrera, el trabajo pendiente rechaza más tarde; ese rechazo no se usa.
   work.catch(() => undefined);
   try {
@@ -81,7 +88,7 @@ export async function runCookielessProofProbe(deps: RepeatProbeDeps): Promise<Co
   } catch (error) {
     const elapsedMs = performance.now() - startedAt;
     // Agotar el cupo propio (peticiones o bytes) o el tiempo degrada solo esta prueba; lo medido antes se conserva.
-    if (budget.signal.aborted || elapsedMs >= budgetMs || deps.budget.exhausted) {
+    if (halt.signal.aborted || elapsedMs >= budgetMs || deps.stages.exhausted) {
       deps.emit(state.stage, "budget_exceeded");
       return { stored: state.stored ?? { status: "budget" }, repeat: { status: "budget" } };
     }
@@ -100,18 +107,24 @@ export async function runCookielessProofProbe(deps: RepeatProbeDeps): Promise<Co
   }
 }
 
-type RunContext = { signal: AbortSignal; startUrl: string; startedAt: number; budgetMs: number };
+type RunContext = {
+  signal: AbortSignal;
+  startUrl: string;
+  startedAt: number;
+  budgetMs: number;
+  openStage: () => CookielessAuxBudget;
+};
 
 async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContext): Promise<CookielessProofs> {
   const remainingMs = (): number => Math.max(1, run.budgetMs - (performance.now() - run.startedAt));
-  const loadOptions: LoadOptions = {
+  const loadOptionsFor = (budget: CookielessAuxBudget): LoadOptions => ({
     requestedHostname: deps.requestedHostname,
     quietWindowMs: deps.quietWindowMs,
     quietMaxWaitMs: deps.quietMaxWaitMs,
     signal: run.signal,
     remainingMs,
-    budget: deps.budget,
-  };
+    budget,
+  });
 
   // Instantánea previa a la recarga: el valor debe existir ya aquí para que la petición de la recarga lo acredite.
   const snapshot = await takeStoredSnapshot(deps, run.signal);
@@ -119,7 +132,7 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
 
   state.stage = "repeat_reload";
   const reloadRecorder = deps.createRecorder();
-  const reloadEntries = await loadOnce(deps.page, reloadRecorder, loadOptions, (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
+  const reloadEntries = await loadOnce(deps.page, reloadRecorder, loadOptionsFor(run.openStage()), (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
     .catch((error: unknown) => {
       throw asStepFailure(error, "reload_failed");
     });
@@ -129,6 +142,7 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
   state.stored = stored;
 
   state.stage = "repeat_clean_context";
+  const cleanBudget = run.openStage();
   const clean = await deps.openCleanContext().catch((error: unknown) => {
     throw asStepFailure(error, "clean_context_failed");
   });
@@ -139,7 +153,7 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
   });
   closeNewPagesExcept(clean, cleanPage);
   const cleanRecorder = deps.createRecorder();
-  const cleanEntries = await loadOnce(cleanPage, cleanRecorder, loadOptions, (timeout) => cleanPage.goto(run.startUrl, { waitUntil: "commit", timeout }))
+  const cleanEntries = await loadOnce(cleanPage, cleanRecorder, loadOptionsFor(cleanBudget), (timeout) => cleanPage.goto(run.startUrl, { waitUntil: "commit", timeout }))
     .catch((error: unknown) => {
       throw asStepFailure(error, "clean_context_failed");
     });

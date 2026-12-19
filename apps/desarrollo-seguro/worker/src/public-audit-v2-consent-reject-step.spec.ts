@@ -254,7 +254,7 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
   });
 
   describe("medición sin cookies tras rechazar", () => {
-    const MEASURED: PublicAuditV2CookielessIdentifier = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] };
+    const MEASURED: PublicAuditV2CookielessIdentifier = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "stored" }] };
 
     it("añade la prueba «almacenado» solo tras un clic aplicado, leída después de la lectura posterior", async () => {
       const h = harness();

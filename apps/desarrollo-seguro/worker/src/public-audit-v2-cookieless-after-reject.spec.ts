@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
+import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import type { Page, Request, Response } from "playwright";
 import { describe, expect, it } from "vitest";
 import { CookielessIdentifierMeasurement, type CookielessAfterRejectInput } from "./public-audit-v2-cookieless-measurement.js";
@@ -55,7 +55,7 @@ type Scenario = {
   reload?: (page: FakePage) => Promise<void>;
   budgetMs?: number;
   signal?: AbortSignal;
-  budget?: CookielessAuxBudget;
+  stages?: CookielessAuxStages;
 };
 
 /** Ejecuta la medición tras rechazar sobre una página falsa y devuelve el resultado publicable y los diagnósticos. */
@@ -70,7 +70,7 @@ async function runAfterReject(scenario: Scenario) {
     readStoredValues: scenario.readStored ?? (async () => []),
     signal: scenario.signal ?? new AbortController().signal,
     quietWindowMs: 5,
-    budget: scenario.budget ?? new CookielessAuxBudget(),
+    stages: scenario.stages ?? new CookielessAuxStages(),
     quietMaxWaitMs: 1_000,
   };
   const identifier = await measurement.measureAfterReject({ ...input, ...(scenario.budgetMs === undefined ? {} : { budgetMs: scenario.budgetMs }) });
@@ -88,7 +88,7 @@ describe("prueba «almacenado» tras rechazar", () => {
     });
 
     expect(reloads).toBe(1);
-    expect(identifier).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] });
+    expect(identifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [{ providerId: "google-analytics", proof: "stored" }] });
     expect(diagnostics).toEqual([]);
   });
 
@@ -103,7 +103,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       },
     });
 
-    expect(identifier).toEqual({ status: "measured", providers: [] });
+    expect(identifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
   });
 
   it("does not publish a value in the snapshot that the reload does not send", async () => {
@@ -113,7 +113,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       reload: async (page) => loadWith(page, [{ url: PROVIDER_URL("ds-after-other-0004") }]),
     });
 
-    expect(identifier).toEqual({ status: "measured", providers: [] });
+    expect(identifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
   });
 
   it("applies the real-response criterion: an HSTS internal 307 does not prove storage", async () => {
@@ -125,7 +125,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       ]),
     });
 
-    expect(identifier).toEqual({ status: "measured", providers: [] });
+    expect(identifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
   });
 
   it("reports failed without reloading when the snapshot cannot be read, with a closed diagnostic", async () => {
@@ -135,7 +135,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       },
     });
 
-    expect(identifier).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_failed", completedProofs: [], providers: [] });
     expect(reloads).toBe(0);
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "stored_values", causeCode: "stored_values_read_failed" }]);
   });
@@ -148,7 +148,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       },
     });
 
-    expect(identifier).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_failed", completedProofs: [], providers: [] });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "reload_failed" }]);
   });
 
@@ -158,7 +158,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       budgetMs: 80,
     });
 
-    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(reloads).toBe(0);
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "stored_values", causeCode: "budget_exceeded" }]);
   });
@@ -170,7 +170,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       budgetMs: 80,
     });
 
-    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
   });
 
@@ -182,7 +182,7 @@ describe("prueba «almacenado» tras rechazar", () => {
       signal: controller.signal,
     });
 
-    expect(identifier).toEqual({ status: "not_measured_failed", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_failed", completedProofs: [], providers: [] });
     expect(diagnostics.map((diagnostic) => diagnostic.causeCode)).toEqual(["probe_aborted"]);
   });
 
@@ -203,11 +203,11 @@ describe("traducción de la prueba tras rechazar a la medición publicable", () 
   it("maps a completed proof to measured with stored providers only, and failures or budget to no providers", () => {
     expect(afterRejectCookielessIdentifier({
       status: "completed", providerIds: ["google-analytics"], fingerprintsByProvider: { "google-analytics": ["f"] },
-    })).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] });
+    })).toEqual({ status: "measured", completedProofs: ["stored"], providers: [{ providerId: "google-analytics", proof: "stored" }] });
     expect(afterRejectCookielessIdentifier({ status: "completed", providerIds: [], fingerprintsByProvider: {} }))
-      .toEqual({ status: "measured", providers: [] });
-    expect(afterRejectCookielessIdentifier({ status: "budget" })).toEqual({ status: "not_measured_budget", providers: [] });
-    expect(afterRejectCookielessIdentifier({ status: "failed" })).toEqual({ status: "not_measured_failed", providers: [] });
+      .toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
+    expect(afterRejectCookielessIdentifier({ status: "budget" })).toEqual({ status: "not_measured_budget", completedProofs: [], providers: [] });
+    expect(afterRejectCookielessIdentifier({ status: "failed" })).toEqual({ status: "not_measured_failed", completedProofs: [], providers: [] });
   });
 });
 
@@ -229,14 +229,14 @@ describe("presupuesto propio de la prueba «almacenado» tras rechazar", () => {
     const value = "ds-after-overflow-0001";
     const { identifier, diagnostics } = await runAfterReject({
       readStored: async () => [value],
-      budget: new CookielessAuxBudget(300, 100),
+      stages: new CookielessAuxStages(300, 100),
       reload: async (page) => {
         emitSizedRequest(page, PROVIDER_URL(value), 200);
         page.emit("load");
       },
     });
 
-    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
   });
 
@@ -250,7 +250,7 @@ describe("presupuesto propio de la prueba «almacenado» tras rechazar", () => {
       },
     });
 
-    expect(identifier).toEqual({ status: "not_measured_budget", providers: [] });
+    expect(identifier).toEqual({ status: "not_measured_budget", completedProofs: [], providers: [] });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
     expect(reads).toBe(0);
     expect(reloads).toBe(0);

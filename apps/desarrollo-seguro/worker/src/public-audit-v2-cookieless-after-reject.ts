@@ -2,7 +2,7 @@ import type { Page } from "playwright";
 import type { CookielessDiagnosticCause, CookielessDiagnosticEmitter, CookielessDiagnosticStage } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import { loadOnce, ProbeStepFailure, raceAbort, type LoadOptions } from "./public-audit-v2-cookieless-load.js";
-import type { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
+import type { CookielessAuxBudget, CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import type { PublicAuditV2CookielessIdentifier } from "./public-audit-v2-browser-observation-types.js";
 import type { StoredProofOutcome } from "./public-audit-v2-cookieless-result.js";
 import { storedProofFromReload } from "./public-audit-v2-cookieless-stored-proof.js";
@@ -33,8 +33,8 @@ export type AfterRejectStoredProofDeps = {
   quietMaxWaitMs: number;
   /** Tiempo de la prueba. `0` o menos: no se ejecuta (sale en `budget`, sin leer ni recargar). */
   budgetMs?: number;
-  /** Cupo propio de peticiones y bytes de la prueba; su agotamiento degrada solo esta prueba. */
-  budget: CookielessAuxBudget;
+  /** Cupo propio de la recarga tras rechazar (una sola etapa); su agotamiento degrada solo esta prueba. */
+  stages: CookielessAuxStages;
 };
 
 /** Fallo de la recarga o de la lectura con la etapa en curso; el registro de huellas ya emitió su diagnóstico. */
@@ -48,17 +48,19 @@ export async function runStoredProofAfterReject(deps: AfterRejectStoredProofDeps
     return { status: "budget" };
   }
   const startedAt = performance.now();
-  const budget = new AbortController();
-  const budgetTimer = setTimeout(() => budget.abort(), budgetMs);
-  const signal = AbortSignal.any([budget.signal, deps.budget.signal, deps.signal]);
+  const halt = new AbortController();
+  const budgetTimer = setTimeout(() => halt.abort(), budgetMs);
+  const signal = AbortSignal.any([halt.signal, deps.signal]);
   const state: { stage: CookielessDiagnosticStage } = { stage: "stored_values" };
-  const work = runAfterRejectSteps(deps, state, { signal, budgetMs, startedAt });
+  const stageBudget = deps.stages.openStage();
+  stageBudget.signal.addEventListener("abort", () => halt.abort(), { once: true });
+  const work = runAfterRejectSteps(deps, state, { signal, budgetMs, startedAt, budget: stageBudget });
   work.catch(() => undefined);
   try {
     return await raceAbort(work, signal);
   } catch (error) {
     // Agotar el cupo propio o el tiempo degrada solo esta prueba; la observación y su carga principal se conservan.
-    if (budget.signal.aborted || performance.now() - startedAt >= budgetMs || deps.budget.exhausted) {
+    if (halt.signal.aborted || performance.now() - startedAt >= budgetMs || deps.stages.exhausted) {
       deps.emit(state.stage, "budget_exceeded");
       return { status: "budget" };
     }
@@ -80,7 +82,7 @@ export async function runStoredProofAfterReject(deps: AfterRejectStoredProofDeps
 async function runAfterRejectSteps(
   deps: AfterRejectStoredProofDeps,
   state: { stage: CookielessDiagnosticStage },
-  run: { signal: AbortSignal; budgetMs: number; startedAt: number },
+  run: { signal: AbortSignal; budgetMs: number; startedAt: number; budget: CookielessAuxBudget },
 ): Promise<StoredProofOutcome> {
   const remainingMs = (): number => Math.max(1, run.budgetMs - (performance.now() - run.startedAt));
   // Instantánea previa a la recarga. Sin ella no hay prueba: no se recarga.
@@ -100,7 +102,7 @@ async function runAfterRejectSteps(
     quietMaxWaitMs: deps.quietMaxWaitMs,
     signal: run.signal,
     remainingMs,
-    budget: deps.budget,
+    budget: run.budget,
   };
   const recorder = deps.createRecorder();
   const entries = await loadOnce(deps.page, recorder, options, (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
@@ -115,14 +117,20 @@ async function runAfterRejectSteps(
 
 /**
  * Traduce la prueba tras rechazar a la medición publicable: solo proveedores `stored`. `measured` significa que la prueba
- * se completó (con o sin proveedores); `not_measured_budget` y `not_measured_failed` no traen proveedores.
+ * «almacenado» se completó (con o sin proveedores); `not_measured_budget` y `not_measured_failed` no tienen pruebas
+ * completadas ni proveedores.
  */
 export function afterRejectCookielessIdentifier(outcome: StoredProofOutcome): PublicAuditV2CookielessIdentifier {
   if (outcome.status === "completed") {
     return {
       status: "measured",
+      completedProofs: ["stored"],
       providers: outcome.providerIds.map((providerId) => ({ providerId, proof: "stored" as const })),
     };
   }
-  return { status: outcome.status === "budget" ? "not_measured_budget" : "not_measured_failed", providers: [] };
+  return {
+    status: outcome.status === "budget" ? "not_measured_budget" : "not_measured_failed",
+    completedProofs: [],
+    providers: [],
+  };
 }

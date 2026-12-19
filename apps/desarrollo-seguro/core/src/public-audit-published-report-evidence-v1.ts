@@ -18,9 +18,13 @@ import {
   type PublicAuditPublishedTrackerRecognitionV1,
 } from "./public-audit-tracker-recognition-v2.js";
 import {
-  isIdentifierProofAllowedForStatusV1,
+  checkStatusCoherence,
+  isIdentifierProofAllowedV1,
+  legacyCompletedProofs,
+  PUBLIC_AUDIT_IDENTIFIER_COMPLETED_PROOFS_V1,
   PUBLIC_AUDIT_IDENTIFIER_MEASUREMENT_STATUSES_V1,
   PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1,
+  type PublicAuditIdentifierCompletedProofV1,
   type PublicAuditIdentifierMeasurementStatusV1,
   type PublicAuditIdentifierProofV1,
 } from "./public-audit-identifier-transmission-v1.js";
@@ -63,7 +67,7 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "form"; hostname: string; action: "synthetic_blocked" | "synthetic_observed"; dataCategory: "form_field" | "unknown" }
   | { type: "consent"; hostname: string; action: "reject_optional" | "accept_all" | "withdraw"; outcome: "performed" | "not_found" | "ambiguous" }
   | { type: "entity_attribution"; hostname: string; attribute: "service" | "organization" | "jurisdiction"; value: string; sourceRefs: string[] }
-  | { type: "identifier_measurement"; status: PublicAuditIdentifierMeasurementStatusV1 }
+  | { type: "identifier_measurement"; status: PublicAuditIdentifierMeasurementStatusV1; completedProofs: PublicAuditIdentifierCompletedProofV1[] }
   | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
 );
 
@@ -104,7 +108,9 @@ export function parsePublicAuditPublishedEvidenceV1(input: PublicAuditPublishedE
     if (!isOneOf(["observed", "none_observed", "unknown"] as const, input.recipientObservationStatus)) invalid();
     const sourceRefs = new Set(input.sourceRefs);
     if (!Array.isArray(input.evidence) || input.evidence.length > MAX_EVIDENCE) invalid();
-    const evidence = input.evidence.map((item) => parseEvidence(item, sourceRefs));
+    const legacyMeasurementRefs = new Set<string>();
+    const parsed = input.evidence.map((item) => parseEvidence(item, sourceRefs, legacyMeasurementRefs));
+    const evidence = resolveLegacyIdentifierMeasurements(parsed, legacyMeasurementRefs);
     const evidenceByRef = new Map(evidence.map((item) => [item.evidenceRef, item]));
     if (evidenceByRef.size !== evidence.length) invalid();
     validateIdentifierRows(evidence);
@@ -120,7 +126,12 @@ export function parsePublicAuditPublishedEvidenceV1(input: PublicAuditPublishedE
   }
 }
 
-function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicAuditPublishedEvidenceV1 {
+/**
+ * `completedProofs` de `identifier_measurement` es opcional al leer: los informes publicados antes de ese campo (p. ej.
+ * los del 2026-12-19) no lo traen. Su valor se deriva con la misma regla que el transmisor, en
+ * `resolveLegacyIdentifierMeasurements`. Los informes nuevos lo publican siempre; el productor no cambia.
+ */
+function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMeasurementRefs: Set<string>): PublicAuditPublishedEvidenceV1 {
   if (!isRecord(input) || typeof input.evidenceRef !== "string" || !UUID.test(input.evidenceRef) ||
       !isOneOf(PUBLIC_AUDIT_PHASES_V1, input.phase) || !isCanonicalUtc(input.observedAt) ||
       typeof input.type !== "string" || !PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1.includes(input.type as never)) invalid();
@@ -182,9 +193,20 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>): PublicA
     return { ...base, type: "consent", hostname: host(input.hostname), action: enumValue(input.action, ["reject_optional", "accept_all", "withdraw"] as const), outcome: enumValue(input.outcome, ["performed", "not_found", "ambiguous"] as const) };
   }
   if (input.type === "identifier_measurement") {
-    exact(input, ["evidenceRef", "type", "phase", "observedAt", "status"]);
+    const requiredKeys = ["evidenceRef", "type", "phase", "observedAt", "status"];
+    if (!requiredKeys.every((key) => Object.hasOwn(input, key)) ||
+        Object.keys(input).some((key) => ![...requiredKeys, "completedProofs"].includes(key))) invalid();
     if (!isIdentifierPhase(base.phase)) invalid();
-    return { ...base, type: "identifier_measurement", status: enumValue(input.status, PUBLIC_AUDIT_IDENTIFIER_MEASUREMENT_STATUSES_V1) };
+    const status = enumValue(input.status, PUBLIC_AUDIT_IDENTIFIER_MEASUREMENT_STATUSES_V1);
+    if (!Object.hasOwn(input, "completedProofs")) {
+      legacyMeasurementRefs.add(base.evidenceRef);
+      return { ...base, type: "identifier_measurement", status, completedProofs: [] };
+    }
+    if (!Array.isArray(input.completedProofs)) invalid();
+    const completedProofs = input.completedProofs.map((proof) => enumValue(proof, PUBLIC_AUDIT_IDENTIFIER_COMPLETED_PROOFS_V1));
+    if (new Set(completedProofs).size !== completedProofs.length) invalid();
+    checkStatusCoherence(status, completedProofs);
+    return { ...base, type: "identifier_measurement", status, completedProofs };
   }
   if (input.type === "identifier_transmission") {
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof"]);
@@ -241,6 +263,27 @@ function isIdentifierPhase(phase: PublicAuditPhaseV1): boolean {
 }
 
 /**
+ * Deriva `completedProofs` de las filas `identifier_measurement` que no lo traen (informes antiguos). Usa la regla del
+ * transmisor con los proveedores de su misma fase: `measured` completa las dos pruebas; un estado no medido completa solo
+ * las pruebas que acreditan sus proveedores (sin proveedores, ninguna). La coherencia estado-prueba se comprueba igual que
+ * con el campo explícito.
+ */
+function resolveLegacyIdentifierMeasurements(
+  evidence: readonly PublicAuditPublishedEvidenceV1[],
+  legacyMeasurementRefs: ReadonlySet<string>,
+): PublicAuditPublishedEvidenceV1[] {
+  return evidence.map((row) => {
+    if (row.type !== "identifier_measurement" || !legacyMeasurementRefs.has(row.evidenceRef)) return row;
+    const providers = evidence
+      .filter((item): item is IdentifierTransmissionRowV1 => item.type === "identifier_transmission" && item.phase === row.phase)
+      .map((item) => ({ providerId: item.providerId, proof: item.proof }));
+    const completedProofs = legacyCompletedProofs(row.status, providers);
+    checkStatusCoherence(row.status, completedProofs);
+    return { ...row, completedProofs };
+  });
+}
+
+/**
  * La medición sin cookies se publica como mucho una vez por fase (`identifier_measurement`). Cada proveedor acreditado
  * (`identifier_transmission`) necesita la medición de su misma fase, no repite proveedor dentro de la fase y su prueba
  * es coherente con el estado.
@@ -256,7 +299,7 @@ function validateIdentifierRows(evidence: readonly PublicAuditPublishedEvidenceV
   const providersByPhase = new Map<string, Set<string>>();
   for (const row of transmissions) {
     const measured = measuredByPhase.get(row.phase);
-    if (measured === undefined || !isIdentifierProofAllowedForStatusV1(measured.status, row.proof)) invalid();
+    if (measured === undefined || !isIdentifierProofAllowedV1(measured.completedProofs, row.proof)) invalid();
     const providers = providersByPhase.get(row.phase) ?? new Set<string>();
     if (providers.has(row.providerId)) invalid();
     providers.add(row.providerId);
