@@ -44,6 +44,26 @@ describe("V2 processor registry with the browser flag", () => {
     expect(browserProcessor).not.toHaveBeenCalled();
   });
 
+  it("forwards the progress events of the transport processor to the consumer callback", () => {
+    onProgress.mockClear();
+    selectPublicAuditV2ProcessorFactory({ DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true" }, DEPENDENCIES)(onProgress);
+    const forwarded = transportProcessor.mock.calls[0]?.[0] as { onProgress(progress: unknown): void };
+
+    forwarded.onProgress({ stage: "navigation", code: "started" });
+
+    expect(onProgress).toHaveBeenCalledExactlyOnceWith({ stage: "navigation", code: "started" });
+  });
+
+  it("forwards the progress events of the browser processor to the consumer callback", () => {
+    onProgress.mockClear();
+    selectPublicAuditV2ProcessorFactory({ DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true" }, DEPENDENCIES)(onProgress);
+    const forwarded = browserProcessor.mock.calls[0]?.[0] as { onProgress(progress: unknown): void };
+
+    forwarded.onProgress({ stage: "deterministic_checks", code: "completed" });
+
+    expect(onProgress).toHaveBeenCalledExactlyOnceWith({ stage: "deterministic_checks", code: "completed" });
+  });
+
   it("browser flag on with the worker flag on: registers the processor with the browser", () => {
     const environment = { DS_PUBLIC_AUDIT_V2_WORKER_ENABLED: "true", DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED: "true" };
 

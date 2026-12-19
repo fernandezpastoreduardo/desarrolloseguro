@@ -50,10 +50,6 @@ const LIMITATION_LABELS: Record<PublicAuditPublishedReportV1["limitations"][numb
   no_destructive_actions_performed: "No se realizaron acciones destructivas.",
 };
 
-const LEGAL_AUTHORITY_LABELS: Readonly<Record<string, string>> = {
-  aepd: "Agencia Española de Protección de Datos (AEPD)",
-};
-
 const LEGAL_CONDUCT_LABELS: Readonly<Record<string, string>> = {
   tracker_storage_without_consent: "Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento",
   tracker_storage_after_reject: "Cookies o almacenamiento de seguimiento presentes tras rechazar el consentimiento",
@@ -180,10 +176,6 @@ export function getEvidenceSubjectLabel(item: PublicAuditPublishedReportV1["evid
   return item.hostname;
 }
 
-export function getLegalAuthorityLabel(code: string): string {
-  return LEGAL_AUTHORITY_LABELS[code] ?? `Autoridad no catalogada en esta versión (${code})`;
-}
-
 /** Prueba que acredita una transmisión de identificador (C3b-2). Solo el tipo de prueba; nunca valores ni huellas. */
 const IDENTIFIER_PROOF_LABELS: Readonly<Record<string, string>> = {
   stored: "Coincide con un valor almacenado en el dispositivo",
@@ -210,15 +202,6 @@ export function getLegalActionRouteLabel(code: PublicAuditPublishedReportV1["leg
 
 /** Etiqueta fija de la severidad del modelo: criterio interno del informe, nunca calificación legal. */
 export const FINDING_SEVERITY_LABEL = "Severidad del informe (criterio interno)";
-
-/** Calificación legal por precepto (`lawCode:article`). Solo los preceptos con tipificación revisada aparecen. */
-const LEGAL_TIPIFICATION_LABELS: Readonly<Record<string, string>> = {
-  "es-lssi:38.4.g": "infracción leve (art. 38.4.g LSSI)",
-};
-
-export function getLegalTipificationLabel(lawCode: string, article: string): string | null {
-  return LEGAL_TIPIFICATION_LABELS[`${lawCode}:${article}`] ?? null;
-}
 
 export function getFindingSeverityLabel(severity: PublicAuditPublishedReportV1["findings"][number]["severity"]): string {
   return {
