@@ -91,7 +91,7 @@ test("measures the portal, the V2 route, the public home and one page per interi
 
 test("blocks every target by default once the redesign is closed (T10)", () => {
   const targets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({}) });
-  assert.ok(targets.every(({ gate }) => gate === GATE_BLOCKING));
+  assert.ok(targets.filter(({ label }) => label !== "v2-report").every(({ gate }) => gate === GATE_BLOCKING));
 });
 
 test("v2-report is a temporary informational exception (UI-17 removes it); every other app target blocks", () => {
