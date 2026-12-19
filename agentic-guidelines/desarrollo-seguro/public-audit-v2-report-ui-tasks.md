@@ -256,6 +256,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### UI-5 · Base SCSS
 
+- **Estado:** implementada. Alias en `public-audit-v2/styles/_report-tokens.scss` (espacio, tipografía, formas, anchos y punto de corte de la lámina, todos sobre `t.$*`); las vistas de entrada se centran en `$reading-width`; sin `rem`, sin pila `system-ui` propia y sin colores literales en `public-audit-v2/`.
 - **Objetivo:** V2 sobre los tokens del sitio (spec §4.3), con los valores de la lámina aprobada.
 - **Archivos:**
   - `public-audit-v2/styles/_report-tokens.scss`, con alias de V2 sobre `t.$*` si hacen falta;

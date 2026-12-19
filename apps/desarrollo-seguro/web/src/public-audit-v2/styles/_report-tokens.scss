@@ -1,0 +1,44 @@
+// Alias de V2 sobre los tokens del sitio (UI-5). Los colores no viven aquí: salen de --ds-* (_themes.scss).
+// Los valores de forma y escala proceden de la lámina aprobada vista-informe-v2-v1 (D12 de site-redesign-escaner-vivo.md).
+@use "../../../../../../desarrollo-seguro/styles/tokens" as t;
+
+$font-text: t.$font-text;
+$font-mono: t.$font-mono;
+
+// Escala de espacio: fracciones de t.$space-small / t.$space-medium.
+$space-3xs: t.$space-small * 0.25;
+$space-2xs: t.$space-small * 0.5;
+$space-xs: t.$space-small * 0.75;
+$space-s: t.$space-small;
+$space-m: t.$space-small * 1.5;
+$space-l: t.$space-medium;
+$space-xl: t.$space-medium * 1.5;
+$space-2xl: t.$space-large;
+
+// Tipografía.
+$type-small: t.$type-small;
+$type-note: t.$type-small + 1px;
+$type-body: t.$type-body;
+$type-lead: t.$type-lead;
+$type-h3: t.$type-h3;
+$type-section-title: clamp(24px, 2.6vw, t.$type-feature);
+$type-view-title: clamp(36px, 5vw, 64px);
+$type-score: clamp(40px, 5vw, 54px);
+
+// Formas.
+$radius-card: t.$radius-xl;
+$radius-card-mobile: t.$radius-lg + 2px;
+$radius-control: t.$radius-md;
+$radius-pill: t.$radius-pill;
+
+// Contenedores. Las vistas de entrada se centran en un ancho de lectura; el informe usa el ancho del sitio.
+$reading-width: 56 * t.$space-small;
+$content-width: t.$content-width;
+$gutter: t.$space-small + 4px;
+$gutter-wide: t.$space-medium + 8px;
+
+// Punto de corte de la lámina.
+$breakpoint-mobile: 820px;
+
+// Controles.
+$control-height: 48px;
