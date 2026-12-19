@@ -1,0 +1,64 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-responsive-table {
+  width: 100%;
+
+  &__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: tk.$type-note;
+    overflow-wrap: anywhere;
+
+    th {
+      text-align: left;
+      color: var(--ds-text);
+    }
+
+    th,
+    td {
+      padding: tk.$space-2xs tk.$space-xs;
+      border-bottom: 1px solid var(--ds-border);
+      vertical-align: top;
+    }
+
+    td {
+      color: var(--ds-text-muted);
+    }
+  }
+
+  &__caption {
+    padding-bottom: tk.$space-xs;
+    text-align: left;
+    font-weight: 600;
+    color: var(--ds-text);
+  }
+
+  @media (max-width: #{tk.$breakpoint-mobile}) {
+    &__table thead {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip: rect(0 0 0 0);
+      white-space: nowrap;
+    }
+
+    &__table tr {
+      display: block;
+      padding: tk.$space-2xs 0;
+      border-bottom: 1px solid var(--ds-border);
+    }
+
+    &__table td {
+      display: block;
+      padding: tk.$space-3xs 0;
+      border: 0;
+
+      &::before {
+        content: attr(data-label) ": ";
+        color: var(--ds-text);
+        font-weight: 600;
+      }
+    }
+  }
+}

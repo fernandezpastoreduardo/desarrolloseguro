@@ -288,6 +288,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - pictogramas: SVG en línea, `aria-hidden`, 112×72, trazo 2;
   - `ResponsiveTable`: apila las filas a 390 px sin desbordar.
 - **Aceptación:** pruebas; capturas 390/1440; animaciones desactivadas con `prefers-reduced-motion`.
+- **Estado:** implementada. `public-audit-v2/ui/` añade `ScoreRing` (con `score-ring-geometry.ts`), `MetricTile` (unión discriminada `measured` / `not-measured`), `Pictogram` (con `pictogram-shapes.tsx`, los 13 dibujos de la lámina, tonos `accent` y `bad`) y `ResponsiveTable` (celdas con `data-label`, apilado bajo 820 px). Aún no las usa ninguna vista.
 
 ### UI-9a · Vista de progreso con URL propia
 

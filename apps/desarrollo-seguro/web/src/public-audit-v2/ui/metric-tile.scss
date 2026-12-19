@@ -1,0 +1,56 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-metric-tile {
+  padding: tk.$space-xs tk.$space-s;
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-control + 4px;
+  background: var(--ds-surface-muted);
+
+  &__figure {
+    display: flex;
+    align-items: baseline;
+    gap: tk.$space-3xs;
+  }
+
+  &__value {
+    font-size: 30px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+    color: var(--ds-text);
+  }
+
+  &__unit {
+    margin-left: tk.$space-3xs;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ds-text-muted);
+  }
+
+  &__label {
+    font-size: 14px;
+    color: var(--ds-text-muted);
+  }
+
+  &--fail {
+    border-color: var(--ds-danger-border);
+    background: var(--ds-danger-bg);
+
+    .ds-metric-tile__value {
+      color: var(--ds-danger);
+    }
+  }
+
+  &--not-measured {
+    border-style: dashed;
+
+    .ds-metric-tile__value {
+      color: var(--ds-text-muted);
+    }
+  }
+}
+
+// En claro, el rojo de infracción (D7) se oscurece para el texto grande sobre fondo crema.
+[data-theme="light"] .ds-metric-tile--fail .ds-metric-tile__value {
+  color: #9c2414;
+}
