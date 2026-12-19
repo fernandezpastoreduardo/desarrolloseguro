@@ -1,0 +1,96 @@
+import { describe, expect, it } from "vitest";
+import {
+  PUBLIC_AUDIT_V2_ERROR_CODES,
+  PUBLIC_AUDIT_V2_STAGES,
+  type PublicAuditV2Job,
+} from "../public-audit-v2-admission-api.js";
+import { PROGRESS_FAILURE_REASONS, PROGRESS_STEP_COPY } from "./progress-copy.js";
+import { presentProgress } from "./progress-presenter.js";
+
+const NOW = new Date("2026-12-19T10:05:00.000Z");
+const CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
+const CODE_LABELS = {
+  started: "En curso", completed: "Superado", partial: "Incompleto", unavailable: "No disponible", failed: "No se completó",
+} as const;
+
+function job(overrides: Partial<PublicAuditV2Job>): PublicAuditV2Job {
+  return {
+    jobId: "7f8f3c52-5d0e-4e0a-9c1e-1d2f3a4b5c6d", hostname: "example.com", state: "running",
+    queuedAt: "2026-12-19T10:00:00.000Z", startedAt: "2026-12-19T10:01:00.000Z", finishedAt: null,
+    progress: null, errorCode: null, reportId: null, ...overrides,
+  };
+}
+
+describe("presentProgress", () => {
+  it("lista siete pasos en el orden de las etapas", () => {
+    const view = presentProgress(job({ state: "queued", startedAt: null }), NOW);
+    expect(view.steps.map((step) => step.stage)).toEqual([...PUBLIC_AUDIT_V2_STAGES]);
+    expect(view.steps.map((step) => step.name)).toEqual(PUBLIC_AUDIT_V2_STAGES.map((s) => PROGRESS_STEP_COPY[s].name));
+  });
+
+  it("en cola: todo pendiente, sin tiempo transcurrido ni señal de apertura", () => {
+    const view = presentProgress(job({ state: "queued", startedAt: null }), NOW);
+    expect(view.stateLabel).toBe("En cola");
+    expect(view.steps.every((step) => step.status === "pending" && step.statusLabel === "Pendiente")).toBe(true);
+    expect(view.elapsedMs).toBeNull();
+    expect(view.openReport).toBeNull();
+  });
+
+  describe.each(PUBLIC_AUDIT_V2_STAGES.map((stage, index) => [stage, index] as const))("etapa %s", (stage, index) => {
+    it.each(CODES)("con código %s: anteriores Superado, actual traducida, siguientes Pendiente", (code) => {
+      const view = presentProgress(job({ progress: { stage, code } }), NOW);
+      expect(view.stateLabel).toBe("Analizando");
+      view.steps.forEach((step, i) => {
+        if (i < index) expect(step.statusLabel).toBe("Superado");
+        else if (i === index) expect(step.statusLabel).toBe(CODE_LABELS[code]);
+        else expect(step.statusLabel).toBe("Pendiente");
+      });
+      expect(view.openReport).toBeNull();
+      expect(view.failureReason).toBeNull();
+    });
+  });
+
+  it("en curso sin progreso publicado: todo pendiente", () => {
+    const view = presentProgress(job({ progress: null }), NOW);
+    expect(view.steps.every((step) => step.status === "pending")).toBe(true);
+  });
+
+  it("calcula el tiempo transcurrido solo desde startedAt", () => {
+    expect(presentProgress(job({ progress: null }), NOW).elapsedMs).toBe(4 * 60 * 1000);
+    expect(presentProgress(job({ startedAt: "no-es-fecha" }), NOW).elapsedMs).toBeNull();
+    expect(presentProgress(job({ startedAt: "2026-12-19T11:00:00.000Z" }), NOW).elapsedMs).toBe(0);
+  });
+
+  it.each([
+    ["complete", "Terminado"],
+    ["incomplete", "Terminado con partes sin comprobar"],
+  ] as const)("%s emite la señal de apertura con reportId", (state, label) => {
+    const view = presentProgress(
+      job({ state, reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f", progress: { stage: "assembly", code: "completed" } }),
+      NOW,
+    );
+    expect(view.stateLabel).toBe(label);
+    expect(view.openReport).toEqual({ reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" });
+    expect(view.failureReason).toBeNull();
+  });
+
+  it("terminado sin reportId no emite apertura", () => {
+    expect(presentProgress(job({ state: "complete", reportId: null }), NOW).openReport).toBeNull();
+  });
+
+  it.each(PUBLIC_AUDIT_V2_ERROR_CODES)("failed con %s muestra el motivo llano y no abre el informe", (errorCode) => {
+    const view = presentProgress(job({ state: "failed", errorCode, progress: { stage: "capture", code: "failed" } }), NOW);
+    expect(view.stateLabel).toBe("No se pudo terminar");
+    expect(view.failureReason).toBe(PROGRESS_FAILURE_REASONS[errorCode]);
+    expect(view.openReport).toBeNull();
+  });
+
+  it("failed sin código no inventa motivo", () => {
+    expect(presentProgress(job({ state: "failed" }), NOW).failureReason).toBeNull();
+  });
+
+  it("no incluye porcentajes ni estimaciones en ningún texto", () => {
+    const texts = JSON.stringify(presentProgress(job({ progress: { stage: "consent", code: "started" } }), NOW).steps);
+    expect(texts).not.toMatch(/%|minuto|segundo|restante|estimad/iu);
+  });
+});

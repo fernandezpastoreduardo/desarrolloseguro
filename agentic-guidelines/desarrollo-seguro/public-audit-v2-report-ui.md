@@ -152,6 +152,8 @@ type ReportBlockDefinition<M> = {
 };
 ```
 
+Implementación (UI-7): el contrato está en `report/report-block.ts` y el registro en `report/report-block-registry.tsx` (`REPORT_BLOCKS`, `renderReportBlocks`); `report/report-view.tsx` compone la cabecera actual y los bloques del registro, sin cambios visibles.
+
 Añadir un dato nuevo = añadir un presentador, un componente y una entrada del registro. No se tocan los demás bloques ni la vista (principio abierto/cerrado). Un bloque cuyo dato existe pero no se pudo medir **sí** se pinta, con estado «No medido» y su motivo.
 
 ### 4.2 Primitivas (`ui/`)
