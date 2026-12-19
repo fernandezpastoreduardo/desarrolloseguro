@@ -1,6 +1,6 @@
 # V2: opciones de interés legítimo activas tras rechazar el consentimiento
 
-Estado: **pieza A implementada, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` (apagada por defecto y en `compose.production.yaml`)**. La especificación se aprobó el 2026-12-19 y la pieza A es la primera del «Troceo». La **pieza B (catálogo de tecnologías y finalidades) está implementada, sin conectar al flujo** (ver «Catálogo de tecnologías y finalidades (pieza B)»). La pieza C (decodificador TCF 2.3) está **implementada, sin conectar** (ver «Lectura TCF 2.3 propia»). Las piezas D y E siguen sin implementar: ninguna se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
+Estado: **pieza A implementada, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` (apagada por defecto y en `compose.production.yaml`)**. La especificación se aprobó el 2026-12-19 y la pieza A es la primera del «Troceo». La **pieza B (catálogo de tecnologías y finalidades) está implementada, sin conectar al flujo** (ver «Catálogo de tecnologías y finalidades (pieza B)»). La pieza C (decodificador TCF 2.3) está **implementada, sin conectar** (ver «Lectura TCF 2.3 propia»). La pieza D está **implementada en su parte pura, sin conectar** al flujo, al core ni al informe (ver «Candidato específico (pieza D)»). La pieza E sigue sin implementar: no se implementa hasta que el desarrollador indique abordarla (norma 17 de `AGENTS.md`).
 
 Estado de la pieza A (2026-12-19): módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-li-options-*` (tipos, clasificador de semántica, lector del panel con puertos inyectables, colector de solo lectura para el navegador, atribución de peticiones a fases, proyector de hechos y textos aprobados) con pruebas de módulo y una prueba Chromium del colector. **Conectada al flujo real** con la bandera encendida: el worker pide la lectura (`legitimateInterestOptions`), el coordinador y el ejecutor la realizan tras el estado inicial (F0) y, con `afterReject`, tras el clic de rechazo (F1). Solo el hecho inicial F0 con texto aprobado entra en el informe, como campo opcional `legitimateInterestOptions` (`{ phase: "F0", blockTitle, text }`) del contrato publicado; los informes sin el campo siguen siendo válidos. F1 se mide y valida en el contrato de observación, pero no se publica: no hay texto aprobado para esa fase. Sin la bandera, el resultado y el informe no cambian. La lectura no pulsa, no navega y no genera peticiones; su tiempo lo acota un plazo propio de 5 s y cualquier fallo es «no evaluable» (`panel_read_failed`), nunca un fallo de la observación. El coordinador no tiene bandera propia para esta lectura (la política de `compose.production.yaml` la reserva al worker, que es quien la pide).
 
@@ -167,6 +167,29 @@ Decisiones de implementación:
 - **Sin confirmación visual**, el informe habla de «preferencias o señales registradas», no de preferencias mostradas.
 - **Privacidad:** la cadena completa se decodifica en memoria. Solo se guarda el resultado estructurado. La cadena TCF completa puede ser dato personal (TJUE C-604/22) y no se publica ni se persiste.
 
+## Candidato específico (pieza D)
+
+Estado (2026-12-19): **parte pura implementada, sin conectar**. Módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-li-candidate-*` (tipos, texto aprobado, validador de entrada fail-closed, decisión pura y su spec Vitest, 23 casos). La función recibe dos contextos limpios e independientes ya observados, el catálogo (pieza B) y la actividad tecnológica normalizada, y devuelve candidato o el nivel inferior. No lee el navegador, no se llama desde el flujo de observación, no toca el core ni el informe. Las pruebas cubren D1 y D2, los casos de proveedor, finalidad, tecnología, contexto no evaluable y entrada inválida, el determinismo y el texto literal (comparado con esta especificación).
+
+Reglas implementadas:
+
+- Por contexto: debe ser limpio. Hay correspondencia si la actividad catalogada (cookies, claves y endpoints que no son `technical_check`) pertenece a un único proveedor y a una única finalidad, esa finalidad es `individualized_tracking`, y la única opción LI activa del contexto tiene ese mismo proveedor y esa finalidad.
+- Entre contextos: el par proveedor-finalidad debe ser idéntico y los identificadores de contexto distintos.
+- Sin candidato: si algún contexto no es evaluable (no limpio, panel no leído, actividad no disponible, coincidencia ambigua en catálogo), el nivel inferior es «no evaluable». Si ambos son evaluables pero la correspondencia falla, el nivel inferior son los hechos separados, sin unirlos.
+- Entrada inválida (forma, tipo, valor o campo no previsto): fail-closed, sin candidato, con motivo cerrado `invalid_input`. Los diagnósticos no repiten valores de entrada.
+- El candidato devuelve el título aprobado, el texto del candidato aprobado (literal, sin cifras) y la versión del catálogo.
+
+Decisiones propias de implementación, pendientes de confirmar por el desarrollador (no son requisitos aprobados):
+
+1. **Vínculo de cada opción LI con proveedor y finalidad.** La pieza A solo produce semántica y estado. El módulo recibe el proveedor y la finalidad de cada opción ya resueltos (o `null`). Falta decidir cómo se resuelven en el flujo real (panel, catálogo u otra fuente). Hasta entonces, la pieza D no tiene entrada real.
+2. **Finalidad de seguimiento.** Solo `individualized_tracking` puede formar candidato. La medición de audiencia (`audience_measurement`) no lo forma, aunque sea del mismo proveedor. Esto sigue la regla de Hotjar del catálogo, pero la spec no lo dice para medición en general.
+3. **Tecnologías no catalogadas en el contexto.** Se ignoran para la correspondencia y no bloquean el candidato. Riesgo: una tecnología de otro proveedor sin catalogar en el mismo flujo no impide el candidato. Confirmar si debe bloquear.
+4. **Varios productos del mismo proveedor y finalidad** cuentan como una sola correspondencia. Varias finalidades o proveedores en un contexto bloquean.
+5. **Más de una opción LI activa en un contexto** bloquea el candidato, aunque solo una tenga tecnología vinculada. Esto deja la decisión conservadora; la alternativa sería publicar solo el par vinculado.
+6. **Opción LI activa sin proveedor o finalidad identificados** bloquea el candidato.
+7. **Nivel inferior.** Este módulo no calcula el nivel 2 (dos hechos independientes). Solo indica «hechos separados» o «no evaluable».
+8. **Dos contextos.** La independencia se reduce a identificadores distintos y a la marca de contexto limpio que aporta quien llama. El módulo no verifica el origen de los datos.
+
 ## Candidato de discrepancia (pieza E)
 
 Se activa cuando el panel visible y el estado técnico registrado no coinciden para el mismo proveedor o finalidad. Antes de publicarlo deben descartarse, con evidencia, los estados transitorios, las diferencias de ámbito y los casos de otro CMP.
@@ -281,7 +304,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 2. **A. Hecho medido de opciones LI** (antes de elegir y tras rechazar; panel visible; sin catálogo ni TCF). Implementada detrás de bandera apagada (ver «Estado»). Sin dependencias.
 3. **B. Catálogo de tecnologías y finalidades.** Independiente de A. Bloquea D. Implementada sin conectar (ver «Estado»).
 4. **C. Decodificador TCF 2.3.** Independiente de A y B. Bloquea E y la lectura del estado guardado de la fuente 1.
-5. **D. Candidato específico** (dos contextos limpios independientes). Depende de A y B.
+5. **D. Candidato específico** (dos contextos limpios independientes). Depende de A y B. Parte pura implementada sin conectar (ver «Candidato específico (pieza D)»).
 6. **E. Candidato de discrepancia.** Depende de A y C.
 7. **Flujo de oposición del artículo 21 RGPD.** Línea futura, con entrevista propia. No se incluye en este troceo.
 
