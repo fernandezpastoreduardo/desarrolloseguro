@@ -1,6 +1,6 @@
 # Seguimiento sin cookies por identificador único transmitido (V2)
 
-Estado: **en preparación**. Entrega en piezas. La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. C1 (huellas), **C2a** (medición «almacenado», tras bandera), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s, tras la misma bandera), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos) y **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido», tras la misma bandera) y el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir») están implementadas. La **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga) está implementada tras la misma bandera. La **variante tras rechazar** (prueba «almacenado» tras el rechazo verificado y hallazgo ACREDITADO `tracking_identifier_after_reject`, sección «Variante tras rechazar») está implementada tras la misma bandera. Pendiente: el resto de la lista de pendientes de la sección «Pendiente tras el hallazgo acreditado».
+Estado: **implementado y activo en producción desde el 2026-12-18** (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` con `:-true` en `compose.production.yaml`, decisión explícita del desarrollador). La finalidad no exenta (`identifier-purpose-rules-v1`, semilla de Google Analytics) está implementada; ver su sección. Implementado: C1 (huellas), **C2a** (medición «almacenado»), **C2b** (prueba «repetido», recarga, contexto limpio y presupuesto de 30 s), **C3b-1** (evidencia medida en el informe publicado, sin hallazgos), **C3b-2** (hallazgo CANDIDATO antes de elegir, solo prueba «repetido»), el **hallazgo ACREDITADO antes de elegir** (pruebas «almacenado» y «ambas», sección «Acreditado antes de elegir»), la **prueba «almacenado» con criterio temporal** (instantánea previa a la recarga, sustituye la comparación con la primera carga), la **variante tras rechazar** (prueba «almacenado» tras el rechazo verificado y hallazgo ACREDITADO `tracking_identifier_after_reject`, sección «Variante tras rechazar») y los **cupos auxiliares por etapa**, con tope agregado (sección «Presupuesto de las pruebas auxiliares»). Pendiente: la lista de la sección «Pendiente tras el hallazgo acreditado».
 
 Relacionada: [`public-audit-v2-tracker-identifier-after-reject.md`](public-audit-v2-tracker-identifier-after-reject.md) (parámetros identificadores por URL), [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observación del navegador), [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (acreditación de incumplimientos).
 
@@ -95,7 +95,7 @@ Solo cuenta una petición a un proveedor del catálogo con **respuesta real del 
 - Las respuestas 4xx y 5xx.
 - Las peticiones fallidas, bloqueadas o pendientes.
 
-Lo que se decide aquí solo afecta a la medición sin cookies. Las listas de terceros de la observación (`thirdPartyRequests`, que usan las reglas A y B) no cambian. Pendiente de decisión para C3: esas reglas siguen contando como `completed` las redirecciones internas de HSTS.
+Lo que se decide aquí solo afecta a la medición sin cookies. Las listas de terceros de la observación (`thirdPartyRequests`, que usan las reglas A y B) no cambian. El tracker retira las redirecciones internas de HSTS de esa lista (`retractInternalHstsLeg`), así que tampoco cuentan como petición de las reglas A y B.
 
 ### Presupuesto
 
@@ -137,10 +137,15 @@ Alcance: las cargas auxiliares sin cookies. Son tres etapas: la recarga de «alm
 ### Reglas
 
 - **Cupo propio por etapa:** cada carga auxiliar abre su cupo nuevo de **500 peticiones y 24 MiB recibidos** (cabeceras y cuerpo). Son constantes con nombre en `public-audit-v2-cookieless-aux-budget.ts` con el dato medido: una carga real puede hacer unas 225–300 peticiones. El tope absoluto de la observación sigue siendo de 1000 peticiones.
+- **Tope agregado de las etapas auxiliares:** la suma de todas las etapas auxiliares de una observación no puede superar **1000 peticiones y 48 MiB recibidos**. Es un límite sobre el conjunto, además de los cupos por etapa.
+- **Pausa del tracker:** mientras la observación tiene el tracker en pausa, las peticiones terminadas no suman bytes al contador principal ni a su presupuesto.
 - **Aislamiento:** mientras una etapa se ejecuta, sus peticiones cuentan solo en su cupo, y sus bytes no suman al contador de bytes ni al de peticiones de la observación principal. Entre etapas no hay cupo activo: una petición que llegara en ese hueco se bloquea y no cuenta en el principal. Al terminar la prueba, el contador principal es el mismo que antes de empezarla.
 - **Degradación:** al agotarse el cupo de una etapa, esa etapa queda `budget` con el diagnóstico `budget_exceeded` de su etapa. Las etapas anteriores ya completadas se conservan (p. ej. «almacenado» completada si el contexto limpio se agota). La observación principal, su carga y sus filas ya medidas se conservan, y la observación no falla.
 - **Tope duro de tiempo:** ninguna prueba auxiliar puede terminar después de 100 s desde el inicio de la observación (`COOKIELESS_AUX_HARD_DEADLINE_MS`). El tiempo de cada prueba es el menor entre su tope propio (30 s la de antes de elegir, 15 s la de tras rechazar) y lo que queda hasta ese tope. Si no queda tiempo, la prueba no se ejecuta: no lee el almacenamiento ni recarga la página, y sale en `budget` con `budget_exceeded`.
 - **Tras rechazar:** la prueba es una carga más, sin excepciones. Su desbordamiento no altera la lectura posterior al clic ni las peticiones de terceros ya capturadas.
+- **Tope agregado (1000 peticiones y 48 MiB sumando todas las etapas, clase `CookielessAuxTotals`):** al superarlo, la etapa en curso sale en `budget` con `budget_exceeded`. Las etapas siguientes nacen agotadas y no se ejecutan: no leen almacenamiento ni recargan la página. Lo ya medido se conserva (p. ej. «almacenado» completada sigue publicada) y el contador principal de la observación no cambia.
+
+**Decisión pendiente de la revisión de seguridad (no implementada):** `readWebStorage` preexistente (`public-audit-v2-browser-state-readers.ts`) no acota `Object.keys(localStorage)` ni `Object.keys(sessionStorage)`. Acotarlo cambia la semántica del error `MAX_STORAGE_KEYS` (hoy se lanza `request_budget_exceeded` al superar el límite al añadir entradas), por lo que queda pendiente de decisión del desarrollador.
 
 ### Criterios de aceptación
 
@@ -354,7 +359,7 @@ Alcance: la prueba «almacenado» con una petición iniciada DESPUÉS del rechaz
   - `measured`: la recarga se completó (`completedProofs: ["stored"]`). Puede traer proveedores o ninguno (medido sin hallazgo).
   - `not_measured_budget`: el presupuesto de 15 s se agotó. Sin proveedores ni pruebas completadas (`completedProofs: []`).
   - `not_measured_failed`: lectura de la instantánea, recarga o carga incompleta fallida. Sin proveedores ni pruebas completadas.
-- El validador exige el campo en una lectura `applied` solo si la medición tras rechazar se pidió, y rechaza `repeated`, `both` y `not_measured_disabled` (`after_reject_cookieless_invalid`).
+- El validador exige el campo en una lectura `applied` solo si la medición tras rechazar se pidió, y rechaza `repeated`, `both` y `not_measured_disabled` (`after_reject_cookieless_invalid`). La fase `rejected` solo admite la prueba «almacenado»: el validador del core (`checkPhaseProofs` en `public-audit-published-report-evidence-v1.ts`) rechaza `repeated` en la fase `rejected`, también en filas derivadas de informes antiguos.
 - Diagnósticos internos nuevos (códigos cerrados, sin valores): etapa `after_reject_reload` con `reload_failed`, `load_incomplete`, `budget_exceeded`, `probe_aborted`; etapa `stored_values` con `stored_values_read_failed`.
 
 ### Hechos y filas publicadas

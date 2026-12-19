@@ -424,3 +424,8 @@ jobs:
         env:
           DS_SMOKE_HOSTNAME: desarrolloseguro.org
         run: node scripts/smoke-public-domain-scan.mjs
+      - name: Remove restricted SSH key
+        if: always()
+        shell: bash
+        run: |
+          rm -f "$RUNNER_TEMP/desarrollo-seguro-ssh/id_ed25519"

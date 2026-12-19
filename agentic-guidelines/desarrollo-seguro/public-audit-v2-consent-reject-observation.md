@@ -163,7 +163,7 @@ El paso existe en `public-audit-v2-consent-reject-step.ts` y el contrato/validad
 
 ## Paso 2a: cableado con flag (2026-12-17)
 
-Cablea de punta a punta la petición de `afterReject`, detrás de una bandera propia apagada por defecto. **No cambia el informe
+Cablea de punta a punta la petición de `afterReject`, detrás de una bandera propia, apagada por defecto en código; activa en producción (Compose `:-true`) desde 2026-12-18. **No cambia el informe
 publicado**: el procesador valida la observación y descarta `afterReject` (el anotador solo lee lo previo al consentimiento). El
 paso 2b decidirá cómo se anota en el informe.
 

@@ -84,18 +84,18 @@ Los builds Docker comparten un store de pnpm mediante una caché BuildKit (`--mo
 
 ## Rollback de los flags V2
 
-Desde el 2026-12-17 los flags públicos de V2 (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` y `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`) están activados en producción: su valor por defecto en `compose.production.yaml` es `true`. Para apagarlos, cambia ese valor por defecto a `false` en el Compose y redespliega. Apagar el consumidor deja los análisis solicitados en cola; apagar la admisión devuelve 404 en las rutas de solicitud. `/app/` (V1) y la auditoría privada no dependen de estos flags y no cambian al apagarlos.
+Desde el 2026-12-17 los flags públicos de V2 (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED` y `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`) están activados en producción: su valor por defecto en `compose.production.yaml` es `true`. Para apagarlos, usa el procedimiento de apagado en caliente de esta sección, que sirve para todos los flags V2. Apagar el consumidor deja los análisis solicitados en cola; apagar la admisión devuelve 404 en las rutas de solicitud. `/app/` (V1) y la auditoría privada no dependen de estos flags y no cambian al apagarlos.
 
 `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` activa la medición sin cookies antes de elegir (coincidencia de identificadores enviados a proveedores con valores guardados). Está **activado** en producción desde el 2026-12-18 (`:-true` en coordinador y worker de `compose.production.yaml`, por decisión del desarrollador) y solo tiene efecto si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale `true`. Con la bandera abierta el análisis V2 añade hasta ~45 s (30 s de la prueba «repetido» antes de elegir y 15 s de la prueba tras rechazar), con presupuesto aislado del principal. Con `false` el campo `cookielessIdentifier` no aparece y el informe no cambia.
 
-Apagado en caliente: define `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED=false` en el entorno desde el que el servidor ejecuta Compose (o en su `.env`) y recrea el coordinador y el worker, sin tocar el resto de servicios:
+Apagado en caliente (procedimiento común a todos los flags V2: `DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED`, `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED`, `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`, `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` y `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED`): define la variable correspondiente en `false` en el entorno desde el que el servidor ejecuta Compose (o en su `.env`) y recrea el coordinador y el worker, sin tocar el resto de servicios:
 
 ```bash
 docker compose -f compose.production.yaml up -d --force-recreate development-security-runtime-coordinator development-security-worker
 ```
 
-Para volver a activarlo, quita la variable o pon `true` y repite la recreación. Ver `doc/public-audit-v2-browser-observation.md`.
+Para volver a activarlo, quita la variable o pon `true` y repite la recreación. Vía permanente, alternativa al apagado en caliente: cambia el valor por defecto `:-true` de cada flag a `false` en `compose.production.yaml` y redespliega. Ver `doc/public-audit-v2-browser-observation.md`.
 
-`DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` activa la petición de la observación posterior al rechazo del consentimiento. Está activado en producción desde 2026-12-18 (`:-true` en coordinador y worker de `compose.production.yaml`) y solo tiene efecto si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale `true`. Con el valor `false` el informe vuelve a ser el anterior, sin fase «tras rechazar». Rollback: cambia ese valor por defecto a `false` en el Compose y redespliega; no requiere cambios en `/app/`.
+`DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` activa la petición de la observación posterior al rechazo del consentimiento. Está activado en producción desde 2026-12-18 (`:-true` en coordinador y worker de `compose.production.yaml`) y solo tiene efecto si `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED` vale `true`. Con el valor `false` el informe vuelve a ser el anterior, sin fase «tras rechazar». Apagado: mismo procedimiento de apagado en caliente de esta sección; no requiere cambios en `/app/`.
 
 Limitación vigente: el respaldo con Luna (clasificación asistida de controles de rechazo) no está implementado. Si el localizador determinista no encuentra un control de rechazo claro, el informe no publica fase «tras rechazar» (`control_not_found`) y no se afirma nada sobre el sitio.

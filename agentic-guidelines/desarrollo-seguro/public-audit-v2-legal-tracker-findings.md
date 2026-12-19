@@ -66,7 +66,7 @@ Pregunta abierta: ¿una petición con parámetro identificador (`hasIdentifierPa
 
 ## Identificador transmitido antes de elegir (acreditado y candidato)
 
-Solo con la medición sin cookies activa (bandera apagada por defecto). Dos reglas sobre las mismas filas publicadas de `before_consent`, disjuntas por prueba:
+Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED`: apagada por defecto en código y activa en producción desde el 2026-12-18). Dos reglas sobre las mismas filas publicadas de `before_consent`, disjuntas por prueba:
 
 - `tracker_identifier_before_choice_v1` (acreditado, código `tracking_identifier_before_choice`): prueba «almacenado» (`stored`) o «ambas» (`both`). Mismo fundamento y consecuencia que la regla A (LSSI 22.2, 38.4.g, 39.1, 43.1; sin acumulación). Conducta `tracker_identifier_without_consent`.
 - `tracker_identifier_candidate_before_choice_v1` (candidato, código `tracking_identifier_candidate_repeated`): prueba «repetido». Sin precepto, sin multa y fuera del resumen y de la nota.
@@ -95,7 +95,7 @@ Especificación, criterios y pendientes (variante tras rechazar, ampliación de 
 ## Integración en el worker (E4-4)
 
 - Integrada en `assemblePublicAuditBaselineAggregateV2` mediante `public-audit-before-choice-legal-findings-v2.ts`: un hallazgo por proveedor, grupo de hechos, consecuencia `es-lssi` y `summaryCode: "confirmed_legal_violation"`.
-- Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador y activación pendientes: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
+- Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador con navegador: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
 - El parser de consecuencias no tiene campo para la tipificación «leve». La calificación se presenta solo en el bloque legal común de «Normativa y procedimiento» (texto fijo `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`), no por precepto desde la tabla de calificaciones (`getLegalTipificationLabel`, clave `es-lssi:38.4.g`), que la vista ya no usa en el informe. El artículo de obligación (22.2) se registra en esta especificación.
 - Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Se activa cuando el procesador con navegador está registrado, lo que ocurre en producción desde el 2026-12-17 (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose).
 
@@ -103,7 +103,7 @@ Especificación, criterios y pendientes (variante tras rechazar, ampliación de 
 
 - La regla A es una **infracción acreditada**: cookies o almacenamiento de rastreo detectados antes de cualquier elección de consentimiento, sin interactuar con el aviso, en un navegador limpio. Su severidad sigue siendo `grave` (mínimo del modelo para hallazgos acreditados).
 - Regla B (peticiones sin cookie propia): solo hecho medido; hay que evaluar si la petición lleva identificador o datos del usuario o ejecuta algo.
-- **Requisito futuro, no implementado:** tras rechazar el consentimiento, las cookies de rastreo deben eliminarse; si persisten, es otra infracción. También interesa detectar el cambio a métodos sin cookies (scripts que siguen enviando datos). Exige interactuar con el aviso, lo que la primera entrega excluyó expresamente: necesita toma de requisitos propia (una pregunta por turno) antes de especificarse.
+- **Requisito futuro, parcialmente implementado:** tras rechazar el consentimiento, las cookies de rastreo deben eliminarse; si persisten, es otra infracción. Esa comprobación está implementada (reglas «tras rechazar» de cookies y almacenamiento, ver «Hallazgos legales tras rechazar» en `doc/public-audit-v2-legal-tracker-findings.md`). No está implementado el cambio a métodos sin cookies (scripts que siguen enviando datos). Exige interactuar con el aviso, lo que la primera entrega excluyó expresamente: necesita toma de requisitos propia (una pregunta por turno) antes de especificarse.
 
 ## Revisión jurídica 2026-12-16: descargos y calificación
 
@@ -127,7 +127,7 @@ Cada hallazgo legal de la regla A muestra, junto a su calificación:
 
 1. Fecha de observación: la del `observedAt` de las filas medidas que cita el hallazgo, en UTC.
 2. Condiciones de medición: navegador de perfil limpio, sin historial ni cookies previas; observación pasiva, sin interactuar con el aviso de cookies.
-3. Texto fijo: «Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros (decisión del desarrollador, 2026-12-17, pendiente de revisión jurídica). La calificación definitiva corresponde a la AEPD. El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.»
+3. Texto fijo: «Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros (decisión del desarrollador, 2026-12-17, pendiente de revisión jurídica). La calificación definitiva corresponde a la AEPD. El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.» (pendiente de confirmar si sigue vigente tras la revisión del 2026-12-18)
 
 Si el `observedAt` no se encuentra en la evidencia citada, el descargo lo indica expresamente («Fecha de observación no disponible»). No se usa una fecha por defecto.
 

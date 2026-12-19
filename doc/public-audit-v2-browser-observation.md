@@ -128,7 +128,7 @@ Además, el procesador conserva un diagnóstico interno con una lista cerrada de
 
 ## Estado
 
-Módulo aislado con pruebas unitarias y una prueba con Chromium real. El procesador con navegador está implementado y registrado en el worker detrás de un flag de configuración. Los flags siguen desactivados, así que hoy su salida no aparece en ningún informe ni hallazgo de producción.
+Módulo aislado con pruebas unitarias y una prueba con Chromium real. El procesador con navegador está implementado y registrado en el worker detrás de un flag de configuración. Desde el 2026-12-17 ese flag está activado en producción (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose), así que su salida aparece en los informes V2 de producción.
 
 Para el contrato técnico y las reglas de implementación, véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md` y `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-load-complete.md`.
 
@@ -150,14 +150,14 @@ Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED` **activa**, la ob
 
 Con la bandera activa se hacen dos pruebas sobre cada proveedor:
 
-- **Prueba «almacenado»:** la página se recarga y una petición válida de esa recarga a un proveedor lleva un identificador igual a un valor de al menos 8 caracteres que **ya estaba guardado en `localStorage`, `sessionStorage` o cookies del sitio antes de la recarga**. Se leen como máximo 64 valores de hasta 512 caracteres. Si la lectura previa falla, la prueba queda sin resultado y se indica como fallo; si la recarga no cabe en el tiempo, queda como presupuesto agotado.
+- **Prueba «almacenado»:** la página se recarga y una petición válida de esa recarga a un proveedor lleva un identificador igual a un valor de al menos 8 caracteres que **ya estaba guardado en `localStorage`, `sessionStorage` o cookies del sitio antes de la recarga**. Se leen como máximo 64 valores de 8 a 512 caracteres. Si la lectura previa falla, la prueba queda sin resultado y se indica como fallo; si la recarga no cabe en el tiempo, queda como presupuesto agotado.
 - **Prueba «repetido»:** tras la carga, la página se recarga en el mismo navegador y la URL final se carga en un contexto limpio (sin cookies ni almacenamiento). Un identificador que aparece en la carga y en la recarga, pero no en el contexto limpio, acredita el proveedor.
 
 Ambas pruebas comparten la misma recarga y el mismo límite de 30 segundos. Un valor que la propia recarga escribe no cuenta como almacenado previo, aunque la recarga lo envíe.
 
 Las pruebas auxiliares tienen su propio presupuesto, separado del de la observación:
 
-- Cada carga auxiliar (la recarga de «almacenado» y «repetido», el contexto limpio de «repetido» y la recarga de «almacenado» tras rechazar) tiene su propio cupo de 500 peticiones y 24 MiB recibidos. Una carga real puede hacer unas 225–300 peticiones, así que cada carga tiene cupo para ella y las dos pruebas no se consumen entre sí. Esas peticiones no cuentan para los límites de la observación principal (1000 peticiones y 64 MiB), y tampoco sus bytes.
+- Cada carga auxiliar (la recarga de «almacenado» y «repetido», el contexto limpio de «repetido» y la recarga de «almacenado» tras rechazar) tiene su propio cupo de 500 peticiones y 24 MiB recibidos. Una carga real puede hacer unas 225–300 peticiones, así que cada carga tiene cupo para ella y las dos pruebas no se consumen entre sí. Esas peticiones no cuentan para los límites de la observación principal (1000 peticiones y 64 MiB), y tampoco sus bytes. Además, la suma de todas las cargas auxiliares de una observación tiene un tope agregado de 1000 peticiones y 48 MiB recibidos. Al superarlo, la carga en curso sale como `budget` y las siguientes no se ejecutan: no leen almacenamiento ni recargan la página. Lo ya medido se conserva y el contador de la observación principal no cambia.
 - Ninguna prueba auxiliar termina después de los 100 segundos desde el inicio de la observación. Si ya no queda tiempo, la prueba no se ejecuta.
 - Si una carga supera su cupo, solo esa prueba queda sin medir (`budget`). Lo ya medido se conserva: si «almacenado» se completó y el contexto limpio de «repetido» se agota, «almacenado» sigue publicada. La carga principal, sus peticiones de terceros y el resto de la medición también se conservan y la observación no falla.
 

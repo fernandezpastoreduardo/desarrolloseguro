@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { captureInternalException } from "./internal-exception-diagnostic.js";
+import { captureInternalException, redactUrlQueries } from "./internal-exception-diagnostic.js";
 
 describe("captureInternalException", () => {
   it("retains bounded nested exception details and native error codes", () => {
@@ -33,5 +33,32 @@ describe("captureInternalException", () => {
       current = current.cause;
     }
     expect(depth).toBeLessThanOrEqual(4);
+  });
+});
+
+describe("redacción de URLs en la telemetría de excepciones", () => {
+  it("removes the query and the fragment of URLs in the message and in the stack, keeping origin and path", () => {
+    const error = new Error("fetch failed https://cdn.example.net/app.js?token=secret-123#frag-456 done");
+    error.stack = `Error: fetch failed https://cdn.example.net/app.js?token=secret-123#frag-456\n    at load (https://cdn.example.net/load.js?session=abc:1:2)`;
+    const diagnostic = captureInternalException(error);
+
+    expect(diagnostic.message).toBe("fetch failed https://cdn.example.net/app.js done");
+    expect(diagnostic.stack).not.toContain("secret-123");
+    expect(diagnostic.stack).not.toContain("frag-456");
+    expect(diagnostic.stack).not.toContain("session=abc");
+    expect(diagnostic.stack).toContain("https://cdn.example.net/app.js");
+    // La posición que la pila pega tras la query se pierde con ella: la URL queda reducida a origen y ruta.
+    expect(diagnostic.stack).toContain("at load (https://cdn.example.net/load.js");
+  });
+
+  it("redacts URLs thrown as plain strings", () => {
+    expect(captureInternalException("bad https://x.example.org/p?k=v")).toEqual({
+      name: "NonErrorString",
+      message: "bad https://x.example.org/p",
+    });
+  });
+
+  it("leaves text without URLs unchanged", () => {
+    expect(redactUrlQueries("no url here: ?x=1 and #tag")).toBe("no url here: ?x=1 and #tag");
   });
 });
