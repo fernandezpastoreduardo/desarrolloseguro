@@ -1,0 +1,458 @@
+<!doctype html>
+<html lang="es" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Lámina UI-0 · Vistas V2 (solicitud, historial, progreso e informe) · Ejemplo</title>
+<!-- Prototipo de referencia (UI-0). No es código de producción: CSS y JS van en línea solo por ser lámina. Fuente SCSS: vista-informe-v2-v1.scss (compilado e insertado abajo). Sin peticiones externas.
+     Convenciones: el comentario «copy nuevo» marca un rótulo o texto de interfaz nuevo pendiente de aprobación. Los textos jurídicos van literales y marcados «Texto aprobado, sin cambios» o con data-literal. Dominios: solo *.example. -->
+<style>
+:root{color-scheme:dark;--bg: #030a0a;--bg2: #071413;--t: #00645f;--t3: #5ff2de;--tx: #e8f3f1;--mu: #8aa5a1;--gl: rgba(255,255,255,.05);--bd: rgba(255,255,255,.09);--grid: rgba(255,255,255,.09);--aurora-a: rgba(0,100,95,.55);--aurora-b: rgba(19,163,151,.18);--header-bg: rgba(5,16,15,.6);--card-a: rgba(255,255,255,.04);--card-b: rgba(255,255,255,.01);--panel: rgba(255,255,255,.02);--row: rgba(255,255,255,.03);--cell-glow: rgba(95,242,222,.12);--cell-hover: rgba(95,242,222,.35);--bad-tx: #ff6a55;--bad-bg: rgba(255,106,85,.07);--bad-bd: rgba(255,106,85,.3);--bad-chip-tx: #ffb9ae;--bad-chip-bd: rgba(255,106,85,.4);--ok-bg: rgba(95,242,222,.06);--ok-bd: rgba(95,242,222,.18);--ok-chip-tx: #bff9ef;--ok-chip-bd: rgba(95,242,222,.4);--warn-bg: rgba(255,255,255,.04);--warn-bd: rgba(232,243,241,.28);--warn-tx: #e8f3f1;--field: #061110;--tile-glow: rgba(95,242,222,.25);--badge-bd: rgba(95,242,222,.3);--note-bg: rgba(5,16,15,.88);--btn-a: #0e8379;--btn-b: #00645f;--btn-glow: rgba(0,180,165,.35);--btn-glow-h: rgba(0,200,185,.5);--btn-ring: rgba(95,242,222,.35);--btn-ring-h: rgba(95,242,222,.6);--grad-1: #fff;--grad-2: #5ff2de;--grad-3: #13a397;--grad-4: #fff;--ring-a: #5ff2de;--ring-b: #00645f;--screen-text: #e8f3f1;--screen-muted: #8aa5a1;--screen-accent: #5ff2de;--screen-fill: rgba(255,255,255,.05);--screen-border: rgba(255,255,255,.09);--screen-surface: linear-gradient(180deg,#0b1a19,#06100f);--screen-warn: #ffd98a;--screen-bad: #ffb9ae}[data-theme=light]{color-scheme:light;--bg: #f7f1e8;--bg2: #efe7da;--t: #0b7f76;--t3: #00645f;--tx: #202322;--mu: #5a5e5b;--gl: rgba(32,35,34,.05);--bd: rgba(32,35,34,.12);--grid: rgba(32,35,34,.06);--aurora-a: rgba(0,100,95,.14);--aurora-b: rgba(19,163,151,.06);--header-bg: rgba(255,253,248,.72);--card-a: #fffdf8;--card-b: #fffdf8;--panel: #fffdf8;--row: rgba(32,35,34,.03);--cell-glow: rgba(0,100,95,.08);--cell-hover: rgba(0,100,95,.35);--ok-bg: rgba(0,100,95,.06);--ok-bd: rgba(0,100,95,.25);--ok-chip-tx: #00514d;--ok-chip-bd: rgba(0,100,95,.4);--warn-bg: rgba(32,35,34,.05);--warn-bd: rgba(32,35,34,.35);--warn-tx: #202322;--field: #fffdf8;--tile-glow: rgba(0,100,95,.15);--badge-bd: rgba(0,100,95,.35);--note-bg: rgba(255,253,248,.94);--btn-a: #00756e;--btn-b: #00645f;--btn-glow: rgba(0,100,95,.22);--btn-glow-h: rgba(0,100,95,.32);--btn-ring: rgba(255,255,255,.2);--btn-ring-h: rgba(255,255,255,.35);--grad-1: #00645f;--grad-2: #0b8077;--grad-3: #00645f;--grad-4: #00645f;--ring-a: #0b8077;--ring-b: #00645f;--bad-tx: #ff6a55;--bad-chip-tx: #ffb9ae}[data-theme=light]{--bad-text: #9c2414;--bad-chip-tx: #8a1d0e;--bad-bg: rgba(255,106,85,.1);--bad-bd: rgba(214,70,48,.55);--bad-chip-bd: rgba(214,70,48,.65)}:root{--bad-text: #ff6a55}*{box-sizing:border-box;margin:0;padding:0}html{scroll-behavior:auto}body{background:var(--bg);color:var(--tx);font:16px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;overflow-x:hidden;-webkit-font-smoothing:antialiased}.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}a{color:inherit;text-decoration:none}img,svg{display:block;max-width:100%}[hidden]{display:none !important}.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}.bg-grid{position:fixed;inset:0;background-image:linear-gradient(var(--grid) 1px, transparent 1px),linear-gradient(90deg, var(--grid) 1px, transparent 1px);background-size:64px 64px;mask-image:radial-gradient(ellipse 80% 60% at 50% 0%, #000 30%, transparent 75%);opacity:.5;pointer-events:none}.aurora{position:fixed;width:1100px;height:1100px;left:50%;top:-560px;translate:-50% 0;background:radial-gradient(circle, var(--aurora-a), var(--aurora-b) 35%, transparent 65%);filter:blur(40px);pointer-events:none}main,header.site,footer{position:relative;z-index:1}.w{max-width:1280px;margin:auto;padding:0 40px}@media(max-width: 820px){.w{padding:0 20px}}header.site{position:sticky;top:16px;z-index:50;margin:16px auto 0;max-width:1240px;display:flex;align-items:center;gap:28px;padding:10px 12px 10px 14px;border:1px solid var(--bd);border-radius:18px;background:var(--header-bg);backdrop-filter:blur(16px) saturate(1.4)}@media(max-width: 820px){header.site{flex-wrap:wrap;gap:10px 12px;top:8px;margin:8px 12px 0;padding:10px}header.site .logo{margin-right:auto}header.site nav{order:5;width:100%;margin:0;overflow-x:auto;padding-bottom:2px}header.site .btn{padding:9px 12px;font-size:13.5px}}.logo{display:flex;align-items:center;gap:10px;font-weight:650;letter-spacing:-0.01em;white-space:nowrap}.logo .lt{width:40px;height:34px;border-radius:9px;background:#f4efe6;display:grid;place-items:center;box-shadow:0 0 24px var(--tile-glow),0 0 0 1px var(--bd);flex:none}.logo img{height:24px;width:auto;max-width:none}.logo b{color:var(--t3);font-weight:650}header.site nav{display:flex;gap:6px;margin-left:auto;font-size:14.5px}header.site nav a{padding:8px 14px;border-radius:10px;color:var(--mu);white-space:nowrap}header.site nav a:hover,header.site nav a.on{color:var(--tx);background:var(--gl)}.theme-toggle,.btn{font:inherit;cursor:pointer;white-space:nowrap}.theme-toggle{font-size:14px;font-weight:600;padding:9px 14px;border-radius:10px;border:1px solid var(--bd);background:var(--gl);color:var(--tx)}.theme-toggle:hover{border-color:var(--t3)}:focus-visible{outline:2px solid var(--t3);outline-offset:3px}.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;font-weight:600;font-size:14.5px;padding:11px 18px;border-radius:12px;border:0;background:linear-gradient(180deg, var(--btn-a), var(--btn-b));color:#fff;box-shadow:0 0 0 1px var(--btn-ring) inset,0 8px 30px var(--btn-glow);transition:.25s}.btn:hover{transform:translateY(-1px);box-shadow:0 0 0 1px var(--btn-ring-h) inset,0 12px 40px var(--btn-glow-h)}.btn--ghost{background:var(--gl);color:var(--tx);box-shadow:0 0 0 1px var(--bd) inset}.btn--ghost:hover{box-shadow:0 0 0 1px var(--t3) inset}footer{margin-top:96px;border-top:1px solid var(--bd);padding:40px 0;color:var(--mu);font-size:14px}footer .fw{display:flex;align-items:center;gap:32px;flex-wrap:wrap}footer nav{display:flex;gap:22px;margin-left:auto;flex-wrap:wrap}@media(max-width: 820px){footer nav{margin-left:0}}footer .fb{margin-top:28px;font-size:13px}.badge{display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border-radius:999px;border:1px solid var(--badge-bd);color:var(--t3);font-size:12.5px}.badge-ex{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;border:1px solid var(--badge-bd);color:var(--t3);font-size:12px;font-weight:600;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}.lamina{position:sticky;top:0;z-index:90;background:var(--note-bg);border-bottom:1px solid var(--bd);backdrop-filter:blur(10px);font-size:13px}.lamina .in{max-width:1280px;margin:auto;padding:8px 20px;display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center}.lamina strong{color:var(--t3);letter-spacing:.08em;text-transform:uppercase;font-size:12px}.lamina .grp{display:flex;flex-wrap:wrap;gap:6px;align-items:center;color:var(--mu)}.lamina button{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:8px;border:1px solid var(--bd);background:var(--gl);color:var(--tx);cursor:pointer}.lamina button[aria-pressed=true]{border-color:var(--t3);color:var(--t3);font-weight:700}.eb{font-size:13px;color:var(--t3);letter-spacing:.14em;text-transform:uppercase;font-weight:600}h1,h2,h3,h4{font-weight:700;letter-spacing:-0.03em;color:var(--tx)}h1{font-size:clamp(36px,5vw,64px);line-height:1.02;letter-spacing:-0.035em;margin:14px 0 18px}h2{font-size:clamp(24px,2.6vw,34px);line-height:1.1;margin:8px 0 10px}h3{font-size:20px;line-height:1.25;letter-spacing:-0.02em;margin:0 0 8px}h4{font-size:17px;letter-spacing:-0.01em}p{color:var(--mu)}p.strong,.strong{color:var(--tx)}.lead{font-size:19px;max-width:60ch}.grad{background:linear-gradient(100deg, var(--grad-1) 10%, var(--grad-2) 45%, var(--grad-3) 70%, var(--grad-4) 95%);-webkit-background-clip:text;background-clip:text;color:rgba(0,0,0,0)}.card{background:linear-gradient(180deg, var(--card-a), var(--card-b));border:1px solid var(--bd);border-radius:22px;padding:28px}@media(max-width: 820px){.card{padding:20px;border-radius:18px}}.view{padding-top:48px}@media(max-width: 820px){.view{padding-top:28px}}.pic{width:112px;height:72px;flex:none;color:var(--t3)}.pic.bad{color:var(--bad-text)}.chip{display:inline-flex;align-items:center;gap:8px;font-size:13px;font-weight:600;padding:5px 11px;border-radius:999px;border:1px solid;line-height:1.3}.chip svg{width:14px;height:14px;flex:none}.chip--fail{color:var(--bad-chip-tx);border-color:var(--bad-chip-bd);background:var(--bad-bg)}.chip--ok{color:var(--ok-chip-tx);border-color:var(--ok-chip-bd);background:var(--ok-bg)}.chip--na{color:var(--mu);border-color:var(--bd);background:var(--gl)}.chip--warn{color:var(--warn-tx);border-color:var(--warn-bd);background:var(--warn-bg);border-style:dashed}.chips{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.request{display:grid;grid-template-columns:minmax(0, 1.1fr) minmax(0, 0.9fr);gap:40px;align-items:start}@media(max-width: 820px){.request{grid-template-columns:1fr;gap:24px}}.steps3{list-style:none;display:grid;gap:12px}.steps3 li{display:grid;grid-template-columns:auto minmax(0, 1fr);gap:16px;align-items:center;padding:16px;border-radius:18px;border:1px solid var(--bd);background:var(--panel)}.steps3 h3{font-size:17px;margin:0 0 2px}.steps3 p{font-size:14.5px}.steps3 .pic{width:88px;height:56px}.field{display:grid;gap:8px;margin-bottom:18px}.field label{font-weight:600;font-size:14px;color:var(--tx)}.field input[type=text]{width:100%;font:inherit;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:16px;color:var(--tx);background:var(--field);border:1px solid var(--bd);border-radius:12px;padding:12px 14px}.field input[type=text]:focus-visible{border-color:var(--t3)}.field .hint{font-size:14px;color:var(--mu)}.auth{display:grid;grid-template-columns:auto minmax(0, 1fr);gap:12px;align-items:start;margin-bottom:20px;padding:14px;border-radius:14px;border:1px solid var(--bd);background:var(--row)}.auth input{width:20px;height:20px;margin-top:3px;accent-color:#00756e}.auth label{font-size:14.5px;color:var(--tx)}.link{color:var(--t3);text-decoration:underline;text-underline-offset:3px;font-weight:600}.cta-row{display:flex;flex-wrap:wrap;gap:14px 20px;align-items:center}.hist{list-style:none;display:grid;gap:10px;margin-top:20px}.hist li{display:grid;grid-template-columns:minmax(0, 1fr) auto;gap:6px 16px;align-items:center;padding:16px 18px;border-radius:16px;border:1px solid var(--bd);background:var(--panel)}@media(max-width: 820px){.hist li{grid-template-columns:1fr}}.hist .when{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--mu)}.hist .nota{font-weight:700;color:var(--tx)}.hist .nota.none{color:var(--mu);font-weight:600}.empty{display:grid;grid-template-columns:auto minmax(0, 1fr);gap:24px;align-items:center;margin-top:20px;padding:24px;border-radius:18px;border:1px dashed var(--bd)}@media(max-width: 820px){.empty{grid-template-columns:1fr}}.prog-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:16px;align-items:flex-end;margin-bottom:20px}.prog-meta{display:flex;flex-wrap:wrap;gap:8px 20px;font-size:14px;color:var(--mu);font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}.screen{background:var(--screen-surface);color:var(--screen-text);border:1px solid var(--screen-border);border-radius:24px;padding:28px;box-shadow:0 30px 80px rgba(0,100,95,.22);position:relative;overflow:hidden}@media(max-width: 820px){.screen{padding:16px;border-radius:18px}}.screen p{color:var(--screen-muted)}.screen .bar{display:flex;gap:8px;align-items:center;margin-bottom:18px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--screen-muted)}.screen .bar i{width:10px;height:10px;border-radius:50%;background:var(--screen-border);display:block}.screen .bar .url{margin-left:8px;overflow-wrap:anywhere}.layout-prog{display:grid;grid-template-columns:minmax(0, 1.25fr) minmax(0, 0.75fr);gap:20px}@media(max-width: 820px){.layout-prog{grid-template-columns:1fr}}.track{list-style:none;display:grid;gap:8px;counter-reset:s}.track li{display:grid;grid-template-columns:44px minmax(0, 1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:14px;border:1px solid var(--screen-border);background:var(--screen-fill);position:relative}@media(max-width: 820px){.track li{grid-template-columns:40px minmax(0, 1fr)}.track li .st{grid-column:2;justify-self:start}}.track .ico{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;border:1px solid var(--screen-border);color:var(--screen-muted)}.track .ico svg{width:24px;height:24px}.track h3{font-size:16px;margin:0;color:var(--screen-text);letter-spacing:-0.01em}.track p{font-size:13.5px;margin-top:2px}.track .st{font-size:12.5px;font-weight:700;padding:4px 10px;border-radius:999px;border:1px solid var(--screen-border);color:var(--screen-muted);white-space:nowrap;display:inline-flex;gap:6px;align-items:center}.track .st svg{width:13px;height:13px}.track li[data-s=done] .ico{color:var(--screen-accent);border-color:rgba(95,242,222,.35)}.track li[data-s=done] .st{color:var(--screen-accent);border-color:rgba(95,242,222,.35)}.track li[data-s=now]{border-color:var(--screen-accent);box-shadow:0 0 0 1px rgba(95,242,222,.35),0 0 30px rgba(95,242,222,.12)}.track li[data-s=now] .ico{color:#04100f;background:var(--screen-accent);border-color:var(--screen-accent)}.track li[data-s=now] .st{color:var(--screen-accent);border-color:var(--screen-accent)}.track li[data-s=partial],.track li[data-s=unavail]{border-color:rgba(255,217,138,.55);border-style:dashed}.track li[data-s=partial] .ico,.track li[data-s=unavail] .ico,.track li[data-s=partial] .st,.track li[data-s=unavail] .st{color:var(--screen-warn);border-color:rgba(255,217,138,.55)}.track li[data-s=failed]{border-color:rgba(255,185,174,.6);border-style:dashed}.track li[data-s=failed] .ico,.track li[data-s=failed] .st{color:var(--screen-bad);border-color:rgba(255,185,174,.6)}.track li[data-s=pending]{opacity:.78}.track li[data-s=pending] .ico{border-style:dashed}.now-card{padding:20px;border-radius:18px;border:1px solid var(--screen-border);background:var(--screen-fill);display:grid;gap:12px;align-content:start}.now-card h2{font-size:22px;color:var(--screen-text);margin:0}.now-card .pic{width:100%;height:150px;color:var(--screen-accent)}.now-card .eb{color:var(--screen-accent)}.now-card .pulse{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--screen-accent);margin-right:8px;animation:pulse 1.6s ease-in-out infinite}@keyframes pulse{50%{transform:scale(1.7);opacity:.5}}@media(prefers-reduced-motion: reduce){*{animation:none !important;transition:none !important}}.scan-line{animation:scan 3.2s ease-in-out infinite}@keyframes scan{50%{transform:translateY(34px)}}.notice{margin-top:16px;padding:14px 16px;border-radius:14px;border:1px solid var(--bd);background:var(--row);color:var(--tx);font-size:15px}.notice--done{border-color:var(--ok-chip-bd);background:var(--ok-bg)}.notice--fail{border-color:var(--bad-chip-bd);background:var(--bad-bg)}.notice--warn{border-color:var(--warn-bd);border-style:dashed;background:var(--warn-bg)}.legend{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:18px;font-size:13px;color:var(--mu)}.rep-head{display:flex;flex-wrap:wrap;justify-content:space-between;gap:18px;align-items:flex-start}.rep-head h1{font-size:clamp(30px,4vw,52px);margin:8px 0 6px;overflow-wrap:anywhere}.rep-head .dest{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:14px;color:var(--mu)}.verdict{display:grid;grid-template-columns:auto minmax(0, 1fr);gap:36px;align-items:center;margin-top:28px}@media(max-width: 820px){.verdict{grid-template-columns:1fr;gap:20px}}.ring{width:168px;height:168px;overflow:visible}@media(max-width: 820px){.ring{width:140px;height:140px}}.ring .trk{fill:none;stroke:var(--bd);stroke-width:7}.ring .val{fill:none;stroke:url(#rg);stroke-width:7;stroke-linecap:round;transform:rotate(-90deg);transform-origin:42px 42px}.ring .n{fill:var(--tx);font-size:24px;font-weight:700;text-anchor:middle;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif}.ring .u{fill:var(--mu);font-size:8.5px;text-anchor:middle}.ring--sm{width:84px;height:84px}.ring--sm .n{font-size:20px}.ring--sm .trk,.ring--sm .val{stroke-width:8}.counts{display:grid;grid-template-columns:repeat(3, minmax(0, 1fr));gap:10px;margin-top:18px}@media(max-width: 820px){.counts{grid-template-columns:1fr}}.tile{padding:14px 16px;border-radius:16px;border:1px solid var(--bd);background:var(--panel)}.tile .num{font-size:30px;font-weight:700;color:var(--tx);letter-spacing:-0.03em;line-height:1.1}.tile .lab{font-size:14px;color:var(--mu)}.tile--fail{border-color:var(--bad-bd);background:var(--bad-bg)}.tile--fail .num{color:var(--bad-text)}.tile--na{border-style:dashed}.tile .u{font-size:14px;font-weight:600;color:var(--mu);margin-left:4px}.dims{display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:10px;margin-top:22px}@media(max-width: 820px){.dims{grid-template-columns:repeat(2, minmax(0, 1fr))}}.dims .dim{display:grid;justify-items:center;gap:4px;padding:14px 8px;border-radius:16px;border:1px solid var(--bd);background:var(--panel);text-align:center;font-size:13.5px;color:var(--tx);font-weight:600}.dims .dim small{color:var(--mu);font-weight:400;font-size:12.5px}.block{margin-top:20px}.block.card{padding:28px}@media(max-width: 820px){.block.card{padding:20px}}.block>header{display:grid;grid-template-columns:auto minmax(0, 1fr);gap:18px;align-items:center;margin-bottom:14px}@media(max-width: 820px){.block>header{grid-template-columns:1fr;gap:8px}.block>header .pic{width:84px;height:54px}}.block>header h2{margin:4px 0 6px;font-size:clamp(22px,2.3vw,30px)}.means{padding:12px 16px;border-radius:14px;border-left:3px solid var(--t3);background:var(--row);color:var(--tx);font-size:15px;margin-bottom:14px}.means b{color:var(--t3)}.block--fail{border-color:var(--bad-bd);background:var(--bad-bg)}.fact{margin-top:12px;padding:20px;border-radius:18px;border:1px solid var(--bd);background:var(--panel);display:grid;gap:10px}.fact--fail{border-color:var(--bad-bd);background:var(--bad-bg)}.fact--pending{border-style:dashed}.fact h3{margin:0}.fact .legalText{color:var(--tx);font-size:15.5px}.fact .meta{font-size:13.5px;color:var(--mu);display:flex;flex-wrap:wrap;gap:6px 18px}.literal{color:var(--tx);font-size:15px;padding:14px 16px;border-radius:14px;border:1px solid var(--bd);background:var(--row)}.literal::before{content:"Texto aprobado, sin cambios";display:block;font-size:11.5px;letter-spacing:.1em;text-transform:uppercase;color:var(--mu);margin-bottom:6px;font-weight:600}.journey{list-style:none;display:grid;grid-template-columns:repeat(4, minmax(0, 1fr));gap:10px;position:relative;margin:10px 0}@media(max-width: 820px){.journey{grid-template-columns:1fr}}.journey li{position:relative;display:grid;gap:6px;align-content:start;justify-items:start;padding:14px;border-radius:16px;border:1px solid var(--bd);background:var(--panel)}.journey li .pic{width:84px;height:54px}.journey li h3{font-size:15.5px;margin:0}.journey li p{font-size:13.5px}.journey li:not(:last-child)::after{content:"→";position:absolute;right:-14px;top:22px;z-index:2;color:var(--t3);font-weight:700}@media(max-width: 820px){.journey li:not(:last-child)::after{content:"↓";right:auto;left:22px;top:auto;bottom:-17px}}.journey li[data-bad="1"]{border-color:var(--bad-bd);background:var(--bad-bg)}.journey li[data-s=na]{border-style:dashed}.nav-grid{display:grid;grid-template-columns:minmax(0, 0.9fr) minmax(0, 1.1fr);gap:16px;margin-top:12px}@media(max-width: 820px){.nav-grid{grid-template-columns:1fr}}.tilegrid{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:10px}.diagram{padding:14px;border-radius:18px;border:1px solid var(--bd);background:var(--panel)}.diagram svg{width:100%;height:auto}.diagram .cap{font-size:13px;color:var(--mu);margin-top:6px}.diagram text{fill:var(--tx);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;font-size:11px}.diagram .mu{fill:var(--mu);font-size:9.5px}.diagram .line{stroke:var(--t3);stroke-width:1.5;fill:none}.diagram .node{fill:var(--field);stroke:var(--bd)}.diagram .badnode{fill:var(--bad-bg);stroke:var(--bad-bd);stroke-dasharray:4 3}.providers{list-style:none;display:grid;gap:8px;margin-top:12px}.providers li{display:grid;grid-template-columns:auto minmax(0, 1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-radius:14px;border:1px solid var(--bd);background:var(--row);font-size:14.5px;color:var(--tx)}.providers li .mono{font-size:13px}@media(max-width: 820px){.providers li{grid-template-columns:auto 1fr}.providers li .chip{grid-column:1/-1;justify-self:start}}.providers svg{width:24px;height:24px;color:var(--t3)}.perf{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:14px;margin-top:12px}@media(max-width: 820px){.perf{grid-template-columns:1fr}}.perf .prof{padding:16px;border-radius:18px;border:1px solid var(--bd);background:var(--panel)}.perf .prof h3{font-size:16px;display:flex;gap:10px;align-items:center}.perf .prof h3 svg{width:22px;height:22px;color:var(--t3)}.perf .prof .tilegrid{grid-template-columns:repeat(2, minmax(0, 1fr))}.checks{list-style:none;display:grid;gap:8px}.checks li{display:grid;grid-template-columns:minmax(0, 1fr) auto;gap:8px 14px;align-items:center;padding:10px 14px;border-radius:12px;border:1px solid var(--bd);background:var(--row);color:var(--tx);font-size:14.5px}@media(max-width: 820px){.checks li{grid-template-columns:1fr}}.cover{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:14px;margin-top:8px}@media(max-width: 820px){.cover{grid-template-columns:1fr}}.cover ul{list-style:none;display:grid;gap:8px}.cover h3{font-size:16px}details.tech{margin-top:14px;border-radius:14px;border:1px solid var(--bd);background:var(--row)}details.tech>summary{cursor:pointer;padding:12px 16px;font-weight:600;font-size:14.5px;color:var(--tx);list-style:none;display:flex;justify-content:space-between;gap:12px;align-items:center}details.tech>summary::-webkit-details-marker{display:none}details.tech>summary::after{content:"+";font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;color:var(--t3);font-size:18px}details.tech[open]>summary::after{content:"−"}details.tech .body{padding:0 16px 16px;font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace;font-size:13px;color:var(--mu);display:grid;gap:6px;overflow-wrap:anywhere}details.tech .body b{color:var(--tx);font-weight:600}details.tech table{width:100%;border-collapse:collapse;font-size:13px}details.tech table th{text-align:left;color:var(--tx)}details.tech table th,details.tech table td{padding:6px 8px;border-bottom:1px solid var(--bd);vertical-align:top}@media(max-width: 820px){details.tech table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}details.tech table tr{display:block;padding:6px 0;border-bottom:1px solid var(--bd)}details.tech table td,details.tech table th{display:block;border:0;padding:2px 0}details.tech table td::before{content:attr(data-l) ": ";color:var(--tx)}}.source-list{list-style:none;display:grid;gap:6px;font-size:14.5px;color:var(--tx)}.source-list li{padding:8px 12px;border-radius:10px;background:var(--row);border:1px solid var(--bd)}.legal-common{padding:20px;border-radius:18px;border:1px solid var(--bd);background:var(--panel);display:grid;gap:12px}.legal-common p{color:var(--tx);font-size:15px}.states{display:grid;grid-template-columns:repeat(2, minmax(0, 1fr));gap:16px;margin-top:20px}@media(max-width: 820px){.states{grid-template-columns:1fr}}.state-card{display:grid;gap:12px;align-content:start}.state-card .pic{width:100%;max-width:160px}.note{margin:24px auto 0;max-width:1200px;padding:0 40px;font-size:12px;color:var(--mu);text-align:center}@media(max-width: 820px){.note{padding:0 20px}}.ex-tag{font-size:12px}
+</style></head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false"><defs>
+<linearGradient id="rg" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#5ff2de"/><stop offset="1" stop-color="#00645f"/></linearGradient>
+<!-- Iconos pequeños 24x24 (trazo 2, currentColor) -->
+<symbol id="i-globe" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></g></symbol>
+<symbol id="i-window" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></g></symbol>
+<symbol id="i-wave" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h3l2-6 4 12 3-8 2 2h4"/></g></symbol>
+<symbol id="i-cookie" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-9-9 4 4 0 0 0 5 5 4 4 0 0 0 4 4Z"/><path d="M8.5 9.5h.01M9 15h.01M14.5 14.5h.01"/></g></symbol>
+<symbol id="i-gauge" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a9 9 0 1 1 16 0"/><path d="M12 14l4-5"/></g></symbol>
+<symbol id="i-eye" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></g></symbol>
+<symbol id="i-doc" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6Z"/><path d="M14 3v5h5M9 13h6M9 17h6"/></g></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></g></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></g></symbol>
+<symbol id="i-warn" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 2.5 20h19Z"/><path d="M12 10v5M12 17.5h.01"/></g></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></g></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="8" stroke-dasharray="3 3"/></g></symbol>
+<symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18.5h2"/></g></symbol>
+<symbol id="i-desktop" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M9 20h6M12 16v4"/></g></symbol>
+<symbol id="i-server" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="6" rx="2"/><rect x="3" y="14" width="18" height="6" rx="2"/><path d="M7 7h.01M7 17h.01"/></g></symbol>
+<!-- Pictogramas 112x72 (trazo 2, acento; rojo solo para infracción) -->
+<symbol id="p-request" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="8" width="70" height="52" rx="8"/><path d="M10 22h70M20 15h.01M27 15h.01"/><rect x="20" y="30" width="38" height="8" rx="4"/><path d="M58 34h12"/><path d="M76 40l22 8-9 3-3 9z" fill="currentColor" fill-opacity=".15"/></g></symbol>
+<symbol id="p-lens" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="64" height="48" rx="8"/><path d="M8 21h64"/><circle cx="76" cy="38" r="16" fill="currentColor" fill-opacity=".08"/><path d="M88 50l14 14"/><path d="M68 38h16M76 30v16" opacity=".5"/></g></symbol>
+<symbol id="p-report" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M26 6h40l14 14v46H26Z"/><path d="M66 6v14h14"/><path d="M36 34h34M36 44h34M36 54h22"/><circle cx="90" cy="48" r="14" fill="currentColor" fill-opacity=".08"/><path d="M84 48l4 4 8-9"/></g></symbol>
+<symbol id="p-globe" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="40" cy="36" r="26"/><path d="M14 36h52M40 10c11 9 11 43 0 52M40 10C29 19 29 53 40 62"/><path d="M70 36h26M88 28l8 8-8 8"/></g></symbol>
+<symbol id="p-wire" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="26" width="26" height="20" rx="5"/><circle cx="84" cy="14" r="8"/><circle cx="90" cy="36" r="8"/><circle cx="84" cy="58" r="8"/><path d="M34 32 76 16M34 36h48M34 40l42 18" stroke-dasharray="5 4"/></g></symbol>
+<symbol id="p-cookie" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M64 36a24 24 0 1 1-24-24 11 11 0 0 0 13 13 11 11 0 0 0 11 11Z"/><path d="M30 28h.01M34 46h.01M48 44h.01"/><rect x="72" y="14" width="30" height="14" rx="7"/><rect x="72" y="42" width="30" height="14" rx="7" fill="currentColor" fill-opacity=".12"/></g></symbol>
+<symbol id="p-gauge" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 58a36 36 0 1 1 72 0"/><path d="M56 58l20-24"/><circle cx="56" cy="58" r="4" fill="currentColor"/><path d="M26 44l5 3M40 26l3 5M72 26l-3 5M86 44l-5 3" opacity=".6"/></g></symbol>
+<symbol id="p-think" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="14" y="10" width="84" height="48" rx="8"/><path d="M28 28h30M28 38h22M28 48h40"/><path d="M78 30l4 8 8 4-8 4-4 8-4-8-8-4 8-4Z" fill="currentColor" fill-opacity=".14"/></g></symbol>
+<symbol id="p-assemble" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="10" y="14" width="30" height="22" rx="5"/><rect x="46" y="14" width="30" height="22" rx="5" fill="currentColor" fill-opacity=".12"/><rect x="82" y="14" width="20" height="22" rx="5"/><rect x="10" y="42" width="52" height="18" rx="5"/><rect x="68" y="42" width="34" height="18" rx="5" stroke-dasharray="4 3"/></g></symbol>
+<symbol id="p-empty" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 22h30l6 8h56v30H10Z"/><path d="M40 46h32" stroke-dasharray="4 4"/></g></symbol>
+<symbol id="p-error" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M44 28 32 40a10 10 0 0 0 14 14l8-8M68 44l12-12a10 10 0 0 0-14-14l-8 8"/><path d="M50 36l12 0" opacity="0"/><path d="M46 20l-3-8M68 52l3 8M80 40h10M22 32h-10"/></g></symbol>
+<symbol id="p-shield" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M56 6 82 16v18c0 15-11 26-26 32C41 60 30 49 30 34V16Z" fill="currentColor" fill-opacity=".08"/><path d="M46 34l8 8 14-16"/></g></symbol>
+<symbol id="p-balance" viewBox="0 0 112 72"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M56 8v52M36 60h40M20 20h72"/><path d="M20 20 10 42h20ZM92 20 82 42h20Z"/><path d="M10 42a10 6 0 0 0 20 0M82 42a10 6 0 0 0 20 0"/></g></symbol>
+</defs></svg>
+<div class="bg-grid"></div><div class="aurora"></div>
+
+<div class="lamina" role="region" aria-label="Controles de la lámina (no forman parte del producto)"><div class="in">
+  <strong>Lámina UI-0</strong>
+  <div class="grp" id="g-view">Vista:
+    <button type="button" data-view="request">Solicitar análisis</button>
+    <button type="button" data-view="history">Consultar historial</button>
+    <button type="button" data-view="progress">Progreso</button>
+    <button type="button" data-view="report">Informe</button>
+    <button type="button" data-view="states">Vacío y error</button></div>
+  <div class="grp" id="g-var" hidden>Variante:</div>
+</div></div>
+
+<header class="site"><a class="logo" href="../../../desarrollo-seguro/index.html" aria-label="Desarrollo Seguro, inicio"><span class="lt"><img src="../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" width="1040" height="828"></span>Desarrollo<b>Seguro</b></a>
+<nav aria-label="Navegación principal"><a href="../../../desarrollo-seguro/index.html">Inicio</a><a href="../../../desarrollo-seguro/metodologia.html">Qué hacemos</a><a href="../../../desarrollo-seguro/para-personas.html">Para personas</a><a href="../../../desarrollo-seguro/para-empresas.html">Para empresas</a><a href="../../../desarrollo-seguro/actualidad.html">Actualidad</a></nav>
+<button type="button" class="theme-toggle" id="theme" aria-label="Cambiar a modo claro">Modo claro</button></header>
+
+<main>
+
+<!-- ============ VISTA 1: SOLICITAR ANÁLISIS (/app/v2/) ============ -->
+<section class="w view" id="view-request" aria-labelledby="h-request" hidden>
+  <div class="request">
+    <div>
+      <p class="eb">Análisis de una web</p> <!-- copy nuevo -->
+      <h1 id="h-request">Mira qué hace una web con tus datos</h1> <!-- copy nuevo -->
+      <p class="lead">Dinos el dominio y lo visitamos como lo haría cualquier persona. Te contamos qué hemos podido comprobar y qué no.</p> <!-- copy nuevo -->
+      <form class="card" onsubmit="return false" style="margin-top:24px">
+        <div class="field">
+          <label for="host">Dominio a analizar</label>
+          <input id="host" type="text" inputmode="url" autocomplete="off" value="tienda.example" aria-describedby="host-hint">
+          <span id="host-hint" class="hint">Escribe solo el dominio, sin https://. <span class="badge-ex ex-tag">Ejemplo</span></span> <!-- copy nuevo -->
+        </div>
+        <div class="auth">
+          <input id="auth" type="checkbox" checked>
+          <label for="auth">Confirmo que puedo solicitar la observación pública de este dominio. El análisis solo mira lo que cualquier visitante puede ver y no inicia sesión ni envía formularios.</label>
+        </div>
+        <div class="cta-row">
+          <button class="btn" type="submit">Solicitar análisis</button>
+          <button type="button" class="link" data-go="history" style="background:none;border:0;font:inherit;cursor:pointer">Consultar informes anteriores</button> <!-- copy nuevo -->
+        </div>
+      </form>
+    </div>
+    <div>
+      <h2 style="font-size:22px;margin-top:0">Qué pasa al solicitarlo</h2> <!-- copy nuevo -->
+      <ol class="steps3" aria-label="Pasos del análisis">
+        <li><svg class="pic" aria-hidden="true"><use href="#p-request"/></svg><div><h3>1. Nos dices el dominio</h3><p>Confirmas que puedes pedirlo y empezamos.</p></div></li>
+        <li><svg class="pic" aria-hidden="true"><use href="#p-lens"/></svg><div><h3>2. Lo observamos desde fuera</h3><p>Abrimos la web como cualquier visitante, probamos su aviso de cookies y anotamos lo que ocurre.</p></div></li>
+        <li><svg class="pic" aria-hidden="true"><use href="#p-report"/></svg><div><h3>3. Te damos el informe</h3><p>Se abre solo al terminar, con lo comprobado, lo no comprobado y una nota de 0 a 100.</p></div></li>
+      </ol>
+    </div>
+  </div>
+</section>
+
+<!-- ============ VISTA 2: CONSULTAR HISTORIAL (/app/v2/?audit-host=… · /app/v2/?view=history) ============ -->
+<section class="w view" id="view-history" aria-labelledby="h-history" hidden>
+  <p class="eb">Informes anteriores</p> <!-- copy nuevo -->
+  <h1 id="h-history">Consulta el historial de una web</h1> <!-- copy nuevo -->
+  <p class="lead">Escribe un dominio y verás los informes que ya existen, del más reciente al más antiguo.</p> <!-- copy nuevo -->
+  <form class="card" onsubmit="return false" style="margin-top:22px;max-width:760px">
+    <div class="field" style="margin-bottom:14px"><label for="hhost">Dominio</label><input id="hhost" type="text" inputmode="url" autocomplete="off" value="tienda.example"></div>
+    <div class="cta-row"><button class="btn" type="submit">Buscar informes</button><button type="button" class="link" data-go="request" style="background:none;border:0;font:inherit;cursor:pointer">Solicitar un análisis nuevo</button></div>
+  </form>
+  <div id="hist-list">
+    <h2 style="font-size:22px;margin-top:32px">Informes de tienda.example <span class="badge-ex ex-tag">Ejemplo</span></h2>
+    <ul class="hist" aria-label="Informes de tienda.example">
+      <li><div><button class="link" type="button" data-go="report" style="background:none;border:0;font:inherit;cursor:pointer;padding:0">Informe del 19 dic 2026, 10:44</button><div class="when">Terminado con partes sin comprobar</div></div><span class="nota">Evaluación ética: 44 de 100</span></li>
+      <li><div><span class="strong">Informe del 2 dic 2026, 18:10</span><div class="when">Completado</div></div><span class="nota">Evaluación ética: 61 de 100</span></li>
+      <li><div><span class="strong">Informe del 14 nov 2026, 09:03</span><div class="when">Terminado con partes sin comprobar</div></div><span class="nota none">Sin nota · no se pudo comprobar lo suficiente</span></li>
+    </ul>
+  </div>
+  <div id="hist-empty" hidden>
+    <div class="empty"><svg class="pic" aria-hidden="true"><use href="#p-empty"/></svg>
+      <div><h2 style="font-size:22px;margin:0 0 6px">Todavía no hay informes de nueva.example</h2><p>Puedes pedir el primero: tarda unos minutos y se abre solo al terminar.</p><p style="margin-top:12px"><button class="btn" type="button" data-go="request">Solicitar análisis</button></p></div></div> <!-- copy nuevo -->
+  </div>
+</section>
+
+<!-- ============ VISTA 3: PROGRESO (/app/v2/?audit-job=<id>&audit-host=<dominio>) ============ -->
+<section class="w view" id="view-progress" aria-labelledby="h-progress" hidden>
+  <div class="prog-head">
+    <div>
+      <p class="eb">Análisis en curso</p> <!-- copy nuevo -->
+      <h1 id="h-progress" style="margin-bottom:8px">tienda.example</h1>
+      <div class="chips"><span class="chip chip--ok" id="p-state"></span><span class="badge-ex ex-tag">Ejemplo</span></div>
+    </div>
+    <div class="prog-meta" id="p-meta"></div>
+  </div>
+  <div class="screen" role="group" aria-label="Pasos del análisis">
+    <div class="bar" aria-hidden="true"><i></i><i></i><i></i><span class="url">/app/v2/?audit-job=…&amp;audit-host=tienda.example</span></div>
+    <div class="layout-prog">
+      <ol class="track" id="track" aria-label="Pasos del análisis"></ol>
+      <div class="now-card" id="now"></div>
+    </div>
+  </div>
+  <div id="p-notice"></div>
+  <p class="legend" aria-label="Qué significa cada estado"><span><b>Superado:</b> el paso terminó; su resultado se verá en el informe.</span><span><b>En curso:</b> se está haciendo ahora.</span><span><b>Incompleto:</b> se comprobó una parte.</span><span><b>No disponible:</b> la web no lo permitió.</span><span><b>No se completó:</b> el paso se interrumpió.</span><span><b>Pendiente:</b> todavía no ha empezado.</span></p> <!-- copy nuevo -->
+  <p class="legend" style="margin-top:6px">No mostramos resultados hasta que el informe esté listo, ni porcentajes ni tiempos estimados: no hay base para calcularlos.</p> <!-- copy nuevo -->
+  <div class="live sr-only" id="live" aria-live="polite" role="status"></div>
+</section>
+
+<!-- ============ VISTA 4: INFORME ============ -->
+<section class="w view" id="view-report" aria-labelledby="h-report" hidden>
+
+<!-- Bloque 0 · cabecera y bloque 10 · veredicto -->
+<article class="card" aria-label="Resumen del informe">
+  <div class="rep-head">
+    <div>
+      <p class="eb">Informe de análisis</p> <!-- copy nuevo -->
+      <h1 id="h-report" tabindex="-1">tienda.example</h1>
+      <p class="dest">Destino final: https://www.tienda.example · 19 dic 2026, 10:44</p>
+    </div>
+    <div class="chips"><span class="chip chip--warn"><svg aria-hidden="true"><use href="#i-warn"/></svg>Terminado con partes sin comprobar</span><span class="badge-ex ex-tag">Ejemplo</span></div>
+  </div>
+  <div class="verdict">
+    <svg class="ring" viewBox="0 0 84 84" role="img" aria-label="Evaluación ética: 44 de 100"><circle class="trk" cx="42" cy="42" r="32"/><circle class="val" cx="42" cy="42" r="32" stroke-dasharray="201.06" stroke-dashoffset="112.6"/><text class="n" x="42" y="45">44</text><text class="u" x="42" y="57">de 100</text></svg>
+    <div>
+      <p class="eb">Veredicto</p> <!-- copy nuevo -->
+      <h2>Evaluación ética: 44 de 100</h2>
+      <p class="strong">Es una nota de 0 a 100 sobre lo que pudimos comprobar desde fuera. No es una certificación ni un sello.</p> <!-- copy nuevo -->
+      <p style="margin-top:8px">Hay un incumplimiento legal acreditado, y eso limita la nota máxima posible. Lo que no se pudo medir no suma ni resta.</p> <!-- copy nuevo -->
+    </div>
+  </div>
+  <div class="counts" role="list" aria-label="Recuento por nivel">
+    <div class="tile tile--fail" role="listitem"><div class="num">1</div><div class="lab">Incumplimiento legal acreditado</div></div>
+    <div class="tile" role="listitem"><div class="num">2</div><div class="lab">Pendientes de confirmar o de revisar</div></div> <!-- copy nuevo -->
+    <div class="tile tile--na" role="listitem"><div class="num">2</div><div class="lab">Comprobaciones sin medir</div></div> <!-- copy nuevo -->
+  </div>
+  <div class="dims" aria-label="Nota por dimensión (futuro: nombres y valores de ejemplo)">
+    <div class="dim"><svg class="ring ring--sm" viewBox="0 0 84 84" role="img" aria-label="Legalidad: 44 de 100"><circle class="trk" cx="42" cy="42" r="32"/><circle class="val" cx="42" cy="42" r="32" stroke-dasharray="201.06" stroke-dashoffset="112.6"/><text class="n" x="42" y="47">44</text></svg>Legalidad<small>de 100</small></div>
+    <div class="dim"><svg class="ring ring--sm" viewBox="0 0 84 84" role="img" aria-label="Privacidad: 38 de 100"><circle class="trk" cx="42" cy="42" r="32"/><circle class="val" cx="42" cy="42" r="32" stroke-dasharray="201.06" stroke-dashoffset="124.7"/><text class="n" x="42" y="47">38</text></svg>Privacidad<small>de 100</small></div>
+    <div class="dim"><svg class="ring ring--sm" viewBox="0 0 84 84" role="img" aria-label="Seguridad: 92 de 100"><circle class="trk" cx="42" cy="42" r="32"/><circle class="val" cx="42" cy="42" r="32" stroke-dasharray="201.06" stroke-dashoffset="16.1"/><text class="n" x="42" y="47">92</text></svg>Seguridad<small>de 100</small></div>
+    <div class="dim"><svg class="ring ring--sm" viewBox="0 0 84 84" role="img" aria-label="Rendimiento: sin nota"><circle class="trk" cx="42" cy="42" r="32"/><text class="n" x="42" y="47">—</text></svg>Rendimiento<small>Sin nota: no medido</small></div>
+  </div>
+  <p class="legend">Las dimensiones aún no existen en el informe publicado: nombres y valores de esta franja son de ejemplo (bloque futuro, orden 90).</p> <!-- copy nuevo -->
+</article>
+
+<!-- Bloque 20 · incumplimientos legales acreditados (siempre visibles, nunca en plegable) -->
+<section class="block card block--fail" aria-labelledby="b20">
+  <header><svg class="pic bad" aria-hidden="true"><use href="#p-balance"/></svg><div><p class="eb" style="color:var(--bad-text)">Lo más importante</p><h2 id="b20">Incumplimientos legales acreditados</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Hemos medido directamente una conducta que la ley prohíbe. Aquí está el hecho, la norma y quién la vigila.</p> <!-- copy nuevo -->
+  <article class="fact fact--fail" aria-labelledby="f1">
+    <div class="chips"><span class="chip chip--fail"><svg aria-hidden="true"><use href="#i-warn"/></svg>Incumplimiento legal acreditado</span><span class="chip chip--na">Antes de elegir</span></div> <!-- copy nuevo: «Antes de elegir» como rótulo de fase -->
+    <h3 id="f1" data-literal="finding-title">Incumplimiento legal acreditado: cookies de seguimiento antes de elegir</h3>
+    <p class="legalText" data-literal="finding-description">Antes de cualquier elección de consentimiento, el navegador registró la instalación observada de cookies o almacenamiento de seguimiento de un proveedor de analítica, publicidad, mapas de calor o redes sociales. Esa instalación sin consentimiento incumple el artículo 22.2 de la LSSI.</p>
+    <p class="legalText" data-literal="browser-conditions">Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies.</p>
+    <p class="legalText" data-literal="finding-disclaimer">Es un hecho medido, no una resolución sancionadora. El precepto, la calificación y la autoridad indicados se aplican si el titular opera en España; si lo rige la normativa de otro país, pueden ser otros. La calificación definitiva corresponde a la Agencia Española de Protección de Datos (AEPD). El informe no evalúa la finalidad de la cookie ni las exenciones del artículo 22.2 de la LSSI.</p>
+    <div class="meta"><span>Conducta: Instalación observada de cookies o almacenamiento de seguimiento antes de cualquier elección de consentimiento</span><span>Severidad del informe (criterio interno): Moderada</span></div>
+  </article>
+</section>
+
+<!-- Bloque 30 · normativa y procedimiento (texto literal, una sola vez) -->
+<section class="block card" aria-labelledby="b30">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-shield"/></svg><div><p class="eb">La norma</p><h2 id="b30">Normativa y procedimiento</h2></div></header> <!-- copy nuevo -->
+  <div class="legal-common">
+    <p data-literal="consequence-block">Calificación legal: infracción leve, artículo 38.4.g de la LSSI. Multa máxima legal: 30.000 €, conforme al artículo 39.1.c. Organismo competente: Agencia Española de Protección de Datos, conforme al artículo 43.1. La severidad asignada por Desarrollo Seguro es un criterio interno del informe. La cuantía indicada corresponde al máximo legal previsto para este tipo de infracción, no a una sanción impuesta, y no se acumula automáticamente con otros hallazgos. La aplicación de este bloque requiere que resulte aplicable la legislación española. La mera accesibilidad de una web desde España no resulta suficiente para determinarlo.</p>
+    <p data-literal="rectification">Los hallazgos se fundamentan en evidencias técnicas obtenidas durante la auditoría y en la metodología vigente en la fecha indicada. El titular del servicio puede solicitar su revisión o rectificación mediante el <a class="link" href="../../../desarrollo-seguro/metodologia.html">procedimiento habilitado por Desarrollo Seguro</a>.</p>
+  </div>
+</section>
+
+<!-- Bloque 40 · pendiente de confirmar y pistas de revisión -->
+<section class="block card" aria-labelledby="b40">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-lens"/></svg><div><p class="eb">Por confirmar</p><h2 id="b40">Pendiente de confirmar y pistas de revisión</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Son observaciones que todavía no permiten afirmar un incumplimiento. Se muestran para que se revisen; no cuentan como infracción.</p> <!-- copy nuevo -->
+  <article class="fact fact--pending" aria-labelledby="f2">
+    <div class="chips"><span class="chip chip--warn"><svg aria-hidden="true"><use href="#i-clock"/></svg>Pendiente de confirmar</span><span class="chip chip--na">Tras rechazar</span></div> <!-- copy nuevo -->
+    <h3 id="f2" data-literal="li-block-title">Opciones de interés legítimo activas tras rechazar el consentimiento</h3>
+    <p class="literal" data-literal="li-candidate">Tras rechazar el consentimiento, se han observado opciones de interés legítimo activas asociadas a un proveedor y una finalidad de seguimiento para los que también se ha registrado actividad tecnológica. Esta coincidencia requiere una evaluación adicional de la relación entre las preferencias registradas y el tratamiento realizado. La observación no acredita por sí sola una infracción legal.</p>
+  </article>
+  <article class="fact fact--pending" aria-labelledby="f3">
+    <div class="chips"><span class="chip chip--na"><svg aria-hidden="true"><use href="#i-eye"/></svg>Pista de revisión</span></div> <!-- copy nuevo -->
+    <h3 id="f3" data-literal="advisory-title">Solicitud de red tras el rechazo</h3>
+    <p class="literal" data-literal="advisory-description">Luna señaló actividad de red que conviene revisar. Esta pista no acredita seguimiento ni una infracción y no afecta a la nota.</p>
+  </article>
+</section>
+
+<!-- Bloque 50 · recorrido del consentimiento (PhaseJourney) -->
+<section class="block card" aria-labelledby="b50">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-cookie"/></svg><div><p class="eb">El aviso de cookies</p><h2 id="b50">Qué pasó antes y después de elegir</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Probamos la web en cuatro momentos. En cada uno anotamos si hay algo guardado en tu navegador sin que lo hayas aceptado.</p> <!-- copy nuevo -->
+  <ol class="journey" aria-label="Cuatro fases del consentimiento">
+    <li data-bad="1"><svg class="pic bad" aria-hidden="true"><use href="#p-cookie"/></svg><h3>1. Antes de elegir</h3><span class="chip chip--fail">Medido · 7 cookies</span><p>Entramos sin tocar nada.</p></li>
+    <li data-s="done"><svg class="pic" aria-hidden="true"><use href="#p-request"/></svg><h3>2. Al rechazar</h3><span class="chip chip--ok">Medido</span><p>Pulsamos «Rechazar».</p></li>
+    <li data-bad="1"><svg class="pic bad" aria-hidden="true"><use href="#p-wire"/></svg><h3>3. Tras rechazar</h3><span class="chip chip--fail">Medido · 3 cookies</span><p>Miramos qué sigue activo.</p></li>
+    <li data-s="na"><svg class="pic" aria-hidden="true"><use href="#p-empty"/></svg><h3>4. Al aceptar</h3><span class="chip chip--warn">No evaluable</span><p>La web no dejó completar esta prueba.</p></li>
+  </ol>
+  <details class="tech"><summary>Detalle técnico: observaciones por fase</summary><div class="body">
+    <span><b>F0</b> · carga inicial · storage no exento: 7 · estado: observed</span><span><b>F1</b> · tras click en reject · estado: observed</span><span><b>F2</b> · recarga posterior · storage persistente: 3 · observed</span><span><b>F3</b> · rama de aceptación · estado: not_evaluable · causa: banner_not_actionable</span></div></details>
+</section>
+
+<!-- Bloque 60 · qué guarda tu navegador y a quién se conecta -->
+<section class="block card" aria-labelledby="b60">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-wire"/></svg><div><p class="eb">En tu navegador</p><h2 id="b60">Qué guarda tu navegador y con quién se conecta</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Una <b>cookie</b> es un pequeño archivo que la web guarda en tu navegador. Un <b>tercero</b> es otra empresa a la que tu navegador llama mientras visitas la web.</p> <!-- copy nuevo -->
+  <div class="nav-grid">
+    <div class="tilegrid" role="list" aria-label="Recuento de elementos observados">
+      <div class="tile" role="listitem"><div class="num">7</div><div class="lab">cookies antes de elegir</div></div>
+      <div class="tile" role="listitem"><div class="num">3</div><div class="lab">siguen tras rechazar</div></div>
+      <div class="tile" role="listitem"><div class="num">5</div><div class="lab">conexiones a terceros</div></div>
+      <div class="tile tile--na" role="listitem"><div class="num">—</div><div class="lab">Almacenamiento web: no medido</div></div>
+    </div>
+    <figure class="diagram" aria-labelledby="dg-cap">
+      <svg viewBox="0 0 360 190" role="img" aria-label="Diagrama: la web tienda.example y tres servidores de terceros con los que el navegador se conectó">
+        <rect class="node" x="10" y="70" width="104" height="50" rx="12"/><text x="62" y="92" text-anchor="middle">tienda.example</text><text class="mu" x="62" y="108" text-anchor="middle">la web que visitas</text>
+        <path class="line" d="M114 88 C170 60 190 36 236 36"/><path class="line" d="M114 95h122"/><path class="line" stroke-dasharray="5 4" d="M114 102 C170 130 190 154 236 154"/>
+        <rect class="node" x="236" y="14" width="114" height="44" rx="10"/><text x="293" y="33" text-anchor="middle">analitica-1.example</text><text class="mu" x="293" y="48" text-anchor="middle">analítica</text>
+        <rect class="badnode" x="236" y="73" width="114" height="44" rx="10"/><text x="293" y="92" text-anchor="middle">publicidad-2.example</text><text class="mu" x="293" y="107" text-anchor="middle">publicidad · antes de elegir</text>
+        <rect class="node" x="236" y="132" width="114" height="44" rx="10"/><text x="293" y="151" text-anchor="middle">mapas-3.example</text><text class="mu" x="293" y="166" text-anchor="middle">mapas de calor</text>
+      </svg>
+      <figcaption class="cap" id="dg-cap">Línea continua: conexión observada. Discontinua: la conexión se hizo tras rechazar.</figcaption>
+    </figure>
+  </div>
+  <ul class="providers" aria-label="Terceros contactados">
+    <li><svg aria-hidden="true"><use href="#i-server"/></svg><span><span class="mono">analitica-1.example</span> · analítica</span><span class="chip chip--fail">Antes de elegir</span></li>
+    <li><svg aria-hidden="true"><use href="#i-server"/></svg><span><span class="mono">publicidad-2.example</span> · publicidad</span><span class="chip chip--fail">Antes y tras rechazar</span></li>
+    <li><svg aria-hidden="true"><use href="#i-server"/></svg><span><span class="mono">mapas-3.example</span> · mapas de calor</span><span class="chip chip--na">Solo antes de elegir</span></li>
+  </ul>
+  <details class="tech"><summary>Detalle técnico: tabla de evidencias</summary><div class="body">
+    <table><thead><tr><th scope="col">Tipo</th><th scope="col">Fase</th><th scope="col">Destino</th><th scope="col">Finalidad catalogada</th></tr></thead><tbody>
+      <tr><td data-l="Tipo">cookie</td><td data-l="Fase">F0</td><td data-l="Destino">analitica-1.example</td><td data-l="Finalidad">analytics</td></tr>
+      <tr><td data-l="Tipo">third_party_request</td><td data-l="Fase">F0</td><td data-l="Destino">publicidad-2.example</td><td data-l="Finalidad">advertising</td></tr>
+      <tr><td data-l="Tipo">cookie</td><td data-l="Fase">F2</td><td data-l="Destino">publicidad-2.example</td><td data-l="Finalidad">advertising</td></tr></tbody></table></div></details>
+</section>
+
+<!-- Bloque 70 · datos y destinatarios -->
+<section class="block card" aria-labelledby="b70">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-globe"/></svg><div><p class="eb">Hacia dónde van</p><h2 id="b70">Datos y destinatarios</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Anotamos las conexiones que hizo el navegador. No sabemos qué hizo cada empresa con ellas.</p> <!-- copy nuevo -->
+  <ul class="checks">
+    <li><span>El navegador hizo una petición a <span class="mono">analitica-1.example</span> con un identificador, antes de elegir.</span><span class="chip chip--ok">Medido</span></li>
+    <li><span>Destinatarios identificados con fuente pública: 2 de 3.</span><span class="chip chip--warn">Incompleto</span></li>
+    <li><span>Un destino queda sin atribuir a una empresa.</span><span class="chip chip--na">No evaluable</span></li>
+  </ul>
+</section>
+
+<!-- Bloque 80 · interés legítimo -->
+<section class="block card" aria-labelledby="b80">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-balance"/></svg><div><p class="eb">Opciones del aviso</p><h2 id="b80" data-literal="li-block-title">Opciones de interés legítimo activas tras rechazar el consentimiento</h2></div></header>
+  <div class="chips" style="margin-bottom:12px"><span class="chip chip--ok"><svg aria-hidden="true"><use href="#i-check"/></svg>Hecho medido</span></div>
+  <p class="literal" data-literal="li-initial">En el estado inicial del mecanismo de consentimiento se han observado una o más opciones de interés legítimo activadas por defecto. Este estado no acredita por sí solo la ejecución efectiva de los tratamientos asociados.</p>
+</section>
+
+<!-- Bloque 100 · rendimiento (futuro) -->
+<section class="block card" aria-labelledby="b100">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-gauge"/></svg><div><p class="eb">Futuro · rendimiento</p><h2 id="b100">Cuánto tarda en cargar</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Medimos la carga de la página en un móvil y en un ordenador de prueba. Cada cifra va con su unidad; si no se midió, no hay cifra.</p> <!-- copy nuevo -->
+  <div class="perf">
+    <div class="prof"><h3><svg aria-hidden="true"><use href="#i-phone"/></svg>Móvil de prueba</h3><div class="tilegrid" role="list">
+      <div class="tile" role="listitem"><div class="num">2,1<span class="u">s</span></div><div class="lab">Primer contenido (FCP)</div></div>
+      <div class="tile" role="listitem"><div class="num">3,4<span class="u">s</span></div><div class="lab">Contenido principal (LCP)</div></div>
+      <div class="tile" role="listitem"><div class="num">0,08</div><div class="lab">Saltos de diseño (CLS)</div></div>
+      <div class="tile tile--na" role="listitem"><div class="num">—</div><div class="lab">Bloqueo (TBT): no medido</div></div></div></div>
+    <div class="prof"><h3><svg aria-hidden="true"><use href="#i-desktop"/></svg>Escritorio de prueba</h3><div class="tilegrid" role="list">
+      <div class="tile" role="listitem"><div class="num">0,9<span class="u">s</span></div><div class="lab">Primer contenido (FCP)</div></div>
+      <div class="tile" role="listitem"><div class="num">1,6<span class="u">s</span></div><div class="lab">Contenido principal (LCP)</div></div>
+      <div class="tile" role="listitem"><div class="num">0,02</div><div class="lab">Saltos de diseño (CLS)</div></div>
+      <div class="tile" role="listitem"><div class="num">1,8<span class="u">MB</span></div><div class="lab">Peso transferido</div></div></div></div>
+  </div>
+  <p class="legend">Bloque futuro: valores de ejemplo; las métricas definitivas están en la spec de rendimiento.</p>
+</section>
+
+<!-- Bloque 110 · accesibilidad (futuro) · ejemplo de bloque «No medido» -->
+<section class="block card" aria-labelledby="b110">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-empty"/></svg><div><p class="eb">Futuro · accesibilidad</p><h2 id="b110">Cómo de fácil es usarla</h2></div></header> <!-- copy nuevo -->
+  <div class="chips" style="margin-bottom:12px"><span class="chip chip--na"><svg aria-hidden="true"><use href="#i-dash"/></svg>No medido</span></div>
+  <p class="means"><b>Qué significa.</b> No pudimos comprobarlo esta vez. No cuenta ni a favor ni en contra.</p> <!-- copy nuevo: explicación del estado «No medido», spec §4.4 -->
+  <p>Motivo: la medición se interrumpió antes de terminar.</p> <!-- copy nuevo -->
+  <details class="tech"><summary>Detalle técnico: comprobaciones no evaluadas</summary><div class="body"><span>6 comprobaciones automáticas · estado: not_evaluated · causa: budget_exhausted</span></div></details>
+</section>
+
+<!-- Bloque 130 · seguridad de la conexión -->
+<section class="block card" aria-labelledby="b130">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-shield"/></svg><div><p class="eb">La conexión</p><h2 id="b130">Seguridad de la conexión</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Comprobamos que la web usa una conexión cifrada y que protege a quien la visita con ajustes técnicos básicos.</p> <!-- copy nuevo -->
+  <ul class="checks">
+    <li><span>Conexión cifrada (HTTPS)</span><span class="chip chip--ok"><svg aria-hidden="true"><use href="#i-check"/></svg>Medido</span></li>
+    <li><span>Certificado válido para este nombre</span><span class="chip chip--ok"><svg aria-hidden="true"><use href="#i-check"/></svg>Medido</span></li>
+    <li><span>Ajustes de protección del navegador</span><span class="chip chip--warn">Incompleto</span></li>
+  </ul>
+  <details class="tech"><summary>Detalle técnico: cabeceras y TLS</summary><div class="body"><span><b>TLS</b> · 1.3 · certificado: válido hasta 2027-03-02</span><span><b>HSTS</b> · presente · <b>CSP</b> · ausente · <b>X-Content-Type-Options</b> · nosniff · <b>Referrer-Policy</b> · no medida</span></div></details>
+</section>
+
+<!-- Bloque 140 · qué se pudo comprobar y qué no -->
+<section class="block card" aria-labelledby="b140">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-lens"/></svg><div><p class="eb">Cobertura</p><h2 id="b140">Qué pudimos comprobar y qué no</h2></div></header> <!-- copy nuevo -->
+  <div class="cover">
+    <div><h3>Medido</h3><ul><li class="chip chip--ok">Carga de la web</li><li class="chip chip--ok">Cookies antes y tras rechazar</li><li class="chip chip--ok">Conexiones a terceros</li></ul></div>
+    <div><h3>No medido o incompleto</h3><ul><li class="chip chip--warn">Aceptar el aviso: no evaluable</li><li class="chip chip--na">Almacenamiento web: no medido</li><li class="chip chip--na">Accesibilidad: no medido</li></ul></div>
+  </div>
+</section>
+
+<!-- Bloque 150 · cómo se hizo -->
+<section class="block card" aria-labelledby="b150">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-assemble"/></svg><div><p class="eb">El método</p><h2 id="b150">Cómo se hizo</h2></div></header> <!-- copy nuevo -->
+  <p class="means"><b>Qué significa.</b> Aquí está el recorrido técnico completo, por si quieres revisarlo o reproducirlo.</p> <!-- copy nuevo -->
+  <details class="tech"><summary>Detalle técnico: cronología y redirecciones</summary><div class="body">
+    <span><b>timeline</b> · target_resolution ok · navigation ok · capture ok · consent partial · deterministic_checks ok · luna_analysis ok · assembly ok</span>
+    <span><b>redirectChain</b> · tienda.example → 301 → www.tienda.example (HTTPS)</span><span><b>rúbrica</b> · versión de ejemplo v1 · perfil de ejemplo</span></div></details>
+</section>
+
+<!-- Bloque 160 · fuentes -->
+<section class="block card" aria-labelledby="b160">
+  <header><svg class="pic" aria-hidden="true"><use href="#p-report"/></svg><div><p class="eb">Fuentes</p><h2 id="b160">De dónde sale lo que ves</h2></div></header> <!-- copy nuevo -->
+  <ul class="source-list"><li>Observación del navegador del análisis (esta ejecución).</li><li>Catálogo público de proveedores, versión de ejemplo.</li></ul>
+  <p style="margin-top:16px"><button type="button" class="link" data-go="history" style="background:none;border:0;font:inherit;cursor:pointer;padding:0">Ver otros informes de tienda.example</button></p> <!-- copy nuevo -->
+</section>
+</section>
+
+<!-- ============ VISTA 5: ESTADOS VACÍO Y ERROR ============ -->
+<section class="w view" id="view-states" aria-labelledby="h-states" hidden>
+  <p class="eb">Estados</p>
+  <h1 id="h-states">Vacío y error</h1>
+  <div class="states">
+    <article class="card state-card"><svg class="pic" aria-hidden="true"><use href="#p-empty"/></svg><h2>Sin informes todavía</h2><p>No hay informes de este dominio. Puedes pedir el primero.</p><p><button class="btn" type="button" data-go="request">Solicitar análisis</button></p></article> <!-- copy nuevo -->
+    <article class="card state-card"><svg class="pic bad" style="color:var(--mu)" aria-hidden="true"><use href="#p-error"/></svg><h2>No pudimos abrir el informe</h2><p role="alert">No se pudo cargar el informe. Vuelve a intentarlo en unos minutos o consulta el historial.</p><p class="cta-row"><button class="btn btn--ghost" type="button">Reintentar</button><button class="link" type="button" data-go="history" style="background:none;border:0;font:inherit;cursor:pointer">Consultar historial</button></p></article> <!-- copy nuevo -->
+    <article class="card state-card"><svg class="pic" style="color:var(--mu)" aria-hidden="true"><use href="#p-error"/></svg><h2>No se pudo terminar el análisis</h2><p role="alert">No se pudo completar la comprobación del consentimiento.</p><p>Puedes volver a solicitarlo o consultar el historial.</p><p class="cta-row"><button class="btn" type="button" data-go="request">Solicitar de nuevo</button></p></article> <!-- copy nuevo salvo el motivo (ERROR_LABELS de producción) -->
+    <article class="card state-card"><svg class="pic" style="color:var(--mu)" aria-hidden="true"><use href="#p-gauge"/></svg><h2>Seguimiento detenido</h2><p>Se detuvo el seguimiento automático. El análisis puede seguir en marcha.</p><p class="cta-row"><button class="btn" type="button">Seguir comprobando</button></p></article> <!-- copy nuevo salvo la primera frase (producción) -->
+  </div>
+</section>
+</main>
+
+<footer><div class="w fw"><a class="logo" href="../../../desarrollo-seguro/index.html" aria-label="Desarrollo Seguro, inicio"><span class="lt"><img src="../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" alt="" width="1040" height="828"></span>Desarrollo<b>Seguro</b></a><span class="badge mono">● Sin analítica · sin cookies de terceros</span>
+<nav aria-label="Navegación del pie"><a href="../../../desarrollo-seguro/index.html">Qué hacemos</a><a href="../../../desarrollo-seguro/para-personas.html">Personas</a><a href="../../../desarrollo-seguro/para-empresas.html">Empresas</a><a href="../../../desarrollo-seguro/actualidad.html">Actualidad</a><a href="../../../desarrollo-seguro/politica-de-privacidad.html">Privacidad</a></nav></div>
+<div class="w fb">© Desarrollo Seguro · desarrolloseguro.org</div></footer>
+<div class="note">Lámina UI-0 · datos de ejemplo (*.example) · sin red</div>
+
+<script>
+(function(){
+  var STAGES=[
+    {i:"i-globe",p:"p-globe",t:"Localizar la web",d:"Comprobamos que el dominio existe y a qué dirección lleva.",w:"Estamos comprobando que el dominio existe y a dónde apunta."},
+    {i:"i-window",p:"p-request",t:"Visitar la web",d:"La abrimos como lo haría cualquier visitante.",w:"Estamos abriendo la web como lo haría cualquier visitante."},
+    {i:"i-wave",p:"p-wire",t:"Anotar qué ocurre",d:"Registramos qué archivos carga y con qué servidores se conecta.",w:"Estamos anotando qué archivos carga la página y con qué servidores se conecta."},
+    {i:"i-cookie",p:"p-cookie",t:"Probar el aviso de cookies",d:"Miramos qué pasa antes de elegir y después de rechazar.",w:"Estamos probando el aviso de cookies: qué ocurre antes de elegir y después de rechazar."},
+    {i:"i-gauge",p:"p-gauge",t:"Hacer mediciones",d:"Medimos aspectos técnicos de la conexión y de las cabeceras.",w:"Estamos midiendo aspectos técnicos de la conexión y de las cabeceras."},
+    {i:"i-eye",p:"p-think",t:"Revisar lo observado",d:"Repasamos la evidencia. Las pistas que surjan se marcan como pistas de revisión.",w:"Estamos repasando la evidencia recogida. Las pistas que surjan se marcan como pistas de revisión."},
+    {i:"i-doc",p:"p-assemble",t:"Montar el informe",d:"Ordenamos lo comprobado y lo no comprobado en un solo informe.",w:"Estamos ordenando lo comprobado y lo no comprobado en un solo informe."}
+  ];
+  var ST={done:["Superado","i-check"],now:["En curso","i-clock"],partial:["Incompleto","i-warn"],unavail:["No disponible","i-dash"],failed:["No se completó","i-x"],pending:["Pendiente","i-dash"]};
+  var VARS={
+    queued:{label:"En cola",chip:"chip--na",seq:["pending","pending","pending","pending","pending","pending","pending"],meta:"Esperando turno · no hay nada que hacer, puedes cerrar esta pestaña y volver con el mismo enlace",cur:-1},
+    running:{label:"Analizando",chip:"chip--ok",seq:["done","done","done","now","pending","pending","pending"],meta:"Empezó a las 10:42 · lleva 1 min 20 s",cur:3},
+    partial:{label:"Analizando",chip:"chip--ok",seq:["done","done","done","partial","pending","pending","pending"],meta:"Empezó a las 10:42 · lleva 2 min 05 s",cur:3,notice:["warn","El paso «Probar el aviso de cookies» ha comprobado solo una parte. Seguimos con los siguientes y lo indicaremos en el informe."]},
+    unavail:{label:"Analizando",chip:"chip--ok",seq:["done","done","done","done","done","unavail","pending"],meta:"Empezó a las 10:42 · lleva 3 min 10 s",cur:5,notice:["warn","El paso «Revisar lo observado» no está disponible ahora. El informe lo indicará como no comprobado."]},
+    failed:{label:"No se pudo terminar",chip:"chip--fail",seq:["done","done","done","failed","pending","pending","pending"],meta:"Empezó a las 10:42 · terminó a las 10:45",cur:3,notice:["fail","No se pudo completar la comprobación del consentimiento. Puedes volver a solicitar el análisis o consultar el historial.","failed"]},
+    stopped:{label:"Analizando",chip:"chip--warn",seq:["done","done","done","done","now","pending","pending"],meta:"Empezó a las 10:42 · última comprobación hace 10 min",cur:4,notice:["warn","Se detuvo el seguimiento automático. El análisis puede seguir en marcha.","stopped"]},
+    done:{label:"Terminado con partes sin comprobar",chip:"chip--warn",seq:["done","done","done","done","done","done","done"],meta:"Empezó a las 10:42 · terminó a las 10:44",cur:-1,notice:["done","El análisis ha terminado. Se muestra el informe de tienda.example.","done"]}
+  };
+  var VNAMES={queued:"En cola",running:"En curso",partial:"Incompleto",unavail:"No disponible",failed:"No se completó",stopped:"Seguimiento detenido",done:"Terminado"};
+  var root=document.documentElement, qs=new URLSearchParams(location.search);
+  var view=qs.get("view")||"request", variant=qs.get("variant")||"running", theme=qs.get("theme");
+  if(theme){root.setAttribute("data-theme",theme);}
+  function el(t,c,h){var e=document.createElement(t);if(c)e.className=c;if(h!=null)e.innerHTML=h;return e;}
+  function svg(id){return '<svg aria-hidden="true"><use href="#'+id+'"/></svg>';}
+  function renderProgress(){
+    var v=VARS[variant]; var tr=document.getElementById("track"); tr.innerHTML="";
+    STAGES.forEach(function(s,k){var st=v.seq[k], li=el("li","");li.setAttribute("data-s",st);
+      if(st==="now"||st==="partial"||st==="unavail"||st==="failed"){li.setAttribute("aria-current","step");}
+      li.innerHTML='<span class="ico">'+svg(s.i)+'</span><div><h3>'+(k+1)+'. '+s.t+'</h3><p>'+s.d+'</p></div><span class="st">'+svg(ST[st][1])+ST[st][0]+'</span>';tr.appendChild(li);});
+    var chip=document.getElementById("p-state"); chip.className="chip "+v.chip; chip.textContent=v.label;
+    document.getElementById("p-meta").innerHTML="<span>"+v.meta+"</span>";
+    var now=document.getElementById("now"); var s=STAGES[v.cur>=0?v.cur:0];
+    if(variant==="done"){now.innerHTML='<p class="eb">Terminado</p><h2>Informe listo</h2><svg class="pic" aria-hidden="true"><use href="#p-report"/></svg><p>Se abre solo. Si no, usa el botón.</p><button class="btn" type="button" data-go="report">Abrir el informe</button>';}
+    else if(variant==="queued"){now.innerHTML='<p class="eb">En cola</p><h2>Esperando turno</h2><svg class="pic" aria-hidden="true"><use href="#p-assemble"/></svg><p>Hay otros análisis delante. Empezará solo; esta página sigue comprobando.</p>';}
+    else {now.innerHTML='<p class="eb"><span class="pulse" aria-hidden="true"></span>Qué estamos comprobando</p><h2>'+s.t+'</h2><svg class="pic" aria-hidden="true"><use href="#'+s.p+'"/></svg><p>'+s.w+'</p>';}
+    var n=document.getElementById("p-notice"); n.innerHTML="";
+    if(v.notice){var d=el("div","notice notice--"+v.notice[0],"<strong>"+v.notice[1]+"</strong>");
+      if(v.notice[2]==="failed"){d.innerHTML+='<div class="cta-row" style="margin-top:12px"><button class="btn" type="button" data-go="request">Solicitar de nuevo</button><button class="link" type="button" data-go="history" style="background:none;border:0;font:inherit;cursor:pointer">Consultar historial</button></div>';}
+      if(v.notice[2]==="stopped"){d.innerHTML+='<div class="cta-row" style="margin-top:12px"><button class="btn" type="button">Seguir comprobando</button></div>';}
+      if(v.notice[2]==="done"){d.innerHTML+='<div class="cta-row" style="margin-top:12px"><button class="btn" type="button" data-go="report">Ir al informe</button></div>';}
+      n.appendChild(d);}
+    document.getElementById("live").textContent=v.notice&&variant==="done"?v.notice[1]:"";
+  }
+  function setPressed(sel,attr,val){document.querySelectorAll(sel).forEach(function(b){b.setAttribute("aria-pressed",String(b.getAttribute(attr)===val));});}
+  function show(){
+    document.querySelectorAll(".view").forEach(function(s){s.hidden=s.id!=="view-"+view;});
+    setPressed("#g-view button","data-view",view);
+    var gv=document.getElementById("g-var"); gv.innerHTML=""; gv.hidden=true;
+    var opts=null;
+    if(view==="progress"){opts=Object.keys(VNAMES);renderProgress();}
+    if(view==="history"){opts=["list","empty"];var e=variant==="empty";document.getElementById("hist-list").hidden=e;document.getElementById("hist-empty").hidden=!e;document.getElementById("hhost").value=e?"nueva.example":"tienda.example";}
+    if(opts){gv.hidden=false;gv.appendChild(document.createTextNode("Variante: "));opts.forEach(function(o){var b=el("button","",VNAMES[o]||(o==="list"?"Con informes":"Sin informes"));b.type="button";b.setAttribute("data-var",o);b.setAttribute("aria-pressed",String(o===variant||(o==="list"&&variant!=="empty")));gv.appendChild(b);});}
+    var u=new URL(location.href);u.searchParams.set("view",view);if(opts)u.searchParams.set("variant",variant);else u.searchParams.delete("variant");history.replaceState(null,"",u);
+  }
+  document.addEventListener("click",function(e){
+    var b=e.target.closest("button");if(!b)return;
+    if(b.dataset.view){view=b.dataset.view;variant=view==="progress"?"running":"list";show();}
+    else if(b.dataset.go){view=b.dataset.go;variant=view==="progress"?"running":"list";show();window.scrollTo(0,0);}
+    else if(b.dataset["var"]){variant=b.dataset["var"];show();}
+  });
+  var tg=document.getElementById("theme");
+  function sync(){var l=root.getAttribute("data-theme")==="light";tg.textContent=l?"Modo oscuro":"Modo claro";tg.setAttribute("aria-label",l?"Cambiar a modo oscuro":"Cambiar a modo claro");}
+  tg.addEventListener("click",function(){root.setAttribute("data-theme",root.getAttribute("data-theme")==="light"?"dark":"light");sync();});
+  sync();show();
+})();
+</script>
+
+<!-- Contraste AA anotado (calculado con el algoritmo WCAG 2.x; ver bloque del final del archivo, generado por el script de verificación) -->
+<!-- Contraste AA (relación de contraste WCAG 2.x; texto normal exige 4,5:1, texto grande y componentes 3:1). Todos los pares cumplen.
+oscuro texto #e8f3f1 / fondo #030a0a → 17.61
+oscuro apagado #8aa5a1 / fondo #030a0a → 7.59
+oscuro acento #5ff2de / fondo #030a0a → 14.49
+oscuro rojo #ff6a55 / fondo #030a0a (D7) → 7.08
+oscuro chip infracción #ffb9ae / fondo rojo 7% sobre #030a0a → 11.44
+oscuro botón blanco / #00645f → 7.03
+claro texto #202322 / fondo #f7f1e8 → 14.12
+claro apagado #5a5e5b / fondo #f7f1e8 → 5.87
+claro apagado #5a5e5b / tarjeta #fffdf8 → 6.48
+claro acento #00645f / tarjeta #fffdf8 → 6.91
+claro chip infracción #8a1d0e / rojo 10% sobre #fffdf8 → 8.24
+claro rojo de cifra #9c2414 / rojo 10% sobre #fffdf8 → 6.97
+claro chip correcto #00514d / #fffdf8 → 9.04
+pantalla texto #e8f3f1 / #0b1a19 → 15.75
+pantalla apagado #8aa5a1 / #0b1a19 → 6.78
+pantalla acento #5ff2de / #0b1a19 → 12.96
+pantalla aviso #ffd98a / #0b1a19 → 13.22
+pantalla fallo #ffb9ae / #0b1a19 → 10.89
+paso actual #04100f / #5ff2de → 14.03
+Notas: en tema claro el texto de infracción usa un rojo oscuro (#8a1d0e / #9c2414) para llegar a AA; el borde y el relleno de infracción conservan el rojo D7 (#ff6a55) en ambos temas. Los estados nunca se indican solo con color: llevan texto e icono. -->
+</body></html>
