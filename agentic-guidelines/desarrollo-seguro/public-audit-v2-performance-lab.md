@@ -1,6 +1,6 @@
 # V2: laboratorio de rendimiento propio
 
-Estado: **especificación; tareas 2 (contrato de salida, core) y 3 (métricas puras, worker) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker) y 4 (presupuesto de la etapa, worker) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes: entrevista de requisitos de rendimiento del 2026-12-19 (ocho respuestas, una pregunta por turno, recogidas en «Decisiones del usuario»). La puntuación por dimensiones y la nota final se definen en [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md); esta spec solo entrega el valor de rendimiento (0-100) y su publicación.
 
@@ -79,6 +79,8 @@ Ninguna de estas propuestas es una decisión del usuario. Cada una queda como pr
 
 **Revisión pendiente del presupuesto (2026-12-19).** La spec de accesibilidad ([`public-audit-v2-accessibility.md`](public-audit-v2-accessibility.md)) añade cargas de confirmación dentro de esta etapa: dos por perfil y una tercera si hace falta. Esas cargas no pueden fallar por presupuesto, y el desarrollador autoriza ampliar el presupuesto de la etapa. Con ello la etapa pasa de 2 cargas a 4 (6 en el peor caso). **Los cupos de P6 deben revisarse y ampliarse para cubrir esas cargas.** Los valores de esta spec no se han cambiado; el nuevo presupuesto queda pendiente de decisión.
 
+**Estado de implementación (tarea 4).** Los cupos son configurables: `createPerformanceBudgetLimits` toma los valores de P6 como valores por defecto, separados en `PERFORMANCE_BUDGET_DEFAULT_*`. **Los valores finales, con las cargas de confirmación integradas (4 cargas por perfil, 6 en el peor caso), están pendientes de revisión y no se han inventado.** Hasta esa decisión, el módulo usa los de P6.
+
 Agotar el cupo de un perfil no consume el del otro. La etapa no suma a los contadores principales de la observación (1.000 peticiones y 64 MiB). Si agota, ese perfil sale en `not_measured_budget`.
 
 **P7. Fila publicada `performance_measurement`.** Una fila por perfil dentro del informe V2:
@@ -129,6 +131,21 @@ Propuestas del implementador de la tarea 3, no del usuario. Cada una queda abier
 8. **Contrato de core no importado.** `public-audit-performance-measurement-v1.ts` no se exporta desde el índice raíz de `@desarrolloseguro/core` ni desde su mapa `exports`, así que el worker define su propio tipo de salida con las mismas claves. Pendiente: exportarlo desde core (cambio pequeño) para que el worker compruebe la forma en compilación.
 9. **Cotas.** El agregador no aplica las cotas del contrato (60 000 ms, 24 MiB, CLS ≤ 10). Esas cotas las aplica el parser de core al publicar. Pendiente: confirmar que el parser es el único punto de validación de cotas.
 
+## Decisiones propias de la tarea 4 (pendientes de confirmar)
+
+Propuestas del implementador de la tarea 4, no del usuario. Cada una queda abierta hasta que el desarrollador la apruebe o la cambie. Los cupos de P6 son los únicos valores fijados por la spec; los nuevos valores de la revisión pendiente no se han decidido.
+
+1. **Tiempo límite, frontera.** Un perfil se excede solo si el tiempo transcurrido desde su inicio supera 60 000 ms. Exactamente 60 000 ms se admiten, igual que el consumo exacto en los topes de peticiones y bytes.
+2. **Consumo admitido.** Un registro que no cabe no se suma. El perfil queda excedido con la dimensión de ese cupo, y los registros posteriores se rechazan. El consumo informado nunca supera su cupo.
+3. **Orden de comprobación.** Primero el cupo del perfil y después el agregado de la etapa. Si ambos se agotan en el mismo registro, se informa la dimensión del perfil.
+4. **Agregado de la etapa.** Peticiones y bytes de los dos perfiles juntos, con los valores de P6 (1 000 peticiones y 48 MiB). Con los valores por defecto no puede agotarse sin agotar antes un perfil. Si se configuran topes de etapa más bajos, el perfil que lo agota queda excedido por `stage_requests` o `stage_bytes`, y el otro perfil queda excedido en su siguiente registro.
+5. **Sin tiempo límite de etapa.** P6 solo fija el tiempo límite por perfil. No hay tope de tiempo para la etapa completa.
+6. **Tiempo inyectado.** El módulo no lee ningún reloj. El instante llega como argumento. Un instante no finito, anterior al inicio o anterior al último observado lanza error. `remainingTimeMs` permite al coordinador acotar la siguiente espera sin cambiar el estado.
+7. **Entradas no válidas.** Lanzan `PublicAuditV2PerformanceBudgetInputError` con código cerrado y no cambian el estado. No se cuentan como exceso. El coordinador (tarea 7) debería traducirlas a `not_measured_failed`; esa traducción no está decidida.
+8. **Exceso y estado.** Solo el exceso de cupo produce `not_measured_budget`. Cualquier otro fallo de medición corresponde a `not_measured_failed`.
+9. **Cargas de confirmación.** El módulo no tiene excepción para las cargas de confirmación de accesibilidad: cuentan contra el mismo cupo del perfil. Que no fallen por presupuesto depende de la revisión de los valores, no de una bandera de exención. Pendiente de decidir.
+10. **Independencia.** El módulo no importa ni comparte estado con `public-audit-v2-cookieless-aux-budget.ts` ni con el presupuesto principal de la observación. Sigue su patrón, sin acoplarse a él.
+
 ## Criterios de aceptación
 
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
@@ -150,7 +167,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 1. **Spec (este documento).** Pendiente de aprobación.
 2. **Contrato de salida.** Tipos de `performance_measurement`, estados, parser y pruebas de contrato en core. Depende de 1. **Implementada en core** (contrato de salida v1, campo opcional `performanceMeasurements` del informe V2, sin efecto con el campo ausente).
 3. **Métricas puras.** Cálculo de FCP, LCP, CLS, TBT, TTFB y peso desde entradas de observador, con pruebas de módulo. Depende de 1. Puede ejecutarse en paralelo con 4 y 5. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-metrics-*.ts`, con `computePublicAuditV2PerformanceMetrics` como agregador; 47 pruebas de módulo, sin navegador). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 3».
-4. **Presupuesto de la etapa.** Cupos por perfil, agregado y tiempo límite, con el patrón de las auxiliares de cookies. Depende de 1. Puede ejecutarse en paralelo con 3 y 5.
+4. **Presupuesto de la etapa.** Cupos por perfil, agregado y tiempo límite, con el patrón de las auxiliares de cookies. Depende de 1. Puede ejecutarse en paralelo con 3 y 5. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-budget-*.ts`: tipos, límites, contador, perfil, etapa y evaluación; módulo puro sin reloj ni efectos, con pruebas de módulo). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 4».
 5. **Puntuación versionada.** Etiqueta `scan-performance-v1` y prueba de paridad con V1. Depende de 1. Puede ejecutarse en paralelo con 3 y 4.
 6. **Colector de navegador.** Contexto por perfil, limitación CDP, observadores y prueba Chromium con fixture. Depende de 2, 3 y 4.
 7. **Integración.** Conexión tras la bandera, coordinador y publicación en el informe. Depende de 2, 5 y 6. La parte de dimensiones depende de la spec de puntuación.
