@@ -1,0 +1,28 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-pictogram {
+  display: block;
+  flex: none;
+  width: 112px;
+  max-width: 100%;
+  height: auto;
+  aspect-ratio: 112 / 72;
+  color: var(--ds-accent);
+
+  &--bad {
+    color: var(--ds-danger);
+  }
+
+  @media (max-width: #{tk.$breakpoint-mobile}) {
+    width: 84px;
+  }
+}
+
+// En claro, el rojo de infracción (D7) necesita un tono más oscuro para llegar al contraste mínimo de un gráfico.
+[data-theme="light"] .ds-pictogram {
+  color: var(--ds-accent-strong);
+
+  &--bad {
+    color: #9c2414;
+  }
+}
