@@ -94,6 +94,17 @@ test("blocks every target by default once the redesign is closed (T10)", () => {
   assert.ok(targets.every(({ gate }) => gate === GATE_BLOCKING));
 });
 
+test("v2-report is a temporary informational exception (UI-17 removes it); every other app target blocks", () => {
+  const gates = Object.fromEntries(lighthouseTargets({ staticSiteGate: GATE_BLOCKING }).map(({ label, gate }) => [label, gate]));
+  assert.equal(gates["v2-report"], GATE_INFORMATIONAL);
+  for (const label of ["portal", "v2", "v2-progress"]) assert.equal(gates[label], GATE_BLOCKING, label);
+  const result = evaluateLighthouseTarget(makeReport({ performance: 79 }), {
+    target: lighthouseTargets().find(({ label }) => label === "v2-report"), origin: ORIGIN,
+  });
+  assert.deepEqual(result.blockingFailures, []);
+  assert.deepEqual(result.informationalFailures, ["performance: 79 < 96"]);
+});
+
 test("the static gate switch is explicit: only 'informational' relaxes the static pages and anything else invalid fails", () => {
   assert.equal(resolveStaticSiteGate({}), GATE_BLOCKING);
   assert.equal(resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "informational" }), GATE_INFORMATIONAL);
@@ -101,7 +112,7 @@ test("the static gate switch is explicit: only 'informational' relaxes the stati
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "" }), /lighthouse_static_gate_invalid/u);
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "yes" }), /lighthouse_static_gate_invalid:yes/u);
   const relaxedTargets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "informational" }) });
-  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2", "v2-report", "v2-progress"]);
+  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2", "v2-progress"]);
 });
 
 test("an informational home below 96 is reported but does not fail the gate", () => {

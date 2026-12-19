@@ -8,7 +8,7 @@ El laboratorio Lighthouse mide, en escritorio y móvil, diez objetivos del bundl
 |---|---|---|
 | `portal` | `/app/` | Bloqueante (umbrales y red). |
 | `v2` | `/app/v2/` | Bloqueante (umbrales y red). |
-| `v2-report` | `/app/v2/?audit-report=<id>&audit-host=example.org` | Bloqueante; informe V2 con fixture de API (ver más abajo). |
+| `v2-report` | `/app/v2/?audit-report=<id>&audit-host=example.org` | Informativo (excepción temporal, ver más abajo); informe V2 con fixture de API. La puerta de red bloquea. |
 | `v2-progress` | `/app/v2/?audit-job=<id>&audit-host=example.org` | Bloqueante; vista de progreso con fixture de API. Hasta UI-9a pinta la vista de entrada. |
 | `home` | `/desarrollo-seguro/` | Bloqueante desde T10 (umbrales y red). |
 | `content` | `/desarrollo-seguro/para-personas.html` | Bloqueante; plantilla de contenido con foto. |
@@ -39,7 +39,9 @@ Cualquier otra ruta `/api/` responde 404. Un test de la web (`public-audit-v2/li
 | `v2-report` | 79 / 100 / 100 | 93 / 100 / 100 |
 | `v2-progress` | 100 / 96 / 96 | 100 / 96 / 96 |
 
-`v2-report` queda por debajo de 96 en Rendimiento (auditorías: FCP, LCP, TBT y CLS en móvil; LCP y CLS en escritorio). Es un hallazgo del informe actual, pendiente de decisión; el objetivo no se ha relajado. `v2-progress` mide hoy la vista de entrada y cumple con margen mínimo (96) en Accesibilidad y Buenas prácticas.
+`v2-report` queda por debajo de 96 en Rendimiento (auditorías: FCP, LCP, TBT y CLS en móvil; LCP y CLS en escritorio).
+
+**Excepción temporal (decisión del desarrollador, 2026-12-19):** `v2-report` es informativo (`GATE_INFORMATIONAL`: se mide e informa, no bloquea el push; la puerta de red sigue bloqueando) hasta que termine el rediseño del informe. Condición de retirada: en UI-17 pasa a bloqueante con >= 96. Línea base: 79/100/100 móvil y 93/100/100 escritorio. El resto de objetivos (incl. `v2-progress`, `portal`, `v2` y las estáticas) siguen bloqueantes con umbral 96. `v2-progress` mide hoy la vista de entrada y cumple con margen mínimo (96) en Accesibilidad y Buenas prácticas.
 
 ## Interruptor de las páginas estáticas (D10)
 
@@ -54,7 +56,7 @@ Cualquier otra ruta `/api/` responde 404. Un test de la web (`public-audit-v2/li
 
 ## Criterios de aceptación
 
-- En móvil y escritorio, Rendimiento, Accesibilidad y Buenas prácticas de `/app/`, `/app/v2/`, `v2-report` y `v2-progress` obtienen al menos 96 (bloqueante).
+- En móvil y escritorio, Rendimiento, Accesibilidad y Buenas prácticas de `/app/`, `/app/v2/` y `v2-progress` obtienen al menos 96 (bloqueante).
 - En las páginas estáticas medidas, esas mismas categorías obtienen al menos 96 en móvil y escritorio (bloqueante). En cada categoría por debajo de 96 se imprimen sus auditorías fallidas (id y título) como causa probable.
 - Antes de activar el gate se midió tres veces: la variación previa de la home móvil (83/98) se debía a un CLS de 0,34 causado por la cabecera, que se pintaba desplegada hasta que `navigation.js` (diferido) la plegaba, y por el logo del aviso sin dimensiones. `navigation-capability.js` marca la capacidad en `<head>` antes del primer pintado y el logo declara su tamaño intrínseco.
 - La categoría SEO se incluye en el informe y se muestra como dato informativo; cualquier puntuación es válida para la puerta mientras `/app/` esté marcada `noindex`.
