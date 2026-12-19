@@ -30,11 +30,12 @@ import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunOutputText,
+  parsePublicAuditV2PerformanceRunOutputText,
   readPublicAuditV2BrowserRunFailureText,
   serializePublicAuditV2BrowserRunInput,
   type PublicAuditV2BrowserRunInput,
+  type PublicAuditV2BrowserRunResult,
 } from "./public-audit-v2-browser-run-contract.js";
-import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   initializeBrokerVolume,
   isSafeBrokerStartupFailure,
@@ -569,7 +570,7 @@ export async function runPublicAuditV2BrowserObservation(
   options: PublicAuditV2BrowserObservationOptions,
   input: PublicAuditV2BrowserRunInput,
   signal: AbortSignal,
-): Promise<PublicAuditV2BrowserObservation> {
+): Promise<PublicAuditV2BrowserRunResult> {
   if (signal.aborted) throw new Error("request_aborted");
   const { dockerBinary, dockerSocketPath, brokerNetwork, privacyBrowserImage, privacyEgressImage } = options;
   const serializedInput = serializePublicAuditV2BrowserRunInput(input);
@@ -581,7 +582,7 @@ export async function runPublicAuditV2BrowserObservation(
   let networkMayExist = false;
   let proxyMayExist = false;
   let browserMayExist = false;
-  let observation: PublicAuditV2BrowserObservation | undefined;
+  let result: PublicAuditV2BrowserRunResult | undefined;
   let operationError: unknown;
   try {
     networkMayExist = true;
@@ -607,13 +608,16 @@ export async function runPublicAuditV2BrowserObservation(
     if (text.trim().length === 0) throw new PublicAuditV2BrowserRunFailedError(["browser_run_failed"]);
     const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
     if (failureCodes) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
-    observation = parsePublicAuditV2BrowserRunOutputText(text, {
-      requestId: input.requestId,
-      targetUrl: input.targetUrl,
-      afterReject: input.afterReject === true,
-      cookieless: input.cookieless === true,
-      legitimateInterestOptions: input.legitimateInterestOptions === true,
-    }).observation;
+    // La entrada `performance` produce dos filas de rendimiento; cualquier otra, una observación validada frente a la petición.
+    result = input.performance === true
+      ? parsePublicAuditV2PerformanceRunOutputText(text, { requestId: input.requestId }).performanceMeasurements
+      : parsePublicAuditV2BrowserRunOutputText(text, {
+        requestId: input.requestId,
+        targetUrl: input.targetUrl,
+        afterReject: input.afterReject === true,
+        cookieless: input.cookieless === true,
+        legitimateInterestOptions: input.legitimateInterestOptions === true,
+      }).observation;
   } catch (error) {
     operationError = error;
   }
@@ -624,8 +628,8 @@ export async function runPublicAuditV2BrowserObservation(
   if (networkMayExist && !await removeNetwork(dockerBinary, networkName, dockerSocketPath, diagnostic, runDocker)) cleanupFailed = true;
 
   if (operationError !== undefined) throw operationError;
-  if (cleanupFailed || observation === undefined) throw new PublicAuditV2BrowserRunFailedError(["cleanup_failed"]);
-  return observation;
+  if (cleanupFailed || result === undefined) throw new PublicAuditV2BrowserRunFailedError(["cleanup_failed"]);
+  return result;
 }
 
 /** Un corte por señal se conserva; la salida excesiva es un fallo de contrato; el resto, de ejecución. */

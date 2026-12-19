@@ -1,6 +1,6 @@
 # V2: laboratorio de rendimiento propio
 
-Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker), 4 (presupuesto de la etapa, worker), 5 (puntuación versionada, core), 6 (colector de navegador, worker) y 7a (orquestación pura, worker, validada con el parser de core) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker), 4 (presupuesto de la etapa, worker), 5 (puntuación versionada, core), 6 (colector de navegador, worker), 7a (orquestación pura, worker, validada con el parser de core) y 7b (cableado detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED`) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes: entrevista de requisitos de rendimiento del 2026-12-19 (ocho respuestas, una pregunta por turno, recogidas en «Decisiones del usuario»). La puntuación por dimensiones y la nota final se definen en [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md); esta spec solo entrega el valor de rendimiento (0-100) y su publicación.
 
@@ -189,6 +189,24 @@ Propuestas del implementador de la tarea 7a, no del usuario. Cada una queda abie
 8. **Diagnóstico seguro.** Un diagnóstico por perfil con códigos cerrados, cifras de consumo y los códigos del colector (`failureCode`, `errorClass`, `captureIssue`, `missingMetrics`). No contiene mensajes de error. Se expone también el consumo agregado de la etapa (`stageUsage`).
 9. **Colector inyectable.** El orquestador acepta `collectProfile` para pruebas; por defecto usa el colector real. Es una dependencia para dobles, no una opción de producto.
 
+## Decisiones propias de la tarea 7b (pendientes de confirmar)
+
+Propuestas del implementador de la tarea 7b, no del usuario. Cada una queda abierta hasta que el desarrollador la apruebe o la cambie.
+
+1. **Ejecución aparte.** La etapa de rendimiento es una ejecución V2 independiente en el coordinador (entrada `performance: true`, con su propio proxy de egreso, su red efímera y su contenedor), no parte de la observación de consentimiento. Motivo: el proxy cuenta los bytes de toda la ejecución y la observación tiene un tope de 64 MiB, mientras que la etapa tiene 48 MiB propios; además, los tiempos de ambas no se suman en un mismo `docker exec`. No hay bandera propia en el coordinador (igual que la lectura LI): la decide el worker.
+2. **Independencia del resultado de la observación.** La etapa se pide después de la observación aunque esta haya fallado, y sus filas se publican en el informe de red. Solo se omite si la red base no se midió.
+3. **Evidencia publicada nueva (cambio de contrato compartido).** Para que `evidenceRef` exista en la evidencia publicada se añade el tipo `performance_measurement` a la unión de evidencia de core (V1 y V2 comparten el parser). Campos: `profile` y `status`; fase `before_consent`; sin URL, valores ni hostname. Pregunta abierta: aprobar el tipo, o elegir otra forma de referenciar la evidencia.
+4. **Presupuesto de bytes del proxy de la ejecución.** Tope exacto del agregado de la etapa (48 MiB). El conteo del proxy incluye el solapamiento de TLS, así que un sitio muy pesado puede agotarlo; el resultado sería `not_measured_failed` de los dos perfiles, sin afectar al resto. Pendiente: aceptar ese tope o darle un margen.
+5. **Validación del presupuesto en el ejecutor.** Una entrada `performance` exige exactamente el presupuesto de la etapa (1 000 peticiones y 48 MiB); cualquier otro valor responde `budget_unsupported`. El `timeoutMs` de la entrada se valida, pero la etapa no lo usa (su tiempo límite por perfil es de 60 s).
+6. **Cualquier fallo es `not_measured_failed`.** Fallo de lanzamiento del navegador, de la etapa, del cierre o de la ejecución Docker, y filas que no cumplen el contrato, producen dos filas `not_measured_failed` sin valores ni puntuación. El procesador valida las filas con `parsePublicAuditPerformanceMeasurementsV1` y el ensamblado vuelve a validarlas frente a la evidencia del informe. Ningún fallo rompe el análisis.
+7. **Diagnósticos internos no transportados.** Los diagnósticos por perfil de la etapa (códigos del colector, consumo) no viajan fuera del ejecutor: la salida de una ejecución de rendimiento solo contiene las filas. Pendiente: si se quiere diagnóstico interno, un cambio de contrato aparte.
+8. **Instante y ventana.** `observedAt` lo fija el reloj del ejecutor en el momento de cada perfil. La ventana del informe se extiende hasta la última lectura de rendimiento, igual que con la lectura posterior al rechazo; el parser público lo comprueba.
+9. **Bandera de producción.** `:-true` en el worker de `compose.production.yaml`, como pidió el desarrollador. Con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=false` no se ejecuta nada.
+
+**Web (resuelto por decisión del orquestador).** El tipo `performance_measurement` tiene etiqueta provisional («Medición de rendimiento (provisional)») y sujeto por perfil y estado, sin `hostname`, en `apps/desarrollo-seguro/web/src/public-audit-v2/report/public-audit-report-copy.ts`, con prueba en `public-audit-report-performance-evidence.spec.tsx`. Solo eso: la presentación del bloque de rendimiento llega con el rediseño. Comprobaciones de web: `tsc --noEmit` solo deja el error previo de `lighthouse-fixtures.spec.ts` (módulo no encontrado; lo corrige otro PR); `vitest run` 467 pruebas OK, con ese mismo fichero fallando por la misma causa; `eslint src e2e --max-warnings=0` OK.
+
+**V1 (comprobado).** `parsePublicAuditPublishedReportV1` usa el mismo parser de evidencia que V2 (`public-audit-published-report-evidence-v1.ts`). El tipo nuevo es aditivo: el parser V1 lo acepta, pero ningún código V1 lo emite, y los informes V1 existentes siguen parseando (`public-audit-published-report-v1.spec.ts` en verde). No hay consumidor V1 que haga exhaustivo el tipo.
+
 ## Criterios de aceptación
 
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
@@ -215,7 +233,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 6. **Colector de navegador.** Contexto por perfil, limitación CDP, observadores y prueba Chromium con fixture. Depende de 2, 3 y 4. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-collector-*.ts`: perfiles como datos, limitación CDP inyectable, mapeo de la captura, sesión Playwright y colector de una medición con resultado tipado; 32 pruebas de módulo con dobles y 3 pruebas Chromium con fixture en loopback). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 6». No integrado con el coordinador, el informe ni la bandera (tarea 7).
 7. **Integración.** Conexión tras la bandera, coordinador y publicación en el informe. Depende de 2, 5 y 6. La parte de dimensiones depende de la spec de puntuación.
    - **7a. Orquestación pura.** Mapeo de resultado de perfil a fila `performance_measurement`, orquestador de la etapa (dos perfiles, presupuesto de etapa abierto una vez, reloj y colector inyectables) y diagnóstico seguro por etapa. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-stage*.ts`, con pruebas de módulo y dobles del colector). Sin cableado. Salida validada con el parser de core en las pruebas (bloqueo resuelto, ver «Decisiones propias de la tarea 7a»). Decisiones propias, pendientes de confirmar: ver esa sección.
-   - **7b. Cableado.** Coordinador, informe, flujo del navegador, bandera y compose. Sin implementar.
+   - **7b. Cableado.** Coordinador, informe, flujo del navegador, bandera y compose. **Implementada** (ver «Decisiones propias de la tarea 7b»): bandera `DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED` (worker, `:-true` en `compose.production.yaml` por decisión del desarrollador), ejecución aparte en el coordinador, filas en `performanceMeasurements` con evidencia `performance_measurement`. La nota y las dimensiones no cambian.
 8. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 7.
 
 ## Preguntas abiertas
@@ -230,6 +248,7 @@ Preguntas reales que la entrevista no resuelve. Cada una indica qué tarea bloqu
 6. **Contraste con Lighthouse.** La puerta del CI mide `/app/` y `/app/v2/`, no los dominios auditados. ¿El contraste manual de la decisión 8 se hace sobre páginas de laboratorio con fixtures? Afecta a la aceptación 11.
 7. **Momento de la medición.** ¿Se mide la carga inicial sin interacción (P3) aunque el sitio muestre un banner de consentimiento? Confirmar que la etapa mide la página tal como carga.
 8. **Peso de la puntuación.** El «excesivamente bajo» de la decisión 5 y el umbral de la decisión 6 se tratan en la spec de dimensiones; aquí solo se confirma que P8 no cambia la ponderación.
+9. **Tipo de evidencia (tarea 7b).** ¿Se aprueba el tipo `performance_measurement` de evidencia (decisión 3 de la tarea 7b)? La etiqueta web es provisional hasta el rediseño.
 
 ## Pendiente fuera de esta spec
 

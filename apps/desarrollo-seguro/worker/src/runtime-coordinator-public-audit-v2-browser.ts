@@ -1,20 +1,24 @@
 import type { Socket } from "node:net";
-import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunInputText,
   serializePublicAuditV2BrowserRunFailure,
   serializePublicAuditV2BrowserRunOutput,
+  serializePublicAuditV2PerformanceRunOutput,
   type PublicAuditV2BrowserRunFailureCode,
   type PublicAuditV2BrowserRunInput,
+  type PublicAuditV2BrowserRunResult,
 } from "./public-audit-v2-browser-run-contract.js";
 
-/** Operación V2 del coordinador (la ejecución Docker de W4). Nunca recibe entradas sin validar. */
+/**
+ * Operación V2 del coordinador (la ejecución Docker de W4). Nunca recibe entradas sin validar. Devuelve una observación
+ * o, para una entrada `performance`, las dos filas de rendimiento.
+ */
 export type PublicAuditV2BrowserObserve = (
   input: PublicAuditV2BrowserRunInput,
   signal: AbortSignal,
-) => Promise<PublicAuditV2BrowserObservation>;
+) => Promise<PublicAuditV2BrowserRunResult>;
 
 /**
  * Una petición V2 se reconoce por la clave `budget`, que ninguna petición V1 contiene. Así V1 no cambia:
@@ -74,9 +78,17 @@ export async function answerPublicAuditV2BrowserRequest(
     return serializePublicAuditV2BrowserRunFailure(failureCodesOf(error));
   }
   try {
-    const observation = await observe(input, signal);
+    const result = await observe(input, signal);
+    if (input.performance === true) {
+      if (!Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
+      return serializePublicAuditV2PerformanceRunOutput(
+        { protocolVersion: 1, requestId: input.requestId, performanceMeasurements: result },
+        { requestId: input.requestId },
+      );
+    }
+    if (Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
     return serializePublicAuditV2BrowserRunOutput(
-      { protocolVersion: 1, requestId: input.requestId, observation },
+      { protocolVersion: 1, requestId: input.requestId, observation: result },
       {
         requestId: input.requestId,
         targetUrl: input.targetUrl,

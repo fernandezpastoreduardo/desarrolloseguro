@@ -1,4 +1,10 @@
 import { PUBLIC_AUDIT_CERTAINTIES_V1, PUBLIC_AUDIT_PHASES_V1, type PublicAuditPhaseV1 } from "./public-audit-contract-v1.js";
+import {
+  PUBLIC_AUDIT_PERFORMANCE_PROFILES_V1,
+  PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1,
+  type PublicAuditPerformanceProfileV1,
+  type PublicAuditPerformanceStatusV1,
+} from "./public-audit-performance-measurement-v1.js";
 import { isRecord } from "./public-audit-strict-guards-v2.js";
 import {
   isPublicAuditCookieNameV2,
@@ -33,7 +39,7 @@ export const PUBLIC_AUDIT_PUBLISHED_EVIDENCE_TYPES_V1 = [
   "network", "dns", "tls", "headers", "storage", "websocket", "send_beacon",
   "iframe", "script", "form", "consent", "entity_attribution",
   "cookie", "web_storage", "third_party_request",
-  "identifier_measurement", "identifier_transmission",
+  "identifier_measurement", "identifier_transmission", "performance_measurement",
 ] as const;
 /** Filas de la medición sin cookies (C3b-1 y tras rechazar). Solo existen en `before_consent` o `rejected`; no declaran categoría de dato. */
 const IDENTIFIER_PROVIDER_ID = /^[a-z0-9-]{1,64}$/u;
@@ -69,6 +75,8 @@ export type PublicAuditPublishedEvidenceV1 = EvidenceBase & (
   | { type: "entity_attribution"; hostname: string; attribute: "service" | "organization" | "jurisdiction"; value: string; sourceRefs: string[] }
   | { type: "identifier_measurement"; status: PublicAuditIdentifierMeasurementStatusV1; completedProofs: PublicAuditIdentifierCompletedProofV1[] }
   | { type: "identifier_transmission"; providerId: string; proof: PublicAuditIdentifierProofV1 }
+  /** Referencia de la fila `performance_measurement` de un perfil (solo números, perfil y estado; sin URLs ni valores de página). */
+  | { type: "performance_measurement"; profile: PublicAuditPerformanceProfileV1; status: PublicAuditPerformanceStatusV1 }
 );
 
 export type PublicAuditPublishedRecipientAttributionV1 = {
@@ -213,6 +221,11 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     exact(input, ["evidenceRef", "type", "phase", "observedAt", "providerId", "proof"]);
     if (!isIdentifierPhase(base.phase) || typeof input.providerId !== "string" || !IDENTIFIER_PROVIDER_ID.test(input.providerId)) invalid();
     return { ...base, type: "identifier_transmission", providerId: input.providerId, proof: enumValue(input.proof, PUBLIC_AUDIT_IDENTIFIER_PROOFS_V1) };
+  }
+  if (input.type === "performance_measurement") {
+    exact(input, ["evidenceRef", "type", "phase", "observedAt", "profile", "status"]);
+    if (base.phase !== "before_consent") invalid();
+    return { ...base, type: "performance_measurement", profile: enumValue(input.profile, PUBLIC_AUDIT_PERFORMANCE_PROFILES_V1), status: enumValue(input.status, PUBLIC_AUDIT_PERFORMANCE_STATUSES_V1) };
   }
   exact(input, ["evidenceRef", "type", "phase", "observedAt", "hostname", "attribute", "value", "sourceRefs"]);
   const entitySourceRefs = references(input.sourceRefs, sourceRefs, false);

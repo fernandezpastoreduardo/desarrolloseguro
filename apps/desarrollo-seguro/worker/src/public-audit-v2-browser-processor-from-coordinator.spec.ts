@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPublicAuditV2BrowserProcessorFromCoordinator } from "./public-audit-v2-browser-processor-from-coordinator.js";
+import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
@@ -33,7 +34,7 @@ function coordinatorReplying(answer: (requestId: string) => string) {
   });
 }
 
-function build(exchange: PublicAuditV2BrowserCoordinatorExchange, afterReject?: boolean) {
+function build(exchange: PublicAuditV2BrowserCoordinatorExchange, afterReject?: boolean, performance?: boolean) {
   const onProgress = vi.fn();
   const execute = vi.fn(async () => ({ checks: NETWORK_CHECKS }));
   const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
@@ -43,6 +44,7 @@ function build(exchange: PublicAuditV2BrowserCoordinatorExchange, afterReject?: 
     onProgress,
     exchange,
     afterReject,
+    performance,
   });
   return { processor, onProgress, execute };
 }
@@ -138,4 +140,41 @@ describe("createPublicAuditV2BrowserProcessorFromCoordinator: paso 2a afterRejec
     expect(serialized).not.toContain("afterReject");
   });
 });
+
+describe("createPublicAuditV2BrowserProcessorFromCoordinator con la etapa de rendimiento (tarea 7b)", () => {
+  it("sin la bandera no envía ninguna ejecución de rendimiento al coordinador", async () => {
+    const exchange = coordinatorReplying((requestId) => JSON.stringify({ protocolVersion: 1, requestId, observation: OBSERVATION }) + "\n");
+    const { processor } = build(exchange);
+
+    await processor.execute(CLAIM, new AbortController().signal);
+
+    const lines = exchange.mock.calls.map(([line]) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines.some((line) => line.performance === true)).toBe(false);
+  });
+
+  it("con la bandera pide una ejecución aparte de rendimiento tras la observación y publica sus filas", async () => {
+    const exchange = vi.fn<PublicAuditV2BrowserCoordinatorExchange>(async (line) => {
+      const request = JSON.parse(line) as { requestId: string; performance?: true };
+      const body = request.performance === true
+        ? { performanceMeasurements: PERFORMANCE_ROWS }
+        : { observation: OBSERVATION };
+      return JSON.stringify({ protocolVersion: 1, requestId: request.requestId, ...body }) + "\n";
+    });
+    const { processor } = build(exchange, undefined, true);
+
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+
+    const lines = exchange.mock.calls.map(([line]) => JSON.parse(line) as Record<string, unknown>);
+    expect(lines.filter((line) => line.performance === true)).toHaveLength(1);
+    expect(lines.filter((line) => line.performance !== true)).toHaveLength(1);
+    expect(result).toMatchObject({ outcome: "incomplete" });
+    if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+    expect((result.report as { performanceMeasurements?: unknown }).performanceMeasurements).toEqual(PERFORMANCE_ROWS);
+  });
+});
+
+const PERFORMANCE_ROWS = notMeasuredPerformanceRows(
+  { mobile: "3f0c9a52-1d7e-4b8a-9c3e-2a6f5d4b1e10", desktop: "8d1e2f3a-4b5c-4d6e-8f70-123456789abc" },
+  "2026-12-16T10:00:05.000Z",
+);
 

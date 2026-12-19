@@ -135,6 +135,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     runComposition,
     reportId: input.reportId,
     ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
+    ...(capture.performanceMeasurements === undefined ? {} : { performanceMeasurements: capture.performanceMeasurements }),
     findings,
     modelAdvisories: [],
     factGroups,

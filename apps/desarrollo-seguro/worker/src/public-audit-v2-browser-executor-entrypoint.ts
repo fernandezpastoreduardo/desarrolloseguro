@@ -13,6 +13,11 @@ import {
   type PublicAuditV2BrowserObservationDiagnostic,
 } from "./public-audit-v2-browser-observation.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
+import { runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
+import {
+  PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_RECEIVED_BYTES,
+  PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS,
+} from "./public-audit-v2-performance-budget-limits.js";
 import { createDefaultPublicAuditTrackerCatalogV2, type PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import {
   PUBLIC_AUDIT_V2_BROWSER_RUN_INPUT_MAX_BYTES,
@@ -20,9 +25,11 @@ import {
   parsePublicAuditV2BrowserRunInputText,
   serializePublicAuditV2BrowserRunFailure,
   serializePublicAuditV2BrowserRunOutput,
+  serializePublicAuditV2PerformanceRunOutput,
   type PublicAuditV2BrowserRunFailureCode,
   type PublicAuditV2BrowserRunInput,
 } from "./public-audit-v2-browser-run-contract.js";
+import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 
 /** Códigos de salida del entrypoint. Todo fallo también emite su línea de fallo en stdout. */
 export const PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES = {
@@ -50,6 +57,11 @@ export type PublicAuditV2BrowserExecutorDependencies = {
    * por defecto. El ejecutor no decide la bandera: la frontera del coordinador ya la comprobó.
    */
   catalog?: PublicAuditTrackerCatalogV2;
+  /**
+   * Etapa de rendimiento (ejecución aparte, entrada `performance`). Devuelve siempre dos filas; sus fallos ya son
+   * `not_measured_failed`. Inyectable para pruebas; en producción, `runPublicAuditV2PerformanceRun`.
+   */
+  measurePerformance(options: { targetUrl: string; proxyUrl: string }): Promise<PublicAuditPerformanceMeasurementV1[]>;
 };
 
 /**
@@ -75,6 +87,10 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   }
   if (parseObservationProxyUrl(deps.proxyUrl) === null) {
     return fail(deps, ["proxy_invalid"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+  }
+  // Ejecución de rendimiento: independiente de la observación, con su propio presupuesto y sin consentimiento.
+  if (input.performance === true) {
+    return runPerformance(deps, input, deps.proxyUrl);
   }
   // La observación solo acepta el tiempo como presupuesto variable; las peticiones y los bytes usan
   // los máximos de V1. Un presupuesto menor no se aplicaría, así que se rechaza en lugar de ignorarse.
@@ -134,6 +150,38 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
   return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
 }
 
+/**
+ * Ejecuta la etapa de rendimiento y escribe sus dos filas. El presupuesto de la ejecución debe ser el de la etapa (P6):
+ * el proxy de egreso de esta ejecución solo cuenta sus bytes. Un fallo de la etapa ya llega como filas `not_measured_failed`.
+ */
+async function runPerformance(
+  deps: PublicAuditV2BrowserExecutorDependencies,
+  input: PublicAuditV2BrowserRunInput,
+  proxyUrl: string,
+): Promise<number> {
+  if (input.budget.maxRequests !== PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS ||
+      input.budget.maxReceivedBytes !== PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_RECEIVED_BYTES) {
+    return fail(deps, ["budget_unsupported"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.configInvalid);
+  }
+  let rows: PublicAuditPerformanceMeasurementV1[];
+  try {
+    rows = await deps.measurePerformance({ targetUrl: input.targetUrl, proxyUrl });
+  } catch {
+    return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+  }
+  let line: string;
+  try {
+    line = serializePublicAuditV2PerformanceRunOutput(
+      { protocolVersion: 1, requestId: input.requestId, performanceMeasurements: rows },
+      { requestId: input.requestId },
+    );
+  } catch (error) {
+    return fail(deps, codesOf(error), PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
+  }
+  deps.writeLine(line);
+  return PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success;
+}
+
 /** Adjunta la causa interna de navegación a un fallo `failed`; el resto de observaciones no cambian. */
 function withNavigationCause(
   observation: PublicAuditV2BrowserObservation,
@@ -184,6 +232,7 @@ async function main(): Promise<number> {
     proxyUrl: process.env.DS_PRIVACY_PROXY_URL,
     observe: observePublicAuditV2BeforeChoice,
     createAfterObserve: () => createPublicAuditV2RejectAfterObserve(),
+    measurePerformance: (options) => runPublicAuditV2PerformanceRun(options),
   });
 }
 

@@ -8,10 +8,12 @@ import type {
   PublicAuditCausalValidationV1,
   PublicAuditPublishedReportV2,
   PublicAuditPublishedLegitimateInterestOptionsV2,
+  PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import {
   assemblePublicAuditReportV2,
 } from "./public-audit-report-assembler-v2.js";
+import { performanceEvidenceOf } from "./public-audit-v2-performance-evidence.js";
 import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
 
 const INPUT_KEYS = [
@@ -19,7 +21,7 @@ const INPUT_KEYS = [
   "diagnostics", "limitations", "summaryCode",
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements"];
 
 export type PublicAuditReportComposerV2Input = {
   runComposition: PublicAuditRunComposerV2Result;
@@ -34,6 +36,8 @@ export type PublicAuditReportComposerV2Input = {
   summaryCode: "audit_complete" | "audit_incomplete" | "accredited_findings" | "confirmed_legal_violation";
   /** Hecho inicial de opciones LI (F0). Ausente si no es publicable. */
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
+  /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
+  performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -61,7 +65,9 @@ export function composePublicAuditReportV2(
       modelAdvisories: input.modelAdvisories,
       factGroups: input.factGroups,
       sources: input.sources,
-      evidence: composition.evidence,
+      evidence: input.performanceMeasurements === undefined
+        ? composition.evidence
+        : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)],
       recipientObservationStatus: composition.recipientObservationStatus,
       dataFlows: composition.dataFlows,
       legalConsequences: input.legalConsequences,
@@ -70,6 +76,7 @@ export function composePublicAuditReportV2(
       summaryCode: input.summaryCode,
       facts: composition.captureFacts,
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
+      ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

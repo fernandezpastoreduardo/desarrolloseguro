@@ -1,12 +1,17 @@
 import { randomUUID } from "node:crypto";
-import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
+import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET, type PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import {
   PublicAuditV2BrowserRunFailedError,
   parsePublicAuditV2BrowserRunOutputText,
+  parsePublicAuditV2PerformanceRunOutputText,
   readPublicAuditV2BrowserRunFailureText,
   serializePublicAuditV2BrowserRunInput,
 } from "./public-audit-v2-browser-run-contract.js";
+import {
+  PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_RECEIVED_BYTES,
+  PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS,
+} from "./public-audit-v2-performance-budget-limits.js";
 import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
 
 export type PublicAuditV2BrowserCoordinatorClientOptions = {
@@ -30,6 +35,11 @@ export type PublicAuditV2BrowserCoordinatorClient = {
     signal: AbortSignal,
     options?: PublicAuditV2BrowserObserveOptions,
   ): Promise<PublicAuditV2BrowserObservation>;
+  /**
+   * Etapa de rendimiento (tarea 7b): una ejecución aparte en el coordinador que devuelve las dos filas de P7. Un fallo
+   * del coordinador lanza `PublicAuditV2BrowserRunFailedError`; el procesador lo convierte en filas `not_measured_failed`.
+   */
+  measurePerformance(targetUrl: string, signal: AbortSignal): Promise<PublicAuditPerformanceMeasurementV1[]>;
 };
 
 /**
@@ -67,6 +77,25 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       return parsePublicAuditV2BrowserRunOutputText(text, {
         requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions,
       }).observation;
+    },
+    async measurePerformance(targetUrl, signal) {
+      const canonicalUrl = parseScanTargetUrl(targetUrl).targetUrl;
+      const requestId = createRequestId();
+      const line = serializePublicAuditV2BrowserRunInput({
+        protocolVersion: 1,
+        requestId,
+        targetUrl: canonicalUrl,
+        budget: {
+          timeoutMs: PRIVACY_BROWSER_BUDGET.durationMs,
+          maxRequests: PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS,
+          maxReceivedBytes: PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_RECEIVED_BYTES,
+        },
+        performance: true as const,
+      });
+      const text = await options.exchange(line, signal);
+      const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
+      if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
+      return parsePublicAuditV2PerformanceRunOutputText(text, { requestId }).performanceMeasurements;
     },
   };
 }

@@ -15,6 +15,8 @@ import {
   type PublicAuditModelAdvisoryV2,
   type PublicAuditRequestedUrl404AdmissionContextV1,
   type PublicAuditPublishedLegitimateInterestOptionsV2,
+  parsePublicAuditPerformanceMeasurementsV1,
+  type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 
@@ -23,7 +25,7 @@ const INPUT_KEYS = [
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportAssemblerV2Input = {
@@ -42,6 +44,7 @@ export type PublicAuditReportAssemblerV2Input = {
   summaryCode: "audit_complete" | "audit_incomplete" | "accredited_findings" | "confirmed_legal_violation";
   facts: unknown;
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
+  performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
 };
 
 /** Builds and causally validates a public V2 report; it never creates identities or performs I/O. */
@@ -57,6 +60,12 @@ export function assemblePublicAuditReportV2(
         typeof causalValidation.validateCausalGroup !== "function") invalid();
     const run = input.run;
     const facts = parsePublicAuditCaptureDeterministicFactsV2(input.facts);
+    // Las filas de rendimiento se validan con el contrato de core frente a la evidencia publicada del informe.
+    const performanceMeasurements = input.performanceMeasurements === undefined
+      ? undefined
+      : parsePublicAuditPerformanceMeasurementsV1(input.performanceMeasurements, {
+        evidenceRefs: input.evidence.map(({ evidenceRef }) => evidenceRef),
+      });
     if (facts.runId !== run.runId || facts.requestedHostname !== run.hostname || facts.requestId !== run.deterministicMeasurements.requestId) invalid();
     const rubric = deriveRubric(input);
     const candidate = {
@@ -115,6 +124,7 @@ export function assemblePublicAuditReportV2(
       navigationEvents: run.navigationEvents,
       deterministicMeasurements: publishDeterministicMeasurementsV1(run.deterministicMeasurements),
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
+      ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,

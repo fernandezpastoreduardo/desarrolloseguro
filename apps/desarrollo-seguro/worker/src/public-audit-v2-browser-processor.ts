@@ -1,5 +1,9 @@
 import { randomUUID } from "node:crypto";
-import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
+import {
+  parsePublicAuditPerformanceMeasurementsV1,
+  type PublicAuditCaptureCaptureCauseV2,
+  type PublicAuditPerformanceMeasurementV1,
+} from "@desarrolloseguro/core";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-browser-coordinator-client.js";
 import type {
@@ -21,6 +25,7 @@ import {
 } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
+import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import {
   annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
@@ -47,6 +52,11 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   cookieless?: boolean;
   /** Pide las lecturas del panel de opciones LI (pieza A). Con `false` (defecto) la entrada no cambia. */
   legitimateInterestOptions?: boolean;
+  /**
+   * Etapa de rendimiento (tarea 7b): ejecución aparte que devuelve dos filas `performance_measurement`. Ausente = la
+   * bandera está apagada: no se ejecuta nada y el informe no cambia. Sus fallos se convierten en filas `not_measured_failed`.
+   */
+  measurePerformance?(targetUrl: string, signal: AbortSignal): Promise<PublicAuditPerformanceMeasurementV1[]>;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   now?: () => Date;
@@ -73,9 +83,12 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       if ("outcome" in measurement) return measurement;
       try {
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement);
+        // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
+        const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         dependencies.onProgress({ stage: "capture", code: browser.progressCode });
+        const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
         const result = assembleIncompleteProcessorResultV2({
-          measurement: runEndingAt(measurement, browser.lastObservedAt), capture: browser.capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
+          measurement: runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance)), capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
         });
         dependencies.onProgress({ stage: "assembly", code: "completed" });
@@ -85,6 +98,34 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       }
     },
   };
+}
+
+/**
+ * Ejecuta la etapa de rendimiento sin lanzar nunca: un fallo de la ejecución se publica como dos filas `not_measured_failed`
+ * y el informe conserva el resto. Sin dependencia (bandera apagada) devuelve `undefined` y no cambia nada.
+ */
+async function withPerformanceStage(
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
+  claim: PublicAuditProcessorClaimV2,
+  signal: AbortSignal,
+  createId: () => string,
+): Promise<PublicAuditPerformanceMeasurementV1[] | undefined> {
+  if (dependencies.measurePerformance === undefined) return undefined;
+  try {
+    // Filas que no cumplen el contrato (cardinalidad, perfiles, forma) son un fallo de la etapa, no un informe roto.
+    return parsePublicAuditPerformanceMeasurementsV1(await dependencies.measurePerformance(claim.targetUrl, signal));
+  } catch {
+    const observedAt = (dependencies.now ?? (() => new Date()))().toISOString();
+    return notMeasuredPerformanceRows({ mobile: createId(), desktop: createId() }, observedAt);
+  }
+}
+
+/** Instante más tardío entre las lecturas del consentimiento y las filas de rendimiento; `undefined` si no hay ninguna. */
+function latestInstant(consentInstant: string | undefined, performance: readonly PublicAuditPerformanceMeasurementV1[] | undefined): string | undefined {
+  const instants = [consentInstant, ...(performance ?? []).map(({ observedAt }) => observedAt)].filter((value): value is string => value !== undefined);
+  if (instants.length === 0) return undefined;
+  const [first, ...rest] = instants;
+  return rest.reduce((latest, instant) => (Date.parse(instant) > Date.parse(latest) ? instant : latest), first);
 }
 
 /**

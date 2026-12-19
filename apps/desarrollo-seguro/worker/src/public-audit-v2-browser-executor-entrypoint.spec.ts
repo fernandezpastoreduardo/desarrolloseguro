@@ -37,6 +37,7 @@ function dependencies(overrides: Partial<PublicAuditV2BrowserExecutorDependencie
     writeLine: (line) => lines.push(line),
     proxyUrl: PROXY_URL,
     observe,
+    measurePerformance: vi.fn(async () => []),
     ...overrides,
   };
   return { deps, lines, observe };
