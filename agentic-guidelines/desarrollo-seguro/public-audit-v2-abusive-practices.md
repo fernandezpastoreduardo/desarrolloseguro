@@ -7,6 +7,7 @@ Fuentes de decisión:
 - Entrevista de requisitos sobre prácticas abusivas (2026-12-19), respuestas 1 a 16, una pregunta por turno (norma 11).
 - Dictamen #4 sobre prácticas abusivas (2026-12-18), que fija las bases jurídicas y los límites de redacción.
 - Dictamen #7 sobre consentimiento condicionado a un pago (2026-12-19), cuyo texto y tabla de calificaciones se reproducen en esta spec.
+- Dictamen #8 sobre la Consulta 7 (2026-12-19): esfuerzo de rechazo, muro de pago, cookies mal clasificadas, revisión humana, retención. Criterios y textos literales en la sección «Dictamen Consulta 7 (2026-12-19)».
 - Spec hermana para el bloque de interés legítimo: [`public-audit-v2-legitimate-interest-options.md`](public-audit-v2-legitimate-interest-options.md). Sus piezas A (hecho medido de panel), B (catálogo de tecnologías y finalidades) y C (decodificador TCF 2.3) son dependencias de este documento.
 - Base de cookies: [`legal-cookie-audit.md`](legal-cookie-audit.md).
 
@@ -40,7 +41,7 @@ Respuestas de la entrevista (2026-12-19), tal cual se dieron, salvo las marcas d
 2. **Segundo bloque: número de proveedores (Q8): A.** Es el siguiente bloque tras el de interés legítimo.
 3. **Fuente del número de proveedores (Q9): C.** Se usan ambas fuentes: el panel visible y el estado técnico TCF/`disclosedVendors` decodificado en memoria. Se publican las dos cifras con su origen. Si no coinciden, se dice. Si solo hay una fuente, se indica cuál.
 4. **Presentación del número de proveedores (Q10): A.** Solo dato («el mecanismo presenta N proveedores»). Sin comparación, sin aviso y sin efecto en la puntuación. La mediana (B) se valorará solo cuando haya datos suficientes.
-5. **Esfuerzo de rechazo de proveedores (Q11): C.** Hecho medido (clics para rechazar todos frente a clics para aceptar) y candidato cuando el rechazo exige mucho más esfuerzo. **El umbral no está fijado.** El candidato no se publica hasta la consulta del abogado (Consulta 7; ver «Preguntas abiertas»).
+5. **Esfuerzo de rechazo de proveedores (Q11): C.** Hecho medido (clics para rechazar todos frente a clics para aceptar) y candidato cuando el rechazo exige mucho más esfuerzo. **Umbral fijado por el abogado en la Consulta 7 (dictamen #8): +2 clics o más, con las condiciones de la sección «Dictamen Consulta 7 (2026-12-19)».** Decidido por el abogado; sustituye a la decisión previa de no fijar umbral (norma 32 de `AGENTS.md`). El candidato se publica automáticamente.
 6. **Detección de muro de pago (Q12): C.** Para publicar el hecho se exigen a la vez: texto con vocabulario cerrado y versionado, y una alternativa estructural de pago (enlace o botón a suscripción). Una sola señal da solo «indicio». El auditor no contrata nada ni lee el contenido de pago.
 7. **Contenido publicado del muro de pago (Q13).** Decidido por el abogado; **sustituye a la decisión previa** (norma 32 de `AGENTS.md`). Dictamen #7: sí hay candidato «Consentimiento condicionado a una alternativa de pago» cuando la elección es exclusiva entre pagar y aceptar el seguimiento. Sin umbral económico automático.
 8. **«Lo declarado» para cookies mal clasificadas (Q14): C.** Solo la categoría que presenta el panel del CMP. La política de cookies en texto libre queda para una fase posterior con dictamen.
@@ -52,6 +53,121 @@ Decisiones del abogado que prevalecen sobre las respuestas anteriores (norma 32 
 - **Muro de pago (dictamen #7, 2026-12-19):** la validez del consentimiento condicionado a un pago es discutible. No se afirma que el modelo sea infracción por sí mismo, y la existencia de una alternativa de pago no garantiza la validez. Esto sustituye la idea de candidato general de muro de pago del dictamen #4. Decidido por el abogado; sustituye a la decisión previa.
 - **Título del muro de pago:** el dictamen #4 proponía «Acceso condicionado al consentimiento o al pago». Para el candidato se aplica el título del dictamen #7 («Consentimiento condicionado a una alternativa de pago»). Decidido por el abogado; sustituye a la decisión previa.
 - **Interés legítimo y proveedores:** el dictamen #4 exige medir, para el número de proveedores, los declarados, los enumerados, los que tienen consentimiento activado, los que tienen interés legítimo activado, las interacciones mínimas para oponerse, los mecanismos por finalidad y los contactados. La respuesta Q10 limita la publicación a la cifra de declarados. Las demás magnitudes quedan como datos internos no publicados hasta nuevo dictamen.
+- **Consulta 7 (dictamen #8, 2026-12-19):** criterios de esfuerzo de rechazo, muro de pago, cookies mal clasificadas, revisión humana y retención. Decidido por el abogado; se aplica la sección siguiente y sustituye las decisiones previas que se marcan en cada bloque.
+
+## Dictamen Consulta 7 (2026-12-19)
+
+Dictamen #8 del abogado. Fija criterios, textos y plazos de esta spec. Los umbrales, plazos y el vocabulario son **decisiones metodológicas recomendadas**, no obligaciones legales. Las decisiones que sustituyen una decisión previa llevan la marca de la norma 32 de `AGENTS.md` en su bloque.
+
+### Esfuerzo de rechazo (bloque A)
+
+| Resultado | Condición |
+|---|---|
+| Hecho medido | Mismo número de clics que para aceptar, o +1 clic, en la misma capa |
+| Candidato | Basta una de estas condiciones: +2 clics o más; aceptar en primera capa y rechazar exige otra capa; aceptación global con rechazo proveedor a proveedor |
+| No evaluable | Recorrido de rechazo no determinable |
+
+El umbral de 2 clics es una decisión metodológica propia del proyecto, no legal.
+
+Condiciones de medición:
+
+- Mismo conjunto de proveedores y finalidades en ambos flujos.
+- Se cuenta el clic de confirmar o guardar.
+- No se cuentan acciones evitables mediante controles globales.
+- Se distingue el rechazo de la oposición al interés legítimo.
+- Un control que el auditor no localizó no se da por inexistente.
+- Cada CMP se evalúa por separado.
+- Si la aceptación no se ejecuta, el resultado indica «recorrido ofrecido», no «ejecutado».
+- Los muros de pago se evalúan por su regla (bloque B), sin duplicarse aquí.
+
+Publicación: **automática**, sin revisión humana.
+
+- Título: «Mayor esfuerzo para rechazar que para aceptar el consentimiento».
+- Texto literal: «En el mecanismo de consentimiento analizado se ha observado que rechazar las finalidades no necesarias requiere más acciones o niveles de navegación que aceptarlas. Esta diferencia puede condicionar la libertad de elección del usuario. La observación constituye un candidato a revisión jurídica y no una declaración de infracción legal.»
+- Acompañar el texto con el número de clics y de capas.
+- Bases citadas: artículo 22.2 LSSI; artículos 4.11 y 7 RGPD; guía de la AEPD, apartado 3.2.1; directrices del CEPD sobre banners de cookies, apartado 3, práctica A. El artículo 7.3 RGPD se aplica solo a la retirada (revisión humana).
+
+### Muro de pago (bloque B)
+
+**Publicación automática** del candidato «Consentimiento condicionado a una alternativa de pago» (B.3) si se cumplen a la vez:
+
+- opción de aceptar el seguimiento declarada;
+- alternativa de pago;
+- ambas en el mismo mecanismo o servicio;
+- sin alternativa gratuita sin seguimiento;
+- evidencia mínima (B.5).
+
+Solo se usa el texto aprobado de B.3. Los textos ambiguos o las traducciones no validadas pasan a **revisión interna**.
+
+**Regla de detección:** ninguna expresión aislada activa el candidato. Se exige conjuntamente una expresión de aceptación ligada al consentimiento, una expresión que liga la alternativa al pago, una relación estructural entre ambas, el mismo servicio y la ausencia de alternativa gratuita sin seguimiento. El importe exacto no es imprescindible.
+
+**Vocabulario inicial** (lista pendiente de validación antes de automatizar; nada se incorpora por IA sin validación):
+
+- Expresiones de aceptación: «Aceptar cookies y continuar», «Aceptar publicidad personalizada», «Consentir y acceder», «Aceptar seguimiento», «Aceptar cookies de publicidad», «Consentir publicidad personalizada».
+- Expresiones de alternativa económica: «Rechazar y suscribirse», «Continuar sin aceptar mediante suscripción», «Acceder sin cookies publicitarias por un importe», «Suscribirse sin seguimiento», «Pagar para acceder sin aceptar», «Rechazar el seguimiento mediante pago».
+- Insuficientes solas: «Suscríbete», «Hazte premium», «Acceso exclusivo», «Sin publicidad», «Continuar», «Aceptar», «Rechazar», «Hazte socio», «Apoya nuestro medio».
+
+### Textos con revisión humana previa (bloque B)
+
+Estos resultados **no se publican automáticamente**. Requieren valoración individualizada y, si se elevan a infracción, nunca se publican de forma automática.
+
+**(a)** Título: «Posible falta de equivalencia entre las alternativas de acceso».
+
+> Se han observado diferencias entre las alternativas de acceso mediante consentimiento y mediante pago que podrían afectar a su equivalencia. Estas diferencias requieren una valoración individualizada para determinar si el usuario dispone de una alternativa efectiva al consentimiento. No se atribuye una infracción legal.
+
+Condición: diferencias concretas con evidencia. Si las condiciones no son accesibles, no se evalúa.
+
+**(b)** Título: «Posibles obstáculos para retirar el consentimiento».
+
+> Se han observado dificultades concretas en el mecanismo disponible para retirar un consentimiento previamente otorgado. Estas circunstancias podrían afectar al ejercicio efectivo del derecho de retirada y requieren una valoración individualizada conforme al artículo 7.3 del RGPD. No se atribuye una infracción legal.
+
+Indicios: login innecesario, trámite complejo, pasos injustificados, retirada no guardada, pago para retirar. Requiere evaluar un consentimiento previamente otorgado: si la aceptación no se ejecuta, no se evalúa y solo se registran los controles visibles.
+
+**(c)** Título: «Condiciones económicas potencialmente limitantes de la libertad de consentimiento».
+
+> Las condiciones económicas de la alternativa de acceso sin consentimiento presentan circunstancias que, tras una revisión individualizada, podrían limitar la libertad de elección del usuario. Se requiere una valoración jurídica adicional de dichas condiciones. No se ha determinado la existencia de un precio ilegal ni de una infracción legal.
+
+No se usa el término «precio abusivo» ni se publica por superar una cantidad: se documenta la circunstancia concreta. Si no existe circunstancia concreta, queda solo el candidato general de B.3.
+
+### Cookies mal clasificadas (bloque C)
+
+- Título: «Posible clasificación incorrecta de una cookie como necesaria».
+- Texto literal: «El mecanismo de consentimiento presenta como necesaria una cookie cuya finalidad documentada en el catálogo de tecnologías de Desarrollo Seguro se corresponde con funciones que podrían requerir consentimiento. Esta discrepancia requiere comprobar su finalidad efectiva y las circunstancias de su utilización. No se atribuye una infracción legal.»
+- Publicación **automática** si: la cookie es inequívoca; el CMP la clasifica como «necesaria»; existe documentación específica verificable de su finalidad; hay correspondencia entre nombre y dominio; y no hay ambigüedad. No basta con que el proveedor haga seguimiento.
+- Atribución a la fuente: «El mecanismo de consentimiento presenta esta cookie como necesaria» (no «la política declara»).
+- Base citada: directrices del CEPD sobre banners de cookies, apartado 8, práctica I.
+
+### Retención
+
+- Capturas y evidencias originales: **30 días**.
+- Resultados estructurados ordinarios: **90 días**.
+- Evidencia que respalda candidatos publicados: **12 meses**.
+- Resoluciones de revisión y de rectificación: **12 meses** desde su cierre.
+- Agregados anónimos: sin plazo.
+- Una reclamación amplía la retención hasta su resolución.
+- Nunca se conservan valores de cookies, identificadores ni credenciales.
+- Si el sitio corrige, el candidato se actualiza o se retira. No queda un candidato publicado sin respaldo: tras borrar las capturas, se conserva la evidencia estructurada o se reverifica.
+- El precio de la alternativa de pago puede conservarse internamente (importe literal, moneda, periodicidad, permanencia, promociones, fecha, URL depurada y texto de condiciones), sin publicarse en el hecho.
+
+### Tabla final: publicación automática frente a revisión humana
+
+| Resultado | Tratamiento |
+|---|---|
+| Recuento de proveedores, clics y capas | Publicación automática |
+| Mayor esfuerzo para rechazar | Publicación automática |
+| Consentimiento condicionado a una alternativa de pago | Publicación automática con las condiciones de B.3 |
+| Clasificación incorrecta de una cookie como necesaria | Publicación automática con las condiciones de C |
+| Falta de equivalencia, obstáculos a la retirada, condiciones económicas | Revisión humana previa |
+| Elevar cualquier candidato a infracción | Revisión humana previa; nunca automática |
+
+Salvaguardas comunes:
+
+- Sin cuantías.
+- Sin acumular resultados ni niveles.
+- Sin atribuir intención fraudulenta.
+- No se presenta ningún resultado como sanción.
+- Sin evidencia, el resultado es no evaluable.
+- Procedimiento de revisión y rectificación accesible.
 
 ## Modelo de hechos y niveles
 
@@ -79,7 +195,7 @@ Un hecho no implica candidato, ni un candidato implica hallazgo. Los niveles no 
 ### A.2. Esfuerzo de rechazo
 
 - **Hecho medido:** número de clics necesarios para rechazar todos los proveedores frente al número de clics para aceptar, en flujos independientes y en contexto limpio. Cada medición registra la ruta de clics por su etiqueta y su posición, sin valores ni datos personales.
-- **Candidato:** se activa cuando el rechazo exige **mucho más esfuerzo** que la aceptación. Esta condición no tiene umbral fijado (ver «Preguntas abiertas», punto 1). Hasta que el abogado lo fije y apruebe el texto, el candidato **no se publica**; el hecho medido sí puede publicarse.
+- **Candidato:** se activa cuando el rechazo exige **mucho más esfuerzo** que la aceptación, con las condiciones de la sección «Dictamen Consulta 7 (2026-12-19)»: +2 clics o más; aceptar en primera capa y rechazar exigiendo otra capa; o aceptación global con rechazo proveedor a proveedor. El umbral de 2 clics lo fija el abogado: decidido por el abogado, sustituye a la decisión previa de no fijar umbral. El candidato se publica **automáticamente** con el título y el texto de esa sección. El hecho medido se publica con sus propias reglas.
 - Ningún candidato de esfuerzo cita cuantías, máximos ni comparaciones con otros sitios.
 
 ### Criterios de aceptación del bloque A
@@ -88,7 +204,9 @@ Un hecho no implica candidato, ni un candidato implica hallazgo. Los niveles no 
 - A2. Si N y M difieren, el texto lo indica. Si falta una fuente, figura «no evaluada» con su motivo.
 - A3. El número se presenta sin comparación, aviso ni efecto en la puntuación.
 - A4. El texto no afirma que los proveedores recibieran datos.
-- A5. Dos flujos independientes con clics medidos producen el hecho de esfuerzo; sin umbral aprobado, no hay candidato de esfuerzo.
+- A5. Dos flujos independientes con clics medidos producen el hecho de esfuerzo. Con +2 clics o más, o con cualquiera de las otras condiciones de candidato, producen además el candidato con el título y el texto del dictamen. Con mismo número de clics o +1 en la misma capa, solo hecho medido.
+- A7. Un control de rechazo no localizado no se da por inexistente; el resultado queda no evaluado.
+- A8. Si la aceptación no se ejecuta, el texto indica «recorrido ofrecido», no «ejecutado».
 - A6. Ningún resultado del bloque contiene cuantías ni sumas.
 
 ## Bloque B. Muro de pago «paga o acepta»
@@ -101,6 +219,8 @@ La detección exige **dos condiciones a la vez** para publicar el hecho:
 2. **Alternativa estructural de pago:** un enlace o botón que lleva a una suscripción o a una oferta de pago.
 
 Con **una sola señal**, el resultado es **«indicio»**: no se publica como hecho ni como candidato. El auditor no contrata nada, no completa formularios de pago y no lee el contenido de pago.
+
+La regla conjunta del dictamen (sección «Dictamen Consulta 7 (2026-12-19)») exige, además, expresión de aceptación ligada al consentimiento, expresión que liga la alternativa al pago, relación estructural entre ambas, mismo servicio y ausencia de alternativa gratuita sin seguimiento. Ninguna expresión aislada activa el candidato. La lista inicial de vocabulario debe validarse antes de automatizar (ver «Preguntas abiertas», punto 1).
 
 ### B.2. Hecho publicable
 
@@ -125,23 +245,25 @@ Si las finalidades solo se conocen por lo declarado en el CMP, el texto indica q
 
 El candidato se activa solo en la fila de «elección exclusiva pagar/aceptar seguimiento» de la tabla de calificaciones.
 
+**Publicación automática** si se cumplen las condiciones de la sección del dictamen (aceptación del seguimiento declarada, alternativa de pago, ambas en el mismo mecanismo o servicio, sin alternativa gratuita sin seguimiento y evidencia mínima), y solo con el texto literal anterior. Los textos ambiguos o las traducciones no validadas pasan a revisión interna. Decidido por el abogado; sustituye a la decisión previa de dejar pendiente el modo de publicación.
+
 ### B.4. Tabla de calificaciones (dictamen #7)
 
 | Situación observada | Resultado |
 |---|---|
 | Muro de pago convencional sin alternativa basada en aceptar el seguimiento | **No hallazgo** |
-| Elección exclusiva entre pagar y aceptar el seguimiento | **Candidato** «Consentimiento condicionado a una alternativa de pago» (texto B.3) |
+| Elección exclusiva entre pagar y aceptar el seguimiento | **Candidato** con publicación automática (texto B.3) |
 | Alternativa gratuita sin seguimiento | **Hecho medido** |
-| Alternativa de pago aparentemente no equivalente | **Candidato reforzado** (sin texto aprobado; ver «Preguntas abiertas») |
-| Precio potencialmente disuasorio | **Candidato sujeto a revisión humana** (sin umbral económico automático) |
-| Obstáculos para retirar el consentimiento | **Candidato a revisión jurídica** (sin texto aprobado) |
+| Alternativa de pago aparentemente no equivalente | **Revisión humana previa**, con el texto (a) de la sección del dictamen |
+| Precio potencialmente disuasorio | **Revisión humana previa**, con el texto (c) de la sección del dictamen. Sin umbral económico automático |
+| Obstáculos para retirar el consentimiento | **Revisión humana previa**, con el texto (b) de la sección del dictamen |
 | Tecnologías no exentas antes de elegir | **Hallazgo independiente**, solo si hay prueba (remite al bloque de interés legítimo y a la regla LSSI de cookies) |
 
-Las filas sin texto aprobado no se publican hasta que el abogado apruebe su redacción.
+Todas las filas tienen texto aprobado en el dictamen #8. Las filas de revisión humana previa no se publican sin esa revisión. Decidido por el abogado; sustituye a la decisión previa de dejar esas filas sin texto.
 
 ### B.5. Evidencia
 
-- Captura de las alternativas visibles, con el texto literal de las condiciones, y el precio y periodicidad solo si son visibles. No se conserva ni publica el precio de la alternativa de pago más allá del dato literal necesario para la tabla (ver «Preguntas abiertas», punto 4).
+- Captura de las alternativas visibles, con el texto literal de las condiciones, y el precio y periodicidad solo si son visibles. El precio puede conservarse internamente (importe literal, moneda, periodicidad, permanencia, promociones, fecha, URL depurada y texto de condiciones), sin publicarse en el hecho. Decidido por el abogado; sustituye a la decisión previa de no decidirlo.
 - Finalidades declaradas en el CMP.
 - Alternativas gratuitas observadas.
 - URL normalizada, fecha, hora y diferencias observables entre flujos.
@@ -152,16 +274,18 @@ Las filas sin texto aprobado no se publican hasta que el abogado apruebe su reda
 - B1. Solo texto de vocabulario sin alternativa de pago estructural produce «indicio» y ningún hecho ni candidato.
 - B2. Vocabulario y alternativa de pago juntos producen el hecho, sin precios.
 - B3. Un muro de pago convencional sin alternativa basada en aceptar el seguimiento no produce hallazgo.
-- B4. La elección exclusiva produce el candidato con el texto B.3 literal y sin cuantía.
+- B4. La elección exclusiva produce el candidato con el texto B.3 literal, publicación automática y sin cuantía.
 - B5. El auditor no contrata, no completa formularios de pago y no registra el contenido de pago.
-- B6. Las filas sin texto aprobado no producen publicación.
+- B6. Las filas de revisión humana previa no se publican sin su revisión.
+- B8. Con alternativa gratuita sin seguimiento, el resultado es hecho medido y no candidato.
+- B9. Los textos ambiguos o las traducciones no validadas van a revisión interna y no se publican automáticamente.
 - B7. El vocabulario tiene versión y fecha; un cambio de versión no altera resultados anteriores.
 
 ## Bloque C. Cookies mal clasificadas
 
 ### C.1. Qué significa «declarado»
 
-«Declarado» significa **solo la categoría que presenta el panel del CMP** para cada cookie o tecnología. No se usa la política de cookies en texto libre, que queda para una fase posterior con dictamen.
+«Declarado» significa **solo la categoría que presenta el panel del CMP** para cada cookie o tecnología. No se usa la política de cookies en texto libre, que queda para una fase posterior con dictamen. Si la política y el panel difieren, el dictamen #8 permite registrar la incoherencia como dato informativo; no cambia la categoría declarada.
 
 ### C.2. Comparación con el catálogo
 
@@ -172,7 +296,7 @@ Las filas sin texto aprobado no se publican hasta que el abogado apruebe su reda
 ### C.3. Resultados
 
 - **Hecho medido:** categoría declarada, categoría del catálogo, fase en la que se observó la cookie y origen de la clasificación.
-- **Candidato:** cuando la clasificación del catálogo es de seguimiento inequívoco y la categoría declarada es técnica o necesaria. Título neutro a redactar y aprobar por el abogado (ver «Preguntas abiertas», punto 3). Sin cuantía y con la fuente citada.
+- **Candidato:** cuando la clasificación del catálogo es de seguimiento inequívoco y la categoría declarada es técnica o necesaria, con publicación automática si se cumplen las condiciones de la sección del dictamen. El título «Posible clasificación incorrecta de una cookie como necesaria» y el texto están decididos por el abogado; sustituyen a la decisión previa de dejarlos pendientes. Sin cuantía y con la fuente citada.
 - **Hallazgo LSSI acreditado:** solo si se demuestra la **instalación antes de elegir** y la cookie **no está exenta**. Es el hallazgo existente de [`legal-cookie-audit.md`](legal-cookie-audit.md), sin cambios de regla.
 
 Excepciones que deben revisarse antes de calificar:
@@ -187,7 +311,8 @@ Hecho importante del dictamen #4: el nombre de una cookie en el catálogo es un 
 
 - C1. La categoría declarada se toma solo del panel del CMP.
 - C2. Una cookie sin entrada en el catálogo figura como «no evaluada» y no produce candidato.
-- C3. Una clasificación de seguimiento inequívoco con fuente produce hecho medido y candidato con el título aprobado.
+- C3. Una clasificación de seguimiento inequívoco con fuente produce hecho medido y, si se cumplen las condiciones de publicación automática, candidato con el título aprobado.
+- C7. Sin documentación específica verificable de la finalidad, o con ambigüedad, no hay candidato automático.
 - C4. Un nombre de cookie coincidente sin identificación técnica fiable no produce hallazgo.
 - C5. El hallazgo LSSI solo aparece si se demuestra la instalación antes de elegir y sin exención.
 - C6. Ningún resultado cita cuantías ni la política en texto libre.
@@ -233,7 +358,7 @@ Aplican a todos los bloques, a su código de generación de texto y a sus prueba
 - **Los indicios no prueban finalidad** y el nombre de una cookie no es prueba de finalidad.
 - **Una observación no acredita por sí sola una infracción.** Los candidatos incluyen la fórmula de no declaración de infracción del texto aprobado.
 - **No se publica** capturas completas, valores de cookies o de almacenamiento, cadenas TCF completas, identificadores de usuario o cliente, cuerpos de peticiones, parámetros identificativos ni direcciones IP.
-- **Capturas internas:** se conservan internamente durante **30 días** y no se publican.
+- **Capturas internas:** se conservan internamente durante **30 días** y no se publican. Plazos completos en «Retención» de la sección del dictamen.
 - **Cookies y almacenamiento:** se registran nombre y dominio; nunca valor.
 
 ## Evidencia a conservar
@@ -261,32 +386,30 @@ Publicable en el informe: solo hechos, candidatos y hallazgos con su texto aprob
 
 Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
 
+La Consulta 7 (dictamen #8) ya no bloquea A4, B3 ni C3. B1 sigue bloqueada hasta validar la lista inicial del vocabulario.
+
 1. **Spec (este documento).** Pendiente de aprobación del desarrollador.
 2. **A1. Número de proveedores desde el panel visible.** Depende de la pieza A de la spec de interés legítimo (lectura del panel en F3).
 3. **A2. Número de proveedores desde TCF y contraste con el panel.** Depende de la pieza C de la spec de interés legítimo (decodificador TCF 2.3) y de A1.
 4. **A3. Hecho medido de esfuerzo de rechazo.** Depende de A1 y de la pieza A de interés legítimo (lectura del panel y flujos limpios).
-5. **A4. Candidato de esfuerzo de rechazo.** Bloqueado hasta fijar el umbral y aprobar el texto (Consulta 7). Depende de A3.
-6. **B1. Detección de muro de pago y vocabulario versionado.** Independiente de los bloques A, C y D.
+5. **A4. Candidato de esfuerzo de rechazo.** Umbral de 2 clics y texto aprobados en la Consulta 7 (dictamen #8); publicación automática. Depende de A3.
+6. **B1. Detección de muro de pago y vocabulario versionado.** Independiente de los bloques A, C y D. Bloqueada para automatizar hasta validar la lista inicial del vocabulario (ver «Preguntas abiertas», punto 1).
 7. **B2. Hecho de muro de pago.** Depende de B1 y de A1 para el número de proveedores.
-8. **B3. Candidato «Consentimiento condicionado a una alternativa de pago».** Depende de B1 y de B2. El texto está aprobado; falta decidir el modo de publicación (ver «Preguntas abiertas», punto 2).
+8. **B3. Candidato «Consentimiento condicionado a una alternativa de pago».** Depende de B1 y de B2. Texto y modo de publicación automática decididos por el abogado (dictamen #8); sustituyen a la decisión previa de dejarlos pendientes.
 9. **C1. Categoría declarada en el panel.** Depende de la pieza A de interés legítimo (lectura del panel).
 10. **C2. Comparación con el catálogo y hecho medido de cookies.** Depende de C1 y de la pieza B de interés legítimo (catálogo).
-11. **C3. Candidato de cookies mal clasificadas.** Depende de C2. Bloqueado hasta aprobar el título neutro (ver «Preguntas abiertas», punto 3).
+11. **C3. Candidato de cookies mal clasificadas.** Depende de C2. Título y texto aprobados en la Consulta 7 (dictamen #8); publicación automática con las condiciones de la sección del dictamen.
 12. **C4. Hallazgo LSSI por instalación antes de elegir.** Ya existente en la regla de [`legal-cookie-audit.md`](legal-cookie-audit.md). Depende de C2 para la clasificación validada.
 13. **D1. Presencia de elementos ocultos con recursos de terceros (fase 1).** Independiente de los demás bloques.
 14. **D2. Scripts inyectados en diferido o tras interacción (fase 2).** Depende de D1 y de su propia validación de regla.
 
 Aplazados, sin tarea asignada: envío al backend propio (caso LinkedIn), política de cookies en texto libre y flujo de oposición del artículo 21 RGPD.
 
+Los textos de revisión humana previa (falta de equivalencia, obstáculos a la retirada, condiciones económicas) no tienen tarea asignada todavía.
+
 ## Preguntas abiertas
 
 Preguntas reales que no resuelven los dictámenes ni las respuestas de la entrevista:
 
-1. **Umbral de esfuerzo de rechazo (Consulta 7).** No hay umbral fijado para considerar que el rechazo exige «mucho más» esfuerzo que la aceptación. Bloquea el candidato A4. El hecho medido A3 no depende de esta respuesta. Hace falta consultarlo al abogado antes de publicar el candidato.
-2. **Modo de publicación del candidato de muro de pago.** El dictamen #7 lo describe como «candidato a revisión jurídica», pero no dice si su publicación es automática o exige revisión humana. Bloquea B3.
-3. **Título neutro de cookies mal clasificadas.** El dictamen #4 da el título del hallazgo acreditado, pero no un título para el candidato del bloque C. Hay que redactarlo y aprobarlo con el abogado. Bloquea C3.
-4. **Precio de la alternativa de pago.** No está decidido si el precio se conserva internamente como dato literal para la tabla de calificaciones, aunque no se publique. Bloquea la captura de la evidencia de B.5, no el hecho de B2.
-5. **Textos de las filas «candidato reforzado» y «obstáculos para retirar el consentimiento».** El dictamen #7 las califica, pero no aporta texto aprobado. Bloquea su publicación.
-6. **Umbral y criterio de «precio potencialmente disuasorio».** El dictamen #7 lo marca como revisión humana, sin criterio. Hasta decidirlo, no se publica.
-7. **Retención de hechos estructurados.** El dictamen fija 30 días solo para capturas internas. No está decidido cuánto tiempo se conservan los resultados estructurados de estos bloques.
-8. **Vocabulario cerrado del muro de pago.** La lista inicial de términos no está aprobada. Bloquea B1.
+1. **Validación del vocabulario inicial del muro de pago (dictamen #8).** La lista inicial de términos debe validarse antes de automatizar la detección. Bloquea B1 en su versión automatizada.
+2. **Sinónimos y traducciones del vocabulario.** El dictamen exige que los textos ambiguos o las traducciones no validadas vayan a revisión interna. Falta decidir qué sinónimos por idioma se incorporan y quién los valida. Bloquea la detección en idiomas distintos del de la lista inicial.
