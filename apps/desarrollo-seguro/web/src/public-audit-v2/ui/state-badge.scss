@@ -1,0 +1,13 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-report-state {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: tk.$space-xs;
+
+  &__explanation {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+}
