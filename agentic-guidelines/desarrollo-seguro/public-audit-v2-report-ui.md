@@ -62,7 +62,7 @@ Fuera de alcance:
 | Entrada (`idle`, historial) | Tarjeta con eyebrow «Consulta pública · V2», h1 «Informes de auditoría pública», sección «Solicitar análisis» (`PublicAuditV2AdmissionSection`), formulario de historial y lista de informes (fecha, estado, «N de 100»). |
 | Análisis en curso | Dentro de «Solicitar análisis», lista «Análisis de esta sesión»: dominio, píldora de estado («En cola», «En curso»…), una línea con la etapa actual («Capturando el tráfico») y enlace «Abrir informe» al terminar. Sondeo cada 5 s, máximo 120 sondeos; en memoria, se pierde al recargar. |
 | Cargando / error de informe | h1 «Cargando el informe público V2» o el mensaje de error. |
-| Informe | `PublicAuditReportView` (`public-scan-portal/public-audit-report.tsx`) dentro de la cabecera y el pie del sitio. |
+| Informe | `PublicAuditReportView` (`public-audit-v2/report/public-audit-report.tsx`) dentro de la cabecera y el pie del sitio. |
 
 ### 2.2 Datos disponibles
 
@@ -87,7 +87,7 @@ Fuera de alcance:
 
 ### 2.3 Componentes y estilos
 
-- Solo los usa el informe V2 (se pueden cambiar; comprobado con `grep` de importadores): `public-scan-portal/public-audit-report*.{tsx,ts,scss}` (sección, presentador, copy, parser, fixture de pruebas y sus specs) y `public-audit-model-advisory-copy-v2.ts`. `report-evidence-format.ts` y `public-date-format.ts` los usa V1: no se mueven ni se modifican. La tarea UI-1 repite la comprobación antes de mover nada.
+- (Movidos por UI-1 a `public-audit-v2/report/`.) Solo los usa el informe V2 (se pueden cambiar; comprobado con `grep` de importadores): `public-scan-portal/public-audit-report*.{tsx,ts,scss}` (sección, presentador, copy, parser, fixture de pruebas y sus specs) y `public-audit-model-advisory-copy-v2.ts`. `report-evidence-format.ts` y `public-date-format.ts` los usa V1: no se mueven ni se modifican. La tarea UI-1 repite la comprobación antes de mover nada.
 - Los usa `/app/` V1 (no se tocan): `report-category-card`, `category-score-ring`, `global-score-ring`, `report-evaluation-header`, `legal-finding-article`, `legal-chip.scss`, `category-details-dialog`, `public-scan-portal.{tsx,scss}` y el resto de secciones del portal V1.
 - SCSS de V2: `public-audit-v2-page.scss` (239 líneas), `public-audit-v2-admission.scss` (131), `public-audit-report.scss` (711), `public-audit-report-browser-state.scss` (178). Usan `--ds-*` y no tienen literales de color, pero **no** usan `desarrollo-seguro/styles/_tokens.scss`: tamaños en `rem` propios, pila `system-ui` en lugar de `$font-text`, radios y anchos propios.
 

@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2Page, type PublicAuditV2ReadApi } from "./public-audit-v2-page.js";
 
-vi.mock("../public-scan-portal/public-audit-report.js", () => ({
+vi.mock("./report/public-audit-report.js", () => ({
   PublicAuditReportView: ({ report }: { report: { hostname: string } }) => (
     <main aria-label="Informe público de auditoría">Informe V2: {report.hostname}</main>
   ),

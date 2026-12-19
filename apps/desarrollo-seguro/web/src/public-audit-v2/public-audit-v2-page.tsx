@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
-import { PublicAuditReportView } from "../public-scan-portal/public-audit-report.js";
+import { PublicAuditReportView } from "./report/public-audit-report.js";
 import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
