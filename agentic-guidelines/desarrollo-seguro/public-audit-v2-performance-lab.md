@@ -77,6 +77,8 @@ Ninguna de estas propuestas es una decisión del usuario. Cada una queda como pr
 - Agregado de la etapa: 1.000 peticiones y 48 MiB para los dos perfiles juntos.
 - Tiempo límite duro por perfil: 60 s desde el inicio del perfil.
 
+**Revisión pendiente del presupuesto (2026-12-19).** La spec de accesibilidad ([`public-audit-v2-accessibility.md`](public-audit-v2-accessibility.md)) añade cargas de confirmación dentro de esta etapa: dos por perfil y una tercera si hace falta. Esas cargas no pueden fallar por presupuesto, y el desarrollador autoriza ampliar el presupuesto de la etapa. Con ello la etapa pasa de 2 cargas a 4 (6 en el peor caso). **Los cupos de P6 deben revisarse y ampliarse para cubrir esas cargas.** Los valores de esta spec no se han cambiado; el nuevo presupuesto queda pendiente de decisión.
+
 Agotar el cupo de un perfil no consume el del otro. La etapa no suma a los contadores principales de la observación (1.000 peticiones y 64 MiB). Si agota, ese perfil sale en `not_measured_budget`.
 
 **P7. Fila publicada `performance_measurement`.** Una fila por perfil dentro del informe V2:

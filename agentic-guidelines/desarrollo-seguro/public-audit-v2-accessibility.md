@@ -18,11 +18,11 @@ Dentro de alcance:
 - Seis comprobaciones automáticas de alta fiabilidad sobre la página de inicio (lista cerrada, más abajo).
 - Medición desde el DOM y el árbol de accesibilidad del navegador, con implementación propia.
 - Medición dentro de la etapa de rendimiento, con estado propio y separado del de rendimiento.
-- Confirmación en dos cargas independientes antes de publicar cualquier incidencia.
+- Confirmación por perfil (móvil y escritorio): dos cargas independientes y, si hace falta, una tercera, antes de publicar cualquier incidencia.
 - Publicación con textos aprobados, limitaciones y alcance jurídico, en todos los dominios, también en los no obligados.
 - Referencia técnica WCAG 2.2 A/AA, versionada, citada como «relacionado».
 - Evidencia interna mínima, con retención de 30 días para capturas.
-- Bandera nueva apagada por defecto (ver pregunta abierta 3).
+- Bandera propia, apagada por defecto y solo en el servicio worker (decisión 2 del 2026-12-19). El nombre `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` es propuesta del agente, pendiente de confirmar por el desarrollador.
 
 Fuera de alcance:
 
@@ -44,8 +44,16 @@ Respuestas de la entrevista del 2026-12-19, tal cual se registraron.
 2. **Dónde se mide: A.** Dentro de la etapa de rendimiento (misma carga limpia, sin coste extra), publicando accesibilidad y rendimiento por separado con su propio estado (medido, no medido o falló).
 3. **Calificación y peso.** Resuelto por el dictamen #9: peso cero en la puntuación V2, solo hechos publicados. Coincide con la opción A. El desarrollador no respondió a esta pregunta por separado; prevalece el dictamen (norma 32).
 4. **Comprobación informativa de «información de accesibilidad»: A.** Fuera de la primera versión, a `wanna-bes.md`.
-5. **Confirmación en dos cargas independientes: A (Sí).** Una incidencia solo se publica si aparece en ambas cargas. Si aparece solo en una, se registra como «no confirmada» y no se publica.
+5. **Confirmación en dos cargas independientes: A (Sí).** Una incidencia solo se publica si aparece en ambas cargas. Si aparece solo en una, se registra como «no confirmada» y no se publica. *(Ampliada por la decisión 1 del 2026-12-19: ahora hay una tercera carga cuando aparece solo en una, y las cargas son por perfil.)*
 6. **Flujo de revisión y rectificación a petición del titular.** Se trata en la entrevista de revisión humana y rectificación, pendiente. Ver pregunta abierta 1.
+
+## Decisiones del usuario (2026-12-19, posteriores a la entrevista)
+
+Decisiones del desarrollador que cierran preguntas abiertas de esta spec. Sustituyen a las propuestas previas del agente en la misma materia.
+
+1. **Confirmación por perfil: dos cargas y una tercera si hace falta.** Cada perfil (móvil y escritorio) hace **dos cargas independientes** de confirmación. Si una incidencia aparece en una sola, se hace una **tercera carga** y se da por buena la que se repite: la incidencia se confirma si aparece en dos de las tres cargas. Sustituye la propuesta previa del agente. Cierra la pregunta abierta 4.
+2. **Bandera propia.** El desarrollador decidió que accesibilidad tiene bandera propia, apagada por defecto y solo en el servicio `worker`, como las demás banderas V2. No usa la de rendimiento. El nombre `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` es propuesta del agente, pendiente de confirmar; no es una decisión del usuario. Cierra la pregunta abierta 3 solo en cuanto a la existencia de bandera propia.
+3. **Presupuesto y comprobaciones no evaluadas.** Las cargas de confirmación no pueden fallar por presupuesto: son imprescindibles y se amplía el presupuesto de la etapa de rendimiento si hace falta (4 cargas, 6 en el peor caso). El informe muestra las comprobaciones como «no evaluadas» cuando no se hayan evaluado (cierra la pregunta abierta 2). La falta de implementación se considera error técnico de nuestra aplicación: no penaliza ni modifica la nota.
 
 ## Decisiones del dictamen #9 (2026-12-19)
 
@@ -65,8 +73,8 @@ El dictamen sustituye o concreta las decisiones anteriores en lo jurídico y de 
 
 - **Página:** la de inicio del dominio, tal como carga. Se mide el **estado observado**: el de la carga limpia antes de interactuar con el consentimiento. No se pulsa ningún control.
 - **Estado observado en la publicación:** los textos de la publicación indican «página de inicio y estado de carga observados en la fecha indicada».
-- **Etapa:** la de rendimiento, en la misma carga que ya realiza esa etapa. No se abre una navegación extra para accesibilidad.
-- **Fallos de nuestra aplicación** (presupuesto agotado, tiempo límite, error interno del colector): no alteran el informe, la nota ni la publicación de otras secciones, y se reflejan solo como estado de la comprobación (ver «Estados»).
+- **Etapa:** la de rendimiento. Cada perfil hace dos cargas de confirmación en esa etapa, y una tercera si hace falta (decisión 1 del 2026-12-19). Queda pendiente de la spec de rendimiento si su medición se toma de una de esas cargas.
+- **Fallos de nuestra aplicación** (tiempo límite, error interno del colector, comprobación aún no implementada): no alteran el informe, la nota ni la publicación de otras secciones, y se reflejan solo como estado de la comprobación (ver «Estados»).
 
 ## Las seis comprobaciones
 
@@ -92,11 +100,12 @@ El dictamen sustituye o concreta las decisiones anteriores en lo jurídico y de 
 
 ## Confirmación en dos cargas independientes
 
-- Cada comprobación se evalúa en **dos cargas independientes** de la página de inicio, con contexto limpio cada una.
-- Una incidencia solo se **publica** si aparece en ambas cargas.
-- Si aparece solo en una, se registra internamente como **«no confirmada»** y **no se publica**.
-- Si una carga no se puede evaluar, la incidencia no se confirma. Las incidencias de la otra carga se registran internamente, sin publicar.
-- Las dos cargas son independientes: no comparten contexto, caché ni cookies. Su identidad (perfil o número de carga) queda en la evidencia interna.
+- Cada comprobación se evalúa en **dos cargas independientes** de la página de inicio **por cada perfil** (móvil y escritorio), con contexto limpio cada una (decisión 1 del 2026-12-19).
+- Si una incidencia aparece en **ambas cargas** de un perfil, se confirma y puede **publicarse**.
+- Si aparece solo en una, se hace una **tercera carga** del mismo perfil. Se da por buena la incidencia que se repite: se confirma si aparece en dos de las tres cargas. Si no se repite, se registra internamente como **«no confirmada»** y **no se publica**.
+- Si una carga no se puede evaluar, la incidencia no se confirma. Las incidencias de la otra carga se registran internamente, sin publicar. Si la tercera carga no se puede evaluar, no se confirma. *(Regla derivada de la anterior; el desarrollador no la ha fijado expresamente.)*
+- Las cargas son independientes: no comparten contexto, caché ni cookies. Su identidad (perfil y número de carga, de 1 a 3) queda en la evidencia interna.
+- Las cargas de confirmación **no pueden fallar por presupuesto** (decisión 3 del 2026-12-19).
 
 ## Estados
 
@@ -106,14 +115,14 @@ Estados de una comprobación en una carga: `evaluated_pass` (evaluada, sin candi
 
 Estados de una comprobación publicada (combinando las dos cargas):
 
-- **Incidencia confirmada:** `evaluated_issue` en ambas cargas. Se publica con su texto aprobado.
-- **Incidencia no confirmada:** `evaluated_issue` en una sola carga. Interno, no se publica.
-- **Sin incidencia:** `evaluated_pass` en ambas cargas. No se publica por sí sola; cuenta para el texto global de «sin incidencias».
-- **No evaluada:** cualquiera de las dos cargas es `not_evaluable` o `error` sin incidencia confirmada. Se muestra como «no evaluada» solo si el informe muestra la lista de comprobaciones (pregunta abierta 2).
+- **Incidencia confirmada:** `evaluated_issue` en dos cargas del mismo perfil (las dos primeras, o una de ellas más la tercera). Se publica con su texto aprobado.
+- **Incidencia no confirmada:** `evaluated_issue` en una sola carga del perfil, sin repetirse en la tercera. Interno, no se publica.
+- **Sin incidencia:** `evaluated_pass` en las dos cargas del perfil. No se publica por sí sola; cuenta para el texto global de «sin incidencias».
+- **No evaluada:** cualquiera de las cargas del perfil es `not_evaluable` o `error` sin incidencia confirmada. Se muestra en el informe como «no evaluada» (decisión 3 del 2026-12-19).
 
 ### Texto global «sin incidencias»
 
-El texto global de «sin incidencias» se publica **solo si todas las comprobaciones aplicables están en `evaluated_pass` en las dos cargas**. Cualquier candidato, confirmado o no, impide el texto global. Cualquier `not_evaluable` o `error` también lo impide. Un error o una no evaluación nunca cuenta como favorable.
+El texto global de «sin incidencias» se publica **solo si todas las comprobaciones aplicables están en `evaluated_pass` en las dos cargas de cada perfil**. Cualquier candidato, confirmado o no, impide el texto global. Cualquier `not_evaluable` o `error` también lo impide. Un error o una no evaluación nunca cuenta como favorable.
 
 *(Regla propuesta: PROPUESTA, pendiente de aprobación. El dictamen dice «solo si todas las comprobaciones aplicables terminaron bien»; la forma de tratar un candidato no confirmado no está en el dictamen.)*
 
@@ -121,11 +130,11 @@ El texto global de «sin incidencias» se publica **solo si todas las comprobaci
 
 Estado separado del de rendimiento, con los mismos nombres que la spec de rendimiento:
 
-- `measured`: las dos cargas se completaron para todas las comprobaciones aplicables.
-- `not_measured_budget`: el presupuesto de la etapa impidió completar al menos una carga. No puntúa ni penaliza (no hay puntuación).
+- `measured`: las dos cargas de cada perfil se completaron para todas las comprobaciones aplicables (y la tercera, si hizo falta).
+- `not_measured_budget`: no se usa en accesibilidad, porque sus cargas no pueden fallar por presupuesto (decisión 3 del 2026-12-19).
 - `not_measured_failed`: fallo técnico, tiempo límite o error interno. Nunca se reutiliza una medición anterior.
 
-Una medición con solo una carga completa no es `measured`. Con una carga completa, las incidencias de esa carga no se confirman (ver «Confirmación»). En ese caso se publica el estado y ninguna incidencia.
+Una medición en la que alguna carga de algún perfil no se completó no es `measured`. Las incidencias de una carga única no se confirman (ver «Confirmación»). En ese caso se publica el estado y ninguna incidencia de esa carga.
 
 ## Texto publicado
 
@@ -179,7 +188,7 @@ Reglas de minimización:
 - El informe público muestra **solo el último resultado vigente** de accesibilidad.
 - El histórico se conserva **internamente**, con la misma regla de retención que el resto de evidencia del informe.
 - Un falso positivo confirmado se **rectifica o se retira** del último resultado. La rectificación queda en el histórico interno.
-- Los fallos técnicos de nuestra aplicación no cambian el informe publicado ni la nota (regla general de la spec de dimensiones, decisión 6). Solo se refleja el estado de la comprobación.
+- Los fallos técnicos de nuestra aplicación no cambian el informe publicado ni la nota (regla general de la spec de dimensiones, decisión 6). Solo se refleja el estado de la comprobación. Una comprobación aún no implementada cuenta como fallo técnico de nuestra aplicación (decisión 3 del 2026-12-19).
 - La accesibilidad se publica en **todos los dominios**, también en los no obligados, con el mismo texto.
 
 ## Peso en la puntuación
@@ -187,29 +196,31 @@ Reglas de minimización:
 - Accesibilidad tiene **peso cero** en la nota final V2 (dictamen #9).
 - No entra como dimensión en la tabla de la spec de dimensiones ni como tope.
 - No se publica ninguna puntuación de accesibilidad, ni 0 a 100 ni letra.
-- La spec de dimensiones lista accesibilidad como «entra con su propia entrevista»; esta spec la deja fuera por el dictamen #9. Esa discrepancia se resuelve al actualizar la spec de dimensiones (pregunta abierta 4).
+- La spec de dimensiones lista accesibilidad como «entra con su propia entrevista»; esta spec la deja fuera por el dictamen #9. Esa discrepancia se resuelve al actualizar la spec de dimensiones (pregunta abierta 6).
 
 ## Criterios de aceptación
 
 Revisables antes de implementar. Cada criterio se verifica con pruebas de módulo, de integración o de recorrido, según la tarea.
 
 1. Las seis comprobaciones usan los códigos de la tabla y no hay ninguna séptima. Un código fuera de la tabla produce error de validación.
-2. Una incidencia que aparece en una sola carga no se publica y queda registrada como «no confirmada». Prueba con dos cargas sintéticas.
+2. Una incidencia que aparece en una sola carga de un perfil provoca una tercera carga; se publica solo si se repite en dos de las tres. Si no se repite, queda registrada como «no confirmada». Prueba con cargas sintéticas de una, dos y tres cargas.
 3. Una imagen con `alt=""` no produce incidencia. Prueba con fixture.
 4. Un campo con `aria-labelledby` o `label` asociada no produce incidencia. Un campo oculto queda excluido. Prueba con fixture.
 5. Un icono con `aria-label` no produce incidencia en enlaces ni en botones.
 6. Una página con muro, error o protección produce `not_evaluable`, nunca `evaluated_pass`.
-7. El texto global «sin incidencias» aparece solo si todas las comprobaciones aplicables están en `evaluated_pass` en ambas cargas.
+7. El texto global «sin incidencias» aparece solo si todas las comprobaciones aplicables están en `evaluated_pass` en las dos cargas de cada perfil.
 8. Ningún texto publicado contiene «accesible» aplicado al sitio, «cumple», «certificada» ni «100 %». Una prueba de presentación lo verifica.
 9. Ningún texto publicado contiene cuantías, sanciones, organismos ni régimen jurídico del titular.
 10. La accesibilidad no entra en la nota final ni en ninguna dimensión.
 11. La etapa no pulsa controles ni navega tras el consentimiento. Prueba con el colector.
-12. Con la bandera apagada no se ejecuta ninguna comprobación de accesibilidad y el informe coincide con el de antes.
+12. Con `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` apagada no se ejecuta ninguna comprobación de accesibilidad y el informe coincide con el de antes.
 13. La evidencia interna no guarda valores de formulario ni capturas completas por defecto. Una prueba revisa el contenido guardado.
 14. Las capturas internas se eliminan a los 30 días. Prueba con fecha simulada.
 15. El informe público muestra solo el último resultado y el histórico queda en almacenamiento interno.
 16. Integración: en el laboratorio local, con la bandera encendida, el recorrido V2 completo termina con el estado de accesibilidad y, para cada comprobación aplicable, el estado de cada carga.
 17. Los fallos técnicos de nuestra aplicación no alteran la nota ni las demás secciones del informe.
+18. Las cargas de confirmación no fallan por presupuesto: el presupuesto de la etapa de rendimiento, ampliado, cubre 4 cargas y, en el peor caso, 6. Prueba con el presupuesto de la etapa.
+19. Una comprobación no implementada o no evaluada aparece en el informe como «no evaluada» y no modifica la nota ni las demás secciones.
 
 ## Troceo propuesto
 
@@ -217,7 +228,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 1. **Spec (este documento).** Pendiente de aprobación. Verificar que los textos literales de la spec coinciden con el dictamen #9 al implementar.
 2. **Contrato de salida.** Tipos de la comprobación, estados por carga y estado de la medición, parser y pruebas de contrato en core. Depende de 1.
-3. **Confirmación en dos cargas.** Módulo puro que combina dos resultados por comprobación, con las reglas de «no confirmada» y de texto global, y pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 4.
+3. **Confirmación en dos cargas.** Módulo puro que combina por perfil las dos cargas de confirmación y, si hace falta, la tercera, con las reglas de «no confirmada» y de texto global, y pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 4.
 4. **Comprobaciones puras.** Reglas de las seis comprobaciones sobre entradas sintéticas de DOM y árbol de accesibilidad, con pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 3.
 5. **Colector de navegador.** Lectura de DOM y árbol de accesibilidad dentro de la etapa de rendimiento, sin interacción, con prueba Chromium sobre fixtures (imagen sin alt, campo sin nombre, viewport restrictivo, muro). Depende de 4 y de la tarea 6 de la spec de rendimiento.
 6. **Evidencia y retención.** Registro interno mínimo, retención de 30 días para capturas y pruebas de minimización. Depende de 2.
@@ -230,9 +241,9 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el desarrollador decida abordar la tarea.
 
 1. **Revisión y rectificación.** ¿Cómo pide el titular la revisión de una incidencia, y en qué plazo se responde? Se trata en la entrevista de revisión humana y rectificación (pendiente). Bloquea la tarea 7 en su parte de texto publicado.
-2. **Lista de comprobaciones no evaluadas.** ¿El informe muestra las comprobaciones que quedaron «no evaluadas», o solo el resultado global? Bloquea la tarea 7.
-3. **Bandera.** ¿Accesibilidad usa su propia bandera, o la de la etapa de rendimiento (`DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED`)? Bloquea la tarea 5.
-4. **Dos cargas frente a dos perfiles.** La etapa de rendimiento tiene dos perfiles (móvil y escritorio), cada uno en su contexto. ¿Esas dos cargas son las «dos cargas independientes», o hace falta una segunda carga? Con dos perfiles, un fallo de presupuesto en uno deja una sola carga y no se confirma nada. Bloquea la tarea 3.
+2. **Resuelta (decisión 3 del 2026-12-19).** El informe muestra las comprobaciones como «no evaluadas» cuando no se hayan evaluado.
+3. **Bandera. Resuelta en parte (decisión 2 del 2026-12-19).** El desarrollador decidió que accesibilidad tiene bandera propia, apagada por defecto y solo en el servicio worker. El nombre `DS_PUBLIC_AUDIT_V2_BROWSER_ACCESSIBILITY_ENABLED` es propuesta del agente, pendiente de confirmar.
+4. **Cargas por perfil. Resuelta (decisión 1 del 2026-12-19).** Cada perfil hace dos cargas independientes y una tercera si una incidencia aparece en una sola. Las cargas no fallan por presupuesto (decisión 3).
 5. **Maquetación del informe.** Pospuesta hasta conocer todos los datos del informe (decisión del desarrollador). No bloquea las tareas de datos.
 6. **Discrepancia con la spec de dimensiones.** Esta spec deja accesibilidad fuera por el dictamen #9. ¿Se actualiza la spec de dimensiones para reflejarlo? Bloquea la revisión de la tarea 2 de esa spec.
 7. **Texto de «no localizada».** Pendiente de la comprobación informativa de «información de accesibilidad», que está aplazada.
