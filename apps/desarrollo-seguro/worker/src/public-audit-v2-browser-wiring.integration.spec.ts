@@ -15,6 +15,7 @@ import {
 import type { ScanCheck } from "@desarrolloseguro/persistence";
 import { createPrivacyTrackerSeed } from "./privacy-tracker-seed.js";
 import { createPublicAuditV2BrowserProcessorFromCoordinator } from "./public-audit-v2-browser-processor-from-coordinator.js";
+import { runPublicAuditV2PerformanceRun } from "./public-audit-v2-performance-run.js";
 import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
 import {
   PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES,
@@ -97,7 +98,11 @@ const PUBLISHED_REPORT_KEYS = [
 ];
 
 /** Lo que cada etapa del recorrido dejó registrado, para comprobarlo por separado. */
-type Trace = { inputLine?: string; exitCode?: number; outputLine?: string; proxiedHosts: string[] };
+type Trace = {
+  inputLine?: string; exitCode?: number; outputLine?: string; proxiedHosts: string[];
+  /** Ejecución de rendimiento aparte (tarea 7b): solo existe si el procesador la pidió. */
+  performanceInputLine?: string; performanceOutputLine?: string;
+};
 /** Comportamiento de la portada de fixture: cada modo prepara un caso del recorrido. */
 type FixtureMode = "complete" | "hanging_third_party" | "server_error" | "late_request" | "blocked_post";
 /** Valores cortos inyectados en la observación; el presupuesto de contrato sigue siendo el de producción. */
@@ -208,9 +213,31 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
    */
   function coordinatorExchange(proxyUrl: string, trace: Trace, timing: Timing = {}): PublicAuditV2BrowserCoordinatorExchange {
     return async (line) => {
+      // Una entrada de rendimiento es una ejecución aparte: se registra aparte y usa el colector real con Chromium.
+      if ((JSON.parse(line) as { performance?: true }).performance === true) {
+        trace.performanceInputLine = line;
+        let performanceLine = "";
+        const exitCode = await runPublicAuditV2BrowserExecutor({
+          measurePerformance: (options) => runPublicAuditV2PerformanceRun({ ...options, launcher: testLauncher }),
+          readInput: async () => line,
+          writeLine: (written) => {
+            performanceLine = written;
+          },
+          proxyUrl,
+          observe: async () => {
+            throw new Error("observation_not_requested_in_performance_run");
+          },
+        });
+        trace.performanceOutputLine = performanceLine;
+        if (exitCode !== PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success) throw new Error("performance_run_failed");
+        return performanceLine;
+      }
       trace.inputLine = line;
       let outputLine = "";
       trace.exitCode = await runPublicAuditV2BrowserExecutor({
+        measurePerformance: async () => {
+          throw new Error("performance_not_requested_in_this_flow");
+        },
         readInput: async () => line,
         writeLine: (written) => {
           outputLine = written;
@@ -225,7 +252,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
     };
   }
 
-  function buildProcessor(exchange: PublicAuditV2BrowserCoordinatorExchange) {
+  function buildProcessor(exchange: PublicAuditV2BrowserCoordinatorExchange, flags: { performance?: boolean } = {}) {
     const onProgress = vi.fn();
     const processor = createPublicAuditV2BrowserProcessorFromCoordinator({
       runner: { execute: vi.fn(async () => ({ checks: GOOD_NETWORK })) } as never,
@@ -233,6 +260,7 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       catalog: CATALOG,
       onProgress,
       exchange,
+      ...flags,
     });
     return { processor, onProgress };
   }
@@ -437,6 +465,57 @@ describe.skipIf(!chromiumAvailable || !opensslAvailable)("public audit V2 browse
       ]));
       // Una petición bloqueada por la puerta nunca es un hecho: cuenta como descartada, no como abierta ni observada.
       expect(observation.discardedEntries).toBeGreaterThan(0);
+      expectParsedPublishedReport(result);
+    });
+  });
+
+  it("with the performance flag on, the same path ends with two performance rows and their evidence in the published report", { timeout: 240_000 }, async () => {
+    const trace: Trace = { proxiedHosts: [] };
+    const fixturePort = await startFixture("complete");
+    const proxyPort = await startTunnelProxy(fixturePort, trace);
+    const { processor } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace), { performance: true });
+
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+
+    withStages(trace, result, () => {
+      // La etapa de rendimiento es una ejecución aparte: la observación de consentimiento sigue su camino de siempre.
+      expect(trace.performanceInputLine).toBeDefined();
+      expect(trace.exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+      if (trace.performanceOutputLine === undefined) throw new Error("performance stage output was not reached");
+      const rows = (JSON.parse(trace.performanceOutputLine) as { performanceMeasurements: Array<Record<string, unknown>> }).performanceMeasurements;
+      expect(rows.map(({ profile, throttling, scoringVersion }) => ({ profile, throttling, scoringVersion }))).toEqual([
+        { profile: "mobile", throttling: "mobile_slow_4g_cpu4x", scoringVersion: "scan-performance-v1" },
+        { profile: "desktop", throttling: "none", scoringVersion: "scan-performance-v1" },
+      ]);
+      expect(rows.map(({ status }) => status)).toEqual(["measured", "measured"]);
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      const report = result.report as { performanceMeasurements: unknown; evidence: Array<{ type: string; evidenceRef: string }> };
+      expect(report.performanceMeasurements).toEqual(rows);
+      const performanceEvidence = report.evidence.filter(({ type }) => type === "performance_measurement");
+      expect(performanceEvidence.map(({ evidenceRef }) => evidenceRef)).toEqual(rows.map(({ evidenceRef }) => evidenceRef));
+      expectParsedPublishedReport(result);
+      const published = publishedText(result);
+      for (const secret of [SECRET_COOKIE, SECRET_TRACKER_COOKIE, SECRET_STORAGE, SECRET_QUERY]) {
+        expect(published).not.toContain(secret);
+      }
+    });
+  });
+
+  it("with the performance flag off, no performance run is requested and the published report has no performance field", { timeout: 120_000 }, async () => {
+    const trace: Trace = { proxiedHosts: [] };
+    const fixturePort = await startFixture("complete");
+    const proxyPort = await startTunnelProxy(fixturePort, trace);
+    const { processor } = buildProcessor(coordinatorExchange(`http://127.0.0.1:${proxyPort}`, trace));
+
+    const result = await processor.execute(CLAIM, new AbortController().signal);
+
+    withStages(trace, result, () => {
+      expect(trace.performanceInputLine).toBeUndefined();
+      expect(trace.exitCode).toBe(PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.success);
+      if (result.outcome !== "incomplete") throw new Error("expected incomplete");
+      const report = result.report as Record<string, unknown> & { evidence: Array<{ type: string }> };
+      expect(Object.hasOwn(report, "performanceMeasurements")).toBe(false);
+      expect(report.evidence.some(({ type }) => type === "performance_measurement")).toBe(false);
       expectParsedPublishedReport(result);
     });
   });

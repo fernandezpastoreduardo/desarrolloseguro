@@ -14,6 +14,7 @@ import {
   type PublicAuditV2BrowserRunInput,
 } from "./public-audit-v2-browser-run-contract.js";
 import { PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES } from "./public-audit-v2-browser-run-contract.js";
+import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { privacyBrowserArguments, PUBLIC_AUDIT_V2_BROWSER_ENTRYPOINT } from "./runtime-container-arguments.js";
 
@@ -156,6 +157,10 @@ function browserRun(): string[] {
   const run = calls.find((args) => args[0] === "run" && args.includes("--interactive"));
   if (!run) throw new Error("browser run not issued");
   return run;
+}
+
+function performanceInput(): PublicAuditV2BrowserRunInput {
+  return parsePublicAuditV2BrowserRunInput({ protocolVersion: 1, requestId: REQUEST_ID, targetUrl: TARGET_URL, budget: BUDGET, performance: true });
 }
 
 function inputWithAfterReject(): PublicAuditV2BrowserRunInput {
@@ -346,7 +351,30 @@ describe("runPublicAuditV2BrowserObservation", () => {
 
     const result = await runPublicAuditV2BrowserObservation(OPTIONS, inputWithAfterReject(), new AbortController().signal);
 
-    expect(result.afterReject).toEqual(afterReject);
+    expect(result).toMatchObject({ afterReject });
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("performance run: returns the two validated rows and tears down every resource", async () => {
+    const rows = notMeasuredPerformanceRows(
+      { mobile: "3f0c9a52-1d7e-4b8a-9c3e-2a6f5d4b1e10", desktop: "8d1e2f3a-4b5c-4d6e-8f70-123456789abc" },
+      "2026-12-16T10:00:00.000Z",
+    );
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, performanceMeasurements: rows })}\n`;
+
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, performanceInput(), new AbortController().signal);
+
+    expect(result).toEqual(rows);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("performance run: an observation in place of the rows fails closed with a contract code", async () => {
+    behavior.browserOutput = `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation })}\n`;
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, performanceInput(), new AbortController().signal).catch((caught: unknown) => caught);
+
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserContractError);
+    expect((error as PublicAuditV2BrowserContractError).issues).toEqual(["output_shape_invalid"]);
     expect(removals()).toHaveLength(3);
   });
 

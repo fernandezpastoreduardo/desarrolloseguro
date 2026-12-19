@@ -45,3 +45,16 @@ export function resolvePublicAuditV2BrowserLiOptionsEnabled(environment: NodeJS.
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_li_options_flag_invalid");
 }
+
+/**
+ * Bandera de la etapa de rendimiento (tarea 7b de la spec de rendimiento). Apagada por defecto. Solo tiene efecto
+ * junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`: con ella apagada no se abre ningún contexto de rendimiento y el
+ * informe no cambia. Solo la lee el worker; el coordinador no tiene bandera propia para esta etapa.
+ * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
+ */
+export function resolvePublicAuditV2BrowserPerformanceEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_browser_performance_flag_invalid");
+}

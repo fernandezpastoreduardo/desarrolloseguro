@@ -1,4 +1,4 @@
-import type { PublicAuditCaptureSourceCauseV2 } from "@desarrolloseguro/core";
+import type { PublicAuditCaptureSourceCauseV2, PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core";
 import {
   createPublicAuditCaptureBundleV2,
   type PublicAuditCaptureBundleV2,
@@ -49,6 +49,11 @@ export type PublicAuditBaselineCaptureInputV2 = {
    * publicable. No forma parte del bundle de captura: viaja hasta el contrato del informe público.
    */
   legitimateInterestOptions?: PublicAuditV2LiPublishedInitialFact;
+  /**
+   * Filas de la etapa de rendimiento (tarea 7b): exactamente dos, una por perfil. Ausente si la bandera está apagada.
+   * Viajan hasta el contrato del informe público con su evidencia; no forman parte del bundle de captura.
+   */
+  performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;

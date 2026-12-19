@@ -138,6 +138,8 @@ export function getEvidenceTypeLabel(type: PublicAuditPublishedReportV1["evidenc
     third_party_request: "Petición a un tercero",
     identifier_measurement: "Medición de identificadores sin cookies",
     identifier_transmission: "Identificador transmitido a un proveedor (medido)",
+    // Copy provisional: la presentación del bloque de rendimiento llegará con el rediseño.
+    performance_measurement: "Medición de rendimiento (provisional)",
   }[type];
 }
 
@@ -173,8 +175,17 @@ export function getIdentifierMeasurementLabel(measurement: {
 export function getEvidenceSubjectLabel(item: PublicAuditPublishedReportV1["evidence"][number]): string {
   if (item.type === "identifier_transmission") return item.providerId;
   if (item.type === "identifier_measurement") return getIdentifierMeasurementLabel(item);
+  // La evidencia de rendimiento no tiene hostname: se identifica por perfil y estado (copy provisional).
+  if (item.type === "performance_measurement") return `${PERFORMANCE_PROFILE_LABELS[item.profile]}: ${PERFORMANCE_STATUS_LABELS[item.status]}`;
   return item.hostname;
 }
+
+const PERFORMANCE_PROFILE_LABELS = { mobile: "Móvil", desktop: "Escritorio" } as const;
+const PERFORMANCE_STATUS_LABELS = {
+  measured: "medición completa",
+  not_measured_budget: "medición incompleta: se agotó el presupuesto",
+  not_measured_failed: "medición incompleta: falló la medición",
+} as const;
 
 /** Prueba que acredita una transmisión de identificador (C3b-2). Solo el tipo de prueba; nunca valores ni huellas. */
 const IDENTIFIER_PROOF_LABELS: Readonly<Record<string, string>> = {

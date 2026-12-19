@@ -1,4 +1,9 @@
-import { parseScanTargetUrl, PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
+import {
+  parsePublicAuditPerformanceMeasurementsV1,
+  parseScanTargetUrl,
+  PRIVACY_BROWSER_BUDGET,
+  type PublicAuditPerformanceMeasurementV1,
+} from "@desarrolloseguro/core";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { OBSERVATION_ISSUE_CODES, type ObservationIssueCode, observationIssues } from "./public-audit-v2-browser-observation-validator.js";
 
@@ -35,12 +40,27 @@ export type PublicAuditV2BrowserRunInput = {
   cookieless?: true;
   /** Pide la lectura del panel de opciones LI antes de elegir (F0) y tras rechazar si hay `afterReject` (F1). */
   legitimateInterestOptions?: true;
+  /**
+   * Pide una ejecución independiente de la etapa de rendimiento: dos perfiles, cada uno en su contexto. Es excluyente con
+   * el resto de peticiones (`afterReject`, `cookieless`, `legitimateInterestOptions`) y su salida no es una observación.
+   */
+  performance?: true;
 };
 
 export type PublicAuditV2BrowserRunOutput = {
   protocolVersion: typeof PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION;
   requestId: string;
   observation: PublicAuditV2BrowserObservation;
+};
+
+/** Resultado que devuelve el coordinador por una petición V2: una observación, o las dos filas de rendimiento. */
+export type PublicAuditV2BrowserRunResult = PublicAuditV2BrowserObservation | PublicAuditPerformanceMeasurementV1[];
+
+/** Salida de una ejecución de rendimiento: exactamente las dos filas `performance_measurement`, sin observación. */
+export type PublicAuditV2PerformanceRunOutput = {
+  protocolVersion: typeof PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION;
+  requestId: string;
+  performanceMeasurements: PublicAuditPerformanceMeasurementV1[];
 };
 
 export type PublicAuditV2BrowserRunExpectation = {
@@ -70,6 +90,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "input_after_reject_invalid",
   "input_cookieless_invalid",
   "input_legitimate_interest_invalid",
+  "input_performance_invalid",
   "output_shape_invalid",
   "output_request_id_mismatch",
   "output_hostname_mismatch",
@@ -92,9 +113,10 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "performance"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
+const PERFORMANCE_OUTPUT_KEYS = ["protocolVersion", "requestId", "performanceMeasurements"] as const;
 
 /** Valida una entrada de ejecución ya decodificada y devuelve su forma canónica. */
 export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2BrowserRunInput {
@@ -108,6 +130,9 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
   const legitimateInterestOptions = parseOptionalFlag(
     value, "legitimateInterestOptions", "input_legitimate_interest_invalid", issues,
   );
+  const performance = parseOptionalFlag(value, "performance", "input_performance_invalid", issues);
+  // La etapa de rendimiento es una ejecución aparte: no puede mezclarse con las lecturas del consentimiento.
+  if (performance && (afterReject || cookieless || legitimateInterestOptions)) issues.add("input_performance_invalid");
 
   let targetUrl = "";
   try {
@@ -126,13 +151,14 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     ...(afterReject ? { afterReject: true as const } : {}),
     ...(cookieless ? { cookieless: true as const } : {}),
     ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
+    ...(performance ? { performance: true as const } : {}),
   };
 }
 
 /** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
 function parseOptionalFlag(
   value: Record<string, unknown>,
-  key: "afterReject" | "cookieless" | "legitimateInterestOptions",
+  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "performance",
   issue: PublicAuditV2BrowserRunIssueCode,
   issues: Set<PublicAuditV2BrowserContractIssue>,
 ): boolean {
@@ -206,6 +232,57 @@ export function serializePublicAuditV2BrowserRunOutput(
   expected: PublicAuditV2BrowserRunExpectation,
 ): string {
   const output = parsePublicAuditV2BrowserRunOutput(value, expected);
+  const serialized = `${JSON.stringify(output)}\n`;
+  if (Buffer.byteLength(serialized, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
+    throw contractError("output", ["output_too_large"]);
+  }
+  return serialized;
+}
+
+/**
+ * Valida la salida de una ejecución de rendimiento: exactamente las dos filas del contrato de P7 y el requestId de la
+ * petición. Las filas se validan con el parser de core (forma, perfiles, límites y estados); `evidenceRef` debe ser UUID.
+ */
+export function parsePublicAuditV2PerformanceRunOutput(
+  value: unknown,
+  expected: { requestId: string },
+): PublicAuditV2PerformanceRunOutput {
+  if (!isRecord(value) || !hasExactKeys(value, PERFORMANCE_OUTPUT_KEYS)) throw contractError("output", ["output_shape_invalid"]);
+  const issues = new Set<PublicAuditV2BrowserContractIssue>();
+  if (value.protocolVersion !== PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION) issues.add("protocol_version_invalid");
+  if (!isUuid(value.requestId)) issues.add("request_id_invalid");
+  else if (value.requestId !== expected.requestId) issues.add("output_request_id_mismatch");
+  if (issues.size > 0) throw contractError("output", [...issues]);
+  let rows: PublicAuditPerformanceMeasurementV1[];
+  try {
+    rows = parsePublicAuditPerformanceMeasurementsV1(value.performanceMeasurements);
+  } catch {
+    throw contractError("output", ["output_shape_invalid"]);
+  }
+  return {
+    protocolVersion: PUBLIC_AUDIT_V2_BROWSER_RUN_PROTOCOL_VERSION,
+    requestId: value.requestId as string,
+    performanceMeasurements: rows,
+  };
+}
+
+/** Decodifica la salida de rendimiento recibida del coordinador, con el mismo tope de tamaño que una observación. */
+export function parsePublicAuditV2PerformanceRunOutputText(
+  text: string,
+  expected: { requestId: string },
+): PublicAuditV2PerformanceRunOutput {
+  if (Buffer.byteLength(text, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
+    throw contractError("output", ["output_too_large"]);
+  }
+  return parsePublicAuditV2PerformanceRunOutput(decodeJson("output", text), expected);
+}
+
+/** Serializa una salida de rendimiento validada en una línea JSON. */
+export function serializePublicAuditV2PerformanceRunOutput(
+  value: unknown,
+  expected: { requestId: string },
+): string {
+  const output = parsePublicAuditV2PerformanceRunOutput(value, expected);
   const serialized = `${JSON.stringify(output)}\n`;
   if (Buffer.byteLength(serialized, "utf8") > PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES) {
     throw contractError("output", ["output_too_large"]);
