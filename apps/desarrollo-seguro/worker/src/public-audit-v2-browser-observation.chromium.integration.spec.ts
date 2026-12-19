@@ -108,6 +108,50 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(serialized).not.toContain("pixel.gif");
   });
 
+  it("reads the visible legitimate-interest panel before any choice only when requested, through the real browser and the proxy", { timeout: 90_000 }, async () => {
+    const PANEL_PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<div><p>Interés legítimo: medición de audiencia</p><input type="checkbox" aria-label="Activar" checked></div>
+<div><p>Interés legítimo: personalización</p><label><input type="checkbox"> Me opongo</label></div>
+</main></body></html>`;
+    const fixture = createServer((request, response) => {
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(PANEL_PAGE);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, []));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const common = {
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (options: Parameters<BrowserLauncher>[0]) => chromium.launch(options),
+      timeoutMs: 30_000,
+    };
+
+    const withFlag = await observePublicAuditV2BeforeChoice({ ...common, legitimateInterestOptions: true });
+    expect(withFlag.status).toBe("observed");
+    // «Me opongo» sin marcar significa que no hay oposición ejercida: el interés legítimo queda activo.
+    expect(withFlag.legitimateInterestOptions).toEqual({
+      status: "measured",
+      options: [
+        { semantics: "direct", state: "active" },
+        { semantics: "inverted", state: "active" },
+      ],
+    });
+
+    const withoutFlag = await observePublicAuditV2BeforeChoice(common);
+    expect(withoutFlag.status).toBe("observed");
+    expect(withoutFlag).not.toHaveProperty("legitimateInterestOptions");
+  });
+
   it("fails with navigation_timeout when the proxy accepts the request and never answers, with a closed internal cause only", { timeout: 60_000 }, async () => {
     const silentProxy = createServer(() => undefined);
     servers.push(silentProxy);

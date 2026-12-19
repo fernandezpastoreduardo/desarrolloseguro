@@ -57,6 +57,7 @@ function processor(options: {
   checks?: ScanCheck[];
   runnerFails?: boolean;
   afterReject?: boolean;
+  legitimateInterestOptions?: boolean;
   observe?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -69,6 +70,7 @@ function processor(options: {
     runner: { execute } as never,
     observeBeforeChoice: observe,
     afterReject: options.afterReject,
+    legitimateInterestOptions: options.legitimateInterestOptions,
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -379,5 +381,58 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
     expect(report.consentStates.rejected).toBe("observed");
     expect(JSON.stringify(result)).not.toContain("afterReject");
+  });
+
+  describe("opciones de interés legítimo (pieza A)", () => {
+    const ACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "active" as const }] };
+    const INACTIVE_F0 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "inactive" as const }] };
+    const reportOf = (result: unknown) => (result as { report: Record<string, unknown> }).report;
+
+    it("sin la bandera, la entrada no cambia y el informe no trae el hecho LI", async () => {
+      const { instance, observe } = processor({ observe: async () => observed({ legitimateInterestOptions: ACTIVE_F0 }) });
+      const result = await instance.execute(CLAIM, signal());
+      expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+      expect(reportOf(result)).not.toHaveProperty("legitimateInterestOptions");
+    });
+
+    it("con la bandera, publica solo el texto aprobado del hecho inicial F0 activo", async () => {
+      const { instance, observe } = processor({
+        legitimateInterestOptions: true,
+        observe: async () => observed({ legitimateInterestOptions: ACTIVE_F0 }),
+      });
+      const result = await instance.execute(CLAIM, signal());
+      expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, legitimateInterestOptions: true });
+      expect(reportOf(result).legitimateInterestOptions).toEqual({
+        phase: "F0",
+        blockTitle: "Opciones de interés legítimo activas tras rechazar el consentimiento",
+        text: "En el estado inicial del mecanismo de consentimiento se han observado una o más opciones de interés legítimo activadas por defecto. Este estado no acredita por sí solo la ejecución efectiva de los tratamientos asociados.",
+      });
+    });
+
+    it("con la bandera, F0 inactiva o no evaluable no publica nada", async () => {
+      for (const reading of [INACTIVE_F0, { status: "not_evaluable" as const, reason: "panel_not_found" as const }]) {
+        const { instance } = processor({
+          legitimateInterestOptions: true,
+          observe: async () => observed({ legitimateInterestOptions: reading }),
+        });
+        const result = await instance.execute(CLAIM, signal());
+        expect(reportOf(result)).not.toHaveProperty("legitimateInterestOptions");
+      }
+    });
+
+    it("la lectura F1 tras rechazar se mide pero nunca entra en el informe", async () => {
+      const afterReject = {
+        status: "applied" as const, observedAt: OBSERVED_AT, cookies: [], webStorage: [], thirdPartyRequests: [],
+        pageLoad: "complete" as const, pendingRequestCount: 0, legitimateInterestOptions: ACTIVE_F0,
+      };
+      const { instance } = processor({
+        afterReject: true,
+        legitimateInterestOptions: true,
+        observe: async () => observed({ legitimateInterestOptions: INACTIVE_F0, afterReject }),
+      });
+      const result = await instance.execute(CLAIM, signal());
+      expect(reportOf(result)).not.toHaveProperty("legitimateInterestOptions");
+      expect(JSON.stringify(result)).not.toContain("interés legítimo activas tras rechazar");
+    });
   });
 });

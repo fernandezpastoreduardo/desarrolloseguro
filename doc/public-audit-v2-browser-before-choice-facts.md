@@ -51,15 +51,18 @@ Cuando la medición sin cookies está activa, el informe añade antes de elegir 
 - Si la portada no terminó de cargarse (`browserLoadComplete` vale `false` en la fase), las listas son lo observado hasta el cierre de la observación. Una petición de tercero que seguía abierta aparece como `pending`. El detalle de qué cuenta como carga completa está en [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md#carga-completa-de-la-portada).
 - "Propia" o "tercero" se decide comparando el dominio exacto con el dominio auditado. Un subdominio propio, como `www.example.org` frente a `example.org`, cuenta como tercero. Esta regla es una limitación conocida, no una conclusión legal.
 
-## Opciones de interés legítimo (en preparación)
+## Opciones de interés legítimo
 
-Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` activa (hoy **apagada** por defecto y en producción), el análisis podrá leer el panel visible de las opciones de interés legítimo antes de elegir y tras rechazar. La lectura solo usa el panel que se ve, sin catálogo de proveedores ni datos TCF.
+Con la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` activa (hoy **apagada** por defecto y en producción), el análisis lee el panel visible de las opciones de interés legítimo antes de elegir y tras rechazar. La lectura solo usa el panel que se ve, sin catálogo de proveedores ni datos TCF. No pulsa nada ni recarga la página.
+
+Qué aparece en el informe público: solo el hecho inicial, con su texto aprobado, cuando al menos una opción está activa antes de elegir. Va en el bloque «Opciones de interés legítimo activas tras rechazar el consentimiento» y no nombra proveedores ni finalidades. La lectura tras rechazar se mide, pero no se publica todavía, porque no hay texto aprobado para esa fase. Con la bandera apagada, el informe no cambia.
 
 - Un control de oposición («Me opongo») se interpreta al revés: activado significa oposición ejercida y el interés legítimo queda inactivo; desactivado, interés legítimo activo.
 - Si el panel no se puede leer, no hay opciones LI visibles o un estado es ilegible, el resultado es **no evaluable** con su motivo. Nunca se muestra como inactivo.
-- El texto publicado del hecho inicial solo aparece si la observación se hizo en un navegador limpio, porque dice «por defecto». En contexto no limpio no se publica.
+- El texto publicado del hecho inicial dice «por defecto», así que solo se publica si la observación se hizo en un navegador limpio. Cada observación abre su propio contexto, así que siempre lo es.
 - Abrir el panel de preferencias no cuenta como rechazo: sus peticiones se registran aparte.
 - Ningún texto de este hecho nombra proveedores, finalidades ni cifras. Detalle técnico: `agentic-guidelines/desarrollo-seguro/public-audit-v2-legitimate-interest-options.md`.
+- Si la lectura no se puede hacer (panel ausente, frame que falla, plazo agotado), el resultado es «no evaluable» y la observación principal sigue igual.
 
 ## Relación con otras partes
 

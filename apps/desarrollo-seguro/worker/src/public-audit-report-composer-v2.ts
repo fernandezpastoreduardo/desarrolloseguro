@@ -7,6 +7,7 @@ import type {
   PublicAuditRequestedUrl404AdmissionContextV1,
   PublicAuditCausalValidationV1,
   PublicAuditPublishedReportV2,
+  PublicAuditPublishedLegitimateInterestOptionsV2,
 } from "@desarrolloseguro/core";
 import {
   assemblePublicAuditReportV2,
@@ -17,6 +18,8 @@ const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
   "diagnostics", "limitations", "summaryCode",
 ];
+/** Campos opcionales de la entrada: ausentes, el informe no cambia. */
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions"];
 
 export type PublicAuditReportComposerV2Input = {
   runComposition: PublicAuditRunComposerV2Result;
@@ -29,6 +32,8 @@ export type PublicAuditReportComposerV2Input = {
   diagnostics: unknown;
   limitations: unknown;
   summaryCode: "audit_complete" | "audit_incomplete" | "accredited_findings" | "confirmed_legal_violation";
+  /** Hecho inicial de opciones LI (F0). Ausente si no es publicable. */
+  legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -43,7 +48,7 @@ export function composePublicAuditReportV2(
   requestedUrl404Context?: PublicAuditRequestedUrl404AdmissionContextV1,
 ): PublicAuditReportComposerV2Result {
   try {
-    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS) || !isRecord(input.runComposition) ||
+    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS, OPTIONAL_INPUT_KEYS) || !isRecord(input.runComposition) ||
         !hasExactKeys(input.runComposition, [
           "run", "captureFacts", "evidence", "recipientObservationStatus", "dataFlows",
         ]) || input.runComposition.recipientObservationStatus !== "unknown" ||
@@ -64,6 +69,7 @@ export function composePublicAuditReportV2(
       limitations: input.limitations,
       summaryCode: input.summaryCode,
       facts: composition.captureFacts,
+      ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {
@@ -76,9 +82,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
     (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 }
 
-function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(value: Record<string, unknown>, keys: readonly string[], optional: readonly string[] = []): boolean {
   const actual = Reflect.ownKeys(value);
-  return actual.length === keys.length && actual.every((key) => typeof key === "string" && keys.includes(key));
+  return actual.every((key) => typeof key === "string" && (keys.includes(key) || optional.includes(key))) &&
+    keys.every((key) => Object.hasOwn(value, key));
 }
 
 function invalid(): never {

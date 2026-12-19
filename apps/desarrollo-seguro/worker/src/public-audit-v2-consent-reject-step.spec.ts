@@ -235,6 +235,22 @@ describe("createPublicAuditV2RejectAfterObserve (dobles)", () => {
     expect(h.session.detach).toHaveBeenCalledTimes(1);
   });
 
+  it("tras un clic aplicado añade la lectura F1 del panel LI solo si el paso la recibe", async () => {
+    const h = harness();
+    vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());
+    applyClickWithRequest(h, "http://ads.example.com/after.gif");
+    const F1 = { status: "measured" as const, options: [{ semantics: "direct" as const, state: "inactive" as const }] };
+    const withReading = await createPublicAuditV2RejectAfterObserve()({
+      ...contextOf(h),
+      readLegitimateInterestOptions: async () => F1,
+    });
+    expect(withReading).toEqual(expect.objectContaining({ status: "applied", legitimateInterestOptions: F1 }));
+
+    applyClickWithRequest(h, "http://ads.example.com/after.gif");
+    const withoutReading = await createPublicAuditV2RejectAfterObserve()(contextOf(h));
+    expect(withoutReading).not.toHaveProperty("legitimateInterestOptions");
+  });
+
   it("devuelve reading_failed si la lectura de cookies falla tras el clic", async () => {
     const h = harness();
     vi.mocked(capturePublicAuditConsentUiV1).mockResolvedValue(capture());

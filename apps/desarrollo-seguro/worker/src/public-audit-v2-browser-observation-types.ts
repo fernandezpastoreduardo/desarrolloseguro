@@ -1,5 +1,6 @@
 import { PRIVACY_BROWSER_BUDGET } from "@desarrolloseguro/core";
 import type { NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
+import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 
 /** Límites de cada lista del resultado. Superarlos produce un fallo cerrado, nunca un recorte silencioso. */
 export const MAX_COOKIES = 400;
@@ -89,6 +90,11 @@ export type PublicAuditV2BrowserObservation = {
    * prueba «almacenado». Nunca valores, huellas, sal, nombres de parámetro ni URLs.
    */
   cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
+  /**
+   * Solo si se pidieron las opciones de interés legítimo (pieza A) y la observación fue `observed`: lectura del panel
+   * visible antes de elegir (F0). Solo semántica y estado; nunca etiquetas, textos ni valores.
+   */
+  legitimateInterestOptions?: PublicAuditV2LiPanelReading;
 };
 
 /**
@@ -162,5 +168,10 @@ export type PublicAuditV2AfterReject =
        * recarga posterior al rechazo). Sin prueba «repetido» en esta fase. Solo categórico; nunca valores ni huellas.
        */
       cookielessIdentifier?: PublicAuditV2CookielessIdentifier;
+      /**
+       * Solo si se pidieron las opciones de interés legítimo: lectura del panel visible tras el rechazo (F1). Se mide y se
+       * valida, pero no se publica: no hay texto aprobado para esta fase.
+       */
+      legitimateInterestOptions?: PublicAuditV2LiPanelReading;
     }
   | { status: PublicAuditV2AfterRejectNonAppliedStatus };

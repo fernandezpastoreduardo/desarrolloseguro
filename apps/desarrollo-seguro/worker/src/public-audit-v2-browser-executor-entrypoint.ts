@@ -108,6 +108,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
       onDiagnostic: (diagnostic) => diagnostics.push(diagnostic),
       afterObserve,
       ...(cookieless === undefined ? {} : { cookieless }),
+      legitimateInterestOptions: input.legitimateInterestOptions === true,
     });
   } catch {
     return fail(deps, ["runtime_failed"], PUBLIC_AUDIT_V2_EXECUTOR_EXIT_CODES.runtimeFailed);
@@ -123,6 +124,7 @@ export async function runPublicAuditV2BrowserExecutor(deps: PublicAuditV2Browser
         targetUrl: input.targetUrl,
         afterReject: input.afterReject === true,
         cookieless: input.cookieless === true,
+        legitimateInterestOptions: input.legitimateInterestOptions === true,
       },
     );
   } catch (error) {

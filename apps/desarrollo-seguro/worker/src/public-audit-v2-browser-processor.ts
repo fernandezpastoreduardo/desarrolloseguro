@@ -20,6 +20,7 @@ import {
   type PublicAuditV2NetworkMeasurement,
 } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
+import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
 import {
   annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
@@ -44,6 +45,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   afterReject?: boolean;
   /** Pide la medición sin cookies (C2a). Con `false` (defecto) la entrada no cambia. Sus resultados no entran en el informe todavía. */
   cookieless?: boolean;
+  /** Pide las lecturas del panel de opciones LI (pieza A). Con `false` (defecto) la entrada no cambia. */
+  legitimateInterestOptions?: boolean;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   now?: () => Date;
@@ -153,6 +156,11 @@ async function withBrowserObservation(
     };
   }
   const browser = annotateBrowserObservationWithRecognition(observation, claim.hostname, dependencies.catalog);
+  // Solo con la bandera encendida: con ella apagada el informe no cambia aunque la observación trajera una lectura.
+  const legitimateInterestOptions = dependencies.legitimateInterestOptions === true
+    ? publishedLegitimateInterestFactOf(observation)
+    : undefined;
+  const liCapture = legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions };
   const afterReject = observation.afterReject;
   // Solo una lectura `applied` entra en el informe; cualquier otro estado deja la fase rejected sin alcanzar.
   if (afterReject?.status === "applied") {
@@ -161,11 +169,11 @@ async function withBrowserObservation(
       observedAt: afterReject.observedAt,
     };
     return {
-      capture: { ...measurement.capture, browser, browserAfterReject }, progressCode: "completed",
+      capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: "completed",
       lastObservedAt: afterReject.observedAt,
     };
   }
-  return { capture: { ...measurement.capture, browser }, progressCode: "completed" };
+  return { capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed" };
 }
 
 /**
@@ -182,6 +190,7 @@ async function observeBrowser(
     observation = await dependencies.observeBeforeChoice(targetUrl, signal, {
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
+      ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
     });
   } catch (error) {
     return { diagnostic: diagnoseBrowserObservationError(error) };

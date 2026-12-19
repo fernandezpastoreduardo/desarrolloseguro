@@ -3,6 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { chromium, type Browser } from "playwright";
 import { collectPublicAuditV2LiPanelControls } from "./public-audit-v2-li-options-panel-collector.js";
 import { readPublicAuditV2LiPanel, type PublicAuditV2LiPanelPage } from "./public-audit-v2-li-options-panel-reader.js";
+import { readPublicAuditV2LiOptions } from "./public-audit-v2-li-options-page-reader.js";
 
 /*
  * Chromium real con una página de prueba servida por `page.route` (sin red externa; el lector solo cuenta frames HTTP). Comprueba que el colector de solo lectura
@@ -69,6 +70,30 @@ describe.skipIf(!chromiumAvailable)("public audit V2 LI options panel Chromium i
 
   it("is not evaluable when a legitimate-interest switch has no readable state", async () => {
     await expect(readPanel(UNREADABLE_PANEL)).resolves.toEqual({ status: "not_evaluable", reason: "state_unreadable" });
+  });
+
+  it("the page reader used by the observation reads the same panel from a real page without interacting", async () => {
+    const context = await browser.newContext({ javaScriptEnabled: true });
+    try {
+      const page = await context.newPage();
+      await page.route("https://cmp-fixture.test/**", (route) =>
+        route.fulfill({
+          contentType: "text/html; charset=utf-8",
+          body: `<!doctype html><html lang="es"><body><main>${PANEL}</main></body></html>`,
+        }),
+      );
+      await page.goto("https://cmp-fixture.test/");
+      await expect(readPublicAuditV2LiOptions(page)).resolves.toEqual({
+        status: "measured",
+        options: [
+          { semantics: "direct", state: "active" },
+          { semantics: "inverted", state: "active" },
+          { semantics: "direct", state: "inactive" },
+        ],
+      });
+    } finally {
+      await context.close();
+    }
   });
 
   it("is not evaluable when the panel is not present", async () => {
