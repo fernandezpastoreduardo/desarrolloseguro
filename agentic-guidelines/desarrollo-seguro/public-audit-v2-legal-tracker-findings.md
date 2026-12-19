@@ -96,7 +96,7 @@ Especificación, criterios y pendientes (variante tras rechazar, ampliación de 
 
 - Integrada en `assemblePublicAuditBaselineAggregateV2` mediante `public-audit-before-choice-legal-findings-v2.ts`: un hallazgo por proveedor, grupo de hechos, consecuencia `es-lssi` y `summaryCode: "confirmed_legal_violation"`.
 - Se publica solo cuando el procesador con navegador adjunta hechos de la observación antes de elegir. Procesador con navegador: [`public-audit-v2-browser-processor.md`](public-audit-v2-browser-processor.md).
-- El parser de consecuencias no tiene campo para la tipificación «leve». La calificación se presenta solo en el bloque legal común de «Normativa y procedimiento» (texto fijo `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`), no por precepto desde la tabla de calificaciones (`getLegalTipificationLabel`, clave `es-lssi:38.4.g`), que la vista ya no usa en el informe. El artículo de obligación (22.2) se registra en esta especificación.
+- El parser de consecuencias no tiene campo para la tipificación «leve». La calificación se presenta solo en el bloque legal común de «Normativa y procedimiento» (texto fijo `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`), sin tabla por precepto. El artículo de obligación (22.2) se registra en esta especificación.
 - Estado: la composición del worker ya ensambla la regla A (`public-audit-before-choice-legal-findings-v2.ts`, invocado desde `public-audit-baseline-aggregate-v2.ts`). Se activa cuando el procesador con navegador está registrado, lo que ocurre en producción desde el 2026-12-17 (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose).
 
 ## Decisión del desarrollador (2026-12-16)
