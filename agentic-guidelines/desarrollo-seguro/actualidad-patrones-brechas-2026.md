@@ -35,7 +35,7 @@ sustituye al informe `brechas-2026.html`.
 | Patrón | Casos |
 |---|---|
 | Consultas masivas no autorizadas | Agencia Tributaria |
-| Compromiso de terceros | SEUR, Chollometro, plataforma de aficionados de LaLiga (caso publicado en el informe de brechas) |
+| Compromiso de terceros | SEUR, Chollometro |
 | Exposición de credenciales | Renfe (resumen y enlace al informe de brechas) |
 | Exposición de datos financieros | Redsys |
 | Acceso a repositorios documentales | Aena |
@@ -47,9 +47,10 @@ la fuente. No implican causa, autor ni método comunes.
 Casos excluidos o en seguimiento:
 
 - Waves Audio: excluido.
-- Booking, Milanuncios e iLovePDF: no tienen fuente primaria verificada por el
-  editor. Se mencionan en una nota «casos en seguimiento» sin datos concretos y
-  sin nombres; no se incluyen en la tabla.
+- 2026-12-19: por decisión del desarrollador se excluyen del artículo los casos
+  sin fuente primaria verificada (Booking, Milanuncios, iLovePDF) y LaLiga/CD
+  Eldense; este último sigue documentado, con su comunicado oficial, en
+  `brechas-2026.html`.
 - Cualquier caso sin enlace verificable o sin aviso directo recibido por el
   editor se deja fuera.
 
@@ -119,7 +120,6 @@ Casos excluidos o en seguimiento:
 | Agencia Tributaria | Consultas masivas no autorizadas | Aviso de la entidad (sede electrónica, no abierto por el editor) + según medios | Fechas 4–9 dic y reconocimiento 17-12-2026; no se cita número de consultas ni de personas; certificados «podrían haber sido sustraídos» |
 | SEUR | Compromiso de terceros | Comunicado oficial enlazado; causa según medios | Aviso con actualización 12-12-2026; sin causa ni fecha del incidente en el aviso |
 | Chollometro | Compromiso de terceros | Aviso recibido por correo (privado) | Sin URL pública; datos: usuario, correo, ID interno, hash de contraseña, en algunos casos fecha de registro; BayLDA |
-| CD Eldense / LaLiga | Compromiso de terceros | Comunicado oficial enlazado en el informe de brechas | Enlace a `brechas-2026.html`; sin fechas nuevas |
 | Renfe | Exposición de credenciales | Notificación oficial enlazada en el informe | Una línea; «podría» para contraseñas protegidas |
 | Redsys | Exposición de datos financieros | Comunicado del 14-12-2026 recogido por prensa | 500.000 según Redsys; 2–3 millones según El Confidencial (sin enlace, se declara); sin operaciones fraudulentas identificadas al comunicar |
 | Aena | Acceso a repositorios documentales | Comunicado oficial enlazado; datos de personas y matrículas según medios | Sin precisar documentos ni personas en el comunicado; datos concretos citados como de prensa |
