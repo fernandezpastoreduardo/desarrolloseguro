@@ -67,15 +67,26 @@ export type PublicAuditProcessorFailureV2 = {
 
 export type PublicAuditProcessorResultV2 = PublicAuditProcessorSuccessV2 | PublicAuditProcessorFailureV2;
 
-export type PublicAuditWorkerLoopDiagnosticV2 = {
-  stage: "claim" | "heartbeat" | "progress" | "processor" | "publish" | "fail";
-  code: "public_store_unavailable" | "public_claim_invalid" | "public_progress_invalid"
-    | "public_progress_rejected" | "public_processor_failed" | "public_processor_result_invalid"
-    | "public_publish_failed" | "public_fail_rejected" | "public_job_failed" | "public_job_lease_lost"
-    | "public_browser_observation_incomplete";
+/** Closed vocabulary of the loop diagnostic channel. Only these values may leave the worker. */
+export const PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2 = [
+  "claim", "heartbeat", "progress", "processor", "publish", "fail",
+] as const;
+export const PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2 = [
+  "public_store_unavailable", "public_claim_invalid", "public_progress_invalid",
+  "public_progress_rejected", "public_processor_failed", "public_processor_result_invalid",
+  "public_publish_failed", "public_fail_rejected", "public_job_failed", "public_job_lease_lost",
+  "public_browser_observation_incomplete",
+] as const;
+
+export type PublicAuditWorkerLoopEventV2 = {
+  stage: (typeof PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_STAGES_V2)[number];
+  code: (typeof PUBLIC_AUDIT_WORKER_LOOP_DIAGNOSTIC_CODES_V2)[number];
   /** Only with `public_browser_observation_incomplete`: the closed codes of the browser diagnosis. */
   browserCodes?: PublicAuditV2BrowserDiagnosticCode[];
 };
+
+/** Diagnostic emitted by the loop. `jobId` is present once the claim is known (absent for claim-stage failures). */
+export type PublicAuditWorkerLoopDiagnosticV2 = PublicAuditWorkerLoopEventV2 & { jobId?: string };
 
 type PublicAuditJobStorePortV2 = {
   claimNext(leaseDurationMs: number): Promise<unknown | null>;
@@ -135,7 +146,7 @@ export function createPublicAuditWorkerLoopV2(dependencies: PublicAuditWorkerLoo
         try {
           claim = parseClaim(await dependencies.jobStore.claimNext(leaseDurationMs));
         } catch {
-          diagnose(dependencies, { stage: "claim", code: "public_claim_invalid" });
+          diagnose(dependencies, undefined, { stage: "claim", code: "public_claim_invalid" });
           await waitForDelay(sleep, errorDelayMs, signal);
           continue;
         }
@@ -174,7 +185,7 @@ async function executeClaim(
     if (!acceptingProgress) {
       state.progressInvalid = true;
       processorController.abort();
-      diagnose(dependencies, { stage: "progress", code: "public_progress_invalid" });
+      diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_progress_invalid" });
       return;
     }
     let progress: PublicAuditJobProgressV2;
@@ -183,7 +194,7 @@ async function executeClaim(
     } catch {
       state.progressInvalid = true;
       processorController.abort();
-      diagnose(dependencies, { stage: "progress", code: "public_progress_invalid" });
+      diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_progress_invalid" });
       return;
     }
     progressWrites = progressWrites.then(async () => {
@@ -194,18 +205,18 @@ async function executeClaim(
       } catch {
         state.storeUnavailable = true;
         processorController.abort();
-        diagnose(dependencies, { stage: "progress", code: "public_store_unavailable" });
+        diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_store_unavailable" });
         return;
       }
       if (!updated) {
         state.leaseLost = true;
         processorController.abort();
-        diagnose(dependencies, { stage: "progress", code: "public_progress_rejected" });
+        diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_progress_rejected" });
       }
     }).catch(() => {
       state.storeUnavailable = true;
       processorController.abort();
-      diagnose(dependencies, { stage: "progress", code: "public_store_unavailable" });
+      diagnose(dependencies, claim.jobId, { stage: "progress", code: "public_store_unavailable" });
     });
   };
 
@@ -218,7 +229,7 @@ async function executeClaim(
     try {
       processor = dependencies.createProcessor(onProgress);
     } catch {
-      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
@@ -235,12 +246,12 @@ async function executeClaim(
     acceptingProgress = false;
     await progressWrites;
     if (completion.kind === "cleanup_unconfirmed") {
-      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
       throw new Error("public_audit_processor_cleanup_unconfirmed");
     }
     if (completion.kind === "aborted") return;
     if (completion.kind === "rejected") {
-      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
@@ -252,7 +263,7 @@ async function executeClaim(
     if (shutdownSignal.aborted || state.leaseLost || state.storeUnavailable || state.progressInvalid) return;
 
     if (completion.kind === "deadline") {
-      diagnose(dependencies, { stage: "processor", code: "public_processor_failed" });
+      diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_failed" });
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
@@ -265,7 +276,7 @@ async function executeClaim(
     const result = completion.result;
     const parsed = parseProcessorResult(result, claim);
     if (!parsed) {
-      diagnose(dependencies, { stage: "processor", code: "public_processor_result_invalid" });
+      diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_result_invalid" });
       heartbeatController.abort();
       await heartbeatTask;
       if (canFinalizeFailure(shutdownSignal, state)) {
@@ -285,7 +296,7 @@ async function executeClaim(
 
     if (shutdownSignal.aborted || processorController.signal.aborted || state.leaseLost || state.storeUnavailable) return;
     if (parsed.browserDiagnostic !== undefined) {
-      diagnose(dependencies, {
+      diagnose(dependencies, claim.jobId, {
         stage: "processor", code: "public_browser_observation_incomplete", browserCodes: parsed.browserDiagnostic.codes,
       });
     }
@@ -315,7 +326,7 @@ async function runHeartbeat(
       if (signal.aborted) return;
       state.storeUnavailable = true;
       processorController.abort();
-      diagnose(dependencies, { stage: "heartbeat", code: "public_store_unavailable" });
+      diagnose(dependencies, claim.jobId, { stage: "heartbeat", code: "public_store_unavailable" });
       return;
     }
     if (signal.aborted) return;
@@ -326,13 +337,13 @@ async function runHeartbeat(
     } catch {
       state.storeUnavailable = true;
       processorController.abort();
-      diagnose(dependencies, { stage: "heartbeat", code: "public_store_unavailable" });
+      diagnose(dependencies, claim.jobId, { stage: "heartbeat", code: "public_store_unavailable" });
       return;
     }
     if (!renewed) {
       state.leaseLost = true;
       processorController.abort();
-      diagnose(dependencies, { stage: "heartbeat", code: "public_job_lease_lost" });
+      diagnose(dependencies, claim.jobId, { stage: "heartbeat", code: "public_job_lease_lost" });
       return;
     }
   }
@@ -390,10 +401,10 @@ async function publishResult(
       { run: result.run, captureFacts: result.captureFacts, report: result.report },
       result.requestedUrl404Context,
     );
-    if (reportId !== result.reportId) diagnose(dependencies, { stage: "publish", code: "public_publish_failed" });
+    if (reportId !== result.reportId) diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
   } catch {
     // C4 performs atomic publication. Uncertain outcomes are left for its idempotent retry/recovery path.
-    diagnose(dependencies, { stage: "publish", code: "public_publish_failed" });
+    diagnose(dependencies, claim.jobId, { stage: "publish", code: "public_publish_failed" });
   }
 }
 
@@ -405,7 +416,7 @@ async function failResult(
   state: ClaimStateV2,
 ): Promise<void> {
   if (!FAILURE_CODES.includes(result.failureCode)) {
-    diagnose(dependencies, { stage: "processor", code: "public_processor_result_invalid" });
+    diagnose(dependencies, claim.jobId, { stage: "processor", code: "public_processor_result_invalid" });
     return;
   }
   let owned: boolean;
@@ -413,19 +424,19 @@ async function failResult(
     owned = await dependencies.jobStore.renewLease(claim.jobId, claim.leaseToken, leaseDurationMs);
   } catch {
     state.storeUnavailable = true;
-    diagnose(dependencies, { stage: "fail", code: "public_store_unavailable" });
+    diagnose(dependencies, claim.jobId, { stage: "fail", code: "public_store_unavailable" });
     return;
   }
   if (!owned) {
     state.leaseLost = true;
-    diagnose(dependencies, { stage: "fail", code: "public_job_lease_lost" });
+    diagnose(dependencies, claim.jobId, { stage: "fail", code: "public_job_lease_lost" });
     return;
   }
   try {
     const failed = await dependencies.jobStore.fail(claim.jobId, claim.leaseToken, result.failureCode);
-    if (!failed) diagnose(dependencies, { stage: "fail", code: "public_fail_rejected" });
+    if (!failed) diagnose(dependencies, claim.jobId, { stage: "fail", code: "public_fail_rejected" });
   } catch {
-    diagnose(dependencies, { stage: "fail", code: "public_store_unavailable" });
+    diagnose(dependencies, claim.jobId, { stage: "fail", code: "public_store_unavailable" });
   }
 }
 
@@ -588,6 +599,11 @@ function isOneOf<const T extends readonly string[]>(values: T, input: unknown): 
   return typeof input === "string" && values.includes(input);
 }
 
-function diagnose(dependencies: PublicAuditWorkerLoopDependenciesV2, event: PublicAuditWorkerLoopDiagnosticV2): void {
-  try { dependencies.onDiagnostic?.(event); } catch { /* diagnostics cannot change terminal behavior */ }
+function diagnose(
+  dependencies: PublicAuditWorkerLoopDependenciesV2,
+  jobId: string | undefined,
+  event: PublicAuditWorkerLoopEventV2,
+): void {
+  const diagnostic: PublicAuditWorkerLoopDiagnosticV2 = jobId === undefined ? event : { ...event, jobId };
+  try { dependencies.onDiagnostic?.(diagnostic); } catch { /* diagnostics cannot change terminal behavior */ }
 }

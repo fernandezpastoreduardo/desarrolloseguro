@@ -1,0 +1,72 @@
+import { describe, expect, it, vi } from "vitest";
+import { createJsonLinePublicAuditV2Diagnostic } from "./public-audit-v2-diagnostic-telemetry.js";
+import type { PublicAuditWorkerLoopDiagnosticV2 } from "./public-audit-worker-loop-v2.js";
+
+const jobId = "123e4567-e89b-42d3-a456-426614174030";
+
+function capture() {
+  const write = vi.fn();
+  return { write, emit: createJsonLinePublicAuditV2Diagnostic(write) };
+}
+
+describe("createJsonLinePublicAuditV2Diagnostic", () => {
+  it("writes one JSON line with the job identifier, stage, code and closed browser codes", () => {
+    const { write, emit } = capture();
+
+    emit({
+      jobId, stage: "processor", code: "public_browser_observation_incomplete",
+      browserCodes: ["navigation_timeout", "proxy_missing"],
+    });
+
+    expect(write).toHaveBeenCalledOnce();
+    const line = write.mock.calls[0]![0] as string;
+    expect(line.endsWith("\n")).toBe(true);
+    expect(JSON.parse(line)).toEqual({
+      type: "public_audit_v2_diagnostic", jobId, stage: "processor",
+      code: "public_browser_observation_incomplete", browserCodes: ["navigation_timeout", "proxy_missing"],
+    });
+  });
+
+  it("writes a claim-stage diagnostic without job identifier or browser codes", () => {
+    const { write, emit } = capture();
+
+    emit({ stage: "claim", code: "public_claim_invalid" });
+
+    expect(JSON.parse(write.mock.calls[0]![0] as string)).toEqual({
+      type: "public_audit_v2_diagnostic", stage: "claim", code: "public_claim_invalid",
+    });
+  });
+
+  it.each([
+    ["an unknown stage", { stage: "navigation", code: "public_claim_invalid" }],
+    ["an unknown code", { stage: "claim", code: "https://example.org/private" }],
+    ["a job identifier that is not a UUID", { stage: "claim", code: "public_claim_invalid", jobId: "https://example.org" }],
+    ["browser codes outside the incomplete code", { stage: "claim", code: "public_claim_invalid", browserCodes: ["navigation_timeout"] }],
+    ["an incomplete observation without browser codes", { stage: "processor", code: "public_browser_observation_incomplete" }],
+    ["an empty browser code list", { stage: "processor", code: "public_browser_observation_incomplete", browserCodes: [] }],
+    ["free text as browser code", { stage: "processor", code: "public_browser_observation_incomplete", browserCodes: ["Chromium crashed at /home/user"] }],
+    ["duplicate browser codes", { stage: "processor", code: "public_browser_observation_incomplete", browserCodes: ["proxy_missing", "proxy_missing"] }],
+    ["an extra field with request data", { stage: "claim", code: "public_claim_invalid", targetUrl: "https://example.org/?token=1" }],
+  ])("drops a diagnostic with %s", (_label, event) => {
+    const { write, emit } = capture();
+
+    emit(event as unknown as PublicAuditWorkerLoopDiagnosticV2);
+
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("never serializes header, body or URL content even when present on the event", () => {
+    const { write, emit } = capture();
+
+    emit({ jobId, stage: "processor", code: "public_browser_observation_incomplete", browserCodes: ["proxy_missing"],
+      headers: { cookie: "session=secret" }, body: "<html>private</html>", url: "https://example.org/a" } as unknown as PublicAuditWorkerLoopDiagnosticV2);
+
+    expect(write).not.toHaveBeenCalled();
+  });
+
+  it("keeps failures of the writer away from the job path", () => {
+    const emit = createJsonLinePublicAuditV2Diagnostic(() => { throw new Error("disk full"); });
+
+    expect(() => emit({ stage: "claim", code: "public_claim_invalid" })).not.toThrow();
+  });
+});
