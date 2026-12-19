@@ -34,6 +34,17 @@ import { isCanonicalPublicAuditHostname } from "./hostname-policy.js";
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
 
+/**
+ * Hecho inicial de opciones de interés legítimo (pieza A): solo el texto aprobado por el abogado, medido en F0 con contexto
+ * limpio. Opcional: los informes anteriores no lo traen y siguen siendo válidos. Nunca contiene etiquetas, valores ni
+ * proveedores; F1 y los estados no evaluables no se publican.
+ */
+export type PublicAuditPublishedLegitimateInterestOptionsV2 = {
+  phase: "F0";
+  blockTitle: string;
+  text: string;
+};
+
 export type PublicAuditPublishedReportV2 = Omit<
   PublicAuditPublishedReportV1,
   "policyVersion" | "finalHostname" | "score" | "factGroups" | "rubricVersion" | "rubric" | "timeline" | "coverage"
@@ -47,6 +58,7 @@ export type PublicAuditPublishedReportV2 = Omit<
   deterministicMeasurements: PublicAuditPublishedDeterministicMeasurementsV1;
   factGroups: PublicAuditFactGroupV2[];
   modelAdvisories: PublicAuditModelAdvisoryV2[];
+  legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   rubricVersion: PublicAuditRubricResultV2["rubricVersion"];
   rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
@@ -100,7 +112,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -169,6 +181,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       deterministicMeasurements: input.deterministicMeasurements as PublicAuditPublishedDeterministicMeasurementsV1,
       factGroups,
       modelAdvisories,
+      ...optionalLegitimateInterestOptions(input),
       score,
     };
   } catch {
@@ -214,7 +227,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -308,6 +321,7 @@ function parseReport(
       deterministicMeasurements: publishedMeasurements,
       factGroups: factGroups,
       modelAdvisories,
+      ...optionalLegitimateInterestOptions(input),
       score,
     };
   } catch {
@@ -823,6 +837,23 @@ function isPlainRecord(input: unknown): input is Record<string, unknown> {
   if (typeof input !== "object" || input === null || Array.isArray(input)) return false;
   const prototype = Object.getPrototypeOf(input);
   return prototype === Object.prototype || prototype === null;
+}
+
+/** Campo opcional: ausente en informes anteriores; si existe, debe ser exactamente el hecho inicial F0 con su texto. */
+function optionalLegitimateInterestOptions(
+  input: Record<string, unknown>,
+): { legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2 } {
+  if (!Object.hasOwn(input, "legitimateInterestOptions")) return {};
+  const value = input.legitimateInterestOptions;
+  if (!isPlainRecord(value) || !hasExactKeys(value, ["phase", "blockTitle", "text"]) || value.phase !== "F0" ||
+      !isBoundedText(value.blockTitle) || !isBoundedText(value.text)) invalid();
+  return {
+    legitimateInterestOptions: { phase: "F0", blockTitle: value.blockTitle as string, text: value.text as string },
+  };
+}
+
+function isBoundedText(value: unknown): value is string {
+  return typeof value === "string" && value.length > 0 && value.length <= 1000;
 }
 
 function invalid(): never {

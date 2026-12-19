@@ -27,6 +27,8 @@ import { PageLoadWatch, type QuietOutcome } from "./public-audit-v2-browser-page
 import { projectCookies, readWebStorage, BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { parseHttpTarget } from "./public-audit-v2-browser-urls.js";
+import { readPublicAuditV2LiOptions, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS } from "./public-audit-v2-li-options-page-reader.js";
+import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
 
@@ -85,6 +87,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Solo lee y compara huellas; el catálogo reconoce los hosts de las peticiones de terceros.
    */
   cookieless?: PublicAuditV2CookielessOptions;
+  /**
+   * Lectura de las opciones de interés legítimo (pieza A). Ausente o `false` = no se lee el panel y el resultado no trae
+   * `legitimateInterestOptions`. Solo lee: no interactúa con la página y no puede hacer fallar la observación.
+   */
+  legitimateInterestOptions?: boolean;
   now?: () => Date;
 };
 
@@ -105,6 +112,10 @@ export type PublicAuditV2AfterObserveContext = {
    * Pausa el tracker durante su recarga: sus peticiones no entran en las listas de la observación.
    */
   measureCookielessAfterReject?: () => Promise<PublicAuditV2CookielessIdentifier>;
+  /**
+   * Lectura del panel de opciones LI tras el rechazo (F1). Solo existe si la observación pidió las opciones LI. Nunca lanza.
+   */
+  readLegitimateInterestOptions?: () => Promise<PublicAuditV2LiPanelReading>;
 };
 
 export type PublicAuditV2AfterObserve = (context: PublicAuditV2AfterObserveContext) => Promise<PublicAuditV2AfterReject>;
@@ -170,6 +181,7 @@ export async function observePublicAuditV2BeforeChoice(
     overflow: false,
   };
   const cookieless = options.cookieless === undefined ? undefined : new CookielessIdentifierMeasurement(options.cookieless);
+  const legitimateInterestRequested = options.legitimateInterestOptions === true;
   // Un único agregado de cupos auxiliares por observación: recarga, contexto limpio y recarga tras rechazar suman juntos.
   const auxStages = new CookielessAuxStages();
   const tracker = new ThirdPartyRequestTracker(
@@ -230,6 +242,10 @@ export async function observePublicAuditV2BeforeChoice(
     const cookies = projectCookies(await context.cookies(), counter);
     throwIfAborted(stop.signal);
     const webStorage = await readWebStorage(page, counter);
+    // F0: lectura del panel antes de cualquier elección. Va antes de la medición sin cookies, que recarga la página.
+    const legitimateInterestOptions = legitimateInterestRequested
+      ? await readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS)
+      : undefined;
     // Antes de la lista de terceros: la medición cierra con las peticiones `completed` que el tracker tiene en este punto.
     let cookielessIdentifier: PublicAuditV2CookielessIdentifier | undefined;
     if (cookieless !== undefined) {
@@ -280,6 +296,9 @@ export async function observePublicAuditV2BeforeChoice(
           counter,
           signal: stop.signal,
           remainingMs: Math.max(0, timeoutMs - (performance.now() - startedAt)),
+          ...(legitimateInterestRequested ? {
+            readLegitimateInterestOptions: () => readPublicAuditV2LiOptions(page, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS),
+          } : {}),
           ...(cookieless === undefined ? {} : {
             measureCookielessAfterReject: () => measureCookielessAfterReject(cookieless, {
               page, context, tracker, gate, requestedHostname, signal: stop.signal, quietWindowMs, quietMaxWaitMs,
@@ -302,6 +321,7 @@ export async function observePublicAuditV2BeforeChoice(
       discardedEntries: counter.discardedEntries,
       ...(afterReject === undefined ? {} : { afterReject }),
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
+      ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
     };
   } catch (error) {
     const failureCode = classifyFailure(error, stage, stopReason, options.signal);

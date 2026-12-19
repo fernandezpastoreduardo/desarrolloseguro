@@ -187,6 +187,10 @@ async function readAfterClick(
     const webStorage = await readWebStorage(page, counter);
     if (tracker.overflowed || tracker.readFailed) return { status: "reading_failed" };
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" ? "complete" : "incomplete";
+    // F1: lectura del panel tras el clic. Solo se mide; nunca lanza ni se publica (no hay texto aprobado para esta fase).
+    const legitimateInterestOptions = context.readLegitimateInterestOptions === undefined
+      ? undefined
+      : await context.readLegitimateInterestOptions();
     return {
       status: "applied",
       observedAt: now().toISOString(),
@@ -195,6 +199,7 @@ async function readAfterClick(
       thirdPartyRequests: tracker.entries().slice(clickIndex),
       pageLoad,
       pendingRequestCount: pageLoad === "complete" ? 0 : watch.pendingRequestCount,
+      ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
     };
   } catch {
     return { status: "reading_failed" };

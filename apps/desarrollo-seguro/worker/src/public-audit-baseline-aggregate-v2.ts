@@ -134,6 +134,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   const { run, report } = composePublicAuditReportV2({
     runComposition,
     reportId: input.reportId,
+    ...(capture.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: capture.legitimateInterestOptions }),
     findings,
     modelAdvisories: [],
     factGroups,

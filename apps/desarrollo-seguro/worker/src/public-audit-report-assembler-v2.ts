@@ -14,6 +14,7 @@ import {
   type PublicAuditPublishedLegalConsequenceV1,
   type PublicAuditModelAdvisoryV2,
   type PublicAuditRequestedUrl404AdmissionContextV1,
+  type PublicAuditPublishedLegitimateInterestOptionsV2,
 } from "@desarrolloseguro/core";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
 
@@ -21,6 +22,8 @@ const INPUT_KEYS = [
   "reportId", "run", "findings", "modelAdvisories", "factGroups", "sources", "evidence", "recipientObservationStatus",
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
+/** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportAssemblerV2Input = {
@@ -38,6 +41,7 @@ export type PublicAuditReportAssemblerV2Input = {
   limitations: unknown;
   summaryCode: "audit_complete" | "audit_incomplete" | "accredited_findings" | "confirmed_legal_violation";
   facts: unknown;
+  legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
 };
 
 /** Builds and causally validates a public V2 report; it never creates identities or performs I/O. */
@@ -47,7 +51,7 @@ export function assemblePublicAuditReportV2(
   requestedUrl404Context?: PublicAuditRequestedUrl404AdmissionContextV1,
 ): PublicAuditPublishedReportV2 {
   try {
-    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS) || !UUID.test(input.reportId) ||
+    if (!isRecord(input) || !hasExactKeys(input, INPUT_KEYS, OPTIONAL_INPUT_KEYS) || !UUID.test(input.reportId) ||
         !isRecord(input.run) || input.reportId === input.run.runId || !isRecord(causalValidation) ||
         !Array.isArray(causalValidation.causalRuleRefs) ||
         typeof causalValidation.validateCausalGroup !== "function") invalid();
@@ -110,6 +114,7 @@ export function assemblePublicAuditReportV2(
       navigationEventsVersion: run.navigationEventsVersion,
       navigationEvents: run.navigationEvents,
       deterministicMeasurements: publishDeterministicMeasurementsV1(run.deterministicMeasurements),
+      ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,
@@ -164,9 +169,10 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
 
-function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+function hasExactKeys(value: Record<string, unknown>, expected: readonly string[], optional: readonly string[] = []): boolean {
   const keys = Object.keys(value);
-  return keys.length === expected.length && expected.every((key) => Object.hasOwn(value, key));
+  return keys.every((key) => expected.includes(key) || optional.includes(key)) &&
+    expected.every((key) => Object.hasOwn(value, key));
 }
 
 function invalid(): never {

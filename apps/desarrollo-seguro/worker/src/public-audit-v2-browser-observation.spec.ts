@@ -12,6 +12,8 @@ import {
 } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2AfterReject } from "./public-audit-v2-browser-observation-types.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import { collectPublicAuditV2LiPanelControls } from "./public-audit-v2-li-options-panel-collector.js";
+import type { PublicAuditV2AfterObserveContext } from "./public-audit-v2-browser-observation.js";
 import { COOKIELESS_AUX_HARD_DEADLINE_MS, COOKIELESS_AUX_MAX_REQUESTS } from "./public-audit-v2-cookieless-aux-budget.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
 import {
@@ -1159,5 +1161,68 @@ describe("observePublicAuditV2BeforeChoice afterObserve step", () => {
       const source = readFileSync(new URL(`./${file}`, import.meta.url), "utf8");
       expect(source, file).not.toMatch(/\.(click|fill|type|press|check|tap|hover|dispatchEvent|selectOption|setInputFiles)\(/u);
     }
+  });
+});
+
+/**
+ * Marco falso que responde a la lectura del panel LI (función del colector) con controles y al resto de lecturas con
+ * el almacenamiento vacío, como un frame real. Permite probar F0 sin cambiar el resto de la observación.
+ */
+class PanelFrame {
+  constructor(private readonly controls: unknown) {}
+  url(): string {
+    return "https://example.es/";
+  }
+  async evaluate(pageFunction?: unknown): Promise<unknown> {
+    return pageFunction === collectPublicAuditV2LiPanelControls ? this.controls : EMPTY_STORAGE;
+  }
+}
+
+describe("observePublicAuditV2BeforeChoice: opciones de interés legítimo (pieza A)", () => {
+  const CONTROL = { label: "Activar", context: "Interés legítimo: medición de audiencia", checked: true };
+
+  it("sin la opción pedida, el resultado no trae lectura LI y el paso posterior no recibe lector", async () => {
+    let seen: unknown = "unset";
+    const harness = createHarness({});
+    const result = await observe(harness, {
+      afterObserve: async (context: PublicAuditV2AfterObserveContext) => {
+        seen = context.readLegitimateInterestOptions;
+        return { status: "capture_failed" };
+      },
+    });
+    expect(result.status).toBe("observed");
+    expect(result).not.toHaveProperty("legitimateInterestOptions");
+    expect(seen).toBeUndefined();
+  });
+
+  it("con la opción pedida, lee F0 del panel visible sin interactuar con la página", async () => {
+    const harness = createHarness({ frames: [new PanelFrame([CONTROL]) as unknown as FakeFrame] });
+    const result = await observe(harness, { legitimateInterestOptions: true });
+    expect(result.status).toBe("observed");
+    expect(result).toHaveProperty("legitimateInterestOptions", {
+      status: "measured",
+      options: [{ semantics: "direct", state: "active" }],
+    });
+    expect(harness.page.interactions).toEqual([]);
+  });
+
+  it("un panel que no se puede leer da no evaluable y la observación sigue observada", async () => {
+    const harness = createHarness({});
+    const result = await observe(harness, { legitimateInterestOptions: true });
+    expect(result.status).toBe("observed");
+    expect(result).toHaveProperty("legitimateInterestOptions", { status: "not_evaluable", reason: "panel_read_failed" });
+  });
+
+  it("con la opción pedida, el paso posterior recibe el lector F1 y responde sin lanzar", async () => {
+    let reading: unknown;
+    const harness = createHarness({ frames: [new PanelFrame([CONTROL]) as unknown as FakeFrame] });
+    await observe(harness, {
+      legitimateInterestOptions: true,
+      afterObserve: async (context: PublicAuditV2AfterObserveContext) => {
+        reading = await context.readLegitimateInterestOptions?.();
+        return { status: "capture_failed" };
+      },
+    });
+    expect(reading).toEqual({ status: "measured", options: [{ semantics: "direct", state: "active" }] });
   });
 });

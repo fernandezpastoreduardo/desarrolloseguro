@@ -3,6 +3,7 @@ import type { PublicAuditWorkerCompositionDependenciesV2 } from "./public-audit-
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
+  resolvePublicAuditV2BrowserLiOptionsEnabled,
   resolvePublicAuditV2BrowserRejectEnabled,
 } from "./public-audit-v2-browser-config.js";
 import {
@@ -48,6 +49,7 @@ export function selectPublicAuditV2ProcessorFactory(
     dependencies,
     resolvePublicAuditV2BrowserRejectEnabled(environment),
     resolvePublicAuditV2BrowserCookielessEnabled(environment),
+    resolvePublicAuditV2BrowserLiOptionsEnabled(environment),
   );
 }
 
@@ -56,6 +58,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   dependencies: PublicAuditV2ProcessorRegistryDependencies,
   afterReject: boolean,
   cookieless: boolean,
+  legitimateInterestOptions: boolean,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress) => {
@@ -66,6 +69,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       catalog,
       afterReject,
       cookieless,
+      legitimateInterestOptions,
       onProgress: (progress) => onProgress(progress),
     });
   };

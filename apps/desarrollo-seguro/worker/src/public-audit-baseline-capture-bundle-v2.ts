@@ -4,6 +4,7 @@ import {
   type PublicAuditCaptureBundleV2,
 } from "./public-audit-capture-bundle-v2.js";
 import type { PublicAuditBrowserAnnotatedFactsV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import type { PublicAuditV2LiPublishedInitialFact } from "./public-audit-v2-li-options-published-fact.js";
 
 type Source = "dns" | "tls" | "network" | "headers";
 type Branch = "reject" | "accept_withdraw";
@@ -43,6 +44,11 @@ export type PublicAuditBaselineCaptureInputV2 = {
    * es el fin de la lectura posterior al clic. Ausente: la fase `rejected` queda sin alcanzar.
    */
   browserAfterReject?: PublicAuditBrowserAnnotatedFactsV2 & { observedAt: string };
+  /**
+   * Hecho inicial de opciones de interés legítimo (F0, texto aprobado). Ausente si no se pidió, no se observó o no es
+   * publicable. No forma parte del bundle de captura: viaja hasta el contrato del informe público.
+   */
+  legitimateInterestOptions?: PublicAuditV2LiPublishedInitialFact;
 };
 
 const UNREACHED = "capture_observation_incomplete" as const;

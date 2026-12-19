@@ -1,8 +1,10 @@
 # V2: opciones de interés legítimo activas tras rechazar el consentimiento
 
-Estado: **pieza A implementada, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` (apagada por defecto y en `compose.production.yaml`)**. La especificación se aprobó el 2026-12-19 y la pieza A es la primera del «Troceo». Las piezas B a E siguen sin implementar: ninguna se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
+Estado: **pieza A implementada, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` (apagada por defecto y en `compose.production.yaml`)**. La especificación se aprobó el 2026-12-19 y la pieza A es la primera del «Troceo». La **pieza B (catálogo de tecnologías y finalidades) está implementada, sin conectar al flujo** (ver «Catálogo de tecnologías y finalidades (pieza B)»). La pieza C (decodificador TCF 2.3) está **implementada, sin conectar** (ver «Lectura TCF 2.3 propia»). Las piezas D y E siguen sin implementar: ninguna se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
 
-Estado de la pieza A (2026-12-19): módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-li-options-*` (tipos, clasificador de semántica, lector del panel con puertos inyectables, colector de solo lectura para el navegador, atribución de peticiones a fases, proyector de hechos y textos aprobados) con pruebas de módulo y una prueba Chromium del colector. **Pendiente para activarla:** conectar el lector a la observación antes de elegir y tras rechazar (coordinador y ejecutor del navegador), y decidir cómo se publica el hecho en el informe. El informe público aún no recibe este hecho, por lo que no hay cambios en el contrato core. Sin texto aprobado para F1, el hecho tras rechazar se mide pero no se publica.
+Estado de la pieza A (2026-12-19): módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-li-options-*` (tipos, clasificador de semántica, lector del panel con puertos inyectables, colector de solo lectura para el navegador, atribución de peticiones a fases, proyector de hechos y textos aprobados) con pruebas de módulo y una prueba Chromium del colector. **Conectada al flujo real** con la bandera encendida: el worker pide la lectura (`legitimateInterestOptions`), el coordinador y el ejecutor la realizan tras el estado inicial (F0) y, con `afterReject`, tras el clic de rechazo (F1). Solo el hecho inicial F0 con texto aprobado entra en el informe, como campo opcional `legitimateInterestOptions` (`{ phase: "F0", blockTitle, text }`) del contrato publicado; los informes sin el campo siguen siendo válidos. F1 se mide y valida en el contrato de observación, pero no se publica: no hay texto aprobado para esa fase. Sin la bandera, el resultado y el informe no cambian. La lectura no pulsa, no navega y no genera peticiones; su tiempo lo acota un plazo propio de 5 s y cualquier fallo es «no evaluable» (`panel_read_failed`), nunca un fallo de la observación. El coordinador no tiene bandera propia para esta lectura (la política de `compose.production.yaml` la reserva al worker, que es quien la pide).
+
+Pendiente: la presentación del hecho en la vista del informe web, y la fase F3 (abrir el panel sin guardar), que no se ejecuta todavía.
 
 Fuentes de decisión: entrevista de requisitos del 2026-12-19 sobre prácticas abusivas (7 respuestas, una pregunta por turno, recogidas en la sección «Decisiones del usuario») y dictamen #6 del abogado sobre interruptores de interés legítimo (2026-12-19), cuyos textos aprobados se reproducen literalmente en «Textos de publicación aprobados». Los fundamentos previos son el dictamen #4 (2026-12-18) y la base de cookies de [`legal-cookie-audit.md`](legal-cookie-audit.md).
 
@@ -106,6 +108,8 @@ Reglas de interpretación:
 
 ## Catálogo de tecnologías y finalidades (pieza B)
 
+**Estado (2026-12-19): implementada, sin conectar.** Módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-tech-catalog-*.ts` (tipos, validador de entrada, constructor del catálogo con duplicados, versión `tech-catalog-v1`, buscador y semilla) con pruebas de módulo. El buscador devuelve entrada única, «no catalogada» o «ambigua»; las dos últimas dan finalidad `not_evaluated` y nunca producen candidato. Ningún flujo de observación consulta el catálogo todavía. La semilla contiene solo Google Analytics (cookies `_ga` y `_ga_*`, endpoint `/g/collect`, fuente oficial ya citada en el repositorio). Quedan fuera sin fuente acreditada: Hotjar (con la separación de `_hjCookieTest` y `_hjSessionStorageTest` pendiente), Meta, TikTok, Microsoft Ads, HubSpot y el resto de la lista de proveedores pendientes. Google Tag Manager y Matomo Cloud figuran como exclusiones documentadas, no como entradas.
+
 El catálogo lista **tecnologías y finalidades concretas**, no empresas. Es independiente de dos otros:
 
 - `apps/desarrollo-seguro/worker/src/privacy-tracker-curated-v1.ts`: reconocimiento de proveedores. No se modifica para esta función.
@@ -135,7 +139,24 @@ Reglas del catálogo:
 
 ## Lectura TCF 2.3 propia (pieza C)
 
-Implementación propia, sin dependencias externas (norma 9 de `AGENTS.md`).
+Estado: **implementada, sin conectar** al flujo del navegador. Módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-tcf-*` (decodificador puro, puerto `__tcfapi` inyectable) con pruebas de módulo. Criterios C1 a C5 cubiertos por las pruebas, salvo la conexión a F2 (C4), que queda para la fase de conexión.
+
+Fuente de formato: especificación de IAB Tech Lab «Consent string and vendor list formats v2» (repositorio GDPR-Transparency-and-Consent-Framework, carpeta `TCFv2`, fichero «IAB Tech Lab - Consent string and vendor list formats v2.md», copia raw de `master`, que en su cabecera dice «Final v.2.2 May 2023» y cuyo historial llega a la 2.4, mayo de 2026). Contrastado el 2026-12-19 con el texto original:
+
+- **Disclosed Vendors** (tipo 1, 3 bits; «This is a mandatory segment»): MaxVendorId de 16 bits, IsRangeEncoding de 1 bit (1 Range, 0 BitField), BitField de MaxVendorId bits o Range con NumEntries de 12 bits y, por cada RangeEntry, IsARange (1), StartOrOnlyVendorId (16) y EndVendorId (16, solo si IsARange=1). El texto dice que la sección «can be a variable length» y que el último ID indica «so that a decoder will know when it has reached the end»: el final del segmento lo marcan sus campos, no la longitud de la cadena.
+- **Ejemplo oficial:** `CQSbk4AQSbk4ANwAAAENAwCgAAAAAAAAAAYgACPAAAAA.IDKQA4AAgAKAGQAygAAA.YAAAAAAAAAAA`. Decodificado a mano conforme a ese formato, el segmento disclosedVendors `IDKQA4AAgAKAGQAygAAA` da MaxVendorId 404, un rango 1-5, los únicos 100 y 404 (7 proveedores). Ocupa 120 bits; los campos consumen 99 y quedan 21 bits a cero.
+- **Relleno:** el texto no define relleno de segmento ni bits de cola. El decodificador rechazaba cualquier cola de 6 o más bits, lo que era un error propio y no una regla de la especificación: el ejemplo oficial no se podía decodificar. La regla que se aplica ahora (decisión del proyecto, no literal de IAB) es: cola a cero de menos de 24 bits, es decir, un grupo de 3 bytes = 4 caracteres base64url. Se justifica porque los tres segmentos del ejemplo oficial ocupan un número entero de grupos de 24 bits (núcleo 264, disclosedVendors 120, PublisherTC 72). Una cola no nula o de 24 bits o más sigue siendo `trailing_data`.
+- El segmento `allowedVendors` (tipo 2) no aparece en la especificación consultada. Se rechaza como `unknown_segment_type`; no se adivina su formato.
+- Created y LastUpdated se conservan en crudo (`createdRaw`, `lastUpdatedRaw`). La unidad exacta no está fijada en el texto consultado.
+
+Decisiones de implementación:
+
+- Base64url sin relleno: `=` y cualquier carácter fuera de `A-Za-z0-9-_` producen `invalid_characters`. Cada segmento se decodifica por separado y se une con «.».
+- Relleno final de menos de 24 bits y a cero (véase el punto «Relleno» de «Fuente de formato», arriba); cualquier otro resto es `trailing_data`.
+- Versión 2 obligatoria; `isServiceSpecific` distinto de 1 es `service_specific_false`.
+- Límites: cadena ≤ 8192 caracteres, ≤ 3 segmentos, MaxVendorId ≤ 65535. Los rangos se guardan como intervalos, no como listas de identificadores.
+- La regla de finalidades 3 a 6 se aplica al núcleo y a PublisherTC (`incoherences`), sin convertirla en error.
+- El resultado no incluye la cadena original (TJUE C-604/22).
 
 - **API:** `__tcfapi` con `addEventListener`. `getTCData` queda obsoleto y no se usa como fuente principal. Se escucha el evento `useractioncomplete` y se contrasta la cadena persistida tras recargar.
 - **Campos decodificados:** `purposeLegitimateInterests`, `vendorLegitimateInterests`, `consents`, `publisherRestrictions`, `disclosedVendors`, `PublisherTC`, `vendorListVersion`, `policyVersion`, `cmpId`.
@@ -258,7 +279,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 1. **Spec (este documento).** Pendiente de aprobación del desarrollador.
 2. **A. Hecho medido de opciones LI** (antes de elegir y tras rechazar; panel visible; sin catálogo ni TCF). Implementada detrás de bandera apagada (ver «Estado»). Sin dependencias.
-3. **B. Catálogo de tecnologías y finalidades.** Independiente de A. Bloquea D.
+3. **B. Catálogo de tecnologías y finalidades.** Independiente de A. Bloquea D. Implementada sin conectar (ver «Estado»).
 4. **C. Decodificador TCF 2.3.** Independiente de A y B. Bloquea E y la lectura del estado guardado de la fuente 1.
 5. **D. Candidato específico** (dos contextos limpios independientes). Depende de A y B.
 6. **E. Candidato de discrepancia.** Depende de A y C.
@@ -270,7 +291,7 @@ Preguntas reales que no resuelven ni el dictamen #6 ni las respuestas anteriores
 
 1. **Estado inicial como candidato.** El dictamen #6 aprueba el hecho inicial, pero no un candidato sobre el estado inicial. Ampliarlo requiere validación del abogado (Q5). Bloquea solo esa ampliación.
 2. **Formatos de CMP validados en la primera versión.** No se ha decidido qué formatos TCF o paneles se validan primero. Bloquea la pieza C y la fuente 1.
-3. **Entradas iniciales del catálogo.** No se ha aprobado la lista concreta de tecnologías y finalidades de la primera versión, ni si la exclusión de Matomo Cloud se mantiene. Bloquea la pieza B.
+3. **Entradas iniciales del catálogo.** La semilla actual solo contiene Google Analytics, con fuente ya citada en el repositorio. Falta aprobar las demás tecnologías (Hotjar, Meta, etc.) y confirmar la exclusión de Matomo Cloud. Ninguna de ellas bloquea la pieza B, pero sí su ampliación.
 4. **Opciones solo visibles tras abrir el panel.** Si las opciones LI solo aparecen al abrir el panel, no está decidido si se registran como hecho «antes de elegir» o solo en F3. Bloquea la pieza A en ese caso.
 5. **Prioridad entre fuentes.** Q2 coloca el estado guardado como fuente principal, pero no dice si el panel debe leerse igualmente en CMP de formato conocido. Bloquea el orden de lectura de la pieza C.
 6. **Responsable del catálogo.** La revisión trimestral se recomienda, pero no se ha asignado a nadie ni se ha decidido su periodicidad real.

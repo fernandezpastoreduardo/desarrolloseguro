@@ -82,6 +82,7 @@ export async function answerPublicAuditV2BrowserRequest(
         targetUrl: input.targetUrl,
         afterReject: input.afterReject === true,
         cookieless: input.cookieless === true,
+        legitimateInterestOptions: input.legitimateInterestOptions === true,
       },
     );
   } catch (error) {

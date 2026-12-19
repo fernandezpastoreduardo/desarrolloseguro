@@ -56,6 +56,31 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditStoredReportV2(historical, { run, causalRuleRefs: [RULE] }).modelAdvisories).toEqual([]);
   });
 
+  it("reads the optional initial legitimate-interest fact (F0) in both parsers and keeps reports without it unchanged", () => {
+    const { report, run } = validReport();
+    const fact = { phase: "F0", blockTitle: "Título aprobado", text: "Texto aprobado del hecho inicial." };
+    const withFact = { ...structuredClone(report), legitimateInterestOptions: fact };
+
+    expect(parsePublicAuditPublicReportV2(withFact).legitimateInterestOptions).toEqual(fact);
+    expect(parsePublicAuditPublishedReportV2(withFact, context(run)).legitimateInterestOptions).toEqual(fact);
+    expect(parsePublicAuditStoredReportV2(withFact, { run, causalRuleRefs: [RULE] }).legitimateInterestOptions).toEqual(fact);
+    expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("legitimateInterestOptions");
+  });
+
+  it("rejects a legitimate-interest fact that is not exactly the F0 text shape", () => {
+    const { report } = validReport();
+    const base = { phase: "F0", blockTitle: "Título", text: "Texto" };
+    for (const bad of [
+      { ...base, phase: "F1" },
+      { ...base, extra: "valor" },
+      { phase: "F0", blockTitle: "Título" },
+      { ...base, text: "" },
+      { ...base, text: "x".repeat(1001) },
+    ]) {
+      expect(() => parsePublicAuditPublicReportV2({ ...report, legitimateInterestOptions: bad })).toThrow();
+    }
+  });
+
   it("preserves Luna advisories as referenced, non-scoring report data", () => {
     const { report, run } = validReport();
     report.modelAdvisories = [{

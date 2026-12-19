@@ -21,6 +21,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   afterReject?: boolean;
   /** Pide la medición sin cookies a la observación del coordinador (C2a). Apagado por defecto. */
   cookieless?: boolean;
+  /** Pide las lecturas del panel de opciones LI (pieza A) a la observación del coordinador. Apagado por defecto. */
+  legitimateInterestOptions?: boolean;
 };
 
 /** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
@@ -35,6 +37,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     onProgress: options.onProgress,
     afterReject: options.afterReject,
     cookieless: options.cookieless,
+    legitimateInterestOptions: options.legitimateInterestOptions,
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
   });
 }

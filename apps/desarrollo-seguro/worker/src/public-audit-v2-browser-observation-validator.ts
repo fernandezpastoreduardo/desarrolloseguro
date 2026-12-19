@@ -11,6 +11,8 @@ import {
   PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
 } from "./public-audit-v2-browser-observation-types.js";
 import { NAVIGATION_CAUSE_CODES } from "./public-audit-v2-browser-navigation-cause.js";
+import { PUBLIC_AUDIT_V2_LI_NOT_EVALUABLE_REASONS } from "./public-audit-v2-li-options-types.js";
+import { PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME } from "./public-audit-v2-li-options-panel-reader.js";
 
 /**
  * Códigos cerrados de incumplimiento del resultado de observación. Nunca contienen valores observados:
@@ -46,6 +48,9 @@ export const OBSERVATION_ISSUE_CODES = [
   "cookieless_shape_invalid",
   "cookieless_status_invalid",
   "cookieless_providers_invalid",
+  "observation_li_options_missing",
+  "observation_li_options_unexpected",
+  "li_options_invalid",
 ] as const;
 
 export type ObservationIssueCode = (typeof OBSERVATION_ISSUE_CODES)[number];
@@ -60,7 +65,8 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  * Campos opcionales: `navigationCauseCode` solo aparece en fallos de navegación sin respuesta HTTP o de arranque
  * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
  */
-const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject", "cookielessIdentifier"] as const;
+const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject", "cookielessIdentifier", "legitimateInterestOptions"] as const;
+const LI_OPTION_KEYS = ["semantics", "state"] as const;
 const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
 const COOKIELESS_PROVIDER_KEYS = ["providerId", "proof"] as const;
 /** Tope de proveedores publicables en la medición sin cookies; por encima el resultado es inválido, nunca se recorta. */
@@ -93,6 +99,8 @@ const RESOURCE_TYPE_PATTERN = /^[a-z]{1,32}$/u;
 export type ObservationValidationOptions = {
   afterRejectRequested: boolean;
   cookielessRequested?: boolean;
+  /** Se pidieron las opciones de interés legítimo: la lectura F0 (y la F1 con `afterReject`) debe estar presente. */
+  legitimateInterestRequested?: boolean;
 };
 
 /**
@@ -107,6 +115,7 @@ export function observationIssues(
   const issues = new Set<ObservationIssueCode>();
   const afterRejectRequested = options?.afterRejectRequested ?? false;
   const cookielessRequested = options?.cookielessRequested ?? false;
+  const legitimateInterestRequested = options?.legitimateInterestRequested ?? false;
   if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
   const {
@@ -123,8 +132,9 @@ export function observationIssues(
   if (!Number.isSafeInteger(discardedEntries) || (discardedEntries as number) < 0) issues.add("observation_discarded_entries_invalid");
   checkPageLoad(status, pageLoad, pendingRequestCount, issues);
   checkNavigationCause(value, status, failureCode, issues);
-  checkAfterReject(value, status, afterRejectRequested, cookielessRequested, issues);
+  checkAfterReject(value, status, afterRejectRequested, cookielessRequested, legitimateInterestRequested, issues);
   checkCookieless(value, status, cookielessRequested, issues);
+  checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -168,6 +178,7 @@ function checkAfterReject(
   status: unknown,
   requested: boolean,
   cookielessRequested: boolean,
+  legitimateInterestRequested: boolean,
   issues: Set<ObservationIssueCode>,
 ): void {
   const expected = requested && status === "observed";
@@ -179,7 +190,46 @@ function checkAfterReject(
     issues.add("observation_after_reject_unexpected");
     return;
   }
-  for (const issue of afterRejectIssues(value.afterReject, cookielessRequested)) issues.add(issue);
+  for (const issue of afterRejectIssues(value.afterReject, cookielessRequested, legitimateInterestRequested)) issues.add(issue);
+}
+
+/**
+ * `legitimateInterestOptions` (F0) solo existe en observaciones observadas con la lectura pedida. Pedida y observada
+ * exige la presencia; en cualquier otro caso su presencia es un incumplimiento.
+ */
+function checkLegitimateInterest(
+  value: Record<string, unknown>,
+  status: unknown,
+  requested: boolean,
+  issues: Set<ObservationIssueCode>,
+): void {
+  const expected = requested && status === "observed";
+  if (!Object.hasOwn(value, "legitimateInterestOptions")) {
+    if (expected) issues.add("observation_li_options_missing");
+    return;
+  }
+  if (!expected) {
+    issues.add("observation_li_options_unexpected");
+    return;
+  }
+  for (const issue of legitimateInterestReadingIssues(value.legitimateInterestOptions)) issues.add(issue);
+}
+
+/** Forma de una lectura del panel LI: `measured` con opciones cerradas, o `not_evaluable` con motivo cerrado. */
+function legitimateInterestReadingIssues(value: unknown): ObservationIssueCode[] {
+  if (!isRecord(value)) return ["li_options_invalid"];
+  if (value.status === "not_evaluable") {
+    const valid = hasExactKeys(value, ["status", "reason"]) &&
+      PUBLIC_AUDIT_V2_LI_NOT_EVALUABLE_REASONS.includes(value.reason as never);
+    return valid ? [] : ["li_options_invalid"];
+  }
+  if (value.status !== "measured" || !hasExactKeys(value, ["status", "options"])) return ["li_options_invalid"];
+  const options = value.options;
+  const valid = Array.isArray(options) && options.length > 0 && options.length <= PUBLIC_AUDIT_V2_LI_MAX_RAW_CONTROLS_PER_FRAME &&
+    options.every((option) => isRecord(option) && hasExactKeys(option, LI_OPTION_KEYS) &&
+      (option.semantics === "direct" || option.semantics === "inverted") &&
+      (option.state === "active" || option.state === "inactive"));
+  return valid ? [] : ["li_options_invalid"];
 }
 
 /**
@@ -253,15 +303,21 @@ function isStrictlyAscendingProviderIds(providers: readonly unknown[]): boolean 
   return ids.every((id, index) => index === 0 || ids[index - 1]! < id);
 }
 
-function afterRejectIssues(value: unknown, cookielessRequested: boolean): ObservationIssueCode[] {
+function afterRejectIssues(value: unknown, cookielessRequested: boolean, legitimateInterestRequested: boolean): ObservationIssueCode[] {
   if (!isRecord(value)) return ["after_reject_shape_invalid"];
   if (!AFTER_REJECT_STATUS_VALUES.includes(value.status)) return ["after_reject_status_invalid"];
   if (value.status !== "applied") {
     return hasExactKeys(value, AFTER_REJECT_NON_APPLIED_KEYS) ? [] : ["after_reject_shape_invalid"];
   }
   // Con la medición pedida, una lectura `applied` trae su medición tras rechazar; sin pedirla, no puede traerla.
-  const keys = cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS;
+  const keys = [
+    ...(cookielessRequested ? AFTER_REJECT_COOKIELESS_KEYS : AFTER_REJECT_APPLIED_KEYS),
+    ...(legitimateInterestRequested ? ["legitimateInterestOptions"] : []),
+  ];
   if (!hasExactKeys(value, keys)) return ["after_reject_shape_invalid"];
+  if (legitimateInterestRequested && legitimateInterestReadingIssues(value.legitimateInterestOptions).length > 0) {
+    return ["li_options_invalid"];
+  }
   if (cookielessRequested && !afterRejectCookielessIssuesAreEmpty(value.cookielessIdentifier)) {
     return ["after_reject_cookieless_invalid"];
   }
