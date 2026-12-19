@@ -1,6 +1,6 @@
 # V2: laboratorio de rendimiento propio
 
-Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker) y 4 (presupuesto de la etapa, worker) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker), 4 (presupuesto de la etapa, worker) y 5 (puntuación versionada, core) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes: entrevista de requisitos de rendimiento del 2026-12-19 (ocho respuestas, una pregunta por turno, recogidas en «Decisiones del usuario»). La puntuación por dimensiones y la nota final se definen en [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md); esta spec solo entrega el valor de rendimiento (0-100) y su publicación.
 
@@ -146,6 +146,15 @@ Propuestas del implementador de la tarea 4, no del usuario. Cada una queda abier
 9. **Cargas de confirmación.** El módulo no tiene excepción para las cargas de confirmación de accesibilidad: cuentan contra el mismo cupo del perfil. Que no fallen por presupuesto depende de la revisión de los valores, no de una bandera de exención. Pendiente de decidir.
 10. **Independencia.** El módulo no importa ni comparte estado con `public-audit-v2-cookieless-aux-budget.ts` ni con el presupuesto principal de la observación. Sigue su patrón, sin acoplarse a él.
 
+## Decisiones de la tarea 5 (confirmadas por el desarrollador, 2026-12-19)
+
+Estas decisiones de la tarea 5 fueron propuestas por el agente y confirmadas por el desarrollador el 2026-12-19 («confirmo»). Son vinculantes para la puntuación versionada.
+
+1. **Reutilización sin copia.** `scorePublicAuditPerformanceV1` llama a `scoreScanPerformance` de `scan-performance-score.ts` (sin cambios, V1 intacta). No hay constantes duplicadas. La prueba de paridad compara ambas funciones en rejilla de límites, ceros y extremos. Una prueba golden fija además los puntos de referencia de P8.
+2. **Métrica ausente o inválida.** Si cualquier métrica es `null`, no finita o negativa, la puntuación es `null`. No se calcula con las métricas restantes ni se sustituye por un valor por defecto. Coincide con el comportamiento de V1 y con `score: null` de las filas `not_measured_*` (P7).
+3. **Escritorio con los mismos umbrales.** Decisión del desarrollador (pregunta 5 cerrada). El perfil no altera la función: el llamador decide si puntúa según el estado de la medición.
+4. **Exportación.** El contrato `public-audit-performance-measurement-v1` y la función nueva se exportan por el índice de core y por el mapa `exports` de `package.json`. El worker no importa aún el tipo; eso va con la integración (tarea 7).
+
 ## Criterios de aceptación
 
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
@@ -168,7 +177,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 2. **Contrato de salida.** Tipos de `performance_measurement`, estados, parser y pruebas de contrato en core. Depende de 1. **Implementada en core** (contrato de salida v1, campo opcional `performanceMeasurements` del informe V2, sin efecto con el campo ausente).
 3. **Métricas puras.** Cálculo de FCP, LCP, CLS, TBT, TTFB y peso desde entradas de observador, con pruebas de módulo. Depende de 1. Puede ejecutarse en paralelo con 4 y 5. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-metrics-*.ts`, con `computePublicAuditV2PerformanceMetrics` como agregador; 47 pruebas de módulo, sin navegador). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 3».
 4. **Presupuesto de la etapa.** Cupos por perfil, agregado y tiempo límite, con el patrón de las auxiliares de cookies. Depende de 1. Puede ejecutarse en paralelo con 3 y 5. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-budget-*.ts`: tipos, límites, contador, perfil, etapa y evaluación; módulo puro sin reloj ni efectos, con pruebas de módulo). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 4».
-5. **Puntuación versionada.** Etiqueta `scan-performance-v1` y prueba de paridad con V1. Depende de 1. Puede ejecutarse en paralelo con 3 y 4.
+5. **Puntuación versionada.** Etiqueta `scan-performance-v1` y prueba de paridad con V1. Depende de 1. Puede ejecutarse en paralelo con 3 y 4. **Implementada en core** (`public-audit-performance-score-v1.ts`, `scorePublicAuditPerformanceV1`, delega en `scoreScanPerformance` sin cambios; prueba de paridad en rejilla y prueba de exports). Decisiones de la tarea 5 confirmadas por el desarrollador (2026-12-19): ver «Decisiones de la tarea 5».
 6. **Colector de navegador.** Contexto por perfil, limitación CDP, observadores y prueba Chromium con fixture. Depende de 2, 3 y 4.
 7. **Integración.** Conexión tras la bandera, coordinador y publicación en el informe. Depende de 2, 5 y 6. La parte de dimensiones depende de la spec de puntuación.
 8. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 7.
@@ -181,7 +190,7 @@ Preguntas reales que la entrevista no resuelve. Cada una indica qué tarea bloqu
 2. **Ventana de 5 s.** ¿Aprobar P3 o fijar otra duración tras `load`? Bloquea la tarea 6.
 3. **Valores de limitación.** ¿Aprobar los valores de referencia de P1 o usar otros? Bloquea la tarea 6.
 4. **Cerrada (2026-12-19): peso transferido.** Se usan los bytes realmente recibidos (cabeceras y cuerpo), los mismos que cuenta el cupo, no `transferSize`. Implementado en la tarea 3.
-5. **Umbrales en escritorio.** Los umbrales de la V1 son únicos. ¿Se usan también para escritorio o se fijan otros con versión propia? Bloquea la tarea 5.
+5. **Cerrada (2026-12-19): umbrales en escritorio.** Se usan los mismos umbrales y ponderaciones de la V1 también para escritorio, con la etiqueta `scan-performance-v1`. Implementado en la tarea 5.
 6. **Contraste con Lighthouse.** La puerta del CI mide `/app/` y `/app/v2/`, no los dominios auditados. ¿El contraste manual de la decisión 8 se hace sobre páginas de laboratorio con fixtures? Afecta a la aceptación 11.
 7. **Momento de la medición.** ¿Se mide la carga inicial sin interacción (P3) aunque el sitio muestre un banner de consentimiento? Confirmar que la etapa mide la página tal como carga.
 8. **Peso de la puntuación.** El «excesivamente bajo» de la decisión 5 y el umbral de la decisión 6 se tratan en la spec de dimensiones; aquí solo se confirma que P8 no cambia la ponderación.
