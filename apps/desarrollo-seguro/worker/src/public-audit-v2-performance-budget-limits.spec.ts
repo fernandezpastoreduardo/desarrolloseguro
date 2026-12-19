@@ -1,0 +1,61 @@
+import { describe, expect, it } from "vitest";
+import {
+  PERFORMANCE_BUDGET_DEFAULT_LIMITS,
+  createPerformanceBudgetLimits,
+} from "./public-audit-v2-performance-budget-limits.js";
+import { PublicAuditV2PerformanceBudgetInputError } from "./public-audit-v2-performance-budget-types.js";
+
+describe("valores por defecto de P6", () => {
+  it("fija 500 peticiones, 24 MiB y 60 s por perfil, y 1.000 peticiones y 48 MiB para la etapa", () => {
+    expect(PERFORMANCE_BUDGET_DEFAULT_LIMITS).toEqual({
+      profileMaxRequests: 500,
+      profileMaxReceivedBytes: 24 * 1024 * 1024,
+      profileMaxElapsedMs: 60_000,
+      stageMaxRequests: 1_000,
+      stageMaxReceivedBytes: 48 * 1024 * 1024,
+    });
+  });
+
+  it("no puede modificarse", () => {
+    expect(Object.isFrozen(PERFORMANCE_BUDGET_DEFAULT_LIMITS)).toBe(true);
+  });
+});
+
+describe("createPerformanceBudgetLimits", () => {
+  it("sin argumentos devuelve los valores por defecto", () => {
+    expect(createPerformanceBudgetLimits()).toEqual(PERFORMANCE_BUDGET_DEFAULT_LIMITS);
+  });
+
+  it("una clave indicada sustituye su valor y deja el resto por defecto", () => {
+    const limits = createPerformanceBudgetLimits({ profileMaxRequests: 800 });
+    expect(limits.profileMaxRequests).toBe(800);
+    expect(limits.profileMaxReceivedBytes).toBe(PERFORMANCE_BUDGET_DEFAULT_LIMITS.profileMaxReceivedBytes);
+  });
+
+  it("devuelve un objeto congelado e independiente de los valores por defecto", () => {
+    const limits = createPerformanceBudgetLimits();
+    expect(Object.isFrozen(limits)).toBe(true);
+    expect(limits).not.toBe(PERFORMANCE_BUDGET_DEFAULT_LIMITS);
+  });
+
+  it.each([
+    ["cero", 0],
+    ["negativo", -1],
+    ["decimal", 1.5],
+    ["no finito", Number.POSITIVE_INFINITY],
+    ["NaN", Number.NaN],
+    ["no seguro", Number.MAX_SAFE_INTEGER + 2],
+    ["cadena", "500"],
+    ["undefined explícito", undefined],
+  ])("rechaza un límite no válido (%s) en lugar de usar el valor por defecto", (_label, value) => {
+    expect(() => createPerformanceBudgetLimits({ profileMaxRequests: value as number })).toThrow(
+      PublicAuditV2PerformanceBudgetInputError,
+    );
+  });
+
+  it("no altera el objeto de sobrescritura que recibe", () => {
+    const overrides = { stageMaxRequests: 2_000 };
+    createPerformanceBudgetLimits(overrides);
+    expect(overrides).toEqual({ stageMaxRequests: 2_000 });
+  });
+});
