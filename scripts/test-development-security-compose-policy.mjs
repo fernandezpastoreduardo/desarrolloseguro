@@ -152,6 +152,8 @@ assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: \$\
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED:-true\}/u);
 assert.match(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED:-true\}/u);
 assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED:-true\}/u);
+assert.match(worker, /DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: \$\{DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED:-false\}/u);
+assert.doesNotMatch(runtimeCoordinator, /DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED/u);
 assert.match(processorAuditor, /AUDIT_ENABLED:\s*\$\{DEVELOPMENT_SECURITY_PROCESSOR_TRANSPARENCY_ENABLED:-false\}/u);
 assert.match(processorAuditor, /audit_jwt_private\.pem/u);
 assert.match(processorAuditor, /release_attestation_public\.pem/u);

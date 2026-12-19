@@ -126,14 +126,32 @@ export async function readWebStorage(page: Page, counter: DiscardCounter): Promi
   return entries;
 }
 
+/**
+ * Se serializa y ejecuta dentro de la página: no puede usar constantes ni imports del módulo; solo `maxKeys`.
+ *
+ * Solo enumera hasta `maxKeys + 1` claves por almacenamiento: el uno extra basta para que el llamador detecte el
+ * desbordamiento y falle con `request_budget_exceeded` sin materializar miles de nombres en la página. La longitud se
+ * lee una vez; si no es un entero seguro, el frame se trata como no legible (lanza y el llamador lo descarta).
+ */
 async function readFrameStorageNames(frame: Frame): Promise<StorageNames> {
-  return frame.evaluate(async () => {
+  return frame.evaluate(async (maxKeys: number) => {
+    const readKeyNames = (storage: Storage): string[] => {
+      const length = storage.length;
+      if (!Number.isSafeInteger(length) || length < 0) throw new Error("storage_length_invalid");
+      const names: string[] = [];
+      const limit = Math.min(length, maxKeys + 1);
+      for (let index = 0; index < limit; index += 1) {
+        const key = storage.key(index);
+        if (key !== null) names.push(key);
+      }
+      return names;
+    };
     if (typeof indexedDB.databases !== "function") throw new Error("indexeddb_databases_unsupported");
     const databases = await indexedDB.databases();
     return {
-      localKeys: Object.keys(localStorage),
-      sessionKeys: Object.keys(sessionStorage),
+      localKeys: readKeyNames(localStorage),
+      sessionKeys: readKeyNames(sessionStorage),
       indexedDbNames: databases.map((database) => database.name ?? null),
     };
-  });
+  }, MAX_STORAGE_KEYS);
 }
