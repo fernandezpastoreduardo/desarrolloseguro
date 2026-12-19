@@ -1,0 +1,92 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-score-ring {
+  --ds-ring-size: 168px;
+
+  display: inline-grid;
+  justify-items: center;
+  gap: tk.$space-xs;
+
+  &--lg { --ds-ring-size: 150px; }
+  &--md { --ds-ring-size: 96px; }
+  &--sm { --ds-ring-size: 84px; }
+
+  @media (max-width: #{tk.$breakpoint-mobile}) {
+    &--xl { --ds-ring-size: 140px; }
+  }
+
+  &__svg {
+    display: block;
+    width: var(--ds-ring-size);
+    height: var(--ds-ring-size);
+    overflow: visible;
+  }
+
+  &__track {
+    fill: none;
+    stroke: var(--ds-border);
+    stroke-width: 7;
+  }
+
+  &__arc {
+    fill: none;
+    stroke-width: 7;
+    stroke-linecap: round;
+    transform: rotate(-90deg);
+    transform-origin: 42px 42px;
+    animation: ds-ring-fill 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+
+  &--sm &__track,
+  &--sm &__arc {
+    stroke-width: 8;
+  }
+
+  &__stop--from { stop-color: var(--ds-title-2); }
+  &__stop--to { stop-color: var(--ds-title-3); }
+
+  &__number {
+    fill: var(--ds-text);
+    font: 700 24px tk.$font-text;
+    text-anchor: middle;
+  }
+
+  &--md &__number,
+  &--sm &__number {
+    font-size: 20px;
+  }
+
+  &__unit {
+    fill: var(--ds-text-muted);
+    font: 8.5px tk.$font-text;
+    text-anchor: middle;
+  }
+
+  &__reason {
+    display: grid;
+    gap: tk.$space-3xs;
+    margin: 0;
+    max-width: 28ch;
+    text-align: center;
+    font-size: tk.$type-note;
+    color: var(--ds-text-muted);
+
+    strong {
+      color: var(--ds-text);
+    }
+  }
+
+  &[data-state="no-score"] &__track {
+    stroke-dasharray: 4 5;
+  }
+}
+
+@keyframes ds-ring-fill {
+  from { stroke-dashoffset: 201.06; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ds-score-ring__arc {
+    animation: none;
+  }
+}
