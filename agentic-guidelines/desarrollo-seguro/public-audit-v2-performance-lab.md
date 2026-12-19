@@ -1,6 +1,6 @@
 # V2: laboratorio de rendimiento propio
 
-Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker), 4 (presupuesto de la etapa, worker), 5 (puntuación versionada, core) y 6 (colector de navegador, worker) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+Estado: **especificación; tareas 2 (contrato de salida, core), 3 (métricas puras, worker), 4 (presupuesto de la etapa, worker), 5 (puntuación versionada, core), 6 (colector de navegador, worker) y 7a (orquestación pura, worker, validada con el parser de core) implementadas; resto sin implementar** (2026-12-19). El resto de piezas se abordan por orden elegido por el agente según la norma 33 de `AGENTS.md`, con tareas pequeñas (norma 17). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
 
 Fuentes: entrevista de requisitos de rendimiento del 2026-12-19 (ocho respuestas, una pregunta por turno, recogidas en «Decisiones del usuario»). La puntuación por dimensiones y la nota final se definen en [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md); esta spec solo entrega el valor de rendimiento (0-100) y su publicación.
 
@@ -173,6 +173,22 @@ Propuestas del implementador de la tarea 6, no del usuario. Cada una queda abier
 12. **Errores de reloj.** Un reloj inyectado que retrocede lanza `PublicAuditV2PerformanceBudgetInputError`. Es un error de programación y no un dato de la página; no se convierte en resultado.
 13. **Fixture de prueba.** El recurso pesado del fixture es un script y no una imagen: Chromium cancela la descarga de una imagen que no decodifica, y así el peso medido sería parcial.
 
+## Decisiones propias de la tarea 7a (pendientes de confirmar)
+
+Propuestas del implementador de la tarea 7a, no del usuario. Cada una queda abierta hasta que el desarrollador la apruebe o la cambie.
+
+**Bloqueo resuelto: validación con el parser de core (opción a, decisión del orquestador).** El parser no estaba en el índice raíz de `@desarrolloseguro/core` ni en su mapa `exports`. Se exportan ahora `parsePublicAuditPerformanceMeasurementV1` y `parsePublicAuditPerformanceMeasurementsV1` desde `core/src/index.ts` y con la entrada `./public-audit-performance-measurement-parser-v1` en `core/package.json`, con una prueba de que el export existe. Las specs de la etapa pasan cada fila y el conjunto de dos por el parser, con referencias de evidencia UUID de prueba. El mapeo de producción no valida en tiempo de ejecución: la validación queda en las pruebas hasta la tarea 7b, que publica en el informe.
+
+1. **Perfiles en serie.** Móvil y después escritorio, no en paralelo, para que la limitación de uno no altere la medición del otro.
+2. **Orden de filas.** Móvil y escritorio, el orden de `PERFORMANCE_BUDGET_PROFILES` (igual que `PUBLIC_AUDIT_PERFORMANCE_PROFILES_V1`).
+3. **Error de entrada del presupuesto.** Se convierte en `not_measured_failed` con diagnóstico `budget_input_invalid` y el código cerrado del error. Cierra en el worker la pregunta que dejó la tarea 4 (punto 7) para el coordinador.
+4. **Error inesperado del colector.** Cualquier otro error que escape del colector se convierte en `not_measured_failed` con diagnóstico `collector_threw`, sin mensaje, URL ni valores de la página. No se sustituye por valores por defecto.
+5. **Medición sin puntuación.** Si `scorePublicAuditPerformanceV1` no puede puntuar una medición `measured`, la fila sale `not_measured_failed` con métricas y puntuación `null`, y el diagnóstico es `score_unavailable`.
+6. **Reloj y observación inyectados.** `now` alimenta los presupuestos y el colector. `observedAt` se pide una vez por perfil, después de su medición, y `evidenceRef` llega por perfil desde quien llama. Los errores de `observedAt` y del mapeo no se capturan: son errores de programación del llamador y se propagan. El worker no valida el formato UUID de `evidenceRef`; eso lo hará el parser (ver bloqueo).
+7. **Cupos.** `createPerformanceBudgetLimits` se evalúa al inicio de la etapa. Una configuración no válida lanza antes de medir y no llama al colector. Los valores por defecto siguen siendo los de P6, pendientes de la revisión del presupuesto.
+8. **Diagnóstico seguro.** Un diagnóstico por perfil con códigos cerrados, cifras de consumo y los códigos del colector (`failureCode`, `errorClass`, `captureIssue`, `missingMetrics`). No contiene mensajes de error. Se expone también el consumo agregado de la etapa (`stageUsage`).
+9. **Colector inyectable.** El orquestador acepta `collectProfile` para pruebas; por defecto usa el colector real. Es una dependencia para dobles, no una opción de producto.
+
 ## Criterios de aceptación
 
 1. Con la bandera apagada no se crea ningún contexto de rendimiento y el informe V2 es idéntico al actual.
@@ -198,6 +214,8 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 5. **Puntuación versionada.** Etiqueta `scan-performance-v1` y prueba de paridad con V1. Depende de 1. Puede ejecutarse en paralelo con 3 y 4. **Implementada en core** (`public-audit-performance-score-v1.ts`, `scorePublicAuditPerformanceV1`, delega en `scoreScanPerformance` sin cambios; prueba de paridad en rejilla y prueba de exports). Decisiones de la tarea 5 confirmadas por el desarrollador (2026-12-19): ver «Decisiones de la tarea 5».
 6. **Colector de navegador.** Contexto por perfil, limitación CDP, observadores y prueba Chromium con fixture. Depende de 2, 3 y 4. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-collector-*.ts`: perfiles como datos, limitación CDP inyectable, mapeo de la captura, sesión Playwright y colector de una medición con resultado tipado; 32 pruebas de módulo con dobles y 3 pruebas Chromium con fixture en loopback). Decisiones propias, pendientes de confirmar: ver «Decisiones propias de la tarea 6». No integrado con el coordinador, el informe ni la bandera (tarea 7).
 7. **Integración.** Conexión tras la bandera, coordinador y publicación en el informe. Depende de 2, 5 y 6. La parte de dimensiones depende de la spec de puntuación.
+   - **7a. Orquestación pura.** Mapeo de resultado de perfil a fila `performance_measurement`, orquestador de la etapa (dos perfiles, presupuesto de etapa abierto una vez, reloj y colector inyectables) y diagnóstico seguro por etapa. **Implementada en el worker** (`apps/desarrollo-seguro/worker/src/public-audit-v2-performance-stage*.ts`, con pruebas de módulo y dobles del colector). Sin cableado. Salida validada con el parser de core en las pruebas (bloqueo resuelto, ver «Decisiones propias de la tarea 7a»). Decisiones propias, pendientes de confirmar: ver esa sección.
+   - **7b. Cableado.** Coordinador, informe, flujo del navegador, bandera y compose. Sin implementar.
 8. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 7.
 
 ## Preguntas abiertas

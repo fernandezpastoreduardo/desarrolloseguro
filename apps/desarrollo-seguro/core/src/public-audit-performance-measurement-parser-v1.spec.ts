@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
+import * as core from "./index.js";
 import {
   parsePublicAuditPerformanceMeasurementV1,
   parsePublicAuditPerformanceMeasurementsV1,
 } from "./public-audit-performance-measurement-parser-v1.js";
+
+describe("core exports for the performance measurement parser", () => {
+  it("exposes both parsers from the index", () => {
+    expect(core.parsePublicAuditPerformanceMeasurementV1).toBe(parsePublicAuditPerformanceMeasurementV1);
+    expect(core.parsePublicAuditPerformanceMeasurementsV1).toBe(parsePublicAuditPerformanceMeasurementsV1);
+  });
+});
 
 const EVIDENCE_MOBILE = "123e4567-e89b-42d3-a456-426614174301";
 const EVIDENCE_DESKTOP = "123e4567-e89b-42d3-a456-426614174302";
