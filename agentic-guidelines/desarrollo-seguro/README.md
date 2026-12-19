@@ -36,3 +36,4 @@ El código del escáner admite observaciones reales en el broker aislado. Las pr
 - [`persistence.md`](persistence.md): roles, migraciones y lectura pública.
 - [`operations.md`](operations.md): Compose, secretos y operación.
 - [`test-plan.md`](test-plan.md): cobertura de pruebas y gates pendientes.
+- [`public-audit-v2-consent-design-multi-cmp.md`](public-audit-v2-consent-design-multi-cmp.md): especificación (no implementada) del diseño del consentimiento y de varios CMP simultáneos en V2.
