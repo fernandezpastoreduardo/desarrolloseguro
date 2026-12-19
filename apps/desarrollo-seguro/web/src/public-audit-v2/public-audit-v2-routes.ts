@@ -1,7 +1,20 @@
+import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
+
 export const PUBLIC_AUDIT_V2_ROUTE = "/app/v2/";
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
+
+export function isPublicAuditV2Uuid(value: string): boolean {
+  return UUID.test(value);
+}
 
 export function buildReportHref(reportId: string, hostname: string): string {
   const params = new URLSearchParams({ "audit-report": reportId, "audit-host": hostname });
+  return `${PUBLIC_AUDIT_V2_ROUTE}?${params.toString()}`;
+}
+
+export function buildJobHref(jobId: string, hostname: string): string {
+  const params = new URLSearchParams({ "audit-job": jobId, "audit-host": hostname });
   return `${PUBLIC_AUDIT_V2_ROUTE}?${params.toString()}`;
 }
 
@@ -9,4 +22,27 @@ export function buildHistoryHref(hostname: string): string {
   return hostname.length > 0
     ? `${PUBLIC_AUDIT_V2_ROUTE}?${new URLSearchParams({ "audit-host": hostname }).toString()}`
     : PUBLIC_AUDIT_V2_ROUTE;
+}
+
+export type PublicAuditV2Route = {
+  reportId: string | null;
+  jobId: string | null;
+  hostname: string | null;
+};
+
+export function readPublicAuditV2Route(search: string): PublicAuditV2Route {
+  const params = new URLSearchParams(search);
+  return { reportId: params.get("audit-report"), jobId: params.get("audit-job"), hostname: params.get("audit-host") };
+}
+
+export type PublicAuditV2JobTarget = { jobId: string; hostname: string };
+
+/** Valida el identificador y el dominio de la URL antes de consultar la API; devuelve null si no son válidos. */
+export function parsePublicAuditV2JobTarget(route: PublicAuditV2Route): PublicAuditV2JobTarget | null {
+  if (route.jobId === null || route.hostname === null || !UUID.test(route.jobId)) return null;
+  try {
+    return { jobId: route.jobId.toLowerCase(), hostname: normalizePublicAuditHostname(route.hostname) };
+  } catch {
+    return null;
+  }
 }

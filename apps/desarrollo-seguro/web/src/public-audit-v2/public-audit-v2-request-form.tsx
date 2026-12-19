@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent } from "react";
-import type { SubmitResult } from "./use-public-audit-v2-jobs.js";
+import type { SubmitResult } from "./public-audit-v2-admission-submit.js";
 
 export type PublicAuditV2RequestFormProps = {
   onSubmit: (hostname: string) => Promise<SubmitResult>;

@@ -1,0 +1,168 @@
+@use "../styles/report-tokens" as tk;
+
+// La vista de progreso ocupa el ancho del sitio, no el de lectura de las vistas de entrada.
+.ds-progress {
+  &__content {
+    width: min(100% - #{tk.$gutter * 2}, tk.$content-width);
+    margin-inline: auto;
+    margin-block: clamp(tk.$space-m, 5vw, tk.$space-2xl);
+  }
+
+  &__head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-s;
+    align-items: flex-end;
+    justify-content: space-between;
+    margin-bottom: tk.$space-s + 4px;
+
+    h1 {
+      margin: tk.$space-2xs 0 tk.$space-xs;
+      font-size: clamp(30px, 4vw, 52px);
+      line-height: 1.05;
+      letter-spacing: -0.03em;
+    }
+  }
+
+  &__eyebrow {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &__state {
+    display: inline-flex;
+    margin: 0;
+    padding: tk.$space-3xs tk.$space-xs;
+    border: 1px solid var(--ds-ok-chip-border);
+    border-radius: tk.$radius-pill;
+    color: var(--ds-ok-chip-text);
+    background: var(--ds-ok-bg);
+    font-size: 13px;
+    font-weight: 600;
+
+    &[data-tone="neutral"] {
+      border-color: var(--ds-status-na-border);
+      color: var(--ds-text-muted);
+      background: var(--ds-status-na-bg);
+    }
+
+    &[data-tone="warn"] {
+      border-style: dashed;
+      border-color: var(--ds-status-na-border);
+      color: var(--ds-text);
+      background: var(--ds-status-na-bg);
+    }
+
+    &[data-tone="fail"] {
+      border-color: var(--ds-danger-chip-border);
+      color: var(--ds-danger-chip-text);
+      background: var(--ds-danger-bg);
+    }
+  }
+
+  &__meta {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font: 14px/1.5 tk.$font-mono;
+  }
+
+  &__screen {
+    position: relative;
+    overflow: hidden;
+    padding: tk.$space-m + 4px;
+    border: 1px solid var(--ds-screen-border);
+    border-radius: tk.$radius-card + 2px;
+    color: var(--ds-screen-text);
+    background: var(--ds-screen-surface);
+    box-shadow: var(--ds-screen-shadow);
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      padding: tk.$space-s;
+      border-radius: tk.$radius-card-mobile;
+    }
+  }
+
+  &__bar {
+    display: flex;
+    gap: tk.$space-2xs;
+    align-items: center;
+    margin-bottom: tk.$space-s + 2px;
+    color: var(--ds-screen-text-muted);
+    font: 13px tk.$font-mono;
+
+    i {
+      display: block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--ds-screen-border);
+    }
+
+    span {
+      margin-left: tk.$space-2xs;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 0.75fr);
+    gap: tk.$space-s + 4px;
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  // Región aria-live: solo para lectores de pantalla.
+  &__live {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  &__error {
+    padding: clamp(tk.$space-m, 5vw, tk.$space-xl);
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-card;
+    background: var(--ds-surface);
+
+    h1 {
+      margin: 0 0 tk.$space-xs;
+      font-size: clamp(26px, 3.4vw, 40px);
+      line-height: 1.1;
+    }
+  }
+
+  &__error-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-xs tk.$space-s;
+    font-weight: 600;
+  }
+}
+
+.ds-progress-legend {
+  margin-top: tk.$space-s + 2px;
+  color: var(--ds-text-muted);
+  font-size: 13px;
+
+  p {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-2xs tk.$space-s;
+    margin: 0 0 tk.$space-2xs;
+  }
+}
+
+// En claro, el texto rojo de la etiqueta se oscurece para alcanzar contraste sobre el fondo crema.
+[data-theme="light"] .ds-progress__state[data-tone="fail"] {
+  color: #8a1d0e;
+}

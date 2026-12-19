@@ -1,0 +1,27 @@
+import { PublicAuditV2AdmissionApiError, type PublicAuditV2AdmissionApi } from "./public-audit-v2-admission-api.js";
+import { buildJobHref } from "./public-audit-v2-routes.js";
+
+export type PublicAuditV2RequestApi = Pick<PublicAuditV2AdmissionApi, "requestAnalysis">;
+export type SubmitResult = { ok: true; href: string } | { ok: false; message: string };
+
+/** Pide el análisis y, si se admite, devuelve la URL de su vista de progreso. */
+export async function submitAnalysisRequest(api: PublicAuditV2RequestApi, hostname: string): Promise<SubmitResult> {
+  try {
+    const admitted = await api.requestAnalysis(hostname);
+    return { ok: true, href: buildJobHref(admitted.jobId, admitted.hostname) };
+  } catch (error) {
+    return { ok: false, message: describeAdmissionError(error) };
+  }
+}
+
+export function describeAdmissionError(error: unknown): string {
+  const code = error instanceof PublicAuditV2AdmissionApiError ? error.code : "http_error";
+  switch (code) {
+    case "invalid_input": return "Escribe un dominio público válido.";
+    case "unavailable": return "El análisis V2 todavía no está disponible.";
+    case "capacity": return "Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.";
+    case "domain_unavailable": return "Este dominio no admite análisis.";
+    case "rate_limited": return "Has hecho demasiadas solicitudes. Espera un momento.";
+    default: return "No se pudo solicitar el análisis. Inténtalo de nuevo.";
+  }
+}

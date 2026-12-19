@@ -1,0 +1,136 @@
+@use "../styles/report-tokens" as tk;
+
+// Sobre la zona pantalla (siempre oscura, en ambos temas): solo tokens --ds-screen-*.
+.ds-stage-track {
+  display: grid;
+  gap: tk.$space-2xs;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  &__step {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    gap: tk.$space-xs + 2px;
+    align-items: center;
+    padding: tk.$space-xs tk.$space-xs + 2px;
+    border: 1px solid var(--ds-screen-border);
+    border-radius: tk.$radius-control + 2px;
+    background: var(--ds-screen-fill);
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      grid-template-columns: 40px minmax(0, 1fr);
+    }
+  }
+
+  &__icon {
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
+    border: 1px solid var(--ds-screen-border);
+    border-radius: tk.$radius-control;
+    color: var(--ds-screen-text-muted);
+
+    svg {
+      width: 24px;
+      height: 24px;
+    }
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      width: 40px;
+      height: 40px;
+    }
+  }
+
+  &__text {
+    display: grid;
+    gap: 2px;
+    color: var(--ds-screen-text-muted);
+    font-size: 13.5px;
+
+    strong {
+      color: var(--ds-screen-text);
+      font-size: 16px;
+      letter-spacing: -0.01em;
+    }
+  }
+
+  &__status {
+    display: inline-flex;
+    gap: 6px;
+    align-items: center;
+    padding: tk.$space-3xs tk.$space-xs - 2px;
+    border: 1px solid var(--ds-screen-border);
+    border-radius: tk.$radius-pill;
+    color: var(--ds-screen-text-muted);
+    font-size: 12.5px;
+    font-weight: 700;
+    white-space: nowrap;
+
+    svg {
+      width: 13px;
+      height: 13px;
+    }
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      grid-column: 2;
+      justify-self: start;
+    }
+  }
+
+  &__step[data-tone="pending"] {
+    opacity: 0.78;
+
+    .ds-stage-track__icon {
+      border-style: dashed;
+    }
+  }
+
+  &__step[data-tone="done"] {
+    .ds-stage-track__icon,
+    .ds-stage-track__status {
+      border-color: var(--ds-screen-ok-border);
+      color: var(--ds-screen-accent);
+    }
+  }
+
+  &__step[data-tone="now"] {
+    border-color: var(--ds-screen-accent);
+    box-shadow: 0 0 0 1px var(--ds-screen-ok-border), 0 0 30px var(--ds-screen-ok-bg);
+
+    .ds-stage-track__icon {
+      border-color: var(--ds-screen-accent);
+      color: var(--ds-screen-ink);
+      background: var(--ds-screen-accent);
+    }
+
+    .ds-stage-track__status {
+      border-color: var(--ds-screen-accent);
+      color: var(--ds-screen-accent);
+    }
+  }
+
+  &__step[data-tone="partial"],
+  &__step[data-tone="unavailable"] {
+    border-style: dashed;
+    border-color: var(--ds-screen-warn-border);
+
+    .ds-stage-track__icon,
+    .ds-stage-track__status {
+      border-color: var(--ds-screen-warn-border);
+      color: var(--ds-screen-warn);
+    }
+  }
+
+  &__step[data-tone="failed"] {
+    border-style: dashed;
+    border-color: var(--ds-screen-hit-border);
+
+    .ds-stage-track__icon,
+    .ds-stage-track__status {
+      border-color: var(--ds-screen-hit-border);
+      color: var(--ds-screen-hit-text);
+    }
+  }
+}

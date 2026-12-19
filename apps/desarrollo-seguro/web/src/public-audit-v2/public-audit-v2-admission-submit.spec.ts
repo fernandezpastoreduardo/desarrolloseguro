@@ -1,0 +1,28 @@
+import { describe, expect, it, vi } from "vitest";
+import { PublicAuditV2AdmissionApiError } from "./public-audit-v2-admission-api.js";
+import { describeAdmissionError, submitAnalysisRequest } from "./public-audit-v2-admission-submit.js";
+
+const JOB = "11111111-1111-4111-8111-111111111111";
+
+describe("submitAnalysisRequest", () => {
+  it("returns the progress URL of the admitted job", async () => {
+    const requestAnalysis = vi.fn().mockResolvedValue({ hostname: "example.org", jobId: JOB, state: "queued" });
+    await expect(submitAnalysisRequest({ requestAnalysis }, "example.org"))
+      .resolves.toEqual({ ok: true, href: `/app/v2/?audit-job=${JOB}&audit-host=example.org` });
+    expect(requestAnalysis).toHaveBeenCalledWith("example.org");
+  });
+
+  it("reports an admission failure with a safe message", async () => {
+    const requestAnalysis = vi.fn().mockRejectedValue(new PublicAuditV2AdmissionApiError("capacity", 503));
+    await expect(submitAnalysisRequest({ requestAnalysis }, "example.org")).resolves.toEqual({
+      ok: false, message: "Hay demasiados análisis en cola. Inténtalo de nuevo en unos minutos.",
+    });
+  });
+});
+
+describe("describeAdmissionError", () => {
+  it("never echoes unknown error content", () => {
+    expect(describeAdmissionError(new Error("secret stack"))).toBe("No se pudo solicitar el análisis. Inténtalo de nuevo.");
+    expect(describeAdmissionError(new PublicAuditV2AdmissionApiError("unavailable", 404))).toBe("El análisis V2 todavía no está disponible.");
+  });
+});

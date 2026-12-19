@@ -192,7 +192,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - el laboratorio sigue con `--network none`.
 - **Objetivos nuevos de Lighthouse:**
   - `v2-report`: `/app/v2/?audit-report=<id>&audit-host=example.org`;
-  - `v2-progress`: `/app/v2/?audit-job=<id>&audit-host=example.org`. Hasta UI-9a esta URL pinta la vista de entrada; el objetivo queda listo para cuando exista.
+  - `v2-progress`: `/app/v2/?audit-job=<id>&audit-host=example.org`. Desde UI-9a esta URL pinta la vista de progreso.
 - **Aceptación:**
   - tests del servidor: rutas servidas, ruta no servida y cabeceras;
   - laboratorio local en Docker (comando de `lighthouse-laboratory.md`) con `v2`, `v2-report` y `v2-progress` en móvil y escritorio, y puntuaciones anotadas como línea base;
