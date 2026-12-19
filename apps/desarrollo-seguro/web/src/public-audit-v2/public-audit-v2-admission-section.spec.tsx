@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2AdmissionApiError, type PublicAuditV2Job } from "./public-audit-v2-admission-api.js";
 import { PublicAuditV2AdmissionSection } from "./public-audit-v2-admission-section.js";
@@ -11,6 +11,11 @@ const snap = (patch: Partial<PublicAuditV2Job>): PublicAuditV2Job => ({
   jobId: JOB, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z",
   startedAt: null, finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
 });
+const deferred = <T,>() => {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => { resolve = done; });
+  return { promise, resolve };
+};
 const ask = () => {
   fireEvent.change(screen.getByLabelText("Dominio a analizar"), { target: { value: "example.org" } });
   fireEvent.click(screen.getByRole("checkbox"));
@@ -19,17 +24,19 @@ const ask = () => {
 
 describe("PublicAuditV2AdmissionSection", () => {
   it("shows progress from request to a finished report without leaving /app/v2/", async () => {
+    const running = deferred<PublicAuditV2Job>();
+    const finished = deferred<PublicAuditV2Job>();
     const api: PublicAuditV2JobsApi = {
       requestAnalysis: vi.fn().mockResolvedValue({ hostname: "example.org", jobId: JOB, state: "queued" }),
-      loadJob: vi.fn()
-        .mockResolvedValueOnce(snap({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } }))
-        .mockResolvedValue(snap({ state: "incomplete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT })),
+      loadJob: vi.fn().mockReturnValueOnce(running.promise).mockReturnValueOnce(finished.promise).mockReturnValue(new Promise(() => undefined)),
     };
     render(<PublicAuditV2AdmissionSection api={api} options={{ intervalMs: 10, maxPolls: 50 }} />);
     ask();
 
     expect(await screen.findByText("En cola")).toBeInTheDocument();
+    await act(async () => running.resolve(snap({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } })));
     expect(await screen.findByText("Capturando el tráfico")).toBeInTheDocument();
+    await act(async () => finished.resolve(snap({ state: "incomplete", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT })));
     expect(await screen.findByText("Terminado con cobertura parcial")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abrir informe" })).toHaveAttribute("href", `/app/v2/?audit-report=${REPORT}&audit-host=example.org`);
     expect(api.requestAnalysis).toHaveBeenCalledWith("example.org");
