@@ -1,0 +1,271 @@
+# V2: interfaz del informe y del análisis en curso para personas no técnicas
+
+Estado: **especificación, no implementada** (2026-12-19). Ninguna tarea se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`) y hasta que la lámina de la tarea UI-0 esté aprobada (decisión D12 de [`site-redesign-escaner-vivo.md`](site-redesign-escaner-vivo.md)). Lo marcado como «PROPUESTA» no es una decisión: queda sujeto a las preguntas abiertas del final. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
+
+## Objetivo
+
+Que una persona sin formación técnica entienda, en la ruta `/app/v2/`:
+
+1. **Mientras se analiza:** qué se está haciendo, en qué paso va, qué ha salido bien, qué ha quedado incompleto y qué falta.
+2. **Al terminar:** qué se ha comprobado, qué se ha encontrado, con qué nivel de certeza, y qué no se ha podido comprobar.
+
+La vista debe seguir la estética del resto del sitio (dirección «escáner vivo», tokens `--ds-*`, logotipo y turquesa de marca) y ser un **sistema de bloques reutilizable**: los datos que llegarán (rendimiento, accesibilidad, interés legítimo, prácticas abusivas, puntuación por dimensiones) se añaden como bloques nuevos sin rediseñar la vista.
+
+## Alcance y fuera de alcance
+
+Dentro de alcance:
+
+- Vista de entrada de `/app/v2/` (solicitar análisis y consultar historial), vista de progreso del análisis y vista del informe V2.
+- Código de `apps/desarrollo-seguro/web/src/public-audit-v2/` y los módulos de `public-scan-portal/` que **solo** usa el informe V2 (inventario en §2.3).
+- Copy de interfaz no jurídico (rótulos, explicaciones llanas, estados).
+- Pruebas unitarias, de Chromium real y objetivo Lighthouse del informe.
+
+Fuera de alcance:
+
+- `/app/` V1 (`public-scan-portal.tsx` y los componentes que usa: `report-category-card`, `global-score-ring`, `legal-finding-article`, `category-details-dialog`, etc.). No se modifica ni un byte.
+- Auditoría privada (`internal-audit-*`, `processor-auditor-*`), worker, API, persistencia y contratos de core. Si una capacidad necesita un dato que el DTO o la API no publican hoy (por ejemplo, resultados parciales durante el análisis), se registra como pregunta abierta y requiere su propia spec.
+- Textos jurídicos aprobados: se muestran tal cual (§5). Esta spec no los redacta ni los «aclara».
+- Grumphya y cualquier otro dominio o servicio.
+
+## 1. Fuentes y relación con otras guías
+
+- [`site-redesign-escaner-vivo.md`](site-redesign-escaner-vivo.md): tokens (§8), D5 (marca), D7 (rojo de infracción igual en ambos temas), D8 (tema por sistema o cookie), D9 (solo fuentes del sistema), D12 (lámina antes de implementar), reglas comunes de T9 (pictogramas, `pointer-glow`, sin capas decorativas costosas).
+- [`public-visual-system.md`](public-visual-system.md), [`public-audit-v2-read-only-entry.md`](public-audit-v2-read-only-entry.md), [`public-audit-v2-admission.md`](public-audit-v2-admission.md).
+- Textos y vocabulario jurídico: [`../legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md), [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md), [`public-audit-v2-legitimate-interest-options.md`](public-audit-v2-legitimate-interest-options.md) (dictamen #6), [`public-audit-v2-abusive-practices.md`](public-audit-v2-abusive-practices.md) (dictámenes #4, #7 y #8), [`public-audit-v2-consent-design-multi-cmp.md`](public-audit-v2-consent-design-multi-cmp.md) (dictámenes #3 y #5), [`public-audit-v2-accessibility.md`](public-audit-v2-accessibility.md) (dictamen #9), [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md) y [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md). La spec de dimensiones remite expresamente la «presentación visual de las dimensiones» a una spec de vista aparte: es esta.
+- Lighthouse: [`lighthouse-laboratory.md`](lighthouse-laboratory.md) y `scripts/lighthouse-targets.mjs`.
+
+## 2. Inventario del estado actual (comprobado el 2026-12-19 sobre `4de96c21`)
+
+### 2.1 Rutas y vistas
+
+`app-root.tsx` enruta `/app/v2*` a `PublicAuditV2Page` (`public-audit-v2/public-audit-v2-page.tsx`), que tiene cuatro estados en una sola vista:
+
+| Estado | Qué muestra hoy |
+|---|---|
+| Entrada (`idle`, historial) | Tarjeta con eyebrow «Consulta pública · V2», h1 «Informes de auditoría pública», sección «Solicitar análisis» (`PublicAuditV2AdmissionSection`), formulario de historial y lista de informes (fecha, estado, «N de 100»). |
+| Análisis en curso | Dentro de «Solicitar análisis», lista «Análisis de esta sesión»: dominio, píldora de estado («En cola», «En curso»…), una línea con la etapa actual («Capturando el tráfico») y enlace «Abrir informe» al terminar. Sondeo cada 5 s, máximo 120 sondeos; en memoria, se pierde al recargar. |
+| Cargando / error de informe | h1 «Cargando el informe público V2» o el mensaje de error. |
+| Informe | `PublicAuditReportView` (`public-scan-portal/public-audit-report.tsx`) dentro de la cabecera y el pie del sitio. |
+
+### 2.2 Datos disponibles
+
+**Trabajo en curso** (`public-audit-v2-admission-api.ts`, respuesta acotada a 8 KiB): `state` (`queued`, `running`, `complete`, `incomplete`, `failed`), `queuedAt`, `startedAt`, `finishedAt`, `progress` = `{ stage, code }` solo de la etapa **actual** (etapas `target_resolution`, `navigation`, `capture`, `consent`, `deterministic_checks`, `luna_analysis`, `assembly`; códigos `started`, `completed`, `partial`, `unavailable`, `failed`), `errorCode` y `reportId`. **No hay historial de etapas ni resultados parciales**: lo único que se sabe de etapas anteriores es que se pasó por ellas. El campo `code` se valida pero la interfaz no lo muestra.
+
+**Informe publicado** (`core/src/public-audit-published-report-v2.ts`, `PublicAuditPublishedReportV2`, que extiende el V1):
+
+| Grupo | Campos | ¿Se muestra hoy? |
+|---|---|---|
+| Cabecera | `hostname`, `finalHostname`, `finalScheme`, `status`, `summaryCode`, `startedAt`, `completedAt`, `profileVersion`, versiones de reglas, rúbrica y catálogo | Sí (con códigos de versión visibles) |
+| Nota | `score` (`state`, `value`, `reasonCodes`, `severityCaps`), `rubric`, `factGroups` | Sí |
+| Recorrido | `timeline` (7 etapas con estado y causa), `redirectChain`, `navigationEvents` | Sí, en primer lugar |
+| Consentimiento | `consentStates` (4 fases), `observations` | Sí |
+| Datos y destinatarios | `dataFlows`, `recipientObservationStatus`, atribuciones en `evidence` | Sí |
+| Hallazgos | `findings` (acreditados y candidatos, clasificación, severidad, certeza, fase), `legalConsequences`, `modelAdvisories` | Sí |
+| Navegador | `evidence` de tipo `cookie`, `web_storage`, `third_party_request`, `identifier_measurement`, `identifier_transmission` | Sí (dos secciones, antes de elegir y tras rechazar) |
+| Mediciones deterministas | `deterministicMeasurements` (DNS, TLS, HTTP, cabeceras por fase) | Sí |
+| Cobertura | `coverage`, `diagnostics`, `limitations`, `sources` | Sí |
+| Interés legítimo | `legitimateInterestOptions?` (`blockTitle`, `text` aprobados por el dictamen #6) | **No: el dato publicado se ignora** |
+| Rendimiento | `performanceMeasurements?` (una fila por perfil) | **No** (bandera apagada; contrato ya en core) |
+| Accesibilidad, prácticas abusivas, dimensiones | — | No existen aún en el DTO |
+
+### 2.3 Componentes y estilos
+
+- Solo los usa el informe V2 (se pueden cambiar; comprobado con `grep` de importadores): `public-scan-portal/public-audit-report*.{tsx,ts,scss}` (sección, presentador, copy, parser, fixture de pruebas y sus specs) y `public-audit-model-advisory-copy-v2.ts`. `report-evidence-format.ts` y `public-date-format.ts` los usa V1: no se mueven ni se modifican. La tarea UI-1 repite la comprobación antes de mover nada.
+- Los usa `/app/` V1 (no se tocan): `report-category-card`, `category-score-ring`, `global-score-ring`, `report-evaluation-header`, `legal-finding-article`, `legal-chip.scss`, `category-details-dialog`, `public-scan-portal.{tsx,scss}` y el resto de secciones del portal V1.
+- SCSS de V2: `public-audit-v2-page.scss` (239 líneas), `public-audit-v2-admission.scss` (131), `public-audit-report.scss` (711), `public-audit-report-browser-state.scss` (178). Usan `--ds-*` y no tienen literales de color, pero **no** usan `desarrollo-seguro/styles/_tokens.scss`: tamaños en `rem` propios, pila `system-ui` en lugar de `$font-text`, radios y anchos propios.
+
+### 2.4 Diagnóstico (capturas headless de Playwright, 1440×900 y 390×844, temas claro y oscuro)
+
+Medidas: sin desbordamiento horizontal a 390 px (`scrollWidth === innerWidth` en las 20 capturas) y ninguna petición fuera de `127.0.0.1`. Altura del informe: 6 075 px en escritorio; 8 233 px (completo), 7 211 px (incompleto) y 11 663 px (con estado del navegador) en móvil.
+
+Problemas de legibilidad para personas no técnicas:
+
+1. **Orden técnico, no de lectura.** Tras el resumen, lo primero es «Cronología» (etapas internas, HTTP 301, «rama de rechazo», «carga inicial») y «Navegaciones observadas». Los hallazgos aparecen en el quinto bloque.
+2. **Jerga sin traducir.** «Perfil public-audit-v1», «rúbrica versionada», «Mediciones deterministas», «Metadatos de red», «A: 1, AAAA: 0», «HSTS», «CSP», «nosniff», «referrer policy», «1 referencia(s) pública(s)», «Grupo causal», «Penalización por distribución acreditada», «V2» en eyebrows y títulos.
+3. **Estados ambiguos.** En «Estados de consentimiento», una fase aparece como «Observado» y a la vez «No hay observaciones publicadas para esta fase». No hay una explicación única de medido / no medido / incompleto / no evaluable.
+4. **Errores de presentación.** Las etiquetas de una observación se concatenan sin separador: «Observación con perjuicioObservada» (`public-audit-report-consent-section.tsx`).
+5. **Solo texto.** Salvo los iconos de categoría del estado del navegador, no hay diagramas, pictogramas ni recursos visuales (incumple la norma 29). La nota es una cifra pequeña en una caja lateral.
+6. **Progreso mínimo.** Una píldora y una línea; no se ve qué pasos quedan, qué ha terminado ni si la etapa actual quedó parcial; el código `partial`/`unavailable`/`failed` de la etapa se descarta.
+
+Desviaciones respecto de la estética del sitio:
+
+7. **Cabecera duplicada.** El informe pinta su propia cabecera con logotipo («Informe público de auditoría») debajo de la cabecera real del sitio, más su propio pie además del pie del sitio.
+8. **Navegación por anclas** («Resumen, Cronología, Consentimiento…») dentro del informe. La norma 28 solo admite anclas si el desarrollador lo pide expresamente (ver preguntas abiertas).
+9. **Maquetación.** En escritorio, la tarjeta de la vista de entrada (`56rem`) queda pegada a la izquierda con media pantalla vacía; el informe es una columna de tarjetas iguales. No usa la escala tipográfica (`$type-h1`, `$type-h2`, `$type-lead`), los radios ni los mixins (`pointer-glow-card`) de las vistas rediseñadas.
+10. **Lighthouse no mide el informe.** `lighthouse-targets.mjs` solo mide `/app/v2/` vacío: el servidor estático del laboratorio no sirve la API, así que el informe y el progreso no tienen gate.
+
+Notas de entorno: en `vite dev` el logotipo de la cabecera no carga (los assets públicos se copian en el build); no es un defecto del producto. El erizo y la hierba (`Meadow`) son fijos y aparecen a media altura en capturas de página completa; es comportamiento aprobado.
+
+## 3. Principios
+
+1. **Lenguaje llano.** Frases cortas, voz activa, segunda persona cuando ayuda («tu navegador»). Cada término técnico imprescindible lleva su explicación llana la primera vez («cookie: un pequeño archivo que la web guarda en tu navegador»). Los códigos internos (versiones, `controlId`, `evidenceRef`, estados HTTP) solo aparecen en «Detalle técnico».
+2. **Lo importante primero.** Orden de lectura: veredicto → incumplimientos legales acreditados → otros hechos → qué se pudo y qué no se pudo comprobar → detalle técnico y fuentes.
+3. **Escaneable.** Cada bloque se entiende leyendo su título, su estado y su frase «Qué significa». Cifras y estados como elementos visuales (fichas, anillos, diagramas de fases), no enterrados en párrafos (norma 29).
+4. **Honestidad del estado.** Nunca se presenta como favorable algo no medido, incompleto o no evaluable. Nunca se presenta como incierto algo acreditado (norma 19).
+5. **Accesibilidad.** WCAG 2.2 AA en ambos temas salvo la excepción D7; un solo `h1`; jerarquía de encabezados sin saltos; estados con texto (nunca solo color o icono); diagramas con equivalente textual; anuncios de progreso con `aria-live="polite"` solo cuando cambia algo; foco visible; nada esencial depende de hover; `prefers-reduced-motion` desactiva toda animación.
+6. **Privacidad y sin terceros.** Sin peticiones externas, fuentes remotas, iconos de librería, analítica ni almacenamiento nuevo en el navegador (el seguimiento de trabajos sigue en memoria salvo decisión contraria). Nunca se muestran valores de cookies, nombres de claves no reconocidas, URLs completas ni identificadores.
+7. **Rendimiento.** Lighthouse ≥ 96 en Rendimiento, Accesibilidad y Buenas prácticas, móvil y escritorio, también para el informe (§8). SVG en línea, animación solo con `transform`/`opacity`, sin `backdrop-filter` en elementos grandes animados, sin dependencias nuevas.
+8. **SOLID.** Presentadores puros (datos → modelo de vista) separados de componentes (modelo → marcado), copy de interfaz separada de textos jurídicos aprobados, y un estilo SCSS por componente.
+
+## 4. Sistema de componentes (PROPUESTA, se valida con la lámina UI-0)
+
+### 4.1 Arquitectura
+
+```
+public-audit-v2/
+  report/                      informe (lo que hoy está en public-scan-portal/public-audit-report*)
+    blocks/                    un archivo por bloque: <bloque>-block.tsx + <bloque>-presenter.ts + spec
+    report-block-registry.ts   lista ordenada de definiciones de bloque
+    report-view.tsx            compone cabecera + bloques del registro
+  progress/                    análisis en curso: presenter de etapas + componentes
+  ui/                          primitivas sin conocimiento del dominio (una por archivo, con su .scss)
+  copy/                        copy de interfaz llana (no jurídica), por bloque
+  legal-texts/                 reexporta los textos jurídicos aprobados; no contiene redacción nueva
+  styles/                      parciales SCSS de V2 que importan _tokens.scss y usan --ds-*
+```
+
+Definición de bloque (contrato para todo bloque presente y futuro):
+
+```ts
+type ReportBlockDefinition<M> = {
+  id: string;                  // estable, kebab-case; también es el id del <section>
+  order: number;               // posición en la lectura (§6.2)
+  select(report): M | null;    // presentador puro; null = el informe no trae ese dato y el bloque no se pinta
+  Component: (props: { model: M }) => JSX.Element;
+};
+```
+
+Añadir un dato nuevo = añadir un presentador, un componente y una entrada del registro. No se tocan los demás bloques ni la vista (principio abierto/cerrado). Un bloque cuyo dato existe pero no se pudo medir **sí** se pinta, con estado «No medido» y su motivo.
+
+### 4.2 Primitivas (`ui/`)
+
+| Primitiva | Uso | Reglas |
+|---|---|---|
+| `ReportBlock` | Contenedor de bloque: eyebrow, título `h2`, frase «Qué significa», estado del bloque, contenido y pie de detalle técnico. | `section` con `aria-labelledby`. |
+| `StateBadge` | Estado de una medición (vocabulario cerrado §4.4). | Texto siempre visible; icono `aria-hidden`. |
+| `LevelBadge` | Nivel de un resultado: incumplimiento legal acreditado, pendiente de confirmar, hecho medido, pista de revisión. | El rojo `--ds-danger*` solo para «Incumplimiento legal acreditado» (D7). |
+| `PlainExplainer` | Caja «Qué significa» / «Por qué importa». | Solo copy de `copy/`. |
+| `FactCard` | Un hallazgo o hecho: título, nivel, explicación llana, fase, fecha, fuentes y ranura para texto jurídico literal. | El texto jurídico se pasa por la ranura `approvedText` y se pinta sin transformar. |
+| `MetricTile` | Cifra con unidad, etiqueta y estado (recuentos, métricas de rendimiento). | Sin cifra cuando el estado no es «Medido». |
+| `ScoreRing` | Nota 0-100 o estado «Sin nota» con motivo. | Equivalente textual «N de 100»; nunca «100 %». |
+| `PhaseJourney` | Diagrama de las cuatro fases del consentimiento con su estado. | Lista ordenada semántica; el diagrama es decorativo encima de ella. |
+| `StageTrack` | Pasos del análisis en curso con su estado. | `ol`; paso actual con `aria-current="step"`. |
+| `TechnicalDetails` | Plegable `details/summary` para datos técnicos. | **Nunca** contiene un incumplimiento legal acreditado ni su texto jurídico (norma 19). |
+| `ResponsiveTable` | Tablas de evidencia; en móvil, filas apiladas con etiqueta por celda. | `th scope`, sin desbordamiento a 390 px. |
+| `Pictogram` | SVG en línea por concepto (cookie, tercero, candado, reloj, escudo…). | `aria-hidden="true"`, 112×72, trazo 2, acento; rojo solo para infracción (regla 6 de T9). |
+
+### 4.3 Tokens SCSS
+
+- Colores: solo `var(--ds-*)` de `_themes.scss` (y `--ds-screen-*` para zonas «pantalla»). Si falta un token, se añade a `_themes.scss` en ambos temas; ningún literal de color en `public-audit-v2/`.
+- Tipografía, espacios, radios, movimiento y ancho: `@use "…/desarrollo-seguro/styles/tokens" as t;` (`t.$font-text`, `t.$type-*`, `t.$space-*`, `t.$radius-*`, `t.$motion-*`, `t.$content-width`). Se eliminan los `rem` y la pila `system-ui` propios.
+- Mixins: se reutiliza `_surface-mixins.scss` (`pointer-glow-card`) en lugar de copiar reglas. Un mixin nuevo de V2 vive en `public-audit-v2/styles/`.
+- SCSS exclusivo (norma 8); un parcial por componente.
+
+### 4.4 Vocabulario cerrado de estados (copy de interfaz, PROPUESTA hasta validar textos con el desarrollador)
+
+| Estado interno | Rótulo | Explicación llana | Señal visual |
+|---|---|---|---|
+| medido / `measured` / `observed` | Medido | Lo comprobamos y el resultado es el que ves. | Acento |
+| no medido (presupuesto, fallo, no implementado) | No medido | No pudimos comprobarlo esta vez. No cuenta ni a favor ni en contra. | Neutro |
+| incompleto (`incomplete`, `partial`) | Incompleto | Comprobamos una parte; lo que falta se indica. | Neutro con aviso |
+| no evaluable (`not_evaluable`, `unknown`) | No evaluable | La web no permitió comprobarlo (por ejemplo, un muro o un error). No cuenta a favor. | Neutro |
+| fallo de etapa (`failed`) | No se completó | Este paso se interrumpió; el motivo se indica. | Neutro con aviso |
+
+Reglas: un estado distinto de «Medido» nunca muestra cifra ni icono de correcto; ninguna explicación dice que el sitio «cumple», «está bien» o «es seguro».
+
+## 5. Textos jurídicos e invariantes de vocabulario
+
+### 5.1 Textos que se muestran literalmente y no se alteran
+
+La interfaz los importa desde su origen y los pinta sin cortarlos, resumirlos ni reformularlos (las «explicaciones llanas» van **aparte**, nunca en su lugar):
+
+- `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, `PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1`, `PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1` y los títulos y descripciones de `FINDING_COPY` (`core/src/public-audit-published-copy-v1.ts`). La separación del bloque común con `removePublicAuditLegalConsequenceBlockV1` y su aparición **una sola vez** en «Normativa y procedimiento» se conservan (criterios a–i de `public-audit-v2-legal-tracker-findings.md`).
+- `LEGAL_RECTIFICATION_*` (`public-audit-report-legal-common-block.tsx`) con su enlace.
+- Etiqueta «Severidad del informe (criterio interno)» (`FINDING_SEVERITY_LABEL`) y conductas de `LEGAL_CONDUCT_LABELS`.
+- Copy de pistas de Luna (`public-audit-model-advisory-copy-v2.ts`).
+- `legitimateInterestOptions.blockTitle` y `.text` del informe (dictamen #6).
+- Textos futuros de los dictámenes #4, #5, #7, #8 y #9 tal como figuran en sus specs, cuando sus datos lleguen al DTO.
+
+### 5.2 Vocabulario
+
+- Tres niveles distintos, nunca mezclados: **incumplimiento legal acreditado** (solo para hallazgos `legal` acreditados y confirmados), **pendiente de confirmar** (candidatos), **hecho medido** (observación sin calificación). Los acreditados no se rebajan a «riesgo», «posible», «señal» ni «susceptible de sanción» (norma 19), y nunca se esconden en un plegable.
+- Prohibido en todo texto de interfaz nuevo: «ilegal» o «ilegalmente», «vende datos», atribuir a un proveedor un tratamiento no observado, «el proveedor recibió datos» si la petición no se completó, «grave/gravedad» como calificación legal (la severidad es criterio interno), «sanción impuesta».
+- Cuantías: la única cifra económica visible es la que ya contiene `PUBLIC_AUDIT_LEGAL_CONSEQUENCE_BLOCK_V1`, una vez. La interfaz no calcula, suma, multiplica ni muestra importes por hallazgo, ni cuantías en los bloques de interés legítimo, prácticas abusivas, diseño del consentimiento o accesibilidad.
+- Accesibilidad (dictamen #9): en ese bloque, prohibidos «accesible» referido al sitio, «cumple», «certificada» y «100 %»; ni sanciones, ni organismos, ni régimen jurídico.
+- Nota: «Evaluación ética» o el rótulo que se decida (pregunta abierta), nunca «certificación» ni «sello».
+- Progreso: sin porcentajes ni tiempos estimados (no hay base observable); se muestran pasos.
+
+## 6. Estructura de las vistas (PROPUESTA, se valida con la lámina UI-0)
+
+### 6.1 Vista de progreso
+
+1. **Cabecera de estado:** dominio, estado llano («En cola», «Analizando», «Terminado», «Terminado con partes sin comprobar», «No se pudo terminar»), hora de inicio y tiempo transcurrido desde `startedAt`.
+2. **`StageTrack`:** las siete etapas con nombre llano y una frase de qué hace cada una. Las anteriores a la actual figuran como «Hecho» solo si el contrato lo garantiza (pregunta abierta: hoy no se publica el resultado de etapas pasadas); la actual muestra su `code` traducido (`started` → «En curso», `partial` → «Incompleto», `unavailable` → «No disponible», `failed` → «No se completó»); las siguientes, «Pendiente».
+3. **Qué estamos comprobando:** pictograma y explicación llana de la etapa actual.
+4. **Resultado:** al terminar, botón/enlace al informe; si falla, motivo llano (`ERROR_LABELS`) y qué puede hacer la persona.
+5. **Aviso de sesión:** que la lista se vacía al recargar (o la alternativa que se decida).
+
+### 6.2 Vista del informe (orden de bloques)
+
+| Orden | Bloque | Datos | Visual |
+|---|---|---|---|
+| 0 | Cabecera del informe | dominio, destino final, fecha, estado | Título, `StateBadge` |
+| 10 | Veredicto | `summaryCode`, `score`, `severityCaps`, recuento por nivel | `ScoreRing` + fichas de recuento |
+| 20 | Incumplimientos legales acreditados | `findings` legales acreditados + descargo | `FactCard` en rojo D7, siempre desplegadas |
+| 30 | Normativa y procedimiento | bloque común literal | Texto literal |
+| 40 | Pendiente de confirmar y pistas de revisión | candidatos, `modelAdvisories` | `FactCard` neutras |
+| 50 | Recorrido del consentimiento | `consentStates`, `observations` | `PhaseJourney` |
+| 60 | Qué guarda tu navegador y a quién se conecta | evidencias de navegador por fase | `MetricTile`, tarjetas de proveedor, `ResponsiveTable` |
+| 70 | Datos y destinatarios | `dataFlows` | Lista con pictogramas |
+| 80 | Opciones de interés legítimo | `legitimateInterestOptions` | Texto literal + `LevelBadge` «Hecho medido» |
+| 90 | Puntuación por dimensiones (futuro) | dimensiones | `ScoreRing` por dimensión |
+| 100 | Rendimiento (futuro) | `performanceMeasurements` | `MetricTile` por métrica y perfil |
+| 110 | Accesibilidad (futuro) | comprobaciones | Lista de seis comprobaciones con estado |
+| 120 | Prácticas de consentimiento (futuro) | hechos y candidatos | `FactCard` |
+| 130 | Seguridad de la conexión | `deterministicMeasurements`, hallazgos técnicos | `StateBadge` por comprobación, detalle en `TechnicalDetails` |
+| 140 | Qué se pudo comprobar y qué no | `coverage`, `limitations`, `diagnostics` | Lista medido/no medido |
+| 150 | Cómo se hizo | `timeline`, `redirectChain`, `navigationEvents`, rúbrica | `TechnicalDetails` |
+| 160 | Fuentes | `sources` | Lista |
+
+## 7. Criterio de maquetación para datos futuros
+
+Cualquier dato nuevo del informe se formatea así, sin rediseñar:
+
+1. **Un bloque por familia de datos**, con un `id` y un `order` en el registro (§4.1). El orden sigue el principio 2 de §3: legal acreditado antes que hechos; hechos antes que cobertura; detalle técnico al final.
+2. **Nivel antes que dato.** Cada resultado declara su nivel (`LevelBadge`) y su estado (`StateBadge`) con el vocabulario cerrado de §4.4. Un estado nuevo exige añadirlo a §4.4 y a su prueba; no se improvisan rótulos.
+3. **Tres capas por bloque:** (a) titular y estado; (b) «Qué significa» en lenguaje llano; (c) detalle técnico plegable. El texto jurídico aprobado, si existe, va en la capa (a)/(b) literal, nunca en (c) cuando sea un incumplimiento acreditado.
+4. **Cifras como fichas** (`MetricTile`) con unidad y perfil (móvil/escritorio); nada de cifras dentro de párrafos. Sin medición, sin cifra.
+5. **Comparaciones como diagramas** (fases, perfiles, antes/después) con lista semántica equivalente.
+6. **Ausente ≠ no medido ≠ sin incidencias.** Dato ausente en el DTO: el bloque no se pinta. Dato presente pero no medido: bloque con «No medido» y motivo. «Sin incidencias» solo con el texto aprobado y sus condiciones.
+7. **Sin cuantías ni sumas** salvo el bloque común LSSI; sin puntuación en bloques que la spec declara con peso cero (accesibilidad, multi-CMP).
+8. **Cada bloque nuevo** llega con: presentador puro y su spec, componente y su spec, fixture DTO que lo active, prueba de vocabulario (§5.2), prueba de textos literales (§5.1), captura 390/1440 en ambos temas y actualización de `doc/`.
+
+## 8. Matriz de pruebas
+
+| Capa | Qué | Dónde / cómo |
+|---|---|---|
+| Unitarias de presentador | DTO → modelo de vista; estados §4.4; `null` cuando falta el dato; orden del registro | Vitest, `*-presenter.spec.ts` |
+| Unitarias de componente | roles, nombres, jerarquía de encabezados, texto de estado visible, `aria-current`, `aria-live` | Vitest + Testing Library |
+| Textos literales | cada texto de §5.1 aparece íntegro e igual al origen; bloque común una sola vez | Vitest, `legal-texts.spec.ts` |
+| Vocabulario | el texto renderizado de cada fixture no contiene términos prohibidos de §5.2; «€» solo dentro del bloque común | Vitest, utilidad `assertPublishedVocabulary` |
+| Chromium real | progreso → informe con API simulada; teclado; tema claro/oscuro; reduced-motion; `scrollWidth === innerWidth` a 390 px; cero peticiones externas | Playwright e2e (`e2e/public-audit-v2-*.spec.ts`), acceso a loopback |
+| Capturas | 390 y 1440, claro y oscuro, por vista tocada, revisadas | Playwright con `viewport` (nunca `chrome --window-size`), fuera del repo |
+| Lighthouse | `/app/v2/` entrada, informe con fixture y progreso con fixture; ≥ 96 en Rendimiento, Accesibilidad y Buenas prácticas, móvil y escritorio | `scripts/lighthouse-lab.mjs` en CI y local; requiere que el laboratorio sirva un fixture de API (tarea UI-3) |
+| Regresión V1 | `/app/` intacto | `git diff --stat` sin rutas V1 + suite web completa |
+| Calidad estática | lint, typecheck, Sonar local | `eslint`, `tsc`, `scripts/run-sonarqube-scan.sh` |
+
+## 9. Criterios de aceptación globales
+
+1. Ningún archivo de `/app/` V1, auditoría privada, worker, API ni core cambia (salvo un token añadido en `_themes.scss`).
+2. Una sola cabecera y un solo pie (los del sitio) en todos los estados de `/app/v2/`; un solo `h1` por estado.
+3. Los textos de §5.1 se muestran íntegros; la prueba de vocabulario pasa en todos los fixtures.
+4. Un incumplimiento legal acreditado es visible sin interacción en el bloque 20.
+5. Cada bloque muestra su estado con el vocabulario de §4.4; nada no medido se presenta como favorable.
+6. Sin desbordamiento a 390 px; contraste AA en ambos temas (salvo D7); funciona con teclado y con reduced-motion.
+7. Lighthouse ≥ 96 (tres categorías, móvil y escritorio) en entrada, progreso e informe.
+8. Cero peticiones externas y ninguna dependencia nueva.
+9. `doc/` describe la vista para personas; esta spec y `wanna-bes.md` quedan al día.
+
+## 10. Preguntas abiertas
+
+Ver la lista priorizada en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md#preguntas-abiertas). Ninguna se responde por inferencia (normas 10 y 11).
