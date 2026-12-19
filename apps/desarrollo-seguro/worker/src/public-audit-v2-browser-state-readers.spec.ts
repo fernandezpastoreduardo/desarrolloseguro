@@ -1,5 +1,5 @@
 import type { Cookie, Frame, Page } from "playwright";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { projectCookies, readWebStorage, BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import { MAX_COOKIES, MAX_STORAGE_KEYS } from "./public-audit-v2-browser-observation-types.js";
 
@@ -15,15 +15,44 @@ function cookie(overrides: Partial<Cookie> & { name: string; domain: string }): 
   } as Cookie;
 }
 
-function frame(url: string, storage: { localKeys?: string[]; sessionKeys?: string[]; indexedDbNames?: Array<string | null> } | Error): Frame {
+type StorageStats = { keyCalls: number; lengthReads: number };
+
+/** Almacenamiento simulado: `length` y `key(i)` cuentan las llamadas para comprobar que el recorrido está acotado. */
+function fakeStorage(keys: string[], stats: StorageStats) {
+  return {
+    get length(): number {
+      stats.lengthReads += 1;
+      return keys.length;
+    },
+    key(index: number): string | null {
+      stats.keyCalls += 1;
+      return keys[index] ?? null;
+    },
+  };
+}
+
+/**
+ * Frame de prueba: ejecuta la función real que viaja a la página, con `localStorage`, `sessionStorage` e `indexedDB`
+ * simulados como globales. Así se prueba el código de página y no una respuesta fija.
+ */
+function frame(url: string, storage: { localKeys?: string[]; sessionKeys?: string[]; indexedDbNames?: Array<string | null> } | Error, stats: StorageStats = { keyCalls: 0, lengthReads: 0 }): Frame {
   return {
     url: () => url,
-    evaluate: async () => {
+    evaluate: async (fn: (arg: number) => unknown, arg: number) => {
       if (storage instanceof Error) throw storage;
-      return { localKeys: storage.localKeys ?? [], sessionKeys: storage.sessionKeys ?? [], indexedDbNames: storage.indexedDbNames ?? [] };
+      vi.stubGlobal("localStorage", fakeStorage(storage.localKeys ?? [], stats));
+      vi.stubGlobal("sessionStorage", fakeStorage(storage.sessionKeys ?? [], stats));
+      vi.stubGlobal("indexedDB", {
+        databases: async () => (storage.indexedDbNames ?? []).map((name) => ({ name })),
+      });
+      return fn(arg);
     },
   } as unknown as Frame;
 }
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
 
 function page(frames: Frame[]): Page {
   return { frames: () => frames } as unknown as Page;
@@ -158,5 +187,43 @@ describe("readWebStorage", () => {
     const keys = Array.from({ length: MAX_STORAGE_KEYS + 1 }, (_, index) => `key-${index}`);
     await expect(readWebStorage(page([frame("https://example.org/", { localKeys: keys })]), { discardedEntries: 0 }))
       .rejects.toMatchObject({ failureCode: "request_budget_exceeded" });
+  });
+
+  it("accepts exactly MAX_STORAGE_KEYS keys in total across local and session storage", async () => {
+    const half = Math.floor(MAX_STORAGE_KEYS / 2);
+    const localKeys = Array.from({ length: half }, (_, index) => `local-${index}`);
+    const sessionKeys = Array.from({ length: MAX_STORAGE_KEYS - half }, (_, index) => `session-${index}`);
+    const entries = await readWebStorage(page([frame("https://example.org/", { localKeys, sessionKeys })]), { discardedEntries: 0 });
+
+    expect(entries).toHaveLength(MAX_STORAGE_KEYS);
+  });
+
+  it("stops enumerating a huge localStorage at MAX_STORAGE_KEYS + 1 keys and fails closed without materialising the rest", async () => {
+    const total = 50_000;
+    const localKeys = Array.from({ length: total }, (_, index) => `key-${index}`);
+    const stats = { keyCalls: 0, lengthReads: 0 };
+
+    await expect(readWebStorage(page([frame("https://example.org/", { localKeys }, stats)]), { discardedEntries: 0 }))
+      .rejects.toMatchObject({ failureCode: "request_budget_exceeded" });
+    expect(stats.keyCalls).toBe(MAX_STORAGE_KEYS + 1);
+    expect(stats.lengthReads).toBe(2); // una lectura de longitud por almacenamiento (local y session), nunca por clave
+  });
+
+  it("stops enumerating a huge sessionStorage at the same cap when localStorage is empty", async () => {
+    const sessionKeys = Array.from({ length: 50_000 }, (_, index) => `session-${index}`);
+    const stats = { keyCalls: 0, lengthReads: 0 };
+
+    await expect(readWebStorage(page([frame("https://example.org/", { sessionKeys }, stats)]), { discardedEntries: 0 }))
+      .rejects.toMatchObject({ failureCode: "request_budget_exceeded" });
+    expect(stats.keyCalls).toBe(MAX_STORAGE_KEYS + 1);
+  });
+
+  it("reads a small storage with one key() call per key and one length read", async () => {
+    const stats = { keyCalls: 0, lengthReads: 0 };
+    const entries = await readWebStorage(page([frame("https://example.org/", { localKeys: ["a", "b"] }, stats)]), { discardedEntries: 0 });
+
+    expect(entries.map(({ keyName }) => keyName)).toEqual(["a", "b"]);
+    expect(stats.keyCalls).toBe(2);
+    expect(stats.lengthReads).toBe(2);
   });
 });
