@@ -1,9 +1,11 @@
+@use "../styles/report-tokens" as tk;
+
 
 .ds-audit-report {
   min-height: 100vh;
   color: var(--ds-text);
   background: var(--ds-bg);
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: tk.$font-text;
   line-height: 1.6;
   overflow-wrap: anywhere;
 
@@ -47,24 +49,24 @@
 
   h1 {
     margin-bottom: 12px;
-    font-size: clamp(2rem, 4vw, 3.25rem);
+    font-size: tk.$type-view-title;
     letter-spacing: -0.035em;
   }
 
   h2 {
     margin-bottom: 16px;
-    font-size: clamp(1.45rem, 2.5vw, 2rem);
+    font-size: tk.$type-section-title;
     letter-spacing: -0.02em;
   }
 
   h3 {
     margin-bottom: 10px;
-    font-size: 1.2rem;
+    font-size: tk.$type-lead;
   }
 
   h4 {
     margin-bottom: 8px;
-    font-size: 1rem;
+    font-size: tk.$type-body;
   }
 }
 
@@ -120,7 +122,7 @@
   padding: 12px 24px;
   border-bottom: 1px solid var(--ds-border);
   background: var(--ds-surface);
-  font-size: 0.94rem;
+  font-size: tk.$type-note;
 }
 
 .ds-audit-report__main {
@@ -139,7 +141,7 @@
 .ds-audit-report__eyebrow {
   margin-bottom: 10px;
   color: var(--ds-accent);
-  font-size: 0.8rem;
+  font-size: tk.$type-small;
   font-weight: 750;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -158,7 +160,7 @@
   border: 1px solid var(--ds-border);
   border-radius: 999px;
   background: var(--ds-surface);
-  font-size: 0.9rem;
+  font-size: tk.$type-note;
   font-weight: 700;
 
   &[data-state="incomplete"] {
@@ -209,7 +211,7 @@
   strong {
     display: block;
     color: var(--ds-accent);
-    font-size: clamp(2.4rem, 5vw, 3.4rem);
+    font-size: tk.$type-score;
     line-height: 1.05;
     font-variant-numeric: tabular-nums;
   }
@@ -217,7 +219,7 @@
   span {
     display: block;
     margin-top: 4px;
-    font-size: 1.05rem;
+    font-size: tk.$type-body;
     font-weight: 600;
   }
 
@@ -288,7 +290,7 @@
   border: 1px solid var(--ds-border);
   border-radius: 999px;
   background: var(--ds-bg);
-  font-size: 0.9rem;
+  font-size: tk.$type-note;
   font-weight: 700;
 }
 
@@ -382,7 +384,7 @@
   border-radius: 10px;
   background: var(--ds-bg);
 
-  h3 { font-size: 1.05rem; }
+  h3 { font-size: tk.$type-body; }
 }
 
 .ds-audit-report__measurement-list,
@@ -405,14 +407,14 @@
 
 .ds-audit-report__measurement-evidence {
   color: var(--ds-text-muted);
-  font-size: 0.94rem;
+  font-size: tk.$type-note;
 }
 
 .ds-audit-report__measurement-provenance {
   display: block;
   margin-top: 2px;
   color: var(--ds-text-muted);
-  font-size: 0.9rem;
+  font-size: tk.$type-note;
 }
 
 .ds-audit-report__cause {
@@ -481,7 +483,7 @@
 
   dt {
     color: var(--ds-text-muted);
-    font-size: 0.88rem;
+    font-size: tk.$type-note;
     font-weight: 650;
   }
 
@@ -545,7 +547,7 @@
   border-radius: 4px;
   background: var(--ds-bg);
   color: var(--ds-accent);
-  font-size: 0.85rem;
+  font-size: tk.$type-small;
   font-weight: 750;
 }
 
@@ -628,7 +630,7 @@
 
   .ds-audit-report__header > p {
     max-width: 12ch;
-    font-size: 0.9rem;
+    font-size: tk.$type-note;
     text-align: right;
   }
 
