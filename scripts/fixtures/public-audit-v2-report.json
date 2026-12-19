@@ -1,0 +1,415 @@
+{
+  "policyVersion": "public-audit-published-report-v2",
+  "reportId": "123e4567-e89b-42d3-a456-426614174200",
+  "runId": "123e4567-e89b-42d3-a456-426614174204",
+  "hostname": "example.org",
+  "finalHostname": "www.example.org",
+  "profileVersion": "public-audit-v1",
+  "deterministicRulesVersion": "public-audit-rules-v1",
+  "rubricVersion": "public-audit-rubric-v2",
+  "presentationCatalogVersion": "public-audit-published-copy-v1",
+  "summaryCode": "accredited_findings",
+  "status": "complete",
+  "startedAt": "2026-12-10T11:58:00.000Z",
+  "completedAt": "2026-12-10T12:00:00.000Z",
+  "redirectChain": [
+    {
+      "fromHostname": "example.org",
+      "toHostname": "www.example.org",
+      "statusCode": 301
+    }
+  ],
+  "timeline": [
+    {
+      "stage": "target_resolution",
+      "state": "complete",
+      "startedAt": "2026-12-10T12:00:00.000Z",
+      "completedAt": "2026-12-10T12:00:00.000Z"
+    },
+    {
+      "stage": "navigation",
+      "state": "complete"
+    },
+    {
+      "stage": "capture",
+      "state": "complete"
+    },
+    {
+      "stage": "consent",
+      "state": "complete"
+    },
+    {
+      "stage": "deterministic_checks",
+      "state": "complete"
+    },
+    {
+      "stage": "luna_analysis",
+      "state": "complete"
+    },
+    {
+      "stage": "persistence",
+      "state": "complete"
+    }
+  ],
+  "consentStates": {
+    "before_consent": "observed",
+    "rejected": "observed",
+    "accepted": "observed",
+    "withdrawn": "observed"
+  },
+  "observations": [
+    {
+      "controlId": "DS-PRIV-01",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "status": "observed",
+      "outcome": "fail",
+      "causeCode": null,
+      "evidenceRefs": [
+        "123e4567-e89b-42d3-a456-426614174202"
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "findingId": "123e4567-e89b-42d3-a456-426614174201",
+      "findingCode": "analytics_before_choice",
+      "classification": "privacy",
+      "phase": "before_consent",
+      "status": "accredited",
+      "severity": "moderate",
+      "certainty": "confirmed",
+      "evidenceRefs": [
+        "123e4567-e89b-42d3-a456-426614174202"
+      ],
+      "sourceRefs": [
+        "auditor-measurement"
+      ],
+      "legalBasisRefs": []
+    }
+  ],
+  "factGroups": [
+    {
+      "factGroupRef": "tracking-before-consent",
+      "causalRuleRef": "privacy.analytics-before-choice.v1",
+      "findingIds": [
+        "123e4567-e89b-42d3-a456-426614174201"
+      ],
+      "evidenceRefs": [
+        "123e4567-e89b-42d3-a456-426614174202"
+      ]
+    }
+  ],
+  "score": {
+    "policyVersion": "public-audit-score-v2",
+    "rubricVersion": "public-audit-rubric-v2",
+    "state": "scored",
+    "value": 92,
+    "reasonCodes": [],
+    "severityCaps": []
+  },
+  "rubric": {
+    "rubricVersion": "public-audit-rubric-v2",
+    "score": 92,
+    "reasonCode": null,
+    "groups": [
+      {
+        "factGroupRef": "tracking-before-consent",
+        "severity": "moderate",
+        "consequencePenalty": 8,
+        "distributionPenalty": 0,
+        "verifiedOrganizationCount": 0,
+        "findingIds": [
+          "123e4567-e89b-42d3-a456-426614174201"
+        ]
+      }
+    ],
+    "severityCaps": []
+  },
+  "sources": [
+    {
+      "sourceRef": "auditor-measurement",
+      "version": "auditor-measurement-v1",
+      "kind": "auditor_measurement",
+      "issuer": "Desarrollo Seguro",
+      "title": "Registro de observación de red",
+      "url": "https://desarrolloseguro.org/metodologia.html",
+      "jurisdiction": "GLOBAL",
+      "language": "es",
+      "revision": "1",
+      "license": "Proprietary",
+      "retrievedAt": "2026-12-10T12:00:00.000Z",
+      "reviewedAt": "2026-12-10T12:00:00.000Z"
+    }
+  ],
+  "evidence": [
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174202",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "network",
+      "hostname": "analytics.example.net",
+      "resourceType": "script",
+      "scheme": "https",
+      "method": "GET",
+      "outcome": "completed",
+      "statusCode": 200,
+      "dataCategory": "network_metadata"
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174203",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "entity_attribution",
+      "hostname": "analytics.example.net",
+      "attribute": "organization",
+      "value": "Example Analytics Ltd",
+      "sourceRefs": [
+        "auditor-measurement"
+      ]
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174210",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "cookie",
+      "hostname": "example.org",
+      "name": "sesion_publica",
+      "secure": true,
+      "httpOnly": true,
+      "sameSite": "lax",
+      "session": true,
+      "setBy": "http_response",
+      "firstParty": true,
+      "recognition": null
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174211",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "cookie",
+      "hostname": "google-analytics.com",
+      "name": "_ga",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "unspecified",
+      "session": false,
+      "setBy": "script",
+      "firstParty": false,
+      "recognition": {
+        "origin": "curated",
+        "providerId": "google-analytics",
+        "category": "analytics"
+      }
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174212",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "cookie",
+      "hostname": "example.org",
+      "name": "_seed_track",
+      "secure": false,
+      "httpOnly": false,
+      "sameSite": "none",
+      "session": false,
+      "setBy": "unknown",
+      "firstParty": true,
+      "recognition": {
+        "origin": "seed",
+        "providerId": null,
+        "category": "unclassified_tracker"
+      }
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174213",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "web_storage",
+      "hostname": "example.org",
+      "storageKind": "local_storage",
+      "keyName": "clave no reconocida #1",
+      "recognition": null
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174214",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "web_storage",
+      "hostname": "hotjar.com",
+      "storageKind": "indexed_db",
+      "keyName": "hjSession",
+      "recognition": {
+        "origin": "curated",
+        "providerId": "hotjar",
+        "category": "heatmap"
+      }
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174215",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "third_party_request",
+      "hostname": "google-analytics.com",
+      "resourceType": "script",
+      "statusCode": 200,
+      "outcome": "completed",
+      "hasIdentifierParam": true,
+      "recognition": {
+        "origin": "curated",
+        "providerId": "google-analytics",
+        "category": "analytics"
+      }
+    },
+    {
+      "evidenceRef": "123e4567-e89b-42d3-a456-426614174216",
+      "phase": "before_consent",
+      "observedAt": "2026-12-10T12:00:00.000Z",
+      "type": "third_party_request",
+      "hostname": "cdn.example.net",
+      "resourceType": "image",
+      "statusCode": null,
+      "outcome": "blocked",
+      "hasIdentifierParam": false,
+      "recognition": null
+    }
+  ],
+  "dataFlows": [
+    {
+      "phase": "before_consent",
+      "dataCategory": "network_metadata",
+      "destinationHostname": "analytics.example.net",
+      "evidenceRefs": [
+        "123e4567-e89b-42d3-a456-426614174202"
+      ],
+      "certainty": "confirmed",
+      "recipient": {
+        "organization": {
+          "name": "Example Analytics Ltd",
+          "evidenceRefs": [
+            "123e4567-e89b-42d3-a456-426614174203"
+          ],
+          "sourceRefs": [
+            "auditor-measurement"
+          ]
+        }
+      }
+    }
+  ],
+  "recipientObservationStatus": "observed",
+  "legalConsequences": [],
+  "coverage": {
+    "observedControlCount": 1,
+    "unobserved": [],
+    "essentialObservationStatus": "complete"
+  },
+  "diagnostics": {
+    "policyVersion": "public-audit-diagnostics-v1",
+    "diagnostics": [],
+    "limitations": []
+  },
+  "limitations": [
+    "no_real_submission"
+  ],
+  "finalScheme": "https",
+  "causalGroupingVersion": "public-audit-fact-grouping-v1",
+  "navigationEventsVersion": "public-audit-navigation-events-v1",
+  "navigationEvents": {
+    "navigationEventsVersion": "public-audit-navigation-events-v1",
+    "requestedNavigations": [
+      {
+        "navigationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "branch": "reject",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "requestedDocumentHostname": "example.org",
+        "requestedDocumentStatusCode": 301,
+        "requestedDocumentObservedAt": "2026-12-10T12:00:00.000Z",
+        "requestedDocumentScheme": "https",
+        "finalHostname": "www.example.org",
+        "finalScheme": "https"
+      },
+      {
+        "navigationId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "branch": "accept_withdraw",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "requestedDocumentHostname": "example.org",
+        "requestedDocumentStatusCode": 301,
+        "requestedDocumentObservedAt": "2026-12-10T12:00:00.000Z",
+        "requestedDocumentScheme": "https",
+        "finalHostname": "www.example.org",
+        "finalScheme": "https"
+      }
+    ],
+    "redirectChain": [
+      {
+        "navigationId": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+        "branch": "reject",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "sequence": 1,
+        "observedAt": "2026-12-10T12:00:00.000Z",
+        "fromHostname": "example.org",
+        "fromScheme": "https",
+        "toHostname": "www.example.org",
+        "toScheme": "https",
+        "statusCode": 301,
+        "destinationStatusCode": 200,
+        "destinationObservedAt": "2026-12-10T12:00:00.000Z"
+      },
+      {
+        "navigationId": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+        "branch": "accept_withdraw",
+        "phase": "before_consent",
+        "checkpoint": "initial",
+        "sequence": 1,
+        "observedAt": "2026-12-10T12:00:00.000Z",
+        "fromHostname": "example.org",
+        "fromScheme": "https",
+        "toHostname": "www.example.org",
+        "toScheme": "https",
+        "statusCode": 301,
+        "destinationStatusCode": 200,
+        "destinationObservedAt": "2026-12-10T12:00:00.000Z"
+      }
+    ],
+    "documentNavigations": []
+  },
+  "deterministicMeasurements": {
+    "policyVersion": "public-audit-deterministic-measurements-v1",
+    "requestId": "123e4567-e89b-42d3-a456-426614174205",
+    "evidence": [
+      {
+        "evidenceRef": "measurement-dns-example-org",
+        "kind": "dns",
+        "phase": "before_consent",
+        "observedAt": "2026-12-10T12:00:00.000Z",
+        "branch": "reject",
+        "checkpoint": "initial",
+        "hostname": "example.org",
+        "status": "resolved",
+        "aRecordCount": 1,
+        "aaaaRecordCount": 0,
+        "addressClass": "all_public",
+        "authorization": "authorized"
+      }
+    ],
+    "observations": [
+      {
+        "policyVersion": "public-audit-deterministic-observation-v1",
+        "observationRef": "measurement-dns-observation",
+        "controlId": "DS-DNS-01",
+        "phase": "before_consent",
+        "status": "observed",
+        "outcome": "observed",
+        "causeCode": null,
+        "observedAt": "2026-12-10T12:00:00.000Z",
+        "evidenceRefs": [
+          "measurement-dns-example-org"
+        ]
+      }
+    ]
+  },
+  "modelAdvisories": []
+}

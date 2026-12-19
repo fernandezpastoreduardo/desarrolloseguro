@@ -95,7 +95,26 @@ export function lighthouseMimeType(path) {
   return MIME_TYPES.get(extname(path).toLowerCase()) ?? "application/octet-stream";
 }
 
-export function createLighthouseStaticServer({ distDirectory, key, cert }) {
+function serveApiFixture(apiFixtures, request, response) {
+  let pathname;
+  try {
+    pathname = new URL(request.url ?? "", "https://127.0.0.1").pathname;
+  } catch {
+    return false;
+  }
+  const fixture = apiFixtures.find(({ path }) => path === pathname);
+  if (!fixture) return false;
+  response.writeHead(200, {
+    "Cache-Control": "no-store",
+    "Content-Length": fixture.body.length,
+    "Content-Type": "application/json; charset=utf-8",
+  });
+  response.end(request.method === "HEAD" ? undefined : fixture.body);
+  return true;
+}
+
+// `apiFixtures`: respuestas JSON exactas para rutas `/api/` concretas; cualquier otra ruta sigue en 404.
+export function createLighthouseStaticServer({ distDirectory, key, cert, apiFixtures = [] }) {
   const root = resolve(distDirectory);
 
   return createServer({ key, cert }, async (request, response) => {
@@ -104,6 +123,8 @@ export function createLighthouseStaticServer({ distDirectory, key, cert }) {
       response.end();
       return;
     }
+
+    if (serveApiFixture(apiFixtures, request, response)) return;
 
     const route = resolveLighthouseRoute(root, request.url ?? "");
     if (!route) {

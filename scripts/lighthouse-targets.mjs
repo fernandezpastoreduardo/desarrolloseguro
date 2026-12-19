@@ -1,3 +1,5 @@
+import { LIGHTHOUSE_HOSTNAME, LIGHTHOUSE_JOB_ID, LIGHTHOUSE_REPORT_ID } from "./lighthouse-api-fixtures.mjs";
+
 // Lista de objetivos del laboratorio Lighthouse y política de puerta de cada uno.
 // "blocking": los umbrales y la puerta de red fallan el push.
 // "informational": se mide e informa; solo la puerta de red (solicitudes externas) falla.
@@ -19,6 +21,12 @@ export function lighthouseTargets({ staticSiteGate = resolveStaticSiteGate() } =
   return [
     { label: "portal", path: "/app/", gate: GATE_BLOCKING },
     { label: "v2", path: "/app/v2/", gate: GATE_BLOCKING },
+    // Excepción temporal por decisión del desarrollador (2026-12-19): el informe V2 actual mide
+    // 79/100/100 en móvil y 93/100/100 en escritorio. Es informativo hasta que termine el rediseño
+    // (UI-17); allí pasa a GATE_BLOCKING con >= 96. La puerta de red sigue bloqueando.
+    { label: "v2-report", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_INFORMATIONAL },
+    // Hasta que la vista de progreso tenga URL propia (UI-9a) esta ruta pinta la vista de entrada.
+    { label: "v2-progress", path: `/app/v2/?audit-job=${LIGHTHOUSE_JOB_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },
     { label: "home", path: "/desarrollo-seguro/", gate: staticSiteGate },
     // Una página por plantilla de vista interior (T9): contenido con foto, texto legal con
     // índice, listado, artículo largo y verificación del sello.

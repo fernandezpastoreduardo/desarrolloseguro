@@ -1,0 +1,11 @@
+{
+  "jobId": "123e4567-e89b-42d3-a456-426614174299",
+  "hostname": "example.org",
+  "state": "running",
+  "queuedAt": "2026-12-19T10:00:00.000Z",
+  "startedAt": "2026-12-19T10:00:05.000Z",
+  "finishedAt": null,
+  "progress": { "stage": "capture", "code": "started" },
+  "errorCode": null,
+  "reportId": null
+}
