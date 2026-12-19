@@ -421,3 +421,35 @@ Pendientes de fuente oficial: Meta (Facebook Pixel), TikTok, Microsoft Ads (UET)
 Aplazado (baja prioridad). Las peticiones de analítica de Google por `http://` hacia dominios de la lista HSTS precargada de Chromium (`google-analytics.com`, `analytics.google.com`) se convierten en una redirección interna del navegador. La petición `https://` posterior puede no llegar al tracker, así que el laboratorio no la ve. Hay 4 tests de Chromium en `skip` en `apps/desarrollo-seguro/worker/src/public-audit-v2-browser-observation.chromium.integration.spec.ts` con este motivo.
 
 Medido el 2026-12-18 en casarurallola.com y cubbe.es: la medición no pierde las peticiones a Google Analytics en esos dos sitios (el problema solo se da si una página referencia Google por `http://`). Probablemente los sitios que aún usan `http://` tengan más hallazgos. Solución futura: un fixture HTTPS de laboratorio con túnel CONNECT, para verificar en Chromium real los casos de Google Analytics por http.
+
+## Accesibilidad V2: comprobaciones aplazadas más allá de la primera versión
+
+Aplazado por decisión del desarrollador (2026-12-19). La primera versión de
+Accesibilidad V2 se limita a una lista cerrada de comprobaciones de alta
+fiabilidad: idioma, título, texto alternativo, etiquetas de formulario,
+nombres accesibles de enlaces y botones, y zoom del viewport. Quedan aplazadas
+las siguientes:
+
+- **Contraste de texto**, con sus casos límite: fondos con imagen, degradados y
+  texto superpuesto.
+- **Orden de encabezados.**
+- **Navegación por teclado**: foco visible, orden de tabulación y trampas de
+  foco.
+- **Comprobación informativa de «información de accesibilidad»**: localizada,
+  no localizada o no evaluable, sin puntuación. Su texto de «no localizada» y
+  su alcance quedan pendientes de su propia especificación.
+
+Cada una requerirá su propia especificación en `agentic-guidelines/` antes de
+implementarse. Si alguna se publica como hallazgo, requerirá además su dictamen
+jurídico previo, según la regla 19 de `AGENTS.md`.
+
+## Retirar Lighthouse y Puppeteer de las dependencias de producción del worker
+
+Aplazado por decisión del desarrollador (2026-12-19). Cuando la V1 (`/app/`)
+sea sustituida por la V2, retirar `lighthouse` y `puppeteer-core` de las
+dependencias de producción del worker. Hoy solo los usa
+`apps/desarrollo-seguro/worker/src/lighthouse-mobile-profile.ts`. La V2 mide con
+implementación propia, y Lighthouse real solo se usará en CI como puerta de
+calidad, según [`lighthouse-laboratory.md`](agentic-guidelines/desarrollo-seguro/lighthouse-laboratory.md).
+Antes de retirarlas, comprobar que ningún otro módulo las importa y que el
+lockfile y los gates de CI siguen funcionando sin ellas en producción.
