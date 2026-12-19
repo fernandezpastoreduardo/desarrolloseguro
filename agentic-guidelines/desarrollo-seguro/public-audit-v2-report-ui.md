@@ -205,6 +205,8 @@ La interfaz los importa desde su origen y los pinta sin cortarlos, resumirlos ni
 - `legitimateInterestOptions.blockTitle` y `.text` del informe (dictamen #6).
 - Textos futuros de los dictámenes #4, #5, #7, #8 y #9 tal como figuran en sus specs, cuando sus datos lleguen al DTO.
 
+Implementado (UI-2): `public-audit-v2/legal-texts/approved-legal-texts.ts` reexporta estos textos sin redactarlos (su prueba exige identidad con el origen) y `public-audit-v2/test-support/published-vocabulary.ts` comprueba el vocabulario de §5.2 sobre el texto renderizado de cada fixture V2 y de la variante legal (`report/public-audit-report-published-vocabulary.spec.tsx`). `legitimateInterestOptions` y los textos de los dictámenes #4, #5, #7, #8 y #9 se añadirán al reexportador cuando existan en el DTO.
+
 ### 5.2 Vocabulario
 
 - Tres niveles distintos, nunca mezclados: **incumplimiento legal acreditado** (solo para hallazgos `legal` acreditados y confirmados), **pendiente de confirmar** (candidatos), **hecho medido** (observación sin calificación). Los acreditados no se rebajan a «riesgo», «posible», «señal» ni «susceptible de sanción» (norma 19), y nunca se esconden en un plegable.
