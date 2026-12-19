@@ -10,6 +10,7 @@ const staticPages = [
   "desarrollo-seguro/index.html",
   "desarrollo-seguro/actualidad.html",
   "desarrollo-seguro/actualidad/brechas-2026.html",
+  "desarrollo-seguro/actualidad/patrones-brechas-diciembre-2026.html",
   "desarrollo-seguro/actualidad/riesgos-tras-una-brecha.html",
   "desarrollo-seguro/actualidad/rastreo-en-internet.html",
   "desarrollo-seguro/actualidad/vias-legales-brecha.html",
