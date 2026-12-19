@@ -21,9 +21,11 @@ export function PublicAuditReportConsentSection({ report }: { report: PublicAudi
                     <ul className="ds-audit-report__observation-list">
                       {observations.map((observation) => (
                         <li key={`${observation.controlId}:${observation.observedAt}`}>
-                          <span>{getOutcomeLabel(observation.outcome)}</span>
-                          <span>{getObservationStatusLabel(observation.status)}</span>
-                          {observation.causeCode && <span>{getCauseLabel(observation.causeCode)}</span>}
+                          {[
+                            getOutcomeLabel(observation.outcome),
+                            getObservationStatusLabel(observation.status),
+                            ...(observation.causeCode ? [getCauseLabel(observation.causeCode)] : []),
+                          ].join(" · ")}
                         </li>
                       ))}
                     </ul>
