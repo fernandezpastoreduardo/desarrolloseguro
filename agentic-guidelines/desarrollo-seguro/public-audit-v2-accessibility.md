@@ -1,0 +1,243 @@
+# V2: comprobaciones automáticas de accesibilidad
+
+Estado: **especificación, no implementada** (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones.
+
+Fuentes:
+
+- Entrevista de requisitos de accesibilidad del 2026-12-19 (seis respuestas, una pregunta por turno), recogida en «Decisiones del usuario».
+- Dictamen #9 del abogado sobre accesibilidad web en el informe V2 (2026-12-19), recogido en «Decisiones del dictamen #9». Por la norma 32 de `AGENTS.md`, el criterio jurídico del abogado prevalece sobre las decisiones previas del desarrollador en lo que sea jurídico o de redacción publicable. Donde el dictamen y la entrevista coinciden no hay conflicto; donde difieren, se registra en esta spec.
+- Laboratorio de rendimiento V2 ([`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md)): esta spec mide en la misma etapa y con la misma carga limpia, y sigue sus estados.
+- Puntuación por dimensiones ([`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md)): la accesibilidad tiene peso cero y no modifica la nota.
+
+Naturaleza: las comprobaciones describen **hechos medidos e incidencias técnicas** en la página de inicio. No son una evaluación de cumplimiento legal, no declaran que un sitio incumpla una norma, y no sustituyen una auditoría de accesibilidad. Si el auditor demuestra directamente un incumplimiento legal, se nombra como tal según [`../legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (norma 19 de `AGENTS.md`); estas comprobaciones automáticas no tienen esa función.
+
+## Alcance y fuera de alcance
+
+Dentro de alcance:
+
+- Seis comprobaciones automáticas de alta fiabilidad sobre la página de inicio (lista cerrada, más abajo).
+- Medición desde el DOM y el árbol de accesibilidad del navegador, con implementación propia.
+- Medición dentro de la etapa de rendimiento, con estado propio y separado del de rendimiento.
+- Confirmación en dos cargas independientes antes de publicar cualquier incidencia.
+- Publicación con textos aprobados, limitaciones y alcance jurídico, en todos los dominios, también en los no obligados.
+- Referencia técnica WCAG 2.2 A/AA, versionada, citada como «relacionado».
+- Evidencia interna mínima, con retención de 30 días para capturas.
+- Bandera nueva apagada por defecto (ver pregunta abierta 3).
+
+Fuera de alcance:
+
+- **Contraste de texto**, con sus casos límite (fondos con imagen, degradados, texto superpuesto). Aplazado a `wanna-bes.md`.
+- **Orden de encabezados.** Aplazado a `wanna-bes.md`.
+- **Navegación por teclado** (foco visible, orden de tabulación, trampas de foco). Aplazado a `wanna-bes.md`.
+- **Comprobación informativa de «información de accesibilidad»** (enlace o página de accesibilidad localizada, no localizada o no evaluable). Aplazada a `wanna-bes.md` (decisión del desarrollador de 2026-12-19).
+- **Puntuación.** La accesibilidad tiene peso cero y no entra en la nota final, ni como dimensión ni como tope.
+- **Subpáginas, formularios interactivos, contenido tras el consentimiento o tras interacción.** Solo se mide la página de inicio en el estado observado (ver «Alcance de la medición»).
+- **Revisión manual, lectores de pantalla y pruebas con usuarios.** Ninguna forma parte del producto automático.
+- **Cuantías, sanciones, organismos competentes e identificación del régimen jurídico del titular.** Prohibido en el informe (dictamen #9).
+- **Cambios en `/app/`, en la auditoría privada y en la V1.**
+
+## Decisiones del usuario
+
+Respuestas de la entrevista del 2026-12-19, tal cual se registraron.
+
+1. **Alcance de la primera versión: A.** Lista cerrada de alta fiabilidad (idioma del documento, título, texto alternativo de imágenes, etiquetas de formulario, nombre accesible de enlaces y botones, zoom del viewport) desde DOM y árbol de accesibilidad. Contraste, encabezados y teclado van a `wanna-bes.md`.
+2. **Dónde se mide: A.** Dentro de la etapa de rendimiento (misma carga limpia, sin coste extra), publicando accesibilidad y rendimiento por separado con su propio estado (medido, no medido o falló).
+3. **Calificación y peso.** Resuelto por el dictamen #9: peso cero en la puntuación V2, solo hechos publicados. Coincide con la opción A. El desarrollador no respondió a esta pregunta por separado; prevalece el dictamen (norma 32).
+4. **Comprobación informativa de «información de accesibilidad»: A.** Fuera de la primera versión, a `wanna-bes.md`.
+5. **Confirmación en dos cargas independientes: A (Sí).** Una incidencia solo se publica si aparece en ambas cargas. Si aparece solo en una, se registra como «no confirmada» y no se publica.
+6. **Flujo de revisión y rectificación a petición del titular.** Se trata en la entrevista de revisión humana y rectificación, pendiente. Ver pregunta abierta 1.
+
+## Decisiones del dictamen #9 (2026-12-19)
+
+El dictamen sustituye o concreta las decisiones anteriores en lo jurídico y de redacción:
+
+- **Hechos, no incumplimientos.** Las seis comprobaciones se publican como «hechos medidos / incidencias técnicas». Queda prohibido el término «incumplimiento legal acreditado».
+- **Sin sanciones, cuantías ni organismos.** El informe no menciona sanciones, cuantías, organismos competentes ni el régimen jurídico del titular. Vale también para dominios no obligados.
+- **Peso cero en la nota V2.** Es una decisión metodológica, no una prohibición legal. Si más adelante se puntúa, se necesitan criterios y pesos públicos, validación con casos positivos y negativos, tasa de falsos positivos, la regla «no evaluable no es favorable», y no penalizar repeticiones del mismo componente. Nunca se publica una puntuación con el nombre «cumplimiento legal de accesibilidad».
+- **Separar calidad técnica de cumplimiento legal.** Los textos hablan de calidad técnica de la página, no de conformidad legal.
+- **Referencia técnica: WCAG 2.2 A/AA**, como metodología versionada. Cada criterio se cita como «relacionado», no como evaluado íntegramente. Como referencia informativa, EN 301 549 v3.2.1 (basada en WCAG 2.1) está armonizada; la v4.1.1 de 2026 aún no lo está. Las normas nacionales que cita el dictamen (Ley 11/2023, RD 193/2023, RDL 1/2013, RD 1112/2018) se usan solo en la nota interna del abogado, no en el informe público.
+- **Vocabulario prohibido** en cualquier texto publicado: «accesible» (referido al sitio), «cumple» (WCAG o legislación), «certificada», «100 %».
+- **Sin incidencias: texto único**, solo si todas las comprobaciones aplicables terminaron bien (ver «Estados»).
+- **Errores y «no evaluable» nunca cuentan como favorables.**
+- **Muro, error o protección que impida ver la página**: la comprobación queda como no evaluada.
+
+## Alcance de la medición
+
+- **Página:** la de inicio del dominio, tal como carga. Se mide el **estado observado**: el de la carga limpia antes de interactuar con el consentimiento. No se pulsa ningún control.
+- **Estado observado en la publicación:** los textos de la publicación indican «página de inicio y estado de carga observados en la fecha indicada».
+- **Etapa:** la de rendimiento, en la misma carga que ya realiza esa etapa. No se abre una navegación extra para accesibilidad.
+- **Fallos de nuestra aplicación** (presupuesto agotado, tiempo límite, error interno del colector): no alteran el informe, la nota ni la publicación de otras secciones, y se reflejan solo como estado de la comprobación (ver «Estados»).
+
+## Las seis comprobaciones
+
+| Código | Criterio WCAG 2.2 (relacionado) | Qué se mide | Hecho publicado si hay incidencia |
+|---|---|---|---|
+| `language_not_declared` | 3.1.1 Idioma de la página (A) | Atributo `lang` del elemento `html` ausente o vacío. | Idioma no declarado. |
+| `page_title_missing` | 2.4.2 Página titulada (A) | Elemento `title` ausente o vacío en el documento. | Página sin título. |
+| `image_text_alternative_missing` | 1.1.1 Contenido no textual (A) | Imágenes sin alternativa textual identificada. | Imágenes sin alternativa textual identificada, o «sin atributo alt» si solo se mira `alt`. |
+| `form_field_name_missing` | 1.3.1, 3.3.2, 4.1.2 (A) | Campos de formulario sin nombre accesible identificado. | Campos sin nombre accesible identificado. |
+| `link_or_button_name_missing` | 2.4.4 Propósito de los enlaces, 4.1.2 (A) | Enlaces o botones sin nombre accesible identificado. | Enlaces o botones sin nombre accesible identificado. |
+| `viewport_zoom_restricted` | 1.4.4 Redimensionar texto (AA) | Metaetiqueta `viewport` con `user-scalable=no` o `maximum-scale` menor de 2. | Viewport potencialmente restrictivo del zoom. |
+
+### Reglas de medición
+
+- **Idioma:** se mira el atributo en el elemento `html` del documento cargado. Un valor no vacío basta aunque no sea válido (la validez del código de idioma queda fuera).
+- **Título:** se mira el elemento `title` del documento cargado. Un título con solo espacios cuenta como vacío.
+- **Imágenes:** se consideran los elementos `img` y los `input type="image"` no ocultos. Una imagen con `alt=""` se trata como posiblemente decorativa y **no es incidencia automática**. Una imagen con nombre calculado por el árbol de accesibilidad (`alt`, `aria-label`, `aria-labelledby`, `title` como último recurso) tiene alternativa identificada.
+- **Campos de formulario:** se consideran los `input` (excepto `type` `hidden`, `submit`, `button`, `reset`, `image`), `textarea` y `select` no ocultos. Se acepta el nombre calculado por el árbol de accesibilidad que proviene de `label` asociada (`for` o anidada), `aria-label` o `aria-labelledby`. Un campo ocultado por CSS o `hidden` queda excluido.
+- **Enlaces y botones:** se consideran los `a[href]`, los `button` y los elementos con `role` de enlace o botón no ocultos. Se aplica el algoritmo de nombre accesible del navegador. Un icono con `aria-label` o con `aria-labelledby` es válido.
+- **Zoom:** la metaetiqueta `viewport` es solo un indicio. Un valor restrictivo se publica como «potencialmente restrictivo», nunca como incumplimiento.
+- **Ocultos:** cualquier elemento con `display:none`, `visibility:hidden` o `hidden` queda excluido de las comprobaciones 2 a 5.
+- **Muro, error o protección:** si la página no se puede ver (muro de acceso, error de servidor, bloqueo de protección), la comprobación queda como no evaluada, no como favorable.
+
+## Confirmación en dos cargas independientes
+
+- Cada comprobación se evalúa en **dos cargas independientes** de la página de inicio, con contexto limpio cada una.
+- Una incidencia solo se **publica** si aparece en ambas cargas.
+- Si aparece solo en una, se registra internamente como **«no confirmada»** y **no se publica**.
+- Si una carga no se puede evaluar, la incidencia no se confirma. Las incidencias de la otra carga se registran internamente, sin publicar.
+- Las dos cargas son independientes: no comparten contexto, caché ni cookies. Su identidad (perfil o número de carga) queda en la evidencia interna.
+
+## Estados
+
+### Por comprobación y por carga
+
+Estados de una comprobación en una carga: `evaluated_pass` (evaluada, sin candidato), `evaluated_issue` (evaluada, con candidato), `not_evaluable` (muro, error, protección o elemento no evaluable), `error` (fallo técnico de nuestra aplicación).
+
+Estados de una comprobación publicada (combinando las dos cargas):
+
+- **Incidencia confirmada:** `evaluated_issue` en ambas cargas. Se publica con su texto aprobado.
+- **Incidencia no confirmada:** `evaluated_issue` en una sola carga. Interno, no se publica.
+- **Sin incidencia:** `evaluated_pass` en ambas cargas. No se publica por sí sola; cuenta para el texto global de «sin incidencias».
+- **No evaluada:** cualquiera de las dos cargas es `not_evaluable` o `error` sin incidencia confirmada. Se muestra como «no evaluada» solo si el informe muestra la lista de comprobaciones (pregunta abierta 2).
+
+### Texto global «sin incidencias»
+
+El texto global de «sin incidencias» se publica **solo si todas las comprobaciones aplicables están en `evaluated_pass` en las dos cargas**. Cualquier candidato, confirmado o no, impide el texto global. Cualquier `not_evaluable` o `error` también lo impide. Un error o una no evaluación nunca cuenta como favorable.
+
+*(Regla propuesta: PROPUESTA, pendiente de aprobación. El dictamen dice «solo si todas las comprobaciones aplicables terminaron bien»; la forma de tratar un candidato no confirmado no está en el dictamen.)*
+
+### Estado de la medición de accesibilidad
+
+Estado separado del de rendimiento, con los mismos nombres que la spec de rendimiento:
+
+- `measured`: las dos cargas se completaron para todas las comprobaciones aplicables.
+- `not_measured_budget`: el presupuesto de la etapa impidió completar al menos una carga. No puntúa ni penaliza (no hay puntuación).
+- `not_measured_failed`: fallo técnico, tiempo límite o error interno. Nunca se reutiliza una medición anterior.
+
+Una medición con solo una carga completa no es `measured`. Con una carga completa, las incidencias de esa carga no se confirman (ver «Confirmación»). En ese caso se publica el estado y ninguna incidencia.
+
+## Texto publicado
+
+Textos aprobados en el dictamen #9 (2026-12-19), copiados literalmente. Se publican sin cambiar una palabra. Los marcadores de variante indican cuándo se usa cada texto.
+
+- **Bloque:** título «Comprobaciones automáticas de accesibilidad».
+- **Método:** «Desarrollo Seguro realiza comprobaciones automatizadas y limitadas de determinados aspectos técnicos de accesibilidad sobre la página de inicio, utilizando criterios relacionados con las recomendaciones WCAG.»
+- **Limitaciones:** «Este análisis no incluye una revisión manual de accesibilidad, pruebas de navegación mediante teclado, evaluación completa del contraste ni comprobaciones de todos los contenidos y funcionalidades del sitio.»
+- **Alcance jurídico:** «Los resultados describen características técnicas observadas. No constituyen una declaración de incumplimiento legal ni una certificación de conformidad con la normativa de accesibilidad.»
+- **Revisión y rectificación:** «El titular del sitio puede solicitar la revisión de los resultados y una nueva comprobación cuando considere que existe un error o que las circunstancias observadas han cambiado.»
+- **Texto común:** «Las comprobaciones técnicas se realizan con independencia del régimen jurídico del titular del sitio web. No se ha determinado mediante este análisis si le resultan exigibles obligaciones legales específicas de accesibilidad.»
+- **Alcance de la página:** «Los resultados corresponden exclusivamente a la página de inicio y al estado de carga observados en la fecha indicada. No se han evaluado otras páginas, recorridos de navegación ni estados interactivos del sitio web.»
+- **Sin incidencias** (solo si todas las comprobaciones aplicables finalizaron correctamente, según «Texto global»): «No se han detectado incidencias en las comprobaciones automáticas de accesibilidad realizadas sobre la página analizada. El resultado no acredita la conformidad con un estándar de accesibilidad ni sustituye una auditoría completa.»
+
+### Textos por hecho publicado
+
+- **Idioma:** título «Idioma del documento no declarado». Texto: «El documento HTML de la página analizada no declara su idioma principal mediante el atributo correspondiente. Esta circunstancia puede dificultar la interpretación del contenido por tecnologías de asistencia.» Referencia técnica: WCAG 3.1.1. *Variante no aprobada:* si el atributo `lang` está presente pero es inválido, su texto no está aprobado y queda pendiente de decisión.
+- **Título:** título «Página sin título de documento». Texto: «La página analizada carece de un título de documento no vacío que permita identificarla mediante el navegador y las tecnologías de asistencia.» Referencia: WCAG 2.4.2.
+- **Imágenes:** título «Imágenes sin alternativa textual identificada». Texto: «Se han detectado N elementos de imagen para los que la comprobación automática no ha identificado una alternativa textual accesible ni una declaración decorativa reconocida. Su finalidad y la necesidad de dicha alternativa requieren una evaluación contextual.» Referencia: WCAG 1.1.1. *Variante si solo se comprueba el atributo `alt`:* «Se han detectado N imágenes sin atributo alt en la página analizada.»
+- **Formularios:** título «Campos de formulario sin nombre accesible identificado». Texto: «Se han detectado N campos de formulario para los que no se ha identificado un nombre accesible mediante los mecanismos evaluados. Esta circunstancia puede dificultar su identificación y utilización por personas que emplean tecnologías de asistencia.» Referencias: WCAG 1.3.1, 3.3.2 y 4.1.2.
+- **Enlaces y botones:** título «Enlaces o botones sin nombre accesible identificado». Texto: «Se han detectado N enlaces y M botones cuyo nombre accesible está vacío según los mecanismos evaluados. Esta circunstancia puede dificultar que determinados usuarios identifiquen su función.» Referencias: WCAG 2.4.4 y 4.1.2. Nota: la comprobación no acredita que los nombres existentes sean descriptivos.
+- **Zoom:** título «Configuración del viewport potencialmente restrictiva del zoom». Texto: «La página analizada declara parámetros de viewport que pueden restringir la ampliación del contenido en determinados navegadores. No se ha comprobado el funcionamiento efectivo de la ampliación ni la existencia de mecanismos alternativos.» Referencia: WCAG 1.4.4.
+- **Información de accesibilidad:** fuera de alcance (ver `wanna-bes.md`). Su texto de «no localizada» queda pendiente de esa tarea.
+
+Ningún texto publicado puede contener las palabras prohibidas de «Decisiones del dictamen #9». En esta spec, «nombre accesible» se usa como término técnico de la norma; no puede aparecer como adjetivo aplicado al sitio.
+
+## Evidencia interna y minimización
+
+Por cada comprobación y carga se guarda, en almacenamiento interno:
+
+- URL pedida y URL final tras redirecciones.
+- Fecha y hora de la medición.
+- Navegador y versión.
+- Viewport y perfil (`mobile` o `desktop`) y número de carga.
+- Estado del consentimiento observado (sin interacción).
+- Versión del motor de comprobaciones y de la regla aplicada (`code` de la tabla).
+- Identificación técnica del elemento (etiqueta, posición en el documento y atributos de identificación no personales, sin valores).
+- Fragmento mínimo del DOM o del árbol de accesibilidad que justifica el candidato.
+- Captura recortada del elemento **solo si es útil** para la revisión humana.
+
+Reglas de minimización:
+
+- No se guardan capturas completas por defecto.
+- No se guardan valores de formulario, texto del usuario ni datos personales.
+- Las capturas internas se conservan **30 días** y después se eliminan.
+- La evidencia de una carga que no confirma una incidencia se conserva con la misma retención interna que el histórico.
+- Los fragmentos del DOM se limitan a los atributos necesarios para identificar el elemento.
+
+## Publicación y histórico
+
+- El informe público muestra **solo el último resultado vigente** de accesibilidad.
+- El histórico se conserva **internamente**, con la misma regla de retención que el resto de evidencia del informe.
+- Un falso positivo confirmado se **rectifica o se retira** del último resultado. La rectificación queda en el histórico interno.
+- Los fallos técnicos de nuestra aplicación no cambian el informe publicado ni la nota (regla general de la spec de dimensiones, decisión 6). Solo se refleja el estado de la comprobación.
+- La accesibilidad se publica en **todos los dominios**, también en los no obligados, con el mismo texto.
+
+## Peso en la puntuación
+
+- Accesibilidad tiene **peso cero** en la nota final V2 (dictamen #9).
+- No entra como dimensión en la tabla de la spec de dimensiones ni como tope.
+- No se publica ninguna puntuación de accesibilidad, ni 0 a 100 ni letra.
+- La spec de dimensiones lista accesibilidad como «entra con su propia entrevista»; esta spec la deja fuera por el dictamen #9. Esa discrepancia se resuelve al actualizar la spec de dimensiones (pregunta abierta 4).
+
+## Criterios de aceptación
+
+Revisables antes de implementar. Cada criterio se verifica con pruebas de módulo, de integración o de recorrido, según la tarea.
+
+1. Las seis comprobaciones usan los códigos de la tabla y no hay ninguna séptima. Un código fuera de la tabla produce error de validación.
+2. Una incidencia que aparece en una sola carga no se publica y queda registrada como «no confirmada». Prueba con dos cargas sintéticas.
+3. Una imagen con `alt=""` no produce incidencia. Prueba con fixture.
+4. Un campo con `aria-labelledby` o `label` asociada no produce incidencia. Un campo oculto queda excluido. Prueba con fixture.
+5. Un icono con `aria-label` no produce incidencia en enlaces ni en botones.
+6. Una página con muro, error o protección produce `not_evaluable`, nunca `evaluated_pass`.
+7. El texto global «sin incidencias» aparece solo si todas las comprobaciones aplicables están en `evaluated_pass` en ambas cargas.
+8. Ningún texto publicado contiene «accesible» aplicado al sitio, «cumple», «certificada» ni «100 %». Una prueba de presentación lo verifica.
+9. Ningún texto publicado contiene cuantías, sanciones, organismos ni régimen jurídico del titular.
+10. La accesibilidad no entra en la nota final ni en ninguna dimensión.
+11. La etapa no pulsa controles ni navega tras el consentimiento. Prueba con el colector.
+12. Con la bandera apagada no se ejecuta ninguna comprobación de accesibilidad y el informe coincide con el de antes.
+13. La evidencia interna no guarda valores de formulario ni capturas completas por defecto. Una prueba revisa el contenido guardado.
+14. Las capturas internas se eliminan a los 30 días. Prueba con fecha simulada.
+15. El informe público muestra solo el último resultado y el histórico queda en almacenamiento interno.
+16. Integración: en el laboratorio local, con la bandera encendida, el recorrido V2 completo termina con el estado de accesibilidad y, para cada comprobación aplicable, el estado de cada carga.
+17. Los fallos técnicos de nuestra aplicación no alteran la nota ni las demás secciones del informe.
+
+## Troceo propuesto
+
+Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar.
+
+1. **Spec (este documento).** Pendiente de aprobación. Verificar que los textos literales de la spec coinciden con el dictamen #9 al implementar.
+2. **Contrato de salida.** Tipos de la comprobación, estados por carga y estado de la medición, parser y pruebas de contrato en core. Depende de 1.
+3. **Confirmación en dos cargas.** Módulo puro que combina dos resultados por comprobación, con las reglas de «no confirmada» y de texto global, y pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 4.
+4. **Comprobaciones puras.** Reglas de las seis comprobaciones sobre entradas sintéticas de DOM y árbol de accesibilidad, con pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 3.
+5. **Colector de navegador.** Lectura de DOM y árbol de accesibilidad dentro de la etapa de rendimiento, sin interacción, con prueba Chromium sobre fixtures (imagen sin alt, campo sin nombre, viewport restrictivo, muro). Depende de 4 y de la tarea 6 de la spec de rendimiento.
+6. **Evidencia y retención.** Registro interno mínimo, retención de 30 días para capturas y pruebas de minimización. Depende de 2.
+7. **Textos y publicación.** Textos aprobados, vocabulario prohibido y presentación en el informe con el último resultado. Depende de 3 y de 6.
+8. **Integración.** Conexión tras la bandera, orden de etapas y recorrido completo. Depende de 5 y de 7.
+9. **Documentación para personas y limpieza.** Actualización de `doc/` y de `wanna-bes.md` solo con lo implementado. Depende de 8.
+
+## Preguntas abiertas
+
+Cada pregunta indica qué tarea bloquea. Se formulan una por turno cuando el desarrollador decida abordar la tarea.
+
+1. **Revisión y rectificación.** ¿Cómo pide el titular la revisión de una incidencia, y en qué plazo se responde? Se trata en la entrevista de revisión humana y rectificación (pendiente). Bloquea la tarea 7 en su parte de texto publicado.
+2. **Lista de comprobaciones no evaluadas.** ¿El informe muestra las comprobaciones que quedaron «no evaluadas», o solo el resultado global? Bloquea la tarea 7.
+3. **Bandera.** ¿Accesibilidad usa su propia bandera, o la de la etapa de rendimiento (`DS_PUBLIC_AUDIT_V2_BROWSER_PERFORMANCE_ENABLED`)? Bloquea la tarea 5.
+4. **Dos cargas frente a dos perfiles.** La etapa de rendimiento tiene dos perfiles (móvil y escritorio), cada uno en su contexto. ¿Esas dos cargas son las «dos cargas independientes», o hace falta una segunda carga? Con dos perfiles, un fallo de presupuesto en uno deja una sola carga y no se confirma nada. Bloquea la tarea 3.
+5. **Maquetación del informe.** Pospuesta hasta conocer todos los datos del informe (decisión del desarrollador). No bloquea las tareas de datos.
+6. **Discrepancia con la spec de dimensiones.** Esta spec deja accesibilidad fuera por el dictamen #9. ¿Se actualiza la spec de dimensiones para reflejarlo? Bloquea la revisión de la tarea 2 de esa spec.
+7. **Texto de «no localizada».** Pendiente de la comprobación informativa de «información de accesibilidad», que está aplazada.
+
+## Pendiente fuera de esta spec
+
+- Contraste, encabezados, teclado y comprobación informativa de información de accesibilidad: en `wanna-bes.md` con su propia línea. Cada una requiere especificación propia y, si se publica como hallazgo, dictamen previo (regla 19 de `AGENTS.md`).
+- Texto de la variante de idioma inválido (`lang` presente pero inválido): no aprobado, pendiente de decisión del dictamen.

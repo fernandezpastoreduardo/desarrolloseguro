@@ -1,0 +1,170 @@
+# V2: puntuación por dimensiones y nota final
+
+Estado: **especificación, no implementada** (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
+
+Fuentes: entrevista de estructura de la puntuación del 2026-12-19 (cinco respuestas, una pregunta por turno, recogidas en «Decisiones del usuario») y decisiones posteriores del mismo día (recogidas en «Decisiones posteriores»). El valor de la dimensión de rendimiento lo entrega la spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md).
+
+Esta spec reemplaza la forma de cálculo de la rúbrica V2 actual (`apps/desarrollo-seguro/core/src/public-audit-rubric-v2.ts`) solo cuando se implemente. Hasta entonces la rúbrica vigente sigue igual.
+
+**Naturaleza de la puntuación.** La nota es una valoración comparativa de controles observados. No es una sanción, no calcula ninguna cuantía ni importe, y no declara que un sitio incumpla la ley. Las infracciones acreditadas se nombran como tales en el informe conforme a [`../legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md) (norma 19 de `AGENTS.md`); la nota solo las pondera.
+
+## Alcance y fuera de alcance
+
+Dentro de alcance:
+
+- Dos capas: una puntuación por dimensión (0-100) y una nota final ponderada.
+- Dimensiones iniciales: privacidad, cumplimiento legal y rendimiento.
+- Una tabla cerrada y versionada que asigna cada grupo de hechos a una única dimensión.
+- Cálculo de cada dimensión y de la nota final, con topes por hallazgos graves y críticos aplicados después.
+- Versionado de la rúbrica; los informes anteriores se conservan intactos.
+
+Fuera de alcance:
+
+- **Accesibilidad.** Dimensión futura con peso cero en V2 según el dictamen #9 (spec public-audit-v2-accessibility.md); no modifica la nota.
+- **Seguridad y transparencia.** Entran cada una con su propia entrevista cuando tengan medición.
+- **Cuantías, multas o importes** de ninguna clase.
+- **Cambios en `/app/`, en la auditoría privada y en la V1.**
+- **Presentación visual** de las dimensiones. Se decide en una spec de vista aparte.
+- **Recalcular informes ya publicados.** Quien quiera la nota nueva debe reanalizar.
+
+## Decisiones del usuario
+
+Respuestas de la entrevista del 2026-12-19, tal cual se registraron.
+
+1. **Estructura: A.** Dos capas: puntuación por dimensión (privacidad, legal, rendimiento, accesibilidad…) 0-100 y puntuación final ponderada. Los hallazgos graves o críticos de legalidad o privacidad siguen limitando el máximo (topes actuales).
+2. **Dimensiones iniciales: A.** Solo las ya medidas: privacidad, cumplimiento legal y rendimiento. Las demás (seguridad, transparencia) entran con su propia entrevista cuando tengan medición. Accesibilidad: dimensión futura con peso cero en V2 según el dictamen #9 (spec public-audit-v2-accessibility.md); no modifica la nota.
+3. **Cálculo por dimensión: A.** Cada grupo de hechos pertenece a UNA dimensión según una tabla cerrada y versionada junto a la rúbrica. Cada dimensión parte de 100 y resta las penalizaciones de sus grupos con la lógica actual de gravedad y distribución. El rendimiento sale de la puntuación de métricas (peso pequeño, ×2 bajo 80). Sin doble conteo. La tabla puede someterse al abogado.
+4. **Nota final: A.** Media ponderada con pesos fijos y versionados (alto en legal y privacidad, pequeño en rendimiento con ×2 bajo 80). Los topes 50 y 39 por hallazgos graves o críticos se aplican DESPUÉS sobre el resultado. Los pesos exactos son una propuesta en la spec, calibrable con dominios reales.
+5. **Compatibilidad: A.** Rúbrica con versión nueva. Los informes antiguos conservan nota y versión, con indicación de «rúbrica anterior». No se recalculan.
+
+### Decisiones posteriores (2026-12-19)
+
+Cierran las preguntas abiertas 1, 2 y 6 de la versión anterior de esta spec. Las respuestas de la entrevista de arriba no se modifican.
+
+6. **Regla general de errores técnicos.** Todo error técnico procedente de nuestra aplicación no altera la nota.
+7. **Rendimiento no medido (cierra la pregunta 1 anterior).** Cuando el rendimiento esté implementado, debe medirse y penalizar donde corresponda. Si no se mide porque aún no está implementado, o por un error técnico de nuestra aplicación, no modifica la nota. Los estados `not_measured_budget` y `not_measured_failed` no puntúan ni penalizan. Consecuencia de «no modifica la nota»: la dimensión queda en `null`, se excluye de la media y la nota se calcula con las dimensiones medidas y sus pesos.
+8. **Hallazgos técnicos (cierra la pregunta 2 anterior).** El certificado TLS caducado, las cabeceras de seguridad, el error de servidor, el 404 y el DNS sin dirección pública siguen la regla 6 y la regla 7: penalizan cuando corresponda una vez implementados y medidos; si aún no están implementados o falla nuestra aplicación, no modifican la nota. El tope 50 del certificado caducado se mantiene decidido y se aplica en las mismas condiciones. **Pendiente:** la entrevista propia de hallazgos técnicos, que define la penalización concreta de cada uno.
+9. **Mismo proveedor con almacenamiento e identificador (cierra la pregunta 6 anterior; corregida por el usuario el 2026-12-19, sustituye a la versión previa).** La regla de una sola penalización por proveedor vale solo dentro de una misma dimensión. Agrupación: por proveedor y dimensión. Los hallazgos de almacenamiento (cumplimiento legal) y de identificador (privacidad) de un mismo proveedor caen en dimensiones distintas, por lo que no son el mismo hallazgo a efectos de penalización: cada uno penaliza en el parcial de su dimensión. Por tanto, también cuentan dos veces en la nota global; esa doble cuenta en la global es consecuencia aceptada. Dentro de un mismo grupo (proveedor y dimensión) se aplica la penalización de mayor gravedad entre los hallazgos del grupo que cumplan su regla. No se añaden más reglas de agrupación.
+
+## Estado actual del código
+
+Hechos verificados en el código antes de proponer la tabla:
+
+- `calculatePublicAuditRubricV2` calcula una única nota: `100 − suma de penalizaciones` de todos los grupos acreditados y confirmados, limitada por el tope más bajo de los grupos `grave` (50) o `critical` (39). No hay dimensiones.
+- La penalización por consecuencia es 3 (`low`), 8 (`moderate`), 50 (`grave`) y 61 (`critical`). La distribución suma 2 por organización verificada por encima de la primera, con máximo 30.
+- **Ningún productor V2 genera la clasificación `privacy`.** Todos los hallazgos de rastreo son `legal`. La validación de distribución (`scaleBasis`) exige un hallazgo acreditado de clase `privacy`, y ningún productor genera `verifiedOrganizations`. Por tanto, la distribución está latente en producción y la clase del hallazgo no sirve para repartir dimensiones.
+- Los hallazgos técnicos (cabeceras de seguridad, certificado TLS caducado, error de servidor, 404 de la URL pedida y DNS sin dirección pública) tienen clase `technical` y forman grupos con su regla causal. La rúbrica actual los trata como cualquier otro grupo: el certificado caducado (`grave`) aplica el tope de 50.
+
+## Capa 1: dimensiones
+
+| Dimensión | Qué recoge | Entrada |
+|---|---|---|
+| Privacidad | Transmisión de identificadores y peticiones a terceros que el usuario no ha aceptado. | Grupos de hechos de la tabla que sean de privacidad. |
+| Cumplimiento legal | Acceso o almacenamiento en el navegador sin base válida, y su persistencia tras rechazar. | Grupos de hechos de la tabla que sean de legal. |
+| Rendimiento | Métricas medidas en el laboratorio propio. | Puntuación de `scan-performance-v1` (spec de laboratorio). No tiene penalizaciones de grupos. |
+
+Cada dimensión tiene una puntuación 0-100 o `null` si no se puede evaluar.
+
+### Tabla cerrada grupo → dimensión (PROPUESTA, pendiente de aprobación)
+
+Reparto inicial a partir de los hallazgos existentes. Clave: `causalRuleRef`. La tabla es versionada junto a la rúbrica. El abogado puede revisarla antes de activarla.
+
+| `causalRuleRef` | Hallazgos (`findingCode`) | Dimensión propuesta | Efecto |
+|---|---|---|---|
+| `tracker_storage_before_choice_v1` | `tracking_storage_before_choice` | Cumplimiento legal | Penaliza según gravedad (`grave`). |
+| `tracker_storage_after_reject_v1` | `tracking_storage_appears_after_reject`, `tracking_storage_persists_after_reject` | Cumplimiento legal | Penaliza según gravedad (`grave`). |
+| `tracker_identifier_before_choice_v1` | `tracking_identifier_before_choice` | Privacidad | Penaliza según gravedad (`grave`). |
+| `tracker_identifier_after_reject_v1` | `tracking_identifier_request_after_reject` | Privacidad | Penaliza según gravedad solo si está acreditado con certeza `confirmed`. Hoy el productor emite certeza `possible`, así que no penaliza. |
+| `tracker_identifier_accredited_after_reject_v1` | `tracking_identifier_after_reject` | Privacidad | Penaliza según gravedad (`grave`, certeza `confirmed`). |
+| `tracker_request_after_reject_v1` | `tracking_request_after_reject`, `tracking_request_attempt_after_reject` | Privacidad | Penaliza solo si está acreditado con certeza `confirmed`. Hoy el productor emite certeza `possible`, así que no penaliza. |
+| `tracker_identifier_candidate_before_choice_v1` | `tracking_identifier_candidate_repeated` | Ninguna (candidato) | Sin penalización: un candidato no penaliza. |
+| `tls_certificate_failure_v1` | `tls_certificate_expired` | Fuera de dimensiones iniciales | Ver decisión 8. |
+| `security_header_absent_v1` | `security_header_*` | Fuera de dimensiones iniciales | Ver decisión 8. |
+| `http_server_error_v1` | `http_server_error` | Fuera de dimensiones iniciales | Ver decisión 8. |
+| `dns_no_public_address_v1` | `dns_no_public_address` | Fuera de dimensiones iniciales | Ver decisión 8. |
+| `requested_url_unavailable_404` | `requested_url_unavailable_404` | Fuera de dimensiones iniciales | Ver decisión 8. |
+
+Reglas de la tabla:
+
+- Un grupo sin entrada en la tabla **se rechaza**. No se asigna a una dimensión por defecto ni se ignora en silencio.
+- Un hallazgo solo puede estar en un grupo, y un grupo solo en una dimensión (sin doble conteo).
+- Un mismo proveedor forma un grupo por dimensión (decisión 9). Sus hallazgos de almacenamiento (legal) e identificador (privacidad) forman grupos distintos, cada uno con su penalización en su dimensión. Las filas `tracker_storage_*` e `tracker_identifier_*` del mismo proveedor se agrupan por proveedor dentro de cada dimensión.
+- La clase `classification` del hallazgo deja de decidir la dimensión. Lo decide la tabla.
+- La distribución (`scaleBasis`) se aplica solo a grupos de privacidad. Al implementar, su validador debe alinearse con la tabla, no con la clase `privacy`.
+
+## Cálculo de cada dimensión
+
+- Cada dimensión de privacidad o legal parte de 100.
+- Por cada grupo acreditado y confirmado de la dimensión: penalización por consecuencia según su gravedad más la penalización por distribución, si el grupo la tiene.
+- La dimensión es `max(0, 100 − suma)`. Si no hay grupos, vale 100.
+- Los topes no se aplican dentro de la dimensión. Se aplican sobre la nota final (ver «Nota final»).
+- **Rendimiento:** su valor es la puntuación de `scan-performance-v1` (0-100). No se le restan penalizaciones. Si no se mide, vale `null` y no entra en la nota (decisión 7).
+- Si la observación esencial no está completa, la nota final queda en `null` con el motivo, igual que hoy.
+
+## Nota final
+
+Fórmula (PROPUESTA, pendiente de aprobación):
+
+`nota = redondeo( Σ peso_d × dimensión_d / Σ peso_d )`, sobre las dimensiones evaluadas.
+
+Pesos fijos y versionados:
+
+| Dimensión | Peso base | Peso si rendimiento < 80 |
+|---|---|---|
+| Privacidad | 45 | 45 |
+| Cumplimiento legal | 45 | 45 |
+| Rendimiento | 10 | 20 |
+
+Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 45, 45 y 20 → (45·50 + 45·100 + 20·70) / 110 = 74,09 → **74**.
+
+Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión):
+
+- Algún grupo `grave` de privacidad o legal (acreditado y confirmado): nota máxima 50.
+- Algún grupo `critical` de privacidad o legal: nota máxima 39.
+- Se aplica el tope más bajo. El tope del certificado TLS caducado (50) y los demás hallazgos técnicos solo se activan cuando el hallazgo esté implementado y medido (decisión 8).
+
+## Versionado y compatibilidad
+
+- Nueva versión de rúbrica (PROPUESTA: `public-audit-rubric-v3`). La tabla, los pesos y los topes viven junto a la constante de versión.
+- Los informes con `public-audit-rubric-v2` conservan nota y versión. Se muestran con la indicación «rúbrica anterior». No se recalculan.
+- El parser de informes publicados acepta las dos versiones. Los campos de dimensiones solo existen en la versión nueva.
+- Quien quiera la nota nueva debe reanalizar el dominio. El reanálisis genera un informe nuevo; no se sustituye el anterior.
+
+## Criterios de aceptación
+
+1. Cada grupo de hechos se asigna a exactamente una dimensión según la tabla. Un grupo sin entrada en la tabla produce error de validación, no un valor por defecto.
+2. Un hallazgo técnico no implementado, o con error de nuestra aplicación, no modifica la nota (decisiones 6 y 8); la prueba comprueba esa salida explícita.
+3. Dimensión: sin grupos vale 100; un grupo `grave` vale 50; uno `critical` vale 39; `max(0, …)` evita valores negativos.
+4. Un hallazgo que aparece en dos grupos, o un grupo en dos dimensiones, se rechaza.
+5. Nota final: la media usa los pesos de la versión. Con rendimiento menor de 80 el peso de rendimiento es 20; con 80 o más, 10. Se verifica con el ejemplo de la sección.
+6. Topes: un grupo `grave` de legal o privacidad limita la nota final a 50; uno `critical`, a 39. Los topes no alteran la dimensión.
+7. Los informes con `rubric-v2` se leen igual, sin recálculo, y se muestran con la etiqueta «rúbrica anterior».
+8. Ningún campo ni texto del resultado contiene cuantías, importes o palabras de sanción. Una prueba de presentación lo verifica.
+9. Accesibilidad, seguridad y transparencia no entran en la nota final.
+10. Las pruebas de la rúbrica V2 actual siguen pasando hasta que la versión nueva se active.
+
+## Troceo propuesto
+
+Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar.
+
+1. **Spec (este documento).** Pendiente de aprobación. Revisión del abogado sobre la tabla.
+2. **Tabla cerrada y validador.** Asignación grupo → dimensión y rechazo de grupos sin entrada, con pruebas. No cambia la nota. Depende de 1.
+3. **Cálculo por dimensión.** Módulo puro de dimensiones y nota final con pesos y topes, con pruebas de los criterios 3 a 6. Depende de 2.
+4. **Integración de rendimiento.** Recibe la puntuación de `scan-performance-v1`. Depende de 3 y de la tarea 7 del laboratorio de rendimiento.
+5. **Publicación versionada.** Campos de dimensiones en el informe, etiqueta «rúbrica anterior» y parser de dos versiones. Depende de 3.
+6. **Alineación de la distribución.** Validador de `scaleBasis` sobre grupos de privacidad. Puede ir con 2.
+7. **Documentación para personas y limpieza.** Actualización de `doc/` tras implementar. Depende de 5.
+
+## Preguntas abiertas
+
+Preguntas reales. Cada una indica qué tarea bloquea.
+
+1. **Excesivamente bajo.** La decisión 5 de rendimiento dice que el peso sube si los valores son «excesivamente bajos», pero la decisión 6 fija el umbral en 80. ¿Son la misma regla o hay un umbral aparte para «excesivamente bajo»? Bloquea la tarea 3.
+2. **Pesos.** ¿Se aprueban 45, 45 y 10 (20 con rendimiento menor de 80), o se prefieren otros? Los pesos se calibrarán con dominios reales. Bloquea la tarea 3.
+3. **Distribución latente.** No hay productor de `verifiedOrganizations` ni de hallazgos de clase `privacy`. ¿La distribución entra en esta versión o se aplaza? Bloquea la tarea 6.
+
+## Pendiente fuera de esta spec
+
+- Accesibilidad: dimensión futura con peso cero en V2 según el dictamen #9 (spec public-audit-v2-accessibility.md); no modifica la nota.
+- Seguridad y transparencia: entrevista propia cuando tengan medición.
+- Vista de las dimensiones en el informe: spec de presentación aparte.
