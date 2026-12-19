@@ -62,14 +62,14 @@ const shadowReport = (artifactName, pkg = "login") => ({
 });
 
 test("accepts the temporary shadow exception only for the privacy browser image before it expires", () => {
-  const accepted = summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha")], { today: "2026-12-19" });
+  const accepted = summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha")], { today: "2026-12-20" });
   assert.equal(accepted.failed, false);
   assert.match(accepted.lines.join("\n"), /accepted temporary exception CVE-2026-150246 login/);
 });
 
 test("the temporary exception expires and never covers other images or packages", () => {
-  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha")], { today: "2026-12-21" }).failed, true);
-  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-api:sha")], { today: "2026-12-19" }).failed, true);
-  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha", "openssl")], { today: "2026-12-19" }).failed, true);
+  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha")], { today: "2026-12-22" }).failed, true);
+  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-api:sha")], { today: "2026-12-20" }).failed, true);
+  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha", "openssl")], { today: "2026-12-20" }).failed, true);
   assert.equal(TRIVY_ACCEPTED_EXCEPTIONS.length, 1);
 });
