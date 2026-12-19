@@ -9,7 +9,7 @@ import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2
  * HSTS (no es una petición efectuada) y que las redirecciones de red normales siguen registrándose.
  */
 
-const HOST = "audited.example";
+const HOST = "scan-fixture.example.net";
 const PROVIDER_HTTP = "http://static.hotjar.com/collect?uid=ds-cid-1";
 const PROVIDER_HTTPS = "https://static.hotjar.com/collect?uid=ds-cid-1";
 const HSTS_HEADERS = { "non-authoritative-reason": "HSTS" };
@@ -160,5 +160,104 @@ describe("ThirdPartyRequestTracker: bytes de cargas auxiliares", () => {
     await tracker.settleByteCounts();
 
     expect(sink.mock.calls).toEqual([[120]]);
+  });
+
+  it("marks the byte count as unreadable when a counted request cannot report its size", async () => {
+    const { page, tracker } = setup();
+    const unreadable = { url: () => PROVIDER_HTTPS, resourceType: () => "image", sizes: async () => { throw new Error("sizes unavailable"); } } as unknown as Request;
+    page.emit("requestfinished", unreadable);
+    await tracker.settleByteCounts();
+
+    expect(tracker.readFailed).toBe(true);
+  });
+
+  it("does not mark the byte count as unreadable for a request finished while paused", async () => {
+    const { page, tracker } = setup();
+    const unreadable = { url: () => PROVIDER_HTTPS, resourceType: () => "image", sizes: async () => { throw new Error("sizes unavailable"); } } as unknown as Request;
+    tracker.pause();
+    page.emit("requestfinished", unreadable);
+    await tracker.settleByteCounts();
+    tracker.resume();
+
+    expect(tracker.readFailed).toBe(false);
+  });
+});
+
+describe("ThirdPartyRequestTracker: entradas no contables y bloqueos", () => {
+  // Host propio válido: «audited.example» es sufijo reservado y el normalizador lo rechaza, así que no sirve aquí.
+  const OWN_HOST = "scan-fixture.example.net";
+  const CDN_HOST = `cdn.${OWN_HOST}`;
+  const setupOwn = () => {
+    const page = new FakePage();
+    const counter: DiscardCounter = { discardedEntries: 0 };
+    const tracker = new ThirdPartyRequestTracker(OWN_HOST, counter);
+    tracker.attach(page as unknown as Page);
+    return { page, counter, tracker };
+  };
+  it("does not list the requested host itself, nor count it as discarded", () => {
+    const { page, tracker, counter } = setupOwn();
+    emitExchange(page as unknown as EventEmitter, `https://${OWN_HOST}/own.js`, 200);
+
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(0);
+  });
+
+  it("counts a request with an unreadable or non-http URL as discarded, without listing it", () => {
+    const { page, tracker, counter } = setup();
+    page.emit("request", fakeRequest("not a url"));
+    page.emit("request", fakeRequest("data:text/plain,hola"));
+
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(2);
+  });
+
+  it("counts a request blocked before its request event once, and never lists it afterwards", () => {
+    const { page, tracker, counter } = setup();
+    const blocked = fakeRequest(PROVIDER_HTTPS);
+    tracker.markBlocked(blocked);
+    page.emit("request", blocked);
+
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(1);
+  });
+
+  it("removes an already listed request when it is blocked, and counts that block only once", () => {
+    const { page, tracker, counter } = setup();
+    const request = fakeRequest(PROVIDER_HTTPS);
+    page.emit("request", request);
+    expect(tracker.entries()).toHaveLength(1);
+
+    tracker.markBlocked(request);
+    tracker.markBlocked(request);
+
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(1);
+  });
+
+  it("adopts a redirected final host as its own: its listed entries leave the list and count as discarded", () => {
+    const { page, tracker, counter } = setupOwn();
+    emitExchange(page as unknown as EventEmitter, `https://${CDN_HOST}/app.js`, 200);
+    emitExchange(page as unknown as EventEmitter, PROVIDER_HTTPS, 200);
+    expect(tracker.entries().map((entry) => entry.hostname)).toEqual([CDN_HOST, "static.hotjar.com"]);
+
+    tracker.adoptFinalHostname(`https://${CDN_HOST}/home`);
+
+    expect(tracker.entries().map((entry) => entry.hostname)).toEqual(["static.hotjar.com"]);
+    expect(counter.discardedEntries).toBe(1);
+  });
+
+  it("does not change the list for the requested host, an unreadable page URL, or a host already adopted", () => {
+    const { page, tracker, counter } = setupOwn();
+    emitExchange(page as unknown as EventEmitter, PROVIDER_HTTPS, 200);
+
+    tracker.adoptFinalHostname(`https://${OWN_HOST}/`);
+    tracker.adoptFinalHostname("not a url");
+    expect(tracker.entries()).toHaveLength(1);
+    expect(counter.discardedEntries).toBe(0);
+
+    tracker.adoptFinalHostname("https://static.hotjar.com/after-redirect");
+    tracker.adoptFinalHostname("https://static.hotjar.com/after-redirect");
+    expect(tracker.entries()).toEqual([]);
+    expect(counter.discardedEntries).toBe(1);
   });
 });

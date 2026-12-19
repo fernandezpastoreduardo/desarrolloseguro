@@ -108,7 +108,7 @@ describe("medición sin cookies tras rechazar: proyección de filas de la fase r
   it("projects the rejected-phase rows at after_action, apart from the before_consent rows", () => {
     const rows = projectIdentifierTransmissionEvidenceV2(facts(
       { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "alpha-ads", proof: "repeated" }] },
-      { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "alpha-ads", proof: "stored" }] },
+      { status: "measured", completedProofs: ["stored"], providers: [{ providerId: "alpha-ads", proof: "stored" }] },
     ));
     expect(rows).toEqual([
       expect.objectContaining({ type: "identifier_measurement", phase: "before_consent", observedAt: OBSERVED_AT }),

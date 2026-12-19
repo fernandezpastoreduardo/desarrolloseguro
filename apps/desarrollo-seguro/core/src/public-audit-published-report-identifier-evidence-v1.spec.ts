@@ -15,6 +15,10 @@ function measurement(
   return { evidenceRef: ref, type: "identifier_measurement", phase, observedAt: OBSERVED_AT, status, completedProofs };
 }
 
+function withoutCompletedProofs(row: ReturnType<typeof measurement>) {
+  return { evidenceRef: row.evidenceRef, type: row.type, phase: row.phase, observedAt: row.observedAt, status: row.status };
+}
+
 function transmission(providerId: string, proof: string, ref: string, phase = "before_consent") {
   return { evidenceRef: ref, type: "identifier_transmission", phase, observedAt: OBSERVED_AT, providerId, proof };
 }
@@ -51,7 +55,7 @@ describe("public audit published evidence v1: identifier rows (C3b-1)", () => {
     const result = parse([
       measurement("measured"),
       transmission("alpha-ads", "repeated", ALPHA_REF),
-      measurement("measured", "rejected", REJECTED_MEASUREMENT_REF),
+      measurement("measured", "rejected", REJECTED_MEASUREMENT_REF, ["stored"]),
       transmission("alpha-ads", "stored", REJECTED_ALPHA_REF, "rejected"),
     ]);
     expect(result.evidence).toHaveLength(4);
@@ -160,5 +164,43 @@ describe("public audit published evidence v1: legacy identifier measurement rows
 
   it("does not accept an unknown status in a legacy row", () => {
     expect(() => parse([legacyMeasurement("disabled")])).toThrow();
+  });
+});
+
+describe("public audit published evidence v1: identifier rows after rejecting (phase rejected)", () => {
+  const REJECTED_MEASUREMENT_REF = "c0000000-0000-4000-8000-000000000030";
+  const REJECTED_ALPHA_REF = "c0000000-0000-4000-8000-000000000031";
+
+  it("accepts a rejected-phase measurement that completed only the stored proof, with its stored provider row", () => {
+    const result = parse([
+      measurement("measured", "rejected", REJECTED_MEASUREMENT_REF, ["stored"]),
+      transmission("alpha-ads", "stored", REJECTED_ALPHA_REF, "rejected"),
+    ]);
+    expect(result.evidence).toHaveLength(2);
+    expect(result.evidence[0]).toMatchObject({ type: "identifier_measurement", phase: "rejected", status: "measured", completedProofs: ["stored"] });
+  });
+
+  it("rejects a rejected-phase provider row whose stored proof was not completed in that phase", () => {
+    expect(() => parse([
+      measurement("not_measured_budget", "rejected", REJECTED_MEASUREMENT_REF, []),
+      transmission("alpha-ads", "stored", REJECTED_ALPHA_REF, "rejected"),
+    ])).toThrow();
+  });
+
+  it("rejects a legacy rejected-phase measurement whose derived proofs would include the repeated proof", () => {
+    const legacy = withoutCompletedProofs(measurement("measured", "rejected", REJECTED_MEASUREMENT_REF, ["stored"]));
+    expect(() => parse([legacy])).toThrow();
+  });
+
+  it("still derives the legacy proofs of a before_consent measurement without completedProofs", () => {
+    const legacy = withoutCompletedProofs(measurement("measured"));
+    expect(parse([legacy]).evidence[0]).toMatchObject({ completedProofs: ["stored", "repeated"] });
+  });
+
+  // Tras rechazar no existe la prueba «repetido» (límite documentado de la especificación): el parser la rechaza.
+  it("rejects a rejected-phase measurement that claims the repeated proof, which the after-reject phase never runs", () => {
+    expect(() => parse([
+      measurement("measured", "rejected", REJECTED_MEASUREMENT_REF, ["stored", "repeated"]),
+    ])).toThrow();
   });
 });

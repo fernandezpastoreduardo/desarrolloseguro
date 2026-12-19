@@ -53,14 +53,27 @@ export async function readStoredIdentifierValues(page: Page, context: BrowserCon
 /**
  * Se serializa y ejecuta dentro de la página: no puede usar nada del módulo. Solo devuelve, por almacenamiento, valores
  * dentro de los límites y como máximo `maxValues`, para no transferir más de lo necesario.
+ *
+ * Storage hostil: la página puede redefinir `length`, `key` o `getItem`. El bucle lee `length` una sola vez y recorre
+ * como máximo `maxValues * 4` índices (el 4 cubre valores descartados por tamaño o mínimo), así que una longitud enorme
+ * no fuerza un recorrido sin límite. Cada clave se protege por separado: una clave o valor que lanza se omite y no
+ * invalida el resto de la lectura.
+ *
+ * IMPORTANTE: esta función viaja serializada a la página. No puede usar constantes ni imports del módulo; solo `bounds`.
  */
-function collectStorageValues(bounds: StorageBounds): { local: string[]; session: string[] } {
+export function collectStorageValues(bounds: StorageBounds): { local: string[]; session: string[] } {
   const read = (storage: Storage): string[] => {
     const values: string[] = [];
-    for (let index = 0; index < storage.length && values.length < bounds.maxValues; index += 1) {
-      const key = storage.key(index);
-      const value = key === null ? null : storage.getItem(key);
-      if (value !== null && value.length <= bounds.maxChars && value.trim().length >= bounds.minLength) values.push(value);
+    const length = storage.length;
+    const limit = Math.min(Number.isSafeInteger(length) ? length : 0, bounds.maxValues * 4);
+    for (let index = 0; index < limit && values.length < bounds.maxValues; index += 1) {
+      try {
+        const key = storage.key(index);
+        const value = key === null ? null : storage.getItem(key);
+        if (typeof value === "string" && value.length <= bounds.maxChars && value.trim().length >= bounds.minLength) values.push(value);
+      } catch {
+        // Clave o valor ilegible: se omite; el resto de claves sigue leyéndose.
+      }
     }
     return values;
   };

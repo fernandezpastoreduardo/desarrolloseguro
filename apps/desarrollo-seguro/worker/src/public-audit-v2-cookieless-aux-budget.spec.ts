@@ -3,6 +3,8 @@ import {
   COOKIELESS_AUX_HARD_DEADLINE_MS,
   COOKIELESS_AUX_MAX_RECEIVED_BYTES,
   COOKIELESS_AUX_MAX_REQUESTS,
+  COOKIELESS_AUX_TOTAL_MAX_RECEIVED_BYTES,
+  COOKIELESS_AUX_TOTAL_MAX_REQUESTS,
   CookielessAuxBudget,
   CookielessAuxStages,
   auxProbeBudgetMs,
@@ -156,5 +158,108 @@ describe("CookielessAuxStages (cupo propio por etapa)", () => {
     const stage = stages.openStage();
     for (let index = 0; index < COOKIELESS_AUX_MAX_REQUESTS; index += 1) expect(stage.countRequest()).toBe(true);
     expect(stage.countRequest()).toBe(false);
+  });
+
+  it("blocks the requests of a stage exhausted by bytes, and keeps the request count it had", () => {
+    const stages = new CookielessAuxStages(10, 100);
+    const reload = stages.openStage();
+    reload.addReceivedBytes(101);
+
+    expect(reload.exhausted).toBe(true);
+    expect(reload.signal.aborted).toBe(true);
+    expect(stages.countRequest()).toBe(false);
+    expect(reload.requestCount).toBe(0);
+    expect(stages.exhausted).toBe(true);
+  });
+
+  it("keeps a later stage open after an earlier one is exhausted by bytes", () => {
+    const stages = new CookielessAuxStages(10, 100);
+    stages.openStage().addReceivedBytes(101);
+    const clean = stages.openStage();
+
+    expect(stages.countRequest()).toBe(true);
+    expect(clean.requestCount).toBe(1);
+    expect(clean.exhausted).toBe(false);
+  });
+});
+
+describe("CookielessAuxStages (tope agregado de la observación)", () => {
+  it("publishes the aggregate caps: 1000 requests and 48 MiB for all auxiliary stages together", () => {
+    expect(COOKIELESS_AUX_TOTAL_MAX_REQUESTS).toBe(1000);
+    expect(COOKIELESS_AUX_TOTAL_MAX_RECEIVED_BYTES).toBe(48 * 1024 * 1024);
+  });
+
+  it("admits 1000 requests across three stages and exhausts the stage that crosses the aggregate cap", () => {
+    const stages = new CookielessAuxStages(500, 1_000, 1000, 1_000_000);
+    const first = stages.openStage();
+    for (let index = 0; index < 500; index += 1) expect(stages.countRequest()).toBe(true);
+    const second = stages.openStage();
+    for (let index = 0; index < 500; index += 1) expect(stages.countRequest()).toBe(true);
+    expect(first.exhausted).toBe(false);
+    expect(second.exhausted).toBe(false);
+
+    // 1000 peticiones son el tope exacto: la tercera etapa nace sin agotar, y su primera petición lo cruza.
+    const third = stages.openStage();
+    expect(third.exhausted).toBe(false);
+    expect(stages.countRequest()).toBe(false);
+    expect(third.exhausted).toBe(true);
+    expect(stages.exhausted).toBe(true);
+  });
+
+  it("exhausts the stage in progress when the aggregate request cap is crossed, and aborts its signal", () => {
+    const stages = new CookielessAuxStages(500, 1_000, 3, 1_000_000);
+    const first = stages.openStage();
+    expect(stages.countRequest()).toBe(true);
+    const second = stages.openStage();
+    expect(stages.countRequest()).toBe(true);
+    expect(stages.countRequest()).toBe(true);
+
+    expect(stages.countRequest()).toBe(false);
+    expect(second.exhausted).toBe(true);
+    expect(second.signal.aborted).toBe(true);
+    expect(first.requestCount).toBe(1);
+    expect(stages.exhausted).toBe(true);
+  });
+
+  it("does not run later stages once the aggregate request cap is reached", () => {
+    const stages = new CookielessAuxStages(500, 1_000, 1, 1_000_000);
+    stages.openStage();
+    expect(stages.countRequest()).toBe(true);
+    expect(stages.countRequest()).toBe(false);
+
+    const later = stages.openStage();
+    expect(later.exhausted).toBe(true);
+    expect(later.signal.aborted).toBe(true);
+    expect(stages.countRequest()).toBe(false);
+  });
+
+  it("exhausts the stage in progress when the aggregate byte cap is crossed by the sum of stages", () => {
+    const stages = new CookielessAuxStages(10, 1_000, 10, 100);
+    const first = stages.openStage();
+    first.addReceivedBytes(60);
+    expect(first.exhausted).toBe(false);
+
+    const second = stages.openStage();
+    second.addReceivedBytes(50);
+    expect(second.exhausted).toBe(true);
+    expect(second.signal.aborted).toBe(true);
+    expect(first.exhausted).toBe(false);
+    expect(stages.openStage().exhausted).toBe(true);
+  });
+
+  it("keeps the per-stage caps as they were while the aggregate cap is not reached", () => {
+    const stages = new CookielessAuxStages(2, 1_000);
+    const reload = stages.openStage();
+    reload.countRequest();
+    reload.countRequest();
+    expect(reload.countRequest()).toBe(false);
+    expect(stages.openStage().exhausted).toBe(false);
+  });
+});
+
+describe("auxiliary budget edge cases", () => {
+  it("never grants time to a probe whose own cap is zero or less", () => {
+    expect(auxProbeBudgetMs(0, 0)).toBe(0);
+    expect(auxProbeBudgetMs(-5_000, 0)).toBe(0);
   });
 });

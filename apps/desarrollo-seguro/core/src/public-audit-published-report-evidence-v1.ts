@@ -206,6 +206,7 @@ function parseEvidence(input: unknown, sourceRefs: ReadonlySet<string>, legacyMe
     const completedProofs = input.completedProofs.map((proof) => enumValue(proof, PUBLIC_AUDIT_IDENTIFIER_COMPLETED_PROOFS_V1));
     if (new Set(completedProofs).size !== completedProofs.length) invalid();
     checkStatusCoherence(status, completedProofs);
+    checkPhaseProofs(base.phase, completedProofs);
     return { ...base, type: "identifier_measurement", status, completedProofs };
   }
   if (input.type === "identifier_transmission") {
@@ -279,8 +280,17 @@ function resolveLegacyIdentifierMeasurements(
       .map((item) => ({ providerId: item.providerId, proof: item.proof }));
     const completedProofs = legacyCompletedProofs(row.status, providers);
     checkStatusCoherence(row.status, completedProofs);
+    checkPhaseProofs(row.phase, completedProofs);
     return { ...row, completedProofs };
   });
+}
+
+/**
+ * Tras rechazar no existe la prueba «repetido» (la fase `rejected` solo ejecuta la prueba «almacenado»), así que ninguna
+ * medición de esa fase puede declararla completada, ni explícita ni derivada. Un informe que lo haga es inválido.
+ */
+function checkPhaseProofs(phase: PublicAuditPhaseV1, completedProofs: readonly string[]): void {
+  if (phase === "rejected" && completedProofs.includes("repeated")) invalid();
 }
 
 /**

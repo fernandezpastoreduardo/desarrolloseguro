@@ -53,6 +53,12 @@ export async function runStoredProofAfterReject(deps: AfterRejectStoredProofDeps
   const signal = AbortSignal.any([halt.signal, deps.signal]);
   const state: { stage: CookielessDiagnosticStage } = { stage: "stored_values" };
   const stageBudget = deps.stages.openStage();
+  // Tope agregado ya agotado por otras etapas de la observación: la recarga no se ejecuta.
+  if (stageBudget.exhausted) {
+    clearTimeout(budgetTimer);
+    deps.emit(state.stage, "budget_exceeded");
+    return { status: "budget" };
+  }
   stageBudget.signal.addEventListener("abort", () => halt.abort(), { once: true });
   const work = runAfterRejectSteps(deps, state, { signal, budgetMs, startedAt, budget: stageBudget });
   work.catch(() => undefined);

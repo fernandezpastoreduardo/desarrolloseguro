@@ -68,3 +68,29 @@ describe("classifyIdentifierPurpose", () => {
     expect(classifyIdentifierPurpose({ ...exact, ...override })).toBe("undetermined");
   });
 });
+
+describe("classifyIdentifierPurpose: casos límite de la coincidencia", () => {
+  const GA = "google-analytics";
+
+  it("compares host, path and parameter case-insensitively, with or without a trailing path segment", () => {
+    expect(classifyIdentifierPurpose({ providerId: GA, hostname: "WWW.GOOGLE-ANALYTICS.COM", pathname: "/G/COLLECT/", paramName: "CID" }))
+      .toBe("non_exempt_tracking");
+  });
+
+  it("accepts the listed analytics.google.com host and its subdomains, and no other domain with a similar suffix", () => {
+    expect(classifyIdentifierPurpose({ providerId: GA, hostname: "analytics.google.com", pathname: "/g/collect", paramName: "cid" }))
+      .toBe("non_exempt_tracking");
+    expect(classifyIdentifierPurpose({ providerId: GA, hostname: "google-analytics.com.evil.example", pathname: "/g/collect", paramName: "cid" }))
+      .toBe("undetermined");
+  });
+
+  it("does not classify the same host, path and parameter under another provider identifier", () => {
+    expect(classifyIdentifierPurpose({ providerId: "example-ads", hostname: "www.google-analytics.com", pathname: "/g/collect", paramName: "cid" }))
+      .toBe("undetermined");
+  });
+
+  it("does not accept the same path under an unrelated host", () => {
+    expect(classifyIdentifierPurpose({ providerId: GA, hostname: "www.google.com", pathname: "/g/collect", paramName: "cid" }))
+      .toBe("undetermined");
+  });
+});

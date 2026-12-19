@@ -170,6 +170,8 @@ export async function observePublicAuditV2BeforeChoice(
     overflow: false,
   };
   const cookieless = options.cookieless === undefined ? undefined : new CookielessIdentifierMeasurement(options.cookieless);
+  // Un único agregado de cupos auxiliares por observación: recarga, contexto limpio y recarga tras rechazar suman juntos.
+  const auxStages = new CookielessAuxStages();
   const tracker = new ThirdPartyRequestTracker(
     requestedHostname,
     counter,
@@ -235,7 +237,6 @@ export async function observePublicAuditV2BeforeChoice(
       // La recarga y el contexto limpio no son peticiones de la observación: ni sus peticiones ni sus bloqueos entran en ella.
       watch?.dispose();
       // Cada carga auxiliar (recarga y contexto limpio) abre su cupo propio dentro de estas etapas.
-      const auxStages = new CookielessAuxStages();
       let proofs: CookielessProofs;
       tracker.pause();
       gate.enterAuxiliaryBudget(auxStages);
@@ -282,6 +283,7 @@ export async function observePublicAuditV2BeforeChoice(
           ...(cookieless === undefined ? {} : {
             measureCookielessAfterReject: () => measureCookielessAfterReject(cookieless, {
               page, context, tracker, gate, requestedHostname, signal: stop.signal, quietWindowMs, quietMaxWaitMs,
+              stages: auxStages,
               budgetMs: auxProbeBudgetMs(COOKIELESS_AFTER_REJECT_BUDGET_MS, performance.now() - startedAt),
             }),
           }),
@@ -331,11 +333,11 @@ async function measureCookielessAfterReject(
     quietWindowMs: number;
     quietMaxWaitMs: number;
     budgetMs: number;
+    stages: CookielessAuxStages;
   },
 ): Promise<PublicAuditV2CookielessIdentifier> {
-  const auxStages = new CookielessAuxStages();
   input.tracker.pause();
-  input.gate.enterAuxiliaryBudget(auxStages);
+  input.gate.enterAuxiliaryBudget(input.stages);
   try {
     return await cookieless.measureAfterReject({
       page: input.page,
@@ -344,7 +346,7 @@ async function measureCookielessAfterReject(
       signal: input.signal,
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,
-      stages: auxStages,
+      stages: input.stages,
       budgetMs: input.budgetMs,
     });
   } finally {

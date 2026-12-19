@@ -131,8 +131,11 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
   if (snapshot === null) state.stored = { status: "failed" };
 
   state.stage = "repeat_reload";
+  const reloadBudget = run.openStage();
+  // Si el tope agregado de la observación ya está agotado, la etapa nace agotada y no se recarga.
+  if (reloadBudget.exhausted) throw new ProbeStepFailure("reload_failed");
   const reloadRecorder = deps.createRecorder();
-  const reloadEntries = await loadOnce(deps.page, reloadRecorder, loadOptionsFor(run.openStage()), (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
+  const reloadEntries = await loadOnce(deps.page, reloadRecorder, loadOptionsFor(reloadBudget), (timeout) => deps.page.reload({ waitUntil: "commit", timeout }))
     .catch((error: unknown) => {
       throw asStepFailure(error, "reload_failed");
     });
@@ -143,6 +146,7 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
 
   state.stage = "repeat_clean_context";
   const cleanBudget = run.openStage();
+  if (cleanBudget.exhausted) throw new ProbeStepFailure("clean_context_failed");
   const clean = await deps.openCleanContext().catch((error: unknown) => {
     throw asStepFailure(error, "clean_context_failed");
   });
@@ -160,7 +164,8 @@ async function runSteps(deps: RepeatProbeDeps, state: ProbeState, run: RunContex
   if (cleanRecorder.failed) throw new RecorderFailure("fingerprint_failed");
 
   const cleaned = [...cleanRecorder.fingerprintsByProvider(cleanEntries).values()].flat();
-  const fingerprintsByProvider: Record<string, string[]> = {};
+  // Sin prototipo: un providerId como `__proto__` o `constructor` se guarda como clave propia (ver result.ts).
+  const fingerprintsByProvider: Record<string, string[]> = Object.create(null);
   for (const providerId of [...deps.firstLoad.keys()].sort(compareText)) {
     const fingerprints = repeatedIdentifierFingerprints(deps.firstLoad.get(providerId) ?? [], reloaded.get(providerId) ?? [], cleaned);
     if (fingerprints.length > 0) fingerprintsByProvider[providerId] = fingerprints;

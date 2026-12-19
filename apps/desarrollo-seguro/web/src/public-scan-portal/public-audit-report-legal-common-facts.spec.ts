@@ -41,4 +41,9 @@ describe("legal report common facts", () => {
     const report = reportWith([{ classification: "legal", evidenceRefs: [REF_A] }], [{ evidenceRef: REF_A }]);
     expect(getLegalReportCommonFacts(report).observation).toEqual({ instant: report.completedAt, source: "audit_completion" });
   });
+
+  it("reports no legal references and no observation date, instead of inventing one, when there is no legal finding and no completion date", () => {
+    const report = { ...reportWith([{ classification: "technical", evidenceRefs: [REF_A] }], []), completedAt: null } as unknown as PublicAuditPublishedReportV2;
+    expect(getLegalReportCommonFacts(report)).toMatchObject({ observation: null, evidenceRefs: [] });
+  });
 });

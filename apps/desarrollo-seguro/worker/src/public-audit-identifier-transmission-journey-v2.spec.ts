@@ -200,7 +200,8 @@ describe("V2 recorrido de la medición sin cookies en el informe (C3b-1 y C3b-2)
 });
 
 describe("V2 recorrido de la medición sin cookies tras rechazar (variante posterior al rechazo)", () => {
-  const AFTER_STORED: PublicAuditV2CookielessIdentifier = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] };
+  // Tras rechazar solo existe la prueba «almacenado»: la medición no puede declarar «repetido» en esa fase.
+  const AFTER_STORED: PublicAuditV2CookielessIdentifier = { status: "measured", completedProofs: ["stored"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] };
 
   it("publishes the rejected-phase rows at after_action and one accredited finding for a stored provider after rejecting", () => {
     const { report, result } = publish(undefined, AFTER_STORED);
@@ -221,7 +222,7 @@ describe("V2 recorrido de la medición sin cookies tras rechazar (variante poste
     expect(report.findings.filter((finding) => finding.findingCode === "tracking_identifier_before_choice")).toEqual([]);
     expect(report.summaryCode).toBe("confirmed_legal_violation");
     expect(result.captureFacts.branches[0]!.phases[1]!.identifierTransmission).toEqual({
-      observedAt: "2026-12-16T10:00:07.000Z", status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }],
+      observedAt: "2026-12-16T10:00:07.000Z", status: "measured", completedProofs: ["stored"], providers: [{ providerId: "synthetic-ads", proof: "stored" }],
     });
   });
 

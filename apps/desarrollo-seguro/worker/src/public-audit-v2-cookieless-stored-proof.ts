@@ -15,7 +15,8 @@ export function storedProofFromReload(
   reloadedByProvider: ReadonlyMap<string, readonly string[]>,
 ): StoredProofOutcome {
   const stored = new Set(storedFingerprints);
-  const fingerprintsByProvider: Record<string, string[]> = {};
+  // Sin prototipo: un providerId como `__proto__` o `constructor` se guarda como clave propia, nunca como herencia.
+  const fingerprintsByProvider: Record<string, string[]> = Object.create(null);
   for (const providerId of [...reloadedByProvider.keys()].sort(compareText)) {
     const matched = [...new Set((reloadedByProvider.get(providerId) ?? []).filter((fingerprint) => stored.has(fingerprint)))];
     if (matched.length > 0) fingerprintsByProvider[providerId] = matched;

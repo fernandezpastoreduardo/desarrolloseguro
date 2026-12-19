@@ -3,8 +3,9 @@ import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js"
 import type { Page, Request, Response } from "playwright";
 import { describe, expect, it } from "vitest";
 import { CookielessIdentifierMeasurement, type CookielessAfterRejectInput } from "./public-audit-v2-cookieless-measurement.js";
-import { afterRejectCookielessIdentifier } from "./public-audit-v2-cookieless-after-reject.js";
+import { afterRejectCookielessIdentifier, runStoredProofAfterReject } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
+import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import { createDefaultPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 
 /*
@@ -152,6 +153,27 @@ describe("prueba «almacenado» tras rechazar", () => {
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "reload_failed" }]);
   });
 
+  it("does not read nor reload when the observation's aggregate auxiliary cap is already reached", async () => {
+    // Tope agregado de 1 petición: dos peticiones antes de la prueba lo agotan, así que la etapa nace agotada.
+    const stages = new CookielessAuxStages(300, 1_000_000, 1, 1_000_000);
+    stages.openStage();
+    stages.countRequest();
+    stages.countRequest();
+    let reads = 0;
+    const { identifier, diagnostics, reloads } = await runAfterReject({
+      readStored: async () => {
+        reads += 1;
+        return [];
+      },
+      stages,
+    });
+
+    expect(identifier).toEqual({ status: "not_measured_budget", completedProofs: [], providers: [] });
+    expect(reads).toBe(0);
+    expect(reloads).toBe(0);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "stored_values", causeCode: "budget_exceeded" }]);
+  });
+
   it("reports budget when the snapshot never settles within the budget, without reloading", async () => {
     const { identifier, diagnostics, reloads } = await runAfterReject({
       readStored: NEVER as unknown as CookielessAfterRejectInput["readStoredValues"],
@@ -254,5 +276,36 @@ describe("presupuesto propio de la prueba «almacenado» tras rechazar", () => {
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "after_reject_reload", causeCode: "budget_exceeded" }]);
     expect(reads).toBe(0);
     expect(reloads).toBe(0);
+  });
+});
+
+describe("registro de la recarga tras rechazar no fiable", () => {
+  it("reports failed and publishes no provider when the reload recorder is not reliable, without a second diagnostic", async () => {
+    const page = new FakePage();
+    page.reloadImpl = async (current) => loadWith(current, [{ url: PROVIDER_URL("ds-after-unreliable-0006") }]);
+    const emitted: string[] = [];
+    const unreliableRecorder = {
+      failed: true,
+      recordTrackedRequest: () => undefined,
+      recordTrackedResponse: () => undefined,
+      fingerprintsByProvider: () => new Map(),
+    } as unknown as CookielessLoadRecorder;
+
+    const outcome = await runStoredProofAfterReject({
+      page: page as unknown as Page,
+      requestedHostname: HOST,
+      readStoredFingerprints: async () => ["fingerprint-stored-before-reload"],
+      createRecorder: () => unreliableRecorder,
+      signal: new AbortController().signal,
+      emit: (stage, cause) => emitted.push(`${stage}:${cause}`),
+      quietWindowMs: 5,
+      quietMaxWaitMs: 1_000,
+      stages: new CookielessAuxStages(),
+    });
+
+    expect(outcome).toEqual({ status: "failed" });
+    expect(page.reloads).toBe(1);
+    // El diagnóstico `fingerprint_failed` lo emite el registro real al fallar; esta capa no duplica la causa.
+    expect(emitted).toEqual([]);
   });
 });

@@ -1,5 +1,7 @@
 # Beta 0.1: alcance y estado
 
+> Nota (2026-12-19): este documento describe la versión anterior, previa al reinicio del producto. Prevalecen [`AGENTS.md`](../../AGENTS.md) y las guías V2 de este directorio.
+
 > Este documento y las especificaciones asociadas describen la implementación actual de la Beta. El cierre y las dependencias operativas están en [`../../doc/beta-closure.md`](../../doc/beta-closure.md). Sigue [`../../AGENTS.md`](../../AGENTS.md) y no definas el MVP dentro de esta entrega.
 
 La evaluación específica de C, el plan incremental de D y el cierre global

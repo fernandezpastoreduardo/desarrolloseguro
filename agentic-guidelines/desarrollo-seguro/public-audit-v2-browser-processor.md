@@ -1,6 +1,6 @@
 # Procesador V2 con observación de navegador antes de elegir (E4-2b)
 
-Estado: implementado en `apps/desarrollo-seguro/worker/src` y **no registrado en producción**. Activarlo requiere una decisión explícita del desarrollador (imagen del navegador, coordinador y control SSRF por salto).
+Estado: implementado en `apps/desarrollo-seguro/worker/src` y **registrado en producción** detrás de `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED`, activado desde el 2026-12-17 (ver «Criterios de aceptación» y «Límites», donde se describe el registro). Apagarlo requiere cambiar ese valor por defecto en Compose y redesplegar.
 
 Fuentes de la feature: [`public-audit-v2-browser-observation.md`](public-audit-v2-browser-observation.md) (observador), [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md) (hechos), [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md) (regla A).
 

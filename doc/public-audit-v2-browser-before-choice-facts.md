@@ -4,7 +4,7 @@ Desde la primera entrega de la E4, el motor V2 mide qué guarda el navegador **a
 
 Estado: contrato de core implementado y probado, con reconocimiento de rastreador en cada hecho. El informe público V2 lo muestra en su sección propia «Cookies, almacenamiento y terceros antes de elegir», descrita en [`public-audit-v2-browser-state-view.md`](public-audit-v2-browser-state-view.md). El hallazgo legal derivado de estos datos se presenta en esa misma vista, dentro de los hallazgos.
 
-Este dato **todavía no llega a los informes de producción**: el procesador que incorpora la observación del navegador solo se registra en el worker con su flag activado, y los flags siguen desactivados (ver [procesador determinista](public-audit-v2-deterministic-processor.md)).
+Este dato **llega a los informes de producción** desde el 2026-12-17: el procesador que incorpora la observación del navegador está registrado en el worker con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose (ver [procesador determinista](public-audit-v2-deterministic-processor.md)). La medición sin cookies, en cambio, tiene su propia bandera (desde el 2026-12-18 activa en producción; ver [observación del navegador](public-audit-v2-browser-observation.md)).
 
 ## Qué se mide
 

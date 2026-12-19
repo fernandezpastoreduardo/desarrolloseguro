@@ -5,6 +5,8 @@ import type { PublicAuditV2BrowserThirdPartyRequest } from "./public-audit-v2-br
 import { ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
 import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import { CookielessIdentifierMeasurement, type CookielessProofInput } from "./public-audit-v2-cookieless-measurement.js";
+import { runCookielessProofProbe } from "./public-audit-v2-cookieless-repeat.js";
+import type { CookielessLoadRecorder } from "./public-audit-v2-cookieless-load-recorder.js";
 import type { PublicAuditV2CookielessDiagnostic } from "./public-audit-v2-cookieless-diagnostics.js";
 import type { StoredValuesReader } from "./public-audit-v2-cookieless-stored-values.js";
 import { isRealNetworkResponse } from "./public-audit-v2-network-response.js";
@@ -248,6 +250,27 @@ describe("prueba «repetido» (C2b)", () => {
     expect(outcome).toEqual({ status: "failed" });
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_clean_context", causeCode: "clean_context_failed" }]);
     expect(cleanContext.closed).toBe(true);
+  });
+
+  it("does not reload nor open the clean context when the observation's aggregate auxiliary cap is already reached", async () => {
+    // Tope agregado de 1 petición: dos peticiones antes de la prueba lo agotan, así que la etapa de recarga nace agotada.
+    const stages = new CookielessAuxStages(300, 1_000_000, 1, 1_000_000);
+    stages.openStage();
+    stages.countRequest();
+    stages.countRequest();
+    let reloads = 0;
+    const { outcome, diagnostics, cleanPages } = await runProbe({
+      firstUrls: [PROVIDER_URL("ds-repeat-aggregate-0021")],
+      reload: async () => {
+        reloads += 1;
+      },
+      stages,
+    });
+
+    expect(outcome).toEqual({ status: "budget" });
+    expect(reloads).toBe(0);
+    expect(cleanPages).toEqual([]);
+    expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
   });
 
   it("reports budget when the reload never settles, within the budget and without waiting for it", async () => {
@@ -579,5 +602,44 @@ describe("presupuesto propio de la prueba «repetido» (degrada solo esta prueba
     expect(reloads).toBe(0);
     expect(contexts).toHaveLength(1);
     expect(contexts[0]?.pages).toHaveLength(0);
+  });
+});
+
+describe("registro de la recarga no fiable (repeated y stored juntos)", () => {
+  it("reports both proofs failed and never opens the clean context when the reload recorder is not reliable", async () => {
+    const page = new EventEmitter() as EventEmitter & { url: () => string; reload: () => Promise<null> };
+    page.url = () => START_URL;
+    page.reload = async () => {
+      page.emit("load");
+      return null;
+    };
+    const unreliableRecorder = {
+      failed: true,
+      recordTrackedRequest: () => undefined,
+      recordTrackedResponse: () => undefined,
+      fingerprintsByProvider: () => new Map(),
+    } as unknown as CookielessLoadRecorder;
+    let cleanContextsOpened = 0;
+
+    const proofs = await runCookielessProofProbe({
+      page: page as unknown as Page,
+      requestedHostname: HOST,
+      firstLoad: new Map([["google-analytics", ["fingerprint-first-load"]]]),
+      readStoredFingerprints: async () => ["fingerprint-first-load"],
+      createRecorder: () => unreliableRecorder,
+      openCleanContext: async () => {
+        cleanContextsOpened += 1;
+        throw new Error("clean context must not open");
+      },
+      signal: new AbortController().signal,
+      emit: () => undefined,
+      quietWindowMs: 5,
+      quietMaxWaitMs: 1_000,
+      budgetMs: 5_000,
+      stages: new CookielessAuxStages(),
+    });
+
+    expect(proofs).toEqual({ stored: { status: "failed" }, repeat: { status: "failed" } });
+    expect(cleanContextsOpened).toBe(0);
   });
 });

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { buildCookielessIdentifier } from "./public-audit-v2-cookieless-result.js";
+import { storedProofFromReload } from "./public-audit-v2-cookieless-stored-proof.js";
 
 const stored = (providers: Record<string, string[]>) => ({
   status: "completed" as const, providerIds: Object.keys(providers), fingerprintsByProvider: providers,
@@ -86,5 +87,27 @@ describe("buildCookielessIdentifier", () => {
       repeated({ hotjar: ["fp-3"], "linkedin-insight": ["fp-4"] }),
     );
     expect(result.providers.map((provider) => provider.providerId)).toEqual(["hotjar", "linkedin-insight", "meta-pixel"]);
+  });
+});
+
+describe("prototype-safe providerId lookup", () => {
+  it("does not inherit fingerprints for providerIds that name Object.prototype members", () => {
+    const identifier = buildCookielessIdentifier(stored({ constructor: ["fp-own"] }), { status: "budget" });
+    expect(identifier).toEqual({
+      status: "not_measured_budget",
+      completedProofs: ["stored"],
+      providers: [{ providerId: "constructor", proof: "stored" }],
+    });
+  });
+
+  it("keeps a `__proto__` providerId as an own key in the stored proof and in the published identifier", () => {
+    const reloaded = new Map([["__proto__", ["fp-own"]], ["toString", ["fp-other"]]]);
+    const outcome = storedProofFromReload(["fp-own", "fp-other"], reloaded);
+    expect(outcome).toMatchObject({ status: "completed", providerIds: ["__proto__", "toString"] });
+    const identifier = buildCookielessIdentifier(outcome, { status: "budget" });
+    expect(identifier.providers).toEqual([
+      { providerId: "__proto__", proof: "stored" },
+      { providerId: "toString", proof: "stored" },
+    ]);
   });
 });

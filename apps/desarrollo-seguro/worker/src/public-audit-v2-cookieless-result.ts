@@ -54,8 +54,8 @@ export function buildCookielessIdentifier(
     proof: proofOf(
       storedIds.includes(providerId),
       repeatedIds.includes(providerId),
-      storedByProvider[providerId] ?? [],
-      repeatedByProvider[providerId] ?? [],
+      fingerprintsOf(storedByProvider, providerId),
+      fingerprintsOf(repeatedByProvider, providerId),
     ),
   }));
   return { status: statusOf(stored, repeat), completedProofs: completedProofsOf(stored, repeat), providers };
@@ -89,6 +89,14 @@ function proofOf(
     return "both";
   }
   return hasStored ? "stored" : "repeated";
+}
+
+/**
+ * Huellas de un proveedor. Solo cuenta la propiedad propia: un providerId como `constructor` o `__proto__` no debe
+ * encontrar nada heredado de `Object.prototype`.
+ */
+function fingerprintsOf(byProvider: ProofFingerprintsByProvider, providerId: string): readonly string[] {
+  return Object.hasOwn(byProvider, providerId) ? byProvider[providerId]! : [];
 }
 
 function compareText(left: string, right: string): number {

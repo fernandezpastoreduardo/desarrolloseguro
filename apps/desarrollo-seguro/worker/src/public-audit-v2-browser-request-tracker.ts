@@ -73,9 +73,9 @@ export class ThirdPartyRequestTracker {
   }
 
   /**
-   * Suspende el registro de peticiones y de bloqueos: mientras dure, la página no añade entradas ni cuenta descartes.
-   * Los bytes sí se siguen sumando al presupuesto. Se usa para cargas auxiliares (prueba «repetido») que no deben
-   * alterar la observación.
+   * Suspende el registro de peticiones y de bloqueos: mientras dure, la página no añade entradas ni cuenta descartes, y
+   * las peticiones que terminen en pausa no suman bytes al presupuesto principal (sus bytes van solo al cupo auxiliar
+   * que las recibe). Se usa para cargas auxiliares (prueba «repetido») que no deben alterar la observación.
    */
   pause(): void {
     this.paused = true;

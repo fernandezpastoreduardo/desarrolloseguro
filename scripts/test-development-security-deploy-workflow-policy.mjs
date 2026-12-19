@@ -131,6 +131,11 @@ assert.match(workflow, /git archive --format=tar "\$GITHUB_SHA"/u);
 assert.match(workflow, /StrictHostKeyChecking=yes/u);
 assert.match(workflow, /https:\/\/desarrolloseguro\.org\/api\/desarrollo-seguro\/v1\/health/u);
 assert.match(workflow, /node scripts\/smoke-public-domain-scan\.mjs/u);
+assert.match(
+  deployJob,
+  /- name: Remove restricted SSH key\n        if: always\(\)\n[\s\S]*rm -f "\$RUNNER_TEMP\/desarrollo-seguro-ssh\/id_ed25519"/u,
+  "the restricted SSH key file must be removed by an always-run final step",
+);
 const liveScanSmoke = await readFile("scripts/smoke-public-domain-scan.mjs", "utf8");
 const domainProfileMigration = await readFile(
   "apps/desarrollo-seguro/persistence/migrations/015_domain_v1_for_existing_domains.sql",
