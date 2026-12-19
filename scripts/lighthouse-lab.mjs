@@ -7,6 +7,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
 import { createServer } from "node:net";
+import { lighthouseApiFixtures } from "./lighthouse-api-fixtures.mjs";
 import { createLighthouseStaticServer } from "./lighthouse-static-server.mjs";
 import { lighthouseTargets, resolveStaticSiteGate } from "./lighthouse-targets.mjs";
 import { evaluateLighthouseTarget, MINIMUM_SCORE } from "./lighthouse-thresholds.mjs";
@@ -101,6 +102,7 @@ export async function runLighthouseLab({ cwd = process.cwd(), env = process.env 
       distDirectory: join(webDirectory, "dist"),
       key: readFileSync(keyPath),
       cert: readFileSync(certificatePath),
+      apiFixtures: lighthouseApiFixtures(),
     });
     await new Promise((resolveListen, rejectListen) => {
       preview.once("error", rejectListen);

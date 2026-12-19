@@ -6,6 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { request } from "node:https";
 import { gunzipSync } from "node:zlib";
+import { lighthouseApiFixtures } from "./lighthouse-api-fixtures.mjs";
 import {
   createLighthouseStaticServer,
   encodeLighthouseResponse,
@@ -84,12 +85,12 @@ test("maps the public home to its own directory without SPA fallback", () => {
   assert.equal(resolveLighthouseAssetPath(DIST_DIRECTORY, "/desarrollo-seguro/..%2f..%2fsecret"), null);
 });
 
-function fetchHttps(port, path) {
+function fetchHttps(port, path, method = "GET") {
   return new Promise((resolveFetch, reject) => {
-    const req = request({ host: "127.0.0.1", port, path, method: "GET", rejectUnauthorized: false }, (res) => {
+    const req = request({ host: "127.0.0.1", port, path, method, rejectUnauthorized: false }, (res) => {
       const chunks = [];
       res.on("data", (chunk) => chunks.push(chunk));
-      res.on("end", () => resolveFetch({ status: res.statusCode, body: Buffer.concat(chunks).toString("utf8") }));
+      res.on("end", () => resolveFetch({ status: res.statusCode, headers: res.headers, body: Buffer.concat(chunks).toString("utf8") }));
     });
     req.once("error", reject);
     req.end();
@@ -124,6 +125,59 @@ test("serves the home and app routes from the built distribution with the right 
     const app = await fetchHttps(port, "/app/no-existe");
     assert.equal(app.status, 200);
     assert.equal(app.body, "<!doctype html>APP");
+  } finally {
+    await new Promise((resolveClose) => server.close(() => resolveClose()));
+  }
+});
+
+test("serves only the two V2 API fixtures with no-store and keeps every other /api/ route at 404", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "ds-lighthouse-api-test-"));
+  const dist = join(workdir, "dist");
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(join(dist, "index.html"), "<!doctype html>APP");
+  const keyPath = join(workdir, "key.pem");
+  const certPath = join(workdir, "cert.pem");
+  execFileSync("openssl", [
+    "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath,
+    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-days", "1",
+  ], { stdio: "ignore" });
+  const server = createLighthouseStaticServer({
+    distDirectory: dist,
+    key: readFileSync(keyPath),
+    cert: readFileSync(certPath),
+    apiFixtures: lighthouseApiFixtures(),
+  });
+  await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+  const { port } = server.address();
+  const root = "/api/desarrollo-seguro/v1/public-audit-v2";
+  const reportId = "123e4567-e89b-42d3-a456-426614174200";
+  const jobId = "123e4567-e89b-42d3-a456-426614174299";
+  try {
+    const report = await fetchHttps(port, `${root}/reports/${reportId}`);
+    assert.equal(report.status, 200);
+    assert.equal(report.headers["cache-control"], "no-store");
+    assert.equal(report.headers["content-type"], "application/json; charset=utf-8");
+    assert.equal(JSON.parse(report.body).reportId, reportId);
+
+    const job = await fetchHttps(port, `${root}/domains/example.org/jobs/${jobId}`);
+    assert.equal(job.status, 200);
+    assert.equal(job.headers["cache-control"], "no-store");
+    assert.equal(JSON.parse(job.body).state, "running");
+
+    const head = await fetchHttps(port, `${root}/reports/${reportId}`, "HEAD");
+    assert.equal(head.status, 200);
+    assert.equal(head.body, "");
+
+    for (const path of [
+      `${root}/reports/123e4567-e89b-42d3-a456-426614174201`,
+      `${root}/domains/example.org/jobs/123e4567-e89b-42d3-a456-426614174201`,
+      `${root}/domains/otro.example/jobs/${jobId}`,
+      `${root}/domains/example.org/history`,
+      "/api/desarrollo-seguro/v1/health",
+    ]) {
+      assert.equal((await fetchHttps(port, path)).status, 404, path);
+    }
+    assert.equal((await fetchHttps(port, `${root}/reports/${reportId}`, "POST")).status, 405);
   } finally {
     await new Promise((resolveClose) => server.close(() => resolveClose()));
   }
