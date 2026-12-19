@@ -298,10 +298,22 @@ function parseIdentifierTransmissionFact(
   const checkpointName = IDENTIFIER_MEASUREMENT_CHECKPOINT_BY_PHASE[phase];
   const checkpoint = checkpointName === undefined ? undefined : checkpointByName.get(checkpointName);
   if (checkpoint?.status !== "complete" || checkpoint.observedAt === null ||
-      !isRecord(input) || !hasExactKeys(input, ["observedAt", "status", "providers"]) ||
+      !isRecord(input) || !hasOnlyIdentifierTransmissionKeys(input) ||
       input.observedAt !== checkpoint.observedAt) invalid();
-  const { status, providers } = parsePublicAuditIdentifierTransmissionV1({ status: input.status, providers: input.providers });
-  return { observedAt: checkpoint.observedAt, status, providers };
+  const measurement = {
+    status: input.status,
+    providers: input.providers,
+    ...(Object.hasOwn(input, "completedProofs") ? { completedProofs: input.completedProofs } : {}),
+  };
+  const { status, completedProofs, providers } = parsePublicAuditIdentifierTransmissionV1(measurement);
+  return { observedAt: checkpoint.observedAt, status, completedProofs, providers };
+}
+
+/** `completedProofs` es opcional en bundles anteriores al campo; cualquier otra clave extra falla. */
+function hasOnlyIdentifierTransmissionKeys(input: Record<string, unknown>): boolean {
+  const allowed = ["observedAt", "status", "providers", "completedProofs"];
+  return ["observedAt", "status", "providers"].every((key) => Object.hasOwn(input, key)) &&
+    Reflect.ownKeys(input).every((key) => typeof key === "string" && allowed.includes(key));
 }
 
 /** Checkpoint que fecha la medición sin cookies de cada fase admitida. */

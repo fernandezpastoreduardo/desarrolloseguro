@@ -1,5 +1,5 @@
 import type { Page, Request } from "playwright";
-import { CookielessAuxBudget } from "./public-audit-v2-cookieless-aux-budget.js";
+import { CookielessAuxStages } from "./public-audit-v2-cookieless-aux-budget.js";
 import { describe, expect, it } from "vitest";
 import {
   CookielessIdentifierMeasurement,
@@ -49,7 +49,7 @@ describe("CookielessIdentifierMeasurement", () => {
       },
       signal: new AbortController().signal,
       quietWindowMs: 5,
-      budget: new CookielessAuxBudget(),
+      stages: new CookielessAuxStages(),
       quietMaxWaitMs: 1_000,
     });
 

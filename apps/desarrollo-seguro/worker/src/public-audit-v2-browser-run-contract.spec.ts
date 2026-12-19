@@ -454,13 +454,13 @@ describe("run contract: medición sin cookies (C2a)", () => {
 });
 
 describe("public audit V2 browser cookieless measurement after reject in the run contract", () => {
-  const AFTER_STORED = { status: "measured", providers: [{ providerId: "google-analytics", proof: "stored" }] };
+  const AFTER_STORED = { status: "measured", completedProofs: ["stored"], providers: [{ providerId: "google-analytics", proof: "stored" }] };
   const appliedWith = (cookielessIdentifier?: Record<string, unknown>) => ({
     status: "applied", observedAt: "2026-12-16T10:00:07.000Z", cookies: [], webStorage: [], thirdPartyRequests: [],
     pageLoad: "complete", pendingRequestCount: 0, ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
   });
   const withBefore = (afterReject: unknown) => observed({
-    cookielessIdentifier: { status: "measured", providers: [] }, afterReject,
+    cookielessIdentifier: { status: "measured", completedProofs: ["stored", "repeated"], providers: [] }, afterReject,
   } as Partial<PublicAuditV2BrowserObservation>);
   const BOTH = { expected: { ...EXPECTED, afterReject: true, cookieless: true } };
 

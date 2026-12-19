@@ -1,16 +1,21 @@
 import type { AuxiliaryRequestCounter } from "./privacy-browser-request-gate.js";
 
 /**
- * Presupuesto propio de cada prueba auxiliar sin cookies (recarga y contexto limpio de «repetido»/«almacenado»; recarga
- * de «almacenado» tras rechazar). Es independiente del presupuesto principal de la observación: sus peticiones y bytes
- * no suman al contador principal, y su agotamiento solo degrada la prueba que lo usa (`budget`). Spec:
+ * Presupuesto propio de cada carga auxiliar sin cookies: la recarga de «almacenado»/«repetido», el contexto limpio de
+ * «repetido» y la recarga de «almacenado» tras rechazar. Cada etapa tiene su cupo nuevo: una etapa agotada no consume
+ * el de las demás. Es independiente del presupuesto principal de la observación: sus peticiones y bytes no suman al
+ * contador principal, y su agotamiento solo degrada la prueba que la usa (`budget`). Spec:
  * agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md, «Presupuesto de las pruebas auxiliares».
  */
 
-/** Peticiones que admite una prueba auxiliar. La número 301 se bloquea y la prueba queda en `budget`. */
-export const COOKIELESS_AUX_MAX_REQUESTS = 300;
-/** Bytes de cabeceras y cuerpo que admite una prueba auxiliar (16 MiB). */
-export const COOKIELESS_AUX_MAX_RECEIVED_BYTES = 16 * 1024 * 1024;
+/**
+ * Peticiones que admite cada etapa auxiliar. Dato medido en un sitio real (producción y laboratorio local): una carga hace unas 225
+ * peticiones, y con un cupo compartido de 300 la recarga consumía 225 y el contexto limpio se cortaba en 76. Una web
+ * real puede llegar a 225–300 peticiones por carga; el tope absoluto de la observación sigue siendo de 1000.
+ */
+export const COOKIELESS_AUX_MAX_REQUESTS = 500;
+/** Bytes de cabeceras y cuerpo que admite cada etapa auxiliar (24 MiB). */
+export const COOKIELESS_AUX_MAX_RECEIVED_BYTES = 24 * 1024 * 1024;
 /**
  * Tope duro desde el inicio de la observación para todas las pruebas auxiliares juntas. Ninguna prueba auxiliar puede
  * terminar después de este instante; si ya no queda tiempo, la prueba no se ejecuta y sale en `budget`.
@@ -18,7 +23,7 @@ export const COOKIELESS_AUX_MAX_RECEIVED_BYTES = 16 * 1024 * 1024;
 export const COOKIELESS_AUX_HARD_DEADLINE_MS = 100_000;
 
 /**
- * Cupo de una prueba auxiliar. Cuenta peticiones (gate) y bytes recibidos (trackers auxiliares). Al agotarse aborta su
+ * Cupo de una etapa auxiliar. Cuenta peticiones (gate) y bytes recibidos (trackers auxiliares). Al agotarse aborta su
  * señal para que la prueba termine cooperativamente; nunca toca el contador principal.
  */
 export class CookielessAuxBudget implements AuxiliaryRequestCounter {
@@ -70,6 +75,38 @@ export class CookielessAuxBudget implements AuxiliaryRequestCounter {
   private exhaust(): void {
     this.exhaustedFlag = true;
     this.controller.abort();
+  }
+}
+
+/**
+ * Contador que la puerta de peticiones activa durante una prueba auxiliar. Cada etapa abre su cupo nuevo con
+ * `openStage`; entre etapas no hay cupo activo y las peticiones que llegaran se bloquean (nunca cuentan en el principal).
+ */
+export class CookielessAuxStages implements AuxiliaryRequestCounter {
+  private active: CookielessAuxBudget | undefined;
+  private readonly opened: CookielessAuxBudget[] = [];
+
+  /** Por defecto, los cupos de producción; las pruebas pueden fijar otros límites. */
+  constructor(
+    private readonly maxRequests: number = COOKIELESS_AUX_MAX_REQUESTS,
+    private readonly maxReceivedBytes: number = COOKIELESS_AUX_MAX_RECEIVED_BYTES,
+  ) {}
+
+  /** Abre el cupo de una etapa nueva y lo deja activo para las peticiones que lleguen a partir de ahora. */
+  openStage(): CookielessAuxBudget {
+    const budget = new CookielessAuxBudget(this.maxRequests, this.maxReceivedBytes);
+    this.active = budget;
+    this.opened.push(budget);
+    return budget;
+  }
+
+  /** `true` si alguna etapa de esta prueba ha agotado su cupo. */
+  get exhausted(): boolean {
+    return this.opened.some((budget) => budget.exhausted);
+  }
+
+  countRequest(): boolean {
+    return this.active !== undefined && this.active.countRequest();
   }
 }
 

@@ -1,7 +1,7 @@
 import { chromium, type Browser, type BrowserContext, type Page, type Request } from "playwright";
 import { isThirdPartyPrivacyHost } from "@desarrolloseguro/core";
 import { PrivacyBrowserRequestGate } from "./privacy-browser-request-gate.js";
-import { CookielessAuxBudget, auxProbeBudgetMs } from "./public-audit-v2-cookieless-aux-budget.js";
+import { CookielessAuxStages, auxProbeBudgetMs } from "./public-audit-v2-cookieless-aux-budget.js";
 import { COOKIELESS_REPEAT_BUDGET_MS } from "./public-audit-v2-cookieless-repeat.js";
 import { COOKIELESS_AFTER_REJECT_BUDGET_MS } from "./public-audit-v2-cookieless-after-reject.js";
 import type { PrivacyBrowserRequestLedger } from "./privacy-browser-request-recorder.js";
@@ -234,10 +234,11 @@ export async function observePublicAuditV2BeforeChoice(
       const entries = tracker.entries();
       // La recarga y el contexto limpio no son peticiones de la observación: ni sus peticiones ni sus bloqueos entran en ella.
       watch?.dispose();
-      const auxBudget = new CookielessAuxBudget();
+      // Cada carga auxiliar (recarga y contexto limpio) abre su cupo propio dentro de estas etapas.
+      const auxStages = new CookielessAuxStages();
       let proofs: CookielessProofs;
       tracker.pause();
-      gate.enterAuxiliaryBudget(auxBudget);
+      gate.enterAuxiliaryBudget(auxStages);
       try {
         proofs = await cookieless.measureProofs({
           page,
@@ -247,7 +248,7 @@ export async function observePublicAuditV2BeforeChoice(
           signal: stop.signal,
           quietWindowMs,
           quietMaxWaitMs,
-          budget: auxBudget,
+          stages: auxStages,
           budgetMs: auxProbeBudgetMs(COOKIELESS_REPEAT_BUDGET_MS, performance.now() - startedAt),
           openCleanContext: () =>
             createGatedObservationContext(browser, {
@@ -332,9 +333,9 @@ async function measureCookielessAfterReject(
     budgetMs: number;
   },
 ): Promise<PublicAuditV2CookielessIdentifier> {
-  const auxBudget = new CookielessAuxBudget();
+  const auxStages = new CookielessAuxStages();
   input.tracker.pause();
-  input.gate.enterAuxiliaryBudget(auxBudget);
+  input.gate.enterAuxiliaryBudget(auxStages);
   try {
     return await cookieless.measureAfterReject({
       page: input.page,
@@ -343,7 +344,7 @@ async function measureCookielessAfterReject(
       signal: input.signal,
       quietWindowMs: input.quietWindowMs,
       quietMaxWaitMs: input.quietMaxWaitMs,
-      budget: auxBudget,
+      stages: auxStages,
       budgetMs: input.budgetMs,
     });
   } finally {

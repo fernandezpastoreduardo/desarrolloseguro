@@ -52,7 +52,7 @@ Alcance: medir, en la observación previa a la elección, la prueba «almacenado
 Campo opcional `cookielessIdentifier` de la observación. Solo aparece en observaciones `observed` cuando la medición se pidió; si no se pidió, el campo está **ausente** (no se emite `not_measured_disabled`, estado reservado en el contrato). Desde C2b el contrato es el de la sección de C2b.
 
 ```
-cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_measured_budget" | "not_measured_failed", providers: [{ providerId, proof: "stored" | "repeated" | "both" }] }
+cookielessIdentifier: { status: "measured" | "not_measured_disabled" | "not_measured_budget" | "not_measured_failed", completedProofs: ("stored" | "repeated")[], providers: [{ providerId, proof: "stored" | "repeated" | "both" }] }
 ```
 
 - `providers` va ordenado por `providerId`, sin duplicados. Máximo 64 entradas. La semántica completa de estado y prueba está en la pieza C2b. En C2a, `proof` es `"stored"`.
@@ -105,18 +105,19 @@ Lo que se decide aquí solo afecta a la medición sin cookies. Las listas de ter
 
 ### Semántica de estado (C2b)
 
-El estado y los proveedores se combinan en `buildCookielessIdentifier` (función pura):
+El estado, las pruebas completadas (`completedProofs`) y los proveedores se combinan en `buildCookielessIdentifier` (función pura). `completedProofs` es el conjunto, en orden canónico, de `stored` y `repeated` que se completaron. Es independiente del estado global: permite publicar «almacenado» completada aunque «repetido» no se haya podido medir.
 
-| Estado | Cuándo | Proveedores |
-| --- | --- | --- |
-| `measured` | «almacenado» y «repetido» completadas | Con `stored`, `repeated` o `both`. |
-| `not_measured_budget` | «repetido» agotó el presupuesto y «almacenado» se completó | Los acreditados por «almacenado» (`stored`). |
-| `not_measured_failed` | Falló alguna prueba | Los acreditados por la prueba que sí se completó (`stored` o `repeated`). |
-| `not_measured_disabled` | Bandera apagada | Ninguno (el campo no se publica). |
+| Estado | Cuándo | `completedProofs` | Proveedores |
+| --- | --- | --- | --- |
+| `measured` | «almacenado» y «repetido» completadas | `["stored", "repeated"]` | Con `stored`, `repeated` o `both`. |
+| `not_measured_budget` | Alguna prueba agotó su presupuesto y ninguna falló | Las completadas: `[]`, `["stored"]` o `["repeated"]` | Los acreditados por las pruebas completadas. |
+| `not_measured_failed` | Falló alguna prueba (un fallo real tiene prioridad sobre el presupuesto) | Las completadas | Los acreditados por las pruebas completadas. |
+| `not_measured_disabled` | Bandera apagada | `[]` (el campo no se publica) | Ninguno. |
 
-- Un fallo real tiene prioridad sobre el presupuesto agotado.
-- Una prueba completada es evidencia positiva independiente: sus proveedores se conservan aunque la otra no se complete. `both` solo aparece en `measured`.
-- `measured` no implica hallazgo: el campo sigue sin generar hallazgos ni cambiar el informe (C3).
+- **Una prueba completada se publica aunque la otra no.** Si «almacenado» se completó (con o sin proveedores) y «repetido» no pudo completarse, el resultado conserva «almacenado» como completada, sus proveedores `stored` siguen acreditando, y «repetido» se publica como no medida. Nunca se descarta lo medido.
+- `measured` exige «almacenado» completada. Un estado no medido nunca tiene las dos pruebas completadas.
+- Cada proveedor solo lleva una prueba que esté completada: `stored` exige «almacenado», `repeated` exige «repetido» y `both` exige las dos.
+- `measured` no implica hallazgo: el campo sigue sin generar hallazgos ni cambiar el informe por sí solo (C3).
 
 ### Diagnósticos (códigos cerrados)
 
@@ -127,27 +128,27 @@ Etapas `repeat_reload` y `repeat_clean_context`. Causas: `reload_failed`, `clean
 - Unitarios (sin navegador): combinación de `stored`, `repeated` y `both`; exclusiones de GTM y Matomo; presupuesto agotado (la prueba responde sin esperar a la operación pendiente); fallo de recarga (no abre el contexto limpio); fallo de apertura y de carga del contexto limpio; cierre del contexto limpio siempre; carga incompleta como `failed`; parada de la observación como `probe_aborted`; criterio de respuesta real frente a HSTS 307 y 404/500; pausa del tracker.
 - Chromium real con páginas y servidores loopback: identificador generado y persistido por el cliente (en `window.name`) que se repite en la recarga y no aparece en el contexto limpio → `repeated`; valor distinto en cada carga → sin proveedor; valor fijo del sitio en el contexto limpio → sin proveedor; valor en `localStorage` y repetido → `both`. Ni el resultado ni los diagnósticos contienen el valor.
 - Limitación de verificación: la redirección HSTS interna de Chromium no se pudo reproducir en el laboratorio local (HSTS no se almacena con certificados sin confianza). Su exclusión se verifica con la cabecera `non-authoritative-reason` en pruebas unitarias.
-- Validador: acepta `not_measured_budget` y `not_measured_failed` con proveedores `stored` o `repeated`; rechaza `both` fuera de `measured` y proveedores con `not_measured_disabled`.
+- Validador: exige `completedProofs` en orden canónico y sin repetidos; `measured` exige «almacenado» completada; un estado no medido no puede tener las dos pruebas completadas; cada proveedor exige su prueba completada; rechaza `not_measured_disabled` con pruebas o proveedores.
 
 ## Presupuesto de las pruebas auxiliares
 
-Alcance: las cargas auxiliares sin cookies (recarga y contexto limpio de «repetido» y «almacenado», y recarga de «almacenado» tras rechazar). Corrige un fallo anterior en el que una prueba auxiliar que superaba el presupuesto principal hacía fallar toda la observación y perdía la carga principal ya medida.
+Alcance: las cargas auxiliares sin cookies. Son tres etapas: la recarga de «almacenado» y «repetido», el contexto limpio de «repetido» y la recarga de «almacenado» tras rechazar. Corrige dos fallos: (1) un cupo compartido por las etapas de una misma prueba, que en una web real dejaba «repetido» sin medir porque la recarga consumía el cupo; (2) un resultado que descartaba lo ya medido cuando «repetido» no podía completarse.
 
 ### Reglas
 
-- **Cupo propio por prueba auxiliar:** 300 peticiones y 16 MiB recibidos (cabeceras y cuerpo). Son constantes con nombre en `public-audit-v2-cookieless-aux-budget.ts`. Cada prueba (la de antes de elegir y la de tras rechazar) tiene un cupo nuevo.
-- **Aislamiento:** mientras una prueba auxiliar se ejecuta, sus peticiones cuentan solo en su cupo, y sus bytes no suman al contador de bytes ni al de peticiones de la observación principal. Al terminar la prueba, el estado del contador principal es el mismo que antes de empezarla.
-- **Degradación:** al agotarse el cupo, la prueba queda `budget` (o `not_measured_budget` en la variante tras rechazar) con el diagnóstico `budget_exceeded` de su etapa. La observación principal, su carga y sus filas ya medidas se conservan, y la observación no falla.
+- **Cupo propio por etapa:** cada carga auxiliar abre su cupo nuevo de **500 peticiones y 24 MiB recibidos** (cabeceras y cuerpo). Son constantes con nombre en `public-audit-v2-cookieless-aux-budget.ts` con el dato medido: una carga real puede hacer unas 225–300 peticiones. El tope absoluto de la observación sigue siendo de 1000 peticiones.
+- **Aislamiento:** mientras una etapa se ejecuta, sus peticiones cuentan solo en su cupo, y sus bytes no suman al contador de bytes ni al de peticiones de la observación principal. Entre etapas no hay cupo activo: una petición que llegara en ese hueco se bloquea y no cuenta en el principal. Al terminar la prueba, el contador principal es el mismo que antes de empezarla.
+- **Degradación:** al agotarse el cupo de una etapa, esa etapa queda `budget` con el diagnóstico `budget_exceeded` de su etapa. Las etapas anteriores ya completadas se conservan (p. ej. «almacenado» completada si el contexto limpio se agota). La observación principal, su carga y sus filas ya medidas se conservan, y la observación no falla.
 - **Tope duro de tiempo:** ninguna prueba auxiliar puede terminar después de 100 s desde el inicio de la observación (`COOKIELESS_AUX_HARD_DEADLINE_MS`). El tiempo de cada prueba es el menor entre su tope propio (30 s la de antes de elegir, 15 s la de tras rechazar) y lo que queda hasta ese tope. Si no queda tiempo, la prueba no se ejecuta: no lee el almacenamiento ni recarga la página, y sale en `budget` con `budget_exceeded`.
 - **Tras rechazar:** la prueba es una carga más, sin excepciones. Su desbordamiento no altera la lectura posterior al clic ni las peticiones de terceros ya capturadas.
 
 ### Criterios de aceptación
 
-- Módulo (`public-audit-v2-cookieless-aux-budget.spec.ts`): el cupo admite exactamente 300 peticiones y bloquea la 301; los bytes que superan 16 MiB agotan el cupo; el cupo agotado aborta su señal y rechaza las peticiones siguientes; el tope duro devuelve 0 pasados los 100 s y recorta la prueba a lo que queda.
+- Módulo (`public-audit-v2-cookieless-aux-budget.spec.ts`): el cupo admite exactamente 500 peticiones y bloquea la 501; los bytes que superan 24 MiB agotan el cupo; el cupo agotado aborta su señal y rechaza las peticiones siguientes; el tope duro devuelve 0 pasados los 100 s y recorta la prueba a lo que queda; cada etapa abre un cupo nuevo, una etapa agotada no consume la siguiente y entre etapas las peticiones se bloquean.
 - Puerta de peticiones (mismo archivo): las peticiones auxiliares cuentan en el cupo y no en el contador principal; el desbordamiento auxiliar bloquea la petición pero no marca el presupuesto principal como superado; tras la prueba la puerta principal sigue admitiendo peticiones.
-- Pruebas auxiliares sin navegador (`public-audit-v2-cookieless-repeat.spec.ts`, `public-audit-v2-cookieless-after-reject.spec.ts`): desbordamiento de bytes durante la recarga → `budget` con `repeat_reload`; desbordamiento durante el contexto limpio → «almacenado» `completed` se conserva y «repetido» es `budget` con `repeat_clean_context`; sin tiempo, la prueba no lee, no recarga y no abre contexto; la prueba tras rechazar desbordada → `not_measured_budget` con `after_reject_reload`.
+- Pruebas auxiliares sin navegador (`public-audit-v2-cookieless-repeat.spec.ts`, `public-audit-v2-cookieless-after-reject.spec.ts`): desbordamiento de bytes durante la recarga → `budget` con `repeat_reload`; desbordamiento durante el contexto limpio → «almacenado» `completed` se conserva y «repetido» es `budget` con `repeat_clean_context`; 60 + 60 bytes en dos etapas con cupo de 100 por etapa → ambas completan (cada etapa tiene su cupo); sin tiempo, la prueba no lee, no recarga y no abre contexto; la prueba tras rechazar desbordada → `not_measured_budget` con `after_reject_reload`.
 - Observación sin navegador (`public-audit-v2-browser-observation.spec.ts`): desbordamiento de peticiones durante la recarga → `observed`, `not_measured_budget`, la petición del tracker principal se conserva y no hay descartes; desbordamiento durante la prueba tras rechazar → la observación sigue `observed`, la prueba queda `not_measured_budget`, y una petición posterior de la página principal sigue admitida; con el tope duro superado, no hay recarga y la medición sale en `budget`.
-- Chromium real (`public-audit-v2-browser-observation.chromium.integration.spec.ts`): una recarga que emite más peticiones que el cupo auxiliar deja la prueba en `not_measured_budget`, conserva la petición del tracker de la carga principal con respuesta 200 y no añade descartes.
+- Chromium real (`public-audit-v2-browser-observation.chromium.integration.spec.ts`): (a) una recarga que emite más peticiones que el cupo por etapa (520 > 500) deja «almacenado» y «repetido» sin medir (`not_measured_budget`, `completedProofs: []`), conserva la petición del tracker de la carga principal con respuesta 200 y no añade descartes; (b) 300 peticiones en la recarga y 300 en el contexto limpio (600 entre las dos) se completan ambas: `measured`, `completedProofs: ["stored", "repeated"]`, sin diagnósticos. Esto verifica el cupo por etapa en el navegador real.
 - Tracker (`public-audit-v2-browser-request-tracker`): los bytes de una petición terminada con el tracker en pausa no suman al contador principal ni a su presupuesto; los de una carga auxiliar sí suman al cupo de esa carga.
 
 ## Prueba almacenada: criterio temporal (corrección tras el dictamen de 2026-12-18)
@@ -185,7 +186,7 @@ Sustituye la comparación de «almacenado» contra la primera carga (C2a). Un va
 
 - Módulo (sin navegador, `public-audit-v2-cookieless-repeat.spec.ts`): un valor en la instantánea y enviado por la recarga → `stored`; un valor que la recarga escribe y envía → no `stored`; un valor en la instantánea que la recarga no envía → no `stored`; la lectura ocurre antes de la recarga (orden); fallo de lectura → `failed` con `stored_values_read_failed` y «repetido» sigue; criterio de respuesta real (HSTS 307) aplicado a la recarga; recarga fallida → `failed`; instantánea que no llega a resolverse → `budget` con `budget_exceeded` en `stored_values`; un contexto limpio fallido no anula «almacenado» completado.
 - Módulo (`public-audit-v2-cookieless-measurement.spec.ts`): fallo de huellas en la primera carga → ambas pruebas `failed`, sin tocar la página, sin valores en diagnósticos.
-- Resultado combinado (`public-audit-v2-cookieless-result.spec.ts`): «almacenado» en `budget` con «repetido» completada → `not_measured_budget` con sus proveedores `repeated`.
+- Resultado combinado (`public-audit-v2-cookieless-result.spec.ts`): «almacenado» en `budget` con «repetido» completada → `not_measured_budget`, `completedProofs: ["repeated"]` y sus proveedores `repeated`. «Almacenado» completada con «repetido» en `budget` → `not_measured_budget`, `completedProofs: ["stored"]`, con sus proveedores `stored` aunque no haya ninguno (lo medido no se descarta).
 - Chromium real (`public-audit-v2-browser-observation.chromium.integration.spec.ts`): valor guardado antes de la recarga y enviado en ella → `stored`; un valor que solo la recarga escribe y envía → `measured` sin proveedores; ni el resultado ni los diagnósticos contienen el valor. Este último caso es un guardia de contrato: no distingue por sí solo del código anterior, que tampoco acreditaba esa carga.
 
 ## Pieza C3b-1: evidencia medida publicada antes de elegir (implementada tras bandera)
@@ -196,14 +197,24 @@ Alcance: llevar el resultado categórico de la medición sin cookies (`cookieles
 
 Dos filas nuevas en `evidence` del informe publicado (`parsePublicAuditPublishedEvidenceV1`):
 
-- `identifier_measurement`: una por informe, con el estado de la medición. Campos: `evidenceRef`, `type`, `phase` (`before_consent`), `observedAt` y `status` (`measured` | `not_measured_budget` | `not_measured_failed`). Sirve para distinguir «medido sin hallazgo» (`measured` sin filas de proveedor) de «no medido».
-- `identifier_transmission`: una por proveedor acreditado. Campos: `evidenceRef`, `type`, `phase` (`before_consent`), `observedAt`, `providerId` (identificador del catálogo, `^[a-z0-9-]{1,64}$`) y `proof` (`stored` | `repeated` | `both`).
+- `identifier_measurement`: una por fase, con el estado de la medición. Campos: `evidenceRef`, `type`, `phase`, `observedAt`, `status` (`measured` | `not_measured_budget` | `not_measured_failed`) y `completedProofs` (subconjunto en orden canónico de `stored` y `repeated`). Sirve para distinguir «medido sin hallazgo» (`measured` sin filas de proveedor) de «no medido», y para mostrar «almacenado» completada aunque «repetido» no se haya medido.
+- `identifier_transmission`: una por proveedor acreditado. Campos: `evidenceRef`, `type`, `phase`, `observedAt`, `providerId` (identificador del catálogo, `^[a-z0-9-]{1,64}$`) y `proof` (`stored` | `repeated` | `both`). Una prueba solo acredita si está en `completedProofs` de su medición.
 
 Solo datos categóricos. Nunca aparecen valores, huellas, sal, nombres de parámetro, URLs, nombres de cookie ni de clave de almacenamiento.
 
+#### Compatibilidad de lectura (informes del 2026-12-19)
+
+Los informes V2 publicados con el flag abierto el 2026-12-19 tienen filas `identifier_measurement` **sin** `completedProofs`. Por eso:
+
+- Al **leer** (parser publicado, usado también al servir un informe guardado y en la validación del worker y de persistencia), `completedProofs` es **opcional**: nunca se exige.
+- Si falta, se deriva con la misma regla que el transmisor para payloads antiguos (`legacyCompletedProofs`, `public-audit-identifier-transmission-v1.ts`) y con los proveedores de su misma fase: `measured` ⇒ `["stored", "repeated"]`; un estado no medido ⇒ solo las pruebas que acreditan sus proveedores (sin proveedores, `[]`). Si la derivación produce las dos pruebas en un estado no medido, la fila se rechaza por incoherencia.
+- Si está presente, se valida igual que siempre: conjunto sin repetidos, `measured` exige «almacenado», un estado no medido no puede tener las dos pruebas. Una fila con `completedProofs` incoherente sigue rechazándose.
+- El productor no cambia: los informes nuevos publican `completedProofs` siempre.
+- Cada `identifier_transmission` sigue exigiendo que su prueba esté completada, también cuando la medición es antigua (la prueba se deriva antes de esa comprobación).
+
 ### Reglas
 
-- Coherencia estado-prueba (la misma tabla que C2b): `measured` admite `stored`, `repeated` y `both`; `not_measured_budget` solo `stored`; `not_measured_failed` admite `stored` o `repeated`, nunca `both`.
+- Coherencia estado-prueba y pruebas completadas (la misma regla que C2b): `measured` exige `stored` en `completedProofs`; un estado no medido no tiene las dos; cada proveedor exige su prueba completada (`stored` → `stored`; `repeated` → `repeated`; `both` → las dos).
 - `providers` por fase: `providerId` único y sin duplicados; el orden de publicación es el de `providerId` ascendente.
 - Cada `identifier_transmission` necesita una `identifier_measurement` en su fase. Como máximo una `identifier_measurement` por fase.
 - Ambas filas se publican solo desde la rama `reject`. La observación previa a la elección es una única medición y las dos ramas comparten sus hechos de navegador; la rama viaja en la identidad de `evidenceRef` pero la fila no se duplica (decisión de C3b-1, distinta de las filas de cookies, que sí se duplican por rama).
@@ -217,7 +228,8 @@ Solo datos categóricos. Nunca aparecen valores, huellas, sal, nombres de parám
 
 ### Criterios de aceptación
 
-- Core: la nueva fila acepta exactamente sus campos; rechaza campos extra, `providerId` no canónico, `proof` fuera del conjunto, `both` fuera de `measured`, `stored`-only violado en `budget`, filas sin medición, dos medidas en una fase y `providerId` duplicado; el hecho de captura acepta la clave opcional solo en `before_consent` con el `observedAt` correcto y su ausencia no cambia la salida.
+- Core, compatibilidad: una fila `identifier_measurement` sin `completedProofs` parsea y deriva lo indicado en «Compatibilidad de lectura» (`measured` ⇒ ambas; `not_measured_budget` y `not_measured_failed` sin proveedores ⇒ `[]`, con proveedor `stored` ⇒ `["stored"]`); un proveedor `both` en estado no medido se rechaza; una fila con `completedProofs` incoherente con su estado sigue rechazándose; un informe completo con la forma previa (fixture del navegador con la fila sin el campo) sigue pasando `parsePublicAuditPublishedReportV2` y los parsers público y almacenado.
+- Core: la nueva fila acepta exactamente sus campos y `completedProofs` canónico; rechaza campos extra, `providerId` no canónico, `proof` fuera del conjunto, una prueba no completada que la sostenga (p. ej. `stored` sin «almacenado» completada), `measured` sin «almacenado», filas sin medición, dos medidas en una fase y `providerId` duplicado. El hecho de captura acepta `completedProofs` opcional (sin él se deriva del estado y los proveedores, de forma conservadora) solo en `before_consent` con el `observedAt` correcto.
 - Worker: anotación con y sin campo; bundle volcado en `before_consent`; proyector de filas (sin filas si falta el campo, estados no medidos, proveedores ordenados); recorrido completo observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2` validado; ni el informe serializado ni los diagnósticos contienen valores ni huellas.
 - Fixtures: con el campo ausente el agregado compartido es idéntico.
 - Web: las dos filas se muestran con copy neutro («Identificador transmitido a un proveedor (medido)» y «Medición de identificadores sin cookies»), sin lenguaje legal ni hallazgos.
@@ -232,13 +244,13 @@ Esta pieza se rehízo tras el dictamen jurídico del 2026-12-18. Con lo que mide
 
 - Identificador de regla: `tracker_identifier_candidate_before_choice_v1`. Único código de hallazgo: `tracking_identifier_candidate_repeated`. Las pruebas «almacenado» y «ambas» no generan candidato: pasan a la regla acreditada (sección «Acreditado antes de elegir»). Así cada proveedor tiene como mucho un hallazgo antes de elegir por identificador.
 - Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1): una `identifier_measurement` y, por proveedor, una `identifier_transmission`.
-- **Solo con `status: measured`.** Con `not_measured_budget` o `not_measured_failed` no hay candidato, aunque existan filas de proveedor. Sin medición, o con más de una medición en la fase, no hay candidato.
+- **Solo con «repetido» completada** (`completedProofs` incluye `repeated`). Sin ella no hay candidato, aunque existan filas de proveedor. Sin medición, o con más de una medición en la fase, no hay candidato.
 - Un candidato por proveedor. Un proveedor exento (`google-tag-manager`, `matomo-cloud`) no genera candidato.
 - Forma del candidato: estatus `candidate`, clasificación `legal`, fase `before_consent`, severidad `grave` (como los candidatos tras rechazar), certeza `possible`, `sourceRefs` y `legalBasisRefs` vacíos.
 - `evidenceRefs`: la fila `identifier_transmission` del proveedor y la fila `identifier_measurement` medida.
 - **Sin consecuencia legal, sin precepto, sin multa y sin autoridad.** No entra en el resumen (`confirmed_legal_violation` no se alcanza), ni en la nota (la rúbrica solo puntúa hallazgos acreditados), ni en las fuentes del informe.
 - La prueba observada se publica en la fila de transmisión. La web la muestra como «Prueba observada» en la sección «Pendiente de confirmar». Nunca se publican valores, huellas, sal, nombres de parámetro ni URLs.
-- Validación causal: el grupo se recalcula desde las filas publicadas de `before_consent`. Debe existir una medición `measured`, la fila de transmisión del proveedor, y el código debe coincidir con su prueba observada. Cualquier otra combinación falla.
+- Validación causal: el grupo se recalcula desde las filas publicadas de `before_consent`. Debe existir una medición de la fase con la prueba del proveedor completada, la fila de transmisión del proveedor, y el código debe coincidir con su prueba observada. Cualquier otra combinación falla.
 - Con la bandera apagada no hay evidencia y, por tanto, no hay candidato. Los fixtures compartidos no cambian.
 
 ### Correlación de la prueba `both` (corrección C3b-2)
@@ -266,8 +278,8 @@ El hallazgo acreditado de «almacenado» y «ambas» está implementado (secció
 
 ### Criterios de aceptación de C3b-2
 
-- Core: la regla reconoce solo filas `measured`; no genera candidato con `budget`, `failed`, sin medición o con dos mediciones; excluye GTM y Matomo; un candidato por proveedor con su código de prueba; el candidato no tiene fuente, base legal ni consecuencia; la validación causal acepta el grupo correcto y rechaza la falta de medición `measured`, la fila ausente, un código que no coincide con la prueba o referencias ajenas; el copy registra los tres códigos con los textos indicados; la lista causal incluye la regla.
-- Worker: el candidato se produce desde la evidencia publicada solo para «repetido» (las pruebas «almacenado» y «ambas» pasan a la regla acreditada); sin medición `measured` no hay candidato; sin evidencia el resultado es vacío; el recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) produce el candidato sin consecuencia y el resumen no cambia; el informe serializado no contiene valores ni huellas. La correlación `both` por huella: misma huella → `both`; huellas distintas → `stored`; solo repetido → `repeated`.
+- Core: la regla exige «repetido» completada; no genera candidato sin esa prueba, sin medición o con dos mediciones; excluye GTM y Matomo; un candidato por proveedor con su código de prueba; el candidato no tiene fuente, base legal ni consecuencia; la validación causal acepta el grupo correcto y rechaza la falta de «repetido» completada, la fila ausente, un código que no coincide con la prueba o referencias ajenas; el copy registra los tres códigos con los textos indicados; la lista causal incluye la regla.
+- Worker: el candidato se produce desde la evidencia publicada solo para «repetido» (las pruebas «almacenado» y «ambas» pasan a la regla acreditada); sin «repetido» completada no hay candidato; sin evidencia el resultado es vacío; el recorrido completo (observación → anotación → bundle → agregado → `parsePublicAuditPublishedReportV2`) produce el candidato sin consecuencia y el resumen no cambia; el informe serializado no contiene valores ni huellas. La correlación `both` por huella: misma huella → `both`; huellas distintas → `stored`; solo repetido → `repeated`.
 - Web: el candidato aparece en «Pendiente de confirmar» con «Prueba observada», sin lenguaje legal, sin multa y sin entrar en los incumplimientos acreditados.
 - Con la bandera apagada los fixtures y el informe no cambian.
 
@@ -278,7 +290,7 @@ Alcance: convertir en **hallazgo legal acreditado** la transmisión de un identi
 ### Regla
 
 - Identificador: `tracker_identifier_before_choice_v1`. Código de hallazgo: `tracking_identifier_before_choice`. Clasificación `legal`, fase `before_consent`, estado `accredited`, certeza `confirmed`, severidad `grave`.
-- Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1). Exactamente una `identifier_measurement` con estado `measured` y, por proveedor, sus `identifier_transmission` con prueba `stored` o `both`. Sin medición `measured` no hay hallazgo.
+- Entrada: las filas publicadas de `before_consent` de la medición sin cookies (C3b-1). Exactamente una `identifier_measurement` con «almacenado» completada (`completedProofs` incluye `stored`; el estado global puede ser `measured` o `not_measured_budget`/`not_measured_failed` si «repetido» no se completó) y, por proveedor, sus `identifier_transmission` con prueba `stored` o `both`. Sin «almacenado» completada no hay hallazgo.
 - Un hallazgo por proveedor. `google-tag-manager` y `matomo-cloud` no generan hallazgo (lista `PUBLIC_AUDIT_TRACKER_STORAGE_EXEMPTION_CANDIDATE_PROVIDERS_V1`).
 - `evidenceRefs`: la fila `identifier_transmission` del proveedor y la fila `identifier_measurement`, igual que el candidato.
 - Fundamento y consecuencia: los de la regla A (LSSI art. 22.2; tipificación art. 38.4.g; máximo legal de 30.000 € según art. 39.1; AEPD según art. 43.1; vía de oficio o denuncia). Sin acumulación automática: el bloque común lo indica. Solo cambia la conducta publicada: `tracker_identifier_without_consent`.
@@ -301,7 +313,7 @@ Caso `stored` o `both` con huellas distintas: el combinador (`public-audit-v2-co
 
 ### Validación causal
 
-`validateTrackerIdentifierBeforeChoiceGroup` (core) acepta el grupo solo si el hallazgo es acreditado, legal, confirmado, de fase `before_consent` y código `tracking_identifier_before_choice`; si sus `evidenceRefs` coinciden con la medición `measured` y la transmisión `stored` o `both` de un proveedor no exento; y si severidad, fuentes y base legal coinciden con el cálculo. Un hallazgo degradado a candidato o con otras filas se rechaza.
+`validateTrackerIdentifierBeforeChoiceGroup` (core) acepta el grupo solo si el hallazgo es acreditado, legal, confirmado, de fase `before_consent` y código `tracking_identifier_before_choice`; si sus `evidenceRefs` coinciden con la medición de la fase (con «almacenado» completada) y la transmisión `stored` o `both` de un proveedor no exento; y si severidad, fuentes y base legal coinciden con el cálculo. Un hallazgo degradado a candidato o con otras filas se rechaza.
 
 ### Textos y presentación
 
@@ -339,9 +351,9 @@ Alcance: la prueba «almacenado» con una petición iniciada DESPUÉS del rechaz
 ### Estados y contrato
 
 - La medición va en la lectura `afterReject` (`applied`) como `cookielessIdentifier`, solo con la prueba `stored`:
-  - `measured`: la recarga se completó. Puede traer proveedores o ninguno (medido sin hallazgo).
-  - `not_measured_budget`: el presupuesto de 15 s se agotó. Sin proveedores.
-  - `not_measured_failed`: lectura de la instantánea, recarga o carga incompleta fallida. Sin proveedores.
+  - `measured`: la recarga se completó (`completedProofs: ["stored"]`). Puede traer proveedores o ninguno (medido sin hallazgo).
+  - `not_measured_budget`: el presupuesto de 15 s se agotó. Sin proveedores ni pruebas completadas (`completedProofs: []`).
+  - `not_measured_failed`: lectura de la instantánea, recarga o carga incompleta fallida. Sin proveedores ni pruebas completadas.
 - El validador exige el campo en una lectura `applied` solo si la medición tras rechazar se pidió, y rechaza `repeated`, `both` y `not_measured_disabled` (`after_reject_cookieless_invalid`).
 - Diagnósticos internos nuevos (códigos cerrados, sin valores): etapa `after_reject_reload` con `reload_failed`, `load_incomplete`, `budget_exceeded`, `probe_aborted`; etapa `stored_values` con `stored_values_read_failed`.
 
@@ -355,7 +367,7 @@ Alcance: la prueba «almacenado» con una petición iniciada DESPUÉS del rechaz
 
 - Regla: `tracker_identifier_accredited_after_reject_v1`. Se usa este nombre porque `tracker_identifier_after_reject_v1` ya es la regla CANDIDATA por URL tras rechazar (`tracking_identifier_request_after_reject`).
 - Código: `tracking_identifier_after_reject`. Clasificación `legal`, fase `rejected`, estado `accredited`, severidad `grave`, certeza `confirmed`.
-- Entrada: exactamente una `identifier_measurement` de la fase `rejected` con estado `measured` y, por proveedor no exento (`google-tag-manager` y `matomo-cloud` quedan fuera), su `identifier_transmission` con prueba `stored`. Un hallazgo por proveedor. `evidenceRefs`: la fila de transmisión y la medición tras rechazar.
+- Entrada: exactamente una `identifier_measurement` de la fase `rejected` con «almacenado» completada (`completedProofs: ["stored"]`) y, por proveedor no exento (`google-tag-manager` y `matomo-cloud` quedan fuera), su `identifier_transmission` con prueba `stored`. Un hallazgo por proveedor. `evidenceRefs`: la fila de transmisión y la medición tras rechazar.
 - Fundamento y consecuencia: los de la regla antes de elegir (LSSI art. 22.2; tipificación 38.4.g; máximo legal de 30.000 € según 39.1.c; AEPD según 43.1; vía de oficio o denuncia), con la conducta `tracker_identifier_after_reject`. Sin acumulación automática.
 - Texto publicado (`tracking_identifier_after_reject`): título «Incumplimiento legal acreditado: acceso a identificadores de seguimiento tras rechazar el consentimiento»; descripción «Después de rechazar el consentimiento, se acreditó el acceso a información del equipo terminal y la transmisión de un identificador a un proveedor para una finalidad de seguimiento no exenta. Este acceso sin consentimiento incumple el artículo 22.2 de la LSSI.» más el bloque jurídico común. Conducta en la web: «Acceso a información del equipo terminal y transmisión de un identificador de seguimiento tras rechazar el consentimiento».
 - Validación causal: recalcula el hallazgo desde las filas `rejected` medidas; exige `accredited`, `confirmed`, fase `rejected` y `evidenceRefs` exactas.

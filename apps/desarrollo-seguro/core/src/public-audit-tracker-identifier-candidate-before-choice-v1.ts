@@ -9,7 +9,8 @@ import type { PublicAuditPublishedEvidenceV1 } from "./public-audit-published-re
  *
  * Las pruebas «almacenado» y «ambas» se acreditan con `tracker_identifier_before_choice_v1` (módulo hermano), así que
  * cada transmisión cae en exactamente una de las dos reglas y ningún proveedor tiene a la vez candidato y acreditado.
- * Solo cuenta con la medición en estado `measured`. Opera sobre la evidencia publicada y nunca lee valores ni huellas.
+ * Solo cuenta con una prueba «repetido» completada en la medición de la fase (`completedProofs`). Opera sobre la evidencia
+ * publicada y nunca lee valores ni huellas.
  * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-cookieless-identifier-tracking.md (C3b-2).
  */
 export const PUBLIC_AUDIT_TRACKER_IDENTIFIER_CANDIDATE_BEFORE_CHOICE_RULE_V1 = "tracker_identifier_candidate_before_choice_v1" as const;

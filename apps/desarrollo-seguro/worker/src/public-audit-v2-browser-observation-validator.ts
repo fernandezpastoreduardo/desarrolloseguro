@@ -1,6 +1,8 @@
 import {
+  PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS,
   PUBLIC_AUDIT_V2_COOKIELESS_PROOFS,
   PUBLIC_AUDIT_V2_COOKIELESS_STATUSES,
+  type PublicAuditV2CookielessCompletedProof,
   type PublicAuditV2CookielessProof,
   MAX_COOKIES,
   MAX_STORAGE_KEYS,
@@ -59,7 +61,7 @@ const STORAGE_KEYS = ["storageKind", "keyName", "hostname"] as const;
  * (causa interna); `afterReject` solo aparece en observaciones observadas cuando se pidió el paso posterior.
  */
 const OBSERVATION_OPTIONAL_KEYS = ["navigationCauseCode", "afterReject", "cookielessIdentifier"] as const;
-const COOKIELESS_KEYS = ["status", "providers"] as const;
+const COOKIELESS_KEYS = ["status", "completedProofs", "providers"] as const;
 const COOKIELESS_PROVIDER_KEYS = ["providerId", "proof"] as const;
 /** Tope de proveedores publicables en la medición sin cookies; por encima el resultado es inválido, nunca se recorta. */
 export const MAX_COOKIELESS_PROVIDERS = 64;
@@ -67,7 +69,7 @@ const COOKIELESS_PROVIDER_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const AFTER_REJECT_APPLIED_KEYS = [
   "status", "observedAt", "cookies", "webStorage", "thirdPartyRequests", "pageLoad", "pendingRequestCount",
 ] as const;
-/** Tras rechazar, la medición sin cookies solo tiene la prueba «almacenado»: nunca `repeated` ni `both`. */
+/** Tras rechazar, la medición sin cookies solo tiene la prueba «almacenado»: nunca «repetido» completada, ni `repeated` ni `both`. */
 const AFTER_REJECT_COOKIELESS_KEYS = [...AFTER_REJECT_APPLIED_KEYS, "cookielessIdentifier"] as const;
 const AFTER_REJECT_NON_APPLIED_KEYS = ["status"] as const;
 const AFTER_REJECT_STATUS_VALUES: readonly unknown[] = ["applied", ...PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES];
@@ -199,19 +201,44 @@ function checkCookieless(
     issues.add("observation_cookieless_unexpected");
     return;
   }
-  for (const issue of cookielessIssues(value.cookielessIdentifier)) issues.add(issue);
+  const cookieless = cookielessIssues(value.cookielessIdentifier);
+  for (const issue of cookieless) issues.add(issue);
+  // La medición antes de elegir es `measured` solo con las dos pruebas completadas (la de tras rechazar solo tiene «almacenado»).
+  const measured = isRecord(value.cookielessIdentifier) && value.cookielessIdentifier.status === "measured";
+  if (cookieless.length === 0 && measured && (value.cookielessIdentifier as { completedProofs: unknown[] }).completedProofs.length !== 2) {
+    issues.add("cookieless_status_invalid");
+  }
 }
+
 
 function cookielessIssues(value: unknown): ObservationIssueCode[] {
   if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return ["cookieless_shape_invalid"];
   if (!PUBLIC_AUDIT_V2_COOKIELESS_STATUSES.includes(value.status as never)) return ["cookieless_status_invalid"];
+  const completed = value.completedProofs;
+  if (!isCanonicalCompletedProofs(completed)) return ["cookieless_shape_invalid"];
+  // `measured` exige «almacenado» completada; un estado no medido no puede tener las dos pruebas completadas.
+  if (value.status === "measured" && !completed.includes("stored")) return ["cookieless_status_invalid"];
+  if (value.status !== "measured" && completed.length === PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS.length) return ["cookieless_status_invalid"];
   const providers = value.providers;
   if (!Array.isArray(providers) || providers.length > MAX_COOKIELESS_PROVIDERS) return ["cookieless_providers_invalid"];
-  // Sin medición de la bandera no hay proveedores; un estado no medido solo trae pruebas ya completadas, nunca `both`.
-  if (value.status === "not_measured_disabled" && providers.length > 0) return ["cookieless_providers_invalid"];
+  // Sin medición de la bandera no hay proveedores ni pruebas completadas.
+  if (value.status === "not_measured_disabled" && (providers.length > 0 || completed.length > 0)) return ["cookieless_providers_invalid"];
   if (!providers.every(isCookielessProvider) || !isStrictlyAscendingProviderIds(providers)) return ["cookieless_providers_invalid"];
-  if (value.status !== "measured" && providers.some((provider) => provider.proof === "both")) return ["cookieless_providers_invalid"];
+  if (!providers.every((provider) => isProofCompleted(completed, provider.proof))) return ["cookieless_providers_invalid"];
   return [];
+}
+
+function isCanonicalCompletedProofs(value: unknown): value is PublicAuditV2CookielessCompletedProof[] {
+  if (!Array.isArray(value)) return false;
+  const canonical = PUBLIC_AUDIT_V2_COOKIELESS_COMPLETED_PROOFS.filter((proof) => value.includes(proof));
+  return canonical.length === value.length && canonical.every((proof, index) => proof === value[index]);
+}
+
+/** Una prueba publicada solo acredita si está completada: `both` exige las dos. */
+function isProofCompleted(completed: readonly string[], proof: string): boolean {
+  if (proof === "stored") return completed.includes("stored");
+  if (proof === "repeated") return completed.includes("repeated");
+  return completed.includes("stored") && completed.includes("repeated");
 }
 
 function isCookielessProvider(value: unknown): value is { providerId: string; proof: PublicAuditV2CookielessProof } {
@@ -255,6 +282,8 @@ function afterRejectIssues(value: unknown, cookielessRequested: boolean): Observ
 function afterRejectCookielessIssuesAreEmpty(value: unknown): boolean {
   if (!isRecord(value) || !hasExactKeys(value, COOKIELESS_KEYS)) return false;
   if (value.status === "not_measured_disabled" || cookielessIssues(value).length > 0) return false;
+  // Tras rechazar no hay prueba «repetido»: ni pruebas completadas de ese tipo ni proveedores con esa prueba.
+  if ((value.completedProofs as string[]).includes("repeated")) return false;
   return (value.providers as Array<{ proof: string }>).every((provider) => provider.proof === "stored");
 }
 

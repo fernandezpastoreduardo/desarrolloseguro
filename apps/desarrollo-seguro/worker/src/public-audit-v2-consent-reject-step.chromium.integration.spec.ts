@@ -308,7 +308,7 @@ document.querySelector("button").addEventListener("click", () => { localStorage.
     expect(result.status).toBe("observed");
     expect(result.afterReject).toMatchObject({ status: "applied", pageLoad: "complete" });
     if (result.afterReject?.status !== "applied") throw new Error("afterReject_not_applied");
-    expect(result.afterReject.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(result.afterReject.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored"], providers: [] });
     expect(JSON.stringify(result)).not.toContain(SECRET_STORAGE);
   });
 });

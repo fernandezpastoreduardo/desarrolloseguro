@@ -1,4 +1,5 @@
 import type {
+  PublicAuditV2CookielessCompletedProof,
   PublicAuditV2CookielessIdentifier,
   PublicAuditV2CookielessProof,
   PublicAuditV2CookielessProvider,
@@ -10,7 +11,8 @@ import type {
  *
  * - `measured` solo si la prueba «almacenado» y la prueba «repetido» se completaron.
  * - Si la prueba «repetido» no se completó (presupuesto o fallo), los proveedores con prueba «almacenado» ya obtenida
- *   se conservan: son evidencia positiva independiente. Lo mismo a la inversa con «repetido» completada.
+ *   se conservan, y `completedProofs` indica que «almacenado» está completada: es evidencia positiva independiente. Lo
+ *   mismo a la inversa con «repetido» completada.
  * - Un fallo real (cualquiera de las dos) tiene prioridad sobre el presupuesto agotado.
  * - `both` solo si una MISMA huella cumple «almacenado» y «repetido». Si las dos pruebas recaen en huellas distintas
  *   del mismo proveedor, se publica `stored` (prueba más fuerte de las dos) y nunca `both`.
@@ -56,7 +58,15 @@ export function buildCookielessIdentifier(
       repeatedByProvider[providerId] ?? [],
     ),
   }));
-  return { status: statusOf(stored, repeat), providers };
+  return { status: statusOf(stored, repeat), completedProofs: completedProofsOf(stored, repeat), providers };
+}
+
+/** Pruebas completadas, en orden canónico. Una prueba no completada nunca aparece, aunque la otra sí. */
+function completedProofsOf(stored: StoredProofOutcome, repeat: RepeatProofOutcome): PublicAuditV2CookielessCompletedProof[] {
+  const proofs: PublicAuditV2CookielessCompletedProof[] = [];
+  if (stored.status === "completed") proofs.push("stored");
+  if (repeat.status === "completed") proofs.push("repeated");
+  return proofs;
 }
 
 function statusOf(stored: StoredProofOutcome, repeat: RepeatProofOutcome): PublicAuditV2CookielessStatus {

@@ -24,8 +24,8 @@ const FINDING_ID = "11111111-1111-4111-8111-111111111111";
 const OTHER_FINDING_ID = "22222222-2222-4222-8222-222222222222";
 const MEASUREMENT_REF = "m-1";
 
-const measurement = (status: "measured" | "not_measured_budget" | "not_measured_failed" = "measured", evidenceRef = MEASUREMENT_REF) =>
-  ({ evidenceRef, type: "identifier_measurement", phase: "before_consent", observedAt: AT, status }) as PublicAuditPublishedEvidenceV1;
+const measurement = (status: "measured" | "not_measured_budget" | "not_measured_failed" = "measured", evidenceRef = MEASUREMENT_REF, completedProofs: ("stored" | "repeated")[] = status === "measured" ? ["stored", "repeated"] : []) =>
+  ({ evidenceRef, type: "identifier_measurement", phase: "before_consent", observedAt: AT, status , completedProofs }) as PublicAuditPublishedEvidenceV1;
 const transmission = (evidenceRef: string, providerId: string, proof: "stored" | "repeated" | "both" = "stored", phase = "before_consent") =>
   ({ evidenceRef, type: "identifier_transmission", phase, observedAt: AT, providerId, proof }) as PublicAuditPublishedEvidenceV1;
 const idFor = (group: { providerId: string }) => group.providerId === "example-ads" ? OTHER_FINDING_ID : FINDING_ID;

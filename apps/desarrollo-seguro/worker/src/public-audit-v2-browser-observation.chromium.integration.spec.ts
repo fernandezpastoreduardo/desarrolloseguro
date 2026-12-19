@@ -272,7 +272,7 @@ ${body}</main></body></html>`);
     const { result, diagnostics } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: true, writeOnlyOnReload: true });
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] });
     expect(diagnostics).toEqual([]);
     expect(JSON.stringify(result)).not.toContain(VISITOR_VALUE);
   });
@@ -281,7 +281,7 @@ ${body}</main></body></html>`);
     const { result, diagnostics } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: "ds-sent-other-77", cookieless: true });
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] });
     expect(diagnostics).toEqual([]);
     expect(JSON.stringify(result)).not.toContain("ds-sent-other-77");
   });
@@ -340,7 +340,7 @@ ${body}</main></body></html>`);
     });
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] });
     expect(result.thirdPartyRequests).toEqual([
       expect.objectContaining({ hostname: "static.hotjar.com", outcome: "completed", hasIdentifierParam: true }),
     ]);
@@ -353,7 +353,7 @@ ${body}</main></body></html>`);
     const { result, diagnostics } = await observeRepeatable(REPEATED_SCRIPT);
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "repeated" }] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "repeated" }] });
     // Las cargas auxiliares no cambian la observación: solo consta la primera carga.
     expect(result.thirdPartyRequests).toEqual([
       { hostname: ANALYTICS_HOST, resourceType: "image", statusCode: 200, outcome: "completed", hasIdentifierParam: true },
@@ -365,14 +365,14 @@ ${body}</main></body></html>`);
   it("publishes no provider when the identifier changes on every load", { timeout: 60_000 }, async () => {
     const { result, diagnostics } = await observeRepeatable(`var id = "ds-dist-" + Math.random().toString(36).slice(2);`);
 
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] });
     expect(diagnostics).toEqual([]);
   });
 
   it("publishes no provider when a fixed site parameter also appears in the clean context, without leaking it", { timeout: 60_000 }, async () => {
     const { result, diagnostics } = await observeRepeatable(`var id = "ds-site-fixed-0001";`);
 
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] });
     expect(diagnostics).toEqual([]);
     expect(JSON.stringify({ result, diagnostics })).not.toContain("ds-site-fixed-0001");
   });
@@ -382,7 +382,7 @@ ${body}</main></body></html>`);
       `var id = window.name.length >= 8 ? window.name : (window.name = "ds-both-" + Math.random().toString(36).slice(2)); localStorage.setItem("ds_visitor", id);`,
     );
 
-    expect(result.cookielessIdentifier).toEqual({ status: "measured", providers: [{ providerId: "google-analytics", proof: "both" }] });
+    expect(result.cookielessIdentifier).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "google-analytics", proof: "both" }] });
     expect(diagnostics).toEqual([]);
     expect(JSON.stringify(result)).not.toContain("ds-both-");
   });
@@ -432,10 +432,61 @@ if (performance.getEntriesByType("navigation")[0].type === "reload") {
       },
     });
 
-    expect(result).toMatchObject({ status: "observed", cookielessIdentifier: { status: "not_measured_budget", providers: [] } });
+    expect(result).toMatchObject({ status: "observed", cookielessIdentifier: { status: "not_measured_budget", completedProofs: [], providers: [] } });
     expect(result.thirdPartyRequests).toEqual([expect.objectContaining({ hostname: TRACKER_HOST, statusCode: 200, outcome: "completed" })]);
     expect(result.discardedEntries).toBe(0);
     expect(diagnostics).toEqual([{ type: "public_audit_v2_cookieless_identifier", stage: "repeat_reload", causeCode: "budget_exceeded" }]);
+    expect(proxiedHostnames).toEqual(expect.arrayContaining([FIXTURE_HOST, TRACKER_HOST]));
+  });
+
+  it("keeps each auxiliary stage on its own cap: 300 requests in the reload and 300 in the clean context both complete in real Chromium", { timeout: 120_000 }, async () => {
+    // Cada carga hace 300 peticiones. Ambas juntas (600) superan el cupo de 500 de una etapa: con un cupo compartido, la
+    // recarga consumía el cupo y el contexto limpio se cortaba. Con un cupo por etapa las dos pruebas se completan.
+    const beaconCount = 300;
+    const fixture = createServer((request, response) => {
+      if (request.url?.startsWith("/beacon.gif") || request.url?.startsWith("/pixel.gif")) {
+        response.writeHead(200, { "content-type": "image/gif" });
+        response.end(Buffer.from("GIF89a"));
+        return;
+      }
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(`<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<script>
+for (let index = 0; index < ${beaconCount}; index += 1) new Image().src = "/beacon.gif?i=" + index;
+</script>
+<img alt="" src="http://${TRACKER_HOST}/pixel.gif?id=1"></main></body></html>`);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxiedHostnames: string[] = [];
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
+
+    const result = await observePublicAuditV2BeforeChoice({
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (launchOptions) => chromium.launch(launchOptions),
+      timeoutMs: 100_000,
+      cookieless: {
+        catalog: createDefaultPublicAuditTrackerCatalogV2(),
+        writeDiagnostic: (diagnostic: PublicAuditV2CookielessDiagnostic) => diagnostics.push(diagnostic),
+      },
+    });
+
+    expect(result).toMatchObject({
+      status: "observed",
+      cookielessIdentifier: { status: "measured", completedProofs: ["stored", "repeated"], providers: [] },
+    });
+    expect(diagnostics).toEqual([]);
     expect(proxiedHostnames).toEqual(expect.arrayContaining([FIXTURE_HOST, TRACKER_HOST]));
   });
 

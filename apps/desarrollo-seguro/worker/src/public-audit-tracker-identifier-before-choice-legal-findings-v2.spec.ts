@@ -6,7 +6,7 @@ import { evaluatePublicAuditTrackerIdentifierBeforeChoiceLegalFindingsV2 } from 
 const AT = "2026-12-18T10:00:00.000Z";
 const MEASUREMENT = "m-1";
 const measurement = (status: "measured" | "not_measured_budget" | "not_measured_failed" = "measured") =>
-  ({ evidenceRef: MEASUREMENT, type: "identifier_measurement", phase: "before_consent", observedAt: AT, status }) as PublicAuditPublishedEvidenceV1;
+  ({ evidenceRef: MEASUREMENT, type: "identifier_measurement", phase: "before_consent", observedAt: AT, status, completedProofs: status === "measured" ? ["stored", "repeated"] : [] }) as PublicAuditPublishedEvidenceV1;
 const transmission = (evidenceRef: string, providerId: string, proof: "stored" | "repeated" | "both") =>
   ({ evidenceRef, type: "identifier_transmission", phase: "before_consent", observedAt: AT, providerId, proof }) as PublicAuditPublishedEvidenceV1;
 const ids = () => {

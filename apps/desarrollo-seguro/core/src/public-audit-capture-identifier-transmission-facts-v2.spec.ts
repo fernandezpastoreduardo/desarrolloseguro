@@ -36,7 +36,7 @@ function envelope(beforeConsent: Record<string, unknown>): unknown {
   };
 }
 
-const MEASURED = { status: "measured", providers: [{ providerId: "alpha-ads", proof: "stored" }] };
+const MEASURED = { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "alpha-ads", proof: "stored" }] };
 
 describe("public audit capture deterministic facts v2: identifierTransmission (C3b-1)", () => {
   it("keeps the measurement dated at the initial checkpoint of before_consent", () => {
@@ -64,6 +64,9 @@ describe("public audit capture deterministic facts v2: identifierTransmission (C
     }))).toThrow();
     expect(() => parsePublicAuditCaptureDeterministicFactsV2(envelope({
       identifierTransmission: { observedAt: BASE_TIME, status: "not_measured_budget", providers: [{ providerId: "alpha-ads", proof: "both" }] },
+    }))).toThrow();
+    expect(() => parsePublicAuditCaptureDeterministicFactsV2(envelope({
+      identifierTransmission: { observedAt: BASE_TIME, status: "not_measured_budget", completedProofs: ["stored", "repeated"], providers: [] },
     }))).toThrow();
   });
 

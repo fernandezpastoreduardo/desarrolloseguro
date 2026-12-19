@@ -8,7 +8,7 @@ export type PrivacyBrowserRequestDecision = {
 };
 
 /**
- * Cupo propio de una prueba auxiliar. Mientras está activo, las peticiones cuentan aquí y no en el contador principal.
+ * Cupo propio de una etapa auxiliar. Mientras está activo, las peticiones cuentan aquí y no en el contador principal.
  * `countRequest` devuelve `false` cuando el cupo ya no admite más peticiones; la petición se bloquea.
  */
 export type AuxiliaryRequestCounter = {

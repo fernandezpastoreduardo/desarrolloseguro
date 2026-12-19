@@ -69,10 +69,10 @@ describe("medición sin cookies: anotación y proyección de filas (C3b-1)", () 
 
   it("annotates the categorical measurement only, and refuses the reserved disabled state", () => {
     const annotated = annotateBrowserObservationWithRecognition(observation({
-      status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }],
+      status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }],
     }), SITE, CATALOG);
-    expect(annotated.identifierTransmission).toEqual({ status: "measured", providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
-    expect(() => annotateBrowserObservationWithRecognition(observation({ status: "not_measured_disabled", providers: [] }), SITE, CATALOG))
+    expect(annotated.identifierTransmission).toEqual({ status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "synthetic-ads", proof: "stored" }] });
+    expect(() => annotateBrowserObservationWithRecognition(observation({ status: "not_measured_disabled", completedProofs: [], providers: [] }), SITE, CATALOG))
       .toThrow();
   });
 
@@ -83,6 +83,7 @@ describe("medición sin cookies: anotación y proyección de filas (C3b-1)", () 
   it("projects one measurement row and one row per provider, once, from the reject branch", () => {
     const rows = projectIdentifierTransmissionEvidenceV2(facts({
       status: "measured",
+      completedProofs: ["stored", "repeated"],
       providers: [{ providerId: "alpha-ads", proof: "both" }, { providerId: "beta-metrics", proof: "repeated" }],
     }));
     expect(rows).toEqual([
@@ -96,9 +97,9 @@ describe("medición sin cookies: anotación y proyección de filas (C3b-1)", () 
   });
 
   it("projects the not measured states with their own status and no rows for a measured-without-providers case", () => {
-    expect(projectIdentifierTransmissionEvidenceV2(facts({ status: "not_measured_budget", providers: [] })))
+    expect(projectIdentifierTransmissionEvidenceV2(facts({ status: "not_measured_budget", completedProofs: [], providers: [] })))
       .toEqual([expect.objectContaining({ type: "identifier_measurement", status: "not_measured_budget" })]);
-    expect(projectIdentifierTransmissionEvidenceV2(facts({ status: "measured", providers: [] })))
+    expect(projectIdentifierTransmissionEvidenceV2(facts({ status: "measured", completedProofs: ["stored", "repeated"], providers: [] })))
       .toEqual([expect.objectContaining({ type: "identifier_measurement", status: "measured" })]);
   });
 });
@@ -106,8 +107,8 @@ describe("medición sin cookies: anotación y proyección de filas (C3b-1)", () 
 describe("medición sin cookies tras rechazar: proyección de filas de la fase rejected", () => {
   it("projects the rejected-phase rows at after_action, apart from the before_consent rows", () => {
     const rows = projectIdentifierTransmissionEvidenceV2(facts(
-      { status: "measured", providers: [{ providerId: "alpha-ads", proof: "repeated" }] },
-      { status: "measured", providers: [{ providerId: "alpha-ads", proof: "stored" }] },
+      { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "alpha-ads", proof: "repeated" }] },
+      { status: "measured", completedProofs: ["stored", "repeated"], providers: [{ providerId: "alpha-ads", proof: "stored" }] },
     ));
     expect(rows).toEqual([
       expect.objectContaining({ type: "identifier_measurement", phase: "before_consent", observedAt: OBSERVED_AT }),
@@ -121,7 +122,7 @@ describe("medición sin cookies tras rechazar: proyección de filas de la fase r
 
   it("projects nothing for the rejected phase when the after-reject measurement is absent", () => {
     expect(projectIdentifierTransmissionEvidenceV2(facts(undefined, undefined))).toEqual([]);
-    expect(projectIdentifierTransmissionEvidenceV2(facts(undefined, { status: "not_measured_failed", providers: [] })))
+    expect(projectIdentifierTransmissionEvidenceV2(facts(undefined, { status: "not_measured_failed", completedProofs: [], providers: [] })))
       .toEqual([expect.objectContaining({ type: "identifier_measurement", phase: "rejected", status: "not_measured_failed" })]);
   });
 });

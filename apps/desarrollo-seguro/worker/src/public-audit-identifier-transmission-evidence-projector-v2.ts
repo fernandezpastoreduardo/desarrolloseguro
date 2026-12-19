@@ -37,7 +37,7 @@ function projectPhaseRows(
   return [
     {
       evidenceRef: ref("identifier_measurement", 1), phase, observedAt,
-      type: "identifier_measurement", status: measurement.status,
+      type: "identifier_measurement", status: measurement.status, completedProofs: measurement.completedProofs,
     },
     ...measurement.providers.map((provider, index): PublicAuditPublishedEvidenceV1 => ({
       evidenceRef: ref("identifier_transmission", index + 1), phase, observedAt,
