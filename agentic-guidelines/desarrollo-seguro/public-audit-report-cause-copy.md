@@ -3,7 +3,7 @@
 ## Problema
 
 La vista del informe muestra «Causa técnica registrada.» para toda causa que no esté en `CAUSE_LABELS`
-([`public-audit-report-copy.ts`](../../apps/desarrollo-seguro/web/src/public-scan-portal/public-audit-report-copy.ts)).
+([`public-audit-report-copy.ts`](../../apps/desarrollo-seguro/web/src/public-audit-v2/report/public-audit-report-copy.ts)).
 Los informes V2 publican las causas de captura `capture_observation_incomplete`, `capture_timeout`,
 `capture_protocol_failed` y `capture_budget_exceeded` (y `assessment_incomplete` en diagnósticos), de modo que un informe
 incompleto no explica qué ocurrió. Se comprobó el 2026-12-17 con el informe de un análisis real.

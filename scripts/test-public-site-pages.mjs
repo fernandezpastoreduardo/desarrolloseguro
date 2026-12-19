@@ -548,7 +548,7 @@ assert.match(appThemeStyles, /@use "\.\.\/\.\.\/\.\.\/\.\.\/desarrollo-seguro\/s
 assert.match(styles[1], /var\(--ds-accent\)/u, "the app reads the shared theme tokens");
 for (const appSassFile of [
   "apps/desarrollo-seguro/web/src/public-scan-portal/public-scan-portal.scss",
-  "apps/desarrollo-seguro/web/src/public-scan-portal/public-audit-report.scss",
+  "apps/desarrollo-seguro/web/src/public-audit-v2/report/public-audit-report.scss",
   "apps/desarrollo-seguro/web/src/public-audit-v2/public-audit-v2-page.scss",
   "apps/desarrollo-seguro/web/src/public-audit-v2/public-audit-v2-admission.scss",
   "apps/desarrollo-seguro/web/src/first-entry-notice/first-entry-notice.scss",

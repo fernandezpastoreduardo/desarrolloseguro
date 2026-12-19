@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import browserAggregateText from "../../../test-fixtures/public-audit-v2-browser-aggregate.json?raw";
-import { publicAuditReportV2Fixture } from "../public-scan-portal/public-audit-report-test-fixture.js";
+import { publicAuditReportV2Fixture } from "./report/public-audit-report-test-fixture.js";
 import { createPublicAuditV2ReadApi, PublicAuditV2ReadApiError } from "./public-audit-v2-api.js";
 
 const HOST = "example.org";
