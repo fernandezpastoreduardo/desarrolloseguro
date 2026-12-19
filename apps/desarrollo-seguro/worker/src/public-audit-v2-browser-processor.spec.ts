@@ -436,3 +436,57 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     });
   });
 });
+
+describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
+  it.each([
+    ["control_not_found", "after_reject_control_not_found"],
+    ["control_ambiguous", "after_reject_control_ambiguous"],
+    ["click_not_applied", "after_reject_click_not_applied"],
+    ["click_uncertain", "after_reject_click_uncertain"],
+    ["capture_failed", "after_reject_capture_failed"],
+    ["reading_failed", "after_reject_reading_failed"],
+  ] as const)("keeps the rejected phase unpublished and diagnoses the %s status with its own code", async (status, code) => {
+    const { instance, onProgress } = processor({
+      afterReject: true,
+      observe: async () => observed({ afterReject: { status } }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId, browserDiagnostic: { codes: [code] } });
+    const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
+    expect(report.consentStates.rejected).toBe("unavailable");
+    expect(onProgress).toHaveBeenCalledWith({ stage: "capture", code: "completed" });
+    expect(publishedArtifacts(result)).not.toContain("afterReject");
+    expect(JSON.stringify((result as { browserDiagnostic?: unknown }).browserDiagnostic)).not.toMatch(/https?:|\/|\s/);
+  });
+
+  it("diagnoses a requested afterReject that the observation did not return as not attempted", async () => {
+    const { instance } = processor({ afterReject: true, observe: async () => observed() });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).toMatchObject({ outcome: "incomplete", browserDiagnostic: { codes: ["after_reject_not_attempted"] } });
+  });
+
+  it("publishes no afterReject diagnosis when the flag is off, even if the observation carried no reading", async () => {
+    const { instance } = processor({ observe: async () => observed() });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).not.toHaveProperty("browserDiagnostic");
+  });
+
+  it("publishes no afterReject diagnosis when the reading was applied", async () => {
+    const { instance } = processor({
+      afterReject: true,
+      observe: async () => observed({
+        afterReject: { status: "applied", observedAt: OBSERVED_AT, cookies: [], webStorage: [], thirdPartyRequests: [], pageLoad: "complete", pendingRequestCount: 0 },
+      }),
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).not.toHaveProperty("browserDiagnostic");
+  });
+});
