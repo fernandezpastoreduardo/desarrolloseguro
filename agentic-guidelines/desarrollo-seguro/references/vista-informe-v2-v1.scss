@@ -236,3 +236,14 @@ details.tech { margin-top: 14px; border-radius: 14px; border: 1px solid var(--bd
 
 .note { margin: 24px auto 0; max-width: 1200px; padding: 0 40px; font-size: 12px; color: var(--mu); text-align: center; @include mobile { padding: 0 20px; } }
 .ex-tag { font-size: 12px; }
+
+// ---------- Resumen inicial del informe ----------
+.summary { margin-bottom: 20px; }
+.summary .sum-main { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 28px; align-items: center; margin: 14px 0 20px; @include mobile { grid-template-columns: 1fr; gap: 14px; justify-items: start; } }
+.summary .sum-title { font-size: clamp(22px, 2.4vw, 30px); font-weight: 700; letter-spacing: -.02em; }
+.ring--lg { width: 150px; height: 150px; }
+.ring--md { width: 96px; height: 96px; .n { font-size: 22px; } }
+.sum-dims { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; @include mobile { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; } }
+.sum-dim { display: grid; justify-items: center; gap: 6px; text-align: center; padding: 16px 12px; border-radius: 18px; border: 1px solid var(--bd); background: var(--panel); align-content: start;
+  h3 { font-size: 16px; margin: 0; } p { font-size: 13.5px; } &--na { border-style: dashed; } }
+.sum-h { font-size: clamp(24px, 2.6vw, 34px); font-weight: 700; letter-spacing: -.03em; line-height: 1.1; color: var(--tx); margin: 8px 0 10px; }
