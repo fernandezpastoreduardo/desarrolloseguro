@@ -33,3 +33,15 @@ export function resolvePublicAuditV2BrowserCookielessEnabled(environment: NodeJS
   if (value === "true") return true;
   throw new Error("public_audit_v2_browser_cookieless_flag_invalid");
 }
+
+/**
+ * Bandera de las opciones de interés legítimo (pieza A): hecho medido antes de elegir y tras rechazar. Apagada por
+ * defecto. Solo tiene efecto junto con `DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true`; sin ella no se lee ningún panel LI.
+ * Cualquier valor distinto de `true`/`false` aborta el arranque antes de abrir recursos.
+ */
+export function resolvePublicAuditV2BrowserLiOptionsEnabled(environment: NodeJS.ProcessEnv): boolean {
+  const value = environment.DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED;
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error("public_audit_v2_browser_li_options_flag_invalid");
+}

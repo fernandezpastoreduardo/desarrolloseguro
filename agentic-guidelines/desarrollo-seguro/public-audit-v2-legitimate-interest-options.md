@@ -1,6 +1,8 @@
 # V2: opciones de interés legítimo activas tras rechazar el consentimiento
 
-Estado: **especificación, no implementada** (2026-12-19). Pendiente de aprobación del desarrollador. Ninguna pieza de la sección «Troceo» se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). La primera pieza a implementar es la A, según la respuesta Q7 de la entrevista.
+Estado: **pieza A implementada, detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED` (apagada por defecto y en `compose.production.yaml`)**. La especificación se aprobó el 2026-12-19 y la pieza A es la primera del «Troceo». Las piezas B a E siguen sin implementar: ninguna se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
+
+Estado de la pieza A (2026-12-19): módulos `apps/desarrollo-seguro/worker/src/public-audit-v2-li-options-*` (tipos, clasificador de semántica, lector del panel con puertos inyectables, colector de solo lectura para el navegador, atribución de peticiones a fases, proyector de hechos y textos aprobados) con pruebas de módulo y una prueba Chromium del colector. **Pendiente para activarla:** conectar el lector a la observación antes de elegir y tras rechazar (coordinador y ejecutor del navegador), y decidir cómo se publica el hecho en el informe. El informe público aún no recibe este hecho, por lo que no hay cambios en el contrato core. Sin texto aprobado para F1, el hecho tras rechazar se mide pero no se publica.
 
 Fuentes de decisión: entrevista de requisitos del 2026-12-19 sobre prácticas abusivas (7 respuestas, una pregunta por turno, recogidas en la sección «Decisiones del usuario») y dictamen #6 del abogado sobre interruptores de interés legítimo (2026-12-19), cuyos textos aprobados se reproducen literalmente en «Textos de publicación aprobados». Los fundamentos previos son el dictamen #4 (2026-12-18) y la base de cookies de [`legal-cookie-audit.md`](legal-cookie-audit.md).
 
@@ -255,7 +257,7 @@ Pieza E (candidato de discrepancia):
 Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`).
 
 1. **Spec (este documento).** Pendiente de aprobación del desarrollador.
-2. **A. Hecho medido de opciones LI** (antes de elegir y tras rechazar; panel visible; sin catálogo ni TCF). Primera a implementar. Sin dependencias.
+2. **A. Hecho medido de opciones LI** (antes de elegir y tras rechazar; panel visible; sin catálogo ni TCF). Implementada detrás de bandera apagada (ver «Estado»). Sin dependencias.
 3. **B. Catálogo de tecnologías y finalidades.** Independiente de A. Bloquea D.
 4. **C. Decodificador TCF 2.3.** Independiente de A y B. Bloquea E y la lectura del estado guardado de la fuente 1.
 5. **D. Candidato específico** (dos contextos limpios independientes). Depende de A y B.

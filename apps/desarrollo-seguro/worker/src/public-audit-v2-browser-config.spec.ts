@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
   resolvePublicAuditV2BrowserEnabled,
+  resolvePublicAuditV2BrowserLiOptionsEnabled,
   resolvePublicAuditV2BrowserRejectEnabled,
 } from "./public-audit-v2-browser-config.js";
 
@@ -45,5 +46,18 @@ describe("resolvePublicAuditV2BrowserCookielessEnabled", () => {
   it.each(["TRUE", "1", "", "yes", " true"])("rejects %j with its own closed code", (value) => {
     expect(() => resolvePublicAuditV2BrowserCookielessEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED: value }))
       .toThrow("public_audit_v2_browser_cookieless_flag_invalid");
+  });
+});
+
+describe("resolvePublicAuditV2BrowserLiOptionsEnabled", () => {
+  it("is disabled by default and when false, and enabled only by the exact value true", () => {
+    expect(resolvePublicAuditV2BrowserLiOptionsEnabled({})).toBe(false);
+    expect(resolvePublicAuditV2BrowserLiOptionsEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: "false" })).toBe(false);
+    expect(resolvePublicAuditV2BrowserLiOptionsEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: "true" })).toBe(true);
+  });
+
+  it.each(["TRUE", "1", "", "yes", " true"])("rejects %j with its own closed code", (value) => {
+    expect(() => resolvePublicAuditV2BrowserLiOptionsEnabled({ DS_PUBLIC_AUDIT_V2_BROWSER_LI_OPTIONS_ENABLED: value }))
+      .toThrow("public_audit_v2_browser_li_options_flag_invalid");
   });
 });
