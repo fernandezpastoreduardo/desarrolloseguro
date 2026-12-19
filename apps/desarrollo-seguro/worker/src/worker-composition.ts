@@ -14,6 +14,7 @@ import { runProviderCatalogScheduler } from "@desarrolloseguro/persistence/provi
 import { refreshProviderCatalog } from "./provider-catalog-refresh.js";
 import { selectPublicAuditV2ProcessorFactory } from "./public-audit-v2-processor-registry.js";
 import { createPublicAuditV2QueueConsumer } from "./public-audit-v2-queue-consumer.js";
+import { createJsonLinePublicAuditV2Diagnostic } from "./public-audit-v2-diagnostic-telemetry.js";
 import { resolvePublicAuditV2WorkerEnabled } from "./public-audit-v2-worker-config.js";
 import {
   resolvePublicAuditV2BrowserCookielessEnabled,
@@ -49,6 +50,7 @@ export function createScanWorker(
         expectedSocketGid: configuration.coordinatorGid,
       },
     }),
+    loopOptions: { onDiagnostic: createJsonLinePublicAuditV2Diagnostic(writeTelemetry) },
   });
   const executor = new ProcessorAuditorScanExecutor(
     scanExecutor,

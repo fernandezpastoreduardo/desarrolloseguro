@@ -86,7 +86,8 @@ describe("public audit worker loop V2", () => {
     await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
 
     expect(diagnostics).toContainEqual({
-      stage: "processor", code: "public_browser_observation_incomplete", browserCodes: ["navigation_timeout", "proxy_missing"],
+      jobId: claim.jobId, stage: "processor", code: "public_browser_observation_incomplete",
+      browserCodes: ["navigation_timeout", "proxy_missing"],
     });
     expect(ports.publish).toHaveBeenCalledWith(claim.jobId, claim.leaseToken,
       { run: aggregate.run, captureFacts: aggregate.captureFacts, report: aggregate.report },
@@ -214,7 +215,7 @@ describe("public audit worker loop V2", () => {
     expect(ports.renewLease).toHaveBeenCalledOnce();
     expect(ports.publish).not.toHaveBeenCalled();
     expect(ports.fail).not.toHaveBeenCalled();
-    expect(diagnostics).toContainEqual({ stage: "heartbeat", code: "public_job_lease_lost" });
+    expect(diagnostics).toContainEqual({ jobId: claim.jobId, stage: "heartbeat", code: "public_job_lease_lost" });
   });
 
   it("serializes lease renewals and aborts on a renewal exception", async () => {
