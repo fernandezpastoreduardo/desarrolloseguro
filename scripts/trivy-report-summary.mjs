@@ -12,7 +12,9 @@ const BLOCKING_SEVERITIES = new Set(["HIGH", "CRITICAL"]);
  * instalada, así que el aviso parece un desfase de la base de Trivy. El contenedor no ejecuta `usermod` con
  * argumentos controlables. Decisión del desarrollador (2026-12-18): mantener la excepción en periodos de 24 h mientras
  * no exista parche aplicable; en cada renovación se comprueba si lo hay. El 2026-12-18 se verificó que Ubuntu noble
- * sigue declarando corregida la versión instalada 1:4.13+dfsg1-4ubuntu3.4 y que no hay versión más nueva. Retirar
+ * sigue declarando corregida la versión instalada 1:4.13+dfsg1-4ubuntu3.4 y que no hay versión más nueva. El
+ * 2026-12-19 se volvió a verificar lo mismo: la versión instalada (publicada 2026-12-16 en security/updates) sigue
+ * declarada corregida y no hay versión posterior; Trivy sigue señalándola (desfase de su base). Retirar
  * cuando Trivy deje de señalarla o exista un parche aplicable.
  */
 export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
@@ -20,7 +22,7 @@ export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
     vulnerabilityId: "CVE-2026-150246",
     imagePrefix: "desarrolloseguro-privacy-browser:",
     packages: Object.freeze(["login", "passwd"]),
-    expiresOn: "2026-12-19",
+    expiresOn: "2026-12-20",
   }),
 ]);
 
