@@ -67,6 +67,7 @@ async function runJourney(observation: PublicAuditV2BrowserObservation) {
       catalog: CATALOG,
       onProgress,
       createId: randomUUID,
+      now: () => new Date("2026-12-20T10:00:04.000Z"),
     }),
     leaseDurationMs: 30_000,
     heartbeatIntervalMs: 10_000,
@@ -116,11 +117,12 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
   });
 
   it("an applied reading writes no diagnostic line", async () => {
-    const { lines, publish } = await runJourney(observed({
+    const { lines, publish, fail } = await runJourney(observed({
       afterReject: { status: "applied", observedAt: "2026-12-20T10:00:05.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], pageLoad: "complete", pendingRequestCount: 0 },
     }));
 
     expect(lines).toEqual([]);
+    expect(fail).not.toHaveBeenCalled();
     expect(publish).toHaveBeenCalledOnce();
   });
 });
