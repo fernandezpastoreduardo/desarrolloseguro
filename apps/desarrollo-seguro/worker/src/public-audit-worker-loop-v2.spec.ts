@@ -451,3 +451,44 @@ function assignDefined(target: Record<string, unknown>, values: Record<string, u
     if (value !== undefined) target[key] = value;
   }
 }
+
+describe("public audit worker loop V2 afterReject diagnosis", () => {
+  it("accepts the closed after-reject code as the browser diagnosis and emits it on the internal channel", async () => {
+    const controller = new AbortController();
+    const diagnostics: PublicAuditWorkerLoopDiagnosticV2[] = [];
+    const aggregate = { ...successResult("incomplete"), browserDiagnostic: { codes: ["after_reject_click_uncertain"] } };
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => aggregate),
+      onDiagnostic: (event: PublicAuditWorkerLoopDiagnosticV2) => diagnostics.push(event),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(diagnostics).toEqual([{
+      jobId: claim.jobId, stage: "processor", code: "public_browser_observation_incomplete",
+      browserCodes: ["after_reject_click_uncertain"],
+    }]);
+    expect(ports.publish).toHaveBeenCalledOnce();
+    expect(ports.fail).not.toHaveBeenCalled();
+  });
+
+  it("fails closed when the after-reject diagnosis carries a code outside the closed list", async () => {
+    const controller = new AbortController();
+    const ports = dependencies(controller, {
+      claimNext: vi.fn().mockImplementationOnce(async () => claim).mockImplementation(async () => {
+        controller.abort();
+        return null;
+      }),
+      execute: vi.fn(async () => ({ ...successResult("incomplete"), browserDiagnostic: { codes: ["after_reject_text_leaked"] } })),
+    });
+
+    await createPublicAuditWorkerLoopV2(ports.dependencies).run(controller.signal);
+
+    expect(ports.publish).not.toHaveBeenCalled();
+    expect(ports.fail).toHaveBeenCalledWith(claim.jobId, claim.leaseToken, "report_validation_failed");
+  });
+});

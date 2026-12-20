@@ -173,6 +173,8 @@ Añadir un dato nuevo = añadir un presentador, un componente y una entrada del 
 | `ResponsiveTable` | Tablas de evidencia; en móvil, filas apiladas con etiqueta por celda. | `th scope`, sin desbordamiento a 390 px. |
 | `Pictogram` | SVG en línea por concepto (cookie, tercero, candado, reloj, escudo…). | `aria-hidden="true"`, 112×72, trazo 2, acento; rojo solo para infracción (regla 6 de T9). |
 
+Implementado (UI-6a): `public-audit-v2/ui/{report-block,state-badge,level-badge,plain-explainer,technical-details}` con una ficha común (`report-chip`, `chip-icon`) y el copy de estados, niveles y encabezados en `public-audit-v2/copy/`. `resolveReportState` traduce estados internos al vocabulario cerrado y devuelve `null` si no lo reconoce. Se añade el token `--ds-danger-ink` (texto de infracción legible en ambos temas) a `_themes.scss`. `TechnicalDetails` rechaza en ejecución el nivel «incumplimiento legal acreditado». `FactCard`, `MetricTile`, `ScoreRing`, `PhaseJourney`, `StageTrack`, `ResponsiveTable` y `Pictogram` llegan en tareas posteriores (UI-6b y bloques).
+
 ### 4.3 Tokens SCSS
 
 - Colores: solo `var(--ds-*)` de `_themes.scss` (y `--ds-screen-*` para zonas «pantalla»). Si falta un token, se añade a `_themes.scss` en ambos temas; ningún literal de color en `public-audit-v2/`.

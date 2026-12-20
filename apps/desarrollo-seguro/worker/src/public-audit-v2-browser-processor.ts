@@ -12,6 +12,7 @@ import type {
 } from "./public-audit-v2-browser-observation-types.js";
 import {
   diagnoseBrowserFailure,
+  diagnoseAfterRejectNotApplied,
   diagnoseBrowserObservationError,
   diagnoseNetworkBaselineMissing,
   diagnoseUnexpectedObservation,
@@ -214,7 +215,12 @@ async function withBrowserObservation(
       lastObservedAt: afterReject.observedAt,
     };
   }
-  return { capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed" };
+  // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
+  const afterRejectDiagnostic = dependencies.afterReject === true ? diagnoseAfterRejectNotApplied(afterReject) : undefined;
+  return {
+    capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
+    ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
+  };
 }
 
 /**

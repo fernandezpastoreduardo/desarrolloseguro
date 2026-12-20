@@ -1,4 +1,8 @@
-import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
+import type {
+  PublicAuditV2AfterReject,
+  PublicAuditV2AfterRejectNonAppliedStatus,
+  PublicAuditV2BrowserFailureCode,
+} from "./public-audit-v2-browser-observation-types.js";
 import { NAVIGATION_CAUSE_CODES, type NavigationCauseCode } from "./public-audit-v2-browser-navigation-cause.js";
 import { PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES } from "./public-audit-v2-browser-observation-types.js";
 import {
@@ -27,11 +31,28 @@ export const PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES = [
   "network_baseline_missing",
 ] as const;
 
+/**
+ * Estado del paso de rechazo (`afterReject`) que no llegó al informe: uno por estado no aplicado y otro para la
+ * lectura que no se pidió o no llegó a existir. Solo describe el estado; nunca textos, URLs ni valores.
+ */
+export const PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES = [
+  "after_reject_control_not_found",
+  "after_reject_control_ambiguous",
+  "after_reject_click_not_applied",
+  "after_reject_click_uncertain",
+  "after_reject_capture_failed",
+  "after_reject_reading_failed",
+  "after_reject_not_attempted",
+] as const;
+
+export type PublicAuditV2AfterRejectDiagnosticCode = (typeof PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES)[number];
+
 export const PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES = [
   ...PUBLIC_AUDIT_V2_COORDINATOR_DIAGNOSTIC_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_RUN_FAILURE_CODES,
   ...PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
   ...NAVIGATION_CAUSE_CODES,
+  ...PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES,
 ] as const;
 
 export type PublicAuditV2BrowserDiagnosticCode = (typeof PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES)[number];
@@ -86,6 +107,28 @@ export function diagnoseUnexpectedObservation(): PublicAuditV2BrowserDiagnostic 
 /** Diagnóstico de la ausencia de la línea base de red, cuando el navegador observó pero no hubo checkpoint de red. */
 export function diagnoseNetworkBaselineMissing(): PublicAuditV2BrowserDiagnostic {
   return diagnosticOf(["network_baseline_missing"]);
+}
+
+/** Un código del paso de rechazo por cada estado no aplicado; la tabla completa obliga a cubrir todos. */
+const AFTER_REJECT_STATUS_CODES: Record<PublicAuditV2AfterRejectNonAppliedStatus, PublicAuditV2AfterRejectDiagnosticCode> = {
+  control_not_found: "after_reject_control_not_found",
+  control_ambiguous: "after_reject_control_ambiguous",
+  click_not_applied: "after_reject_click_not_applied",
+  click_uncertain: "after_reject_click_uncertain",
+  capture_failed: "after_reject_capture_failed",
+  reading_failed: "after_reject_reading_failed",
+};
+
+/**
+ * Diagnóstico del paso de rechazo cuando la lectura posterior no entró en el informe. `undefined` si quedó `applied`.
+ * `afterReject` ausente significa que se pidió y no llegó: no se omite en silencio. Un estado fuera de la tabla
+ * (imposible si el validador de la observación cumple su contrato) queda como fallo inesperado.
+ */
+export function diagnoseAfterRejectNotApplied(afterReject: PublicAuditV2AfterReject | undefined): PublicAuditV2BrowserDiagnostic | undefined {
+  if (afterReject === undefined) return diagnosticOf(["after_reject_not_attempted"]);
+  if (afterReject.status === "applied") return undefined;
+  if (!Object.hasOwn(AFTER_REJECT_STATUS_CODES, afterReject.status)) return diagnoseUnexpectedObservation();
+  return diagnosticOf([AFTER_REJECT_STATUS_CODES[afterReject.status as PublicAuditV2AfterRejectNonAppliedStatus]]);
 }
 
 /** Valida un diagnóstico recibido por otra capa: objeto exacto, códigos únicos y cerrados, al menos uno. */

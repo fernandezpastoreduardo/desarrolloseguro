@@ -69,4 +69,26 @@ describe("createJsonLinePublicAuditV2Diagnostic", () => {
 
     expect(() => emit({ stage: "claim", code: "public_claim_invalid" })).not.toThrow();
   });
+
+  it("writes the closed after-reject status code of an incomplete browser observation", () => {
+    const { write, emit } = capture();
+
+    emit({ jobId, stage: "processor", code: "public_browser_observation_incomplete", browserCodes: ["after_reject_control_ambiguous"] });
+
+    expect(JSON.parse(write.mock.calls[0]![0] as string)).toEqual({
+      type: "public_audit_v2_diagnostic", jobId, stage: "processor",
+      code: "public_browser_observation_incomplete", browserCodes: ["after_reject_control_ambiguous"],
+    });
+  });
+
+  it.each([
+    ["an after-reject code that is not in the closed list", ["after_reject_text_leaked"]],
+    ["an after-reject code next to a free text", ["after_reject_click_uncertain", "https://example.org/?consent=reject"]],
+  ])("drops a diagnostic carrying %s", (_label, browserCodes) => {
+    const { write, emit } = capture();
+
+    emit({ jobId, stage: "processor", code: "public_browser_observation_incomplete", browserCodes } as unknown as PublicAuditWorkerLoopDiagnosticV2);
+
+    expect(write).not.toHaveBeenCalled();
+  });
 });

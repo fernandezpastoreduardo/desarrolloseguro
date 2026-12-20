@@ -1,13 +1,19 @@
 import { describe, expect, it } from "vitest";
 import {
+  PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES,
   PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES,
+  diagnoseAfterRejectNotApplied,
   diagnoseBrowserFailure,
   diagnoseBrowserObservationError,
   diagnoseNetworkBaselineMissing,
   diagnoseUnexpectedObservation,
   readPublicAuditV2BrowserDiagnostic,
 } from "./public-audit-v2-browser-diagnostic.js";
-import { PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES } from "./public-audit-v2-browser-observation-types.js";
+import {
+  PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES,
+  PUBLIC_AUDIT_V2_BROWSER_FAILURE_CODES,
+  type PublicAuditV2AfterReject,
+} from "./public-audit-v2-browser-observation-types.js";
 import {
   PublicAuditV2BrowserContractError,
   PublicAuditV2BrowserRunFailedError,
@@ -78,5 +84,50 @@ describe("public audit V2 browser diagnostic (W6)", () => {
     ["a code of another list in disguise", { codes: ["__proto__"] }],
   ])("rejects %s", (_label, value) => {
     expect(readPublicAuditV2BrowserDiagnostic(value)).toBeNull();
+  });
+});
+
+describe("public audit V2 browser diagnostic of the afterReject step", () => {
+  const applied: PublicAuditV2AfterReject = {
+    status: "applied", observedAt: "2026-12-20T10:00:00.000Z", cookies: [], webStorage: [], thirdPartyRequests: [],
+    pageLoad: "complete", pendingRequestCount: 0,
+  };
+
+  it.each([
+    ["control_not_found", "after_reject_control_not_found"],
+    ["control_ambiguous", "after_reject_control_ambiguous"],
+    ["click_not_applied", "after_reject_click_not_applied"],
+    ["click_uncertain", "after_reject_click_uncertain"],
+    ["capture_failed", "after_reject_capture_failed"],
+    ["reading_failed", "after_reject_reading_failed"],
+  ] as const)("maps the non-applied status %s to its own closed code %s", (status, code) => {
+    expect(diagnoseAfterRejectNotApplied({ status })).toEqual({ codes: [code] });
+  });
+
+  it("covers every non-applied status with exactly one code, and no code is left without a status", () => {
+    const codes = PUBLIC_AUDIT_V2_AFTER_REJECT_NON_APPLIED_STATUSES.map((status) => diagnoseAfterRejectNotApplied({ status })?.codes[0]);
+    expect(codes).toEqual(
+      PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES.filter((code) => code !== "after_reject_not_attempted"),
+    );
+  });
+
+  it("diagnoses a missing afterReject reading as not attempted instead of omitting it", () => {
+    expect(diagnoseAfterRejectNotApplied(undefined)).toEqual({ codes: ["after_reject_not_attempted"] });
+  });
+
+  it("publishes no diagnosis when the reading was applied", () => {
+    expect(diagnoseAfterRejectNotApplied(applied)).toBeUndefined();
+  });
+
+  it("falls back to the unexpected-observation code for a status outside the closed table", () => {
+    const unknown = { status: "consent_text_leaked" } as unknown as PublicAuditV2AfterReject;
+    expect(diagnoseAfterRejectNotApplied(unknown)).toEqual({ codes: ["observation_unexpected_error"] });
+  });
+
+  it("registers every after-reject code in the closed list accepted by the readers", () => {
+    for (const code of PUBLIC_AUDIT_V2_AFTER_REJECT_DIAGNOSTIC_CODES) {
+      expect(PUBLIC_AUDIT_V2_BROWSER_DIAGNOSTIC_CODES).toContain(code);
+      expect(readPublicAuditV2BrowserDiagnostic({ codes: [code] })).toEqual({ codes: [code] });
+    }
   });
 });

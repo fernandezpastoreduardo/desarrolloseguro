@@ -1,0 +1,16 @@
+@use "../styles/report-tokens" as tk;
+
+// Lámina UI-0: .means
+.ds-report-explainer {
+  margin: 0 0 tk.$space-s + 2px;
+  padding: tk.$space-xs tk.$space-s;
+  border-left: 3px solid var(--ds-accent);
+  border-radius: tk.$radius-control + 2px;
+  background: var(--ds-row);
+  color: var(--ds-text);
+  font-size: tk.$type-body - 1px;
+
+  &__heading {
+    color: var(--ds-accent);
+  }
+}
