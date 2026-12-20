@@ -178,27 +178,25 @@ test("opens the V2 history route directly and shows an empty domain history", as
   await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
 });
 
-test("requests a V2 analysis and follows its job to a report link without touching legacy routes", async ({ page }) => {
+test("requests a V2 analysis and lands on its progress view without touching legacy routes", async ({ page }) => {
   const jobId = "11111111-1111-4111-8111-111111111111";
-  const reportId = "22222222-2222-4222-8222-222222222222";
   const requests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.includes("/api/")) requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
   });
-  const job = (patch: Record<string, unknown>) => ({
-    jobId, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
-    finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
-  });
-  const states = [
-    job({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage: "capture", code: "started" } }),
-    job({ state: "incomplete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId }),
-  ];
   await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/analysis-requests", async (route) => {
     expect(route.request().postDataJSON()).toEqual({ authorized: true, targetUrl: "https://example.org/" });
     await route.fulfill({ status: 202, contentType: "application/json", body: JSON.stringify({ hostname: "example.org", targetUrl: "https://example.org/", state: "queued", jobId }) });
   });
   await page.route(`**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/jobs/${jobId}`, async (route) => {
-    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(states.length > 1 ? states.shift() : states[0]) });
+    await route.fulfill({
+      status: 200,
+      contentType: "application/json",
+      body: JSON.stringify({
+        jobId, hostname: "example.org", state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
+        finishedAt: null, progress: null, errorCode: null, reportId: null,
+      }),
+    });
   });
 
   await page.goto("/app/v2/");
@@ -208,13 +206,9 @@ test("requests a V2 analysis and follows its job to a report link without touchi
 
   await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Solicitar análisis" }).click();
-  await expect(page.getByRole("heading", { name: "Análisis de esta sesión" })).toBeVisible();
-  await expect(page.getByText("En cola")).toBeVisible();
-  await expect(page.getByText("Capturando el tráfico")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByText("Terminado con cobertura parcial")).toBeVisible({ timeout: 15_000 });
-  await expect(page.getByRole("link", { name: "Abrir informe" })).toHaveAttribute(
-    "href", `/app/v2/?audit-report=${reportId}&audit-host=example.org`,
-  );
+  await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
+  await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
   expect(requests.every((entry) => entry.includes("/public-audit-v2/"))).toBe(true);
 });
 

@@ -119,6 +119,40 @@ describe("public audit V2 entry", () => {
     expect(api.loadReport).not.toHaveBeenCalled();
   });
 
+  it("opens the progress view from its URL without loading history or reports", async () => {
+    const JOB = "11111111-1111-4111-8111-111111111111";
+    window.history.replaceState({}, "", `/app/v2/?audit-job=${JOB}&audit-host=example.org`);
+    const api = createReadApi({});
+    const admissionApi = {
+      requestAnalysis: vi.fn(),
+      loadJob: vi.fn().mockResolvedValue({
+        jobId: JOB, hostname: "example.org", state: "running", queuedAt: "2026-12-15T10:00:00.000Z",
+        startedAt: "2026-12-15T10:00:05.000Z", finishedAt: null, progress: { stage: "capture", code: "started" },
+        errorCode: null, reportId: null,
+      }),
+    };
+    render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Pasos del análisis" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "example.org" })).toBeInTheDocument();
+    expectSharedPublicShell();
+    expect(admissionApi.loadJob).toHaveBeenCalledWith("example.org", JOB);
+    expect(api.loadHistory).not.toHaveBeenCalled();
+    expect(api.loadReport).not.toHaveBeenCalled();
+  });
+
+  it("rejects a malformed job link without any request", () => {
+    window.history.replaceState({}, "", "/app/v2/?audit-job=bad&audit-host=example.org");
+    const api = createReadApi({});
+    const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn() };
+    render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
+
+    expect(screen.getByRole("alert")).toHaveTextContent("El enlace de este análisis no es válido");
+    expect(admissionApi.loadJob).not.toHaveBeenCalled();
+    expect(api.loadHistory).not.toHaveBeenCalled();
+  });
+
   it("rejects invalid domains before requesting history", async () => {
     const api = createReadApi({});
     render(<PublicAuditV2Page api={api} />);

@@ -1,0 +1,53 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-progress-notice {
+  display: grid;
+  gap: tk.$space-2xs;
+  margin-top: tk.$space-s;
+  padding: tk.$space-xs tk.$space-s;
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-control + 2px;
+  background: var(--ds-surface-muted);
+  color: var(--ds-text);
+  font-size: 15px;
+
+  p {
+    margin: 0;
+  }
+
+  &--warn {
+    border-style: dashed;
+    border-color: var(--ds-status-na-border);
+    background: var(--ds-status-na-bg);
+  }
+
+  &--fail {
+    border-color: var(--ds-danger-border);
+    background: var(--ds-danger-bg);
+  }
+
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-xs tk.$space-s;
+    align-items: center;
+    margin-top: tk.$space-2xs;
+
+    a:not(.ds-progress-notice__button) {
+      font-weight: 600;
+    }
+  }
+
+  &__button {
+    min-height: tk.$control-height;
+    padding: tk.$space-xs tk.$space-s;
+    border: 2px solid var(--ds-accent);
+    border-radius: tk.$radius-control;
+    color: var(--ds-btn-text) !important;
+    background: var(--ds-brand);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+  }
+}

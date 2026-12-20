@@ -82,15 +82,16 @@ de lectura V2 sigue sin exponer ningún `POST`.
 - Sección «Solicitar análisis»: campo de dominio, casilla de autorización con el
   texto de V1 adaptado, botón de envío. Validación local del dominio antes de
   llamar a la API.
-- Lista «Análisis de esta sesión»: una fila por trabajo (dominio, estado en
-  español, etapa si existe). Se mantiene solo en memoria; no hay cookies,
-  `localStorage` ni identificadores de usuario.
-- Sondeo cada 5 s por trabajo no terminal, hasta 120 consultas. Al agotarse, la
-  fila indica que el seguimiento se detuvo y permite reanudarlo con un botón.
-- Estado `complete`/`incomplete` con `reportId`: enlace que abre el informe dentro
-  de `/app/v2/` con el flujo de lectura existente.
-- `failed`: muestra el código público de error; no se sustituye por un informe
-  histórico.
+- Al admitirse, la web navega a la vista de progreso `/app/v2/?audit-job=<id>&audit-host=<dominio>` (UI-9a). No hay lista
+  de sesión ni almacenamiento en el navegador: el estado vive en la URL.
+- La vista valida el identificador (UUID) y el dominio antes de llamar a la API; si no son válidos, muestra el error y un
+  enlace a «Solicitar análisis». Consulta al montar (una recarga reanuda) y luego cada 5 s, hasta 120 consultas; al
+  agotarse, el botón «Seguir comprobando» reanuda el seguimiento.
+- Presenta los siete pasos (`progress-presenter.ts`): etapas anteriores a la actual «Superado», la actual con su
+  `code` traducido, las siguientes «Pendiente». Un trabajo terminado no publica etapa: todos «Superado». Un trabajo
+  fallido tampoco: todos «Sin información» (no se inventa en qué paso falló).
+- Estado `complete`/`incomplete` con `reportId`: botón «Abrir el informe» (la apertura automática es UI-9b).
+- `failed`: muestra el motivo llano (`PROGRESS_FAILURE_REASONS`) y enlaces a solicitar de nuevo o al historial.
 - Respuesta 404 en el POST: «El análisis V2 todavía no está disponible».
   503 por capacidad: mensaje propio. Nada de contenido crudo de la respuesta.
 - Conserva navegación y pie comunes. No cambia la consulta de historial.

@@ -19,14 +19,14 @@ describe("PublicAuditV2RequestForm", () => {
   });
 
   it("submits the trimmed hostname, disables the button meanwhile and clears the field on success", async () => {
-    let resolve: (value: { ok: true }) => void = () => undefined;
-    const onSubmit = vi.fn(() => new Promise<{ ok: true }>((r) => { resolve = r; }));
+    let resolve: (value: { ok: true; href: string }) => void = () => undefined;
+    const onSubmit = vi.fn(() => new Promise<{ ok: true; href: string }>((r) => { resolve = r; }));
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
     fill("  example.org ");
     fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
     expect(onSubmit).toHaveBeenCalledWith("example.org");
     expect(screen.getByRole("button", { name: "Solicitando…" })).toBeDisabled();
-    resolve({ ok: true });
+    resolve({ ok: true, href: "/app/v2/" });
     await waitFor(() => expect(screen.getByLabelText("Dominio a analizar")).toHaveValue(""));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });

@@ -1,0 +1,74 @@
+@use "../styles/report-tokens" as tk;
+
+.ds-stage-now {
+  display: grid;
+  gap: tk.$space-xs;
+  align-content: start;
+  padding: tk.$space-s + 4px;
+  border: 1px solid var(--ds-screen-border);
+  border-radius: tk.$radius-card-mobile;
+  background: var(--ds-screen-fill);
+  color: var(--ds-screen-text-muted);
+
+  h2 {
+    margin: 0;
+    color: var(--ds-screen-text);
+    font-size: 22px;
+    line-height: 1.2;
+    letter-spacing: -0.02em;
+  }
+
+  p {
+    margin: 0;
+    color: var(--ds-screen-text-muted);
+  }
+
+  &__eyebrow {
+    color: var(--ds-screen-accent) !important;
+    font-size: tk.$type-small;
+    font-weight: 600;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &__picture {
+    width: 100%;
+    height: 150px;
+    max-width: none;
+    color: var(--ds-screen-accent);
+  }
+
+  &__pulse {
+    display: inline-block;
+    width: 8px;
+    height: 8px;
+    margin-right: tk.$space-2xs;
+    border-radius: 50%;
+    background: var(--ds-screen-accent);
+    animation: ds-stage-now-pulse 1.6s ease-in-out infinite;
+  }
+
+  &__action {
+    justify-self: start;
+    padding: tk.$space-xs tk.$space-s + 2px;
+    border-radius: tk.$radius-control;
+    color: var(--ds-btn-text);
+    background: var(--ds-brand);
+    box-shadow: 0 0 0 1px var(--ds-screen-ok-border) inset;
+    font-weight: 600;
+    text-decoration: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__pulse {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ds-stage-now-pulse {
+  50% {
+    transform: scale(1.7);
+    opacity: 0.5;
+  }
+}

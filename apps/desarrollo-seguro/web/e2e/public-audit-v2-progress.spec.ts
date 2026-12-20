@@ -1,0 +1,105 @@
+import { expect, test, type Page } from "@playwright/test";
+
+const JOB = "11111111-1111-4111-8111-111111111111";
+const HOST = "example.org";
+const PROGRESS_URL = `/app/v2/?audit-job=${JOB}&audit-host=${HOST}`;
+const JOB_ROUTE = `**/api/desarrollo-seguro/v1/public-audit-v2/domains/${HOST}/jobs/${JOB}`;
+
+type Snapshot = Record<string, unknown>;
+const snapshot = (patch: Snapshot): Snapshot => ({
+  jobId: JOB, hostname: HOST, state: "queued", queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null,
+  finishedAt: null, progress: null, errorCode: null, reportId: null, ...patch,
+});
+const running = (stage: string, code: string): Snapshot =>
+  snapshot({ state: "running", startedAt: "2026-12-15T10:00:05.000Z", progress: { stage, code } });
+
+/** Sirve los estados en orden; el último se repite. Devuelve el contador de consultas. */
+async function serveJob(page: Page, states: Snapshot[]): Promise<{ calls: () => number }> {
+  let calls = 0;
+  await page.route(JOB_ROUTE, async (route) => {
+    const state = states[Math.min(calls, states.length - 1)];
+    calls += 1;
+    await route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
+  });
+  return { calls: () => calls };
+}
+
+test("follows a job through its steps, resumes after a reload and ends failed with a way out", async ({ page }) => {
+  const hosts = new Set<string>();
+  page.on("request", (request) => hosts.add(new URL(request.url()).host));
+  const job = await serveJob(page, [
+    snapshot({}),
+    running("capture", "started"),
+    running("consent", "partial"),
+    running("deterministic_checks", "started"),
+    snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete" }),
+  ]);
+  await page.clock.install();
+  await page.goto(PROGRESS_URL);
+
+  const track = page.getByRole("list", { name: "Pasos del análisis" });
+  await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
+  await expect(track.getByText("Pendiente")).toHaveCount(7);
+
+  await page.clock.runFor(5_000);
+  const capture = track.locator("li[data-stage='capture']");
+  await expect(capture).toHaveAttribute("aria-current", "step");
+  await expect(capture).toContainText("En curso");
+  await expect(track.locator("li[data-stage='navigation']")).toContainText("Superado");
+
+  await page.clock.runFor(5_000);
+  await expect(track.locator("li[data-stage='consent']")).toContainText("Incompleto");
+  await expect(page.getByText(/ha comprobado solo una parte/u)).toBeVisible();
+
+  // Una recarga a mitad reanuda el sondeo con el mismo identificador y sin guardar nada en el navegador.
+  await page.reload();
+  await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
+  await expect(track.locator("li[aria-current='step']")).toHaveCount(1);
+  expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length, cookie: document.cookie })))
+    .toEqual({ local: 0, session: 0, cookie: "" });
+
+  await page.clock.runFor(5_000);
+  await expect(page.getByText("No se pudo completar la comprobación del consentimiento.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
+  await expect(page.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
+  await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
+  expect(job.calls()).toBeGreaterThanOrEqual(5);
+  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+});
+
+test("is reachable with the keyboard and respects reduced motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await serveJob(page, [snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "capture_failed" })]);
+  await page.goto(PROGRESS_URL);
+  const retry = page.getByRole("link", { name: "Solicitar de nuevo" });
+  await expect(retry).toBeVisible();
+  await retry.focus();
+  await expect(retry).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("link", { name: "Consultar historial" })).toBeFocused();
+
+  await serveJob(page, [running("capture", "started")]);
+  await page.reload();
+  const pulse = page.locator(".ds-stage-now__pulse");
+  await expect(pulse).toBeVisible();
+  expect(await pulse.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+});
+
+test("rejects a malformed link without calling the API", async ({ page }) => {
+  const apiCalls: string[] = [];
+  page.on("request", (request) => {
+    if (new URL(request.url()).pathname.includes("/api/")) apiCalls.push(request.url());
+  });
+  await page.goto(`/app/v2/?audit-job=nope&audit-host=${HOST}`);
+  await expect(page.getByRole("alert")).toContainText("El enlace de este análisis no es válido");
+  await expect(page.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/");
+  expect(apiCalls).toEqual([]);
+});
+
+test("offers the finished report when the job is already complete", async ({ page }) => {
+  const reportId = "22222222-2222-4222-8222-222222222222";
+  await serveJob(page, [snapshot({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId })]);
+  await page.goto(PROGRESS_URL);
+  await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveAttribute("href", `/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
+});

@@ -1,20 +1,48 @@
 import type { PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
 
-// Textos de propuesta (D-UI-6, registro llano) hasta que se apruebe la lámina UI-0.
+// Textos de la lámina aprobada vista-informe-v2-v1 (D-UI-6, registro llano).
 // Sin porcentajes ni estimaciones de tiempo: no hay base observable.
 
 type Stage = NonNullable<PublicAuditV2Job["progress"]>["stage"];
 type StageCode = NonNullable<PublicAuditV2Job["progress"]>["code"];
 type ErrorCode = NonNullable<PublicAuditV2Job["errorCode"]>;
 
-export const PROGRESS_STEP_COPY: Readonly<Record<Stage, { name: string; description: string }>> = {
-  target_resolution: { name: "Localizar el sitio", description: "Comprobamos a qué sitio corresponde el dominio." },
-  navigation: { name: "Abrir el sitio", description: "Entramos en el sitio como lo haría una persona visitante." },
-  capture: { name: "Registrar la actividad", description: "Anotamos qué se carga y a qué servicios se conecta." },
-  consent: { name: "Probar el consentimiento", description: "Miramos qué ocurre antes y después de elegir en el aviso de cookies." },
-  deterministic_checks: { name: "Hacer las comprobaciones", description: "Aplicamos las mediciones sobre lo registrado." },
-  luna_analysis: { name: "Interpretar la evidencia", description: "Ordenamos lo medido para presentarlo con claridad." },
-  assembly: { name: "Montar el informe", description: "Reunimos los resultados en el informe." },
+export const PROGRESS_STEP_COPY: Readonly<Record<Stage, { name: string; description: string; working: string }>> = {
+  target_resolution: {
+    name: "Localizar la web",
+    description: "Comprobamos que el dominio existe y a qué dirección lleva.",
+    working: "Estamos comprobando que el dominio existe y a dónde apunta.",
+  },
+  navigation: {
+    name: "Visitar la web",
+    description: "La abrimos como lo haría cualquier visitante.",
+    working: "Estamos abriendo la web como lo haría cualquier visitante.",
+  },
+  capture: {
+    name: "Anotar qué ocurre",
+    description: "Registramos qué archivos carga y con qué servidores se conecta.",
+    working: "Estamos anotando qué archivos carga la página y con qué servidores se conecta.",
+  },
+  consent: {
+    name: "Probar el aviso de cookies",
+    description: "Miramos qué pasa antes de elegir y después de rechazar.",
+    working: "Estamos probando el aviso de cookies: qué ocurre antes de elegir y después de rechazar.",
+  },
+  deterministic_checks: {
+    name: "Hacer mediciones",
+    description: "Medimos aspectos técnicos de la conexión y de las cabeceras.",
+    working: "Estamos midiendo aspectos técnicos de la conexión y de las cabeceras.",
+  },
+  luna_analysis: {
+    name: "Revisar lo observado",
+    description: "Repasamos la evidencia. Las pistas que surjan se marcan como pistas de revisión.",
+    working: "Estamos repasando la evidencia recogida. Las pistas que surjan se marcan como pistas de revisión.",
+  },
+  assembly: {
+    name: "Montar el informe",
+    description: "Ordenamos lo comprobado y lo no comprobado en un solo informe.",
+    working: "Estamos ordenando lo comprobado y lo no comprobado en un solo informe.",
+  },
 };
 
 export const PROGRESS_STATE_LABELS = {
@@ -33,6 +61,7 @@ export const PROGRESS_STEP_STATUS_LABELS = {
   partial: "Incompleto",
   unavailable: "No disponible",
   failed: "No se completó",
+  unknown: "Sin información",
 } as const satisfies Record<string, string>;
 
 export const PROGRESS_CODE_TO_STATUS: Readonly<Record<StageCode, keyof typeof PROGRESS_STEP_STATUS_LABELS>> = {

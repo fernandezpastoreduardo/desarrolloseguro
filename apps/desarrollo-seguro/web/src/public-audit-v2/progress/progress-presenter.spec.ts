@@ -5,7 +5,7 @@ import {
   type PublicAuditV2Job,
 } from "../public-audit-v2-admission-api.js";
 import { PROGRESS_FAILURE_REASONS, PROGRESS_STEP_COPY } from "./progress-copy.js";
-import { presentProgress } from "./progress-presenter.js";
+import { findCurrentStep, presentProgress } from "./progress-presenter.js";
 
 const NOW = new Date("2026-12-19T10:05:00.000Z");
 const CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
@@ -83,6 +83,28 @@ describe("presentProgress", () => {
     expect(view.stateLabel).toBe("No se pudo terminar");
     expect(view.failureReason).toBe(PROGRESS_FAILURE_REASONS[errorCode]);
     expect(view.openReport).toBeNull();
+  });
+
+  it("terminado sin etapa publicada: todos los pasos superados y el tiempo se congela en finishedAt", () => {
+    const view = presentProgress(
+      job({ state: "incomplete", finishedAt: "2026-12-19T10:03:00.000Z", reportId: "0b6c1f9e-2a41-4c5d-8e3f-9a7b6c5d4e3f" }),
+      NOW,
+    );
+    expect(view.steps.every((step) => step.status === "passed" && step.statusLabel === "Superado")).toBe(true);
+    expect(view.finishedAt).toBe("2026-12-19T10:03:00.000Z");
+    expect(view.elapsedMs).toBe(2 * 60 * 1000);
+  });
+
+  it("failed sin etapa publicada: no inventa en qué paso falló", () => {
+    const view = presentProgress(job({ state: "failed", errorCode: "capture_failed", finishedAt: "2026-12-19T10:03:00.000Z" }), NOW);
+    expect(view.steps.every((step) => step.status === "unknown" && step.statusLabel === "Sin información")).toBe(true);
+    expect(findCurrentStep(view.steps)).toBeNull();
+  });
+
+  it("findCurrentStep devuelve el paso en curso, parcial, no disponible o fallido", () => {
+    expect(findCurrentStep(presentProgress(job({ progress: null }), NOW).steps)).toBeNull();
+    const view = presentProgress(job({ progress: { stage: "consent", code: "partial" } }), NOW);
+    expect(findCurrentStep(view.steps)?.stage).toBe("consent");
   });
 
   it("failed sin código no inventa motivo", () => {

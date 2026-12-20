@@ -13,31 +13,39 @@ export type ProgressStep = {
   stage: (typeof PUBLIC_AUDIT_V2_STAGES)[number];
   name: string;
   description: string;
+  working: string;
   status: ProgressStepStatus;
   statusLabel: string;
 };
 
 export type ProgressView = {
   hostname: string;
+  state: PublicAuditV2Job["state"];
   stateLabel: string;
   steps: ProgressStep[];
   openReport: { reportId: string } | null;
   failureReason: string | null;
   startedAt: string | null;
+  finishedAt: string | null;
   elapsedMs: number | null;
 };
 
 function stepStatus(index: number, currentIndex: number, job: PublicAuditV2Job): ProgressStepStatus {
-  if (job.state === "queued" || currentIndex < 0) return "pending";
+  if (job.state === "queued") return "pending";
+  // El trabajo terminado no publica etapa actual: el análisis llegó al final.
+  if (job.state === "complete" || job.state === "incomplete") return "passed";
+  // Un trabajo fallido tampoco publica en qué etapa falló; no se inventa.
+  if (job.state === "failed" && currentIndex < 0) return "unknown";
+  if (currentIndex < 0) return "pending";
   if (index < currentIndex) return "passed";
   if (index > currentIndex) return "pending";
   return job.progress === null ? "pending" : PROGRESS_CODE_TO_STATUS[job.progress.code];
 }
 
-function elapsedSince(startedAt: string | null, now: Date): number | null {
+function elapsedSince(startedAt: string | null, until: Date): number | null {
   if (startedAt === null) return null;
   const started = Date.parse(startedAt);
-  return Number.isNaN(started) ? null : Math.max(0, now.getTime() - started);
+  return Number.isNaN(started) ? null : Math.max(0, until.getTime() - started);
 }
 
 export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView {
@@ -49,11 +57,21 @@ export function presentProgress(job: PublicAuditV2Job, now: Date): ProgressView 
   const finished = job.state === "complete" || job.state === "incomplete";
   return {
     hostname: job.hostname,
+    state: job.state,
     stateLabel: PROGRESS_STATE_LABELS[job.state],
     steps,
     openReport: finished && job.reportId !== null ? { reportId: job.reportId } : null,
     failureReason: job.state === "failed" && job.errorCode !== null ? PROGRESS_FAILURE_REASONS[job.errorCode] : null,
     startedAt: job.startedAt,
-    elapsedMs: elapsedSince(job.startedAt, now),
+    finishedAt: job.finishedAt,
+    // Terminado: el tiempo se congela en finishedAt; en curso, corre hasta ahora.
+    elapsedMs: elapsedSince(job.startedAt, job.finishedAt === null ? now : new Date(job.finishedAt)),
   };
+}
+
+const CURRENT_STATUSES: readonly ProgressStepStatus[] = ["started", "partial", "unavailable", "failed"];
+
+/** Paso que se está haciendo (o en el que se detuvo el análisis); null si aún no hay ninguno. */
+export function findCurrentStep(steps: readonly ProgressStep[]): ProgressStep | null {
+  return steps.find((step) => CURRENT_STATUSES.includes(step.status)) ?? null;
 }

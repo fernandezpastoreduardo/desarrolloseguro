@@ -9,16 +9,25 @@ import {
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { PublicAuditV2Shell } from "./public-audit-v2-shell.js";
-import { buildHistoryHref, buildReportHref } from "./public-audit-v2-routes.js";
+import {
+  buildHistoryHref,
+  buildReportHref,
+  isPublicAuditV2Uuid,
+  parsePublicAuditV2JobTarget,
+  readPublicAuditV2Route,
+  type PublicAuditV2Route,
+} from "./public-audit-v2-routes.js";
 import { PublicAuditV2AdmissionSection } from "./public-audit-v2-admission-section.js";
-import type { PublicAuditV2JobsApi } from "./use-public-audit-v2-jobs.js";
+import type { PublicAuditV2RequestApi } from "./public-audit-v2-admission-submit.js";
+import { PublicAuditV2ProgressPage } from "./progress/progress-page.js";
+import type { PublicAuditV2JobLoader } from "./use-public-audit-v2-job.js";
 import "./public-audit-v2-page.scss";
 
-const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
 const HISTORY_LIMIT = 12;
 
 type PageState =
   | { kind: "idle" }
+  | { kind: "progress" }
   | { kind: "history-loading"; hostname: string }
   | { kind: "history-ready"; hostname: string; entries: PublicAuditV2HistoryEntry[] }
   | { kind: "history-error"; message: string }
@@ -28,15 +37,18 @@ type PageState =
 
 export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadHistory" | "loadReport">;
 
-export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: { api?: PublicAuditV2ReadApi; admissionApi?: PublicAuditV2JobsApi }) {
+export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAuditV2JobLoader;
+
+export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: { api?: PublicAuditV2ReadApi; admissionApi?: PublicAuditV2AdmissionClient }) {
   const [route] = useState(readRoute);
   const [hostname, setHostname] = useState(route.hostname ?? "");
   const [state, setState] = useState<PageState>(() => initialState(route));
 
   useEffect(() => {
     let active = true;
+    if (route.reportId === null && route.jobId !== null) return undefined;
     if (route.reportId !== null) {
-      if (!REPORT_ID.test(route.reportId)) {
+      if (!isPublicAuditV2Uuid(route.reportId)) {
         setState({ kind: "report-error", message: "El identificador del informe no es válido." });
         return;
       }
@@ -82,6 +94,18 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     } catch (error) {
       setState({ kind: "history-error", message: getSafeErrorMessage(error, false) });
     }
+  }
+
+  if (state.kind === "progress") {
+    return (
+      <PublicAuditV2Shell>
+        <main className="ds-audit-v2 ds-progress" aria-labelledby="ds-audit-v2-heading">
+          <div className="ds-progress__content">
+            <PublicAuditV2ProgressPage target={parsePublicAuditV2JobTarget(route)} api={admissionApi} />
+          </div>
+        </main>
+      </PublicAuditV2Shell>
+    );
   }
 
   if (state.kind === "report-ready") {
@@ -198,16 +222,14 @@ function HistoryResults({ hostname, entries }: { hostname: string; entries: Publ
   );
 }
 
-function readRoute(): { reportId: string | null; hostname: string | null } {
-  if (typeof window === "undefined") return { reportId: null, hostname: null };
-  const params = new URLSearchParams(window.location.search);
-  const reportId = params.get("audit-report");
-  const hostname = params.get("audit-host");
-  return { reportId, hostname };
+function readRoute(): PublicAuditV2Route {
+  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null };
+  return readPublicAuditV2Route(window.location.search);
 }
 
-function initialState(route: { reportId: string | null; hostname: string | null }): PageState {
+function initialState(route: PublicAuditV2Route): PageState {
   if (route.reportId !== null) return { kind: "report-loading" };
+  if (route.jobId !== null) return { kind: "progress" };
   if (route.hostname !== null) return { kind: "history-loading", hostname: route.hostname };
   return { kind: "idle" };
 }

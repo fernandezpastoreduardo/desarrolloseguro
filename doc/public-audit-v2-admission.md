@@ -6,8 +6,8 @@
 > Cuando avanza, lo ejecuta el procesador de red descrito en el
 > [procesador determinista](public-audit-v2-deterministic-processor.md).
 
-`/app/v2/` permite pedir el análisis de un dominio y ver una lista con el estado de cada
-solicitud. No cambia el portal `/app/` ni la auditoría privada.
+`/app/v2/` permite pedir el análisis de un dominio y seguir su progreso en una vista propia. No cambia el
+portal `/app/` ni la auditoría privada.
 
 ## Cómo se usa
 
@@ -15,19 +15,39 @@ solicitud. No cambia el portal `/app/` ni la auditoría privada.
 2. Escribe el dominio (por ejemplo `example.org`). Solo se analiza el dominio, no una ruta.
 3. Marca la casilla de autorización y pulsa **Solicitar análisis**. Cualquier persona puede
    solicitar el análisis de cualquier dominio público; no hace falta cuenta.
-4. Aparece una fila en **Análisis de esta sesión**. Se actualiza sola cada 5 segundos, hasta
-   10 minutos. Si el seguimiento se detiene, **Reanudar seguimiento** lo retoma.
+4. Se abre la vista de progreso, con su propia dirección:
+   `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
+   página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola cada 5 segundos, hasta
+   10 minutos; si se detiene, **Seguir comprobando** lo retoma.
 
-| Estado | Significado |
+La vista muestra los siete pasos del análisis en una «pantalla» oscura (en tema claro y oscuro) y, al lado,
+qué se está comprobando ahora. Los pasos anteriores al actual figuran como **Superado**: solo indica que
+terminaron, su resultado se verá en el informe. No hay porcentajes ni tiempos estimados.
+
+| Estado del paso | Significado |
 | --- | --- |
-| En cola | La solicitud espera turno. Si ya había un análisis activo del dominio, verás ese mismo. |
-| En curso | Se está analizando; la fila indica la etapa (captura, consentimiento, interpretación…). |
-| Completado | El informe está publicado: **Abrir informe** lo muestra dentro de `/app/v2/`. |
-| Terminado con cobertura parcial | Hay informe, pero algo esencial no pudo evaluarse. |
-| Fallido | No se publicó informe; la fila explica el motivo en lenguaje llano. |
+| Superado | El paso terminó; su resultado se verá en el informe. |
+| En curso | Se está haciendo ahora. |
+| Incompleto | Se comprobó una parte; el informe lo indicará. |
+| No disponible | La web no lo permitió; el informe lo indicará como no comprobado. |
+| No se completó | El paso se interrumpió. |
+| Pendiente | Todavía no ha empezado. |
+| Sin información | El análisis falló y el servicio no indica en qué paso se detuvo. |
 
-La lista vive solo en la página abierta: no se guarda nada en el navegador ni se usan cookies,
-y se vacía al recargar. Los informes publicados siguen en el historial del dominio.
+| Estado del análisis | Qué ves |
+| --- | --- |
+| En cola | «Esperando turno». Puedes cerrar la pestaña y volver con el mismo enlace. |
+| Analizando | Los pasos avanzan y se indica la hora de inicio y el tiempo transcurrido. |
+| Terminado / Terminado con partes sin comprobar | Todos los pasos figuran como superados y aparece el botón **Abrir el informe**. |
+| No se pudo terminar | El motivo en lenguaje llano y los enlaces **Solicitar de nuevo** y **Consultar historial**. No hay informe. |
+
+Si el enlace no contiene un identificador y un dominio válidos, la vista lo dice y ofrece volver a
+**Solicitar análisis**, sin consultar nada al servicio. Un lector de pantalla recibe un aviso cortés solo
+cuando cambian el paso o el estado, nunca en cada actualización. El paso actual lleva `aria-current="step"`
+y, con «reducir movimiento», se quita la animación.
+
+No se guarda nada en el navegador ni se usan cookies: el estado vive solo en la dirección y en la página abierta.
+La apertura automática del informe al terminar llegará con la tarea UI-9b; hasta entonces se abre con el botón.
 
 ## Límites
 
