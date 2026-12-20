@@ -323,6 +323,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - con `complete` o `incomplete`, `history.replaceState` a la URL del informe (`buildReportHref`) y carga sin recargar la página;
   - al pintarse, foco en el `h1` del informe (`tabIndex={-1}`, sin contorno de foco persistente si la lámina lo indica);
   - región `aria-live="polite"` con «El análisis ha terminado. Se muestra el informe de <dominio>.»;
+  - la región de aviso permanece montada y solo anuncia tras cargar el informe validado; una apertura manual no mueve el foco ni anuncia;
+  - si falla la carga, se presenta el error sin anunciar un informe mostrado;
   - con `failed` no hay redirección;
   - «Atrás» no vuelve a un análisis terminado.
 - **Aceptación:** e2e: `running` → `incomplete` → URL del informe, `document.activeElement` es el `h1` y el aviso existe una vez; prueba unitaria del aviso; capturas.

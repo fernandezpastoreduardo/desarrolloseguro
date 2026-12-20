@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const HOST = "example.org";
@@ -64,6 +65,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
   await expect(page.getByRole("link", { name: "Solicitar de nuevo" })).toHaveAttribute("href", "/app/v2/");
   await expect(page.getByRole("link", { name: "Consultar historial" })).toHaveAttribute("href", `/app/v2/?audit-host=${HOST}`);
   await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
+  await expect(page).toHaveURL(PROGRESS_URL);
   expect(job.calls()).toBeGreaterThanOrEqual(5);
   expect([...hosts]).toEqual(["127.0.0.1:4173"]);
 });
@@ -97,9 +99,25 @@ test("rejects a malformed link without calling the API", async ({ page }) => {
   expect(apiCalls).toEqual([]);
 });
 
-test("offers the finished report when the job is already complete", async ({ page }) => {
-  const reportId = "22222222-2222-4222-8222-222222222222";
-  await serveJob(page, [snapshot({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId })]);
+test("opens the incomplete report automatically without a reload", async ({ page }) => {
+  const hosts = new Set<string>();
+  page.on("request", (request) => hosts.add(new URL(request.url()).host));
+  const reportId = "123e4567-e89b-42d3-a456-426614174200";
+  await serveJob(page, [running("capture", "started"), snapshot({ state: "incomplete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId })]);
+  await page.route(`**/api/desarrollo-seguro/v1/public-audit-v2/reports/${reportId}`, async (route) => {
+    await route.fulfill({ json: publicAuditReportV2Fixture("incomplete") });
+  });
+  await page.clock.install();
+  await page.goto("/app/v2/");
   await page.goto(PROGRESS_URL);
-  await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveAttribute("href", `/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
+  await expect(page.locator("li[data-stage='capture']")).toHaveAttribute("aria-current", "step");
+  await page.evaluate(() => { (window as Window & { transitionMarker?: boolean }).transitionMarker = true; });
+  await page.clock.runFor(5_000);
+  await expect(page).toHaveURL(`/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
+  await expect(page.getByRole("heading", { level: 1, name: `Informe público: ${HOST}` })).toBeFocused();
+  await expect(page.getByText(`El análisis ha terminado. Se muestra el informe de ${HOST}.`)).toHaveCount(1);
+  expect(await page.evaluate(() => (window as Window & { transitionMarker?: boolean }).transitionMarker)).toBe(true);
+  await page.goBack();
+  await expect(page).toHaveURL("/app/v2/");
+  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
 });

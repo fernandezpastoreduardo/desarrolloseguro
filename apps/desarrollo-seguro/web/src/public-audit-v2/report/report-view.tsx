@@ -48,7 +48,7 @@ export function ReportView({ report }: { report: PublicAuditReport }) {
         <div className="ds-audit-report__title-row">
           <div>
             <p className="ds-audit-report__eyebrow">Informe ético · Perfil {report.profileVersion}</p>
-            <h1>Informe público: {report.hostname}</h1>
+            <h1 tabIndex={-1}>Informe público: {report.hostname}</h1>
             {report.finalHostname !== null && report.finalHostname !== report.hostname && (
               <p className="ds-audit-report__destination">Destino final observado: <strong>{report.finalHostname}</strong>. Pertenece a este mismo informe.</p>
             )}

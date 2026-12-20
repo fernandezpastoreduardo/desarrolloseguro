@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { PublicAuditReportView } from "./report/public-audit-report.js";
 import {
@@ -40,9 +40,21 @@ export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadHistory" |
 export type PublicAuditV2AdmissionClient = PublicAuditV2RequestApi & PublicAuditV2JobLoader;
 
 export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: { api?: PublicAuditV2ReadApi; admissionApi?: PublicAuditV2AdmissionClient }) {
-  const [route] = useState(readRoute);
+  const [route, setRoute] = useState(readRoute);
   const [hostname, setHostname] = useState(route.hostname ?? "");
   const [state, setState] = useState<PageState>(() => initialState(route));
+
+  const [automatic, setAutomatic] = useState(false);
+  const reportContainer = useRef<HTMLDivElement>(null);
+  const openReport = useCallback((reportId: string, domain: string) => {
+    window.history.replaceState({}, "", buildReportHref(reportId, domain));
+    setAutomatic(true);
+    setState({ kind: "report-loading" });
+    setRoute({ reportId, hostname: domain, jobId: null });
+  }, []);
+  useLayoutEffect(() => {
+    if (automatic && state.kind === "report-ready") reportContainer.current?.querySelector("h1")?.focus();
+  }, [automatic, state]);
 
   useEffect(() => {
     let active = true;
@@ -96,12 +108,15 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     }
   }
 
+  const announcement = <p role="status" aria-live="polite" className="ds-audit-v2__announcement">{automatic && state.kind === "report-ready" ? `El análisis ha terminado. Se muestra el informe de ${state.report.hostname}.` : ""}</p>;
+
   if (state.kind === "progress") {
     return (
       <PublicAuditV2Shell>
+        {announcement}
         <main className="ds-audit-v2 ds-progress" aria-labelledby="ds-audit-v2-heading">
           <div className="ds-progress__content">
-            <PublicAuditV2ProgressPage target={parsePublicAuditV2JobTarget(route)} api={admissionApi} />
+            <PublicAuditV2ProgressPage target={parsePublicAuditV2JobTarget(route)} api={admissionApi} onComplete={openReport} />
           </div>
         </main>
       </PublicAuditV2Shell>
@@ -111,7 +126,8 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   if (state.kind === "report-ready") {
     return (
       <PublicAuditV2Shell>
-        <div className="ds-audit-v2-report-page">
+        {announcement}
+        <div className="ds-audit-v2-report-page" ref={reportContainer}>
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
@@ -124,6 +140,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   if (state.kind === "report-loading" || state.kind === "report-error") {
     return (
       <PublicAuditV2Shell>
+        {announcement}
         <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
           <div className="ds-audit-v2__content">
             {state.kind === "report-loading" ? (
