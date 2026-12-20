@@ -21,6 +21,15 @@ beforeEach(() => vi.useFakeTimers());
 afterEach(() => { cleanup(); vi.useRealTimers(); });
 
 describe("PublicAuditV2ProgressPage", () => {
+  it.each(["complete", "incomplete"] as const)("opens a %s report once", async (state) => {
+    const onComplete = vi.fn();
+    const loadJob = vi.fn().mockResolvedValue(snap({ state, reportId: REPORT, finishedAt: "2026-12-15T10:01:00.000Z" }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} onComplete={onComplete} />);
+    await tick(0);
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledWith(REPORT, "example.org");
+  });
+
   it("rejects an invalid link without calling the API and offers to request an analysis", () => {
     const loadJob = vi.fn();
     render(<PublicAuditV2ProgressPage target={null} api={{ loadJob }} />);

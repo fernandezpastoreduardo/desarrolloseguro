@@ -38,7 +38,7 @@ terminaron, su resultado se verá en el informe. No hay porcentajes ni tiempos e
 | --- | --- |
 | En cola | «Esperando turno». Puedes cerrar la pestaña y volver con el mismo enlace. |
 | Analizando | Los pasos avanzan y se indica la hora de inicio y el tiempo transcurrido. |
-| Terminado / Terminado con partes sin comprobar | Todos los pasos figuran como superados y aparece el botón **Abrir el informe**. |
+| Terminado / Terminado con partes sin comprobar | El informe se abre automáticamente sin recargar la página. |
 | No se pudo terminar | El motivo en lenguaje llano y los enlaces **Solicitar de nuevo** y **Consultar historial**. No hay informe. |
 
 Si el enlace no contiene un identificador y un dominio válidos, la vista lo dice y ofrece volver a
@@ -47,7 +47,7 @@ cuando cambian el paso o el estado, nunca en cada actualización. El paso actual
 y, con «reducir movimiento», se quita la animación.
 
 No se guarda nada en el navegador ni se usan cookies: el estado vive solo en la dirección y en la página abierta.
-La apertura automática del informe al terminar llegará con la tarea UI-9b; hasta entonces se abre con el botón.
+Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia que ha terminado. La dirección del informe sustituye a la del progreso en el historial; **Atrás** no vuelve al análisis terminado. Si no se puede cargar, se muestra un error.
 
 ## Límites
 
