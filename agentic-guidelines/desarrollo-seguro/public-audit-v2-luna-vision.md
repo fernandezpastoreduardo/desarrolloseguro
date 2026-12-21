@@ -204,7 +204,7 @@ Por cada llamada se guarda un registro interno:
 
 ### 8.1 Conservación excepcional, cómputo, hashes y enmascarado (LV5b, dictamen #13 §3)
 
-Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21). Sustituye, en lo que se indica, la decisión previa del desarrollador «en reclamación, hasta su resolución» y la clase `reclamacion` de LV5. Módulos puros, sin base de datos ni cableado.
+Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21; [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md)). Sustituye, en lo que se indica, la decisión previa del desarrollador «en reclamación, hasta su resolución» y la clase `reclamacion` de LV5. Módulos puros, sin base de datos ni cableado.
 
 **Conservación excepcional (`legal_hold`).**
 
@@ -223,11 +223,15 @@ Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21). Sustituye, en
 - `CORREO ENMASCARADO`: correos electrónicos.
 - `TELÉFONO ENMASCARADO`: teléfonos con suficiente certeza, es decir, con prefijo internacional (`+CC` o `0034`) o con un número español de 9 cifras que empieza por 6-9 y aparece con contexto telefónico (`tel.`, `teléfono`, `móvil`, `llamar`, `WhatsApp`, `fax`).
 - `[DATO NUMÉRICO ENMASCARADO]`: número español de 9 cifras que empieza por 6-9 sin contexto telefónico. Es ambiguo y no se le atribuye la naturaleza de teléfono.
+- Pendiente de confirmar por el abogado: la etiqueta de `CORREO ENMASCARADO` y `TELÉFONO ENMASCARADO` va sin corchetes (como en el ejemplo del dictamen) y `[DATO NUMÉRICO ENMASCARADO]` con corchetes (como en el texto del dictamen §3.d). Se implementa tal cual.
+- Pendiente de confirmar por el abogado: el criterio de teléfono con contexto (prefijo `+CC`, `0034` o contexto telefónico en las 16 posiciones previas) frente a dato numérico ambiguo es una regla de implementación propia, no del dictamen. Un número de 9 cifras sin contexto se enmascara como dato numérico aunque sea un teléfono.
 - Excepciones (no se enmascaran como dato numérico): referencias normativas (`art.`, `Ley`, `Real Decreto`, `Reglamento`, `Directiva`, `Sentencia`, `BOE`), duraciones (cifras seguidas de `días`, `meses`, `años`, `segundos`...) e identificadores técnicos de cookies (cifras en la misma cláusula que `cookie`, `_ga`, `_fbp`, `ttp`...).
 - Las cifras pegadas a letras, dígitos, `_`, `/`, `=`, `?`, `&`, `#`, `%`, `@`, `.`, `+` o `-` no se enmascaran (URLs, identificadores, UUID, hashes, fechas, IP).
 - Fuera de alcance: nombres propios y direcciones no se detectan en texto libre. El enmascarado reduce datos evidentes, no garantiza anonimización. Si el enmascarado de un número ambiguo afecta a la capacidad probatoria de la evidencia, debe revisarse antes de usarla como fundamento de un hallazgo acreditado.
 
-**Límites de LV5b.** No borra nada, no consulta base de datos y no agenda revisiones. La decisión de borrado (`public-audit-luna-evidence-erasure-v1.ts`) sigue recibiendo solo `claimOpen`; si una conservación activa debe bloquear también el borrado, lo decide el cableado (pendiente).
+**Borrado (`public-audit-luna-evidence-erasure-v1.ts`).** Recibe `claimOpen` y `legalHold`. Con reclamación abierta o con conservación activa, rechaza con motivo art. 17.3.e RGPD (`open_claim` o `legal_hold_active`). Con conservación levantada y sin reclamación abierta, procede. Decidido por el abogado, dictamen #13 §3.a: una conservación activa bloquea el borrado; antes solo bloqueaba la reclamación abierta.
+
+**Límites de LV5b.** No borra nada, no consulta base de datos y no agenda revisiones. El cableado (pendiente) decidirá cuándo se coloca o se levanta una conservación.
 
 **Criterios de aceptación LV5b.**
 
@@ -236,6 +240,7 @@ Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21). Sustituye, en
 3. El levantamiento exige motivo y fecha de revisión jurídica; la expiración es la posterior entre el vencimiento ordinario y esa fecha.
 4. El original no aparece en la salida de la transformación; los hashes coinciden con SHA-256 del original y del enmascarado.
 5. Las etiquetas y excepciones de enmascarado de esta sección tienen pruebas, incluidos los falsos positivos de URLs, UUID, hashes y fechas.
+6. Borrado: con conservación activa o reclamación abierta no procede (art. 17.3.e RGPD); con conservación levantada y sin reclamación abierta, procede.
 
 ## 9. Transporte, privacidad y seguridad (norma 9)
 
