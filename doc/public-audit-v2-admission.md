@@ -13,8 +13,9 @@ portal `/app/` ni la auditoría privada.
 
 1. Abre `/app/v2/` (también vale `/app/V2/`: la ruta no distingue mayúsculas) y busca la sección **Solicitar análisis**.
 2. Escribe el dominio (por ejemplo `example.org`). Solo se analiza el dominio, no una ruta.
-3. Marca la casilla de autorización y pulsa **Solicitar análisis**. Cualquier persona puede
-   solicitar el análisis de cualquier dominio público; no hace falta cuenta.
+3. Pulsa **Solicitar análisis** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
+   sin casillas ni confirmaciones. Cualquier persona puede solicitar el análisis de cualquier dominio
+   público; no hace falta cuenta.
 4. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
    página: el seguimiento se reanuda con el mismo identificador. Se actualiza sola cada 5 segundos, hasta
@@ -58,6 +59,8 @@ Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia
 - Un dominio dado de baja no admite análisis.
 - Mientras la función esté apagada, el formulario responde «El análisis V2 todavía no está
   disponible».
+- El formulario ya no pide confirmación de autorización. La API mantiene el campo `authorized: true`
+  en el cuerpo de la petición como constante del protocolo; el cliente web lo envía siempre.
 
 ## Operación
 
