@@ -37,7 +37,7 @@
     background: var(--ds-danger-bg);
 
     .ds-metric-tile__value {
-      color: var(--ds-danger);
+      color: var(--ds-danger-text);
     }
   }
 
@@ -48,9 +48,4 @@
       color: var(--ds-text-muted);
     }
   }
-}
-
-// En claro, el rojo de infracción (D7) se oscurece para el texto grande sobre fondo crema.
-[data-theme="light"] .ds-metric-tile--fail .ds-metric-tile__value {
-  color: #9c2414;
 }

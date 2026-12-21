@@ -21,8 +21,9 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByRole("heading", { name: "1. Antes de elegir" }).closest("li")).toHaveTextContent("Medido");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
-    expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(1);
+    expect(screen.getByText("Otros hechos acreditados (1)")).toBeInTheDocument();
+    expect(screen.getByText("Cómo se formó la nota")).toBeInTheDocument();
+    expect(screen.getAllByText("Actividad analítica antes de la elección").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "De dónde sale lo que ves" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /enlace externo/u }))
       .toHaveAttribute("href", "https://desarrolloseguro.org/metodologia.html");
@@ -102,12 +103,13 @@ describe("PublicAuditReportView", () => {
     }];
     render(<PublicAuditReportView report={report} />);
 
-    expect(screen.getByRole("heading", { name: "Interpretaciones pendientes de comprobación" })).toBeInTheDocument();
-    expect(screen.getByText("Solicitud de red tras el rechazo")).toBeInTheDocument();
-    expect(screen.getByText(/Esta pista no acredita seguimiento ni una infracción/u)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Registro de observación de red" })).toHaveLength(2);
-    expect(screen.getAllByRole("link", { name: "Registro de observación de red" })[0])
-      .toHaveAttribute("href", "#public-audit-source-auditor-measurement");
+    const hints = within(screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" }));
+    expect(hints.getByRole("heading", { level: 3, name: "Solicitud de red tras el rechazo" })).toBeInTheDocument();
+    expect(hints.getByText(/Esta pista no acredita seguimiento ni una infracción/u)).toBeInTheDocument();
+    expect(hints.getByText("Pista de revisión")).toBeInTheDocument();
+    // Las fuentes se citan como texto, sin ancla (D-UI-4).
+    expect(hints.queryByRole("link")).not.toBeInTheDocument();
+    expect(hints.getByText(/Fuentes:/u).closest("p")).toHaveTextContent("Registro de observación de red");
     expect(screen.getByLabelText("Evaluación ética: 92 de 100")).toBeInTheDocument();
   });
 

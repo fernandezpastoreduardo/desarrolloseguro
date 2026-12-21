@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { PublicAuditReportView } from "./report/public-audit-report.js";
 import {
@@ -17,13 +17,12 @@ import {
   readPublicAuditV2Route,
   type PublicAuditV2Route,
 } from "./public-audit-v2-routes.js";
-import { PublicAuditV2AdmissionSection } from "./public-audit-v2-admission-section.js";
+import { PublicAuditV2HistoryView, type HistoryViewState } from "./public-audit-v2-history-view.js";
+import { PublicAuditV2RequestView } from "./public-audit-v2-request-view.js";
 import type { PublicAuditV2RequestApi } from "./public-audit-v2-admission-submit.js";
 import { PublicAuditV2ProgressPage } from "./progress/progress-page.js";
 import type { PublicAuditV2JobLoader } from "./use-public-audit-v2-job.js";
 import "./public-audit-v2-page.scss";
-
-const HISTORY_LIMIT = 12;
 
 type PageState =
   | { kind: "idle" }
@@ -50,7 +49,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     window.history.replaceState({}, "", buildReportHref(reportId, domain));
     setAutomatic(true);
     setState({ kind: "report-loading" });
-    setRoute({ reportId, hostname: domain, jobId: null });
+    setRoute({ reportId, hostname: domain, jobId: null, view: null });
   }, []);
   useLayoutEffect(() => {
     if (automatic && state.kind === "report-ready") reportContainer.current?.querySelector("h1")?.focus();
@@ -88,8 +87,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     return () => { active = false; };
   }, [api, route]);
 
-  async function submitHistory(event: FormEvent<HTMLFormElement>): Promise<void> {
-    event.preventDefault();
+  async function submitHistory(): Promise<void> {
     let canonicalHostname: string;
     try {
       canonicalHostname = normalizePublicAuditHostname(hostname.trim());
@@ -160,86 +158,35 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     );
   }
 
+  if (state.kind === "idle" && route.view !== "history") {
+    return (
+      <PublicAuditV2Frame announcement={announcementMessage}>
+        <PublicAuditV2RequestView api={admissionApi} />
+      </PublicAuditV2Frame>
+    );
+  }
+
   return (
     <PublicAuditV2Frame announcement={announcementMessage}>
-      <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
-        <a className="ds-audit-v2__skip" href="#ds-audit-v2-content">Saltar al contenido</a>
-        <div className="ds-audit-v2__content" id="ds-audit-v2-content">
-          <header className="ds-audit-v2__intro">
-            <p className="ds-audit-v2__eyebrow">Consulta pública · V2</p>
-            <h1 id="ds-audit-v2-heading">Informes de auditoría pública</h1>
-            <p>Consulta informes publicados y el alcance que tuvo cada observación, o solicita un análisis nuevo. La evaluación ética no es una certificación.</p>
-          </header>
-
-          <PublicAuditV2AdmissionSection api={admissionApi} />
-
-          <form className="ds-audit-v2__search" onSubmit={(event) => void submitHistory(event)}>
-            <label htmlFor="ds-audit-v2-hostname">Dominio</label>
-            <div className="ds-audit-v2__search-row">
-              <input
-                autoComplete="url"
-                id="ds-audit-v2-hostname"
-                name="hostname"
-                onChange={(event) => setHostname(event.currentTarget.value)}
-                placeholder="example.org"
-                required
-                type="text"
-                value={hostname}
-              />
-              <button type="submit" disabled={state.kind === "history-loading"}>
-                {state.kind === "history-loading" ? "Consultando…" : "Consultar historial"}
-              </button>
-            </div>
-          </form>
-
-          {state.kind === "idle" && (
-            <p className="ds-audit-v2__notice">Consulta el historial de un dominio o solicita un análisis nuevo.</p>
-          )}
-          {state.kind === "history-loading" && (
-            <p className="ds-audit-v2__feedback" role="status" aria-live="polite">
-              Consultando el historial de {state.hostname}…
-            </p>
-          )}
-          {state.kind === "history-error" && (
-            <p className="ds-audit-v2__feedback ds-audit-v2__feedback--error" role="alert">{state.message}</p>
-          )}
-          {state.kind === "history-ready" && (
-            <HistoryResults hostname={state.hostname} entries={state.entries} />
-          )}
-        </div>
-      </main>
+      <PublicAuditV2HistoryView
+        state={toHistoryViewState(state)}
+        hostname={hostname}
+        onHostnameChange={setHostname}
+        onSubmit={() => void submitHistory()}
+      />
     </PublicAuditV2Frame>
   );
 }
 
-function HistoryResults({ hostname, entries }: { hostname: string; entries: PublicAuditV2HistoryEntry[] }) {
-  return (
-    <section className="ds-audit-v2__results" aria-labelledby="ds-audit-v2-history-heading">
-      <h2 id="ds-audit-v2-history-heading">Historial de {hostname}</h2>
-      {entries.length === 0 ? (
-        <div className="ds-audit-v2__empty">
-          <p>Aún no hay informes V2 disponibles para {hostname}.</p>
-          <p>Puedes solicitar un análisis en la sección «Solicitar análisis».</p>
-        </div>
-      ) : (
-        <ol className="ds-audit-v2__history">
-          {entries.slice(0, HISTORY_LIMIT).map((entry) => (
-            <li key={entry.reportId}>
-              <a href={buildReportHref(entry.reportId, entry.hostname)}>
-                <strong>Informe del {formatDate(entry.completedAt)}</strong>
-                <span>{getStatusLabel(entry.status)}</span>
-                <span>{entry.score === null ? "Sin nota evaluable" : `${entry.score} de 100`}</span>
-              </a>
-            </li>
-          ))}
-        </ol>
-      )}
-    </section>
-  );
+function toHistoryViewState(state: PageState): HistoryViewState {
+  if (state.kind === "history-loading") return { kind: "loading", hostname: state.hostname };
+  if (state.kind === "history-ready") return { kind: "ready", hostname: state.hostname, entries: state.entries };
+  if (state.kind === "history-error") return { kind: "error", message: state.message };
+  return { kind: "idle" };
 }
 
 function readRoute(): PublicAuditV2Route {
-  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null };
+  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null, view: null };
   return readPublicAuditV2Route(window.location.search);
 }
 
@@ -260,17 +207,4 @@ function getSafeErrorMessage(error: unknown, report: boolean): string {
   return report
     ? "El informe no es compatible o no se pudo validar."
     : "No se pudo consultar el historial público.";
-}
-
-function formatDate(value: string): string {
-  return new Intl.DateTimeFormat("es-ES", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  }).format(new Date(value)).replace(/\.$/u, "");
-}
-
-function getStatusLabel(status: PublicAuditV2HistoryEntry["status"]): string {
-  return { complete: "Completo", incomplete: "Incompleto", failed: "Fallido" }[status];
 }
