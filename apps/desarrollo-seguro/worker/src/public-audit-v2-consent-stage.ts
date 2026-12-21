@@ -37,7 +37,10 @@ export function decideConsentStage(input: ConsentStageInput): ConsentStageDecisi
   // Tras la concordancia, las dos cargas tienen los mismos recuentos de D5 y D10: se usan los de la primera.
   const hasConsentControl = first.consentControls.length > 0 || second.consentControls.length > 0;
   if (hasConsentControl) return applicable("consent_control_located");
-  if (firstSummary.nonExempt.total > 0) return applicable("unexempt_cookies_normal_flow");
+  if (firstSummary.nonExempt.total > 0) {
+    // Caso H con cookies no exentas: hallazgo candidato (dictamen #11, 11.1), no flujo ordinario.
+    return applicable(input.cookiePolicy === "not_located" ? "cookie_policy_not_located" : "unexempt_cookies_normal_flow");
+  }
   const unrecognized = firstSummary.unrecognized;
   if (unrecognized.declared_tracking > 0) return indeterminate("unrecognized_declared_tracking");
   if (unrecognized.undeclared > 0) return indeterminate("unrecognized_undeclared");

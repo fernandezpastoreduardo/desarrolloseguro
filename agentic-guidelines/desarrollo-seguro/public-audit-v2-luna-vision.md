@@ -1,6 +1,6 @@
 # Reconocimiento visual de Luna para acreditar la ausencia de aviso (V2)
 
-Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13). LV0 cerrada. LV1 implementada (contrato en core, sin transporte, captura, combinador ni cableado). Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
+Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13). LV0 cerrada. LV1 implementada (contrato en core, sin transporte, captura, combinador ni cableado). LV2 implementada (captura en worker, apagada por defecto, sin proveedor). Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
 
 Fuentes:
 
@@ -192,9 +192,11 @@ Por cada llamada se guarda un registro interno:
 - `promptHash` (hash del texto de instrucciones; SHA-256, decidido por el desarrollador 2026-12-21, pregunta 14);
 - `imageHash` por captura (SHA-256 del JPEG enviado);
 - `observedAt`;
-- `retainUntil` (`observedAt` + 30 días).
+- `retainUntil` (`observedAt` + 30 días por defecto; ver régimen de retención de esta sección).
 
-**Retención (Q5).** La captura original se conserva 30 días como evidencia interna con la custodia de las specs de evidencias ([`public-audit-evidence-custody-v1.md`](public-audit-evidence-custody-v1.md) y [`public-audit-evidence-retention-v1.md`](public-audit-evidence-retention-v1.md), a revisar para reutilizar). Pasado ese plazo se borra la imagen y el registro mínimo permanece: hash, momento, versión de modelo, `criteriaVersion` y resultado.
+**Retención (Q5, actualizada).** La captura original se conserva con la custodia de las specs de evidencias ([`public-audit-evidence-custody-v1.md`](public-audit-evidence-custody-v1.md) y [`public-audit-evidence-retention-v1.md`](public-audit-evidence-retention-v1.md), a revisar para reutilizar). Pasado el plazo se borra la imagen y el registro mínimo permanece: hash, momento, versión de modelo, `criteriaVersion` y resultado.
+
+**Retención (decidido por el desarrollador, modales 2026-12-21; régimen del abogado).** Por defecto, 30 días para la captura original y el registro de la llamada. Si la captura o el registro sostienen un hallazgo publicado, se conservan mientras el hallazgo permanezca publicado y 12 meses adicionales (candidato) o 3 años adicionales (incumplimiento acreditado). En reclamación, hasta su resolución y la finalización de los plazos aplicables. **Privacidad (decidido por el desarrollador, modales 2026-12-21).** Acceso solo interno: las evidencias no se sirven por la API pública. Borrado a solicitud del titular, salvo reclamación abierta (art. 17.3.e RGPD). Al guardar, se enmascaran los datos personales evidentes (correos y teléfonos). **Cambio pendiente de implementación.** LV5 y esta sección se ajustan a este régimen; el código actual sigue con 30 días fijos hasta que se implemente LV5.
 
 **No se guarda:** cuerpo de la petición o respuesta del proveedor, la clave, cabeceras de autorización ni datos de la página más allá de la captura original.
 
@@ -235,7 +237,7 @@ Se reutiliza el transporte Responses de V1 con estas condiciones:
 6. Respuesta con `captureId` distinto o fuera de orden, campo extra, `reasonCode` fuera de la lista, `model` distinto o refusal se rechaza como `invalid_response`.
 7. Ninguna entrada contiene resultados deterministas, URLs, cookies, almacenamiento, HTML o textos (verificado en el test de contrato de entrada). La lista de entrada tiene tres capturas de una misma carga, en orden; las instrucciones están en inglés.
 8. La petición tiene `store: false`, sin `tools`, sin `previous_response_id` y con `redirect: "error"`; la clave no aparece en logs, errores ni registros.
-9. Tras 30 días la imagen original se borra y el registro mínimo permanece con los campos de la sección 8.
+9. Tras el plazo de retención de la sección 8 (30 días por defecto, o el régimen de hallazgo publicado) la imagen original se borra y el registro mínimo permanece con los campos de la sección 8.
 10. El informe muestra la línea de método y el descargo del dictamen, sin prompt ni motivos internos.
 11. Con la bandera apagada (valor por defecto del código) no se llama a Luna y el informe no cambia respecto al estado actual.
 12. Recorrido completo, con transporte simulado: entrada → captura → Luna (fake) → combinador → evidencia → API → web; se comprueba cada etapa y el resultado final para cada estado de la sección 6.
@@ -250,10 +252,17 @@ Cada tarea tiene su prueba, es revisable por separado y se ejecuta en el orden q
 
 - **LV0. Cerrada (2026-12-21).** Respuestas del desarrollador a la sección 12 (y, para la 16 y la 17, dictamen #10 y estado de la spec de ausencia de aviso). Lo que sigue abierto está en la sección 12.2 y bloquea solo las tareas que se indican allí.
 - **LV1. Implementada (2026-12-21).** Contrato en core: esquemas de entrada (tres capturas por llamada) y salida, parser, listas de motivos (incluido `budget_exhausted`), `criteriaVersion` como constante versionada, función de hash SHA-256 del prompt. Depende de LV0 (cerrada). Pruebas unitarias del parser (aceptación 5 y 6, 14 y 15 en lo que afecte al contrato).
-- **LV2.** Captura visual en worker: 6 JPEG (tres por carga) desde la observación pasiva, en escritorio, reducción con escalado del navegador, metadatos eliminados, identificadores cerrados, tope de 512 KiB. Depende de LV1 y de T2 (ventana de observación). Pruebas con Chromium real.
+- **LV2. Implementada (2026-12-21).** Captura visual en worker: 6 JPEG (tres por carga) desde la observación pasiva, en escritorio, identificadores cerrados, tope de 512 KiB validado con el contrato de core. Sin llamadas al proveedor.
+  - Módulos: `public-audit-luna-vision-capture-plan-v1.ts` (constantes), `-port-v1.ts` (puerto inyectable), `-playwright-v1.ts` (adaptador Chromium), `-v1.ts` (orquestación de una carga).
+  - Reducción: el viewport 1350×940 se fija por emulación CDP y `Page.captureScreenshot` escala la salida con `clip.scale` a 1024 px de ancho (altura 713). Sin dependencias de imagen; Chromium no añade EXIF. Probado con Chromium real.
+  - Instantes: `dom_content_loaded` tras `DOMContentLoaded`; `load_plus_2s` y `load_plus_5s` contados desde `loadEventEnd` de la página. La captura se toma tras el evento `load` y antes del reposo de red.
+  - Calidad JPEG 70: decisión de implementación para cumplir 512 KiB, no fijada por la spec. Revisable.
+  - Fallos por instante (`dom_content_loaded_not_reached`, `load_not_reached`, `capture_failed`, `capture_rejected`) no detienen los demás; el resultado es `incomplete`. Nunca se sustituye una imagen.
+  - Cableado: la observación acepta la opción `lunaVisionCapture` y el orquestador de dos cargas la pasa solo con `enabled: true`. Apagado por defecto. La lectura de la bandera de entorno no está cableada: es tarea de LV7.
+  - Pendiente de revisión: el cambio de viewport durante la captura puede disparar eventos `resize` en la página; el tiempo de observación crece unos segundos por carga.
 - **LV3.** Cliente de transporte: Responses por carga, con reintento (salvo `refusal`), tiempos y secuencia de la sección 7, errores clasificados, clave inyectada, tope diario de análisis (ubicación propuesta, a confirmar). Depende de LV1. Pruebas con `fetch` simulado (aceptación 5, 7, 8, 14). Bloqueado para el tope de cuerpo y el conteo del tope diario hasta responder las preguntas 12.2 B y C.
 - **LV4. Implementada (2026-12-21).** Combinador puro en worker: agregación de la sección 5.2 (`public-audit-v2-luna-visual-aggregate.ts`), hechos E1-E7 (`public-audit-v2-absence-evidence.ts`), tabla de la sección 6 (`public-audit-v2-absence-combiner.ts`) y topes con `Math.min` (`public-audit-v2-absence-score-caps.ts`). Pruebas puras para cada fila de la tabla y aceptación 1-4. Ambigüedades registradas en el PR: motivo interno `deterministic_not_evaluable` para `not_evaluable` + `absent` (la tabla no lo nombra) y motivo del indeterminado cuando varias capturas tienen motivos distintos (se toma el primero). La semántica de «present con aviso» (12.2 D) no está implementada: el combinador trata todo `present` como mecanismo visible, sin distinguir el gestor no visible antes de la instalación.
-- **LV5.** Evidencia y retención: almacenamiento interno de capturas, registro mínimo, borrado a 30 días. Depende de LV2 y de la custodia de evidencias. Pruebas de retención (aceptación 9).
+- **LV5.** Evidencia y retención: almacenamiento interno de capturas, registro mínimo, retención y privacidad de la sección 8 (decidido 2026-12-21: 30 días por defecto; 12 meses o 3 años tras publicar un candidato o un incumplimiento acreditado; acceso interno; borrado por solicitud salvo reclamación; enmascarado de correos y teléfonos). Pendiente de implementación. Depende de LV2 y de la custodia de evidencias. Pruebas de retención (aceptación 9).
 - **LV6.** Textos y presentación: línea de método, descargo del dictamen y ajuste de informe. Actualiza tests y fixtures que expresan el contrato anterior (norma 31). Depende de LV4 y de T5 de la spec de ausencia de aviso.
 - **LV7.** Integración con la bandera: recorrido completo con transporte simulado, con la bandera apagada (aceptación 11) y con la configuración de producción (aceptación 16). Depende de LV2-LV6. Quién puede cambiar la bandera: pregunta 12.2 E.
 - **LV8.** Documentación para humanos en `doc/` tras verificar, y limpieza de `wanna-bes.md` si procede. Depende de LV7.
@@ -299,7 +308,7 @@ Cada una se formula al desarrollador una a una antes de la tarea que bloquea. No
 - Reutilizar el transporte Responses de V1: `gpt-6-luna`, `store: false`, sin herramientas, sin estado de conversación (Q1).
 - Tres capturas por carga, dos cargas independientes, escritorio 1350×940 únicamente (Q2, Q3).
 - Solo la captura reducida, sin metadatos, sin DOM, textos ni nombres de cookies, sin desenfoque (Q4).
-- Retención de 30 días para la captura original y registro mínimo posterior (Q5).
+- Retención según la sección 8 (30 días por defecto; régimen de hallazgo publicado tras la decisión de 2026-12-21).
 - Luna solo cuando el detector no cierra el consentimiento; sin Luna si se aplica el rechazo (Q6).
 - Fallos: `model_unavailable`, `model_timeout`, `invalid_response`; reintento solo de `invalid_response` (P7; contradicción interna de la sección 7 y del criterio 5 resuelta a favor de P7); 20 s por llamada y 90 s por etapa; resultado `indeterminate` con solo la regla A (Q7).
 - Línea pública de método y `criteriaVersion` y hash de prompt en el registro; el prompt no se publica (Q8).

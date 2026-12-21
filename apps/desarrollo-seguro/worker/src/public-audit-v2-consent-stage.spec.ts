@@ -148,11 +148,18 @@ describe("política de cookies (D11, caso H y caso J)", () => {
     expect(result.status).toBe("indeterminate");
   });
 
-  it("política no localizada con cookie no exenta reconocida da applicable", () => {
+  it("política no localizada con cookie no exenta reconocida da el hallazgo candidato (applicable, cookie_policy_not_located)", () => {
     const result = decideConsentStage(
       withLoads(cleanLoad({ nonExempt: nonExemptWith("heatmap") }), cleanLoad({ nonExempt: nonExemptWith("heatmap") }), {
         cookiePolicy: "not_located",
       }),
+    );
+    expect(result).toEqual({ status: "applicable", motive: "cookie_policy_not_located", detail: null });
+  });
+
+  it("política localizada con cookie no exenta reconocida sigue el flujo normal", () => {
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ nonExempt: nonExemptWith("heatmap") }), cleanLoad({ nonExempt: nonExemptWith("heatmap") })),
     );
     expect(result).toEqual({ status: "applicable", motive: "unexempt_cookies_normal_flow", detail: null });
   });

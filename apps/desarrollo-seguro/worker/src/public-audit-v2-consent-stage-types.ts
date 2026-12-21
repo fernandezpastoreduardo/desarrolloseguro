@@ -76,6 +76,7 @@ export const CONSENT_STAGE_MOTIVES = [
   "no_unexempt_cookies_two_loads", // no aplica: D1 a D11 cumplidos, sin cookies no exentas ni desconocidas (criterio 1).
   "consent_control_located", // caso A (y B): hay un control de aceptar, rechazar o configurar.
   "unexempt_cookies_normal_flow", // caso D: cookie no exenta reconocida por el catálogo.
+  "cookie_policy_not_located", // caso H con cookies no exentas: hallazgo candidato «Información sobre cookies no localizada» (dictamen #11, 11.1).
   "location_not_declared", // D7.
   "clean_profile_not_observed", // D1: perfil no limpio.
   "interaction_observed", // D1: observación con interacción.
