@@ -1,6 +1,6 @@
 # Política de cookies del sitio como evidencia (V2)
 
-Estado: especificación (no implementada). Fecha: 2026-12-21. Decisiones del desarrollador del 2026-12-21 recogidas en las secciones 3 y 4 (incluidas las de la entrevista Q6-Q11). Puntos sin decidir, en la sección 8.
+Estado: especificación (no implementada). Fecha: 2026-12-21. Decisiones del desarrollador del 2026-12-21 recogidas en las secciones 3 y 4 (incluidas las de la entrevista Q6-Q11). Puntos sin decidir, en la sección 8. Actualización 2026-12-21 (dictamen #11): el abogado sustituye la clasificación de cookies por la política (decisión 1, criterios 1 y 12) y fija la atribución documental, los requisitos de Luna y el modelo de cuatro dimensiones; ver la sección 11, que prevalece sobre las secciones 3 a 9 en esos puntos. Los puntos P-B y P-D se cerraron el 2026-12-21 (sección 11.5). El punto P-C de la sección 11.4 sigue sin decidir.
 
 Fuentes: [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md) (E3, E4, E7 y T1 a T4), [`public-audit-v2-luna-vision.md`](public-audit-v2-luna-vision.md) (combinación con la regla de ausencia de aviso), [`public-audit-v2-tracker-catalog.md`](public-audit-v2-tracker-catalog.md) (catálogo propio y semilla), [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md) (regla A) y [`agentic-guidelines/legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md).
 
@@ -36,12 +36,12 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
 
 ## 3. Decisiones cerradas del desarrollador (2026-12-21)
 
-1. **Uso solo como evidencia a favor.** Una cookie que la política declara como analítica, publicidad, seguimiento, mapa de calor o redes sociales, y que se instala en la primera carga limpia, cuenta como no exenta aunque el catálogo no la conozca. Declararla «técnica» no la exime. Las cookies no declaradas siguen sin reconocerse. No hay hallazgo de transparencia por cookies no declaradas.
-2. **Localización.** Solo se sigue (a) enlaces de la propia página, del aviso o del pie cuyo texto o ruta indiquen «cookies», y (b) la declaración del CMP reconocido en su URL oficial. El dominio debe ser el mismo del sitio o el del CMP oficial. Se lee una página adicional, con límites de tiempo y tamaño (sección 4, R7). No se usan rutas habituales.
+1. **Uso solo como evidencia a favor.** *[Sustituido por el abogado, dictamen #11, sección 11.3: la clasificación basada exclusivamente en la política no es admitida. Queda pendiente P-C.]* Una cookie que la política declara como analítica, publicidad, seguimiento, mapa de calor o redes sociales, y que se instala en la primera carga limpia, cuenta como no exenta aunque el catálogo no la conozca. Declararla «técnica» no la exime. Las cookies no declaradas siguen sin reconocerse. No hay hallazgo de transparencia por cookies no declaradas.
+2. **Localización.** *[Alcance ampliado por decisión del usuario (2026-12-21), P-D cerrada: ver sección 11.5.]* Solo se sigue (a) enlaces de la propia página, del aviso o del pie cuyo texto o ruta indiquen «cookies», y (b) la declaración del CMP reconocido en su URL oficial. El dominio debe ser el mismo del sitio o el del CMP oficial. Se lee una página adicional, con límites de tiempo y tamaño (sección 4, R7). No se usan rutas habituales.
 3. **Formatos admitidos.** Tablas HTML, declaraciones de CMP reconocidos, listas y texto libre.
 4. **Regla de declaración en listas y texto libre.** Cuenta como declarada una cookie cuyo nombre exacto aparece bajo un encabezado de categoría. El encabezado debe corresponder a **una sola** categoría. Si un encabezado agrupa varias categorías, las cookies bajo él no cuentan.
 5. **Política no encontrada o no interpretable.** Nada cambia: el catálogo es la única fuente. El informe indica, sin sanción asociada, «política de cookies no leída», con un motivo cerrado: no encontrada, inaccesible, no interpretable, demasiado grande o límite de lectura superado.
-6. **Prevalencia del catálogo (decidido por el desarrollador, 2026-12-21; sustituye a la propuesta del agente principal).** Si el catálogo reconoce una cookie como técnica o funcional y la política del sitio la declara de seguimiento, cuenta la clasificación del catálogo: la cookie es técnica y no cuenta. La política solo añade evidencia para cookies que el catálogo **no** reconoce. La discrepancia se registra como dato informativo, sin efecto en la puntuación.
+6. **Prevalencia del catálogo (decidido por el desarrollador, 2026-12-21; sustituye a la propuesta del agente principal).** Si el catálogo reconoce una cookie como técnica o funcional y la política del sitio la declara de seguimiento, cuenta la clasificación del catálogo: la cookie es técnica y no cuenta. *[Parte de la política como fuente para cookies no reconocidas: sustituida por el dictamen #11, sección 11.3; pendiente P-C.]* La política solo añade evidencia para cookies que el catálogo **no** reconoce. La discrepancia se registra como dato informativo, sin efecto en la puntuación.
 
 ### 3.1 Decisiones de la entrevista del 2026-12-21 (Q6 a Q11)
 
@@ -69,7 +69,7 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
 - **R6. Enlaces candidatos.** Un enlace es candidato si su texto contiene «cookies» o su ruta lo contiene, y está en la propia página, en su aviso o en su pie. Un enlace a otro dominio que no sea el CMP oficial no es candidato. Se aplica la prioridad de Q9 (sección 3.1).
 - **R7. Una página adicional, con límites.** Se lee como mucho una página, con los límites de Q7: 10 s, 1 MiB y 3 peticiones (contando redirecciones), sin formularios ni sesión. Correspondencia entre límite excedido y motivo (decisión del desarrollador, 2026-12-21): exceso de tamaño, `too_large` («demasiado grande»); exceso de tiempo o de peticiones, `read_limit_exceeded` («La lectura superó el tiempo o el número de peticiones permitidos»). Un fallo de transporte, una redirección no admitida o un navegador que no renderiza siguen siendo `inaccessible`.
 - **R8. Método de lectura.** HTTP directo primero. Se usa el navegador solo si la lectura HTTP no produce tablas ni texto utilizable (Q6). La lectura no interactúa con la página: no hace clic, no envía formularios, no acepta ni rechaza, y no altera el perfil limpio.
-- **R9. Privacidad.** No se guarda el texto de la política. Se guardan solo: nombres de cookies declaradas, categoría cerrada de cada declaración y hash SHA-256 del texto normalizado (sin etiquetas ni espacios sobrantes, Q11). No se publican URLs completas ni citas. Se cumple E7.
+- **R9. Privacidad.** *[Retención actualizada por decisión del usuario (2026-12-21), P-B cerrada: ver sección 11.5.]* Se guardan: nombres de cookies declaradas, categoría cerrada de cada declaración, hash SHA-256 del texto normalizado (sin etiquetas ni espacios sobrantes, Q11), y, según la sección 11.5, un fragmento documental acotado, la URL de origen y la fecha y hora de obtención, con retención de 30 días. No se publican URLs completas ni citas. Se cumple E7 en cuanto a la publicación.
 - **R10. Sin efecto sobre la detección de aviso.** La política no altera el detector negativo de aviso (E3), el reconocimiento visual de Luna ni las condiciones E1 a E8. Una política que describe un sistema de consentimiento no prueba ni niega que exista un aviso visible.
 - **R11. Cookie observada.** Una cookie declarada cuenta solo si se observa instalada en la fase `before_consent`, checkpoint `initial`, de la primera carga limpia. La declaración identifica la categoría; no sustituye la observación de la instalación.
 - **R12. Texto publicado.** La evidencia de política no genera texto nuevo para el informe. Cualquier texto se decide aparte (sección 8, punto 2). Una cookie que el catálogo no reconoce y que la política declara de seguimiento puede citarse como «según la política del sitio»; esa expresión no aplica a cookies que el catálogo reconoce (decisión 6).
@@ -77,7 +77,7 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
 
 ## 5. Criterios de aceptación
 
-1. Una cookie observada antes de elegir, no reconocida por el catálogo y declarada en una de las categorías de R1 bajo un encabezado de una sola categoría, cuenta como no exenta.
+1. *[Sustituido por el dictamen #11, sección 11.3: la declaración por sí sola no basta. Pendiente P-C.]* Una cookie observada antes de elegir, no reconocida por el catálogo y declarada en una de las categorías de R1 bajo un encabezado de una sola categoría, cuenta como no exenta.
 2. Una cookie declarada solo como técnica o funcional no cuenta como no exenta por la política.
 3. Una cookie que el catálogo reconoce como técnica o funcional, declarada de seguimiento por la política, cuenta como técnica y no cuenta. La discrepancia aparece como dato informativo sin efecto en la puntuación.
 4. Una cookie no declarada y no reconocida por el catálogo no cuenta y no genera hallazgo de transparencia.
@@ -88,7 +88,7 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
 9. No se prueban rutas habituales. Si no hay enlace candidato, la política no se lee.
 10. Se lee como mucho una página. Superar un límite de Q7 produce el motivo cerrado correspondiente, según R7.
 11. Política no encontrada, inaccesible, no interpretable o demasiado grande: el catálogo es la única fuente, el resto del informe no cambia y el informe muestra «política de cookies no leída» con uno de los cinco motivos cerrados, sin sanción asociada.
-12. La lectura no hace clic, no envía formularios ni acepta o rechaza nada (R8).
+12. *[El resultado «cuenta como no exenta» por declaración queda sustituido por el dictamen #11, sección 11.3; pendiente P-C.]* La lectura no hace clic, no envía formularios ni acepta o rechaza nada (R8).
 13. Lo almacenado contiene solo nombres declarados, categoría cerrada y hash SHA-256. Una prueba busca en la salida el texto de la política y no lo encuentra (R9).
 14. Ninguna salida publica URLs completas ni citas de la política.
 15. Con la política leída, el resultado del detector de aviso, de Luna y de las condiciones E1 a E8 es idéntico al que daría sin política (R10).
@@ -111,7 +111,7 @@ Cada tarea tiene su prueba. Las tareas de implementación no empiezan hasta cerr
 - **CP1. Lector puro de declaraciones.** Módulo sin red que, dado el contenido de una página, extrae nombres declarados por categoría según R1 a R4. Pruebas con fixtures de tablas, listas, texto libre, sinónimos de R1 y encabezados de varias categorías. Sin bloqueo pendiente.
 - **CP2. Localizador y lector de la página de cookies.** Selección de enlaces candidatos (R6 y Q9), método HTTP directo con recurso a navegador (R8), límites de Q7 (R7), motivos cerrados y lista de CMP oficiales (R5). Pruebas con fixtures. Desbloqueado el 2026-12-21 con la lista cerrada de la sección 8, punto 1.
 - **CP3. Lectura pasiva y registro mínimo.** Integra CP1 y CP2 en la observación pasiva, sin interacción (R8), con almacenamiento de R9 y hash de Q11. Pruebas con Chromium real para el caso de uso del navegador. Depende de CP1 y CP2.
-- **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3. T3 (PR #289) ya está fusionado en main.
+- **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3. T3 (PR #289) ya está fusionado en main. Implementado: ver sección 12 (la clasificación por política queda sustituida por el dictamen #11).
 - **CP5. Presentación y texto.** Línea «según la política del sitio» para los casos de CP4 no reconocidos por el catálogo (R12), si el abogado lo aprueba, y presentación de «política de cookies no leída». Depende de CP4 y de la sección 8, punto 2.
 - **CP6. Integración y documentación.** Recorrido completo (criterio 17), documentación para humanos en `doc/` y limpieza de `wanna-bes.md` de lo implementado. Depende de CP5.
 
@@ -143,3 +143,127 @@ Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy
 - **Orden de lectura.** HTTP directo primero; el navegador es opcional y, sin puerto inyectado, una lectura HTTP no utilizable termina como `not_interpretable`.
 - **Puerto de navegador real (Chromium).** No implementado en CP3. Queda pendiente: el puerto sigue siendo solo un contrato (`PolicyBrowserPort`) y su prueba de integración con Chromium en loopback no existe todavía.
 - **Fuera de alcance de CP3.** Cruce con cookies observadas (CP4) y presentación (CP5).
+
+## 11. Decidido por el abogado, sustituye a la decisión previa (dictamen #11, 2026-12-21)
+
+Fuente: [`legal-dictamen-cookie-policy-not-applicable.md`](legal-dictamen-cookie-policy-not-applicable.md), secciones 3, 4 y 5. Por la norma 32 de `AGENTS.md`, el dictamen prevalece sobre las decisiones previas indicadas en cada punto. Cada cambio se registra como «decidido por el abogado, sustituye a la decisión previa». Las secciones 3 a 9 siguen vigentes salvo en lo que aquí se indica.
+
+### 11.1 Atribución documental de las declaraciones del sitio (sustituye la lectura de R12 y de la sección 8, punto 2)
+
+*Decidido por el abogado, sustituye a la decisión previa sobre el uso de «según la política del sitio».*
+
+- La expresión «Según la política del sitio» es publicable solo como **atribución a su fuente documental**, no como hecho técnicamente verificado.
+- Afecta a la finalidad, la duración, la clasificación y la supuesta necesidad técnica de una cookie. Que el titular declare una cookie como necesaria no determina su exención. La exención depende de la finalidad efectiva y de la necesidad para prestar el servicio solicitado (art. 22.2 LSSI).
+
+Encuadres (literal del dictamen):
+
+| Expresión | Dictamen |
+|---|---|
+| «Según la política de cookies del sitio…» | Aceptable |
+| «El sitio declara que esta cookie tiene una finalidad técnica» | Aceptable |
+| «La finalidad declarada por el sitio es…» | Aceptable |
+| «Esta cookie es técnica según su política» | Desaconsejada por posible ambigüedad |
+| «Esta cookie está legalmente exenta según la política» | No aceptable como conclusión jurídica |
+| «La finalidad declarada no ha podido verificarse técnicamente» | Aceptable |
+| «Se ha detectado una discrepancia entre la información publicada y el comportamiento observado» | Aceptable si existe evidencia suficiente |
+
+Texto publicable de atribución (literal):
+
+**Información declarada por el sitio web**
+
+La finalidad y clasificación indicadas proceden de la información publicada por el titular del sitio web en la documentación localizada durante la auditoría.
+
+Dicha información se reproduce como declaración del titular y no constituye una verificación independiente de la finalidad efectiva de las tecnologías identificadas ni de su posible exención de la obligación de obtener el consentimiento del usuario.
+
+Texto cuando exista una contradicción acreditada (literal):
+
+**Discrepancia entre la información declarada y el comportamiento observado**
+
+Durante la auditoría se ha identificado una discrepancia entre la información publicada por el sitio web sobre una tecnología de almacenamiento o acceso a información del terminal y su comportamiento técnico observado.
+
+Esta discrepancia puede resultar relevante para evaluar el cumplimiento de las obligaciones de información establecidas en el artículo 22.2 de la Ley 34/2002 (LSSI).
+
+La valoración se limita a las evidencias obtenidas durante la sesión analizada y no constituye una determinación administrativa de infracción.
+
+La discrepancia podrá elevarse a incumplimiento acreditado únicamente cuando las evidencias permitan establecer de manera suficientemente objetiva que la información facilitada es incorrecta o insuficiente respecto a una obligación legal concreta.
+
+### 11.2 Requisitos de Luna sobre la documentación (sustituye la lectura libre de la política)
+
+*Decidido por el abogado, sustituye a la decisión previa sobre el papel de Luna en la política.*
+
+Luna sirve para localizar, interpretar y extraer información de las políticas del sitio. Debe mantenerse una separación estricta entre la información declarada y los hechos técnicamente observados.
+
+Requisitos probatorios mínimos (literal del dictamen):
+
+| Requisito | Obligatorio |
+|---|---|
+| Inspección del DOM renderizado | Sí |
+| Inspección de enlaces del encabezado y pie de página | Sí |
+| Inspección del CMP y sus capas informativas | Sí, cuando exista |
+| Búsqueda de denominaciones alternativas e idiomas | Sí |
+| Inspección de secciones sobre cookies dentro de otras políticas | Sí |
+| Comprobación de enlaces rotos o inaccesibles | Sí |
+| Registro de la URL de origen de cada declaración | Sí |
+| Conservación del fragmento documental original | Sí |
+| Registro de fecha y hora de obtención | Sí |
+| Separación entre declaración y evidencia técnica | Sí |
+| Reconocimiento visual asistido por IA | Complementario |
+
+Reglas de Luna:
+
+- No completa información ausente mediante inferencias, conocimiento previo o suposiciones sobre el funcionamiento habitual de una tecnología.
+- No considera exenta una cookie por el mero hecho de que el sitio la incluya en la categoría de cookies necesarias.
+- Si el documento contiene información contradictoria, ambigua, inaccesible o susceptible de varias interpretaciones, el estado es `indeterminate`.
+
+Las filas «Registro de la URL», «Conservación del fragmento» y las de búsqueda ampliada se aplican según la sección 11.5 (decididas por el usuario el 2026-12-21).
+
+### 11.3 Modelo de cuatro dimensiones y clasificación por reglas
+
+*Decidido por el abogado, sustituye a la decisión previa de clasificar cookies por su declaración en la política.*
+
+Cuatro dimensiones independientes (literal del dictamen):
+
+| Dimensión | Fuente |
+|---|---|
+| `declaredPurpose` | Finalidad declarada por el titular. |
+| `observedBehavior` | Comportamiento técnicamente observado. |
+| `verifiedPurpose` | Finalidad suficientemente acreditada mediante evidencias. |
+| `legalClassification` | Clasificación derivada de criterios jurídicos predefinidos. |
+
+- `declaredPurpose` solo es atribución documental (sección 11.1). No basta para `legalClassification`.
+- `legalClassification` se obtiene mediante **reglas controladas por el motor**, no mediante decisión autónoma de un modelo de lenguaje.
+- **Clasificación basada exclusivamente en la política: no admitida.** Por tanto, una cookie no reconocida por el catálogo no puede pasar a no exenta solo porque la política la declare de seguimiento, analítica o similar. Esto sustituye la decisión 1 (sección 3), la decisión 6 en lo relativo a la política como fuente, el criterio 1, el criterio 12 y R12. Ver sección 11.4 (P-C).
+
+### 11.4 Pendientes tras el dictamen #11
+
+No se resuelven por inferencia (norma 10). Son decisiones del desarrollador.
+
+- **P-B. Conservación del fragmento, URL y fecha. CERRADA (decisión del usuario, 2026-12-21):** ver sección 11.5.
+- **P-D. Alcance del localizador. CERRADA (decisión del usuario, 2026-12-21):** ver sección 11.5.
+- **P-C. Criterio que sustituye la clasificación por política (desarrollador).** Con la clasificación por política no admitida, queda sin definir cómo cuenta como no exenta una cookie que el catálogo no reconoce. Afecta a la decisión 1, al criterio 1, al criterio 12 y a la sección 8 de la spec de no aviso (E4). Hasta decidirlo, la evidencia de política no clasifica cookies no reconocidas; la política solo sirve como atribución (sección 11.1).
+- **P-A (resuelto en parte).** La sección 8, punto 2, queda contestada por el dictamen: la declaración del sitio basta solo como atribución documental, y «según la política del sitio» es aceptable en esa función. **Sigue pendiente** que el abogado revise la lista de categorías de R1 antes de publicar, porque el dictamen no la menciona.
+- **P-E. Lista de CMP con URL oficial** (sección 8, punto 1). No afectada por el dictamen; sigue pendiente.
+
+### 11.5 Decisiones del usuario sobre retención y alcance del localizador (2026-12-21)
+
+*Decididas por el usuario tras el dictamen #11. Cierran P-B y P-D. Sustituyen el alcance previo del localizador (sección 3, decisión 2) y la retención de Q11 y R9 en lo indicado.*
+
+- **Alcance del localizador (P-D).** El localizador busca información de cookies también dentro de la **política de privacidad** y de las **capas informativas del CMP**, no solo en una página de cookies. Sigue valiendo que solo se localiza desde enlaces del propio sitio o del CMP oficial (R6, Q9 y R5). Las denominaciones alternativas, los idiomas y las secciones de cookies dentro de otras políticas, que pide el dictamen, entran en el alcance.
+- **Retención (P-B).** Se conserva un **fragmento documental acotado**, la **URL de origen** y la **fecha y hora de obtención**, durante **30 días**. El hash SHA-256 se mantiene (Q11). La publicación no cambia: no se publican URLs completas ni citas (R9 en lo relativo a publicación).
+- **Límites que siguen vigentes:** Q7 (una sola página adicional, con límites de tiempo, tamaño y peticiones), R8 (sin interacción) y la regla de que ninguna clasificación nace solo de la política (sección 11.3).
+
+Pendientes que quedan abiertos: P-C (criterio de sustitución para cookies no reconocidas) y P-E (lista de CMP con URL oficial). La lista de categorías R1, que el dictamen no menciona, sigue pendiente de revisión del abogado.
+
+
+## 12. Notas de implementación CP4 (cruce con cookies observadas)
+
+Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-cross-check.ts` (orquestador: indexa las declaraciones por nombre exacto y consulta el catálogo), `public-audit-v2-cookie-policy-cross-check-rules.ts` (reglas puras por cookie), `public-audit-v2-cookie-policy-cross-check-types.ts` y `public-audit-v2-cookie-policy-cross-check-fixtures.ts`. Sin red, sin DOM, sin texto de la política en la entrada ni en la salida.
+
+- **Entrada.** La lectura de CP1 (solo nombres y categorías), las observaciones de la primera carga limpia en `before_consent`/`initial` (R11; el llamador garantiza esa procedencia) y el hostname del sitio. El catálogo se inyecta.
+- **Cuatro dimensiones por cookie**, según el dictamen #11, 10.3: `declaredPurpose` (`declared`, `ambiguous`, `not_declared`, `policy_not_read`), `observedBehavior` (`installed_before_choice`), `verifiedPurpose` (`catalog_match` con proveedor y base, o `not_verified`) y `legalClassification` (`non_exempt`, `indeterminate` o `unrecognized`).
+- **Prevalencia del catálogo (decisión 6).** Si el catálogo reconoce la cookie, su categoría de no exención define `legalClassification`. Una declaración distinta de la política se registra como `discrepancy` (`declared_category_differs_from_catalog`), sin efecto en la clasificación ni en la puntuación.
+- **La política no clasifica sola.** Una cookie no reconocida nunca es `non_exempt`: con una declaración única queda `indeterminate` con motivo `policy_only_pending_decision` (espera P-C); con declaraciones contradictorias, `indeterminate` con motivo `policy_ambiguous`; sin declaración o sin lectura, `unrecognized`.
+- **Discrepancia.** Solo existe si la política declara la cookie y ninguna de sus categorías coincide con la del catálogo. Una categoría declarada «seguimiento» (`tracking`) no tiene equivalente en el catálogo y, por tanto, genera discrepancia frente a cualquier categoría del catálogo; queda pendiente confirmar esa lectura.
+- **Sin política leída (decisión 5).** `policyRead: false` y `declaredPurpose: policy_not_read`; el resultado de las cookies reconocidas no cambia y las no reconocidas quedan `unrecognized`.
+- **Salida.** Solo nombres observados, dimensiones y discrepancia. No incluye texto, citas, URLs, fragmentos, puntuación ni enlaces al informe. La persistencia (R9) y la presentación (CP5) quedan fuera de CP4.
+- **Criterios cubiertos.** 1 (sustituido: nunca no exenta por política), 2, 3, 4, 5, 6 y 13 (salida sin texto). El 15 (efecto nulo sobre el detector de aviso) y el 16 (selección de enlaces) se verifican en CP6 y CP2 respectivamente. Las pruebas están en `public-audit-v2-cookie-policy-cross-check-rules.spec.ts` y `public-audit-v2-cookie-policy-cross-check.spec.ts`.
