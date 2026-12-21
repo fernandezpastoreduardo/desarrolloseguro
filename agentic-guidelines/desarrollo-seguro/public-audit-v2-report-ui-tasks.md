@@ -413,7 +413,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas (D-UI-10, spec §6.3):**
   - vista propia con su `h1`;
   - pictograma y tres frases llanas sobre qué hace el análisis;
-  - casilla de autorización con el texto actual (es condición de admisión: no se cambia);
+  - sin casilla de autorización (retirada por decisión del desarrollador; la API mantiene `authorized: true` como constante);
   - al admitirse, navega a la vista de progreso (UI-9a);
   - enlace a «Consultar historial»;
   - sin «V2» visible en eyebrows ni títulos;
