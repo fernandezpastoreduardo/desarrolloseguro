@@ -353,6 +353,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - candidatos y pistas de Luna con su texto exacto y «no forma parte de la puntuación»;
   - «Cómo se formó la nota» va en `TechnicalDetails` cerrado, en lenguaje técnico.
 - **Aceptación:** pruebas de literalidad y vocabulario en verde; las pruebas actuales de hallazgos legales siguen en verde, o se actualizan en la misma tarea sin cambiar ningún texto jurídico.
+- **Estado:** implementada. `PublicAuditReportFindingsSection` pinta los bloques `legal-findings`, `legal-procedure` y `pending-findings` (`report/blocks/`) sobre `ReportBlock` y `FactCard` (nuevo en `ui/`), más dos plegables cerrados (otros hechos acreditados no legales y «Cómo se formó la nota»). Fuentes citadas como texto, sin anclas. Falta registrar los bloques en `report-block-registry.tsx` (otro PR).
 
 ### UI-12 · Recorrido del consentimiento
 
