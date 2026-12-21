@@ -152,6 +152,8 @@ describe("public audit V2 entry", () => {
     render(<PublicAuditV2Page api={api} />);
 
     expect(screen.getByRole("heading", { name: "Cargando el informe público V2" })).toBeInTheDocument();
+    // Reserva el alto de una pantalla para que el pie no se desplace (CLS) cuando llegue el informe.
+    expect(screen.getByRole("main")).toHaveClass("ds-audit-v2--loading");
     expectSharedPublicShell();
   });
 

@@ -1,6 +1,6 @@
 # V2: interfaz del informe y del análisis en curso para personas no técnicas
 
-Estado: **especificación, no implementada** (2026-12-19). Ninguna tarea se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`) y hasta que la lámina de la tarea UI-0 esté aprobada (decisión D12 de [`site-redesign-escaner-vivo.md`](site-redesign-escaner-vivo.md)). Las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0). Lo que sigue marcado como «PROPUESTA» es el aspecto visual concreto, que se valida con la lámina UI-0. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
+Estado: **implementada** (UI-1 a UI-17, 2026-12-21). Especificación original de 2026-12-19; las preguntas abiertas P1–P10 quedaron resueltas por el desarrollador el 2026-12-19 (§0) y la lámina UI-0 fue aprobada. Excepción vigente: el objetivo Lighthouse `v2-report` sigue informativo en móvil (96 con una ejecución de 95) por la cadena HTML, JS y API, ver [`lighthouse-laboratory.md`](lighthouse-laboratory.md). Lo marcado como «PROPUESTA» en esta spec es histórico: el aspecto final es el de la lámina aprobada. El troceo y los briefs de ejecución están en [`public-audit-v2-report-ui-tasks.md`](public-audit-v2-report-ui-tasks.md).
 
 ## 0. Decisiones del desarrollador (2026-12-19)
 

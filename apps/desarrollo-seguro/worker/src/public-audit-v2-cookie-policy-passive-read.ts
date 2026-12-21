@@ -1,0 +1,70 @@
+/**
+ * Lectura pasiva de la política de cookies del sitio (CP3 de la spec public-audit-v2-cookie-policy-evidence).
+ *
+ * Integra el localizador y lector de la página (CP2) con el lector de declaraciones (CP1). Recibe los enlaces del
+ * sitio por parámetro (el snapshot de T2a no los incluye) y los puertos de red y navegador inyectados. Solo observa:
+ * no hace clic, no envía formularios y no altera la página principal (R8). Devuelve un registro mínimo (R9) o un
+ * motivo cerrado de no lectura.
+ *
+ * Detrás de una opción APAGADA por defecto: mientras `enabled` no sea `true`, no se pide ninguna página. No se
+ * conecta al informe ni a la orquestación del worker; eso no forma parte de CP3.
+ */
+import { readCookiePolicy } from "./public-audit-v2-cookie-policy-reader.js";
+import {
+  locateAndReadCookiePolicy,
+} from "./public-audit-v2-cookie-policy-locator.js";
+import type {
+  CookiePolicyDependencies,
+  CookiePolicyLocatorInput,
+} from "./public-audit-v2-cookie-policy-locator.js";
+import { passiveSourceOf } from "./public-audit-v2-cookie-policy-passive-record.js";
+import type { PassiveCookiePolicyResult } from "./public-audit-v2-cookie-policy-passive-record.js";
+
+export type {
+  PassiveCookiePolicyRecord,
+  PassiveCookiePolicyResult,
+  PassiveCookiePolicySource,
+} from "./public-audit-v2-cookie-policy-passive-record.js";
+
+/** Opción de la lectura pasiva. Apagada por defecto (CP3). */
+export type PassiveCookiePolicyOption = { readonly enabled: boolean };
+
+export const PASSIVE_COOKIE_POLICY_OPTION_OFF: PassiveCookiePolicyOption = Object.freeze({ enabled: false });
+
+export type PassiveCookiePolicyInput = CookiePolicyLocatorInput;
+
+export type PassiveCookiePolicyDependencies = CookiePolicyDependencies;
+
+/**
+ * Localiza, lee y declara la política de cookies del sitio de forma pasiva.
+ *
+ * Con la opción apagada devuelve `disabled` sin tocar la red. Con la opción encendida:
+ * 1. CP2 selecciona el enlace (sin candidatos no se prueba ninguna ruta habitual) y lee una sola página.
+ * 2. CP1 extrae las declaraciones de esa página.
+ * 3. Se devuelve el registro mínimo, o el motivo cerrado de no lectura de CP2 o de CP1.
+ */
+export async function readPassiveCookiePolicy(
+  input: PassiveCookiePolicyInput,
+  dependencies: PassiveCookiePolicyDependencies,
+  option: PassiveCookiePolicyOption = PASSIVE_COOKIE_POLICY_OPTION_OFF,
+): Promise<PassiveCookiePolicyResult> {
+  if (!option.enabled) return { status: "disabled" };
+
+  const location = await locateAndReadCookiePolicy(input, dependencies);
+  if (location.status === "not_read") {
+    return { status: "not_read", reason: location.reason };
+  }
+
+  const reading = readCookiePolicy(location.page.body);
+  if (reading.status === "not_read") {
+    return { status: "not_read", reason: reading.reason };
+  }
+
+  return {
+    status: "read",
+    source: passiveSourceOf(location.selection),
+    declarations: reading.declarations,
+    declaredCount: reading.declaredCount,
+    textSha256: reading.textSha256,
+  };
+}

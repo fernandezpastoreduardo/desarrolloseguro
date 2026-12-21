@@ -80,15 +80,6 @@ export function getPhaseLabel(phase: (typeof AUDIT_PHASES)[number]): string {
   return PHASE_LABELS[phase];
 }
 
-export function getPhaseStateLabel(state: PublicAuditPublishedReportV1["consentStates"][keyof PublicAuditPublishedReportV1["consentStates"]]): string {
-  return {
-    observed: "Observado",
-    unavailable: "No disponible",
-    blocked: "Bloqueado",
-    failed: "Falló",
-  }[state];
-}
-
 export function getTimelineStateLabel(state: PublicAuditPublishedReportV1["timeline"][number]["state"]): string {
   return {
     complete: "Completada",
@@ -159,7 +150,7 @@ const IDENTIFIER_MEASUREMENT_PARTIAL_LABELS = {
 } as const;
 
 /** Texto de una medición sin cookies según su estado y las pruebas completadas. Nunca contiene valores ni huellas. */
-export function getIdentifierMeasurementLabel(measurement: {
+function getIdentifierMeasurementLabel(measurement: {
   status: keyof typeof IDENTIFIER_MEASUREMENT_STATUS_LABELS;
   completedProofs: readonly ("stored" | "repeated")[];
 }): string {
@@ -230,10 +221,6 @@ export function getCertaintyLabel(certainty: PublicAuditPublishedReportV1["findi
     probable: "Probable",
     confirmed: "Confirmada",
   }[certainty];
-}
-
-export function getFindingStatusLabel(status: PublicAuditPublishedReportV1["findings"][number]["status"]): string {
-  return status === "accredited" ? "Acreditado" : "Pendiente de confirmar";
 }
 
 export function getRecipientObservationLabel(status: PublicAuditPublishedReportV1["recipientObservationStatus"]): string {
