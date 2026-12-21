@@ -42,7 +42,7 @@ const CATALOG = createPublicAuditTrackerCatalogV2({
     cookieNames: ["_sad"],
     firstPartyNames: ["_sad"],
     sourceUrl: "https://example.net/docs",
-    reviewedAt: "2026-12-16",
+    sourceVerifiedAt: "2026-12-16", referenceProvider: "Proveedor sintético", referencePurpose: null, referenceDuration: null,
   }],
   seed: createPrivacyTrackerSeed(new Set(["seed-tracker.example.com"])),
   catalogVersion: CATALOG_VERSION,
