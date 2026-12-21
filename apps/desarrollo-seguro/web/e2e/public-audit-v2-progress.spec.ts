@@ -111,12 +111,22 @@ test("opens the incomplete report automatically without a reload", async ({ page
   await page.goto("/app/v2/");
   await page.goto(PROGRESS_URL);
   await expect(page.locator("li[data-stage='capture']")).toHaveAttribute("aria-current", "step");
-  await page.evaluate(() => { (window as Window & { transitionMarker?: boolean }).transitionMarker = true; });
+  await page.evaluate(() => {
+    const region = document.querySelector<HTMLElement>(".ds-audit-v2__announcement");
+    if (region === null || region.textContent !== "") throw new Error("La región de aviso debe montarse vacía.");
+    (window as Window & { transitionMarker?: boolean; liveRegion?: Element }).transitionMarker = true;
+    (window as Window & { liveRegion?: Element }).liveRegion = region;
+  });
   await page.clock.runFor(5_000);
   await expect(page).toHaveURL(`/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
   await expect(page.getByRole("heading", { level: 1, name: `Informe público: ${HOST}` })).toBeFocused();
   await expect(page.getByText(`El análisis ha terminado. Se muestra el informe de ${HOST}.`)).toHaveCount(1);
   expect(await page.evaluate(() => (window as Window & { transitionMarker?: boolean }).transitionMarker)).toBe(true);
+  expect(await page.evaluate(() => {
+    const window_ = window as Window & { liveRegion?: Element };
+    return document.querySelectorAll(".ds-audit-v2__announcement").length === 1
+      && document.querySelector(".ds-audit-v2__announcement") === window_.liveRegion;
+  })).toBe(true);
   await page.goBack();
   await expect(page).toHaveURL("/app/v2/");
   expect([...hosts]).toEqual(["127.0.0.1:4173"]);
