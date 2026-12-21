@@ -69,6 +69,23 @@ El dictamen sustituye o concreta las decisiones anteriores en lo jurídico y de 
 - **Errores y «no evaluable» nunca cuentan como favorables.**
 - **Muro, error o protección que impida ver la página**: la comprobación queda como no evaluada.
 
+## Decisiones del desarrollador (2026-12-21)
+
+Resuelven las contradicciones de «Confirmación en dos cargas» y «Estados» (tarea 3 del troceo). Donde sustituyen a un texto anterior de esta spec, se indica.
+
+1. **Tercera carga y cargas no evaluables.** Decidido por el desarrollador 2026-12-21: si en un perfil una carga detecta incidencia y la otra es `not_evaluable` o `error`, se hace tercera carga y la incidencia se confirma si dos cargas **evaluadas** coinciden en ella (dos de tres con una no evaluable). Si no hay dos evaluadas coincidentes, no se confirma y la comprobación queda «no evaluada». Una incidencia no confirmada nunca se publica. Sustituye la regla derivada sobre cargas no evaluables de «Confirmación en dos cargas».
+2. **Recuento y variante de imágenes.** Decidido por el desarrollador 2026-12-21: el recuento publicado de una incidencia confirmada es el **menor** entre las cargas que confirman. La variante (`text_alternative` o `alt_attribute_only`) se calcula a partir de los candidatos coincidentes en las cargas confirmantes; si difiere entre cargas, se usa la más favorable al sitio (`alt_attribute_only`).
+3. **Texto global «sin incidencias» por perfil.** Decidido por el desarrollador 2026-12-21: `noIssuesPublished` se calcula **por perfil**. Es true solo si las seis comprobaciones quedan en `no_issue_published` y no hubo ningún candidato no confirmado. Las seis comprobaciones son siempre aplicables; una comprobación sin elementos cuenta como sin incidencia. El texto global exige que ambos perfiles tengan `noIssuesPublished` true. Sustituye la regla «PROPUESTA» de «Texto global».
+
+Decisiones propias del agente (2026-12-21), **pendientes de aprobación**. El desarrollador no las fijó; se registran para revisión y se pueden cambiar sin tocar las anteriores.
+
+- **a. Alcance de la tercera carga.** La tercera carga de un perfil evalúa solo las comprobaciones que la necesitan: aquellas en las que exactamente una de las dos primeras cargas detecta incidencia.
+- **b. Confirmación.** Una comprobación se confirma si al menos dos cargas evaluadas del perfil la detectan como incidencia. Las cargas que confirman son todas las que la detectan, también si son tres.
+- **c. Recuento.** Cada carga cuenta sus candidatos: en imágenes, el total de candidatos (`images`); en campos, el total (`fields`); en enlaces y botones, los candidatos `a` cuentan como `links` y el resto como `buttons`. Se toma la carga confirmante con menor total (empate: la de número de carga más bajo) y su recuento completo.
+- **d. Variante.** Por carga: `text_alternative` si ninguno de sus candidatos tiene `aria-label`, `aria-labelledby` ni `title`; si alguno los tiene, `alt_attribute_only`. Entre cargas confirmantes, si las variantes difieren, `alt_attribute_only`. Sin cargas confirmantes la variante es `text_alternative` como valor por defecto, porque no se publica recuento ni incidencia.
+- **e. Error técnico.** Un `error` en cualquier carga de un perfil deja su medición en `not_measured_failed` y sus seis comprobaciones en `not_evaluated`, como exige el parser del contrato de core. Ninguna incidencia de ese perfil se publica.
+- **f. Entradas incompletas.** Una carga de confirmación necesaria que falte, o una carga que no corresponda al plan, es un error de entrada del módulo. No se traduce en «no evaluada» para ocultarlo.
+
 ## Alcance de la medición
 
 - **Página:** la de inicio del dominio, tal como carga. Se mide el **estado observado**: el de la carga limpia antes de interactuar con el consentimiento. No se pulsa ningún control.
@@ -103,7 +120,7 @@ El dictamen sustituye o concreta las decisiones anteriores en lo jurídico y de 
 - Cada comprobación se evalúa en **dos cargas independientes** de la página de inicio **por cada perfil** (móvil y escritorio), con contexto limpio cada una (decisión 1 del 2026-12-19).
 - Si una incidencia aparece en **ambas cargas** de un perfil, se confirma y puede **publicarse**.
 - Si aparece solo en una, se hace una **tercera carga** del mismo perfil. Se da por buena la incidencia que se repite: se confirma si aparece en dos de las tres cargas. Si no se repite, se registra internamente como **«no confirmada»** y **no se publica**.
-- Si una carga no se puede evaluar, la incidencia no se confirma. Las incidencias de la otra carga se registran internamente, sin publicar. Si la tercera carga no se puede evaluar, no se confirma. *(Regla derivada de la anterior; el desarrollador no la ha fijado expresamente.)*
+- Si una carga no se puede evaluar, la incidencia no se confirma salvo que dos cargas evaluadas coincidan en ella (ver «Decisiones del desarrollador (2026-12-21)», decisión 1). Si no hay dos evaluadas coincidentes, la comprobación queda «no evaluada». Una incidencia no confirmada nunca se publica.
 - Las cargas son independientes: no comparten contexto, caché ni cookies. Su identidad (perfil y número de carga, de 1 a 3) queda en la evidencia interna.
 - Las cargas de confirmación **no pueden fallar por presupuesto** (decisión 3 del 2026-12-19).
 
@@ -124,7 +141,7 @@ Estados de una comprobación publicada (combinando las dos cargas):
 
 El texto global de «sin incidencias» se publica **solo si todas las comprobaciones aplicables están en `evaluated_pass` en las dos cargas de cada perfil**. Cualquier candidato, confirmado o no, impide el texto global. Cualquier `not_evaluable` o `error` también lo impide. Un error o una no evaluación nunca cuenta como favorable.
 
-*(Regla propuesta: PROPUESTA, pendiente de aprobación. El dictamen dice «solo si todas las comprobaciones aplicables terminaron bien»; la forma de tratar un candidato no confirmado no está en el dictamen.)*
+Decidido por el desarrollador 2026-12-21 (decisión 3, sustituye la regla propuesta anterior): el cálculo es **por perfil**. `noIssuesPublished` de un perfil es true solo si sus seis comprobaciones quedan en `no_issue_published` y no hubo ningún candidato no confirmado. Las seis comprobaciones son siempre aplicables; una sin elementos cuenta como sin incidencia. El texto global «sin incidencias» exige que **ambos** perfiles tengan `noIssuesPublished` true.
 
 ### Estado de la medición de accesibilidad
 
@@ -228,7 +245,7 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 1. **Spec (este documento).** Pendiente de aprobación. Verificar que los textos literales de la spec coinciden con el dictamen #9 al implementar.
 2. **Contrato de salida.** Tipos de la comprobación, estados por carga y estado de la medición, parser y pruebas de contrato en core. Depende de 1. **Implementada (2026-12-21, rama `feat/accessibility-contract`).** Contratos en `core/src/public-audit-accessibility-*`: códigos cerrados de las seis comprobaciones, estados por carga, por perfil y publicados, estado de la medición, códigos de texto (sin textos), evidencia mínima, parsers estrictos y pruebas. Integración: campo opcional `accessibilityMeasurements` en el informe V2 publicado, ausente con la bandera apagada. Sin textos, sin puntuación y sin cambios en V1.
-3. **Confirmación en dos cargas.** Módulo puro que combina por perfil las dos cargas de confirmación y, si hace falta, la tercera, con las reglas de «no confirmada» y de texto global, y pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 4.
+3. **Confirmación en dos cargas.** Módulo puro que combina por perfil las dos cargas de confirmación y, si hace falta, la tercera, con las reglas de «no confirmada» y de texto global, y pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 4. **Implementada (2026-12-21, rama `feat/accessibility-confirmation`).** Módulos puros `worker/src/public-audit-v2-accessibility-confirmation-*.ts`, uno por responsabilidad: planificación de la tercera carga, validación de cargas, confirmación por comprobación, recuento, variante, fila publicada por perfil y texto global. Sin cableado ni colector. Las decisiones que lo gobiernan están en «Decisiones del desarrollador (2026-12-21)».
 4. **Comprobaciones puras.** Reglas de las seis comprobaciones sobre entradas sintéticas de DOM y árbol de accesibilidad, con pruebas de módulo. Depende de 2. Puede ejecutarse en paralelo con 3. **Implementada (2026-12-21, rama `feat/accessibility-checks`).** Archivos `apps/desarrollo-seguro/worker/src/public-audit-v2-accessibility-check-*.ts`: entradas sintéticas (`-input`), resultado por carga con los tipos del contrato core (`-outcome`), candidatos (`-candidate`), utilidades de elemento (`-element`), una comprobación por archivo y pruebas de módulo junto a cada una. Cada salida se valida contra el parser de carga del core en `-outcome.spec.ts`. Decisiones de implementación, pendientes de confirmación del desarrollador:
    - Ocultos (comprobaciones 3 a 5): se excluyen imágenes, campos y enlaces/botones ocultos. El idioma y el título no se filtran por ocultación: `title` es `display:none` por defecto, así que «2 a 5» de «Reglas de medición» se lee como comprobaciones de elementos, no de documento.
    - Idioma y título: un valor solo con espacios cuenta como vacío. Idioma no declarado: candidato `html`, posición 0. Título ausente o vacío: candidato `head`, posición 0 (la entrada no trae posición del título).

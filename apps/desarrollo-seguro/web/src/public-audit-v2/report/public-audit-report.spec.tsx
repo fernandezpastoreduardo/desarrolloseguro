@@ -17,13 +17,13 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/Intervalo observado: 10 dic 2026, 11:58 – 10 dic 2026, 12:00 UTC/u)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByText("Redirección observada: example.org → www.example.org (HTTP 301)")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
-    const beforeConsent = screen.getAllByText("Antes de elegir").map((node) => node.closest(".ds-audit-report__consent-card")).find((card) => card !== null);
-    expect(beforeConsent).toHaveTextContent("Observado");
+    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1. Antes de elegir" }).closest("li")).toHaveTextContent("Medido");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
-    expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
-    expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(1);
+    expect(screen.getByText("Otros hechos acreditados (1)")).toBeInTheDocument();
+    expect(screen.getByText("Cómo se formó la nota")).toBeInTheDocument();
+    expect(screen.getAllByText("Actividad analítica antes de la elección").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "De dónde sale lo que ves" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /enlace externo/u }))
       .toHaveAttribute("href", "https://desarrolloseguro.org/metodologia.html");
@@ -67,7 +67,7 @@ describe("PublicAuditReportView", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
-    expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
   });
 
@@ -103,12 +103,13 @@ describe("PublicAuditReportView", () => {
     }];
     render(<PublicAuditReportView report={report} />);
 
-    expect(screen.getByRole("heading", { name: "Interpretaciones pendientes de comprobación" })).toBeInTheDocument();
-    expect(screen.getByText("Solicitud de red tras el rechazo")).toBeInTheDocument();
-    expect(screen.getByText(/Esta pista no acredita seguimiento ni una infracción/u)).toBeInTheDocument();
-    expect(screen.getAllByRole("link", { name: "Registro de observación de red" })).toHaveLength(2);
-    expect(screen.getAllByRole("link", { name: "Registro de observación de red" })[0])
-      .toHaveAttribute("href", "#public-audit-source-auditor-measurement");
+    const hints = within(screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" }));
+    expect(hints.getByRole("heading", { level: 3, name: "Solicitud de red tras el rechazo" })).toBeInTheDocument();
+    expect(hints.getByText(/Esta pista no acredita seguimiento ni una infracción/u)).toBeInTheDocument();
+    expect(hints.getByText("Pista de revisión")).toBeInTheDocument();
+    // Las fuentes se citan como texto, sin ancla (D-UI-4).
+    expect(hints.queryByRole("link")).not.toBeInTheDocument();
+    expect(hints.getByText(/Fuentes:/u).closest("p")).toHaveTextContent("Registro de observación de red");
     expect(screen.getByLabelText("Evaluación ética: 92 de 100")).toBeInTheDocument();
   });
 

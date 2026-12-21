@@ -1,0 +1,80 @@
+import type { PublicAuditPublishedReportV1 } from "@desarrolloseguro/core/public-audit-published-report-v1";
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { CONSENT_JOURNEY_COPY } from "../../copy/consent-journey-copy.js";
+import { REPORT_STATE_COPY, type ReportStateId } from "../../copy/report-state-copy.js";
+import { resolveReportState } from "../../ui/resolve-report-state.js";
+import {
+  AUDIT_PHASES,
+  getCauseLabel,
+  getObservationStatusLabel,
+  getOutcomeLabel,
+  getPhaseLabel,
+} from "../public-audit-report-copy.js";
+
+type Report = PublicAuditPublishedReportV1 | PublicAuditPublishedReportV2;
+type Phase = (typeof AUDIT_PHASES)[number];
+type PhaseState = Report["consentStates"][Phase];
+
+export type ConsentJourneyObservation = { readonly id: string; readonly text: string };
+
+export type ConsentJourneyPhase = {
+  readonly phase: Phase;
+  readonly position: number;
+  readonly label: string;
+  readonly caption: string;
+  readonly state: ReportStateId;
+  /** Frase llana que explica el estado de la fase. */
+  readonly note: string;
+  readonly observations: readonly ConsentJourneyObservation[];
+};
+
+function assertNever(value: never): never {
+  throw new Error(`Estado de fase sin correspondencia: ${String(value)}`);
+}
+
+/** «unavailable» y «blocked» son fases que no se pudieron observar (decisión del desarrollador, UI-12). */
+function phaseState(state: PhaseState): { state: ReportStateId; kind: "observed" | "not-observed" | "failed" } {
+  switch (state) {
+    case "observed":
+      return { state: resolveReportState("observed") ?? "measured", kind: "observed" };
+    case "unavailable":
+    case "blocked":
+      return { state: "not-measured", kind: "not-observed" };
+    case "failed":
+      return { state: resolveReportState("failed") ?? "stage-failed", kind: "failed" };
+    default:
+      return assertNever(state);
+  }
+}
+
+function phaseNote(kind: "observed" | "not-observed" | "failed", count: number): string {
+  if (kind === "not-observed") return CONSENT_JOURNEY_COPY.notObserved;
+  if (kind === "failed") return REPORT_STATE_COPY["stage-failed"].explanation;
+  return count === 0 ? CONSENT_JOURNEY_COPY.observedWithoutResults : REPORT_STATE_COPY.measured.explanation;
+}
+
+/** Modelo del recorrido: las cuatro fases con estado llano y sus observaciones (solo lo que trae el informe). */
+export function buildConsentJourneyModel(report: Report): readonly ConsentJourneyPhase[] {
+  return AUDIT_PHASES.map((phase, index): ConsentJourneyPhase => {
+    const observations = report.observations
+      .filter((observation) => observation.phase === phase)
+      .map((observation) => ({
+        id: `${observation.controlId}:${observation.observedAt}`,
+        text: [
+          getOutcomeLabel(observation.outcome),
+          getObservationStatusLabel(observation.status),
+          ...(observation.causeCode ? [getCauseLabel(observation.causeCode)] : []),
+        ].join(" · "),
+      }));
+    const resolved = phaseState(report.consentStates[phase]);
+    return {
+      phase,
+      position: index + 1,
+      label: getPhaseLabel(phase),
+      caption: CONSENT_JOURNEY_COPY.phaseCaptions[phase],
+      state: resolved.state,
+      note: phaseNote(resolved.kind, observations.length),
+      observations,
+    };
+  });
+}

@@ -1,0 +1,26 @@
+@use "../../styles/report-tokens" as tk;
+
+// Lámina UI-0: bloque 80 y .literal.
+.ds-legitimate-interest {
+  &__level {
+    margin-bottom: tk.$space-xs;
+  }
+
+  &__phase {
+    margin: 0 0 tk.$space-xs;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-small;
+    font-weight: 600;
+  }
+
+  &__text {
+    margin: 0;
+    padding: tk.$space-xs + 2px tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    background: var(--ds-row);
+    color: var(--ds-text);
+    font-size: tk.$type-note;
+    line-height: 1.55;
+  }
+}

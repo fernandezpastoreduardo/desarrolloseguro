@@ -1,0 +1,54 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-consent-journey {
+  &__list,
+  &__observations {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__list {
+    grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  }
+
+  &__phase {
+    display: grid;
+    gap: tk.$space-2xs;
+    align-content: start;
+    padding: tk.$space-xs tk.$space-s - 2px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    background: var(--ds-row);
+
+    h3,
+    p {
+      margin: 0;
+    }
+
+    h3 {
+      font-size: tk.$type-body;
+    }
+  }
+
+  &__note {
+    color: var(--ds-text-muted);
+  }
+
+  &__observations {
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+    }
+
+    ul {
+      margin: 0;
+      padding-left: tk.$space-s;
+    }
+  }
+}
