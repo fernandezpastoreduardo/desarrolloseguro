@@ -41,7 +41,7 @@ describe("etapa de consentimiento «no aplica» (NA1): escenarios de referencia"
 
 describe("caso A: controles de consentimiento (D8)", () => {
   it("criterio 5: un control de aceptar, rechazar o configurar en ambas cargas lleva al flujo normal", () => {
-    for (const kind of ["accept", "reject", "configure"] as const) {
+    for (const kind of ["accept", "reject", "configure", "save_preferences"] as const) {
       const result = decideConsentStage(withLoads(cleanLoad({ consentControls: [kind] }), cleanLoad({ consentControls: [kind] })));
       expect(result).toEqual({ status: "applicable", motive: "consent_control_located", detail: null });
     }
@@ -63,6 +63,48 @@ describe("caso A: controles de consentimiento (D8)", () => {
       withLoads(cleanLoad({ consentControls: ["accept"], nonExempt: nonExemptWith("analytics") }), cleanLoad()),
     );
     expect(result.motive).toBe("loads_discordant");
+  });
+});
+
+describe("clases del detector en la etapa (dictamen #13, 2)", () => {
+  it("informational y dismiss nunca cuentan como control", () => {
+    for (const kind of ["informational", "dismiss"] as const) {
+      const result = decideConsentStage(withLoads(cleanLoad({ consentControls: [kind] }), cleanLoad({ consentControls: [kind] })));
+      expect(result).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads", detail: null });
+    }
+  });
+
+  it("un ambiguous sin corroboración como único candidato da indeterminate, nunca no aplica", () => {
+    const result = decideConsentStage(withLoads(cleanLoad({ consentControls: ["ambiguous"] }), cleanLoad({ consentControls: ["ambiguous"] })));
+    expect(result).toEqual({ status: "indeterminate", motive: "ambiguous_consent_control", detail: null });
+  });
+
+  it("un ambiguous con corroboración de la carga cuenta como control", () => {
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ consentControls: ["ambiguous"], ambiguousCorroborated: true }), cleanLoad({ consentControls: ["ambiguous"] })),
+    );
+    expect(result).toEqual({ status: "applicable", motive: "consent_control_located", detail: null });
+  });
+
+  it("un ambiguous sin corroboración no tapa un control contado en la otra carga", () => {
+    const result = decideConsentStage(withLoads(cleanLoad({ consentControls: ["ambiguous"] }), cleanLoad({ consentControls: ["reject"] })));
+    expect(result.motive).toBe("consent_control_located");
+  });
+
+  it("un ambiguous sin corroboración no impide el flujo normal de cookies no exentas", () => {
+    const analytics = nonExemptWith("analytics");
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ consentControls: ["ambiguous"], nonExempt: analytics }), cleanLoad({ nonExempt: analytics })),
+    );
+    expect(result).toEqual({ status: "applicable", motive: "unexempt_cookies_normal_flow", detail: null });
+  });
+
+  it("un ambiguous sin corroboración gana sobre las cookies desconocidas", () => {
+    const keys = [{ declaration: "undeclared" as const }];
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ consentControls: ["ambiguous"], unrecognizedKeys: keys }), cleanLoad({ unrecognizedKeys: keys })),
+    );
+    expect(result.motive).toBe("ambiguous_consent_control");
   });
 });
 

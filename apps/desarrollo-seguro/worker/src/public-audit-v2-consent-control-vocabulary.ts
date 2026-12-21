@@ -1,12 +1,28 @@
 /**
- * Vocabulario cerrado de controles de consentimiento para «aceptar» y «configurar» (NA2, spec
- * `public-audit-v2-consent-not-applicable.md`). El de «rechazar» vive en `public-audit-v2-consent-reject-vocabulary.ts`.
+ * Vocabulario cerrado de los controles de consentimiento del detector (NA2 y NA2b, spec
+ * `public-audit-v2-consent-not-applicable.md`, sección 13; dictamen #13, sección 2). El de «rechazar» vive en
+ * `public-audit-v2-consent-reject-vocabulary.ts`.
  *
- * Fuera a propósito: «Entendido», «Cerrar», «OK», «Continuar navegando» y «Guardar preferencias». Un control que solo
- * cierra un aviso informativo no es un control de consentimiento (decisión del desarrollador, 2026-12-21, U4; dictamen
- * #12, 4.a), y «Guardar preferencias» depende del estado de los controles de su panel. Cambiar esta lista exige decisión
- * expresa.
+ * Clases y uso:
+ * - `accept`, `configure` y `reject` cuentan como control de consentimiento.
+ * - `save_preferences` cuenta como mecanismo de consentimiento presente aunque no tenga aceptar, rechazar ni configurar.
+ * - `ambiguous` no cuenta salvo corroboración contextual del llamador. El motor nunca pulsa un control ambiguo.
+ * - `informational` y `dismiss` no cuentan: un control que solo cierra o informa de un aviso no es de consentimiento
+ *   (decisión del desarrollador, 2026-12-21, U4).
+ *
+ * Los nombres de «guardar preferencias» no están en el dictamen #13: los de esta lista son propuesta pendiente de
+ * confirmación del desarrollador. Cambiar cualquier lista exige decisión expresa.
  */
+
+/** Estados del panel de preferencias para un control de guardar (dictamen #13, 2.c). */
+export const PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES = [
+  "all_off", // todas las categorías opcionales desactivadas: confirmación potencial de rechazo.
+  "some_on", // algunas categorías seleccionadas expresamente: confirmación potencial de consentimiento parcial.
+  "all_on", // todas las categorías seleccionadas expresamente: confirmación potencial de consentimiento general.
+  "defaults_on_or_unknown", // categorías activadas por defecto o estado desconocido: indeterminado.
+  "non_cookie", // preferencias ajenas a las cookies: no es control de consentimiento.
+] as const;
+export type PublicAuditV2SaveCategoryState = (typeof PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES)[number];
 
 /** Controles que aceptan el consentimiento (acción afirmativa posible). */
 export const PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES = [
@@ -22,6 +38,7 @@ export const PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES = [
   "Permitir todas",
   "Permitir todas las cookies",
   "Permitir cookies",
+  "Consentir",
   // en
   "Accept",
   "Accept all",
@@ -34,7 +51,7 @@ export const PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES = [
   "Allow cookies",
 ] as const;
 
-/** Controles que abren un mecanismo de elección de consentimiento. */
+/** Controles que abren un mecanismo de elección de consentimiento. Exigen contexto de consentimiento del llamador. */
 export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   // es
   "Configurar",
@@ -43,11 +60,15 @@ export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   "Configurar preferencias",
   "Gestionar cookies",
   "Gestionar preferencias",
+  "Gestionar consentimiento",
   "Administrar cookies",
   "Personalizar",
   "Personalizar cookies",
+  "Preferencias",
   "Preferencias de cookies",
+  "Ajustes",
   "Ajustes de cookies",
+  "Privacy settings",
   // en
   "Configure",
   "Cookie settings",
@@ -57,4 +78,35 @@ export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   "Manage settings",
   "Customize",
   "Customise",
+  "Settings",
+] as const;
+
+/** Controles que confirman el estado del panel de preferencias (clase `save_preferences` o `ambiguous` según el estado). */
+export const PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES = [
+  // es (propuesta pendiente de confirmación)
+  "Guardar preferencias",
+  "Guardar configuración",
+  // en (propuesta pendiente de confirmación)
+  "Save preferences",
+  "Save settings",
+] as const;
+
+/** Textos que no bastan por sí solos para decidir: el motor no los pulsa y solo cuentan con corroboración. */
+export const PUBLIC_AUDIT_V2_AMBIGUOUS_CONTROL_NAMES = [
+  // es
+  "De acuerdo",
+  "OK",
+] as const;
+
+/** Textos que solo informan o confirman lectura de un aviso. No cuentan como control. */
+export const PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES = [
+  // es
+  "Entendido",
+  "Continuar navegando",
+] as const;
+
+/** Textos que solo cierran un aviso. No cuentan como control. */
+export const PUBLIC_AUDIT_V2_DISMISS_CONTROL_NAMES = [
+  // es
+  "Cerrar",
 ] as const;

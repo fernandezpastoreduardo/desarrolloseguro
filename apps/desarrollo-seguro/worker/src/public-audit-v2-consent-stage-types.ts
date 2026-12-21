@@ -9,12 +9,29 @@ import type { PublicAuditV2NoticeTruncationReason } from "./public-audit-v2-noti
 import type { PUBLIC_AUDIT_V2_CAPTURE_LOCATION } from "./public-audit-v2-notice-two-loads-compare.js";
 
 /**
- * Controles de consentimiento que cuentan para D8: aceptar, rechazar o configurar. Un control que solo cierra un aviso
- * informativo («Entendido», «Cerrar», «OK») no es un control de consentimiento (decisión del desarrollador, 2026-12-21, U4)
- * y por eso no tiene representación en este tipo: el llamador no puede pasarlo como control.
+ * Clases de control que devuelve el detector (dictamen #13, sección 2). Solo algunas cuentan para D8; ver
+ * `COUNTED_CONSENT_CONTROL_KINDS`.
+ * - `ambiguous`: texto que requiere corroboración contextual («De acuerdo», «OK»). No cuenta sin corroboración.
+ * - `informational` y `dismiss`: avisos («Entendido», «Continuar navegando», «Cerrar»). Nunca cuentan.
  */
-export const CONSENT_CONTROL_KINDS = ["accept", "reject", "configure"] as const;
-export type ConsentControlKind = (typeof CONSENT_CONTROL_KINDS)[number];
+export const CONSENT_CONTROL_CLASSES = [
+  "accept",
+  "reject",
+  "configure",
+  "save_preferences",
+  "ambiguous",
+  "informational",
+  "dismiss",
+] as const;
+export type ConsentControlClass = (typeof CONSENT_CONTROL_CLASSES)[number];
+
+/**
+ * Controles que cuentan para D8 sin corroboración: aceptar, rechazar, configurar (con contexto) y guardar preferencias
+ * (con estado). Un mecanismo visible de selección y confirmación cuenta aunque no tenga aceptar, rechazar ni configurar
+ * (dictamen #13, 2.c).
+ */
+export const COUNTED_CONSENT_CONTROL_KINDS = ["accept", "reject", "configure", "save_preferences"] as const;
+export type ConsentControlKind = (typeof COUNTED_CONSENT_CONTROL_KINDS)[number];
 
 /**
  * Declaración de una cookie o clave no reconocida por el catálogo, según la política del sitio (dictamen #12, sección 1 y
@@ -55,8 +72,13 @@ export type ConsentStageLoadInput = {
    * no cambia el resultado y por eso no es entrada de este módulo.
    */
   readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
-  /** D8: controles de consentimiento localizados en la carga. Vacío si no hay ninguno. */
-  readonly consentControls: readonly ConsentControlKind[];
+  /** D8: clases de control localizadas en la carga por el detector. Vacío si no hay ninguna. */
+  readonly consentControls: readonly ConsentControlClass[];
+  /**
+   * Corroboración contextual aportada por el llamador para los controles `ambiguous` de esta carga (dictamen #13, 2.a).
+   * Con `true`, esos controles cuentan para D8; con `false`, solo pueden dar `indeterminate` si son el único candidato.
+   */
+  readonly ambiguousCorroborated: boolean;
 };
 
 /** Entrada completa de la etapa: ubicación declarada, política de cookies y las dos cargas en orden de ejecución. */
@@ -89,6 +111,7 @@ export const CONSENT_STAGE_MOTIVES = [
   "unrecognized_undeclared", // cookie desconocida no declarada en la política (dictamen #12, 3.b; caso I).
   "unrecognized_declared_technical", // cookie desconocida declarada técnica o necesaria (dictamen #12, 1.a; no exime).
   "cookie_policy_located_unread", // caso J: política localizada pero no leída.
+  "ambiguous_consent_control", // control ambiguo sin corroboración como único candidato (dictamen #13, 2.a).
 ] as const;
 export type ConsentStageMotive = (typeof CONSENT_STAGE_MOTIVES)[number];
 
