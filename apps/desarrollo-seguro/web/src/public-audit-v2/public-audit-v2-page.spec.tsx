@@ -41,6 +41,23 @@ describe("public audit V2 entry", () => {
     expect(screen.getByText("El análisis ha terminado. Se muestra el informe de example.org.")).toBeInTheDocument();
   });
 
+  it("keeps one live region mounted from the progress view and fills it only after the automatic report opens", async () => {
+    const jobId = "11111111-1111-4111-8111-111111111111";
+    window.history.replaceState({}, "", `/app/v2/?audit-job=${jobId}&audit-host=example.org`);
+    const api = createReadApi({ report: { reportId: REPORT_ID, hostname: "example.org" } });
+    const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn().mockResolvedValue({ jobId, hostname: "example.org", state: "incomplete", reportId: REPORT_ID, queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: "2026-12-15T10:01:00.000Z", progress: null, errorCode: null }) };
+    render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
+    const region = liveRegion();
+    expect(region).toHaveAttribute("role", "status");
+    expect(region).toHaveAttribute("aria-live", "polite");
+    expect(region).toBeEmptyDOMElement();
+
+    await screen.findByRole("heading", { name: "Informe V2: example.org" });
+    expect(liveRegion()).toBe(region);
+    expect(document.querySelectorAll(".ds-audit-v2__announcement")).toHaveLength(1);
+    expect(region).toHaveTextContent("El análisis ha terminado. Se muestra el informe de example.org.");
+  });
+
   it("shows a missing report error without announcing success", async () => {
     const jobId = "11111111-1111-4111-8111-111111111111";
     window.history.replaceState({}, "", `/app/v2/?audit-job=${jobId}&audit-host=example.org`);
@@ -127,6 +144,7 @@ describe("public audit V2 entry", () => {
     expect(await screen.findByText("Informe V2: example.org")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Informe V2: example.org" })).not.toHaveFocus();
     expect(screen.queryByText(/El análisis ha terminado/u)).not.toBeInTheDocument();
+    expect(liveRegion()).toBeEmptyDOMElement();
     expectSharedPublicShell();
     expect(api.loadReport).toHaveBeenCalledWith(REPORT_ID, "example.org");
     expect(screen.getByRole("link", { name: "Volver al historial de example.org" })).toHaveAttribute(
@@ -207,6 +225,12 @@ function createReadApi(options: {
     return options.report as never;
   });
   return { loadHistory, loadReport };
+}
+
+function liveRegion(): HTMLElement {
+  const region = document.querySelector<HTMLElement>(".ds-audit-v2__announcement");
+  if (region === null) throw new Error("Falta la región de aviso de V2.");
+  return region;
 }
 
 function expectSharedPublicShell(): void {
