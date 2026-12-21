@@ -354,9 +354,9 @@ Decidido por el abogado en el dictamen #13, sección 2, y acotado por el desarro
 
 | Clase | Cuenta para D8 | Vocabulario o regla |
 |---|---|---|
-| `accept` | Sí | Lista cerrada de aceptar (`public-audit-v2-consent-control-vocabulary.ts`). Incluye «Aceptar», «Aceptar todo», «Aceptar y continuar», «I accept», «Accept all», «Allow all», «Permitir todas» y «Consentir». |
-| `reject` | Sí | Lista cerrada de rechazar y identificadores DOM de CMP (vocabulario de rechazo, sin cambios). |
+| `accept` | Sí, solo con contexto de consentimiento | Lista cerrada de aceptar (`public-audit-v2-consent-control-vocabulary.ts`). Incluye «Aceptar», «Aceptar todo», «Aceptar y continuar», «I accept», «Accept all», «Allow all», «Permitir todas» y «Consentir». |
 | `configure` | Sí, solo con contexto de consentimiento | «Configurar», «Configurar cookies», «Personalizar», «Gestionar cookies», «Gestionar consentimiento», «Ajustes», «Settings», «Preferencias», «Cookie settings», «Manage preferences», «Customize» y «Privacy settings». |
+| `reject` (sin cambios) | Sí, sin contexto | Lista cerrada de rechazar y identificadores DOM de CMP, tal como estaba en NA2a. |
 | `save_preferences` | Sí | Control de confirmación del panel, con estado de categorías (sección 13.2). |
 | `ambiguous` | No, salvo corroboración del llamador | «De acuerdo» y «OK». |
 | `informational` | No | «Entendido» y «Continuar navegando». |
@@ -365,6 +365,8 @@ Decidido por el abogado en el dictamen #13, sección 2, y acotado por el desarro
 Reglas comunes:
 - El nombre se compara normalizado (mayúsculas, acentos y espacios). Solo cuentan los roles `button` y `link`, medidos como visibles cuando hay medición.
 - Un enlace a la política de cookies no cuenta como `configure`.
+- `accept` y `configure` exigen contexto de consentimiento. Un «Aceptar» sin contexto (p. ej. el de un reproductor o un formulario ajeno) no produce clase. `reject` no cambia: cuenta sin contexto.
+- Nombres de NA2a que no figuran en la lista aprobada del dictamen #13 («Aceptar cookies», «Aceptar todas», «Acepto», «Permitir cookies», «Accept», «Accept cookies», «Configurar las cookies», «Configurar preferencias», «Gestionar preferencias», «Administrar cookies», «Personalizar cookies», «Preferencias de cookies», «Ajustes de cookies», «Configure», «Cookie preferences», «Manage cookies», «Manage settings», «Customise» y similares): se conservan, pero están marcados como «no incluidos en la lista aprobada del dictamen #13, pendiente de confirmar por el abogado». Sin esa confirmación no se consideran aprobados.
 - «Ajustes» u otro control de configurar sin contexto de consentimiento (p. ej. el de un reproductor multimedia) no produce clase.
 - El motor nunca pulsa un control `ambiguous`. Los textos de la lista de `ambiguous` solo cuentan con corroboración contextual aportada por el llamador.
 
@@ -401,6 +403,7 @@ Orden de evaluación, sin cambiar las decisiones previas de NA1:
 ### 13.5 Criterios de aceptación
 
 - Cada vocabulario de la sección 13.1 se clasifica como su clase, en mayúsculas y con espacios sobrantes, y los vocabularios son disjuntos.
+- «Aceptar» sin contexto de consentimiento no cuenta; con contexto cuenta como `accept`. `reject` cuenta sin contexto.
 - «Ajustes» sin contexto no es control; con contexto, `configure`.
 - Un enlace a la política de cookies no produce clase.
 - Un guardar con `non_cookie` no produce clase; con `all_off`, `some_on` o `all_on`, `save_preferences`; con `defaults_on_or_unknown` o sin estado, `ambiguous`.

@@ -33,7 +33,7 @@ type ClassificationRule = {
 };
 
 const RULES: ReadonlyArray<ClassificationRule> = Object.freeze([
-  rule(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES, [], () => "accept"),
+  rule(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES, [], (node) => (node.consentContainer === true ? "accept" : null)),
   rule(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES, PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS, () => "reject"),
   rule(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES, [], (node) => (node.consentContainer === true ? "configure" : null)),
   rule(PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES, [], classifySavePreferences),

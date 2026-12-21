@@ -4,6 +4,8 @@
  * `public-audit-v2-consent-reject-vocabulary.ts`.
  *
  * Clases y uso:
+ * - `accept` y `configure` exigen contexto de consentimiento aportado por el llamador (dictamen #13, tabla 2.a y 2.b).
+ *   `reject` cuenta sin ese contexto, como antes.
  * - `accept`, `configure` y `reject` cuentan como control de consentimiento.
  * - `save_preferences` cuenta como mecanismo de consentimiento presente aunque no tenga aceptar, rechazar ni configurar.
  * - `ambiguous` no cuenta salvo corroboración contextual del llamador. El motor nunca pulsa un control ambiguo.
@@ -24,7 +26,10 @@ export const PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES = [
 ] as const;
 export type PublicAuditV2SaveCategoryState = (typeof PUBLIC_AUDIT_V2_SAVE_CATEGORY_STATES)[number];
 
-/** Controles que aceptan el consentimiento (acción afirmativa posible). */
+/**
+ * Controles que aceptan el consentimiento (acción afirmativa posible). Exigen contexto de consentimiento. Los nombres que no
+ * aparecen en la lista aprobada del dictamen #13 están marcados como pendientes de confirmar por el abogado.
+ */
 export const PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES = [
   // es
   "Aceptar",

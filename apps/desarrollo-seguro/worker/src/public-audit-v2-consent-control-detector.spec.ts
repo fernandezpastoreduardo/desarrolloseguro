@@ -80,8 +80,12 @@ describe("detectPublicAuditV2ConsentControls: avisos sin control de consentimien
 });
 
 describe("detectPublicAuditV2ConsentControls: clases por vocabulario cerrado", () => {
-  it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("«%s» es un control de aceptar", (name) => {
-    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual(["accept"]);
+  it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("«%s» es aceptar con contexto de consentimiento", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name)], VIEWPORT)).toEqual(["accept"]);
+  });
+
+  it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("«%s» sin contexto de consentimiento no cuenta", (name) => {
+    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual([]);
   });
 
   it.each(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES.map((name) => [name]))("«%s» es configurar con contexto de consentimiento", (name) => {
@@ -97,14 +101,20 @@ describe("detectPublicAuditV2ConsentControls: clases por vocabulario cerrado", (
   });
 
   it("ignora mayúsculas y espacios sobrantes del nombre accesible", () => {
-    expect(detectPublicAuditV2ConsentControls([button("  ACEPTAR TODAS  ")], VIEWPORT)).toEqual(["accept"]);
+    expect(detectPublicAuditV2ConsentControls([inPanel("  ACEPTAR TODAS  ")], VIEWPORT)).toEqual(["accept"]);
   });
 
-  it("el enlace también cuenta como control (rol link)", () => {
+  it("el enlace también cuenta como control (rol link) con contexto de consentimiento", () => {
     expect(detectPublicAuditV2ConsentControls([link("Configurar cookies")], VIEWPORT)).toEqual([]);
     expect(detectPublicAuditV2ConsentControls([{ role: "link", text: "Configurar cookies", consentContainer: true }], VIEWPORT)).toEqual([
       "configure",
     ]);
+    expect(detectPublicAuditV2ConsentControls([{ role: "link", text: "Aceptar", consentContainer: true }], VIEWPORT)).toEqual(["accept"]);
+  });
+
+  it("«Aceptar» de un reproductor o de otro contexto sin contexto de consentimiento no cuenta", () => {
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar")], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { consentContainer: false })], VIEWPORT)).toEqual([]);
   });
 
   it("un identificador DOM de rechazo cuenta aunque el texto no sea reconocible", () => {
@@ -166,30 +176,30 @@ describe("guardar preferencias por estado de categorías (dictamen #13, 2.c)", (
 
 describe("detectPublicAuditV2ConsentControls: orden, visibilidad y forma de la salida", () => {
   it("devuelve una clase por control en orden DOM, aunque se mezclen clases", () => {
-    const nodes = [inPanel("Configurar"), text("Texto"), button("Rechazar"), link("Aceptar"), button("Entendido")];
+    const nodes = [inPanel("Configurar"), text("Texto"), button("Rechazar"), inPanel("Aceptar"), button("Entendido")];
     expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["configure", "reject", "accept", "informational"]);
   });
 
   it("cuenta un control por cada mecanismo con el mismo nombre", () => {
-    const nodes = [button("Aceptar", { mechanismKey: "a" }), button("Aceptar", { mechanismKey: "b" })];
+    const nodes = [inPanel("Aceptar"), button("Aceptar", { mechanismKey: "b", consentContainer: true })];
     expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["accept", "accept"]);
   });
 
   it("un control medido como oculto no cuenta", () => {
     const hidden = { ...VISIBLE, visibility: "hidden" };
-    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: hidden })], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: hidden, consentContainer: true })], VIEWPORT)).toEqual([]);
   });
 
   it("un control medido como visible sí cuenta", () => {
-    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE })], VIEWPORT)).toEqual(["accept"]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE, consentContainer: true })], VIEWPORT)).toEqual(["accept"]);
   });
 
   it("sin viewport, un control con medición no cuenta (fail-closed)", () => {
-    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE })], null)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE, consentContainer: true })], null)).toEqual([]);
   });
 
   it("la salida está congelada", () => {
-    expect(Object.isFrozen(detectPublicAuditV2ConsentControls([button("Aceptar")], VIEWPORT))).toBe(true);
+    expect(Object.isFrozen(detectPublicAuditV2ConsentControls([inPanel("Aceptar")], VIEWPORT))).toBe(true);
   });
 });
 
