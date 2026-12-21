@@ -1,6 +1,6 @@
 /**
  * Vocabulario cerrado de los controles de consentimiento del detector (NA2 y NA2b, spec
- * `public-audit-v2-consent-not-applicable.md`, sección 13; dictamen #13, sección 2). El de «rechazar» vive en
+ * `public-audit-v2-consent-not-applicable.md`, sección 15; dictamen #13, sección 2 y dictamen #14, sección 3). El de «rechazar» vive en
  * `public-audit-v2-consent-reject-vocabulary.ts`.
  *
  * Clases y uso:
