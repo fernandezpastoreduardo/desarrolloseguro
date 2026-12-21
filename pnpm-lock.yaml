@@ -376,8 +376,8 @@ importers:
         specifier: ^8.16.3
         version: 8.23.1
       playwright:
-        specifier: 1.66.0
-        version: 1.66.0
+        specifier: 1.66.1
+        version: 1.66.1
       puppeteer-core:
         specifier: 26.1.0
         version: 26.1.0
@@ -2268,8 +2268,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright-core@1.66.0:
-    resolution: {integrity: sha512-VjAtmvoI0E5oNYeas7l4sVNybr2Q0fW67YLQGdXQgYvG4YV2DivtSDRaKnVuJuRYhqE6lBs/Mbq7B0FELupSjA==}
+  playwright-core@1.66.1:
+    resolution: {integrity: sha512-lP5efAl+gYWinAxY57w9Nmrx84KG5xTxwNkMp+wygEFVXHLLjSIoVqRqW0DgJlLcTdr4qOKjyiyMb3tLHxJBAg==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -2278,8 +2278,8 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  playwright@1.66.0:
-    resolution: {integrity: sha512-GG19jftmeefQi14e+ovv4xQP+ZSZubqV7ZMcszvP27vE9Ke2SX/RlwmToHvq+IWCTZnidHuEWgdG3j8tqgwTfg==}
+  playwright@1.66.1:
+    resolution: {integrity: sha512-dc9JMi1mUPTn0lNKkxLZQBFbFV3pU2xJjjCKx6mNi20ipII36WjWGsf+Yh/J7HrL5dxl4QtR3G892K/FLabMPw==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -2557,9 +2557,6 @@ packages:
   tinyrainbow@3.2.0:
     resolution: {integrity: sha512-LgO3D9yZJjApUiuUfl9iFAwrtaX4+lok3wJIqttGoKCHlWUqHqbQpnxCf82L8FjgKsh4iGo78hqJwgL8F6To2A==}
     engines: {node: '>=14.0.0'}
-
-  tldts-core@7.5.5:
-    resolution: {integrity: sha512-rEJz/8cJFY/bdF354gl14yxavbrIbvM+FcbkYVQ6CSCMQTJdUFUIm39TTWSiGPvcpQh7/F6qHrD3SkwwdgtDCw==}
 
   tldts-core@7.6.8:
     resolution: {integrity: sha512-CChhaCa8RBvOIB7nSEntIWHyh9OBUr0ZrrBEDRhBf8BqCeXqzZcDQMEArtwdMRPrgWNXNMburI7RbkPnrcaKQg==}
@@ -4654,15 +4651,15 @@ snapshots:
 
   playwright-core@1.65.0: {}
 
-  playwright-core@1.66.0: {}
+  playwright-core@1.66.1: {}
 
   playwright@1.65.0:
     dependencies:
       playwright-core: 1.65.0
 
-  playwright@1.66.0:
+  playwright@1.66.1:
     dependencies:
-      playwright-core: 1.66.0
+      playwright-core: 1.66.1
 
   postcss@8.5.29:
     dependencies:
@@ -4995,8 +4992,6 @@ snapshots:
 
   tinyrainbow@3.2.0: {}
 
-  tldts-core@7.5.5: {}
-
   tldts-core@7.6.8: {}
 
   tldts-icann@7.6.8:
@@ -5005,7 +5000,7 @@ snapshots:
 
   tldts@7.4.18:
     dependencies:
-      tldts-core: 7.5.5
+      tldts-core: 7.6.8
 
   toidentifier@1.0.1: {}
 
