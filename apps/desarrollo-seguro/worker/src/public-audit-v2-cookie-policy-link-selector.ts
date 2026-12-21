@@ -6,7 +6,7 @@
  * del mismo sitio, 3 = cualquier otro candidato del mismo sitio. En empate gana el primero del documento y se
  * anota cuántos otros candidatos había. No hace red ni conserva el texto de los enlaces.
  */
-import { hostnameOfOfficialUrl } from "./public-audit-v2-cookie-policy-url-guard.js";
+import type { RecognizedCmp } from "./public-audit-v2-cookie-policy-cmp-registry.js";
 
 export type PolicyLinkLocation = "notice" | "footer" | "other";
 
@@ -16,12 +16,6 @@ export type PolicyPageLink = {
   /** Texto visible del enlace. Solo se usa para decidir si es candidato. */
   readonly text: string;
   readonly location: PolicyLinkLocation;
-};
-
-/** CMP reconocido por el catálogo de CMP, con su URL oficial de declaración de cookies (lista pendiente, sección 8 punto 1). */
-export type RecognizedCmp = {
-  readonly id: string;
-  readonly officialUrl: string;
 };
 
 export type PolicyLinkPriority = 1 | 2 | 3;
@@ -51,7 +45,7 @@ const COOKIES_TOKEN = "cookies";
 
 /** Elige el enlace de política de cookies según la prioridad de Q9. */
 export function selectCookiePolicyLink(input: PolicyLinkSelectionInput): PolicyLinkSelection {
-  const cmpHostnames = new Set(input.recognizedCmps.map((cmp) => hostnameOfOfficialUrl(cmp.officialUrl)));
+  const cmpHostnames = new Set(input.recognizedCmps.map((cmp) => cmp.hostname));
   const candidates = collectCandidates(input, cmpHostnames);
   if (candidates.length === 0) return { status: "none" };
 

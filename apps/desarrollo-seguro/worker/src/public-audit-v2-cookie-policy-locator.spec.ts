@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { locateAndReadCookiePolicy } from "./public-audit-v2-cookie-policy-locator.js";
-import type { PolicyPageLink, RecognizedCmp } from "./public-audit-v2-cookie-policy-link-selector.js";
+import type { PolicyPageLink } from "./public-audit-v2-cookie-policy-link-selector.js";
 import {
   FakeTimers,
   SHELL_HTML,
@@ -13,10 +13,10 @@ import {
 } from "./public-audit-v2-cookie-policy-page-fixtures.js";
 
 const SITE = "tienda.example.es";
-const CMP: RecognizedCmp = { id: "cmp-demo", officialUrl: "https://cmp.example/declaracion" };
+const COOKIEBOT_LINK = "https://consent.cookiebot.com/declaracion/cookies";
 
-function input(links: readonly PolicyPageLink[], cmps: readonly RecognizedCmp[] = [CMP]) {
-  return { siteHostname: SITE, recognizedCmps: cmps, links };
+function input(links: readonly PolicyPageLink[]) {
+  return { siteHostname: SITE, links };
 }
 
 const SITE_FOOTER_LINK: PolicyPageLink = {
@@ -70,19 +70,19 @@ describe("localización y lectura de la política de cookies", () => {
     const result = await locateAndReadCookiePolicy(
       input([
         SITE_FOOTER_LINK,
-        { href: "https://cmp.example/declaracion/cookies", text: "Cookies", location: "other" },
+        { href: COOKIEBOT_LINK, text: "Cookies", location: "other" },
       ]),
       { http, timers: new FakeTimers() },
     );
     expect(result).toMatchObject({
       status: "read",
-      selection: { url: "https://cmp.example/declaracion/cookies", priority: 1, otherCandidatesCount: 1 },
+      selection: { url: COOKIEBOT_LINK, priority: 1, otherCandidatesCount: 1 },
     });
   });
 
-  it("admite una redirección del enlace al CMP oficial", async () => {
+  it("admite una redirección del enlace a un CMP reconocido", async () => {
     const http = scriptedHttpPort([
-      redirectResponse("https://cmp.example/declaracion/cookies"),
+      redirectResponse(COOKIEBOT_LINK),
       okResponse(USABLE_HTML_WITH_TABLE),
     ]);
     const result = await locateAndReadCookiePolicy(input([SITE_FOOTER_LINK]), {
@@ -114,14 +114,5 @@ describe("localización y lectura de la política de cookies", () => {
       timers: new FakeTimers(),
     });
     expect(result).toMatchObject({ status: "read", page: { source: "browser", requestsCount: 2 } });
-  });
-
-  it("un CMP con URL oficial no HTTPS se rechaza en la configuración", async () => {
-    await expect(
-      locateAndReadCookiePolicy(input([SITE_FOOTER_LINK], [{ id: "x", officialUrl: "http://cmp.example/" }]), {
-        http: scriptedHttpPort([]),
-        timers: new FakeTimers(),
-      }),
-    ).rejects.toThrow("HTTPS");
   });
 });
