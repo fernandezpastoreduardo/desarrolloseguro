@@ -1,5 +1,4 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
@@ -18,18 +17,17 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText(/Intervalo observado: 10 dic 2026, 11:58 – 10 dic 2026, 12:00 UTC/u)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByText("Redirección observada: example.org → www.example.org (HTTP 301)")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
-    const beforeConsent = screen.getAllByText("Antes de elegir").map((node) => node.closest(".ds-audit-report__consent-card")).find((card) => card !== null);
-    expect(beforeConsent).toHaveTextContent("Observado");
+    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "1. Antes de elegir" }).closest("li")).toHaveTextContent("Medido");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
-    expect(screen.getAllByText("analytics.example.net")).toHaveLength(3);
+    expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
     expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(1);
-    expect(screen.getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "De dónde sale lo que ves" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /enlace externo/u }))
       .toHaveAttribute("href", "https://desarrolloseguro.org/metodologia.html");
-    expect(screen.getByRole("link", { name: /enlace externo/u })).toHaveAttribute("rel", "noreferrer");
-    expect(screen.getByRole("heading", { name: "Cobertura y límites" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /enlace externo/u })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
     expect(screen.getByText(/No se realizaron envíos reales\./u)).toBeInTheDocument();
   });
 
@@ -49,14 +47,11 @@ describe("PublicAuditReportView", () => {
       .toContain("Fallaron observaciones esenciales");
   });
 
-  it("links attribution citations to the matching source entry without exposing evidence payloads", async () => {
-    const user = userEvent.setup();
+  it("cites attribution sources as plain text, without anchors, and without exposing evidence payloads", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
 
-    const citation = screen.getByRole("link", { name: "Fuente para atribución: Registro de observación de red" });
-    expect(citation).toHaveAttribute("href", "#public-audit-source-auditor-measurement");
-    await user.click(citation);
-    expect(window.location.hash).toBe("#public-audit-source-auditor-measurement");
+    expect(screen.getByText("Fuente: Registro de observación de red")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Fuente para atribución/u })).not.toBeInTheDocument();
     expect(screen.queryByText(/cookie=|payload=/u)).not.toBeInTheDocument();
   });
 
@@ -71,8 +66,8 @@ describe("PublicAuditReportView", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
-    expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Cobertura y límites" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué pasó antes y después de elegir" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
   });
 
   it("renders V2 deterministic measurements, caps and nullable final host without a V1 cast", () => {
@@ -83,8 +78,8 @@ describe("PublicAuditReportView", () => {
     expect(screen.getAllByText(/Documento solicitado: example\.org \(HTTPS\)/u)).toHaveLength(2);
     expect(screen.getAllByText(/example\.org \(HTTPS\) → www\.example\.org \(HTTPS\)/u)).toHaveLength(2);
     expect(screen.getAllByText(/rama de rechazo · Antes de elegir · carga inicial/u)).toHaveLength(2);
-    expect(screen.getByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
-    expect(screen.getByText("Resolución DNS")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Seguridad de la conexión" })).toBeInTheDocument();
+    expect(screen.getByText(/Que el nombre de la web se localiza \(DNS\)/u)).toBeInTheDocument();
     expect(screen.getByText(/Host observado: example\.org; estado DNS: resuelto/u)).toBeInTheDocument();
     expect(screen.getByText(/Severidad del informe \(criterio interno\) grave: máximo 50\/100/u)).toBeInTheDocument();
   });
@@ -170,7 +165,7 @@ describe("cause labels in the public report", () => {
 
     const timeline = screen.getByRole("list", { name: "Cronología de la auditoría" });
     expect(within(timeline).getByText(getCauseLabel("capture_observation_incomplete"))).toBeInTheDocument();
-    const unobservedHeading = screen.getByRole("heading", { name: "Observaciones no completadas" });
+    const unobservedHeading = screen.getByRole("heading", { name: "No medido o incompleto" });
     const unobservedBlock = unobservedHeading.parentElement;
     expect(unobservedBlock).toHaveTextContent(getCauseLabel("capture_observation_incomplete"));
   });

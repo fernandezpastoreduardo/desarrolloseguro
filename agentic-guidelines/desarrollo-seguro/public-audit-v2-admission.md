@@ -21,8 +21,9 @@ mediciones ni publica informes: eso llega con el worker V2 (entrega V2-2).
   `ds_read_public_audit_job`, migración 086). No se añaden migraciones salvo que
   una prueba demuestre que hace falta.
 - Sin dependencias nuevas. Estilos solo en SCSS.
-- Puede pedir análisis cualquier persona sobre cualquier dominio, con la misma
-  confirmación de autorización explícita que exige V1. Sin cuentas ni cookies.
+- Puede pedir análisis cualquier persona sobre cualquier dominio. La pantalla no pide
+  confirmación de autorización (se lanza al pulsar el botón o Enter en el campo del dominio).
+  Sin cuentas ni cookies.
 - La bandera de admisión es independiente de la de lectura y está **activada en
   producción desde el 2026-12-17** (`DS_PUBLIC_AUDIT_V2_ADMISSION_ENABLED=true` por defecto en Compose). Sin worker activo, un trabajo encolado no avanza; por eso ambas banderas se activan juntas.
 
@@ -36,7 +37,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 1. `POST /public-audit-v2/domains/:hostname/analysis-requests`
    - Cuerpo exacto: `{ "authorized": true, "targetUrl": string }`. Cualquier otra
-     forma → 400 `analysis_authorization_required`.
+     forma → 400 `analysis_authorization_required`. `authorized` es una constante de
+     protocolo: la API la mantiene, pero la web ya no la pide al usuario y el cliente
+     siempre envía `true`.
    - `targetUrl` debe ser exactamente `https://<hostname>/` (solo raíz, sin
      query ni fragmento, mismo hostname que la ruta): el usuario introduce un
      dominio. Una ruta distinta se rechaza como `invalid_public_audit_v2_request`.
@@ -79,9 +82,9 @@ de lectura V2 sigue sin exponer ningún `POST`.
 
 ## Web (`/app/v2/`)
 
-- Sección «Solicitar análisis»: campo de dominio, casilla de autorización con el
-  texto de V1 adaptado, botón de envío. Validación local del dominio antes de
-  llamar a la API.
+- Sección «Solicitar análisis»: campo de dominio y botón de envío. Sin casilla
+  ni texto de autorización: Enter en el campo y el botón envían la misma petición.
+  Validación local del dominio antes de llamar a la API.
 - Al admitirse, la web navega a la vista de progreso `/app/v2/?audit-job=<id>&audit-host=<dominio>` (UI-9a). No hay lista
   de sesión ni almacenamiento en el navegador: el estado vive en la URL.
 - La vista valida el identificador (UUID) y el dominio antes de llamar a la API; si no son válidos, muestra el error y un

@@ -52,24 +52,6 @@
     align-items: center;
   }
 
-  &__authorization {
-    display: flex;
-    gap: tk.$space-xs;
-    align-items: flex-start;
-
-    label {
-      font-weight: 400;
-    }
-
-    input {
-      flex: none;
-      width: tk.$space-m;
-      height: tk.$space-m;
-      margin-top: tk.$space-3xs;
-      accent-color: var(--ds-accent);
-    }
-  }
-
   &__error {
     margin: 0;
     padding: tk.$space-xs tk.$space-s;

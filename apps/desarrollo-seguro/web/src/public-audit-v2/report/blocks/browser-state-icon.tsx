@@ -1,5 +1,5 @@
 import type { ReactElement } from "react";
-import type { BrowserStateCategory } from "./public-audit-report-browser-state-presenter.js";
+import type { BrowserStateCategory } from "./browser-state-presenter.js";
 
 /**
  * Icono sencillo por categoría de proveedor. Es decorativo: la categoría se nombra siempre en texto visible junto

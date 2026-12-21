@@ -9,18 +9,13 @@ export type PublicAuditV2RequestFormProps = {
 };
 
 export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAuditV2RequestFormProps) {
-  const ids = { host: useId(), hint: useId(), authorization: useId(), error: useId() };
+  const ids = { host: useId(), hint: useId(), error: useId() };
   const [hostname, setHostname] = useState("");
-  const [authorized, setAuthorized] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function submit(event: FormEvent<HTMLFormElement>): Promise<void> {
     event.preventDefault();
-    if (!authorized) {
-      setError("Confirma que puedes solicitar este análisis.");
-      return;
-    }
     setPending(true);
     setError(null);
     const result = await onSubmit(hostname.trim());
@@ -45,18 +40,6 @@ export function PublicAuditV2RequestForm({ onSubmit, secondaryAction }: PublicAu
         value={hostname}
       />
       <p className="ds-audit-v2-admission__hint" id={ids.hint}>{REQUEST_VIEW_COPY.domainHint}</p>
-      <div className="ds-audit-v2-admission__authorization">
-        <input
-          checked={authorized}
-          id={ids.authorization}
-          onChange={(event) => setAuthorized(event.currentTarget.checked)}
-          type="checkbox"
-        />
-        <label htmlFor={ids.authorization}>
-          Confirmo que puedo solicitar la observación pública de este dominio. El análisis solo mira lo que cualquier
-          visitante puede ver y no inicia sesión ni envía formularios.
-        </label>
-      </div>
       <div className="ds-audit-v2-admission__actions">
         <button disabled={pending} type="submit">{pending ? "Solicitando…" : "Solicitar análisis"}</button>
         {secondaryAction}

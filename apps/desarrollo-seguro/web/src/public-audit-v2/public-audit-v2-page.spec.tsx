@@ -77,7 +77,8 @@ describe("public audit V2 entry", () => {
     expect(screen.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Pasos del análisis" }).querySelectorAll("li")).toHaveLength(3);
     expect(screen.getByRole("link", { name: "Consultar informes anteriores" })).toHaveAttribute("href", "/app/v2/?view=history");
-    expect(screen.getByRole("checkbox", { name: /Confirmo que puedo solicitar la observación pública de este dominio/u })).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solicitar análisis" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Dominio", { exact: true })).not.toBeInTheDocument();
     expect(screen.queryByText(/V2|Análisis de esta sesión/u)).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /^#/u })).not.toBeInTheDocument();

@@ -1,14 +1,8 @@
 @use "../styles/report-tokens" as tk;
 
-// Sección «Cookies, almacenamiento y terceros antes de elegir» del informe público V2.
-// Ocupa todo el ancho de la rejilla de columnas del informe, también fuera del patrón nth-child de las secciones.
-
-.ds-audit-report__columns > .ds-audit-report__section.ds-browser-state {
-  grid-column: 1 / -1;
-}
+// Bloque «Qué guarda tu navegador y con quién se conecta» del informe público V2 (UI-13).
 
 .ds-browser-state {
-  &__totals,
   &__legend,
   &__provider-counts {
     display: grid;
@@ -17,25 +11,14 @@
   }
 
   &__totals {
+    display: grid;
     grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: tk.$space-xs;
+    margin: 0 0 20px;
+  }
 
-    div {
-      padding: 14px 16px;
-      border: 1px solid var(--ds-border);
-      border-radius: 10px;
-      background: var(--ds-bg);
-    }
-
-    dt {
-      font-size: tk.$type-note;
-      color: var(--ds-text-muted);
-    }
-
-    dd {
-      margin: 4px 0 0;
-      font-size: tk.$type-h3;
-      font-weight: 750;
-    }
+  &__muted {
+    color: var(--ds-text-muted);
   }
 
   &__legend {
@@ -139,42 +122,6 @@
     dd {
       margin: 0;
       font-weight: 750;
-    }
-  }
-
-  &__table-wrap {
-    max-width: 100%;
-    border: 1px solid var(--ds-border);
-    border-radius: 10px;
-  }
-
-  &__table {
-    width: 100%;
-    table-layout: fixed;
-    overflow-wrap: anywhere;
-    border-collapse: collapse;
-    font-size: tk.$type-note;
-
-    th,
-    td {
-      padding: 10px 12px;
-      border-bottom: 1px solid var(--ds-border);
-      text-align: left;
-      vertical-align: top;
-    }
-
-    thead th {
-      font-weight: 750;
-      background: var(--ds-bg);
-    }
-
-    tbody th {
-      font-weight: 600;
-    }
-
-    tr[data-recognized="true"] td:last-child {
-      color: var(--ds-accent);
-      font-weight: 650;
     }
   }
 }

@@ -3,19 +3,31 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2RequestForm } from "./public-audit-v2-request-form.js";
 
 afterEach(cleanup);
-const fill = (host: string, authorize = true) => {
+const fill = (host: string) => {
   fireEvent.change(screen.getByLabelText("Dominio a analizar"), { target: { value: host } });
-  if (authorize) fireEvent.click(screen.getByRole("checkbox"));
 };
 
 describe("PublicAuditV2RequestForm", () => {
-  it("requires the explicit authorization before calling the API", async () => {
-    const onSubmit = vi.fn();
+  it("has no authorization checkbox or consent text", () => {
+    render(<PublicAuditV2RequestForm onSubmit={vi.fn()} />);
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Confirmo que puedo/u)).not.toBeInTheDocument();
+  });
+
+  it("submits directly with the button, without asking for any confirmation", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "x" });
     render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
-    fill("example.org", false);
+    fill("example.org");
     fireEvent.click(screen.getByRole("button", { name: "Solicitar análisis" }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Confirma que puedes solicitar este análisis.");
-    expect(onSubmit).not.toHaveBeenCalled();
+    expect(onSubmit).toHaveBeenCalledWith("example.org");
+  });
+
+  it("submits directly when Enter is pressed in the domain field", async () => {
+    const onSubmit = vi.fn().mockResolvedValue({ ok: false, message: "x" });
+    render(<PublicAuditV2RequestForm onSubmit={onSubmit} />);
+    fill("example.org");
+    fireEvent.submit(screen.getByLabelText("Dominio a analizar").closest("form")!);
+    expect(onSubmit).toHaveBeenCalledWith("example.org");
   });
 
   it("submits the trimmed hostname, disables the button meanwhile and clears the field on success", async () => {
@@ -44,11 +56,8 @@ describe("PublicAuditV2RequestForm", () => {
     expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
   });
 
-  it("keeps the authorization text unchanged, shows the domain hint and renders the secondary action", () => {
+  it("shows the domain hint and renders the secondary action", () => {
     render(<PublicAuditV2RequestForm onSubmit={vi.fn()} secondaryAction={<a href="/app/v2/?view=history">Consultar informes anteriores</a>} />);
-    expect(screen.getByLabelText(
-      "Confirmo que puedo solicitar la observación pública de este dominio. El análisis solo mira lo que cualquier visitante puede ver y no inicia sesión ni envía formularios.",
-    )).toBeInTheDocument();
     expect(screen.getByLabelText("Dominio a analizar")).toHaveAccessibleDescription("Escribe solo el dominio, sin https://.");
     expect(screen.getByRole("link", { name: "Consultar informes anteriores" })).toBeInTheDocument();
   });
