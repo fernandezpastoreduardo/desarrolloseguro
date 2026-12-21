@@ -91,7 +91,7 @@ describe("public audit V2 entry", () => {
     openHistoryView();
     render(<PublicAuditV2Page api={createReadApi({})} />);
 
-    expect(screen.getByRole("heading", { level: 1, name: "Informes de auditoría pública" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeInTheDocument();
     expect(screen.getByLabelText("Dominio", { exact: true })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar un análisis nuevo" })).toHaveAttribute("href", "/app/v2/");
     expect(screen.queryByText(/V2/u)).not.toBeInTheDocument();
@@ -105,12 +105,13 @@ describe("public audit V2 entry", () => {
     expectSharedPublicShell();
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "EXAMPLE.ORG." } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByText(/Informe del 10 dic 2026/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Informe del 10 dic 2026, 13:00/u)).toBeInTheDocument();
     expectSharedPublicShell();
     expect(api.loadHistory).toHaveBeenCalledWith("example.org");
-    expect(screen.getByText("Sin nota evaluable")).toBeInTheDocument();
+    expect(screen.getByText("Sin nota · no se pudo comprobar lo suficiente")).toBeInTheDocument();
+    expect(screen.getByText("Terminado con partes sin comprobar")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Informe del/ })).toHaveAttribute(
       "href",
       `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`,
@@ -125,10 +126,10 @@ describe("public audit V2 entry", () => {
     render(<PublicAuditV2Page api={api} />);
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByText("Aún no hay informes V2 disponibles para example.org.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Solicitar un análisis de example.org" })).toHaveAttribute("href", "/app/v2/");
+    expect(await screen.findByRole("heading", { level: 2, name: "Todavía no hay informes de example.org" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/");
     expectSharedPublicShell();
   });
 
@@ -138,7 +139,7 @@ describe("public audit V2 entry", () => {
     render(<PublicAuditV2Page api={api} />);
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo consultar el historial público.");
     expect(screen.queryByText(/password|private/iu)).not.toBeInTheDocument();
@@ -233,7 +234,7 @@ describe("public audit V2 entry", () => {
     render(<PublicAuditV2Page api={api} />);
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "localhost" } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Escribe un dominio público válido.");
     expect(api.loadHistory).not.toHaveBeenCalled();
