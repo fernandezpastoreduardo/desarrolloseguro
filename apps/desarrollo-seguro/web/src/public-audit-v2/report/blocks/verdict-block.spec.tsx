@@ -47,9 +47,13 @@ describe("Cabecera y veredicto del informe", () => {
   it("no pinta anclas, barra de secciones, cabecera ni pie propios", () => {
     const { container } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("browser-state")} />);
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
-    // El `header` de cada ReportBlock queda dentro de un `section`: no es una cabecera de página.
-    expect(screen.queryAllByRole("banner").filter((node) => node.closest("section") === null)).toEqual([]);
-    expect(screen.queryAllByRole("contentinfo").filter((node) => node.closest("section") === null)).toEqual([]);
+    // Los `<header>` de cada ReportBlock (dentro de su `<section>`) son cabeceras de bloque, no la del sitio.
+    const siteHeaders = [...container.querySelectorAll("header")]
+      .filter((header) => !header.classList.contains("ds-report-block__header") && header.closest("section") === null);
+    expect(siteHeaders).toHaveLength(0);
+    expect(container.querySelector("footer")).toBeNull();
+    expect(container.querySelector("img[src*='logo' i], img[alt*='logo' i]")).toBeNull();
+    expect(screen.queryByRole("contentinfo")).not.toBeInTheDocument();
     expect(screen.queryByText("Saltar al informe")).not.toBeInTheDocument();
     expect(container.querySelector(".ds-verdict a[href^='#']")).toBeNull();
     const nonSourceAnchors = [...container.querySelectorAll("a[href^='#']")]
