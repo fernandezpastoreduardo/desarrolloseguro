@@ -161,8 +161,9 @@ Cada tarea tiene su prueba y se implementa solo cuando el desarrollador indique 
 - **NA0. Especificación (este documento).** Pendiente de aprobación del desarrollador. La sección 6 y el encuadre de la sección 5 requieren revisión del abogado.
 - **NA1. Agregador puro de la etapa.** Módulo sin red que, dados los resultados de dos cargas (completitud, cookies y claves por categoría, controles de consentimiento localizados, terceros no reconocidos con su declaración en la política, motivos de no concluyente y localización de la política), devuelve el estado de la etapa. Pruebas con fixtures de los casos A a J y criterios 1 a 15. Requisitos previos: la marca de completitud de D4 y la ampliación de la detección de controles de consentimiento más allá del rechazo, que depende de T1.
   - **Estado (2026-12-21): implementada y sin conectar.** Módulos `worker/src/public-audit-v2-consent-stage-types.ts` (entradas y motivos cerrados), `public-audit-v2-consent-stage-load-checks.ts` (comprobaciones por carga y concordancia D2) y `public-audit-v2-consent-stage.ts` (decisión), con fixtures sintéticas en `public-audit-v2-consent-stage-fixtures.ts` y pruebas en `public-audit-v2-consent-stage.spec.ts`. Salida: `status` (`not_applicable`, `applicable`, `indeterminate`), `motive` y `detail`. Revisión del 2026-12-21 según el dictamen #12: el caso H da «no aplica», las cookies desconocidas propias o de tercero entran en D10 y dan `indeterminate`, y el módulo ya no tiene motivo de hallazgo de política.
-  - **Lo que NA1 no hace:** no detecta controles (eso lo hace el localizador de NA2, que hoy solo localiza rechazo); no calcula el dominio registrable (el llamador clasifica cada clave por su declaración en la política, U2 y U3 resueltos por el dictamen #12, y la distinción propia o tercero no cambia el resultado).
+  - **Lo que NA1 no hace:** no detecta controles (eso lo hace el detector de NA2a, descrito en NA2); no calcula el dominio registrable (el llamador clasifica cada clave por su declaración en la política, U2 y U3 resueltos por el dictamen #12, y la distinción propia o tercero no cambia el resultado).
 - **NA2. Cableado de las dos cargas.** Observación previa al consentimiento en dos cargas en paralelo, cada una con navegador nuevo (D1, D2, P9), escritorio 1350×940, idioma es-ES y salida UE (criterio 23). Incluye la marca de completitud (D4). Depende de NA1 y de la tarea T2b de la spec de ausencia de aviso, que aún no está implementada. Pruebas con Chromium real. Medir el tiempo de las dos cargas en paralelo dentro del presupuesto de observación.
+  - **NA2a. Detector puro de controles de consentimiento (2026-12-21): implementado y sin conectar.** Módulos `worker/src/public-audit-v2-consent-control-detector.ts` (función `detectPublicAuditV2ConsentControls`, salida `ConsentControlKind[]` en orden DOM, la que consume `decideConsentStage`), `public-audit-v2-consent-control-vocabulary.ts` (listas cerradas es/en de aceptar y configurar), `public-audit-v2-consent-control-candidates.ts` (selección común por rol, nombre o identificador DOM y visibilidad, extraída del localizador de rechazo, que la reutiliza sin cambios de comportamiento) y pruebas en `public-audit-v2-consent-control-detector.spec.ts`. Vocabulario de rechazo sin cambios, con el mismo identificador DOM. «Entendido», «Cerrar», «OK», «Continuar navegando» y «Guardar preferencias» no son controles (U4). Pendiente de NA2: el cableado en la captura con navegador, que sigue igual. Sin conectar al informe ni a la puntuación.
 - **NA3. Contrato y validador del informe.** Estados `not_applicable`, `finding_cookie_policy_not_located` (hallazgo candidato, sección 11.1) e `incomplete`, con sus motivos cerrados, validador y criterios 16 y 17. Depende de NA1.
 - **NA4. Texto y presentación.** Texto de la sección 6 y presentación en el informe. Bloqueada por la revisión del abogado (pendiente P-A). Actualiza tests y fixtures (norma 31). Criterios 18 y 19.
 - **NA5. Puntuación.** Verifica que `not_applicable` no genera grupos, topes ni penalización, y que la nota no queda en `null` por esta etapa (criterios 1 y 2). Depende de NA3.
@@ -343,3 +344,65 @@ Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-c
 ### 12.3 Luna en esta etapa
 
 Luna sigue sin intervenir en «no aplica» (decisión P10). La función y los límites de Luna se describen en la sección 13.5 de la spec de política.
+
+## 13. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la etapa «no aplica» y a su nota. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 4 y 6.
+
+### 13.1 Aplicabilidad según la clasificación acreditada
+
+- La etapa solo puede marcarse como no aplicable si no existe ninguna tecnología acreditada como no exenta. Es consecuencia directa de la regla de clasificación del dictamen (sección 4).
+- Mapas de calor, grabación de sesiones y redes sociales con cookie de seguimiento en carga limpia cuentan como no exentos cuando se acredite su finalidad. Una tecnología estrictamente necesaria no impide la aplicabilidad.
+
+### 13.2 Nota provisional
+
+Decidido por el abogado, sustituye a la decisión previa: la nota «Nota calculada con las comprobaciones que se pudieron evaluar» se sustituye por el texto breve aprobado junto a la puntuación:
+
+> Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.
+
+El texto ampliado para el informe está en el dictamen, apartado 6. Mientras existan comprobaciones esenciales indeterminadas, la puntuación es provisional y no se concede sello.
+
+### 13.3 Pendientes no decididos
+
+- Condiciones de suspensión y reactivación de sellos previamente concedidos (ver dimensiones de puntuación, sección «Dictamen #13»).
+
+## 14. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan al vocabulario y al contexto de los controles de consentimiento (NA2a y NA2c). Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), sección 3. Consulta de origen: [`legal-consulta-10-texts-catalog-luna.md`](legal-consulta-10-texts-catalog-luna.md).
+
+### 14.1 Contexto obligatorio también para rechazar (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: los controles de rechazo ya no se cuentan sin contexto. El contexto exigido es el mismo que el de los demás controles (`accept`, `reject`, `configure`, `save_preferences`, `dismiss` e `informational`). Para `dismiss` e `informational` el contexto sirve para atribuir el control al mecanismo.
+
+- Contexto suficiente: el control está integrado en un elemento identificado como gestor de consentimiento; o está relacionado con información sobre cookies mediante el DOM o el árbol de accesibilidad; o está asociado de forma visual inequívoca a dicho mecanismo.
+- La mera proximidad visual no prevalece sobre evidencias funcionales contradictorias.
+- Un «Rechazar» de una oferta comercial, de una solicitud de permisos, de una invitación, de una compra u otra funcionalidad ajena a las cookies no cuenta como control de rechazo.
+- Un control sin contexto suficiente no se clasifica como rechazo ni como ningún otro tipo de control de consentimiento. Si no queda ningún control con contexto, la comprobación de la etapa es no concluyente y no se usa para «no aplica» ni para acreditar la ausencia de mecanismo.
+- Fundamento: art. 22.2 LSSI; arts. 4.11 y 7 y considerando 32 RGPD.
+
+### 14.2 Vocabulario de controles (dictamen §3.a y §3.b)
+
+Vocabulario aprobado además del de NA2a. Se normalizan mayúsculas, espacios, signos de puntuación y artículos que no alteren el significado. No se usan coincidencias parciales indiscriminadas: «No aceptar cookies» no se clasifica como `accept` por contener «aceptar cookies».
+
+| Texto | Clasificación |
+|---|---|
+| Guardar preferencias, Guardar configuración, Save preferences, Save settings, Guardar selección, Save choices, Confirmar selección, Confirm choices | `save_preferences` |
+| Aceptar cookies, Aceptar todas las cookies, Accept cookies, Accept all cookies | `accept` |
+| Configurar las cookies, Configuración de cookies, Gestionar las cookies, Configure cookies, Manage cookies | `configure` |
+
+- Todos los sinónimos de `save_preferences` deben estar asociados a un mecanismo de gestión del consentimiento. Permiten acreditar que existe un mecanismo de confirmación de preferencias, pero no determinan por sí solos si su uso produce aceptación, rechazo o consentimiento parcial.
+- El vocabulario no es una enumeración lingüística exhaustiva. Las ampliaciones se aprueban por el mismo procedimiento que el resto de la lista cerrada de NA2a.
+
+### 14.3 Efecto sobre NA2a (conflicto)
+
+- **«Guardar preferencias» no es control (U4).** Decidido por el abogado, sustituye a la decisión previa: los textos de `save_preferences` de la tabla anterior son controles de tipo `save_preferences` con contexto obligatorio. Esta decisión se aplica solo a ese vocabulario. «Entendido», «Cerrar», «OK» y «Continuar navegando» siguen sin ser controles de consentimiento (U4 se mantiene para ellos).
+- La decisión del abogado sobre el criterio de mecanismo (`save_preferences` cuenta como mecanismo presente, spec de Luna, sección 14.1) se mantiene.
+
+### 14.4 Criterios de aceptación de la tarea NA2c
+
+Tarea derivada en la sección 17.8 de la spec de política de cookies. Criterios:
+
+1. Cada texto de las tablas de 14.2 se clasifica con su identificador; los negativos («No aceptar cookies», «Ajustes» de un elemento ajeno a cookies, enlaces solo a la política) no se clasifican como `accept` ni `configure`.
+2. Un control de rechazo, de cualquier texto, sin contexto de 14.1 no cuenta como `reject`; un control de rechazo con contexto sí.
+3. Las pruebas usan fixtures con cada texto de vocabulario, cada negativo y cada caso de contexto (suficiente, ausente, contradictorio).
+4. Los tests y fixtures de NA2a que contengan «Guardar preferencias» como no control se actualizan en la misma tarea (norma 31).

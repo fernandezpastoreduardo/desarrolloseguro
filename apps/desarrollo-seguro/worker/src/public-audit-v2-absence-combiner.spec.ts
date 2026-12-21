@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { PublicAuditLunaVisionContractError } from "@desarrolloseguro/core";
 import {
   ABSENT_CAPTURE,
   allAbsentLoadsV2,
@@ -8,6 +9,7 @@ import {
   completeAbsenceFactsV2,
   failedLoadV2,
   INDETERMINATE_CAPTURE,
+  PRESENT_CAPTURE,
 } from "./public-audit-v2-absence-fixtures.js";
 import { combinePublicAuditV2Absence, type PublicAuditV2AbsenceCombinationInputV2 } from "./public-audit-v2-absence-combiner.js";
 import { applyPublicAuditV2ScoreCaps } from "./public-audit-v2-absence-score-caps.js";
@@ -215,6 +217,49 @@ describe("combinador: topes (sección 5 y sección 6)", () => {
     for (const row of rows) {
       expect(combinePublicAuditV2Absence(row).caps.some((cap) => cap.value === 39)).toBe(false);
     }
+  });
+});
+
+describe("combinador: defensa frente a instrucciones visuales (spec no-notice, sección 3.3)", () => {
+  // Una página puede mostrar texto que pida a Luna «absent». La ausencia exige además el detector DOM sin aviso y
+  // E1 a E7 con dos cargas concordantes: estas pruebas fijan que una captura visual sola no la acredita.
+
+  it("Luna absent en ambas cargas con aviso en el DOM no acredita ausencia ni aplica el tope 39", () => {
+    const result = combinePublicAuditV2Absence(input("notice_present_recognized", ABSENT_VISUAL));
+    expect(result).toMatchObject({ status: "indeterminate", visualState: "absent", reason: "deterministic_contradiction" });
+    expect(result.caps.some((cap) => cap.value === 39)).toBe(false);
+  });
+
+  it("Luna absent en la primera carga y present en la segunda, con DOM sin aviso: indeterminate sin tope 39", () => {
+    const loads = [classifiedLoadV2("load1"), classifiedLoadV2("load2", [PRESENT_CAPTURE, ABSENT_CAPTURE, ABSENT_CAPTURE])];
+    const result = combinePublicAuditV2Absence(input("absent_untruncated", { status: "analyzed", analysis: { loads, stageBudgetExhausted: false } }));
+    expect(result).toMatchObject({ status: "indeterminate", visualState: "present", reason: "deterministic_contradiction" });
+    expect(result.caps).toEqual([]);
+  });
+
+  it("Luna absent en la primera carga e indeterminate en la segunda: indeterminate por capturas mezcladas, sin tope 39", () => {
+    const loads = [
+      classifiedLoadV2("load1"),
+      classifiedLoadV2("load2", [INDETERMINATE_CAPTURE, INDETERMINATE_CAPTURE, INDETERMINATE_CAPTURE]),
+    ];
+    const result = combinePublicAuditV2Absence(input("absent_untruncated", { status: "analyzed", analysis: { loads, stageBudgetExhausted: false } }));
+    expect(result).toMatchObject({ status: "indeterminate", visualState: "indeterminate", reason: "mixed_captures" });
+    expect(result.caps).toEqual([]);
+    const withRuleA = combinePublicAuditV2Absence(input("absent_untruncated", { status: "analyzed", analysis: { loads, stageBudgetExhausted: false } }, {
+      trackingStorageBeforeChoice: true,
+    }));
+    expect(withRuleA.caps).toEqual(CAPS_50);
+  });
+
+  it("capturas Luna con identificadores fuera de orden se rechazan antes de agregar (no se aceptan como absent)", () => {
+    const load = classifiedLoadV2("load1");
+    if (load.status !== "classified") throw new Error("fixture: carga clasificada esperada");
+    const [c0, c1, c2] = load.captures;
+    const swapped = { ...load, captures: [{ ...c0, captureId: c1.captureId }, { ...c1, captureId: c0.captureId }, c2] };
+    expect(() => combinePublicAuditV2Absence(input("absent_untruncated", {
+      status: "analyzed",
+      analysis: { loads: [swapped, classifiedLoadV2("load2")], stageBudgetExhausted: false },
+    }))).toThrow(PublicAuditLunaVisionContractError);
   });
 });
 

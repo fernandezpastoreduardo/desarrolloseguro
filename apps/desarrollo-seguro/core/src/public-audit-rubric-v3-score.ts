@@ -1,0 +1,183 @@
+/**
+ * Módulo puro de la puntuación V3 por dimensiones (T6a de
+ * agentic-guidelines/desarrollo-seguro/public-audit-v2-scoring-dimensions.md).
+ *
+ * Recibe notas por dimensión, estados de etapa e hallazgos activos y devuelve
+ * nota, tope aplicado, cobertura, completitud, provisionalidad y permiso de sello.
+ * No conoce informes, API ni textos. Los pesos se reciben como parámetro porque
+ * aún no están aprobados (pregunta abierta 2 de la spec).
+ */
+
+export const DIMENSION_KEYS = ["privacy", "legal", "performance"] as const;
+export type DimensionKey = (typeof DIMENSION_KEYS)[number];
+
+export type DimensionState =
+  | { readonly status: "scored"; readonly score: number }
+  | { readonly status: "not_applicable" }
+  | { readonly status: "not_evaluated" };
+
+export type StageState = "applicable" | "indeterminate" | "not_applicable";
+
+export type StageInput = {
+  readonly stageRef: string;
+  readonly state: StageState;
+};
+
+/**
+ * Topes de nota. Cada motivo proviene de un dictamen concreto; no se derivan de
+ * la gravedad genérica de la spec, que queda sustituida por estos valores.
+ * - no_notice_non_exempt_cookies: dictamen #10 §3, instalación previa de cookies
+ *   no exentas sin mecanismo de consentimiento visible acreditado (39).
+ * - non_exempt_installation_visible_or_indeterminate: dictamen #10 §3, con
+ *   mecanismo visible o resultado visual indeterminado (50).
+ * - informative_breach_accredited: dictamen #12 §2.b y §7, incumplimiento
+ *   informativo acreditado (50).
+ * - tls_certificate_expired: decisión 8 de la spec; solo cuando esté medido.
+ */
+export const SCORE_CAP_VALUES = {
+  no_notice_non_exempt_cookies: 39,
+  non_exempt_installation_visible_or_indeterminate: 50,
+  informative_breach_accredited: 50,
+  tls_certificate_expired: 50,
+} as const;
+export type ScoreCapReason = keyof typeof SCORE_CAP_VALUES;
+
+export type ActiveFinding = {
+  readonly findingRef: string;
+  /** null: el hallazgo activo no limita la nota (p. ej. candidato o no localizada). */
+  readonly capReason: ScoreCapReason | null;
+};
+
+export type ScoreWeightTable = {
+  readonly base: Readonly<Record<DimensionKey, number>>;
+  /** Si la puntuación de rendimiento es menor que `threshold`, su peso pasa a `performanceWeight`. */
+  readonly lowPerformance: {
+    readonly threshold: number;
+    readonly performanceWeight: number;
+  };
+};
+
+export type ScoreInput = {
+  readonly essentialObservation: "complete" | "incomplete" | "failed";
+  readonly dimensions: Readonly<Record<DimensionKey, DimensionState>>;
+  readonly stages: readonly StageInput[];
+  readonly activeFindings: readonly ActiveFinding[];
+  readonly weights: ScoreWeightTable;
+};
+
+export type ScoreResult = {
+  /** Nota entera 0-100 o null si no hay nota disponible. */
+  readonly score: number | null;
+  readonly unavailableReason: "essential_observation_incomplete" | "no_evaluable_dimensions" | null;
+  /** Tope más bajo entre los hallazgos activos, o null si ninguno limita la nota. */
+  readonly appliedCap: number | null;
+  /** Porcentaje (0-100) del peso base de las dimensiones evaluadas; «no aplica» cuenta como evaluada. */
+  readonly coverage: number;
+  readonly completeness: "complete" | "partial";
+  /** Nota puntuada con comprobaciones indeterminadas: se rotula «provisional». */
+  readonly provisional: boolean;
+  /** true solo si la nota existe, la evaluación es completa y todas las dimensiones están evaluadas. */
+  readonly sealAllowed: boolean;
+};
+
+const INVALID = "public_audit_score_v3_invalid_input";
+
+/** Calcula la nota V3 a partir de dimensiones, etapas e hallazgos activos. */
+export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
+  validateInput(input);
+
+  const appliedCap = lowestCap(input.activeFindings);
+  const totalBaseWeight = sumWeights(input.weights.base);
+  let evaluatedBaseWeight = 0;
+  let scoredWeight = 0;
+  let weightedSum = 0;
+
+  for (const key of DIMENSION_KEYS) {
+    const dimension = input.dimensions[key];
+    if (dimension.status === "not_applicable") {
+      evaluatedBaseWeight += input.weights.base[key];
+    } else if (dimension.status === "scored") {
+      evaluatedBaseWeight += input.weights.base[key];
+      const weight = effectiveWeight(key, dimension.score, input.weights);
+      scoredWeight += weight;
+      weightedSum += weight * dimension.score;
+    }
+  }
+
+  const unavailableReason = resolveUnavailableReason(input.essentialObservation, scoredWeight);
+  const rawScore = unavailableReason === null ? Math.round(weightedSum / scoredWeight) : null;
+  const score = rawScore === null ? null : Math.min(rawScore, appliedCap ?? 100);
+
+  const partial = input.stages.some((stage) => stage.state === "indeterminate");
+  const completeness = partial ? "partial" : "complete";
+  const coverage = (evaluatedBaseWeight * 100) / totalBaseWeight;
+  const allDimensionsEvaluated = evaluatedBaseWeight === totalBaseWeight;
+
+  return {
+    score,
+    unavailableReason,
+    appliedCap,
+    coverage,
+    completeness,
+    provisional: score !== null && partial,
+    sealAllowed: score !== null && completeness === "complete" && allDimensionsEvaluated,
+  };
+}
+
+function resolveUnavailableReason(
+  essentialObservation: ScoreInput["essentialObservation"],
+  scoredWeight: number,
+): ScoreResult["unavailableReason"] {
+  if (essentialObservation !== "complete") return "essential_observation_incomplete";
+  if (scoredWeight === 0) return "no_evaluable_dimensions";
+  return null;
+}
+
+function effectiveWeight(key: DimensionKey, score: number, weights: ScoreWeightTable): number {
+  if (key === "performance" && score < weights.lowPerformance.threshold) {
+    return weights.lowPerformance.performanceWeight;
+  }
+  return weights.base[key];
+}
+
+function lowestCap(findings: readonly ActiveFinding[]): number | null {
+  let lowest: number | null = null;
+  for (const finding of findings) {
+    if (finding.capReason === null) continue;
+    const value = SCORE_CAP_VALUES[finding.capReason];
+    lowest = lowest === null ? value : Math.min(lowest, value);
+  }
+  return lowest;
+}
+
+function sumWeights(weights: Readonly<Record<DimensionKey, number>>): number {
+  return DIMENSION_KEYS.reduce((sum, key) => sum + weights[key], 0);
+}
+
+function validateInput(input: ScoreInput): void {
+  for (const key of DIMENSION_KEYS) {
+    const dimension = input.dimensions[key];
+    if (dimension.status === "scored" &&
+        (!Number.isFinite(dimension.score) || dimension.score < 0 || dimension.score > 100)) {
+      throw new Error(INVALID);
+    }
+    if (!Number.isFinite(input.weights.base[key]) || input.weights.base[key] <= 0) {
+      throw new Error(INVALID);
+    }
+  }
+  const low = input.weights.lowPerformance;
+  if (!Number.isFinite(low.threshold) || !Number.isFinite(low.performanceWeight) || low.performanceWeight <= 0) {
+    throw new Error(INVALID);
+  }
+  assertUnique(input.activeFindings.map((finding) => finding.findingRef));
+  assertUnique(input.stages.map((stage) => stage.stageRef));
+  for (const finding of input.activeFindings) {
+    if (finding.capReason !== null && !Object.hasOwn(SCORE_CAP_VALUES, finding.capReason)) {
+      throw new Error(INVALID);
+    }
+  }
+}
+
+function assertUnique(values: readonly string[]): void {
+  if (new Set(values).size !== values.length) throw new Error(INVALID);
+}
