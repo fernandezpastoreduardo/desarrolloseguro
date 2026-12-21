@@ -34,4 +34,17 @@ describe("bloque de fuentes", () => {
     expect(screen.getByText("No se registraron fuentes externas para este informe.")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Ver otros informes de/u })).toBeInTheDocument();
   });
+
+  it.each(["http://desarrolloseguro.org/metodologia.html", "javascript:alert(1)", "no es una url"])(
+    "no enlaza una fuente cuya URL no es https (%s) y la muestra como texto",
+    (url) => {
+      const report = parsePublicAuditReportResponse(publicAuditReportFixture());
+      const [first, ...rest] = report.sources;
+      const model = selectSources({ ...report, sources: [{ ...first, url }, ...rest] });
+      const { container } = render(<SourcesBlock model={model} />);
+      expect(container.querySelectorAll("a[href^='http']")).toHaveLength(rest.length);
+      expect(container.querySelector("a[href^='javascript']")).toBeNull();
+      expect(screen.getByText(url)).toBeInTheDocument();
+    },
+  );
 });
