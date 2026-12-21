@@ -6,7 +6,10 @@
  * - dictamen #13 (`agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md`, pendiente de
  *   incorporarse al repositorio; mientras tanto sus literales están en `public-audit-v2-cookie-policy-copy.spec.ts`),
  *   apartados 1.b, 1.c, 1.d y 1.e. El dictamen #13 sustituye el texto de discrepancia del #11 y la variante sin
- *   acción afirmativa del #12.
+ *   acción afirmativa del #12;
+ * - dictamen #14 (`agentic-guidelines/desarrollo-seguro/legal-dictamen-14-texts-catalog-luna.md`), apartados 1.a a 1.d
+ *   y 2. El dictamen #14 sustituye el texto genérico de documento no procesable del #12, el texto neutro de acceso
+ *   restringido del #13, las atribuciones sin dos puntos de la tabla y el formato en párrafos de las omisiones.
  *
  * La prueba `public-audit-v2-cookie-policy-copy.spec.ts` comprueba cada título y párrafo.
  * Los marcadores entre corchetes se sustituyen solo en `public-audit-v2-cookie-policy-copy.ts`.
@@ -66,11 +69,18 @@ export const COOKIE_POLICY_COPY_TEXTS = Object.freeze({
       "La información facilitada al usuario resulta incompatible con el comportamiento acreditado de la tecnología, lo que constituye una deficiencia del deber de información establecido en el artículo 22.2 de la LSSI.",
     ],
   },
-  policyNotProcessable: {
+  unsupportedFormat: {
     title: null,
     paragraphs: [
-      "Se ha localizado un documento potencialmente relacionado con la información sobre cookies del sitio web. Sin embargo, no ha sido posible acceder a su contenido o procesarlo íntegramente durante la auditoría.",
-      "Por este motivo, no se ha podido completar la comprobación de sus obligaciones informativas. Este resultado no acredita por sí mismo un incumplimiento normativo.",
+      "Se ha localizado un documento potencialmente relacionado con la información sobre cookies del sitio web. Aunque ha sido posible acceder a él, su formato no ha permitido completar la lectura mediante el procedimiento automatizado de auditoría.",
+      "La comprobación de las obligaciones informativas ha quedado incompleta. Este resultado no acredita por sí mismo un incumplimiento normativo.",
+    ],
+  },
+  catalogDifference: {
+    title: "Diferencia entre la finalidad declarada y la clasificación de referencia",
+    paragraphs: [
+      "El titular del sitio web atribuye a esta tecnología una finalidad técnica o necesaria. Sin embargo, su identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad de [categoría de referencia].",
+      "Esta diferencia no permite determinar por sí sola la finalidad efectiva de la tecnología utilizada por el sitio ni acreditar un incumplimiento de las obligaciones de información o consentimiento.",
     ],
   },
   ownCookieUnknown: {
@@ -91,8 +101,9 @@ export const COOKIE_POLICY_COPY_TEXTS = Object.freeze({
 export type CookiePolicyCopyTextId = keyof typeof COOKIE_POLICY_COPY_TEXTS;
 
 /**
- * Marco del texto «Información insuficiente…» (dictamen #13, 1.a). La lista de omisiones acreditadas se intercala
- * entre `before` y `after`, un párrafo por omisión, en el orden del vocabulario cerrado de `copy-omissions.ts`.
+ * Marco del texto «Información insuficiente…» (dictamen #13, 1.a; formato de omisiones en viñetas y cierre del
+ * dictamen #14, 1.d). La lista de omisiones acreditadas se intercala entre `before` y `after`, en viñetas, en el orden
+ * del vocabulario cerrado de `copy-omissions.ts`. El cierre de la sanción procede del dictamen #13.
  */
 export const INSUFFICIENT_INFORMATION_COPY = Object.freeze({
   title: "Información insuficiente sobre tecnologías sujetas a consentimiento",
@@ -101,13 +112,13 @@ export const INSUFFICIENT_INFORMATION_COPY = Object.freeze({
     "Tras examinar los mecanismos de información accesibles durante la sesión analizada, se han acreditado las siguientes omisiones informativas:",
   ] as readonly string[],
   after: [
-    "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico.",
+    "Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la LSSI.",
     "Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de dicha ley, sancionable con una multa de hasta 30.000 euros de acuerdo con su artículo 39.1.c.",
     "Corresponde a la Agencia Española de Protección de Datos determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente.",
   ] as readonly string[],
 });
 
-/** Estados de política localizada pero no leída (dictamen #13, 1.b). Sin penalización: solo cambian la completitud. */
+/** Estados de política localizada pero no leída (dictamen #13, 1.b; dictamen #14, 1.a y 1.b). Sin penalización. */
 export const UNREAD_POLICY_STATES = Object.freeze([
   "timeout",
   "request_limit",
@@ -120,8 +131,8 @@ export const UNREAD_POLICY_STATES = Object.freeze([
 export type UnreadPolicyState = (typeof UNREAD_POLICY_STATES)[number];
 
 /**
- * Textos de cada estado, salvo `unsupported_format`, que reutiliza `policyNotProcessable` (dictamen #12) en `copy.ts`.
- * `access_restricted` tiene solo el texto neutro: el dictamen no aprueba un texto que atribuya la restricción al sitio.
+ * Textos de cada estado salvo `unsupported_format` (en `COOKIE_POLICY_COPY_TEXTS`) y `access_restricted` (en
+ * `ACCESS_RESTRICTED_COPY_TEXTS`).
  */
 export const UNREAD_POLICY_COPY_TEXTS = Object.freeze({
   timeout: {
@@ -152,23 +163,40 @@ export const UNREAD_POLICY_COPY_TEXTS = Object.freeze({
       "No se ha podido determinar si la información facilitada resulta suficiente. Este resultado no acredita por sí mismo un incumplimiento normativo.",
     ],
   },
-  access_restricted: {
-    title: null,
-    paragraphs: [
-      "Se ha localizado una referencia a un documento potencialmente relacionado con la información sobre cookies del sitio web. Durante la auditoría, su acceso ha quedado restringido en las condiciones de navegación utilizadas.",
-      "No ha sido posible examinar su contenido ni determinar si dicha restricción afecta a otros usuarios. Este resultado no acredita por sí mismo un incumplimiento normativo.",
-    ],
-  },
-} satisfies Record<Exclude<UnreadPolicyState, "unsupported_format">, CookiePolicyCopyText>);
+} satisfies Record<Exclude<UnreadPolicyState, "unsupported_format" | "access_restricted">, CookiePolicyCopyText>);
 
 /**
- * Textos de tabla (dictamen #13, 1.c). La atribución por fila sustituye el marcador `[finalidad]` por la etiqueta
- * cerrada de la categoría; el descargo es único y va asociado a la tabla.
+ * Acceso restringido (dictamen #14, 1.b). Dos textos según se pueda atribuir la restricción al sitio o a su
+ * infraestructura. Ninguno afirma un bloqueo deliberado del titular.
+ */
+export const ACCESS_RESTRICTED_COPY_TEXTS = Object.freeze({
+  attributable: {
+    title: null,
+    paragraphs: [
+      "Se ha localizado una referencia a un documento potencialmente relacionado con la información sobre cookies del sitio web.",
+      "Las respuestas obtenidas durante la auditoría permiten atribuir la restricción de acceso al sitio web o a su infraestructura de prestación del servicio.",
+      "No ha sido posible examinar el contenido del documento ni determinar si dicha restricción afecta a otros usuarios. Este resultado no acredita por sí mismo un incumplimiento normativo.",
+    ],
+  },
+  indeterminate: {
+    title: null,
+    paragraphs: [
+      "Se ha localizado una referencia a un documento potencialmente relacionado con la información sobre cookies del sitio web. Durante la auditoría no ha sido posible acceder a su contenido debido a una restricción cuyo origen no se ha podido determinar.",
+      "La comprobación ha quedado incompleta. Este resultado no acredita por sí mismo un incumplimiento normativo.",
+    ],
+  },
+} satisfies Record<"attributable" | "indeterminate", CookiePolicyCopyText>);
+
+/**
+ * Textos de tabla (dictamen #13, 1.c; atribuciones con dos puntos del dictamen #14, 1.c y 17.2 de la spec). La
+ * atribución por fila añade la etiqueta cerrada de la categoría tras las fórmulas; el descargo es único de la tabla.
  */
 export const COOKIE_POLICY_TABLE_TEXTS = Object.freeze({
   declaredPurposeColumn: "Finalidad declarada por el sitio",
-  attributionCookiePolicy: "Según la política de cookies del sitio",
-  attributionGeneric: "Según la información publicada por el sitio",
+  attributionCookiePolicy: "Según la política de cookies del sitio:",
+  attributionPrivacyPolicy: "Según la política de privacidad del sitio:",
+  attributionConsentManager: "Según el gestor de consentimiento del sitio:",
+  attributionGeneric: "Según la información publicada por el sitio:",
   verificationStatus: "Finalidad no verificada independientemente.",
   source: "Documento informativo del sitio web.",
   disclaimer:
