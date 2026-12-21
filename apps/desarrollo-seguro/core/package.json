@@ -79,6 +79,18 @@
     "./public-audit-accessibility-measurement-parser-v1": {
       "types": "./dist/public-audit-accessibility-measurement-parser-v1.d.ts",
       "import": "./dist/public-audit-accessibility-measurement-parser-v1.js"
+    },
+    "./public-audit-accessibility-limits-v1": {
+      "types": "./dist/public-audit-accessibility-limits-v1.d.ts",
+      "import": "./dist/public-audit-accessibility-limits-v1.js"
+    },
+    "./public-audit-accessibility-load-v1": {
+      "types": "./dist/public-audit-accessibility-load-v1.d.ts",
+      "import": "./dist/public-audit-accessibility-load-v1.js"
+    },
+    "./public-audit-accessibility-load-parser-v1": {
+      "types": "./dist/public-audit-accessibility-load-parser-v1.d.ts",
+      "import": "./dist/public-audit-accessibility-load-parser-v1.js"
     }
   },
   "scripts": {
