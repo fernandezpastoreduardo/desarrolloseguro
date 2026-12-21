@@ -1,6 +1,7 @@
 import { MetricTile } from "../../ui/metric-tile.js";
 import { ScoreRing } from "../../ui/score-ring.js";
 import { VERDICT_COPY } from "../../copy/verdict-copy.js";
+import { DimensionSummaryBlock } from "./dimension-summary-block.js";
 import { VerdictHeader } from "./verdict-header.js";
 import type { VerdictModel } from "./verdict-presenter.js";
 import "./verdict.scss";
@@ -33,6 +34,7 @@ export function VerdictBlock({ model }: { model: VerdictModel }) {
           </p>
         </div>
       </div>
+      <DimensionSummaryBlock />
       {model.caps.length > 0 && (
         <div className="ds-verdict__caps" role="group" aria-label={VERDICT_COPY.capsGroupLabel}>
           <h3>{VERDICT_COPY.capsHeading}</h3>
