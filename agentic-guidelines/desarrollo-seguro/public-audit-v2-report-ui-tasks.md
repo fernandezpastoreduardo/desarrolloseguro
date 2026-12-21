@@ -468,6 +468,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** entrada de las vistas V2 sin informe de 178 a 89 kB (gzip); las 20 ejecuciones móviles de `v2-progress` y `v2-report` con al menos 96 en Rendimiento, Accesibilidad y Buenas prácticas; V1, `v2` y `v2-history` sin empeorar; el laboratorio envía la CSP y no hay errores de consola; pruebas del guion de arranque y del plugin; e2e de web en serie en verde.
 - **Estado:** implementada (perf/v2-report-ui-21). Entrada de 178 a 89 kB gzip; LCP móvil de `v2-progress` 2,72 s a 2,27 s (98) y de `v2-report` 2,72 s a 2,50 s (97); `v2-report` pasa a bloqueante y termina la excepción de 2026-12-19. Descubierto y resuelto: la CSP de producción bloquea los paquetes diferidos colgados de un módulo del HTML, y el laboratorio no la enviaba (ahora sí). Ver `lighthouse-laboratory.md`.
 
+### UI-20 · Copy del paso 1 de «Solicitar análisis»
+
+- **Objetivo:** la casilla de autorización se retiró en #287; el texto del paso 1 («Confirmas que puedes pedirlo y empezamos.») quedó desfasado.
+- **Archivos:** `copy/request-view-copy.ts`, su spec de literalidad, la lámina `references/vista-informe-v2-v1.html` (con nota «copy actualizado 2026-12-21, aprobado por el usuario»).
+- **Reglas:** el texto del paso 1 es literalmente «Indicas el dominio y empezamos» (aprobado por el usuario, sin punto final); el título «1. Nos dices el dominio» no cambia.
+- **Aceptación:** prueba de literalidad; e2e public-portal y journey en verde; capturas 390 y 1440 en claro y oscuro.
+- **Estado:** implementada (feat/v2-report-ui-20). Paso 1 con el literal aprobado; no había otra mención en `doc/` ni en tests previos.
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:

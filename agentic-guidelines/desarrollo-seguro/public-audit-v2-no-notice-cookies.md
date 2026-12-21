@@ -227,3 +227,45 @@ Todas las preguntas de la ronda de 2026-12-20 quedan resueltas:
 - **Q12 (cubbe.es, `control_ambiguous`)**: decisión del desarrollador, 2026-12-21. Véase sección 2, regla 4.
 
 Pendiente, sin resolver: la especificación de Luna (T0b). No hay preguntas abiertas del abogado.
+
+## 8. Cruce con el dictamen #11 (2026-12-21): información sobre cookies no localizada
+
+Fuente: [`legal-dictamen-cookie-policy-not-applicable.md`](legal-dictamen-cookie-policy-not-applicable.md), sección 1 y sección 5 (tabla de severidades y topes). Decidido por el abogado; no sustituye ninguna decisión previa de esta spec, pero fija cómo convive con ella.
+
+- El hallazgo «Información sobre cookies no localizada» es **independiente** de la regla de esta spec (instalación de cookies no exentas sin mecanismo visible). Su encuadre, severidad y textos están en [`public-audit-v2-consent-not-applicable.md`](public-audit-v2-consent-not-applicable.md), sección 11, y en [`public-audit-v2-cookie-policy-evidence.md`](public-audit-v2-cookie-policy-evidence.md), sección 10.
+- No se acumula con esta regla. Si ambos hallazgos concurren sobre las mismas tecnologías, no se duplican penalizaciones ni cuantías, y el tope final sigue siendo `Math.min` sobre los topes aplicables (regla de la sección 5 de esta spec).
+- El tope 50 del hallazgo de información sobre cookies se aplica solo cuando el incumplimiento del deber de información esté acreditado. La mera ausencia de política localizable no tiene tope.
+- Este dictamen no cambia la tabla de la sección 5 de esta spec (39 para instalación previa sin mecanismo acreditado; 50 con mecanismo visible).
+- La clasificación de cookies no reconocidas por el catálogo, que usa E4 en el caso de la evidencia de política, queda sin definir: ver P-C en la sección 10.4 de la spec de política. Hasta decidirlo, E4 no cambia.
+
+## 9. Dictamen #12 — decidido por el abogado, sustituye a la decisión previa
+
+Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-cookies-unrecognized-and-evidence.md), respuesta a la [consulta 8](legal-consulta-8-cookies-unrecognized.md) (2026-12-21). Por la norma 32, prevalece sobre las decisiones previas que entren en conflicto.
+
+### 9.1 Funciones de Luna en la ausencia de aviso (dictamen §8)
+
+La tabla autorizada y prohibida de Luna se define en la spec de política, sección 13.5. Para esta regla se aplica sin excepción:
+
+- Luna `absent` es una observación visual. No determina la exención legal, no presume finalidades, no transforma un `indeterminate` en incumplimiento, no asigna cuantías y no modifica la puntuación.
+- Las evidencias de Luna no sustituyen las evidencias originales (capturas y registro del detector).
+- Un `indeterminate` de Luna o una contradicción con la instrumentación determinista solo activa la regla A con tope 50, como ya establece la sección 2.
+
+### 9.2 Estados sin conclusión y puntuación (dictamen §4.c)
+
+- Un `indeterminate` no equivale a ausencia de aviso ni a cumplimiento. Su puntuación es provisional o parcial.
+- Una puntuación de 100/100 no es evaluación completa si quedan comprobaciones indeterminadas. Se aplica la regla de la spec de consentimiento, sección 12.2.
+- La fórmula de cobertura y completitud está decidida (spec de consentimiento, sección 12.2): cobertura por peso de dimensiones evaluadas, completitud Completa/Parcial, rótulo «provisional» y sin sello con indeterminadas.
+
+### 9.3 Conservación de evidencias de la ausencia publicada (dictamen §6.a)
+
+**Decidido por el abogado, sustituye a la decisión previa** de 30 días para las evidencias que sustentan un hallazgo publicado. Se aplica la tabla de la spec de política, sección 13.6:
+
+- Candidato publicado: mientras permanezca publicado y 12 meses adicionales.
+- Incumplimiento acreditado: mientras permanezca publicado y 3 años adicionales.
+- Reclamación: hasta su resolución y la finalización de los plazos aplicables.
+- Evidencias sin hallazgo relevante: 30 días.
+
+**Decidido por el desarrollador (modales 2026-12-21):**
+
+- La exigencia de evidencia de omisión se aplica también a la ausencia de aviso: registro de la búsqueda, con las capturas de las dos cargas y lo examinado, con los mismos plazos de la sección 9.3.
+- Privacidad de las capturas: acceso solo interno, borrado por solicitud salvo reclamación abierta y enmascarado de correos y teléfonos al guardar (spec de política, sección 13.6 y spec de Luna, sección 8).
