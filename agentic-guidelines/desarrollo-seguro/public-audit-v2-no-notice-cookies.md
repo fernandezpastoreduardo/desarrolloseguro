@@ -227,3 +227,13 @@ Todas las preguntas de la ronda de 2026-12-20 quedan resueltas:
 - **Q12 (cubbe.es, `control_ambiguous`)**: decisión del desarrollador, 2026-12-21. Véase sección 2, regla 4.
 
 Pendiente, sin resolver: la especificación de Luna (T0b). No hay preguntas abiertas del abogado.
+
+## 8. Cruce con el dictamen #11 (2026-12-21): información sobre cookies no localizada
+
+Fuente: [`legal-dictamen-cookie-policy-not-applicable.md`](legal-dictamen-cookie-policy-not-applicable.md), sección 1 y sección 5 (tabla de severidades y topes). Decidido por el abogado; no sustituye ninguna decisión previa de esta spec, pero fija cómo convive con ella.
+
+- El hallazgo «Información sobre cookies no localizada» es **independiente** de la regla de esta spec (instalación de cookies no exentas sin mecanismo visible). Su encuadre, severidad y textos están en [`public-audit-v2-consent-not-applicable.md`](public-audit-v2-consent-not-applicable.md), sección 11, y en [`public-audit-v2-cookie-policy-evidence.md`](public-audit-v2-cookie-policy-evidence.md), sección 10.
+- No se acumula con esta regla. Si ambos hallazgos concurren sobre las mismas tecnologías, no se duplican penalizaciones ni cuantías, y el tope final sigue siendo `Math.min` sobre los topes aplicables (regla de la sección 5 de esta spec).
+- El tope 50 del hallazgo de información sobre cookies se aplica solo cuando el incumplimiento del deber de información esté acreditado. La mera ausencia de política localizable no tiene tope.
+- Este dictamen no cambia la tabla de la sección 5 de esta spec (39 para instalación previa sin mecanismo acreditado; 50 con mecanismo visible).
+- La clasificación de cookies no reconocidas por el catálogo, que usa E4 en el caso de la evidencia de política, queda sin definir: ver P-C en la sección 10.4 de la spec de política. Hasta decidirlo, E4 no cambia.
