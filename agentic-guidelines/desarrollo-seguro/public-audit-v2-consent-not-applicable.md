@@ -1,6 +1,6 @@
 # Etapa de consentimiento «no aplica» cuando no se instalan cookies no exentas (V2)
 
-Estado: **especificación (no implementada)**. Fecha: 2026-12-21. Decisiones cerradas del desarrollador (2026-12-21) recogidas en la sección 3 y en las secciones 4 a 10 (decisiones de la segunda ronda, «Decisiones cerradas» en la sección 10). El texto publicable de la sección 6 y el encuadre del hallazgo de la sección 5 son **PROPUESTAS pendientes de revisión del abogado**: no están aprobados.
+Estado: **especificación (no implementada)**. Fecha: 2026-12-21. Decisiones cerradas del desarrollador (2026-12-21) recogidas en la sección 3 y en las secciones 4 a 10 (decisiones de la segunda ronda, «Decisiones cerradas» en la sección 10). Actualización 2026-12-21 (dictamen #11): el abogado aprueba el texto «No aplica» y fija el encuadre del hallazgo por política no localizable. Esas decisiones sustituyen a las previas y constan en la sección 11, que prevalece sobre las secciones 3, 4, 5, 6 y 7 en lo que se refiere a la política de cookies. Los puntos de penalización del hallazgo moderado y los puntos abiertos de la sección 11.5 siguen pendientes del desarrollador.
 
 Fuentes: [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md) (E1 a E8, T1 a T8, R10 a R12), [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md) (paso de rechazo y estados `afterReject`), [`public-audit-v2-cookie-policy-evidence.md`](public-audit-v2-cookie-policy-evidence.md) (política como evidencia), [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md) (dimensiones y nota), [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md) (observación previa al consentimiento) y [`agentic-guidelines/legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md). Normas 6, 10, 19 y 32 de `AGENTS.md`.
 
@@ -54,7 +54,7 @@ La etapa de consentimiento sale como **no aplica** solo si se cumplen **todas** 
   - **Declarada en una categoría de seguimiento** (las de D5) en la política → impide «no aplica». Sigue el flujo de cookies no exentas de la spec de política (caso D de la sección 4).
   - **Declarada como técnica o funcional** en la política → no exime. Se trata igual que una no declarada: `incomplete`.
   - Un tercero es, a efectos de esta regla, un host cuyo dominio registrable difiere del sitio analizado (propuesta, ver U3).
-- **D11. Política de cookies localizable.** La política de cookies del sitio se localiza con las reglas R5 y R6 de la spec de política: enlazada desde el aviso o el pie, o hallable en la página, con dominio del sitio o del CMP oficial. Si no se localiza, D11 falla y el caso es H de la sección 4 (hallazgo), no «no aplica».
+- **D11. Política de cookies localizable (sustituido por el abogado, dictamen #11: ver sección 11.1).** Ya no es condición de «no aplica». Con solo cookies exentas, la etapa es «no aplica» con independencia de que la política se localice. Si la política no se localiza y hay cookies no exentas o finalidades desconocidas, el resultado es el hallazgo de la sección 11.1, no «no aplica». La localización de la política se regula en la spec de política ([`public-audit-v2-cookie-policy-evidence.md`](public-audit-v2-cookie-policy-evidence.md)).
 
 **Regla de suficiencia.** Si D1 a D11 se cumplen, la etapa es «no aplica». No hace falta Luna ni la acreditación de E8, porque «no aplica» no es una infracción ni una ausencia.
 
@@ -71,7 +71,7 @@ La etapa de consentimiento sale como **no aplica** solo si se cumplen **todas** 
 | E. Cargas no concordantes | D2 falla. | `incomplete`. Sin «no aplica» ni penalización por esta etapa. |
 | F. Observación no completa | D3, D4 o D9 fallan. | `incomplete` con su motivo actual. Un estado incompleto nunca se convierte en «no aplica». |
 | G. Ubicación distinta | Aviso visible solo fuera de la UE. | Sigue la regla E6: se declara la ubicación y la medición se mantiene. |
-| H. Política de cookies no localizable | D11 falla y el resto de condiciones se cumplen. | **Hallazgo por política no localizable**, pendiente de encuadre y gravedad del abogado (sección 5). No es «no aplica». |
+| H. Política de cookies no localizable | La política no se localiza. Resultado según sección 11.1 (decidido por el abogado, dictamen #11, sustituye a la decisión previa de D11): con solo cookies exentas, «no aplica»; con cookies no exentas o finalidad desconocida y sin información suficiente, hallazgo «Información sobre cookies no localizada» con severidad moderada, como candidato. |
 | I. Tercero no reconocido no declarado | D10 (primera viñeta o segunda viñeta de técnica) falla. | `incomplete`. |
 | J. Política localizada pero no leída | D11 localiza la política, pero la lectura falla por motivo cerrado (no interpretable, inaccesible, demasiado grande). | Provisional `incomplete`, pendiente de U1. |
 
@@ -85,7 +85,7 @@ Regla de precedencia: si se cumple cualquiera de los casos A, B, D, E, F, I o J,
 |---|---|---|---|
 | `evaluated` | Flujo normal: casos A, B, D. | Se muestra el resultado del paso de rechazo y las reglas que correspondan. | Según su regla. |
 | `not_applicable` | D1 a D11 se cumplen. Motivo cerrado: `no_unexempt_cookies_two_loads`. | Texto de la sección 6 (pendiente del abogado). | Sin penalización. Suma y resta cero. |
-| `finding_cookie_policy_not_located` | Caso H. Motivo cerrado: `cookie_policy_not_located`. | Hallazgo. Nombre, encuadre, precepto, gravedad y cuantía **pendientes de dictamen del abogado**. | Pendiente (ver sección 7). |
+| `finding_cookie_policy_not_located` | Caso H. Motivo cerrado: `cookie_policy_not_located`. | Hallazgo «Información sobre cookies no localizada» (sección 11.1, dictamen #11). Nombre, encuadre, precepto, severidad y cuantía fijados por el abogado; el valor numérico de penalización del candidato moderado sigue pendiente (sección 11.5). | Sin tope por mera ausencia. Penalización pendiente (ver sección 7). |
 | `incomplete` | Casos E, F, I o J, con su motivo actual. | «No evaluado» con el motivo actual. | Sin penalización por esta etapa. |
 
 Reglas del modelo:
@@ -100,11 +100,11 @@ Reglas del modelo:
 
 **Conflicto registrado.** La spec de política ([`public-audit-v2-cookie-policy-evidence.md`](public-audit-v2-cookie-policy-evidence.md)), en su decisión 5 y su criterio 11, dice que si la política no se encuentra, «nada cambia» y el informe muestra «política de cookies no leída» sin sanción asociada. Esta decisión cambia ese efecto solo para la etapa de consentimiento sin cookies no exentas (caso H). La decisión nueva prevalece para esa etapa, y la spec de política debe actualizarse en NA8. El conflicto no se resuelve en esta spec como cambio de la política general.
 
-## 6. Texto publicable (PROPUESTA, pendiente de revisión del abogado)
+## 6. Texto publicable (SUSTITUIDO por el texto aprobado del dictamen #11, sección 11.3)
 
-**Estado:** propuesta del agente, no aprobada. El abogado debe revisarla antes de publicarla (pendiente P-A). No se publica hasta entonces.
+**Estado:** la propuesta original de esta sección queda sustituida por el texto literal de la sección 11.3, que es el único publicable. Se conserva abajo solo como historial de la propuesta del agente, no publicar.
 
-- **Título:** Consentimiento no aplicable: no se instalan cookies que requieran consentimiento
+- **Título (historial, no publicar):** Consentimiento no aplicable: no se instalan cookies que requieran consentimiento
 - **Descripción:** En dos cargas independientes de la página analizada, realizadas en navegadores sin cookies ni preferencias de consentimiento previamente almacenadas, no se ha observado la instalación de cookies ni de claves de almacenamiento que requieran consentimiento según el catálogo de DesarrolloSeguro. Se ha localizado la política de cookies del sitio y no se han localizado controles de consentimiento. Por ello, esta etapa no se evalúa y no modifica la puntuación.
 - **Descargo específico:** El resultado se refiere solo a la sesión analizada, a la ubicación de observación declarada y a las cookies y claves reconocidas por el catálogo de DesarrolloSeguro. No indica si la página muestra o no avisos informativos. No garantiza que no existan cookies o rastreadores no reconocidos por el catálogo, ni implica que el sitio cumpla la normativa en otras páginas, dispositivos, ubicaciones o condiciones de navegación.
 
@@ -123,7 +123,7 @@ Sujeto a la spec de dimensiones ([`public-audit-v2-scoring-dimensions.md`](publi
 - **`not_applicable`: sin penalización.** No genera grupos de hechos, no suma ni resta penalizaciones y no aplica topes. Las dimensiones de privacidad y cumplimiento legal se calculan con sus grupos habituales. Si no hay grupos, valen 100, como ya define la spec.
 - **Nota con las mismas dimensiones y pesos (decisión P5).** `not_applicable` cuenta como observación esencial completa. La nota se calcula con las mismas dimensiones y pesos que en un sitio sin esta etapa. No se excluye ninguna dimensión ni se renormalizan pesos por esta etapa. La spec de dimensiones no define renormalización por esta etapa.
 - **`incomplete`: sin penalización por esta etapa.** Si la observación esencial no está completa por otra causa, la nota sigue en `null` según la regla vigente.
-- **`finding_cookie_policy_not_located`: pendiente.** Su gravedad, tope y penalización dependen del dictamen del abogado (P-A). Hasta entonces no aporta penalización ni tope. Se propone que cuente como observación completa, porque la observación se ha realizado; esta propuesta queda sujeta a P-A.
+- **`finding_cookie_policy_not_located`: decidido por el abogado, sustituye a la decisión previa (dictamen #11, sección 11.1).** No hay tope por la mera ausencia de política. El tope 50 solo se aplica si el incumplimiento del deber de información queda acreditado, sin duplicar la regla A ni otra regla de consentimiento sobre las mismas tecnologías. El valor numérico de penalización del candidato moderado no lo fija el dictamen y queda pendiente del desarrollador (sección 11.5). Mientras tanto no se aplica penalización numérica a este hallazgo. Se propone que cuente como observación completa, porque la observación se ha realizado.
 
 ## 8. Criterios de aceptación
 
@@ -192,10 +192,10 @@ Estas decisiones resuelven los puntos abiertos de la versión anterior de esta s
 
 ### 10.2 Pendientes
 
-**P-A. Revisión del abogado (abogado, bloquea NA4 y NA7).**
-- Si el texto de la sección 6 es aceptable como encuadre publicable.
-- Si «no aplica» es publicable sin mecanismo de consentimiento visible en el sitio.
-- Encuadre del hallazgo por política no localizable (caso H): nombre, precepto, gravedad, penalización, tope y cuantía. Esta spec no los fija.
+**P-A. Revisión del abogado (RESUELTO en parte por el dictamen #11, 2026-12-21; ver sección 11).**
+- Si el texto de la sección 6 es aceptable como encuadre publicable: resuelto. Se publica el texto de la sección 11.3, que sustituye a la sección 6.
+- Si «no aplica» es publicable sin mecanismo de consentimiento visible en el sitio: resuelto. «No aplica» se acepta con la delimitación del texto de la sección 11.3.
+- Encuadre del hallazgo por política no localizable (caso H): nombre, precepto, severidad, tope y cuantía: resueltos (sección 11.1). El valor numérico de penalización del candidato moderado queda pendiente del desarrollador (sección 11.5).
 
 **Puntos sin decidir.** Estos no están resueltos y no se resuelven por inferencia:
 
@@ -204,5 +204,99 @@ Estas decisiones resuelven los puntos abiertos de la versión anterior de esta s
 - **U3. Definición de tercero (desarrollador).** Propuesta: dominio registrable distinto del sitio analizado. Debe confirmarse.
 - **U4. Controles que solo cierran el aviso (desarrollador).** Un botón «Entendido», «Cerrar» o «OK» en un aviso informativo ¿es un control de consentimiento para D8? Si cuenta, el escenario de referencia (grumphya.com) no sale como «no aplica». Esta pregunta afecta directamente al escenario de referencia y debe resolverse antes de NA1.
 - **U5. Confirmación del caso C (desarrollador).** El caso C se deriva de la decisión P4 (solo sin ningún control). Debe confirmarse que un CMP reconocido sin controles y sin cookies no exentas da «no aplica».
-- **U6. Resultado de D10, segunda viñeta (desarrollador).** La especificación dice que la cookie de tercero declarada de seguimiento impide «no aplica» y sigue el flujo de cookies no exentas (caso D). Debe confirmarse que ese es el resultado y no otro.
+- **U6. Resultado de D10, segunda viñeta (desarrollador; afectado por el dictamen #11, sección 11.4).** La especificación dice que la cookie de tercero declarada de seguimiento impide «no aplica» y sigue el flujo de cookies no exentas (caso D). El dictamen #11 no admite clasificar una cookie solo por la política, así que esta viñeta queda en suspenso hasta que el desarrollador decida el criterio de sustitución.
 - **U7. Conflicto con la decisión 5 de la spec de política (desarrollador y abogado).** Ver sección 5. Debe confirmarse el alcance del cambio para la etapa de consentimiento antes de NA8.
+
+## 11. Decidido por el abogado, sustituye a la decisión previa (dictamen #11, 2026-12-21)
+
+Fuente: [`legal-dictamen-cookie-policy-not-applicable.md`](legal-dictamen-cookie-policy-not-applicable.md), secciones 1, 2 y 5. Por la norma 32 de `AGENTS.md`, el dictamen prevalece sobre las decisiones previas indicadas en cada punto. Esta sección sustituye, en lo que se opone, a D11, a la sección 6 (texto), al caso H de la sección 4, a la sección 7 en lo relativo al hallazgo y a la respuesta P1 de la sección 10.1. El resto de la spec no cambia.
+
+### 11.1 Ausencia de política localizable
+
+*Decidido por el abogado, sustituye a la decisión previa (D11 y respuesta P1).*
+
+- La ausencia de una política de cookies localizable es un **hallazgo condicionado**, no una infracción automática. El motor evalúa si la información está disponible, no solo si existe un documento con un nombre concreto. La información puede estar en una página específica, en la política de privacidad, en el CMP o en un sistema por capas.
+- Una búsqueda automatizada infructuosa no acredita por sí sola la inexistencia de la información.
+- **Con solo cookies exentas, la etapa permanece `not_applicable`**, con independencia de que la política se localice o no.
+- **Sin tope por la mera ausencia** de política localizable.
+- **Tope 50/100 solo cuando el incumplimiento del deber de información esté acreditado.** Si concurre con la regla A u otra regla de consentimiento sobre las mismas tecnologías, no se duplican penalizaciones ni cuantías.
+
+Preceptos (dictamen, sección 1): principal, art. 22.2 LSSI. Tipificación ordinaria si se acredita, art. 38.4.g LSSI (leve). Régimen sancionador, art. 39.1.c LSSI. Organismo competente, AEPD (art. 43.1 LSSI). RGPD arts. 12, 13 y 5.1.a y LOPDGDD: solo si se acredita un tratamiento de datos personales y las deficiencias correspondientes. La cuantía de hasta 30.000 € corresponde a la tipificación ordinaria, no a una estimación de la sanción efectiva; no se asigna automáticamente a ningún escenario.
+
+Tabla de escenarios (literal del dictamen):
+
+| Escenario | Severidad interna propuesta | Cuantía publicable |
+|---|---|---|
+| No se localiza una política y únicamente se detectan cookies exentas | Sin penalización | No procede |
+| No se localiza una política y existen tecnologías de finalidad desconocida | Informativa | No procede |
+| Se detectan cookies no exentas y no se localiza información suficiente | Moderada, como candidato a incumplimiento | No asignar automáticamente |
+| Se acredita el incumplimiento del deber de información sobre cookies no exentas | Grave | Hasta 30.000 € |
+| No existe una página independiente, pero la información se facilita adecuadamente por otros medios | Sin penalización | No procede |
+
+Mapeo a la etapa de esta spec (caso H de la sección 4): la política no localizada con solo cookies exentas da `not_applicable`; con finalidad desconocida da la severidad informativa; con cookies no exentas sin información suficiente da el hallazgo como candidato moderado; el resto de casos sigue las filas de la tabla. Los casos E, F, I y J no cambian.
+
+### 11.2 Hallazgo «Información sobre cookies no localizada» (texto literal del dictamen)
+
+Título: **Información sobre cookies no localizada**
+
+Durante la auditoría automatizada se ha detectado el uso de tecnologías sujetas a la obligación de obtener el consentimiento del usuario, sin que se haya localizado información suficiente sobre su utilización en los elementos examinados.
+
+El artículo 22.2 de la Ley 34/2002 (LSSI) establece la obligación de facilitar información clara y completa sobre la utilización de estas tecnologías.
+
+Este resultado identifica una posible deficiencia de transparencia, pero no acredita por sí mismo la inexistencia de dicha información ni constituye una determinación de infracción administrativa.
+
+Este hallazgo puede publicarse como candidato a incumplimiento, pero no como infracción acreditada exclusivamente a partir de una búsqueda automatizada infructuosa.
+
+Este texto corresponde al escenario de candidato moderado. El texto del escenario de incumplimiento acreditado no figura en el dictamen #11 y no se redacta en esta spec (ver sección 11.5).
+
+### 11.3 Estado «No aplica» (texto literal del dictamen y estados)
+
+Texto publicable de «No aplica» (sustituye a la sección 6):
+
+**No aplica**
+
+Durante la sesión de navegación analizada no se han identificado tecnologías de almacenamiento o acceso a información del terminal sujetas a la obligación de obtener el consentimiento previo del usuario.
+
+Por este motivo, esta comprobación específica no resulta aplicable a las tecnologías identificadas durante la auditoría.
+
+Este resultado no acredita la inexistencia de dichas tecnologías en otras páginas, funcionalidades o condiciones de navegación, ni implica una declaración de cumplimiento general de la normativa de protección de datos.
+
+Estados publicables del dictamen (literal):
+
+| Resultado técnico | Estado |
+|---|---|
+| No se detectan tecnologías de almacenamiento o acceso | not_applicable |
+| Todas las tecnologías detectadas se han identificado justificadamente como exentas | not_applicable |
+| Se detectan tecnologías cuya finalidad no puede determinarse | indeterminate |
+| Se detectan tecnologías no exentas | applicable |
+| La auditoría no ha podido completarse correctamente | indeterminate |
+
+Reglas que fija el dictamen y que esta spec aplica:
+
+- La ausencia de evidencias no se convierte en declaración de cumplimiento.
+- `not_applicable` no otorga puntos positivos. La comprobación se excluye del cálculo, sin premiar ni penalizar al sitio por una obligación que no aplica dentro del alcance observado. Esto precisa la sección 7: «suma y resta cero» significa, además, que no suma puntos positivos.
+- «No aplica» no se usa como equivalente a «el sitio cumple íntegramente», «no utiliza cookies», «no realiza tratamientos de datos personales», «está exento de todas las obligaciones de información» ni «no se ha podido determinar la finalidad de las tecnologías detectadas».
+- La identificación de una tecnología como exenta se hace con las reglas controladas del motor (sección 10.3 de la spec de política), no con la sola declaración del sitio.
+
+Correspondencia de estos estados con los estados internos de la sección 5 (`evaluated`, `incomplete`, `finding_cookie_policy_not_located`, `not_applicable`): se confirma en NA3. Esta tarea no renombra los estados internos.
+
+### 11.4 Reglas que cambian por el dictamen
+
+- **D10, segunda viñeta** (cookie de tercero declarada de seguimiento en la política): la clasificación basada exclusivamente en la política no es admitida por el dictamen (sección 4 del dictamen, «Clasificación basada exclusivamente en la política: No admitida»). La viñeta queda **en suspenso** hasta que el desarrollador fije el criterio de sustitución (sección 11.5, punto 4). Lo mismo para la primera viñeta de D10 cuando depende de la declaración de la política.
+- **U6** queda afectado por la misma razón (ver sección 10.2).
+
+### 11.5 Pendientes tras el dictamen #11
+
+No se resuelven por inferencia (norma 10). Son del desarrollador salvo que se indique lo contrario.
+
+1. **Valor de penalización del candidato moderado.** El dictamen fija la severidad moderada, pero no un número de puntos. Hasta decidirlo, el hallazgo no aplica penalización numérica.
+2. **Texto del escenario de incumplimiento acreditado** de información sobre cookies. El dictamen no lo redacta. Requiere texto del abogado antes de publicarlo.
+3. **Correspondencia de estados** de la sección 11.3 con los estados internos. Se confirma en NA3 (técnico, no decisión de producto).
+4. **Criterio que sustituye la clasificación por política** para cookies no reconocidas por el catálogo (D10 y U6). Ver la sección 10.4 de la spec de política, punto P-C.
+
+### 11.6 Criterios de aceptación añadidos
+
+- Criterio 19 (publicación del texto): el texto de la sección 11.3 queda aprobado por el abogado. Se publica tras NA4, sin cambios de redacción.
+- Criterio 18 (palabras prohibidas): se aplica al texto de la sección 11.3 y al encuadre de la sección 11.2 cuando se publique como hallazgo candidato; el texto literal del dictamen ya cumple esa restricción.
+- Un caso con solo cookies exentas y política no localizada da `not_applicable` y no `finding_cookie_policy_not_located`. Una prueba lo verifica.
+- Un caso con cookies no exentas y política no localizada da el hallazgo como candidato moderado, sin penalización numérica hasta resolver el punto 11.5.1, y sin tope.
