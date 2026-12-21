@@ -60,3 +60,13 @@ El módulo `src/privacy-tracker-attribution.ts` redacta, de forma pura, el texto
 Las tres últimas exigen evidencia técnica explícita que el catálogo no produce. Si la documentación oficial no declara finalidad publicitaria, no hay texto. El módulo también exporta el texto general de la tabla de tecnologías.
 
 Estas asociaciones no acreditan por sí solas que el proveedor interviniera en la sesión, que recibiera información ni la finalidad concreta con que el sitio usa la tecnología.
+
+## Dictamen #13: Pinterest, TikTok y lenguaje de atribución
+
+Decisiones del abogado, sustituyen a las anteriores. Dictamen completo: [`agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md`](../agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md), apartado 5.
+
+- **Pinterest.** Se incorporan `_pin_unauth` y `_pinterest_ct_ua`. Categoría principal: publicidad, con medición publicitaria como finalidad complementaria. Duración de referencia: un año, según la documentación oficial de Pinterest (parámetros de etiquetas y cookies). La duración observada en el navegador se muestra aparte; si se observan siete días, no se publica un año como duración observada.
+- **TikTok.** `_ttp` queda aprobada por su documentación oficial (relación de eventos con campañas publicitarias). `ttp` queda **pendiente**: el dictamen no admite el campo `ttp` de su API de eventos como prueba de una cookie. La política general de cookies de TikTok, en la que aparece `ttp` según la investigación de 2026-12-21, debe enviarse al abogado antes de activar esa entrada. Ambas entradas no son equivalentes.
+- **Atribución.** Una coincidencia por nombre y dominio se presenta como «Tecnología asociada a Pinterest en el catálogo de referencia». No demuestra que el proveedor instalara la cookie, recibiera información o interviniera en el tratamiento. La presentación como «proveedor identificado» exige evidencias propias de la sesión.
+- **Discrepancia acreditada.** El texto de discrepancia entre información declarada y comportamiento acreditado no se activa por coincidencia de nombre y dominio.
+- **Pendiente.** Verificación de la fuente de `ttp`.

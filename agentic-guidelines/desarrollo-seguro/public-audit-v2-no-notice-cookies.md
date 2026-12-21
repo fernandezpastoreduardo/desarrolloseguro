@@ -279,3 +279,70 @@ La tabla autorizada y prohibida de Luna se define en la spec de política, secci
 
 - La exigencia de evidencia de omisión se aplica también a la ausencia de aviso: registro de la búsqueda, con las capturas de las dos cargas y lo examinado, con los mismos plazos de la sección 9.3.
 - Privacidad de las capturas: acceso solo interno, borrado por solicitud salvo reclamación abierta y enmascarado de correos y teléfonos al guardar (spec de política, sección 13.6 y spec de Luna, sección 8).
+
+## 10. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la regla de ausencia de aviso. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 3, 4 y 8.
+
+### 10.1 Activación por clasificación, no por lista de categorías
+
+La regla se activa por una clasificación acreditada como tecnología no exenta, no por pertenecer a una lista cerrada de categorías comerciales. Nuevas categorías pueden incorporarse al catálogo sin cambiar el fundamento jurídico.
+
+| Categoría | Entra en la regla |
+|---|---|
+| Analítica, publicidad, mapas de calor, grabación de sesiones, redes sociales, elaboración de perfiles, personalización no solicitada | Sí, cuando no esté exenta y se acredite su finalidad |
+| Tecnologías estrictamente necesarias | No |
+| Tecnologías de finalidad indeterminada | No, como incumplimiento acreditado |
+
+Mapas de calor y grabación de sesiones: el análisis de movimientos del cursor, desplazamientos, pulsaciones o recorridos no es ordinariamente estrictamente necesario.
+
+### 10.2 Redes sociales: presencia frente a seguimiento
+
+| Comportamiento | Activa la regla |
+|---|---|
+| Enlace convencional, botón pasivo de compartir, icono | No |
+| Cookie de seguimiento social instalada en carga limpia | Sí, si se acredita finalidad no exenta |
+| Píxel que almacena o recupera información del terminal sin consentimiento | Sí, si se acredita finalidad no exenta |
+| Cookie necesaria para una funcionalidad expresamente solicitada | No, si se acredita la exención |
+| Script sin comportamiento de almacenamiento o acceso acreditado | No por esta regla |
+
+### 10.3 Mecanismo visible y variante con secuencia temporal
+
+- Un mecanismo visible de selección y confirmación de preferencias (`save_preferences`) cuenta como mecanismo de consentimiento presente (decisión del abogado sobre el criterio de mecanismo; ver Luna, sección 14.1).
+- La ausencia de mecanismo debe acreditarse dentro del alcance observado.
+- La referencia a la ausencia de consentimiento previo exige una secuencia temporal acreditada. La presencia de una cookie en la captura final no basta para afirmar su instalación previa.
+
+### 10.4 Parámetros ratificados
+
+Severidad interna grave; art. 22.2 LSSI; tipificación leve (art. 38.4.g); cuantía máxima ordinaria de 30.000 € (art. 39.1.c); AEPD; tope 39/100; sin duplicidad con la regla A; la finalidad indeterminada no activa el incumplimiento acreditado.
+
+### 10.5 Plazos de evidencias y conservación (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: la evidencia afectada por una reclamación pasa a `legal_hold` y no se elimina al cerrar una incidencia (sección 9.3 y Luna, sección 14.3). Los plazos de evidencia sin hallazgo (30 días), candidato (publicado y 12 meses más) e incumplimiento acreditado (publicado y 36 meses más) se mantienen como referencia interna, con cómputo de fecha a fecha.
+
+### 10.6 Pendientes no decididos
+
+- Base jurídica propia y evaluación contractual del proveedor de IA si las capturas de ausencia se envían a Luna (ver Luna, sección 14.5).
+
+## 11. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan a la regla de ausencia de aviso. Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), secciones 3, 6.d y 6.c.
+
+### 11.1 Ausencia de aviso y regiones candidatas
+
+- Cuando no se localiza ningún aviso puede no existir una región concreta que remitir a Luna. Esto no autoriza el envío de la captura completa.
+- No se usa la ausencia de regiones candidatas como prueba autónoma de inexistencia de un mecanismo de consentimiento. Para afirmar la ausencia se requiere la comprobación determinista de la sección 10.3 y, en su caso, el orden de comprobación de la spec de Luna, sección 15.1.
+- Si no puede realizarse una comprobación suficiente, el resultado es indeterminado (prioridad 6 de 15.1 de Luna).
+
+### 11.2 Controles de rechazo y mecanismo
+
+- Un control de rechazo sin contexto de consentimiento no acredita la existencia de un mecanismo. Decidido por el abogado, sustituye a la decisión previa que contaba los controles de rechazo sin contexto. Detalle en la spec de «no aplica», sección 14.1.
+- El mecanismo visible de selección y confirmación de preferencias (`save_preferences`) cuenta como mecanismo presente, según la sección 10.3.
+
+### 11.3 Conservación de la evidencia
+
+La evidencia de una ausencia publicada que sea objeto de reclamación se conserva en estado `legal_hold`, con levantamiento y revisión semestral según la spec de Luna, sección 15.7. Los plazos de la sección 10.5 se mantienen como referencia interna.
+
+### 11.4 Activación de Luna para `absent`
+
+Sigue desactivada mientras dependa del envío de capturas con datos personales (spec de Luna, sección 14.5, punto 2). Su activación requiere las condiciones de la spec de Luna, sección 15.2.

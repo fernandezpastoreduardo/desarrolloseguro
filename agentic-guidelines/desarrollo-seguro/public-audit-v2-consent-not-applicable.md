@@ -344,3 +344,65 @@ Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-c
 ### 12.3 Luna en esta etapa
 
 Luna sigue sin intervenir en «no aplica» (decisión P10). La función y los límites de Luna se describen en la sección 13.5 de la spec de política.
+
+## 13. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la etapa «no aplica» y a su nota. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 4 y 6.
+
+### 13.1 Aplicabilidad según la clasificación acreditada
+
+- La etapa solo puede marcarse como no aplicable si no existe ninguna tecnología acreditada como no exenta. Es consecuencia directa de la regla de clasificación del dictamen (sección 4).
+- Mapas de calor, grabación de sesiones y redes sociales con cookie de seguimiento en carga limpia cuentan como no exentos cuando se acredite su finalidad. Una tecnología estrictamente necesaria no impide la aplicabilidad.
+
+### 13.2 Nota provisional
+
+Decidido por el abogado, sustituye a la decisión previa: la nota «Nota calculada con las comprobaciones que se pudieron evaluar» se sustituye por el texto breve aprobado junto a la puntuación:
+
+> Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.
+
+El texto ampliado para el informe está en el dictamen, apartado 6. Mientras existan comprobaciones esenciales indeterminadas, la puntuación es provisional y no se concede sello.
+
+### 13.3 Pendientes no decididos
+
+- Condiciones de suspensión y reactivación de sellos previamente concedidos (ver dimensiones de puntuación, sección «Dictamen #13»).
+
+## 14. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan al vocabulario y al contexto de los controles de consentimiento (NA2a y NA2c). Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), sección 3. Consulta de origen: [`legal-consulta-10-texts-catalog-luna.md`](legal-consulta-10-texts-catalog-luna.md).
+
+### 14.1 Contexto obligatorio también para rechazar (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: los controles de rechazo ya no se cuentan sin contexto. El contexto exigido es el mismo que el de los demás controles (`accept`, `reject`, `configure`, `save_preferences`, `dismiss` e `informational`). Para `dismiss` e `informational` el contexto sirve para atribuir el control al mecanismo.
+
+- Contexto suficiente: el control está integrado en un elemento identificado como gestor de consentimiento; o está relacionado con información sobre cookies mediante el DOM o el árbol de accesibilidad; o está asociado de forma visual inequívoca a dicho mecanismo.
+- La mera proximidad visual no prevalece sobre evidencias funcionales contradictorias.
+- Un «Rechazar» de una oferta comercial, de una solicitud de permisos, de una invitación, de una compra u otra funcionalidad ajena a las cookies no cuenta como control de rechazo.
+- Un control sin contexto suficiente no se clasifica como rechazo ni como ningún otro tipo de control de consentimiento. Si no queda ningún control con contexto, la comprobación de la etapa es no concluyente y no se usa para «no aplica» ni para acreditar la ausencia de mecanismo.
+- Fundamento: art. 22.2 LSSI; arts. 4.11 y 7 y considerando 32 RGPD.
+
+### 14.2 Vocabulario de controles (dictamen §3.a y §3.b)
+
+Vocabulario aprobado además del de NA2a. Se normalizan mayúsculas, espacios, signos de puntuación y artículos que no alteren el significado. No se usan coincidencias parciales indiscriminadas: «No aceptar cookies» no se clasifica como `accept` por contener «aceptar cookies».
+
+| Texto | Clasificación |
+|---|---|
+| Guardar preferencias, Guardar configuración, Save preferences, Save settings, Guardar selección, Save choices, Confirmar selección, Confirm choices | `save_preferences` |
+| Aceptar cookies, Aceptar todas las cookies, Accept cookies, Accept all cookies | `accept` |
+| Configurar las cookies, Configuración de cookies, Gestionar las cookies, Configure cookies, Manage cookies | `configure` |
+
+- Todos los sinónimos de `save_preferences` deben estar asociados a un mecanismo de gestión del consentimiento. Permiten acreditar que existe un mecanismo de confirmación de preferencias, pero no determinan por sí solos si su uso produce aceptación, rechazo o consentimiento parcial.
+- El vocabulario no es una enumeración lingüística exhaustiva. Las ampliaciones se aprueban por el mismo procedimiento que el resto de la lista cerrada de NA2a.
+
+### 14.3 Efecto sobre NA2a (conflicto)
+
+- **«Guardar preferencias» no es control (U4).** Decidido por el abogado, sustituye a la decisión previa: los textos de `save_preferences` de la tabla anterior son controles de tipo `save_preferences` con contexto obligatorio. Esta decisión se aplica solo a ese vocabulario. «Entendido», «Cerrar», «OK» y «Continuar navegando» siguen sin ser controles de consentimiento (U4 se mantiene para ellos).
+- La decisión del abogado sobre el criterio de mecanismo (`save_preferences` cuenta como mecanismo presente, spec de Luna, sección 14.1) se mantiene.
+
+### 14.4 Criterios de aceptación de la tarea NA2c
+
+Tarea derivada en la sección 17.8 de la spec de política de cookies. Criterios:
+
+1. Cada texto de las tablas de 14.2 se clasifica con su identificador; los negativos («No aceptar cookies», «Ajustes» de un elemento ajeno a cookies, enlaces solo a la política) no se clasifican como `accept` ni `configure`.
+2. Un control de rechazo, de cualquier texto, sin contexto de 14.1 no cuenta como `reject`; un control de rechazo con contexto sí.
+3. Las pruebas usan fixtures con cada texto de vocabulario, cada negativo y cada caso de contexto (suficiente, ausente, contradictorio).
+4. Los tests y fixtures de NA2a que contengan «Guardar preferencias» como no control se actualizan en la misma tarea (norma 31).
