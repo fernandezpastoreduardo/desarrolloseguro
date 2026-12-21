@@ -7,7 +7,7 @@
 import type { PublicAuditConsentUiNodeV1 } from "./public-audit-consent-ui-capture-v1.js";
 import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-reject-normalize.js";
 import {
-  isPublicAuditV2RejectControlVisible,
+  isPublicAuditV2ConsentControlVisible,
   type PublicAuditV2RejectControlMeasure,
   type PublicAuditV2Viewport,
 } from "./public-audit-v2-consent-reject-visibility.js";
@@ -26,7 +26,7 @@ export type PublicAuditV2ConsentControlNode = Pick<PublicAuditConsentUiNodeV1, "
   mechanismKey?: string | null;
   /**
    * Medición del control en el navegador. Sin medición (`undefined`) el nodo no se filtra por visibilidad. Con medición,
-   * solo cuenta si `isPublicAuditV2RejectControlVisible` la acepta.
+   * solo cuenta si `isPublicAuditV2ConsentControlVisible` la acepta.
    */
   measure?: PublicAuditV2RejectControlMeasure;
 };
@@ -67,7 +67,7 @@ export function selectPublicAuditV2ConsentControlCandidates(
   nodes.forEach((node, nodeIndex) => {
     if (!isConsentControlRole(node.role)) return;
     if (!matchesName(node.text, matcher) && !matchesDomId(node.domId, matcher)) return;
-    if (node.measure !== undefined && !isPublicAuditV2RejectControlVisible(node.measure, viewport)) return;
+    if (node.measure !== undefined && !isPublicAuditV2ConsentControlVisible(node.measure, viewport)) return;
     candidates.push({ nodeIndex, role: node.role, mechanismKey: node.mechanismKey ?? null });
   });
   return candidates;

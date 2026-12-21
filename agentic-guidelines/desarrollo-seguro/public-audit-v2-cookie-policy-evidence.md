@@ -112,7 +112,7 @@ Cada tarea tiene su prueba. Las tareas de implementación no empiezan hasta cerr
 - **CP2. Localizador y lector de la página de cookies.** Selección de enlaces candidatos (R6 y Q9), método HTTP directo con recurso a navegador (R8), límites de Q7 (R7), motivos cerrados y lista de CMP oficiales (R5). Pruebas con fixtures. Desbloqueado el 2026-12-21 con la lista cerrada de la sección 8, punto 1.
 - **CP3. Lectura pasiva y registro mínimo.** Integra CP1 y CP2 en la observación pasiva, sin interacción (R8), con almacenamiento de R9 y hash de Q11. Pruebas con Chromium real para el caso de uso del navegador. Depende de CP1 y CP2.
 - **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3. T3 (PR #289) ya está fusionado en main. Implementado: ver sección 12 (la clasificación por política queda sustituida por el dictamen #11).
-- **CP5. Presentación y texto.** Línea «según la política del sitio» para los casos de CP4 no reconocidos por el catálogo (R12), si el abogado lo aprueba, y presentación de «política de cookies no leída». Depende de CP4 y de la sección 8, punto 2.
+- **CP5. Presentación y texto.** Línea «según la política del sitio» para los casos de CP4 no reconocidos por el catálogo (R12), si el abogado lo aprueba, y presentación de «política de cookies no leída». Depende de CP4 y de la sección 8, punto 2. Módulo de textos implementado (sección 14): solo literales aprobados y selección pura; no conectado al informe ni a la puntuación.
 - **CP6. Integración y documentación.** Recorrido completo (criterio 17), documentación para humanos en `doc/` y limpieza de `wanna-bes.md` de lo implementado. Depende de CP5.
 
 ## 8. Puntos pendientes (sin resolver)
@@ -396,10 +396,9 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 - **Omisión informativa.** No puede acreditarse con un fragmento aislado. Se conserva el documento completo o la totalidad del contenido relevante, y el registro del procedimiento de búsqueda y de los elementos examinados.
 - **R9 (no guardar el texto de la política).** Queda modificado por esta sección en lo relativo al fragmento literal que sustenta un hallazgo. **Decidido por el abogado, sustituye a la decisión previa.** El resto de R9 no lo modifica este dictamen.
 
-**PENDIENTE (no decidido por el agente):**
+**Pendiente:**
 
 - Integración de la política como entrada de Luna (sección 6, regla actual). El dictamen no la decide.
-- Fórmula de cobertura y de completitud (spec de consentimiento, sección 12.2).
 
 **Decidido por el desarrollador (modales 2026-12-21):** privacidad de evidencias (acceso solo interno, borrado por solicitud salvo reclamación abierta, enmascarado de correos y teléfonos al guardar) y cambio de LV5 a 30 días por defecto con régimen de hallazgo publicado (spec de Luna, sección 8).
 
@@ -407,3 +406,12 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 
 - Estado «no aplica» y puntuación: spec de consentimiento, sección 12.
 - Regla de ausencia de aviso y evidencias: spec de ausencia de aviso, sección 9.
+
+## 14. Notas de implementación CP5 (textos)
+
+Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-types.ts` (tipos de texto y de situación), `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-labels.ts` (etiquetas cerradas de categoría) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`, que devuelve el texto aprobado o `null`). La prueba `public-audit-v2-cookie-policy-copy.spec.ts` lee los dictámenes #11 y #12 y comprueba cada título y párrafo.
+
+- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12. Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
+- **Sin texto libre.** La selección solo recibe situaciones cerradas (`CookiePolicyCopyRequest`); no hay plantillas ni modelos de lenguaje.
+- **Información insuficiente acreditada.** El texto con `[información concreta omitida]` existe, pero `cookiePolicyCopyFor` devuelve `null` hasta que haya una lista cerrada aprobada para ese marcador.
+- **Sin efecto en el informe.** Ningún módulo de puntuación ni de informe consume estos textos todavía.

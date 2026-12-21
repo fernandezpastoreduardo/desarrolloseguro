@@ -42,7 +42,7 @@ const REJECT_MATCHER = createPublicAuditV2ControlMatcher(
 
 /**
  * Localiza los controles de rechazo por mecanismo. Candidato = rol permitido, (nombre normalizado en la lista cerrada o
- * identificador DOM exacto en la lista cerrada) y visible según `isPublicAuditV2RejectControlVisible` cuando hay medición.
+ * identificador DOM exacto en la lista cerrada) y visible según `isPublicAuditV2ConsentControlVisible` cuando hay medición.
  * Los candidatos visibles se agrupan por mecanismo; cada mecanismo con un único candidato aporta un control. Un mecanismo
  * con varios candidatos es ambiguo. Función pura: no lee ni devuelve textos de la página.
  */
