@@ -71,6 +71,14 @@
     "./public-audit-performance-score-v1": {
       "types": "./dist/public-audit-performance-score-v1.d.ts",
       "import": "./dist/public-audit-performance-score-v1.js"
+    },
+    "./public-audit-accessibility-measurement-v1": {
+      "types": "./dist/public-audit-accessibility-measurement-v1.d.ts",
+      "import": "./dist/public-audit-accessibility-measurement-v1.js"
+    },
+    "./public-audit-accessibility-measurement-parser-v1": {
+      "types": "./dist/public-audit-accessibility-measurement-parser-v1.d.ts",
+      "import": "./dist/public-audit-accessibility-measurement-parser-v1.js"
     }
   },
   "scripts": {

@@ -15,6 +15,7 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Historial público](public-report-history.md): contrato del historial acotado y comparabilidad de informes.
 - [Revisión y rectificación de hallazgos](rectificacion-de-hallazgos.md): cómo tramitar una petición de corrección de un informe público, plazos y límites técnicos.
 - [Auditoría de URL y rendimiento](auditoria-url-y-rendimiento.md): selección de URL exacta, límites de admisión y métricas móviles/escritorio.
+- [Rendimiento en los análisis V2](public-audit-v2-performance.md): qué mide la etapa de rendimiento, perfiles, presupuestos, cálculo de la puntuación, estados «no medido», bandera y lectura en la API.
 - [Revisión técnica pública de Grumphya](public-internal-audit-summary.md): estados, vigencia y límites de los 14 criterios privados que aparecen en la ficha.
 - [Cierre de Beta](beta-closure.md): estado por etapa, puertas ejecutadas y dependencias operativas.
 - [Evaluación de C](beta-stage-c-assessment.md): niveles de validación, criterios satisfechos y bloqueantes.
