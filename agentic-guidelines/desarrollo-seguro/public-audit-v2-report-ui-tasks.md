@@ -376,6 +376,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - nunca valores ni nombres de claves no reconocidas;
   - los textos actuales de privacidad quedan intactos.
 - **Aceptación:** las pruebas actuales del estado del navegador siguen en verde, o se actualizan sin cambiar textos; sin desbordamiento a 390 px.
+- **Estado:** implementada. `PublicAuditReportBrowserStateSection` compone piezas nuevas de `report/blocks/browser-state-*` dentro de `ReportBlock` (título y «Qué significa» del b60, fase en el eyebrow): `MetricTile` para totales, tarjetas de proveedor reconocido, no reconocidos solo en recuento, tabla en `ResponsiveTable` dentro de `TechnicalDetails` cerrado y textos de privacidad literales. El diagrama SVG de la lámina se omite: el DTO no aporta la relación sitio-tercero por fase sin inventarla.
 
 ### UI-14a · Datos y destinatarios, y seguridad de la conexión
 
@@ -394,6 +395,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - cronología, redirecciones, navegaciones y versiones de reglas y rúbrica dentro de `TechnicalDetails` cerrado;
   - fuentes con enlace externo `rel="noopener noreferrer"` y aviso de sitio externo.
 - **Aceptación:** pruebas; el texto de límites conocidos no cambia.
+- **Estado:** implementada (feat/v2-report-ui-14b): bloques coverage-*, method-* y sources-* sobre `ReportBlock`; cronología, redirecciones, navegaciones y versiones en `TechnicalDetails` cerrado; fuentes con `noopener noreferrer`, aviso de sitio externo y enlace al historial.
 
 ### UI-15 · Opciones de interés legítimo
 
@@ -413,7 +415,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas (D-UI-10, spec §6.3):**
   - vista propia con su `h1`;
   - pictograma y tres frases llanas sobre qué hace el análisis;
-  - casilla de autorización con el texto actual (es condición de admisión: no se cambia);
+  - sin casilla de autorización (retirada por decisión del desarrollador; la API mantiene `authorized: true` como constante);
   - al admitirse, navega a la vista de progreso (UI-9a);
   - enlace a «Consultar historial»;
   - sin «V2» visible en eyebrows ni títulos;

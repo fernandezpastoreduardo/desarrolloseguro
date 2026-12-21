@@ -1,0 +1,31 @@
+@use "../../styles/report-tokens" as tk;
+
+// Contenido del plegable «Detalle técnico: cronología y redirecciones» (el contenedor es TechnicalDetails).
+.ds-method {
+  &__timeline,
+  &__redirects,
+  &__navigation,
+  &__versions {
+    display: grid;
+    gap: tk.$space-2xs;
+    margin: 0;
+    padding-left: tk.$space-m;
+  }
+
+  &__versions {
+    padding-left: 0;
+    list-style: none;
+  }
+
+  &__navigation li {
+    display: grid;
+    gap: tk.$space-3xs;
+  }
+}
+
+.ds-method__heading {
+  margin: tk.$space-xs 0 0;
+  color: var(--ds-text);
+  font-family: tk.$font-text;
+  font-size: tk.$type-body;
+}

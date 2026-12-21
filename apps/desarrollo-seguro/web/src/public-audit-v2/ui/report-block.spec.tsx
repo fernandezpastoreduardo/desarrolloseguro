@@ -14,6 +14,11 @@ describe("ReportBlock", () => {
     expect(within(region).getByRole("heading", { level: 2, name: "Cookies antes de elegir" })).toBeVisible();
   });
 
+  it("con nameIncludesEyebrow el nombre accesible incluye eyebrow y título", () => {
+    render(<ReportBlock id="repetido" eyebrow="Fase A" title="Título" nameIncludesEyebrow />);
+    expect(screen.getByRole("region", { name: "Fase A Título" })).toHaveAttribute("id", "repetido");
+  });
+
   it("muestra eyebrow, frase «Qué significa», estado y contenido en ese orden", () => {
     const { container } = render(
       <ReportBlock id="b" eyebrow="Navegador" title="Título" meaning="Texto llano." state="not-measured">
