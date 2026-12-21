@@ -411,9 +411,9 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 
 Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-types.ts` (tipos de texto y de situación), `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-labels.ts` (etiquetas cerradas de categoría) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`, que devuelve el texto aprobado o `null`). La prueba `public-audit-v2-cookie-policy-copy.spec.ts` lee los dictámenes #11 y #12 y comprueba cada título y párrafo.
 
-- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12. Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
+- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12 (textos del dictamen n.º 13: sección 15 y, para CP5b, sección 16). Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
 - **Sin texto libre.** La selección solo recibe situaciones cerradas (`CookiePolicyCopyRequest`); no hay plantillas ni modelos de lenguaje.
-- **Información insuficiente acreditada.** El texto con `[información concreta omitida]` existe, pero `cookiePolicyCopyFor` devuelve `null` hasta que haya una lista cerrada aprobada para ese marcador.
+- **Información insuficiente acreditada.** Superado por la sección 16 (CP5b): el marcador se sustituye por la lista de omisiones del vocabulario cerrado.
 - **Sin efecto en el informe.** Ningún módulo de puntuación ni de informe consume estos textos todavía.
 
 ## 15. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
@@ -491,3 +491,22 @@ Cada tarea es pequeña y revisable por separado (norma 17). Ninguna se inicia si
 | E. Regla de ausencia de aviso | Activación por clasificación acreditada no exenta (mapas de calor, grabación de sesiones, redes sociales con cookie de seguimiento en carga limpia; botón pasivo no); mecanismo visible de selección y confirmación; variante con secuencia temporal acreditada | Spec de ausencia de aviso | B (criterio de mecanismo) y D (evidencias) |
 | F. Textos de nota provisional | Texto breve y ampliado; sin sello; estado «Verificación pendiente» para sellos activos; topes de incumplimientos acreditados | Spec de dimensiones de puntuación | Condiciones de suspensión y reactivación de sellos (pendiente) |
 | G. Minimización de capturas antes de Luna | Enmascarado local previo al envío; opaco e irreversible; sin metadatos; desactivación de funcionalidades con datos personales o proveedor de IA hasta cumplir la sección 10 del dictamen | Spec de Luna, secciones 8 y 14; esta spec, sección 13.6 | Base jurídica propia y evaluación contractual del proveedor (pendientes) |
+
+## 16. Notas de implementación CP5b (dictamen n.º 13, textos)
+
+Fuente: dictamen n.º 13, apartados 1.a a 1.e (respuesta a la consulta 9, 2026-12-21). Su archivo `agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md` ya está en el repositorio; `public-audit-v2-cookie-policy-copy.spec.ts` comprueba además que cada literal aparece en él.
+
+Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-omissions.ts` (vocabulario cerrado de omisiones y texto «Información insuficiente…»), `public-audit-v2-cookie-policy-copy-table.ts` (atribución por fila, encabezado y descargo de tabla) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`). Sin conexión al informe ni a la puntuación.
+
+- **1.a Omisiones.** Vocabulario cerrado de diez identificadores con su texto literal. `international_transfers` y `automated_decisions` están desactivadas: `insufficientInformationCopy` lanza `RangeError` si reciben alguna. Se listan solo las omisiones acreditadas, un párrafo por omisión, en orden de vocabulario y sin duplicados. Lista vacía: sin texto. No se multiplica la cuantía por el número de omisiones.
+- **1.b Política no leída.** Cinco textos (`timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted`, neutro). `unsupported_format` reutiliza el texto de documento no procesable del dictamen n.º 12. Todos son informativos, sin penalización. «Acceso restringido por el sitio» no tiene texto aprobado: con `attributableToSite` verdadero, `cookiePolicyCopyFor` devuelve `null` hasta que el dictamen apruebe una redacción.
+- **1.c Tabla.** Encabezado «Finalidad declarada por el sitio», atribución por fila («Según la política de cookies del sitio: [finalidad].» o «Según la información publicada por el sitio: [finalidad].»), estado «Finalidad no verificada independientemente.», fuente «Documento informativo del sitio web.» y un único descargo. La denominación de la política de privacidad o del CMP no está aprobada: se usa la expresión genérica.
+- **1.d Sin acción afirmativa.** La variante completa del dictamen sustituye a la variante del n.º 12. Exige `temporalSequenceProven`: si no está acreditada, devuelve el texto general del n.º 12.
+- **1.e Discrepancia.** Título «Discrepancia entre la información declarada y el comportamiento acreditado» con los párrafos del n.º 12. Exige `additionalEvidenceProven`; la coincidencia de nombre y dominio no la activa y devuelve `null`.
+
+Decidido por el abogado, sustituye a la decisión previa (dictamen n.º 13, 2026-12-21):
+- Se retira el texto «Discrepancia entre la información declarada y el comportamiento observado» del n.º 11 y la petición `documented_discrepancy`: la coincidencia por nombre y dominio no tiene texto publicable en CP5.
+- Se retira la variante «sin acción afirmativa» del n.º 12 (1.b), sustituida por la del n.º 13 (1.d).
+- Se retira el marcador `[información concreta omitida]`: sustituido por el vocabulario cerrado de omisiones (1.a).
+
+Pendiente: resolver el texto de atribución a un sitio para «acceso restringido».
