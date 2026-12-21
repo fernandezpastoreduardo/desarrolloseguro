@@ -11,12 +11,16 @@ export function SourcesItem({ source }: { source: SourceItem }) {
       <dl className="ds-sources__details">
         {source.details.map(({ term, value }) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}
       </dl>
-      <p>
-        <a href={source.url} rel="noopener noreferrer" aria-label={`${source.title}, enlace externo`}>
-          {SOURCES_COPY.openSource} <span aria-hidden="true">↗</span>
-        </a>
-        <span className="ds-sources__external"> {SOURCES_COPY.externalNotice}</span>
-      </p>
+      {source.href ? (
+        <p>
+          <a href={source.href} rel="noopener noreferrer" aria-label={`${source.title}, enlace externo`}>
+            {SOURCES_COPY.openSource} <span aria-hidden="true">↗</span>
+          </a>
+          <span className="ds-sources__external"> {SOURCES_COPY.externalNotice}</span>
+        </p>
+      ) : (
+        <p>{source.url}</p>
+      )}
     </li>
   );
 }

@@ -11,7 +11,10 @@ export type SourceItem = {
   title: string;
   origin: string;
   details: Array<{ term: string; value: string }>;
+  /** URL tal como la declara la fuente; se muestra como texto cuando no hay enlace. */
   url: string;
+  /** Destino del enlace: solo https. Ausente si la URL no es https o no se puede interpretar. */
+  href?: string;
 };
 
 export type SourcesModel = { sources: SourceItem[]; hostname: string; historyHref: string };
@@ -35,6 +38,16 @@ export function selectSources(report: PublicAuditReport): SourcesModel {
         { term: "Revisada", value: formatAuditDate(source.reviewedAt) },
       ],
       url: source.url,
+      href: httpsUrlOrUndefined(source.url),
     })),
   };
+}
+
+/** Solo se enlazan fuentes https: cualquier otro esquema o una URL mal formada no genera enlace. */
+function httpsUrlOrUndefined(value: string): string | undefined {
+  try {
+    return new URL(value).protocol === "https:" ? value : undefined;
+  } catch {
+    return undefined;
+  }
 }
