@@ -3,7 +3,7 @@ import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-rej
 import { groupPublicAuditV2RejectCandidatesByMechanism } from "./public-audit-v2-consent-reject-mechanism.js";
 import { orderPublicAuditV2RejectControls } from "./public-audit-v2-consent-reject-order.js";
 import {
-  isPublicAuditV2RejectControlVisible,
+  isPublicAuditV2ConsentControlVisible,
   type PublicAuditV2RejectControlMeasure,
   type PublicAuditV2Viewport,
 } from "./public-audit-v2-consent-reject-visibility.js";
@@ -33,7 +33,7 @@ export type PublicAuditV2RejectLocatorNode = Pick<PublicAuditConsentUiNodeV1, "r
   mechanismKey?: string | null;
   /**
    * Medición del control en el navegador. Sin medición (`undefined`) el nodo no se filtra por visibilidad, como antes
-   * de esta línea. Con medición, solo cuenta si `isPublicAuditV2RejectControlVisible` la acepta.
+   * de esta línea. Con medición, solo cuenta si `isPublicAuditV2ConsentControlVisible` la acepta.
    */
   measure?: PublicAuditV2RejectControlMeasure;
 };
@@ -56,7 +56,7 @@ const ALLOWED_ROLES = new Set<string>(PUBLIC_AUDIT_V2_REJECT_CONTROL_ROLES);
 
 /**
  * Localiza los controles de rechazo por mecanismo. Candidato = rol permitido, (nombre normalizado en la lista cerrada o
- * identificador DOM exacto en la lista cerrada) y visible según `isPublicAuditV2RejectControlVisible` cuando hay medición.
+ * identificador DOM exacto en la lista cerrada) y visible según `isPublicAuditV2ConsentControlVisible` cuando hay medición.
  * Los candidatos visibles se agrupan por mecanismo; cada mecanismo con un único candidato aporta un control. Un mecanismo
  * con varios candidatos es ambiguo. Función pura: no lee ni devuelve textos de la página.
  */
@@ -68,7 +68,7 @@ export function locatePublicAuditV2RejectControls(
   nodes.forEach((node, nodeIndex) => {
     if (!ALLOWED_ROLES.has(node.role)) return;
     if (!matchesName(node.text) && !matchesDomId(node.domId)) return;
-    if (node.measure !== undefined && !isPublicAuditV2RejectControlVisible(node.measure, viewport)) return;
+    if (node.measure !== undefined && !isPublicAuditV2ConsentControlVisible(node.measure, viewport)) return;
     candidates.push({
       nodeIndex,
       role: node.role as PublicAuditV2RejectControlRole,

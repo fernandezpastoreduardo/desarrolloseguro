@@ -24,7 +24,7 @@ export type PublicAuditV2RejectControlMeasure = {
 };
 
 /** Devuelve true solo si el control cumple las cinco condiciones de visibilidad mínima. */
-export function isPublicAuditV2RejectControlVisible(
+export function isPublicAuditV2ConsentControlVisible(
   measure: PublicAuditV2RejectControlMeasure,
   viewport: PublicAuditV2Viewport | null,
 ): boolean {
