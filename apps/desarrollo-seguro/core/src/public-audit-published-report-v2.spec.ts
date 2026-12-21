@@ -416,7 +416,39 @@ describe("public audit published report v2", () => {
     invalidReference.factGroups[0]!.evidenceRefs = ["missing:evidence"];
     expect(() => parsePublicAuditStoredReportV2(invalidReference, { run, causalRuleRefs: [RULE] })).toThrow();
   });
+
+  it("accepts the optional visual recognition row only when present and keeps it in every parser", () => {
+    const { report, run } = validReport();
+    const rows = [{
+      measurementVersion: "public-audit-luna-vision-measurement-v1",
+      profile: "desktop",
+      criteriaVersion: "v1",
+      method: "ai_assisted_visual_recognition",
+      observedAt: AT,
+      state: "absent",
+      reasonCode: "no_consent_mechanism_visible",
+    }];
+    const withRows = { ...structuredClone(report), visualRecognitionMeasurements: rows };
+
+    expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("visualRecognitionMeasurements");
+    expect(parsePublicAuditPublicReportV2(withRows).visualRecognitionMeasurements).toEqual(rows);
+    expect(parsePublishedWithRows(withRows, run)).toEqual(rows);
+    expect(parsePublicAuditStoredReportV2(withRows, { run, causalRuleRefs: [RULE] }).visualRecognitionMeasurements).toEqual(rows);
+    expect(parsePublicAuditStoredReportV2(report, { run, causalRuleRefs: [RULE] })).not.toHaveProperty("visualRecognitionMeasurements");
+    expect(() => parsePublicAuditPublicReportV2({
+      ...structuredClone(report),
+      visualRecognitionMeasurements: [{ ...rows[0], reasonCode: "capture_failed" }],
+    })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({
+      ...structuredClone(report),
+      visualRecognitionMeasurements: [{ ...rows[0], profile: "mobile" }],
+    })).toThrow();
+  });
 });
+
+function parsePublishedWithRows(report: unknown, run: PublicAuditRunV2) {
+  return parsePublicAuditPublishedReportV2(report, context(run)).visualRecognitionMeasurements;
+}
 
 function context(run: PublicAuditRunV2, validateCausalGroup: () => boolean = () => true) {
   return { run, causalRuleRefs: [RULE], validateCausalGroup };

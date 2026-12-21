@@ -1,0 +1,69 @@
+import type { PublicAuditReport } from "../report-block.js";
+import { getCauseLabel, getLimitationLabel, getLimitationScopeLabel, getStageLabel, getTimelineStateLabel } from "../public-audit-report-copy.js";
+import type { ReportStateId } from "../../copy/report-state-copy.js";
+
+export type CoverageGap = {
+  key: string;
+  /** Fase con su estado, p. ej. «Captura: Incompleta». */
+  label: string;
+  tone: "warn" | "na";
+  controlId: string;
+  cause: string;
+};
+
+export type CoverageModel = {
+  measured: string[];
+  gaps: CoverageGap[];
+  observedControlCount: number;
+  essentialLabel: string;
+  state: ReportStateId;
+  limitations: Array<{ key: string; label: string; scope: string | null }>;
+};
+
+const ESSENTIAL: Record<PublicAuditReport["coverage"]["essentialObservationStatus"], { label: string; state: ReportStateId }> = {
+  complete: { label: "Observaciones esenciales completas", state: "measured" },
+  incomplete: { label: "Faltan observaciones esenciales", state: "incomplete" },
+  failed: { label: "Falló una observación esencial", state: "stage-failed" },
+};
+
+/** Presentador puro de la cobertura: separa lo medido de lo no medido o incompleto. */
+export function selectCoverage(report: PublicAuditReport): CoverageModel {
+  const measured = report.timeline.filter((stage) => stage.state === "complete").map((stage) => getStageLabel(stage.stage));
+  const gaps: CoverageGap[] = [];
+  for (const stage of report.timeline) {
+    if (stage.state === "complete") continue;
+    gaps.push({
+      key: `stage:${stage.stage}`,
+      label: `${getStageLabel(stage.stage)}: ${getTimelineStateLabel(stage.state)}`,
+      tone: stage.state === "incomplete" ? "warn" : "na",
+      controlId: "",
+      cause: getCauseLabel(stage.causeCode),
+    });
+  }
+  report.coverage.unobserved.forEach((item, index) => {
+    if (gaps.some((gap) => gap.key === `stage:${item.stage}` && gap.cause === getCauseLabel(item.causeCode))) {
+      const own = gaps.find((gap) => gap.key === `stage:${item.stage}`);
+      if (own && own.controlId === "") own.controlId = item.controlId;
+      return;
+    }
+    gaps.push({
+      key: `control:${item.controlId}:${index}`,
+      label: `${getStageLabel(item.stage)}: No medido`,
+      tone: "na",
+      controlId: item.controlId,
+      cause: getCauseLabel(item.causeCode),
+    });
+  });
+  const essential = ESSENTIAL[report.coverage.essentialObservationStatus];
+  return {
+    measured,
+    gaps,
+    observedControlCount: report.coverage.observedControlCount,
+    essentialLabel: essential.label,
+    state: essential.state,
+    limitations: report.limitations.map((code, index) => {
+      const scope = report.diagnostics.limitations.find((item) => item.code === code);
+      return { key: `${code}:${index}`, label: getLimitationLabel(code), scope: scope ? getLimitationScopeLabel(scope) : null };
+    }),
+  };
+}

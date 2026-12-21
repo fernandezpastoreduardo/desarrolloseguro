@@ -397,6 +397,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - cronología, redirecciones, navegaciones y versiones de reglas y rúbrica dentro de `TechnicalDetails` cerrado;
   - fuentes con enlace externo `rel="noopener noreferrer"` y aviso de sitio externo.
 - **Aceptación:** pruebas; el texto de límites conocidos no cambia.
+- **Estado:** implementada (feat/v2-report-ui-14b): bloques coverage-*, method-* y sources-* sobre `ReportBlock`; cronología, redirecciones, navegaciones y versiones en `TechnicalDetails` cerrado; fuentes con `noopener noreferrer`, aviso de sitio externo y enlace al historial.
 
 ### UI-15 · Opciones de interés legítimo
 
@@ -416,7 +417,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas (D-UI-10, spec §6.3):**
   - vista propia con su `h1`;
   - pictograma y tres frases llanas sobre qué hace el análisis;
-  - casilla de autorización con el texto actual (es condición de admisión: no se cambia);
+  - sin casilla de autorización (retirada por decisión del desarrollador; la API mantiene `authorized: true` como constante);
   - al admitirse, navega a la vista de progreso (UI-9a);
   - enlace a «Consultar historial»;
   - sin «V2» visible en eyebrows ni títulos;

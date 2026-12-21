@@ -1,0 +1,51 @@
+@use "../../styles/report-tokens" as tk;
+
+// Lámina UI-0: .source-list
+.ds-sources {
+  &__list {
+    display: grid;
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__item {
+    padding: tk.$space-xs tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    background: var(--ds-row);
+
+    h3 {
+      margin: tk.$space-3xs 0;
+      font-size: tk.$type-body;
+    }
+  }
+
+  &__kind,
+  &__external {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  &__details {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: tk.$space-xs;
+    margin: tk.$space-xs 0;
+
+    dt {
+      color: var(--ds-text-muted);
+      font-size: tk.$type-note;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+
+  &__history {
+    margin-top: tk.$space-s;
+  }
+}
