@@ -460,6 +460,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** criterios globales de la spec §9.
 - **Estado:** implementada (feat/v2-report-ui-17). e2e integrado `public-audit-v2-journey.spec.ts` (solicitar, progreso, apertura automática con foco y aviso, historial, informe; claro y oscuro; con y sin reduced-motion). Lighthouse: `v2-history` nuevo y bloqueante (100); CLS del informe corregido (79 a 96 en móvil) reservando el alto de pantalla durante la carga; `v2-progress` bloqueante en 96; `v2-report` sigue informativo (96, una ejecución de 95) porque el LCP lo fija la cadena HTML, JS y API (ver `lighthouse-laboratory.md`). Limpieza: SCSS huérfano de la página y del informe, seis secciones que solo delegaban (registradas ahora con los componentes de `blocks/`), el re-export del presentador del navegador y dos funciones de copy sin uso. Documentación: `doc/public-audit-v2-report-view.md` (nuevo) y actualizadas la de entrada de solo lectura, admisión y estado del navegador.
 
+### UI-20 · Copy del paso 1 de «Solicitar análisis»
+
+- **Objetivo:** la casilla de autorización se retiró en #287; el texto del paso 1 («Confirmas que puedes pedirlo y empezamos.») quedó desfasado.
+- **Archivos:** `copy/request-view-copy.ts`, su spec de literalidad, la lámina `references/vista-informe-v2-v1.html` (con nota «copy actualizado 2026-12-21, aprobado por el usuario»).
+- **Reglas:** el texto del paso 1 es literalmente «Indicas el dominio y empezamos» (aprobado por el usuario, sin punto final); el título «1. Nos dices el dominio» no cambia.
+- **Aceptación:** prueba de literalidad; e2e public-portal y journey en verde; capturas 390 y 1440 en claro y oscuro.
+- **Estado:** implementada (feat/v2-report-ui-20). Paso 1 con el literal aprobado; no había otra mención en `doc/` ni en tests previos.
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:
