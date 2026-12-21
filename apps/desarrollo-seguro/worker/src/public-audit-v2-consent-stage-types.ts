@@ -17,8 +17,18 @@ export const CONSENT_CONTROL_KINDS = ["accept", "reject", "configure"] as const;
 export type ConsentControlKind = (typeof CONSENT_CONTROL_KINDS)[number];
 
 /**
- * Estado de la política de cookies del sitio (D11 y casos H y J). `read`: localizada y leída. `located_unread`: localizada
- * pero no leída por un motivo cerrado (caso J). `not_located`: no localizada (caso H).
+ * Declaración de una cookie o clave no reconocida por el catálogo, según la política del sitio (dictamen #12, sección 1 y
+ * sección 3.b). `undeclared`: no aparece en la política. `declared_technical`: la política la declara técnica o necesaria
+ * (no exime). `declared_tracking`: la política la declara en analítica, publicidad, seguimiento, mapa de calor o redes
+ * sociales (indicio cualificado de finalidad no exenta).
+ */
+export const UNRECOGNIZED_KEY_DECLARATIONS = ["undeclared", "declared_technical", "declared_tracking"] as const;
+export type UnrecognizedKeyDeclaration = (typeof UNRECOGNIZED_KEY_DECLARATIONS)[number];
+
+/**
+ * Estado de la política de cookies del sitio. `read`: localizada y leída. `located_unread`: localizada pero no leída por un
+ * motivo cerrado (caso J). `not_located`: no localizada. Una política no localizada no impide «no aplica» (dictamen #11,
+ * sección 1 y dictamen #12, sección 4.b): solo cambia la declaración con la que se clasifican las cookies no reconocidas.
  */
 export const COOKIE_POLICY_STATES = ["read", "located_unread", "not_located"] as const;
 export type CookiePolicyState = (typeof COOKIE_POLICY_STATES)[number];
@@ -40,10 +50,11 @@ export type ConsentStageLoadInput = {
   /** D5: recuento de cookies y claves no exentas reconocidas por el catálogo, ya clasificadas (E4). */
   readonly nonExempt: NonExemptCookieCount;
   /**
-   * D10: cookies y claves de tercero no reconocidas por el catálogo. El llamador solo pasa las de tercero (definición
-   * propuesta U3). `declaredAsTracking` indica si la política del sitio las declara en una categoría de seguimiento.
+   * D10 (dictamen #12): cookies y claves no reconocidas por el catálogo, de primera y de tercera parte. El llamador las
+   * clasifica por declaración en la política. La distinción propia/tercero (dominio registrable, dictamen #12, sección 3.a)
+   * no cambia el resultado y por eso no es entrada de este módulo.
    */
-  readonly unrecognizedThirdPartyKeys: ReadonlyArray<{ readonly declaredAsTracking: boolean }>;
+  readonly unrecognizedKeys: ReadonlyArray<{ readonly declaration: UnrecognizedKeyDeclaration }>;
   /** D8: controles de consentimiento localizados en la carga. Vacío si no hay ninguno. */
   readonly consentControls: readonly ConsentControlKind[];
 };
@@ -56,16 +67,15 @@ export type ConsentStageInput = {
   readonly loads: readonly [ConsentStageLoadInput, ConsentStageLoadInput];
 };
 
-/** Estados de la etapa para el módulo NA1. `applicable` agrupa el flujo normal y el hallazgo de política no localizada. */
+/** Estados de la etapa para el módulo NA1. `applicable` solo con flujo normal de cookies o control de consentimiento. */
 export const CONSENT_STAGE_STATUSES = ["not_applicable", "applicable", "indeterminate"] as const;
 export type ConsentStageStatus = (typeof CONSENT_STAGE_STATUSES)[number];
 
-/** Motivos cerrados. Cada motivo corresponde a una condición D1 a D11 o a un caso A a J de la spec. */
+/** Motivos cerrados. Cada motivo corresponde a una condición D1 a D11 o a un caso de la spec (dictámenes #11 y #12). */
 export const CONSENT_STAGE_MOTIVES = [
-  "no_unexempt_cookies_two_loads", // no aplica: D1 a D11 cumplidos (criterio 1).
+  "no_unexempt_cookies_two_loads", // no aplica: D1 a D11 cumplidos, sin cookies no exentas ni desconocidas (criterio 1).
   "consent_control_located", // caso A (y B): hay un control de aceptar, rechazar o configurar.
-  "unexempt_cookies_normal_flow", // caso D: cookie reconocida o de tercero declarada de seguimiento.
-  "cookie_policy_not_located", // caso H: hallazgo por política no localizable (encuadre pendiente de P-A).
+  "unexempt_cookies_normal_flow", // caso D: cookie no exenta reconocida por el catálogo.
   "location_not_declared", // D7.
   "clean_profile_not_observed", // D1: perfil no limpio.
   "interaction_observed", // D1: observación con interacción.
@@ -74,7 +84,9 @@ export const CONSENT_STAGE_MOTIVES = [
   "observation_failed", // D9: fallo de captura o de lectura.
   "storage_read_incomplete", // D4: lectura de almacenamiento sin marca de completitud.
   "loads_discordant", // caso E y D2: las cargas no concuerdan en D5 o D10.
-  "third_party_undeclared", // caso I: tercero no reconocido y no declarado como seguimiento.
+  "unrecognized_declared_tracking", // indicio: cookie desconocida declarada en seguimiento, analítica o publicidad (dictamen #12, 1.b).
+  "unrecognized_undeclared", // cookie desconocida no declarada en la política (dictamen #12, 3.b; caso I).
+  "unrecognized_declared_technical", // cookie desconocida declarada técnica o necesaria (dictamen #12, 1.a; no exime).
   "cookie_policy_located_unread", // caso J: política localizada pero no leída.
 ] as const;
 export type ConsentStageMotive = (typeof CONSENT_STAGE_MOTIVES)[number];

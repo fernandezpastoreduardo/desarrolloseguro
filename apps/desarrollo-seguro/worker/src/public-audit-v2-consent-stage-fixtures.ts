@@ -26,7 +26,7 @@ export function cleanLoad(overrides: Partial<ConsentStageLoadInput> = {}): Conse
     observationFailure: null,
     storageReadComplete: true,
     nonExempt: NO_NON_EXEMPT,
-    unrecognizedThirdPartyKeys: [],
+    unrecognizedKeys: [],
     consentControls: [],
     ...overrides,
   };
@@ -45,8 +45,8 @@ export function grumphyaInput(): ConsentStageInput {
 }
 
 /**
- * Escenario desarrolloseguro.org: solo cookies propias técnicas exentas. Las de primera parte no reconocidas no se pasan
- * a la etapa (decisión U2 pendiente; el llamador solo entrega terceros no reconocidos).
+ * Escenario desarrolloseguro.org: solo cookies propias técnicas exentas, que el catálogo no reconoce como no exentas.
+ * Si hubiera cookies propias no reconocidas, darían indeterminate (U2 resuelto, dictamen #12, 3.b).
  */
 export function desarrolloseguroInput(): ConsentStageInput {
   return grumphyaInput();

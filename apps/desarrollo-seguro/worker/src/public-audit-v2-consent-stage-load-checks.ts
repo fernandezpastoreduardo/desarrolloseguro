@@ -4,13 +4,16 @@
  */
 import { NON_EXEMPT_COOKIE_CATEGORIES } from "./public-audit-non-exempt-cookie-categories.js";
 import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
-import type { ConsentStageDecision, ConsentStageLoadInput } from "./public-audit-v2-consent-stage-types.js";
+import type {
+  ConsentStageDecision,
+  ConsentStageLoadInput,
+  UnrecognizedKeyDeclaration,
+} from "./public-audit-v2-consent-stage-types.js";
 
-/** Hechos de una carga que se comparan entre cargas (D2): recuentos de D5 y de D10. */
+/** Hechos de una carga que se comparan entre cargas (D2): recuentos de D5 y de D10 por declaración. */
 export type ConsentStageLoadSummary = {
   readonly nonExempt: NonExemptCookieCount;
-  readonly declaredTrackingThirdParty: number;
-  readonly undeclaredThirdParty: number;
+  readonly unrecognized: Readonly<Record<UnrecognizedKeyDeclaration, number>>;
 };
 
 /**
@@ -28,22 +31,17 @@ export function firstLoadProblem(load: ConsentStageLoadInput): ConsentStageDecis
 }
 
 export function summarizeLoad(load: ConsentStageLoadInput): ConsentStageLoadSummary {
-  let declaredTrackingThirdParty = 0;
-  let undeclaredThirdParty = 0;
-  for (const key of load.unrecognizedThirdPartyKeys) {
-    if (key.declaredAsTracking) declaredTrackingThirdParty += 1;
-    else undeclaredThirdParty += 1;
-  }
-  return Object.freeze({ nonExempt: load.nonExempt, declaredTrackingThirdParty, undeclaredThirdParty });
+  const unrecognized: Record<UnrecognizedKeyDeclaration, number> = { undeclared: 0, declared_technical: 0, declared_tracking: 0 };
+  for (const key of load.unrecognizedKeys) unrecognized[key.declaration] += 1;
+  return Object.freeze({ nonExempt: load.nonExempt, unrecognized: Object.freeze(unrecognized) });
 }
 
-/** D2: mismo recuento de D5 por categoría y mismos recuentos de D10 en ambas cargas. */
+/** D2: mismo recuento de D5 por categoría y mismos recuentos de D10 por declaración en ambas cargas. */
 export function summariesConcordant(a: ConsentStageLoadSummary, b: ConsentStageLoadSummary): boolean {
   return (
     a.nonExempt.total === b.nonExempt.total &&
     NON_EXEMPT_COOKIE_CATEGORIES.every((category) => a.nonExempt.byCategory[category] === b.nonExempt.byCategory[category]) &&
-    a.declaredTrackingThirdParty === b.declaredTrackingThirdParty &&
-    a.undeclaredThirdParty === b.undeclaredThirdParty
+    (Object.keys(a.unrecognized) as UnrecognizedKeyDeclaration[]).every((key) => a.unrecognized[key] === b.unrecognized[key])
   );
 }
 
