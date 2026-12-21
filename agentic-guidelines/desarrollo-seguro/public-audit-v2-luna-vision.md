@@ -370,3 +370,59 @@ Decisiones del desarrollador del 2026-12-21 (cierran la sección 12):
 - **Severidad (P16, decidido por el abogado, dictamen #10, sustituye a la decisión previa):** el tope 39 es tope propio de `grave`.
 - **Spec de ausencia de aviso (P17, hecho):** actualizada con el dictamen #10.
 - **Transferencia (P18, decidido por el desarrollador 2026-12-21):** se activa en producción y se revisa después; el abogado puede revisar el envío de capturas sin bloquear la activación.
+
+## 14. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a Luna, a la conservación de evidencias (LV5) y al tratamiento de capturas. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 2, 3, 7 y 10.
+
+### 14.1 Vocabulario de controles y criterio de mecanismo
+
+- Luna clasifica el control por función, contexto y significado, no solo por su texto. Aceptaciones admitidas: «Aceptar», «Aceptar todo», «Aceptar y continuar», «I accept», «Accept all», «Allow all», «Permitir todas», «Consentir». «De acuerdo» y «OK» son ambiguos: Luna examina la información asociada al control y, si no resuelve la ambigüedad, devuelve `indeterminate`.
+- Luna no pulsa controles ambiguos para comprobar su efecto.
+- Un enlace solo a la política no cuenta como control de configuración. «Ajustes» de un elemento ajeno a cookies no cuenta.
+- Decidido por el abogado, sustituye a la decisión previa (P13): cuenta como mecanismo presente un control visible de selección y confirmación de preferencias (`save_preferences`), aunque no contenga literalmente «Aceptar», «Rechazar» ni «Configurar».
+
+### 14.2 Hashes y original
+
+- Decidido por el abogado, sustituye a la decisión previa (P14, complemento): se registran `originalHash` (SHA-256 del fragmento original, calculado durante el procesamiento) y `redactedHash` (SHA-256 del fragmento enmascarado).
+- El original no se conserva de forma permanente. Solo se conserva en casos excepcionales, justificados y con acceso restringido.
+- Un hash no es información anónima ni demuestra por sí solo la correspondencia exacta con el fragmento transformado. La evidencia enmascarada no se presenta como copia íntegra del original.
+
+### 14.3 Conservación cuando hay reclamación (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: LV5 devolvía `null` mientras hubiera una reclamación. Ahora la evidencia afectada pasa al estado `legal_hold`:
+
+- Suspende la eliminación ordinaria mientras subsista la necesidad probatoria.
+- No se levanta automáticamente por el paso del plazo ordinario ni por el cierre de una incidencia en el sistema.
+- Se revisa periódicamente (por ejemplo, cada seis meses).
+- Fecha de eliminación: la posterior entre el vencimiento ordinario y el vencimiento de la conservación excepcional justificada.
+- Cómputo de plazos de fecha a fecha. Si el mes de vencimiento no tiene el día equivalente, se usa su último día (p. ej., 31/01/2027 + 1 mes = 28/02/2027). Zona horaria documentada y coherente.
+- Plazos internos de referencia: evidencia sin hallazgo, 30 días; candidato publicado, mientras esté publicado y 12 meses más; incumplimiento acreditado publicado, mientras esté publicado y 36 meses más.
+
+### 14.4 Enmascarado de fragmentos (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: el enmascarado no se limita a correos y teléfonos. Secuencia: original → `originalHash` → enmascarado documentado → `redactedHash` → conservación minimizada (fragmento enmascarado, hashes y metadatos de transformación, con versión del enmascarador y fecha).
+
+- Textos de sustitución: `CORREO ENMASCARADO`, `TELÉFONO ENMASCARADO` y, para números ambiguos sin contexto suficiente, `[DATO NUMÉRICO ENMASCARADO]`.
+- Excepciones que no se enmascaran: referencias normativas, duraciones, identificadores técnicos de cookies y valores imprescindibles para interpretar la evidencia.
+- Si el enmascarado elimina información necesaria para acreditar el hallazgo, la evidencia se considera insuficiente, salvo conservación excepcional del original con acceso restringido y justificación específica.
+- Los datos personales de terceros (nombres, fotografías, direcciones, identificadores, datos de formularios, datos de menores y categorías especiales) se enmascaran o se evitan según la tabla 7.a del dictamen y la sección 15.6 de la spec de política.
+
+### 14.5 Funcionalidades desactivadas hasta cumplir la sección 10 del dictamen (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: las decisiones «se activa en producción y se revisa después» (P15 y P18) quedan sin efecto. Las siguientes funcionalidades permanecen **desactivadas** hasta cumplir las condiciones de la sección 10 del dictamen:
+
+1. Envío a Luna de capturas que puedan contener datos personales (transporte de visión, P18).
+2. Uso de Luna para verificar la regla de ausencia de aviso (`absent`) mientras dependa del envío de capturas con datos personales.
+3. Conservación de capturas originales en LV5 o en el proveedor de IA, salvo excepción justificada con acceso restringido.
+4. Activación en producción de Luna sin evaluación contractual del proveedor. La política del proveedor (P15) ya no «no bloquea»: su activación queda condicionada a esa evaluación.
+5. Publicación de capturas originales.
+
+Siguen permitidos: el detector determinista local y el envío de capturas completas sin datos personales, que el dictamen califica de admisible. Las capturas con datos personales innecesarios no se envían (desaconsejado).
+
+### 14.6 Pendientes no decididos
+
+- Base jurídica propia de DesarrolloSeguro para los tratamientos de datos personales de terceros.
+- Evaluación contractual del proveedor de IA (condición jurídica, conservación, subencargados, transferencias internacionales).
+- Evaluación de impacto (art. 35 RGPD), cuando proceda.
+- Estado final de las funcionalidades de la lista 14.5 tras cumplir la sección 10.
