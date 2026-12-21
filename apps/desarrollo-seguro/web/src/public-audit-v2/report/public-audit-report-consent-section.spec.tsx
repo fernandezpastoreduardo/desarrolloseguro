@@ -12,7 +12,7 @@ describe("PublicAuditReportConsentSection", () => {
     const withCause = { ...base, controlId: "DS-PRIV-02", causeCode: "evidence_sanitization_failed" as const };
     render(<PublicAuditReportConsentSection report={{ ...report, observations: [base, withCause] }} />);
 
-    const items = screen.getAllByRole("listitem");
+    const items = screen.getAllByText(/^Observación con perjuicio · Observada/u);
     expect(items[0]).toHaveTextContent(/^Observación con perjuicio · Observada$/u);
     expect(items[1]?.textContent).toMatch(/^Observación con perjuicio · Observada · .+/u);
     expect(items[1]?.textContent).not.toMatch(/perjuicioObservada/u);

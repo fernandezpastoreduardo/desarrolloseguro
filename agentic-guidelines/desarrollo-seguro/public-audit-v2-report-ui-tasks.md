@@ -364,6 +364,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - resuelve la ambigüedad «Observado» + «No hay observaciones publicadas» con un texto llano que distinga «fase observada sin resultados publicables» de «fase no observada»; el texto exacto sale de la lámina aprobada;
   - el detalle por observación va en `TechnicalDetails`.
 - **Aceptación:** lista semántica equivalente al diagrama; pruebas por estado de fase.
+- **Textos aprobados por el usuario (2026-12-21), literales.** Pies de fase: `before_consent` «Entramos sin tocar nada.»; `rejected` «Pulsamos «Rechazar» y miramos qué sigue activo.»; `accepted` «Pulsamos «Aceptar».»; `withdrawn` «Retiramos el consentimiento ya dado.». Textos de estado: fase observada sin resultados publicables «Probamos esta fase, pero no hay resultados que podamos publicar.»; fase no observada «No pudimos probar esta fase esta vez. No cuenta ni a favor ni en contra.». Correspondencia: `unavailable` y `blocked` se tratan como fase no observada («No medido»).
+- **Estado:** implementada. `report/blocks/consent-journey-*` (presentador puro con mapeo exhaustivo de `PHASE_STATES`, bloque sobre `ReportBlock`, SCSS y specs); `public-audit-report-consent-section.tsx` queda como punto de entrada. Cuatro fases en `ol`; `unavailable` y `blocked` se muestran como «No medido» y `observed` sin observaciones como «Medido», con los textos aprobados; detalle por observación en `TechnicalDetails` cerrado.
 
 ### UI-13 · Estado del navegador
 
