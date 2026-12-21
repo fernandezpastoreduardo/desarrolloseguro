@@ -411,9 +411,9 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 
 Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-types.ts` (tipos de texto y de situación), `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-labels.ts` (etiquetas cerradas de categoría) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`, que devuelve el texto aprobado o `null`). La prueba `public-audit-v2-cookie-policy-copy.spec.ts` lee los dictámenes #11 y #12 y comprueba cada título y párrafo.
 
-- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12. Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
+- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12 (textos del dictamen n.º 13: sección 15 y, para CP5b, sección 16). Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
 - **Sin texto libre.** La selección solo recibe situaciones cerradas (`CookiePolicyCopyRequest`); no hay plantillas ni modelos de lenguaje.
-- **Información insuficiente acreditada.** El texto con `[información concreta omitida]` existe, pero `cookiePolicyCopyFor` devuelve `null` hasta que haya una lista cerrada aprobada para ese marcador.
+- **Información insuficiente acreditada.** Superado por la sección 16 (CP5b): el marcador se sustituye por la lista de omisiones del vocabulario cerrado.
 - **Sin efecto en el informe.** Ningún módulo de puntuación ni de informe consume estos textos todavía.
 
 ## 15. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
@@ -491,3 +491,187 @@ Cada tarea es pequeña y revisable por separado (norma 17). Ninguna se inicia si
 | E. Regla de ausencia de aviso | Activación por clasificación acreditada no exenta (mapas de calor, grabación de sesiones, redes sociales con cookie de seguimiento en carga limpia; botón pasivo no); mecanismo visible de selección y confirmación; variante con secuencia temporal acreditada | Spec de ausencia de aviso | B (criterio de mecanismo) y D (evidencias) |
 | F. Textos de nota provisional | Texto breve y ampliado; sin sello; estado «Verificación pendiente» para sellos activos; topes de incumplimientos acreditados | Spec de dimensiones de puntuación | Condiciones de suspensión y reactivación de sellos (pendiente) |
 | G. Minimización de capturas antes de Luna | Enmascarado local previo al envío; opaco e irreversible; sin metadatos; desactivación de funcionalidades con datos personales o proveedor de IA hasta cumplir la sección 10 del dictamen | Spec de Luna, secciones 8 y 14; esta spec, sección 13.6 | Base jurídica propia y evaluación contractual del proveedor (pendientes) |
+
+## 16. Notas de implementación CP5b (dictamen n.º 13, textos)
+
+Fuente: dictamen n.º 13, apartados 1.a a 1.e (respuesta a la consulta 9, 2026-12-21). Su archivo `agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md` ya está en el repositorio; `public-audit-v2-cookie-policy-copy.spec.ts` comprueba además que cada literal aparece en él.
+
+Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-omissions.ts` (vocabulario cerrado de omisiones y texto «Información insuficiente…»), `public-audit-v2-cookie-policy-copy-table.ts` (atribución por fila, encabezado y descargo de tabla) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`). Sin conexión al informe ni a la puntuación.
+
+- **1.a Omisiones.** Vocabulario cerrado de diez identificadores con su texto literal. `international_transfers` y `automated_decisions` están desactivadas: `insufficientInformationCopy` lanza `RangeError` si reciben alguna. Se listan solo las omisiones acreditadas, un párrafo por omisión, en orden de vocabulario y sin duplicados. Lista vacía: sin texto. No se multiplica la cuantía por el número de omisiones.
+- **1.b Política no leída.** Cinco textos (`timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted`, neutro). `unsupported_format` reutiliza el texto de documento no procesable del dictamen n.º 12. Todos son informativos, sin penalización. «Acceso restringido por el sitio» no tiene texto aprobado: con `attributableToSite` verdadero, `cookiePolicyCopyFor` devuelve `null` hasta que el dictamen apruebe una redacción.
+- **1.c Tabla.** Encabezado «Finalidad declarada por el sitio», atribución por fila («Según la política de cookies del sitio: [finalidad].» o «Según la información publicada por el sitio: [finalidad].»), estado «Finalidad no verificada independientemente.», fuente «Documento informativo del sitio web.» y un único descargo. La denominación de la política de privacidad o del CMP no está aprobada: se usa la expresión genérica.
+- **1.d Sin acción afirmativa.** La variante completa del dictamen sustituye a la variante del n.º 12. Exige `temporalSequenceProven`: si no está acreditada, devuelve el texto general del n.º 12.
+- **1.e Discrepancia.** Título «Discrepancia entre la información declarada y el comportamiento acreditado» con los párrafos del n.º 12. Exige `additionalEvidenceProven`; la coincidencia de nombre y dominio no la activa y devuelve `null`.
+
+Decidido por el abogado, sustituye a la decisión previa (dictamen n.º 13, 2026-12-21):
+- Se retira el texto «Discrepancia entre la información declarada y el comportamiento observado» del n.º 11 y la petición `documented_discrepancy`: la coincidencia por nombre y dominio no tiene texto publicable en CP5.
+- Se retira la variante «sin acción afirmativa» del n.º 12 (1.b), sustituida por la del n.º 13 (1.d).
+- Se retira el marcador `[información concreta omitida]`: sustituido por el vocabulario cerrado de omisiones (1.a).
+
+Pendiente: resolver el texto de atribución a un sitio para «acceso restringido».
+
+## 17. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan a la política de cookies como evidencia. Dictamen completo y textos literales: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), secciones 1, 2, 4 y 5. Consulta de origen: [`legal-consulta-10-texts-catalog-luna.md`](legal-consulta-10-texts-catalog-luna.md). Por la norma 32, el dictamen prevalece sobre las decisiones previas que entren en conflicto; cada conflicto se marca con la expresión «decidido por el abogado, sustituye a la decisión previa». Esta sección no implementa nada: los textos y reglas quedan pendientes de la tarea derivada indicada en 17.8.
+
+Resumen por apartado del dictamen:
+
+| Apartado | Decisión | Sección de esta spec |
+|---|---|---|
+| 1.a | Texto específico para `unsupported_format` | 17.1 |
+| 1.b | Dos textos según atribución de la restricción | 17.1 |
+| 1.c | Fórmulas de atribución con dos puntos | 17.2 |
+| 1.d | Viñetas preferentes para las omisiones | 17.3 |
+| 2 | Diferencia por catálogo recuperada como hallazgo informativo | 17.4 |
+| 4 | Etiquetas entre corchetes y enmascarado de nueve cifras | 17.5 |
+| 5 | Catálogo: `_epik`, `_derived_epik`, `_pin_aem`; `ttp` pendiente; `_pinterest_ct_ua` solo en `ct.pinterest.com` | 17.6 |
+| 3 y 6 | Controles de consentimiento y Luna | Consent «no aplica», sección 14; Luna, sección 15 |
+
+### 17.1 Documentos localizados pero no leídos (dictamen §1.a y §1.b)
+
+**Documento en formato no procesable (`unsupported_format`).** Decidido por el abogado, sustituye a la decisión previa: se aprueba un texto propio, que identifica la limitación como propia del procedimiento de auditoría y no del titular. Resuelve el pendiente de la sección 15.2. Penalización 0; severidad informativa; cuantía no procede; completitud incompleta. Se usa también para PDF escaneados cuyo contenido no pueda extraerse con las herramientas disponibles.
+
+> Se ha localizado un documento potencialmente relacionado con la información sobre cookies del sitio web. Aunque ha sido posible acceder a él, su formato no ha permitido completar la lectura mediante el procedimiento automatizado de auditoría.
+>
+> La comprobación de las obligaciones informativas ha quedado incompleta. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+**Acceso restringido por el sitio.** Decidido por el abogado, sustituye a la decisión previa: el texto neutro de `access_restricted` aprobado en el dictamen n.º 13 (1.b) se sustituye por dos textos diferenciados, según se pueda atribuir la restricción al sitio o a su infraestructura. Sin atribución, se usa el de origen indeterminado. Penalización 0; completitud incompleta.
+
+Evidencia necesaria para usar la atribución específica:
+
+| Evidencia | Suficiencia |
+|---|---|
+| HTTP 403 aislado | Insuficiente para atribución concluyente |
+| HTTP 401 aislado | Indicio de requisito de autenticación |
+| HTTP 429 aislado | Indicio de limitación de peticiones |
+| Error HTTP 500 o 503 | No acredita una restricción deliberada |
+| Cabeceras identificativas de un WAF | Indicio complementario |
+| Página explícita de bloqueo | Evidencia relevante |
+| Bloqueo reproducible en contextos limpios | Evidencia relevante |
+| Respuesta atribuible al servidor o infraestructura del sitio, reproducible y con motivo explícito | Suficiente para atribuir técnicamente la restricción |
+
+Para usar la atribución específica se conservan, como mínimo: URL solicitada, fecha y hora, código de respuesta, cabeceras relevantes, contenido de la respuesta cuando exista y resultado de una comprobación adicional. No se afirma que el titular haya bloqueado deliberadamente la auditoría. La restricción no autoriza a eludir controles de acceso, autenticación o protección del sitio.
+
+Texto, restricción atribuible:
+
+> Se ha localizado una referencia a un documento potencialmente relacionado con la información sobre cookies del sitio web.
+>
+> Las respuestas obtenidas durante la auditoría permiten atribuir la restricción de acceso al sitio web o a su infraestructura de prestación del servicio.
+>
+> No ha sido posible examinar el contenido del documento ni determinar si dicha restricción afecta a otros usuarios. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+Texto, origen de la restricción indeterminado:
+
+> Se ha localizado una referencia a un documento potencialmente relacionado con la información sobre cookies del sitio web. Durante la auditoría no ha sido posible acceder a su contenido debido a una restricción cuyo origen no se ha podido determinar.
+>
+> La comprobación ha quedado incompleta. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+Efecto de ambos: cero puntos. Resuelve el pendiente de la sección 16 («texto de atribución a un sitio para acceso restringido»).
+
+### 17.2 Atribución genérica de la finalidad declarada (dictamen §1.c)
+
+Decidido por el abogado, sustituye a la decisión previa: se aprueban las fórmulas con dos puntos y se amplía la atribución cuando la fuente está identificada. Sustituye la nota de la sección 16 (1.c) que dejaba sin aprobar la denominación de la política de privacidad o del CMP.
+
+- Genérica, aprobada literalmente: «Según la información publicada por el sitio: [finalidad].» y «Según la política de cookies del sitio: [finalidad].»
+- Con fuente identificada: «Según la política de privacidad del sitio: [finalidad].» y «Según el gestor de consentimiento del sitio: [finalidad].»
+- La finalidad incorporada debe corresponder a una declaración efectivamente localizada. Si se usa una categoría normalizada del motor, no se presenta como cita textual del titular.
+- Se mantiene el descargo general de la tabla aprobado en el dictamen n.º 13 (1.c; sección 15.3).
+
+### 17.3 Formato de la lista de omisiones (dictamen §1.d)
+
+Decidido por el abogado, sustituye a la decisión previa: la lista de omisiones se presenta en viñetas, ya no en un párrafo por omisión (sección 16, 1.a). Se admiten párrafos independientes, pero se recomiendan viñetas para identificar cada omisión.
+
+> Tras examinar los mecanismos de información accesibles durante la sesión analizada, se han acreditado las siguientes omisiones informativas:
+>
+> * [omisión acreditada, un elemento por identificador del vocabulario de 15.1]
+>
+> Estas deficiencias resultan incompatibles con el deber de información clara y completa establecido en el artículo 22.2 de la LSSI.
+
+Las viñetas (finalidad, periodo de conservación, retirada del consentimiento y demás identificadores) son ilustrativas: el motor incorpora solo las omisiones acreditadas en cada auditoría, con el texto de cada identificador del dictamen n.º 13 (1.a). Se mantiene un único fundamento sancionador y un único tope. Lista vacía: sin texto, como en 16.
+
+### 17.4 Diferencia entre la finalidad declarada y la clasificación de referencia (dictamen §2)
+
+Decidido por el abogado, sustituye a la decisión previa: se recupera el hallazgo documental basado solo en el catálogo como hallazgo informativo, con una denominación que no lo confunde con una contradicción acreditada. Sustituye la retirada del texto «Discrepancia entre la información declarada y el comportamiento observado» y de la petición `documented_discrepancy` de la sección 16 (1.e y n.º 11), y la denominación «Discrepancia documental» usada en la sección 13.2. El dictamen n.º 13 pretendía impedir su elevación automática a incumplimiento, no suprimir su publicación.
+
+> **Diferencia entre la finalidad declarada y la clasificación de referencia**
+>
+> El titular del sitio web atribuye a esta tecnología una finalidad técnica o necesaria. Sin embargo, su identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad de [categoría de referencia].
+>
+> Esta diferencia no permite determinar por sí sola la finalidad efectiva de la tecnología utilizada por el sitio ni acreditar un incumplimiento de las obligaciones de información o consentimiento.
+
+| Parámetro | Resolución |
+|---|---|
+| Coincidencia por nombre y dominio | Admitida como evidencia de asociación documental |
+| Fuente de referencia verificable | Obligatoria |
+| Finalidad declarada inequívocamente asociada a la cookie | Obligatoria |
+| Severidad | Informativa |
+| Penalización | 0 puntos |
+| Tope de puntuación | Ninguno |
+| Cuantía sancionadora | No procede |
+| Incumplimiento acreditado | No |
+| Clasificación jurídica definitiva | Indeterminada |
+
+- Coincidencia débil, nombre genérico o posibilidad razonable de confusión entre tecnologías: la diferencia se registra solo a nivel interno.
+- Coincidencia solo por nombre, sin dominio: el dictamen no la admite como evidencia de asociación; se mantiene la regla del dictamen n.º 12 (indicio insuficiente).
+- Si además se acredita la finalidad no exenta y el comportamiento efectivo, rige la «Discrepancia acreditada» de la sección 13.2 (tope 50), sin cambio.
+
+### 17.5 Enmascarado de datos (dictamen §4)
+
+Decidido por el abogado, sustituye a la decisión previa: las etiquetas de enmascarado se escriben entre corchetes. Sustituye las etiquetas sin corchetes de la sección 14.4 de la spec de Luna (`CORREO ENMASCARADO`, `TELÉFONO ENMASCARADO`).
+
+| Tipo de dato | Etiqueta definitiva |
+|---|---|
+| Correo electrónico | [CORREO ENMASCARADO] |
+| Teléfono | [TELÉFONO ENMASCARADO] |
+| Número de naturaleza indeterminada | [DATO NUMÉRICO ENMASCARADO] |
+| Nombre personal | [NOMBRE ENMASCARADO] |
+| Dirección personal | [DIRECCIÓN ENMASCARADA] |
+| Identificador personal | [IDENTIFICADOR ENMASCARADO] |
+| Credencial o secreto | [DATO CONFIDENCIAL ENMASCARADO] |
+| Otro dato personal | [DATO PERSONAL ENMASCARADO] |
+
+Los corchetes distinguen las sustituciones de DesarrolloSeguro del contenido original. El fragmento se presenta como extracto con enmascarado identificado, no como reproducción literal íntegra.
+
+**Números de nueve cifras.** Nueva regla aprobada por el abogado, con condiciones:
+
+| Circunstancia | Tratamiento |
+|---|---|
+| Nueve cifras con contexto telefónico inequívoco | [TELÉFONO ENMASCARADO] |
+| Nueve cifras sin contexto suficiente | [DATO NUMÉRICO ENMASCARADO] |
+| Número técnico inequívoco y necesario para la evidencia | Conservar |
+| Número técnico no necesario | Puede enmascararse |
+| Enmascarado que altera el significado probatorio | Invalidar la evidencia o revisar excepcionalmente el original |
+
+- Contexto telefónico: «tel.», «teléfono», «móvil», «llamar», «phone», «telephone» o «mobile», efectivamente vinculados al número.
+- La regla es una medida parcial. No cubre todos los formatos internacionales, prefijos, separadores ni extensiones. No se exige detección infalible, sí un procedimiento proporcionado y evaluado periódicamente. Fundamento: arts. 5.1.c, 25 y 32 RGPD.
+- Las excepciones de la sección 14.4 de Luna (referencias normativas, duraciones, identificadores técnicos de cookies y valores imprescindibles) se mantienen.
+
+### 17.6 Catálogo de tecnologías (dictamen §5)
+
+Detalle en la spec del catálogo, sección 7. Resumen:
+
+- `_epik`, `_derived_epik` y `_pin_aem`: incorporación favorable, categoría publicidad, sin perjuicio de acreditar su uso efectivo.
+- `_pinterest_ct_ua`: reconocimiento limitado a `ct.pinterest.com`. Sin evidencia técnica de ese dominio se trata como hipótesis de reconocimiento, no como atribución verificada.
+- `ttp` de TikTok: decidido por el abogado, sustituye a la decisión previa. La entrada `ttp` de la ampliación social del 2026-12-21 no cuenta como cookie reconocida hasta conservar el fragmento de la política oficial de TikTok que cumple los requisitos de su apartado 5.a. No se extrapola desde `_ttp`.
+
+### 17.7 Luna
+
+Activación en la modalidad de regiones minimizadas, lista de diez condiciones, base jurídica, contrato del proveedor, EIPD, enmascarado local y conservación con `legal_hold`: spec de Luna, sección 15.
+
+### 17.8 Tareas derivadas
+
+Cada tarea es pequeña y se revisa por separado (norma 17). Ninguna empieza sin aprobación de su spec (norma 6). Cuando una tarea cambie textos o tests, actualiza los tests y fixtures que expresen el contrato anterior en la misma tarea (norma 31): en particular, `public-audit-v2-cookie-policy-copy.spec.ts` lee el dictamen n.º 13 y los textos de 15.2 y 16.
+
+| Tarea | Alcance | Spec afectada | Condición previa |
+|---|---|---|---|
+| CP5c. Textos del dictamen n.º 14 | Textos de 17.1 (`unsupported_format`, dos textos de restricción), atribución de 17.2, viñetas de 17.3 y diferencia de 17.4; retirar el texto neutro de `access_restricted` | Esta spec (secciones 16 y 17) | Ninguna |
+| NA2c. Vocabulario de controles | Sinónimos de 14.2 de la spec de consentimiento; contexto obligatorio también para rechazo (14.1 de esa spec) | Spec de «no aplica», sección 14 | Ninguna |
+| LV5c. Enmascarado y `legal_hold` | Etiquetas entre corchetes, regla de nueve cifras, levantamiento y revisión semestral de `legal_hold` con registro mínimo | Spec de Luna, secciones 14.4 y 15.7; esta spec, 17.5 | Ninguna para etiquetas; levantamiento sujeto a la política interna |
+| Catálogo | `_epik`, `_derived_epik`, `_pin_aem`; `_pinterest_ct_ua` solo en `ct.pinterest.com`; `ttp` pendiente | Spec del catálogo, sección 7 | Fuente oficial con `sourceUrl` y `reviewedAt` para cada entrada; fragmento de `ttp` |
+| Sellos | Suspensión de siete días, retirada por imposibilidad o por incumplimiento, textos y reactivación | Spec de dimensiones de puntuación, sección 14 | Actualización de las condiciones públicas de concesión y mantenimiento |
+| Regiones minimizadas de Luna | Recorte local, enmascarado previo, orden de comprobación y tabla de tipos de captura | Spec de Luna, sección 15.1 | Las diez condiciones de la sección 15.2 de Luna |
+| Plantilla de evaluación de interés legítimo | Documento interno con los campos de 15.3 de Luna | Spec de Luna, sección 15.3 | Ninguna (documento, sin código) |
+| Plantilla de evaluación de impacto (EIPD) | Evaluación previa de riesgos con la decisión motivada sobre la necesidad de EIPD (15.5 de Luna) | Spec de Luna, sección 15.5 | Volumen previsto de auditorías y flujos de capturas |
+
+**Pendientes que no decide este dictamen:** acuerdo contractual del proveedor de Luna; retención, entrenamiento, subencargados y ubicación del tratamiento; volumen de auditorías; comprobación literal de la fuente de `ttp`; evidencia del dominio de `_pinterest_ct_ua`.
