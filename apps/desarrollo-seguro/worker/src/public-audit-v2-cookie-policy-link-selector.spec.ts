@@ -2,11 +2,11 @@ import { describe, expect, it } from "vitest";
 import {
   selectCookiePolicyLink,
   type PolicyPageLink,
-  type RecognizedCmp,
 } from "./public-audit-v2-cookie-policy-link-selector.js";
+import type { RecognizedCmp } from "./public-audit-v2-cookie-policy-cmp-registry.js";
 
 const SITE = "tienda.example.es";
-const CMP: RecognizedCmp = { id: "cmp-demo", officialUrl: "https://cmp.example/declaracion" };
+const CMP: RecognizedCmp = { id: "cmp-demo", hostname: "cmp.example", source: "prueba", verifiedOn: "2026-12-21" };
 const CMP_LIST = [CMP];
 
 function link(href: string, text: string, location: PolicyPageLink["location"] = "other"): PolicyPageLink {

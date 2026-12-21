@@ -13,8 +13,19 @@ export const COOKIE_POLICY_PAGE_LIMITS = {
   maxRequests: 3,
 } as const;
 
-/** Motivos cerrados de no lectura (R7 y criterio 11). */
-export type CookiePolicyNotReadReason = "not_found" | "inaccessible" | "not_interpretable" | "too_large";
+/**
+ * Motivos cerrados de no lectura (R7 y criterio 11). `too_large` por exceso de tamaño;
+ * `read_limit_exceeded` por exceso de tiempo o de peticiones (decisión del desarrollador, 2026-12-21).
+ */
+export type CookiePolicyNotReadReason =
+  | "not_found"
+  | "inaccessible"
+  | "not_interpretable"
+  | "too_large"
+  | "read_limit_exceeded";
+
+/** Texto del motivo `read_limit_exceeded` (decisión del desarrollador, 2026-12-21). */
+export const READ_LIMIT_EXCEEDED_MESSAGE = "La lectura superó el tiempo o el número de peticiones permitidos";
 
 export type CookiePolicyBodyFormat = "html" | "text";
 

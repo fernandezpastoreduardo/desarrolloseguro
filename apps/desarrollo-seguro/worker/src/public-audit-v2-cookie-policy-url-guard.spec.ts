@@ -1,8 +1,5 @@
 import { describe, expect, it } from "vitest";
-import {
-  checkPolicyUrl,
-  hostnameOfOfficialUrl,
-} from "./public-audit-v2-cookie-policy-url-guard.js";
+import { checkPolicyUrl } from "./public-audit-v2-cookie-policy-url-guard.js";
 
 const ALLOWED = new Set(["example.es", "cmp.example"]);
 
@@ -71,10 +68,5 @@ describe("validación de URL de la política de cookies", () => {
 
   it("rechaza texto que no es URL", () => {
     expect(checkPolicyUrl("no es una url", ALLOWED)).toEqual({ ok: false, rejection: "invalid" });
-  });
-
-  it("obtiene el host de una URL oficial de CMP y rechaza una que no sea HTTPS", () => {
-    expect(hostnameOfOfficialUrl("https://Cmp.Example/declaracion")).toBe("cmp.example");
-    expect(() => hostnameOfOfficialUrl("http://cmp.example/")).toThrow("HTTPS");
   });
 });
