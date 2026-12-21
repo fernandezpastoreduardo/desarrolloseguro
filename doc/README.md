@@ -26,6 +26,7 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Privacidad observable (Solistos v1)](solistos-privacy.md): metodología, rúbrica, límites de evidencia y uso operativo.
 - [Información pública sobre servicios externos](public-policy-transparency.md): alcance, interpretación y límites de la revisión de políticas públicas.
 - [Comparación pública de servicios externos](public-service-comparison.md): cómo leer los servicios observados, las declaraciones del sitio, las fuentes de proveedor y los estados de la ficha.
+- [Las vistas de análisis y el informe V2](public-audit-v2-report-view.md): solicitar, progreso, informe por bloques e historial, con los estados llanos y cómo leer la evaluación ética.
 - [Solicitar un análisis V2](public-audit-v2-admission.md): cómo pedir un análisis en `/app/v2/`, estados de la lista, límites y activación.
 - [Persistencia del worker V2](public-audit-v2-worker-persistence.md): funciones y permisos con los que el worker reclama y publica informes V2.
 - [Consumidor de la cola V2](public-audit-v2-queue-consumer.md): cómo el worker recoge, publica o falla los análisis V2, su bandera y límites.

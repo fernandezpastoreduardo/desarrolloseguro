@@ -5,15 +5,13 @@
  * cerrado, junto con la selección que lo originó para que el informe pueda anotar desempates y otros candidatos.
  * La conexión con las declaraciones (CP1) y con la observación pasiva corresponde a CP3.
  */
-import {
-  hostnameOfOfficialUrl,
-} from "./public-audit-v2-cookie-policy-url-guard.js";
+import { RECOGNIZED_COOKIE_POLICY_CMPS } from "./public-audit-v2-cookie-policy-cmp-registry.js";
 import {
   selectCookiePolicyLink,
 } from "./public-audit-v2-cookie-policy-link-selector.js";
 import type {
   PolicyLinkSelection,
-  PolicyLinkSelectionInput,
+  PolicyPageLink,
 } from "./public-audit-v2-cookie-policy-link-selector.js";
 import {
   readCookiePolicyPage,
@@ -25,6 +23,12 @@ import type {
 import type { CookiePolicyNotReadReason } from "./public-audit-v2-cookie-policy-page-port.js";
 
 export type CookiePolicyDependencies = Omit<CookiePolicyPageReaderDependencies, "allowedHostnames">;
+
+export type CookiePolicyLocatorInput = {
+  /** Nombre de host del sitio auditado. */
+  readonly siteHostname: string;
+  readonly links: readonly PolicyPageLink[];
+};
 
 export type SelectedPolicyLink = Extract<PolicyLinkSelection, { status: "selected" }>;
 
@@ -42,17 +46,21 @@ export type CookiePolicyLocation =
  * CMP reconocidos recibidos por parámetro. Sin candidatos no se prueba ninguna ruta habitual.
  */
 export async function locateAndReadCookiePolicy(
-  input: PolicyLinkSelectionInput,
+  input: CookiePolicyLocatorInput,
   dependencies: CookiePolicyDependencies,
 ): Promise<CookiePolicyLocation> {
-  const selection = selectCookiePolicyLink(input);
+  const selection = selectCookiePolicyLink({
+    siteHostname: input.siteHostname,
+    recognizedCmps: RECOGNIZED_COOKIE_POLICY_CMPS,
+    links: input.links,
+  });
   if (selection.status === "none") {
     return { status: "not_read", reason: "not_found", selection };
   }
 
   const allowedHostnames = new Set<string>([
     input.siteHostname.toLowerCase(),
-    ...input.recognizedCmps.map((cmp) => hostnameOfOfficialUrl(cmp.officialUrl)),
+    ...RECOGNIZED_COOKIE_POLICY_CMPS.map((cmp) => cmp.hostname),
   ]);
   const result = await readCookiePolicyPage(selection.url, { ...dependencies, allowedHostnames });
   if (result.status === "not_read") {

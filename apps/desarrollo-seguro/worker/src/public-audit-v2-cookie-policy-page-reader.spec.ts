@@ -102,7 +102,7 @@ describe("lectura de una página de política de cookies", () => {
     });
   });
 
-  it("como mucho tres peticiones, contando redirecciones: una tercera redirección es inaccesible", async () => {
+  it("como mucho tres peticiones, contando redirecciones: una cuarta petición supera el límite de lectura", async () => {
     const http = scriptedHttpPort([
       redirectResponse("https://tienda.example.es/a"),
       redirectResponse("https://tienda.example.es/b"),
@@ -110,7 +110,7 @@ describe("lectura de una página de política de cookies", () => {
       okResponse(USABLE_HTML_TEXT),
     ]);
     const result = await readCookiePolicyPage(START, dependencies({ http }));
-    expect(result).toEqual({ status: "not_read", reason: "inaccessible" });
+    expect(result).toEqual({ status: "not_read", reason: "read_limit_exceeded" });
     expect(http.calls).toHaveLength(COOKIE_POLICY_PAGE_LIMITS.maxRequests);
   });
 
@@ -245,7 +245,7 @@ describe("lectura de una página de política de cookies", () => {
     const browser = scriptedBrowserPort({ kind: "rendered", html: USABLE_HTML_WITH_TABLE, exceededLimit: false });
     expect(await readCookiePolicyPage(START, dependencies({ http, browser }))).toEqual({
       status: "not_read",
-      reason: "inaccessible",
+      reason: "read_limit_exceeded",
     });
     expect(browser.calls).toEqual([]);
   });
@@ -259,7 +259,7 @@ describe("lectura de una página de política de cookies", () => {
     expect(http.calls).toEqual([]);
   });
 
-  it("tras 10 s sin respuesta la lectura es inaccesible y cancela la petición", async () => {
+  it("tras 10 s sin respuesta la lectura supera el límite de lectura y cancela la petición", async () => {
     const timers = new FakeTimers();
     const http = hangingHttpPort();
     const pending = readCookiePolicyPage(START, dependencies({ http, timers }));
@@ -268,7 +268,7 @@ describe("lectura de una página de política de cookies", () => {
     expect(timers.pendingCount).toBe(1);
     timers.advance(1);
 
-    expect(await pending).toEqual({ status: "not_read", reason: "inaccessible" });
+    expect(await pending).toEqual({ status: "not_read", reason: "read_limit_exceeded" });
     expect(http.calls[0].signal.aborted).toBe(true);
     expect(timers.pendingCount).toBe(0);
   });
@@ -284,7 +284,7 @@ describe("lectura de una página de política de cookies", () => {
     ]);
     expect(await readCookiePolicyPage(START, dependencies({ http, timers }))).toEqual({
       status: "not_read",
-      reason: "inaccessible",
+      reason: "read_limit_exceeded",
     });
     expect(http.calls).toHaveLength(1);
   });
@@ -297,7 +297,7 @@ describe("lectura de una página de política de cookies", () => {
     };
     const pending = readCookiePolicyPage(START, dependencies({ http, timers, browser: hanging }));
     timers.advance(COOKIE_POLICY_PAGE_LIMITS.timeMs);
-    expect(await pending).toEqual({ status: "not_read", reason: "inaccessible" });
+    expect(await pending).toEqual({ status: "not_read", reason: "read_limit_exceeded" });
   });
 
   it("pasa al puerto HTTP el límite de tamaño y una señal de cancelación", async () => {

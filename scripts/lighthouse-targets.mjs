@@ -21,9 +21,12 @@ export function lighthouseTargets({ staticSiteGate = resolveStaticSiteGate() } =
   return [
     { label: "portal", path: "/app/", gate: GATE_BLOCKING },
     { label: "v2", path: "/app/v2/", gate: GATE_BLOCKING },
-    // Excepción temporal por decisión del desarrollador (2026-12-19): el informe V2 actual mide
-    // 79/100/100 en móvil y 93/100/100 en escritorio. Es informativo hasta que termine el rediseño
-    // (UI-17); allí pasa a GATE_BLOCKING con >= 96. La puerta de red sigue bloqueando.
+    // Vista «Consultar historial» (UI-16b), sin dominio: no necesita API.
+    { label: "v2-history", path: "/app/v2/?view=history", gate: GATE_BLOCKING },
+    // Excepción temporal por decisión del desarrollador (2026-12-19), revisada en UI-17: el informe V2 mide
+    // 96/100/100 en móvil y 100/100/100 en escritorio, pero en móvil oscila entre 95 y 96 porque la cadena
+    // HTML -> JS -> API fija el LCP en ~2,7 s (ver lighthouse-laboratory.md). Sigue informativo hasta que
+    // esa cadena se acorte; entonces pasa a GATE_BLOCKING. La puerta de red sigue bloqueando.
     { label: "v2-report", path: `/app/v2/?audit-report=${LIGHTHOUSE_REPORT_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_INFORMATIONAL },
     // Vista de progreso con URL propia (UI-9a).
     { label: "v2-progress", path: `/app/v2/?audit-job=${LIGHTHOUSE_JOB_ID}&audit-host=${LIGHTHOUSE_HOSTNAME}`, gate: GATE_BLOCKING },

@@ -6,15 +6,18 @@
 > Cuando avanza, lo ejecuta el procesador de red descrito en el
 > [procesador determinista](public-audit-v2-deterministic-processor.md).
 
-`/app/v2/` permite pedir el análisis de un dominio y seguir su progreso en una vista propia. No cambia el
-portal `/app/` ni la auditoría privada.
+`/app/v2/` es la vista **Solicitar análisis**: permite pedir el análisis de un dominio y, al admitirse, abre la
+vista de progreso, que tiene su propia dirección. No cambia el portal `/app/` ni la auditoría privada. Cómo se
+ven y se leen las cuatro vistas (solicitar, progreso, informe e historial) está en
+[public-audit-v2-report-view.md](public-audit-v2-report-view.md).
 
 ## Cómo se usa
 
-1. Abre `/app/v2/` (también vale `/app/V2/`: la ruta no distingue mayúsculas) y busca la sección **Solicitar análisis**.
+1. Abre `/app/v2/` (también vale `/app/V2/`: la ruta no distingue mayúsculas). Es la vista **Solicitar análisis**,
+   con el título «Mira qué hace una web con tus datos» y tres pasos que explican qué ocurre.
 2. Escribe el dominio (por ejemplo `example.org`). Solo se analiza el dominio, no una ruta.
 3. Pulsa **Solicitar análisis** o pulsa Enter en el campo del dominio. El análisis se lanza directamente,
-   sin casillas ni confirmaciones. Cualquier persona puede solicitar el análisis de cualquier dominio
+   sin casillas ni confirmaciones (la casilla de autorización se retiró). Cualquier persona puede solicitar el análisis de cualquier dominio
    público; no hace falta cuenta.
 4. Se abre la vista de progreso, con su propia dirección:
    `/app/v2/?audit-job=<id>&audit-host=<dominio>`. Puedes guardar o compartir el enlace y recargar la
@@ -48,7 +51,7 @@ cuando cambian el paso o el estado, nunca en cada actualización. El paso actual
 y, con «reducir movimiento», se quita la animación.
 
 No se guarda nada en el navegador ni se usan cookies: el estado vive solo en la dirección y en la página abierta.
-Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia que ha terminado. La dirección del informe sustituye a la del progreso en el historial; **Atrás** no vuelve al análisis terminado. Si no se puede cargar, se muestra un error.
+Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia que ha terminado. La dirección del informe sustituye a la del progreso en el historial; **Atrás** no vuelve al análisis terminado. Si no se puede cargar, se muestra un error. Una apertura manual (desde el historial o con un enlace) no mueve el foco ni anuncia nada.
 
 ## Límites
 
@@ -81,4 +84,5 @@ Al abrirse el informe, el foco pasa a su título y el lector de pantalla anuncia
 `pnpm test:postgres` levanta el recorrido completo contra un PostgreSQL aislado (encolar,
 estados, permisos y regresión de `/app/`). Las pruebas de navegador de `/app/v2/`
 (`pnpm --filter @desarrolloseguro/web test:e2e`) simulan la API y recorren formulario,
-estados y enlace al informe.
+estados y enlace al informe, y `e2e/public-audit-v2-journey.spec.ts` recorre el camino completo (solicitar,
+progreso, apertura automática del informe, historial e informe) en tema claro y oscuro y con «reducir movimiento».
