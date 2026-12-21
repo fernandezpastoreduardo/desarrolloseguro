@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { COOKIE_CATEGORY_LABELS } from "./public-audit-v2-cookie-policy-copy-labels.js";
 import { COOKIE_OMISSION_TEXTS, type CookieOmissionId } from "./public-audit-v2-cookie-policy-copy-omissions.js";
@@ -13,12 +13,7 @@ import { cookiePolicyTableHeader, cookiePolicyTableRow } from "./public-audit-v2
 
 const DICTAMEN_11 = "../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-cookie-policy-not-applicable.md";
 const DICTAMEN_12 = "../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-cookies-unrecognized-and-evidence.md";
-/*
- * TODO(dictamen #13): el dictamen n.º 13 aún no está en el repositorio. Cuando se incorpore a
- * `agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md`, el bloque «literales del
- * dictamen n.º 13» se comprueba también contra ese archivo (`dictamen13Exists`). Los literales de abajo son copia
- * byte a byte del dictamen y siguen siendo la referencia de igualdad mientras tanto.
- */
+/* Los literales del dictamen n.º 13 se comprueban contra este archivo, que debe existir (sin omisiones silenciosas). */
 const DICTAMEN_13 = "../../../../agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md";
 
 /** Líneas del dictamen sin marcas de cita (`>`) ni negritas, sin líneas vacías, en orden de aparición. */
@@ -41,7 +36,7 @@ function literalOriginFound(text: CookiePolicyCopyText, documents: readonly (rea
   return paragraphsFound && titleFound;
 }
 
-/** Literales del dictamen n.º 13 (apartados 1.a a 1.e), copiados byte a byte. Ver TODO arriba. */
+/** Literales del dictamen n.º 13 (apartados 1.a a 1.e), copiados byte a byte. el archivo se comprueba aparte. */
 const DICTAMEN_13_LITERALS = {
   omissions: {
     purpose: "La finalidad de las tecnologías utilizadas.",
@@ -100,8 +95,8 @@ const DICTAMEN_13_LITERALS = {
   discrepancyTitle: "Discrepancia entre la información declarada y el comportamiento acreditado",
   table: {
     column: "Finalidad declarada por el sitio",
-    attributionCookiePolicy: "Según la política de cookies del sitio:",
-    attributionGeneric: "Según la información publicada por el sitio:",
+    attributionCookiePolicy: "Según la política de cookies del sitio",
+    attributionGeneric: "Según la información publicada por el sitio",
     verificationStatus: "Finalidad no verificada independientemente.",
     source: "Documento informativo del sitio web.",
     disclaimer:
@@ -220,23 +215,22 @@ describe("textos publicables de cookies (CP5): literales del dictamen n.º 13", 
     });
   });
 
-  it.runIf(existsSync(new URL(DICTAMEN_13, import.meta.url)))(
-    "cada literal del dictamen n.º 13 aparece en su archivo en agentic-guidelines",
-    () => {
-      const lines13 = dictamenLines(DICTAMEN_13);
-      const literals = [
-        ...Object.values(DICTAMEN_13_LITERALS.omissions),
-        ...DICTAMEN_13_LITERALS.insufficientInformation.before,
-        ...DICTAMEN_13_LITERALS.insufficientInformation.after,
-        ...Object.values(DICTAMEN_13_LITERALS.unread).flat(),
-        ...DICTAMEN_13_LITERALS.declaredPurposeWithoutAffirmativeConsent,
-        DICTAMEN_13_LITERALS.table.disclaimer,
-      ];
-      for (const literal of literals) {
-        expect(lines13, `sin origen en el dictamen n.º 13: ${literal}`).toContain(literal);
-      }
-    },
-  );
+  it("cada literal del dictamen n.º 13 aparece byte a byte en su archivo en agentic-guidelines", () => {
+    const raw = readFileSync(new URL(DICTAMEN_13, import.meta.url), "utf8");
+    const literals = [
+      ...Object.values(DICTAMEN_13_LITERALS.omissions),
+      ...DICTAMEN_13_LITERALS.insufficientInformation.before,
+      ...DICTAMEN_13_LITERALS.insufficientInformation.after,
+      DICTAMEN_13_LITERALS.insufficientInformation.title,
+      ...Object.values(DICTAMEN_13_LITERALS.unread).flat(),
+      ...DICTAMEN_13_LITERALS.declaredPurposeWithoutAffirmativeConsent,
+      DICTAMEN_13_LITERALS.discrepancyTitle,
+      ...Object.values(DICTAMEN_13_LITERALS.table),
+    ];
+    for (const literal of literals) {
+      expect(raw.includes(literal), `sin origen byte a byte en el dictamen n.º 13: ${literal}`).toBe(true);
+    }
+  });
 });
 
 describe("selección de textos publicables de cookies (CP5)", () => {

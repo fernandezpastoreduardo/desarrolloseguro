@@ -344,3 +344,24 @@ Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-c
 ### 12.3 Luna en esta etapa
 
 Luna sigue sin intervenir en «no aplica» (decisión P10). La función y los límites de Luna se describen en la sección 13.5 de la spec de política.
+
+## 13. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la etapa «no aplica» y a su nota. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 4 y 6.
+
+### 13.1 Aplicabilidad según la clasificación acreditada
+
+- La etapa solo puede marcarse como no aplicable si no existe ninguna tecnología acreditada como no exenta. Es consecuencia directa de la regla de clasificación del dictamen (sección 4).
+- Mapas de calor, grabación de sesiones y redes sociales con cookie de seguimiento en carga limpia cuentan como no exentos cuando se acredite su finalidad. Una tecnología estrictamente necesaria no impide la aplicabilidad.
+
+### 13.2 Nota provisional
+
+Decidido por el abogado, sustituye a la decisión previa: la nota «Nota calculada con las comprobaciones que se pudieron evaluar» se sustituye por el texto breve aprobado junto a la puntuación:
+
+> Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.
+
+El texto ampliado para el informe está en el dictamen, apartado 6. Mientras existan comprobaciones esenciales indeterminadas, la puntuación es provisional y no se concede sello.
+
+### 13.3 Pendientes no decididos
+
+- Condiciones de suspensión y reactivación de sellos previamente concedidos (ver dimensiones de puntuación, sección «Dictamen #13»).

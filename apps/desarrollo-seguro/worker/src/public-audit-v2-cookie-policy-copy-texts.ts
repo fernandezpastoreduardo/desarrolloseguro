@@ -167,8 +167,8 @@ export const UNREAD_POLICY_COPY_TEXTS = Object.freeze({
  */
 export const COOKIE_POLICY_TABLE_TEXTS = Object.freeze({
   declaredPurposeColumn: "Finalidad declarada por el sitio",
-  attributionCookiePolicy: "Según la política de cookies del sitio:",
-  attributionGeneric: "Según la información publicada por el sitio:",
+  attributionCookiePolicy: "Según la política de cookies del sitio",
+  attributionGeneric: "Según la información publicada por el sitio",
   verificationStatus: "Finalidad no verificada independientemente.",
   source: "Documento informativo del sitio web.",
   disclaimer:

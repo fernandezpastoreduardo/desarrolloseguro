@@ -411,14 +411,90 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 
 Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-types.ts` (tipos de texto y de situación), `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-labels.ts` (etiquetas cerradas de categoría) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`, que devuelve el texto aprobado o `null`). La prueba `public-audit-v2-cookie-policy-copy.spec.ts` lee los dictámenes #11 y #12 y comprueba cada título y párrafo.
 
-- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12 (textos del dictamen n.º 13: sección 15). Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
+- **Origen.** Textos literales de las secciones 1 a 3 de los dictámenes #11 y #12 (textos del dictamen n.º 13: sección 15 y, para CP5b, sección 16). Los marcadores `[categoría declarada]` y `[categoría]` se sustituyen solo por las etiquetas de R1 (analítica, publicidad, seguimiento, mapa de calor, redes sociales).
 - **Sin texto libre.** La selección solo recibe situaciones cerradas (`CookiePolicyCopyRequest`); no hay plantillas ni modelos de lenguaje.
-- **Información insuficiente acreditada.** Superado por la sección 15 (CP5b): el marcador se sustituye por la lista de omisiones del vocabulario cerrado.
+- **Información insuficiente acreditada.** Superado por la sección 16 (CP5b): el marcador se sustituye por la lista de omisiones del vocabulario cerrado.
 - **Sin efecto en el informe.** Ningún módulo de puntuación ni de informe consume estos textos todavía.
 
-## 15. Notas de implementación CP5b (dictamen n.º 13, textos)
+## 15. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
 
-Fuente: dictamen n.º 13, apartados 1.a a 1.e (respuesta a la consulta 9, 2026-12-21). Su archivo en `agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md` lo incorpora el PR `docs/dictamen-13`; hasta entonces, sus literales se comprueban como fixtures en `public-audit-v2-cookie-policy-copy.spec.ts`.
+Resoluciones del dictamen n.º 13 que afectan a la política de cookies como evidencia. Dictamen completo y textos literales: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 1, 7 y 10.
+
+### 15.1 Lista cerrada de omisiones
+
+Sustituye al marcador `[información concreta omitida]`. Vocabulario de diez identificadores: `purpose`, `duration`, `publisher_identity`, `third_party_identity`, `third_party_use`, `reject_mechanism`, `withdraw_mechanism`, `manage_mechanism`, `international_transfers`, `automated_decisions`.
+
+- Cada omisión solo se registra si se cumple su condición de acreditación de la tabla 1.a del dictamen.
+- Las dos últimas (`international_transfers` y `automated_decisions`) quedan **desactivadas** hasta acreditar sus presupuestos (arts. 13.1.f, 14.1.f, 13.2.f, 14.2.g y 22 RGPD). No se incorporan al hallazgo de la LSSI.
+- Hallazgo: «Información insuficiente sobre tecnologías sujetas a consentimiento», con cita del art. 22.2 LSSI, tipificación leve (art. 38.4.g), multa de hasta 30.000 € (art. 39.1.c) y competencia de la AEPD.
+- Reglas del motor: no se exige individualizar cada cookie si la información agrupada es suficiente; la cuantía no se multiplica por el número de omisiones; tope 50/100; si no se identifica ninguna omisión concreta, candidato moderado sin penalización.
+- No informar cómo rechazar o retirar el consentimiento no equivale a la inexistencia efectiva del mecanismo. Son hechos distintos y requieren evidencias distintas.
+
+### 15.2 Documentos localizados pero no leídos
+
+Estados con penalización 0 y completitud «Incompleta»: `timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted` y `unsupported_format`.
+
+- Textos literales aprobados para `timeout`, `request_limit`, `document_too_large`, `network_error` y `access_restricted` (dictamen, apartado 1.b). Ninguno afirma incumplimiento.
+- «Acceso restringido por el sitio» solo se usa con evidencia de que la restricción procede del propio sitio o de su infraestructura. Sin esa evidencia, se usa el texto neutro.
+- **PENDIENTE:** el dictamen fija penalización y completitud para `unsupported_format`, pero no aporta texto propio. No se publica un texto inventado; se consulta al abogado.
+
+### 15.3 Atribución por fila y descargo general
+
+- Encabezado de columna: «Finalidad declarada por el sitio». Fila: «Según la política de cookies del sitio: [finalidad].». Estado: «Finalidad no verificada independientemente.». Fuente: «Documento informativo del sitio web.».
+- Si la fuente es una política de privacidad, un CMP u otro documento, se usa su denominación o «Según la información publicada por el sitio».
+- Un único descargo visible asociado a la tabla (texto literal en el dictamen, apartado 1.c).
+- Queda prohibido mostrar una finalidad declarada y otra acreditada con una apariencia que impida distinguir su naturaleza probatoria.
+- Sustituye cualquier formulación previa de finalidades en tablas.
+
+### 15.4 Variante única «sin acción afirmativa de consentimiento»
+
+Decidido por el abogado, sustituye a la decisión previa: se publica solo la variante específica, que es autónoma y conserva las reservas del texto general (texto literal en el dictamen, apartado 1.d).
+
+- Requiere una secuencia temporal acreditada. La presencia de una cookie en la captura final no basta para afirmar que se instaló sin consentimiento.
+- Sigue siendo candidato, sin penalización ni cuantía sancionadora.
+
+### 15.5 Discrepancia acreditada: texto del dictamen #12 ratificado
+
+Se ratifica el texto «Discrepancia entre la información declarada y el comportamiento acreditado» (dictamen, apartado 1.e). No se activa por coincidencia de nombre y dominio con el catálogo, salvo que existan evidencias adicionales que acrediten la finalidad efectiva y la contradicción informativa.
+
+### 15.6 Minimización visual de capturas
+
+Decidido por el abogado, sustituye a la decisión previa (conflicto registrado en 15.8).
+
+- Se enmascaran los datos personales innecesarios: correos, teléfonos, nombres de terceros, fotografías identificables, direcciones particulares, DNI/NIE, matrículas que identifiquen personas, datos de formularios, identificadores de clientes o pedidos potencialmente personales, datos de menores (protección reforzada) y categorías especiales (evitar su conservación ordinaria).
+- Credenciales, tokens y secretos visibles: eliminar o enmascarar.
+- No requieren enmascarado: denominaciones de personas jurídicas, logotipos comerciales, textos de controles de consentimiento y finalidades de cookies.
+- Enmascarado opaco e irreversible. No se conservan capas ocultas, metadatos ni elementos recuperables.
+- Enmascarado local antes de cualquier envío a Luna (preferente). El envío de capturas con datos personales está sujeto a la spec de Luna, secciones 8 y 14.
+
+### 15.7 Pendientes no decididos
+
+- Base jurídica propia de DesarrolloSeguro para tratar datos personales de terceros que aparezcan en capturas.
+- Evaluación contractual del proveedor de IA: condición jurídica, conservación, subencargados y transferencias.
+- Evaluación de impacto (art. 35 RGPD), cuando proceda.
+- Verificación de la fuente documental específica de la cookie `ttp` (ver la spec del catálogo y `doc/public-audit-v2-tracker-catalog.md`).
+
+### 15.8 Conflicto con decisiones previas del desarrollador (norma 32)
+
+- **Enmascarado de capturas.** Decidido por el abogado, sustituye a la decisión previa: el enmascarado no se limita a correos y teléfonos (sección 13.6 de esta spec). Esto cambia la decisión de activar Luna y revisar la privacidad después. Las funcionalidades que dependan de datos personales o del proveedor de IA quedan **desactivadas** hasta cumplir la sección 10 del dictamen. La lista está en la spec de Luna, sección 14.
+
+### 15.9 Tareas de implementación derivadas
+
+Cada tarea es pequeña y revisable por separado (norma 17). Ninguna se inicia sin especificación aprobada en la spec indicada.
+
+| Tarea | Alcance | Spec afectada | Condición previa |
+|---|---|---|---|
+| A. Textos CP5 | Diez omisiones con dos desactivadas; textos de documento no leído (5 textos y estados); atribución por fila; descargo general; variante «sin acción afirmativa»; texto ratificado del #12 | Esta spec (secciones 14 y 15) | Ninguna |
+| B. Vocabulario de controles (NA2a) | Clasificaciones accept, configure, ambiguous, informational y dismiss; `save_preferences`; no pulsar controles ambiguos; Luna decide por contexto o devuelve `indeterminate`; el enlace a la política no cuenta como configure; «Ajustes» ajeno a cookies no cuenta; mecanismo visible = mecanismo presente | Spec de controles de consentimiento | Ninguna |
+| C. Catálogo Pinterest y TikTok | `_pin_unauth` y `_pinterest_ct_ua` (publicidad, 1 año de referencia, duración observada separada); `_ttp` aprobada; `ttp` pendiente de fuente; campos `referenceProvider`, `verifiedProvider`, `referencePurpose`, `verifiedPurpose`, `referenceDuration`, `observedDuration`, `sourceUrl`, `sourceVerifiedAt` | Spec del catálogo y `doc/public-audit-v2-tracker-catalog.md` | La entrada `ttp` no se activa hasta verificar su fuente |
+| D. LV5: retención y evidencias | `legal_hold` con revisión cada seis meses y sin levantamiento automático; cómputo de fecha a fecha con último día del mes y zona horaria documentada; `originalHash` y `redactedHash`; original no conservado de forma permanente; textos de enmascarado | Spec de Luna, sección 8 | Ninguna |
+| E. Regla de ausencia de aviso | Activación por clasificación acreditada no exenta (mapas de calor, grabación de sesiones, redes sociales con cookie de seguimiento en carga limpia; botón pasivo no); mecanismo visible de selección y confirmación; variante con secuencia temporal acreditada | Spec de ausencia de aviso | B (criterio de mecanismo) y D (evidencias) |
+| F. Textos de nota provisional | Texto breve y ampliado; sin sello; estado «Verificación pendiente» para sellos activos; topes de incumplimientos acreditados | Spec de dimensiones de puntuación | Condiciones de suspensión y reactivación de sellos (pendiente) |
+| G. Minimización de capturas antes de Luna | Enmascarado local previo al envío; opaco e irreversible; sin metadatos; desactivación de funcionalidades con datos personales o proveedor de IA hasta cumplir la sección 10 del dictamen | Spec de Luna, secciones 8 y 14; esta spec, sección 13.6 | Base jurídica propia y evaluación contractual del proveedor (pendientes) |
+
+## 16. Notas de implementación CP5b (dictamen n.º 13, textos)
+
+Fuente: dictamen n.º 13, apartados 1.a a 1.e (respuesta a la consulta 9, 2026-12-21). Su archivo `agentic-guidelines/desarrollo-seguro/legal-dictamen-texts-controls-evidence.md` ya está en el repositorio; `public-audit-v2-cookie-policy-copy.spec.ts` comprueba además que cada literal aparece en él.
 
 Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-copy-texts.ts` (literales), `public-audit-v2-cookie-policy-copy-omissions.ts` (vocabulario cerrado de omisiones y texto «Información insuficiente…»), `public-audit-v2-cookie-policy-copy-table.ts` (atribución por fila, encabezado y descargo de tabla) y `public-audit-v2-cookie-policy-copy.ts` (selección pura `cookiePolicyCopyFor`). Sin conexión al informe ni a la puntuación.
 
@@ -433,4 +509,4 @@ Decidido por el abogado, sustituye a la decisión previa (dictamen n.º 13, 2026
 - Se retira la variante «sin acción afirmativa» del n.º 12 (1.b), sustituida por la del n.º 13 (1.d).
 - Se retira el marcador `[información concreta omitida]`: sustituido por el vocabulario cerrado de omisiones (1.a).
 
-Pendiente: sustituir la comprobación de literales por la lectura del archivo del dictamen n.º 13 cuando exista (el caso `runIf` del spec ya la prevé), y resolver el texto de atribución a un sitio para «acceso restringido».
+Pendiente: resolver el texto de atribución a un sitio para «acceso restringido».

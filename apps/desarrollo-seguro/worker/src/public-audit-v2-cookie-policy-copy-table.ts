@@ -33,7 +33,7 @@ export function cookiePolicyTableRow(
       ? COOKIE_POLICY_TABLE_TEXTS.attributionCookiePolicy
       : COOKIE_POLICY_TABLE_TEXTS.attributionGeneric;
   return Object.freeze({
-    attribution: `${prefix} ${COOKIE_CATEGORY_LABELS[category]}.`,
+    attribution: `${prefix}: ${COOKIE_CATEGORY_LABELS[category]}.`,
     verificationStatus: COOKIE_POLICY_TABLE_TEXTS.verificationStatus,
     source: COOKIE_POLICY_TABLE_TEXTS.source,
   });
