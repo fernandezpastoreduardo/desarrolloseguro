@@ -27,10 +27,24 @@ export interface PrivacyTrackerCuratedEntry {
    * Solo se reconocen si el llamador indica el hostname del sitio auditado.
    */
   readonly firstPartyNames: readonly string[];
+  /**
+   * Nombres que aparecen en una fuente oficial sin que esta acredite su naturaleza de cookie (p. ej. `ttp`).
+   * No clasifican: se documentan hasta verificar la fuente, y no se usan en `cookieNames`.
+   */
+  readonly pendingVerificationCookieNames?: readonly string[];
+  /**
+   * Proveedor tal como lo nombra la fuente de referencia. Solo sirve para la atribución publicable
+   * (`privacy-tracker-attribution.ts`); no es una comprobación de que el proveedor interviniera en la sesión.
+   */
+  readonly referenceProvider: string;
+  /** Finalidad documentada por la fuente de referencia, o `null` si no consta en ella. */
+  readonly referencePurpose: PrivacyTrackerCategory | null;
+  /** Duración de referencia que declara la fuente (texto), o `null`. No es una duración observada. */
+  readonly referenceDuration: string | null;
   /** Documentación oficial del proveedor verificada accesible. */
   readonly sourceUrl: string;
   /** Fecha de la última comprobación de `sourceUrl` y de los nombres/hosts declarados. */
-  readonly reviewedAt: "2026-12-16" | "2026-12-21";
+  readonly sourceVerifiedAt: "2026-12-16" | "2026-12-21";
 }
 
 export type PrivacyTrackerHostClassification =

@@ -22,7 +22,7 @@ const SYNTHETIC_CATALOG: PublicAuditTrackerCatalogV2 = createPublicAuditTrackerC
     cookieNames: ["_sad"],
     firstPartyNames: ["_sad"],
     sourceUrl: "https://example.net/docs",
-    reviewedAt: "2026-12-16",
+    sourceVerifiedAt: "2026-12-16", referenceProvider: "Proveedor sintético", referencePurpose: null, referenceDuration: null,
   }],
   seed: createPrivacyTrackerSeed(new Set(["seed-tracker.example.com"])),
   catalogVersion: "synthetic-catalog-v1",
@@ -184,11 +184,11 @@ describe("annotateBrowserObservationWithRecognition edge cases", () => {
       curated: [
         {
           providerId: "acme-analytics", provider: "Acme", category: "analytics", hostnames: ["a.acme-one.example"],
-          cookieNames: [], firstPartyNames: [], sourceUrl: "https://example.net/a", reviewedAt: "2026-12-16",
+          cookieNames: [], firstPartyNames: [], sourceUrl: "https://example.net/a", sourceVerifiedAt: "2026-12-16", referenceProvider: "Proveedor sintético", referencePurpose: null, referenceDuration: null,
         },
         {
           providerId: "acme-advertising", provider: "Acme", category: "advertising", hostnames: ["b.acme-two.example"],
-          cookieNames: [], firstPartyNames: [], sourceUrl: "https://example.net/b", reviewedAt: "2026-12-16",
+          cookieNames: [], firstPartyNames: [], sourceUrl: "https://example.net/b", sourceVerifiedAt: "2026-12-16", referenceProvider: "Proveedor sintético", referencePurpose: null, referenceDuration: null,
         },
       ],
       seed: createPrivacyTrackerSeed(new Set()),
