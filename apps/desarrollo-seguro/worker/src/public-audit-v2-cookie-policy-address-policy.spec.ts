@@ -19,6 +19,9 @@ describe("direcciones no públicas", () => {
     "198.18.0.1",
     "224.0.0.1",
     "240.0.0.1",
+    "192.0.2.1",
+    "198.51.100.1",
+    "203.0.113.1",
   ])("clasifica la IPv4 %s como no pública", (address) => {
     expect(isNonPublicIpv4(address)).toBe(true);
   });
@@ -30,19 +33,24 @@ describe("direcciones no públicas", () => {
     },
   );
 
-  it.each(["::", "::1", "fe80::1", "fc00::1", "fd12:3456::1", "ff02::1", "2001:db8::1", "::ffff:127.0.0.1", "::ffff:169.254.169.254"])(
+  it.each(["::", "::1", "fe80::1", "fc00::1", "fd12:3456::1", "ff02::1", "2001:db8::1", "::ffff:127.0.0.1", "::ffff:169.254.169.254", "64:ff9b::8.8.8.8", "64:ff9b::1", "64:ff9b:1::1", "64:ff9b:1:ffff::8", "2002:7f00:1::", "2002:a9fe:a9fe::1", "2002:c000:201::1", "2002:cb00:7100::1", "2002:cb00:7100:0:0:0:0:1", "2002:0:0:0:0:0:0:1"])(
     "clasifica la IPv6 %s como no pública",
     (address) => {
       expect(isNonPublicIpv6(address)).toBe(true);
     },
   );
 
-  it.each(["2001:4860:4860::8888", "2606:4700::1111", "::ffff:8.8.8.8"])(
+  it.each(["2001:4860:4860::8888", "2606:4700::1111", "::ffff:8.8.8.8", "2002:0808:0808::1", "2002:0808:0808:0:0:0:0:1"])(
     "clasifica la IPv6 %s como pública",
     (address) => {
       expect(isNonPublicIpv6(address)).toBe(false);
     },
   );
+
+  it("bloquea 6to4 por su IPv4 embebida, no por el prefijo completo", () => {
+    expect(isNonPublicIpv6("2002:0808:0808::1")).toBe(false);
+    expect(isNonPublicIpv6("2002:0a00:0001::1")).toBe(true);
+  });
 
   it("trata como no pública cualquier texto que no sea IP", () => {
     expect(isNonPublicIpAddress("example.com")).toBe(true);
