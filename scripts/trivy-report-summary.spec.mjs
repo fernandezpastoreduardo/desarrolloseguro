@@ -68,7 +68,7 @@ test("accepts the temporary shadow exception only for the privacy browser image 
 });
 
 test("the temporary exception expires and never covers other images or packages", () => {
-  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha")], { today: "2026-12-23" }).failed, true);
+  assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha")], { today: "2026-12-24" }).failed, true);
   assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-api:sha")], { today: "2026-12-20" }).failed, true);
   assert.equal(summarizeTrivyReports([shadowReport("desarrolloseguro-privacy-browser:sha", "openssl")], { today: "2026-12-20" }).failed, true);
   assert.equal(TRIVY_ACCEPTED_EXCEPTIONS.length, 1);

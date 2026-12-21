@@ -1,8 +1,9 @@
 import { expect, test, type Browser, type Page, type TestInfo } from "@playwright/test";
+import { E2E_ORIGIN } from "./support/e2e-origin.js";
 
 // Hierba y erizo (agentic-guidelines/desarrollo-seguro/meadow-hedgehog.md). La home estática se publica
 // con el globalSetup en test-results/home-e2e; /app/ se sirve desde Vite.
-const ORIGIN = "http://127.0.0.1:4173";
+const ORIGIN = E2E_ORIGIN;
 const STATIC_HOME_URL = `${ORIGIN}/desarrollo-seguro/`;
 const APP_URL = `${ORIGIN}/app/`;
 const MOBILE_VIEWPORT = { width: 390, height: 844 };

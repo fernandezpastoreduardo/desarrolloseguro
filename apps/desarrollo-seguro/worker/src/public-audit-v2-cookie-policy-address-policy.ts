@@ -52,7 +52,23 @@ export function isNonPublicIpv6(address: string): boolean {
   if (first === 0x2001 && groups[1] === 0x0db8) return true; // documentación
   if (isNat64Prefix(groups)) return true; // 64:ff9b::/96 y 64:ff9b:1::/48 (traducción NAT64)
   if (first === 0x2002) return isNonPublicIpv4(sixToFourEmbeddedIpv4(groups)); // 2002::/16 (6to4): IPv4 embebida
+  if (groups.slice(0, 6).every((group) => group === 0)) {
+    return isNonPublicIpv4(ipv4FromGroups(groups[6], groups[7])); // ::/96 (IPv4-compatible, en desuso): IPv4 embebida
+  }
+  if (first === 0x0100 && groups[1] === 0 && groups[2] === 0 && groups[3] === 0) return true; // 100::/64 (descarte, RFC 6666)
+  if (first === 0x2001 && groups[1] === 0) return isTeredoNonPublic(groups); // 2001::/32 (Teredo): servidor y cliente
   return false;
+}
+
+/** Teredo (2001:0000::/32): el servidor ocupa los grupos 2-3 y el cliente va ofuscado (XOR 0xffff) en los grupos 6-7. */
+function isTeredoNonPublic(groups: readonly number[]): boolean {
+  const server = ipv4FromGroups(groups[2], groups[3]);
+  const client = ipv4FromGroups(groups[6] ^ 0xffff, groups[7] ^ 0xffff);
+  return isNonPublicIpv4(server) || isNonPublicIpv4(client);
+}
+
+function ipv4FromGroups(high: number, low: number): string {
+  return `${high >> 8}.${high & 0xff}.${low >> 8}.${low & 0xff}`;
 }
 
 /** Indica si una dirección IP literal (v4 o v6) no es pública. Un texto que no es IP se considera no público. */
