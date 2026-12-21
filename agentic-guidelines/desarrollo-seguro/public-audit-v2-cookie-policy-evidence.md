@@ -675,3 +675,12 @@ Cada tarea es pequeña y se revisa por separado (norma 17). Ninguna empieza sin 
 | Plantilla de evaluación de impacto (EIPD) | Evaluación previa de riesgos con la decisión motivada sobre la necesidad de EIPD (15.5 de Luna) | Spec de Luna, sección 15.5 | Volumen previsto de auditorías y flujos de capturas |
 
 **Pendientes que no decide este dictamen:** acuerdo contractual del proveedor de Luna; retención, entrenamiento, subencargados y ubicación del tratamiento; volumen de auditorías; comprobación literal de la fuente de `ttp`; evidencia del dominio de `_pinterest_ct_ua`.
+
+### 17.9 Notas de implementación CP5c
+
+Implementado en `apps/desarrollo-seguro/worker/src/public-audit-v2-cookie-policy-copy*.ts`, con pruebas de igualdad literal frente a `legal-dictamen-14-texts-catalog-luna.md`:
+
+- **17.1:** `COOKIE_POLICY_COPY_TEXTS.unsupportedFormat` sustituye a `policyNotProcessable`. `ACCESS_RESTRICTED_COPY_TEXTS` sustituye el texto neutro de `access_restricted`: `attributableToSite` elige el texto atribuible o el de origen indeterminado, y ya no devuelve `null`.
+- **17.2:** las atribuciones de la tabla llevan dos puntos y añaden las fuentes de privacidad y CMP (`cookie_policy`, `privacy_policy`, `consent_manager`, `other_document`).
+- **17.3:** las omisiones se componen como bloque de viñetas (`CookiePolicyCopyBlock`), no como párrafos. El cierre usa el literal del dictamen n.º 14 («…artículo 22.2 de la LSSI.»). Las dos frases de sanción del dictamen n.º 13 se mantienen, porque el dictamen n.º 14 no las retira expresamente.
+- **17.4:** `catalogDifferenceCopy` (`public-audit-v2-cookie-policy-copy-catalog-difference.ts`) devuelve `publishable`, `internal_only` o `not_admitted`. Siempre 0 puntos, sin tope y sin cuantía. Coincidencia solo por nombre: `not_admitted`. Coincidencia débil o genérica, fuente no verificable o finalidad declarada no inequívoca: `internal_only`. Solo `publishable` produce texto, con la categoría de referencia sustituida por su etiqueta cerrada.

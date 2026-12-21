@@ -3,7 +3,8 @@
  * agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-policy-evidence.md, y dictamen #13).
  *
  * Un texto es un título opcional y uno o varios párrafos literales. El marcador `[categoría declarada]` de los textos
- * solo se sustituye por una etiqueta cerrada de `cookie-policy-copy-labels`.
+ * solo se sustituye por una etiqueta cerrada de `cookie-policy-copy-labels`. El texto publicable se compone de bloques
+ * ordenados: párrafos y listas con viñetas (dictamen n.º 14, 1.d).
  */
 import type { PolicyCookieCategory } from "./public-audit-v2-cookie-policy-categories.js";
 import type { EnabledCookieOmissionId } from "./public-audit-v2-cookie-policy-copy-omissions.js";
@@ -15,8 +16,16 @@ export type CookiePolicyCopyText = {
   readonly paragraphs: readonly string[];
 };
 
-/** Texto listo para publicar: marcadores ya sustituidos. */
-export type CookiePolicyCopy = CookiePolicyCopyText;
+/** Bloque de un texto publicable: un párrafo o una lista con viñetas (dictamen n.º 14, 1.d). */
+export type CookiePolicyCopyBlock =
+  | { readonly kind: "paragraph"; readonly text: string }
+  | { readonly kind: "bullets"; readonly items: readonly string[] };
+
+/** Texto listo para publicar: marcadores ya sustituidos y bloques en orden de publicación. */
+export type CookiePolicyCopy = {
+  readonly title: string | null;
+  readonly blocks: readonly CookiePolicyCopyBlock[];
+};
 
 /**
  * Situación que pide un texto aprobado. Cada variante corresponde a un resultado tipado de CP4 o a un estado de etapa.
@@ -58,10 +67,14 @@ export type CookiePolicyCopyRequest =
    */
   | { readonly kind: "insufficient_information_proven"; readonly omissions: readonly EnabledCookieOmissionId[] }
   /**
-   * Política localizada pero no leída (dictamen #13, 1.b). `unsupported_format` reutiliza el texto de documento no
-   * procesable del dictamen #12. `access_restricted` solo se atribuye al sitio con `attributableToSite` verdadero.
+   * Política localizada pero no leída (dictamen #13, 1.b; dictamen #14, 1.a y 1.b). `unsupported_format` tiene texto
+   * propio (dictamen #14, 1.a). `access_restricted` usa el texto atribuible al sitio o el de origen indeterminado
+   * (dictamen #14, 1.b) según `attributableToSite`.
    */
-  | { readonly kind: "policy_unread"; readonly state: Exclude<UnreadPolicyState, "access_restricted"> }
+  | {
+      readonly kind: "policy_unread";
+      readonly state: Exclude<UnreadPolicyState, "access_restricted">;
+    }
   | { readonly kind: "policy_unread"; readonly state: "access_restricted"; readonly attributableToSite: boolean }
   /** Cookie propia desconocida y no declarada (dictamen #12, 3.b). */
   | { readonly kind: "own_cookie_unknown" }
