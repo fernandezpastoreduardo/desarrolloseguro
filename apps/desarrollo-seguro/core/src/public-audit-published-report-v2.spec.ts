@@ -106,6 +106,37 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditStoredReportV2(report, { run, causalRuleRefs: [RULE] })).not.toHaveProperty("performanceMeasurements");
   });
 
+  it("accepts optional accessibility rows only when present and keeps them in both parsers", () => {
+    const { report, run } = validReport();
+    const codes = [
+      "language_not_declared", "page_title_missing", "image_text_alternative_missing",
+      "form_field_name_missing", "link_or_button_name_missing", "viewport_zoom_restricted",
+    ];
+    const rows = ["mobile", "desktop"].map((profile) => ({
+      measurementVersion: "public-audit-accessibility-measurement-v1",
+      referenceVersion: "wcag-2.2-a-aa",
+      profile,
+      status: "measured",
+      observedAt: AT,
+      noIssuesPublished: true,
+      checks: codes.map((code) => ({
+        code,
+        state: "no_issue_published",
+        variant: code === "image_text_alternative_missing" ? "text_alternative" : null,
+        counts: null,
+      })),
+    }));
+    const withRows = { ...structuredClone(report), accessibilityMeasurements: rows };
+
+    expect(parsePublicAuditPublicReportV2(report)).not.toHaveProperty("accessibilityMeasurements");
+    expect(parsePublicAuditPublicReportV2(withRows).accessibilityMeasurements).toEqual(rows);
+    expect(parsePublicAuditPublishedReportV2(withRows, context(run)).accessibilityMeasurements).toEqual(rows);
+    expect(parsePublicAuditStoredReportV2(withRows, { run, causalRuleRefs: [RULE] }).accessibilityMeasurements).toEqual(rows);
+    expect(parsePublicAuditStoredReportV2(report, { run, causalRuleRefs: [RULE] })).not.toHaveProperty("accessibilityMeasurements");
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), accessibilityMeasurements: [rows[0]] })).toThrow();
+    expect(() => parsePublicAuditPublicReportV2({ ...structuredClone(report), accessibilityMeasurements: [rows[0], { ...rows[1], score: 90 }] })).toThrow();
+  });
+
   it("rejects performance measurements that break the row contract in both parsers", () => {
     const { report, run } = validReport();
     const valid = {

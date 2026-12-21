@@ -34,6 +34,8 @@ import {
   parsePublicAuditPerformanceMeasurementsV1,
 } from "./public-audit-performance-measurement-parser-v1.js";
 import type { PublicAuditPerformanceMeasurementV1 } from "./public-audit-performance-measurement-v1.js";
+import { parsePublicAuditAccessibilityMeasurementsV1 } from "./public-audit-accessibility-measurement-parser-v1.js";
+import type { PublicAuditAccessibilityMeasurementV1 } from "./public-audit-accessibility-measurement-v1.js";
 
 export const PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 = "public-audit-published-report-v2" as const;
 export const PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 = "public-audit-fact-grouping-v1" as const;
@@ -65,6 +67,8 @@ export type PublicAuditPublishedReportV2 = Omit<
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Opcional: una fila por perfil (móvil y escritorio) cuando la etapa de rendimiento está activa. Ver contrato v1. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Opcional: una fila por perfil cuando la bandera de accesibilidad está encendida. Ausente = bandera apagada. */
+  accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[];
   rubricVersion:PublicAuditRubricResultV2["rubricVersion"];
   rubric: PublicAuditRubricResultV2;
   score: PublicAuditScoreV2;
@@ -118,7 +122,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId ||
@@ -189,6 +193,7 @@ export function parsePublicAuditPublicReportV2(input: unknown): PublicAuditPubli
       modelAdvisories,
       ...optionalLegitimateInterestOptions(input),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
+      ...optionalAccessibilityMeasurements(input),
       score,
     };
   } catch {
@@ -234,7 +239,7 @@ function parseReport(
       "evidence", "recipientObservationStatus", "dataFlows", "legalConsequences", "coverage", "diagnostics",
       "limitations", "navigationEventsVersion", "navigationEvents", "deterministicMeasurements",
     ];
-    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
+    if (!hasExactKeys(input, v2Keys, ["modelAdvisories", "legitimateInterestOptions", "performanceMeasurements", "accessibilityMeasurements"]) || input.policyVersion !== PUBLIC_AUDIT_PUBLISHED_REPORT_VERSION_V2 ||
         input.rubricVersion !== "public-audit-rubric-v2" ||
         input.causalGroupingVersion !== PUBLIC_AUDIT_CAUSAL_GROUPING_VERSION_V1 ||
         typeof input.reportId !== "string" || typeof input.runId !== "string" || input.reportId === input.runId) invalid();
@@ -330,6 +335,7 @@ function parseReport(
       modelAdvisories,
       ...optionalLegitimateInterestOptions(input),
       ...optionalPerformanceMeasurements(input, parsedV1.evidence.map(({ evidenceRef }) => evidenceRef)),
+      ...optionalAccessibilityMeasurements(input),
       score,
     };
   } catch {
@@ -869,6 +875,14 @@ function optionalPerformanceMeasurements(
   return {
     performanceMeasurements: parsePublicAuditPerformanceMeasurementsV1(input.performanceMeasurements, { evidenceRefs }),
   };
+}
+
+/** Campo opcional: ausente = bandera apagada o informe anterior. Presente = exactamente una fila por perfil. */
+function optionalAccessibilityMeasurements(
+  input: Record<string, unknown>,
+): { accessibilityMeasurements?: PublicAuditAccessibilityMeasurementV1[] } {
+  if (!Object.hasOwn(input, "accessibilityMeasurements")) return {};
+  return { accessibilityMeasurements: parsePublicAuditAccessibilityMeasurementsV1(input.accessibilityMeasurements) };
 }
 
 function isBoundedText(value: unknown): value is string {
