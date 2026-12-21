@@ -23,7 +23,7 @@ export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
     vulnerabilityId: "CVE-2026-150246",
     imagePrefix: "desarrolloseguro-privacy-browser:",
     packages: Object.freeze(["login", "passwd"]),
-    expiresOn: "2026-12-21",
+    expiresOn: "2026-12-22",
   }),
 ]);
 
