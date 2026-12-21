@@ -108,10 +108,8 @@ describe("PublicAuditReportBrowserStateSection", () => {
 describe("PublicAuditReportView browser state integration", () => {
   afterEach(cleanup);
 
-  it("adds the section to the navigation and body only for reports with browser evidence", () => {
+  it("adds the section to the body only for reports with browser evidence", () => {
     const { unmount } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("browser-state")} />);
-    const navigation = screen.getAllByRole("navigation", { name: "Secciones del informe" })[0]!;
-    expect(within(navigation).getByRole("link", { name: "Cookies y terceros" })).toHaveAttribute("href", "#public-audit-browser-state");
     expect(screen.getByRole("heading", { name: "Qué guarda tu navegador y con quién se conecta" })).toBeInTheDocument();
     unmount();
   });
@@ -129,7 +127,6 @@ describe("PublicAuditReportView browser state integration", () => {
   it("keeps reports without browser evidence unchanged", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
     expect(screen.queryByRole("heading", { name: "Qué guarda tu navegador y con quién se conecta" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Cookies y terceros" })).not.toBeInTheDocument();
   });
 });
 

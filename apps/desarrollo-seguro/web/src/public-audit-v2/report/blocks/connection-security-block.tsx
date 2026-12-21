@@ -1,0 +1,47 @@
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { CONNECTION_SECURITY_COPY } from "../../copy/connection-security-copy.js";
+import { Pictogram } from "../../ui/pictogram.js";
+import { ReportBlock } from "../../ui/report-block.js";
+import { TechnicalDetails } from "../../ui/technical-details.js";
+import { formatAuditDate } from "../public-audit-report-copy.js";
+import { CheckRowList } from "./check-row-list.js";
+import { buildConnectionSecurityModel } from "./connection-security-presenter.js";
+import "./connection-security.scss";
+
+/** Bloque «Seguridad de la conexión»: cuatro comprobaciones en lenguaje llano; códigos y valores en el detalle técnico. */
+export function ConnectionSecurityBlock({ report }: { report: PublicAuditPublishedReportV2 }) {
+  const model = buildConnectionSecurityModel(report.deterministicMeasurements);
+  return (
+    <ReportBlock
+      id={CONNECTION_SECURITY_COPY.id}
+      eyebrow={CONNECTION_SECURITY_COPY.eyebrow}
+      title={CONNECTION_SECURITY_COPY.title}
+      meaning={CONNECTION_SECURITY_COPY.meaning}
+      state={model.state}
+      pictogram={<Pictogram name="shield" />}
+      technical={(
+        <TechnicalDetails summary={CONNECTION_SECURITY_COPY.technicalSummary}>
+          {model.technicalByPhase.map((group) => (
+            <span className="ds-connection-security__phase" key={group.phase}>
+              <b>{group.phase}</b>
+              {group.lines.length === 0 && <span>{CONNECTION_SECURITY_COPY.noPublishedMeasurements}</span>}
+              {group.lines.map((line) => (
+                <span className="ds-connection-security__line" key={line.id}>
+                  <span><b>{line.controlId}</b> · status: {line.status} · outcome: {line.outcome}{line.cause ? ` · causa: ${line.cause}` : ""}</span>
+                  {line.evidence.map((item) => (
+                    <span key={item.ref}>{item.description} · {item.provenance} · {formatAuditDate(item.observedAt)} UTC</span>
+                  ))}
+                </span>
+              ))}
+            </span>
+          ))}
+        </TechnicalDetails>
+      )}
+    >
+      <CheckRowList
+        label="Comprobaciones de la conexión"
+        rows={model.checks.map((check) => ({ id: check.controlId, label: check.label, state: check.state }))}
+      />
+    </ReportBlock>
+  );
+}

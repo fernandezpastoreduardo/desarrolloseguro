@@ -1,0 +1,39 @@
+@use "../../styles/report-tokens" as tk;
+
+// Lámina UI-0: .checks
+.ds-check-rows {
+  display: grid;
+  gap: tk.$space-xs;
+  margin: 0 0 tk.$space-s;
+  padding: 0;
+  list-style: none;
+
+  &__row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: tk.$space-xs tk.$space-s + 2px;
+    align-items: center;
+    padding: tk.$space-xs tk.$space-s - 2px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    background: var(--ds-row);
+    color: var(--ds-text);
+    font-size: tk.$type-note + 1.5px;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__text {
+    display: grid;
+    gap: tk.$space-3xs;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  &__detail {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-small;
+  }
+}

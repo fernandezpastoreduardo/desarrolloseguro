@@ -36,39 +36,39 @@ function selectBrowserEvidence(report: PublicAuditReport): EvidenceModel | null 
 /** Orden actual de lectura del informe. Añadir un bloque es añadir una definición aquí. */
 export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<PublicAuditReport>({
-    id: "timeline", order: 10, select: (report) => report,
+    id: "timeline", order: 150, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportTimeline report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "consent", order: 20, select: (report) => report,
+    id: "consent", order: 50, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportConsentSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "data", order: 30, select: (report) => report,
+    id: "data", order: 70, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportDataSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "findings", order: 40, select: (report) => report,
+    id: "findings", order: 20, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportFindingsSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "sources", order: 50, select: (report) => report,
+    id: "sources", order: 160, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportSourcesSection report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
-    id: "coverage", order: 60, select: (report) => report,
+    id: "coverage", order: 140, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportCoverageSection report={model} />,
   }),
   bindReportBlock<PublicAuditPublishedReportV2>({
-    id: "measurements", order: 70, select: (report) => (isV2(report) ? report : null),
+    id: "measurements", order: 130, select: (report) => (isV2(report) ? report : null),
     Component: ({ model }) => <PublicAuditReportMeasurementsSection report={model} />,
   }),
   bindReportBlock<EvidenceModel>({
-    id: "browser-state", order: 80, select: selectBrowserEvidence,
+    id: "browser-state", order: 60, select: selectBrowserEvidence,
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} />,
   }),
   bindReportBlock<EvidenceModel>({
-    id: "browser-state-rejected", order: 90, select: selectBrowserEvidence,
+    id: "browser-state-rejected", order: 61, select: selectBrowserEvidence,
     Component: ({ model }) => <PublicAuditReportBrowserStateSection evidence={model.evidence} phase="rejected" />,
   }),
 ];

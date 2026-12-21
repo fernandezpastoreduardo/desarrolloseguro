@@ -1,0 +1,43 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-data-flows {
+  &__host {
+    font-family: tk.$font-mono;
+    overflow-wrap: anywhere;
+  }
+
+  &__muted {
+    color: var(--ds-text-muted);
+  }
+
+  &__destinations,
+  &__evidence {
+    display: grid;
+    gap: tk.$space-2xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__destination {
+    padding: tk.$space-xs tk.$space-s - 2px;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    background: var(--ds-row);
+
+    h3 {
+      margin: 0 0 tk.$space-3xs;
+      font-size: tk.$type-body;
+    }
+
+    p {
+      margin: 0;
+    }
+  }
+
+  &__source {
+    display: block;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-small;
+  }
+}
