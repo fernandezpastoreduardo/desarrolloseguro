@@ -8,7 +8,7 @@ import {
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
-import { PublicAuditV2Shell } from "./public-audit-v2-shell.js";
+import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
   buildHistoryHref,
   buildReportHref,
@@ -108,39 +108,38 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     }
   }
 
-  const announcement = <p role="status" aria-live="polite" className="ds-audit-v2__announcement">{automatic && state.kind === "report-ready" ? `El análisis ha terminado. Se muestra el informe de ${state.report.hostname}.` : ""}</p>;
+  const announcementMessage = automatic && state.kind === "report-ready"
+    ? `El análisis ha terminado. Se muestra el informe de ${state.report.hostname}.`
+    : "";
 
   if (state.kind === "progress") {
     return (
-      <PublicAuditV2Shell>
-        {announcement}
+      <PublicAuditV2Frame announcement={announcementMessage}>
         <main className="ds-audit-v2 ds-progress" aria-labelledby="ds-audit-v2-heading">
           <div className="ds-progress__content">
             <PublicAuditV2ProgressPage target={parsePublicAuditV2JobTarget(route)} api={admissionApi} onComplete={openReport} />
           </div>
         </main>
-      </PublicAuditV2Shell>
+      </PublicAuditV2Frame>
     );
   }
 
   if (state.kind === "report-ready") {
     return (
-      <PublicAuditV2Shell>
-        {announcement}
+      <PublicAuditV2Frame announcement={announcementMessage}>
         <div className="ds-audit-v2-report-page" ref={reportContainer}>
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
           <PublicAuditReportView report={state.report} />
         </div>
-      </PublicAuditV2Shell>
+      </PublicAuditV2Frame>
     );
   }
 
   if (state.kind === "report-loading" || state.kind === "report-error") {
     return (
-      <PublicAuditV2Shell>
-        {announcement}
+      <PublicAuditV2Frame announcement={announcementMessage}>
         <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
           <div className="ds-audit-v2__content">
             {state.kind === "report-loading" ? (
@@ -157,12 +156,12 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             )}
           </div>
         </main>
-      </PublicAuditV2Shell>
+      </PublicAuditV2Frame>
     );
   }
 
   return (
-    <PublicAuditV2Shell>
+    <PublicAuditV2Frame announcement={announcementMessage}>
       <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
         <a className="ds-audit-v2__skip" href="#ds-audit-v2-content">Saltar al contenido</a>
         <div className="ds-audit-v2__content" id="ds-audit-v2-content">
@@ -209,7 +208,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
           )}
         </div>
       </main>
-    </PublicAuditV2Shell>
+    </PublicAuditV2Frame>
   );
 }
 
