@@ -52,12 +52,3 @@ function isInternalHostname(hostname: string): boolean {
   if (!bare.includes(".")) return true;
   return INTERNAL_NAME_SUFFIXES.some((suffix) => bare.endsWith(suffix));
 }
-
-/** Normaliza un nombre de host de configuración (p. ej. una URL oficial de CMP) a host en minúsculas. */
-export function hostnameOfOfficialUrl(officialUrl: string): string {
-  const url = new URL(officialUrl);
-  if (url.protocol !== "https:") {
-    throw new Error("La URL oficial de un CMP reconocido debe usar HTTPS");
-  }
-  return url.hostname;
-}

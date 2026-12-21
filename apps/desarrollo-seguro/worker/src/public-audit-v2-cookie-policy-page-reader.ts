@@ -58,7 +58,7 @@ export async function readCookiePolicyPage(
   const deadline = new Promise<CookiePolicyPageResult>((resolve) => {
     deadlineHandle = timers.setTimeout(() => {
       controller.abort();
-      resolve({ status: "not_read", reason: "inaccessible" });
+      resolve({ status: "not_read", reason: "read_limit_exceeded" });
     }, COOKIE_POLICY_PAGE_LIMITS.timeMs);
   });
   try {
@@ -83,7 +83,7 @@ async function readWithinBudget(
   let current = start.url;
   for (;;) {
     if (signal.aborted || budget.requests >= COOKIE_POLICY_PAGE_LIMITS.maxRequests) {
-      return notRead("inaccessible");
+      return notRead("read_limit_exceeded");
     }
     budget.requests += 1;
     const response = await dependencies.http.get(current, {
@@ -142,7 +142,7 @@ async function readWithBrowser(
 ): Promise<CookiePolicyPageResult> {
   if (dependencies.browser === undefined) return notRead("not_interpretable");
   if (signal.aborted || budget.requests >= COOKIE_POLICY_PAGE_LIMITS.maxRequests) {
-    return notRead("inaccessible");
+    return notRead("read_limit_exceeded");
   }
   budget.requests += 1;
 
