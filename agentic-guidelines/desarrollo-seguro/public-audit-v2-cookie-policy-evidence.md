@@ -131,3 +131,15 @@ Módulos en `apps/desarrollo-seguro/worker/src/public-audit-v2-cookie-policy-*.t
 - **Utilidad del contenido (R8).** Se considera utilizable un cuerpo con alguna tabla o con al menos 200 caracteres de texto visible, sin contar scripts, estilos, `noscript` ni plantillas. Umbral de implementación de CP2, pendiente de revisión.
 - **Sin puerto de navegador inyectado**, una lectura HTTP no utilizable termina como `not_interpretable`. Si el presupuesto de peticiones ya está agotado al necesitar el navegador, termina como `read_limit_exceeded`.
 - **Seguridad de red.** Solo HTTPS, sin credenciales ni puertos distintos de 443. Se rechazan IP literales y nombres internos no públicos. La resolución DNS del adaptador HTTP rechaza cualquier dirección no pública. Sin cookies, sin cuerpo de petición y con `accept-encoding: identity`.
+
+## 10. Notas de implementación CP3
+
+Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-passive-read.ts` (orquestación), `public-audit-v2-cookie-policy-passive-record.ts` (registro mínimo y origen del enlace) y su prueba `public-audit-v2-cookie-policy-passive-read.spec.ts`.
+
+- **Opción apagada.** `readPassiveCookiePolicy` recibe `option` con `enabled: false` por defecto. Apagada devuelve `disabled` sin pedir ninguna página. Ningún flag de entorno ni de compose la activa todavía; el informe no la consume (CP3 no cambia el informe).
+- **Enlaces.** Se reciben por parámetro. El snapshot de T2a (`public-audit-v2-notice-snapshot.ts`) no incluye enlaces.
+- **CMP.** CP2 usa todo el registro de CMP reconocidos; no hay un parámetro de «CMP detectado» que restrinja la selección. El registro informa del CMP del enlace elegido (`cmpId`, solo con prioridad 1).
+- **Registro (R9).** Solo `status`, `source` (prioridad, `cmpId`, desempate y número de otros candidatos), `declarations` (nombre y categoría cerrada), `declaredCount` y `textSha256`. No incluye el texto, la URL ni citas.
+- **Orden de lectura.** HTTP directo primero; el navegador es opcional y, sin puerto inyectado, una lectura HTTP no utilizable termina como `not_interpretable`.
+- **Puerto de navegador real (Chromium).** No implementado en CP3. Queda pendiente: el puerto sigue siendo solo un contrato (`PolicyBrowserPort`) y su prueba de integración con Chromium en loopback no existe todavía.
+- **Fuera de alcance de CP3.** Cruce con cookies observadas (CP4) y presentación (CP5).
