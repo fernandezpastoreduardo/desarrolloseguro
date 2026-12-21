@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
-import { PublicAuditReportView } from "./report/public-audit-report.js";
 import {
   PublicAuditV2ReadApiError,
   publicAuditV2ReadApi,
@@ -8,6 +7,7 @@ import {
   type PublicAuditV2ReadApi as PublicAuditV2ReadClient,
 } from "./public-audit-v2-api.js";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { loadPublicAuditReportChunk, type PublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { PublicAuditV2Frame } from "./public-audit-v2-frame.js";
 import {
   buildHistoryHref,
@@ -31,7 +31,7 @@ type PageState =
   | { kind: "history-ready"; hostname: string; entries: PublicAuditV2HistoryEntry[] }
   | { kind: "history-error"; message: string }
   | { kind: "report-loading" }
-  | { kind: "report-ready"; report: PublicAuditPublishedReportV2 }
+  | { kind: "report-ready"; report: PublicAuditPublishedReportV2; ReportView: PublicAuditReportChunk["PublicAuditReportView"] }
   | { kind: "report-error"; message: string };
 
 export type PublicAuditV2ReadApi = Pick<PublicAuditV2ReadClient, "loadHistory" | "loadReport">;
@@ -64,9 +64,10 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
         return;
       }
       setState({ kind: "report-loading" });
-      void api.loadReport(route.reportId, route.hostname ?? undefined)
-        .then((report) => {
-          if (active) setState({ kind: "report-ready", report });
+      // La vista del informe vive en su propio paquete: se pide a la vez que los datos.
+      void Promise.all([api.loadReport(route.reportId, route.hostname ?? undefined), loadPublicAuditReportChunk()])
+        .then(([report, { PublicAuditReportView }]) => {
+          if (active) setState({ kind: "report-ready", report, ReportView: PublicAuditReportView });
         })
         .catch((error: unknown) => {
           if (active) setState({ kind: "report-error", message: getSafeErrorMessage(error, true) });
@@ -129,7 +130,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
           <nav className="ds-audit-v2-report-page__navigation" aria-label="Navegación del informe V2">
             <a href={buildHistoryHref(state.report.hostname)}>Volver al historial de {state.report.hostname}</a>
           </nav>
-          <PublicAuditReportView report={state.report} />
+          <state.ReportView report={state.report} />
         </div>
       </PublicAuditV2Frame>
     );

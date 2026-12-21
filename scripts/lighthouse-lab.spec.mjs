@@ -92,18 +92,17 @@ test("measures the portal, the V2 route, the public home and one page per interi
 
 test("blocks every target by default once the redesign is closed (T10)", () => {
   const targets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({}) });
-  assert.ok(targets.filter(({ label }) => label !== "v2-report").every(({ gate }) => gate === GATE_BLOCKING));
+  assert.ok(targets.every(({ gate }) => gate === GATE_BLOCKING));
 });
 
-test("v2-report stays a temporary informational exception (95-96 on mobile, see the laboratory guide); every other app target blocks", () => {
+test("every V2 app target blocks, including v2-report (the 2026-12-19 exception ended with UI-21)", () => {
   const gates = Object.fromEntries(lighthouseTargets({ staticSiteGate: GATE_BLOCKING }).map(({ label, gate }) => [label, gate]));
-  assert.equal(gates["v2-report"], GATE_INFORMATIONAL);
-  for (const label of ["portal", "v2", "v2-history", "v2-progress"]) assert.equal(gates[label], GATE_BLOCKING, label);
-  const result = evaluateLighthouseTarget(makeReport({ performance: 79 }), {
+  for (const label of ["portal", "v2", "v2-history", "v2-report", "v2-progress"]) assert.equal(gates[label], GATE_BLOCKING, label);
+  const result = evaluateLighthouseTarget(makeReport({ performance: 95 }), {
     target: lighthouseTargets().find(({ label }) => label === "v2-report"), origin: ORIGIN,
   });
-  assert.deepEqual(result.blockingFailures, []);
-  assert.deepEqual(result.informationalFailures, ["performance: 79 < 96"]);
+  assert.deepEqual(result.blockingFailures, ["performance: 95 < 96"]);
+  assert.deepEqual(result.informationalFailures, []);
 });
 
 test("the static gate switch is explicit: only 'informational' relaxes the static pages and anything else invalid fails", () => {
@@ -113,7 +112,7 @@ test("the static gate switch is explicit: only 'informational' relaxes the stati
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "" }), /lighthouse_static_gate_invalid/u);
   assert.throws(() => resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "yes" }), /lighthouse_static_gate_invalid:yes/u);
   const relaxedTargets = lighthouseTargets({ staticSiteGate: resolveStaticSiteGate({ LIGHTHOUSE_STATIC_GATE: "informational" }) });
-  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2", "v2-history", "v2-progress"]);
+  assert.deepEqual(relaxedTargets.filter(({ gate }) => gate === GATE_BLOCKING).map(({ label }) => label), ["portal", "v2", "v2-history", "v2-report", "v2-progress"]);
 });
 
 test("an informational home below 96 is reported but does not fail the gate", () => {
