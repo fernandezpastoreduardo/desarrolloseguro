@@ -1,0 +1,66 @@
+import { PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES } from "./public-audit-v2-consent-reject-vocabulary.js";
+
+/**
+ * Vocabulario del detector negativo de aviso (V2, T1). El de rechazo se reutiliza del localizador de rechazo para no
+ * duplicar listas; aceptación y configuración son propias de este detector.
+ */
+
+export const NOTICE_ACCEPT_CONTROL_NAMES = [
+  "Aceptar",
+  "Aceptar todo",
+  "Aceptar todas",
+  "Aceptar cookies",
+  "Aceptar todas las cookies",
+  "Aceptar y cerrar",
+  "Accept",
+  "Accept all",
+  "Accept all cookies",
+  "Accepter",
+  "Tout accepter",
+  "Akzeptieren",
+  "Alle akzeptieren",
+  "Accetta",
+  "Accetta tutto",
+  "Aceitar",
+  "Aceitar tudo",
+] as const;
+
+export const NOTICE_SETTINGS_CONTROL_NAMES = [
+  "Configurar",
+  "Configurar cookies",
+  "Ajustes",
+  "Gestionar cookies",
+  "Personalizar",
+  "Manage",
+  "Manage cookies",
+  "Settings",
+  "Customize",
+  "Personnaliser",
+  "Einstellungen",
+  "Impostazioni",
+  "Configurações",
+] as const;
+
+/** Clases o identificadores que sugieren un aviso de consentimiento en contenedores habituales. */
+export const NOTICE_CONSENT_ATTRIBUTE_PATTERN = /cookie|consent|gdpr|rgpd/iu;
+
+export const NOTICE_GENERIC_CONTAINER_TAGS: ReadonlySet<string> = new Set(["dialog", "div", "section", "aside", "form"]);
+
+export const NOTICE_DIALOG_ROLES: ReadonlySet<string> = new Set(["dialog", "alertdialog"]);
+
+export const NOTICE_CONTROL_TAGS: ReadonlySet<string> = new Set(["button", "a"]);
+
+export const NOTICE_CONTROL_ROLES: ReadonlySet<string> = new Set(["button", "link"]);
+
+/** Normaliza una etiqueta: minúsculas, espacios colapsados y sin puntuación final. */
+export function normalizeNoticeLabel(label: string): string {
+  return label.trim().replace(/\s+/gu, " ").replace(/[.!:]+$/u, "").toLowerCase();
+}
+
+function toNormalizedSet(names: readonly string[]): ReadonlySet<string> {
+  return new Set(names.map(normalizeNoticeLabel));
+}
+
+export const NOTICE_ACCEPT_LABELS = toNormalizedSet(NOTICE_ACCEPT_CONTROL_NAMES);
+export const NOTICE_SETTINGS_LABELS = toNormalizedSet(NOTICE_SETTINGS_CONTROL_NAMES);
+export const NOTICE_REJECT_LABELS = toNormalizedSet(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES);
