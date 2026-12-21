@@ -227,3 +227,35 @@ Todas las preguntas de la ronda de 2026-12-20 quedan resueltas:
 - **Q12 (cubbe.es, `control_ambiguous`)**: decisión del desarrollador, 2026-12-21. Véase sección 2, regla 4.
 
 Pendiente, sin resolver: la especificación de Luna (T0b). No hay preguntas abiertas del abogado.
+
+## 7. Dictamen #12 — decidido por el abogado, sustituye a la decisión previa
+
+Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-cookies-unrecognized-and-evidence.md), respuesta a la [consulta 8](legal-consulta-8-cookies-unrecognized.md) (2026-12-21). Por la norma 32, prevalece sobre las decisiones previas que entren en conflicto.
+
+### 7.1 Funciones de Luna en la ausencia de aviso (dictamen §8)
+
+La tabla autorizada y prohibida de Luna se define en la spec de política, sección 11.5. Para esta regla se aplica sin excepción:
+
+- Luna `absent` es una observación visual. No determina la exención legal, no presume finalidades, no transforma un `indeterminate` en incumplimiento, no asigna cuantías y no modifica la puntuación.
+- Las evidencias de Luna no sustituyen las evidencias originales (capturas y registro del detector).
+- Un `indeterminate` de Luna o una contradicción con la instrumentación determinista solo activa la regla A con tope 50, como ya establece la sección 2.
+
+### 7.2 Estados sin conclusión y puntuación (dictamen §4.c)
+
+- Un `indeterminate` no equivale a ausencia de aviso ni a cumplimiento. Su puntuación es provisional o parcial.
+- Una puntuación de 100/100 no es evaluación completa si quedan comprobaciones indeterminadas. Se aplica la regla de la spec de consentimiento, sección 11.2.
+- La fórmula de cobertura y completitud sigue **PENDIENTE** (spec de consentimiento, sección 11.2).
+
+### 7.3 Conservación de evidencias de la ausencia publicada (dictamen §6.a)
+
+**Decidido por el abogado, sustituye a la decisión previa** de 30 días para las evidencias que sustentan un hallazgo publicado. Se aplica la tabla de la spec de política, sección 11.6:
+
+- Candidato publicado: mientras permanezca publicado y 12 meses adicionales.
+- Incumplimiento acreditado: mientras permanezca publicado y 3 años adicionales.
+- Reclamación: hasta su resolución y la finalización de los plazos aplicables.
+- Evidencias sin hallazgo relevante: 30 días.
+
+**PENDIENTE (no decidido por el agente):**
+
+- Si la regla de «omisión» del dictamen (§6.b: conservar la evidencia completa y el registro de búsqueda, sin fragmento aislado) se aplica también a la ausencia de aviso. El dictamen la formula para la ausencia de información, no para la de aviso. El desarrollador debe decidirlo.
+- Privacidad y RGPD de conservar capturas con datos personales, y su política de acceso y eliminación (spec de política, sección 11.6).

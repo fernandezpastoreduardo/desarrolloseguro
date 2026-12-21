@@ -206,3 +206,41 @@ Estas decisiones resuelven los puntos abiertos de la versión anterior de esta s
 - **U5. Confirmación del caso C (desarrollador).** El caso C se deriva de la decisión P4 (solo sin ningún control). Debe confirmarse que un CMP reconocido sin controles y sin cookies no exentas da «no aplica».
 - **U6. Resultado de D10, segunda viñeta (desarrollador).** La especificación dice que la cookie de tercero declarada de seguimiento impide «no aplica» y sigue el flujo de cookies no exentas (caso D). Debe confirmarse que ese es el resultado y no otro.
 - **U7. Conflicto con la decisión 5 de la spec de política (desarrollador y abogado).** Ver sección 5. Debe confirmarse el alcance del cambio para la etapa de consentimiento antes de NA8.
+
+## 11. Dictamen #12 — decidido por el abogado, sustituye a la decisión previa
+
+Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-cookies-unrecognized-and-evidence.md), respuesta a la [consulta 8](legal-consulta-8-cookies-unrecognized.md) (2026-12-21). Por la norma 32, el dictamen prevalece sobre las decisiones previas del desarrollador que entren en conflicto. Cada punto indica su sección del dictamen.
+
+### 11.1 Puntos abiertos resueltos
+
+- **U1. Política localizada pero no leída (caso J) — decidido por el abogado, sustituye a la decisión previa.** Estados de acceso de la sección 11.4 de la spec de política. `not_found`, `unavailable`, `access_restricted`, `unsupported_format` e `indeterminate` no penalizan y dejan la etapa `incomplete` (provisional). `verified_deficiency` sigue el hallazgo acreditado con tope 50. El caso J nunca da «no aplica». Dictamen §2.c y §7.
+- **U2. Cookie propia desconocida — decidido por el abogado.** Una cookie de primera parte no reconocida por el catálogo impide «no aplica». Su finalidad queda `indeterminate`, con 0 puntos y sin cuantía. Estar asociada al dominio auditado no permite presumir finalidad técnica ni exención. Dictamen §3.b. Resuelve U2 y el caso de cookies propias de la sección 3.
+- **U3. Definición de tercero — decidido por el abogado.** Criterio técnico: dominio registrable (eTLD+1, con lista de sufijos públicos actualizada). Un subdominio del sitio cuenta como mismo dominio registrable, incluso si lo opera un proveedor por delegación DNS o CNAME. Dictamen §3.a. Descargo obligatorio, literal:
+
+  > La clasificación por dominio se realiza atendiendo al ámbito técnico de las tecnologías identificadas. Esta clasificación no determina por sí misma la identidad jurídica de las entidades que intervienen en el tratamiento, su relación empresarial ni su condición de responsable, encargado o tercero.
+
+- **U4. Botones «Entendido», «Cerrar» u «OK» — decidido por el abogado, confirma la decisión del desarrollador.** Un control que solo cierra un aviso informativo no es un control de consentimiento para D8. No se presume la validez de un consentimiento por la mera existencia de un botón «Aceptar»: se atiende a función, contexto y comportamiento efectivo. Un aviso informativo no impide «no aplica» si todas las tecnologías identificadas están justificadamente exentas. Dictamen §4.a.
+- **U5. CMP sin controles visibles — decidido por el abogado.** Compatible con «no aplica» solo cuando las tecnologías acreditadas son exentas. Dictamen §4.b:
+
+  | Escenario | Estado |
+  |---|---|
+  | CMP presente y únicamente tecnologías exentas acreditadas | `not_applicable` |
+  | CMP presente y tecnologías de finalidad desconocida | `indeterminate` |
+  | CMP presente y tecnologías no exentas | `applicable` |
+  | CMP presente con declaración de tecnologías no exentas no observadas | Discrepancia de alcance, evaluada aparte |
+  | CMP presente y errores que impiden completar la observación | `indeterminate` |
+
+  Si hay indicios concretos de que el CMP oculta, bloquea o condiciona tecnologías no evaluadas, se considera insuficiente la cobertura. La presencia del CMP no prevalece sobre las evidencias de las tecnologías utilizadas.
+
+- **Caso D (tecnologías de terceros declaradas de seguimiento) — decidido por el abogado.** Una cookie declarada analítica, publicitaria o de seguimiento impide «no aplica» como indicio cualificado. Tiene 0 puntos, es candidato a incumplimiento si se instala sin consentimiento y no lleva cuantía publicable. Dictamen §1.b. Ver la spec de política, sección 11.1.
+
+### 11.2 Estados y puntuación
+
+- **Correspondencia con la puntuación (dictamen §4.c).** `not_applicable` es una etapa completada y no aplicable, y su puntuación se calcula excluyendo la comprobación. `indeterminate` es una etapa incompleta o no concluyente, con puntuación provisional o parcial. `applicable` sigue la evaluación ordinaria.
+- **Tres variables separadas (criterio nuevo, dictamen §4.c).** Puntuación (valoración de los resultados acreditados), cobertura (proporción de comprobaciones evaluadas) y completitud (comprobaciones relevantes pendientes o indeterminadas).
+- **Regla de 100/100.** Una puntuación de 100/100 no es evaluación completa si hay comprobaciones relevantes indeterminadas. Si se publica una puntuación provisional, se indica su alcance. No se concede ni renueva un sello de certificación con una puntuación elevada que excluya comprobaciones esenciales no concluyentes.
+- **PENDIENTE (no decidido).** La fórmula de cobertura y de completitud. El abogado la pide revisada antes del despliegue público (dictamen, conclusión, reservas). Hasta que el desarrollador la decida, no se implementa esa parte.
+
+### 11.3 Luna en esta etapa
+
+Luna sigue sin intervenir en «no aplica» (decisión P10). La función y los límites de Luna se describen en la sección 11.5 de la spec de política.
