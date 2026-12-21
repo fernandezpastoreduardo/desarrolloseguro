@@ -4,6 +4,12 @@ import {
   PublicAuditLunaEvidenceRetentionErrorV1,
   PUBLIC_AUDIT_LUNA_EVIDENCE_RETENTION_CLASSES_V1,
 } from "./public-audit-luna-evidence-retention-v1.js";
+import {
+  liftPublicAuditLunaLegalHoldV1,
+  placePublicAuditLunaLegalHoldV1,
+  PublicAuditLunaLegalHoldErrorV1,
+  type PublicAuditLunaLegalHoldV1,
+} from "./public-audit-luna-evidence-legal-hold-v1.js";
 
 const CAPTURED = "2026-12-21T10:00:00.000Z";
 
@@ -11,10 +17,23 @@ function errorCodeOf(action: () => unknown): string {
   try {
     action();
   } catch (error) {
-    if (error instanceof PublicAuditLunaEvidenceRetentionErrorV1) return error.code;
+    if (
+      error instanceof PublicAuditLunaEvidenceRetentionErrorV1 ||
+      error instanceof PublicAuditLunaLegalHoldErrorV1
+    ) {
+      return error.code;
+    }
     throw error;
   }
   throw new Error("se esperaba un error");
+}
+
+function liftedHold(legalReviewDate: string): PublicAuditLunaLegalHoldV1 {
+  return liftPublicAuditLunaLegalHoldV1(placePublicAuditLunaLegalHoldV1({ placedAt: "2027-01-05T00:00:00.000Z" }), {
+    liftedAt: "2027-01-06T00:00:00.000Z",
+    reason: "Revisión jurídica",
+    legalReviewDate,
+  });
 }
 
 describe("retención de evidencias de Luna: sin hallazgo", () => {
@@ -22,6 +41,7 @@ describe("retención de evidencias de Luna: sin hallazgo", () => {
     expect(computePublicAuditLunaEvidenceRetentionV1({ clase: "sin_hallazgo", capturedAt: CAPTURED })).toEqual({
       expiresAt: "2027-01-20T10:00:00.000Z",
       basis: "default_capture_period",
+      reviewDueAt: null,
     });
   });
 
@@ -51,7 +71,7 @@ describe("retención de evidencias de Luna: candidato publicado", () => {
         publishedAt: "2027-01-10T09:00:00.000Z",
         withdrawnAt: null,
       }),
-    ).toEqual({ expiresAt: null, basis: "published_not_withdrawn" });
+    ).toEqual({ expiresAt: null, basis: "published_not_withdrawn", reviewDueAt: null });
   });
 
   it("tras la retirada conserva 12 meses adicionales", () => {
@@ -62,7 +82,11 @@ describe("retención de evidencias de Luna: candidato publicado", () => {
         publishedAt: "2027-01-10T09:00:00.000Z",
         withdrawnAt: "2027-03-15T08:00:00.000Z",
       }),
-    ).toEqual({ expiresAt: "2028-03-15T08:00:00.000Z", basis: "candidate_withdrawn_plus_12_months" });
+    ).toEqual({
+      expiresAt: "2028-03-15T08:00:00.000Z",
+      basis: "candidate_withdrawn_plus_12_months",
+      reviewDueAt: null,
+    });
   });
 
   it("la retirada el mismo instante de la publicación cuenta como retirada válida", () => {
@@ -108,7 +132,7 @@ describe("retención de evidencias de Luna: incumplimiento acreditado publicado"
         publishedAt: "2027-01-10T09:00:00.000Z",
         withdrawnAt: null,
       }),
-    ).toEqual({ expiresAt: null, basis: "published_not_withdrawn" });
+    ).toEqual({ expiresAt: null, basis: "published_not_withdrawn", reviewDueAt: null });
   });
 
   it("tras la retirada conserva 3 años adicionales", () => {
@@ -119,7 +143,7 @@ describe("retención de evidencias de Luna: incumplimiento acreditado publicado"
         publishedAt: "2027-01-10T09:00:00.000Z",
         withdrawnAt: "2027-03-15T08:00:00.000Z",
       }),
-    ).toEqual({ expiresAt: "2030-03-15T08:00:00.000Z", basis: "accredited_withdrawn_plus_36_months" });
+    ).toEqual({ expiresAt: "2030-03-15T08:00:00.000Z", basis: "accredited_withdrawn_plus_36_months", reviewDueAt: null });
   });
 
   it("el 29 de febrero + 3 años cae el 28 de febrero", () => {
@@ -152,22 +176,133 @@ describe("retención de evidencias de Luna: incumplimiento acreditado publicado"
   });
 });
 
-describe("retención de evidencias de Luna: reclamación", () => {
-  it("con reclamación abierta no tiene vencimiento fijo: se conserva hasta resolución", () => {
-    expect(computePublicAuditLunaEvidenceRetentionV1({ clase: "reclamacion", capturedAt: CAPTURED })).toEqual({
-      expiresAt: null,
-      basis: "open_claim_until_resolution",
-    });
+describe("retención de evidencias de Luna: conservación excepcional (legal_hold)", () => {
+  const placedAt = "2027-01-05T00:00:00.000Z";
+
+  it("activa, no tiene vencimiento fijo y fija la primera revisión 6 meses después de la colocación", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: { clase: "sin_hallazgo", capturedAt: CAPTURED },
+        hold: placePublicAuditLunaLegalHoldV1({ placedAt }),
+      }),
+    ).toEqual({ expiresAt: null, basis: "legal_hold_active", reviewDueAt: "2027-07-05T00:00:00.000Z" });
+  });
+
+  it("no se levanta por el mero transcurso del plazo ordinario: sigue sin vencimiento años después", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: { clase: "sin_hallazgo", capturedAt: "2020-01-01T00:00:00.000Z" },
+        hold: placePublicAuditLunaLegalHoldV1({ placedAt: "2020-01-02T00:00:00.000Z" }),
+      }).expiresAt,
+    ).toBeNull();
+  });
+
+  it("no se levanta por el cierre de la incidencia: una retirada publicada sigue sin vencimiento mientras esté activa", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: {
+          clase: "acreditado_publicado",
+          capturedAt: CAPTURED,
+          publishedAt: "2027-01-10T09:00:00.000Z",
+          withdrawnAt: "2027-02-01T00:00:00.000Z",
+        },
+        hold: placePublicAuditLunaLegalHoldV1({ placedAt }),
+      }),
+    ).toEqual({ expiresAt: null, basis: "legal_hold_active", reviewDueAt: "2027-07-05T00:00:00.000Z" });
+  });
+
+  it("la revisión periódica se cuenta desde la última revisión registrada", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: { clase: "sin_hallazgo", capturedAt: CAPTURED },
+        hold: { status: "active", placedAt, lastReviewedAt: "2027-06-30T12:00:00.000Z" },
+      }).reviewDueAt,
+    ).toBe("2027-12-30T12:00:00.000Z");
+  });
+
+  it("levantada, la expiración es la posterior entre el vencimiento ordinario y la revisión jurídica (ordinario posterior)", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: {
+          clase: "candidato_publicado",
+          capturedAt: CAPTURED,
+          publishedAt: "2027-01-10T09:00:00.000Z",
+          withdrawnAt: "2027-03-15T08:00:00.000Z",
+        },
+        hold: liftedHold("2027-06-01T00:00:00.000Z"),
+      }),
+    ).toEqual({ expiresAt: "2028-03-15T08:00:00.000Z", basis: "legal_hold_lifted", reviewDueAt: null });
+  });
+
+  it("levantada, la expiración es la posterior entre el vencimiento ordinario y la revisión jurídica (revisión posterior)", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: { clase: "sin_hallazgo", capturedAt: CAPTURED },
+        hold: liftedHold("2028-01-10T00:00:00.000Z"),
+      }),
+    ).toEqual({ expiresAt: "2028-01-10T00:00:00.000Z", basis: "legal_hold_lifted", reviewDueAt: null });
+  });
+
+  it("levantada sobre una evidencia que sigue publicada, no tiene vencimiento fijo", () => {
+    expect(
+      computePublicAuditLunaEvidenceRetentionV1({
+        clase: "legal_hold",
+        underlying: { clase: "candidato_publicado", capturedAt: CAPTURED, publishedAt: "2027-01-10T09:00:00.000Z", withdrawnAt: null },
+        hold: liftedHold("2027-06-01T00:00:00.000Z"),
+      }),
+    ).toEqual({ expiresAt: null, basis: "legal_hold_lifted", reviewDueAt: null });
+  });
+
+  it("rechaza una colocación anterior a la captura", () => {
+    expect(
+      errorCodeOf(() =>
+        computePublicAuditLunaEvidenceRetentionV1({
+          clase: "legal_hold",
+          underlying: { clase: "sin_hallazgo", capturedAt: CAPTURED },
+          hold: placePublicAuditLunaLegalHoldV1({ placedAt: "2026-12-20T23:59:59.999Z" }),
+        }),
+      ),
+    ).toBe("hold_before_capture");
+  });
+
+  it("rechaza una conservación con estado desconocido y no la trata como activa", () => {
+    expect(
+      errorCodeOf(() =>
+        computePublicAuditLunaEvidenceRetentionV1({
+          clase: "legal_hold",
+          underlying: { clase: "sin_hallazgo", capturedAt: CAPTURED },
+          hold: { status: "reclamacion", placedAt, lastReviewedAt: placedAt } as unknown as PublicAuditLunaLegalHoldV1,
+        }),
+      ),
+    ).toBe("invalid_hold");
+  });
+
+  it("rechaza una conservación sin fecha de colocación en lugar de asumir una", () => {
+    expect(
+      errorCodeOf(() =>
+        computePublicAuditLunaEvidenceRetentionV1({
+          clase: "legal_hold",
+          underlying: { clase: "sin_hallazgo", capturedAt: CAPTURED },
+          hold: { status: "active" } as unknown as PublicAuditLunaLegalHoldV1,
+        }),
+      ),
+    ).toBe("invalid_instant");
   });
 });
 
 describe("retención de evidencias de Luna: validación de entradas", () => {
-  it("expone las cuatro clases cerradas del régimen", () => {
+  it("expone las cuatro clases cerradas del régimen, con la conservación excepcional en lugar de reclamación", () => {
     expect([...PUBLIC_AUDIT_LUNA_EVIDENCE_RETENTION_CLASSES_V1]).toEqual([
       "sin_hallazgo",
       "candidato_publicado",
       "acreditado_publicado",
-      "reclamacion",
+      "legal_hold",
     ]);
   });
 
@@ -176,6 +311,22 @@ describe("retención de evidencias de Luna: validación de entradas", () => {
       typeof computePublicAuditLunaEvidenceRetentionV1
     >[0];
     expect(errorCodeOf(() => computePublicAuditLunaEvidenceRetentionV1(input))).toBe("unknown_class");
+  });
+
+  it("rechaza la clase retirada 'reclamacion'", () => {
+    const input = { clase: "reclamacion", capturedAt: CAPTURED } as unknown as Parameters<
+      typeof computePublicAuditLunaEvidenceRetentionV1
+    >[0];
+    expect(errorCodeOf(() => computePublicAuditLunaEvidenceRetentionV1(input))).toBe("unknown_class");
+  });
+
+  it("no admite una conservación anidada dentro de otra", () => {
+    const nested = {
+      clase: "legal_hold",
+      underlying: { clase: "legal_hold", capturedAt: CAPTURED },
+      hold: placePublicAuditLunaLegalHoldV1({ placedAt: CAPTURED }),
+    } as unknown as Parameters<typeof computePublicAuditLunaEvidenceRetentionV1>[0];
+    expect(errorCodeOf(() => computePublicAuditLunaEvidenceRetentionV1(nested))).toBe("unknown_class");
   });
 
   it.each([
