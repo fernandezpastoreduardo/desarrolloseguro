@@ -1,17 +1,16 @@
 # Cómo se ve el estado del navegador antes de elegir en el informe público
 
-Esta guía explica qué muestra la sección **«Cookies, almacenamiento y terceros antes de elegir»** del informe público V2 y cómo leerla. El dato de origen (qué se mide y qué nunca se guarda) está en [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md).
+Esta guía explica qué muestra el bloque **«Qué guarda tu navegador y con quién se conecta»** del informe público V2 y cómo leerlo. Es uno de los bloques del informe descrito en [las vistas V2](public-audit-v2-report-view.md). El dato de origen (qué se mide y qué nunca se guarda) está en [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md).
 
 ## Cuándo aparece
 
-- Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, la sección no se dibuja y el enlace «Cookies y terceros» no aparece en la navegación.
-- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye una segunda sección, **«Cookies, almacenamiento y terceros tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, la sección no se dibuja. Esta segunda sección no tiene enlace propio en el menú de secciones.
+- Solo aparece en informes V2 que incluyen evidencia de navegador antes de elegir. Si el informe no la tiene, el bloque no se dibuja. El informe no tiene índice ni enlaces internos: los bloques se leen en secuencia.
+- **Tras rechazar.** Cuando la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_REJECT_ENABLED` está activa (activada en producción desde 2026-12-18; con `false` el informe es el anterior) y el clic de rechazo se aplicó, el informe incluye un segundo bloque con el mismo título y la etiqueta **«Estado observado tras rechazar»**, con las mismas columnas y totales propios. Solo muestra lo observado después del rechazo; nunca mezcla esas filas con las de antes de elegir. Si no hubo lectura tras rechazar, el bloque no se dibuja. Las dos fases se distinguen por esa etiqueta (la de la primera es **«Estado observado antes de elegir»**).
 - Los informes de producción incluyen esa evidencia desde el 2026-12-17, porque el procesador con navegador está activado. La vista la muestra cuando está presente.
-- Su enlace está al final del menú de secciones del informe, junto a «Mediciones».
 
 ## Qué contiene, en orden
 
-1. **Encabezado y explicación.** Indica que lo observado es el estado antes de cualquier elección de consentimiento, y que se publican nombres, dominios y atributos, nunca valores.
+1. **Encabezado y explicación.** Un recuadro «Qué significa» explica qué es una cookie y qué es un tercero. Indica que lo observado es el estado antes de cualquier elección de consentimiento, y que se publican nombres, dominios y atributos, nunca valores.
    Después muestra la **fecha de observación** (la más temprana de las filas, en UTC) y las **condiciones de medición**: observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas, sin interactuar con el aviso de cookies. Si ninguna fila trae fecha, lo indica como «Fecha de observación no disponible».
 2. **Totales.** Tres cifras: cookies, claves de almacenamiento y peticiones a terceros.
 3. **Leyenda.**
@@ -23,7 +22,7 @@ Esta guía explica qué muestra la sección **«Cookies, almacenamiento y tercer
    - el número de cookies, claves y peticiones asociadas.
    Si ningún elemento coincide con el catálogo, el bloque lo dice expresamente.
 5. **No reconocidos en nuestro catálogo.** Solo recuentos, con la misma advertencia de que no se atribuye finalidad ni acusación.
-6. **Detalle observado.** Una tabla con una fila por elemento:
+6. **Detalle observado.** Una tabla con una fila por elemento, dentro de un plegable técnico («Detalle técnico: tabla de evidencias») que empieza cerrado:
 
    | Columna | Qué significa |
    | --- | --- |
@@ -68,6 +67,6 @@ Los incumplimientos legales se nombran como tales cuando la evidencia los acredi
 
 ## Accesibilidad
 
-- La sección es una región con nombre («Cookies, almacenamiento y terceros antes de elegir»).
+- El bloque es una región con nombre; el nombre incluye la etiqueta de la fase para distinguir las dos.
 - Los iconos son decorativos: la categoría siempre aparece en texto junto a ellos.
 - La tabla tiene cabeceras de columna y de fila, y el contenedor desplazable es enfocable.
