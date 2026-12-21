@@ -48,8 +48,8 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
   it("lists the candidate under «Pendiente de confirmar» with its neutral copy, never as an accredited breach", () => {
     render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
 
-    expect(screen.getByText("No hay hallazgos acreditados en este informe.")).toBeInTheDocument();
-    const pending = screen.getByText("Pendiente de confirmar (1)").closest("details")!;
+    expect(screen.queryByRole("region", { name: "Incumplimientos legales acreditados" })).not.toBeInTheDocument();
+    const pending = screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" });
     const finding = within(pending).getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
     expect(within(finding).getByText(/No se atribuye una infracción legal\./u)).toBeInTheDocument();
     expect(within(finding).getByText(/Posible · Tras rechazar/u)).toBeInTheDocument();
@@ -66,19 +66,19 @@ describe("pending request candidate after rejecting (tracker_request_after_rejec
 
   it("never renders a legal consequence, a fine or a breach heading for the candidate", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={requestCandidateReport()} />);
-    expect(screen.queryByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Incumplimiento legal acreditado|Multa máxima prevista|Calificación legal/u);
   });
 
   it("renders an attempt that was not completed with its own copy, never as a transmission", () => {
     render(<PublicAuditReportFindingsSection report={requestCandidateReport(OBSERVED_AT, true)} />);
-    const pending = screen.getByText("Pendiente de confirmar (1)").closest("details")!;
+    const pending = screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" });
     const finding = within(pending).getByRole("heading", { level: 3, name: ATTEMPT_TITLE }).closest("li")!;
     expect(within(finding).getByText(/La petición no llegó a completarse, por lo que no se acredita transmisión alguna\./u))
       .toBeInTheDocument();
     expect(within(finding).getByText(/Posible · Tras rechazar/u)).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: CANDIDATE_TITLE })).not.toBeInTheDocument();
-    expect(screen.queryByText("No hay hallazgos acreditados en este informe.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Incumplimientos legales acreditados" })).not.toBeInTheDocument();
   });
 
   it("says the observation date is unavailable instead of inventing one", () => {

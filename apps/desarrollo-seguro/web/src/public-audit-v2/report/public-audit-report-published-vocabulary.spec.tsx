@@ -7,7 +7,7 @@ import { legalPresentationReport } from "../test-support/legal-report-fixture.js
 import { findVocabularyViolations } from "../test-support/published-vocabulary.js";
 
 const MODES: readonly PublicAuditReportV2FixtureMode[] = [
-  "complete", "incomplete", "grave-cap", "critical-cap", "unknown-destination", "browser-state",
+  "complete", "incomplete", "grave-cap", "critical-cap", "unknown-destination", "browser-state", "legitimate-interest",
 ];
 
 describe("published vocabulary of the V2 report", () => {

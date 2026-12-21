@@ -315,6 +315,13 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - el e2e de `public-portal.spec.ts` que afirma «Capturando el tráfico» o «Análisis de esta sesión» se actualiza en la misma tarea;
   - el objetivo Lighthouse `v2-progress` de UI-3 queda ≥ 96.
 - **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 se mantienen hasta UI-17.
+- **Decisiones aprobadas por el desarrollador (2026-12-21):**
+  - UI-10: el chip «Completo» usa tono neutro, sin check.
+  - UI-13: las dos fases del estado del navegador comparten título y se distinguen por el eyebrow; el nombre accesible incluye el eyebrow.
+  - UI-11: los hechos acreditados no legales van en un plegable cerrado «Otros hechos acreditados (N)».
+  - UI-14a: una conexión es «Medido» si su certeza es `confirmed` e «Incompleto» si no.
+  - UI-15: sin explicación llana aparte (opción a); el bloque va como en la lámina b80 y la spec §6.2.
+  - UI-16a (aceptadas por el orquestador): ruta `/app/v2/?view=history` y enlace «Consultar informes anteriores».
 
 ### UI-9b · Apertura automática del informe
 
@@ -355,6 +362,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - candidatos y pistas de Luna con su texto exacto y «no forma parte de la puntuación»;
   - «Cómo se formó la nota» va en `TechnicalDetails` cerrado, en lenguaje técnico.
 - **Aceptación:** pruebas de literalidad y vocabulario en verde; las pruebas actuales de hallazgos legales siguen en verde, o se actualizan en la misma tarea sin cambiar ningún texto jurídico.
+- **Estado:** implementada. `PublicAuditReportFindingsSection` pinta los bloques `legal-findings`, `legal-procedure` y `pending-findings` (`report/blocks/`) sobre `ReportBlock` y `FactCard` (nuevo en `ui/`), más dos plegables cerrados (otros hechos acreditados no legales y «Cómo se formó la nota»). Fuentes citadas como texto, sin anclas. Falta registrar los bloques en `report-block-registry.tsx` (otro PR).
 
 ### UI-12 · Recorrido del consentimiento
 
@@ -406,10 +414,12 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas:**
   - `blockTitle` y `text` literales del informe;
   - nivel «Hecho medido» y fase «Estado inicial del aviso de cookies»;
-  - explicación llana breve aparte, que no añade calificación ni consecuencia (D-UI-6);
+  - eyebrow «Opciones del aviso», `blockTitle` literal como título, `LevelBadge` «Hecho medido», fase «Estado inicial del aviso de cookies» y `text` literal, como en la lámina b80 y la spec §6.2;
+  - sin explicación llana aparte (decisión del desarrollador, 2026-12-21, opción a) y sin calificación ni consecuencia añadidas;
   - sin cuantías ni precepto;
   - `select` devuelve `null` si el campo no existe.
 - **Aceptación:** prueba de literalidad contra el texto de la pieza A del dictamen #6 en `public-audit-v2-legitimate-interest-options.md`; vocabulario en verde.
+- **Estado:** implementada (feat/v2-report-ui-15b): bloque `legitimate-interest` (order 80) con presentador puro, `LevelBadge` «Hecho medido» y fase; título y texto literales del informe; sin el campo no se pinta; fixture `legitimate-interest`.
 
 ### UI-16a · Vista «Solicitar análisis»
 
@@ -423,6 +433,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - sin «V2» visible en eyebrows ni títulos;
   - se retira la lista «Análisis de esta sesión».
 - **Aceptación:** los e2e y specs que afirman los textos antiguos se actualizan en la misma tarea; capturas.
+- **Estado:** implementada. `/app/v2/` abre `PublicAuditV2RequestView` (h1 «Mira qué hace una web con tus datos», tres pasos con pictograma, formulario de dominio sin casilla de autorización (retirada por #287) y enlace «Consultar informes anteriores» a `/app/v2/?view=history`, ruta nueva `view=history` en `public-audit-v2-routes.ts`). Al admitirse navega a la vista de progreso. La vista de historial actual sigue en `public-audit-v2-page.tsx` hasta UI-16b, sin «V2» en el eyebrow y sin la sección de solicitud.
 
 ### UI-16b · Vista «Consultar historial»
 
