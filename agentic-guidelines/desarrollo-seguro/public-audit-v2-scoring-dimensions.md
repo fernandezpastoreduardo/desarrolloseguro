@@ -192,3 +192,43 @@ Preguntas reales. Cada una indica qué tarea bloquea.
 - Accesibilidad: dimensión futura con peso cero en V2 según el dictamen #9 (spec public-audit-v2-accessibility.md); no modifica la nota.
 - Seguridad y transparencia: entrevista propia cuando tengan medición.
 - Vista de las dimensiones en el informe: spec de presentación aparte.
+
+## Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la puntuación. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 1.a, 1.b, 6 y 8.
+
+### Estados de comprobación no concluyente
+
+| Estado | Penalización | Completitud |
+|---|---|---|
+| `timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted`, `unsupported_format` | 0 | Incompleta |
+
+Son resultados informativos. No acreditan incumplimiento. «Acceso restringido por el sitio» solo con evidencia de que la restricción procede del sitio o de su infraestructura; si no, texto neutro. `unsupported_format` no tiene texto propio aprobado (pendiente).
+
+### Topes y parámetros
+
+- Incumplimiento informativo acreditado: tope 50/100. La cuantía no se multiplica por el número de omisiones.
+- Instalación sin consentimiento con ausencia acreditada de mecanismo visible: tope 39/100.
+- Candidato a incumplimiento: 0 puntos.
+- Comprobación incompleta: sin penalización directa.
+- Sin acumulación automática por los mismos hechos.
+- Los incumplimientos acreditados conservan sus topes aunque otras comprobaciones sigan indeterminadas.
+
+### Provisionalidad y sello
+
+Decidido por el abogado, sustituye a la decisión previa: la puntuación con comprobaciones esenciales indeterminadas es **provisional** y no se concede sello.
+
+| Circunstancia | Puntuación | Sello |
+|---|---|---|
+| Comprobaciones esenciales completas | Definitiva | Según criterios de concesión |
+| Comprobaciones esenciales indeterminadas | Provisional | No |
+| Incumplimientos acreditados y otras comprobaciones indeterminadas | Provisional, manteniendo topes | No |
+| Error general que invalida la auditoría | No calculable | No |
+
+Texto breve junto a la puntuación: «Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.» El texto ampliado está en el dictamen, apartado 6.
+
+Sellos activos: si una nueva auditoría es indeterminada, se muestra el estado «Verificación pendiente» (texto literal en el dictamen). No se interpreta como nuevo incumplimiento y se diferencia de la retirada motivada por incumplimientos acreditados.
+
+### Pendiente no decidido
+
+- Duración de la suspensión, condiciones de reactivación y su inclusión en las condiciones de concesión y mantenimiento del sello. Fundamento citado por el abogado: arts. 5 y 7 de la Ley 3/1991, cuando resulte aplicable.
