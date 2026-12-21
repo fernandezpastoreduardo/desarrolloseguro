@@ -10,6 +10,7 @@ import { lighthouseApiFixtures } from "./lighthouse-api-fixtures.mjs";
 import {
   createLighthouseStaticServer,
   encodeLighthouseResponse,
+  readGeneratedContentSecurityPolicy,
   resolveLighthouseAssetPath,
   resolveLighthouseRoute,
   lighthouseMimeType,
@@ -178,6 +179,33 @@ test("serves only the two V2 API fixtures with no-store and keeps every other /a
       assert.equal((await fetchHttps(port, path)).status, 404, path);
     }
     assert.equal((await fetchHttps(port, `${root}/reports/${reportId}`, "POST")).status, 405);
+  } finally {
+    await new Promise((resolveClose) => server.close(() => resolveClose()));
+  }
+});
+
+test("sends the generated Content-Security-Policy like production nginx, and none when the build has no policy file", async () => {
+  const workdir = mkdtempSync(join(tmpdir(), "ds-lighthouse-csp-test-"));
+  const dist = join(workdir, "dist");
+  mkdirSync(dist, { recursive: true });
+  writeFileSync(join(dist, "index.html"), "<!doctype html>APP");
+  assert.equal(readGeneratedContentSecurityPolicy(dist), undefined);
+  writeFileSync(join(dist, "nginx-security-headers.conf"), `add_header Content-Security-Policy "default-src 'self'; script-src 'sha256-abc' 'strict-dynamic'" always;\n`);
+  assert.equal(readGeneratedContentSecurityPolicy(dist), "default-src 'self'; script-src 'sha256-abc' 'strict-dynamic'");
+  writeFileSync(join(dist, "nginx-security-headers.conf"), "add_header X-Other nope always;\n");
+  assert.throws(() => readGeneratedContentSecurityPolicy(dist), /lighthouse_csp_header_unreadable/);
+  writeFileSync(join(dist, "nginx-security-headers.conf"), `add_header Content-Security-Policy "default-src 'self'" always;\n`);
+  const keyPath = join(workdir, "key.pem");
+  const certPath = join(workdir, "cert.pem");
+  execFileSync("openssl", [
+    "req", "-x509", "-newkey", "rsa:2048", "-nodes", "-keyout", keyPath, "-out", certPath,
+    "-subj", "/CN=127.0.0.1", "-addext", "subjectAltName=IP:127.0.0.1", "-days", "1",
+  ], { stdio: "ignore" });
+  const server = createLighthouseStaticServer({ distDirectory: dist, key: readFileSync(keyPath), cert: readFileSync(certPath) });
+  await new Promise((resolveListen) => server.listen(0, "127.0.0.1", resolveListen));
+  try {
+    const app = await fetchHttps(server.address().port, "/app/");
+    assert.equal(app.headers["content-security-policy"], "default-src 'self'");
   } finally {
     await new Promise((resolveClose) => server.close(() => resolveClose()));
   }
