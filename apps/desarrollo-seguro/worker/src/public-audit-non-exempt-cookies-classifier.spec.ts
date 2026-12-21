@@ -5,7 +5,17 @@ import { nonExemptCategoryOf } from "./public-audit-non-exempt-cookie-categories
 
 const SITE = "www.example-site.es";
 
-const ZERO = { analytics: 0, advertising: 0 };
+const ZERO = { analytics: 0, advertising: 0, heatmap: 0, social: 0 };
+
+/** Reconocedor sintético: cualquier cookie se reconoce como de la categoría indicada. */
+type SyntheticCategory = "social" | "heatmap" | "analytics" | "advertising" | "unclassified";
+
+const recognizerFor = (category: SyntheticCategory) => ({
+  classifyTrackerCookie: (): PrivacyTrackerCookieClassification =>
+    category === "unclassified"
+      ? { recognized: false, providerId: null, provider: null, category: null, basis: null }
+      : { recognized: true, providerId: "synthetic", provider: "Synthetic", category, basis: "provider_domain" },
+});
 
 describe("countNonExemptCookies con el catálogo de rastreadores existente", () => {
   it("cuenta cookies reconocidas de analítica y publicidad, de primera parte y de proveedor", () => {
@@ -18,7 +28,13 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
       SITE,
     );
 
-    expect(result).toEqual({ total: 3, byCategory: { analytics: 2, advertising: 1 } });
+    expect(result).toEqual({ total: 3, byCategory: { ...ZERO, analytics: 2, advertising: 1 } });
+  });
+
+  it("cuenta cookies de mapa de calor reconocidas (Microsoft Clarity)", () => {
+    const result = countNonExemptCookies([{ name: "_clck", domain: SITE }], SITE);
+
+    expect(result).toEqual({ total: 1, byCategory: { ...ZERO, heatmap: 1 } });
   });
 
   it("no cuenta cookies no reconocidas", () => {
@@ -46,13 +62,19 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
     expect(result).toEqual({ total: 0, byCategory: ZERO });
   });
 
-  it("no cuenta las categorías del catálogo fuera de analítica y publicidad (mapa de calor)", () => {
-    const result = countNonExemptCookies([{ name: "_clck", domain: SITE }], SITE);
+  it("cuenta una cookie de red social presente en la carga", () => {
+    const result = countNonExemptCookies([{ name: "x", domain: "synthetic.example" }], SITE, recognizerFor("social"));
+
+    expect(result).toEqual({ total: 1, byCategory: { ...ZERO, social: 1 } });
+  });
+
+  it("una lista sin cookies sociales (botón de compartir pasivo) cuenta 0 en social", () => {
+    const result = countNonExemptCookies([], SITE, recognizerFor("social"));
 
     expect(result).toEqual({ total: 0, byCategory: ZERO });
   });
 
-  it("separa correctamente una mezcla de reconocidas, no reconocidas, técnicas y fuera de categoría", () => {
+  it("separa correctamente una mezcla de reconocidas, no reconocidas, técnicas y sociales", () => {
     const cookies: NonExemptCookieObservation[] = [
       { name: "_ga", domain: SITE },
       { name: "_fbp", domain: SITE },
@@ -63,7 +85,7 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
 
     const result = countNonExemptCookies(cookies, SITE);
 
-    expect(result).toEqual({ total: 2, byCategory: { analytics: 1, advertising: 1 } });
+    expect(result).toEqual({ total: 3, byCategory: { ...ZERO, analytics: 1, advertising: 1, heatmap: 1 } });
   });
 
   it("devuelve recuentos a cero para una lista vacía", () => {
@@ -74,33 +96,23 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
     const result = countNonExemptCookies([{ name: "_ga", domain: SITE }], SITE);
 
     expect(Object.keys(result)).toEqual(["total", "byCategory"]);
-    expect(Object.keys(result.byCategory)).toEqual(["analytics", "advertising"]);
+    expect(Object.keys(result.byCategory)).toEqual(["analytics", "advertising", "heatmap", "social"]);
     expect(JSON.stringify(result)).not.toContain(SITE);
     expect(JSON.stringify(result)).not.toContain("_ga");
   });
 
-  it("usa el reconocedor inyectado y sus categorías", () => {
-    const recognizer = {
-      classifyTrackerCookie: (): PrivacyTrackerCookieClassification => ({
-        recognized: true,
-        providerId: "synthetic-social",
-        provider: "Synthetic Social",
-        category: "social",
-        basis: "provider_domain",
-      }),
-    };
-
-    const result = countNonExemptCookies([{ name: "x", domain: "synthetic.example" }], SITE, recognizer);
+  it("no cuenta cookies no reconocidas con un reconocedor inyectado", () => {
+    const result = countNonExemptCookies([{ name: "x", domain: "synthetic.example" }], SITE, recognizerFor("unclassified"));
 
     expect(result).toEqual({ total: 0, byCategory: ZERO });
   });
 });
 
 describe("nonExemptCategoryOf", () => {
-  it("mapea analítica y publicidad, y deja fuera mapa de calor y redes sociales", () => {
+  it("mapea analítica, publicidad, mapa de calor y redes sociales", () => {
     expect(nonExemptCategoryOf("analytics")).toBe("analytics");
     expect(nonExemptCategoryOf("advertising")).toBe("advertising");
-    expect(nonExemptCategoryOf("heatmap")).toBeNull();
-    expect(nonExemptCategoryOf("social")).toBeNull();
+    expect(nonExemptCategoryOf("heatmap")).toBe("heatmap");
+    expect(nonExemptCategoryOf("social")).toBe("social");
   });
 });
