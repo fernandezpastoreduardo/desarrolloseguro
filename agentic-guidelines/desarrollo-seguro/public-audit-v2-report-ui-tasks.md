@@ -391,6 +391,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - cronología, redirecciones, navegaciones y versiones de reglas y rúbrica dentro de `TechnicalDetails` cerrado;
   - fuentes con enlace externo `rel="noopener noreferrer"` y aviso de sitio externo.
 - **Aceptación:** pruebas; el texto de límites conocidos no cambia.
+- **Estado:** implementada (feat/v2-report-ui-14b): bloques coverage-*, method-* y sources-* sobre `ReportBlock`; cronología, redirecciones, navegaciones y versiones en `TechnicalDetails` cerrado; fuentes con `noopener noreferrer`, aviso de sitio externo y enlace al historial.
 
 ### UI-15 · Opciones de interés legítimo
 
