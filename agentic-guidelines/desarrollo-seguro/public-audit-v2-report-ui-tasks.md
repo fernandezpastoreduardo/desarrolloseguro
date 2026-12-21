@@ -314,7 +314,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - capturas;
   - el e2e de `public-portal.spec.ts` que afirma «Capturando el tráfico» o «Análisis de esta sesión» se actualiza en la misma tarea;
   - el objetivo Lighthouse `v2-progress` de UI-3 queda ≥ 96.
-- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 se mantienen hasta UI-17.
+- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 pasaron a tokens (refactor previo a UI-17): `--ds-danger-ink` (chip/estado: #ffb9ae en oscuro, #8a1d0e en claro, ya existente) y `--ds-danger-text` (texto grande e iconos: #ff6a55 en oscuro, #9c2414 en claro, nuevo en `_themes.scss`). Una spec impide literales hexadecimales en los .scss de public-audit-v2/.
 - **Decisiones aprobadas por el desarrollador (2026-12-21):**
   - UI-10: el chip «Completo» usa tono neutro, sin check.
   - UI-13: las dos fases del estado del navegador comparten título y se distinguen por el eyebrow; el nombre accesible incluye el eyebrow.

@@ -59,7 +59,7 @@
 
     &[data-tone="fail"] {
       border-color: var(--ds-danger-chip-border);
-      color: var(--ds-danger-chip-text);
+      color: var(--ds-danger-ink);
       background: var(--ds-danger-bg);
     }
   }
@@ -160,9 +160,4 @@
     gap: tk.$space-2xs tk.$space-s;
     margin: 0 0 tk.$space-2xs;
   }
-}
-
-// En claro, el texto rojo de la etiqueta se oscurece para alcanzar contraste sobre el fondo crema.
-[data-theme="light"] .ds-progress__state[data-tone="fail"] {
-  color: #8a1d0e;
 }
