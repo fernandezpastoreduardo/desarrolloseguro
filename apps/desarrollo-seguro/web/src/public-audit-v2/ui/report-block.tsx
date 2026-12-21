@@ -37,7 +37,7 @@ export function ReportBlock({ id, eyebrow, nameIncludesEyebrow, title, meaning, 
       data-level={level}
       aria-labelledby={labelledBy}
     >
-      <header className="ds-report-block__header">
+      <div className="ds-report-block__header">
         {pictogram ?? null}
         <div className="ds-report-block__heading">
           {eyebrow ? <p id={eyebrowId} className="ds-report-block__eyebrow">{eyebrow}</p> : null}
@@ -51,7 +51,7 @@ export function ReportBlock({ id, eyebrow, nameIncludesEyebrow, title, meaning, 
             </div>
           ) : null}
         </div>
-      </header>
+      </div>
       {meaning ? <PlainExplainer text={meaning} /> : null}
       {children}
       {technical ?? null}
