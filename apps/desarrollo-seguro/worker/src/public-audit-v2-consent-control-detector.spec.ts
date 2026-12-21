@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
 import type { PublicAuditV2ConsentControlNode } from "./public-audit-v2-consent-control-candidates.js";
-import { detectPublicAuditV2ConsentControls } from "./public-audit-v2-consent-control-detector.js";
+import {
+  analyzePublicAuditV2ConsentControls,
+  detectPublicAuditV2ConsentControls,
+} from "./public-audit-v2-consent-control-detector.js";
 import {
   PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES,
+  PUBLIC_AUDIT_V2_AMBIGUOUS_CONTROL_NAMES,
   PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES,
+  PUBLIC_AUDIT_V2_DISMISS_CONTROL_NAMES,
+  PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES,
+  PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES,
 } from "./public-audit-v2-consent-control-vocabulary.js";
-import { normalizePublicAuditV2ControlName } from "./public-audit-v2-consent-reject-normalize.js";
+import { normalizePublicAuditV2ConsentControlName } from "./public-audit-v2-consent-control-normalize.js";
 import {
   PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS,
   PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES,
 } from "./public-audit-v2-consent-reject-vocabulary.js";
+import type { ConsentControlClass } from "./public-audit-v2-consent-stage-types.js";
 import type { PublicAuditV2RejectControlMeasure, PublicAuditV2Viewport } from "./public-audit-v2-consent-reject-visibility.js";
 import { cleanLoad, grumphyaInput, withLoads } from "./public-audit-v2-consent-stage-fixtures.js";
 import { decideConsentStage } from "./public-audit-v2-consent-stage.js";
@@ -29,59 +37,125 @@ const button = (value: string, extra: Partial<PublicAuditV2ConsentControlNode> =
   ...extra,
 });
 const link = (value: string): PublicAuditV2ConsentControlNode => ({ role: "link", text: value });
+/** Control dentro de un contenedor de consentimiento (contexto del llamador, dictamen #14, 14.1). */
+const inPanel = (value: string, extra: Partial<PublicAuditV2ConsentControlNode> = {}): PublicAuditV2ConsentControlNode =>
+  button(value, { ...extra, consentContainer: true });
 
-/** Aviso informativo estilo grumphya.com: texto, enlace a la política y «Entendido». Sin controles de consentimiento. */
+/**
+ * Aviso informativo estilo grumphya.com: texto, enlace a la política y «Entendido» dentro del aviso de cookies. Sin
+ * controles de consentimiento: «Entendido» solo se atribuye al mecanismo con contexto.
+ */
 const informativeNotice: PublicAuditV2ConsentControlNode[] = [
   text("Utilizamos cookies técnicas para que el sitio funcione correctamente."),
   link("Política de cookies"),
-  button("Entendido"),
+  inPanel("Entendido"),
 ];
 
-describe("detectPublicAuditV2ConsentControls: avisos sin controles de consentimiento", () => {
-  it("aviso informativo con «Entendido» no produce controles (fixture grumphya.com)", () => {
-    expect(detectPublicAuditV2ConsentControls(informativeNotice, VIEWPORT)).toEqual([]);
+describe("detectPublicAuditV2ConsentControls: avisos sin control de consentimiento", () => {
+  it("aviso informativo con «Entendido» dentro del aviso produce solo la clase informational (fixture grumphya.com)", () => {
+    expect(detectPublicAuditV2ConsentControls(informativeNotice, VIEWPORT)).toEqual(["informational"]);
   });
 
-  it.each(["Cerrar", "OK", "Continuar navegando", "Entendido", "Close", "Got it", "Continue browsing"])(
-    "«%s» no es un control de consentimiento",
-    (name) => {
-      expect(detectPublicAuditV2ConsentControls([button(name), link(name)], VIEWPORT)).toEqual([]);
-    },
-  );
+  it.each(PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES.map((name) => [name]))("«%s» con contexto es informational", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name)], VIEWPORT)).toEqual(["informational"]);
+  });
 
-  it("una lista sin nodos no produce controles", () => {
+  it.each(PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES.map((name) => [name]))("«%s» sin contexto no se clasifica", (name) => {
+    expect(analyzePublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 0 });
+  });
+
+  it.each(PUBLIC_AUDIT_V2_DISMISS_CONTROL_NAMES.map((name) => [name]))("«%s» con contexto es dismiss", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name)], VIEWPORT)).toEqual(["dismiss"]);
+  });
+
+  it.each(PUBLIC_AUDIT_V2_DISMISS_CONTROL_NAMES.map((name) => [name]))("«%s» sin contexto no se clasifica ni cuenta como control", (name) => {
+    expect(analyzePublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 0 });
+  });
+
+  it.each(PUBLIC_AUDIT_V2_AMBIGUOUS_CONTROL_NAMES.map((name) => [name]))("«%s» es ambiguous, nunca un control aceptado", (name) => {
+    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual(["ambiguous"]);
+  });
+
+  it("textos fuera del vocabulario no producen clase (Got it, Close, Continue browsing)", () => {
+    for (const name of ["Got it", "Close", "Continue browsing"]) {
+      expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual([]);
+    }
+  });
+
+  it("una lista sin nodos no produce clases", () => {
     expect(detectPublicAuditV2ConsentControls([])).toEqual([]);
   });
 
   it("un texto con la palabra aceptar fuera de un control no cuenta", () => {
     expect(detectPublicAuditV2ConsentControls([text("Aceptar"), text("Rechazar")])).toEqual([]);
   });
+
+  it("un enlace a la política de cookies no es control de configurar", () => {
+    expect(detectPublicAuditV2ConsentControls([link("Política de cookies")], VIEWPORT)).toEqual([]);
+  });
 });
 
-describe("detectPublicAuditV2ConsentControls: tipos por vocabulario cerrado", () => {
-  it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("«%s» es un control de aceptar", (name) => {
-    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual(["accept"]);
+describe("detectPublicAuditV2ConsentControls: clases por vocabulario cerrado", () => {
+  it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("«%s» es aceptar con contexto de consentimiento", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name)], VIEWPORT)).toEqual(["accept"]);
   });
 
-  it.each(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES.map((name) => [name]))("«%s» es un control de configurar", (name) => {
-    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual(["configure"]);
+  it.each(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES.map((name) => [name]))("«%s» sin contexto de consentimiento no cuenta", (name) => {
+    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual([]);
   });
 
-  it.each(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES.map((name) => [name]))("«%s» es un control de rechazar", (name) => {
-    expect(detectPublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual(["reject"]);
+  it.each(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES.map((name) => [name]))("«%s» es configurar con contexto de consentimiento", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name)], VIEWPORT)).toEqual(["configure"]);
+  });
+
+  it.each(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES.map((name) => [name]))("«%s» con contexto es un control de rechazar", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name)], VIEWPORT)).toEqual(["reject"]);
+  });
+
+  it.each(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES.map((name) => [name]))("«%s» sin contexto no cuenta como rechazo", (name) => {
+    expect(analyzePublicAuditV2ConsentControls([button(name)], VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 1 });
+  });
+
+  it.each(PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES.map((name) => [name]))("«%s» con categorías seleccionadas es save_preferences", (name) => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(name, { saveCategoryState: "some_on" })], VIEWPORT)).toEqual(["save_preferences"]);
+  });
+
+  it.each(PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES.map((name) => [name]))("«%s» sin contexto no es save_preferences", (name) => {
+    expect(analyzePublicAuditV2ConsentControls([button(name, { saveCategoryState: "some_on" })], VIEWPORT)).toEqual({
+      classes: [],
+      contextlessConsentControls: 1,
+    });
   });
 
   it("ignora mayúsculas y espacios sobrantes del nombre accesible", () => {
-    expect(detectPublicAuditV2ConsentControls([button("  ACEPTAR TODAS  ")], VIEWPORT)).toEqual(["accept"]);
+    expect(detectPublicAuditV2ConsentControls([inPanel("  ACEPTAR TODAS  ")], VIEWPORT)).toEqual(["accept"]);
   });
 
-  it("el enlace también cuenta como control (rol link)", () => {
-    expect(detectPublicAuditV2ConsentControls([link("Configurar cookies")], VIEWPORT)).toEqual(["configure"]);
+  it("«Aceptar» de un reproductor o de otro contexto sin contexto de consentimiento no cuenta como control", () => {
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar")], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { consentContainer: false })], VIEWPORT)).toEqual([]);
   });
 
-  it("un identificador DOM de rechazo cuenta aunque el texto no sea reconocible", () => {
+  it("el enlace también cuenta como control (rol link) con contexto de consentimiento", () => {
+    expect(detectPublicAuditV2ConsentControls([link("Configurar cookies")], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([{ role: "link", text: "Configurar cookies", consentContainer: true }], VIEWPORT)).toEqual([
+      "configure",
+    ]);
+    expect(detectPublicAuditV2ConsentControls([{ role: "link", text: "Aceptar", consentContainer: true }], VIEWPORT)).toEqual(["accept"]);
+  });
+
+  it("un identificador DOM de rechazo cuenta aunque el texto no sea reconocible, con contexto", () => {
     for (const domId of PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS) {
-      expect(detectPublicAuditV2ConsentControls([button("Hmm", { domId })], VIEWPORT)).toEqual(["reject"]);
+      expect(detectPublicAuditV2ConsentControls([inPanel("Hmm", { domId })], VIEWPORT)).toEqual(["reject"]);
+    }
+  });
+
+  it("un identificador DOM de rechazo sin contexto no cuenta como rechazo", () => {
+    for (const domId of PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS) {
+      expect(analyzePublicAuditV2ConsentControls([button("Hmm", { domId })], VIEWPORT)).toEqual({
+        classes: [],
+        contextlessConsentControls: 1,
+      });
     }
   });
 
@@ -90,59 +164,175 @@ describe("detectPublicAuditV2ConsentControls: tipos por vocabulario cerrado", ()
   });
 });
 
+describe("configurar exige contexto de consentimiento (dictamen #13, 2.b)", () => {
+  it("«Ajustes» de un reproductor sin contexto no cuenta", () => {
+    expect(analyzePublicAuditV2ConsentControls([button("Ajustes")], VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 1 });
+  });
+
+  it("«Ajustes» con contexto de consentimiento sí cuenta como configurar", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel("Ajustes")], VIEWPORT)).toEqual(["configure"]);
+  });
+
+  it("contexto explícito falso o nulo no cuenta como configurar", () => {
+    for (const consentContainer of [false, null, undefined]) {
+      expect(detectPublicAuditV2ConsentControls([button("Settings", { consentContainer })], VIEWPORT)).toEqual([]);
+    }
+  });
+
+  it("el contexto no convierte en control un texto de otro vocabulario", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel("Got it")], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([inPanel("Entendido")], VIEWPORT)).toEqual(["informational"]);
+  });
+});
+
+describe("guardar preferencias por estado de categorías (dictamen #13, 2.c; contexto según dictamen #14, 14.1)", () => {
+  const SAVE = "Guardar preferencias";
+
+  it("todas las categorías opcionales desactivadas: save_preferences (confirmación potencial de rechazo)", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(SAVE, { saveCategoryState: "all_off" })], VIEWPORT)).toEqual(["save_preferences"]);
+  });
+
+  it("algunas o todas seleccionadas expresamente: save_preferences", () => {
+    for (const saveCategoryState of ["some_on", "all_on"] as const) {
+      expect(detectPublicAuditV2ConsentControls([inPanel(SAVE, { saveCategoryState })], VIEWPORT)).toEqual(["save_preferences"]);
+    }
+  });
+
+  it("categorías activadas por defecto o estado desconocido, con contexto: ambiguous", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel(SAVE, { saveCategoryState: "defaults_on_or_unknown" })], VIEWPORT)).toEqual([
+      "ambiguous",
+    ]);
+    expect(detectPublicAuditV2ConsentControls([inPanel(SAVE)], VIEWPORT)).toEqual(["ambiguous"]);
+    expect(detectPublicAuditV2ConsentControls([inPanel(SAVE, { saveCategoryState: null })], VIEWPORT)).toEqual(["ambiguous"]);
+  });
+
+  it("sin contexto, cualquier estado de categorías queda como control sin contexto", () => {
+    for (const saveCategoryState of ["all_off", "some_on", "all_on", "defaults_on_or_unknown", null, undefined] as const) {
+      expect(analyzePublicAuditV2ConsentControls([button(SAVE, { saveCategoryState })], VIEWPORT)).toEqual({
+        classes: [],
+        contextlessConsentControls: 1,
+      });
+    }
+  });
+
+  it("preferencias ajenas a las cookies no son control, con o sin contexto", () => {
+    expect(analyzePublicAuditV2ConsentControls([button(SAVE, { saveCategoryState: "non_cookie" })], VIEWPORT)).toEqual({
+      classes: [],
+      contextlessConsentControls: 0,
+    });
+    expect(detectPublicAuditV2ConsentControls([inPanel(SAVE, { saveCategoryState: "non_cookie" })], VIEWPORT)).toEqual([]);
+  });
+});
+
+describe("controles sin contexto (dictamen #14, 14.1)", () => {
+  it("un «Rechazar» sin contexto de un aviso comercial no cuenta como rechazo y queda contado aparte", () => {
+    const nodes = [text("¿Quieres recibir ofertas?"), button("Rechazar")];
+    expect(analyzePublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 1 });
+  });
+
+  it("contexto explícito falso cuenta como sin contexto", () => {
+    expect(analyzePublicAuditV2ConsentControls([button("Rechazar", { consentContainer: false })], VIEWPORT)).toEqual({
+      classes: [],
+      contextlessConsentControls: 1,
+    });
+  });
+
+  it("un rechazo con contexto no queda contado como sin contexto", () => {
+    expect(analyzePublicAuditV2ConsentControls([inPanel("Rechazar")], VIEWPORT)).toEqual({
+      classes: ["reject"],
+      contextlessConsentControls: 0,
+    });
+  });
+
+  it("el contador suma los controles de consentimiento sin contexto de todos los vocabularios", () => {
+    const nodes = [button("Aceptar"), button("Configurar cookies"), button("Rechazar"), button("Guardar preferencias", { saveCategoryState: "all_off" })];
+    expect(analyzePublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 4 });
+  });
+
+  it("los textos de aviso y de corroboración sin contexto no cuentan en el recuento", () => {
+    const nodes = [button("Cerrar"), button("Entendido"), button("OK")];
+    expect(analyzePublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual({ classes: ["ambiguous"], contextlessConsentControls: 0 });
+  });
+
+  it("un control sin contexto no impide clasificar otro con contexto", () => {
+    const nodes = [button("Rechazar"), inPanel("Aceptar")];
+    expect(analyzePublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual({ classes: ["accept"], contextlessConsentControls: 1 });
+  });
+});
+
 describe("detectPublicAuditV2ConsentControls: orden, visibilidad y forma de la salida", () => {
-  it("devuelve un tipo por control en orden DOM, aunque se mezclen tipos", () => {
-    const nodes = [button("Configurar"), text("Texto"), button("Rechazar"), link("Aceptar")];
-    expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["configure", "reject", "accept"]);
+  it("devuelve una clase por control en orden DOM, aunque se mezclen clases", () => {
+    const nodes = [inPanel("Configurar"), text("Texto"), inPanel("Rechazar"), inPanel("Aceptar"), inPanel("Entendido")];
+    expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["configure", "reject", "accept", "informational"]);
   });
 
   it("cuenta un control por cada mecanismo con el mismo nombre", () => {
-    const nodes = [button("Aceptar", { mechanismKey: "a" }), button("Aceptar", { mechanismKey: "b" })];
+    const nodes = [inPanel("Aceptar"), inPanel("Aceptar", { mechanismKey: "b" })];
     expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["accept", "accept"]);
   });
 
   it("un control medido como oculto no cuenta", () => {
     const hidden = { ...VISIBLE, visibility: "hidden" };
-    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: hidden })], VIEWPORT)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: hidden, consentContainer: true })], VIEWPORT)).toEqual([]);
   });
 
   it("un control medido como visible sí cuenta", () => {
-    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE })], VIEWPORT)).toEqual(["accept"]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE, consentContainer: true })], VIEWPORT)).toEqual(["accept"]);
   });
 
   it("sin viewport, un control con medición no cuenta (fail-closed)", () => {
-    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE })], null)).toEqual([]);
+    expect(detectPublicAuditV2ConsentControls([button("Aceptar", { measure: VISIBLE, consentContainer: true })], null)).toEqual([]);
   });
 
   it("la salida está congelada", () => {
-    expect(Object.isFrozen(detectPublicAuditV2ConsentControls([button("Aceptar")], VIEWPORT))).toBe(true);
+    expect(Object.isFrozen(detectPublicAuditV2ConsentControls([inPanel("Aceptar")], VIEWPORT))).toBe(true);
   });
 });
 
-describe("vocabularios disjuntos y sin palabras de aviso informativo", () => {
-  const normalized = (names: ReadonlyArray<string>) => names.map(normalizePublicAuditV2ControlName);
+describe("vocabularios disjuntos y frontera de clases", () => {
+  const normalized = (names: ReadonlyArray<string>) => names.map(normalizePublicAuditV2ConsentControlName);
+  const allLists = {
+    accept: normalized(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES),
+    configure: normalized(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES),
+    reject: normalized(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES),
+    save: normalized(PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES),
+    ambiguous: normalized(PUBLIC_AUDIT_V2_AMBIGUOUS_CONTROL_NAMES),
+    informational: normalized(PUBLIC_AUDIT_V2_INFORMATIONAL_CONTROL_NAMES),
+    dismiss: normalized(PUBLIC_AUDIT_V2_DISMISS_CONTROL_NAMES),
+  };
 
-  it("aceptar, rechazar y configurar no comparten nombres normalizados", () => {
-    const accept = new Set(normalized(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES));
-    const configure = new Set(normalized(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES));
-    const reject = new Set(normalized(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES));
-    for (const name of accept) expect(configure.has(name) || reject.has(name), name).toBe(false);
-    for (const name of configure) expect(reject.has(name), name).toBe(false);
+  it("ningún nombre normalizado aparece en dos vocabularios (las variantes con artículo colapsan en una forma)", () => {
+    const seen = new Map<string, string>();
+    for (const [listName, names] of Object.entries(allLists)) {
+      for (const name of names) {
+        if (seen.get(name) === listName) continue; // variantes de una misma lista que colapsan tras normalizar
+        expect(seen.has(name), `«${name}» en ${listName} y ${seen.get(name)}`).toBe(false);
+        seen.set(name, listName);
+      }
+    }
   });
 
-  it("ningún vocabulario contiene las palabras de cierre de aviso ni «Guardar preferencias»", () => {
-    const forbidden = ["entendido", "cerrar", "ok", "continuar navegando", "guardar preferencias", "got it", "close"];
-    const all = [
-      ...normalized(PUBLIC_AUDIT_V2_ACCEPT_CONTROL_NAMES),
-      ...normalized(PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES),
-      ...normalized(PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES),
-    ];
-    for (const word of forbidden) expect(all).not.toContain(word);
+  it("aceptar, rechazar y configurar no comparten nombres normalizados", () => {
+    for (const name of allLists.accept) {
+      expect(allLists.configure.includes(name) || allLists.reject.includes(name), name).toBe(false);
+    }
+  });
+
+  it("los textos de aviso y de corroboración no figuran en las listas que cuentan como control", () => {
+    const counted = [...allLists.accept, ...allLists.configure, ...allLists.reject, ...allLists.save];
+    for (const word of ["entendido", "cerrar", "continuar navegando"]) expect(counted).not.toContain(word);
+    for (const word of ["ok", "de acuerdo"]) expect(counted).not.toContain(word);
+  });
+
+  it("los textos de aviso y de corroboración solo aparecen en su clase", () => {
+    expect(allLists.ambiguous).toEqual(["de acuerdo", "ok"]);
+    expect(allLists.informational).toEqual(["entendido", "continuar navegando"]);
+    expect(allLists.dismiss).toEqual(["cerrar"]);
   });
 });
 
 describe("salida consumida por decideConsentStage", () => {
-  it("aviso informativo sin controles y sin cookies no exentas da no aplica", () => {
+  it("aviso informativo sin controles de consentimiento y sin cookies no exentas da no aplica", () => {
     const controls = detectPublicAuditV2ConsentControls(informativeNotice, VIEWPORT);
     const input = withLoads(cleanLoad({ consentControls: controls }), cleanLoad({ consentControls: controls }));
     expect(decideConsentStage(input).status).toBe("not_applicable");
@@ -150,9 +340,75 @@ describe("salida consumida por decideConsentStage", () => {
   });
 
   it("un control de rechazo localizado lleva al flujo normal", () => {
-    const nodes = [...informativeNotice, button("Rechazar")];
+    const nodes = [...informativeNotice, inPanel("Rechazar")];
     const controls = detectPublicAuditV2ConsentControls(nodes, VIEWPORT);
     const input = withLoads(cleanLoad({ consentControls: controls }), cleanLoad({ consentControls: controls }));
     expect(decideConsentStage(input)).toEqual({ status: "applicable", motive: "consent_control_located", detail: null });
+  });
+
+  it("un «OK» sin corroboración como único candidato da indeterminate", () => {
+    const controls = detectPublicAuditV2ConsentControls([button("OK")], VIEWPORT);
+    const input = withLoads(cleanLoad({ consentControls: controls }), cleanLoad({ consentControls: controls }));
+    expect(decideConsentStage(input)).toEqual({ status: "indeterminate", motive: "ambiguous_consent_control", detail: null });
+  });
+});
+
+describe("vocabulario del dictamen #14 (14.2): sinónimos, normalización y negativos", () => {
+  const TABLE: ReadonlyArray<readonly [ConsentControlClass, ReadonlyArray<string>]> = [
+    [
+      "save_preferences",
+      [
+        "Guardar preferencias",
+        "Guardar configuración",
+        "Guardar selección",
+        "Save preferences",
+        "Save settings",
+        "Save choices",
+        "Confirmar selección",
+        "Confirm choices",
+      ],
+    ],
+    ["accept", ["Aceptar cookies", "Aceptar todas las cookies", "Accept cookies", "Accept all cookies"]],
+    ["configure", ["Configurar las cookies", "Configuración de cookies", "Gestionar las cookies", "Configure cookies", "Manage cookies"]],
+  ];
+
+  it.each(
+    TABLE.flatMap(([kind, names]) => names.map((name) => [kind, name] as const)),
+  )("«%2$s» con contexto se clasifica como %1$s", (kind, name) => {
+    const measure = kind === "save_preferences" ? { saveCategoryState: "all_on" as const } : {};
+    expect(detectPublicAuditV2ConsentControls([inPanel(name, measure)], VIEWPORT)).toEqual([kind]);
+  });
+
+  it("las variantes con artículo, mayúsculas, puntuación y espacios cuentan igual que la forma de la tabla", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel("¡ACEPTAR  las  COOKIES!")], VIEWPORT)).toEqual(["accept"]);
+    expect(detectPublicAuditV2ConsentControls([inPanel("Configuración  de cookies.")], VIEWPORT)).toEqual(["configure"]);
+    expect(detectPublicAuditV2ConsentControls([inPanel("Save choices", { saveCategoryState: "some_on" })], VIEWPORT)).toEqual([
+      "save_preferences",
+    ]);
+  });
+
+  it.each([
+    "No aceptar cookies",
+    "No acepto cookies",
+    "Aceptar cookies de terceros",
+    "Ajustes de un reproductor",
+    "Política de cookies",
+    "Aceptar el envío del formulario",
+  ])("«%s» no se clasifica como accept ni como configure, con o sin contexto", (name) => {
+    for (const node of [button(name), inPanel(name)]) {
+      const classes = detectPublicAuditV2ConsentControls([node], VIEWPORT);
+      expect(classes).not.toContain("accept");
+      expect(classes).not.toContain("configure");
+    }
+  });
+
+  it("«No aceptar cookies» con contexto no es accept (la negación no se elimina)", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel("No aceptar cookies")], VIEWPORT)).toEqual([]);
+  });
+
+  it("los sinónimos de guardar que cambian de forma no entran en configure ni en accept", () => {
+    for (const name of ["Guardar selección", "Save choices", "Confirmar selección", "Confirm choices"]) {
+      expect(detectPublicAuditV2ConsentControls([inPanel(name, { saveCategoryState: "all_off" })], VIEWPORT)).toEqual(["save_preferences"]);
+    }
   });
 });
