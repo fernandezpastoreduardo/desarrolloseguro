@@ -106,3 +106,67 @@ describe("runPublicAuditV2NoticeTwoLoads", () => {
     expect(result.loads).toEqual([{ measured: false, cause: "snapshot_missing" }, { measured: false, cause: "snapshot_missing" }]);
   });
 });
+
+describe("runPublicAuditV2NoticeTwoLoads Luna visual capture option (LV2)", () => {
+  it("does not pass a capture option to the observation while the capture is off by default", async () => {
+    const received: unknown[] = [];
+    const observe: ObserveBeforeChoiceFn = async (options) => {
+      received.push(options.lunaVisionCapture);
+      return BASE;
+    };
+
+    await runPublicAuditV2NoticeTwoLoads({
+      enabled: true,
+      targetUrl: target,
+      proxyUrl: "http://127.0.0.1:9",
+      signal,
+      observe,
+      lunaVisionCapture: { onResult: () => undefined },
+    });
+
+    expect(received).toEqual([undefined, undefined]);
+  });
+
+  it("passes one capture option per load (load1 and load2) when enabled, and routes each result to its load", async () => {
+    const seen: { load: string; captureOption: unknown }[] = [];
+    const delivered: string[] = [];
+    const observe: ObserveBeforeChoiceFn = async (options) => {
+      const captureOption = options.lunaVisionCapture;
+      seen.push({ load: captureOption?.load ?? "none", captureOption });
+      options.noticeSnapshot?.onSnapshot(clearPage());
+      await captureOption?.onResult({ load: captureOption.load, status: "complete", captures: [], failures: [] });
+      return BASE;
+    };
+
+    await runPublicAuditV2NoticeTwoLoads({
+      enabled: true,
+      targetUrl: target,
+      proxyUrl: "http://127.0.0.1:9",
+      signal,
+      observe,
+      lunaVisionCapture: { enabled: true, onResult: (load) => delivered.push(load) },
+    });
+
+    expect(seen.map((entry) => entry.load).sort()).toEqual(["load1", "load2"]);
+    expect(delivered.sort()).toEqual(["load1", "load2"]);
+  });
+
+  it("passes no capture option when the two-loads run itself is not enabled", async () => {
+    const received: unknown[] = [];
+    const observe: ObserveBeforeChoiceFn = async (options) => {
+      received.push(options.lunaVisionCapture);
+      return BASE;
+    };
+
+    const result = await runPublicAuditV2NoticeTwoLoads({
+      targetUrl: target,
+      proxyUrl: "http://127.0.0.1:9",
+      signal,
+      observe,
+      lunaVisionCapture: { enabled: true, onResult: () => undefined },
+    });
+
+    expect(result.status).toBe("not_run");
+    expect(received).toEqual([]);
+  });
+});
