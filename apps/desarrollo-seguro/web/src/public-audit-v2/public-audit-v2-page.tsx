@@ -138,7 +138,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
   if (state.kind === "report-loading" || state.kind === "report-error") {
     return (
       <PublicAuditV2Frame announcement={announcementMessage}>
-        <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
+        <main className={state.kind === "report-loading" ? "ds-audit-v2 ds-audit-v2--loading" : "ds-audit-v2"} aria-labelledby="ds-audit-v2-heading">
           <div className="ds-audit-v2__content">
             {state.kind === "report-loading" ? (
               <section role="status" aria-live="polite">

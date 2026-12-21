@@ -1,6 +1,7 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
+import { PublicAuditReportView } from "./public-audit-report.js";
+import { getScoreReasonLabel } from "./public-audit-report-score-reason.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
 import { getCauseLabel } from "./public-audit-report-copy.js";
 import { publicAuditReportFixture, publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";

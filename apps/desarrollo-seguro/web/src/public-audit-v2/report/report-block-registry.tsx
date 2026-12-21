@@ -3,14 +3,17 @@ import type { ReactElement } from "react";
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import type { BoundReportBlock, PublicAuditReport, ReportBlockDefinition } from "./report-block.js";
 import { PublicAuditReportBrowserStateSection } from "./public-audit-report-browser-state-section.js";
-import { PublicAuditReportConsentSection } from "./public-audit-report-consent-section.js";
-import { PublicAuditReportCoverageSection } from "./public-audit-report-coverage-section.js";
-import { PublicAuditReportDataSection } from "./public-audit-report-data-section.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
-import { PublicAuditReportMeasurementsSection } from "./public-audit-report-measurements-section.js";
-import { PublicAuditReportSourcesSection } from "./public-audit-report-sources-section.js";
-import { PublicAuditReportTimeline } from "./public-audit-report-timeline.js";
-import { isBrowserStateEvidence } from "./public-audit-report-browser-state-presenter.js";
+import { isBrowserStateEvidence } from "./blocks/browser-state-presenter.js";
+import { ConnectionSecurityBlock } from "./blocks/connection-security-block.js";
+import { ConsentJourneyBlock } from "./blocks/consent-journey-block.js";
+import { CoverageBlock } from "./blocks/coverage-block.js";
+import { selectCoverage } from "./blocks/coverage-model.js";
+import { DataFlowsBlock } from "./blocks/data-flows-block.js";
+import { MethodBlock } from "./blocks/method-block.js";
+import { selectMethod } from "./blocks/method-model.js";
+import { SourcesBlock } from "./blocks/sources-block.js";
+import { selectSources } from "./blocks/sources-model.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
 
@@ -39,15 +42,15 @@ function selectBrowserEvidence(report: PublicAuditReport): EvidenceModel | null 
 export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<PublicAuditReport>({
     id: "timeline", order: 150, select: (report) => report,
-    Component: ({ model }) => <PublicAuditReportTimeline report={model} />,
+    Component: ({ model }) => <MethodBlock model={selectMethod(model)} />,
   }),
   bindReportBlock<PublicAuditReport>({
     id: "consent", order: 50, select: (report) => report,
-    Component: ({ model }) => <PublicAuditReportConsentSection report={model} />,
+    Component: ({ model }) => <ConsentJourneyBlock report={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
     id: "data", order: 70, select: (report) => report,
-    Component: ({ model }) => <PublicAuditReportDataSection report={model} />,
+    Component: ({ model }) => <DataFlowsBlock report={model} />,
   }),
   bindReportBlock<LegitimateInterestModel>({
     id: "legitimate-interest", order: 80, select: selectLegitimateInterestOptions,
@@ -59,15 +62,15 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   }),
   bindReportBlock<PublicAuditReport>({
     id: "sources", order: 160, select: (report) => report,
-    Component: ({ model }) => <PublicAuditReportSourcesSection report={model} />,
+    Component: ({ model }) => <SourcesBlock model={selectSources(model)} />,
   }),
   bindReportBlock<PublicAuditReport>({
     id: "coverage", order: 140, select: (report) => report,
-    Component: ({ model }) => <PublicAuditReportCoverageSection report={model} />,
+    Component: ({ model }) => <CoverageBlock model={selectCoverage(model)} />,
   }),
   bindReportBlock<PublicAuditPublishedReportV2>({
     id: "measurements", order: 130, select: (report) => (isV2(report) ? report : null),
-    Component: ({ model }) => <PublicAuditReportMeasurementsSection report={model} />,
+    Component: ({ model }) => <ConnectionSecurityBlock report={model} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,
