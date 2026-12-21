@@ -18,7 +18,7 @@ export interface RequestStepCopy {
 }
 
 export const REQUEST_STEPS: readonly RequestStepCopy[] = [
-  { pictogram: "request", title: "1. Nos dices el dominio", text: "Confirmas que puedes pedirlo y empezamos." },
+  { pictogram: "request", title: "1. Nos dices el dominio", text: "Indicas el dominio y empezamos" },
   {
     pictogram: "lens",
     title: "2. Lo observamos desde fuera",

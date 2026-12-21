@@ -472,6 +472,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** pruebas del hook (desplaza al cambiar, no tras scroll manual, `auto` con reduced-motion, no mueve el foco) y del spinner (solo en la activa, `aria-hidden`); e2e a 390x844 que avanza varias etapas y comprueba que la activa queda en el viewport y que el foco no se mueve; en reduced-motion el spinner no tiene animación; capturas a 390 y 1440 en claro y oscuro.
 - **Estado:** implementada (feat/v2-report-ui-18). Hook `useFollowActiveStage` aplicado en `StageTrack`, spinner con anillo de acento sobre el icono de la etapa activa y `scroll-margin-block` para no quedar bajo la cabecera fija. Pruebas unitarias y e2e en móvil; la guía de progreso de `doc/public-audit-v2-report-view.md` lo describe.
 
+### UI-20 · Copy del paso 1 de «Solicitar análisis»
+
+- **Objetivo:** la casilla de autorización se retiró en #287; el texto del paso 1 («Confirmas que puedes pedirlo y empezamos.») quedó desfasado.
+- **Archivos:** `copy/request-view-copy.ts`, su spec de literalidad, la lámina `references/vista-informe-v2-v1.html` (con nota «copy actualizado 2026-12-21, aprobado por el usuario»).
+- **Reglas:** el texto del paso 1 es literalmente «Indicas el dominio y empezamos» (aprobado por el usuario, sin punto final); el título «1. Nos dices el dominio» no cambia.
+- **Aceptación:** prueba de literalidad; e2e public-portal y journey en verde; capturas 390 y 1440 en claro y oscuro.
+- **Estado:** implementada (feat/v2-report-ui-20). Paso 1 con el literal aprobado; no había otra mención en `doc/` ni en tests previos.
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:

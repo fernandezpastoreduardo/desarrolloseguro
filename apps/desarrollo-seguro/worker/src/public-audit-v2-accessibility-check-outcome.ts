@@ -15,6 +15,9 @@ import type {
   PublicAuditAccessibilityLoadStateV1,
 } from "@desarrolloseguro/core/public-audit-accessibility-measurement-v1";
 
+/** Orden por unidades de código UTF-16, el mismo que usa `.sort()` sin comparador para cadenas. */
+const compareByCodeUnit = (a: string, b: string): number => Number(a > b) - Number(a < b);
+
 export type PublicAuditAccessibilityCheckOutcomeV1 = {
   state: PublicAuditAccessibilityLoadStateV1;
   reasonCode: PublicAuditAccessibilityReasonCodeV1 | null;
@@ -46,7 +49,10 @@ export function evaluatedIssueOutcome(
   const expectedKeys = PUBLIC_AUDIT_ACCESSIBILITY_COUNT_KEYS_V1[code];
   if (expectedKeys.length === 0) {
     if (counts !== null) throw new Error(`accessibility_unexpected_counts:${code}`);
-  } else if (counts === null || Object.keys(counts).sort().join(",") !== [...expectedKeys].sort().join(",")) {
+  } else if (
+    counts === null ||
+    Object.keys(counts).sort(compareByCodeUnit).join(",") !== [...expectedKeys].sort(compareByCodeUnit).join(",")
+  ) {
     throw new Error(`accessibility_counts_keys_mismatch:${code}`);
   }
   return { state: "evaluated_issue", reasonCode: null, candidates, counts, variant };

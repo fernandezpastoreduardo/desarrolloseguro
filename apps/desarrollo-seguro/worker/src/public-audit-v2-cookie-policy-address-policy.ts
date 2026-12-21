@@ -13,8 +13,11 @@ const PRIVATE_IPV4_RANGES: readonly (readonly [string, number])[] = [
   ["169.254.0.0", 16],
   ["172.16.0.0", 12],
   ["192.0.0.0", 24],
+  ["192.0.2.0", 24],
   ["192.168.0.0", 16],
   ["198.18.0.0", 15],
+  ["198.51.100.0", 24],
+  ["203.0.113.0", 24],
   ["224.0.0.0", 4],
   ["240.0.0.0", 4],
 ];
@@ -47,6 +50,8 @@ export function isNonPublicIpv6(address: string): boolean {
   if ((first & 0xfe00) === 0xfc00) return true; // fc00::/7 único local
   if ((first & 0xff00) === 0xff00) return true; // ff00::/8 multicast
   if (first === 0x2001 && groups[1] === 0x0db8) return true; // documentación
+  if (isNat64Prefix(groups)) return true; // 64:ff9b::/96 y 64:ff9b:1::/48 (traducción NAT64)
+  if (first === 0x2002) return isNonPublicIpv4(sixToFourEmbeddedIpv4(groups)); // 2002::/16 (6to4): IPv4 embebida
   return false;
 }
 
@@ -55,6 +60,18 @@ export function isNonPublicIpAddress(address: string): boolean {
   if (isIPv4(address)) return isNonPublicIpv4(address);
   if (isIPv6(address)) return isNonPublicIpv6(address);
   return true;
+}
+
+/** NAT64 well-known (64:ff9b::/96) y local-use (64:ff9b:1::/48): se bloquean rangos completos. */
+function isNat64Prefix(groups: readonly number[]): boolean {
+  const wellKnown = groups[0] === 0x64 && groups[1] === 0xff9b && groups.slice(2, 6).every((group) => group === 0);
+  const localUse = groups[0] === 0x64 && groups[1] === 0xff9b && groups[2] === 0x0001;
+  return wellKnown || localUse;
+}
+
+/** En 6to4 (2002:AABB:CCDD::/48) la IPv4 embebida ocupa los dos grupos que siguen al prefijo 2002. */
+function sixToFourEmbeddedIpv4(groups: readonly number[]): string {
+  return `${groups[1] >> 8}.${groups[1] & 0xff}.${groups[2] >> 8}.${groups[2] & 0xff}`;
 }
 
 function ipv4ToInteger(address: string): number | null {
