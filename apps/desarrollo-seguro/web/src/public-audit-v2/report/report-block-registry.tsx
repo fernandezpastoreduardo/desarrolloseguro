@@ -11,6 +11,8 @@ import { PublicAuditReportMeasurementsSection } from "./public-audit-report-meas
 import { PublicAuditReportSourcesSection } from "./public-audit-report-sources-section.js";
 import { PublicAuditReportTimeline } from "./public-audit-report-timeline.js";
 import { isBrowserStateEvidence } from "./public-audit-report-browser-state-presenter.js";
+import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
+import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
 
 /** Liga una definición con su modelo: el tipo `M` queda encapsulado. */
 export function bindReportBlock<M>(definition: ReportBlockDefinition<M>): BoundReportBlock {
@@ -46,6 +48,10 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<PublicAuditReport>({
     id: "data", order: 70, select: (report) => report,
     Component: ({ model }) => <PublicAuditReportDataSection report={model} />,
+  }),
+  bindReportBlock<LegitimateInterestModel>({
+    id: "legitimate-interest", order: 80, select: selectLegitimateInterestOptions,
+    Component: ({ model }) => <LegitimateInterestBlock model={model} />,
   }),
   bindReportBlock<PublicAuditReport>({
     id: "findings", order: 20, select: (report) => report,
