@@ -24,21 +24,32 @@ export function buildHistoryHref(hostname: string): string {
     : PUBLIC_AUDIT_V2_ROUTE;
 }
 
+/** Vista de historial sin dominio (`?view=history`); cualquier otro valor se ignora. */
+export function buildHistoryEntryHref(): string {
+  return `${PUBLIC_AUDIT_V2_ROUTE}?${new URLSearchParams({ view: "history" }).toString()}`;
+}
+
 export type PublicAuditV2Route = {
   reportId: string | null;
   jobId: string | null;
   hostname: string | null;
+  view: "history" | null;
 };
 
 export function readPublicAuditV2Route(search: string): PublicAuditV2Route {
   const params = new URLSearchParams(search);
-  return { reportId: params.get("audit-report"), jobId: params.get("audit-job"), hostname: params.get("audit-host") };
+  return {
+    reportId: params.get("audit-report"),
+    jobId: params.get("audit-job"),
+    hostname: params.get("audit-host"),
+    view: params.get("view") === "history" ? "history" : null,
+  };
 }
 
 export type PublicAuditV2JobTarget = { jobId: string; hostname: string };
 
 /** Valida el identificador y el dominio de la URL antes de consultar la API; devuelve null si no son válidos. */
-export function parsePublicAuditV2JobTarget(route: PublicAuditV2Route): PublicAuditV2JobTarget | null {
+export function parsePublicAuditV2JobTarget(route: Pick<PublicAuditV2Route, "jobId" | "hostname">): PublicAuditV2JobTarget | null {
   if (route.jobId === null || route.hostname === null || !UUID.test(route.jobId)) return null;
   try {
     return { jobId: route.jobId.toLowerCase(), hostname: normalizePublicAuditHostname(route.hostname) };

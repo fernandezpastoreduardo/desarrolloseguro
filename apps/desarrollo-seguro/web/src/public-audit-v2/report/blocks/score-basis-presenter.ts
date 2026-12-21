@@ -1,0 +1,40 @@
+import type { PublicAuditReport } from "../report-block.js";
+import { FINDING_SEVERITY_LABEL, getFindingSeverityLabel } from "../public-audit-report-copy.js";
+
+export type ScoreBasisGroupModel = {
+  key: string;
+  severityLabel: string;
+  consequencePenalty: number;
+  distributionLabel: string;
+  distributionPenalty: number;
+};
+
+export type ScoreBasisModel = {
+  /** `null` cuando la rúbrica no pudo producir cifra. */
+  groups: ScoreBasisGroupModel[] | null;
+  note: string;
+};
+
+const NOTE_V2 =
+  "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La distribución solo cuenta organizaciones receptoras acreditadas.";
+const NOTE_V1 =
+  "Los hechos repetidos dentro de un mismo grupo reciben una sola penalización por su consecuencia más grave. La escala se contabiliza por separado conforme a la rúbrica V1.";
+
+/** Cómo se formó la nota, en lenguaje técnico: siempre disponible, porque explica también la ausencia de cifra. */
+export function selectScoreBasis(report: PublicAuditReport): ScoreBasisModel {
+  return {
+    groups: report.rubric.score === null
+      ? null
+      : report.rubric.groups.map((group) => {
+        const isV2 = "distributionPenalty" in group;
+        return {
+          key: group.factGroupRef,
+          severityLabel: `${FINDING_SEVERITY_LABEL}: ${group.severity === "none" ? "ninguna acreditada" : getFindingSeverityLabel(group.severity)}`,
+          consequencePenalty: group.consequencePenalty,
+          distributionLabel: isV2 ? "Penalización por distribución acreditada" : "Penalización por escala acreditada",
+          distributionPenalty: isV2 ? group.distributionPenalty : group.scalePenalty,
+        };
+      }),
+    note: report.rubricVersion === "public-audit-rubric-v2" ? NOTE_V2 : NOTE_V1,
+  };
+}

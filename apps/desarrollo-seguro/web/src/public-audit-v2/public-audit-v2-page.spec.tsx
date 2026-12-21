@@ -69,19 +69,49 @@ describe("public audit V2 entry", () => {
     expect(screen.queryByText(/El análisis ha terminado/u)).not.toBeInTheDocument();
   });
 
+  it("opens the request view at /app/v2/ with its own h1, three plain steps and a link to the history", () => {
+    const api = createReadApi({});
+    const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn() };
+    render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeInTheDocument();
+    expect(screen.getByRole("list", { name: "Pasos del análisis" }).querySelectorAll("li")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: "Consultar informes anteriores" })).toHaveAttribute("href", "/app/v2/?view=history");
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Solicitar análisis" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Dominio", { exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByText(/V2|Análisis de esta sesión/u)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /^#/u })).not.toBeInTheDocument();
+    expect(document.querySelector('a[href^="#"]')).toBeNull();
+    expect(api.loadHistory).not.toHaveBeenCalled();
+    expectSharedPublicShell();
+  });
+
+  it("opens the history form without a domain at ?view=history", () => {
+    openHistoryView();
+    render(<PublicAuditV2Page api={createReadApi({})} />);
+
+    expect(screen.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeInTheDocument();
+    expect(screen.getByLabelText("Dominio", { exact: true })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Solicitar un análisis nuevo" })).toHaveAttribute("href", "/app/v2/");
+    expect(screen.queryByText(/V2/u)).not.toBeInTheDocument();
+  });
+
   it("looks up a domain history and links each report within /app/v2/", async () => {
+    openHistoryView();
     const api = createReadApi({ history: HISTORY });
     const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn() };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
     expectSharedPublicShell();
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "EXAMPLE.ORG." } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByText(/Informe del 10 dic 2026/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Informe del 10 dic 2026, 13:00/u)).toBeInTheDocument();
     expectSharedPublicShell();
     expect(api.loadHistory).toHaveBeenCalledWith("example.org");
-    expect(screen.getByText("Sin nota evaluable")).toBeInTheDocument();
+    expect(screen.getByText("Sin nota · no se pudo comprobar lo suficiente")).toBeInTheDocument();
+    expect(screen.getByText("Terminado con partes sin comprobar")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /Informe del/ })).toHaveAttribute(
       "href",
       `/app/v2/?audit-report=${REPORT_ID}&audit-host=example.org`,
@@ -90,25 +120,26 @@ describe("public audit V2 entry", () => {
     expect(admissionApi.loadJob).not.toHaveBeenCalled();
   });
 
-  it("shows an honest empty state that points to the admission section", async () => {
+  it("shows an honest empty state that links to the request view", async () => {
+    openHistoryView();
     const api = createReadApi({ history: [] });
     render(<PublicAuditV2Page api={api} />);
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByText("Aún no hay informes V2 disponibles para example.org.")).toBeInTheDocument();
-    expect(screen.getByText("Puedes solicitar un análisis en la sección «Solicitar análisis».")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Solicitar análisis" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Todavía no hay informes de example.org" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/");
     expectSharedPublicShell();
   });
 
   it("does not reveal raw network errors", async () => {
+    openHistoryView();
     const api = createReadApi({ historyError: new Error("database password: private") });
     render(<PublicAuditV2Page api={api} />);
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo consultar el historial público.");
     expect(screen.queryByText(/password|private/iu)).not.toBeInTheDocument();
@@ -198,16 +229,21 @@ describe("public audit V2 entry", () => {
   });
 
   it("rejects invalid domains before requesting history", async () => {
+    openHistoryView();
     const api = createReadApi({});
     render(<PublicAuditV2Page api={api} />);
 
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "localhost" } });
-    fireEvent.click(screen.getByRole("button", { name: "Consultar historial" }));
+    fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Escribe un dominio público válido.");
     expect(api.loadHistory).not.toHaveBeenCalled();
   });
 });
+
+function openHistoryView(): void {
+  window.history.replaceState({}, "", "/app/v2/?view=history");
+}
 
 function createReadApi(options: {
   history?: typeof HISTORY;

@@ -70,6 +70,8 @@
   --ds-danger-inset: rgba(255, 106, 85, 0.15);
   // Texto de infracción legible sobre el fondo del tema (lámina UI-0 de V2): claro en oscuro, rojo oscuro en claro.
   --ds-danger-ink: #ffb9ae;
+  // Texto grande e iconos de infracción: el rojo D7 en oscuro; en claro se oscurece para llegar al contraste sobre crema.
+  --ds-danger-text: #ff6a55;
 
   // Zona pantalla: siempre oscura, en ambos temas (§8.2).
   --ds-screen-text: #e8f3f1;
@@ -140,6 +142,7 @@
   color-scheme: light;
 
   --ds-danger-ink: #8a1d0e;
+  --ds-danger-text: #9c2414;
 
   --ds-bg: #f7f1e8;
   --ds-grid-line: rgba(32, 35, 34, 0.06);

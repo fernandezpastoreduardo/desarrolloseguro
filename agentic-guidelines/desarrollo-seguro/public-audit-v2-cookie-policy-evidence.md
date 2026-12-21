@@ -98,7 +98,7 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
 
 ## 6. Relación con otras specs
 
-- **T3 (clasificador de cookies no exentas, PR #289).** T3 clasifica con el catálogo. Esta spec añade una fuente de categoría solo para cookies que el catálogo no reconoce. T3 no cambia su comportamiento para cookies reconocidas (decisión 6). La integración se hace como tarea posterior a T3, sin alterar su contrato de cookies reconocidas.
+- **T3 (clasificador de cookies no exentas, PR #289, fusionado en main en `dcf42b30`).** T3 clasifica con el catálogo. Esta spec añade una fuente de categoría solo para cookies que el catálogo no reconoce. T3 no cambia su comportamiento para cookies reconocidas (decisión 6). La integración se hace como tarea posterior a T3, sin alterar su contrato de cookies reconocidas.
 - **Regla de ausencia de aviso.** E4 de [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md) dice hoy que una cookie no reconocida por el catálogo no cuenta. La decisión 1 introduce una excepción para cookies declaradas, y Q10 limita la evidencia de política a esa regla. Esa excepción debe reflejarse en E4 cuando se implemente, no antes. Esta spec no cambia E4 ni la regla de ausencia.
 - **Regla A.** No se alimenta con esta evidencia (Q10, R13).
 - **Luna.** La política no entra en las entradas de Luna (entrada sin texto de la página, sin nombres de cookies), según [`public-audit-v2-luna-vision.md`](public-audit-v2-luna-vision.md).
@@ -111,7 +111,7 @@ Cada tarea tiene su prueba. Las tareas de implementación no empiezan hasta cerr
 - **CP1. Lector puro de declaraciones.** Módulo sin red que, dado el contenido de una página, extrae nombres declarados por categoría según R1 a R4. Pruebas con fixtures de tablas, listas, texto libre, sinónimos de R1 y encabezados de varias categorías. Sin bloqueo pendiente.
 - **CP2. Localizador y lector de la página de cookies.** Selección de enlaces candidatos (R6 y Q9), método HTTP directo con recurso a navegador (R8), límites de Q7 (R7), motivos cerrados y lista de CMP oficiales (R5). Pruebas con fixtures. Bloqueado en la parte de R5 por la sección 8, punto 1.
 - **CP3. Lectura pasiva y registro mínimo.** Integra CP1 y CP2 en la observación pasiva, sin interacción (R8), con almacenamiento de R9 y hash de Q11. Pruebas con Chromium real para el caso de uso del navegador. Depende de CP1 y CP2.
-- **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3 y de T3 (PR #289).
+- **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3. T3 (PR #289) ya está fusionado en main.
 - **CP5. Presentación y texto.** Línea «según la política del sitio» para los casos de CP4 no reconocidos por el catálogo (R12), si el abogado lo aprueba, y presentación de «política de cookies no leída». Depende de CP4 y de la sección 8, punto 2.
 - **CP6. Integración y documentación.** Recorrido completo (criterio 17), documentación para humanos en `doc/` y limpieza de `wanna-bes.md` de lo implementado. Depende de CP5.
 

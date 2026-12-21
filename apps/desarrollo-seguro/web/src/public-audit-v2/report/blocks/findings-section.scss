@@ -1,0 +1,8 @@
+@use "../../styles/report-tokens" as tk;
+
+// Detalle técnico de los hallazgos: separación respecto del último bloque.
+.ds-findings-details {
+  display: grid;
+  gap: tk.$space-xs;
+  margin-top: tk.$space-s;
+}
