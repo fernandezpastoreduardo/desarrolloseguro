@@ -45,8 +45,8 @@ describe("pending identifier request candidate after rejecting (tracker_identifi
   it("lists the candidate under «Pendiente de confirmar» with its neutral copy, never as an accredited breach", () => {
     render(<PublicAuditReportFindingsSection report={identifierCandidateReport()} />);
 
-    expect(screen.getByText("No hay hallazgos acreditados en este informe.")).toBeInTheDocument();
-    const pending = screen.getByText("Pendiente de confirmar (1)").closest("details")!;
+    expect(screen.queryByRole("region", { name: "Incumplimientos legales acreditados" })).not.toBeInTheDocument();
+    const pending = screen.getByRole("region", { name: "Pendiente de confirmar y pistas de revisión" });
     const finding = within(pending).getByRole("heading", { level: 3, name: CANDIDATE_TITLE }).closest("li")!;
     expect(within(finding).getByText(/parámetros habitualmente utilizados para transportar identificadores/u)).toBeInTheDocument();
     expect(within(finding).getByText(/no acredita por sí sola la transmisión de identificadores personales/u)).toBeInTheDocument();
@@ -56,7 +56,7 @@ describe("pending identifier request candidate after rejecting (tracker_identifi
 
   it("never renders a legal consequence, a fine or an accredited breach for the candidate", () => {
     const { container } = render(<PublicAuditReportFindingsSection report={identifierCandidateReport()} />);
-    expect(screen.queryByRole("heading", { name: "Incumplimientos legales acreditados y consecuencias previstas" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Normativa y procedimiento" })).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Incumplimiento legal acreditado|Multa máxima prevista|Calificación legal/u);
   });
 });

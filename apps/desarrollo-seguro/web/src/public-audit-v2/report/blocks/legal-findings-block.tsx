@@ -1,0 +1,59 @@
+import { FINDING_SEVERITY_LABEL } from "../public-audit-report-copy.js";
+import { Pictogram } from "../../ui/pictogram.js";
+import { FactCard } from "../../ui/fact-card.js";
+import { ReportBlock } from "../../ui/report-block.js";
+import { LEGAL_FINDINGS_COPY } from "../../copy/legal-findings-copy.js";
+import { MeasurementNotes } from "./measurement-notes.js";
+import { SourceReferences } from "./source-references.js";
+import type { LegalFindingCardModel, LegalFindingsModel } from "./legal-findings-presenter.js";
+
+/**
+ * Incumplimientos legales acreditados. Siempre visibles, nunca en un plegable (norma 19). La cuantía y la calificación
+ * viven solo en el bloque común de «Normativa y procedimiento».
+ */
+export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
+  return (
+    <ReportBlock
+      id="legal-findings"
+      eyebrow={LEGAL_FINDINGS_COPY.eyebrow}
+      title={LEGAL_FINDINGS_COPY.title}
+      meaning={LEGAL_FINDINGS_COPY.meaning}
+      level="legal-proven"
+      pictogram={<Pictogram name="balance" tone="bad" />}
+    >
+      <ul className="ds-fact-list">
+        {model.cards.map((card) => (
+          <li key={card.findingId}><LegalFindingCard card={card} /></li>
+        ))}
+      </ul>
+    </ReportBlock>
+  );
+}
+
+function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
+  return (
+    <FactCard id={`legal-finding-${card.findingId}`} level="legal-proven" heading={card.heading} phase={card.phaseLabel}>
+      <p className="ds-fact__text">{card.description}</p>
+      <MeasurementNotes observedAt={card.observedAt} disclaimer />
+      {card.conductLabel ? <p className="ds-fact__text"><b>Conducta:</b> {card.conductLabel}.</p> : null}
+      {card.provisions.map((provision) => (
+        <div className="ds-fact__provision" key={provision.key}>
+          <p className="ds-fact__text"><b>Precepto:</b> {provision.lawTitle}, art. {provision.article}.</p>
+          <p className="ds-fact__text"><b>Clasificación:</b> {provision.classificationLabel}.</p>
+          <p className="ds-fact__text"><b>Vía de actuación:</b> {provision.actionRouteLabel}</p>
+          <ul className="ds-fact__list">
+            {provision.conditionLabels.map((label) => <li key={label}>{label}</li>)}
+          </ul>
+          <p className="ds-fact__note">Revisión jurídica: {provision.reviewedAt}.</p>
+          <SourceReferences titles={provision.sourceTitles} />
+        </div>
+      ))}
+      <dl className="ds-fact__meta">
+        <div><dt>{FINDING_SEVERITY_LABEL}</dt><dd>{card.severityLabel}</dd></div>
+        <div><dt>Certeza</dt><dd>{card.certaintyLabel}</dd></div>
+        <div><dt>Fase</dt><dd>{card.phaseLabel}</dd></div>
+      </dl>
+      <SourceReferences titles={card.sourceTitles} />
+    </FactCard>
+  );
+}

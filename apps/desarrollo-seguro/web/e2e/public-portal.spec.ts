@@ -756,6 +756,6 @@ test("shows the V2 report with one header, one footer, one h1 and no section anc
   await expect(page.getByRole("contentinfo")).toHaveCount(1);
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("navigation", { name: "Secciones del informe" })).toHaveCount(0);
-  await expect(page.locator(".ds-audit-report a[href^='#']:not([href^='#public-audit-source-'])")).toHaveCount(0);
+  await expect(page.locator(".ds-audit-report a[href^='#']")).toHaveCount(0);
   expect([...hosts]).toEqual(["127.0.0.1:4173"]);
 });
