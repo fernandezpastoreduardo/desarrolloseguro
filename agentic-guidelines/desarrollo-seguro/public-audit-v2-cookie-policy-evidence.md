@@ -396,10 +396,9 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 - **Omisión informativa.** No puede acreditarse con un fragmento aislado. Se conserva el documento completo o la totalidad del contenido relevante, y el registro del procedimiento de búsqueda y de los elementos examinados.
 - **R9 (no guardar el texto de la política).** Queda modificado por esta sección en lo relativo al fragmento literal que sustenta un hallazgo. **Decidido por el abogado, sustituye a la decisión previa.** El resto de R9 no lo modifica este dictamen.
 
-**PENDIENTE (no decidido por el agente):**
+**Pendiente:**
 
 - Integración de la política como entrada de Luna (sección 6, regla actual). El dictamen no la decide.
-- Fórmula de cobertura y de completitud (spec de consentimiento, sección 12.2).
 
 **Decidido por el desarrollador (modales 2026-12-21):** privacidad de evidencias (acceso solo interno, borrado por solicitud salvo reclamación abierta, enmascarado de correos y teléfonos al guardar) y cambio de LV5 a 30 días por defecto con régimen de hallazgo publicado (spec de Luna, sección 8).
 

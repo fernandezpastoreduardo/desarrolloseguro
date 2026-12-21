@@ -254,7 +254,7 @@ La tabla autorizada y prohibida de Luna se define en la spec de política, secci
 
 - Un `indeterminate` no equivale a ausencia de aviso ni a cumplimiento. Su puntuación es provisional o parcial.
 - Una puntuación de 100/100 no es evaluación completa si quedan comprobaciones indeterminadas. Se aplica la regla de la spec de consentimiento, sección 12.2.
-- La fórmula de cobertura y completitud sigue **PENDIENTE** (spec de consentimiento, sección 12.2).
+- La fórmula de cobertura y completitud está decidida (spec de consentimiento, sección 12.2): cobertura por peso de dimensiones evaluadas, completitud Completa/Parcial, rótulo «provisional» y sin sello con indeterminadas.
 
 ### 9.3 Conservación de evidencias de la ausencia publicada (dictamen §6.a)
 
