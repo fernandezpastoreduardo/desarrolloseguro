@@ -6,6 +6,8 @@ import { chromium } from "playwright";
 import { observePublicAuditV2BeforeChoice, type BrowserLauncher } from "./public-audit-v2-browser-observation.js";
 import { runPublicAuditV2NoticeTwoLoads } from "./public-audit-v2-notice-two-loads.js";
 import { toAbsenceEvidenceFacts } from "./public-audit-v2-notice-two-loads-compare.js";
+import type { LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
+import { captureIdsForLunaVisionLoadV1, readLunaVisionJpegDimensionsV1 } from "@desarrolloseguro/core";
 
 /*
  * Chromium real en loopback, a través de un proxy de egreso loopback que reenvía al servidor de fixtures (igual que la
@@ -39,6 +41,40 @@ describe.skipIf(!chromiumAvailable)("public audit V2 notice two loads (Chromium 
     servers.push(proxy);
     return `http://127.0.0.1:${await listen(proxy)}`;
   }
+
+  it("captures six Luna visual JPEG (three per load) through the real observation when enabled (LV2)", { timeout: 120_000 }, async () => {
+    const proxyUrl = await egressTo(htmlPage(`<main><h1>Portada</h1>${BANNER_HTML}</main>`, `_ga=GA1.2.${SECRET_COOKIE}; Path=/`));
+    const captured: { load: string; result: LunaVisionLoadCaptureResultV1 }[] = [];
+
+    await runPublicAuditV2NoticeTwoLoads({
+      enabled: true,
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl,
+      signal: new AbortController().signal,
+      observe: (options) => observePublicAuditV2BeforeChoice({ ...options, timeoutMs: 60_000 }),
+      lunaVisionCapture: {
+        enabled: true,
+        onResult: (load, result) => captured.push({ load, result }),
+      },
+    });
+
+    expect(captured.map((entry) => entry.load).sort()).toEqual(["load1", "load2"]);
+    for (const entry of captured) {
+      expect(JSON.stringify(entry.result.failures)).toBe("[]");
+      expect(entry.result.status).toBe("complete");
+      expect(entry.result.captures.map((capture) => capture.captureId)).toEqual(
+        captureIdsForLunaVisionLoadV1(entry.load as "load1" | "load2"),
+      );
+      for (const capture of entry.result.captures) {
+        const dimensions = readLunaVisionJpegDimensionsV1(new Uint8Array(Buffer.from(capture.imageJpeg.split(",")[1], "base64")));
+        expect(dimensions.width).toBeGreaterThanOrEqual(1000);
+        expect(dimensions.width).toBeLessThanOrEqual(1048);
+        // Sin metadatos: la captura JPEG de Chromium no lleva bloque EXIF.
+        expect(Buffer.from(capture.imageJpeg.split(",")[1], "base64").includes("Exif")).toBe(false);
+      }
+    }
+    expect(JSON.stringify(captured)).not.toMatch(new RegExp(`${SECRET_COOKIE}|${FIXTURE_HOST}`, "u"));
+  });
 
   function htmlPage(body: string, cookie?: string): (request: IncomingMessage, response: ServerResponse) => void {
     return (request, response) => {
