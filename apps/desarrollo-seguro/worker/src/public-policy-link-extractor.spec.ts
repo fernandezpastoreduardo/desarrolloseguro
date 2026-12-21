@@ -53,6 +53,21 @@ describe("extractPublicPolicyLinks", () => {
     expect(extractPublicPolicyLinks("example.com", links)).toEqual([]);
   });
 
+  it.each([
+    "https://8.8.8.8/privacy",
+    "https://2130706433/privacy",
+    "https://[2606:4700::1111]/privacy",
+    "https://intranet/privacy",
+    "https://localhost/privacy",
+  ])("rechaza el enlace de política %s por IP literal o nombre sin punto", (href) => {
+    expect(extractPublicPolicyLinks("example.com", `<a href="${href}">Privacy policy</a>`)).toEqual([]);
+  });
+
+  it("sigue aceptando un enlace de política a un host con punto", () => {
+    expect(extractPublicPolicyLinks("example.com", `<a href="https://privacy.example.com/privacy">Privacy policy</a>`))
+      .toEqual([expect.objectContaining({ hostname: "privacy.example.com", path: "/privacy" })]);
+  });
+
   it("accepts a 278 KiB page and returns no links above the shared 1 MiB bound", () => {
     const html = "<a href='/privacy'>Privacy policy</a>";
     expect(extractPublicPolicyLinks("127.0.0.1", html)).toEqual([]);

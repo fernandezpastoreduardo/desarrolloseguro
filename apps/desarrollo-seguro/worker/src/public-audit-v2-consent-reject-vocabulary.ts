@@ -2,6 +2,9 @@
  * Vocabulario cerrado del localizador de rechazo V2. Cada cambio exige decisión expresa y, para identificadores DOM,
  * cita de la documentación del proveedor en la spec (`public-audit-v2-consent-reject-observation.md`).
  */
+import type { PublicAuditV2ConsentControlRole } from "./public-audit-v2-consent-control-candidates.js";
+import { PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES } from "./public-audit-v2-consent-control-candidates.js";
+
 export const PUBLIC_AUDIT_V2_REJECT_CONTROL_NAMES = [
   // es
   "Rechazar",
@@ -72,6 +75,7 @@ export const PUBLIC_AUDIT_V2_REJECT_CONTROL_DOM_IDS = [
   "CybotCookiebotDialogBodyButtonDecline",
 ] as const;
 
-export const PUBLIC_AUDIT_V2_REJECT_CONTROL_ROLES = ["button", "link"] as const;
+/** Roles compartidos con el resto de controles de consentimiento (ver `public-audit-v2-consent-control-candidates.ts`). */
+export const PUBLIC_AUDIT_V2_REJECT_CONTROL_ROLES = PUBLIC_AUDIT_V2_CONSENT_CONTROL_ROLES;
 
-export type PublicAuditV2RejectControlRole = (typeof PUBLIC_AUDIT_V2_REJECT_CONTROL_ROLES)[number];
+export type PublicAuditV2RejectControlRole = PublicAuditV2ConsentControlRole;

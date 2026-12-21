@@ -3,28 +3,29 @@
  * con sus marcadores sustituidos por etiquetas cerradas, o `null` si no existe texto aprobado para esa situación.
  *
  * No usa modelos de lenguaje, no genera texto nuevo ni recibe texto libre: solo literales de
- * `public-audit-v2-cookie-policy-copy-texts.ts` y etiquetas de `public-audit-v2-cookie-policy-copy-labels.ts`.
- * No se conecta al informe ni a la puntuación.
+ * `public-audit-v2-cookie-policy-copy-texts.ts`, omisiones de `public-audit-v2-cookie-policy-copy-omissions.ts` y
+ * etiquetas de `public-audit-v2-cookie-policy-copy-labels.ts`. No se conecta al informe ni a la puntuación.
  */
 import { COOKIE_CATEGORY_LABELS } from "./public-audit-v2-cookie-policy-copy-labels.js";
+import { insufficientInformationCopy } from "./public-audit-v2-cookie-policy-copy-omissions.js";
 import type {
   CookiePolicyCopy,
   CookiePolicyCopyRequest,
   CookiePolicyCopyText,
 } from "./public-audit-v2-cookie-policy-copy-types.js";
-import { COOKIE_POLICY_COPY_TEXTS } from "./public-audit-v2-cookie-policy-copy-texts.js";
+import {
+  COOKIE_POLICY_COPY_TEXTS,
+  UNREAD_POLICY_COPY_TEXTS,
+} from "./public-audit-v2-cookie-policy-copy-texts.js";
 
-const CATEGORY_PLACEHOLDERS = ["[categoría declarada]", "[categoría]"] as const;
+const CATEGORY_PLACEHOLDER = "[categoría declarada]";
 
 /**
- * Copia del texto aprobado. Si se indica etiqueta, sustituye los marcadores de categoría en título y párrafos;
- * los textos sin marcadores de categoría no la necesitan.
+ * Copia del texto aprobado. Si se indica etiqueta, sustituye el marcador de categoría en título y párrafos;
+ * los textos sin marcador no la necesitan.
  */
 function copyOf(text: CookiePolicyCopyText, label: string | null = null): CookiePolicyCopy {
-  const fill = (value: string): string =>
-    label === null
-      ? value
-      : CATEGORY_PLACEHOLDERS.reduce((result, placeholder) => result.replace(placeholder, label), value);
+  const fill = (value: string): string => (label === null ? value : value.replaceAll(CATEGORY_PLACEHOLDER, label));
   return Object.freeze({
     title: text.title === null ? null : fill(text.title),
     paragraphs: Object.freeze(text.paragraphs.map(fill)),
@@ -42,25 +43,37 @@ export function cookiePolicyCopyFor(request: CookiePolicyCopyRequest): CookiePol
       return copyOf(COOKIE_POLICY_COPY_TEXTS.declaredInformation);
     case "declared_technical":
       return copyOf(COOKIE_POLICY_COPY_TEXTS.declaredTechnical);
-    case "declared_purpose":
-      return request.withoutAffirmativeConsent
-        ? copyOf(COOKIE_POLICY_COPY_TEXTS.declaredPurposeWithoutAffirmativeConsent)
-        : copyOf(COOKIE_POLICY_COPY_TEXTS.declaredPurpose, COOKIE_CATEGORY_LABELS[request.category]);
-    case "documented_discrepancy":
-      return copyOf(
-        COOKIE_POLICY_COPY_TEXTS.documentedDiscrepancy,
-        COOKIE_CATEGORY_LABELS[request.catalogCategory],
-      );
+    case "declared_purpose": {
+      const label = COOKIE_CATEGORY_LABELS[request.category];
+      if (request.withoutAffirmativeConsent && "temporalSequenceProven" in request && request.temporalSequenceProven) {
+        return copyOf(COOKIE_POLICY_COPY_TEXTS.declaredPurposeWithoutAffirmativeConsent, label);
+      }
+      return copyOf(COOKIE_POLICY_COPY_TEXTS.declaredPurpose, label);
+    }
     case "proven_discrepancy":
-      return copyOf(COOKIE_POLICY_COPY_TEXTS.provenDiscrepancy);
+      // Sin evidencia adicional no hay texto: la coincidencia de nombre y dominio no activa la discrepancia.
+      return request.additionalEvidenceProven ? copyOf(COOKIE_POLICY_COPY_TEXTS.provenDiscrepancy) : null;
     case "insufficient_information_proven":
-      // Pendiente: el marcador [información concreta omitida] no tiene lista cerrada aprobada. Sin ella no se rellena.
-      return null;
-    case "policy_not_processable":
-      return copyOf(COOKIE_POLICY_COPY_TEXTS.policyNotProcessable);
+      return insufficientInformationCopy(request.omissions);
+    case "policy_unread":
+      return unreadPolicyCopy(request);
     case "own_cookie_unknown":
       return copyOf(COOKIE_POLICY_COPY_TEXTS.ownCookieUnknown);
     case "domain_classification_disclaimer":
       return copyOf(COOKIE_POLICY_COPY_TEXTS.domainClassificationDisclaimer);
+  }
+}
+
+function unreadPolicyCopy(
+  request: Extract<CookiePolicyCopyRequest, { kind: "policy_unread" }>,
+): CookiePolicyCopy | null {
+  switch (request.state) {
+    case "unsupported_format":
+      return copyOf(COOKIE_POLICY_COPY_TEXTS.policyNotProcessable);
+    case "access_restricted":
+      // El texto que atribuye la restricción al sitio no está aprobado: sin él no se publica nada.
+      return request.attributableToSite ? null : copyOf(UNREAD_POLICY_COPY_TEXTS.access_restricted);
+    default:
+      return copyOf(UNREAD_POLICY_COPY_TEXTS[request.state]);
   }
 }
