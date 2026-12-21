@@ -4,6 +4,9 @@ import {
 } from "./public-audit-v2-browser-observation.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
+import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
+import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
+import type { LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
 import {
   compareNoticeLoads,
   notRunNoticeTwoLoads,
@@ -30,17 +33,30 @@ export type RunNoticeTwoLoadsInput = {
   signal: AbortSignal;
   /** Observación inyectable (pruebas). Por defecto, la observación real con Chromium. */
   observe?: ObserveBeforeChoiceFn;
+  /**
+   * Captura visual de Luna (LV2) de cada carga. Ausente o `enabled` distinto de `true` = no se captura y la observación
+   * no recibe la opción. Con `enabled`, cada carga entrega su resultado (`load1` o `load2`) a `onResult`.
+   */
+  lunaVisionCapture?: {
+    enabled?: boolean;
+    port?: LunaVisionCapturePortV1;
+    onResult: (load: PublicAuditLunaVisionLoadV1, result: LunaVisionLoadCaptureResultV1) => void;
+  };
 };
 
 export async function runPublicAuditV2NoticeTwoLoads(input: RunNoticeTwoLoadsInput): Promise<NoticeTwoLoadsResult> {
   if (input.enabled !== true) return notRunNoticeTwoLoads();
   const observe = input.observe ?? observePublicAuditV2BeforeChoice;
   // Las dos cargas no comparten navegador, contexto ni estado: pueden ejecutarse en paralelo.
-  const [first, second] = await Promise.all([runOneLoad(input, observe), runOneLoad(input, observe)]);
+  const [first, second] = await Promise.all([runOneLoad(input, observe, "load1"), runOneLoad(input, observe, "load2")]);
   return compareNoticeLoads([first, second]);
 }
 
-async function runOneLoad(input: RunNoticeTwoLoadsInput, observe: ObserveBeforeChoiceFn): Promise<NoticeLoadReading> {
+async function runOneLoad(
+  input: RunNoticeTwoLoadsInput,
+  observe: ObserveBeforeChoiceFn,
+  load: PublicAuditLunaVisionLoadV1,
+): Promise<NoticeLoadReading> {
   let snapshot: PublicAuditV2NoticeSnapshot | undefined;
   const observation = await observe({
     targetUrl: input.targetUrl,
@@ -51,6 +67,23 @@ async function runOneLoad(input: RunNoticeTwoLoadsInput, observe: ObserveBeforeC
         snapshot = captured;
       },
     },
+    ...lunaVisionCaptureOption(input, load),
   });
   return readNoticeLoad(observation, snapshot);
+}
+
+/** Opción de captura visual de una carga, solo si la captura está activada. */
+function lunaVisionCaptureOption(
+  input: RunNoticeTwoLoadsInput,
+  load: PublicAuditLunaVisionLoadV1,
+): Pick<ObservePublicAuditV2BeforeChoiceOptions, "lunaVisionCapture"> {
+  const capture = input.lunaVisionCapture;
+  if (capture?.enabled !== true) return {};
+  return {
+    lunaVisionCapture: {
+      load,
+      onResult: (result) => capture.onResult(load, result),
+      ...(capture.port === undefined ? {} : { port: capture.port }),
+    },
+  };
 }

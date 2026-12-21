@@ -31,6 +31,10 @@ import { readPublicAuditV2LiOptions, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS } from "
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
+import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
+import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
+import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
+import { playwrightLunaVisionCapturePort } from "./public-audit-luna-vision-capture-playwright-v1.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
 
@@ -90,6 +94,16 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * la observación completa falla con `observation_read_failed`.
    */
   noticeSnapshot?: { onSnapshot: (snapshot: PublicAuditV2NoticeSnapshot) => void };
+  /**
+   * Captura visual de Luna (LV2): tres JPEG del viewport de escritorio en los instantes de la carga (sección 3 de la
+   * spec de Luna visual). Ausente = no se captura. El resultado, completo o no, se entrega a `onResult`; un fallo de
+   * captura no falla la observación. `port` es inyectable; por defecto, el adaptador de Chromium.
+   */
+  lunaVisionCapture?: {
+    load: PublicAuditLunaVisionLoadV1;
+    port?: LunaVisionCapturePortV1;
+    onResult: (result: LunaVisionLoadCaptureResultV1) => void;
+  };
   /**
    * Medición sin cookies (C2a), antes de elegir. Ausente = no se mide y el resultado no trae `cookielessIdentifier`.
    * Solo lee y compara huellas; el catálogo reconoce los hosts de las peticiones de terceros.
@@ -243,6 +257,18 @@ export async function observePublicAuditV2BeforeChoice(
     stage = "observe";
     tracker.adoptFinalHostname(page.url());
     const loadOutcome = await loadWatch.waitForLoad();
+    if (options.lunaVisionCapture !== undefined) {
+      // Antes del reposo de red: los instantes de la captura se cuentan desde el evento `load`. No añade peticiones.
+      const { load, port, onResult } = options.lunaVisionCapture;
+      const captured = await captureLunaVisionLoadV1({
+        page,
+        load,
+        loadReached: loadOutcome === "loaded",
+        port: port ?? playwrightLunaVisionCapturePort,
+        signal: stop.signal,
+      });
+      onResult(captured);
+    }
     const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
