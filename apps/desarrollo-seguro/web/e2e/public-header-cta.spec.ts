@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { E2E_ORIGIN } from "./support/e2e-origin.js";
 
 // La cabecera compartida mide igual en /app/ y /app/v2/: el CTA ocupa su control de 44px
 // y el isotipo llena la altura interior del header (66px de caja con borde de 1px).
@@ -8,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.context().addCookies([{
     name: "ds-first-entry-notice-dismissed",
     value: "1",
-    url: "http://127.0.0.1:4173/",
+    url: `${E2E_ORIGIN}/`,
     sameSite: "Lax",
   }]);
 });

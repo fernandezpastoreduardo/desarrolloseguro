@@ -1,8 +1,9 @@
 import { expect, test, type Browser } from "@playwright/test";
+import { E2E_ORIGIN } from "./support/e2e-origin.js";
 
 // La cookie ds-theme es compartida con las páginas estáticas (path "/"). Aquí se
 // simula la escritura de theme.js con esa misma forma y se comprueba que /app/ la respeta.
-const PORTAL_ORIGIN = "http://127.0.0.1:4173";
+const PORTAL_ORIGIN = E2E_ORIGIN;
 const ACKNOWLEDGEMENT = {
   name: "ds-first-entry-notice-dismissed",
   value: "1",
