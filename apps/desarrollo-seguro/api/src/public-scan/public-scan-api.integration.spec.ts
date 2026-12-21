@@ -19,6 +19,8 @@ const CLIENT_IP_HEADER = "X-Forwarded-For";
 const RATE_LIMIT = 60;
 const DOMAIN_LIMIT = 120;
 const RATE_LIMIT_STATUS = 429;
+/** Reloj congelado: la ventana se abre en este instante y `retry-after` es exacto (60 s), sin depender de la velocidad de la prueba. */
+const FROZEN_NOW = new Date("2026-11-03T00:00:00.000Z");
 const STATUS_BODY = {
   hostname: "example.com",
   enrollment: "monitored",
@@ -55,6 +57,7 @@ describe("public scan API over HTTP", () => {
 
   afterEach(async () => {
     if (app) await app.close();
+    vi.useRealTimers();
     vi.clearAllMocks();
   });
 
@@ -107,6 +110,7 @@ describe("public scan API over HTTP", () => {
   });
 
   it("does not trust forwarded IPs unless the proxy address is configured", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: FROZEN_NOW });
     app = await createTestApplication(undefined);
     const baseUrl = await app.getUrl();
 
@@ -131,6 +135,7 @@ describe("public scan API over HTTP", () => {
   });
 
   it("uses forwarded client IPs only when loopback is configured as a trusted proxy", async () => {
+    vi.useFakeTimers({ toFake: ["Date"], now: FROZEN_NOW });
     app = await createTestApplication("127.0.0.1");
     const baseUrl = await app.getUrl();
 
