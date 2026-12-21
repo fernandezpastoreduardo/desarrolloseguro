@@ -45,6 +45,8 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
 
   const [automatic, setAutomatic] = useState(false);
   const reportContainer = useRef<HTMLDivElement>(null);
+  // Una sola petición por informe: el segundo montaje del efecto (StrictMode en desarrollo) reutiliza la que está en curso.
+  const reportRequest = useRef<{ api: PublicAuditV2ReadApi; key: string; promise: Promise<PublicAuditPublishedReportV2> } | null>(null);
   const openReport = useCallback((reportId: string, domain: string) => {
     window.history.replaceState({}, "", buildReportHref(reportId, domain));
     setAutomatic(true);
@@ -64,7 +66,11 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
         return;
       }
       setState({ kind: "report-loading" });
-      void api.loadReport(route.reportId, route.hostname ?? undefined)
+      const key = `${route.reportId}|${route.hostname ?? ""}`;
+      if (reportRequest.current?.api !== api || reportRequest.current.key !== key) {
+        reportRequest.current = { api, key, promise: api.loadReport(route.reportId, route.hostname ?? undefined) };
+      }
+      void reportRequest.current.promise
         .then((report) => {
           if (active) setState({ kind: "report-ready", report });
         })

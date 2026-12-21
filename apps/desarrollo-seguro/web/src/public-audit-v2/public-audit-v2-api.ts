@@ -2,6 +2,7 @@ import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { parsePublicAuditPublicReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
+import { earlyDataFetch, type FetchLike } from "../early-data/early-data.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const REPORT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -29,7 +30,7 @@ export class PublicAuditV2ReadApiError extends Error {
   }
 }
 
-export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)) {
+export function createPublicAuditV2ReadApi(fetchImpl: FetchLike = earlyDataFetch) {
   async function getJson(path: string, maxBytes: number): Promise<unknown> {
     let response: Response;
     try {

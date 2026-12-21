@@ -1,5 +1,6 @@
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
+import { earlyDataFetch, type FetchLike } from "../early-data/early-data.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -41,7 +42,7 @@ export class PublicAuditV2AdmissionApiError extends Error {
 
 export type PublicAuditV2AdmissionApi = ReturnType<typeof createPublicAuditV2AdmissionApi>;
 
-export function createPublicAuditV2AdmissionApi(fetchImpl: typeof fetch = (...args) => globalThis.fetch(...args)) {
+export function createPublicAuditV2AdmissionApi(fetchImpl: FetchLike = earlyDataFetch) {
   async function send(path: string, init: RequestInit): Promise<Response> {
     try {
       return await fetchImpl(path, { ...init, credentials: "omit", cache: "no-store" });

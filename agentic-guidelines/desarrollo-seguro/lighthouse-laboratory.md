@@ -46,13 +46,28 @@ Cinco ejecuciones por objetivo y dispositivo sobre el estado final (Rendimiento 
 
 Línea base previa (2026-12-19): `v2-report` 79 / 100 / 100 en móvil y 93 / 100 / 100 en escritorio. La causa era un desplazamiento de diseño (CLS 0,31 móvil; 0,16 escritorio): al llegar el informe, el pie del sitio, que durante la carga ocupaba el borde inferior de la pantalla, bajaba hasta el final de la página. Se corrigió reservando el alto de una pantalla mientras se valida el informe (`ds-audit-v2--loading`), de modo que el pie queda fuera de la vista y no se desplaza (CLS 0).
 
-**Por qué el móvil de `v2-progress` y `v2-report` se queda en 96.** Con el throttling simulado del laboratorio (RTT 150 ms, 1,6 Mbps, CPU x4), la métrica limitante es el LCP (2,7 s) y todo lo demás vale 100. El LCP es la suma de la cadena HTML, JS y petición a la API (el contenido solo se pinta cuando llega el dato); cada salto en serie cuesta aprox. 1,5 s en esa simulación. Se probaron y se descartaron: cargar el informe en un paquete aparte (el LCP del informe sube a 2,9 s por el salto añadido), cargar V1/V2 de forma perezosa por ruta (la vista de historial pasa de 100 a 96 por el mismo motivo) y `content-visibility` en los bloques (sin mejora y con CLS 0,03). El paquete JS (178 kB gzip) ya no es el factor: quitar 20 kB no cambia el LCP. Acortar la cadena exige empezar la petición de datos antes de que cargue el JS (por ejemplo, un punto de entrada por ruta o una petición anticipada desde `index.html`), y eso cambia la infraestructura de arranque, no estas vistas.
+**Por qué el móvil de `v2-progress` y `v2-report` se queda en 96.** Con el throttling simulado del laboratorio (RTT 150 ms, 1,6 Mbps, CPU x4), la métrica limitante es el LCP (2,7 s) y todo lo demás vale 100. UI-17 atribuyó ese LCP a la cadena HTML, JS y API; UI-19 la desmintió (ver más abajo): la causa es la descarga del paquete JS y de lo que este pide al arrancar. Se probaron y se descartaron: cargar el informe en un paquete aparte (el LCP del informe sube a 2,9 s por el salto añadido), cargar V1/V2 de forma perezosa por ruta (la vista de historial pasa de 100 a 96 por el mismo motivo) y `content-visibility` en los bloques (sin mejora y con CLS 0,03). El paquete JS (178 kB comprimido) sigue siendo el factor: la petición de datos no está en el camino crítico simulado.
+
+### Petición anticipada de datos (UI-19, 2026-12-21, Docker local, `--network none`)
+
+`web/public/early-data.js` lanza la lectura de la API de informe o progreso antes de que cargue el paquete, y `src/early-data` la entrega una sola vez a los clientes de la API (si falla o no coincide, la aplicación pide con normalidad). Es un script externo de mismo origen, con SRI y hash en la CSP generada, sin `'unsafe-inline'`. Medición con el mismo paquete de producción, 10 ejecuciones móviles por objetivo y 3 de escritorio:
+
+| Objetivo | Móvil (rendimiento, 10 ejecuciones) | Escritorio |
+|---|---|---|
+| `v2-progress` | 96 en 8, 97 en 1, 94 en 1 (la primera, en frío); LCP 2,6 a 2,8 s | 100 / 100 / 100 (3 de 3) |
+| `v2-report` | 96 en 9, 95 en 1; LCP 2,7 s | 100 / 100 / 100 (3 de 3) |
+| `v2`, `v2-history` | 100 / 100 / 100 (3 de 3) | 100 / 100 / 100 (3 de 3) |
+| `portal` (`/app/`) | 98 a 100 (igual que sin el script, 5 de 5 en ambos casos) | 100 (3 de 3) |
+
+Accesibilidad y Buenas prácticas 100 en todas. **El LCP no cambia** (2,7 s con el script, con el script inline y sin él): la petición anticipada no mejora el laboratorio. Causa, comprobada reproduciendo el cálculo de Lantern con el rastro de la página: en el grafo simulado la petición de datos termina a 1,8 s, antes que el paquete JS (2,55 s); el LCP lo marca el final de la descarga del paquete (178 kB compartiendo el ancho de banda de 1,6 Mbps con el CSS, los SVG y la propia API) más el SVG del isotipo que el JS pide al arrancar. Adelantar la API ni acorta ese camino ni lo evita, y compite con el paquete por el mismo ancho de banda.
+
+**Decisión de puerta (UI-19).** `v2-report` **sigue informativo** (95 en una de diez ejecuciones; 96 en nueve), y `v2-progress` mantiene su margen nulo (96, con una ejecución de 94 en frío). La excepción del 2026-12-19 no se retira. Para ganar margen real hay que reducir lo que se descarga antes del primer pintado (paquete JS y SVG de arranque), no adelantar la API.
 
 **Decisión de puerta (UI-17).**
 
 - `v2-history` es **bloqueante** (nueva, 100 en todo).
 - `v2-progress` sigue bloqueante. Mide 96 en las 15 ejecuciones locales, pero en CI se observó una ejecución con 95: el margen es nulo. Si vuelve a fallar, la corrección es acortar la cadena anterior, no bajar el umbral.
-- `v2-report` **sigue informativo**: 96 en 9 de 10 ejecuciones y 95 en una. Pasará a bloqueante cuando se acorte la cadena HTML, JS y API (la excepción del desarrollador de 2026-12-19 queda abierta solo por este motivo). La puerta de red sigue bloqueando.
+- `v2-report` **sigue informativo**: 96 en 9 de 10 ejecuciones y 95 en una. Sigue informativo tras UI-19: acortar la cadena de datos no cambia el LCP simulado (ver más arriba). La puerta de red sigue bloqueando.
 
 ## Interruptor de las páginas estáticas (D10)
 
