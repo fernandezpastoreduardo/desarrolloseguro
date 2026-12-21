@@ -1,8 +1,12 @@
-# Sin aviso de consentimiento con cookies no técnicas (V2)
+# Instalación de cookies no exentas sin aviso de consentimiento (V2)
 
-Estado: especificación (no implementada). Fecha: 2026-12-20. Fuente transversal: [`agentic-guidelines/legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md). Base de cookies: [`legal-cookie-audit.md`](legal-cookie-audit.md). Reglas relacionadas: [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md) (regla A) y [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md) (paso de rechazo).
+Estado: especificación (no implementada). Fecha: 2026-12-20. Decisiones del desarrollador registradas el 2026-12-21. Resoluciones jurídicas del dictamen #10 (2026-12-21), recogidas íntegras en [`legal-dictamen-no-notice-cookies.md`](legal-dictamen-no-notice-cookies.md).
 
-Decisión del desarrollador (2026-12-20): si un sitio no tiene banner ni modal de consentimiento y se hallan cookies no técnicas, la conducta es un incumplimiento directo. El desarrollador indica que el abogado coincide. **Ese dictamen no existe por escrito en el repositorio.** Hasta que exista, el texto literal, el precepto, la tipificación, el organismo y la cuantía de esta regla quedan marcados como pendientes (norma 32: «decidido por el abogado» solo se registra cuando haya dictamen).
+Fuente transversal: [`agentic-guidelines/legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md). Base de cookies: [`legal-cookie-audit.md`](legal-cookie-audit.md). Reglas relacionadas: [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md) (regla A) y [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md) (paso de rechazo).
+
+Se registra como resolución «decidido por el abogado (dictamen #10, 2026-12-21)» por instrucción del desarrollador (norma 32 de AGENTS.md).
+
+Decisión previa del desarrollador (2026-12-20): si un sitio no tiene banner ni modal de consentimiento y se instalan cookies no exentas, la conducta es un incumplimiento legal directo. El dictamen #10 fija ahora precepto, cuantía y organismo (sección 4).
 
 ## 1. Problema y objetivo
 
@@ -20,17 +24,19 @@ Ninguno de esos códigos prueba que no haya aviso:
 - un aviso en un iframe o en shadow DOM puede no entrar en el árbol;
 - un aviso con etiquetas en otro idioma puede no coincidir con el localizador.
 
-La nota de producción de [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md) dice «en casarurallola.com no hay banner». Es una observación hecha fuera del producto, no un hecho medido por el auditor. El producto no debe publicar una ausencia que no mide.
+La nota de producción de [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md) dice «en casarurallola.com no hay banner». Es una observación hecha fuera del producto, no un hecho medido por el auditor. El producto no publica una ausencia que no mide (R11).
 
-**Objetivo**: publicar un hallazgo legal acreditado de «sin aviso con cookies no técnicas» solo cuando el auditor acredite la ausencia de aviso y la presencia de cookies no técnicas antes de cualquier elección. En el resto de casos, el informe muestra la situación como no evaluada, sin infracción de esta regla.
+**Objetivo**: publicar un hallazgo legal acreditado de instalación de cookies no exentas sin mecanismo visible de consentimiento solo cuando el auditor acredite la instalación antes de cualquier elección y la ausencia de mecanismo visible con todas las condiciones de la sección 3. En el resto de casos, el informe muestra la situación como no evaluada, sin infracción de esta regla, o aplica solo la regla A.
 
 ## 2. Distinción obligatoria de estados
 
 | Estado | Definición | Efecto en el informe | ¿Infracción de esta regla? |
 |---|---|---|---|
-| **Ausencia comprobada de aviso** | Se cumplen todos los criterios de la sección 3. | Hecho acreditado. Puede dar lugar al hallazgo de la sección 4. | Sí, si además hay cookies no técnicas acreditadas antes de elegir. |
-| **Aviso presente no reconocido** | Se detecta cualquier elemento de aviso, o no se puede descartar que lo haya. | Estado incompleto. Sin puntuación por esta regla. | No. Nunca se convierte en infracción. |
-| **Aviso ambiguo** | Hay varios controles de rechazo distintos, o un control no accionable (`control_ambiguous`, `click_not_applied`). | Incompleto. | No. |
+| **Ausencia acreditada** | Se cumplen E1 a E8, incluido el reconocimiento visual de Luna en estado `absent`. | Hecho acreditado para la sesión analizada. Puede dar lugar al hallazgo de la sección 4. Su publicación queda bloqueada hasta que exista Luna (T0b y T8). | Sí, si además hay cookies no exentas instaladas antes de elegir. |
+| **Visual indeterminado o contradictorio** | Luna devuelve `indeterminate`, o el visual contradice la instrumentación determinista. | Solo regla A. Tope 50. | No. No se publica ausencia. |
+| **Mecanismo visible presente** | Luna devuelve `present` (mecanismo visible identificado). | Instalación previa con mecanismo visible: severidad interna grave, tope 50 (sección 5). | No es ausencia. Se trata como modalidad cualificada de la regla A. |
+| **Aviso presente no reconocido** | Se detecta cualquier elemento de aviso, o no se puede descartar que lo haya: incluye `control_not_found`, `control_ambiguous` y un CMP desconocido con señales. | Estado incompleto. Sin puntuación por esta regla. | No. Nunca se convierte en infracción. |
+| **Control no accionable** | Hay un control de rechazo que no se puede accionar (`click_not_applied`). | Incompleto. | No. |
 | **Observación no concluyente** | Truncado, presupuesto agotado, error de captura o lectura fallida. | No evaluado para este control. | No. |
 
 Reglas:
@@ -38,28 +44,30 @@ Reglas:
 1. Un estado no acreditado nunca se describe como ausencia de aviso. `control_not_found` no equivale a «sin banner».
 2. Nunca se publica «posible incumplimiento», «indicio» o «riesgo» en lugar de la infracción acreditada, ni la infracción en lugar de un estado incompleto (norma 19 y [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md)).
 3. Un control no evaluado solo afecta a ese control. No rebaja ni contamina otros hallazgos acreditados.
+4. **Dos diálogos o controles (decisión del desarrollador, 2026-12-21, Q12).** `control_ambiguous` se trata como aviso presente no reconocido: incompleto, sin infracción de ausencia. Es una anomalía sujeta a las mismas normas que un solo diálogo: si hay dos diálogos o dos controles, ambos deben cumplir las exigencias aplicables a un diálogo.
 
 ## 3. Evidencia necesaria para acreditar la ausencia
 
-Son requisitos acumulativos. Los valores numéricos son propuestas a confirmar (sección 7).
+Son requisitos acumulativos.
 
-- **E1. Perfil limpio y observación pasiva.** Igual que la fase `before_consent`: navegador limpio, sin historial ni cookies previas, sin interactuar con ningún elemento.
-- **E2. Captura completa.** La carga llega al estado `load` y se espera una ventana de reposo (valor a fijar). Si la captura se trunca por árbol, DOM, presupuesto o tiempo, la ausencia no es acreditable.
-- **E3. Detector negativo de aviso.** Tras la carga, ningún detector encuentra un aviso, en:
+- **E1. Perfil limpio y observación pasiva.** Navegador nuevo, sin historial, cookies ni preferencias de consentimiento previamente almacenadas. Sin interactuar con ningún elemento ni ejecutar interacciones interpretables como aceptación.
+- **E2. Captura completa (decisión del desarrollador, 2026-12-21, Q5).** La carga llega al evento `load` y se observa una ventana de **5 segundos** tras él. La ausencia solo es acreditable si se han recorrido el DOM, los iframes accesibles y el shadow DOM abierto **sin topes truncados**. Si la captura se trunca por árbol, DOM, presupuesto o tiempo, el estado es incompleto, no ausencia. Se comprueba además que no haya errores de carga que invaliden la observación visual.
+- **E3. Detector negativo determinista de aviso.** Tras la carga, ningún detector encuentra un aviso, en:
   - el documento principal;
   - todos los iframes accesibles y los inaccesibles (por su `src` y su origen);
   - shadow DOM abierto;
-  - firmas de CMP conocidas (catálogo versionado, p. ej. la API `__tcfapi` del marco TCF) y contenedores de avisos habituales.
-  Un solo positivo, o una duda, impide acreditar la ausencia.
-- **E4. Cookies no técnicas antes de elegir.** Hay al menos una cookie o clave de almacenamiento no técnica, observada en la fase `before_consent`, checkpoint `initial`, con la clasificación de la sección 3.1.
-- **E5. Reproducibilidad.** Repetición de la captura (número a fijar) con el mismo resultado de E3 y E4.
-- **E6. Ubicación de observación declarada.** La ausencia vale para la ubicación de la captura. Si el aviso puede estar geolocalizado, el informe lo indica.
+  - firmas de CMP del **catálogo propio de CMP** (decisión del desarrollador, 2026-12-21, Q8): versionado en el repositorio, con fuente oficial documentada en cada entrada, y contenedores de avisos habituales (p. ej. la API `__tcfapi` del marco TCF como señal).
+  Un solo positivo, o una duda, impide acreditar la ausencia. Un CMP desconocido con señales de aviso no se trata como ausencia: queda como aviso presente no reconocido. El catálogo puede ampliarse en el futuro.
+- **E4. Cookies no exentas instaladas antes de elegir.** Hay al menos una cookie o clave de almacenamiento instalada antes de elegir, observada en la fase `before_consent`, checkpoint `initial`, y **reconocida por el catálogo como seguimiento, analítica o publicidad**. Una cookie no reconocida por el catálogo no cuenta. Término: «cookies no exentas» (decidido por el abogado, dictamen #10, 2026-12-21, que sustituye al término «cookies no técnicas» de la decisión previa del desarrollador, Q4). El criterio operativo de reconocimiento por catálogo se mantiene como decidió el desarrollador. Las otras categorías del catálogo (B y C, a definir) podrán incorporarse en el futuro con su propia decisión.
+- **E5. Reproducibilidad (decisión del desarrollador, 2026-12-21, Q6).** Se exigen **dos cargas independientes** del mismo perfil, concordantes en E3 y E4. Cada carga captura en distintos momentos de la carga (dictamen #10). Si no concuerdan, el estado es incompleto.
+- **E6. Ubicación de observación declarada (decisión del desarrollador, 2026-12-21, Q7).** El informe declara el punto de salida de la captura (**UE**) y la ausencia vale solo para esa ubicación. Un aviso que solo aparece a visitantes de otras regiones no baja el estado a incompleto por sí mismo: se declara la ubicación y se mantiene la medición.
 - **E7. Evidencia publicable sin datos del usuario.** Solo nombre, dominio, proveedor reconocido o no, `observedAt`, versión de detector y recuento. Sin valores de cookies, sin URLs completas, sin textos de la página (igual que el resto del contrato V2).
+- **E8. Reconocimiento visual Luna en estado `absent` (decidido por el abogado, dictamen #10, 2026-12-21; complementa la decisión previa del desarrollador Q11).** Para acreditar ausencia se exigen **todas** las condiciones de la sección 3.3, incluido el reconocimiento visual de Luna. Luna nunca es la única fuente de evidencia. Hasta que exista la especificación de Luna (T0b) y su implementación (T8), E8 no se cumple y la ausencia no se acredita.
 
 ### 3.1 Qué datos existen hoy
 
 - **Cookies y almacenamiento antes de elegir**: `before_consent`, checkpoint `initial`, en las ramas `reject` y `accept_withdraw`. La observación es pasiva. Ver [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md).
-- **Regla A (`tracking_storage_before_choice`)**: solo cualifican cookies o claves de proveedores curados de analítica, publicidad, heatmap o redes sociales. Las cookies de origen `seed` o sin reconocimiento no cualifican. Están excluidos `google-tag-manager`, `matomo-cloud` y los nombres de finalidad no determinada de Hotjar. Por tanto, la regla A **no mide «cookies no técnicas» en general**; mide seguimiento reconocido.
+- **Regla A (`tracking_storage_before_choice`)**: solo cualifican cookies o claves de proveedores curados de analítica, publicidad, heatmap o redes sociales. Las cookies de origen `seed` o sin reconocimiento no cualifican. Están excluidos `google-tag-manager`, `matomo-cloud` y los nombres de finalidad no determinada de Hotjar. La regla A **no mide «cookies no exentas» en general**; mide seguimiento reconocido, coincidente con el criterio E4.
 - **Conducta `tracker_storage_without_consent`**: es el código de conducta de la regla A, no un detector de aviso.
 - **Paso de rechazo**: el localizador busca control de rechazo (`reject_controls`, roles `button` y `link`). Su ausencia no se usa como prueba de ausencia de aviso.
 - **Completitud**: las listas vacías significan «no observado». La decisión 1 de [`public-audit-v2-browser-before-choice-facts.md`](public-audit-v2-browser-before-choice-facts.md) sigue vigente para cookies y almacenamiento. Esta regla añade un detector de aviso con su propia prueba negativa, sin cambiar esa decisión.
@@ -67,73 +75,143 @@ Son requisitos acumulativos. Los valores numéricos son propuestas a confirmar (
 ### 3.2 Qué NO está medido hoy
 
 - Presencia o ausencia de cualquier aviso, modal o CMP. No existe un detector negativo.
-- Cookies no reconocidas por el catálogo: no se clasifican como técnicas ni como no técnicas.
+- Reconocimiento visual de avisos. Luna no está integrada en esta regla. Según el coordinador, la etapa `luna_analysis` figura hoy como `skipped` (a verificar en T0b).
+- Cookies no reconocidas por el catálogo: no se clasifican como técnicas ni como no técnicas, y no cuentan para E4.
 - Si el árbol se trunca al buscar avisos. El localizador no informa de truncado como prueba negativa.
 - Avisos en iframes, shadow DOM o con etiquetas no reconocidas.
-- Avisos que aparecen después de la ventana de observación.
+- Avisos que aparecen después de la ventana de observación de 5 segundos.
 - Diferencias por ubicación geográfica.
-- Repetición de la captura para confirmar la ausencia.
+
+### 3.3 Condiciones mínimas del reconocimiento visual (dictamen #10)
+
+Todas son obligatorias para el estado `absent`:
+
+1. Navegador nuevo sin estado de consentimiento.
+2. Sin interacciones interpretables como aceptación.
+3. Instalación de cookies acreditada con instrumentación determinista.
+4. Finalidad no exenta suficientemente fundamentada (por catálogo, no por Luna).
+5. Registro temporal de la instalación.
+6. Capturas en distintos momentos de la carga.
+7. Inspección del DOM renderizado.
+8. Inspección de iframes y Shadow DOM técnicamente accesibles.
+9. Reconocimiento visual mediante Luna.
+10. Comprobación de mecanismos alternativos de consentimiento.
+11. Ausencia de errores de carga que invaliden la observación visual.
+12. Conservación de evidencias originales.
+13. Registro de versión del modelo y criterios de evaluación.
+
+Estados de Luna: `present` (mecanismo visible identificado), `absent` (ninguno identificado tras todas las comprobaciones; circunscrito a la sesión analizada), `indeterminate` (evidencias insuficientes, contradictorias o incompletas).
+
+Luna **no puede**: determinar autónomamente una infracción legal; establecer la finalidad de una cookie solo por su nombre; considerar inexistente un mecanismo por una única captura; descartar evidencias deterministas contradictorias; convertir un indeterminado en negativo; determinar cuantías; modificar criterios de puntuación.
+
+Si visual y determinista se contradicen, prevalece `indeterminate`, sin perjuicio de mantener la regla A. Un mecanismo que aparece tarde no subsana la instalación anticipada, pero tampoco justifica afirmar que no existe.
 
 ## 4. Reglas de publicación
 
-- **R1. Condición de hallazgo.** Se publica un hallazgo solo si se cumplen E1 a E7. Código propuesto: `no_notice_non_technical_cookies_before_choice` (a confirmar).
-- **R2. Clase y certeza.** Clase `legal`, estado `accredited`, certeza `confirmed`, fase `before_consent`. La severidad del modelo queda pendiente de la sección 5.
-- **R3. Nombre de la infracción.** TODO: PENDIENTE DE TEXTO LITERAL Y CUANTÍA POR ESCRITO DEL ABOGADO.
-- **R4. Precepto.** TODO: PENDIENTE DE TEXTO LITERAL Y CUANTÍA POR ESCRITO DEL ABOGADO. No se elige aquí ningún artículo. La regla A usa LSSI 22.2 (tipificación 38.4.g, máximo 39.1, competencia AEPD 43.1). Si esos preceptos cubren también la ausencia de aviso, o si aplican otros (p. ej. RGPD arts. 5, 6, 7 o LOPDGDD arts. 72 a 76), lo decide el dictamen.
-- **R5. Organismo competente.** TODO: PENDIENTE DE DICTAMEN. Candidato: AEPD, como en la regla A.
-- **R6. Cuantía.** TODO: PENDIENTE DE TEXTO LITERAL Y CUANTÍA POR ESCRITO DEL ABOGADO. No se reutiliza el máximo de la regla A sin dictamen, ni se suma a él. Si la infracción es distinta, la cuantía se muestra por separado (ver [`legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md), «Registro jurídico por hallazgo»).
-- **R7. Acumulación.** Este hallazgo no sustituye ni absorbe la regla A ni la regla de identificadores. Cada infracción acreditada se presenta por separado, con su evidencia.
-- **R8. Descargo.** Debe incluir fecha de observación, condiciones de medición (perfil limpio, observación pasiva, ubicación declarada) y el texto de la regla A revisado por el abogado. El texto fijo de la regla A dice «hecho medido, no una resolución sancionadora». Su aplicación a este caso lo decide el dictamen.
-- **R9. Ausencia de denuncia.** No se usa para suavizar la descripción ni la puntuación.
-- **R10. Estados no acreditados.** Cuando la regla no se cumple, el informe muestra «no evaluado: no se ha acreditado la ausencia de aviso» (texto a revisar). Nunca dice «sin aviso» ni «incumple».
+- **R1. Condición de hallazgo.** Se publica el hallazgo de ausencia solo si se cumplen E1 a E8. Código propuesto: `no_notice_unexempt_cookies_before_choice` (nombre técnico a confirmar en T4).
+- **R2. Clase, certeza y categoría.** Clase `legal`, estado `accredited`, certeza `confirmed`, fase `before_consent`. Categoría (decidido por el abogado, dictamen #10): incumplimiento acreditado de la LSSI con circunstancia visual adicional, modalidad cualificada de la regla A, hallazgo público diferenciado. **Severidad interna `grave`** (decisión del desarrollador, Q9, confirmada por el abogado), diferenciada de la tipificación administrativa leve.
+- **R3. Nombre de la infracción.** Decidido por el abogado (dictamen #10, 2026-12-21): «Instalación de cookies no exentas sin mecanismo visible de consentimiento».
+- **R4. Precepto.** Decidido por el abogado (dictamen #10, 2026-12-21): fundamentación principal en la LSSI, art. 22.2 (información y consentimiento previo). Tipificación administrativa ordinaria: leve, art. 38.4.g. Sanción prevista: art. 39.1.c. Directiva 2002/58/CE art. 5.3 como referencia. RGPD y LOPDGDD (arts. 72 a 76) son de aplicación condicionada: no se aplican automáticamente y requieren acreditar tratamiento de datos personales. Pueden ser reglas independientes futuras con evidencia suficiente.
+- **R5. Organismo competente.** Decidido por el abogado (dictamen #10, 2026-12-21): Agencia Española de Protección de Datos (AEPD), art. 43.1 LSSI.
+- **R6. Cuantía.** Decidido por el abogado (dictamen #10, 2026-12-21): multa máxima de 30.000 euros (art. 39.1.c LSSI). No se muestran automáticamente sanciones de hasta 150.000 euros (art. 38.3.i, requiere una calificación que una auditoría de primera carga no suele poder establecer) ni los máximos del RGPD (20 M€ o 4 %).
+- **R7. Acumulación.** Decidido por el abogado (dictamen #10, 2026-12-21): los hallazgos son independientes, agrupados bajo la misma familia del art. 22.2 LSSI cuando compartan hechos. No se duplica la cuantía potencial. No se aplican dos penalizaciones por la misma instalación. No hay acumulación económica automática ni de penalización con la regla A. La publicación es independiente. Se citan non bis in idem y art. 29.5 de la Ley 40/2015. La ausencia de mecanismo es circunstancia adicional de mayor severidad interna.
+- **R8. Textos publicados y descargo.** Decidido por el abogado (dictamen #10, 2026-12-21). Textos literales (copiados del dictamen, sección 4):
 
-## 5. Efecto en la puntuación (a confirmar)
+  > **Título:** Instalación de cookies no exentas sin mecanismo visible de consentimiento
+  >
+  > **Descripción jurídica:** Durante la primera carga de la página analizada, en un navegador sin cookies ni preferencias de consentimiento previamente almacenadas, se ha acreditado la instalación de cookies no exentas de la obligación de obtener el consentimiento del usuario.
+  >
+  > Asimismo, durante el periodo de observación no se ha identificado un mecanismo visible que permita al usuario manifestar su consentimiento antes de dicha instalación.
+  >
+  > La instalación de estas cookies sin consentimiento previo resulta incompatible con las obligaciones establecidas en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico (LSSI).
+  >
+  > Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de la citada ley, sancionable con una multa de hasta 30.000 euros, de acuerdo con su artículo 39.1.c.
+  >
+  > La Agencia Española de Protección de Datos es el organismo competente para determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente, conforme al artículo 43.1 de la LSSI.
+  >
+  > **Descargo específico:** El resultado se fundamenta en las evidencias obtenidas durante una auditoría automatizada realizada sobre la página analizada, bajo las condiciones técnicas y temporales de la sesión de navegación.
+  >
+  > La identificación de mecanismos visibles de información y consentimiento se encuentra limitada a los elementos accesibles y observables durante dicha sesión, mediante técnicas de inspección automatizada y reconocimiento visual asistido por inteligencia artificial.
+  >
+  > El resultado no implica que dichos mecanismos sean inexistentes en otras páginas, dispositivos, ubicaciones geográficas o condiciones de navegación.
+  >
+  > La calificación de severidad y su repercusión sobre la puntuación corresponden a la metodología de evaluación de DesarrolloSeguro y no constituyen una calificación administrativa oficial ni una resolución sancionadora.
+
+  Se conserva además el descargo jurídico general de la regla A, siempre que sea compatible.
+- **R9. Ausencia de denuncia.** No se usa para suavizar la descripción ni la puntuación.
+- **R10. Estados no acreditados.** Cuando la regla no se cumple, el informe muestra «no evaluado: no se ha acreditado la ausencia de aviso» (texto propio, a revisar; no procede del dictamen). Nunca dice «sin aviso» ni «incumple».
+- **R11. Observación manual (decisión del desarrollador, 2026-12-21, Q11; complementada por el abogado, dictamen #10).** Un caso se publica como ausencia solo cuando el detector del producto la mide y Luna devuelve `absent` (E8). La observación manual del desarrollador (p. ej. «en casarurallola.com no hay banner») no basta. Aplicado a casarurallola.com: sin medición de E1 a E8, el caso queda como no evaluado.
+- **R12. Visual indeterminado o contradictorio (decidido por el abogado, dictamen #10).** Solo se aplica la regla A, con tope 50. No se publica ausencia.
+
+## 5. Efecto en la puntuación
 
 La rúbrica actual aplica un único tope sobre la nota final: 50 para grupos `grave` y 39 para `critical`, con el más bajo como límite. Las penalizaciones de los grupos acreditados se suman ([`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md)).
 
-Propuesta, sin decidir:
+Decisiones registradas:
 
-- El hallazgo entra como grupo propio con su penalización, no como parte de la regla A.
-- Su severidad (`grave` o `critical`) y si sube el tope a 39 quedan pendientes de la decisión del desarrollador y del dictamen.
-- Estado incompleto (sección 2): sin penalización y sin tope. Se muestra como no evaluado.
+- **Alcance (decisión del desarrollador, 2026-12-21, Q1)**: el hallazgo afecta a la **nota global**. No se ha decidido extenderlo a otras fases o clases.
+- **Severidad interna (decisión del desarrollador, Q9; confirmada por el abogado, dictamen #10)**: `grave`, diferenciada de la tipificación administrativa leve.
+
+Tabla de escenarios y topes (decidido por el abogado, dictamen #10, 2026-12-21):
+
+| Escenario | Severidad interna | Tope |
+|---|---|---|
+| Instalación previa con mecanismo de consentimiento visible (Luna `present`) | Grave | 50 |
+| Instalación previa sin mecanismo de consentimiento visible acreditado (ausencia E1 a E8) | Grave | 39 |
+| Instalación previa con resultado visual indeterminado (solo regla A) | Grave, por regla A | 50 |
+| Ausencia de aviso sin instalación no exenta acreditada | No es infracción acreditada por sí sola | Sin penalización por esta regla |
+
+Regla de cálculo: topes no acumulativos, prevalece el más restrictivo: `finalScore = Math.min(calculatedScore, ...applicableScoreCaps)`. El 39 es una decisión metodológica de DesarrolloSeguro, no una valoración oficial de la AEPD.
+
+Estado incompleto (sección 2): sin penalización y sin tope. Se muestra como no evaluado.
+
+Propuesta de implementación (no es decisión jurídica): el hallazgo entra como grupo propio con su penalización, no como parte de la regla A. La penalización no se duplica sobre la misma instalación (R7).
 
 ## 6. Criterios de aceptación y plan de tareas pequeñas
 
 Criterios:
 
-1. Una página sin aviso con una cookie no técnica antes de elegir produce el hallazgo de la sección 4 solo si E1 a E7 se cumplen.
+1. Una página con cookies no exentas (reconocidas por el catálogo) instaladas en la primera carga limpia y sin mecanismo visible produce el hallazgo de la sección 4 solo si E1 a E8 se cumplen, incluido Luna `absent`. Hasta que exista Luna (T8), el resultado es `indeterminate` y solo se aplica la regla A.
 2. Una página con banner «Aceptar» sin control de rechazo no produce ausencia: queda incompleta, sin infracción de esta regla.
-3. Una página con control de rechazo y varios controles distintos (`control_ambiguous`) queda incompleta, sin infracción.
+3. Una página con control de rechazo y varios controles distintos (`control_ambiguous`) queda incompleta, sin infracción. Si hay dos diálogos o controles, ambos deben cumplir las exigencias aplicables a un diálogo.
 4. Un aviso dentro de iframe o shadow DOM impide acreditar la ausencia.
-5. Captura truncada por árbol, DOM, presupuesto o tiempo: no acreditable.
-6. La salida no contiene valores de cookies, URLs completas ni textos de la página.
-7. Una captura con cookies técnicas o no clasificadas y sin aviso no produce hallazgo.
-8. El validador causal recalcula el hallazgo desde la medición, como en la regla A.
-9. El texto publicado pasa el parser real de consecuencias legales y el informe distingue «incumplimiento acreditado» de «no evaluado».
-10. Recorrido completo: worker → persistencia → API → web, con una prueba de integración por cada estado de la sección 2.
+5. Captura truncada por árbol, DOM, presupuesto o tiempo: no acreditable, estado incompleto.
+6. La salida no contiene valores de cookies, URLs completas ni textos de la página, salvo los textos publicados literales del dictamen.
+7. Una captura con cookies técnicas o no reconocidas por el catálogo, o sin aviso y sin cookies reconocidas, no produce hallazgo.
+8. Un CMP presente y no incluido en el catálogo propio, con señales de aviso, deja el estado en incompleto.
+9. Dos cargas independientes no concordantes en E3 o E4 dejan el estado en incompleto.
+10. Un aviso que solo aparece en otras regiones no baja a incompleto: el informe declara la ubicación UE de la captura y la ausencia vale solo para ella.
+11. Un caso sin medición del detector ni Luna `absent` (p. ej. casarurallola.com con observación manual) no se publica como ausencia.
+12. Luna `present` con cookies instaladas antes de elegir: no es ausencia; se aplica la modalidad cualificada de la regla A con tope 50.
+13. Luna `indeterminate` o contradictorio con la instrumentación determinista: solo regla A, tope 50.
+14. Luna nunca es la única fuente: una captura visual sin instrumentación determinista no produce hallazgo.
+15. El tope final es `Math.min` sobre los topes aplicables. No se acumulan penalizaciones de la regla A y de esta regla sobre la misma instalación.
+16. El texto publicado es el literal del dictamen (título, descripción jurídica y descargo específico), y pasa el parser real de consecuencias legales.
+17. El validador causal recalcula el hallazgo desde la medición, como en la regla A.
+18. Recorrido completo: worker → persistencia → API → web, con una prueba de integración por cada estado de la sección 2.
 
-Tareas (cada una con su propia prueba, en orden; la elección del orden queda a criterio del agente según la norma 33):
+Tareas (cada una con su propia prueba, en orden; el agente elige el orden según la norma 33):
 
-- **T0.** Respuestas a las preguntas de la sección 7 y dictamen por escrito (sin código).
-- **T1.** Detector negativo de aviso: módulo puro sobre un snapshot del documento, iframes, shadow DOM y firmas de CMP. Pruebas con fixtures: banner, solo «Aceptar», iframe, shadow DOM, sin aviso y truncado.
-- **T2.** Captura: añadir el detector a la observación pasiva, con la ventana de reposo y la marca de truncado. Pruebas con Chromium real.
-- **T3.** Clasificador de cookies no técnicas, con la lista versionada que decida el dictamen.
-- **T4.** Regla de hallazgo y validador causal, siguiendo el patrón de la regla A.
-- **T5.** Copy publicado y presentación en el informe, con actualización de tests y fixtures que expresen el contrato anterior (norma 31).
-- **T6.** Puntuación: grupo propio y tope, según la decisión de la sección 5.
-- **T7.** Recorrido integrado y documentación para humanos en `doc/`; limpieza de `wanna-bes.md` si procede.
+- **T0. Dictamen del abogado (cerrado, sin código).** Dictamen #10 (2026-12-21) recibido y copiado en [`legal-dictamen-no-notice-cookies.md`](legal-dictamen-no-notice-cookies.md). Resuelve Q2, Q3, Q9 y Q10.
+- **T0b. Entrevista y especificación de Luna (sin código, bloqueante para T8).** Requisitos propios: qué ve Luna, privacidad y tratamiento de las capturas, modelo, versión, retención de evidencias, criterios de evaluación y estado de `luna_analysis` (hoy `skipped`, según el coordinador). Se hace por preguntas, una por turno (norma 11). Hasta cerrarla, no se implementa Luna en esta regla.
+- **T1. Detector negativo de aviso.** Módulo puro sobre un snapshot del documento, iframes, shadow DOM abierto y el catálogo propio de CMP (con fuente oficial por entrada, versionado). Pruebas con fixtures: banner, solo «Aceptar», iframe, shadow DOM, CMP conocido, CMP desconocido con señales, sin aviso y truncado.
+- **T2. Captura.** Añadir el detector a la observación pasiva, con ventana de 5 segundos tras `load`, marca de truncado, navegador nuevo, dos cargas independientes concordantes con capturas en distintos momentos, instrumentación determinista de la instalación y declaración de la ubicación UE. Pruebas con Chromium real.
+- **T3. Clasificador de cookies no exentas.** Usa el catálogo existente: solo cuentan las cookies reconocidas como seguimiento, analítica o publicidad (E4). Sin lista nueva; las categorías B y C quedan fuera. Pruebas de cookies reconocidas, no reconocidas y técnicas.
+- **T4. Regla de hallazgo y validador causal**, siguiendo el patrón de la regla A. Severidad interna `grave`, tipificación leve, precepto y organismo según R4 y R5, y cálculo de topes según la tabla de la sección 5.
+- **T5. Copy publicado y presentación en el informe**, con los textos literales del dictamen, la distinción entre incumplimiento acreditado, modalidad cualificada de la regla A y no evaluado, y actualización de tests y fixtures que expresen el contrato anterior (norma 31). La publicación del hallazgo de ausencia queda bloqueada hasta T8.
+- **T6. Puntuación.** Grupo propio que afecta a la nota global (Q1), con topes 50 y 39 y `Math.min` según la tabla de la sección 5.
+- **T7. Recorrido integrado y documentación para humanos en `doc/`**; limpieza de `wanna-bes.md` si procede.
+- **T8. Reconocimiento visual con Luna (requisito de la publicación de la ausencia).** Implementa Luna según la especificación de T0b, con sus estados `present`, `absent` e `indeterminate`, sus condiciones mínimas (sección 3.3) y sus límites. Hasta que T8 esté completa y verificada, el hallazgo de ausencia no se publica.
 
-## 7. Preguntas abiertas
+## 7. Estado de las preguntas
 
-1. **Alcance de «todas las métricas».** ¿Se refiere solo al hallazgo nuevo, o también a la nota (tope), a la fase tras rechazar y a la clase técnica? Sin respuesta no se toca la puntuación.
-2. **Dictamen del abogado (precepto).** ¿Qué preceptos cubren la ausencia de aviso con cookies no técnicas: LSSI 22.2 y tipificación, RGPD arts. 5, 6 y 7, LOPDGDD arts. 72 a 76, u otros? Se necesita por escrito para R3 y R4.
-3. **Dictamen del abogado (cuantía y organismo).** ¿Cuál es la cuantía y el organismo competente para esta infracción, y se acumula con la regla A o con otras? Se necesita por escrito para R5 y R6.
-4. **Cookie no técnica.** ¿Basta una cookie no reconocida por el catálogo para ser «no técnica», o solo cuenta una cookie reconocida como seguimiento? ¿Quién mantiene la lista de cookies técnicas?
-5. **Ventana de reposo y tope.** ¿Cuántos segundos de reposo tras la carga antes de dar por ausente un aviso, y qué topes de árbol y DOM se aceptan para la prueba negativa?
-6. **Repetición.** ¿Cuántas capturas independientes concordantes se exigen para acreditar la ausencia: una o dos?
-7. **Ubicación.** ¿Cómo se trata un aviso que solo aparece a visitantes de algunas regiones? ¿El informe declara la ubicación de la captura?
-8. **Catálogo de CMP.** ¿Quién mantiene las firmas de CMP y con qué criterio se añade una nueva?
-9. **Severidad y tope.** ¿La infracción es `grave` (tope 50) o `critical` (tope 39)? ¿Se suma a la penalización de la regla A?
-10. **Descargo.** ¿Se reutiliza el texto fijo de la regla A o el abogado redacta uno nuevo para la ausencia de aviso?
-11. **Casarurallola.com.** ¿Se publica la ausencia solo cuando el detector la mide, aunque la observación manual del desarrollador ya diga «no hay banner»? Propuesta: sí, solo con la medición del producto.
-12. **cubbe.es.** ¿Confirmas que un `control_ambiguous` se trata siempre como aviso presente no reconocido (incompleto, sin infracción)?
+Todas las preguntas de la ronda de 2026-12-20 quedan resueltas:
+
+- **Q1 (alcance)**: decisión del desarrollador. Afecta a la nota global.
+- **Q2 (preceptos), Q3 (cuantía, organismo, acumulación), Q9 (tope y suma), Q10 (descargo)**: decidido por el abogado (dictamen #10, 2026-12-21). Véanse R3 a R8 y la sección 5.
+- **Q4 (cookie no exenta)**: término sustituido por el abogado («cookies no exentas», decidido por el abogado, dictamen #10, que sustituye al término «cookies no técnicas» de la decisión previa del desarrollador). Criterio operativo de reconocimiento por catálogo: decisión del desarrollador.
+- **Q5 (ventana y topes), Q6 (repetición), Q7 (ubicación), Q8 (catálogo de CMP)**: decisiones del desarrollador, 2026-12-21. Véanse E2, E5, E6 y E3.
+- **Q11 (casarurallola.com)**: decisión del desarrollador, complementada por el abogado (E8, R11).
+- **Q12 (cubbe.es, `control_ambiguous`)**: decisión del desarrollador, 2026-12-21. Véase sección 2, regla 4.
+
+Pendiente, sin resolver: la especificación de Luna (T0b). No hay preguntas abiertas del abogado.
