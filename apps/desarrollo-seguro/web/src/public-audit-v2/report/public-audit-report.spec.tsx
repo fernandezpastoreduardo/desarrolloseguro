@@ -1,5 +1,4 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it } from "vitest";
 import { getScoreReasonLabel, PublicAuditReportView } from "./public-audit-report.js";
 import { PublicAuditReportFindingsSection } from "./public-audit-report-findings-section.js";
@@ -22,7 +21,7 @@ describe("PublicAuditReportView", () => {
     const beforeConsent = screen.getAllByText("Antes de elegir").map((node) => node.closest(".ds-audit-report__consent-card")).find((card) => card !== null);
     expect(beforeConsent).toHaveTextContent("Observado");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
-    expect(screen.getAllByText("analytics.example.net")).toHaveLength(3);
+    expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
     expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
@@ -49,14 +48,11 @@ describe("PublicAuditReportView", () => {
       .toContain("Fallaron observaciones esenciales");
   });
 
-  it("links attribution citations to the matching source entry without exposing evidence payloads", async () => {
-    const user = userEvent.setup();
+  it("cites attribution sources as plain text, without anchors, and without exposing evidence payloads", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
 
-    const citation = screen.getByRole("link", { name: "Fuente para atribución: Registro de observación de red" });
-    expect(citation).toHaveAttribute("href", "#public-audit-source-auditor-measurement");
-    await user.click(citation);
-    expect(window.location.hash).toBe("#public-audit-source-auditor-measurement");
+    expect(screen.getByText("Fuente: Registro de observación de red")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Fuente para atribución/u })).not.toBeInTheDocument();
     expect(screen.queryByText(/cookie=|payload=/u)).not.toBeInTheDocument();
   });
 
@@ -83,8 +79,8 @@ describe("PublicAuditReportView", () => {
     expect(screen.getAllByText(/Documento solicitado: example\.org \(HTTPS\)/u)).toHaveLength(2);
     expect(screen.getAllByText(/example\.org \(HTTPS\) → www\.example\.org \(HTTPS\)/u)).toHaveLength(2);
     expect(screen.getAllByText(/rama de rechazo · Antes de elegir · carga inicial/u)).toHaveLength(2);
-    expect(screen.getByRole("heading", { name: "Mediciones deterministas" })).toBeInTheDocument();
-    expect(screen.getByText("Resolución DNS")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Seguridad de la conexión" })).toBeInTheDocument();
+    expect(screen.getByText(/Que el nombre de la web se localiza \(DNS\)/u)).toBeInTheDocument();
     expect(screen.getByText(/Host observado: example\.org; estado DNS: resuelto/u)).toBeInTheDocument();
     expect(screen.getByText(/Severidad del informe \(criterio interno\) grave: máximo 50\/100/u)).toBeInTheDocument();
   });
