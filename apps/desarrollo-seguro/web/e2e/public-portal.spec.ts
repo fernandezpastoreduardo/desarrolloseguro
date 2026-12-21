@@ -155,7 +155,7 @@ test("links the current portal to read-only V2 history without requesting an aud
 
   await historyLink.click();
   await expect(page).toHaveURL(/\/app\/v2\/$/u);
-  await expect(page.getByRole("heading", { name: "Informes de auditoría pública" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
   expect(apiRequests).toEqual([]);
 });
 
@@ -165,7 +165,11 @@ test("opens the V2 history route directly and shows an empty domain history", as
   });
 
   await page.goto("/app/v2/");
-  await expect(page.getByRole("heading", { name: "Informes de auditoría pública" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Mira qué hace una web con tus datos" })).toBeVisible();
+  await expect(page.getByText("Qué pasa al solicitarlo")).toBeVisible();
+  await page.getByRole("link", { name: "Consultar informes anteriores" }).click();
+  await expect(page).toHaveURL(/\/app\/v2\/\?view=history$/u);
+  await expect(page.getByRole("heading", { level: 1, name: "Informes de auditoría pública" })).toBeVisible();
   await expect(page.getByText("Consulta el historial de un dominio o solicita un análisis nuevo.")).toBeVisible();
 
   await page.getByLabel("Dominio", { exact: true }).fill("example.org");

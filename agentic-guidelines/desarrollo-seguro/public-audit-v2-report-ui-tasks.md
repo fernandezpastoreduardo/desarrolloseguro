@@ -433,6 +433,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - sin «V2» visible en eyebrows ni títulos;
   - se retira la lista «Análisis de esta sesión».
 - **Aceptación:** los e2e y specs que afirman los textos antiguos se actualizan en la misma tarea; capturas.
+- **Estado:** implementada. `/app/v2/` abre `PublicAuditV2RequestView` (h1 «Mira qué hace una web con tus datos», tres pasos con pictograma, formulario de dominio sin casilla de autorización (retirada por #287) y enlace «Consultar informes anteriores» a `/app/v2/?view=history`, ruta nueva `view=history` en `public-audit-v2-routes.ts`). Al admitirse navega a la vista de progreso. La vista de historial actual sigue en `public-audit-v2-page.tsx` hasta UI-16b, sin «V2» en el eyebrow y sin la sección de solicitud.
 
 ### UI-16b · Vista «Consultar historial»
 
