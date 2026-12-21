@@ -1,4 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
+import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -178,8 +179,7 @@ test("opens the V2 history route directly and shows an empty domain history", as
   await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
 });
 
-test("requests a V2 analysis and lands on its progress view without touching legacy routes", async ({ page }) => {
-  const jobId = "11111111-1111-4111-8111-111111111111";
+async function mockV2Admission(page: Page, jobId: string): Promise<string[]> {
   const requests: string[] = [];
   page.on("request", (request) => {
     if (new URL(request.url()).pathname.includes("/api/")) requests.push(`${request.method()} ${new URL(request.url()).pathname}`);
@@ -198,18 +198,32 @@ test("requests a V2 analysis and lands on its progress view without touching leg
       }),
     });
   });
+  return requests;
+}
+
+test("requests a V2 analysis with the button and lands on its progress view without touching legacy routes", async ({ page }) => {
+  const jobId = "11111111-1111-4111-8111-111111111111";
+  const requests = await mockV2Admission(page, jobId);
 
   await page.goto("/app/v2/");
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
   await page.getByLabel("Dominio a analizar").fill("example.org");
-  await page.getByRole("button", { name: "Solicitar análisis" }).click();
-  await expect(page.getByText("Confirma que puedes solicitar este análisis.")).toBeVisible();
-
-  await page.getByRole("checkbox").check();
   await page.getByRole("button", { name: "Solicitar análisis" }).click();
   await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
   await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
   await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
   expect(requests.every((entry) => entry.includes("/public-audit-v2/"))).toBe(true);
+});
+
+test("requests a V2 analysis by pressing Enter in the domain field, without any confirmation step", async ({ page }) => {
+  const jobId = "11111111-1111-4111-8111-111111111111";
+  await mockV2Admission(page, jobId);
+
+  await page.goto("/app/v2/");
+  await page.getByLabel("Dominio a analizar").fill("example.org");
+  await page.getByLabel("Dominio a analizar").press("Enter");
+  await expect(page).toHaveURL(new RegExp(`/app/v2/\\?audit-job=${jobId}&audit-host=example\\.org$`, "u"));
+  await expect(page.getByRole("heading", { level: 2, name: "Esperando turno" })).toBeVisible();
 });
 
 test("automatically requests an analysis for the exact HTTPS URL when no report exists", async ({
@@ -722,4 +736,22 @@ test("ignores a late analysis response after the user changes the URL", async ({
   await expect.poll(() => pollJobIds.length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(pollJobIds).toContain(secondJobId);
   expect(pollJobIds).not.toContain(JOB_ID);
+});
+
+test("shows the V2 report with one header, one footer, one h1 and no section anchors", async ({ page }) => {
+  const reportId = "123e4567-e89b-42d3-a456-426614174200";
+  const hosts = new Set<string>();
+  page.on("request", (request) => hosts.add(new URL(request.url()).host));
+  await page.route(`**/api/desarrollo-seguro/v1/public-audit-v2/reports/${reportId}`, async (route) => {
+    await route.fulfill({ json: publicAuditReportV2Fixture("grave-cap") });
+  });
+  await page.goto(`/app/v2/?audit-report=${reportId}&audit-host=example.org`);
+  await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^Evaluación ética: \d+ de 100$/u })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Secciones del informe" })).toHaveCount(0);
+  await expect(page.locator(".ds-audit-report a[href^='#']")).toHaveCount(0);
+  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
 });

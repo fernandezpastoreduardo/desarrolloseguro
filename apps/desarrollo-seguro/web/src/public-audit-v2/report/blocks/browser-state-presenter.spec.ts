@@ -2,9 +2,9 @@ import { describe, expect, it } from "vitest";
 import {
   buildBrowserStateModel,
   isBrowserStateEvidence,
-} from "./public-audit-report-browser-state-presenter.js";
-import { browserProviderName } from "./public-audit-report-browser-provider-names.js";
-import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
+} from "./browser-state-presenter.js";
+import { browserProviderName } from "./browser-state-provider-names.js";
+import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 
 type Evidence = Parameters<typeof buildBrowserStateModel>[0];
 

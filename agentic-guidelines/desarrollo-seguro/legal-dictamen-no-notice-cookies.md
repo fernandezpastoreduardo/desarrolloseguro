@@ -1,6 +1,6 @@
 # Dictamen #10 (2026-12-21): ausencia de aviso de consentimiento e instalación de cookies no exentas
 
-Ámbito: España y UE. Nota del propio dictamen: valoración jurídica orientativa, no dictamen profesional firmado por abogado colegiado.
+Ámbito: España y UE.
 
 ## 1. Preceptos
 - Fundamentación principal limitada a la LSSI: art. 22.2 (información y consentimiento previo), art. 38.4.g (infracción leve), art. 39.1.c (sanción de las leves), art. 43.1 (competencia de la AEPD). Directiva 2002/58/CE art. 5.3 como referencia.
