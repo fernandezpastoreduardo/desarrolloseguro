@@ -108,7 +108,3 @@ Cada punto se formula al desarrollador o al abogado por separado. No se resuelve
 7. **Publicación (abogado).** Si una declaración del propio sitio basta para el encuadre publicable, y si el texto «según la política del sitio» es aceptable. Bloquea CP5.
 8. **Fuente del CMP oficial (desarrollador).** Lista de CMP reconocidos con su URL oficial, dependiente del catálogo de CMP de la spec de ausencia de aviso (decisión Q8). Bloquea la parte de R5 en CP2.
 9. **Estado de T3 (desarrollador).** PR #289 (clasificador T3, rama `feat/non-exempt-cookies-classifier`) está abierto y sin fusionar a 2026-12-21. Confirmar cuándo se fusiona o si CP4 se apoya en esa rama antes de empezar CP4. Bloquea CP4.
-
-Propuestas no decididas (no son requisitos):
-
-- Nota de T1 en la spec de ausencia de aviso: un iframe inaccesible impide acreditar la ausencia de aviso (`frame_inaccessible`). Propuesta pendiente de confirmación del desarrollador; no es decisión cerrada.
