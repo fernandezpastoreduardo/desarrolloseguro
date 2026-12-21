@@ -175,7 +175,7 @@ Reglas de combinación:
 - **Tiempo por llamada:** 20 s.
 - **Llamadas:** secuenciales (decidido por el desarrollador 2026-12-21, pregunta 9): primero la carga 1, después la carga 2. En el peor caso (dos llamadas con reintento de 20 s cada una) el total es 80 s, dentro del límite de etapa.
 - **Tiempo por etapa:** 90 s, para el conjunto de llamadas del análisis (incluidos reintentos).
-- **Reintento:** uno por llamada fallida (`model_unavailable`, `model_timeout`, `invalid_response`). El rechazo del modelo (`refusal`) no se reintenta (pregunta 7). Una llamada reintentada cuenta como dos intentos; el análisis hace como máximo cuatro llamadas.
+- **Reintento:** uno por llamada con `invalid_response`, y solo ese código (decisión P7 del desarrollador, 2026-12-21). `model_unavailable` y `model_timeout` no se reintentan. El rechazo del modelo (`refusal`) no se reintenta. Una llamada reintentada cuenta como dos intentos; el análisis hace como máximo cuatro llamadas. Contradicción interna resuelta a favor de P7: la versión anterior de esta sección reintentaba también `model_unavailable` y `model_timeout`.
 - **Presupuesto de etapa agotado:** las capturas no evaluadas cuentan como fallo; el análisis queda `indeterminate` con `incomplete_capture_set`. Este presupuesto es el de 90 s, distinto del tope diario de la sección 5.2.
 - **Efecto en el informe:** el informe sigue solo con la regla A (tope 50, si aplica). Un fallo de Luna nunca altera la nota por sí mismo.
 - **Diagnóstico:** cada fallo se registra con su `failureCode`, el número de intento y la etapa, sin cuerpos de respuesta ni texto del proveedor (norma 23).
@@ -231,7 +231,7 @@ Se reutiliza el transporte Responses de V1 con estas condiciones:
 2. Con `D = notice_detected` y `V = absent`, el resultado es `indeterminate` por contradicción y no hay hallazgo de ausencia.
 3. Una sola captura `absent` con cinco `indeterminate` no produce `absent`.
 4. Una captura `present` produce `present`, aunque las demás fallen.
-5. Un fallo de transporte, timeout o respuesta inválida produce `indeterminate` con su `failureCode` para cada captura de la llamada, reintenta una vez y no produce `absent`. Un `refusal` no se reintenta.
+5. Un fallo de transporte (`model_unavailable`) o un timeout (`model_timeout`) produce `indeterminate` con su `failureCode` para cada captura de la llamada, sin reintento, y no produce `absent`. Una respuesta inválida (`invalid_response`) produce lo mismo y se reintenta una vez. Un `refusal` no se reintenta. Contradicción interna resuelta a favor de P7 (decisión del desarrollador, 2026-12-21).
 6. Respuesta con `captureId` distinto o fuera de orden, campo extra, `reasonCode` fuera de la lista, `model` distinto o refusal se rechaza como `invalid_response`.
 7. Ninguna entrada contiene resultados deterministas, URLs, cookies, almacenamiento, HTML o textos (verificado en el test de contrato de entrada). La lista de entrada tiene tres capturas de una misma carga, en orden; las instrucciones están en inglés.
 8. La petición tiene `store: false`, sin `tools`, sin `previous_response_id` y con `redirect: "error"`; la clave no aparece en logs, errores ni registros.
@@ -301,7 +301,7 @@ Cada una se formula al desarrollador una a una antes de la tarea que bloquea. No
 - Solo la captura reducida, sin metadatos, sin DOM, textos ni nombres de cookies, sin desenfoque (Q4).
 - Retención de 30 días para la captura original y registro mínimo posterior (Q5).
 - Luna solo cuando el detector no cierra el consentimiento; sin Luna si se aplica el rechazo (Q6).
-- Fallos: `model_unavailable`, `model_timeout`, `invalid_response`; un reintento; 20 s por llamada y 90 s por etapa; resultado `indeterminate` con solo la regla A (Q7).
+- Fallos: `model_unavailable`, `model_timeout`, `invalid_response`; reintento solo de `invalid_response` (P7; contradicción interna de la sección 7 y del criterio 5 resuelta a favor de P7); 20 s por llamada y 90 s por etapa; resultado `indeterminate` con solo la regla A (Q7).
 - Línea pública de método y `criteriaVersion` y hash de prompt en el registro; el prompt no se publica (Q8).
 - Decidido por el abogado, sustituye a la decisión previa (dictamen #10, 2026-12-21): la ausencia de aviso se acredita solo con mecanismo no visible tras comprobación visual y determinista; sin mecanismo visible acreditado el tope es 39; con visual indeterminado o contradictorio, solo la regla A (tope 50); severidad interna `grave`; tipificación LSSI 22.2 y 38.4.g; AEPD (art. 43.1); RGPD no automático.
 - Decidido por el abogado, sustituye a la decisión previa (dictamen #10): el texto de la infracción y el descargo son los del dictamen §4; la cuantía de referencia es la máxima de la tipificación (30.000 €), presentada por separado de la regla A.
