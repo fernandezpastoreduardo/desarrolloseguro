@@ -119,7 +119,7 @@ test("opens the incomplete report automatically without a reload", async ({ page
   });
   await page.clock.runFor(5_000);
   await expect(page).toHaveURL(`/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
-  await expect(page.getByRole("heading", { level: 1, name: `Informe público: ${HOST}` })).toBeFocused();
+  await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeFocused();
   await expect(page.getByText(`El análisis ha terminado. Se muestra el informe de ${HOST}.`)).toHaveCount(1);
   expect(await page.evaluate(() => (window as Window & { transitionMarker?: boolean }).transitionMarker)).toBe(true);
   expect(await page.evaluate(() => {

@@ -314,6 +314,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - capturas;
   - el e2e de `public-portal.spec.ts` que afirma «Capturando el tráfico» o «Análisis de esta sesión» se actualiza en la misma tarea;
   - el objetivo Lighthouse `v2-progress` de UI-3 queda ≥ 96.
+- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 se mantienen hasta UI-17.
 
 ### UI-9b · Apertura automática del informe
 
@@ -342,6 +343,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - cero `a[href^="#"]` dentro del informe (prueba);
   - pruebas de nota disponible y de nota no disponible con motivo;
   - prueba de vocabulario (UI-2) en verde.
+- **Estado:** implementada. `report-view.tsx` ya no pinta cabecera con logotipo, enlace de salto, barra de anclas ni pie; solo `VerdictBlock` (`report/blocks/verdict-*`: presentador puro, cabecera con el único `h1` enfocable, `ScoreRing`, explicación llana, fichas de recuento y topes por severidad) y los bloques. Los `order` del registro siguen la spec §6.2. El enlace «Ver otros informes de <dominio>» pasa a UI-14b (bloque de fuentes, según la lámina); `public-audit-v2-page.tsx` no se toca porque ya enfoca el `h1`.
 
 ### UI-11 · Incumplimientos legales, normativa y pendientes de confirmar
 
@@ -362,6 +364,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - resuelve la ambigüedad «Observado» + «No hay observaciones publicadas» con un texto llano que distinga «fase observada sin resultados publicables» de «fase no observada»; el texto exacto sale de la lámina aprobada;
   - el detalle por observación va en `TechnicalDetails`.
 - **Aceptación:** lista semántica equivalente al diagrama; pruebas por estado de fase.
+- **Textos aprobados por el usuario (2026-12-21), literales.** Pies de fase: `before_consent` «Entramos sin tocar nada.»; `rejected` «Pulsamos «Rechazar» y miramos qué sigue activo.»; `accepted` «Pulsamos «Aceptar».»; `withdrawn` «Retiramos el consentimiento ya dado.». Textos de estado: fase observada sin resultados publicables «Probamos esta fase, pero no hay resultados que podamos publicar.»; fase no observada «No pudimos probar esta fase esta vez. No cuenta ni a favor ni en contra.». Correspondencia: `unavailable` y `blocked` se tratan como fase no observada («No medido»).
+- **Estado:** implementada. `report/blocks/consent-journey-*` (presentador puro con mapeo exhaustivo de `PHASE_STATES`, bloque sobre `ReportBlock`, SCSS y specs); `public-audit-report-consent-section.tsx` queda como punto de entrada. Cuatro fases en `ol`; `unavailable` y `blocked` se muestran como «No medido» y `observed` sin observaciones como «Medido», con los textos aprobados; detalle por observación en `TechnicalDetails` cerrado.
 
 ### UI-13 · Estado del navegador
 
@@ -374,6 +378,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - nunca valores ni nombres de claves no reconocidas;
   - los textos actuales de privacidad quedan intactos.
 - **Aceptación:** las pruebas actuales del estado del navegador siguen en verde, o se actualizan sin cambiar textos; sin desbordamiento a 390 px.
+- **Estado:** implementada. `PublicAuditReportBrowserStateSection` compone piezas nuevas de `report/blocks/browser-state-*` dentro de `ReportBlock` (título y «Qué significa» del b60, fase en el eyebrow): `MetricTile` para totales, tarjetas de proveedor reconocido, no reconocidos solo en recuento, tabla en `ResponsiveTable` dentro de `TechnicalDetails` cerrado y textos de privacidad literales. El diagrama SVG de la lámina se omite: el DTO no aporta la relación sitio-tercero por fase sin inventarla.
 
 ### UI-14a · Datos y destinatarios, y seguridad de la conexión
 
@@ -382,6 +387,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - titular llano: qué es un destinatario y qué comprueba cada medición (DNS, certificado, respuesta del servidor, cabeceras), con estado por comprobación;
   - los códigos (`A`, `AAAA`, HTTP, nombres de cabecera) solo dentro de `TechnicalDetails` cerrado, en lenguaje técnico (D-UI-6, D-UI-8).
 - **Aceptación:** pruebas por estado; vocabulario en verde.
+- **Estado:** implementada. `report/blocks/data-flows-*` y `connection-security-*` (presentador puro, bloque sobre `ReportBlock`, SCSS y specs) más `check-row-list` (filas medido/no medido); `public-audit-report-data-section.tsx` y `-measurements-section.tsx` quedan como puntos de entrada. Las citas de fuente son texto sin ancla; DNS, A/AAAA, HTTP y cabeceras solo en el detalle técnico cerrado.
 
 ### UI-14b · Cobertura, «Cómo se hizo» y fuentes
 
@@ -391,6 +397,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - cronología, redirecciones, navegaciones y versiones de reglas y rúbrica dentro de `TechnicalDetails` cerrado;
   - fuentes con enlace externo `rel="noopener noreferrer"` y aviso de sitio externo.
 - **Aceptación:** pruebas; el texto de límites conocidos no cambia.
+- **Estado:** implementada (feat/v2-report-ui-14b): bloques coverage-*, method-* y sources-* sobre `ReportBlock`; cronología, redirecciones, navegaciones y versiones en `TechnicalDetails` cerrado; fuentes con `noopener noreferrer`, aviso de sitio externo y enlace al historial.
 
 ### UI-15 · Opciones de interés legítimo
 
@@ -410,7 +417,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas (D-UI-10, spec §6.3):**
   - vista propia con su `h1`;
   - pictograma y tres frases llanas sobre qué hace el análisis;
-  - casilla de autorización con el texto actual (es condición de admisión: no se cambia);
+  - sin casilla de autorización (retirada por decisión del desarrollador; la API mantiene `authorized: true` como constante);
   - al admitirse, navega a la vista de progreso (UI-9a);
   - enlace a «Consultar historial»;
   - sin «V2» visible en eyebrows ni títulos;
