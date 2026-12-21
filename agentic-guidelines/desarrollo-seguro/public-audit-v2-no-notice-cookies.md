@@ -228,27 +228,37 @@ Todas las preguntas de la ronda de 2026-12-20 quedan resueltas:
 
 Pendiente, sin resolver: la especificación de Luna (T0b). No hay preguntas abiertas del abogado.
 
-## 7. Dictamen #12 — decidido por el abogado, sustituye a la decisión previa
+## 8. Cruce con el dictamen #11 (2026-12-21): información sobre cookies no localizada
+
+Fuente: [`legal-dictamen-cookie-policy-not-applicable.md`](legal-dictamen-cookie-policy-not-applicable.md), sección 1 y sección 5 (tabla de severidades y topes). Decidido por el abogado; no sustituye ninguna decisión previa de esta spec, pero fija cómo convive con ella.
+
+- El hallazgo «Información sobre cookies no localizada» es **independiente** de la regla de esta spec (instalación de cookies no exentas sin mecanismo visible). Su encuadre, severidad y textos están en [`public-audit-v2-consent-not-applicable.md`](public-audit-v2-consent-not-applicable.md), sección 11, y en [`public-audit-v2-cookie-policy-evidence.md`](public-audit-v2-cookie-policy-evidence.md), sección 10.
+- No se acumula con esta regla. Si ambos hallazgos concurren sobre las mismas tecnologías, no se duplican penalizaciones ni cuantías, y el tope final sigue siendo `Math.min` sobre los topes aplicables (regla de la sección 5 de esta spec).
+- El tope 50 del hallazgo de información sobre cookies se aplica solo cuando el incumplimiento del deber de información esté acreditado. La mera ausencia de política localizable no tiene tope.
+- Este dictamen no cambia la tabla de la sección 5 de esta spec (39 para instalación previa sin mecanismo acreditado; 50 con mecanismo visible).
+- La clasificación de cookies no reconocidas por el catálogo, que usa E4 en el caso de la evidencia de política, queda sin definir: ver P-C en la sección 10.4 de la spec de política. Hasta decidirlo, E4 no cambia.
+
+## 9. Dictamen #12 — decidido por el abogado, sustituye a la decisión previa
 
 Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-cookies-unrecognized-and-evidence.md), respuesta a la [consulta 8](legal-consulta-8-cookies-unrecognized.md) (2026-12-21). Por la norma 32, prevalece sobre las decisiones previas que entren en conflicto.
 
-### 7.1 Funciones de Luna en la ausencia de aviso (dictamen §8)
+### 9.1 Funciones de Luna en la ausencia de aviso (dictamen §8)
 
-La tabla autorizada y prohibida de Luna se define en la spec de política, sección 11.5. Para esta regla se aplica sin excepción:
+La tabla autorizada y prohibida de Luna se define en la spec de política, sección 13.5. Para esta regla se aplica sin excepción:
 
 - Luna `absent` es una observación visual. No determina la exención legal, no presume finalidades, no transforma un `indeterminate` en incumplimiento, no asigna cuantías y no modifica la puntuación.
 - Las evidencias de Luna no sustituyen las evidencias originales (capturas y registro del detector).
 - Un `indeterminate` de Luna o una contradicción con la instrumentación determinista solo activa la regla A con tope 50, como ya establece la sección 2.
 
-### 7.2 Estados sin conclusión y puntuación (dictamen §4.c)
+### 9.2 Estados sin conclusión y puntuación (dictamen §4.c)
 
 - Un `indeterminate` no equivale a ausencia de aviso ni a cumplimiento. Su puntuación es provisional o parcial.
-- Una puntuación de 100/100 no es evaluación completa si quedan comprobaciones indeterminadas. Se aplica la regla de la spec de consentimiento, sección 11.2.
-- La fórmula de cobertura y completitud sigue **PENDIENTE** (spec de consentimiento, sección 11.2).
+- Una puntuación de 100/100 no es evaluación completa si quedan comprobaciones indeterminadas. Se aplica la regla de la spec de consentimiento, sección 12.2.
+- La fórmula de cobertura y completitud sigue **PENDIENTE** (spec de consentimiento, sección 12.2).
 
-### 7.3 Conservación de evidencias de la ausencia publicada (dictamen §6.a)
+### 9.3 Conservación de evidencias de la ausencia publicada (dictamen §6.a)
 
-**Decidido por el abogado, sustituye a la decisión previa** de 30 días para las evidencias que sustentan un hallazgo publicado. Se aplica la tabla de la spec de política, sección 11.6:
+**Decidido por el abogado, sustituye a la decisión previa** de 30 días para las evidencias que sustentan un hallazgo publicado. Se aplica la tabla de la spec de política, sección 13.6:
 
 - Candidato publicado: mientras permanezca publicado y 12 meses adicionales.
 - Incumplimiento acreditado: mientras permanezca publicado y 3 años adicionales.
@@ -258,4 +268,4 @@ La tabla autorizada y prohibida de Luna se define en la spec de política, secci
 **PENDIENTE (no decidido por el agente):**
 
 - Si la regla de «omisión» del dictamen (§6.b: conservar la evidencia completa y el registro de búsqueda, sin fragmento aislado) se aplica también a la ausencia de aviso. El dictamen la formula para la ausencia de información, no para la de aviso. El desarrollador debe decidirlo.
-- Privacidad y RGPD de conservar capturas con datos personales, y su política de acceso y eliminación (spec de política, sección 11.6).
+- Privacidad y RGPD de conservar capturas con datos personales, y su política de acceso y eliminación (spec de política, sección 13.6).
