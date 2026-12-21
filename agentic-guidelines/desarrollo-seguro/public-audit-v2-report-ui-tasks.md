@@ -314,6 +314,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - capturas;
   - el e2e de `public-portal.spec.ts` que afirma «Capturando el tráfico» o «Análisis de esta sesión» se actualiza en la misma tarea;
   - el objetivo Lighthouse `v2-progress` de UI-3 queda ≥ 96.
+- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 se mantienen hasta UI-17.
 
 ### UI-9b · Apertura automática del informe
 
@@ -342,6 +343,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - cero `a[href^="#"]` dentro del informe (prueba);
   - pruebas de nota disponible y de nota no disponible con motivo;
   - prueba de vocabulario (UI-2) en verde.
+- **Estado:** implementada. `report-view.tsx` ya no pinta cabecera con logotipo, enlace de salto, barra de anclas ni pie; solo `VerdictBlock` (`report/blocks/verdict-*`: presentador puro, cabecera con el único `h1` enfocable, `ScoreRing`, explicación llana, fichas de recuento y topes por severidad) y los bloques. Los `order` del registro siguen la spec §6.2. El enlace «Ver otros informes de <dominio>» pasa a UI-14b (bloque de fuentes, según la lámina); `public-audit-v2-page.tsx` no se toca porque ya enfoca el `h1`.
 
 ### UI-11 · Incumplimientos legales, normativa y pendientes de confirmar
 
