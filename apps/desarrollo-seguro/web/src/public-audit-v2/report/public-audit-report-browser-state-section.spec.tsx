@@ -15,10 +15,10 @@ describe("PublicAuditReportBrowserStateSection", () => {
   it("renders the section heading, totals and legend with browser evidence", () => {
     render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
 
-    const section = screen.getByRole("region", { name: "Cookies, almacenamiento y terceros antes de elegir" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(section).toHaveAttribute("id", "public-audit-browser-state");
     const totals = screen.getByLabelText("Totales observados");
-    expect(within(totals).getByText("Cookies").closest("div")).toHaveTextContent("3");
+    expect(within(totals).getByText("Cookies").closest(".ds-metric-tile")).toHaveTextContent("3");
     expect(screen.getByText("Reconocido")).toBeInTheDocument();
     expect(screen.getByText(/Figura en nuestro catálogo curado/u)).toBeInTheDocument();
     expect(screen.getByText(/No figura en nuestro catálogo curado/u)).toBeInTheDocument();
@@ -59,19 +59,19 @@ describe("PublicAuditReportBrowserStateSection", () => {
     const table = screen.getByRole("table", { name: "Detalle observado" });
     const headers = within(table).getAllByRole("columnheader").map((header) => header.textContent);
     expect(headers).toEqual(["Tipo", "Nombre o clave", "Dominio", "Atributos", "Identificador en la URL", "Reconocimiento"]);
-    expect(within(table).getByRole("rowheader", { name: "_ga" })).toBeInTheDocument();
-    const gaRow = within(table).getByRole("rowheader", { name: "_ga" }).closest("tr")!;
+    expect(within(table).getByRole("cell", { name: "_ga" })).toBeInTheDocument();
+    const gaRow = within(table).getByRole("cell", { name: "_ga" }).closest("tr")!;
     expect(within(gaRow).getByRole("cell", { name: "google-analytics.com" })).toBeInTheDocument();
     expect(within(gaRow).getByRole("cell", { name: "Secure: no, HttpOnly: no" })).toBeInTheDocument();
     expect(within(gaRow).getByRole("cell", { name: "Reconocido: Google Analytics" })).toBeInTheDocument();
-    const scriptRow = within(table).getByRole("rowheader", { name: "Petición de script" }).closest("tr")!;
+    const scriptRow = within(table).getByRole("cell", { name: "Petición de script" }).closest("tr")!;
     expect(within(scriptRow).getByRole("cell", { name: "Sí" })).toBeInTheDocument();
   });
 
   it("labels unrecognized rows explicitly", () => {
     render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
     const table = screen.getByRole("table", { name: "Detalle observado" });
-    const seedRow = within(table).getByRole("rowheader", { name: "_seed_track" }).closest("tr")!;
+    const seedRow = within(table).getByRole("cell", { name: "_seed_track" }).closest("tr")!;
     expect(within(seedRow).getByRole("cell", { name: "No reconocido" })).toBeInTheDocument();
   });
 
@@ -79,8 +79,24 @@ describe("PublicAuditReportBrowserStateSection", () => {
     const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
     expect(container.textContent).toContain("no se publican los nombres de las claves de almacenamiento no reconocidas");
     const table = screen.getByRole("table", { name: "Detalle observado" });
-    expect(within(table).getByRole("rowheader", { name: "clave no reconocida #1" })).toBeInTheDocument();
-    expect(within(table).getByRole("rowheader", { name: "hjSession" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "clave no reconocida #1" })).toBeInTheDocument();
+    expect(within(table).getByRole("cell", { name: "hjSession" })).toBeInTheDocument();
+  });
+
+  it("puts the evidence table inside a closed technical details block", () => {
+    const { container } = render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    const details = container.querySelector("details.ds-report-tech");
+    expect(details).not.toBeNull();
+    expect(details).not.toHaveAttribute("open");
+    expect(details!.querySelector("table")).not.toBeNull();
+    expect(container.querySelectorAll("a[href^='#']")).toHaveLength(0);
+  });
+
+  it("shows the plain-language meaning and the literal privacy notes", () => {
+    render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
+    expect(section).toHaveTextContent("Una cookie es un pequeño archivo que la web guarda en tu navegador.");
+    expect(section).toHaveTextContent("Se publican nombres de cookies, dominios y atributos. Nunca se publican sus valores.");
   });
 
   it("never renders cookie or storage values", () => {
@@ -94,13 +110,13 @@ describe("PublicAuditReportView browser state integration", () => {
 
   it("adds the section to the body only for reports with browser evidence", () => {
     const { unmount } = render(<PublicAuditReportView report={publicAuditReportV2Fixture("browser-state")} />);
-    expect(screen.getByRole("heading", { name: "Cookies, almacenamiento y terceros antes de elegir" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué guarda tu navegador y con quién se conecta" })).toBeInTheDocument();
     unmount();
   });
 
   it("states the measurement date and the clean-profile conditions without any legal wording", () => {
     render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
-    const section = screen.getByRole("region", { name: "Cookies, almacenamiento y terceros antes de elegir" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(within(section).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
     expect(within(section).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(
       "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies.",
@@ -110,7 +126,7 @@ describe("PublicAuditReportView browser state integration", () => {
 
   it("keeps reports without browser evidence unchanged", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
-    expect(screen.queryByRole("heading", { name: "Cookies, almacenamiento y terceros antes de elegir" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Qué guarda tu navegador y con quién se conecta" })).not.toBeInTheDocument();
   });
 });
 
@@ -131,14 +147,28 @@ describe("PublicAuditReportBrowserStateSection after rejecting (phase rejected)"
   it("shows the post-click state under its own heading, with its own totals and without mixing the before-choice rows", () => {
     render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} phase="rejected" />);
 
-    const section = screen.getByRole("region", { name: "Cookies, almacenamiento y terceros tras rechazar" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(section).toHaveAttribute("id", "public-audit-browser-state-rejected");
     expect(screen.getByText("Estado observado tras rechazar")).toBeInTheDocument();
     const totals = screen.getByLabelText("Totales observados");
-    expect(within(totals).getByText("Cookies").closest("div")).toHaveTextContent("2");
+    expect(within(totals).getByText("Cookies").closest(".ds-metric-tile")).toHaveTextContent("2");
     // Only the two post-click cookies are listed: the before-choice storage and request rows stay out of this section.
     const table = screen.getByRole("table", { name: "Detalle observado" });
     expect(within(table).getAllByRole("row")).toHaveLength(3);
+  });
+
+  it("gives the two phase regions distinct accessible names", () => {
+    const evidence = evidenceWithRejected("two");
+    const { container } = render(<>
+      <PublicAuditReportBrowserStateSection evidence={evidence} />
+      <PublicAuditReportBrowserStateSection evidence={evidence} phase="rejected" />
+    </>);
+    const names = [...container.querySelectorAll("section.ds-report-block")].map((section) =>
+      section.getAttribute("aria-labelledby")!.split(" ").map((id) => container.querySelector(`#${id}`)!.textContent).join(" "));
+    expect(names).toEqual([
+      "Estado observado antes de elegir Qué guarda tu navegador y con quién se conecta",
+      "Estado observado tras rechazar Qué guarda tu navegador y con quién se conecta",
+    ]);
   });
 
   it("keeps the before-choice section unchanged and renders nothing for the rejected phase when there is no post-click state", () => {
@@ -146,7 +176,7 @@ describe("PublicAuditReportBrowserStateSection after rejecting (phase rejected)"
     expect(container).toBeEmptyDOMElement();
     cleanup();
     render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} />);
-    expect(screen.getByRole("region", { name: "Cookies, almacenamiento y terceros antes de elegir" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u })).toHaveAttribute("id", "public-audit-browser-state");
     expect(screen.getByLabelText("Totales observados")).toHaveTextContent("3");
   });
 });

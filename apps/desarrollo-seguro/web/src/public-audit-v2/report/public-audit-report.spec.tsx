@@ -24,11 +24,11 @@ describe("PublicAuditReportView", () => {
     expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
     expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(1);
-    expect(screen.getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "De dónde sale lo que ves" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /enlace externo/u }))
       .toHaveAttribute("href", "https://desarrolloseguro.org/metodologia.html");
-    expect(screen.getByRole("link", { name: /enlace externo/u })).toHaveAttribute("rel", "noreferrer");
-    expect(screen.getByRole("heading", { name: "Cobertura y límites" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /enlace externo/u })).toHaveAttribute("rel", "noopener noreferrer");
+    expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
     expect(screen.getByText(/No se realizaron envíos reales\./u)).toBeInTheDocument();
   });
 
@@ -68,7 +68,7 @@ describe("PublicAuditReportView", () => {
     expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "Cobertura y límites" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Qué pudimos comprobar y qué no" })).toBeInTheDocument();
   });
 
   it("renders V2 deterministic measurements, caps and nullable final host without a V1 cast", () => {
@@ -166,7 +166,7 @@ describe("cause labels in the public report", () => {
 
     const timeline = screen.getByRole("list", { name: "Cronología de la auditoría" });
     expect(within(timeline).getByText(getCauseLabel("capture_observation_incomplete"))).toBeInTheDocument();
-    const unobservedHeading = screen.getByRole("heading", { name: "Observaciones no completadas" });
+    const unobservedHeading = screen.getByRole("heading", { name: "No medido o incompleto" });
     const unobservedBlock = unobservedHeading.parentElement;
     expect(unobservedBlock).toHaveTextContent(getCauseLabel("capture_observation_incomplete"));
   });
