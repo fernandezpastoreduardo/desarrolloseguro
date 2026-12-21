@@ -265,7 +265,7 @@ La tabla autorizada y prohibida de Luna se define en la spec de política, secci
 - Reclamación: hasta su resolución y la finalización de los plazos aplicables.
 - Evidencias sin hallazgo relevante: 30 días.
 
-**PENDIENTE (no decidido por el agente):**
+**Decidido por el desarrollador (modales 2026-12-21):**
 
-- Si la regla de «omisión» del dictamen (§6.b: conservar la evidencia completa y el registro de búsqueda, sin fragmento aislado) se aplica también a la ausencia de aviso. El dictamen la formula para la ausencia de información, no para la de aviso. El desarrollador debe decidirlo.
-- Privacidad y RGPD de conservar capturas con datos personales, y su política de acceso y eliminación (spec de política, sección 13.6).
+- La exigencia de evidencia de omisión se aplica también a la ausencia de aviso: registro de la búsqueda, con las capturas de las dos cargas y lo examinado, con los mismos plazos de la sección 9.3.
+- Privacidad de las capturas: acceso solo interno, borrado por solicitud salvo reclamación abierta y enmascarado de correos y teléfonos al guardar (spec de política, sección 13.6 y spec de Luna, sección 8).

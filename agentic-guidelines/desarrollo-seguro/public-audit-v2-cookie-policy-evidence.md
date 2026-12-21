@@ -398,10 +398,10 @@ Son propuestas prudenciales, no plazos legales obligatorios.
 
 **PENDIENTE (no decidido por el agente):**
 
-- Privacidad y RGPD de conservar evidencias con datos personales, y su política de acceso y eliminación. El dictamen pide limitar los datos a lo estrictamente necesario, restringir el acceso y prever eliminación y conservación excepcional ante reclamaciones (arts. 5.1.c, 5.1.e, 5.2, 6.1.f, 17.3.e y 32 RGPD).
-- Cambio en la especificación de Luna (LV5) y su retención de 30 días. No se modifica hasta que el desarrollador decida.
 - Integración de la política como entrada de Luna (sección 6, regla actual). El dictamen no la decide.
 - Fórmula de cobertura y de completitud (spec de consentimiento, sección 12.2).
+
+**Decidido por el desarrollador (modales 2026-12-21):** privacidad de evidencias (acceso solo interno, borrado por solicitud salvo reclamación abierta, enmascarado de correos y teléfonos al guardar) y cambio de LV5 a 30 días por defecto con régimen de hallazgo publicado (spec de Luna, sección 8).
 
 ### 13.7 Relación con otras secciones
 
