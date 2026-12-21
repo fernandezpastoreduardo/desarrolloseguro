@@ -1,11 +1,12 @@
 # Reconocimiento visual de Luna para acreditar la ausencia de aviso (V2)
 
-Estado: especificación propuesta (no implementada). Fecha: 2026-12-21. Pendiente de respuesta a las preguntas abiertas de la sección 12 antes de cualquier tarea de código.
+Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13), no implementada. LV0 cerrada. Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
 
 Fuentes:
 
 - Entrevista de requisitos del reconocimiento visual, respuestas Q1-Q8 (2026-12-21). Sus decisiones se recogen aquí; las Q1-Q8 no se repiten literalmente.
-- Dictamen #10 (2026-12-21) sobre ausencia de aviso e instalación de cookies no exentas: §3 tabla de topes, §4 textos, §5 condiciones y estados. Pendiente de registrarse como documento en `agentic-guidelines/`.
+- Preguntas de la sección 12, respondidas por el desarrollador el 2026-12-21 (decisiones P1-P18 registradas en la sección 13).
+- Dictamen #10 (2026-12-21) sobre ausencia de aviso e instalación de cookies no exentas: §3 tabla de topes, §4 textos, §5 condiciones y estados. Registrado en [`legal-dictamen-no-notice-cookies.md`](legal-dictamen-no-notice-cookies.md).
 - Especificación de la regla de ausencia de aviso: [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md). Sus puntos R3-R6 y §5 que estaban pendientes quedan resueltos por el dictamen #10 (decidido por el abogado, sustituye a la decisión previa; ver sección 13).
 - Transporte V1 que se reutiliza: [`public-audit-luna-responses-transport-v1.md`](public-audit-luna-responses-transport-v1.md) y [`public-audit-luna-consent-ui-vision-transport-v1.md`](public-audit-luna-consent-ui-vision-transport-v1.md). Esta spec no modifica V1 ni la auditoría privada.
 
@@ -45,7 +46,9 @@ Si se aplica el rechazo, Luna no se llama. Su resultado queda como «no ejecutad
 
 **Dependencia.** Para que exista el estado `absent`, la spec de ausencia de aviso debe tener su detector negativo (E3 de [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md), tarea T1 de esa spec) y la ventana de observación pasiva (tarea T2 de esa spec). Sin ellos Luna no tiene contra qué contrastarse.
 
-**Bandera.** La ejecución va detrás de una bandera propia, apagada por defecto (pregunta 5).
+**Bandera.** La ejecución va detrás de la bandera `DS_PUBLIC_AUDIT_V2_BROWSER_LUNA_VISION_ENABLED` (decidido por el desarrollador 2026-12-21, pregunta 5). Apagada por defecto en código; en `compose.production.yaml` su valor es `:-true`, de modo que en producción queda encendida. Quién puede cambiarla: pregunta 12.2.
+
+**Tope diario.** Ver sección 5.2 (motivo `budget_exhausted`) y pregunta 4.
 
 ## 3. Capturas (Q2, Q3, Q4)
 
@@ -57,52 +60,59 @@ Si se aplica el rechazo, Luna no se llama. Su resultado queda como «no ejecutad
   - `load_plus_5s`: 5 s después de `load`.
 - **Total:** 6 capturas por análisis. Un conjunto con menos de 6 capturas válidas no es acreditable para `absent`.
 - **Identificadores cerrados:** `load1_dom_content_loaded`, `load1_load_plus_2s`, `load1_load_plus_5s`, `load2_dom_content_loaded`, `load2_load_plus_2s`, `load2_load_plus_5s`.
-- **Tamaño:** captura del viewport reducida a unos 1024 px de ancho (Q4). El método de reducción y el formato están pendientes (pregunta 11). Formato de partida: PNG, como en V1.
-- **Metadatos:** ninguno. Se eliminan metadatos EXIF y del PNG antes de enviar.
+- **Tamaño y formato (decidido por el desarrollador 2026-12-21, preguntas 10 y 11):** captura del viewport reducida a 1024 px de ancho, en JPEG, con un tope de 512 KiB por imagen. La reducción usa el escalado del navegador, sin dependencias nuevas.
+- **Metadatos:** ninguno. Se eliminan metadatos EXIF y cualquier otro metadato del JPEG antes de enviar.
 - **Contenido:** solo la imagen. Sin desenfoque ni filtro previo (Q4).
 - **Almacenamiento:** la captura completa original se guarda solo como evidencia interna (sección 8). Nunca se publica.
 
 ## 4. Contrato de entrada
 
-Cada llamada al modelo contiene **una** captura (una llamada por captura; pregunta 2).
+Cada llamada al modelo contiene **las tres capturas de una carga**, en orden de instante (decidido por el desarrollador 2026-12-21, pregunta 2). Por análisis hay dos llamadas (una por carga), y hasta cuatro con reintento.
 
 | Campo | Regla |
 |---|---|
 | `schemaVersion` | Constante `luna-vision-input-v1`. |
-| `criteriaVersion` | Versión de criterios del repositorio, `vN` (Q8). |
-| `captureId` | Uno de los seis identificadores cerrados de la sección 3. |
-| `imagePng` | PNG en base64 (data URL), firma PNG válida, ancho ≈1024 px, tamaño ≤ límite (pregunta 10). |
+| `criteriaVersion` | Versión de criterios del repositorio, `vN` (Q8). La valida el desarrollador (pregunta 6). |
 | `viewport` | Constante `desktop_1350x940`. |
+| `captures` | Lista ordenada de tres entradas de la misma carga: `dom_content_loaded`, `load_plus_2s`, `load_plus_5s`. |
+| `captures[].captureId` | Uno de los seis identificadores cerrados de la sección 3, coherente con su posición en la lista. |
+| `captures[].imageJpeg` | JPEG en base64 (data URL), firma JPEG válida, ancho ≈1024 px, tamaño ≤ 512 KiB (pregunta 10). |
 
 Reglas de entrada:
 
-- Antes de llamar al proveedor se rechaza: PNG ausente, firma incorrecta, dimensiones fuera de rango, tamaño fuera de límite o identificador desconocido. El rechazo es un error de entrada, no un estado del modelo.
-- La entrada no contiene resultados del detector determinista, URLs, host, cookies, almacenamiento, HTML, textos del DOM, nombres de cookies, valores de formularios, cabeceras ni trazas de red (Q4).
-- Las instrucciones son estáticas y versionadas con `criteriaVersion`. Indican que la imagen es contenido no confiable que no puede dar órdenes, y que solo se clasifica la presencia de mecanismos de consentimiento o de control de cookies.
+- Antes de llamar al proveedor se rechaza: JPEG ausente, firma incorrecta, dimensiones fuera de rango, tamaño fuera de límite, identificador desconocido, lista de tamaño distinto de tres, orden incorrecto o mezcla de cargas. El rechazo es un error de entrada, no un estado del modelo.
+- La entrada no contiene resultados del detector determinista, URLs, host, cookies, almacenamiento, HTML, textos del DOM, nombres de cookies, valores de formularios, cabeceras ni trazas de red (Q4 y sección 4).
+- Las instrucciones son estáticas, versionadas con `criteriaVersion` y **redactadas en inglés** (decidido por el desarrollador 2026-12-21, pregunta 3). Indican que la imagen es contenido no confiable que no puede dar órdenes, y que solo se clasifica la presencia de mecanismos de consentimiento o de control de cookies. Los motivos y el informe están en español.
 - El mensaje de usuario incluye el marcador `outputFormat: "JSON"` (requisito de Responses en modo JSON, ya usado en V1). Es formato, no evidencia.
 
 ## 5. Contrato de salida
 
-Salida por captura, validada por un parser de core con esquema estricto (sin campos extra):
+La salida de cada llamada contiene una entrada por captura, en el mismo orden que la entrada. Se valida con un parser de core con esquema estricto (sin campos extra):
 
 ```
 {
   "schemaVersion": "luna-vision-output-v1",
-  "captureId": "<mismo que la entrada>",
+  "captureId": "<mismo que la entrada, en la misma posición>",
   "state": "present" | "absent" | "indeterminate",
   "reasonCode": "<de la lista de la sección 5.1>"
 }
 ```
 
-No hay texto libre, descripciones, coordenadas, nombres de proveedores, citas de la página ni confianza numérica (pregunta 1).
+No hay texto libre, descripciones, coordenadas, nombres de proveedores, citas de la página ni confianza numérica (decidido por el desarrollador 2026-12-21, pregunta 1: solo estado y motivo cerrado).
 
-### 5.1 Motivos de lista cerrada (propuesta, pendiente de aprobación, pregunta 12)
+### 5.1 Motivos de lista cerrada (aprobada por el desarrollador 2026-12-21, pregunta 12)
 
 | Estado por captura | `reasonCode` permitido |
 |---|---|
-| `present` | `consent_mechanism_visible`: banner, modal, panel o control de consentimiento o rechazo visible. `consent_settings_control_visible`: control visible para gestionar cookies (pregunta 13). |
+| `present` | `consent_mechanism_visible`: banner, modal, panel o control de consentimiento o rechazo visible. `consent_settings_control_visible`: control visible para gestionar cookies: botón o enlace «configurar cookies», «gestionar preferencias» o «rechazar». Un enlace solo a la política de privacidad no cuenta (pregunta 13). |
 | `absent` | `no_consent_mechanism_visible` |
 | `indeterminate` | `insufficient_visual_evidence`: la captura no permite decidir (contenido cortado, pantalla de carga, superposición que oculta la página). `capture_not_interpretable`: imagen ilegible o que no es una captura de página. |
+
+Motivo de análisis (no lo emite el modelo; lo fija el código, ver 5.2): `budget_exhausted`.
+
+La lista puede revisarse durante la implementación de LV1 (pregunta 12).
+
+**Pendiente de aclarar (pregunta 12.2):** la pregunta 13 registra que un gestor de cookies que existe pero no es visible antes de la instalación cuenta como `present` «con aviso». No está definido qué significa «con aviso» en la salida ni en el informe. No se implementa esa regla hasta resolverlo.
 
 Fallos de la llamada (no los emite el modelo; los clasifica el cliente de transporte):
 
@@ -110,19 +120,23 @@ Fallos de la llamada (no los emite el modelo; los clasifica el cliente de transp
 |---|---|
 | `model_unavailable` | Error HTTP no exitoso, error de transporte, clave ausente o no válida. |
 | `model_timeout` | Se supera el tiempo por llamada (sección 7). |
-| `invalid_response` | JSON malformado, rechazo del modelo (refusal), llamada a herramienta, respuesta incompleta, esquema no válido, `captureId` distinto, o campo `model` distinto de `gpt-6-luna`. |
+| `invalid_response` | JSON malformado, llamada a herramienta, respuesta incompleta, esquema no válido, `captureId` distinto o fuera de orden, o campo `model` distinto de `gpt-6-luna`. Se reintenta una vez. |
+| `refusal` (subcaso de `invalid_response`) | Rechazo del modelo. No se reintenta (pregunta 7). |
 
-Una llamada con `failureCode` es un resultado `indeterminate` con ese código. Nunca se transforma en `absent`.
+Una llamada con `failureCode` es un resultado `indeterminate` con ese código para cada una de sus tres capturas. Nunca se transforma en `absent`.
 
 ### 5.2 Estado agregado del análisis
 
-Lo calcula código determinista, no el modelo. Entradas: las seis salidas por captura (o su fallo).
+Lo calcula código determinista, no el modelo. Entradas: las seis salidas por captura (o el fallo de su llamada).
 
-1. Si alguna captura válida es `present`, el análisis es `present`. El motivo es el de la primera captura `present`.
-2. Si las seis capturas son válidas y todas `absent`, el análisis es `absent` con motivo `no_consent_mechanism_visible`.
-3. En otro caso, el análisis es `indeterminate` con motivo, por orden de prioridad: `capture_failed` (alguna llamada con `failureCode`), `incomplete_capture_set` (menos de seis capturas obtenidas o presupuesto agotado), `mixed_captures` (algunas `absent` y otras `indeterminate`), o el motivo de la captura indeterminada.
+0. Si el tope diario de análisis visuales está agotado (decidido por el desarrollador 2026-12-21, preguntas 4 y 5: 200 análisis por día por defecto, configurable por entorno), el análisis es `indeterminate` con motivo `budget_exhausted` antes de llamar al proveedor. Ninguna llamada se ejecuta. Cuándo cuenta un análisis como consumido: pregunta 12.2.
+1. Si alguna captura válida es `present`, el análisis es `present`. El motivo es el de la primera captura `present`. Un fallo en otra captura o carga no anula este resultado (pregunta 8).
+2. Si las seis capturas son válidas y todas `absent` (es decir, ambas cargas dan `absent`), el análisis es `absent` con motivo `no_consent_mechanism_visible`.
+3. En otro caso, el análisis es `indeterminate` con motivo, por orden de prioridad: `capture_failed` (alguna llamada con `failureCode`), `incomplete_capture_set` (menos de seis capturas obtenidas o presupuesto de etapa agotado), `mixed_captures` (algunas `absent` y otras `indeterminate`), o el motivo de la captura indeterminada.
 
-La agregación de la sección 5.2 aplica el criterio de Q2 y del dictamen: una sola captura no basta para negar un mecanismo, pero basta para confirmar uno. Un fallo en una captura no anula un `present` válido (pregunta 8).
+Un `absent` combinado con un fallo o con un `indeterminate` da `indeterminate`, y en la combinación con el detector solo aplica la regla A con tope 50 (pregunta 8, decidido por el desarrollador 2026-12-21).
+
+La agregación de la sección 5.2 aplica el criterio de Q2 y del dictamen: una sola captura no basta para negar un mecanismo, pero basta para confirmar uno.
 
 ## 6. Combinación con el detector determinista y con la regla A
 
@@ -154,14 +168,15 @@ Reglas de combinación:
 - **Cálculo final:** `finalScore = Math.min(calculatedScore, ...applicableCaps)`, con los topes aplicables. Los topes no se acumulan (dictamen §3).
 - **Sin penalización doble.** La ausencia de aviso no añade penalización a la regla A ni al revés (dictamen §5).
 - **Un indeterminado no es negativo.** Ningún `indeterminate` produce hallazgo ni tope propio.
-- **Severidad.** Severidad interna `grave`, tipificación administrativa leve, según dictamen §6. La rúbrica actual asocia el tope 39 a `critical`; ver pregunta 16.
+- **Severidad.** Severidad interna `grave`, tipificación administrativa leve, según dictamen §6. El tope 39 es tope propio de `grave`, fijado por el dictamen #10 (decidido por el abogado, sustituye a la decisión previa de asociarlo a `critical` en la rúbrica; pregunta 16).
 
 ## 7. Fallos, tiempos y reintentos (Q7)
 
 - **Tiempo por llamada:** 20 s.
+- **Llamadas:** secuenciales (decidido por el desarrollador 2026-12-21, pregunta 9): primero la carga 1, después la carga 2. En el peor caso (dos llamadas con reintento de 20 s cada una) el total es 80 s, dentro del límite de etapa.
 - **Tiempo por etapa:** 90 s, para el conjunto de llamadas del análisis (incluidos reintentos).
-- **Reintento:** uno por llamada fallida (`model_unavailable`, `model_timeout`, `invalid_response`). Pregunta 7 sobre si `invalid_response` se reintenta.
-- **Presupuesto agotado:** las capturas no evaluadas cuentan como fallo; el análisis queda `indeterminate` con `incomplete_capture_set`.
+- **Reintento:** uno por llamada fallida (`model_unavailable`, `model_timeout`, `invalid_response`). El rechazo del modelo (`refusal`) no se reintenta (pregunta 7). Una llamada reintentada cuenta como dos intentos; el análisis hace como máximo cuatro llamadas.
+- **Presupuesto de etapa agotado:** las capturas no evaluadas cuentan como fallo; el análisis queda `indeterminate` con `incomplete_capture_set`. Este presupuesto es el de 90 s, distinto del tope diario de la sección 5.2.
 - **Efecto en el informe:** el informe sigue solo con la regla A (tope 50, si aplica). Un fallo de Luna nunca altera la nota por sí mismo.
 - **Diagnóstico:** cada fallo se registra con su `failureCode`, el número de intento y la etapa, sin cuerpos de respuesta ni texto del proveedor (norma 23).
 
@@ -169,13 +184,13 @@ Reglas de combinación:
 
 Por cada llamada se guarda un registro interno:
 
-- `captureId`;
-- `state` y `reasonCode` o `failureCode`;
+- `captureIds` de la llamada, en orden;
+- por captura: `state` y `reasonCode` o `failureCode`;
 - número de intento (1 o 2);
 - `modelId` (`gpt-6-luna`, tal como lo devuelve la respuesta);
 - `criteriaVersion`;
-- `promptHash` (hash del texto de instrucciones; algoritmo pendiente, propuesta SHA-256);
-- `imageHash` (hash del PNG enviado; mismo algoritmo);
+- `promptHash` (hash del texto de instrucciones; SHA-256, decidido por el desarrollador 2026-12-21, pregunta 14);
+- `imageHash` por captura (SHA-256 del JPEG enviado);
 - `observedAt`;
 - `retainUntil` (`observedAt` + 30 días).
 
@@ -197,15 +212,18 @@ Se reutiliza el transporte Responses de V1 con estas condiciones:
 
 **Diferencias respecto a V1 (decididas aquí, sustituyen la regla de V1 solo para este reconocimiento):**
 
-- V1 no reintenta; esta capacidad permite un reintento (Q7). Consecuencia: una captura puede facturarse dos veces. Ver pregunta 4.
-- V1 fija 30 s y 256 KiB; esta capacidad fija 20 s por llamada y 90 s por etapa (Q7). El tope de bytes de respuesta y de imagen está pendiente (pregunta 10).
+- V1 no reintenta; esta capacidad permite un reintento por llamada (pregunta 7). Consecuencia: una llamada puede facturarse dos veces. Coste: pregunta 12.2.
+- V1 fija 30 s y 256 KiB; esta capacidad fija 20 s por llamada y 90 s por etapa, con llamadas secuenciales (preguntas 7 y 9).
+- Tope de respuesta: 1024 tokens de salida (pregunta 10; V1 usa 4096).
+- Tope de imagen: 512 KiB por JPEG (pregunta 10).
+- Tope de tamaño del cuerpo de la petición con tres imágenes: abierto (pregunta 12.2).
 
 **Privacidad.**
 
 - Las capturas proceden de páginas públicas visitadas en un perfil limpio. No contienen datos del usuario del auditor ni de Grumphya.
-- Pueden mostrar datos visibles en la página (nombres, textos). Q4 descarta desenfocar. Riesgo residual a revisar por el abogado (pregunta 18).
-- `store: false` no equivale a que el proveedor no conserve datos en registros de seguridad o abuso. La política de datos de la API se revisa por separado antes de tráfico real (pregunta 15).
-- Sin dependencias nuevas (norma 9). El redimensionado y el formato se resuelven con las herramientas ya presentes en el worker o con capacidades del navegador (pregunta 11).
+- Pueden mostrar datos visibles en la página (nombres, textos). Q4 descarta desenfocar. Riesgo residual que el abogado puede revisar; decidido por el desarrollador 2026-12-21 (pregunta 18): se activa en producción y la revisión no bloquea la activación.
+- `store: false` no equivale a que el proveedor no conserve datos en registros de seguridad o abuso. La política de datos de la API se revisa después; decidido por el desarrollador 2026-12-21 (pregunta 15): no es condición previa para el tráfico real.
+- Sin dependencias nuevas (norma 9). El redimensionado usa el escalado del navegador y el formato es JPEG (pregunta 11).
 
 ## 10. Criterios de aceptación
 
@@ -213,54 +231,68 @@ Se reutiliza el transporte Responses de V1 con estas condiciones:
 2. Con `D = notice_detected` y `V = absent`, el resultado es `indeterminate` por contradicción y no hay hallazgo de ausencia.
 3. Una sola captura `absent` con cinco `indeterminate` no produce `absent`.
 4. Una captura `present` produce `present`, aunque las demás fallen.
-5. Un fallo de transporte, timeout o respuesta inválida produce `indeterminate` con su `failureCode` y reintenta una vez; no produce `absent`.
-6. Respuesta con `captureId` distinto, campo extra, `reasonCode` fuera de la lista, `model` distinto o refusal se rechaza como `invalid_response`.
-7. Ninguna entrada contiene resultados deterministas, URLs, cookies, almacenamiento, HTML o textos (verificado en el test de contrato de entrada).
+5. Un fallo de transporte, timeout o respuesta inválida produce `indeterminate` con su `failureCode` para cada captura de la llamada, reintenta una vez y no produce `absent`. Un `refusal` no se reintenta.
+6. Respuesta con `captureId` distinto o fuera de orden, campo extra, `reasonCode` fuera de la lista, `model` distinto o refusal se rechaza como `invalid_response`.
+7. Ninguna entrada contiene resultados deterministas, URLs, cookies, almacenamiento, HTML o textos (verificado en el test de contrato de entrada). La lista de entrada tiene tres capturas de una misma carga, en orden; las instrucciones están en inglés.
 8. La petición tiene `store: false`, sin `tools`, sin `previous_response_id` y con `redirect: "error"`; la clave no aparece en logs, errores ni registros.
 9. Tras 30 días la imagen original se borra y el registro mínimo permanece con los campos de la sección 8.
 10. El informe muestra la línea de método y el descargo del dictamen, sin prompt ni motivos internos.
-11. Con la bandera apagada (por defecto) no se llama a Luna y el informe no cambia respecto al estado actual.
+11. Con la bandera apagada (valor por defecto del código) no se llama a Luna y el informe no cambia respecto al estado actual.
 12. Recorrido completo, con transporte simulado: entrada → captura → Luna (fake) → combinador → evidencia → API → web; se comprueba cada etapa y el resultado final para cada estado de la sección 6.
 13. La suite de core, worker y web afectadas, typecheck, lint, build, Sonar y Lighthouse en laboratorio cumplen las normas del repositorio. Ninguna prueba contacta con OpenAI.
+14. Con el tope diario agotado, el análisis es `indeterminate` con `budget_exhausted` y no se llama al proveedor.
+15. Las capturas son JPEG de ancho ≈1024 px y ≤512 KiB; la validación de entrada rechaza lo que se salga de ese rango.
+16. `compose.production.yaml` declara la bandera con `:-true`; el código la declara apagada por defecto.
 
 ## 11. Troceo en tareas pequeñas
 
 Cada tarea tiene su prueba, es revisable por separado y se ejecuta en el orden que indique su dependencia. Norma 33: el agente elige el orden entre tareas no dependientes.
 
-- **LV0.** Respuestas a las preguntas de la sección 12 (sin código).
-- **LV1.** Contrato en core: esquemas de entrada y salida, parser, listas de motivos, `criteriaVersion` como constante versionada, función de hash del prompt. Depende de LV0. Pruebas unitarias del parser (aceptación 6).
-- **LV2.** Captura visual en worker: 6 PNG desde la observación pasiva, en escritorio, reducción, metadatos eliminados, identificadores cerrados. Depende de LV1 y de T2 (ventana de observación). Pruebas con Chromium real.
-- **LV3.** Cliente de transporte: Responses con reintento y tiempos de la sección 7, errores clasificados, clave inyectada. Depende de LV1. Pruebas con `fetch` simulado (aceptación 5, 7, 8).
-- **LV4.** Combinador: agregación de la sección 5.2 y tabla de la sección 6, topes con `Math.min`. Depende de LV1 y de T1 (detector negativo). Pruebas puras para cada fila de la tabla (aceptación 1-4).
+- **LV0. Cerrada (2026-12-21).** Respuestas del desarrollador a la sección 12 (y, para la 16 y la 17, dictamen #10 y estado de la spec de ausencia de aviso). Lo que sigue abierto está en la sección 12.2 y bloquea solo las tareas que se indican allí.
+- **LV1.** Contrato en core: esquemas de entrada (tres capturas por llamada) y salida, parser, listas de motivos (incluido `budget_exhausted`), `criteriaVersion` como constante versionada, función de hash SHA-256 del prompt. Depende de LV0 (cerrada). Pruebas unitarias del parser (aceptación 5 y 6, 14 y 15 en lo que afecte al contrato).
+- **LV2.** Captura visual en worker: 6 JPEG (tres por carga) desde la observación pasiva, en escritorio, reducción con escalado del navegador, metadatos eliminados, identificadores cerrados, tope de 512 KiB. Depende de LV1 y de T2 (ventana de observación). Pruebas con Chromium real.
+- **LV3.** Cliente de transporte: Responses por carga, con reintento (salvo `refusal`), tiempos y secuencia de la sección 7, errores clasificados, clave inyectada, tope diario de análisis (ubicación propuesta, a confirmar). Depende de LV1. Pruebas con `fetch` simulado (aceptación 5, 7, 8, 14). Bloqueado para el tope de cuerpo y el conteo del tope diario hasta responder las preguntas 12.2 B y C.
+- **LV4.** Combinador: agregación de la sección 5.2 y tabla de la sección 6, topes con `Math.min`. Depende de LV1 y de T1 (detector negativo). Pruebas puras para cada fila de la tabla (aceptación 1-4). Bloqueado para la semántica de «present con aviso» hasta responder la pregunta 12.2 D, si afecta a la combinación.
 - **LV5.** Evidencia y retención: almacenamiento interno de capturas, registro mínimo, borrado a 30 días. Depende de LV2 y de la custodia de evidencias. Pruebas de retención (aceptación 9).
 - **LV6.** Textos y presentación: línea de método, descargo del dictamen y ajuste de informe. Actualiza tests y fixtures que expresan el contrato anterior (norma 31). Depende de LV4 y de T5 de la spec de ausencia de aviso.
-- **LV7.** Integración tras bandera apagada por defecto: recorrido completo con transporte simulado (aceptación 11, 12). Depende de LV2-LV6.
+- **LV7.** Integración con la bandera: recorrido completo con transporte simulado, con la bandera apagada (aceptación 11) y con la configuración de producción (aceptación 16). Depende de LV2-LV6. Quién puede cambiar la bandera: pregunta 12.2 E.
 - **LV8.** Documentación para humanos en `doc/` tras verificar, y limpieza de `wanna-bes.md` si procede. Depende de LV7.
 
-Antes de activar la bandera en producción, la llamada real al proveedor se valida en un laboratorio aislado con coste medido (pregunta 4). Sin esa validación no se declara coste por auditoría.
+Antes de tráfico real en producción, la llamada al proveedor se valida en un laboratorio aislado con coste medido. La cuantía del coste sigue abierta (pregunta 12.2 A) y la necesidad de esta validación previa a la activación, también (pregunta 12.2 F).
 
-## 12. Preguntas abiertas
+## 12. Preguntas
 
-Se responden una por una antes de implementar. Cada respuesta cambia la especificación.
+### 12.1 Cerradas (decidido por el desarrollador 2026-12-21, salvo indicación)
 
-1. **Confianza.** ¿Se exige alguna señal de confianza además de los estados? Propuesta: no; solo los estados y motivos cerrados.
-2. **Agrupación de capturas.** ¿Una llamada por captura (6 por análisis, como queda en la sección 4) o una llamada por análisis con las seis imágenes? Afecta al coste y al tamaño máximo del cuerpo (1 MiB en V1).
-3. **Idioma de las instrucciones.** ¿Español o inglés? El modelo lee el contenido de la página en su idioma; la elección no cambia el contrato.
-4. **Coste.** ¿Cuál es el coste máximo mensual y por análisis aceptado? Con reintento y seis llamadas, cada análisis puede facturar hasta 12 llamadas.
-5. **Bandera.** ¿Nombre, quién la activa y qué decisión la habilita? Propuesta: apagada por defecto, activable solo por el desarrollador.
-6. **Validación de `criteriaVersion`.** ¿Quién valida cada versión de criterios (el abogado firma, o basta la revisión del desarrollador) y se exige antes de activar una versión nueva?
-7. **Reintento.** ¿Se reintenta `invalid_response` (incluye refusal)? Reintentar un rechazo duplica el coste sin probable cambio de resultado.
-8. **Presente con fallo en otras capturas.** ¿Un `present` válido prevalece aunque otras capturas fallen? Propuesta: sí (sección 5.2).
-9. **Concurrencia.** ¿Llamadas en paralelo o secuenciales dentro de los 90 s por etapa?
-10. **Tamaños y tokens.** ¿Tope de imagen (el 512 KiB de V1 puede no bastar para un PNG de 1024 px), tope de respuesta y tokens de salida (propuesta 1024, frente a los 4096 de V1)?
-11. **Redimensionado y formato.** ¿Se reduce la captura con la capacidad de escalado del navegador (escalado de la captura en CDP, sin dependencias) o de otra forma? ¿PNG (como V1) o JPEG para reducir tamaño?
-12. **Lista de motivos.** ¿Se aprueba la lista propuesta de la sección 5.1, con sus nombres?
-13. **Qué cuenta como mecanismo.** ¿Cuenta como `present` un enlace de «configurar cookies» en el pie de la página? ¿Y un enlace solo a la política de privacidad (propuesta: no)?
-14. **Hash.** ¿Algoritmo para `promptHash` e `imageHash` (propuesta SHA-256)?
-15. **Política del proveedor.** ¿Quién revisa la política de datos de la API del proveedor (conservación en registros de seguridad o abuso con `store: false`) y es condición para tráfico real?
-16. **Severidad frente a tope.** El dictamen fija severidad `grave` y tope 39 para la ausencia. La rúbrica actual asocia el tope 39 a `critical`. ¿Se introduce el tope 39 como caso propio de `grave` (propuesta), o se mantiene la rúbrica y se cambia la severidad? Es decisión de método del desarrollador; no la toma Luna ni el abogado.
-17. **Especificación de ausencia de aviso.** ¿Autorizas actualizar [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md) con el dictamen #10 (R3-R6, §5) en una tarea aparte, registrando «decidido por el abogado, sustituye a la decisión previa»?
-18. **Transferencia de capturas.** ¿Debe el abogado revisar el envío de capturas de páginas públicas al proveedor (datos visibles de terceros, base jurídica, ubicación del tratamiento y contrato de encargado) antes de activar la bandera?
+1. **Confianza.** Cerrada: no hay señal de confianza; solo estado y motivo cerrado.
+2. **Agrupación de capturas.** Cerrada: una llamada por carga con sus tres capturas ordenadas. Dos llamadas por análisis, hasta cuatro con reintento.
+3. **Idioma de las instrucciones.** Cerrada: instrucciones en inglés; motivos y el informe en español.
+4. **Coste.** Parcialmente cerrada: el tope diario es de 200 análisis visuales por día inicialmente, configurable por entorno. La cuantía monetaria máxima mensual y por análisis sigue abierta (12.2 A).
+5. **Bandera.** Cerrada en nombre (`DS_PUBLIC_AUDIT_V2_BROWSER_LUNA_VISION_ENABLED`), valor por defecto en código (apagada) y valor en producción (`:-true`, «se queda el flag abierto»). Quién puede cambiarla: 12.2 E.
+6. **Validación de `criteriaVersion`.** Cerrada: la valida el desarrollador.
+7. **Reintento.** Cerrada: `invalid_response` se reintenta una vez; `refusal` no se reintenta.
+8. **Presente con fallo en otras capturas.** Cerrada: un `present` válido prevalece aunque otras capturas fallen. Un `absent` combinado con fallo o `indeterminate` da `indeterminate` y solo aplica la regla A (tope 50).
+9. **Concurrencia.** Cerrada: llamadas secuenciales dentro de los 90 s por etapa.
+10. **Tamaños y tokens.** Cerrada: JPEG de ancho 1024 px y hasta 512 KiB por imagen; tope de respuesta de 1024 tokens de salida. El tope del cuerpo de la petición con tres imágenes queda abierto (12.2 B).
+11. **Redimensionado y formato.** Cerrada: reducción con el escalado del navegador, sin dependencias; formato JPEG.
+12. **Lista de motivos.** Cerrada: se aprueba la lista de la sección 5.1, más `budget_exhausted`. Puede revisarse durante LV1.
+13. **Qué cuenta como mecanismo.** Cerrada: cuenta como `present` un control con el que se puede dar o negar consentimiento, o gestionar cookies (botón o enlace «configurar cookies», «gestionar preferencias», «rechazar»). Un enlace solo a la política de privacidad no cuenta. Un gestor existente pero no visible antes de la instalación cuenta como `present` «con aviso»; qué significa «con aviso»: 12.2 D.
+14. **Hash.** Cerrada: SHA-256 para `promptHash` e `imageHash`.
+15. **Política del proveedor.** Cerrada: no es condición para el tráfico real; se revisa después.
+16. **Severidad frente a tope.** Cerrada por el abogado (dictamen #10, sustituye a la decisión previa): el tope 39 es tope propio de `grave`. No la toma Luna.
+17. **Especificación de ausencia de aviso.** Hecha: [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md) incorpora el dictamen #10 (R3-R6, §5), registrado como «decidido por el abogado, sustituye a la decisión previa».
+18. **Transferencia de capturas.** Cerrada: se activa en producción y se revisa después. El abogado puede revisar el envío de capturas sin bloquear la activación.
+
+### 12.2 Preguntas abiertas
+
+Cada una se formula al desarrollador una a una antes de la tarea que bloquea. No se resuelven por inferencia.
+
+- **A. Cuantía del coste (pregunta 4).** ¿Cuál es el coste máximo mensual y por análisis aceptado? Bloquea la validación de coste medido antes de tráfico real. Con reintento, cada análisis puede facturar hasta cuatro llamadas.
+- **B. Tope del cuerpo de la petición.** ¿Cuál es el tope en bytes del cuerpo con tres JPEG de hasta 512 KiB cada uno? Bloquea LV3. V1 fija 1 MiB.
+- **C. Conteo del tope diario.** ¿Cuándo cuenta un análisis contra los 200 diarios: al iniciarse, al completarse, o solo si llega a alguna llamada al proveedor? ¿Los reintentos cuentan como análisis? Bloquea LV3.
+- **D. «Present con aviso».** ¿Qué cambia en la salida o en el informe cuando un gestor existe pero no es visible antes de la instalación? Bloquea LV4 y LV6 para esa rama.
+- **E. Quién cambia la bandera y el tope diario (pregunta 5).** ¿Quién puede cambiar la bandera y el tope por entorno: solo el desarrollador? Bloquea LV7.
+- **F. Validación previa a producción.** Dado que la activación en producción está decidida, ¿se mantiene la exigencia de validar la llamada real en laboratorio con coste medido antes de activar (sección 11)? Bloquea la activación, no el código.
 
 ## 13. Decisiones registradas
 
@@ -273,3 +305,24 @@ Se responden una por una antes de implementar. Cada respuesta cambia la especifi
 - Línea pública de método y `criteriaVersion` y hash de prompt en el registro; el prompt no se publica (Q8).
 - Decidido por el abogado, sustituye a la decisión previa (dictamen #10, 2026-12-21): la ausencia de aviso se acredita solo con mecanismo no visible tras comprobación visual y determinista; sin mecanismo visible acreditado el tope es 39; con visual indeterminado o contradictorio, solo la regla A (tope 50); severidad interna `grave`; tipificación LSSI 22.2 y 38.4.g; AEPD (art. 43.1); RGPD no automático.
 - Decidido por el abogado, sustituye a la decisión previa (dictamen #10): el texto de la infracción y el descargo son los del dictamen §4; la cuantía de referencia es la máxima de la tipificación (30.000 €), presentada por separado de la regla A.
+
+Decisiones del desarrollador del 2026-12-21 (cierran la sección 12):
+
+- **Confianza (P1, decidido por el desarrollador 2026-12-21):** sin nivel de confianza; solo estado y motivo cerrado.
+- **Agrupación (P2, decidido por el desarrollador 2026-12-21):** una llamada por carga con sus tres capturas ordenadas; 2 llamadas por análisis, hasta 4 con reintento.
+- **Idioma (P3, decidido por el desarrollador 2026-12-21):** instrucciones en inglés; motivos e informe en español.
+- **Tope diario (P4 y P5, decidido por el desarrollador 2026-12-21):** tope diario configurable por entorno, inicialmente 200 análisis visuales por día. Al superarlo, `indeterminate` con motivo `budget_exhausted`, añadido a la lista de motivos.
+- **Bandera (P5, decidido por el desarrollador 2026-12-21):** `DS_PUBLIC_AUDIT_V2_BROWSER_LUNA_VISION_ENABLED`, apagada por defecto en código y `:-true` en `compose.production.yaml` («se queda el flag abierto»).
+- **Criterios (P6, decidido por el desarrollador 2026-12-21):** `criteriaVersion` la valida el desarrollador.
+- **Reintentos (P7, decidido por el desarrollador 2026-12-21):** `invalid_response` se reintenta una vez; `refusal` no se reintenta.
+- **Prevalencia (P8, decidido por el desarrollador 2026-12-21):** `absent` solo si ambas cargas dan `absent`; un `present` válido prevalece aunque la otra carga falle; `absent` con fallo o `indeterminate` da `indeterminate`, con solo la regla A (tope 50).
+- **Concurrencia (P9, decidido por el desarrollador 2026-12-21):** llamadas secuenciales dentro de 90 s.
+- **Tamaños (P10, decidido por el desarrollador 2026-12-21):** JPEG de ancho 1024 px, ≤512 KiB; tope de respuesta 1024 tokens.
+- **Reducción (P11, decidido por el desarrollador 2026-12-21):** escalado del navegador sin dependencias.
+- **Motivos (P12, decidido por el desarrollador 2026-12-21):** lista de la sección 5.1 más `budget_exhausted`; revisable en LV1.
+- **Mecanismo (P13, decidido por el desarrollador 2026-12-21):** cuenta como `present` un control para dar o negar consentimiento, o gestionar cookies (botón o enlace «configurar cookies», «gestionar preferencias», «rechazar»); un enlace solo a la política no cuenta; un gestor existente pero no visible antes de la instalación es `present` «con aviso» (alcance pendiente, 12.2 D).
+- **Hash (P14, decidido por el desarrollador 2026-12-21):** SHA-256.
+- **Política del proveedor (P15, decidido por el desarrollador 2026-12-21):** se activa en producción y se revisa después; no bloquea.
+- **Severidad (P16, decidido por el abogado, dictamen #10, sustituye a la decisión previa):** el tope 39 es tope propio de `grave`.
+- **Spec de ausencia de aviso (P17, hecho):** actualizada con el dictamen #10.
+- **Transferencia (P18, decidido por el desarrollador 2026-12-21):** se activa en producción y se revisa después; el abogado puede revisar el envío de capturas sin bloquear la activación.
