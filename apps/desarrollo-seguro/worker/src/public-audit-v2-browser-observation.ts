@@ -29,6 +29,8 @@ import { parseObservationProxyUrl } from "./public-audit-v2-browser-proxy.js";
 import { parseHttpTarget } from "./public-audit-v2-browser-urls.js";
 import { readPublicAuditV2LiOptions, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS } from "./public-audit-v2-li-options-page-reader.js";
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
+import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
+import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 
 export { hasIdentifierParam } from "./public-audit-v2-browser-urls.js";
 
@@ -82,6 +84,12 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * Si el callback lanza, la observación completa falla con `observation_read_failed`.
    */
   afterObserve?: PublicAuditV2AfterObserve;
+  /**
+   * Captura opcional del snapshot de aviso de consentimiento (V2, T2a). Ausente = no se captura. Si está presente, tras
+   * `load` y su reposo se entrega el snapshot a `onSnapshot`; la salida de la observación no cambia. Si la captura falla,
+   * la observación completa falla con `observation_read_failed`.
+   */
+  noticeSnapshot?: { onSnapshot: (snapshot: PublicAuditV2NoticeSnapshot) => void };
   /**
    * Medición sin cookies (C2a), antes de elegir. Ausente = no se mide y el resultado no trae `cookielessIdentifier`.
    * Solo lee y compara huellas; el catálogo reconoce los hosts de las peticiones de terceros.
@@ -238,6 +246,11 @@ export async function observePublicAuditV2BeforeChoice(
     const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
+    if (options.noticeSnapshot !== undefined) {
+      // Antes de las lecturas de cookies: la ventana de 5 s no recarga la página ni añade peticiones.
+      const { snapshot } = await captureNoticeSnapshot({ page, signal: stop.signal, loadReached: loadOutcome === "loaded" });
+      options.noticeSnapshot.onSnapshot(snapshot);
+    }
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
     throwIfAborted(stop.signal);
