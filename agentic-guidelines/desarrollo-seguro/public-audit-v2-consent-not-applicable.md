@@ -338,7 +338,7 @@ Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-c
 - **Correspondencia con la puntuación (dictamen §4.c).** `not_applicable` es una etapa completada y no aplicable, y su puntuación se calcula excluyendo la comprobación. `indeterminate` es una etapa incompleta o no concluyente, con puntuación provisional o parcial. `applicable` sigue la evaluación ordinaria.
 - **Tres variables separadas (criterio nuevo, dictamen §4.c).** Puntuación (valoración de los resultados acreditados), cobertura (proporción de comprobaciones evaluadas) y completitud (comprobaciones relevantes pendientes o indeterminadas).
 - **Regla de 100/100.** Una puntuación de 100/100 no es evaluación completa si hay comprobaciones relevantes indeterminadas. Si se publica una puntuación provisional, se indica su alcance. No se concede ni renueva un sello de certificación con una puntuación elevada que excluya comprobaciones esenciales no concluyentes.
-- **PENDIENTE (no decidido).** La fórmula de cobertura y de completitud. El abogado la pide revisada antes del despliegue público (dictamen, conclusión, reservas). Hasta que el desarrollador la decida, no se implementa esa parte.
+- **Fórmula de cobertura y completitud (decidido por el desarrollador, modales 2026-12-21).** Cobertura = porcentaje del peso total de las dimensiones evaluadas; «no aplica» cuenta como evaluada. Completitud = etiqueta «Completa» o «Parcial», según existan comprobaciones indeterminadas. Con indeterminadas, la nota se rotula «provisional» y sin sello. La regla de «Nota no disponible» no cambia. El abogado revisa esta fórmula antes del despliegue público (dictamen, conclusión, reservas).
 
 ### 12.3 Luna en esta etapa
 
