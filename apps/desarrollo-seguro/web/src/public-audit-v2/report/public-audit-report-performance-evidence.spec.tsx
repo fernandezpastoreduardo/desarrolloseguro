@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportDataSection } from "./public-audit-report-data-section.js";
+import { DataFlowsBlock } from "./blocks/data-flows-block.js";
 import { getEvidenceSubjectLabel, getEvidenceTypeLabel } from "./public-audit-report-copy.js";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
@@ -22,7 +22,7 @@ describe("evidencia de rendimiento en el informe (tarea 7b)", () => {
 
   it("renderiza la fila de rendimiento junto a las demás sin romper la lista", () => {
     const report = publicAuditReportV2Fixture("complete");
-    render(<PublicAuditReportDataSection report={{ ...report, evidence: [...report.evidence, PERFORMANCE_ROW] }} />);
+    render(<DataFlowsBlock report={{ ...report, evidence: [...report.evidence, PERFORMANCE_ROW] }} />);
     expect(screen.getByText("Medición de rendimiento (provisional)")).toBeInTheDocument();
     expect(screen.getByText("Móvil: medición completa")).toBeInTheDocument();
   });
