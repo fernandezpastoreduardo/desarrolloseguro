@@ -374,6 +374,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - nunca valores ni nombres de claves no reconocidas;
   - los textos actuales de privacidad quedan intactos.
 - **Aceptación:** las pruebas actuales del estado del navegador siguen en verde, o se actualizan sin cambiar textos; sin desbordamiento a 390 px.
+- **Estado:** implementada. `PublicAuditReportBrowserStateSection` compone piezas nuevas de `report/blocks/browser-state-*` dentro de `ReportBlock` (título y «Qué significa» del b60, fase en el eyebrow): `MetricTile` para totales, tarjetas de proveedor reconocido, no reconocidos solo en recuento, tabla en `ResponsiveTable` dentro de `TechnicalDetails` cerrado y textos de privacidad literales. El diagrama SVG de la lámina se omite: el DTO no aporta la relación sitio-tercero por fase sin inventarla.
 
 ### UI-14a · Datos y destinatarios, y seguridad de la conexión
 
