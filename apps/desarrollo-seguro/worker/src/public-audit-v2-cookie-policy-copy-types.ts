@@ -1,13 +1,15 @@
 /**
  * Tipos de los textos publicables sobre cookies y política de cookies (CP5 de
- * agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-policy-evidence.md).
+ * agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-policy-evidence.md, y dictamen #13).
  *
- * Un texto es un título opcional y uno o varios párrafos literales. Los marcadores entre corchetes de los textos
- * (`[categoría declarada]`, `[categoría]`) solo se sustituyen por etiquetas cerradas de `cookie-policy-copy-labels`.
+ * Un texto es un título opcional y uno o varios párrafos literales. El marcador `[categoría declarada]` de los textos
+ * solo se sustituye por una etiqueta cerrada de `cookie-policy-copy-labels`.
  */
 import type { PolicyCookieCategory } from "./public-audit-v2-cookie-policy-categories.js";
+import type { EnabledCookieOmissionId } from "./public-audit-v2-cookie-policy-copy-omissions.js";
+import type { UnreadPolicyState } from "./public-audit-v2-cookie-policy-copy-texts.js";
 
-/** Texto literal tal como aparece en el dictamen. Puede contener marcadores sin sustituir. */
+/** Texto literal tal como aparece en el dictamen. Puede contener el marcador `[categoría declarada]` sin sustituir. */
 export type CookiePolicyCopyText = {
   readonly title: string | null;
   readonly paragraphs: readonly string[];
@@ -18,7 +20,7 @@ export type CookiePolicyCopy = CookiePolicyCopyText;
 
 /**
  * Situación que pide un texto aprobado. Cada variante corresponde a un resultado tipado de CP4 o a un estado de etapa.
- * Ninguna variante admite texto libre: solo categorías cerradas y banderas.
+ * Ninguna variante admite texto libre: solo categorías cerradas, omisiones del vocabulario y banderas.
  */
 export type CookiePolicyCopyRequest =
   /** Candidato a incumplimiento: no se ha localizado información sobre cookies (dictamen #11, sección 1). */
@@ -30,25 +32,37 @@ export type CookiePolicyCopyRequest =
   /** Cookie no reconocida por el catálogo y declarada como técnica o necesaria (dictamen #12, 1.a). */
   | { readonly kind: "declared_technical" }
   /**
-   * Cookie no reconocida y declarada como analítica, publicitaria o de seguimiento (dictamen #12, 1.b).
-   * `withoutAffirmativeConsent` elige la variante para instalación antes de cualquier elección o tras rechazar.
+   * Cookie no reconocida y declarada como analítica, publicitaria o de seguimiento (dictamen #12, 1.b; variante del
+   * dictamen #13, 1.d). Sin acción afirmativa de consentimiento solo se usa la variante completa del dictamen #13 si
+   * la secuencia temporal de instalación está acreditada; si no lo está, se usa el texto general.
    */
   | {
       readonly kind: "declared_purpose";
       readonly category: PolicyCookieCategory;
-      readonly withoutAffirmativeConsent: boolean;
+      readonly withoutAffirmativeConsent: false;
     }
-  /** Discrepancia documental: el sitio declara técnica una tecnología que el catálogo clasifica (dictamen #12, 1.c). */
-  | { readonly kind: "documented_discrepancy"; readonly catalogCategory: PolicyCookieCategory }
-  /** Discrepancia acreditada entre la información publicada y el comportamiento observado (dictamen #12, 1.c). */
-  | { readonly kind: "proven_discrepancy" }
+  | {
+      readonly kind: "declared_purpose";
+      readonly category: PolicyCookieCategory;
+      readonly withoutAffirmativeConsent: true;
+      readonly temporalSequenceProven: boolean;
+    }
   /**
-   * Información insuficiente acreditada (dictamen #12, 2.b). El texto necesita el marcador
-   * `[información concreta omitida]` y todavía no hay lista cerrada aprobada para rellenarlo: la función devuelve `null`.
+   * Discrepancia entre la información declarada y el comportamiento acreditado (dictamen #13, 1.e). No se activa por
+   * coincidencia de nombre y dominio: exige `additionalEvidenceProven` verdadero.
    */
-  | { readonly kind: "insufficient_information_proven" }
-  /** Política localizada pero no accesible o no procesable (dictamen #12, 2.c). */
-  | { readonly kind: "policy_not_processable" }
+  | { readonly kind: "proven_discrepancy"; readonly additionalEvidenceProven: boolean }
+  /**
+   * Información insuficiente acreditada (dictamen #13, 1.a). Las omisiones son identificadores del vocabulario cerrado
+   * que no estén desactivados. Lista vacía: no hay texto.
+   */
+  | { readonly kind: "insufficient_information_proven"; readonly omissions: readonly EnabledCookieOmissionId[] }
+  /**
+   * Política localizada pero no leída (dictamen #13, 1.b). `unsupported_format` reutiliza el texto de documento no
+   * procesable del dictamen #12. `access_restricted` solo se atribuye al sitio con `attributableToSite` verdadero.
+   */
+  | { readonly kind: "policy_unread"; readonly state: Exclude<UnreadPolicyState, "access_restricted"> }
+  | { readonly kind: "policy_unread"; readonly state: "access_restricted"; readonly attributableToSite: boolean }
   /** Cookie propia desconocida y no declarada (dictamen #12, 3.b). */
   | { readonly kind: "own_cookie_unknown" }
   /** Descargo de clasificación por dominio (dictamen #12, 3.a). */

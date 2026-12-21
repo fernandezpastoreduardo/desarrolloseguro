@@ -192,3 +192,124 @@ Preguntas reales. Cada una indica qué tarea bloquea.
 - Accesibilidad: dimensión futura con peso cero en V2 según el dictamen #9 (spec public-audit-v2-accessibility.md); no modifica la nota.
 - Seguridad y transparencia: entrevista propia cuando tengan medición.
 - Vista de las dimensiones en el informe: spec de presentación aparte.
+
+## Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la puntuación. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 1.a, 1.b, 6 y 8.
+
+### Estados de comprobación no concluyente
+
+| Estado | Penalización | Completitud |
+|---|---|---|
+| `timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted`, `unsupported_format` | 0 | Incompleta |
+
+Son resultados informativos. No acreditan incumplimiento. «Acceso restringido por el sitio» solo con evidencia de que la restricción procede del sitio o de su infraestructura; si no, texto neutro. `unsupported_format` no tiene texto propio aprobado (pendiente).
+
+### Topes y parámetros
+
+- Incumplimiento informativo acreditado: tope 50/100. La cuantía no se multiplica por el número de omisiones.
+- Instalación sin consentimiento con ausencia acreditada de mecanismo visible: tope 39/100.
+- Candidato a incumplimiento: 0 puntos.
+- Comprobación incompleta: sin penalización directa.
+- Sin acumulación automática por los mismos hechos.
+- Los incumplimientos acreditados conservan sus topes aunque otras comprobaciones sigan indeterminadas.
+
+### Provisionalidad y sello
+
+Decidido por el abogado, sustituye a la decisión previa: la puntuación con comprobaciones esenciales indeterminadas es **provisional** y no se concede sello.
+
+| Circunstancia | Puntuación | Sello |
+|---|---|---|
+| Comprobaciones esenciales completas | Definitiva | Según criterios de concesión |
+| Comprobaciones esenciales indeterminadas | Provisional | No |
+| Incumplimientos acreditados y otras comprobaciones indeterminadas | Provisional, manteniendo topes | No |
+| Error general que invalida la auditoría | No calculable | No |
+
+Texto breve junto a la puntuación: «Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.» El texto ampliado está en el dictamen, apartado 6.
+
+Sellos activos: si una nueva auditoría es indeterminada, se muestra el estado «Verificación pendiente» (texto literal en el dictamen). No se interpreta como nuevo incumplimiento y se diferencia de la retirada motivada por incumplimientos acreditados.
+
+### Pendiente no decidido
+
+- Duración de la suspensión, condiciones de reactivación y su inclusión en las condiciones de concesión y mantenimiento del sello. Fundamento citado por el abogado: arts. 5 y 7 de la Ley 3/1991, cuando resulte aplicable.
+
+## 14. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 sobre la gestión de sellos. Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), sección 8. Resuelve el pendiente de la sección «Dictamen #13» de esta spec: duración de la suspensión, condiciones de reactivación y su inclusión en las condiciones públicas.
+
+### 14.1 Régimen de estados
+
+Sello activo (última evaluación concluyente y requisitos satisfechos) → nueva auditoría esencial no concluyente → **Verificación pendiente** (suspensión inmediata del distintivo activo, máximo siete días naturales) → **Reactivado** (evaluación completa y requisitos satisfechos) o **Retirado** (incumplimiento incompatible con el sello, o vencimiento del plazo sin verificación).
+
+- El plazo de siete días es una decisión metodológica, no un plazo legal. Debe recogerse en las condiciones públicas de concesión y mantenimiento del sello.
+- Durante la suspensión el sello no se muestra como activo ni conserva una apariencia que induzca a pensar que la certificación sigue plenamente vigente.
+
+Texto, suspensión:
+
+> **Verificación pendiente**
+>
+> La última auditoría no ha permitido confirmar la totalidad de las condiciones necesarias para mantener el sello activo.
+>
+> El sello permanece temporalmente suspendido mientras se realizan comprobaciones adicionales. Esta circunstancia no acredita por sí misma la existencia de nuevos incumplimientos.
+
+### 14.2 Condiciones de retirada
+
+| Circunstancia | Decisión |
+|---|---|
+| Incumplimiento acreditado incompatible con los requisitos del sello | Retirada inmediata |
+| Puntuación inferior al mínimo exigido | Retirada inmediata |
+| Comprobación esencial indeterminada | Suspensión |
+| Siete días sin recuperar una evaluación concluyente | Retirada por imposibilidad de verificación |
+| Retirada de la autorización del titular | Desactivación conforme a las condiciones del servicio |
+| Error general del motor | Suspensión, sin atribuir incumplimientos al titular |
+
+Debe diferenciarse la retirada por incumplimiento acreditado de la retirada por imposibilidad de verificar el cumplimiento. Cada una tiene su texto.
+
+Texto, retirada por imposibilidad de verificación:
+
+> **Sello retirado por imposibilidad de verificación**
+>
+> No ha sido posible confirmar, dentro del plazo establecido, la totalidad de las condiciones necesarias para mantener el sello de DesarrolloSeguro.
+>
+> Por este motivo, el sello ha dejado de estar activo. Esta retirada no implica por sí misma que se haya acreditado un incumplimiento normativo.
+
+Texto, retirada por incumplimiento de requisitos:
+
+> **Sello retirado**
+>
+> Los resultados de la última auditoría acreditan circunstancias incompatibles con los requisitos establecidos para mantener el sello de DesarrolloSeguro.
+>
+> La retirada responde a los criterios de evaluación y concesión del distintivo y no constituye una resolución sancionadora de una autoridad administrativa.
+
+Fundamento de la retirada y de la transparencia sobre el alcance del distintivo: arts. 5 y 7 de la Ley 3/1991, de Competencia Desleal, cuando resulte aplicable, y principio general de transparencia.
+
+### 14.3 Condiciones de reactivación
+
+Reactivación automática admisible cuando se cumplan todas estas condiciones:
+
+1. Nueva auditoría válida y concluyente.
+2. Comprobaciones esenciales completadas.
+3. Puntuación mínima de concesión alcanzada.
+4. Ausencia de incumplimientos incompatibles con el sello.
+5. Autorización del titular vigente.
+6. Evidencias de la nueva auditoría disponibles.
+7. Actualización de la ficha pública.
+8. Registro de la fecha de reactivación.
+
+No se exigen dos auditorías consecutivas favorables como requisito general. Con resultados contradictorios o indicios de comportamiento intermitente, el estado no concluyente se mantiene hasta disponer de evidencias suficientes.
+
+Texto, reactivación:
+
+> **Sello activo**
+>
+> Una nueva auditoría ha permitido verificar las condiciones exigidas por la metodología de DesarrolloSeguro para mantener el sello activo.
+>
+> El distintivo ha sido reactivado conforme a los resultados y al alcance de la última evaluación concluyente.
+
+### 14.4 Efecto sobre la tabla de estados de la sección «Dictamen #13»
+
+La tabla de «Provisionalidad y sello» sigue vigente. Las filas con sello activo pasan, cuando la comprobación esencial sea indeterminada, a «Verificación pendiente» durante un máximo de siete días; transcurridos sin evaluación concluyente, pasan a retirada por imposibilidad de verificación.
+
+### 14.5 Tarea derivada
+
+Sellos (tarea de la sección 17.8 de la spec de política de cookies): textos de 14.1 a 14.3, estados, plazos y registro de la fecha de reactivación; y la actualización de las condiciones públicas de concesión y mantenimiento antes de activar el régimen. Condición previa: esa actualización aprobada.

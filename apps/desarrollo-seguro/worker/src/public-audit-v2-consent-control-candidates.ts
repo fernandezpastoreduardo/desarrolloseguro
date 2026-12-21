@@ -26,8 +26,8 @@ export type PublicAuditV2ConsentControlNode = Pick<PublicAuditConsentUiNodeV1, "
    */
   mechanismKey?: string | null;
   /**
-   * Contexto de consentimiento aportado por el llamador (dictamen #13, 2.b): `true` si el control pertenece a un
-   * contenedor, diálogo o panel de consentimiento. Sin contexto, un control de configurar no cuenta. Nunca se publica.
+   * Contexto de consentimiento aportado por el llamador (dictamen #14, 14.1): `true` si el control está integrado en un
+   * gestor de consentimiento identificado. Sin contexto, ningún control de consentimiento se clasifica. Nunca se publica.
    */
   consentContainer?: boolean | null;
   /**
@@ -42,10 +42,11 @@ export type PublicAuditV2ConsentControlNode = Pick<PublicAuditConsentUiNodeV1, "
   measure?: PublicAuditV2RejectControlMeasure;
 };
 
-/** Lista cerrada de un tipo de control: nombres normalizados y identificadores DOM exactos. */
+/** Lista cerrada de un tipo de control: nombres normalizados, identificadores DOM exactos y normalizador del nombre. */
 export type PublicAuditV2ControlMatcher = {
   readonly names: ReadonlySet<string>;
   readonly domIds: ReadonlySet<string>;
+  readonly normalize: (value: string) => string;
 };
 
 export type PublicAuditV2ConsentControlCandidate = {
@@ -54,14 +55,19 @@ export type PublicAuditV2ConsentControlCandidate = {
   mechanismKey: string | null;
 };
 
-/** Construye la lista cerrada normalizando los nombres una sola vez. */
+/**
+ * Construye la lista cerrada normalizando los nombres una sola vez. Por defecto usa la normalización del localizador de
+ * rechazo; el detector de controles pasa la suya (artículos y puntuación).
+ */
 export function createPublicAuditV2ControlMatcher(
   names: ReadonlyArray<string>,
   domIds: ReadonlyArray<string>,
+  normalize: (value: string) => string = normalizePublicAuditV2ControlName,
 ): PublicAuditV2ControlMatcher {
   return Object.freeze({
-    names: new Set(names.map(normalizePublicAuditV2ControlName)),
+    names: new Set(names.map(normalize)),
     domIds: new Set(domIds),
+    normalize,
   });
 }
 
@@ -89,7 +95,7 @@ function isConsentControlRole(role: string): role is PublicAuditV2ConsentControl
 }
 
 function matchesName(text: string, matcher: PublicAuditV2ControlMatcher): boolean {
-  return matcher.names.has(normalizePublicAuditV2ControlName(text));
+  return matcher.names.has(matcher.normalize(text));
 }
 
 function matchesDomId(domId: string | null | undefined, matcher: PublicAuditV2ControlMatcher): boolean {

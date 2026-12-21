@@ -28,6 +28,7 @@ export function cleanLoad(overrides: Partial<ConsentStageLoadInput> = {}): Conse
     nonExempt: NO_NON_EXEMPT,
     unrecognizedKeys: [],
     consentControls: [],
+    contextlessConsentControls: 0,
     ambiguousCorroborated: false,
     ...overrides,
   };

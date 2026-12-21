@@ -164,7 +164,7 @@ Cada tarea tiene su prueba y se implementa solo cuando el desarrollador indique 
   - **Lo que NA1 no hace:** no detecta controles (eso lo hace el detector de NA2a, descrito en NA2); no calcula el dominio registrable (el llamador clasifica cada clave por su declaración en la política, U2 y U3 resueltos por el dictamen #12, y la distinción propia o tercero no cambia el resultado).
 - **NA2. Cableado de las dos cargas.** Observación previa al consentimiento en dos cargas en paralelo, cada una con navegador nuevo (D1, D2, P9), escritorio 1350×940, idioma es-ES y salida UE (criterio 23). Incluye la marca de completitud (D4). Depende de NA1 y de la tarea T2b de la spec de ausencia de aviso, que aún no está implementada. Pruebas con Chromium real. Medir el tiempo de las dos cargas en paralelo dentro del presupuesto de observación.
   - **NA2a. Detector puro de controles de consentimiento (2026-12-21): implementado y sin conectar.** Módulos `worker/src/public-audit-v2-consent-control-detector.ts` (función `detectPublicAuditV2ConsentControls`, salida `ConsentControlKind[]` en orden DOM, la que consume `decideConsentStage`), `public-audit-v2-consent-control-vocabulary.ts` (listas cerradas es/en de aceptar y configurar), `public-audit-v2-consent-control-candidates.ts` (selección común por rol, nombre o identificador DOM y visibilidad, extraída del localizador de rechazo, que la reutiliza sin cambios de comportamiento) y pruebas en `public-audit-v2-consent-control-detector.spec.ts`. Vocabulario de rechazo sin cambios, con el mismo identificador DOM. «Entendido», «Cerrar», «OK», «Continuar navegando» y «Guardar preferencias» no son controles (U4). Pendiente de NA2: el cableado en la captura con navegador, que sigue igual. Sin conectar al informe ni a la puntuación.
-  - **NA2b. Clases del detector y vocabulario del dictamen #13 (2026-12-21): implementado y sin conectar.** Amplía la salida de NA2a a las clases de la sección 13. Cambia la salida y las comprobaciones de `decideConsentStage` (sección 13.4), sin cambiar sus decisiones previas. Cableado de captura pendiente, como en NA2a.
+  - **NA2b. Clases del detector y vocabulario del dictamen #13 (2026-12-21): implementado y sin conectar.** Amplía la salida de NA2a a las clases de la sección 15. Cambia la salida y las comprobaciones de `decideConsentStage` (sección 15.4), sin cambiar sus decisiones previas. Cableado de captura pendiente, como en NA2a.
 - **NA3. Contrato y validador del informe.** Estados `not_applicable`, `finding_cookie_policy_not_located` (hallazgo candidato, sección 11.1) e `incomplete`, con sus motivos cerrados, validador y criterios 16 y 17. Depende de NA1.
 - **NA4. Texto y presentación.** Texto de la sección 6 y presentación en el informe. Bloqueada por la revisión del abogado (pendiente P-A). Actualiza tests y fixtures (norma 31). Criterios 18 y 19.
 - **NA5. Puntuación.** Verifica que `not_applicable` no genera grupos, topes ni penalización, y que la nota no queda en `null` por esta etapa (criterios 1 y 2). Depende de NA3.
@@ -346,31 +346,94 @@ Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-c
 
 Luna sigue sin intervenir en «no aplica» (decisión P10). La función y los límites de Luna se describen en la sección 13.5 de la spec de política.
 
-## 13. Clases de controles de consentimiento (NA2b, dictamen #13, sección 2)
+## 13. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la etapa «no aplica» y a su nota. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 4 y 6.
+
+### 13.1 Aplicabilidad según la clasificación acreditada
+
+- La etapa solo puede marcarse como no aplicable si no existe ninguna tecnología acreditada como no exenta. Es consecuencia directa de la regla de clasificación del dictamen (sección 4).
+- Mapas de calor, grabación de sesiones y redes sociales con cookie de seguimiento en carga limpia cuentan como no exentos cuando se acredite su finalidad. Una tecnología estrictamente necesaria no impide la aplicabilidad.
+
+### 13.2 Nota provisional
+
+Decidido por el abogado, sustituye a la decisión previa: la nota «Nota calculada con las comprobaciones que se pudieron evaluar» se sustituye por el texto breve aprobado junto a la puntuación:
+
+> Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.
+
+El texto ampliado para el informe está en el dictamen, apartado 6. Mientras existan comprobaciones esenciales indeterminadas, la puntuación es provisional y no se concede sello.
+
+### 13.3 Pendientes no decididos
+
+- Condiciones de suspensión y reactivación de sellos previamente concedidos (ver dimensiones de puntuación, sección «Dictamen #13»).
+
+## 14. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan al vocabulario y al contexto de los controles de consentimiento (NA2a y NA2c). Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), sección 3. Consulta de origen: [`legal-consulta-10-texts-catalog-luna.md`](legal-consulta-10-texts-catalog-luna.md).
+
+### 14.1 Contexto obligatorio también para rechazar (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: los controles de rechazo ya no se cuentan sin contexto. El contexto exigido es el mismo que el de los demás controles (`accept`, `reject`, `configure`, `save_preferences`, `dismiss` e `informational`). Para `dismiss` e `informational` el contexto sirve para atribuir el control al mecanismo.
+
+- Contexto suficiente: el control está integrado en un elemento identificado como gestor de consentimiento; o está relacionado con información sobre cookies mediante el DOM o el árbol de accesibilidad; o está asociado de forma visual inequívoca a dicho mecanismo.
+- La mera proximidad visual no prevalece sobre evidencias funcionales contradictorias.
+- Un «Rechazar» de una oferta comercial, de una solicitud de permisos, de una invitación, de una compra u otra funcionalidad ajena a las cookies no cuenta como control de rechazo.
+- Un control sin contexto suficiente no se clasifica como rechazo ni como ningún otro tipo de control de consentimiento. Si no queda ningún control con contexto, la comprobación de la etapa es no concluyente y no se usa para «no aplica» ni para acreditar la ausencia de mecanismo.
+- Fundamento: art. 22.2 LSSI; arts. 4.11 y 7 y considerando 32 RGPD.
+
+### 14.2 Vocabulario de controles (dictamen §3.a y §3.b)
+
+Vocabulario aprobado además del de NA2a. Se normalizan mayúsculas, espacios, signos de puntuación y artículos que no alteren el significado. No se usan coincidencias parciales indiscriminadas: «No aceptar cookies» no se clasifica como `accept` por contener «aceptar cookies».
+
+| Texto | Clasificación |
+|---|---|
+| Guardar preferencias, Guardar configuración, Save preferences, Save settings, Guardar selección, Save choices, Confirmar selección, Confirm choices | `save_preferences` |
+| Aceptar cookies, Aceptar todas las cookies, Accept cookies, Accept all cookies | `accept` |
+| Configurar las cookies, Configuración de cookies, Gestionar las cookies, Configure cookies, Manage cookies | `configure` |
+
+- Todos los sinónimos de `save_preferences` deben estar asociados a un mecanismo de gestión del consentimiento. Permiten acreditar que existe un mecanismo de confirmación de preferencias, pero no determinan por sí solos si su uso produce aceptación, rechazo o consentimiento parcial.
+- El vocabulario no es una enumeración lingüística exhaustiva. Las ampliaciones se aprueban por el mismo procedimiento que el resto de la lista cerrada de NA2a.
+
+### 14.3 Efecto sobre NA2a (conflicto)
+
+- **«Guardar preferencias» no es control (U4).** Decidido por el abogado, sustituye a la decisión previa: los textos de `save_preferences` de la tabla anterior son controles de tipo `save_preferences` con contexto obligatorio. Esta decisión se aplica solo a ese vocabulario. «Entendido», «Cerrar», «OK» y «Continuar navegando» siguen sin ser controles de consentimiento (U4 se mantiene para ellos).
+- La decisión del abogado sobre el criterio de mecanismo (`save_preferences` cuenta como mecanismo presente, spec de Luna, sección 14.1) se mantiene.
+
+### 14.4 Criterios de aceptación de la tarea NA2c
+
+Tarea derivada en la sección 17.8 de la spec de política de cookies. Criterios:
+
+1. Cada texto de las tablas de 14.2 se clasifica con su identificador; los negativos («No aceptar cookies», «Ajustes» de un elemento ajeno a cookies, enlaces solo a la política) no se clasifican como `accept` ni `configure`.
+2. Un control de rechazo, de cualquier texto, sin contexto de 14.1 no cuenta como `reject`; un control de rechazo con contexto sí.
+3. Las pruebas usan fixtures con cada texto de vocabulario, cada negativo y cada caso de contexto (suficiente, ausente, contradictorio).
+4. Los tests y fixtures de NA2a que contengan «Guardar preferencias» como no control se actualizan en la misma tarea (norma 31).
+
+## 15. Clases de controles de consentimiento (NA2b, dictamen #13, sección 2)
 
 Decidido por el abogado en el dictamen #13, sección 2, y acotado por el desarrollador (2026-12-21). El reconocimiento de un control atiende a su función y contexto, no solo a su nombre. Identificar un control de aceptación no acredita la validez del consentimiento que pudiera obtenerse. Esta sección sustituye lo dicho en NA2a sobre «OK», «Entendido», «Cerrar» y «Continuar navegando», que pasan a clases propias (`ambiguous`, `informational` y `dismiss`).
 
-### 13.1 Clases
+### 15.1 Clases
 
 | Clase | Cuenta para D8 | Vocabulario o regla |
 |---|---|---|
 | `accept` | Sí, solo con contexto de consentimiento | Lista cerrada de aceptar (`public-audit-v2-consent-control-vocabulary.ts`). Incluye «Aceptar», «Aceptar todo», «Aceptar y continuar», «I accept», «Accept all», «Allow all», «Permitir todas» y «Consentir». |
 | `configure` | Sí, solo con contexto de consentimiento | «Configurar», «Configurar cookies», «Personalizar», «Gestionar cookies», «Gestionar consentimiento», «Ajustes», «Settings», «Preferencias», «Cookie settings», «Manage preferences», «Customize» y «Privacy settings». |
-| `reject` (sin cambios) | Sí, sin contexto | Lista cerrada de rechazar y identificadores DOM de CMP, tal como estaba en NA2a. |
-| `save_preferences` | Sí | Control de confirmación del panel, con estado de categorías (sección 13.2). |
-| `ambiguous` | No, salvo corroboración del llamador | «De acuerdo» y «OK». |
-| `informational` | No | «Entendido» y «Continuar navegando». |
-| `dismiss` | No | «Cerrar». |
+| `reject` | Sí, solo con contexto de consentimiento (dictamen #14, 14.1) | Lista cerrada de rechazar y identificadores DOM de CMP, tal como estaba en NA2a. |
+| `save_preferences` | Sí, solo con contexto de consentimiento | Control de confirmación del panel, con estado de categorías (sección 15.2). |
+| `ambiguous` | No, salvo corroboración del llamador | «De acuerdo» y «OK». No exige contexto (no está en la lista de 14.1). |
+| `informational` | No. Con contexto se atribuye al mecanismo; sin contexto no se clasifica | «Entendido» y «Continuar navegando». |
+| `dismiss` | No. Con contexto se atribuye al mecanismo; sin contexto no se clasifica | «Cerrar». |
 
 Reglas comunes:
 - El nombre se compara normalizado (mayúsculas, acentos y espacios). Solo cuentan los roles `button` y `link`, medidos como visibles cuando hay medición.
 - Un enlace a la política de cookies no cuenta como `configure`.
-- `accept` y `configure` exigen contexto de consentimiento. Un «Aceptar» sin contexto (p. ej. el de un reproductor o un formulario ajeno) no produce clase. `reject` no cambia: cuenta sin contexto.
-- Nombres de NA2a que no figuran en la lista aprobada del dictamen #13 («Aceptar cookies», «Aceptar todas», «Acepto», «Permitir cookies», «Accept», «Accept cookies», «Configurar las cookies», «Configurar preferencias», «Gestionar preferencias», «Administrar cookies», «Personalizar cookies», «Preferencias de cookies», «Ajustes de cookies», «Configure», «Cookie preferences», «Manage cookies», «Manage settings», «Customise» y similares): se conservan, pero están marcados como «no incluidos en la lista aprobada del dictamen #13, pendiente de confirmar por el abogado». Sin esa confirmación no se consideran aprobados.
+- `accept`, `reject`, `configure`, `save_preferences`, `informational` y `dismiss` exigen contexto de consentimiento (dictamen #14, 14.1). Un control sin contexto no produce clase: se recuenta aparte como `contextlessConsentControls` (de los de consentimiento: `accept`, `reject`, `configure` y `save_preferences`). Un «Aceptar» de un reproductor o un «Rechazar» de una oferta comercial no cuentan como control de consentimiento. Esto sustituye la decisión previa de que `reject` contaba sin contexto.
+- Nombres de NA2a que no figuran en la lista aprobada del dictamen #13 («Aceptar», «Aceptar todas», «Acepto», «Permitir cookies», «Accept», «Configurar preferencias», «Gestionar preferencias», «Administrar cookies», «Personalizar cookies», «Preferencias de cookies», «Ajustes de cookies», «Configure», «Cookie preferences», «Manage settings», «Customise» y similares): se conservan, pero están marcados como «no incluidos en la lista aprobada del dictamen #13, pendiente de confirmar por el abogado». Sin esa confirmación no se consideran aprobados. Los vocabularios de 14.2 («Aceptar cookies», «Configurar las cookies», «Accept cookies», etc.) sí están aprobados.
 - «Ajustes» u otro control de configurar sin contexto de consentimiento (p. ej. el de un reproductor multimedia) no produce clase.
+- Normalización del nombre (dictamen #14, 14.2; módulo `public-audit-v2-consent-control-normalize.ts`): mayúsculas, acentos, espacios, puntuación y artículos (el, la, los, las, un, una, unos, unas, the, a, an). Las preposiciones («de») no se descartan. Sin coincidencias parciales: «No aceptar cookies» no es `accept`. Esta normalización es propia del detector; el localizador de rechazo conserva la suya.
 - El motor nunca pulsa un control `ambiguous`. Los textos de la lista de `ambiguous` solo cuentan con corroboración contextual aportada por el llamador.
 
-### 13.2 Guardar preferencias
+### 15.2 Guardar preferencias
 
 El llamador aporta el estado de las categorías del panel (`saveCategoryState`). El detector lo traduce así:
 
@@ -384,29 +447,32 @@ El llamador aporta el estado de las categorías del panel (`saveCategoryState`).
 
 Un mecanismo visible de selección y confirmación cuenta como mecanismo de consentimiento presente, aunque no contenga «Aceptar», «Rechazar» ni «Configurar». Su existencia no acredita que el mecanismo cumpla la ley.
 
-Pendiente de confirmación del desarrollador: el dictamen #13 no fija los textos de los botones de guardar. Los nombres de `public-audit-v2-consent-control-vocabulary.ts` («Guardar preferencias», «Guardar configuración», «Save preferences», «Save settings») son una propuesta.
+Vocabulario de guardar aprobado por el dictamen #14 (14.2): «Guardar preferencias», «Guardar configuración», «Guardar selección», «Confirmar selección», «Save preferences», «Save settings», «Save choices» y «Confirm choices». Todos exigen contexto de consentimiento.
 
-### 13.3 Entrada del detector
+### 15.3 Entrada del detector
 
-Cada nodo puede llevar, aportados por el llamador: `consentContainer` (si el control pertenece a un contenedor, diálogo o panel de consentimiento) y `saveCategoryState`. Sin esos datos, un control de configurar no cuenta y un control de guardar se trata como `ambiguous`. La salida del detector es la lista de clases en orden DOM, sin nombres ni textos.
+Cada nodo puede llevar, aportados por el llamador: `consentContainer` (si el control está integrado en un gestor de consentimiento identificado, dictamen #14, 14.1) y `saveCategoryState`. Sin `consentContainer`, ningún control de consentimiento se clasifica: se recuenta como `contextlessConsentControls`. Un control de guardar sin estado con contexto se trata como `ambiguous`. La salida del detector es la lista de clases con contexto en orden DOM, más ese recuento; no contiene nombres ni textos.
 
-### 13.4 Efecto en la etapa (`decideConsentStage`)
+### 15.4 Efecto en la etapa (`decideConsentStage`)
 
 Orden de evaluación, sin cambiar las decisiones previas de NA1:
 1. Si alguna carga tiene un control contado (`accept`, `reject`, `configure`, `save_preferences`), o un `ambiguous` que la carga corrobora, el caso A da `applicable` con motivo `consent_control_located`.
 2. Cookies no exentas reconocidas (caso D): sin cambio. Ganan sobre los `ambiguous`.
 3. Un `ambiguous` sin corroboración, como único candidato, da `indeterminate` con motivo `ambiguous_consent_control`. Nunca da «no aplica».
-4. Las cookies desconocidas (D10) y la política no leída (caso J) siguen como en NA1.
+4. Un control de consentimiento sin contexto (`contextlessConsentControls` > 0 en cualquier carga) y ningún control con contexto da `indeterminate` con motivo `consent_control_without_context` (dictamen #14, 14.1). Nunca da «no aplica».
+5. Las cookies desconocidas (D10) y la política no leída (caso J) siguen como en NA1.
 
 `informational` y `dismiss` nunca cuentan. La corroboración de `ambiguous` es un booleano por carga (`ambiguousCorroborated`) que aporta el llamador.
 
-### 13.5 Criterios de aceptación
+### 15.5 Criterios de aceptación
 
-- Cada vocabulario de la sección 13.1 se clasifica como su clase, en mayúsculas y con espacios sobrantes, y los vocabularios son disjuntos.
-- «Aceptar» sin contexto de consentimiento no cuenta; con contexto cuenta como `accept`. `reject` cuenta sin contexto.
+- Cada vocabulario de la sección 15.1 se clasifica como su clase, en mayúsculas y con espacios sobrantes, y los vocabularios son disjuntos.
+- «Aceptar» sin contexto de consentimiento no cuenta; con contexto cuenta como `accept`. «Rechazar» sin contexto no cuenta como `reject` y se recuenta; con contexto cuenta como `reject`. Un identificador DOM de rechazo también exige contexto.
+- Un control de consentimiento sin contexto y sin otro con contexto deja la etapa en `indeterminate` (`consent_control_without_context`), y no da «no aplica».
 - «Ajustes» sin contexto no es control; con contexto, `configure`.
 - Un enlace a la política de cookies no produce clase.
 - Un guardar con `non_cookie` no produce clase; con `all_off`, `some_on` o `all_on`, `save_preferences`; con `defaults_on_or_unknown` o sin estado, `ambiguous`.
 - `informational` y `dismiss` no producen control en la etapa.
 - `ambiguous` sin corroboración, como único candidato, da `indeterminate`; con corroboración cuenta como control; con cookies no exentas, sigue el flujo normal.
-- Pruebas unitarias con fixtures sintéticos en `public-audit-v2-consent-control-detector.spec.ts` y `public-audit-v2-consent-stage.spec.ts`.
+- Pruebas de módulo con fixtures sintéticos en `public-audit-v2-consent-control-detector.spec.ts`, `public-audit-v2-consent-control-normalize.spec.ts` y `public-audit-v2-consent-stage.spec.ts`. Prueba de integración detector → etapa en `public-audit-v2-consent-control-stage.integration.spec.ts`.
+- Vocabulario de 14.2 fijado en la prueba de la tabla (sinónimos, variantes con artículo y negativos como «No aceptar cookies»).

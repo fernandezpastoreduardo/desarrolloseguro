@@ -4,16 +4,16 @@
  * `public-audit-v2-consent-reject-vocabulary.ts`.
  *
  * Clases y uso:
- * - `accept` y `configure` exigen contexto de consentimiento aportado por el llamador (dictamen #13, tabla 2.a y 2.b).
- *   `reject` cuenta sin ese contexto, como antes.
- * - `accept`, `configure` y `reject` cuentan como control de consentimiento.
+ * - `accept`, `reject`, `configure`, `save_preferences`, `informational` y `dismiss` exigen contexto de consentimiento
+ *   aportado por el llamador (dictamen #14, 14.1). Sin contexto no se clasifican: el detector los cuenta aparte.
+ * - `accept`, `configure` y `reject` cuentan como control de consentimiento (con contexto).
  * - `save_preferences` cuenta como mecanismo de consentimiento presente aunque no tenga aceptar, rechazar ni configurar.
  * - `ambiguous` no cuenta salvo corroboración contextual del llamador. El motor nunca pulsa un control ambiguo.
  * - `informational` y `dismiss` no cuentan: un control que solo cierra o informa de un aviso no es de consentimiento
  *   (decisión del desarrollador, 2026-12-21, U4).
  *
- * Los nombres de «guardar preferencias» no están en el dictamen #13: los de esta lista son propuesta pendiente de
- * confirmación del desarrollador. Cambiar cualquier lista exige decisión expresa.
+ * Los nombres de «guardar preferencias» del dictamen #13 eran propuesta; el dictamen #14 (14.2) aprueba el vocabulario
+ * actual. Cambiar cualquier lista exige decisión expresa.
  */
 
 /** Estados del panel de preferencias para un control de guardar (dictamen #13, 2.c). */
@@ -63,7 +63,9 @@ export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   "Configurar cookies",
   "Configurar las cookies",
   "Configurar preferencias",
+  "Configuración de cookies",
   "Gestionar cookies",
+  "Gestionar las cookies",
   "Gestionar preferencias",
   "Gestionar consentimiento",
   "Administrar cookies",
@@ -78,6 +80,7 @@ export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   "Configure",
   "Cookie settings",
   "Cookie preferences",
+  "Configure cookies",
   "Manage cookies",
   "Manage preferences",
   "Manage settings",
@@ -86,14 +89,21 @@ export const PUBLIC_AUDIT_V2_CONFIGURE_CONTROL_NAMES = [
   "Settings",
 ] as const;
 
-/** Controles que confirman el estado del panel de preferencias (clase `save_preferences` o `ambiguous` según el estado). */
+/**
+ * Controles que confirman el estado del panel de preferencias (clase `save_preferences` o `ambiguous` según el estado).
+ * Vocabulario aprobado por el abogado (dictamen #14, 14.2). Exigen contexto de consentimiento.
+ */
 export const PUBLIC_AUDIT_V2_SAVE_PREFERENCES_CONTROL_NAMES = [
-  // es (propuesta pendiente de confirmación)
+  // es
   "Guardar preferencias",
   "Guardar configuración",
-  // en (propuesta pendiente de confirmación)
+  "Guardar selección",
+  "Confirmar selección",
+  // en
   "Save preferences",
   "Save settings",
+  "Save choices",
+  "Confirm choices",
 ] as const;
 
 /** Textos que no bastan por sí solos para decidir: el motor no los pulsa y solo cuentan con corroboración. */

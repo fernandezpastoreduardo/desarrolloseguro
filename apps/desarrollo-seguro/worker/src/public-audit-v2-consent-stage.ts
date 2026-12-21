@@ -52,6 +52,10 @@ export function decideConsentStage(input: ConsentStageInput): ConsentStageDecisi
   if (hasUncorroboratedAmbiguous(first) || hasUncorroboratedAmbiguous(second)) {
     return indeterminate("ambiguous_consent_control");
   }
+  // Dictamen #14, 14.1: un control sin contexto no cuenta, y sin ningún control con contexto la comprobación no concluye.
+  if (first.contextlessConsentControls > 0 || second.contextlessConsentControls > 0) {
+    return indeterminate("consent_control_without_context");
+  }
   const unrecognized = firstSummary.unrecognized;
   if (unrecognized.declared_tracking > 0) return indeterminate("unrecognized_declared_tracking");
   if (unrecognized.undeclared > 0) return indeterminate("unrecognized_undeclared");

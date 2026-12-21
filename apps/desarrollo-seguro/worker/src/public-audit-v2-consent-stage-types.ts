@@ -75,6 +75,11 @@ export type ConsentStageLoadInput = {
   /** D8: clases de control localizadas en la carga por el detector. Vacío si no hay ninguna. */
   readonly consentControls: readonly ConsentControlClass[];
   /**
+   * D8 (dictamen #14, 14.1): controles de consentimiento localizados sin contexto del llamador. No se clasifican y no
+   * cuentan como control; si no hay ningún control con contexto en las cargas, la etapa es no concluyente. `0` si no hay.
+   */
+  readonly contextlessConsentControls: number;
+  /**
    * Corroboración contextual aportada por el llamador para los controles `ambiguous` de esta carga (dictamen #13, 2.a).
    * Con `true`, esos controles cuentan para D8; con `false`, solo pueden dar `indeterminate` si son el único candidato.
    */
@@ -112,6 +117,7 @@ export const CONSENT_STAGE_MOTIVES = [
   "unrecognized_declared_technical", // cookie desconocida declarada técnica o necesaria (dictamen #12, 1.a; no exime).
   "cookie_policy_located_unread", // caso J: política localizada pero no leída.
   "ambiguous_consent_control", // control ambiguo sin corroboración como único candidato (dictamen #13, 2.a).
+  "consent_control_without_context", // control de consentimiento sin contexto y sin otro con contexto: no concluyente (dictamen #14, 14.1).
 ] as const;
 export type ConsentStageMotive = (typeof CONSENT_STAGE_MOTIVES)[number];
 

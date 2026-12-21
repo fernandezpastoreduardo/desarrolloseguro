@@ -273,3 +273,38 @@ describe("forma de la decisión", () => {
     expect(Object.keys(result).sort()).toEqual(["detail", "motive", "status"]);
   });
 });
+
+describe("controles sin contexto (dictamen #14, 14.1)", () => {
+  const contextless = (count: number) => withLoads(cleanLoad({ contextlessConsentControls: count }), cleanLoad({ contextlessConsentControls: count }));
+
+  it("un control sin contexto y ningún otro con contexto: indeterminate, nunca no aplica", () => {
+    expect(decideConsentStage(contextless(1))).toEqual({
+      status: "indeterminate",
+      motive: "consent_control_without_context",
+      detail: null,
+    });
+  });
+
+  it("el control sin contexto solo en una de las cargas también es no concluyente", () => {
+    const result = decideConsentStage(withLoads(cleanLoad({ contextlessConsentControls: 2 }), cleanLoad()));
+    expect(result).toEqual({ status: "indeterminate", motive: "consent_control_without_context", detail: null });
+  });
+
+  it("un control con contexto en cualquier carga gana: applicable con consent_control_located", () => {
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ contextlessConsentControls: 1 }), cleanLoad({ consentControls: ["reject"] })),
+    );
+    expect(result).toEqual({ status: "applicable", motive: "consent_control_located", detail: null });
+  });
+
+  it("las cookies no exentas siguen dando el flujo normal aunque haya un control sin contexto", () => {
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ contextlessConsentControls: 1, nonExempt: nonExemptWith("analytics") }), cleanLoad({ contextlessConsentControls: 1, nonExempt: nonExemptWith("analytics") })),
+    );
+    expect(result).toEqual({ status: "applicable", motive: "unexempt_cookies_normal_flow", detail: null });
+  });
+
+  it("sin controles sin contexto la decisión no cambia: no aplica si no hay nada más", () => {
+    expect(decideConsentStage(contextless(0)).status).toBe("not_applicable");
+  });
+});
