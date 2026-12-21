@@ -17,6 +17,8 @@
     border: 1px solid var(--ds-screen-border);
     border-radius: tk.$radius-control + 2px;
     background: var(--ds-screen-fill);
+    // Margen para que el desplazamiento automático no deje la etapa bajo la cabecera fija ni bajo el pie.
+    scroll-margin-block: 88px;
 
     @media (max-width: #{tk.$breakpoint-mobile}) {
       grid-template-columns: 40px minmax(0, 1fr);
@@ -24,6 +26,7 @@
   }
 
   &__icon {
+    position: relative;
     display: grid;
     place-items: center;
     width: 44px;
@@ -132,5 +135,28 @@
       border-color: var(--ds-screen-hit-border);
       color: var(--ds-screen-hit-text);
     }
+  }
+
+  // Indicador de actividad de la etapa activa: anillo (borde >= 3:1 sobre la pantalla oscura) que gira.
+  // Con prefers-reduced-motion: reduce queda un anillo parcial fijo que sigue indicando «en curso».
+  &__spinner {
+    position: absolute;
+    inset: -5px;
+    border: 2px solid transparent;
+    border-top-color: var(--ds-screen-accent);
+    border-right-color: var(--ds-screen-accent);
+    border-radius: tk.$radius-control + 3px;
+    pointer-events: none;
+    animation: ds-stage-track-spin 1.1s linear infinite;
+
+    @media (prefers-reduced-motion: reduce) {
+      animation: none;
+    }
+  }
+}
+
+@keyframes ds-stage-track-spin {
+  to {
+    transform: rotate(360deg);
   }
 }
