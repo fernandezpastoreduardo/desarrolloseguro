@@ -1,6 +1,6 @@
 # Reconocimiento visual de Luna para acreditar la ausencia de aviso (V2)
 
-Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13), no implementada. LV0 cerrada. Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
+Estado: especificación acordada en sus decisiones de 2026-12-21 (sección 13). LV0 cerrada. LV1 implementada (contrato en core, sin transporte, captura, combinador ni cableado). Quedan preguntas abiertas (sección 12.2) que bloquean solo las tareas que indican. Fecha: 2026-12-21.
 
 Fuentes:
 
@@ -249,7 +249,7 @@ Se reutiliza el transporte Responses de V1 con estas condiciones:
 Cada tarea tiene su prueba, es revisable por separado y se ejecuta en el orden que indique su dependencia. Norma 33: el agente elige el orden entre tareas no dependientes.
 
 - **LV0. Cerrada (2026-12-21).** Respuestas del desarrollador a la sección 12 (y, para la 16 y la 17, dictamen #10 y estado de la spec de ausencia de aviso). Lo que sigue abierto está en la sección 12.2 y bloquea solo las tareas que se indican allí.
-- **LV1.** Contrato en core: esquemas de entrada (tres capturas por llamada) y salida, parser, listas de motivos (incluido `budget_exhausted`), `criteriaVersion` como constante versionada, función de hash SHA-256 del prompt. Depende de LV0 (cerrada). Pruebas unitarias del parser (aceptación 5 y 6, 14 y 15 en lo que afecte al contrato).
+- **LV1. Implementada (2026-12-21).** Contrato en core: esquemas de entrada (tres capturas por llamada) y salida, parser, listas de motivos (incluido `budget_exhausted`), `criteriaVersion` como constante versionada, función de hash SHA-256 del prompt. Depende de LV0 (cerrada). Pruebas unitarias del parser (aceptación 5 y 6, 14 y 15 en lo que afecte al contrato).
 - **LV2.** Captura visual en worker: 6 JPEG (tres por carga) desde la observación pasiva, en escritorio, reducción con escalado del navegador, metadatos eliminados, identificadores cerrados, tope de 512 KiB. Depende de LV1 y de T2 (ventana de observación). Pruebas con Chromium real.
 - **LV3.** Cliente de transporte: Responses por carga, con reintento (salvo `refusal`), tiempos y secuencia de la sección 7, errores clasificados, clave inyectada, tope diario de análisis (ubicación propuesta, a confirmar). Depende de LV1. Pruebas con `fetch` simulado (aceptación 5, 7, 8, 14). Bloqueado para el tope de cuerpo y el conteo del tope diario hasta responder las preguntas 12.2 B y C.
 - **LV4.** Combinador: agregación de la sección 5.2 y tabla de la sección 6, topes con `Math.min`. Depende de LV1 y de T1 (detector negativo). Pruebas puras para cada fila de la tabla (aceptación 1-4). Bloqueado para la semántica de «present con aviso» hasta responder la pregunta 12.2 D, si afecta a la combinación.

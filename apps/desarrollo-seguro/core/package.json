@@ -91,6 +91,66 @@
     "./public-audit-accessibility-load-parser-v1": {
       "types": "./dist/public-audit-accessibility-load-parser-v1.d.ts",
       "import": "./dist/public-audit-accessibility-load-parser-v1.js"
+    },
+    "./public-audit-luna-vision-captures-v1": {
+      "types": "./dist/public-audit-luna-vision-captures-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-captures-v1.js"
+    },
+    "./public-audit-luna-vision-reasons-v1": {
+      "types": "./dist/public-audit-luna-vision-reasons-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-reasons-v1.js"
+    },
+    "./public-audit-luna-vision-limits-v1": {
+      "types": "./dist/public-audit-luna-vision-limits-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-limits-v1.js"
+    },
+    "./public-audit-luna-vision-criteria-v1": {
+      "types": "./dist/public-audit-luna-vision-criteria-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-criteria-v1.js"
+    },
+    "./public-audit-luna-vision-primitives-v1": {
+      "types": "./dist/public-audit-luna-vision-primitives-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-primitives-v1.js"
+    },
+    "./public-audit-luna-vision-jpeg-v1": {
+      "types": "./dist/public-audit-luna-vision-jpeg-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-jpeg-v1.js"
+    },
+    "./public-audit-luna-vision-hash-v1": {
+      "types": "./dist/public-audit-luna-vision-hash-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-hash-v1.js"
+    },
+    "./public-audit-luna-vision-input-v1": {
+      "types": "./dist/public-audit-luna-vision-input-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-input-v1.js"
+    },
+    "./public-audit-luna-vision-input-parser-v1": {
+      "types": "./dist/public-audit-luna-vision-input-parser-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-input-parser-v1.js"
+    },
+    "./public-audit-luna-vision-output-v1": {
+      "types": "./dist/public-audit-luna-vision-output-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-output-v1.js"
+    },
+    "./public-audit-luna-vision-output-parser-v1": {
+      "types": "./dist/public-audit-luna-vision-output-parser-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-output-parser-v1.js"
+    },
+    "./public-audit-luna-vision-measurement-v1": {
+      "types": "./dist/public-audit-luna-vision-measurement-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-measurement-v1.js"
+    },
+    "./public-audit-luna-vision-measurement-parser-v1": {
+      "types": "./dist/public-audit-luna-vision-measurement-parser-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-measurement-parser-v1.js"
+    },
+    "./public-audit-luna-vision-evidence-v1": {
+      "types": "./dist/public-audit-luna-vision-evidence-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-evidence-v1.js"
+    },
+    "./public-audit-luna-vision-evidence-parser-v1": {
+      "types": "./dist/public-audit-luna-vision-evidence-parser-v1.d.ts",
+      "import": "./dist/public-audit-luna-vision-evidence-parser-v1.js"
     }
   },
   "scripts": {
