@@ -1,6 +1,6 @@
 # V2: puntuación por dimensiones y nota final
 
-Estado: **especificación, no implementada** (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
+Estado: **especificación.** Desde 2026-12-21 existe el módulo puro de cálculo T6a (`public-audit-rubric-v3-score.ts`), sin cablear al informe ni a la API; pesos aún sin aprobar (pregunta 2). Resto de la spec: no implementada (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
 
 Fuentes: entrevista de estructura de la puntuación del 2026-12-19 (cinco respuestas, una pregunta por turno, recogidas en «Decisiones del usuario») y decisiones posteriores del mismo día (recogidas en «Decisiones posteriores»). El valor de la dimensión de rendimiento lo entrega la spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md).
 
@@ -117,11 +117,34 @@ Pesos fijos y versionados:
 
 Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 45, 45 y 20 → (45·50 + 45·100 + 20·70) / 110 = 74,09 → **74**.
 
-Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión):
+Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión). Cada motivo tiene un valor fijo y su fuente:
 
-- Algún grupo `grave` de privacidad o legal (acreditado y confirmado): nota máxima 50.
-- Algún grupo `critical` de privacidad o legal: nota máxima 39.
-- Se aplica el tope más bajo. El tope del certificado TLS caducado (50) y los demás hallazgos técnicos solo se activan cuando el hallazgo esté implementado y medido (decisión 8).
+| Motivo (`ScoreCapReason`) | Tope | Fuente |
+|---|---:|---|
+| `no_notice_non_exempt_cookies` | 39 | Dictamen #10 §3: instalación previa de cookies no exentas sin mecanismo de consentimiento visible acreditado. |
+| `non_exempt_installation_visible_or_indeterminate` | 50 | Dictamen #10 §3: instalación previa con mecanismo visible o con resultado visual indeterminado (regla A). |
+| `informative_breach_accredited` | 50 | Dictamen #12 §2.b y §7: incumplimiento informativo acreditado. |
+| `tls_certificate_expired` | 50 | Decisión 8: solo cuando el hallazgo esté implementado y medido. |
+
+- **Decidido por el abogado (dictamen #10 §3), sustituye a la decisión previa:** la regla genérica «grave → 50, critical → 39» de versiones anteriores de esta spec queda retirada. El dictamen asigna 39 o 50 según el escenario, no según la gravedad interna.
+- Los hallazgos activos sin motivo de tope (candidatos, no localizada, indeterminados) no limitan la nota.
+- Se aplica el mínimo de los topes activos. Varios hallazgos sobre los mismos hechos no suman restricciones ni penalizaciones.
+- Implementación: módulo puro `apps/desarrollo-seguro/core/src/public-audit-rubric-v3-score.ts` (tarea T6a). Aún no está cableado al informe ni a la API.
+
+Reglas de estado de la nota (T6a):
+
+- **Nota no disponible:** si la observación esencial no está completa, la nota es `null` con motivo `essential_observation_incomplete`, como en la rúbrica vigente. Si ninguna dimensión es puntuada (todas «no evaluada» o «no aplica»), la nota es `null` con motivo `no_evaluable_dimensions`.
+- **Cobertura:** porcentaje del peso base de las dimensiones evaluadas sobre el peso base total. «No aplica» cuenta como evaluada; «no evaluada» no. Los pesos base de cobertura son los de la tabla, no los efectivos de rendimiento bajo.
+- **Completitud:** `parcial` si existe alguna etapa `indeterminate`; `completa` en otro caso. «No aplica» en una etapa no la vuelve parcial.
+- **Provisional:** nota existente con completitud parcial. Se rotula «provisional» y no admite sello. Un 100/100 con etapas indeterminadas no es una evaluación completa.
+- **Sello permitido:** solo si hay nota, completitud completa y todas las dimensiones evaluadas (cobertura 100).
+
+Decisiones de implementación de T6a pendientes de revisión del abogado (no aprobadas como definitivas; los pesos siguen sin aprobar):
+
+- 3a. La cobertura usa los pesos base, no los efectivos de rendimiento bajo.
+- 3b. El sello exige cobertura 100: una dimensión no medida impide el sello aunque la nota exista.
+- 3c. Sin dimensiones puntuadas la nota es `null` con motivo `no_evaluable_dimensions` (extensión de la regla de «Nota no disponible»).
+- 4. El tope `tls_certificate_expired` (50) está en el catálogo de topes del módulo; el llamador debe pasarlo solo cuando el hallazgo esté medido.
 
 ## Versionado y compatibilidad
 
@@ -137,7 +160,8 @@ Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión):
 3. Dimensión: sin grupos vale 100; un grupo `grave` vale 50; uno `critical` vale 39; `max(0, …)` evita valores negativos.
 4. Un hallazgo que aparece en dos grupos, o un grupo en dos dimensiones, se rechaza.
 5. Nota final: la media usa los pesos de la versión. Con rendimiento menor de 80 el peso de rendimiento es 20; con 80 o más, 10. Se verifica con el ejemplo de la sección.
-6. Topes: un grupo `grave` de legal o privacidad limita la nota final a 50; uno `critical`, a 39. Los topes no alteran la dimensión.
+6. Topes: cada motivo de la tabla de topes limita la nota final a su valor; con varios se aplica el mínimo. Los topes no alteran la dimensión. Un motivo sin tope no limita la nota.
+6 bis. Estados (T6a): «no aplica» se excluye de la media y cuenta como evaluada en la cobertura; «no evaluada» se excluye de ambas. 100/100 con etapas indeterminadas es `provisional`, completitud `parcial` y sin sello. Con todas las dimensiones «no aplica» la nota es `null`.
 7. Los informes con `rubric-v2` se leen igual, sin recálculo, y se muestran con la etiqueta «rúbrica anterior».
 8. Ningún campo ni texto del resultado contiene cuantías, importes o palabras de sanción. Una prueba de presentación lo verifica.
 9. Accesibilidad, seguridad y transparencia no entran en la nota final.
