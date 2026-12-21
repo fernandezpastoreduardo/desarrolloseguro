@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
 
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -722,4 +723,22 @@ test("ignores a late analysis response after the user changes the URL", async ({
   await expect.poll(() => pollJobIds.length, { timeout: 10_000 }).toBeGreaterThan(0);
   expect(pollJobIds).toContain(secondJobId);
   expect(pollJobIds).not.toContain(JOB_ID);
+});
+
+test("shows the V2 report with one header, one footer, one h1 and no section anchors", async ({ page }) => {
+  const reportId = "123e4567-e89b-42d3-a456-426614174200";
+  const hosts = new Set<string>();
+  page.on("request", (request) => hosts.add(new URL(request.url()).host));
+  await page.route(`**/api/desarrollo-seguro/v1/public-audit-v2/reports/${reportId}`, async (route) => {
+    await route.fulfill({ json: publicAuditReportV2Fixture("grave-cap") });
+  });
+  await page.goto(`/app/v2/?audit-report=${reportId}&audit-host=example.org`);
+  await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: /^Evaluación ética: \d+ de 100$/u })).toBeVisible();
+  await expect(page.getByRole("banner")).toHaveCount(1);
+  await expect(page.getByRole("contentinfo")).toHaveCount(1);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
+  await expect(page.getByRole("navigation", { name: "Secciones del informe" })).toHaveCount(0);
+  await expect(page.locator(".ds-audit-report a[href^='#']:not([href^='#public-audit-source-'])")).toHaveCount(0);
+  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
 });

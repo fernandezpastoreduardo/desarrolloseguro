@@ -13,17 +13,17 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByRole("main", { name: "Informe público de auditoría" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
     expect(screen.getByLabelText("Evaluación ética: 92 de 100")).toBeInTheDocument();
-    expect(screen.getByText(/La cifra resume los perjuicios acreditados/u)).toBeInTheDocument();
+    expect(screen.getByText(/No es una certificación ni un sello/u)).toBeInTheDocument();
     expect(screen.getByText(/Intervalo observado: 10 dic 2026, 11:58 – 10 dic 2026, 12:00 UTC/u)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByText("Redirección observada: example.org → www.example.org (HTTP 301)")).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
-    const beforeConsent = screen.getAllByText("Antes de elegir")[0]?.closest(".ds-audit-report__consent-card");
+    const beforeConsent = screen.getAllByText("Antes de elegir").map((node) => node.closest(".ds-audit-report__consent-card")).find((card) => card !== null);
     expect(beforeConsent).toHaveTextContent("Observado");
     expect(screen.getByRole("heading", { name: "Datos y destinatarios" })).toBeInTheDocument();
     expect(within(screen.getByRole("region", { name: "Datos y destinatarios" })).getAllByText("analytics.example.net").length).toBeGreaterThan(0);
     expect(screen.getByRole("heading", { name: "Hallazgos" })).toBeInTheDocument();
-    expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(2);
+    expect(screen.getAllByText("Actividad analítica antes de la elección")).toHaveLength(1);
     expect(screen.getByRole("heading", { name: "Fuentes" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: /enlace externo/u }))
       .toHaveAttribute("href", "https://desarrolloseguro.org/metodologia.html");
@@ -38,7 +38,7 @@ describe("PublicAuditReportView", () => {
     expect(screen.getByText("Nota no disponible con la evidencia actual")).toBeInTheDocument();
     expect(screen.getByRole("status")).toHaveTextContent(/Fallo de saneamiento de evidencia/u);
     expect(screen.queryByText(/\d+ de 100/u)).not.toBeInTheDocument();
-    expect(screen.queryByText("0")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(/Evaluación ética: \d+ de 100/u)).not.toBeInTheDocument();
   });
 
   it("uses the score reason without claiming incomplete coverage when coverage is complete", () => {
@@ -63,21 +63,18 @@ describe("PublicAuditReportView", () => {
     expect(screen.queryByText("cookie=secret")).not.toBeInTheDocument();
   });
 
-  it("exposes meaningful section navigation and semantic labels", () => {
+  it("exposes semantic labels without an own section navigation", () => {
     render(<PublicAuditReportView report={publicAuditReportFixture()} />);
-    const navigation = screen.getAllByRole("navigation", { name: "Secciones del informe" })[0];
-    expect(navigation).toBeDefined();
-    expect(within(navigation!).getByRole("link", { name: "Cronología" })).toHaveAttribute("href", "#public-audit-timeline");
+    expect(screen.queryByRole("navigation")).not.toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Cronología de la auditoría" }).children).toHaveLength(7);
     expect(screen.getByRole("heading", { name: "Estados de consentimiento" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Cobertura y límites" })).toBeInTheDocument();
   });
 
-  it("renders V2 navigation, deterministic measurements, caps and nullable final host without a V1 cast", () => {
+  it("renders V2 deterministic measurements, caps and nullable final host without a V1 cast", () => {
     render(<PublicAuditReportView report={publicAuditReportV2Fixture("grave-cap")} />);
 
     expect(screen.getByRole("heading", { level: 1, name: /example\.org/u })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Mediciones" })).toHaveAttribute("href", "#public-audit-measurements");
     expect(screen.getByRole("heading", { name: "Navegaciones observadas" })).toBeInTheDocument();
     expect(screen.getAllByText(/Documento solicitado: example\.org \(HTTPS\)/u)).toHaveLength(2);
     expect(screen.getAllByText(/example\.org \(HTTPS\) → www\.example\.org \(HTTPS\)/u)).toHaveLength(2);
@@ -92,7 +89,7 @@ describe("PublicAuditReportView", () => {
     render(<PublicAuditReportView report={publicAuditReportV2Fixture("critical-cap")} />);
     expect(screen.getByLabelText("Evaluación ética: 39 de 100")).toBeInTheDocument();
     expect(screen.getByText(/Severidad del informe \(criterio interno\) crítica: máximo 39\/100/u)).toBeInTheDocument();
-    expect(screen.getByText(/no es certificación/u)).toBeInTheDocument();
+    expect(screen.getByText(/No es una certificación ni un sello/u)).toBeInTheDocument();
   });
 
   it("shows Luna interpretations as referenced leads without changing the score", () => {
