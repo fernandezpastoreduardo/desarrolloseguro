@@ -248,7 +248,7 @@ Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia;
 | 60 | Qué guarda tu navegador y a quién se conecta | evidencias de navegador por fase | `MetricTile`, tarjetas de proveedor, `ResponsiveTable` |
 | 70 | Datos y destinatarios | `dataFlows` | Lista con pictogramas |
 | 80 | Opciones de interés legítimo | `legitimateInterestOptions` | Texto literal + `LevelBadge` «Hecho medido» |
-| 90 | Puntuación por dimensiones (futuro) | dimensiones | `ScoreRing` por dimensión |
+| 90 | Puntuación por dimensiones (futuro) | dimensiones | `ScoreRing` por dimensión (mientras no existan, el resumen «Notas por partes» del veredicto las muestra como «Próximamente») |
 | 100 | Rendimiento (futuro) | `performanceMeasurements` | `MetricTile` por métrica y perfil |
 | 110 | Accesibilidad (futuro) | comprobaciones | Lista de seis comprobaciones con estado |
 | 120 | Prácticas de consentimiento (futuro) | hechos y candidatos | `FactCard` |
@@ -256,6 +256,16 @@ Sin anclas ni índice dentro del informe (D-UI-4). Los bloques van en secuencia;
 | 140 | Qué se pudo comprobar y qué no | `coverage`, `limitations`, `diagnostics` | Lista medido/no medido |
 | 150 | Cómo se hizo | `timeline`, `redirectChain`, `navigationEvents`, rúbrica | `TechnicalDetails` |
 | 160 | Fuentes | `sources` | Lista |
+
+#### Resumen de notas por partes (UI-22, decidido por el desarrollador el 2026-12-21)
+
+Bajo el anillo de la nota global, dentro del veredicto (bloque 10), el informe muestra ya las notas por dimensión con un estado estático «Próximamente». Sirve para avanzar la maquetación sin datos reales.
+
+- **Dimensiones (P1, opción B), seis y en este orden (P2, opción A):** Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad, Transparencia. Los nombres de las tres primeras y de accesibilidad son los de [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md). Seguridad y Transparencia no tienen aún especificación; se incluyen por decisión del desarrollador porque el sitio es un piloto `noindex` sin usuarios reales. Donde la spec de puntuación dice «legal» a secas, la interfaz usa «Cumplimiento legal» (coincide con su tabla de dimensiones).
+- **Aspecto (P3, opción A), estado propio y neutro:** cada dimensión lleva su nombre, un anillo vacío con borde discontinuo y sin número, y la etiqueta «Próximamente» en gris neutro (sin rojo ni ámbar). El lector de pantalla anuncia «<Dimensión>: próximamente». No se reutilizan «Sin nota», «No disponible» ni los estados de `REPORT_STATE_COPY`: quedan reservados para cuando la dimensión exista y no se pueda calcular en un análisis.
+- **Relación (P4, opción A):** título literal «Notas por partes» y una sola frase común, literal: «Aún no calculamos estas partes por separado. La nota de este informe no depende de ellas.» No se suma a la ficha «Comprobaciones sin medir» ni a la cobertura. No toca el cálculo, la API ni el DTO. El bloque se pinta siempre, con o sin nota global, y no inventa notas.
+- **Futuro (F3):** cuando existan, las notas por dimensión compondrán la nota final según [`public-audit-v2-scoring-dimensions.md`](public-audit-v2-scoring-dimensions.md). Entonces el estado «Próximamente» de cada dimensión se sustituye por su nota o por su estado de §4.4, sin cambiar el lugar del bloque.
+- **Criterios de aceptación:** seis dimensiones en el orden exacto; «Próximamente» en cada una; nombre accesible «X: próximamente»; ningún número dentro del bloque; título y frase literales; el bloque aparece con y sin nota; no altera las fichas ni la cobertura; vocabulario de §5.2 en verde; rejilla de 3×2 en escritorio y 2×3 en móvil de 390 px sin desbordamiento; sin JS ni imágenes nuevas.
 
 Un enlace al historial del dominio («Ver otros informes de <dominio>») lleva a la vista «Consultar historial»; no es un ancla.
 

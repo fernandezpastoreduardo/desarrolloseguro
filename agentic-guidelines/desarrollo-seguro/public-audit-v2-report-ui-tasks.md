@@ -476,6 +476,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** prueba de literalidad; e2e public-portal y journey en verde; capturas 390 y 1440 en claro y oscuro.
 - **Estado:** implementada (feat/v2-report-ui-20). Paso 1 con el literal aprobado; no había otra mención en `doc/` ni en tests previos.
 
+### UI-22 · Resumen «Notas por partes» con estado «Próximamente»
+
+- **Objetivo:** mostrar ya, bajo la nota global del veredicto, las notas por dimensión con un estado estático «Próximamente», para avanzar la maquetación sin datos reales.
+- **Archivos:** `report/blocks/dimension-summary-*` (modelo puro, componente, scss, spec), `copy/dimension-summary-copy.ts`, composición en `report/blocks/verdict-block.tsx`, specs del veredicto y del informe, la lámina `references/vista-informe-v2-v1.html/.scss` (copy marcado «copy aprobado 2026-12-21») y `doc/public-audit-v2-report-view.md`.
+- **Reglas:** decisiones P1-P4 del 2026-12-21 recogidas en la spec §6.2 («Resumen de notas por partes»): seis dimensiones en orden fijo, anillo discontinuo vacío y «Próximamente» neutro, nombre accesible «X: próximamente», título y frase literales, sin tocar cálculo, API ni DTO, sin sumar a «Comprobaciones sin medir» ni a la cobertura, se pinta siempre.
+- **Aceptación:** pruebas de orden, etiqueta, nombre accesible, ausencia de números, literales, con y sin nota, fichas intactas y vocabulario; capturas 390 y 1440 en claro y oscuro; Lighthouse de `v2-report` sin bajar respecto a main.
+- **Estado:** implementada (feat/v2-report-ui-22). `DimensionSummaryBlock` (modelo estático de seis dimensiones, copy literal, SCSS con tokens) compuesto en el veredicto tras el cuerpo con el anillo global; sin tocar DTO, cálculo ni API. Lámina y `doc/` actualizadas.
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:
