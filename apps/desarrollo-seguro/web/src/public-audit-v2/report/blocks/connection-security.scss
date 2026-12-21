@@ -1,0 +1,18 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-connection-security {
+  &__phase,
+  &__line {
+    display: grid;
+    gap: tk.$space-3xs;
+  }
+
+  &__phase {
+    margin-top: tk.$space-2xs;
+  }
+
+  &__line {
+    padding-left: tk.$space-xs;
+    border-left: 2px solid var(--ds-border);
+  }
+}
