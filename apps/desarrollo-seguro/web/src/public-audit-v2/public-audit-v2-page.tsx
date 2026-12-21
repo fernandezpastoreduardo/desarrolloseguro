@@ -14,10 +14,11 @@ import {
   buildReportHref,
   isPublicAuditV2Uuid,
   parsePublicAuditV2JobTarget,
+  PUBLIC_AUDIT_V2_ROUTE,
   readPublicAuditV2Route,
   type PublicAuditV2Route,
 } from "./public-audit-v2-routes.js";
-import { PublicAuditV2AdmissionSection } from "./public-audit-v2-admission-section.js";
+import { PublicAuditV2RequestView } from "./public-audit-v2-request-view.js";
 import type { PublicAuditV2RequestApi } from "./public-audit-v2-admission-submit.js";
 import { PublicAuditV2ProgressPage } from "./progress/progress-page.js";
 import type { PublicAuditV2JobLoader } from "./use-public-audit-v2-job.js";
@@ -50,7 +51,7 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     window.history.replaceState({}, "", buildReportHref(reportId, domain));
     setAutomatic(true);
     setState({ kind: "report-loading" });
-    setRoute({ reportId, hostname: domain, jobId: null });
+    setRoute({ reportId, hostname: domain, jobId: null, view: null });
   }, []);
   useLayoutEffect(() => {
     if (automatic && state.kind === "report-ready") reportContainer.current?.querySelector("h1")?.focus();
@@ -160,18 +161,24 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
     );
   }
 
+  if (state.kind === "idle" && route.view !== "history") {
+    return (
+      <PublicAuditV2Frame announcement={announcementMessage}>
+        <PublicAuditV2RequestView api={admissionApi} />
+      </PublicAuditV2Frame>
+    );
+  }
+
   return (
     <PublicAuditV2Frame announcement={announcementMessage}>
       <main className="ds-audit-v2" aria-labelledby="ds-audit-v2-heading">
         <a className="ds-audit-v2__skip" href="#ds-audit-v2-content">Saltar al contenido</a>
         <div className="ds-audit-v2__content" id="ds-audit-v2-content">
           <header className="ds-audit-v2__intro">
-            <p className="ds-audit-v2__eyebrow">Consulta pública · V2</p>
+            <p className="ds-audit-v2__eyebrow">Consulta pública</p>
             <h1 id="ds-audit-v2-heading">Informes de auditoría pública</h1>
             <p>Consulta informes publicados y el alcance que tuvo cada observación, o solicita un análisis nuevo. La evaluación ética no es una certificación.</p>
           </header>
-
-          <PublicAuditV2AdmissionSection api={admissionApi} />
 
           <form className="ds-audit-v2__search" onSubmit={(event) => void submitHistory(event)}>
             <label htmlFor="ds-audit-v2-hostname">Dominio</label>
@@ -192,6 +199,9 @@ export function PublicAuditV2Page({ api = publicAuditV2ReadApi, admissionApi }: 
             </div>
           </form>
 
+          <p className="ds-audit-v2__notice">
+            <a href={PUBLIC_AUDIT_V2_ROUTE}>Solicitar un análisis nuevo</a>
+          </p>
           {state.kind === "idle" && (
             <p className="ds-audit-v2__notice">Consulta el historial de un dominio o solicita un análisis nuevo.</p>
           )}
@@ -219,7 +229,7 @@ function HistoryResults({ hostname, entries }: { hostname: string; entries: Publ
       {entries.length === 0 ? (
         <div className="ds-audit-v2__empty">
           <p>Aún no hay informes V2 disponibles para {hostname}.</p>
-          <p>Puedes solicitar un análisis en la sección «Solicitar análisis».</p>
+          <p><a href={PUBLIC_AUDIT_V2_ROUTE}>Solicitar un análisis de {hostname}</a></p>
         </div>
       ) : (
         <ol className="ds-audit-v2__history">
@@ -239,7 +249,7 @@ function HistoryResults({ hostname, entries }: { hostname: string; entries: Publ
 }
 
 function readRoute(): PublicAuditV2Route {
-  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null };
+  if (typeof window === "undefined") return { reportId: null, jobId: null, hostname: null, view: null };
   return readPublicAuditV2Route(window.location.search);
 }
 

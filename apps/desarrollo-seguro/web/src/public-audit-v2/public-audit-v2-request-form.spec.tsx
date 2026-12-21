@@ -41,6 +41,15 @@ describe("PublicAuditV2RequestForm", () => {
     const input = screen.getByLabelText("Dominio a analizar");
     expect(input).toHaveValue("nope");
     expect(input).toHaveAttribute("aria-invalid", "true");
-    expect(input).toHaveAttribute("aria-describedby", alert.id);
+    expect(input.getAttribute("aria-describedby")?.split(" ")).toContain(alert.id);
+  });
+
+  it("keeps the authorization text unchanged, shows the domain hint and renders the secondary action", () => {
+    render(<PublicAuditV2RequestForm onSubmit={vi.fn()} secondaryAction={<a href="/app/v2/?view=history">Consultar informes anteriores</a>} />);
+    expect(screen.getByLabelText(
+      "Confirmo que puedo solicitar la observación pública de este dominio. El análisis solo mira lo que cualquier visitante puede ver y no inicia sesión ni envía formularios.",
+    )).toBeInTheDocument();
+    expect(screen.getByLabelText("Dominio a analizar")).toHaveAccessibleDescription("Escribe solo el dominio, sin https://.");
+    expect(screen.getByRole("link", { name: "Consultar informes anteriores" })).toBeInTheDocument();
   });
 });

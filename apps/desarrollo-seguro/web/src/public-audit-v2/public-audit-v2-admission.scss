@@ -2,20 +2,15 @@
 
 
 .ds-audit-v2-admission {
-  margin-top: tk.$space-l;
+  margin-top: tk.$space-m;
   padding: clamp(tk.$space-s, 3vw, tk.$space-m);
   border: 1px solid var(--ds-border);
-  border-radius: tk.$radius-control;
-
-  h2,
-  h3 {
-    margin: 0 0 tk.$space-2xs;
-  }
+  border-radius: tk.$radius-card-mobile;
+  background: var(--ds-surface);
 
   &__form {
     display: grid;
     gap: tk.$space-xs;
-    margin-top: tk.$space-s;
 
     label {
       font-weight: 700;
@@ -50,6 +45,13 @@
     }
   }
 
+  &__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-xs tk.$space-m;
+    align-items: center;
+  }
+
   &__authorization {
     display: flex;
     gap: tk.$space-xs;
@@ -78,56 +80,8 @@
   }
 
   &__hint {
-    margin: 0 0 tk.$space-xs;
+    margin: 0;
     color: var(--ds-text-muted);
     font-size: tk.$type-note;
-  }
-
-  &__jobs {
-    margin-top: tk.$space-m;
-
-    ul {
-      display: grid;
-      gap: tk.$space-xs;
-      margin: 0;
-      padding: 0;
-      list-style: none;
-    }
-
-    li {
-      display: flex;
-      flex-wrap: wrap;
-      gap: tk.$space-2xs tk.$space-s;
-      align-items: center;
-      padding: tk.$space-xs tk.$space-s;
-      border: 1px solid var(--ds-border);
-      border-radius: tk.$radius-control;
-      background: var(--ds-surface);
-    }
-
-    button {
-      min-height: tk.$control-height;
-      padding: tk.$space-2xs tk.$space-xs;
-      border: 2px solid var(--ds-accent);
-      border-radius: tk.$radius-control;
-      color: var(--ds-accent);
-      background: transparent;
-      font: inherit;
-      font-weight: 700;
-      cursor: pointer;
-    }
-  }
-
-  &__state {
-    padding: tk.$space-3xs tk.$space-xs;
-    border-radius: 999px;
-    color: var(--ds-btn-text);
-    background: var(--ds-brand);
-    font-size: tk.$type-note;
-    font-weight: 700;
-  }
-
-  &__detail {
-    color: var(--ds-text-muted);
   }
 }
