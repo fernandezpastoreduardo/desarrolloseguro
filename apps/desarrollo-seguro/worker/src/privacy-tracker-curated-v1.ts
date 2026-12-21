@@ -2,6 +2,7 @@ import type { PrivacyTrackerCuratedEntry } from "./privacy-tracker-catalog-types
 
 /**
  * Curación propia v1 (2026-12-16): proveedores frecuentes en sitios españoles.
+ * Ampliación 2026-12-21: proveedores de redes sociales (categoría `social`, al final del array).
  * Cada `sourceUrl` se comprobó accesible desde el repositorio. Los hostnames son endpoints de referencia
  * del proveedor. Un `cookieNames` vacío significa que no se ha verificado un nombre en la fuente oficial.
  *
@@ -213,5 +214,63 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     firstPartyNames: [],
     sourceUrl: "https://yandex.com/legal/metrica_agreement/en/",
     reviewedAt: "2026-12-16",
+  },
+  {
+    // Ampliación social (2026-12-21). Cookies: tabla oficial de cookies de LinkedIn. Se incluyen solo las que la tabla
+    // sitúa en contexto de terceros/seguridad y que identifican el navegador o la cuenta (bcookie, bscookie, lidc).
+    // Se excluye `lang` (preferencia de idioma). `li_sugr`, `UserMatchHistory`, `AnalyticsSyncHistory` y `ln_or` son de
+    // publicidad o analítica de LinkedIn; no se registran aquí para no mezclar categorías en un proveedor social.
+    providerId: "linkedin-social",
+    provider: "LinkedIn",
+    category: "social",
+    hostnames: ["linkedin.com"],
+    cookieNames: ["bcookie", "bscookie", "lidc"],
+    firstPartyNames: [],
+    sourceUrl: "https://www.linkedin.com/legal/l/cookie-table",
+    reviewedAt: "2026-12-21",
+  },
+  {
+    // Ampliación social (2026-12-21). Cookies: política oficial de cookies de TikTok, que declara `ttwid` (seguridad y
+    // analítica) y `ttp` (anuncios personalizados). No se incluyen `sid_tt`, `default_lang`, `locale` ni
+    // `security_verification_ticket` (funcionales o de seguridad), ni `fbp` (cookie de Meta ya cubierta por su entrada).
+    // `tt_csrf_token`, `tt_chain_token`, `msToken`, `odin_tt`, `tt_sessionid` y `ttcsid` no aparecen en esa política.
+    // El host `tiktok.com` es el dominio de la propia política oficial; no hay doc que nombre el dominio de la cookie.
+    providerId: "tiktok-social",
+    provider: "TikTok",
+    category: "social",
+    hostnames: ["tiktok.com"],
+    cookieNames: ["ttwid", "ttp"],
+    firstPartyNames: [],
+    sourceUrl: "https://www.tiktok.com/legal/page/global/cookie-policy/en",
+    reviewedAt: "2026-12-21",
+  },
+  {
+    // Ampliación social (2026-12-21). Host: la documentación oficial de incrustación usa `https://www.youtube.com/embed/`.
+    // Nombres: página oficial de Google "Tipos de cookies" que las asocia a YouTube. Se incluyen las que su finalidad
+    // declarada es analítica o personalización (`VISITOR_INFO1_LIVE`, `__Secure-YENID`, `__Secure-ROLLOUT_TOKEN`).
+    // Se excluyen las de finalidad funcional o antispam (`PREF`, `YSC`, `__Secure-YEC`, `AEC`) y `__Secure-YNID`
+    // (la página declara solo función de servicio). `NID` no se vincula a YouTube en esa página; `CONSENT` no aparece.
+    // `youtube-nocookie.com` no figura en la documentación oficial consultada, así que no se declara.
+    providerId: "youtube-embed",
+    provider: "YouTube",
+    category: "social",
+    hostnames: ["youtube.com"],
+    cookieNames: ["VISITOR_INFO1_LIVE", "__Secure-YENID", "__Secure-ROLLOUT_TOKEN"],
+    firstPartyNames: [],
+    sourceUrl: "https://policies.google.com/technologies/types",
+    reviewedAt: "2026-12-21",
+  },
+  {
+    // Ampliación social (2026-12-21). Cookies: aviso de privacidad oficial de ShareThis, tabla de cookies con `_stid`
+    // (1 año) y `_stidv` (10 años). `__stid` no aparece en esa fuente y no se registra. El host es el dominio de
+    // ShareThis que declara su aviso; no se ha verificado el dominio exacto donde se fijan las cookies.
+    providerId: "sharethis",
+    provider: "ShareThis",
+    category: "social",
+    hostnames: ["sharethis.com"],
+    cookieNames: ["_stid", "_stidv"],
+    firstPartyNames: [],
+    sourceUrl: "https://sharethis.com/privacy/",
+    reviewedAt: "2026-12-21",
   },
 ];
