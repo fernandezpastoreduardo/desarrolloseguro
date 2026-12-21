@@ -132,6 +132,8 @@ test("LAB-04 traces browser stages without logging URL or report content", () =>
   assert.doesNotMatch(runner, /pageErrorNames\.push\(error\.message\)/u);
   assert.doesNotMatch(runner, /response\.text\(\)/u);
   assert.match(runner, /stage\('audit_form_probe', 'observed', formState\)/u);
+  assert.match(runner, /runStage\('app_render', \(\) => page\.locator\('input'\)\.first\(\)\.waitFor\(/u);
+  assert.ok(runner.indexOf("runStage('app_render'") < runner.indexOf("const notice = page.getByRole('dialog'"), "the probe waits for the lazily loaded V1 before looking at the notice and the form");
   assert.match(runner, /phase=\$\{phase\}/u);
   assert.ok(runner.indexOf("stage=browser_container phase=starting") < runner.indexOf("wait_for_log LAB-04_RETRY_READY"));
   assert.doesNotMatch(runner, /json_build_object\([^\n]*'target_url',\s*target_url/u);
