@@ -53,6 +53,6 @@ describe("ReportBlock", () => {
     const { container } = render(
       <ReportBlock id="b" title="T" pictogram={<svg data-testid="pic" aria-hidden="true" />} />,
     );
-    expect(container.querySelector("header > svg")).not.toBeNull();
+    expect(container.querySelector(".ds-report-block__header > svg")).not.toBeNull();
   });
 });
