@@ -38,8 +38,9 @@ export type EnabledCookieOmissionId = Exclude<CookieOmissionId, DisabledCookieOm
 const OMISSION_ORDER = Object.keys(COOKIE_OMISSION_TEXTS) as CookieOmissionId[];
 
 /**
- * Texto «Información insuficiente…» con una línea por omisión acreditada, en el orden del vocabulario y sin
- * duplicados. Devuelve `null` si no hay omisiones. Lanza error ante un identificador desactivado o desconocido.
+ * Texto «Información insuficiente…» con una viñeta por omisión acreditada (dictamen #14, 1.d), en el orden del
+ * vocabulario y sin duplicados. Devuelve `null` si no hay omisiones. Lanza error ante un identificador desactivado o
+ * desconocido.
  */
 export function insufficientInformationCopy(omissions: readonly EnabledCookieOmissionId[]): CookiePolicyCopy | null {
   const requested = new Set<string>(omissions);
@@ -57,10 +58,13 @@ export function insufficientInformationCopy(omissions: readonly EnabledCookieOmi
   }
   return Object.freeze({
     title: INSUFFICIENT_INFORMATION_COPY.title,
-    paragraphs: Object.freeze([
-      ...INSUFFICIENT_INFORMATION_COPY.before,
-      ...accredited.map((id) => COOKIE_OMISSION_TEXTS[id]),
-      ...INSUFFICIENT_INFORMATION_COPY.after,
+    blocks: Object.freeze([
+      ...INSUFFICIENT_INFORMATION_COPY.before.map((text) => Object.freeze({ kind: "paragraph" as const, text })),
+      Object.freeze({
+        kind: "bullets" as const,
+        items: Object.freeze(accredited.map((id) => COOKIE_OMISSION_TEXTS[id])),
+      }),
+      ...INSUFFICIENT_INFORMATION_COPY.after.map((text) => Object.freeze({ kind: "paragraph" as const, text })),
     ]),
   });
 }

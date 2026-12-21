@@ -1,17 +1,31 @@
 /**
- * Régimen de retención de evidencias de Luna (LV5, `public-audit-v2-luna-vision.md`, sección 8).
- * Módulo puro: calcula la fecha de expiración según la clase de la evidencia y las fechas de publicación y retirada.
- * No borra nada, no lee base de datos y no agenda ejecuciones.
+ * Régimen de retención de evidencias de Luna (LV5 y LV5b, `public-audit-v2-luna-vision.md`, secciones 8 y 8.1;
+ * dictamen #13 §3.a y §3.b). Módulo puro: calcula la fecha de expiración según la clase de la evidencia y las fechas de
+ * publicación, retirada y conservación excepcional. No borra nada, no lee base de datos y no agenda ejecuciones.
  *
- * Régimen (decidido por el desarrollador 2026-12-21, sustituye los 30 días fijos de LV5):
+ * Régimen:
  * - Sin hallazgo: 30 días desde la captura.
  * - Candidato publicado: mientras el hallazgo esté publicado y 12 meses después de su retirada.
  * - Incumplimiento acreditado publicado: mientras esté publicado y 36 meses después de su retirada.
- * - Reclamación abierta: sin vencimiento fijo hasta su resolución.
+ * - Conservación excepcional (`legal_hold`, dictamen #13 §3.a): activa, no tiene vencimiento fijo y no caduca por el
+ *   transcurso del plazo ni por el cierre de la incidencia. Levantada, la expiración es la posterior entre el
+ *   vencimiento ordinario y la fecha de revisión jurídica que la levanta. Mientras esté activa, su revisión periódica
+ *   vence cada 6 meses.
  *
- * Convenciones: los meses se suman en UTC; si el día no existe en el mes de destino se toma el último día
- * de ese mes (29 de febrero + 12 meses = 28 de febrero).
+ * Convenciones: los meses se cuentan de fecha a fecha en UTC, sin sumas sucesivas (`public-audit-luna-evidence-calendar-v1.ts`).
+ * Los errores de la conservación excepcional son `PublicAuditLunaLegalHoldErrorV1` (`public-audit-luna-evidence-legal-hold-v1.ts`).
  */
+
+import {
+  addUtcMonthsV1,
+  laterUtcInstantV1,
+  parseCanonicalUtcInstantV1,
+} from "./public-audit-luna-evidence-calendar-v1.js";
+import {
+  assertValidPublicAuditLunaLegalHoldV1,
+  computePublicAuditLunaLegalHoldReviewDueV1,
+  type PublicAuditLunaLegalHoldV1,
+} from "./public-audit-luna-evidence-legal-hold-v1.js";
 
 export const PUBLIC_AUDIT_LUNA_EVIDENCE_DEFAULT_CAPTURE_DAYS_V1 = 30;
 export const PUBLIC_AUDIT_LUNA_EVIDENCE_CANDIDATE_TAIL_MONTHS_V1 = 12;
@@ -21,12 +35,13 @@ export const PUBLIC_AUDIT_LUNA_EVIDENCE_RETENTION_CLASSES_V1 = [
   "sin_hallazgo",
   "candidato_publicado",
   "acreditado_publicado",
-  "reclamacion",
+  "legal_hold",
 ] as const;
 
 export type PublicAuditLunaEvidenceRetentionClassV1 = (typeof PUBLIC_AUDIT_LUNA_EVIDENCE_RETENTION_CLASSES_V1)[number];
 
-export type PublicAuditLunaEvidenceRetentionInputV1 =
+/** Clases con régimen ordinario: la evidencia se conserva por sí misma, sin conservación excepcional. */
+export type PublicAuditLunaEvidenceOrdinaryRetentionInputV1 =
   | { clase: "sin_hallazgo"; capturedAt: string }
   | {
       clase: "candidato_publicado" | "acreditado_publicado";
@@ -34,27 +49,41 @@ export type PublicAuditLunaEvidenceRetentionInputV1 =
       publishedAt: string;
       /** `null` mientras el hallazgo sigue publicado. */
       withdrawnAt: string | null;
-    }
-  | { clase: "reclamacion"; capturedAt: string };
+    };
+
+export type PublicAuditLunaEvidenceRetentionInputV1 =
+  | PublicAuditLunaEvidenceOrdinaryRetentionInputV1
+  | {
+      clase: "legal_hold";
+      /** Régimen ordinario que la evidencia tendría sin la conservación excepcional. */
+      underlying: PublicAuditLunaEvidenceOrdinaryRetentionInputV1;
+      hold: PublicAuditLunaLegalHoldV1;
+    };
 
 export type PublicAuditLunaEvidenceRetentionBasisV1 =
   | "default_capture_period"
   | "candidate_withdrawn_plus_12_months"
   | "accredited_withdrawn_plus_36_months"
   | "published_not_withdrawn"
-  | "open_claim_until_resolution";
+  | "legal_hold_active"
+  | "legal_hold_lifted";
 
-/** `expiresAt` es `null` cuando la evidencia no tiene vencimiento fijo todavía (publicada sin retirar, o reclamación abierta). */
+/**
+ * `expiresAt` es `null` cuando no hay vencimiento fijo todavía (publicada sin retirar, o conservación excepcional activa).
+ * `reviewDueAt` solo tiene valor mientras la conservación excepcional está activa.
+ */
 export type PublicAuditLunaEvidenceRetentionResultV1 = {
   expiresAt: string | null;
   basis: PublicAuditLunaEvidenceRetentionBasisV1;
+  reviewDueAt: string | null;
 };
 
 export type PublicAuditLunaEvidenceRetentionErrorCodeV1 =
   | "unknown_class"
   | "invalid_instant"
   | "publication_before_capture"
-  | "withdrawal_before_publication";
+  | "withdrawal_before_publication"
+  | "hold_before_capture";
 
 export class PublicAuditLunaEvidenceRetentionErrorV1 extends Error {
   readonly code: PublicAuditLunaEvidenceRetentionErrorCodeV1;
@@ -67,22 +96,27 @@ export class PublicAuditLunaEvidenceRetentionErrorV1 extends Error {
 }
 
 const MS_PER_DAY = 24 * 60 * 60 * 1_000;
-const CANONICAL_UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/;
 
 /** Calcula la expiración de una evidencia de Luna. Lanza `PublicAuditLunaEvidenceRetentionErrorV1` ante entradas inválidas. */
 export function computePublicAuditLunaEvidenceRetentionV1(
   input: PublicAuditLunaEvidenceRetentionInputV1,
 ): PublicAuditLunaEvidenceRetentionResultV1 {
-  const capturedMs = parseCanonicalInstant(input.capturedAt);
+  if (input.clase === "legal_hold") {
+    return computeLegalHold(input);
+  }
+  return computeOrdinary(input);
+}
+
+function computeOrdinary(input: PublicAuditLunaEvidenceOrdinaryRetentionInputV1): PublicAuditLunaEvidenceRetentionResultV1 {
+  const capturedMs = parseInstant(input.capturedAt);
 
   switch (input.clase) {
     case "sin_hallazgo":
       return {
-        expiresAt: toIso(capturedMs + PUBLIC_AUDIT_LUNA_EVIDENCE_DEFAULT_CAPTURE_DAYS_V1 * MS_PER_DAY),
+        expiresAt: new Date(capturedMs + PUBLIC_AUDIT_LUNA_EVIDENCE_DEFAULT_CAPTURE_DAYS_V1 * MS_PER_DAY).toISOString(),
         basis: "default_capture_period",
+        reviewDueAt: null,
       };
-    case "reclamacion":
-      return { expiresAt: null, basis: "open_claim_until_resolution" };
     case "candidato_publicado":
     case "acreditado_publicado":
       return computePublishedRetention(input, capturedMs);
@@ -92,64 +126,67 @@ export function computePublicAuditLunaEvidenceRetentionV1(
 }
 
 function computePublishedRetention(
-  input: Extract<PublicAuditLunaEvidenceRetentionInputV1, { publishedAt: string }>,
+  input: Extract<PublicAuditLunaEvidenceOrdinaryRetentionInputV1, { publishedAt: string }>,
   capturedMs: number,
 ): PublicAuditLunaEvidenceRetentionResultV1 {
-  const publishedMs = parseCanonicalInstant(input.publishedAt);
+  const publishedMs = parseInstant(input.publishedAt);
   if (publishedMs < capturedMs) {
     throw new PublicAuditLunaEvidenceRetentionErrorV1("publication_before_capture");
   }
   if (input.withdrawnAt === null) {
-    return { expiresAt: null, basis: "published_not_withdrawn" };
+    return { expiresAt: null, basis: "published_not_withdrawn", reviewDueAt: null };
   }
-  const withdrawnMs = parseCanonicalInstant(input.withdrawnAt);
+  const withdrawnMs = parseInstant(input.withdrawnAt);
   if (withdrawnMs < publishedMs) {
     throw new PublicAuditLunaEvidenceRetentionErrorV1("withdrawal_before_publication");
   }
   if (input.clase === "candidato_publicado") {
     return {
-      expiresAt: addUtcMonths(withdrawnMs, PUBLIC_AUDIT_LUNA_EVIDENCE_CANDIDATE_TAIL_MONTHS_V1),
+      expiresAt: addUtcMonthsV1(input.withdrawnAt, PUBLIC_AUDIT_LUNA_EVIDENCE_CANDIDATE_TAIL_MONTHS_V1),
       basis: "candidate_withdrawn_plus_12_months",
+      reviewDueAt: null,
     };
   }
   return {
-    expiresAt: addUtcMonths(withdrawnMs, PUBLIC_AUDIT_LUNA_EVIDENCE_ACCREDITED_TAIL_MONTHS_V1),
+    expiresAt: addUtcMonthsV1(input.withdrawnAt, PUBLIC_AUDIT_LUNA_EVIDENCE_ACCREDITED_TAIL_MONTHS_V1),
     basis: "accredited_withdrawn_plus_36_months",
+    reviewDueAt: null,
   };
 }
 
-function parseCanonicalInstant(value: unknown): number {
-  if (typeof value !== "string" || !CANONICAL_UTC_INSTANT.test(value)) {
-    throw new PublicAuditLunaEvidenceRetentionErrorV1("invalid_instant");
+function computeLegalHold(
+  input: Extract<PublicAuditLunaEvidenceRetentionInputV1, { clase: "legal_hold" }>,
+): PublicAuditLunaEvidenceRetentionResultV1 {
+  const ordinary = computeOrdinary(input.underlying);
+  const hold = assertValidPublicAuditLunaLegalHoldV1(input.hold);
+  const capturedMs = parseInstant(input.underlying.capturedAt);
+  if (Date.parse(hold.placedAt) < capturedMs) {
+    throw new PublicAuditLunaEvidenceRetentionErrorV1("hold_before_capture");
   }
-  const ms = Date.parse(value);
-  // Rechaza fechas que el parser normaliza en silencio (p. ej. 30 de febrero).
-  if (Number.isNaN(ms) || toIso(ms).slice(0, 19) !== value.slice(0, 19)) {
+
+  if (hold.status === "active") {
+    // Sin fin fijado: el transcurso del plazo ordinario no levanta la conservación excepcional.
+    return {
+      expiresAt: null,
+      basis: "legal_hold_active",
+      reviewDueAt: computePublicAuditLunaLegalHoldReviewDueV1(hold),
+    };
+  }
+  if (ordinary.expiresAt === null) {
+    // La evidencia sigue publicada: no tiene vencimiento fijo aunque la conservación esté levantada.
+    return { expiresAt: null, basis: "legal_hold_lifted", reviewDueAt: null };
+  }
+  return {
+    expiresAt: laterUtcInstantV1(ordinary.expiresAt, hold.legalReviewDate),
+    basis: "legal_hold_lifted",
+    reviewDueAt: null,
+  };
+}
+
+function parseInstant(value: unknown): number {
+  const ms = parseCanonicalUtcInstantV1(value);
+  if (ms === null) {
     throw new PublicAuditLunaEvidenceRetentionErrorV1("invalid_instant");
   }
   return ms;
-}
-
-function addUtcMonths(ms: number, months: number): string {
-  const source = new Date(ms);
-  const target = new Date(
-    Date.UTC(
-      source.getUTCFullYear(),
-      source.getUTCMonth() + months,
-      1,
-      source.getUTCHours(),
-      source.getUTCMinutes(),
-      source.getUTCSeconds(),
-      source.getUTCMilliseconds(),
-    ),
-  );
-  const lastDayOfTargetMonth = new Date(
-    Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0),
-  ).getUTCDate();
-  target.setUTCDate(Math.min(source.getUTCDate(), lastDayOfTargetMonth));
-  return target.toISOString();
-}
-
-function toIso(ms: number): string {
-  return new Date(ms).toISOString();
 }

@@ -1,15 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
   maskPublicAuditLunaPersonalDataV1,
+  PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1,
   PublicAuditLunaMaskingErrorV1,
 } from "./public-audit-luna-evidence-masking-v1.js";
 
-const EMAIL = "[correo]";
-const PHONE = "[teléfono]";
+const EMAIL = "CORREO ENMASCARADO";
+const PHONE = "TELÉFONO ENMASCARADO";
+const NUMERIC = "[DATO NUMÉRICO ENMASCARADO]";
 
 function maskedText(text: string): string {
   return maskPublicAuditLunaPersonalDataV1(text).text;
 }
+
+function counts(text: string): { maskedEmails: number; maskedPhones: number; maskedNumericData: number } {
+  const { maskedEmails, maskedPhones, maskedNumericData } = maskPublicAuditLunaPersonalDataV1(text);
+  return { maskedEmails, maskedPhones, maskedNumericData };
+}
+
+describe("versión del enmascarador", () => {
+  it("expone la versión 2.0.0 que documenta las etiquetas actuales", () => {
+    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.0.0");
+  });
+});
 
 describe("enmascarado de correos", () => {
   it.each([
@@ -30,6 +43,7 @@ describe("enmascarado de correos", () => {
       text: `${EMAIL} y ${EMAIL}`,
       maskedEmails: 2,
       maskedPhones: 0,
+      maskedNumericData: 0,
     });
   });
 
@@ -43,25 +57,56 @@ describe("enmascarado de correos", () => {
     ["TLD con dígito pegado", "a@b.es1"],
     ["texto sin arroba", "contacto en empresa punto es"],
   ])("no enmascara un falso correo: %s", (_label, input) => {
-    expect(maskPublicAuditLunaPersonalDataV1(input)).toEqual({ text: input, maskedEmails: 0, maskedPhones: 0 });
+    expect(maskPublicAuditLunaPersonalDataV1(input)).toEqual({
+      text: input,
+      maskedEmails: 0,
+      maskedPhones: 0,
+      maskedNumericData: 0,
+    });
   });
 });
 
-describe("enmascarado de teléfonos españoles", () => {
+describe("teléfonos con contexto telefónico o prefijo (etiqueta TELÉFONO ENMASCARADO)", () => {
   it.each([
-    ["nueve cifras seguidas", "612345678", PHONE],
-    ["grupos con espacios", "612 345 678", PHONE],
-    ["grupos con puntos", "612.345.678", PHONE],
-    ["grupos con guiones", "912-345-678", PHONE],
-    ["fijo que empieza por 9", "912345678", PHONE],
-    ["grupos 2-2-2-3", "7 12 34 56 78", PHONE],
     ["precedido de la palabra tel.", "tel. 612 345 678", `tel. ${PHONE}`],
+    ["precedido de «teléfono»", "teléfono 612345678", `teléfono ${PHONE}`],
+    ["precedido de «llama al»", "Llama al 612345678.", `Llama al ${PHONE}.`],
+    ["precedido de «móvil»", "Mi móvil 612 345 678", `Mi móvil ${PHONE}`],
     ["con prefijo 0034 pegado", "0034612345678", PHONE],
     ["con prefijo 0034 y espacios", "0034 612 345 678", PHONE],
-    ["al final de frase", "Llama al 612345678.", `Llama al ${PHONE}.`],
-    ["dos teléfonos seguidos", "612 345 678 712 345 678", `${PHONE} ${PHONE}`],
-  ])("enmascara %s", (_label, input, expected) => {
+  ])("enmascara %s como teléfono", (_label, input, expected) => {
     expect(maskedText(input)).toBe(expected);
+  });
+
+  it("cuenta los teléfonos con contexto en maskedPhones y no en maskedNumericData", () => {
+    expect(counts("tel. 612 345 678")).toEqual({ maskedEmails: 0, maskedPhones: 1, maskedNumericData: 0 });
+  });
+
+  it("una palabra que termina en «tel» (hotel) no da contexto telefónico", () => {
+    expect(maskedText("hotel 612 345 678")).toBe(`hotel ${NUMERIC}`);
+  });
+});
+
+describe("números de nueve cifras sin contexto (etiqueta [DATO NUMÉRICO ENMASCARADO])", () => {
+  it.each([
+    ["nueve cifras seguidas", "612345678", NUMERIC],
+    ["grupos con espacios", "612 345 678", NUMERIC],
+    ["grupos con puntos", "612.345.678", NUMERIC],
+    ["grupos con guiones", "912-345-678", NUMERIC],
+    ["fijo que empieza por 9", "912345678", NUMERIC],
+    ["grupos 2-2-2-3", "7 12 34 56 78", NUMERIC],
+    ["al final de frase sin contexto", "Ref. 612345678.", `Ref. ${NUMERIC}.`],
+    ["dos números seguidos", "612 345 678 712 345 678", `${NUMERIC} ${NUMERIC}`],
+  ])("enmascara %s como dato numérico ambiguo", (_label, input, expected) => {
+    expect(maskedText(input)).toBe(expected);
+  });
+
+  it("cuenta el dato numérico en maskedNumericData y no en maskedPhones", () => {
+    expect(counts("612345678")).toEqual({ maskedEmails: 0, maskedPhones: 0, maskedNumericData: 1 });
+  });
+
+  it("una palabra que termina en «lo» (pelo) no excluye el número como referencia normativa", () => {
+    expect(maskedText("pelo 612345678")).toBe(`pelo ${NUMERIC}`);
   });
 
   it("no enmascara un número de 9 cifras que no empieza por 6-9", () => {
@@ -69,10 +114,11 @@ describe("enmascarado de teléfonos españoles", () => {
       text: "512345678 y 123456789",
       maskedEmails: 0,
       maskedPhones: 0,
+      maskedNumericData: 0,
     });
   });
 
-  it("no enmascara ocho cifras ni diez cifras que no formen un teléfono", () => {
+  it("no enmascara ocho cifras ni diez cifras que no formen un número de nueve", () => {
     expect(maskedText("61234567")).toBe("61234567");
     expect(maskedText("6123456789")).toBe("6123456789");
   });
@@ -83,7 +129,29 @@ describe("enmascarado de teléfonos españoles", () => {
   });
 });
 
-describe("enmascarado de teléfonos internacionales", () => {
+describe("excepciones: referencias normativas, duraciones e identificadores de cookies", () => {
+  it("no enmascara un número precedido de una referencia normativa", () => {
+    expect(maskedText("según el art. 612345678")).toBe("según el art. 612345678");
+  });
+
+  it("no enmascara un número seguido de una duración", () => {
+    expect(maskedText("conservar 612345678 días")).toBe("conservar 612345678 días");
+  });
+
+  it("no enmascara un identificador técnico de cookie en la misma cláusula", () => {
+    expect(maskedText("cookie ttp 612345678")).toBe("cookie ttp 612345678");
+  });
+
+  it("sí enmascara un teléfono con contexto aunque haya una cookie en el texto anterior", () => {
+    expect(maskedText("cookie ttp. Llama al 612345678")).toBe(`cookie ttp. Llama al ${PHONE}`);
+  });
+
+  it("la excepción no se aplica fuera de su cláusula", () => {
+    expect(maskedText("cookie ttp. Ref 612345678")).toBe(`cookie ttp. Ref ${NUMERIC}`);
+  });
+});
+
+describe("teléfonos internacionales (etiqueta TELÉFONO ENMASCARADO)", () => {
   it.each([
     ["+34 con espacios", "+34 612 345 678", PHONE],
     ["+34 pegado", "+34612345678", PHONE],
@@ -101,6 +169,7 @@ describe("enmascarado de teléfonos internacionales", () => {
       text: PHONE,
       maskedEmails: 0,
       maskedPhones: 1,
+      maskedNumericData: 0,
     });
   });
 
@@ -133,29 +202,40 @@ describe("sin falsos positivos en URLs, identificadores y cifras", () => {
     ["npm con versión y cifras", "pkg@6.12.345678"],
     ["cadena sin datos personales", "Sin datos personales en este texto."],
   ])("no altera %s", (_label, input) => {
-    expect(maskPublicAuditLunaPersonalDataV1(input)).toEqual({ text: input, maskedEmails: 0, maskedPhones: 0 });
+    expect(maskPublicAuditLunaPersonalDataV1(input)).toEqual({
+      text: input,
+      maskedEmails: 0,
+      maskedPhones: 0,
+      maskedNumericData: 0,
+    });
   });
 
   it("enmascara un correo dentro de una URL sin tocar el resto de la URL", () => {
     expect(maskedText("https://ejemplo.es/ayuda/ana@ejemplo.es/detalle")).toBe(
-      "https://ejemplo.es/ayuda/[correo]/detalle",
+      `https://ejemplo.es/ayuda/${EMAIL}/detalle`,
     );
   });
 
   it("la cadena vacía devuelve la cadena vacía", () => {
-    expect(maskPublicAuditLunaPersonalDataV1("")).toEqual({ text: "", maskedEmails: 0, maskedPhones: 0 });
+    expect(maskPublicAuditLunaPersonalDataV1("")).toEqual({
+      text: "",
+      maskedEmails: 0,
+      maskedPhones: 0,
+      maskedNumericData: 0,
+    });
   });
 });
 
 describe("resultado combinado", () => {
-  it("enmascara correos y teléfonos en un mismo fragmento y cuenta cada uno", () => {
+  it("enmascara correos, teléfonos y datos numéricos en un mismo fragmento y cuenta cada uno", () => {
     const result = maskPublicAuditLunaPersonalDataV1(
-      "Contacto: ana@ejemplo.es, tel 612 345 678, web https://ejemplo.es/id/550e8400-e29b-41d4-a716-446655440000",
+      "Contacto: ana@ejemplo.es, tel 612 345 678, id 912345678, web https://ejemplo.es/id/550e8400-e29b-41d4-a716-446655440000",
     );
     expect(result).toEqual({
-      text: `Contacto: ${EMAIL}, tel ${PHONE}, web https://ejemplo.es/id/550e8400-e29b-41d4-a716-446655440000`,
+      text: `Contacto: ${EMAIL}, tel ${PHONE}, id ${NUMERIC}, web https://ejemplo.es/id/550e8400-e29b-41d4-a716-446655440000`,
       maskedEmails: 1,
       maskedPhones: 1,
+      maskedNumericData: 1,
     });
   });
 
@@ -164,7 +244,7 @@ describe("resultado combinado", () => {
   });
 
   it("es idempotente: un texto ya enmascarado no cambia", () => {
-    const once = maskedText("Escribe a ana@ejemplo.es o llama al +34 612 345 678");
+    const once = maskedText("Escribe a ana@ejemplo.es o llama al +34 612 345 678 o al 912345678");
     expect(maskedText(once)).toBe(once);
   });
 

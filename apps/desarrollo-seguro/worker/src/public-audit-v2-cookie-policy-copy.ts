@@ -4,7 +4,8 @@
  *
  * No usa modelos de lenguaje, no genera texto nuevo ni recibe texto libre: solo literales de
  * `public-audit-v2-cookie-policy-copy-texts.ts`, omisiones de `public-audit-v2-cookie-policy-copy-omissions.ts` y
- * etiquetas de `public-audit-v2-cookie-policy-copy-labels.ts`. No se conecta al informe ni a la puntuación.
+ * etiquetas de `public-audit-v2-cookie-policy-copy-labels.ts`. No se conecta al informe ni a la puntuación. La
+ * diferencia con el catálogo (dictamen #14, 2) vive en `public-audit-v2-cookie-policy-copy-catalog-difference.ts`.
  */
 import { COOKIE_CATEGORY_LABELS } from "./public-audit-v2-cookie-policy-copy-labels.js";
 import { insufficientInformationCopy } from "./public-audit-v2-cookie-policy-copy-omissions.js";
@@ -14,6 +15,7 @@ import type {
   CookiePolicyCopyText,
 } from "./public-audit-v2-cookie-policy-copy-types.js";
 import {
+  ACCESS_RESTRICTED_COPY_TEXTS,
   COOKIE_POLICY_COPY_TEXTS,
   UNREAD_POLICY_COPY_TEXTS,
 } from "./public-audit-v2-cookie-policy-copy-texts.js";
@@ -21,15 +23,26 @@ import {
 const CATEGORY_PLACEHOLDER = "[categoría declarada]";
 
 /**
- * Copia del texto aprobado. Si se indica etiqueta, sustituye el marcador de categoría en título y párrafos;
- * los textos sin marcador no la necesitan.
+ * Copia de un texto aprobado con un marcador sustituido por una etiqueta cerrada en título y párrafos. Sin
+ * marcador (`placeholder` nulo) la copia es literal.
  */
-function copyOf(text: CookiePolicyCopyText, label: string | null = null): CookiePolicyCopy {
-  const fill = (value: string): string => (label === null ? value : value.replaceAll(CATEGORY_PLACEHOLDER, label));
+export function copyWithLabel(
+  text: CookiePolicyCopyText,
+  placeholder: string | null = null,
+  label: string | null = null,
+): CookiePolicyCopy {
+  const fill = (value: string): string =>
+    placeholder === null || label === null ? value : value.replaceAll(placeholder, label);
   return Object.freeze({
     title: text.title === null ? null : fill(text.title),
-    paragraphs: Object.freeze(text.paragraphs.map(fill)),
+    blocks: Object.freeze(
+      text.paragraphs.map((paragraph) => Object.freeze({ kind: "paragraph" as const, text: fill(paragraph) })),
+    ),
   });
+}
+
+function copyOf(text: CookiePolicyCopyText, label: string | null = null): CookiePolicyCopy {
+  return copyWithLabel(text, label === null ? null : CATEGORY_PLACEHOLDER, label);
 }
 
 /** Devuelve el texto aprobado para la situación, o `null` si no hay texto aprobado para ella. */
@@ -64,15 +77,15 @@ export function cookiePolicyCopyFor(request: CookiePolicyCopyRequest): CookiePol
   }
 }
 
-function unreadPolicyCopy(
-  request: Extract<CookiePolicyCopyRequest, { kind: "policy_unread" }>,
-): CookiePolicyCopy | null {
+function unreadPolicyCopy(request: Extract<CookiePolicyCopyRequest, { kind: "policy_unread" }>): CookiePolicyCopy {
   switch (request.state) {
     case "unsupported_format":
-      return copyOf(COOKIE_POLICY_COPY_TEXTS.policyNotProcessable);
+      return copyOf(COOKIE_POLICY_COPY_TEXTS.unsupportedFormat);
     case "access_restricted":
-      // El texto que atribuye la restricción al sitio no está aprobado: sin él no se publica nada.
-      return request.attributableToSite ? null : copyOf(UNREAD_POLICY_COPY_TEXTS.access_restricted);
+      // Dictamen #14, 1.b: atribuible al sitio o de origen indeterminado. Ambos textos son de cero puntos.
+      return request.attributableToSite
+        ? copyOf(ACCESS_RESTRICTED_COPY_TEXTS.attributable)
+        : copyOf(ACCESS_RESTRICTED_COPY_TEXTS.indeterminate);
     default:
       return copyOf(UNREAD_POLICY_COPY_TEXTS[request.state]);
   }
