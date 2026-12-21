@@ -10,7 +10,7 @@ import "./coverage-block.scss";
 export function CoverageBlock({ model }: { model: CoverageModel }) {
   return (
     <ReportBlock
-      id="public-audit-coverage"
+      id="coverage"
       eyebrow={COVERAGE_COPY.eyebrow}
       title={COVERAGE_COPY.title}
       state={model.state}

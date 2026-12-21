@@ -1,0 +1,69 @@
+import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { CONNECTION_SECURITY_COPY } from "../../copy/connection-security-copy.js";
+import type { ReportStateId } from "../../copy/report-state-copy.js";
+import { resolveReportState } from "../../ui/resolve-report-state.js";
+import { getCauseLabel, getPhaseLabel } from "../public-audit-report-copy.js";
+import { describeControlEvidence, describeEvidenceProvenance, isControlEvidence } from "./connection-security-evidence.js";
+
+type Measurements = PublicAuditPublishedReportV2["deterministicMeasurements"];
+type Observation = Measurements["observations"][number];
+type ControlId = keyof typeof CONNECTION_SECURITY_COPY.checks;
+
+const CONTROL_IDS = Object.keys(CONNECTION_SECURITY_COPY.checks) as ControlId[];
+const PHASES = ["before_consent", "rejected", "accepted", "withdrawn"] as const;
+
+export type ConnectionCheck = { readonly controlId: ControlId; readonly label: string; readonly state: ReportStateId };
+
+export type ConnectionTechnicalLine = {
+  readonly id: string;
+  readonly controlId: string;
+  readonly phase: string;
+  readonly status: string;
+  readonly outcome: string;
+  readonly cause: string | null;
+  readonly evidence: readonly { readonly ref: string; readonly description: string; readonly provenance: string; readonly observedAt: string }[];
+};
+
+export type ConnectionSecurityModel = {
+  readonly state: ReportStateId;
+  readonly checks: readonly ConnectionCheck[];
+  readonly technicalByPhase: readonly { readonly phase: string; readonly lines: readonly ConnectionTechnicalLine[] }[];
+};
+
+/** Estado de una observación según su estado interno; uno desconocido nunca se presenta como medido. */
+export function observationState(observation: Pick<Observation, "status">): ReportStateId {
+  return resolveReportState(observation.status) ?? "not-evaluable";
+}
+
+/** Une los estados de varias fases: si todos coinciden es ese; si no, la medición está incompleta. Sin datos: no medido. */
+export function mergeStates(states: readonly ReportStateId[]): ReportStateId {
+  if (states.length === 0) return "not-measured";
+  return states.every((state) => state === states[0]) ? states[0]! : "incomplete";
+}
+
+export function buildConnectionSecurityModel(measurements: Measurements): ConnectionSecurityModel {
+  const evidenceByRef = new Map(measurements.evidence.filter(isControlEvidence).map((evidence) => [evidence.evidenceRef, evidence]));
+  const checks = CONTROL_IDS.map((controlId): ConnectionCheck => ({
+    controlId,
+    label: CONNECTION_SECURITY_COPY.checks[controlId],
+    state: mergeStates(measurements.observations.filter((item) => item.controlId === controlId).map(observationState)),
+  }));
+  const technicalByPhase = PHASES.map((phase) => ({
+    phase: getPhaseLabel(phase),
+    lines: measurements.observations.filter((item) => item.phase === phase).map((item): ConnectionTechnicalLine => ({
+      id: `${item.controlId}:${item.phase}`,
+      controlId: item.controlId,
+      phase: getPhaseLabel(phase),
+      status: item.status,
+      outcome: item.outcome,
+      cause: item.causeCode ? `${item.causeCode} · ${getCauseLabel(item.causeCode)}` : null,
+      evidence: item.status !== "observed" ? [] : item.evidenceRefs.flatMap((ref) => {
+        const evidence = evidenceByRef.get(ref);
+        if (evidence === undefined) return [];
+        const provenance = describeEvidenceProvenance(evidence);
+        return [{ ref, description: describeControlEvidence(evidence), provenance: `${provenance.branch} · ${provenance.checkpoint}`, observedAt: provenance.observedAt }];
+      }),
+    })),
+  }));
+  return { state: mergeStates(checks.map((check) => check.state)), checks, technicalByPhase };
+}

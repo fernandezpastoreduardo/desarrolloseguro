@@ -13,7 +13,7 @@ import "./method-block.scss";
 export function MethodBlock({ model }: { model: MethodModel }) {
   return (
     <ReportBlock
-      id="public-audit-timeline"
+      id="method"
       eyebrow={METHOD_COPY.eyebrow}
       title={METHOD_COPY.title}
       meaning={METHOD_COPY.meaning}

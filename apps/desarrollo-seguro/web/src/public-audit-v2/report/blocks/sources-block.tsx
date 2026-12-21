@@ -9,7 +9,7 @@ import "./sources-block.scss";
 export function SourcesBlock({ model }: { model: SourcesModel }) {
   return (
     <ReportBlock
-      id="public-audit-sources"
+      id="sources"
       eyebrow={SOURCES_COPY.eyebrow}
       title={SOURCES_COPY.title}
       pictogram={<Pictogram name="report" />}
