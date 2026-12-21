@@ -1,6 +1,6 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { PublicAuditReportDataSection } from "./public-audit-report-data-section.js";
+import { DataFlowsBlock } from "./blocks/data-flows-block.js";
 import { getEvidenceSubjectLabel, getEvidenceTypeLabel } from "./public-audit-report-copy.js";
 import { publicAuditReportV2Fixture } from "./public-audit-report-test-fixture.js";
 
@@ -30,7 +30,7 @@ describe("evidencia de la medición sin cookies en el informe (C3b-1)", () => {
 
   it("renders the rows in the evidence list without breaking the report view", () => {
     const report = publicAuditReportV2Fixture("complete");
-    render(<PublicAuditReportDataSection report={{ ...report, evidence: [...report.evidence, MEASUREMENT, TRANSMISSION] }} />);
+    render(<DataFlowsBlock report={{ ...report, evidence: [...report.evidence, MEASUREMENT, TRANSMISSION] }} />);
     expect(screen.getByText("Identificador transmitido a un proveedor (medido)")).toBeInTheDocument();
     expect(screen.getByText("Medición de identificadores sin cookies")).toBeInTheDocument();
     expect(screen.getByText("alpha-ads")).toBeInTheDocument();

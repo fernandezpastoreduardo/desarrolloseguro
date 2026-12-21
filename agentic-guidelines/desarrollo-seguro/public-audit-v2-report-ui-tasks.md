@@ -458,6 +458,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   5. marcar la spec como implementada;
   6. Sonar local.
 - **Aceptación:** criterios globales de la spec §9.
+- **Estado:** implementada (feat/v2-report-ui-17). e2e integrado `public-audit-v2-journey.spec.ts` (solicitar, progreso, apertura automática con foco y aviso, historial, informe; claro y oscuro; con y sin reduced-motion). Lighthouse: `v2-history` nuevo y bloqueante (100); CLS del informe corregido (79 a 96 en móvil) reservando el alto de pantalla durante la carga; `v2-progress` bloqueante en 96; `v2-report` sigue informativo (96, una ejecución de 95) porque el LCP lo fija la cadena HTML, JS y API (ver `lighthouse-laboratory.md`). Limpieza: SCSS huérfano de la página y del informe, seis secciones que solo delegaban (registradas ahora con los componentes de `blocks/`), el re-export del presentador del navegador y dos funciones de copy sin uso. Documentación: `doc/public-audit-v2-report-view.md` (nuevo) y actualizadas la de entrada de solo lectura, admisión y estado del navegador.
 
 ### F1–F4 · Bloques futuros
 

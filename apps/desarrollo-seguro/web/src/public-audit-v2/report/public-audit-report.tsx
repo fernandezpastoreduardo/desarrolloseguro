@@ -1,9 +1,6 @@
 import { parsePublicAuditReportResponse } from "./public-audit-report-parser.js";
-import { getScoreReasonLabel } from "./public-audit-report-score-reason.js";
 import { ReportView } from "./report-view.js";
 import type { PublicAuditReport } from "./report-block.js";
-
-export { getScoreReasonLabel };
 
 export function PublicAuditReportView({ report: input }: { report: unknown }) {
   let report: PublicAuditReport;
