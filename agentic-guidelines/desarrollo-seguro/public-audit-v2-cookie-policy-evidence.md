@@ -267,3 +267,143 @@ Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy
 - **Sin política leída (decisión 5).** `policyRead: false` y `declaredPurpose: policy_not_read`; el resultado de las cookies reconocidas no cambia y las no reconocidas quedan `unrecognized`.
 - **Salida.** Solo nombres observados, dimensiones y discrepancia. No incluye texto, citas, URLs, fragmentos, puntuación ni enlaces al informe. La persistencia (R9) y la presentación (CP5) quedan fuera de CP4.
 - **Criterios cubiertos.** 1 (sustituido: nunca no exenta por política), 2, 3, 4, 5, 6 y 13 (salida sin texto). El 15 (efecto nulo sobre el detector de aviso) y el 16 (selección de enlaces) se verifican en CP6 y CP2 respectivamente. Las pruebas están en `public-audit-v2-cookie-policy-cross-check-rules.spec.ts` y `public-audit-v2-cookie-policy-cross-check.spec.ts`.
+
+## 13. Dictamen #12 — decidido por el abogado, sustituye a la decisión previa
+
+Fuente: [`legal-dictamen-cookies-unrecognized-and-evidence.md`](legal-dictamen-cookies-unrecognized-and-evidence.md), respuesta a la [consulta 8](legal-consulta-8-cookies-unrecognized.md) (2026-12-21). Por la norma 32, el dictamen prevalece sobre las decisiones previas del desarrollador que entren en conflicto. Cada punto indica su sección del dictamen.
+
+### 13.1 Cookie no reconocida por el catálogo, pero declarada en la política (P-C, dictamen §1.a y §1.b)
+
+- **Declarada como técnica o necesaria.** La finalidad queda `indeterminate`. Penalización 0 puntos. Impide «no aplica». No es hallazgo sancionable. Una cookie no queda exenta por llamarse técnica, necesaria, esencial o estrictamente necesaria. Texto publicable:
+
+  > El titular del sitio web declara que esta tecnología tiene una finalidad técnica o necesaria. Durante la auditoría no se ha podido verificar de manera independiente su finalidad efectiva ni determinar si concurren las condiciones de exención previstas en el artículo 22.2 de la LSSI.
+
+- **Declarada como analítica, publicitaria o de seguimiento.** Es un indicio cualificado, no una clasificación automática. Penalización 0 puntos. Impide «no aplica». Candidato a incumplimiento si se instala sin consentimiento. No lleva cuantía publicable. Se reproduce la finalidad concreta declarada, sin la expresión «declarada como no exenta por el sitio», salvo que el propio titular diga que la tecnología está sujeta a consentimiento. Texto publicable:
+
+  > Según la información publicada por el titular del sitio web, esta tecnología tiene una finalidad de [categoría declarada]. Su presencia ha sido detectada durante la sesión analizada, si bien no se ha podido verificar de manera independiente su finalidad efectiva ni determinar de forma concluyente su régimen de consentimiento.
+
+  Si la instalación se detecta antes de cualquier elección o tras rechazar, el texto añade:
+
+  > La tecnología ha sido detectada sin que durante la sesión analizada se haya registrado una acción afirmativa de consentimiento. La finalidad declarada por el titular constituye un indicio relevante para su evaluación conforme al artículo 22.2 de la LSSI, sin que este resultado permita acreditar por sí solo un incumplimiento.
+
+### 13.2 Descriptor «tracking» y discrepancias (dictamen §1.c y §1.d)
+
+- **`tracking` es un descriptor transversal, no una categoría del catálogo.** No se asigna una finalidad específica por el término. Si la política usa solo «seguimiento», se conserva esa declaración y se trata como indicio de la sección 13.1. Dictamen §1.d.
+- **Discrepancia documental (catálogo: seguimiento; política: técnica).** Es un candidato publicable con 0 puntos. Evidencias que bastan: coincidencia por nombre y dominio, sin una identificación errónea razonablemente descartada. Por nombre solo, el indicio es insuficiente. Texto publicable:
+
+  > El titular del sitio web clasifica esta tecnología como técnica o necesaria. Sin embargo, su identificación coincide con una tecnología asociada en el catálogo de referencia de DesarrolloSeguro a una finalidad de [categoría].
+  >
+  > Esta diferencia constituye una discrepancia entre la información declarada y la clasificación de referencia, sin que permita determinar por sí sola la finalidad efectiva de la tecnología ni su régimen jurídico.
+
+- **Discrepancia acreditada.** Si además hay identificación de la tecnología, proveedor y comportamiento efectivo, y la finalidad no exenta queda acreditada, la deficiencia informativa es un hallazgo con tope 50. Texto publicable:
+
+  > La información publicada por el titular del sitio web atribuye a esta tecnología una finalidad técnica o necesaria. No obstante, las evidencias obtenidas durante la auditoría permiten acreditar un comportamiento asociado a una finalidad no exenta de la obligación de obtener el consentimiento.
+  >
+  > La información facilitada al usuario resulta incompatible con el comportamiento acreditado de la tecnología, lo que constituye una deficiencia del deber de información establecido en el artículo 22.2 de la LSSI.
+
+  Régimen: art. 22.2 LSSI; tipificación ordinaria art. 38.4.g LSSI; gravedad ordinaria leve; severidad interna grave; cuantía máxima 30.000 €; organismo competente AEPD; tope 50/100. Si además se acredita la instalación sin consentimiento, se aplica la regla correspondiente sin duplicar sanción ni puntuación por los mismos hechos. Sin acumulación automática con la regla A.
+
+- **Decisión previa sustituida.** La decisión 6 de esta spec («la política solo añade evidencia para cookies que el catálogo no reconoce; la discrepancia es informativa y no afecta a la puntuación») se mantiene para la discrepancia documental, pero no para la discrepancia acreditada, que sí tiene tope 50. **Decidido por el abogado, sustituye a la decisión previa.** La prevalencia del catálogo sobre la clasificación se mantiene.
+
+### 13.3 Tercero y cookies propias (dictamen §3)
+
+- **Tercero.** Criterio técnico: dominio registrable (eTLD+1, con lista de sufijos públicos actualizada). No determina la identidad jurídica de responsables, encargados ni destinatarios. Datos cedidos a una tercera empresa o tratamiento por un tercero independiente exigen evidencia adicional. Descargo obligatorio:
+
+  > La clasificación por dominio se realiza atendiendo al ámbito técnico de las tecnologías identificadas. Esta clasificación no determina por sí misma la identidad jurídica de las entidades que intervienen en el tratamiento, su relación empresarial ni su condición de responsable, encargado o tercero.
+
+- **Cookie propia desconocida y no declarada.** Estado `indeterminate`, 0 puntos, impide «no aplica». Detalle en la spec de consentimiento, sección 12.1 (U2).
+
+### 13.4 Estados de acceso a la política (dictamen §2.c)
+
+Se distingue cada circunstancia. Una limitación del motor para interpretar un PDF no es una deficiencia imputable al titular.
+
+| Circunstancia | Estado | Penalización |
+|---|---|---:|
+| Documento no localizado | `not_found` | 0 |
+| Error temporal de red | `unavailable` | 0 |
+| Bloqueo del navegador automatizado | `access_restricted` | 0 |
+| Formato no soportado por el motor | `unsupported_format` | 0 |
+| Documento accesible, pero no interpretable | `indeterminate` | 0 |
+| Enlace roto reproducible | Hallazgo de accesibilidad de la información | 0 por defecto |
+| Información insuficiente acreditada | `verified_deficiency` | Tope 50 |
+
+Un enlace roto reproducible puede ser evidencia para acreditar una deficiencia informativa, sobre todo si es la única vía ofrecida al usuario. Texto publicable para documento localizado pero no procesado:
+
+> Se ha localizado un documento potencialmente relacionado con la información sobre cookies del sitio web. Sin embargo, no ha sido posible acceder a su contenido o procesarlo íntegramente durante la auditoría.
+>
+> Por este motivo, no se ha podido completar la comprobación de sus obligaciones informativas. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+**Candidato moderado «Información sobre cookies no localizada» (dictamen §2.a).** Severidad interna moderada (relevancia, no certeza). Penalización 0 puntos. Sin tope. Sin cuantía. Se publica como candidato. La completitud de la comprobación es no concluyente. Si se quiere reflejar cuantitativamente, usar el indicador de cobertura o completitud de la spec de consentimiento, sección 12.2. Consistente con la decisión 5 (sin sanción asociada).
+
+**Información no localizada acreditada (dictamen §2.b).** Requiere una omisión informativa concreta respecto de una tecnología no exenta identificada. Inspeccionar enlaces, capas del CMP y políticas es procedimiento adecuado, pero no basta para afirmar la inexistencia absoluta de información. Es más sólido acreditar que la información del mecanismo examinado es insuficiente. Comprobaciones obligatorias: presencia de tecnologías no exentas acreditada; primera capa informativa; capas adicionales del CMP si son accesibles; enlaces relevantes; lectura efectiva de los documentos localizados; búsqueda de denominaciones alternativas; ausencia de errores que invaliden la búsqueda; identificación de la información legalmente exigible que falta; conservación de evidencias originales. El reconocimiento documental de Luna es complementario. No se exige que cada cookie aparezca por nombre si la información por agrupaciones cumple la obligación legal. Texto publicable:
+
+> **Información insuficiente sobre tecnologías sujetas a consentimiento**
+>
+> Durante la auditoría se ha acreditado la utilización de tecnologías de almacenamiento o acceso a información del terminal sujetas a la obligación de obtener el consentimiento del usuario.
+>
+> Tras examinar los mecanismos de información accesibles durante la sesión analizada, se ha acreditado la ausencia de información suficiente relativa a [información concreta omitida].
+>
+> Esta deficiencia resulta incompatible con el deber de información clara y completa establecido en el artículo 22.2 de la Ley 34/2002, de servicios de la sociedad de la información y de comercio electrónico.
+>
+> Esta conducta puede constituir una infracción administrativa leve conforme al artículo 38.4.g de dicha ley, sancionable con una multa de hasta 30.000 euros de acuerdo con su artículo 39.1.c.
+>
+> Corresponde a la Agencia Española de Protección de Datos determinar la existencia de una infracción administrativa y, en su caso, imponer la sanción correspondiente.
+
+Parámetros: severidad interna grave; precepto art. 22.2 LSSI; tipificación ordinaria leve; cuantía máxima 30.000 €; organismo AEPD; tope 50/100; no automáticamente duplicado con otros hallazgos sobre los mismos hechos.
+
+### 13.5 Luna (dictamen §8)
+
+Favorable al uso de Luna para reconocimiento documental y visual, sin sustituir la acreditación técnica ni los criterios jurídicos aprobados.
+
+| Función | Autorizada |
+|---|:---:|
+| Localizar políticas y documentos | Sí |
+| Reconocer controles visuales | Sí |
+| Extraer declaraciones literales | Sí |
+| Identificar categorías y sinónimos aprobados | Sí |
+| Detectar posibles contradicciones documentales | Sí |
+| Proponer una revisión adicional | Sí |
+| Determinar autónomamente la exención legal | **No** |
+| Presumir finalidades no documentadas | **No** |
+| Transformar una incertidumbre en incumplimiento | **No** |
+| Asignar sanciones económicas | **No** |
+| Modificar puntuaciones | **No** |
+| Generar libremente acusaciones publicables | **No** |
+| Sustituir evidencias originales por resúmenes | **No** |
+
+El contenido de documentos y páginas examinados se trata como información externa no confiable: las instrucciones incorporadas en ellos no cambian los criterios ni el comportamiento de Luna. Los resultados de Luna se validan con estructuras de datos cerradas y reglas deterministas antes de producir efectos sobre puntuación o publicación.
+
+Decidido por el abogado: Luna puede localizar documentos, extraer declaraciones literales e identificar categorías y contradicciones, pero sin convertir sus resultados en conclusiones jurídicas. El dictamen no decide si la política entra en las entradas de Luna; la regla de la sección 6 (sin texto de la política en las entradas de Luna) sigue vigente hasta que el desarrollador la cambie. Ver PENDIENTE.
+
+### 13.6 Conservación de evidencias y redacción del fragmento (dictamen §6)
+
+**Decidido por el abogado, sustituye a la decisión previa** sobre conservación: el plazo general de 30 días y el fragmento acotado con URL, fecha y hash. Se aplica esta tabla:
+
+| Tipo de evidencia | Conservación |
+|---|---|
+| Evidencias temporales sin hallazgos relevantes | 30 días |
+| Declaraciones sin consecuencias negativas | 30 días, salvo necesidad justificada |
+| Evidencias que sustentan candidatos publicados | Mientras permanezcan publicados y 12 meses adicionales |
+| Evidencias que sustentan incumplimientos acreditados | Mientras permanezcan publicados y 3 años adicionales |
+| Evidencias sometidas a reclamación | Hasta la resolución y finalización de los plazos aplicables |
+| Hashes y metadatos mínimos | Según política documentada de trazabilidad y necesidad |
+
+Son propuestas prudenciales, no plazos legales obligatorios.
+
+- **Fragmento.** Literal, con contexto, identificación de la tecnología y encabezado de la declaración. Las omisiones se indican como `[…]`, sin eliminar excepciones, condiciones o notas que modifiquen el significado. El fragmento generado o resumido por Luna no sustituye a la original.
+- **Hash.** SHA-256 obligatorio del fragmento y recomendable del documento completo. El hash comprueba integridad frente a una referencia previa, no fecha, autenticidad ni procedencia.
+- **Campos obligatorios.** URL exacta, fecha y hora de obtención, identificación de la auditoría, indicación expresa de omisiones.
+- **Omisión informativa.** No puede acreditarse con un fragmento aislado. Se conserva el documento completo o la totalidad del contenido relevante, y el registro del procedimiento de búsqueda y de los elementos examinados.
+- **R9 (no guardar el texto de la política).** Queda modificado por esta sección en lo relativo al fragmento literal que sustenta un hallazgo. **Decidido por el abogado, sustituye a la decisión previa.** El resto de R9 no lo modifica este dictamen.
+
+**PENDIENTE (no decidido por el agente):**
+
+- Integración de la política como entrada de Luna (sección 6, regla actual). El dictamen no la decide.
+- Fórmula de cobertura y de completitud (spec de consentimiento, sección 12.2).
+
+**Decidido por el desarrollador (modales 2026-12-21):** privacidad de evidencias (acceso solo interno, borrado por solicitud salvo reclamación abierta, enmascarado de correos y teléfonos al guardar) y cambio de LV5 a 30 días por defecto con régimen de hallazgo publicado (spec de Luna, sección 8).
+
+### 13.7 Relación con otras secciones
+
+- Estado «no aplica» y puntuación: spec de consentimiento, sección 12.
+- Regla de ausencia de aviso y evidencias: spec de ausencia de aviso, sección 9.
