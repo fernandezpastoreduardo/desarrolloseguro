@@ -18,9 +18,9 @@ const SYNTHETIC_CURATED: readonly PrivacyTrackerCuratedEntry[] = [
 ];
 
 describe("curated tracker data v1", () => {
-  it("contains between 15 and 20 providers with unique ids", () => {
+  it("contains between 15 and 25 providers with unique ids", () => {
     expect(PRIVACY_TRACKER_CURATED_V1.length).toBeGreaterThanOrEqual(15);
-    expect(PRIVACY_TRACKER_CURATED_V1.length).toBeLessThanOrEqual(20);
+    expect(PRIVACY_TRACKER_CURATED_V1.length).toBeLessThanOrEqual(25);
     const ids = PRIVACY_TRACKER_CURATED_V1.map((entry) => entry.providerId);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -28,7 +28,7 @@ describe("curated tracker data v1", () => {
   it("has official https sources, the review date and normalized hostnames", () => {
     for (const entry of PRIVACY_TRACKER_CURATED_V1) {
       expect(entry.sourceUrl.startsWith("https://")).toBe(true);
-      expect(entry.reviewedAt).toBe("2026-12-16");
+      expect(["2026-12-16", "2026-12-21"]).toContain(entry.reviewedAt);
       expect(entry.hostnames.length).toBeGreaterThan(0);
       for (const hostname of entry.hostnames) {
         expect(hostname).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
@@ -260,5 +260,68 @@ describe("classifyTrackerCookie edge cases", () => {
       recognized: true,
       basis: "first_party_site",
     });
+  });
+});
+
+describe("curated social-network providers (2026-12-21)", () => {
+  const SOCIAL_IDS = ["linkedin-social", "tiktok-social", "youtube-embed", "sharethis"];
+
+  it("registers the social entries with category social and verified review date", () => {
+    for (const id of SOCIAL_IDS) {
+      const entry = PRIVACY_TRACKER_CURATED_V1.find((item) => item.providerId === id);
+      expect(entry, id).toBeDefined();
+      expect(entry?.category).toBe("social");
+      expect(entry?.reviewedAt).toBe("2026-12-21");
+    }
+  });
+
+  it("LinkedIn: recognizes its identity cookies on its domain and keeps Insight Tag hosts separate", () => {
+    expect(classifyTrackerHost("www.linkedin.com")).toMatchObject({ recognized: true, providerId: "linkedin-social", category: "social" });
+    expect(classifyTrackerHost("px.ads.linkedin.com")).toMatchObject({ providerId: "linkedin-insight", category: "advertising" });
+    expect(classifyTrackerCookie("bcookie", ".linkedin.com")).toEqual({
+      recognized: true, providerId: "linkedin-social", provider: "LinkedIn", category: "social", basis: "provider_domain",
+    });
+    expect(classifyTrackerCookie("lidc", ".www.linkedin.com")).toMatchObject({ recognized: true, providerId: "linkedin-social" });
+    expect(classifyTrackerCookie("bscookie", ".www.linkedin.com")).toMatchObject({ recognized: true, providerId: "linkedin-social" });
+  });
+
+  it("LinkedIn: does not recognize its preference cookie, case variants, or foreign domains", () => {
+    expect(classifyTrackerCookie("lang", ".linkedin.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("BCOOKIE", ".linkedin.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("bcookie", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("bcookie", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("TikTok: recognizes ttwid and ttp on its domain, keeps the pixel host and excludes functional cookies", () => {
+    expect(classifyTrackerHost("www.tiktok.com")).toMatchObject({ recognized: true, providerId: "tiktok-social", category: "social" });
+    expect(classifyTrackerHost("analytics.tiktok.com")).toMatchObject({ providerId: "tiktok-pixel", category: "advertising" });
+    expect(classifyTrackerCookie("ttwid", ".tiktok.com")).toMatchObject({ recognized: true, providerId: "tiktok-social", basis: "provider_domain" });
+    expect(classifyTrackerCookie("ttp", ".tiktok.com")).toMatchObject({ recognized: true, providerId: "tiktok-social" });
+    expect(classifyTrackerCookie("sid_tt", ".tiktok.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("locale", ".tiktok.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("ttwid", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("ttp", "example.com", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("YouTube: recognizes its analytics and personalization cookies on youtube.com only", () => {
+    expect(classifyTrackerHost("www.youtube.com")).toMatchObject({ recognized: true, providerId: "youtube-embed", category: "social" });
+    expect(classifyTrackerCookie("VISITOR_INFO1_LIVE", ".youtube.com")).toMatchObject({ recognized: true, providerId: "youtube-embed" });
+    expect(classifyTrackerCookie("__Secure-YENID", ".youtube.com")).toMatchObject({ recognized: true, providerId: "youtube-embed" });
+    expect(classifyTrackerCookie("__Secure-ROLLOUT_TOKEN", ".youtube.com")).toMatchObject({ recognized: true, providerId: "youtube-embed" });
+    expect(classifyTrackerCookie("VISITOR_INFO1_LIVE", "example.com")).toMatchObject({ recognized: false });
+  });
+
+  it("YouTube: does not recognize functional, antispam or unlinked Google cookies", () => {
+    for (const name of ["PREF", "YSC", "__Secure-YEC", "AEC", "__Secure-YNID", "NID", "CONSENT"]) {
+      expect(classifyTrackerCookie(name, ".youtube.com"), name).toMatchObject({ recognized: false });
+    }
+  });
+
+  it("ShareThis: recognizes _stid and _stidv on its domain, not the undocumented __stid", () => {
+    expect(classifyTrackerHost("www.sharethis.com")).toMatchObject({ recognized: true, providerId: "sharethis", category: "social" });
+    expect(classifyTrackerCookie("_stid", ".sharethis.com")).toMatchObject({ recognized: true, providerId: "sharethis" });
+    expect(classifyTrackerCookie("_stidv", ".sharethis.com")).toMatchObject({ recognized: true, providerId: "sharethis" });
+    expect(classifyTrackerCookie("__stid", ".sharethis.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_stid", "example.com")).toMatchObject({ recognized: false });
   });
 });
