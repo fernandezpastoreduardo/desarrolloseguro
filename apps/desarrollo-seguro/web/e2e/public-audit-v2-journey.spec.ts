@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
+import { E2E_HOST } from "./support/e2e-origin.js";
 
 // Recorrido integrado (norma 21): solicitar -> progreso -> apertura automática del informe -> historial -> informe.
-// La API se simula con page.route; solo se admiten peticiones a 127.0.0.1:4173.
+// La API se simula con page.route; solo se admiten peticiones a 127.0.0.1 en el puerto de DS_E2E_PORT (4173 por defecto).
 const JOB = "11111111-1111-4111-8111-111111111111";
 const HOST = "example.org";
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
@@ -102,7 +103,7 @@ for (const { colorScheme, reducedMotion } of MODES) {
 
     expect(await page.evaluate(() => ({ local: localStorage.length, session: sessionStorage.length })))
       .toEqual({ local: 0, session: 0 });
-    expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+    expect([...hosts]).toEqual([E2E_HOST]);
     await context.close();
   });
 }
