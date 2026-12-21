@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  buildHistoryEntryHref,
   buildHistoryHref,
   buildJobHref,
   buildReportHref,
@@ -13,22 +14,25 @@ describe("public audit V2 routes", () => {
   it("keeps every link inside /app/v2/", () => {
     expect(buildHistoryHref("example.org")).toBe("/app/v2/?audit-host=example.org");
     expect(buildHistoryHref("")).toBe("/app/v2/");
+    expect(buildHistoryEntryHref()).toBe("/app/v2/?view=history");
     expect(buildReportHref(JOB, "example.org")).toBe(`/app/v2/?audit-report=${JOB}&audit-host=example.org`);
     expect(buildJobHref(JOB, "example.org")).toBe(`/app/v2/?audit-job=${JOB}&audit-host=example.org`);
   });
 
   it("reads the report, job and host parameters", () => {
     expect(readPublicAuditV2Route(`?audit-job=${JOB}&audit-host=example.org`))
-      .toEqual({ reportId: null, jobId: JOB, hostname: "example.org" });
-    expect(readPublicAuditV2Route("")).toEqual({ reportId: null, jobId: null, hostname: null });
+      .toEqual({ reportId: null, jobId: JOB, hostname: "example.org", view: null });
+    expect(readPublicAuditV2Route("")).toEqual({ reportId: null, jobId: null, hostname: null, view: null });
+    expect(readPublicAuditV2Route("?view=history").view).toBe("history");
+    expect(readPublicAuditV2Route("?view=otra").view).toBeNull();
   });
 
   it("validates the job target before any API call", () => {
-    expect(parsePublicAuditV2JobTarget({ reportId: null, jobId: JOB.toUpperCase(), hostname: "EXAMPLE.org." }))
+    expect(parsePublicAuditV2JobTarget({ jobId: JOB.toUpperCase(), hostname: "EXAMPLE.org." }))
       .toEqual({ jobId: JOB, hostname: "example.org" });
-    expect(parsePublicAuditV2JobTarget({ reportId: null, jobId: "no-es-uuid", hostname: "example.org" })).toBeNull();
-    expect(parsePublicAuditV2JobTarget({ reportId: null, jobId: JOB, hostname: null })).toBeNull();
-    expect(parsePublicAuditV2JobTarget({ reportId: null, jobId: JOB, hostname: "http://nope/" })).toBeNull();
-    expect(parsePublicAuditV2JobTarget({ reportId: null, jobId: null, hostname: "example.org" })).toBeNull();
+    expect(parsePublicAuditV2JobTarget({ jobId: "no-es-uuid", hostname: "example.org" })).toBeNull();
+    expect(parsePublicAuditV2JobTarget({ jobId: JOB, hostname: null })).toBeNull();
+    expect(parsePublicAuditV2JobTarget({ jobId: JOB, hostname: "http://nope/" })).toBeNull();
+    expect(parsePublicAuditV2JobTarget({ jobId: null, hostname: "example.org" })).toBeNull();
   });
 });

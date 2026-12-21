@@ -154,7 +154,14 @@ export function publicAuditReportFixture(
   };
 }
 
-export type PublicAuditReportV2FixtureMode = "complete" | "incomplete" | "grave-cap" | "critical-cap" | "unknown-destination" | "browser-state";
+export type PublicAuditReportV2FixtureMode = "complete" | "incomplete" | "grave-cap" | "critical-cap" | "unknown-destination" | "browser-state" | "legitimate-interest";
+
+/** Hecho inicial F0 con el texto aprobado (dictamen #6, pieza A). */
+export const LEGITIMATE_INTEREST_FIXTURE = {
+  phase: "F0",
+  blockTitle: "Opciones de interés legítimo activas tras rechazar el consentimiento",
+  text: "En el estado inicial del mecanismo de consentimiento se han observado una o más opciones de interés legítimo activadas por defecto. Este estado no acredita por sí solo la ejecución efectiva de los tratamientos asociados.",
+} as const;
 
 const COOKIE_ANALYTICS_EVIDENCE_ID = "123e4567-e89b-42d3-a456-426614174211";
 
@@ -202,6 +209,7 @@ export function publicAuditReportV2Fixture(mode: PublicAuditReportV2FixtureMode 
     runId: RUN_ID,
     findings,
     modelAdvisories: [],
+    ...(mode === "legitimate-interest" ? { legitimateInterestOptions: LEGITIMATE_INTEREST_FIXTURE } : {}),
     factGroups,
     rubricVersion: rubric.rubricVersion,
     rubric,
