@@ -323,3 +323,26 @@ Decidido por el abogado, sustituye a la decisión previa: la evidencia afectada 
 ### 10.6 Pendientes no decididos
 
 - Base jurídica propia y evaluación contractual del proveedor de IA si las capturas de ausencia se envían a Luna (ver Luna, sección 14.5).
+
+## 11. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan a la regla de ausencia de aviso. Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), secciones 3, 6.d y 6.c.
+
+### 11.1 Ausencia de aviso y regiones candidatas
+
+- Cuando no se localiza ningún aviso puede no existir una región concreta que remitir a Luna. Esto no autoriza el envío de la captura completa.
+- No se usa la ausencia de regiones candidatas como prueba autónoma de inexistencia de un mecanismo de consentimiento. Para afirmar la ausencia se requiere la comprobación determinista de la sección 10.3 y, en su caso, el orden de comprobación de la spec de Luna, sección 15.1.
+- Si no puede realizarse una comprobación suficiente, el resultado es indeterminado (prioridad 6 de 15.1 de Luna).
+
+### 11.2 Controles de rechazo y mecanismo
+
+- Un control de rechazo sin contexto de consentimiento no acredita la existencia de un mecanismo. Decidido por el abogado, sustituye a la decisión previa que contaba los controles de rechazo sin contexto. Detalle en la spec de «no aplica», sección 14.1.
+- El mecanismo visible de selección y confirmación de preferencias (`save_preferences`) cuenta como mecanismo presente, según la sección 10.3.
+
+### 11.3 Conservación de la evidencia
+
+La evidencia de una ausencia publicada que sea objeto de reclamación se conserva en estado `legal_hold`, con levantamiento y revisión semestral según la spec de Luna, sección 15.7. Los plazos de la sección 10.5 se mantienen como referencia interna.
+
+### 11.4 Activación de Luna para `absent`
+
+Sigue desactivada mientras dependa del envío de capturas con datos personales (spec de Luna, sección 14.5, punto 2). Su activación requiere las condiciones de la spec de Luna, sección 15.2.
