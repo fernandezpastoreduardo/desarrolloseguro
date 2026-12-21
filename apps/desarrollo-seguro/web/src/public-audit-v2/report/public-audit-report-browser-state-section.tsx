@@ -35,6 +35,7 @@ export function PublicAuditReportBrowserStateSection({
     <ReportBlock
       id={copy.id}
       eyebrow={copy.eyebrow}
+      nameIncludesEyebrow
       title={BROWSER_STATE_TITLE}
       meaning={BROWSER_STATE_MEANING}
       pictogram={<Pictogram name="wire" />}

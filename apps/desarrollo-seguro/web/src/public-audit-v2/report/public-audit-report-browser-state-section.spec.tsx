@@ -15,7 +15,7 @@ describe("PublicAuditReportBrowserStateSection", () => {
   it("renders the section heading, totals and legend with browser evidence", () => {
     render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
 
-    const section = screen.getByRole("region", { name: "Qué guarda tu navegador y con quién se conecta" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(section).toHaveAttribute("id", "public-audit-browser-state");
     const totals = screen.getByLabelText("Totales observados");
     expect(within(totals).getByText("Cookies").closest(".ds-metric-tile")).toHaveTextContent("3");
@@ -94,7 +94,7 @@ describe("PublicAuditReportBrowserStateSection", () => {
 
   it("shows the plain-language meaning and the literal privacy notes", () => {
     render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
-    const section = screen.getByRole("region", { name: "Qué guarda tu navegador y con quién se conecta" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(section).toHaveTextContent("Una cookie es un pequeño archivo que la web guarda en tu navegador.");
     expect(section).toHaveTextContent("Se publican nombres de cookies, dominios y atributos. Nunca se publican sus valores.");
   });
@@ -118,7 +118,7 @@ describe("PublicAuditReportView browser state integration", () => {
 
   it("states the measurement date and the clean-profile conditions without any legal wording", () => {
     render(<PublicAuditReportBrowserStateSection evidence={publicAuditReportV2Fixture("browser-state").evidence} />);
-    const section = screen.getByRole("region", { name: "Qué guarda tu navegador y con quién se conecta" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(within(section).getByText(/Fecha de observación:/u).closest("p")).toHaveTextContent("UTC.");
     expect(within(section).getByText(/Condiciones de medición:/u).closest("p")).toHaveTextContent(
       "Observación pasiva en un navegador de perfil limpio, sin historial ni cookies previas. No se interactuó con el aviso de cookies.",
@@ -150,7 +150,7 @@ describe("PublicAuditReportBrowserStateSection after rejecting (phase rejected)"
   it("shows the post-click state under its own heading, with its own totals and without mixing the before-choice rows", () => {
     render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} phase="rejected" />);
 
-    const section = screen.getByRole("region", { name: "Qué guarda tu navegador y con quién se conecta" });
+    const section = screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u });
     expect(section).toHaveAttribute("id", "public-audit-browser-state-rejected");
     expect(screen.getByText("Estado observado tras rechazar")).toBeInTheDocument();
     const totals = screen.getByLabelText("Totales observados");
@@ -160,12 +160,26 @@ describe("PublicAuditReportBrowserStateSection after rejecting (phase rejected)"
     expect(within(table).getAllByRole("row")).toHaveLength(3);
   });
 
+  it("gives the two phase regions distinct accessible names", () => {
+    const evidence = evidenceWithRejected("two");
+    const { container } = render(<>
+      <PublicAuditReportBrowserStateSection evidence={evidence} />
+      <PublicAuditReportBrowserStateSection evidence={evidence} phase="rejected" />
+    </>);
+    const names = [...container.querySelectorAll("section.ds-report-block")].map((section) =>
+      section.getAttribute("aria-labelledby")!.split(" ").map((id) => container.querySelector(`#${id}`)!.textContent).join(" "));
+    expect(names).toEqual([
+      "Estado observado antes de elegir Qué guarda tu navegador y con quién se conecta",
+      "Estado observado tras rechazar Qué guarda tu navegador y con quién se conecta",
+    ]);
+  });
+
   it("keeps the before-choice section unchanged and renders nothing for the rejected phase when there is no post-click state", () => {
     const { container } = render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("none")} phase="rejected" />);
     expect(container).toBeEmptyDOMElement();
     cleanup();
     render(<PublicAuditReportBrowserStateSection evidence={evidenceWithRejected("two")} />);
-    expect(screen.getByRole("region", { name: "Qué guarda tu navegador y con quién se conecta" })).toHaveAttribute("id", "public-audit-browser-state");
+    expect(screen.getByRole("region", { name: /Qué guarda tu navegador y con quién se conecta/u })).toHaveAttribute("id", "public-audit-browser-state");
     expect(screen.getByLabelText("Totales observados")).toHaveTextContent("3");
   });
 });

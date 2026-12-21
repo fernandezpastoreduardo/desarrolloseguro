@@ -10,6 +10,8 @@ type ReportBlockProps = {
   /** Id estable en kebab-case (spec §4.1); también es el id del `section`. */
   id: string;
   eyebrow?: string;
+  /** Si es `true` y hay eyebrow, el nombre accesible de la región incluye el eyebrow además del título (bloques repetidos por fase). */
+  nameIncludesEyebrow?: boolean;
   title: string;
   /** Frase llana «Qué significa», de `copy/`. */
   meaning?: string;
@@ -24,19 +26,21 @@ type ReportBlockProps = {
 };
 
 /** Contenedor de bloque del informe: cabecera, frase «Qué significa», estado, contenido y detalle técnico. */
-export function ReportBlock({ id, eyebrow, title, meaning, state, level, pictogram, children, technical }: ReportBlockProps) {
+export function ReportBlock({ id, eyebrow, nameIncludesEyebrow, title, meaning, state, level, pictogram, children, technical }: ReportBlockProps) {
   const titleId = `${id}-title`;
+  const eyebrowId = `${id}-eyebrow`;
+  const labelledBy = nameIncludesEyebrow && eyebrow ? `${eyebrowId} ${titleId}` : titleId;
   return (
     <section
       id={id}
       className="ds-report-block"
       data-level={level}
-      aria-labelledby={titleId}
+      aria-labelledby={labelledBy}
     >
       <header className="ds-report-block__header">
         {pictogram ?? null}
         <div className="ds-report-block__heading">
-          {eyebrow ? <p className="ds-report-block__eyebrow">{eyebrow}</p> : null}
+          {eyebrow ? <p id={eyebrowId} className="ds-report-block__eyebrow">{eyebrow}</p> : null}
           <h2 id={titleId} className="ds-report-block__title">
             {title}
           </h2>
