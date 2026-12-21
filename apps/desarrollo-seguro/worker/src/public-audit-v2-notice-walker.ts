@@ -12,6 +12,9 @@ import {
 } from "./public-audit-v2-notice-vocabulary.js";
 import type { PublicAuditV2NoticeNode, PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
 
+/** Orden por unidades de código UTF-16, el mismo que usa `.sort()` sin comparador para cadenas. */
+const compareByCodeUnit = (a: string, b: string): number => Number(a > b) - Number(a < b);
+
 /** Señales observadas en todo el snapshot. Sin textos: solo indicadores, identificadores del catálogo y recuentos. */
 export type PublicAuditV2NoticeSignals = {
   scopesWalked: number;
@@ -65,7 +68,7 @@ export function collectNoticeSignals(snapshot: PublicAuditV2NoticeSnapshot): Pub
     scopesWalked: acc.scopesWalked,
     nodesWalked: acc.nodesWalked,
     inaccessibleFrames: acc.inaccessibleFrames,
-    recognizedCmpIds: [...acc.cmpIds].sort(),
+    recognizedCmpIds: [...acc.cmpIds].sort(compareByCodeUnit),
     tcfApiPresent: snapshot.tcfApiPresent,
     genericNoticeSignal: acc.genericNoticeSignal,
     acceptControl: acc.acceptControl,
