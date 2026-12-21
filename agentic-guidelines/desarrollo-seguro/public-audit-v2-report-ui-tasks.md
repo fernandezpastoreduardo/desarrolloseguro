@@ -314,7 +314,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - capturas;
   - el e2e de `public-portal.spec.ts` que afirma «Capturando el tráfico» o «Análisis de esta sesión» se actualiza en la misma tarea;
   - el objetivo Lighthouse `v2-progress` de UI-3 queda ≥ 96.
-- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 se mantienen hasta UI-17.
+- **Estado:** UI-9a aprobada por el desarrollador (2026-12-21): un análisis fallido muestra los siete pasos como «Sin información»; copy nuevo de la lámina aprobado; los literales #8a1d0e/#9c2414 pasaron a tokens (refactor previo a UI-17): `--ds-danger-ink` (chip/estado: #ffb9ae en oscuro, #8a1d0e en claro, ya existente) y `--ds-danger-text` (texto grande e iconos: #ff6a55 en oscuro, #9c2414 en claro, nuevo en `_themes.scss`). Una spec impide literales hexadecimales en los .scss de public-audit-v2/.
 - **Decisiones aprobadas por el desarrollador (2026-12-21):**
   - UI-10: el chip «Completo» usa tono neutro, sin check.
   - UI-13: las dos fases del estado del navegador comparten título y se distinguen por el eyebrow; el nombre accesible incluye el eyebrow.
@@ -362,6 +362,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - candidatos y pistas de Luna con su texto exacto y «no forma parte de la puntuación»;
   - «Cómo se formó la nota» va en `TechnicalDetails` cerrado, en lenguaje técnico.
 - **Aceptación:** pruebas de literalidad y vocabulario en verde; las pruebas actuales de hallazgos legales siguen en verde, o se actualizan en la misma tarea sin cambiar ningún texto jurídico.
+- **Estado:** implementada. `PublicAuditReportFindingsSection` pinta los bloques `legal-findings`, `legal-procedure` y `pending-findings` (`report/blocks/`) sobre `ReportBlock` y `FactCard` (nuevo en `ui/`), más dos plegables cerrados (otros hechos acreditados no legales y «Cómo se formó la nota»). Fuentes citadas como texto, sin anclas. Falta registrar los bloques en `report-block-registry.tsx` (otro PR).
 
 ### UI-12 · Recorrido del consentimiento
 
@@ -432,6 +433,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - sin «V2» visible en eyebrows ni títulos;
   - se retira la lista «Análisis de esta sesión».
 - **Aceptación:** los e2e y specs que afirman los textos antiguos se actualizan en la misma tarea; capturas.
+- **Estado:** implementada. `/app/v2/` abre `PublicAuditV2RequestView` (h1 «Mira qué hace una web con tus datos», tres pasos con pictograma, formulario de dominio sin casilla de autorización (retirada por #287) y enlace «Consultar informes anteriores» a `/app/v2/?view=history`, ruta nueva `view=history` en `public-audit-v2-routes.ts`). Al admitirse navega a la vista de progreso. La vista de historial actual sigue en `public-audit-v2-page.tsx` hasta UI-16b, sin «V2» en el eyebrow y sin la sección de solicitud.
 
 ### UI-16b · Vista «Consultar historial»
 
@@ -443,6 +445,7 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
   - sin informes: explicación y enlace a «Solicitar análisis»;
   - las rutas con `audit-host` y `audit-report` no cambian.
 - **Aceptación:** pruebas de vacío, error y lista; e2e del recorrido historial → informe; capturas.
+- **Estado:** implementada. `/app/v2/?view=history` y `?audit-host=` abren `PublicAuditV2HistoryView` (h1 «Consulta el historial de una web», formulario «Buscar informes», lista con fecha y hora de Madrid, estado llano y «Evaluación ética: N de 100» o «Sin nota · no se pudo comprobar lo suficiente», vacío con enlace a «Solicitar análisis»). Presentador puro y copy en `copy/history-view-copy.ts`; `public-audit-v2-page.tsx` solo carga datos. Rutas sin cambios. El historial no trae códigos de motivo de nota, así que el motivo es la frase única de la lámina.
 
 ### UI-17 · Integración, Lighthouse, limpieza y documentación
 

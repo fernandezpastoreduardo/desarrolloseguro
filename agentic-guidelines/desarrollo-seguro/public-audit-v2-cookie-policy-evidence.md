@@ -78,7 +78,7 @@ El catálogo de rastreadores solo reconoce proveedores curados y cookies de esos
 
 ## 6. Relación con otras specs
 
-- **T3 (clasificador de cookies no exentas, PR #289).** T3 clasifica con el catálogo. Esta spec añade una fuente de categoría solo para cookies que el catálogo no reconoce. T3 no cambia su comportamiento para cookies reconocidas (decisión 6). La integración se hace como tarea posterior a T3, sin alterar su contrato de cookies reconocidas.
+- **T3 (clasificador de cookies no exentas, PR #289, fusionado en main en `dcf42b30`).** T3 clasifica con el catálogo. Esta spec añade una fuente de categoría solo para cookies que el catálogo no reconoce. T3 no cambia su comportamiento para cookies reconocidas (decisión 6). La integración se hace como tarea posterior a T3, sin alterar su contrato de cookies reconocidas.
 - **Regla de ausencia de aviso.** E4 de [`public-audit-v2-no-notice-cookies.md`](public-audit-v2-no-notice-cookies.md) dice hoy que una cookie no reconocida por el catálogo no cuenta. La decisión 1 introduce una excepción para cookies declaradas. Esa excepción debe reflejarse en E4 cuando se implemente, no antes (sección 8, punto 5). Esta spec no cambia E4 ni la regla de ausencia.
 - **Regla A.** Hoy la regla A solo cualifica cookies de proveedores curados (ver [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md)). Si la evidencia de política debe alimentar también la regla A, es un punto pendiente (sección 8).
 - **Luna.** La política no entra en las entradas de Luna (entrada sin texto de la página, sin nombres de cookies), según [`public-audit-v2-luna-vision.md`](public-audit-v2-luna-vision.md).
@@ -91,7 +91,7 @@ Cada tarea tiene su prueba. Las tareas de implementación no empiezan hasta cerr
 - **CP1. Lector puro de declaraciones.** Módulo sin red que, dado el contenido de una página, extrae nombres declarados por categoría según R1 a R4. Pruebas con fixtures de tablas, listas, texto libre y encabezados de varias categorías. Bloqueado por los puntos 1 y 3 de la sección 8.
 - **CP2. Localizador de la página de cookies.** Selección de enlaces candidatos (R6), límite de una página, límites de tiempo y tamaño, y motivos cerrados de R7 y criterio 11. Pruebas con fixtures. Bloqueado por los puntos 2 y 4 de la sección 8.
 - **CP3. Lectura pasiva y registro mínimo.** Integra CP1 y CP2 en la observación pasiva, sin interacción (R8), con almacenamiento de R9. Pruebas con Chromium real. Bloqueado por CP1, CP2 y el punto 6 de la sección 8.
-- **CP4. Cruce con cookies observadas.** Aplica R10 y R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6 y 15. Depende de CP3 y de T3 (PR #289).
+- **CP4. Cruce con cookies observadas.** Aplica R10 y R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6 y 15. Depende de CP3. T3 (PR #289) ya está fusionado en main.
 - **CP5. Presentación y texto.** Línea «según la política del sitio» para los casos de CP4, si el abogado lo aprueba, y presentación de «política de cookies no leída». Depende de CP4 y del punto 7 de la sección 8.
 - **CP6. Integración y documentación.** Recorrido completo (criterio 16), documentación para humanos en `doc/` y limpieza de `wanna-bes.md`. Depende de CP5.
 
@@ -107,4 +107,3 @@ Cada punto se formula al desarrollador o al abogado por separado. No se resuelve
 6. **Hash (desarrollador).** Algoritmo del hash del texto leído. Por analogía con P14 sería SHA-256; no está confirmado para este caso. Bloquea CP3.
 7. **Publicación (abogado).** Si una declaración del propio sitio basta para el encuadre publicable, y si el texto «según la política del sitio» es aceptable. Bloquea CP5.
 8. **Fuente del CMP oficial (desarrollador).** Lista de CMP reconocidos con su URL oficial, dependiente del catálogo de CMP de la spec de ausencia de aviso (decisión Q8). Bloquea la parte de R5 en CP2.
-9. **Estado de T3 (desarrollador).** PR #289 (clasificador T3, rama `feat/non-exempt-cookies-classifier`) está abierto y sin fusionar a 2026-12-21. Confirmar cuándo se fusiona o si CP4 se apoya en esa rama antes de empezar CP4. Bloquea CP4.

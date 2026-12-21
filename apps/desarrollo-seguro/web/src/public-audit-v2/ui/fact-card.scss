@@ -1,0 +1,99 @@
+@use "../styles/report-tokens" as tk;
+
+// Lámina UI-0: .fact (y --fail, --pending)
+.ds-fact {
+  display: grid;
+  gap: tk.$space-xs + 2px;
+  margin-top: tk.$space-s;
+  padding: tk.$space-m + 2px;
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-card - 4px;
+  background: var(--ds-surface);
+
+  @media (max-width: tk.$breakpoint-mobile) {
+    padding: tk.$space-s + 2px;
+  }
+
+  &[data-level="legal-proven"] {
+    border-color: var(--ds-danger-border);
+    background: var(--ds-danger-bg);
+  }
+
+  &[data-level="pending-confirmation"] {
+    border-style: dashed;
+  }
+
+  &__chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: tk.$space-2xs;
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--ds-text);
+    font-size: tk.$type-h3;
+    line-height: 1.25;
+    overflow-wrap: anywhere;
+  }
+
+  &__text {
+    margin: 0;
+    color: var(--ds-text);
+    font-size: tk.$type-body - 1px;
+    overflow-wrap: anywhere;
+  }
+
+  &__note {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-small;
+    overflow-wrap: anywhere;
+  }
+
+  &__meta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-2xs tk.$space-m + 2px;
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-small;
+
+    > div {
+      display: flex;
+      gap: tk.$space-2xs;
+    }
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+    }
+  }
+
+  &__list {
+    margin: 0;
+    padding-left: tk.$space-m + 2px;
+    color: var(--ds-text);
+    font-size: tk.$type-small;
+  }
+
+  &__provision {
+    display: grid;
+    gap: tk.$space-2xs;
+    padding: tk.$space-xs tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-control;
+    background: var(--ds-row);
+  }
+}
+
+// Lista de tarjetas: semántica de lista sin viñetas.
+.ds-fact-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}

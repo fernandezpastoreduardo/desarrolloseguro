@@ -1,0 +1,88 @@
+@use "styles/report-tokens" as tk;
+
+// Vista «Solicitar análisis»: dos columnas en escritorio (formulario | pasos), una en móvil (lámina UI-0).
+.ds-request {
+  &__content {
+    display: grid;
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    gap: tk.$space-xl;
+    align-items: start;
+    width: min(100% - #{tk.$gutter * 2}, tk.$content-width);
+    margin-inline: auto;
+    margin-block: clamp(tk.$space-m, 5vw, tk.$space-2xl);
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      grid-template-columns: 1fr;
+      gap: tk.$space-m;
+    }
+  }
+
+  &__eyebrow {
+    margin: 0 0 tk.$space-2xs;
+    color: var(--ds-accent);
+    font-size: tk.$type-note;
+    font-weight: 700;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+  }
+
+  &__intro h1 {
+    max-width: 18ch;
+    margin: 0 0 tk.$space-s;
+    font-size: tk.$type-view-title;
+    line-height: 1.08;
+    text-wrap: balance;
+  }
+
+  &__lead {
+    max-width: 60ch;
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-lead;
+  }
+
+  &__history-link {
+    font-weight: 600;
+  }
+
+  &__steps {
+    h2 {
+      margin: 0 0 tk.$space-s;
+      font-size: tk.$type-section-title;
+    }
+
+    ol {
+      display: grid;
+      gap: tk.$space-xs;
+      margin: 0;
+      padding: 0;
+      list-style: none;
+    }
+
+    li {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: tk.$space-s;
+      align-items: center;
+      padding: tk.$space-s;
+      border: 1px solid var(--ds-border);
+      border-radius: tk.$radius-card-mobile;
+      background: var(--ds-surface);
+    }
+
+    h3 {
+      margin: 0 0 tk.$space-3xs;
+      font-size: tk.$type-body;
+    }
+
+    p {
+      margin: 0;
+      color: var(--ds-text-muted);
+      font-size: tk.$type-note;
+    }
+
+    .ds-pictogram {
+      width: 88px;
+    }
+  }
+}
