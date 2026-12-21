@@ -169,18 +169,50 @@ test("opens the V2 history route directly and shows an empty domain history", as
   await expect(page.getByText("Qué pasa al solicitarlo")).toBeVisible();
   await page.getByRole("link", { name: "Consultar informes anteriores" }).click();
   await expect(page).toHaveURL(/\/app\/v2\/\?view=history$/u);
-  await expect(page.getByRole("heading", { level: 1, name: "Informes de auditoría pública" })).toBeVisible();
-  await expect(page.getByText("Consulta el historial de un dominio o solicita un análisis nuevo.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Solicitar un análisis nuevo" })).toHaveAttribute("href", "/app/v2/");
 
   await page.getByLabel("Dominio", { exact: true }).fill("example.org");
-  await page.getByRole("button", { name: "Consultar historial" }).click();
+  await page.getByRole("button", { name: "Buscar informes" }).click();
   await expect(page).toHaveURL(/\/app\/v2\/\?audit-host=example\.org$/u);
-  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
-  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Todavía no hay informes de example.org" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/");
 
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Historial de example.org" })).toBeVisible();
-  await expect(page.getByText("Aún no hay informes V2 disponibles para example.org.")).toBeVisible();
+  await expect(page.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Todavía no hay informes de example.org" })).toBeVisible();
+});
+
+test("walks from the V2 history list to a report and back", async ({ page }) => {
+  const reportId = "123e4567-e89b-42d3-a456-426614174200";
+  const hosts = new Set<string>();
+  page.on("request", (request) => hosts.add(new URL(request.url()).host));
+  await page.route("**/api/desarrollo-seguro/v1/public-audit-v2/domains/example.org/history", async (route) => {
+    await route.fulfill({
+      json: [
+        { reportId, hostname: "example.org", status: "incomplete", completedAt: "2026-12-19T09:44:00.000Z", score: null },
+        { reportId: "123e4567-e89b-42d3-a456-426614174201", hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61 },
+      ],
+    });
+  });
+  await page.route(`**/api/desarrollo-seguro/v1/public-audit-v2/reports/${reportId}`, async (route) => {
+    await route.fulfill({ json: publicAuditReportV2Fixture("incomplete") });
+  });
+
+  await page.goto("/app/v2/?audit-host=example.org");
+  const list = page.getByRole("list", { name: "Informes de example.org" });
+  await expect(list.getByRole("listitem")).toHaveCount(2);
+  await expect(list).toContainText("Evaluación ética: 61 de 100");
+  await expect(list).toContainText("Sin nota · no se pudo comprobar lo suficiente");
+
+  await list.getByRole("link", { name: "Informe del 19 dic 2026, 10:44" }).click();
+  await expect(page).toHaveURL(`/app/v2/?audit-report=${reportId}&audit-host=example.org`);
+  await expect(page.getByRole("heading", { level: 1, name: "example.org" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Volver al historial de example.org" }).click();
+  await expect(page).toHaveURL("/app/v2/?audit-host=example.org");
+  await expect(page.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeVisible();
+  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
 });
 
 async function mockV2Admission(page: Page, jobId: string): Promise<string[]> {
