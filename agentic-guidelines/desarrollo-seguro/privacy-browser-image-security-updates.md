@@ -19,6 +19,7 @@ La imagen `development-security-privacy-browser`, basada en Playwright para Ubun
 - Verificación del 2026-12-18: Ubuntu noble declara corregida la versión instalada `1:4.13+dfsg1-4ubuntu3.4` y no hay versión más nueva.
 - Verificación del 2026-12-19: se mantiene la misma situación (versión instalada declarada corregida, sin versión posterior; Trivy sigue señalándola). Caducidad renovada hasta el 2026-12-20 (extendida hasta el 2026-12-21 en la segunda verificación del día).
 - Verificación del 2026-12-19 (segunda del día: investigación de la versión corregida y de trivy-db #726): se mantiene la misma situación (versión instalada declarada corregida, sin versión posterior; Trivy sigue señalándola por desfase de su base, issue aquasecurity/trivy-db #726). Caducidad renovada hasta el 2026-12-21.
+- El 2026-12-21 se volvió a verificar lo mismo: Ubuntu noble sigue declarando corregida la versión instalada `1:4.13+dfsg1-4ubuntu3.4` (publicada en security/updates el 2026-12-16) y no hay versión más nueva en el tracker de Launchpad; la página de Ubuntu para CVE-2026-150246 no cambia; el issue aquasecurity/trivy-db #726 sigue abierto y sin comentarios, así que Trivy sigue señalándola por desfase de su base. Caducidad renovada hasta el 2026-12-22.
 - Caducada la excepción, el hallazgo vuelve a bloquear el gate.
 
 ## Criterios de aceptación

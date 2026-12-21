@@ -121,3 +121,13 @@ Cada punto se formula al desarrollador o al abogado por separado. No se resuelve
 
 1. **Lista de CMP con URL oficial (desarrollador, implementación).** Lista de CMP reconocidos con su URL oficial, dependiente del catálogo de CMP de la spec de ausencia de aviso (decisión Q8). Bloquea la parte de R5 en CP2. Confirmar también la correspondencia de R7 entre límite excedido y motivo.
 2. **Encuadre publicable (abogado).** Si una declaración del propio sitio basta para el encuadre publicable, y si el texto «según la política del sitio» es aceptable para cookies que el catálogo no reconoce (R12). Además, el abogado revisa la lista de categorías de R1 antes de publicar. Bloquea CP5.
+
+## 9. Notas de implementación CP2
+
+Módulos en `apps/desarrollo-seguro/worker/src/public-audit-v2-cookie-policy-*.ts`. La lista de CMP reconocidos se inyecta por parámetro; no hay lista por defecto (sección 8, punto 1).
+
+- **Selector (Q9, R6).** Coincidencia de host exacta: el sitio o el host de la URL oficial de un CMP. Los subdominios no cuentan como «mismo dominio». «Cookies» se busca sin distinguir mayúsculas en el texto del enlace y en la ruta. La prioridad 2 exige ubicación aviso o pie; cualquier otro candidato del sitio es prioridad 3.
+- **Límites (Q7, R7).** Tamaño excedido (cuerpo o navegador) = `too_large`. Tiempo agotado o más de 3 peticiones = `inaccessible`. El navegador cuenta como una petición. Una redirección fuera de los hosts permitidos, o sin `Location`, = `inaccessible`. Un tipo de contenido que no es HTML ni texto plano = `not_interpretable`. Estados 404 y 410 = `not_found`; otros estados de error = `inaccessible`.
+- **Utilidad del contenido (R8).** Se considera utilizable un cuerpo con alguna tabla o con al menos 200 caracteres de texto visible, sin contar scripts, estilos, `noscript` ni plantillas. Umbral de implementación de CP2, pendiente de revisión.
+- **Sin puerto de navegador inyectado**, una lectura HTTP no utilizable termina como `not_interpretable`. Si el presupuesto de peticiones ya está agotado al necesitar el navegador, termina como `inaccessible`.
+- **Seguridad de red.** Solo HTTPS, sin credenciales ni puertos distintos de 443. Se rechazan IP literales y nombres internos no públicos. La resolución DNS del adaptador HTTP rechaza cualquier dirección no pública. Sin cookies, sin cuerpo de petición y con `accept-encoding: identity`.
