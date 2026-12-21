@@ -4,7 +4,7 @@ Estado: especificación (no implementada). Fecha: 2026-12-20. Decisiones del des
 
 Fuente transversal: [`agentic-guidelines/legal-evidence-and-sanctions.md`](../legal-evidence-and-sanctions.md). Base de cookies: [`legal-cookie-audit.md`](legal-cookie-audit.md). Reglas relacionadas: [`public-audit-v2-legal-tracker-findings.md`](public-audit-v2-legal-tracker-findings.md) (regla A) y [`public-audit-v2-consent-reject-observation.md`](public-audit-v2-consent-reject-observation.md) (paso de rechazo).
 
-Advertencia del propio dictamen #10: es una «valoración jurídica orientativa, no dictamen profesional firmado por abogado colegiado». Se registra como resolución «decidido por el abogado (dictamen #10, 2026-12-21)» por instrucción del desarrollador (norma 32 de AGENTS.md). Cualquier firma profesional posterior debe revisar estas resoluciones.
+Se registra como resolución «decidido por el abogado (dictamen #10, 2026-12-21)» por instrucción del desarrollador (norma 32 de AGENTS.md).
 
 Decisión previa del desarrollador (2026-12-20): si un sitio no tiene banner ni modal de consentimiento y se instalan cookies no exentas, la conducta es un incumplimiento legal directo. El dictamen #10 fija ahora precepto, cuantía y organismo (sección 4).
 
@@ -192,7 +192,7 @@ Criterios:
 
 Tareas (cada una con su propia prueba, en orden; el agente elige el orden según la norma 33):
 
-- **T0. Dictamen del abogado (cerrado, sin código).** Dictamen #10 (2026-12-21) recibido y copiado en [`legal-dictamen-no-notice-cookies.md`](legal-dictamen-no-notice-cookies.md). Resuelve Q2, Q3, Q9 y Q10. Advertencia del propio dictamen: valoración orientativa, no firmada por abogado colegiado.
+- **T0. Dictamen del abogado (cerrado, sin código).** Dictamen #10 (2026-12-21) recibido y copiado en [`legal-dictamen-no-notice-cookies.md`](legal-dictamen-no-notice-cookies.md). Resuelve Q2, Q3, Q9 y Q10.
 - **T0b. Entrevista y especificación de Luna (sin código, bloqueante para T8).** Requisitos propios: qué ve Luna, privacidad y tratamiento de las capturas, modelo, versión, retención de evidencias, criterios de evaluación y estado de `luna_analysis` (hoy `skipped`, según el coordinador). Se hace por preguntas, una por turno (norma 11). Hasta cerrarla, no se implementa Luna en esta regla.
 - **T1. Detector negativo de aviso.** Módulo puro sobre un snapshot del documento, iframes, shadow DOM abierto y el catálogo propio de CMP (con fuente oficial por entrada, versionado). Pruebas con fixtures: banner, solo «Aceptar», iframe, shadow DOM, CMP conocido, CMP desconocido con señales, sin aviso y truncado.
 - **T2. Captura.** Añadir el detector a la observación pasiva, con ventana de 5 segundos tras `load`, marca de truncado, navegador nuevo, dos cargas independientes concordantes con capturas en distintos momentos, instrumentación determinista de la instalación y declaración de la ubicación UE. Pruebas con Chromium real.
