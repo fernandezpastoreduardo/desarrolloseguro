@@ -111,7 +111,7 @@ Cada tarea tiene su prueba. Las tareas de implementación no empiezan hasta cerr
 - **CP1. Lector puro de declaraciones.** Módulo sin red que, dado el contenido de una página, extrae nombres declarados por categoría según R1 a R4. Pruebas con fixtures de tablas, listas, texto libre, sinónimos de R1 y encabezados de varias categorías. Sin bloqueo pendiente.
 - **CP2. Localizador y lector de la página de cookies.** Selección de enlaces candidatos (R6 y Q9), método HTTP directo con recurso a navegador (R8), límites de Q7 (R7), motivos cerrados y lista de CMP oficiales (R5). Pruebas con fixtures. Desbloqueado el 2026-12-21 con la lista cerrada de la sección 8, punto 1.
 - **CP3. Lectura pasiva y registro mínimo.** Integra CP1 y CP2 en la observación pasiva, sin interacción (R8), con almacenamiento de R9 y hash de Q11. Pruebas con Chromium real para el caso de uso del navegador. Depende de CP1 y CP2.
-- **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3. T3 (PR #289) ya está fusionado en main.
+- **CP4. Cruce con cookies observadas.** Aplica R10, R11 y la decisión 6 sobre las cookies no reconocidas por el catálogo. Pruebas de los criterios 1 a 6, 15 y 16. Depende de CP3. T3 (PR #289) ya está fusionado en main. Implementado: ver sección 12 (la clasificación por política queda sustituida por el dictamen #11).
 - **CP5. Presentación y texto.** Línea «según la política del sitio» para los casos de CP4 no reconocidos por el catálogo (R12), si el abogado lo aprueba, y presentación de «política de cookies no leída». Depende de CP4 y de la sección 8, punto 2.
 - **CP6. Integración y documentación.** Recorrido completo (criterio 17), documentación para humanos en `doc/` y limpieza de `wanna-bes.md` de lo implementado. Depende de CP5.
 
@@ -143,6 +143,7 @@ Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy
 - **Orden de lectura.** HTTP directo primero; el navegador es opcional y, sin puerto inyectado, una lectura HTTP no utilizable termina como `not_interpretable`.
 - **Puerto de navegador real (Chromium).** No implementado en CP3. Queda pendiente: el puerto sigue siendo solo un contrato (`PolicyBrowserPort`) y su prueba de integración con Chromium en loopback no existe todavía.
 - **Fuera de alcance de CP3.** Cruce con cookies observadas (CP4) y presentación (CP5).
+
 ## 11. Decidido por el abogado, sustituye a la decisión previa (dictamen #11, 2026-12-21)
 
 Fuente: [`legal-dictamen-cookie-policy-not-applicable.md`](legal-dictamen-cookie-policy-not-applicable.md), secciones 3, 4 y 5. Por la norma 32 de `AGENTS.md`, el dictamen prevalece sobre las decisiones previas indicadas en cada punto. Cada cambio se registra como «decidido por el abogado, sustituye a la decisión previa». Las secciones 3 a 9 siguen vigentes salvo en lo que aquí se indica.
@@ -252,3 +253,17 @@ No se resuelven por inferencia (norma 10). Son decisiones del desarrollador.
 - **Límites que siguen vigentes:** Q7 (una sola página adicional, con límites de tiempo, tamaño y peticiones), R8 (sin interacción) y la regla de que ninguna clasificación nace solo de la política (sección 11.3).
 
 Pendientes que quedan abiertos: P-C (criterio de sustitución para cookies no reconocidas) y P-E (lista de CMP con URL oficial). La lista de categorías R1, que el dictamen no menciona, sigue pendiente de revisión del abogado.
+
+
+## 12. Notas de implementación CP4 (cruce con cookies observadas)
+
+Módulos en `apps/desarrollo-seguro/worker/src/`: `public-audit-v2-cookie-policy-cross-check.ts` (orquestador: indexa las declaraciones por nombre exacto y consulta el catálogo), `public-audit-v2-cookie-policy-cross-check-rules.ts` (reglas puras por cookie), `public-audit-v2-cookie-policy-cross-check-types.ts` y `public-audit-v2-cookie-policy-cross-check-fixtures.ts`. Sin red, sin DOM, sin texto de la política en la entrada ni en la salida.
+
+- **Entrada.** La lectura de CP1 (solo nombres y categorías), las observaciones de la primera carga limpia en `before_consent`/`initial` (R11; el llamador garantiza esa procedencia) y el hostname del sitio. El catálogo se inyecta.
+- **Cuatro dimensiones por cookie**, según el dictamen #11, 10.3: `declaredPurpose` (`declared`, `ambiguous`, `not_declared`, `policy_not_read`), `observedBehavior` (`installed_before_choice`), `verifiedPurpose` (`catalog_match` con proveedor y base, o `not_verified`) y `legalClassification` (`non_exempt`, `indeterminate` o `unrecognized`).
+- **Prevalencia del catálogo (decisión 6).** Si el catálogo reconoce la cookie, su categoría de no exención define `legalClassification`. Una declaración distinta de la política se registra como `discrepancy` (`declared_category_differs_from_catalog`), sin efecto en la clasificación ni en la puntuación.
+- **La política no clasifica sola.** Una cookie no reconocida nunca es `non_exempt`: con una declaración única queda `indeterminate` con motivo `policy_only_pending_decision` (espera P-C); con declaraciones contradictorias, `indeterminate` con motivo `policy_ambiguous`; sin declaración o sin lectura, `unrecognized`.
+- **Discrepancia.** Solo existe si la política declara la cookie y ninguna de sus categorías coincide con la del catálogo. Una categoría declarada «seguimiento» (`tracking`) no tiene equivalente en el catálogo y, por tanto, genera discrepancia frente a cualquier categoría del catálogo; queda pendiente confirmar esa lectura.
+- **Sin política leída (decisión 5).** `policyRead: false` y `declaredPurpose: policy_not_read`; el resultado de las cookies reconocidas no cambia y las no reconocidas quedan `unrecognized`.
+- **Salida.** Solo nombres observados, dimensiones y discrepancia. No incluye texto, citas, URLs, fragmentos, puntuación ni enlaces al informe. La persistencia (R9) y la presentación (CP5) quedan fuera de CP4.
+- **Criterios cubiertos.** 1 (sustituido: nunca no exenta por política), 2, 3, 4, 5, 6 y 13 (salida sin texto). El 15 (efecto nulo sobre el detector de aviso) y el 16 (selección de enlaces) se verifican en CP6 y CP2 respectivamente. Las pruebas están en `public-audit-v2-cookie-policy-cross-check-rules.spec.ts` y `public-audit-v2-cookie-policy-cross-check.spec.ts`.
