@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
+import { E2E_HOST, E2E_ORIGIN } from "./support/e2e-origin.js";
 
 const JOB_ID = "123e4567-e89b-42d3-a456-426614174000";
 
@@ -7,7 +8,7 @@ test.beforeEach(async ({ page }) => {
   await page.context().addCookies([{
     name: "ds-first-entry-notice-dismissed",
     value: "1",
-    url: "http://127.0.0.1:4173/",
+    url: `${E2E_ORIGIN}/`,
     sameSite: "Lax",
   }]);
 });
@@ -212,7 +213,7 @@ test("walks from the V2 history list to a report and back", async ({ page }) => 
   await page.getByRole("link", { name: "Volver al historial de example.org" }).click();
   await expect(page).toHaveURL("/app/v2/?audit-host=example.org");
   await expect(page.getByRole("heading", { level: 1, name: "Consulta el historial de una web" })).toBeVisible();
-  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+  expect([...hosts]).toEqual([E2E_HOST]);
 });
 
 async function mockV2Admission(page: Page, jobId: string): Promise<string[]> {
@@ -789,5 +790,5 @@ test("shows the V2 report with one header, one footer, one h1 and no section anc
   await expect(page.getByRole("heading", { level: 1 })).toHaveCount(1);
   await expect(page.getByRole("navigation", { name: "Secciones del informe" })).toHaveCount(0);
   await expect(page.locator(".ds-audit-report a[href^='#']")).toHaveCount(0);
-  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+  expect([...hosts]).toEqual([E2E_HOST]);
 });

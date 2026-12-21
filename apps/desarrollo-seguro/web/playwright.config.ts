@@ -1,6 +1,7 @@
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_ORIGIN, E2E_PORT } from "./e2e/support/e2e-origin.js";
 
-const PORTAL_BASE_URL = "http://127.0.0.1:4173/app/";
+const PORTAL_BASE_URL = `${E2E_ORIGIN}/app/`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -22,7 +23,7 @@ export default defineConfig({
     },
   ],
   webServer: {
-    command: "pnpm run dev --host 127.0.0.1 --port 4173 --strictPort",
+    command: `pnpm run dev --host 127.0.0.1 --port ${E2E_PORT} --strictPort`,
     url: PORTAL_BASE_URL,
     reuseExistingServer: false,
     timeout: 30_000,
