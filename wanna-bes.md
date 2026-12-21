@@ -457,3 +457,7 @@ lockfile y los gates de CI siguen funcionando sin ellas en producción.
 ## Motor multi-CMP del diseño del consentimiento (tareas 3-9)
 
 Aplazado por decisión del desarrollador (2026-12-19), porque «no es una situación normal». La spec [`public-audit-v2-consent-design-multi-cmp.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-design-multi-cmp.md) y el dictamen #5 quedan como referencia. El localizador por mecanismo (tarea 2) ya está fusionado y producción no lo usa; el motor requiere que la captura entregue geometría, visibilidad y clave de mecanismo por control.
+
+## Alimentar la regla A con la política de cookies del sitio
+
+Aplazado por decisión del desarrollador (2026-12-21). La evidencia de la política de cookies del sitio alimenta solo la regla de ausencia de aviso (E4). Alimentar también la regla A (`tracker_storage_without_consent`, que hoy solo cualifica cookies de proveedores curados) queda pendiente de una medición previa: cuántas cookies de seguimiento declaradas por la política no reconoce el catálogo, sobre una muestra de sitios revisada antes de decidir. Su especificación vive en [`public-audit-v2-cookie-policy-evidence.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-policy-evidence.md), sección 4, R13.
