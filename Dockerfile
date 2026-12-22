@@ -6,7 +6,7 @@ WORKDIR /workspace
 
 FROM node-base AS pnpm-base
 
-RUN npm install --global pnpm@12.5.1
+RUN npm install --global pnpm@12.10.0
 
 FROM node-base AS node-runtime-base
 
@@ -137,7 +137,7 @@ ENV NODE_ENV=production \
 
 WORKDIR /workspace
 
-RUN npm install --global pnpm@12.5.1 \
+RUN npm install --global pnpm@12.10.0 \
     && apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get upgrade --yes --no-install-recommends \
     && rm -rf /usr/lib/node_modules/npm /usr/local/lib/node_modules/npm \
