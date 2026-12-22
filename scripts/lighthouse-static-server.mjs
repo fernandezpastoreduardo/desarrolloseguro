@@ -4,6 +4,7 @@ import { readFile, stat } from "node:fs/promises";
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
 import { extname, resolve, sep } from "node:path";
+import { publicCacheControl } from "./public-cache-policy.mjs";
 
 const gzipAsync = promisify(gzip);
 const COMPRESSIBLE_TYPES = new Set([
@@ -175,7 +176,7 @@ export function createLighthouseStaticServer({ distDirectory, key, cert, apiFixt
     const contentType = lighthouseMimeType(filePath);
     const encoded = await encodeLighthouseResponse(contentType, request.headers["accept-encoding"], originalBody);
     const headers = {
-      "Cache-Control": filePath === resolve(root, "index.html") ? "no-store" : "public, max-age=31536000, immutable",
+      "Cache-Control": publicCacheControl(new URL(request.url ?? "", "https://127.0.0.1").pathname),
       "Content-Length": encoded.contentLength,
       "Content-Type": contentType,
       Vary: encoded.vary,

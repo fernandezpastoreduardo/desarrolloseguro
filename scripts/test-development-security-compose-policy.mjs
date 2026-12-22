@@ -303,12 +303,15 @@ assert.match(
 );
 assert.match(
   nginx,
-  /location = \/desarrollo-seguro\/badge-widget\.js \{\s+add_header Cross-Origin-Resource-Policy "cross-origin" always;\s+add_header Cache-Control "no-store" always;\s+try_files \$uri =404;\s+\}/u,
-  "only the public badge widget opts into cross-origin embedding under COEP",
+  /location = \/desarrollo-seguro\/badge-widget\.js \{\s+add_header Cross-Origin-Resource-Policy "cross-origin" always;\s+add_header Cache-Control "no-cache" always;\s+try_files \$uri =404;\s+\}/u,
+  "only the public badge widget opts into cross-origin embedding under COEP and is revalidated, never stored",
 );
 assert.doesNotMatch(nginx, /location = \/desarrollo-seguro\/badge-api\.mjs/u,
   "the verification helper is bundled into the single SRI-pinned entry script");
-assert.match(nginx, /location \^~ \/desarrollo-seguro\/ \{\s+add_header Cache-Control "no-store" always;/u);
+assert.match(nginx, /location ~\* "\^\/desarrollo-seguro\/\.\+\\\.html\$" \{\s+add_header Cache-Control "no-store" always;/u,
+  "HTML pages are never stored");
+assert.match(nginx, /location \/desarrollo-seguro\/ \{\s+add_header Cache-Control "no-cache" always;\s+try_files \$uri =404;/u,
+  "other public resources are revalidated with their ETag (static-cache-versioning.md)");
 assert.match(nginx, /location \/app\/ \{\s+add_header Cache-Control "no-store" always;\s+try_files \$uri \$uri\/ \/app\/index\.html/u);
 assert.doesNotMatch(nginx, /location \^~ \/app\//u, "hashed asset locations must remain eligible for immutable caching");
 assert.match(nginx, /Cache-Control "public, max-age=31536000, immutable"/u);

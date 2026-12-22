@@ -59,12 +59,17 @@ const publicAssets = [
 const badgeWidgetStylesPath = resolve(repositoryRoot, "desarrollo-seguro/badge-widget.scss");
 const badgeWidgetLogoPath = resolve(repositoryRoot, "desarrollo-seguro/assets/desarrollo-seguro-logo-v1.svg");
 
+// Nombre con huella de contenido de la hoja pública: cambia siempre que cambia el CSS servido.
+export function fingerprintStylesheetName(css) {
+  const digest = createHash("sha256").update(css).digest("hex").slice(0, 16);
+  return `site-${digest}.css`;
+}
+
 export async function buildPublicSiteAssets(outputDirectory = defaultOutputDirectory) {
   const { css } = sass.compile(sourcePath, { style: "compressed", sourceMap: false });
   const { css: badgeWidgetCss } = sass.compile(badgeWidgetStylesPath, { style: "compressed", sourceMap: false });
   const logoSvg = await readFile(badgeWidgetLogoPath, "utf8");
-  const digest = createHash("sha256").update(css).digest("hex").slice(0, 16);
-  const stylesheetName = `site-${digest}.css`;
+  const stylesheetName = fingerprintStylesheetName(css);
   const assetDirectory = join(outputDirectory, "assets");
   const publicSiteDirectory = join(outputDirectory, "desarrollo-seguro");
   await Promise.all([
