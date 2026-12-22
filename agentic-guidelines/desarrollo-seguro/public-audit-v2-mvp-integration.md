@@ -87,6 +87,14 @@ Banderas, en el patrón del proyecto (`DS_PUBLIC_AUDIT_V2_*_ENABLED`, valor por 
 - si no hay cookies no exentas instaladas antes de elegir, la etapa es `not_applicable`: la regla de ausencia solo actúa sobre ellas;
 - si las hay, la etapa es `indeterminate` con motivo `absence_pending_luna`. La nota queda provisional y sin sello.
 
+**Señal interna `nonExemptCookiesBeforeChoice` (decidido 2026-12-22, coordinador).** Dato interno del pipeline, no parte de `consentStage` publicado ni de su validación de claves exactas. Lo calcula `decideConsentStage` antes de cualquier salida temprana y viaja hasta el compositor de la nota V3 (`scoreV3OptionFor`), que lo convierte en `nonExemptCookiesBeforeChoice` de la fuente. Valores:
+
+- `true`: en ambas cargas concordantes hay cookies no exentas reconocidas antes de elegir. Ausencia: `indeterminate` (`absence_pending_luna`).
+- `false`: en ambas cargas concordantes no hay ninguna. Ausencia: `not_applicable`. Esto incluye los controles de consentimiento sin cookies no exentas y las salidas tardías por motivo `unrecognized_*`, `located_unread` o `consent_control_without_context`, porque la regla solo mira cookies no exentas.
+- `null`: no determinable. Cargas discordantes, primera carga con problema (`firstLoadProblem`), ubicación no declarada, o lectura de cargas fallida. Ausencia: `indeterminate`, sin inventar valor.
+
+Pruebas: un caso por valor y uno por cada salida temprana relevante; y una prueba de que el informe publicado es byte a byte igual con y sin el cambio (la señal no entra en `consentStage` ni en el informe).
+
 **Nota V3.** Se calcula con `assessPublicAuditScoreV3`. Con alguna etapa `indeterminate`, `provisional` es verdadero y `sealAllowed` es falso (que no se publica, sección 9, Q7). `completeness` es `partial`.
 
 **Observación esencial (`essentialObservation`).** Propuesta de correspondencia a validar contra la nota V2 actual en la tarea T5:
@@ -249,6 +257,7 @@ Criterios de aceptación de T2b-4: T2b4-AC1 un fallo de entrada, de adaptador o 
 - **Escenarios obligatorios:** T7-E1 solo cookies exentas, cargas concordantes, política localizada → `not_applicable` y nota provisional según Q3 (sección 9). T7-E2 cookie reconocida no exenta → `applicable` y flujo de rechazo. T7-E3 cargas discordantes → `incomplete`. T7-E4 truncado → `incomplete`. T7-E5 control de consentimiento presente → flujo normal. T7-E6 informe antiguo → se muestra igual. T7-E7 banderas apagadas → salida idéntica a la actual. T7-E8 cookie no reconocida declarada solo por la política → `indeterminate`.
 - **Pruebas:** integración completa con Chromium real y loopback; si toca persistencia, `pnpm ci:verify postgres` en cluster aislado (limpio, eliminado al terminar).
 - **Bandera:** las tres, con sus valores por defecto.
+- **E6, informe publicado antes de las banderas (definición).** Un informe guardado sin `consentStage`, sin `scoreV3` y sin `nonExemptCookiesBeforeChoice` se lee y se muestra igual que antes. **Alcance:** API de lectura (`PublicAuditV2ReadService`), parser de core (`parsePublicAuditStoredReportV2`) y vista web del informe. **Criterios:** E6-AC1 la API devuelve el informe sin las claves `consentStage` ni `scoreV3`, con `score` igual a la nota V2 y `methodology: "previous"` en el historial. E6-AC2 el parser de core acepta el informe antiguo sin rellenar valores por defecto. E6-AC3 la vista web no muestra el bloque de etapa de consentimiento (`.ds-consent-stage`) ni la nota V3 provisional, y no emite errores ni avisos en consola. **Fixtures:** el agregado real `apps/desarrollo-seguro/test-fixtures/public-audit-v2-browser-aggregate.json` (sin campos nuevos, verificado) y `publicAuditReportV2Fixture("complete")`. **Pruebas:** módulo en API, core y web; sin e2e en esta tarea.
 
 ## 8. Criterios de aceptación del MVP
 
@@ -285,6 +294,11 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
     - Con el conjunto de contenedores vacío, el único criterio operativo es el de diálogo/región con vocabulario de cookies.
 - **Q14. Corroboración de `ambiguous` (T2b).** Decidido por el desarrollador (2026-12-22): un control `ambiguous` (p. ej. «OK», «De acuerdo») queda corroborado solo si, en el mismo mecanismo o contenedor, existe otro control con contexto de aceptar, rechazar o configurar. Si no, queda sin corroboración (dictamen #13, 2.a).
 - **Q15. Dos cargas y presupuesto (T2b).** Decidido por el desarrollador (2026-12-22): las dos cargas son independientes, cada una con navegador nuevo y **su propio presupuesto de observación**. No comparten presupuesto de la ejecución.
+- **Q16. Flags del piloto noindex (T7).** Decidido por el desarrollador (2026-12-22, confirmado por el coordinador): `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`, `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED` y `DS_PUBLIC_AUDIT_V2_COOKIE_POLICY_READ_ENABLED` pueden quedar **encendidas** en `compose.production.yaml`. Es el piloto noindex sin usuarios reales, decisión previa del usuario. Cambiarlo requiere decisión explícita.
+- **Q17. Señal interna de ausencia (T5c).** Decidido por el coordinador (2026-12-22): `nonExemptCookiesBeforeChoice` viaja por el pipeline interno (sección 7, «Señal interna») y no se publica en `consentStage`. Su valor se deriva de las dos cargas, no de la etapa publicada.
+- **Q18. Golden con banderas apagadas (T7).** Verificado 2026-12-22: el informe publicado con las banderas apagadas (dos casos: sin cookies y con una cookie no exenta) coincide byte a byte con el generado por el código base `00942145` (`worker/src/fixtures/public-audit-v2-flags-off-golden.json`). Se regenera solo con `DS_GOLDEN_WRITE=1` sobre el código base.
+- **Q19. Fuente de catálogo entre procesador y etapa (T7, pendiente).** La observación principal clasifica cookies con el catálogo inyectado al procesador, pero la etapa de consentimiento clasifica con el catálogo integrado (`classifyTrackerCookie` y `countNonExemptCookies`). En producción ambos son el catálogo por defecto, pero no hay garantía de igualdad. Unificarlo obliga a pasar el catálogo por procesador, `observeConsentStage`, `publishConsentStage`, adaptador y lectura de claves (unos seis módulos). Queda como tarea aparte; la prueba E2 usa una cookie que el catálogo integrado reconoce. **Resuelto en la sección 13 (trozo 1, 2026-12-22).**
+- **Estado T7 (2026-12-22):** verificados en el recorrido del procesador E1 a E5, E7 y E8, y la nota V3 con banderas encendidas (E1: numérica, no provisional, sin tope, cobertura en rango; E2: provisional y parcial). No verificado: E6 (presentación del informe antiguo, fuera de esta rama). Por eso `doc/` y `wanna-bes.md` no se han actualizado todavía.
 
 ## 10. Relación con otras specs
 
@@ -310,3 +324,32 @@ Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-di
 - **T5-AC3.** Sin nota (`score: null`): etiqueta «Sin nota», con texto genérico cuando no hay causa concreta. Sustituye «Nota no disponible».
 - **Q8 (tope 50).** El texto visible del tope es el literal del dictamen n.º 16 con su enlace (spec de dimensiones, 16.4). No se reutiliza el texto del veredicto.
 - **Criterios de aceptación nuevos.** Los ocho requisitos del dictamen, sección 3 (spec de dimensiones, 16.9), se añaden a la aceptación del MVP. No cambian las pruebas de T5-AC1 a T5-AC6.
+
+## 13. Q19: fuente única del catálogo en la etapa de consentimiento
+
+**Alcance de este trozo (1 de N).** La etapa de consentimiento clasifica cookies y claves de almacenamiento con el catálogo que recibe el procesador, no con el integrado. Este trozo solo cambia esa ruta. No cambia la forma publicada de `consentStage`, ni la validación de entrada de core, ni el informe con banderas apagadas.
+
+**Fuente única.** `dependencies.catalog.classifier` (`PrivacyTrackerCatalog`, ya inyectado en `createPublicAuditV2BrowserProcessor`) es el único reconocedor de la etapa de consentimiento. El tipo es `Pick<PrivacyTrackerCatalog, "classifyTrackerCookie">`.
+
+**Cadena y módulos afectados (en orden de llamada):**
+
+1. Procesador (`public-audit-v2-browser-processor.ts`): `observeConsentStage` pasa `dependencies.catalog.classifier` a la decisión.
+2. Decisión (`public-audit-v2-consent-stage-decision.ts`): `decideConsentStageFromLoads` recibe `recognizer` y lo pasa a la publicación.
+3. Publicación (`public-audit-v2-consent-stage-publication.ts`): `publishConsentStage(input, recognizer)`. El recognizer es un argumento aparte de la entrada de datos, así que la validación de entrada no cambia.
+4. Adaptador de observación (`public-audit-v2-consent-stage-input-adapter.ts`): `adaptConsentStageObservation(observation, recognizer)`.
+5. Adaptador de carga (`public-audit-v2-consent-stage-load-adapter.ts`): `adaptConsentStageLoad(observation, policy, recognizer)`.
+6. Lectura de claves (`public-audit-v2-consent-stage-key-reading.ts`): `readConsentStageKeys(browser, policy, recognizer)`. Sustituye la llamada directa a `classifyTrackerCookie` para las claves desconocidas.
+7. Clasificador (`public-audit-non-exempt-cookies-classifier.ts` y `public-audit-v2-notice-two-loads-load-reading.ts`): `countNonExemptInstallations(observation, recognizer)` con recognizer obligatorio.
+
+**Reglas.**
+
+- En toda la ruta de consentimiento, `recognizer` es un parámetro obligatorio sin valor por defecto. Ningún llamador de producción puede omitirlo.
+- La lectura de notice (`readNoticeLoad`, usado solo por `public-audit-v2-notice-two-loads.ts`, que no tiene llamadores de producción) sigue con el catálogo integrado, pasado de forma explícita. Queda anotado como deuda de un trozo posterior; no es la etapa de consentimiento.
+- `countNonExemptCookies` pierde su valor por defecto. Sus llamadores pasan el reconocedor de forma explícita.
+
+**Criterios de aceptación.**
+
+- AC1. Un catálogo inyectado distinto del integrado produce la clasificación del inyectado en `adaptConsentStageLoad`, `readConsentStageKeys` y `publishConsentStage` (cookies no exentas, claves desconocidas y `nonExemptCookiesBeforeChoice`).
+- AC2. Con el catálogo por defecto, `publishConsentStage` y el adaptador producen exactamente los mismos valores que antes del cambio. El golden de banderas apagadas (`fixtures/public-audit-v2-flags-off-golden.json`) coincide byte a byte.
+- AC3. `consentStage` publicado y la validación de core no cambian.
+- AC4. El procesador pasa el clasificador de `dependencies.catalog` a la etapa; un test de procesador comprueba que el catálogo inyectado gobierna la etapa.
