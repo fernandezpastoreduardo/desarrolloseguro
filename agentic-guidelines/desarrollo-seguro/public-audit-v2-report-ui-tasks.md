@@ -511,13 +511,21 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** pruebas de literalidad; «evaluación ética» en la lista de vocabulario prohibido de la interfaz V2 y comprobada sobre todas las fixtures; e2e en verde; capturas 390 y 1440 en claro y oscuro; Lighthouse de `v2-report` y `v2-history` móvil ≥ 96.
 - **Estado:** implementada (feat/v2-report-ui-23).
 
+### T6-1 · Nota V3 en el veredicto del informe
+
+- **Objetivo:** mostrar `scoreV3` bajo «Evaluación global» con los textos del dictamen n.º 16 (D3, D4, D5, D6) y sustituir `capsLegalSentence` y «Rúbrica anterior».
+- **Archivos:** `copy/score-v3-copy.ts` (y su spec), `copy/verdict-copy.ts`, `report/blocks/verdict-*` (presentador, cabecera, bloque, scss, specs), fixtures de `report/public-audit-report-test-fixture.ts` y `e2e/`.
+- **Reglas:** spec §12. Sin tocar core, API, worker ni `/app/` V1; cobertura y enlace al hallazgo solo cuando existan `resolvedChecks`/`totalChecks`/`appliedCapFindingRef` en el DTO.
+- **Aceptación:** spec §12.4.
+- **Estado:** implementada (feat/v2-report-t6-1-score-v3): nota V3 con «Provisional», literales D3/D4/D5/D6 versionados, «Metodología anterior» y «Sin nota»; cobertura y enlace al hallazgo pendientes de T6-0.
+
 ### F1–F4 · Bloques futuros
 
 Cada uno sigue el criterio de la spec §7 y empieza solo cuando su dato exista en `PublicAuditPublishedReportV2`:
 
 - **F1 · Rendimiento:** `performanceMeasurements`, según la spec del laboratorio.
 - **F2 · Accesibilidad:** dictamen #9, peso cero, vocabulario prohibido propio.
-- **F3 · Dimensiones:** según la spec de puntuación, bajo «Evaluación global», con «rúbrica anterior» para los informes viejos.
+- **F3 · Dimensiones:** según la spec de puntuación, bajo «Evaluación global», con «Metodología anterior» para los informes viejos (dictamen 16, D4).
 - **F4 · Prácticas de consentimiento y diseño multi-CMP:** dictámenes #3–#8, sin cuantías.
 
 Cada brief se redacta cuando se aborde, copiando el preámbulo común.
