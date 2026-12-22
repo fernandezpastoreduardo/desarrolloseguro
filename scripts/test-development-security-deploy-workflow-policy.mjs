@@ -50,10 +50,13 @@ assert.match(imageBuildJob, /name: Set up pnpm/u);
 assert.match(imageBuildJob, /name: Set up Node\.js/u);
 assert.match(imageBuildJob, /basicConstraints=critical,CA:FALSE/u);
 assert.match(publicAuditLab04, /-addext 'basicConstraints=critical,CA:FALSE'/u);
+const beforeDeploy = workflow.split("\n  deploy:\n", 1)[0] ?? "";
+const qualityAggregatorJob = beforeDeploy.match(/^  quality-gates:\n([\s\S]*?)(?=^  e2e:)/mu)?.[1];
+assert.ok(qualityAggregatorJob, "the quality-gates aggregator must be defined before E2E");
 assert.doesNotMatch(
-  workflow.split("\n  deploy:\n", 1)[0] ?? "",
+  beforeDeploy.replace(qualityAggregatorJob, ""),
   /^\s+needs:/mu,
-  "quality, E2E, PostgreSQL, dependency audit, and image jobs must run independently",
+  "only the quality-gates aggregator may depend on other jobs; E2E, PostgreSQL, dependency audit and image jobs must run independently",
 );
 assert.doesNotMatch(
   workflow,
@@ -62,9 +65,86 @@ assert.doesNotMatch(
 );
 assert.equal(
   workflow.match(/^    if: github\.event_name != 'workflow_dispatch'$/gmu)?.length,
-  4,
-  "quality, E2E, PostgreSQL and image jobs must run only on pull_request and push",
+  8,
+  "the five quality jobs, E2E, PostgreSQL and image jobs must run only on pull_request and push",
 );
+const qualityJobModes = {
+  "static-and-policies": "static",
+  "tests-platform": "tests-platform",
+  "tests-worker": "tests-worker",
+  "build-packages": "build",
+  "sandbox-checks": "sandbox",
+};
+for (const [jobId, mode] of Object.entries(qualityJobModes)) {
+  const block = workflow.match(new RegExp(`^  ${jobId}:\\n([\\s\\S]*?)(?=^  [a-z0-9-]+:\\n)`, "mu"))?.[1];
+  assert.ok(block, `quality job ${jobId} must be defined`);
+  assert.match(block, /^    name: "Quality: /mu, `${jobId} must carry a Quality check name`);
+  assert.doesNotMatch(block, /^    needs:/mu, `${jobId} must not depend on other jobs`);
+  assert.match(block, /uses: actions\/checkout@[a-f0-9]{40}/u);
+  assert.match(block, /uses: pnpm\/action-setup@[a-f0-9]{40}/u);
+  assert.match(block, /uses: actions\/setup-node@[a-f0-9]{40}/u);
+  assert.match(block, /run: pnpm install --frozen-lockfile/u);
+  assert.match(block, new RegExp(`run: pnpm ci:verify ${mode}\\n`, "u"), `${jobId} must run the ${mode} mode`);
+  assert.equal(
+    /playwright install chromium/u.test(block),
+    jobId === "tests-worker",
+    "only the Worker tests need Chromium in the quality jobs",
+  );
+}
+const qualityAggregatorNeeds = Object.keys(qualityJobModes);
+assert.match(
+  qualityAggregatorJob,
+  new RegExp(`^    needs: \\[${qualityAggregatorNeeds.join(", ")}\\]$`, "mu"),
+  "the quality-gates aggregator must depend on every quality job",
+);
+assert.match(
+  qualityAggregatorJob,
+  /^    if: \$\{\{ always\(\) && github\.event_name != 'workflow_dispatch' \}\}$/mu,
+  "the aggregator must run even when a quality job fails, but not on the deploy dispatch",
+);
+for (const jobId of qualityAggregatorNeeds) {
+  assert.match(qualityAggregatorJob, new RegExp(`needs\\.${jobId}\\.result`, "u"));
+}
+assert.match(
+  qualityAggregatorJob,
+  /if \[ "\$result" != "success" \]; then/u,
+  "the aggregator must fail on any quality result other than success",
+);
+const ciVerifyScript = await readFile("scripts/ci-verify.sh", "utf8");
+const qualityComposition = ciVerifyScript.match(/^  quality\)\n([\s\S]*?)^  static\)/mu)?.[1];
+assert.ok(qualityComposition, "ci-verify must compose the quality modes for a complete local run");
+assert.deepEqual(
+  [...qualityComposition.matchAll(/^    run_(\w+)$/gmu)].map((match) => match[1].replaceAll("_", "-")).sort(),
+  Object.values(qualityJobModes).sort(),
+  "the quality modes run by CI must be exactly the modes composing the complete local quality run",
+);
+const qualityPackages = ["core", "persistence", "web", "api", "worker"];
+for (const packageDir of qualityPackages) {
+  const packageJson = JSON.parse(await readFile(`apps/desarrollo-seguro/${packageDir}/package.json`, "utf8"));
+  assert.ok(packageJson.scripts?.test, `${packageDir} must keep its test script in the quality gate`);
+  assert.match(
+    ciVerifyScript,
+    new RegExp(`pnpm --filter ${packageJson.name} test\\n`, "u"),
+    `${packageDir} tests must run in a quality mode`,
+  );
+}
+for (const command of [
+  "pnpm migrations:check",
+  "pnpm audit:preflight",
+  "node scripts/check-internal-audit-config.spec.mjs",
+  "node scripts/test-internal-audit-identity-policy.mjs",
+  "node --test scripts/check-internal-audit-resources.spec.mjs",
+  "node scripts/test-internal-audit-route-policy.mjs",
+  "node --test scripts/check-certification-transition.spec.mjs",
+  "node --test scripts/require-postgres-test-env.spec.mjs",
+  "bash scripts/ci-preflight.sh",
+  "pnpm lint",
+  "pnpm typecheck",
+  "pnpm build",
+  "pnpm sandbox:check",
+]) {
+  assert.ok(ciVerifyScript.includes(command), `quality gate must keep: ${command}`);
+}
 assert.doesNotMatch(
   workflow.match(/^  dependency-audit:\n([\s\S]*?)(?=^  build-and-scan-images:)/mu)?.[1] ?? "",
   /^    if:/mu,
@@ -109,7 +189,6 @@ assert.match(
 );
 assert.match(workflow, /persist-credentials: false/u);
 assert.match(workflow, /environment: desarrollo-seguro-production/u);
-assert.match(workflow, /run: pnpm ci:verify quality/u);
 assert.match(workflow, /run: pnpm test:e2e/u);
 assert.match(workflow, /run: pnpm ci:verify postgres/u);
 assert.match(workflow, /run: pnpm ci:verify audit/u);

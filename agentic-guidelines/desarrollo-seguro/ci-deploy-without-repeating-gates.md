@@ -92,3 +92,62 @@ El job `build-and-scan-images` (check «Build and scan production images») es e
 - La caché de BuildKit solo se comparte dentro del mismo job, como hoy; la paralelización no añade caché entre ejecuciones.
 - El store de pnpm usa `sharing=locked`, así que los `pnpm install` de distintas imágenes se serializan entre sí al acceder al store. La ganancia viene del solape de descargas de imágenes base, de npm y de las etapas no dependientes, no de instalar en paralelo.
 - Con 4 trabajos en un runner de 4 vCPU, la CPU puede saturarse en las etapas de compilación. Por eso el límite es 4 y no 9.
+
+## Quality gates en jobs paralelos
+
+### Objetivo
+
+El job «Quality gates» era el camino crítico del workflow en las ejecuciones de pull request medidas el 2026-12-22: 6m20s–7m55s (paso único de 336–440 s). Se divide en jobs que corren a la vez, sin quitar ninguna comprobación ni debilitar ningún gate. Su duración por job baja a ~2–3 min en el peor caso.
+
+**Objetivo de tiempo (medición, no gate):** el camino crítico de los jobs de calidad baja a ≤3 min en la primera CI de un PR que incluya el cambio. El tiempo total del workflow no baja de ~6 min mientras «Build and scan production images» (5m50s–6m40s) y «Browser tests (Playwright)» (5m05s–5m50s) sigan siendo más largos; bajar de 3–4 min exige partir también esos jobs, fuera de esta tarea.
+
+### Reglas
+
+1. Los jobs de calidad son cinco, cada uno con su nombre de check: `static-and-policies` («Quality: static checks, policies, lint and types»), `tests-platform` («Quality: core, persistence, web and API tests»), `tests-worker` («Quality: Worker tests (browser-backed)»), `build-packages` («Quality: build packages») y `sandbox-checks` («Quality: executor sandbox checks»). Cada uno ejecuta un modo de `scripts/ci-verify.sh`: `static`, `tests-platform`, `tests-worker`, `build` y `sandbox`.
+2. El job `quality-gates` (check «Quality gates») sigue existiendo como agregador: `needs` de los cinco jobs, `if: ${{ always() && github.event_name != 'workflow_dispatch' }}`, y falla si cualquiera de ellos no termina con `success` (incluye cancelado y omitido). Mantiene el nombre del check para que la política de deploy y cualquier protección de rama sigan funcionando.
+3. `pnpm ci:verify quality` compone los cinco modos en local, en el mismo conjunto de comprobaciones. `pnpm quality:check` no cambia: lo usa el pre-push.
+4. Cada job hace checkout, configura pnpm y Node, ejecuta `pnpm install --frozen-lockfile` y compila lo que necesita. No se usan artefactos ni cachés nuevas entre jobs: core y persistencia se compilan en los pre-scripts de los paquetes que los usan, como hoy. Compilar de nuevo cuesta ~5–10 s por paquete en la CI actual (medido en el log del 2026-12-22) y evita transferir y validar artefactos.
+5. Chromium (`playwright install chromium`) se instala solo en `tests-worker`, que es el único paquete con pruebas que abren un navegador.
+6. Ningún job de calidad tiene `needs`. Solo el agregador depende de los demás. Los jobs Build, E2E, PostgreSQL, auditoría, rescaneo y deploy no cambian ni dependen de la calidad.
+7. Cada job conserva su log en Actions. El agregador imprime el resultado de cada job antes de fallar.
+
+### Tabla de comprobaciones → job
+
+Esta tabla demuestra que no se pierde ninguna comprobación del job único anterior.
+
+| Comprobación (antes: `ci:verify quality`) | Job nuevo |
+| --- | --- |
+| `pnpm migrations:check` | `static-and-policies` |
+| `pnpm audit:preflight` | `static-and-policies` |
+| `node scripts/check-internal-audit-config.spec.mjs` | `static-and-policies` |
+| `node scripts/test-internal-audit-identity-policy.mjs` | `static-and-policies` |
+| `node --test scripts/check-internal-audit-resources.spec.mjs` | `static-and-policies` |
+| `node scripts/test-internal-audit-route-policy.mjs` | `static-and-policies` |
+| `node --test scripts/check-certification-transition.spec.mjs` | `static-and-policies` |
+| `node --test scripts/require-postgres-test-env.spec.mjs` | `static-and-policies` |
+| `bash scripts/ci-preflight.sh` (políticas y tests de scripts, hooks y laboratorios) | `static-and-policies` |
+| `pnpm lint` | `static-and-policies` |
+| `pnpm typecheck` | `static-and-policies` |
+| `pnpm --filter @desarrolloseguro/core test` | `tests-platform` |
+| `pnpm --filter @desarrolloseguro/persistence test` | `tests-platform` |
+| `pnpm --filter @desarrolloseguro/web test` | `tests-platform` |
+| `pnpm --filter @desarrolloseguro/api test` | `tests-platform` |
+| `pnpm --filter @desarrolloseguro/worker test` (incluye `test:lab`) | `tests-worker` |
+| `pnpm build` (`pnpm -r build`) | `build-packages` |
+| `pnpm sandbox:check` | `sandbox-checks` |
+
+`pnpm -r test` ejecuta exactamente estos cinco paquetes con script `test` (core, persistence, web, api y worker); `test-fixtures` no tiene `package.json`.
+
+### Criterios de aceptación
+
+1. `node scripts/test-development-security-deploy-workflow-policy.mjs` comprueba: los cinco jobs de calidad existen con su modo; el agregador `quality-gates` depende de los cinco y falla si alguno no es `success`; ningún otro job antes de `deploy` tiene `needs` salvo el agregador; Chromium solo en `tests-worker`; y el conjunto de comandos del modo `quality` de `scripts/ci-verify.sh` es el de la tabla anterior.
+2. `ruby -ryaml -e 'YAML.load_file(".github/workflows/ci.yml")'` parsea el workflow.
+3. Localmente, cada modo (`static`, `tests-platform`, `tests-worker`, `build`, `sandbox`) pasa por separado con los comandos que usa su job, y juntos cubren la tabla. Se registran los tiempos medidos.
+4. El agregador falla con cualquier resultado distinto de `success` (se verifica con el mismo script del paso, con valores simulados).
+5. En GitHub, la primera CI de un PR con este cambio muestra los cinco jobs de calidad en paralelo, el agregador «Quality gates» en verde y los tiempos por job. *Pendiente hasta esa ejecución.*
+6. Un push a `main` y un `workflow_dispatch` siguen cumpliendo la regla 3 del deploy: el deploy exige una ejecución de push con conclusión `success` para el SHA, que ahora incluye el agregador.
+
+### Límite conocido
+
+- Los cinco jobs suman ~30 s de preparación cada uno (checkout, pnpm, Node, instalación). Consumen más minutos de runner que el job único, a cambio de tiempo de pared.
+- Con cinco jobs de calidad más los de Build, Browser, PostgreSQL y auditoría, un PR puede ocupar hasta nueve runners a la vez. La carga de runners se revisa con la primera ejecución real.
