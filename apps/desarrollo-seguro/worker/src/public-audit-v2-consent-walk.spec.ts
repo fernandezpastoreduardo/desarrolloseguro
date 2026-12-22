@@ -55,7 +55,10 @@ function clock() {
 }
 
 /** Procesador con bandera de consentimiento encendida: las dos cargas de la etapa las da `consentLoad(i)`. */
-function consentProcessor(consentLoad: (index: number) => PublicAuditV2BrowserObservation) {
+function consentProcessor(
+  consentLoad: (index: number) => PublicAuditV2BrowserObservation,
+  readPolicy: () => Promise<unknown> = async () => ({ status: "not_read", reason: "not_found" }),
+) {
   let consentCalls = 0;
   const observe = vi.fn(async (_url: string, _signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => {
     if (options.consentStage === true) {
@@ -70,7 +73,7 @@ function consentProcessor(consentLoad: (index: number) => PublicAuditV2BrowserOb
     observeBeforeChoice: observe,
     afterReject: true,
     consentStage: true,
-    readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+    readCookiePolicy: readPolicy,
     catalog: CATALOG,
     onProgress: vi.fn(),
     now: clock(),
@@ -138,4 +141,100 @@ describe("E7: con las banderas apagadas el informe no lleva etapa ni nota V3 y e
     expect(JSON.stringify(second.report)).toBe(JSON.stringify(first.report));
   });
 });
+
+const CAPTURE_TRUNCATED = { snapshot: { truncation: "dom" as const, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] }, controlNodes: [] };
+const CAPTURE_WITH_ACCEPT = {
+  snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+  controlNodes: [{ role: "button", text: "Aceptar todo", consentContainer: true }],
+};
+
+describe("recorrido de la etapa de consentimiento (T7): E4, E5 y E8", () => {
+  it("E4: una carga con snapshot truncado da indeterminate observation_truncated y observación esencial incompleta", async () => {
+    const { instance } = consentProcessor((index) => observed({
+      consentStageCapture: index === 1 ? CAPTURE_TRUNCATED : EMPTY_CONSENT_CAPTURE,
+    }));
+    const result = await instance.execute(CLAIM, signal()) as unknown as { report: Published };
+    expect(result.report.consentStage).toEqual({ status: "indeterminate", motive: "observation_truncated" });
+    expect(result.report.coverage.essentialObservationStatus).toBe("incomplete");
+  });
+
+  it("E5: control de consentimiento con contexto en ambas cargas sigue el flujo normal: applicable y observación esencial completa", async () => {
+    const { instance } = consentProcessor(() => observed({ consentStageCapture: CAPTURE_WITH_ACCEPT }));
+    const result = await instance.execute(CLAIM, signal()) as unknown as { report: Published };
+    expect(result.report.consentStage).toEqual({ status: "applicable", motive: "consent_control_located" });
+    expect(result.report.coverage.essentialObservationStatus).toBe("complete");
+  });
+
+  it("E8: cookie no reconocida por el catálogo y declarada solo en la política como de seguimiento da indeterminate", async () => {
+    const trackerCookie = { ...analyticsCookie, name: "zz_unknown_tracker", domain: "stats.example.net" };
+    const declared = {
+      status: "read",
+      source: { priority: 1, cmpId: null, tieBreak: null, otherCandidatesCount: 0 },
+      declarations: [{ name: "zz_unknown_tracker", category: "analytics" }],
+      declaredCount: 1,
+      textSha256: "0".repeat(64),
+    };
+    const { instance } = consentProcessor(() => observed({ cookies: [trackerCookie], consentStageCapture: EMPTY_CONSENT_CAPTURE }), async () => declared);
+    const result = await instance.execute(CLAIM, signal()) as unknown as { report: Published };
+    expect(result.report.consentStage).toEqual({ status: "indeterminate", motive: "unrecognized_declared_tracking" });
+    expect(result.report.consentStage?.status).not.toBe("not_applicable");
+  });
+});
+
+/** Forma publicada de la nota V3 que comprueba el recorrido. */
+type ScoreV3Published = {
+  score: number | null;
+  coverage: number;
+  appliedCap: unknown;
+  unavailableReason: unknown;
+  completeness: string;
+  provisional: boolean;
+};
+type ReportWithScore = { scoreV3: ScoreV3Published; coverage: { essentialObservationStatus: string } };
+
+describe("nota V3 con banderas encendidas (T7)", () => {
+  it("E1 con banderas encendidas: nota numérica, no provisional, sin tope, cobertura coherente con la observación", async () => {
+    const { instance } = consentProcessorWithScore(() => observed({ consentStageCapture: EMPTY_CONSENT_CAPTURE }));
+    const result = await instance.execute(CLAIM, signal()) as unknown as { report: ReportWithScore };
+    const v3 = result.report.scoreV3;
+    expect(v3).toMatchObject({ unavailableReason: null, appliedCap: null, completeness: "complete", provisional: false });
+    expect(typeof v3.score).toBe("number");
+    expect(v3.coverage).toBeGreaterThanOrEqual(0);
+    expect(v3.coverage).toBeLessThanOrEqual(100);
+    expect(result.report.coverage.essentialObservationStatus).toBe("complete");
+  });
+
+  it("E2 con banderas encendidas: cookie no exenta deja la ausencia indeterminate y la nota provisional y parcial", async () => {
+    const gaCookie = { ...analyticsCookie, name: "_ga", domain: ".google-analytics.com" };
+    const { instance } = consentProcessorWithScore(() => observed({ cookies: [gaCookie], consentStageCapture: EMPTY_CONSENT_CAPTURE }));
+    const result = await instance.execute(CLAIM, signal()) as unknown as { report: ReportWithScore };
+    expect(result.report.scoreV3).toMatchObject({ provisional: true, completeness: "partial" });
+  });
+});
+
+function consentProcessorWithScore(consentLoad: (index: number) => PublicAuditV2BrowserObservation) {
+  let consentCalls = 0;
+  const observe = vi.fn(async (_url: string, _signal: AbortSignal, options: { afterReject: boolean; consentStage?: boolean }) => {
+    if (options.consentStage === true) {
+      consentCalls += 1;
+      return consentLoad(consentCalls - 1);
+    }
+    return observed({ afterReject: afterRejectClean });
+  });
+  const execute = vi.fn(withNetworkPhases(async () => ({ checks: GOOD })));
+  return {
+    instance: createPublicAuditV2BrowserProcessor({
+      runner: { execute } as never,
+      observeBeforeChoice: observe,
+      afterReject: true,
+      consentStage: true,
+      scoreV3: { enabled: true },
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      catalog: CATALOG,
+      onProgress: vi.fn(),
+      now: clock(),
+      createId: randomUUID,
+    } as never),
+  };
+}
 
