@@ -459,12 +459,8 @@ describe("public audit published report v2", () => {
     const { report, run } = validReport();
     const consentStage = { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" };
     const scoreV3 = {
-      score: 84,
-      unavailableReason: null,
-      appliedCap: null,
-      coverage: 100,
-      completeness: "complete",
-      provisional: false,
+      score: 84, unavailableReason: null, appliedCap: null, coverage: 100, completeness: "complete", provisional: false,
+      resolvedChecks: 5, totalChecks: 5, appliedCapFindingRef: null,
     };
     const withFields = { ...structuredClone(report), consentStage, scoreV3 };
 
@@ -474,10 +470,29 @@ describe("public audit published report v2", () => {
     expect(parsePublicAuditPublicReportV2(withFields).score).toMatchObject({ state: "scored", value: 92 });
   });
 
+  it("requires the appliedCapFindingRef of a capped scoreV3 to be a published finding in every parser", () => {
+    const { report, run } = validReport();
+    const capped = {
+      score: 39, unavailableReason: null, appliedCap: 39, coverage: 100, completeness: "complete", provisional: false,
+      resolvedChecks: 5, totalChecks: 5, appliedCapFindingRef: FINDING_ID,
+    };
+    const withFields = { ...structuredClone(report), scoreV3: capped };
+
+    expect(parsePublicAuditPublicReportV2(withFields)).toMatchObject({ scoreV3: capped });
+    expect(parsePublicAuditPublishedReportV2(withFields, context(run))).toMatchObject({ scoreV3: capped });
+    expect(parsePublicAuditStoredReportV2(withFields, { run, causalRuleRefs: [RULE] })).toMatchObject({ scoreV3: capped });
+
+    const unknownRef = { ...structuredClone(report), scoreV3: { ...capped, appliedCapFindingRef: "finding-not-published" } };
+    expect(() => parsePublicAuditPublicReportV2(unknownRef)).toThrow();
+    expect(() => parsePublicAuditPublishedReportV2(unknownRef, context(run))).toThrow();
+    expect(() => parsePublicAuditStoredReportV2(unknownRef, { run, causalRuleRefs: [RULE] })).toThrow();
+  });
+
   it("rejects invalid consentStage or scoreV3 values in the public and published parsers", () => {
     const { report, run } = validReport();
     const validScore = {
       score: 84, unavailableReason: null, appliedCap: null, coverage: 100, completeness: "complete", provisional: false,
+      resolvedChecks: 5, totalChecks: 5, appliedCapFindingRef: null,
     };
     const invalidFields: Array<Record<string, unknown>> = [
       { consentStage: { status: "disabled", motive: "consent_control_located" } },
@@ -486,6 +501,8 @@ describe("public audit published report v2", () => {
       { scoreV3: { ...validScore, appliedCap: 40 } },
       { scoreV3: { ...validScore, sealAllowed: true } },
       { scoreV3: { ...validScore, score: 60, appliedCap: 39 } },
+      { scoreV3: { ...validScore, resolvedChecks: 6 } },
+      { scoreV3: { ...validScore, resolvedChecks: undefined } },
     ];
     for (const fields of invalidFields) {
       const candidate = { ...structuredClone(report), ...fields };

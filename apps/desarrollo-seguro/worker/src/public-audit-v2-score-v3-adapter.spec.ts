@@ -1,10 +1,13 @@
 import { describe, expect, it } from "vitest";
-import type { ActiveFinding, DimensionState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
+import { assessPublicAuditScoreV3, type ActiveFinding, type DimensionState } from "@desarrolloseguro/core/public-audit-rubric-v3-score";
 import {
   ABSENCE_NOTICE_STAGE_REF,
   CONSENT_STAGE_REF,
   absenceStageState,
+  buildPublicAuditV2PublishedScoreV3,
   buildPublicAuditV2ScoreV3Input,
+  countScoreV3Resolution,
+  resolveAppliedCapFindingRef,
   type PublicAuditV2ScoreV3Source,
 } from "./public-audit-v2-score-v3-adapter.js";
 import {
@@ -104,5 +107,125 @@ describe("buildPublicAuditV2ScoreV3Input", () => {
       dimensions: { privacy: scored(100), legal: scored(100), performance: scored(79) },
     }));
     expect(input.weights.base).toEqual({ privacy: 40, legal: 40, performance: 20 });
+  });
+});
+
+
+const STAGED = (consent: "applicable" | "indeterminate" | "not_applicable", absence: "applicable" | "indeterminate" | "not_applicable") =>
+  [
+    { stageRef: CONSENT_STAGE_REF, state: consent },
+    { stageRef: ABSENCE_NOTICE_STAGE_REF, state: absence },
+  ] as const;
+
+describe("countScoreV3Resolution (N de M sobre el catálogo V1)", () => {
+  it("fija M en 5: tres dimensiones y dos etapas", () => {
+    expect(countScoreV3Resolution({
+      dimensions: { privacy: scored(1), legal: scored(1), performance: scored(1) },
+      stages: STAGED("applicable", "applicable"),
+    })).toEqual({ resolvedChecks: 5, totalChecks: 5 });
+  });
+
+  const DIMENSION_CASES: Array<[DimensionState, boolean]> = [
+    [scored(0), true],
+    [{ status: "not_applicable" }, true],
+    [NOT_EVALUATED, false],
+  ];
+  for (const [state, resolves] of DIMENSION_CASES) {
+    it(`cuenta una dimensión en ${state.status} como ${resolves ? "resuelta" : "no resuelta"}`, () => {
+      expect(countScoreV3Resolution({
+        dimensions: { privacy: state, legal: scored(1), performance: scored(1) },
+        stages: STAGED("applicable", "applicable"),
+      }).resolvedChecks).toBe(resolves ? 5 : 4);
+    });
+  }
+
+  const STAGE_CASES: Array<["applicable" | "indeterminate" | "not_applicable", boolean]> = [
+    ["applicable", true],
+    ["not_applicable", true],
+    ["indeterminate", false],
+  ];
+  for (const [state, resolves] of STAGE_CASES) {
+    it(`cuenta una etapa en ${state} como ${resolves ? "resuelta" : "no resuelta"}`, () => {
+      expect(countScoreV3Resolution({
+        dimensions: { privacy: scored(1), legal: scored(1), performance: scored(1) },
+        stages: STAGED(state, "applicable"),
+      }).resolvedChecks).toBe(resolves ? 5 : 4);
+    });
+  }
+
+  it("tabla combinada: todas las dimensiones no resueltas y ambas etapas indeterminadas dan N 0", () => {
+    expect(countScoreV3Resolution({
+      dimensions: { privacy: NOT_EVALUATED, legal: NOT_EVALUATED, performance: NOT_EVALUATED },
+      stages: STAGED("indeterminate", "indeterminate"),
+    })).toEqual({ resolvedChecks: 0, totalChecks: 5 });
+  });
+
+  it("una entrada del catálogo ausente es error y nunca se asume resuelta", () => {
+    expect(() => countScoreV3Resolution({
+      dimensions: { privacy: scored(1), legal: scored(1), performance: scored(1) },
+      stages: [{ stageRef: CONSENT_STAGE_REF, state: "applicable" }],
+    })).toThrow("public_audit_score_v3_catalog_entry_missing");
+  });
+});
+
+describe("resolveAppliedCapFindingRef (referencia del tope)", () => {
+  it("devuelve null si ningún hallazgo limita la nota", () => {
+    expect(resolveAppliedCapFindingRef([finding("f1", null)])).toBeNull();
+    expect(resolveAppliedCapFindingRef([])).toBeNull();
+  });
+
+  it("elige el hallazgo de menor tope, aunque aparezca después", () => {
+    expect(resolveAppliedCapFindingRef([
+      finding("z-informative", "informative_breach_accredited"),
+      finding("a-absence", "no_notice_non_exempt_cookies"),
+    ])).toBe("a-absence");
+  });
+
+  it("a igualdad de tope usa el orden alfabético de la referencia, sea cual sea el orden de entrada", () => {
+    const first = [finding("b-finding", "informative_breach_accredited"), finding("a-finding", "informative_breach_accredited")];
+    expect(resolveAppliedCapFindingRef(first)).toBe("a-finding");
+    expect(resolveAppliedCapFindingRef([...first].reverse())).toBe("a-finding");
+  });
+});
+
+describe("buildPublicAuditV2PublishedScoreV3", () => {
+  const publish = (source: PublicAuditV2ScoreV3Source) => {
+    const input = buildPublicAuditV2ScoreV3Input(source);
+    return buildPublicAuditV2PublishedScoreV3(assessPublicAuditScoreV3(input), input);
+  };
+  const base: PublicAuditV2ScoreV3Source = {
+    essentialObservation: "complete",
+    dimensions: { privacy: scored(100), legal: scored(100), performance: scored(100) },
+    consentStage: "applicable",
+    nonExemptCookiesBeforeChoice: false,
+    activeFindings: [],
+  };
+
+  it("sin tope publica appliedCapFindingRef null y las cifras del catálogo", () => {
+    expect(publish(base)).toEqual({
+      score: 100,
+      unavailableReason: null,
+      appliedCap: null,
+      coverage: 100,
+      completeness: "complete",
+      provisional: false,
+      resolvedChecks: 5,
+      totalChecks: 5,
+      appliedCapFindingRef: null,
+    });
+  });
+
+  it("con tope publica la referencia del hallazgo que lo origina", () => {
+    const published = publish({ ...base, activeFindings: [
+      finding("informative", "informative_breach_accredited"),
+      finding("absence", "no_notice_non_exempt_cookies"),
+    ] });
+    expect(published).toMatchObject({ appliedCap: 39, score: 39, appliedCapFindingRef: "absence" });
+  });
+
+  it("rechaza publicar si el hallazgo elegido no coincide con el tope calculado", () => {
+    const input = buildPublicAuditV2ScoreV3Input({ ...base, activeFindings: [finding("informative", "informative_breach_accredited")] });
+    const result = { ...assessPublicAuditScoreV3(input), appliedCap: 39 };
+    expect(() => buildPublicAuditV2PublishedScoreV3(result, input)).toThrow("public_audit_score_v3_cap_finding_mismatch");
   });
 });
