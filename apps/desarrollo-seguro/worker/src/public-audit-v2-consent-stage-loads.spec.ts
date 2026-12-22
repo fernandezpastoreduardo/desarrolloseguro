@@ -1,0 +1,82 @@
+import { describe, expect, it, vi } from "vitest";
+import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import {
+  CONSENT_STAGE_LOAD_OPTIONS,
+  consentStageLoadOf,
+  observeConsentStageLoads,
+} from "./public-audit-v2-consent-stage-loads.js";
+import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
+import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
+
+const URL_TARGET = "https://example.org/";
+const SNAPSHOT: PublicAuditV2NoticeSnapshot = { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] };
+const CAPTURE: PublicAuditV2ConsentStageCapture = {
+  snapshot: SNAPSHOT,
+  controlNodes: [{ role: "button", text: "Rechazar", domId: null }],
+};
+
+const observation = (changes: Partial<PublicAuditV2BrowserObservation> = {}): PublicAuditV2BrowserObservation => ({
+  status: "observed", failureCode: null, requestedHostname: "example.org", pageLoad: "complete", pendingRequestCount: 0,
+  observedAt: "2026-12-22T10:00:04.000Z", cookies: [], webStorage: [], thirdPartyRequests: [], discardedEntries: 0, ...changes,
+});
+
+const signal = () => new AbortController().signal;
+
+describe("observeConsentStageLoads", () => {
+  it("runs exactly two loads in order, each with the consent-stage options only", async () => {
+    const observe = vi.fn(async () => observation({ consentStageCapture: CAPTURE }));
+    const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(observe).toHaveBeenNthCalledWith(1, URL_TARGET, expect.any(AbortSignal), CONSENT_STAGE_LOAD_OPTIONS);
+    expect(observe).toHaveBeenNthCalledWith(2, URL_TARGET, expect.any(AbortSignal), CONSENT_STAGE_LOAD_OPTIONS);
+    expect(result.ok).toBe(true);
+  });
+
+  it("keeps the second load running when the first throws, and returns a closed diagnostic without the error text", async () => {
+    let calls = 0;
+    const observe = vi.fn(async () => {
+      calls += 1;
+      if (calls === 1) throw new Error("internal detail with a cookie name");
+      return observation({ consentStageCapture: CAPTURE });
+    });
+    const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
+    expect(observe).toHaveBeenCalledTimes(2);
+    expect(result.ok).toBe(false);
+    expect(JSON.stringify(result)).not.toContain("internal detail");
+  });
+
+  it("treats an observation outside the contract as a diagnostic", async () => {
+    const observe = vi.fn(async () => ({ status: "unknown" }) as unknown as PublicAuditV2BrowserObservation);
+    const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
+    expect(result.ok).toBe(false);
+  });
+
+  it("accepts a failed observation as a load: the glue publishes it as indeterminate", async () => {
+    const observe = vi.fn(async () => observation({ status: "failed", failureCode: "navigation_timeout", observedAt: "2026-12-22T10:00:05.000Z" }));
+    const result = await observeConsentStageLoads(observe, URL_TARGET, signal());
+    expect(result.ok).toBe(true);
+  });
+});
+
+describe("consentStageLoadOf", () => {
+  it("takes the snapshot and the control nodes from the capture and marks the load as clean and passive", () => {
+    const load = consentStageLoadOf(observation({ consentStageCapture: CAPTURE }));
+    expect(load.snapshot).toEqual(CAPTURE.snapshot);
+    expect(load.controlNodes).toEqual(CAPTURE.controlNodes);
+    expect(load.cleanProfile).toBe(true);
+    expect(load.passiveObservation).toBe(true);
+    expect(load.viewport).toBeNull();
+  });
+
+  it("leaves the snapshot undefined when the capture is a read failure", () => {
+    const load = consentStageLoadOf(observation({ consentStageCapture: { readFailure: "observation_read_failed" } }));
+    expect(load.snapshot).toBeUndefined();
+    expect(load.controlNodes).toEqual([]);
+  });
+
+  it("leaves the snapshot undefined when no capture was requested or returned", () => {
+    const load = consentStageLoadOf(observation());
+    expect(load.snapshot).toBeUndefined();
+    expect(load.controlNodes).toEqual([]);
+  });
+});

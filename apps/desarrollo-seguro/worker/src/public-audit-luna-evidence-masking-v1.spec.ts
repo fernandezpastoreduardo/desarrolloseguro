@@ -67,6 +67,31 @@ describe("enmascarado de correos", () => {
   });
 });
 
+describe("correos: rendimiento con entradas largas sin arroba", () => {
+  it("termina en tiempo acotado con prefijos repetitivos sin arroba", () => {
+    const input = "a.".repeat(20000) + "a";
+    const started = performance.now();
+    expect(maskedText(input)).toBe(input);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("termina en tiempo acotado con signos que no son parte de un correo", () => {
+    const input = "!a".repeat(30000) + "@x.es";
+    const started = performance.now();
+    expect(maskedText(input)).toBe("!a".repeat(29999) + "!" + EMAIL);
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("no enmascara un dominio con guion final ni inicial", () => {
+    expect(maskedText("u@x-.es")).toBe("u@x-.es");
+    expect(maskedText("u@-x.es")).toBe("u@-x.es");
+  });
+
+  it("no toma el userinfo de una URL como correo", () => {
+    expect(maskedText("https://usuario@ejemplo.es/ruta")).toBe("https://usuario@ejemplo.es/ruta");
+  });
+});
+
 describe("teléfonos con contexto telefónico o prefijo (etiqueta [TELÉFONO ENMASCARADO])", () => {
   it.each([
     ["precedido de la palabra tel.", "tel. 612 345 678", `tel. ${PHONE}`],

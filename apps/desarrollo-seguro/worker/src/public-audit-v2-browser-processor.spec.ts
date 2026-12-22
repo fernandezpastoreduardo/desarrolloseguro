@@ -535,10 +535,39 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
     expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
   });
 
-  it("with the flag on, asks the observation for the consent capture", async () => {
-    const { instance, observe } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
+  it("with the flag on, runs the main observation unchanged and then two independent consent loads", async () => {
+    const { instance, observe, onProgress } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
     await instance.execute(CLAIM, signal());
-    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(observe).toHaveBeenNthCalledWith(1, CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+    expect(observe).toHaveBeenNthCalledWith(2, CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
+    expect(observe).toHaveBeenNthCalledWith(3, CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
+    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "completed" });
+  });
+
+  it("with the flag on, a consent load that throws does not change the report and is reported as failed", async () => {
+    let calls = 0;
+    const { instance, onProgress } = processor({
+      consentStage: true,
+      observe: async () => {
+        calls += 1;
+        if (calls === 2) throw new Error("secret internal detail");
+        return observed();
+      },
+    });
+    const result = await instance.execute(CLAIM, signal()) as { outcome: string };
+    const { instance: offInstance } = processor({ observe: async () => observed() });
+    const offResult = await offInstance.execute(CLAIM, signal()) as { outcome: string };
+    expect(result.outcome).toBe(offResult.outcome);
+    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "failed" });
+    expect(JSON.stringify(result)).not.toContain("secret internal detail");
+  });
+
+  it("with the flag off, no consent load runs and no consent progress is emitted", async () => {
+    const { instance, observe, onProgress } = processor({ observe: async () => observed() });
+    await instance.execute(CLAIM, signal());
+    expect(observe).toHaveBeenCalledTimes(1);
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ stage: "consent_stage" }));
   });
 
   it("with the flag on, the consent capture never reaches the published report (the stage is not published yet)", async () => {
