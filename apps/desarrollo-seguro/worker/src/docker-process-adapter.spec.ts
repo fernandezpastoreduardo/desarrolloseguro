@@ -31,6 +31,32 @@ describe("Docker process adapter", () => {
     expect(progress).toHaveBeenCalledWith({ aspect: "privacy", state: "running" });
   });
 
+  it("routes V2 progress lines in flight and keeps them out of the final output", async () => {
+    const child = new FakeChild();
+    const lines: string[] = [];
+    const first = '{"protocolVersion":1,"requestId":"r1","progress":{"stage":"target_resolution","code":"completed"}}';
+    const second = '{"protocolVersion":1,"requestId":"r1","progress":{"stage":"navigation","code":"started"}}';
+    child.onInputEnd = () => child.finish(0, `${first}\n${second}\n{"protocolVersion":1,"requestId":"r1","result":{}}`);
+
+    await expect(runDockerProcess({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"], timeoutMs: 1_000,
+      spawnProcess: vi.fn(() => child.asChildProcess()), classifyFailure: () => "classified",
+      onPublicAuditV2Progress: (line) => { lines.push(line); },
+    })).resolves.toBe('{"protocolVersion":1,"requestId":"r1","result":{}}');
+    expect(lines).toEqual([first, second]);
+  });
+
+  it("fails the run when the V2 progress consumer rejects a line", async () => {
+    const child = new FakeChild();
+    child.onInputEnd = () => child.finish(0, '{"protocolVersion":1,"requestId":"r1","progress":{"stage":"navigation","code":"failed"}}\n');
+
+    await expect(runDockerProcess({
+      dockerBinary: "docker", dockerSocketPath: "/sock", args: ["run"], timeoutMs: 1_000,
+      spawnProcess: vi.fn(() => child.asChildProcess()), classifyFailure: () => "classified",
+      onPublicAuditV2Progress: () => { throw new Error("public_audit_v2_browser_output_invalid"); },
+    })).rejects.toThrow("public_audit_v2_browser_output_invalid");
+  });
+
   it("truncates retained stderr and emits allowlisted diagnostics before failure classification", async () => {
     const child = new FakeChild();
     const events: string[] = [];

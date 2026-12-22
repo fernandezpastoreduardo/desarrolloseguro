@@ -2,6 +2,7 @@ import { Pool } from "pg";
 import { PostgresScanStore } from "@desarrolloseguro/persistence";
 import { PostgresProviderCatalogStore } from "@desarrolloseguro/persistence/provider-catalog";
 import { RuntimeCoordinatorExecutor } from "./runtime-coordinator-executor.js";
+import { createPublicAuditV2TransportRunner } from "./public-audit-v2-transport-runner.js";
 import { ProcessorAuditorClient } from "./processor-auditor-client.js";
 import { ProcessorAuditorScanExecutor } from "./processor-auditor-scan-executor.js";
 import { CatalogAwareScanExecutor } from "./catalog-aware-scan-executor.js";
@@ -43,7 +44,7 @@ export function createScanWorker(
   const publicAuditV2Consumer = createPublicAuditV2QueueConsumer(environment, {
     pool,
     createProcessor: selectPublicAuditV2ProcessorFactory(environment, {
-      transportRunner: scanExecutor,
+      transportRunner: createPublicAuditV2TransportRunner(scanExecutor),
       browserCoordinator: {
         socketPath: configuration.coordinatorSocketPath,
         expectedSocketUid: configuration.coordinatorUid,

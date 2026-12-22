@@ -5,6 +5,7 @@ import {
 import { createUnixSocketObservationSource } from "./transport-v1-egress-ipc.js";
 import { NetworkObservationUnavailableError } from "./transport-v1-probe-failure-contract.js";
 import { TransportV1NetworkExecutor } from "./transport-v1-executor.js";
+import { createNetworkPhaseWriter } from "./public-audit-v2-network-progress-line.js";
 import { parseScanFailureDiagnostic, parseScanTargetUrl } from "@desarrolloseguro/core";
 
 const EGRESS_BROKER_SOCKET = "/run/development-security-egress/broker.sock";
@@ -30,16 +31,21 @@ async function main(): Promise<void> {
       requestId = input.requestId;
     }
     const request = parseTransportV1ExecutorRequest(input);
-    const result = await new TransportV1NetworkExecutor(
+    // El progreso de red viaja como líneas previas a la respuesta final, solo si la petición lo pide (E-2b).
+    const writeNetworkPhase = createNetworkPhaseWriter(request, (line) => {
+      process.stdout.write(line);
+    });
+    const executor = new TransportV1NetworkExecutor(
       createUnixSocketObservationSource(EGRESS_BROKER_SOCKET, request.profileVersion, request.targetUrl ? parseScanTargetUrl(request.targetUrl).targetPath : "/"),
-    ).execute(
-      {
-        hostname: request.hostname,
-        profileVersion: request.profileVersion,
-        targetUrl: request.targetUrl ?? null,
-      },
-      new AbortController().signal,
     );
+    const job = {
+      hostname: request.hostname,
+      profileVersion: request.profileVersion,
+      targetUrl: request.targetUrl ?? null,
+    };
+    const result = writeNetworkPhase === undefined
+      ? await executor.execute(job, new AbortController().signal)
+      : await executor.executeWithNetworkPhases(job, new AbortController().signal, writeNetworkPhase);
     process.stdout.write(
       `${JSON.stringify({ protocolVersion: 1, requestId, result })}\n`,
     );

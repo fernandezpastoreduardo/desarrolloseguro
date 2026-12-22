@@ -19,6 +19,8 @@ export type TransportV1ExecutorRequest = {
   profileVersion: ScanProfileVersion;
   targetUrl?: string;
   publicAuditAnalysisId?: string;
+  /** Solo lo pide el procesador V2 de red: el child escribe líneas de progreso antes de la respuesta final. */
+  networkProgress?: true;
 };
 
 export type TransportV1ExecutorDiagnostic = {
@@ -44,9 +46,10 @@ export function parseTransportV1ExecutorRequest(
   value: unknown,
 ): TransportV1ExecutorRequest {
   const hasPublicAuditAnalysisId = isRecord(value) && Object.hasOwn(value, "publicAuditAnalysisId");
+  const hasNetworkProgress = isRecord(value) && Object.hasOwn(value, "networkProgress");
   if (
     !isRecord(value) ||
-    Reflect.ownKeys(value).length !== (value.profileVersion === "domain-v5" ? 5 : 4) + (hasPublicAuditAnalysisId ? 1 : 0) ||
+    Reflect.ownKeys(value).length !== (value.profileVersion === "domain-v5" ? 5 : 4) + (hasPublicAuditAnalysisId ? 1 : 0) + (hasNetworkProgress ? 1 : 0) ||
     !Object.hasOwn(value, "protocolVersion") ||
     !Object.hasOwn(value, "requestId") ||
     !Object.hasOwn(value, "hostname") ||
@@ -60,6 +63,7 @@ export function parseTransportV1ExecutorRequest(
     !/^[0-9a-f-]{36}$/iu.test(value.requestId) ||
     !isScanProfileVersion(value.profileVersion) ||
     (hasPublicAuditAnalysisId && (typeof value.publicAuditAnalysisId !== "string" || !CANONICAL_UUID.test(value.publicAuditAnalysisId))) ||
+    (hasNetworkProgress && value.networkProgress !== true) ||
     (value.profileVersion === "domain-v5" ? typeof value.targetUrl !== "string" : Object.hasOwn(value, "targetUrl"))
   ) {
     throw new Error("executor_request_invalid");
@@ -76,6 +80,7 @@ export function parseTransportV1ExecutorRequest(
     hostname,
     profileVersion: value.profileVersion,
     ...(hasPublicAuditAnalysisId ? { publicAuditAnalysisId: value.publicAuditAnalysisId as string } : {}),
+    ...(hasNetworkProgress ? { networkProgress: true as const } : {}),
   };
   if (value.profileVersion === "domain-v5") {
     try {

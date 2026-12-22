@@ -400,7 +400,7 @@ describe("createDockerRuntimeCoordinatorRunner", () => {
     await expect(runner.execute(REQUEST, signal)).resolves.toMatchObject(result);
 
     expect(factory.create).toHaveBeenCalledExactlyOnceWith(REQUEST, signal);
-    expect(execute).toHaveBeenCalledExactlyOnceWith(REQUEST, signal);
+    expect(execute).toHaveBeenCalledExactlyOnceWith(REQUEST, signal, undefined);
     expect(close).toHaveBeenCalledOnce();
   });
 

@@ -18,6 +18,7 @@ import { createRuntimeCoordinatorTraceWriter, type RuntimeCoordinatorTraceWriter
 import type { PublicAuditCaptureRendezvousRegistrationV1 } from "./public-audit-capture-rendezvous-registry-v1.js";
 import type { PublicAuditV2BrowserRunInput, PublicAuditV2BrowserRunResult } from "./public-audit-v2-browser-run-contract.js";
 import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
+import { serializePublicAuditV2NetworkProgressLine, type PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
 import { dispatchPublicAuditV2BrowserRequest, isPublicAuditV2BrowserRequestText } from "./runtime-coordinator-public-audit-v2-browser.js";
 
 const MAX_ACTIVE_JOBS = 1;
@@ -25,10 +26,12 @@ const REQUEST_TIMEOUT_MS = 5_000;
 const SOCKET_MODE = 0o660;
 
 export type RuntimeCoordinatorRunner = {
+  /** `onNetworkPhase` (E-2b) solo se usa si la petición pide progreso de red (`networkProgress`). */
   execute(
     request: TransportV1ExecutorRequest,
     signal: AbortSignal,
     onProgress?: (event: PublicAuditProgressEvent) => void,
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
   ): Promise<
     Omit<ScanRunInput, "jobId" | "leaseToken" | "hostname" | "profileVersion">
   >;
@@ -251,6 +254,11 @@ function handleRequest(
       return;
     }
     trace("request_accepted");
+    /** Progreso de red (E-2b): una línea por evento, antes de la respuesta final y solo si la petición lo pide. */
+    const writeNetworkPhase = (event: PublicAuditV2NetworkPhaseEvent): void => {
+      if (socket.destroyed || controller.signal.aborted) return;
+      socket.write(serializePublicAuditV2NetworkProgressLine(request.requestId, event));
+    };
     if (request.publicAuditAnalysisId !== undefined) {
       if (!registerPublicAuditCaptureRendezvous) {
         trace("runner_failed", { stage: "executor", code: "executor_application_failed" });
@@ -316,14 +324,14 @@ function handleRequest(
             return runner.execute(runtimeRequest, controller.signal, (event) => {
               if (socket.destroyed || controller.signal.aborted) return;
               socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
-            });
+            }, writeNetworkPhase);
           });
         }
         trace("runner_started");
         return runner.execute(request, controller.signal, (event) => {
           if (socket.destroyed || controller.signal.aborted) return;
           socket.write(`${JSON.stringify({ protocolVersion: 1, requestId: request.requestId, progressEvent: event })}\n`);
-        });
+        }, writeNetworkPhase);
       })
       .then(
         (result) => {

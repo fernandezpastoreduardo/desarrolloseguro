@@ -324,6 +324,59 @@ describe("TransportV1 executors", () => {
       .toMatchObject({ status: "fail", evidence: { tls10Accepted: true } });
   });
 
+  it("emits Localizar and Visitar live while the network probes run, and the same result as execute", async () => {
+    const source: TransportV1ObservationSource = {
+      sourceKind: "network",
+      observeDns: async () => ({ evidence: { addressClass: "public", aRecordCount: 1, aaaaRecordCount: 0 }, requestsCount: 0, bytesCount: 0 }),
+      observeTls: async () => ({ evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }, requestsCount: 1, bytesCount: 1 }),
+      observeHttp: async () => ({ evidence: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }, requestsCount: 1, bytesCount: 1 }),
+      observeHeaders: async () => ({ evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true }, requestsCount: 1, bytesCount: 1 }),
+    };
+    const phases: unknown[] = [];
+    const withPhases = await new TransportV1NetworkExecutor(source).executeWithNetworkPhases(
+      { ...JOB, targetUrl: null },
+      new AbortController().signal,
+      (event) => phases.push(event),
+    );
+    const plain = await new TransportV1NetworkExecutor(source).execute({ ...JOB, targetUrl: null }, new AbortController().signal);
+
+    expect(phases).toEqual([
+      { stage: "target_resolution", code: "completed" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+    ]);
+    // observedAt depende del reloj de cada ejecución: se compara el resto de la comprobación.
+    const withoutObservedAt = (checks: readonly object[]) => checks.map((check) => {
+      const copy: Record<string, unknown> = { ...check };
+      delete copy.observedAt;
+      return copy;
+    });
+    expect(withoutObservedAt(withPhases.checks)).toEqual(withoutObservedAt(plain.checks));
+  });
+
+  it("closes Localizar as partial when the DNS probe fails but the run still has evidence", async () => {
+    const source: TransportV1ObservationSource = {
+      sourceKind: "network",
+      observeDns: async () => { throw new Error("dns_resolution_failed"); },
+      observeTls: async () => ({ evidence: { protocol: "TLSv1.3", certificateValid: true, hostnameMatches: true }, requestsCount: 1, bytesCount: 1 }),
+      observeHttp: async () => ({ evidence: { statusCode: 200, redirectedToHttps: true, finalScheme: "https" }, requestsCount: 1, bytesCount: 1 }),
+      observeHeaders: async () => ({ evidence: { finalScheme: "https", hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true }, requestsCount: 1, bytesCount: 1 }),
+    };
+    const phases: unknown[] = [];
+
+    await new TransportV1NetworkExecutor(source).executeWithNetworkPhases(
+      { ...JOB, targetUrl: null },
+      new AbortController().signal,
+      (event) => phases.push(event),
+    );
+
+    expect(phases).toEqual([
+      { stage: "target_resolution", code: "partial" },
+      { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+    ]);
+  });
+
   it("keeps failed observations unknown and still returns full coverage", async () => {
     const source = makeSource();
     vi.mocked(source.observeTls).mockRejectedValue(new Error("sensitive detail"));

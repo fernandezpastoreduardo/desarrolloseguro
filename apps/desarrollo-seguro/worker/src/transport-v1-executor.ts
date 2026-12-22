@@ -10,6 +10,8 @@ import {
 import type { ScanFailureDiagnostic } from "@desarrolloseguro/core";
 import type { ClaimedScanJob, ScanCheck, ScanRunInput } from "@desarrolloseguro/persistence";
 import { createTransportV1EgressBroker } from "./transport-v1-egress-broker.js";
+import type { PublicAuditV2NetworkPhaseEvent } from "./public-audit-v2-network-progress-line.js";
+import { createNetworkPhaseTracker } from "./transport-v1-network-phase-tracker.js";
 import { safeTransportErrorCode, type PinnedTransportErrorCode } from "./pinned-transport-error.js";
 import { isScanProfileVersion, type ScanProfileVersion } from "./scan-profile-contract.js";
 import {
@@ -189,6 +191,23 @@ export class TransportV1NetworkExecutor {
     job: TransportV1ScanJob,
     signal: AbortSignal,
   ): Promise<ScanExecutorResult> {
+    return this.run(job, signal);
+  }
+
+  /** Igual que `execute`, y además recibe Localizar y Visitar mientras las sondas terminan (E-2b). */
+  executeWithNetworkPhases(
+    job: TransportV1ScanJob,
+    signal: AbortSignal,
+    onNetworkPhase: (event: PublicAuditV2NetworkPhaseEvent) => void,
+  ): Promise<ScanExecutorResult> {
+    return this.run(job, signal, onNetworkPhase);
+  }
+
+  private async run(
+    job: TransportV1ScanJob,
+    signal: AbortSignal,
+    onNetworkPhase?: (event: PublicAuditV2NetworkPhaseEvent) => void,
+  ): Promise<ScanExecutorResult> {
     if (!isScanProfileVersion(job.profileVersion)) {
       throw new Error("unsupported_scan_profile");
     }
@@ -201,24 +220,34 @@ export class TransportV1NetworkExecutor {
     const operations = NETWORK_PROBE_OPERATIONS;
     const probes = await runExecutorPhase("network_probe_collection", async () => {
       const broker = createTransportV1EgressBroker(job.hostname, this.source, profileVersion, targetPath);
+      const tracker = onNetworkPhase === undefined ? undefined : createNetworkPhaseTracker(onNetworkPhase);
       const observations = operations.map((operation) => async () => {
         const requestId = randomUUID();
-        const response = await broker(
-          {
-            protocolVersion: 1,
-            requestId,
-            hostname: job.hostname,
-            operation,
-            targetPath,
-          },
-          signal,
-        );
-        if (response.protocolVersion !== 1 || response.requestId !== requestId) {
-          throw new Error("egress_broker_response_invalid");
+        let response: Awaited<ReturnType<typeof broker>>;
+        try {
+          response = await broker(
+            {
+              protocolVersion: 1,
+              requestId,
+              hostname: job.hostname,
+              operation,
+              targetPath,
+            },
+            signal,
+          );
+          if (response.protocolVersion !== 1 || response.requestId !== requestId) {
+            throw new Error("egress_broker_response_invalid");
+          }
+        } catch (error) {
+          tracker?.settle(operation, undefined);
+          throw error;
         }
+        tracker?.settle(operation, response.result);
         return response.result;
       });
-      return observeNetworkProbes(observations, signal, MAX_CONCURRENT_NETWORK_PROBES);
+      const results = await observeNetworkProbes(observations, signal, MAX_CONCURRENT_NETWORK_PROBES);
+      tracker?.finish();
+      return results;
     });
     if (probes.every((probe) => !probe || Object.keys(probe.evidence).length === 0)) {
       const probeFailures = operations.flatMap((operation, index) => {
