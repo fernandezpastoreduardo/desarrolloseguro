@@ -20,11 +20,59 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  quality-gates:
-    name: Quality gates
+  static-and-policies:
+    name: "Quality: static checks, policies, lint and types"
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 30
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run migrations, static policies, lint and types
+        run: pnpm ci:verify static
+
+  tests-platform:
+    name: "Quality: core, persistence, web and API tests"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run core, persistence, web and API unit tests
+        run: pnpm ci:verify tests-platform
+
+  tests-worker:
+    name: "Quality: Worker tests (browser-backed)"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
     steps:
       - name: Check out revision
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,8 +91,81 @@ jobs:
         run: pnpm install --frozen-lockfile
       - name: Install Chromium for worker browser-backed tests
         run: pnpm --filter @desarrolloseguro/worker exec playwright install chromium
-      - name: Run migrations, static policies, lint, types, unit tests, build, and sandbox checks
-        run: pnpm ci:verify quality
+      - name: Run Worker unit and laboratory tests
+        run: pnpm ci:verify tests-worker
+
+  build-packages:
+    name: "Quality: build packages"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Build packages
+        run: pnpm ci:verify build
+
+  sandbox-checks:
+    name: "Quality: executor sandbox checks"
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.5.1
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Run executor sandbox checks
+        run: pnpm ci:verify sandbox
+
+  quality-gates:
+    name: Quality gates
+    needs: [static-and-policies, tests-platform, tests-worker, build-packages, sandbox-checks]
+    if: ${{ always() && github.event_name != 'workflow_dispatch' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Require every quality job to succeed
+        env:
+          STATIC_AND_POLICIES: ${{ needs.static-and-policies.result }}
+          TESTS_PLATFORM: ${{ needs.tests-platform.result }}
+          TESTS_WORKER: ${{ needs.tests-worker.result }}
+          BUILD_PACKAGES: ${{ needs.build-packages.result }}
+          SANDBOX_CHECKS: ${{ needs.sandbox-checks.result }}
+        run: |
+          failed=0
+          for name in STATIC_AND_POLICIES TESTS_PLATFORM TESTS_WORKER BUILD_PACKAGES SANDBOX_CHECKS; do
+            result="${!name}"
+            echo "$name: $result"
+            if [ "$result" != "success" ]; then
+              failed=1
+            fi
+          done
+          exit "$failed"
 
   e2e:
     name: Browser tests (Playwright)
