@@ -476,3 +476,39 @@ Orden de evaluación, sin cambiar las decisiones previas de NA1:
 - `ambiguous` sin corroboración, como único candidato, da `indeterminate`; con corroboración cuenta como control; con cookies no exentas, sigue el flujo normal.
 - Pruebas de módulo con fixtures sintéticos en `public-audit-v2-consent-control-detector.spec.ts`, `public-audit-v2-consent-control-normalize.spec.ts` y `public-audit-v2-consent-stage.spec.ts`. Prueba de integración detector → etapa en `public-audit-v2-consent-control-stage.integration.spec.ts`.
 - Vocabulario de 14.2 fijado en la prueba de la tabla (sinónimos, variantes con artículo y negativos como «No aceptar cookies»).
+
+## 18. Dictamen #15 (dictamen n.º 15, 2026-12-22)
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado A.2.b. Precisa la sección 14.1; no la sustituye.
+
+### 18.1 Control de rechazo sin contexto de consentimiento
+
+- Un control «Rechazar» que no pueda vincularse inequívocamente a la gestión del consentimiento **no se contabiliza** como control de rechazo (criterio de la sección 14.1, sin cambios).
+- Un control ambiguo **no obliga por sí solo** a declarar incompleta la etapa si existen otras evidencias suficientes para resolverla.
+- Un control inequívocamente ajeno a las cookies se ignora.
+
+| Escenario | Resultado |
+|---|---|
+| Control de rechazo con contexto acreditado | Rechazo identificado |
+| Control de rechazo inequívocamente ajeno a las cookies | Ignorar |
+| Control de rechazo con contexto indeterminado | No contabilizar |
+| Control ambiguo y ausencia de otras evidencias suficientes | No concluyente |
+| Ausencia de controles acreditada mediante comprobaciones suficientes | Evaluar conforme a la regla de ausencia de mecanismo |
+| Tecnologías exclusivamente exentas y evaluación suficiente | No aplica |
+
+La incertidumbre sobre un control **no** se transforma en declaración de inexistencia del mecanismo de consentimiento.
+
+### 18.2 Texto publicable para el estado no concluyente
+
+> Durante la auditoría no ha sido posible determinar de forma concluyente la existencia de controles destinados a gestionar el consentimiento del usuario.
+>
+> Las evidencias disponibles no permiten establecer si los elementos identificados cumplen dicha función. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+Penalización 0; completitud incompleta. Fundamento: art. 22.2 LSSI; arts. 4.11 y 7 y considerando 32 RGPD.
+
+### 18.3 Criterios de aceptación
+
+- Un «Rechazar» sin contexto no aumenta el número de rechazos identificados.
+- Un control ambiguo con otras evidencias suficientes no deja la etapa incompleta.
+- Un control ambiguo sin otras evidencias produce el estado no concluyente y el texto de 18.2; nunca «no aplica» ni ausencia de mecanismo.
+- Pruebas de cada fila de la tabla de 18.1.
