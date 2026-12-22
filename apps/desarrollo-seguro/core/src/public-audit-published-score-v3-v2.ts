@@ -7,10 +7,14 @@
  * referencia del hallazgo que origina el tope (`appliedCapFindingRef`, null sii no hay tope). El bloque completo sigue
  * siendo opcional en el informe. Ningún campo admite texto libre.
  *
+ * Dentro del bloque, `dimensions` (F3-1) es opcional y aditivo: un `scoreV3` de nueve claves, como los ya guardados, sigue
+ * siendo válido y no devuelve `dimensions`. Cuando existe, trae exactamente `privacy`, `legal` y `performance`, cada una
+ * `scored` (con nota entera 0-100), `not_applicable` o `not_evaluated`, sin texto libre, cuantías ni sanciones.
+ *
  * La validación cruzada de `appliedCapFindingRef` con `findings` la hace el parser del informe: la referencia debe ser
  * un hallazgo publicado y acreditado (dictamen 16, D3: cada tope vinculado a hallazgo acreditado).
  */
-import { SCORE_CAP_VALUES, type ScoreResult } from "./public-audit-rubric-v3-score.js";
+import { DIMENSION_KEYS, SCORE_CAP_VALUES, type DimensionKey, type DimensionState, type ScoreResult } from "./public-audit-rubric-v3-score.js";
 
 /**
  * Motivos cerrados de «nota V3 no disponible». Los dos primeros los produce `assessPublicAuditScoreV3`. El tercero lo
@@ -34,12 +38,18 @@ export type PublicAuditPublishedScoreV3V2 = Pick<
   totalChecks: number;
   /** `findingId` publicado del hallazgo que origina el tope; null sii `appliedCap` es null. */
   appliedCapFindingRef: string | null;
+  /** Opcional (F3-1): estado publicado de cada dimensión. Ausente en los informes guardados antes de F3. */
+  dimensions?: PublicAuditPublishedScoreV3DimensionsV2;
 };
+
+/** Estado publicado de una dimensión: mismo vocabulario cerrado que `DimensionState` del módulo de puntuación. */
+export type PublicAuditPublishedScoreV3DimensionsV2 = Readonly<Record<DimensionKey, DimensionState>>;
 
 const SCORE_V3_KEYS = [
   "score", "unavailableReason", "appliedCap", "coverage", "completeness", "provisional",
   "resolvedChecks", "totalChecks", "appliedCapFindingRef",
 ] as const;
+const SCORE_V3_OPTIONAL_KEYS = ["dimensions"] as const;
 const UNAVAILABLE_REASONS: readonly string[] = PUBLIC_AUDIT_SCORE_V3_UNAVAILABLE_REASONS_V2;
 const COMPLETENESS_VALUES = ["complete", "partial"] as const;
 const ALLOWED_CAPS: readonly number[] = [...new Set(Object.values(SCORE_CAP_VALUES))];
@@ -56,13 +66,16 @@ export function parseOptionalPublishedScoreV3V2(
 ): { scoreV3?: PublicAuditPublishedScoreV3V2 } {
   if (!Object.hasOwn(input, "scoreV3")) return {};
   const value = input.scoreV3;
-  if (!isPlainRecord(value) || !hasExactKeys(value, SCORE_V3_KEYS) || !isValidScoreV3(value)) {
+  if (!isPlainRecord(value) || !hasExactKeys(value, SCORE_V3_KEYS, SCORE_V3_OPTIONAL_KEYS) || !isValidScoreV3(value)) {
     throw new Error("invalid_public_audit_published_score_v3_v2");
   }
   if (value.appliedCapFindingRef !== null && !findings.some((finding) =>
       finding.findingId === value.appliedCapFindingRef && finding.status === "accredited")) {
     throw new Error("invalid_public_audit_published_score_v3_v2");
   }
+  const dimensions = Object.hasOwn(value, "dimensions")
+    ? { dimensions: value.dimensions as PublicAuditPublishedScoreV3DimensionsV2 }
+    : {};
   return {
     scoreV3: {
       score: value.score as number | null,
@@ -74,6 +87,7 @@ export function parseOptionalPublishedScoreV3V2(
       resolvedChecks: value.resolvedChecks as number,
       totalChecks: value.totalChecks as number,
       appliedCapFindingRef: value.appliedCapFindingRef as string | null,
+      ...dimensions,
     },
   };
 }
@@ -105,20 +119,57 @@ function isValidScoreV3(value: Record<string, unknown>): boolean {
   } else if (typeof appliedCapFindingRef !== "string" || !FINDING_REF.test(appliedCapFindingRef)) {
     return false;
   }
+  if (Object.hasOwn(value, "dimensions") && !areValidDimensions(value)) return false;
   return true;
 }
 
+/**
+ * Bloque `dimensions`: exactamente una entrada por dimensión, con estado cerrado, y coherente con el resto del bloque:
+ * con nota hay al menos una dimensión resuelta (puntuada o no aplica); sin dimensiones evaluables ninguna está
+ * puntuada; las resueltas no superan `resolvedChecks` (cada dimensión es una comprobación del catálogo).
+ */
+function areValidDimensions(value: Record<string, unknown>): boolean {
+  const dimensions = value.dimensions;
+  if (!isPlainRecord(dimensions) || !hasExactKeys(dimensions, DIMENSION_KEYS)) return false;
+  let scored = 0;
+  let resolved = 0;
+  for (const key of DIMENSION_KEYS) {
+    const state = dimensions[key];
+    if (!isValidDimensionState(state)) return false;
+    if (state.status === "scored") scored += 1;
+    if (state.status !== "not_evaluated") resolved += 1;
+  }
+  if (value.score !== null && resolved === 0) return false;
+  if (value.unavailableReason === "no_evaluable_dimensions" && scored > 0) return false;
+  return resolved <= (value.resolvedChecks as number);
+}
+
+function isValidDimensionState(state: unknown): state is DimensionState {
+  if (!isPlainRecord(state)) return false;
+  if (state.status === "scored") return hasExactKeys(state, ["status", "score"]) && isScore(state.score);
+  return (state.status === "not_applicable" || state.status === "not_evaluated") && hasExactKeys(state, ["status"]);
+}
+
+function isScore(value: unknown): value is number {
+  return Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100;
+}
+
 function isNullableScore(value: unknown): value is number | null {
-  return value === null || (Number.isInteger(value) && (value as number) >= 0 && (value as number) <= 100);
+  return value === null || isScore(value);
 }
 
 function isSafeNonNegativeInteger(value: unknown): value is number {
   return Number.isSafeInteger(value) && (value as number) >= 0;
 }
 
-function hasExactKeys(input: Record<string, unknown>, keys: readonly string[]): boolean {
+function hasExactKeys(
+  input: Record<string, unknown>,
+  keys: readonly string[],
+  optionalKeys: readonly string[] = [],
+): boolean {
   const actual = Reflect.ownKeys(input);
-  return actual.length === keys.length && keys.every((key) => Object.hasOwn(input, key));
+  return keys.every((key) => Object.hasOwn(input, key)) &&
+    actual.every((key) => typeof key === "string" && (keys.includes(key) || optionalKeys.includes(key)));
 }
 
 function isPlainRecord(input: unknown): input is Record<string, unknown> {

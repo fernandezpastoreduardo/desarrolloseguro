@@ -125,4 +125,76 @@ describe("published score V3 V2 field (T6-0a)", () => {
       expect(() => parse(value)).toThrow();
     }
   });
+
+  describe("optional dimensions block (F3-1)", () => {
+    const DIMENSIONS = {
+      privacy: { status: "scored", score: 80 },
+      legal: { status: "scored", score: 64 },
+      performance: { status: "not_evaluated" },
+    };
+    const WITH_DIMENSIONS = { ...SCORED, resolvedChecks: 4, dimensions: DIMENSIONS };
+    const INVALID = "invalid_public_audit_published_score_v3_v2";
+
+    it("AC1: a nine-key block stays valid and does not return dimensions", () => {
+      expect(parse(SCORED).scoreV3).toEqual(SCORED);
+      expect(parse(SCORED).scoreV3).not.toHaveProperty("dimensions");
+    });
+
+    it("AC2: returns a valid dimensions block unchanged, with every state", () => {
+      expect(parse(WITH_DIMENSIONS).scoreV3).toEqual(WITH_DIMENSIONS);
+      const states = { privacy: { status: "not_applicable" }, legal: { status: "scored", score: 0 }, performance: { status: "scored", score: 100 } };
+      expect(parse({ ...SCORED, dimensions: states }).scoreV3?.dimensions).toEqual(states);
+    });
+
+    it("AC3: rejects extra keys, unknown states, bad scores and inconsistent score fields", () => {
+      const bad: unknown[] = [
+        { ...DIMENSIONS, accessibility: { status: "not_evaluated" } },
+        { privacy: DIMENSIONS.privacy, legal: DIMENSIONS.legal },
+        { ...DIMENSIONS, privacy: { status: "unknown" } },
+        { ...DIMENSIONS, privacy: { status: "scored", score: 101 } },
+        { ...DIMENSIONS, privacy: { status: "scored", score: -1 } },
+        { ...DIMENSIONS, privacy: { status: "scored", score: 80.5 } },
+        { ...DIMENSIONS, privacy: { status: "scored", score: "80" } },
+        { ...DIMENSIONS, privacy: { status: "scored" } },
+        { ...DIMENSIONS, performance: { status: "not_evaluated", score: 50 } },
+        { ...DIMENSIONS, performance: { status: "not_applicable", score: 50 } },
+        { ...DIMENSIONS, privacy: { status: "scored", score: 80, note: "texto" } },
+        { ...DIMENSIONS, privacy: "scored" },
+        [DIMENSIONS],
+        null,
+      ];
+      for (const dimensions of bad) {
+        expect(() => parse({ ...SCORED, dimensions }), JSON.stringify(dimensions)).toThrow(INVALID);
+      }
+    });
+
+    it("AC4: score present needs at least one resolved dimension", () => {
+      const none = { privacy: { status: "not_evaluated" }, legal: { status: "not_evaluated" }, performance: { status: "not_evaluated" } };
+      expect(() => parse({ ...SCORED, resolvedChecks: 2, dimensions: none })).toThrow(INVALID);
+      expect(parse({ ...SCORED, resolvedChecks: 2, dimensions: { ...none, legal: { status: "not_applicable" } } }).scoreV3)
+        .toHaveProperty("dimensions");
+    });
+
+    it("AC4: no_evaluable_dimensions admits no scored dimension", () => {
+      const unavailable = {
+        score: null, unavailableReason: "no_evaluable_dimensions", appliedCap: null, coverage: 0, completeness: "partial",
+        provisional: false, resolvedChecks: 2, totalChecks: 5, appliedCapFindingRef: null,
+      };
+      const notScored = { privacy: { status: "not_applicable" }, legal: { status: "not_applicable" }, performance: { status: "not_evaluated" } };
+      expect(parse({ ...unavailable, dimensions: notScored }).scoreV3?.dimensions).toEqual(notScored);
+      expect(() => parse({ ...unavailable, dimensions: { ...notScored, privacy: { status: "scored", score: 90 } } })).toThrow(INVALID);
+    });
+
+    it("AC4: resolved dimensions never exceed resolvedChecks", () => {
+      expect(() => parse({ ...SCORED, resolvedChecks: 1, dimensions: DIMENSIONS })).toThrow(INVALID);
+      expect(parse({ ...SCORED, resolvedChecks: 2, dimensions: DIMENSIONS }).scoreV3).toHaveProperty("dimensions");
+    });
+
+    it("AC5: published dimensions carry only closed tokens and integers, no amounts or sanction vocabulary", () => {
+      const serialized = JSON.stringify(parse(WITH_DIMENSIONS).scoreV3?.dimensions);
+      const tokens = [...serialized.matchAll(/"([^"]+)"/gu)].map((match) => match[1]);
+      expect(new Set(tokens)).toEqual(new Set(["privacy", "legal", "performance", "status", "score", "scored", "not_evaluated"]));
+      expect(serialized).not.toMatch(/€|euro|multa|sanci|fine|penalt/iu);
+    });
+  });
 });
