@@ -1,4 +1,5 @@
 import { createServer } from "node:https";
+import { readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { gzip } from "node:zlib";
 import { promisify } from "node:util";
@@ -113,9 +114,26 @@ function serveApiFixture(apiFixtures, request, response) {
   return true;
 }
 
+// Política de seguridad de contenido que genera la compilación (`nginx-security-headers.conf`). El
+// laboratorio la envía igual que nginx en producción: sin ella no detecta un bloqueo de la CSP (por
+// ejemplo, de un paquete diferido), que solo se vería en producción. Sin el archivo no añade cabecera.
+export function readGeneratedContentSecurityPolicy(distDirectory) {
+  let source;
+  try {
+    source = readFileSync(resolve(distDirectory, "nginx-security-headers.conf"), "utf8");
+  } catch (error) {
+    if (error?.code === "ENOENT") return undefined;
+    throw error;
+  }
+  const policy = source.match(/^add_header Content-Security-Policy "([^"]+)" always;$/mu)?.[1];
+  if (!policy) throw new Error("lighthouse_csp_header_unreadable");
+  return policy;
+}
+
 // `apiFixtures`: respuestas JSON exactas para rutas `/api/` concretas; cualquier otra ruta sigue en 404.
 export function createLighthouseStaticServer({ distDirectory, key, cert, apiFixtures = [] }) {
   const root = resolve(distDirectory);
+  const contentSecurityPolicy = readGeneratedContentSecurityPolicy(root);
 
   return createServer({ key, cert }, async (request, response) => {
     if (request.method !== "GET" && request.method !== "HEAD") {
@@ -163,6 +181,7 @@ export function createLighthouseStaticServer({ distDirectory, key, cert, apiFixt
       Vary: encoded.vary,
     };
     if (encoded.contentEncoding) headers["Content-Encoding"] = encoded.contentEncoding;
+    if (contentSecurityPolicy) headers["Content-Security-Policy"] = contentSecurityPolicy;
     response.writeHead(200, headers);
     response.end(request.method === "HEAD" ? undefined : encoded.body);
   });

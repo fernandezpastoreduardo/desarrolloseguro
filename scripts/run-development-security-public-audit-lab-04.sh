@@ -553,6 +553,10 @@ page.on('console', (message) => {
   consoleErrorCategories.push(category);
 });
 const navigationResponse = await runStage('ui_navigation', () => page.goto('http://development-security-web:8080/app/', { waitUntil: 'domcontentloaded' }));
+// V1 va en un paquete diferido que el guion de arranque pide en paralelo: el formulario se pinta justo
+// después de DOMContentLoaded. Se espera a que exista algún campo antes de mirar el aviso; si no llega,
+// la sonda de abajo informa del estado real (campos, scripts, consola) en vez de esconderlo.
+await runStage('app_render', () => page.locator('input').first().waitFor({ state: 'attached', timeout: 20_000 }).then(() => 'rendered', () => 'not_rendered'));
 const notice = page.getByRole('dialog', { name: 'Aviso informativo sobre cookies' });
 await runStage('first_entry_notice', async () => {
   const noticeCount = await notice.count();

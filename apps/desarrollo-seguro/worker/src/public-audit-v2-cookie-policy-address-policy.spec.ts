@@ -47,6 +47,26 @@ describe("direcciones no públicas", () => {
     },
   );
 
+  it.each([
+    "::127.0.0.1",
+    "::10.0.0.1",
+    "::169.254.169.254",
+    "100::1",
+    "100::8.8.8.8",
+    "100:0:0:0:ffff::1",
+    "2001:0:0a00:0001:0:0:f7f7:f7f7",
+    "2001:0:0808:0808:0:0:f5ff:fffe",
+  ])("clasifica la IPv6 %s como no pública (::/96, 100::/64 y Teredo)", (address) => {
+    expect(isNonPublicIpv6(address)).toBe(true);
+  });
+
+  it.each(["::808:808", "2001:0:0808:0808:0:0:f7f7:f7f7"])(
+    "clasifica la IPv6 %s como pública cuando su IPv4 embebida es pública",
+    (address) => {
+      expect(isNonPublicIpv6(address)).toBe(false);
+    },
+  );
+
   it("bloquea 6to4 por su IPv4 embebida, no por el prefijo completo", () => {
     expect(isNonPublicIpv6("2002:0808:0808::1")).toBe(false);
     expect(isNonPublicIpv6("2002:0a00:0001::1")).toBe(true);

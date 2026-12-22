@@ -9,7 +9,7 @@ El laboratorio Lighthouse mide, en escritorio y móvil, once objetivos del bundl
 | `portal` | `/app/` | Bloqueante (umbrales y red). |
 | `v2` | `/app/v2/` | Bloqueante (umbrales y red). |
 | `v2-history` | `/app/v2/?view=history` | Bloqueante (umbrales y red); vista «Consultar historial» sin dominio, no necesita API. |
-| `v2-report` | `/app/v2/?audit-report=<id>&audit-host=example.org` | Informativo (excepción temporal, ver más abajo); informe V2 con fixture de API. La puerta de red bloquea. |
+| `v2-report` | `/app/v2/?audit-report=<id>&audit-host=example.org` | Bloqueante desde UI-21 (la excepción informativa de 2026-12-19 terminó); informe V2 con fixture de API. |
 | `v2-progress` | `/app/v2/?audit-job=<id>&audit-host=example.org` | Bloqueante; vista de progreso con fixture de API. |
 | `home` | `/desarrollo-seguro/` | Bloqueante desde T10 (umbrales y red). |
 | `content` | `/desarrollo-seguro/para-personas.html` | Bloqueante; plantilla de contenido con foto. |
@@ -46,13 +46,54 @@ Cinco ejecuciones por objetivo y dispositivo sobre el estado final (Rendimiento 
 
 Línea base previa (2026-12-19): `v2-report` 79 / 100 / 100 en móvil y 93 / 100 / 100 en escritorio. La causa era un desplazamiento de diseño (CLS 0,31 móvil; 0,16 escritorio): al llegar el informe, el pie del sitio, que durante la carga ocupaba el borde inferior de la pantalla, bajaba hasta el final de la página. Se corrigió reservando el alto de una pantalla mientras se valida el informe (`ds-audit-v2--loading`), de modo que el pie queda fuera de la vista y no se desplaza (CLS 0).
 
-**Por qué el móvil de `v2-progress` y `v2-report` se queda en 96.** Con el throttling simulado del laboratorio (RTT 150 ms, 1,6 Mbps, CPU x4), la métrica limitante es el LCP (2,7 s) y todo lo demás vale 100. El LCP es la suma de la cadena HTML, JS y petición a la API (el contenido solo se pinta cuando llega el dato); cada salto en serie cuesta aprox. 1,5 s en esa simulación. Se probaron y se descartaron: cargar el informe en un paquete aparte (el LCP del informe sube a 2,9 s por el salto añadido), cargar V1/V2 de forma perezosa por ruta (la vista de historial pasa de 100 a 96 por el mismo motivo) y `content-visibility` en los bloques (sin mejora y con CLS 0,03). El paquete JS (178 kB gzip) ya no es el factor: quitar 20 kB no cambia el LCP. Acortar la cadena exige empezar la petición de datos antes de que cargue el JS (por ejemplo, un punto de entrada por ruta o una petición anticipada desde `index.html`), y eso cambia la infraestructura de arranque, no estas vistas.
+**Por qué el móvil de `v2-progress` y `v2-report` se quedaba en 96 (corregido en UI-21).** Con el throttling simulado del laboratorio (RTT 150 ms, 1,6 Mbps, CPU x4), la métrica limitante era el LCP (2,7 s) y todo lo demás valía 100. UI-17 lo atribuyó a la cadena HTML, JS y petición a la API; **esa premisa era incorrecta**. UI-19 (#314, no fusionado) la desmintió reproduciendo el cálculo de Lantern con el rastro de la página: la petición de datos termina a 1,8 s simulados, antes que el paquete JS (2,55 s), y el LCP lo fija el final de la descarga del paquete (178 kB comprimidos, que comparte los 1,6 Mbps con el CSS, los SVG y la API) más el SVG del isotipo que el JS pedía al arrancar. Adelantar la API no ayuda: con la petición anticipada el LCP no cambió (2,7 s). Lo que hay que reducir es lo que se descarga antes del primer pintado.
 
-**Decisión de puerta (UI-17).**
+### Recorte de lo descargado antes del primer pintado (UI-21, 2026-12-21, Docker local, `--network none`)
 
-- `v2-history` es **bloqueante** (nueva, 100 en todo).
-- `v2-progress` sigue bloqueante. Mide 96 en las 15 ejecuciones locales, pero en CI se observó una ejecución con 95: el margen es nulo. Si vuelve a fallar, la corrección es acortar la cadena anterior, no bajar el umbral.
-- `v2-report` **sigue informativo**: 96 en 9 de 10 ejecuciones y 95 en una. Pasará a bloqueante cuando se acorte la cadena HTML, JS y API (la excepción del desarrollador de 2026-12-19 queda abierta solo por este motivo). La puerta de red sigue bloqueando.
+Se midió en la misma imagen con la CSP de producción (ver más abajo), 10 ejecuciones móviles de `v2-progress` y de `v2-report`, 3 de escritorio de cada una y 3 (móvil y escritorio) de `v2`, `v2-history` y `/app/`. Cambios, cada uno medido en intercalado contra el anterior:
+
+| Cambio | Efecto en el LCP móvil |
+|---|---|
+| V1 (`/app/`) en su propio paquete: las vistas V2 no lo descargan | `v2-progress` 2,72 s a 2,58 s (solo este cambio) |
+| Informe (vista y validador del contrato) en su propio paquete, pedido a la vez que los datos | `v2-progress` 2,58 s a 2,27 s; vistas sin informe descargan 89 kB en vez de 178 kB |
+| Precarga del isotipo SVG desde `index.html` (`<link rel="preload">`), en lugar de pedirlo el JS al pintar | `v2-progress` 2,27 s a 2,05-2,13 s |
+| Guion de arranque que pide el paquete diferido de la ruta en paralelo con el de entrada (V1 y `?audit-report=`) | sin él, `/app/` pasa de 2,41 s a 2,6 s y el informe de 2,42 s a 2,6 s por la descarga en serie; con él, 2,33 s y 2,50 s |
+
+Se descartaron: dividir en V1 y V2 sin guion de arranque (empeora `/app/`: 97 en vez de 98 y LCP +0,2 s), dejar V1 en el paquete de entrada y solo separar el informe (el informe sube a 2,95 s y 94-95 por la descarga en serie), quitar el icono de pestaña (ganancia marginal de 0,05 s, y Buenas prácticas baja a 96), `content-visibility` (UI-17) y la petición anticipada de datos (UI-19). El isotipo en línea en el HTML se descartó porque añade 7,9 kB comprimidos al HTML crítico y la precarga ya lo adelanta.
+
+Tamaños (gzip, salida de `vite build`):
+
+| Paquete | Antes | Después |
+|---|---|---|
+| Entrada JS (vistas V2 sin informe) | 177,91 kB | 88,95 kB |
+| Entrada CSS | 15,46 kB | 5,92 kB |
+| V1 (`/app/`): JS + CSS, solo en `/app/` | dentro de la entrada | 46,66 kB + 7,71 kB |
+| Informe: JS + CSS, solo con `?audit-report=` | dentro de la entrada | 43,67 kB + 3,74 kB |
+
+Resultados antes y después (Rendimiento / Accesibilidad / Buenas prácticas; LCP simulado):
+
+| Objetivo | Antes (móvil) | Después (móvil) | Escritorio (antes y después) |
+|---|---|---|---|
+| `v2-progress` | 96 en 7 de 10, 95 en 2, 94 en 1; LCP 2,72 a 2,86 s | 98 en 9 de 10, 97 en 1; LCP 2,26 a 2,44 s | 100 / 100 / 100 (3 de 3) |
+| `v2-report` | 96 en 9 de 10, 95 en 1; LCP 2,71 a 2,83 s | 97 en 8 de 10, 96 en 2; LCP 2,49 a 2,65 s | 100 / 100 / 100 (3 de 3) |
+| `v2` | 99-100 (3 de 3) | 100 (3 de 3) | 100 (3 de 3) |
+| `v2-history` | 99-100 (3 de 3) | 100 (3 de 3) | 100 (3 de 3) |
+| `portal` (`/app/`) | 97 (3 de 3); LCP 2,42 a 2,46 s | 97 a 98 (3 de 3); LCP 2,35 a 2,48 s | 100 (3 de 3); LCP de escritorio 0,35 s a 0,55 s sin efecto en la nota |
+
+Accesibilidad y Buenas prácticas 100 en todas. Las 20 ejecuciones móviles de `v2-progress` y `v2-report` después del cambio dan al menos 96 en las tres categorías: **`v2-report` pasa a bloqueante y la excepción de 2026-12-19 termina**. El margen del informe en móvil es de 1 a 2 puntos (96 con la máquina cargada, 97 en reposo); si volviera a fallar, la corrección es recortar más lo descargado antes del primer pintado, no bajar el umbral. Las ejecuciones puntuales con TBT alto aparecen cuando el equipo de medición está saturado, también antes del cambio.
+
+### La CSP de producción y los paquetes diferidos (descubierto en UI-21)
+
+La CSP generada por `build-public-site-assets.mjs` usa hashes y `'strict-dynamic'` (y no `'self'`, porque `controls-and-evidence.md` exige el mismo criterio a los dominios auditados). **Chromium bloquea los `import()` y los `<link rel="modulepreload">` de los módulos que cuelgan de un `<script type="module">` escrito en el HTML**, porque los considera insertados por el analizador (comprobado con Chromium 158). El laboratorio no enviaba la CSP, así que un paquete diferido pasaba las medidas y habría fallado en producción (V1 en blanco, informe sin cargar). Se resolvió así:
+
+- `src/spa-boot` sustituye en el `index.html` compilado la etiqueta del módulo de entrada por un guion clásico de arranque (con SRI y hash en la CSP, como `theme.js`). El guion crea el módulo de entrada con `document.createElement("script")` (con su integridad): los módulos creados por un guion de confianza y sus `import()` sí los admite `'strict-dynamic'`.
+- El mismo guion conoce la ruta antes de que descargue el paquete de entrada y pide a la vez el paquete diferido que esa ruta necesita (V1 en `/app/`, informe en `/app/v2/?audit-report=`), con su integridad y su hoja de estilo. Por eso no hay descarga en serie.
+- `scripts/lighthouse-static-server.mjs` envía ahora la CSP generada (`dist/nginx-security-headers.conf`) como hace nginx. Cualquier bloqueo de la CSP aparece como error de consola y baja Buenas prácticas.
+
+**Decisión de puerta (UI-21).**
+
+- `v2-history`, `v2-progress` y `/app/` siguen **bloqueantes**.
+- `v2-report` es **bloqueante** (20 de 20 ejecuciones móviles de `v2-progress` y `v2-report` con al menos 96 en Rendimiento, Accesibilidad y Buenas prácticas). La puerta de red sigue bloqueando.
 
 ## Interruptor de las páginas estáticas (D10)
 
@@ -67,7 +108,7 @@ Línea base previa (2026-12-19): `v2-report` 79 / 100 / 100 en móvil y 93 / 100
 
 ## Criterios de aceptación
 
-- En móvil y escritorio, Rendimiento, Accesibilidad y Buenas prácticas de `/app/`, `/app/v2/`, `v2-history` y `v2-progress` obtienen al menos 96 (bloqueante). `v2-report` se mide con el mismo umbral, pero es informativo (ver más arriba).
+- En móvil y escritorio, Rendimiento, Accesibilidad y Buenas prácticas de `/app/`, `/app/v2/`, `v2-history`, `v2-progress` y `v2-report` obtienen al menos 96 (bloqueante).
 - En las páginas estáticas medidas, esas mismas categorías obtienen al menos 96 en móvil y escritorio (bloqueante). En cada categoría por debajo de 96 se imprimen sus auditorías fallidas (id y título) como causa probable.
 - Antes de activar el gate se midió tres veces: la variación previa de la home móvil (83/98) se debía a un CLS de 0,34 causado por la cabecera, que se pintaba desplegada hasta que `navigation.js` (diferido) la plegaba, y por el logo del aviso sin dimensiones. `navigation-capability.js` marca la capacidad en `<head>` antes del primer pintado y el logo declara su tamaño intrínseco.
 - La categoría SEO se incluye en el informe y se muestra como dato informativo; cualquier puntuación es válida para la puerta mientras `/app/` esté marcada `noindex`.
