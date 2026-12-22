@@ -7,7 +7,8 @@
  * referencia del hallazgo que origina el tope (`appliedCapFindingRef`, null sii no hay tope). El bloque completo sigue
  * siendo opcional en el informe. Ningún campo admite texto libre.
  *
- * La validación cruzada de `appliedCapFindingRef` con `findings` pertenece al parser del informe, no a este módulo.
+ * La validación cruzada de `appliedCapFindingRef` con `findings` la hace el parser del informe: la referencia debe ser
+ * un hallazgo publicado y acreditado (dictamen 16, D3: cada tope vinculado a hallazgo acreditado).
  */
 import { SCORE_CAP_VALUES, type ScoreResult } from "./public-audit-rubric-v3-score.js";
 
@@ -35,18 +36,19 @@ const FINDING_REF = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/u;
 /**
  * Valida el campo opcional. Ausente: no devuelve clave alguna (informes anteriores). Presente: exactamente las claves
  * de `SCORE_V3_KEYS`, con vocabularios cerrados e invariantes entre campos. `findingIds` son los `findingId` publicados
- * del informe; la referencia del tope debe estar entre ellos. Si no, lanza error.
+ * del informe con su estado; la referencia del tope debe ser uno de ellos con estado `accredited`. Si no, lanza error.
  */
 export function parseOptionalPublishedScoreV3V2(
   input: Record<string, unknown>,
-  findingIds: readonly string[],
+  findings: readonly { readonly findingId: string; readonly status: string }[],
 ): { scoreV3?: PublicAuditPublishedScoreV3V2 } {
   if (!Object.hasOwn(input, "scoreV3")) return {};
   const value = input.scoreV3;
   if (!isPlainRecord(value) || !hasExactKeys(value, SCORE_V3_KEYS) || !isValidScoreV3(value)) {
     throw new Error("invalid_public_audit_published_score_v3_v2");
   }
-  if (value.appliedCapFindingRef !== null && !findingIds.includes(value.appliedCapFindingRef as string)) {
+  if (value.appliedCapFindingRef !== null && !findings.some((finding) =>
+      finding.findingId === value.appliedCapFindingRef && finding.status === "accredited")) {
     throw new Error("invalid_public_audit_published_score_v3_v2");
   }
   return {
