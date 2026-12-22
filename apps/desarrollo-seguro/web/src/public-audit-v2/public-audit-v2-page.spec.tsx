@@ -16,6 +16,7 @@ const HISTORY = [{
   status: "incomplete" as const,
   completedAt: "2026-12-10T12:00:00.000Z",
   score: null,
+  methodology: "previous" as const,
 }];
 
 describe("public audit V2 entry", () => {
