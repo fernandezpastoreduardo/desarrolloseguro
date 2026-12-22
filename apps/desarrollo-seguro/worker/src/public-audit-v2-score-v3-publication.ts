@@ -26,19 +26,30 @@ import {
 /** Entrada de la V3 sin la observación esencial, que se toma del propio run del informe. */
 export type PublicAuditScoreV3PublicationSource = Omit<PublicAuditV2ScoreV3Source, "essentialObservation">;
 
-/** Opción que recibe el compositor. Ausente o `enabled: false`: el informe no cambia. */
+/**
+ * Opción que recibe el compositor. Ausente o `enabled: false`: el informe no cambia. `publishDimensions` (F3-2) solo
+ * añade `scoreV3.dimensions` cuando hay entrada V3; ausente o `false`, el bloque queda como antes de F3-2.
+ */
 export type PublicAuditScoreV3PublicationOption =
   | { readonly enabled: false }
-  | { readonly enabled: true; readonly source?: PublicAuditScoreV3PublicationSource };
+  | {
+    readonly enabled: true;
+    readonly publishDimensions?: boolean;
+    readonly source?: PublicAuditScoreV3PublicationSource;
+  };
 
 export type PublicAuditScoreV3PublicationInput = {
   readonly essentialObservation: "complete" | "incomplete" | "failed";
   readonly source?: PublicAuditScoreV3PublicationSource;
+  readonly publishDimensions?: boolean;
 };
 
 const SCORE_V3_INVALID_INPUT = "public_audit_score_v3_invalid_input";
 
-/** Bloque `scoreV3` de un informe nuevo con la bandera encendida. */
+/**
+ * Bloque `scoreV3` de un informe nuevo con la bandera encendida. Con `publishDimensions` y entrada V3, añade
+ * `dimensions` tal cual la entrada las calculó; el resto del bloque no cambia. Sin entrada no hay `dimensions`.
+ */
 export function publishPublicAuditScoreV3(input: PublicAuditScoreV3PublicationInput): PublicAuditPublishedScoreV3V2 {
   if (input.source === undefined) {
     return unavailable(input.essentialObservation === "complete" ? "v3_input_unavailable" : "essential_observation_incomplete");
@@ -49,7 +60,8 @@ export function publishPublicAuditScoreV3(input: PublicAuditScoreV3PublicationIn
   });
   try {
     const result = assessPublicAuditScoreV3(scoreInput);
-    return buildPublicAuditV2PublishedScoreV3(result, scoreInput);
+    const published = buildPublicAuditV2PublishedScoreV3(result, scoreInput);
+    return input.publishDimensions === true ? { ...published, dimensions: input.source.dimensions } : published;
   } catch (error) {
     if (error instanceof Error && error.message === SCORE_V3_INVALID_INPUT) return unavailable("v3_input_unavailable");
     throw error;
@@ -65,6 +77,7 @@ export function resolvePublicAuditScoreV3ForReport(
   return publishPublicAuditScoreV3({
     essentialObservation,
     ...(option.source === undefined ? {} : { source: option.source }),
+    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
   });
 }
 
