@@ -14,7 +14,7 @@ type BrowserAggregate = {
   contractVersion: string;
   run: unknown;
   captureFacts: unknown;
-  report: { reportId: string; deterministicMeasurements: { evidence: Array<Record<string, unknown>> } };
+  report: { reportId: string; score: { value: number | null }; deterministicMeasurements: { evidence: Array<Record<string, unknown>> } };
 };
 
 function storedBrowserAggregate(): BrowserAggregate {
@@ -63,6 +63,24 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(async () => aggregate), readHistory: vi.fn() });
 
     await expect(service.getReport(aggregate.report.reportId)).rejects.toBeInstanceOf(ServiceUnavailableException);
+  });
+
+  it("E6: returns a report saved before the new flags without new fields, with its V2 score and previous methodology", async () => {
+    const aggregate = storedBrowserAggregate();
+    const service = new PublicAuditV2ReadService({
+      readReportAggregate: vi.fn(async () => aggregate),
+      readHistory: vi.fn(async () => [aggregate]),
+    });
+
+    const report = await service.getReport(aggregate.report.reportId);
+    expect(report).not.toHaveProperty("consentStage");
+    expect(report).not.toHaveProperty("scoreV3");
+    expect(report).not.toHaveProperty("nonExemptCookiesBeforeChoice");
+    expect(report.score).toEqual(aggregate.report.score);
+
+    const [entry] = await service.getHistory(HOSTNAME);
+    expect(entry).toMatchObject({ reportId: aggregate.report.reportId, score: aggregate.report.score.value, methodology: "previous" });
+    expect(entry).not.toHaveProperty("scoreV3");
   });
 
   it("returns only V2 entries from bounded history and normalizes the requested hostname", async () => {
