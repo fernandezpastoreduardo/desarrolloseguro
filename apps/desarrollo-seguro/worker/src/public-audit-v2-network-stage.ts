@@ -9,6 +9,7 @@ import type {
   PublicAuditProcessorFailureV2,
 } from "./public-audit-worker-loop-v2.js";
 import type { TransportV1ScanJob } from "./transport-v1-executor.js";
+import type { PublicAuditV2ProgressSequence } from "./public-audit-v2-progress-sequence.js";
 
 /** The isolated transport run, reached through the runtime coordinator; the worker itself has no egress. */
 export type PublicAuditTransportRunnerV2 = {
@@ -17,7 +18,6 @@ export type PublicAuditTransportRunnerV2 = {
 
 export type PublicAuditV2NetworkStageDependencies = {
   runner: PublicAuditTransportRunnerV2;
-  onProgress(progress: { stage: string; code: string }): void;
   now: () => Date;
   createId: () => string;
 };
@@ -35,7 +35,15 @@ export type PublicAuditV2NetworkMeasurement = {
 
 export type PublicAuditV2NetworkStage = {
   /** Measures the network baseline or returns the closed failure of the job. Never throws. */
-  measure(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<PublicAuditV2NetworkMeasurement | PublicAuditProcessorFailureV2>;
+  /**
+   * Publica en `progress` las fases de red: `target_resolution`, `navigation` y `deterministic_checks`. El procesador
+   * que la usa es dueño de la secuencia y de las fases posteriores.
+   */
+  measure(
+    claim: PublicAuditProcessorClaimV2,
+    signal: AbortSignal,
+    progress: PublicAuditV2ProgressSequence,
+  ): Promise<PublicAuditV2NetworkMeasurement | PublicAuditProcessorFailureV2>;
 };
 
 /**
@@ -44,11 +52,12 @@ export type PublicAuditV2NetworkStage = {
  */
 export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2NetworkStageDependencies): PublicAuditV2NetworkStage {
   return {
-    async measure(claim, signal) {
+    async measure(claim, signal, progress) {
       const fail = (stage: "capture" | "assembly", failureCode: "capture_failed" | "report_validation_failed"):
         PublicAuditProcessorFailureV2 => ({ outcome: "failed", analysisId: claim.analysisId, failureCode, stage });
       const startedAt = canonicalInstant(dependencies.now());
-      dependencies.onProgress({ stage: "navigation", code: "started" });
+      // La ejecución aislada resuelve el destino y visita la web en una sola llamada: el worker solo ve su final.
+      progress.emit("target_resolution", "started");
 
       let checks: readonly ScanCheck[];
       try {
@@ -56,10 +65,15 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
           hostname: claim.hostname, profileVersion: "transport-v1", targetUrl: null,
         }, signal)).checks;
       } catch {
+        progress.emit("target_resolution", "failed");
         return fail("capture", "capture_failed");
       }
-      dependencies.onProgress({ stage: "deterministic_checks", code: "completed" });
+      progress.emit("target_resolution", "completed");
+      progress.emit("navigation", "started");
+      progress.emit("navigation", "completed");
+      progress.emit("deterministic_checks", "started");
 
+      let measurement: PublicAuditV2NetworkMeasurement;
       try {
         const completedAt = canonicalInstant(dependencies.now());
         const baseline = await createPublicAuditDeterministicBaselineV1({ source: createTransportChecksReplaySourceV2(checks) })
@@ -69,10 +83,13 @@ export function createPublicAuditV2NetworkStage(dependencies: PublicAuditV2Netwo
         const reportId = dependencies.createId();
         const capture = adaptPublicAuditBaselineToCaptureInputV2(
           baseline, { analysisId: claim.analysisId, runId, requestId }, completedAt, readCertificateFailureReason(checks), readHeadStatusCode(checks));
-        return { analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture };
+        measurement = { analysisId: claim.analysisId, startedAt, completedAt, runId, requestId, reportId, capture };
       } catch {
+        progress.emit("deterministic_checks", "failed");
         return fail("assembly", "report_validation_failed");
       }
+      progress.emit("deterministic_checks", "completed");
+      return measurement;
     },
   };
 }

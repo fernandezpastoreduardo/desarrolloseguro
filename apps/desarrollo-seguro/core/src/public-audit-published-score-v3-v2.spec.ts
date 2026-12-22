@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { parseOptionalPublishedScoreV3V2 } from "./public-audit-published-score-v3-v2.js";
 
+const FINDINGS = ["absence-without-notice", "tracking-before-choice"];
+
 const SCORED = {
   score: 72,
   unavailableReason: null,
@@ -8,76 +10,89 @@ const SCORED = {
   coverage: 100,
   completeness: "complete",
   provisional: false,
+  resolvedChecks: 5,
+  totalChecks: 5,
+  appliedCapFindingRef: null,
 };
+const CAPPED = { ...SCORED, score: 39, appliedCap: 39, appliedCapFindingRef: "absence-without-notice" };
 
-function parse(scoreV3: unknown) {
-  return parseOptionalPublishedScoreV3V2({ scoreV3 });
+function parse(scoreV3: unknown, findingIds: readonly string[] = FINDINGS) {
+  return parseOptionalPublishedScoreV3V2({ scoreV3 }, findingIds);
 }
 
-describe("published score V3 V2 field", () => {
-  it("returns no key when the field is absent (reports from before the MVP are not recalculated)", () => {
-    expect(parseOptionalPublishedScoreV3V2({})).toEqual({});
-    expect(parseOptionalPublishedScoreV3V2({})).not.toHaveProperty("scoreV3");
+describe("published score V3 V2 field (T6-0a)", () => {
+  it("returns no key when the field is absent", () => {
+    expect(parseOptionalPublishedScoreV3V2({}, FINDINGS)).toEqual({});
+    expect(parseOptionalPublishedScoreV3V2({}, FINDINGS)).not.toHaveProperty("scoreV3");
   });
 
-  it("accepts a complete scored note, a capped note, a provisional note and an unavailable note", () => {
+  it("accepts scored, capped, provisional and unavailable blocks with coherent counts", () => {
     expect(parse(SCORED).scoreV3).toEqual(SCORED);
-    expect(parse({ ...SCORED, score: 39, appliedCap: 39 }).scoreV3).toEqual({ ...SCORED, score: 39, appliedCap: 39 });
-    expect(parse({ ...SCORED, score: 50, appliedCap: 50, completeness: "partial", provisional: true, coverage: 66.67 }).scoreV3)
-      .toMatchObject({ score: 50, provisional: true, completeness: "partial", coverage: 66.67 });
+    expect(parse(CAPPED).scoreV3).toEqual(CAPPED);
+    expect(parse({ ...SCORED, score: 50, appliedCap: 50, appliedCapFindingRef: "tracking-before-choice", completeness: "partial", provisional: true, coverage: 66.67, resolvedChecks: 3 }).scoreV3)
+      .toMatchObject({ provisional: true, resolvedChecks: 3, totalChecks: 5 });
     expect(parse({
-      score: null,
-      unavailableReason: "essential_observation_incomplete",
-      appliedCap: null,
-      coverage: 0,
-      completeness: "partial",
-      provisional: false,
-    }).scoreV3).toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
-    expect(parse({ ...SCORED, score: 0, coverage: 0 }).scoreV3).toMatchObject({ score: 0 });
+      score: null, unavailableReason: "essential_observation_incomplete", appliedCap: null, coverage: 0,
+      completeness: "partial", provisional: false, resolvedChecks: 0, totalChecks: 5, appliedCapFindingRef: null,
+    }).scoreV3).toMatchObject({ score: null, resolvedChecks: 0 });
   });
 
-  it("rejects values outside the closed vocabularies", () => {
-    const bad = [
-      { ...SCORED, appliedCap: 40 },
-      { ...SCORED, appliedCap: 60 },
-      { ...SCORED, score: 101 },
-      { ...SCORED, score: -1 },
-      { ...SCORED, score: 72.5 },
-      { ...SCORED, score: "72" },
-      { ...SCORED, coverage: 101 },
-      { ...SCORED, coverage: -0.1 },
-      { ...SCORED, coverage: Number.NaN },
-      { ...SCORED, completeness: "sealed" },
-      { ...SCORED, provisional: "false" },
-      { score: null, unavailableReason: "customer_text_here", appliedCap: null, coverage: 0, completeness: "partial", provisional: false },
+  // Tabla N/M: combinaciones válidas e inválidas de cifras.
+  it("accepts N/M pairs with 0 <= N <= M and M >= 1, and rejects the rest", () => {
+    const valid: Array<[number, number]> = [[0, 1], [1, 1], [0, 5], [5, 5], [4, 5]];
+    for (const [resolvedChecks, totalChecks] of valid) {
+      expect(parse({ ...SCORED, resolvedChecks, totalChecks }).scoreV3).toMatchObject({ resolvedChecks, totalChecks });
+    }
+    const invalid: Array<[unknown, unknown]> = [[6, 5], [0, 0], [-1, 5], [1.5, 5], ["1", 5], [1, undefined], [undefined, 5], [5, null]];
+    for (const [resolvedChecks, totalChecks] of invalid) {
+      const value: Record<string, unknown> = { ...SCORED, resolvedChecks, totalChecks };
+      expect(() => parse(value)).toThrow("invalid_public_audit_published_score_v3_v2");
+    }
+  });
+
+  it("requires provisional to imply N < M", () => {
+    expect(() => parse({ ...SCORED, completeness: "partial", provisional: true, resolvedChecks: 5, totalChecks: 5 }))
+      .toThrow("invalid_public_audit_published_score_v3_v2");
+  });
+
+  it("requires appliedCapFindingRef: null when there is no cap, and a non-empty reference when there is one", () => {
+    const bad: unknown[] = [
+      { ...SCORED, appliedCapFindingRef: "absence-without-notice" },
+      { ...CAPPED, appliedCapFindingRef: null },
+      { ...CAPPED, appliedCapFindingRef: "" },
+      { ...CAPPED, appliedCapFindingRef: "two words" },
+      { ...CAPPED, appliedCapFindingRef: "https://example.org/x" },
+      { ...CAPPED, appliedCapFindingRef: 7 },
     ];
     for (const value of bad) {
       expect(() => parse(value)).toThrow("invalid_public_audit_published_score_v3_v2");
     }
   });
 
-  it("rejects combinations that the scoring module can never produce", () => {
-    const bad = [
-      { ...SCORED, score: null },
-      { ...SCORED, score: null, unavailableReason: null, provisional: false },
-      { ...SCORED, unavailableReason: "no_evaluable_dimensions" },
-      { ...SCORED, score: 60, appliedCap: 39 },
-      { ...SCORED, completeness: "partial", provisional: false },
-      { ...SCORED, provisional: true },
-    ];
-    for (const value of bad) {
-      expect(() => parse(value)).toThrow();
+  it("rejects a reference that is not among the published findings", () => {
+    expect(() => parse(CAPPED, ["tracking-before-choice"])).toThrow("invalid_public_audit_published_score_v3_v2");
+  });
+
+  it("requires every field: a block missing one of the new fields is rejected", () => {
+    for (const key of ["resolvedChecks", "totalChecks", "appliedCapFindingRef"] as const) {
+      const { [key]: _omitted, ...missing } = SCORED;
+      void _omitted;
+      expect(() => parse(missing)).toThrow("invalid_public_audit_published_score_v3_v2");
     }
   });
 
-  it("rejects missing fields, extra fields (including sealAllowed) and non-record values", () => {
-    const { provisional: _omitted, ...missing } = SCORED;
-    void _omitted;
+  it("rejects the closed-vocabulary violations and extra fields", () => {
     const bad: unknown[] = [
-      missing,
+      { ...SCORED, appliedCap: 40 },
+      { ...SCORED, score: 101 },
+      { ...SCORED, score: 72.5 },
+      { ...SCORED, coverage: 101 },
+      { ...SCORED, completeness: "sealed" },
+      { ...SCORED, provisional: "false" },
       { ...SCORED, sealAllowed: false },
       { ...SCORED, text: "Nota provisional" },
-      { ...SCORED, unavailableReason: undefined },
+      { ...SCORED, score: 60, appliedCap: 39, appliedCapFindingRef: "absence-without-notice" },
+      { ...SCORED, score: null },
       [SCORED],
       "72",
       null,

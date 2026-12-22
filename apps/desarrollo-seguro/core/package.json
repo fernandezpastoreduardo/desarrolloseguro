@@ -92,6 +92,10 @@
       "types": "./dist/public-audit-accessibility-limits-v1.d.ts",
       "import": "./dist/public-audit-accessibility-limits-v1.js"
     },
+    "./public-audit-score-v3-check-catalog-v1": {
+      "types": "./dist/public-audit-score-v3-check-catalog-v1.d.ts",
+      "import": "./dist/public-audit-score-v3-check-catalog-v1.js"
+    },
     "./public-audit-rubric-v3-score": {
       "types": "./dist/public-audit-rubric-v3-score.d.ts",
       "import": "./dist/public-audit-rubric-v3-score.js"

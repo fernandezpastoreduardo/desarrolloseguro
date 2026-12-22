@@ -1,6 +1,7 @@
 import { Pictogram } from "../ui/pictogram.js";
 import { buildReportHref } from "../public-audit-v2-routes.js";
-import { findCurrentStep, type ProgressView } from "./progress-presenter.js";
+import { PROGRESS_RUNNING_PANEL_COPY } from "./progress-copy.js";
+import { findCurrentStep, findLastCompletedStep, type ProgressView } from "./progress-presenter.js";
 import { STAGE_PICTOGRAMS } from "./progress-visuals.js";
 import "./stage-now.scss";
 
@@ -38,12 +39,37 @@ export function StageNow({ view }: { view: ProgressView }) {
       </div>
     );
   }
+  if (view.state === "queued") {
+    return (
+      <div className="ds-stage-now">
+        <p className="ds-stage-now__eyebrow">En cola</p>
+        <h2>Esperando turno</h2>
+        <Pictogram name="assemble" className="ds-stage-now__picture" />
+        <p>Hay otros análisis delante. Empezará solo; esta página sigue comprobando.</p>
+      </div>
+    );
+  }
+  if (view.state === "running") return <RunningBetweenSteps view={view} />;
+  // Terminado sin informe: panel sin texto propio, pendiente de aprobación P-1.
   return (
     <div className="ds-stage-now">
-      <p className="ds-stage-now__eyebrow">En cola</p>
-      <h2>Esperando turno</h2>
-      <Pictogram name="assemble" className="ds-stage-now__picture" />
-      <p>Hay otros análisis delante. Empezará solo; esta página sigue comprobando.</p>
+      <p className="ds-stage-now__eyebrow">Terminado</p>
+      <h2>{view.stateLabel}</h2>
+      <Pictogram name="report" className="ds-stage-now__picture" />
+    </div>
+  );
+}
+
+/** Trabajo en marcha sin fase en curso: la última fase terminó y la siguiente aún no se ha publicado. */
+function RunningBetweenSteps({ view }: { view: ProgressView }) {
+  const done = findLastCompletedStep(view);
+  const copy = PROGRESS_RUNNING_PANEL_COPY;
+  return (
+    <div className="ds-stage-now">
+      <p className="ds-stage-now__eyebrow"><span className="ds-stage-now__pulse" aria-hidden="true" />{copy.eyebrow}</p>
+      <h2>{done === null ? copy.starting.title : done.name}</h2>
+      <Pictogram name={done === null ? "assemble" : STAGE_PICTOGRAMS[done.stage]} className="ds-stage-now__picture" />
+      <p>{done === null ? copy.starting.text : copy.phaseDone}</p>
     </div>
   );
 }

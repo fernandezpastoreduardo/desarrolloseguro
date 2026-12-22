@@ -18,6 +18,10 @@ export function reportWithScoreV3(
       coverage: provisional ? 85 : 100,
       completeness: provisional ? "partial" : "complete",
       provisional,
+      resolvedChecks: provisional ? 17 : 20,
+      totalChecks: 20,
+      // Con tope, debe coincidir con un hallazgo del informe (el parser lo valida).
+      appliedCapFindingRef: scoreV3.appliedCap === undefined || scoreV3.appliedCap === null ? null : base.findings[0]?.findingId ?? null,
       ...scoreV3,
     },
   });

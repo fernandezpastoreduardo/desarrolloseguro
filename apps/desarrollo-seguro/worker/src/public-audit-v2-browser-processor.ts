@@ -24,6 +24,11 @@ import {
   type PublicAuditTransportRunnerV2,
   type PublicAuditV2NetworkMeasurement,
 } from "./public-audit-v2-network-stage.js";
+import {
+  createPublicAuditV2ProgressSequence,
+  failOpenProgressPhase,
+  PublicAuditV2ProgressSequenceError,
+} from "./public-audit-v2-progress-sequence.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
@@ -53,6 +58,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   cookieless?: boolean;
   /** Pide las lecturas del panel de opciones LI (pieza A). Con `false` (defecto) la entrada no cambia. */
   legitimateInterestOptions?: boolean;
+  /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). Apagado por defecto. */
+  consentStage?: boolean;
   /**
    * Etapa de rendimiento (tarea 7b): ejecución aparte que devuelve dos filas `performance_measurement`. Ausente = la
    * bandera está apagada: no se ejecuta nada y el informe no cambia. Sus fallos se convierten en filas `not_measured_failed`.
@@ -74,27 +81,41 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
   const createId = dependencies.createId ?? randomUUID;
   const network = createPublicAuditV2NetworkStage({
     runner: dependencies.runner,
-    onProgress: dependencies.onProgress,
     now: dependencies.now ?? (() => new Date()),
     createId,
   });
   return {
     async execute(claim: PublicAuditProcessorClaimV2, signal: AbortSignal): Promise<PublicAuditProcessorResultV2> {
-      const measurement = await network.measure(claim, signal);
+      const progress = createPublicAuditV2ProgressSequence(dependencies.onProgress);
+      const measurement = await network.measure(claim, signal, progress);
       if ("outcome" in measurement) return measurement;
       try {
+        progress.emit("capture", "started");
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement);
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
-        dependencies.onProgress({ stage: "capture", code: browser.progressCode });
+        progress.emit("capture", browser.progressCode);
+        if (browser.consentCode === "unavailable") {
+          progress.emit("consent", "unavailable");
+        } else {
+          // El rechazo se hizo dentro de la observación; el worker solo lo ve al terminar, así que la fase se abre aquí.
+          progress.emit("consent", "started");
+          progress.emit("consent", browser.consentCode);
+        }
+        progress.emit("luna_analysis", "unavailable");
         const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
+        const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
+        progress.emit("assembly", "started");
         const result = assembleIncompleteProcessorResultV2({
-          measurement: runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance)), capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
+          measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
         });
-        dependencies.onProgress({ stage: "assembly", code: "completed" });
+        progress.emit("assembly", "completed");
         return result;
-      } catch {
+      } catch (error) {
+        // Un orden de progreso roto es un error de programación: no se convierte en fallo del informe.
+        if (error instanceof PublicAuditV2ProgressSequenceError) throw error;
+        failOpenProgressPhase(progress);
         return { outcome: "failed", analysisId: claim.analysisId, failureCode: "report_validation_failed", stage: "assembly" };
       }
     },
@@ -147,6 +168,8 @@ type BrowserOutcome = {
   /** Internal closed diagnosis of why the browser evidence did not reach the report. Never published. */
   diagnostic?: PublicAuditV2BrowserDiagnostic;
   progressCode: "completed" | "partial" | "failed";
+  /** Resultado de la fase consent: `completed` si la lectura posterior al rechazo entró, `partial` si se pidió y no entró. */
+  consentCode: "completed" | "partial" | "unavailable";
 };
 
 type BrowserObservationAttempt =
@@ -179,21 +202,21 @@ async function withBrowserObservation(
   const attempt = await observeBrowser(dependencies, claim.targetUrl, signal);
   if ("diagnostic" in attempt) {
     return {
-      capture: measurement.capture, progressCode: "failed",
+      capture: measurement.capture, progressCode: "failed", consentCode: "unavailable",
       captureCauseCode: "capture_observation_incomplete", diagnostic: attempt.diagnostic,
     };
   }
   const { observation } = attempt;
   if (observation.status !== "observed") {
     return {
-      capture: measurement.capture, progressCode: "failed",
+      capture: measurement.capture, progressCode: "failed", consentCode: "unavailable",
       captureCauseCode: BROWSER_FAILURE_CAPTURE_CAUSE[observation.failureCode!],
       diagnostic: diagnoseBrowserFailure(observation.failureCode!, observation.navigationCauseCode),
     };
   }
   if (!networkAttempted(measurement.capture)) {
     return {
-      capture: measurement.capture, progressCode: "partial", captureCauseCode: "capture_observation_incomplete",
+      capture: measurement.capture, progressCode: "partial", consentCode: "unavailable", captureCauseCode: "capture_observation_incomplete",
       diagnostic: diagnoseNetworkBaselineMissing(),
     };
   }
@@ -212,13 +235,14 @@ async function withBrowserObservation(
     };
     return {
       capture: { ...measurement.capture, browser, browserAfterReject, ...liCapture }, progressCode: "completed",
-      lastObservedAt: afterReject.observedAt,
+      consentCode: "completed", lastObservedAt: afterReject.observedAt,
     };
   }
   // Con `afterReject` pedido, un estado no aplicado (o la ausencia de lectura) queda diagnosticado. No cambia el informe.
   const afterRejectDiagnostic = dependencies.afterReject === true ? diagnoseAfterRejectNotApplied(afterReject) : undefined;
   return {
     capture: { ...measurement.capture, browser, ...liCapture }, progressCode: "completed",
+    consentCode: dependencies.afterReject === true ? "partial" : "unavailable",
     ...(afterRejectDiagnostic === undefined ? {} : { diagnostic: afterRejectDiagnostic }),
   };
 }
@@ -238,6 +262,7 @@ async function observeBrowser(
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
+      ...(dependencies.consentStage === true ? { consentStage: true } : {}),
     });
   } catch (error) {
     return { diagnostic: diagnoseBrowserObservationError(error) };

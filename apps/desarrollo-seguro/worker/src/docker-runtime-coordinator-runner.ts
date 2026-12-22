@@ -617,6 +617,7 @@ export async function runPublicAuditV2BrowserObservation(
         afterReject: input.afterReject === true,
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
+        consentStage: input.consentStage === true,
       }).observation;
   } catch (error) {
     operationError = error;

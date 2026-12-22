@@ -39,11 +39,16 @@ export const MAX_NOTICE_ROLE_CHARS = 32;
 /** Caracteres de la etiqueta HTML de un nodo (`tag`). */
 const TAG_PATTERN = /^[a-z][a-z0-9-]{0,31}$/u;
 
-/** Captura previa a elegir de una carga: snapshot acotado y nodos de control. */
-export type PublicAuditV2ConsentStageCapture = {
-  snapshot: PublicAuditV2NoticeSnapshot;
-  controlNodes: ReadonlyArray<PublicAuditV2ConsentControlNode>;
-};
+/**
+ * Captura previa a elegir de una carga: snapshot acotado y nodos de control, o un fallo de lectura cerrado (T2b, tarea 2).
+ * El fallo de lectura no falla la observación: la etapa lo recibe como `observation_read_failed` y el informe sigue.
+ */
+export type PublicAuditV2ConsentStageCapture =
+  | {
+      snapshot: PublicAuditV2NoticeSnapshot;
+      controlNodes: ReadonlyArray<PublicAuditV2ConsentControlNode>;
+    }
+  | { readFailure: "observation_read_failed" };
 
 /** Códigos cerrados de incumplimiento de la captura. Nunca contienen valores observados. */
 export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
@@ -54,6 +59,7 @@ export const CONSENT_STAGE_CAPTURE_ISSUE_CODES = [
 export type ConsentStageCaptureIssueCode = (typeof CONSENT_STAGE_CAPTURE_ISSUE_CODES)[number];
 
 const CAPTURE_KEYS = ["snapshot", "controlNodes"] as const;
+const READ_FAILURE_KEYS = ["readFailure"] as const;
 const SNAPSHOT_KEYS = ["truncation", "tcfApiPresent", "scopes"] as const;
 const NODE_REQUIRED_KEYS = ["tag"] as const;
 const NODE_OPTIONAL_KEYS = ["id", "classes", "role", "ariaModal", "labelText", "children", "shadowRoot"] as const;
@@ -70,6 +76,9 @@ type Issues = Set<ConsentStageCaptureIssueCode>;
  */
 export function consentStageCaptureIssues(value: unknown): ConsentStageCaptureIssueCode[] {
   const issues: Issues = new Set();
+  if (isRecord(value) && hasExactKeys(value, READ_FAILURE_KEYS)) {
+    return value.readFailure === "observation_read_failed" ? [] : ["consent_stage_capture_invalid"];
+  }
   if (!isRecord(value) || !hasExactKeys(value, CAPTURE_KEYS)) return ["consent_stage_capture_invalid"];
   checkSnapshot(value.snapshot, issues);
   checkControlNodes(value.controlNodes, issues);

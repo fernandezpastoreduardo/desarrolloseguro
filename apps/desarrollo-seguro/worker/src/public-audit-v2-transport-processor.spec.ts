@@ -48,8 +48,16 @@ describe("createPublicAuditV2TransportProcessor", () => {
     expect(result.requestedUrl404Context.requestId).toBe(result.requestId);
     expect(new Set([result.analysisId, result.runId, result.requestId, result.reportId]).size).toBe(4);
     expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
       { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+      { stage: "deterministic_checks", code: "started" },
       { stage: "deterministic_checks", code: "completed" },
+      { stage: "capture", code: "unavailable" },
+      { stage: "consent", code: "unavailable" },
+      { stage: "luna_analysis", code: "unavailable" },
+      { stage: "assembly", code: "started" },
       { stage: "assembly", code: "completed" },
     ]);
   });
@@ -196,7 +204,10 @@ describe("createPublicAuditV2TransportProcessor", () => {
     const { instance, onProgress } = processor(async () => { throw new Error("secret internal detail"); });
     const result = await instance.execute(CLAIM, new AbortController().signal);
     expect(result).toEqual({ outcome: "failed", analysisId: CLAIM.analysisId, failureCode: "capture_failed", stage: "capture" });
-    expect(onProgress).toHaveBeenCalledTimes(1);
+    expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "failed" },
+    ]);
   });
 
   it("never turns unreadable evidence into a measurement", async () => {

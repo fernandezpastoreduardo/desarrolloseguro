@@ -103,7 +103,7 @@ Banderas, en el patrón del proyecto (`DS_PUBLIC_AUDIT_V2_*_ENABLED`, valor por 
 
 - `consentStage?`: `{ status: "not_applicable" | "applicable" | "indeterminate"; motive: <motivo cerrado>; }`. Los motivos cerrados se copian de `CONSENT_STAGE_MOTIVES` y se fija una prueba que compara ambas listas.
 - `cookiePolicy?`: estado de lectura (`disabled`, `read`, `located_unread`, `not_located`, motivo cerrado de no lectura) y, para cada cookie declarada que cuente, solo nombre y categoría cerrada. **No** incluye texto, URL, citas ni fragmentos (R9 de la spec de política, en la parte de publicación).
-- `scoreV3?`: `{ score: number | null; unavailableReason; appliedCap; coverage; completeness; provisional }`. `sealAllowed` se calcula en el módulo y **no** se publica en el MVP (sección 9, Q7).
+- `scoreV3?`: bloque completo opcional. Cuando existe, son obligatorios `score`, `unavailableReason`, `appliedCap`, `coverage`, `completeness`, `provisional`, `resolvedChecks` (N), `totalChecks` (M) y `appliedCapFindingRef` (T6-0a, sección 7). `sealAllowed` se calcula en el módulo y **no** se publica en el MVP (sección 9, Q7).
 
 Reglas:
 
@@ -111,10 +111,11 @@ Reglas:
 2. Un valor fuera de las listas cerradas se rechaza con error de validación.
 3. Ningún campo nuevo acepta texto libre, URL ni fragmento.
 4. Informes nuevos persisten la nota V2 (`score`) y la V3 (`scoreV3`) juntas; la vista muestra la V3 cuando existe (sección 9, Q12).
+5. Desde T6-0b, el historial (`GET /domains/:hostname/history`) marca cada entrada con `methodology` (`current` o `previous`), según T6-0b.
 
 ## 7. Tareas, en orden de dependencia
 
-Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es T1, T2a, T2b, T3, T4, T5, T6, T7. Cada tarea tiene su criterio de aceptación y sus pruebas. Todas las preguntas que las bloqueaban están decididas (sección 9).
+Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es T1, T2a, T2b, T3, T4, T5, T6-0a, T6-0b, T6, T7. Cada tarea tiene su criterio de aceptación y sus pruebas. Todas las preguntas que las bloqueaban están decididas (sección 9).
 
 ### T1. Contrato del DTO y parser
 
@@ -147,7 +148,7 @@ Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es
 - **Criterios de aceptación:** T2b-AC1 dos cargas con perfil limpio, sin interacción (D1). T2b-AC2 el tiempo de las dos cargas en paralelo cabe en el presupuesto de observación; se mide y se registra. T2b-AC3 un control de consentimiento visible se detecta en la carga y se refleja en `consentControls`.
 - **Troceo (decidido por el desarrollador, 2026-12-22, sección 9, Q13 a Q15).** La tarea se divide en seis piezas que se implementan en orden:
   1. Contrato de transporte de la captura previa a elegir (`consentStageCapture`: snapshot acotado y nodos de control) en `run-contract`, sin cambiar el ejecutor. **Estado (2026-12-22): implementada en `feat/v2-mvp-t2b-consent-wiring`.** Módulo `worker/src/public-audit-v2-consent-stage-transport.ts`, validado por `public-audit-v2-browser-observation-validator.ts` y, por tanto, por `parsePublicAuditV2BrowserRunOutput`. Solo puede aparecer en observaciones `observed`; su ausencia no cambia el contrato.
-  2. Captura en el ejecutor (snapshot y nodos de control antes de elegir) detrás de `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, con integración Chromium con fixture con y sin control.
+  2. Captura en el ejecutor (snapshot y nodos de control antes de elegir) detrás de `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, con integración Chromium con fixture con y sin control. **Estado (2026-12-22): implementada en `feat/v2-mvp-t2b-executor-capture`.** La bandera se lee en `public-audit-v2-browser-config.ts` (`resolvePublicAuditV2ConsentStageEnabled`; por defecto `false` en código, `true` en `compose.production.yaml`) y viaja por el registro, el procesador, el cliente del coordinador y el protocolo de ejecución como `consentStage: true`, solo cuando está activa. El ejecutor (`public-audit-v2-consent-stage-capture-executor.ts`) produce `consentStageCapture` con el snapshot ya tomado y los nodos de control de `reject_controls` (criterio Q13 de contexto sin filtrar: incluye rechazar). Si el snapshot o la captura de nodos fallan, la captura es `{ readFailure: "observation_read_failed" }` (forma cerrada; no rompe la observación). Con la bandera apagada, la observación y el informe son idénticos a los actuales (regresión en los tests de contrato, procesador y coordinador). Pendiente para piezas 3 a 5: `consentContainer` no se rellena todavía (no hay fuente de contenedor en el ejecutor; decisión Q13 sin datos de ancestros), por lo que todo control queda sin contexto hasta que el detector lo consuma; la corroboración de Q14 también se implementa en el detector.
   3. Dos cargas independientes en el procesador, cada una con su presupuesto.
   4. Glue puro: adaptador más `decideConsentStage`; cualquier error se convierte en `indeterminate` con `observation_failed` y detalle `observation_read_failed`.
   5. Propagación de `consentStage` por capture, aggregate, composer y assembler, con regresión de bandera apagada.
@@ -197,6 +198,25 @@ Criterios de aceptación de T2b-4: T2b4-AC1 un fallo de entrada, de adaptador o 
 - **Pruebas:** módulo del adaptador (fixtures de cada rama, incluido el tope 50); integración del compositor con bandera encendida y apagada.
 - **Bandera:** `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`, `false` en código. En `compose.production.yaml` se queda apagada hasta verificar (D-1).
 
+### T6-0a. Contrato obligatorio de cobertura y tope en `scoreV3`
+
+- **Origen:** dictamen 16, D1 («N de M comprobaciones resueltas»), D3 (tope por hallazgo acreditado) y D4 (versión de la metodología). Se basa en `origin/main` y es previa a T5b, que emitirá esta forma.
+- **Archivos:** `core/src/public-audit-score-v3-check-catalog-v1.ts` (catálogo y su spec); `core/src/public-audit-published-score-v3-v2.ts` y su spec; `core/src/public-audit-published-report-v2.ts` (validación cruzada) y su spec; `worker/src/public-audit-v2-score-v3-adapter.ts` y sus specs; prueba de recorrido adaptador→parser en `worker/src/public-audit-v2-score-v3-publish-chain.spec.ts`.
+- **Catálogo `SCORE_V3_CHECK_CATALOG_V1` (versión `public-audit-score-v3-check-catalog-v1`).** Cerrado: las tres dimensiones (`privacy`, `legal`, `performance`) y las dos etapas (`consent_stage`, `absence_notice_rule`). M = 5. Las funciones «Próximamente» o «Previsto» no están en el catálogo y no cuentan. Cambiar la unidad de cómputo exige una versión nueva.
+- **N.** Una dimensión resuelve si está `scored` o `not_applicable`. Una etapa resuelve si está `applicable` o `not_applicable`. `not_evaluated` e `indeterminate` no resuelven. Una entrada del catálogo ausente en la entrada es error; nunca se asume resuelta. N es una cifra de cobertura, no un porcentaje de cumplimiento; `coverage` no cambia.
+- **Bloque `scoreV3` (obligatorios cuando el bloque existe).** `resolvedChecks` (entero ≥ 0), `totalChecks` (entero ≥ 1), `appliedCapFindingRef` (identificador no vacío, o null sii `appliedCap` es null). Invariantes: `resolvedChecks ≤ totalChecks`; `provisional` implica `resolvedChecks < totalChecks`; las invariantes previas de nota, tope y completitud se mantienen. El parser rechaza claves ajenas y valores fuera de vocabulario.
+- **Validación cruzada.** El parser del informe (las tres vías) exige que `appliedCapFindingRef`, cuando no es null, sea el `findingId` de un hallazgo publicado en `findings`. El parser de `scoreV3` no conoce los hallazgos y no la valida por sí solo.
+- **Referencia del tope en el adaptador.** Hallazgo de menor valor de tope; a igualdad, el `findingRef` menor en orden alfabético. El `findingRef` que recibe el adaptador es el `findingId` publicado. El valor del tope debe coincidir con `appliedCap`; si no, error.
+- **Criterios de aceptación.** T6-0a-AC1 informes sin bloque `scoreV3` parsean igual que antes. T6-0a-AC2 un bloque sin alguno de los tres campos nuevos, o con N > M, M = 0, provisional con N = M o referencia no válida, se rechaza. T6-0a-AC3 tablas de N/M por combinaciones de dimensiones y etapas; una entrada del catálogo ausente falla. T6-0a-AC4 empate de topes resuelto de forma determinista. T6-0a-AC5 referencia de tope que no está entre los hallazgos publicados invalida el informe en las tres vías. T6-0a-AC6 el recorrido adaptador → assess → publicación → parser pasa.
+- **Pruebas:** módulo (catálogo, parser, adaptador); contrato (informe en las tres vías de parseo); integración adaptador→`assessPublicAuditScoreV3`→publicación→parser.
+- **Bandera:** ninguna. Es aditivo mientras no exista bloque publicado (T5b aún no está fusionada).
+
+### T6-0b. Historial con método de cálculo
+
+- **Alcance:** `GET /domains/:hostname/history` añade `methodology: "current" | "previous"` a cada entrada. `current` sii el informe tiene `scoreV3`; entonces `score` = `scoreV3.score`. `previous` sin bloque. Los informes antiguos no se recalculan.
+- **Archivos:** `api/src/public-audit-read-v2/public-audit-v2-read.service.ts` y su spec; `web/src/public-audit-v2/public-audit-v2-api.ts` (`parseHistory`) en el mismo PR.
+- **Pruebas:** historial V3, V2 y mixto; y `pnpm ci:verify postgres` si cambia el lector.
+
 ### T6. Presentación
 
 - **Archivos:** `web/src/public-audit-v2/` (bloques de etapa de consentimiento y de nota, y la marca de nota provisional).
@@ -243,6 +263,10 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
 - **Q12. Persistencia de V2 y V3.** Decidido por el orquestador/desarrollador: la V3 sustituye a la V2 en informes nuevos. Los informes antiguos conservan su nota V2. Los informes nuevos persisten ambas versiones (`score` y `scoreV3`); la vista muestra la V3 cuando existe.
 
 - **Q13. Contexto de consentimiento de un control (`consentContainer`, T2b).** Decidido por el desarrollador (2026-12-22): un control tiene contexto si está dentro de un contenedor de un CMP del catálogo (`public-audit-v2-cmp-signature-catalog.ts`) **o** dentro de un diálogo o región que contiene información sobre cookies. Basta con cualquiera de las dos condiciones. Aplica el dictamen #14, 14.1, en su parte de contexto obligatorio.
+  - **Desarrollo de Q13 (decidido por el agente, 2026-12-22, revisable):**
+    - *Contenedores de CMP del catálogo:* **conjunto inicial vacío**. `public-audit-v2-cmp-signature-catalog.ts` solo tiene identificadores de controles (`onetrust-reject-all-handler`, `CybotCookiebotDialogBodyButtonDecline`) y su regla exige una fuente oficial verificada para cada contenedor; no se añaden contenedores sin verificarla. Iubenda no está en el catálogo. Cuando se verifique la fuente de un contenedor, se añade al catálogo con su `source` y se incrementa `CMP_SIGNATURE_CATALOG_VERSION`.
+    - *«Información sobre cookies»:* un diálogo o región (`role` `dialog`/`alertdialog`, o una etiqueta de `NOTICE_GENERIC_CONTAINER_TAGS` con atributo de `NOTICE_CONSENT_ATTRIBUTE_PATTERN`) cuyo texto contiene el vocabulario de cookies de `public-audit-v2-notice-vocabulary.ts` (la palabra «cookie(s)», p. ej. «Aceptar cookies», «Configurar cookies»). Limitación: la captura de la tarea 2 solo lleva etiquetas de hasta 64 caracteres del snapshot, no el texto completo del diálogo; el criterio se evalúa sobre esas etiquetas y el contexto queda incompleto cuando no basta con ellas. Esa limitación se registra como brecha, no se rellena con inferencia.
+    - Con el conjunto de contenedores vacío, el único criterio operativo es el de diálogo/región con vocabulario de cookies.
 - **Q14. Corroboración de `ambiguous` (T2b).** Decidido por el desarrollador (2026-12-22): un control `ambiguous` (p. ej. «OK», «De acuerdo») queda corroborado solo si, en el mismo mecanismo o contenedor, existe otro control con contexto de aceptar, rechazar o configurar. Si no, queda sin corroboración (dictamen #13, 2.a).
 - **Q15. Dos cargas y presupuesto (T2b).** Decidido por el desarrollador (2026-12-22): las dos cargas son independientes, cada una con navegador nuevo y **su propio presupuesto de observación**. No comparten presupuesto de la ejecución.
 

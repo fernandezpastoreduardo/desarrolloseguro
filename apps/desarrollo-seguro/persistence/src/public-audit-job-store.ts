@@ -1,21 +1,19 @@
 import type { Pool } from "pg";
-import { normalizeHostname } from "@desarrolloseguro/core";
+import { normalizeHostname, PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 
 const PROFILE_VERSION = "public-audit-v1" as const;
 const MIN_LEASE_DURATION_MS = 30_000;
 const MAX_LEASE_DURATION_MS = 600_000;
 const MAX_RECOVERY_BATCH = 100;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-const PROGRESS_STAGES = ["target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "assembly"] as const;
-const PROGRESS_CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
 const FAILURE_CODES = [
   "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
   "report_validation_failed", "persistence_failed", "lease_expired",
 ] as const;
 
 export type PublicAuditJobProgressV1 = {
-  stage: (typeof PROGRESS_STAGES)[number];
-  code: (typeof PROGRESS_CODES)[number];
+  stage: (typeof PUBLIC_AUDIT_V2_PROGRESS_STAGES)[number];
+  code: (typeof PUBLIC_AUDIT_V2_PROGRESS_CODES)[number];
 };
 export type PublicAuditFailureCodeV1 = (typeof FAILURE_CODES)[number];
 export type ClaimedPublicAuditJobV1 = {
@@ -120,8 +118,8 @@ function parseTargetUrlResponse(input: unknown, hostname: string): string {
 
 function parseProgress(input: unknown): PublicAuditJobProgressV1 {
   if (!isRecord(input) || Reflect.ownKeys(input).length !== 2 ||
-      !PROGRESS_STAGES.includes(input.stage as PublicAuditJobProgressV1["stage"]) ||
-      !PROGRESS_CODES.includes(input.code as PublicAuditJobProgressV1["code"])) {
+      !PUBLIC_AUDIT_V2_PROGRESS_STAGES.includes(input.stage as PublicAuditJobProgressV1["stage"]) ||
+      !PUBLIC_AUDIT_V2_PROGRESS_CODES.includes(input.code as PublicAuditJobProgressV1["code"])) {
     throw new Error("invalid_public_audit_progress");
   }
   return { stage: input.stage as PublicAuditJobProgressV1["stage"], code: input.code as PublicAuditJobProgressV1["code"] };

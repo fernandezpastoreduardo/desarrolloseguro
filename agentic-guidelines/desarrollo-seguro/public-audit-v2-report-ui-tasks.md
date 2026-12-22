@@ -472,6 +472,13 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** pruebas del hook (desplaza al cambiar, no tras scroll manual, `auto` con reduced-motion, no mueve el foco) y del spinner (solo en la activa, `aria-hidden`); e2e a 390x844 que avanza varias etapas y comprueba que la activa queda en el viewport y que el foco no se mueve; en reduced-motion el spinner no tiene animación; capturas a 390 y 1440 en claro y oscuro.
 - **Estado:** implementada (feat/v2-report-ui-18). Hook `useFollowActiveStage` aplicado en `StageTrack`, spinner con anillo de acento sobre el icono de la etapa activa y `scroll-margin-block` para no quedar bajo la cabecera fija. Pruebas unitarias y e2e en móvil; la guía de progreso de `doc/public-audit-v2-report-view.md` lo describe.
 
+### P-1 · Pantalla de espera: nunca «En cola» con el trabajo en marcha y sin retrocesos de fase
+
+- **Objetivo:** que la tarjeta de la pantalla de espera no diga «En cola» con el análisis en marcha y que las fases superadas no retrocedan.
+- **Archivos:** `progress/progress-presenter.ts`, `progress/stage-now.tsx`, `progress/progress-copy.ts`, `progress/progress-page.tsx`, módulo y hook de memoria monótona nuevos en `progress/`, sus specs y `e2e/public-audit-v2-progress.spec.ts`.
+- **Reglas y aceptación:** spec §13 (P-1).
+- **Estado:** implementada (feat/v2-progress-p1-running-panel). «En cola» solo con `queued`; `running` sin paso en curso muestra la última fase completada («En marcha»); el índice de fase nunca baja durante la vida de la página (módulo `hold-stage-floor` y hook). Copy nuevo pendiente de aprobación del usuario.
+
 ### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
 
 - **Objetivo:** dar margen real al Rendimiento móvil de `v2-progress` y `v2-report` (LCP simulado de 2,7 s fijado por la descarga del paquete JS de 178 kB y por el SVG del isotipo que el JS pedía al arrancar, no por la API: diagnóstico de UI-19, #314), y pasar `v2-report` a bloqueante.
