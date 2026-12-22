@@ -20,11 +20,13 @@ export type ProgressViewProps = {
   view: ProgressView;
   tracking: PublicAuditV2Tracking;
   onResume: () => void;
+  /** Abre el informe en el acto; sin él, el enlace «Abrir el informe» navega por sí solo. */
+  onOpenReport?: () => void;
   /** Solo en pruebas: fija la zona horaria de las horas mostradas. */
   timeZone?: string;
 };
 
-export function ProgressViewPanel({ view, tracking, onResume, timeZone }: ProgressViewProps) {
+export function ProgressViewPanel({ view, tracking, onResume, onOpenReport, timeZone }: ProgressViewProps) {
   const running = view.state === "queued" || view.state === "running";
   return (
     <>
@@ -40,7 +42,7 @@ export function ProgressViewPanel({ view, tracking, onResume, timeZone }: Progre
         <div className="ds-progress__bar" aria-hidden="true"><i /><i /><i /><span>/app/v2/?audit-job=…&amp;audit-host={view.hostname}</span></div>
         <div className="ds-progress__layout">
           <StageTrack steps={view.steps} />
-          <StageNow view={view} />
+          <StageNow view={view} onOpenReport={onOpenReport} />
         </div>
       </div>
       <ProgressNotice view={view} tracking={tracking} onResume={onResume} />

@@ -549,3 +549,21 @@ Reglas:
 4. Ningún texto de fase cambia: ninguno hace referencia a otra fase.
 
 Criterios de aceptación: el orden pintado es exactamente el de core; la secuencia que emite el motor (`started` y resultado de cada fase, en orden) avanza fase a fase sin saltos ni retrocesos ni intervención del suelo; `deterministic_checks` completado ya no marca como superadas «Anotar qué ocurre» ni «Probar el aviso de cookies»; fixtures, specs y e2e con el orden canónico; capturas a 390 y 1440, claro y oscuro, con «Anotar qué ocurre» en curso, sin desbordamiento horizontal ni peticiones externas.
+
+## 16. P-3b. Estado final antes de abrir el informe
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el informe, la apertura con foco y aviso (UI-9b), el motor ni `failed`.
+
+Decisión del usuario (2026-12-22): cuando el trabajo termina con informe (`complete` o `incomplete` con `reportId`), la pantalla muestra un momento breve el estado final (7 fases «Superado» y el panel «Terminado / Informe listo») antes de abrir el informe automáticamente.
+
+Reglas:
+
+1. Duración: 1500 ms, constante `FINAL_STATE_HOLD_MS`. El usuario dijo «un momento breve» sin cifra: **1500 ms, valor por defecto pendiente de confirmar**.
+2. Con `prefers-reduced-motion` la espera es la misma: no es una animación y no se añaden animaciones.
+3. Solo se aplica a la transición en vivo: la página vio el trabajo en cola o en marcha y después terminado. Si el primer estado observado de ese trabajo ya es terminado (recarga o enlace antiguo), se abre en el acto, como antes.
+4. El enlace «Abrir el informe» sigue disponible durante la espera; un clic principal sin modificadores abre el informe en el acto (sin recargar) y cancela el temporizador. Con modificadores o clic medio sigue el enlace normal.
+5. No se añaden anuncios `aria-live`; el aviso «El análisis ha terminado…» sale una sola vez, al abrir.
+6. El temporizador se limpia al desmontar y al cambiar de trabajo; la apertura ocurre una sola vez por trabajo.
+7. `failed`: sin cambios.
+
+Criterios de aceptación: con temporizadores falsos, running a complete muestra 7 «Superado» y «Informe listo» y abre a los 1500 ms (no antes); pulsar el enlace abre en el acto y no hay segunda apertura; carga ya terminada abre de inmediato; al desmontar no queda temporizador; e2e de progreso y recorrido integrado esperan la espera; capturas del estado final a 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas.
