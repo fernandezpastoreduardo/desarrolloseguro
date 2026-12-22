@@ -32,7 +32,7 @@
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.1.9",
     "@vitejs/plugin-react": "^5.0.2",
-    "sass": "1.106.0",
+    "sass": "2.2.0",
     "@vitest/coverage-v8": "4.1.12",
     "eslint": "^10.15.0",
     "jsdom": "^31.2.0",
