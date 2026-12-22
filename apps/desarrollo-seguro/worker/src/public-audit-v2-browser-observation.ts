@@ -31,6 +31,8 @@ import { readPublicAuditV2LiOptions, PUBLIC_AUDIT_V2_LI_READ_TIMEOUT_MS } from "
 import type { PublicAuditV2LiPanelReading } from "./public-audit-v2-li-options-types.js";
 import { captureNoticeSnapshot } from "./public-audit-v2-notice-snapshot-capture.js";
 import type { PublicAuditV2NoticeSnapshot } from "./public-audit-v2-notice-snapshot.js";
+import { captureConsentStageForLoad } from "./public-audit-v2-consent-stage-capture-executor.js";
+import type { PublicAuditV2ConsentStageCapture } from "./public-audit-v2-consent-stage-transport.js";
 import type { PublicAuditLunaVisionLoadV1 } from "@desarrolloseguro/core";
 import { captureLunaVisionLoadV1, type LunaVisionLoadCaptureResultV1 } from "./public-audit-luna-vision-capture-v1.js";
 import type { LunaVisionCapturePortV1 } from "./public-audit-luna-vision-capture-port-v1.js";
@@ -114,6 +116,11 @@ export type ObservePublicAuditV2BeforeChoiceOptions = {
    * `legitimateInterestOptions`. Solo lee: no interactúa con la página y no puede hacer fallar la observación.
    */
   legitimateInterestOptions?: boolean;
+  /**
+   * Captura previa a elegir para la etapa de consentimiento (T2b, tarea 2): snapshot del aviso y nodos de control de la carga.
+   * Ausente o `false` = no se captura y la observación no trae `consentStageCapture`. Un fallo de lectura falla la observación.
+   */
+  consentStage?: boolean;
   now?: () => Date;
 };
 
@@ -272,10 +279,17 @@ export async function observePublicAuditV2BeforeChoice(
     const quiet: QuietOutcome | null = loadOutcome === "loaded" ? await loadWatch.waitForQuiet() : null;
     const pageLoad: PublicAuditV2BrowserPageLoad = quiet === "complete" && statusCode < 400 ? "complete" : "incomplete";
     const pendingRequestCount = pageLoad === "complete" ? 0 : loadWatch.pendingRequestCount;
-    if (options.noticeSnapshot !== undefined) {
-      // Antes de las lecturas de cookies: la ventana de 5 s no recarga la página ni añade peticiones.
-      const { snapshot } = await captureNoticeSnapshot({ page, signal: stop.signal, loadReached: loadOutcome === "loaded" });
-      options.noticeSnapshot.onSnapshot(snapshot);
+    // Antes de las lecturas de cookies: la ventana de 5 s no recarga la página ni añade peticiones.
+    const consentStageRequested = options.consentStage === true;
+    let snapshot: PublicAuditV2NoticeSnapshot | undefined;
+    if (options.noticeSnapshot !== undefined || consentStageRequested) {
+      ({ snapshot } = await captureNoticeSnapshot({ page, signal: stop.signal, loadReached: loadOutcome === "loaded" }));
+      options.noticeSnapshot?.onSnapshot(snapshot);
+    }
+    let consentStageCapture: PublicAuditV2ConsentStageCapture | undefined;
+    if (consentStageRequested) {
+      // Un fallo de lectura de esta captura no falla la observación: viaja como fallo cerrado de la etapa.
+      consentStageCapture = await captureConsentStageForLoad({ page, context, snapshot, signal: stop.signal });
     }
     await tracker.settleByteCounts();
     const cookies = projectCookies(await context.cookies(), counter);
@@ -361,6 +375,7 @@ export async function observePublicAuditV2BeforeChoice(
       ...(afterReject === undefined ? {} : { afterReject }),
       ...(cookielessIdentifier === undefined ? {} : { cookielessIdentifier }),
       ...(legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions }),
+      ...(consentStageCapture === undefined ? {} : { consentStageCapture }),
     };
   } catch (error) {
     const failureCode = classifyFailure(error, stage, stopReason, options.signal);

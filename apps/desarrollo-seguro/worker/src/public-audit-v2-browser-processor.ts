@@ -53,6 +53,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   cookieless?: boolean;
   /** Pide las lecturas del panel de opciones LI (pieza A). Con `false` (defecto) la entrada no cambia. */
   legitimateInterestOptions?: boolean;
+  /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). Apagado por defecto. */
+  consentStage?: boolean;
   /**
    * Etapa de rendimiento (tarea 7b): ejecución aparte que devuelve dos filas `performance_measurement`. Ausente = la
    * bandera está apagada: no se ejecuta nada y el informe no cambia. Sus fallos se convierten en filas `not_measured_failed`.
@@ -238,6 +240,7 @@ async function observeBrowser(
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
+      ...(dependencies.consentStage === true ? { consentStage: true } : {}),
     });
   } catch (error) {
     return { diagnostic: diagnoseBrowserObservationError(error) };

@@ -95,6 +95,7 @@ export async function answerPublicAuditV2BrowserRequest(
         afterReject: input.afterReject === true,
         cookieless: input.cookieless === true,
         legitimateInterestOptions: input.legitimateInterestOptions === true,
+        consentStage: input.consentStage === true,
       },
     );
   } catch (error) {

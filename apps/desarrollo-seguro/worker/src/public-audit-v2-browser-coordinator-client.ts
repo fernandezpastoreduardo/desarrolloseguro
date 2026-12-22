@@ -26,6 +26,8 @@ export type PublicAuditV2BrowserObserveOptions = {
   cookieless?: boolean;
   /** Pide las lecturas del panel de opciones LI (pieza A). `false` o ausente no cambia la entrada ni la expectativa. */
   legitimateInterestOptions?: boolean;
+  /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). `false` o ausente no cambia la entrada. */
+  consentStage?: boolean;
 };
 
 /** Observación antes de elegir: la firma coincide con `observeBeforeChoice` del procesador V2. */
@@ -58,6 +60,7 @@ export function createPublicAuditV2BrowserCoordinatorClient(
       const afterReject = observeOptions?.afterReject === true;
       const cookieless = observeOptions?.cookieless === true;
       const legitimateInterestOptions = observeOptions?.legitimateInterestOptions === true;
+      const consentStage = observeOptions?.consentStage === true;
       const line = serializePublicAuditV2BrowserRunInput({
         protocolVersion: 1,
         requestId,
@@ -70,12 +73,13 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(afterReject ? { afterReject: true as const } : {}),
         ...(cookieless ? { cookieless: true as const } : {}),
         ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
+        ...(consentStage ? { consentStage: true as const } : {}),
       });
       const text = await options.exchange(line, signal);
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2BrowserRunOutputText(text, {
-        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions,
+        requestId, targetUrl: canonicalUrl, afterReject, cookieless, legitimateInterestOptions, consentStage,
       }).observation;
     },
     async measurePerformance(targetUrl, signal) {

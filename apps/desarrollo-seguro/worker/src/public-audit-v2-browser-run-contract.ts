@@ -40,6 +40,8 @@ export type PublicAuditV2BrowserRunInput = {
   cookieless?: true;
   /** Pide la lectura del panel de opciones LI antes de elegir (F0) y tras rechazar si hay `afterReject` (F1). */
   legitimateInterestOptions?: true;
+  /** Pide la captura previa a elegir para la etapa de consentimiento (T2b, tarea 2). Ausente equivale a false. */
+  consentStage?: true;
   /**
    * Pide una ejecución independiente de la etapa de rendimiento: dos perfiles, cada uno en su contexto. Es excluyente con
    * el resto de peticiones (`afterReject`, `cookieless`, `legitimateInterestOptions`) y su salida no es una observación.
@@ -72,6 +74,8 @@ export type PublicAuditV2BrowserRunExpectation = {
   cookieless?: boolean;
   /** Debe coincidir con la entrada: si es true, la observación observada debe traer `legitimateInterestOptions`. Por defecto false. */
   legitimateInterestOptions?: boolean;
+  /** Debe coincidir con la entrada: si es true, la observación observada debe traer `consentStageCapture`. Por defecto false. */
+  consentStage?: boolean;
 };
 
 /** Códigos cerrados de incumplimiento del contrato de ejecución (además de los de observación). */
@@ -91,6 +95,7 @@ export const PUBLIC_AUDIT_V2_BROWSER_RUN_ISSUE_CODES = [
   "input_cookieless_invalid",
   "input_legitimate_interest_invalid",
   "input_performance_invalid",
+  "input_consent_stage_invalid",
   "output_shape_invalid",
   "output_request_id_mismatch",
   "output_hostname_mismatch",
@@ -113,7 +118,7 @@ export class PublicAuditV2BrowserContractError extends Error {
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/iu;
 const INPUT_KEYS = ["protocolVersion", "requestId", "targetUrl", "budget"] as const;
 /** Campos opcionales de la entrada. Cualquier otra clave se rechaza. */
-const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "performance"] as const;
+const INPUT_OPTIONAL_KEYS = ["afterReject", "cookieless", "legitimateInterestOptions", "consentStage", "performance"] as const;
 const BUDGET_KEYS = ["timeoutMs", "maxRequests", "maxReceivedBytes"] as const;
 const OUTPUT_KEYS = ["protocolVersion", "requestId", "observation"] as const;
 const PERFORMANCE_OUTPUT_KEYS = ["protocolVersion", "requestId", "performanceMeasurements"] as const;
@@ -130,9 +135,10 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
   const legitimateInterestOptions = parseOptionalFlag(
     value, "legitimateInterestOptions", "input_legitimate_interest_invalid", issues,
   );
+  const consentStage = parseOptionalFlag(value, "consentStage", "input_consent_stage_invalid", issues);
   const performance = parseOptionalFlag(value, "performance", "input_performance_invalid", issues);
   // La etapa de rendimiento es una ejecución aparte: no puede mezclarse con las lecturas del consentimiento.
-  if (performance && (afterReject || cookieless || legitimateInterestOptions)) issues.add("input_performance_invalid");
+  if (performance && (afterReject || cookieless || legitimateInterestOptions || consentStage)) issues.add("input_performance_invalid");
 
   let targetUrl = "";
   try {
@@ -151,6 +157,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
     ...(afterReject ? { afterReject: true as const } : {}),
     ...(cookieless ? { cookieless: true as const } : {}),
     ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
+    ...(consentStage ? { consentStage: true as const } : {}),
     ...(performance ? { performance: true as const } : {}),
   };
 }
@@ -158,7 +165,7 @@ export function parsePublicAuditV2BrowserRunInput(value: unknown): PublicAuditV2
 /** Ausente equivale a false; si está presente debe ser booleano. Nunca se rellena un valor distinto en silencio. */
 function parseOptionalFlag(
   value: Record<string, unknown>,
-  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "performance",
+  key: "afterReject" | "cookieless" | "legitimateInterestOptions" | "consentStage" | "performance",
   issue: PublicAuditV2BrowserRunIssueCode,
   issues: Set<PublicAuditV2BrowserContractIssue>,
 ): boolean {
@@ -201,7 +208,10 @@ export function parsePublicAuditV2BrowserRunOutput(
   const afterRejectRequested = expected.afterReject === true;
   const cookielessRequested = expected.cookieless === true;
   const legitimateInterestRequested = expected.legitimateInterestOptions === true;
-  for (const issue of observationIssues(value.observation, { afterRejectRequested, cookielessRequested, legitimateInterestRequested })) {
+  const consentStageRequested = expected.consentStage === true;
+  for (const issue of observationIssues(value.observation, {
+    afterRejectRequested, cookielessRequested, legitimateInterestRequested, consentStageRequested,
+  })) {
     issues.add(issue);
   }
   if (issues.size === 0 && (value.observation as PublicAuditV2BrowserObservation).requestedHostname !== hostnameOf(expected.targetUrl)) {

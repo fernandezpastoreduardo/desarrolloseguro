@@ -522,3 +522,49 @@ describe("public audit V2 browser consent stage capture in the run output contra
       .toEqual(["consent_stage_capture_limit_exceeded"]);
   });
 });
+
+describe("public audit V2 consent stage request in the run contract (T2b, tarea 2)", () => {
+  const CAPTURE = {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+    controlNodes: [{ role: "button", text: "Aceptar", domId: null }],
+  };
+  const requested = { ...EXPECTED, consentStage: true };
+
+  it("round-trips the request flag in the input line and omits it when not requested", () => {
+    const line = serializePublicAuditV2BrowserRunInput({ ...input(), consentStage: true });
+    expect(JSON.parse(line).consentStage).toBe(true);
+    expect(JSON.parse(serializePublicAuditV2BrowserRunInput(input()))).not.toHaveProperty("consentStage");
+  });
+
+  it("rejects a non-boolean request flag with its closed code", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput({ ...input(), consentStage: "yes" })))
+      .toEqual(["input_consent_stage_invalid"]);
+  });
+
+  it("rejects the request together with the performance run", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunInput({ ...input(), consentStage: true, performance: true })))
+      .toEqual(["input_performance_invalid"]);
+  });
+
+  it("requires the capture on an observed result when it was requested", () => {
+    expect(issuesOf(() => parsePublicAuditV2BrowserRunOutput(output(observed()), requested)))
+      .toEqual(["observation_consent_stage_capture_missing"]);
+  });
+
+  it("accepts a captured observation, and a closed read failure in place of the capture", () => {
+    const captured = { ...observed(), consentStageCapture: CAPTURE };
+    expect(parsePublicAuditV2BrowserRunOutput(output(captured), requested).observation.consentStageCapture).toEqual(CAPTURE);
+    const failed = { ...observed(), consentStageCapture: { readFailure: "observation_read_failed" } };
+    expect(parsePublicAuditV2BrowserRunOutput(output(failed), requested).observation.status).toBe("observed");
+  });
+
+  it("does not require the capture on a failed observation even when it was requested", () => {
+    expect(parsePublicAuditV2BrowserRunOutput(output(failedObserved("navigation_timeout")), requested).observation.status)
+      .toBe("failed");
+  });
+
+  it("keeps the output contract unchanged when the request was not made (regression)", () => {
+    expect(parsePublicAuditV2BrowserRunOutput(output(observed()), EXPECTED).observation.status).toBe("observed");
+  });
+});
+
