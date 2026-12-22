@@ -184,6 +184,31 @@
     font-size: tk.$type-body - 1.5px;
   }
 
+  // Texto consolidado y A8 (peso cero): a todo el ancho; el resto de textos esenciales, en dos columnas.
+  &__literal[data-literal="consolidated"],
+  &__literal[data-literal="zero-weight"] {
+    grid-column: 1 / -1;
+  }
+
+  &__review {
+    margin: 0;
+    font-size: tk.$type-body - 1.5px;
+
+    a {
+      color: var(--ds-accent);
+      font-weight: 600;
+      text-underline-offset: 3px;
+    }
+  }
+
+  &__method-list {
+    display: grid;
+    gap: tk.$space-2xs;
+    margin: 0;
+    padding-left: tk.$space-s;
+    font-size: tk.$type-body - 1.5px;
+  }
+
   &__technical-profile {
     display: grid;
     gap: tk.$space-2xs;

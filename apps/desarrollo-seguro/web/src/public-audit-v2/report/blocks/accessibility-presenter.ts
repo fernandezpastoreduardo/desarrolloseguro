@@ -6,8 +6,9 @@ import type {
 import { PUBLIC_AUDIT_ACCESSIBILITY_CHECK_REFERENCES_V1 } from "@desarrolloseguro/core/public-audit-accessibility-limits-v1";
 import {
   ACCESSIBILITY_APPROVED_COPY,
+  ACCESSIBILITY_D18_APPROVED_COPY,
   ACCESSIBILITY_LAMINA_COPY,
-  ACCESSIBILITY_PROVISIONAL_COPY,
+  ACCESSIBILITY_TECHNICAL_COPY,
 } from "../../copy/accessibility-copy.js";
 import type { ReportStateId } from "../../copy/report-state-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
@@ -29,23 +30,26 @@ export type AccessibilityFact =
       tiles: AccessibilityTile[];
       reference: string;
     }
-  | { kind: "not-evaluated"; code: PublicAuditAccessibilityCheckCodeV1; name: string };
+  | { kind: "not-evaluated"; code: PublicAuditAccessibilityCheckCodeV1; name: string; criterion: string };
 
 export type AccessibilityProfile = {
   profile: PublicAuditAccessibilityProfileV1;
   name: string;
   /** Q5: «No medido» por perfil. */
   state: Extract<ReportStateId, "measured" | "not-measured">;
-  observedAt: string;
-  observedAtText: string;
+  /** A9: solo en perfiles medidos; un intento fallido no se publica como una medición realizada. */
+  observedAt: string | null;
+  observedAtText: string | null;
   /** Solo incidencias confirmadas y comprobaciones «No evaluada» (Q1), en el orden de la lista cerrada. */
   facts: AccessibilityFact[];
-  /** A3, A4 o A5 según el caso; `null` cuando no corresponde ningún texto por perfil (A6). */
+  /** A4 cuando el perfil tiene al menos una comprobación evaluada y ninguna incidencia; si no, `null` (A3, A5 y A6). */
   note: string | null;
 };
 
 export type AccessibilityTechnicalCheck = {
+  /** Identificador de fila (no se publica). */
   code: string;
+  check: string;
   state: string;
   variant: string;
   counts: string;
@@ -74,7 +78,12 @@ function isV2WithAccessibility(report: PublicAuditReport): report is PublicAudit
 function buildFact(check: PublicAuditAccessibilityMeasurementV1["checks"][number]): AccessibilityFact | null {
   if (check.state === "no_issue_published") return null;
   if (check.state === "not_evaluated") {
-    return { kind: "not-evaluated", code: check.code, name: ACCESSIBILITY_PROVISIONAL_COPY.checkNames[check.code] };
+    return {
+      kind: "not-evaluated",
+      code: check.code,
+      name: ACCESSIBILITY_D18_APPROVED_COPY.checkNames[check.code],
+      criterion: ACCESSIBILITY_D18_APPROVED_COPY.checkCriteria[check.code],
+    };
   }
   const approved = ACCESSIBILITY_APPROVED_COPY.checks[check.code];
   return {
@@ -89,32 +98,40 @@ function buildFact(check: PublicAuditAccessibilityMeasurementV1["checks"][number
 }
 
 /**
- * Texto por perfil. A6: con el texto global ya publicado no hay texto por perfil. Un perfil medido sin hechos y con
- * `noIssuesPublished` falso solo puede deberse a un candidato no confirmado (A5): el contrato no lo publica como incidencia.
+ * Texto por perfil (A4, dictamen n.º 18): solo con un perfil medido, sin incidencias confirmadas y con al menos una
+ * comprobación evaluada. Los candidatos no confirmados no se distinguen en el contrato (`no_issue_published` los incluye):
+ * no se publica nada sobre pendientes (A5, hueco del motor) y no se infiere de `noIssuesPublished`.
  */
-function profileNote(row: PublicAuditAccessibilityMeasurementV1, facts: AccessibilityFact[], globalShown: boolean): string | null {
-  if (row.status !== "measured" || globalShown) return null;
-  if (facts.length > 0) {
-    return facts.length < row.checks.length ? ACCESSIBILITY_PROVISIONAL_COPY.restWithoutIncidents : null;
-  }
-  return row.noIssuesPublished ? ACCESSIBILITY_PROVISIONAL_COPY.profileWithoutIncidents : ACCESSIBILITY_PROVISIONAL_COPY.unconfirmedCandidate;
+function profileNote(row: PublicAuditAccessibilityMeasurementV1, facts: AccessibilityFact[]): string | null {
+  if (row.status !== "measured" || facts.some((fact) => fact.kind === "issue")) return null;
+  return row.checks.some((check) => check.state === "no_issue_published") ? ACCESSIBILITY_D18_APPROVED_COPY.profileWithoutIncidents : null;
+}
+
+const T = ACCESSIBILITY_TECHNICAL_COPY;
+
+function countsText(counts: Record<string, number> | null): string {
+  if (counts === null) return T.noData;
+  return Object.entries(counts).map(([key, value]) => `${T.countKeys[key] ?? key}: ${value}`).join(" · ");
 }
 
 function buildTechnical(row: PublicAuditAccessibilityMeasurementV1): AccessibilityTechnicalProfile {
+  const fields = [
+    { label: T.fields.measurementVersion, value: row.measurementVersion },
+    { label: T.fields.referenceVersion, value: row.referenceVersion },
+    { label: T.fields.status, value: T.statuses[row.status] },
+    // A9: la fecha de un intento fallido no se muestra como una medición realizada.
+    ...(row.status === "measured" ? [{ label: T.fields.observedAt, value: row.observedAt }] : []),
+    { label: T.fields.noIssuesPublished, value: row.noIssuesPublished ? T.yes : T.no },
+  ];
   return {
     profile: row.profile,
-    fields: [
-      { label: "measurementVersion", value: row.measurementVersion },
-      { label: "referenceVersion", value: row.referenceVersion },
-      { label: "status", value: row.status },
-      { label: "observedAt", value: row.observedAt },
-      { label: "noIssuesPublished", value: String(row.noIssuesPublished) },
-    ],
+    fields,
     checks: row.checks.map((check) => ({
       code: check.code,
-      state: check.state,
-      variant: check.variant ?? "null",
-      counts: check.counts === null ? "null" : JSON.stringify(check.counts),
+      check: ACCESSIBILITY_D18_APPROVED_COPY.checkNames[check.code],
+      state: T.states[check.state],
+      variant: check.variant === null ? T.noData : T.variants[check.variant],
+      counts: countsText(check.counts),
       reference: PUBLIC_AUDIT_ACCESSIBILITY_CHECK_REFERENCES_V1[check.code]
         .map(({ criterion, level }) => `${criterion} ${level}`)
         .join(" · "),
@@ -143,10 +160,10 @@ export function selectAccessibility(report: PublicAuditReport): AccessibilityMod
         profile: row.profile,
         name: ACCESSIBILITY_LAMINA_COPY.profiles[row.profile],
         state: row.status === "measured" ? "measured" : "not-measured",
-        observedAt: row.observedAt,
-        observedAtText: formatObservedAt(row.observedAt),
+        observedAt: row.status === "measured" ? row.observedAt : null,
+        observedAtText: row.status === "measured" ? formatObservedAt(row.observedAt) : null,
         facts,
-        note: profileNote(row, facts, globalShown),
+        note: profileNote(row, facts),
       };
     }),
     technical: rows.map(buildTechnical),

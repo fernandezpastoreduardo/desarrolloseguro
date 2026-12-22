@@ -4,12 +4,11 @@ import type {
 } from "@desarrolloseguro/core/public-audit-accessibility-measurement-v1";
 
 /**
- * Copy del bloque «Accesibilidad» (F2). Tres orígenes, en tres objetos:
+ * Copy del bloque «Accesibilidad» (F2). Tres orígenes, en tres objetos (sin textos provisionales: el dictamen n.º 18 los aprobó):
  * - `ACCESSIBILITY_APPROVED_COPY`: literales del dictamen n.º 9 (spec public-audit-v2-accessibility.md, «Texto publicado»).
  *   Se publican sin cambiar una palabra; `N` y `M` marcan los recuentos. La prueba los compara con la spec.
  * - `ACCESSIBILITY_LAMINA_COPY`: rótulos de la lámina UI-0 y de la lámina F2 aprobada.
- * - `ACCESSIBILITY_PROVISIONAL_COPY`: textos sin aprobar por el abogado (regla del usuario, 2026-12-22). Cada uno está
- *   anotado en `textos-a-comprobar-por-el-abogado.md` y una prueba exige que coincidan.
+ * - `ACCESSIBILITY_D18_APPROVED_COPY`: textos del dictamen n.º 18 (Consulta 13 A), que sustituyen a los provisionales.
  */
 export const ACCESSIBILITY_BLOCK_ID = "accessibility";
 
@@ -74,56 +73,88 @@ export const ACCESSIBILITY_LAMINA_COPY = {
 } as const;
 
 /**
- * Textos provisionales (regla del usuario de 2026-12-22): sin aprobar por el abogado, en lenguaje llano y sin
- * vocabulario prohibido. Los ids (A1...) son los de la Consulta 13 A y los de `textos-a-comprobar-por-el-abogado.md`.
+ * Textos aprobados por el dictamen n.º 18 (Consulta 13 A, 2026-12-22; spec §18). Se publican sin retocar puntuación ni
+ * mayúsculas. Sustituyen a los provisionales A1-A11 anteriores («decidido por el abogado (dictamen n.º 18), sustituye
+ * a la decisión previa»). Los singulares de A7 son la concordancia determinista de los literales del dictamen n.º 9.
  */
-export const ACCESSIBILITY_PROVISIONAL_COPY = {
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A1)
-  eyebrow: "Accesibilidad básica",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A2)
+export const ACCESSIBILITY_D18_APPROVED_COPY = {
+  /** A1: rótulo superior; el título del bloque sigue siendo el del dictamen n.º 9. */
+  eyebrow: "Comprobaciones de accesibilidad",
+  /** A2: lista cerrada de nombres. «Formulario»: el motor exige un nombre accesible utilizable, no solo la etiqueta. */
   checkNames: {
-    language_not_declared: "Idioma del documento",
-    page_title_missing: "Título de la página",
-    image_text_alternative_missing: "Alternativa textual de las imágenes",
-    form_field_name_missing: "Nombre de los campos de formulario",
-    link_or_button_name_missing: "Nombre de los enlaces y botones",
-    viewport_zoom_restricted: "Zoom del viewport",
+    language_not_declared: "Declaración del idioma del documento",
+    page_title_missing: "Presencia del título de la página",
+    image_text_alternative_missing: "Alternativas textuales de las imágenes",
+    form_field_name_missing: "Nombre accesible de los campos de formulario",
+    link_or_button_name_missing: "Nombre accesible de enlaces y botones",
+    viewport_zoom_restricted: "Configuración del zoom de la página",
   } as const satisfies Record<PublicAuditAccessibilityCheckCodeV1, string>,
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A3)
-  restWithoutIncidents: "En las demás comprobaciones de esta lista no se ha publicado ninguna incidencia durante el análisis.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A4)
-  profileWithoutIncidents: "En este perfil no se ha publicado ninguna incidencia en las comprobaciones evaluadas.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A5)
-  unconfirmedCandidate: "Se observó un posible problema que no pudo confirmarse; queda pendiente de revisión y no se publica como incidencia.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7a)
-  singularImagesTextAlternative:
-    "Se ha detectado 1 elemento de imagen para el que la comprobación automática no ha identificado una alternativa textual accesible ni una declaración decorativa reconocida. Su finalidad y la necesidad de dicha alternativa requieren una evaluación contextual.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7b)
-  singularImagesAltOnly: "Se ha detectado 1 imagen sin atributo alt en la página analizada.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7c)
-  singularFormFields:
-    "Se ha detectado 1 campo de formulario para el que no se ha identificado un nombre accesible mediante los mecanismos evaluados. Esta circunstancia puede dificultar su identificación y utilización por personas que emplean tecnologías de asistencia.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7d)
-  singularLink: "enlace",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7e)
-  singularButton: "botón",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7f)
-  singularTileImages: "elemento de imagen",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7g)
-  singularTileFields: "campo de formulario",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7h)
-  singularTileLinks: "enlace",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A7i)
-  singularTileButtons: "botón",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A8)
-  zeroWeight: "Estas comprobaciones se muestran a título informativo y no modifican la evaluación global.",
-  // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (A9)
+  /** A2: criterio WCAG de cada nombre. */
+  checkCriteria: {
+    language_not_declared: "WCAG 3.1.1",
+    page_title_missing: "WCAG 2.4.2",
+    image_text_alternative_missing: "WCAG 1.1.1",
+    form_field_name_missing: "WCAG 4.1.2",
+    link_or_button_name_missing: "WCAG 4.1.2",
+    viewport_zoom_restricted: "WCAG 1.4.4",
+  } as const satisfies Record<PublicAuditAccessibilityCheckCodeV1, string>,
+  /** A4: solo con al menos una comprobación evaluada en el perfil. */
+  profileWithoutIncidents: "En las comprobaciones evaluadas de este perfil no se ha publicado ninguna incidencia.",
+  /** A5: preparados para cuando el motor publique el estado «pendiente de revisión»; hoy la interfaz no los pinta. */
+  pendingCheck: "Esta comprobación queda pendiente de revisión.",
+  pendingCountSingular: "1 comprobación pendiente de revisión",
+  pendingCountPlural: "{N} comprobaciones pendientes de revisión",
+  /** A7: concordancia en singular (N = 1) de los literales del dictamen n.º 9 con recuento. */
+  singular: {
+    imagesTextAlternative:
+      "Se ha detectado 1 elemento de imagen para el que la comprobación automática no ha identificado una alternativa textual accesible ni una declaración decorativa reconocida. Su finalidad y la necesidad de dicha alternativa requieren una evaluación contextual.",
+    imagesAltOnly: "Se ha detectado 1 imagen sin atributo alt en la página analizada.",
+    formFields:
+      "Se ha detectado 1 campo de formulario para el que no se ha identificado un nombre accesible mediante los mecanismos evaluados. Esta circunstancia puede dificultar su identificación y utilización por personas que emplean tecnologías de asistencia.",
+    link: "enlace",
+    button: "botón",
+    tileImages: "elemento de imagen",
+    tileFields: "campo de formulario",
+    tileLinks: "enlace",
+    tileButtons: "botón",
+    /** Verbo en singular cuando la suma de enlaces y botones es 1. */
+    linksAndButtonsVerbPlural: "Se han detectado",
+    linksAndButtonsVerbSingular: "Se ha detectado",
+  },
+  /** A8: peso cero, justo después del texto consolidado. */
+  zeroWeight: "Estas comprobaciones son informativas y no modifican la puntuación de la Evaluación global.",
+  /** A9: solo en perfiles medidos. */
   observedOn: "Observado el",
+  /** A10: limitación esencial, siempre visible. */
+  languageScope:
+    "Se comprueba la presencia de una declaración de idioma, no la validez de su código ni su correspondencia con el contenido de la página.",
+  /** A11: texto consolidado siempre visible. */
+  consolidated:
+    "Análisis automatizado y limitado de la página de inicio en el estado observado, mediante seis comprobaciones relacionadas con las WCAG. No incluye revisión manual, evaluación del contraste, navegación por teclado ni análisis de otras páginas del sitio. No constituye una certificación de accesibilidad ni una valoración jurídica del sitio.",
+  /** A11: título del plegable y enlace de revisión. */
+  methodFoldTitle: "Metodología y alcance de las comprobaciones",
+  reviewLink: "Solicitar revisión o rectificación",
 } as const;
 
-/** Registro técnico del detalle (D-UI-6): nombres del contrato, sin traducir. */
+/**
+ * Registro técnico del detalle (D-UI-6). Los nombres de campo y los códigos del contrato no se publican (dictamen n.º 18:
+ * ni siquiera en el detalle técnico); los valores ausentes se rotulan «Sin dato», nunca con el literal del contrato.
+ */
 export const ACCESSIBILITY_TECHNICAL_COPY = {
-  tableCaption: "Valores crudos por comprobación",
-  columns: { code: "code", state: "state", variant: "variant", counts: "counts", reference: "WCAG (nivel)" },
-  profileCaption: (profile: string) => `Perfil ${profile}`,
+  tableCaption: "Valores por comprobación",
+  columns: { check: "Comprobación", state: "Estado", variant: "Variante", counts: "Recuentos", reference: "Criterios WCAG (nivel)" },
+  fields: {
+    measurementVersion: "Versión de la medición",
+    referenceVersion: "Versión de la referencia WCAG",
+    status: "Estado de la medición",
+    observedAt: "Instante de la observación (UTC)",
+    noIssuesPublished: "Todas las comprobaciones sin incidencia",
+  },
+  statuses: { measured: "Medido", not_measured_failed: "No medido" },
+  states: { confirmed_issue: "Incidencia confirmada", no_issue_published: "Sin incidencia publicada", not_evaluated: "No evaluada" },
+  variants: { text_alternative: "Nombre accesible completo", alt_attribute_only: "Solo atributo alt" },
+  countKeys: { images: "imágenes", fields: "campos de formulario", links: "enlaces", buttons: "botones" } as Record<string, string>,
+  yes: "Sí",
+  no: "No",
+  noData: "Sin dato",
 } as const;

@@ -9,16 +9,18 @@ describe("texto de las incidencias (literal aprobado con recuento)", () => {
     expect(text).toBe(ACCESSIBILITY_APPROVED_COPY.checks.form_field_name_missing.text.replace("{N}", "2"));
   });
 
-  it("con N = 1 concuerda en singular (A7), también en la variante solo alt", () => {
+  it("con N = 1 concuerda en singular (A7, dictamen n.º 18), también en la variante solo alt", () => {
     expect(issueText(check("form_field_name_missing", "confirmed_issue", { fields: 1 }))).toMatch(/^Se ha detectado 1 campo de formulario para el que /u);
     expect(issueText(check("image_text_alternative_missing", "confirmed_issue", { images: 1 }))).toMatch(/^Se ha detectado 1 elemento de imagen para el que /u);
     expect(issueText(check("image_text_alternative_missing", "confirmed_issue", { images: 1 }, "alt_attribute_only"))).toBe("Se ha detectado 1 imagen sin atributo alt en la página analizada.");
     expect(issueText(check("image_text_alternative_missing", "confirmed_issue", { images: 12 }, "alt_attribute_only"))).toBe("Se han detectado 12 imágenes sin atributo alt en la página analizada.");
   });
 
-  it("enlaces y botones: concuerda cada sustantivo por separado y admite cero", () => {
+  it("enlaces y botones: concuerda cada sustantivo y el verbo con el total, y admite cero", () => {
     expect(issueText(check("link_or_button_name_missing", "confirmed_issue", { links: 3, buttons: 1 }))).toMatch(/^Se han detectado 3 enlaces y 1 botón cuyo nombre accesible/u);
-    expect(issueText(check("link_or_button_name_missing", "confirmed_issue", { links: 1, buttons: 0 }))).toMatch(/^Se han detectado 1 enlace y 0 botones cuyo/u);
+    expect(issueText(check("link_or_button_name_missing", "confirmed_issue", { links: 1, buttons: 0 }))).toMatch(/^Se ha detectado 1 enlace y 0 botones cuyo/u);
+    expect(issueText(check("link_or_button_name_missing", "confirmed_issue", { links: 0, buttons: 1 }))).toMatch(/^Se ha detectado 0 enlaces y 1 botón cuyo/u);
+    expect(issueText(check("link_or_button_name_missing", "confirmed_issue", { links: 1, buttons: 1 }))).toMatch(/^Se han detectado 1 enlace y 1 botón cuyo/u);
     expect(issueText(check("link_or_button_name_missing", "confirmed_issue", { links: 11, buttons: 1 }))).toMatch(/^Se han detectado 11 enlaces y 1 botón cuyo/u);
   });
 

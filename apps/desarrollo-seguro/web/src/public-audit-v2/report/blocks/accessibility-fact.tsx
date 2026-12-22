@@ -20,6 +20,7 @@ export function AccessibilityFactItem({ fact }: { fact: AccessibilityFact }) {
           <ReportChip tone="na" icon="dash">{ACCESSIBILITY_LAMINA_COPY.notEvaluatedLabel}</ReportChip>
         </div>
         <p className="ds-accessibility__fact-text">{REPORT_STATE_COPY["not-measured"].explanation}</p>
+        <p className="ds-accessibility__refs">Referencia técnica: {fact.criterion}</p>
       </li>
     );
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACCESSIBILITY_APPROVED_COPY, ACCESSIBILITY_PROVISIONAL_COPY } from "../../copy/accessibility-copy.js";
+import { ACCESSIBILITY_APPROVED_COPY, ACCESSIBILITY_D18_APPROVED_COPY } from "../../copy/accessibility-copy.js";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { ACCESSIBILITY_CASES } from "./accessibility-fixtures.js";
 import { selectAccessibility } from "./accessibility-presenter.js";
@@ -18,7 +18,7 @@ describe("presentador del bloque de accesibilidad", () => {
     expect(select("empty")).toBeNull();
   });
 
-  it("dos perfiles con incidencias: solo las confirmadas, en el orden de la lista cerrada, y A3 bajo cada perfil", () => {
+  it("dos perfiles con incidencias: solo las confirmadas, en el orden de la lista cerrada, y sin texto de «demás comprobaciones» (A3)", () => {
     const result = model("issues");
     expect(result.state).toBe("measured");
     expect(result.globalNoIssues).toBeNull();
@@ -27,7 +27,7 @@ describe("presentador del bloque de accesibilidad", () => {
       "image_text_alternative_missing", "form_field_name_missing", "link_or_button_name_missing", "viewport_zoom_restricted",
     ]);
     expect(result.profiles[1].facts).toHaveLength(3);
-    expect(result.profiles.map((profile) => profile.note)).toEqual([ACCESSIBILITY_PROVISIONAL_COPY.restWithoutIncidents, ACCESSIBILITY_PROVISIONAL_COPY.restWithoutIncidents]);
+    expect(result.profiles.map((profile) => profile.note)).toEqual([null, null]);
   });
 
   it("los hechos llevan título aprobado, texto con recuento, fichas, nota y referencia", () => {
@@ -40,36 +40,48 @@ describe("presentador del bloque de accesibilidad", () => {
     expect(links.kind === "issue" && links.tiles.map((tile) => tile.value)).toEqual(["3", "1"]);
   });
 
-  it("ambos perfiles sin incidencias: texto global aprobado y ningún texto por perfil (A6)", () => {
+  it("ambos perfiles sin incidencias: texto global aprobado y A4 por perfil, sin filas favorables", () => {
     const result = model("clean");
     expect(result.globalNoIssues).toBe(ACCESSIBILITY_APPROVED_COPY.noIssues);
-    expect(result.profiles.every((profile) => profile.facts.length === 0 && profile.note === null)).toBe(true);
+    expect(result.profiles.every((profile) => profile.facts.length === 0 && profile.note === ACCESSIBILITY_D18_APPROVED_COPY.profileWithoutIncidents)).toBe(true);
   });
 
-  it("un perfil con incidencias y otro sin: no hay texto global y el limpio usa A4", () => {
+  it("un perfil con incidencias y otro sin: no hay texto global y el limpio usa A4 y el que tiene hechos no", () => {
     const result = model("noeval");
     expect(result.globalNoIssues).toBeNull();
-    expect(result.profiles[1].note).toBe(ACCESSIBILITY_PROVISIONAL_COPY.profileWithoutIncidents);
+    expect(result.profiles[0].note).toBeNull();
+    expect(result.profiles[1].note).toBe(ACCESSIBILITY_D18_APPROVED_COPY.profileWithoutIncidents);
   });
 
   it("una comprobación no completada en un perfil medido figura «No evaluada» sin causa", () => {
     const facts = model("noeval").profiles[0].facts;
-    expect(facts[0]).toEqual({ kind: "not-evaluated", code: "form_field_name_missing", name: ACCESSIBILITY_PROVISIONAL_COPY.checkNames.form_field_name_missing });
+    expect(facts[0]).toEqual({
+      kind: "not-evaluated", code: "form_field_name_missing", name: "Nombre accesible de los campos de formulario", criterion: "WCAG 4.1.2",
+    });
     expect(facts[1]).toMatchObject({ kind: "issue", code: "link_or_button_name_missing" });
     expect(JSON.stringify(facts[0])).not.toMatch(/time_limit|internal_error|access_wall/u);
   });
 
-  it("un candidato no confirmado solo cuenta como pendiente (A5) y impide el texto global", () => {
-    const result = model("unconfirmed");
-    expect(result.profiles[0]).toMatchObject({ facts: [], note: ACCESSIBILITY_PROVISIONAL_COPY.unconfirmedCandidate });
-    expect(result.globalNoIssues).toBeNull();
-    expect(result.profiles[1].note).toBe(ACCESSIBILITY_PROVISIONAL_COPY.profileWithoutIncidents);
+  it("A4 solo con al menos una comprobación evaluada: un perfil con las seis «No evaluada» no lo lleva", () => {
+    const profile = model("allnoeval").profiles[0];
+    expect(profile.facts).toHaveLength(6);
+    expect(profile.facts.every((fact) => fact.kind === "not-evaluated")).toBe(true);
+    expect(profile.note).toBeNull();
+    expect(model("allnoeval").profiles[1].note).toBe(ACCESSIBILITY_D18_APPROVED_COPY.profileWithoutIncidents);
   });
 
-  it("un perfil sin medir (Q5): «No medido», sin hechos ni texto, y el bloque queda Incompleto", () => {
+  it("nada sobre pendientes: un candidato no confirmado no se distingue en el contrato y no se infiere (A5)", () => {
+    const result = model("unconfirmed");
+    expect(result.globalNoIssues).toBeNull();
+    expect(result.profiles[0]).toMatchObject({ facts: [], note: ACCESSIBILITY_D18_APPROVED_COPY.profileWithoutIncidents });
+    expect(JSON.stringify(result)).not.toMatch(/pendiente/iu);
+  });
+
+  it("un perfil sin medir (Q5): «No medido», sin hechos, texto ni fecha, y el bloque queda Incompleto", () => {
     const result = model("single");
     expect(result.state).toBe("incomplete");
-    expect(result.profiles[0]).toMatchObject({ profile: "mobile", state: "not-measured", facts: [], note: null });
+    expect(result.profiles[0]).toMatchObject({ profile: "mobile", state: "not-measured", facts: [], note: null, observedAt: null, observedAtText: null });
+    expect(result.profiles[1]).toMatchObject({ state: "measured", observedAt: "2026-12-22T10:44:31.000Z" });
     expect(result.profiles[1].facts.map((fact) => fact.code)).toEqual(["language_not_declared", "page_title_missing"]);
   });
 
@@ -89,10 +101,31 @@ describe("presentador del bloque de accesibilidad", () => {
     expect(model("issues").profiles[0].facts[1]).toMatchObject({ text: expect.stringContaining("Se han detectado 2 campos") });
   });
 
-  it("detalle técnico: versiones, fecha y valores crudos con los criterios WCAG, sin inventar evidenceRef", () => {
+  it("detalle técnico: versiones, fecha y valores con los criterios WCAG, sin nombres del contrato ni «null» ni evidenceRef", () => {
     const technical = model("issues").technical[0];
-    expect(technical.fields.map((field) => field.label)).toEqual(["measurementVersion", "referenceVersion", "status", "observedAt", "noIssuesPublished"]);
+    expect(technical.fields.map((field) => field.label)).toEqual([
+      "Versión de la medición", "Versión de la referencia WCAG", "Estado de la medición", "Instante de la observación (UTC)", "Todas las comprobaciones sin incidencia",
+    ]);
     expect(technical.checks).toHaveLength(6);
-    expect(technical.checks[3]).toMatchObject({ code: "form_field_name_missing", state: "confirmed_issue", variant: "null", counts: '{"fields":2}', reference: "1.3.1 A · 3.3.2 A · 4.1.2 A" });
+    expect(technical.checks[3]).toMatchObject({
+      code: "form_field_name_missing", check: "Nombre accesible de los campos de formulario", state: "Incidencia confirmada",
+      variant: "Sin dato", counts: "campos de formulario: 2", reference: "1.3.1 A · 3.3.2 A · 4.1.2 A",
+    });
+    expect(JSON.stringify(technical)).not.toMatch(/null|noIssuesPublished|measurementVersion|confirmed_issue/u);
+  });
+
+  it("el detalle técnico de un perfil no medido no publica la fecha del intento fallido (A9)", () => {
+    const failed = model("single").technical[0];
+    expect(failed.fields.map((field) => field.label)).not.toContain("Instante de la observación (UTC)");
+    expect(failed.fields[2]).toEqual({ label: "Estado de la medición", value: "No medido" });
+  });
+
+  it("enlaces y botones: el verbo concuerda con el total (A7)", () => {
+    const text = (id: "oneLink", index: number) => {
+      const fact = model(id).profiles[index].facts[0];
+      return fact.kind === "issue" ? fact.text : "";
+    };
+    expect(text("oneLink", 0)).toMatch(/^Se ha detectado 1 enlace y 0 botones cuyo /u);
+    expect(text("oneLink", 1)).toMatch(/^Se ha detectado 0 enlaces y 1 botón cuyo /u);
   });
 });

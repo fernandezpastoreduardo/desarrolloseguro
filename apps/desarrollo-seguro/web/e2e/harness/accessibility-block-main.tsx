@@ -7,7 +7,7 @@ import "../../src/public-audit-v2/report/public-audit-report.scss";
 
 // Montaje del bloque de accesibilidad a través del registro real del informe (F2), solo para capturas y e2e.
 // El fixture completo de informe arrastra módulos de Node; basta un informe V2 mínimo porque solo se ejecuta el bloque registrado.
-// Parámetros: ?case=issues|clean|noeval|unconfirmed|single|none|altonly|singular|empty. El tema lo decide colorScheme.
+// Parámetros: ?case=issues|clean|noeval|unconfirmed|single|none|altonly|singular|allnoeval|oneLink|empty. El tema lo decide colorScheme.
 const params = new URLSearchParams(location.search);
 const requested = params.get("case") ?? "issues";
 const rows = requested in ACCESSIBILITY_CASES ? ACCESSIBILITY_CASES[requested as AccessibilityCaseId]() : [];

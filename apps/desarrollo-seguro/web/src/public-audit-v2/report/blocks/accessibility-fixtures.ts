@@ -39,8 +39,9 @@ function row(
 
 export const cleanRow = (profile: PublicAuditAccessibilityProfileV1) => row(profile, "measured", true, checks("no_issue_published"));
 export const failedRow = (profile: PublicAuditAccessibilityProfileV1) => row(profile, "not_measured_failed", false, checks("not_evaluated"));
+export const allNotEvaluatedRow = (profile: PublicAuditAccessibilityProfileV1) => row(profile, "measured", false, checks("not_evaluated"));
 export const issuesRow = (profile: PublicAuditAccessibilityProfileV1, override: Override) => row(profile, "measured", false, checks("no_issue_published", override));
-/** Perfil medido sin hechos publicables y sin el texto global: solo puede deberse a un candidato no confirmado. */
+/** Perfil medido sin hechos publicables y sin el texto global: el contrato no distingue por qué (candidato no confirmado). */
 export const unconfirmedRow = (profile: PublicAuditAccessibilityProfileV1) => row(profile, "measured", false, checks("no_issue_published"));
 
 const mobileIssues: Override = {
@@ -83,6 +84,13 @@ export const ACCESSIBILITY_CASES = {
       link_or_button_name_missing: check("link_or_button_name_missing", "confirmed_issue", { links: 1, buttons: 1 }),
     }),
     cleanRow("desktop"),
+  ],
+  /** Un perfil medido con las seis comprobaciones «No evaluada»: ninguna evaluada, luego sin A4. */
+  allnoeval: () => [allNotEvaluatedRow("mobile"), cleanRow("desktop")],
+  /** Concordancia del verbo con el total de enlaces y botones (A7). */
+  oneLink: () => [
+    issuesRow("mobile", { link_or_button_name_missing: check("link_or_button_name_missing", "confirmed_issue", { links: 1, buttons: 0 }) }),
+    issuesRow("desktop", { link_or_button_name_missing: check("link_or_button_name_missing", "confirmed_issue", { links: 0, buttons: 1 }) }),
   ],
   empty: () => [] as PublicAuditAccessibilityMeasurementV1[],
 } as const;
