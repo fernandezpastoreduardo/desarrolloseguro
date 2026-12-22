@@ -3,7 +3,7 @@
 Guía para quien opera el worker y la API. Describe las banderas, los límites
 del lector de políticas de cookies y las reglas de retención y privacidad de
 las evidencias. Lo que aún no está implementado aparece como **pendiente**.
-Estado a 2026-12-21, sobre `origin/main` (`04e6a91c`).
+Estado a 2026-12-22, sobre `origin/main` (`114ed074`).
 
 Para el mapa de piezas y su estado de conexión, ver
 [Motor V2: piezas en curso](public-audit-v2-engine-overview.md).
@@ -35,9 +35,11 @@ Puntos a tener en cuenta:
 - **Dependencias.** El consumidor (`WORKER_ENABLED`) es imprescindible para que
   se procese ningún análisis V2. Las banderas de navegador no tienen efecto sin
   él. Las de la API y las del worker son independientes.
-- **Las piezas nuevas no tienen bandera de entorno.** Las observaciones de
-  navegador nuevas se activan con opciones de llamada apagadas por defecto. Hoy
-  ningún flujo de producción las pasa (ver el documento de piezas).
+- **Piezas sin bandera de entorno.** La captura de aviso, las dos cargas, la
+  captura visual de Luna y la lectura de política se activan con opciones de
+  llamada apagadas por defecto. Hoy ningún flujo de producción las pasa (ver el
+  documento de piezas). La medición sin cookies (C2a) sí tiene bandera de
+  entorno, la de la tabla.
 - **Qué significa encender cada una.** La bandera de navegador cambia el
   procesador registrado: con ella apagada, el worker procesa solo con mediciones
   de red. La de opciones de interés legítimo abre paneles de la web y no debe
@@ -107,6 +109,10 @@ Notas:
 - Existe un almacén de evidencias de la V1 con una función de purga
   (`purgeExpired`), pero ningún flujo de producción lo llama. No es un proceso de
   purga conectado para V2.
+- Para V2 hay módulos puros de decisión (`public-audit-luna-evidence-retention-v1.ts`,
+  `public-audit-luna-evidence-erasure-v1.ts`, `public-audit-luna-legal-hold-lift-v1.ts`
+  y `public-audit-luna-legal-hold-review-v1.ts`). Sus pruebas los cubren, pero
+  ningún flujo de producción los llama.
 
 ### Acceso, borrado y enmascarado
 
@@ -137,6 +143,10 @@ Notas:
 
 Mientras estos puntos estén pendientes, las piezas nuevas no deben conectarse
 a un flujo que guarde capturas o fragmentos en producción.
+
+Nota sobre la tabla de plazos: los módulos de decisión de la lista anterior
+existen en el worker, pero hoy no escriben en ningún almacén. Por eso las filas
+de la tabla siguen marcadas como pendientes.
 
 ## 4. Luna (cuando se conecte)
 

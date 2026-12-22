@@ -341,15 +341,34 @@ Reglas: sin ceros, sin barras de progreso y sin puntuaciones ficticias. No se us
 
 Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).
 
-## 12. T6-1. Nota V3 en el veredicto
+## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): presentación de la etapa de consentimiento y de la nota global
 
-Fuente: dictamen n.º 16 (2026-12-22), apartados D1, D3, D4, D5 y D6. Transcripción en `legal-dictamen-16*.md` cuando se incorpore al repositorio; hasta entonces los literales se fijan en `public-audit-v2/copy/score-v3-copy.ts` con su apartado de origen y un test que exige cada literal exacto. Dato de origen: `scoreV3?` del DTO (`core/src/public-audit-published-score-v3-v2.ts`).
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.
 
-### 12.1 Alcance
+| Elemento | Antes | Ahora |
+|---|---|---|
+| Etiquetas de la etapa de consentimiento | Sin mapa de etiquetas | Mapa de la spec de consentimiento, sección 19.1: «No aplica», «Evaluada», «No concluyente» (única para indeterminado) |
+| Cobertura en el veredicto | Lista medido/no medido, sin cifras (sección 6, fila «Qué se pudo comprobar y qué no»; UI-14b) | Junto a la nota, «N de M comprobaciones resueltas.» (spec de dimensiones, 16.1). La lista medido/no medido se mantiene como detalle |
+| Completitud | No visible como etiqueta | No se muestra como etiqueta; se muestra «Provisional» con la cobertura (spec de dimensiones, 16.2 y 16.3) |
+| Texto de nota provisional | «Puntuación provisional calculada con las comprobaciones que se han podido evaluar…» | «Nota calculada con las comprobaciones que se pudieron evaluar.» y el texto ampliado del dictamen, apartado D6 |
+| Tope visible | Texto reutilizado del veredicto (`VERDICT_COPY.capsLegalSentence`) y «Severidad del informe (criterio interno)» | Literales de tope 39 y 50 y enlace «Consultar el hallazgo que determina este límite.» (spec de dimensiones, 16.4) |
+| Informes antiguos | «rúbrica anterior» | «Metodología anterior», con su texto (spec de dimensiones, 16.6) |
+| Nota no disponible | «Nota no disponible con la evidencia actual» | «Sin nota», con texto genérico de respaldo o la causa concreta (spec de dimensiones, 16.7) |
+
+- Textos de «No concluyente»: literales del dictamen, sección C (spec de consentimiento, 19.3). Ningún motivo indeterminado se muestra como hallazgo.
+- «Evaluación global: N de 100» y su pie no cambian.
+- Criterio de maquetación: la cobertura, el aviso de provisional y el tope van como fichas o textos breves junto a la nota (sección 7); el texto ampliado va en un plegable cerrado por defecto (D-UI-8).
+- Pruebas de literalidad y de vocabulario sobre todas las fixtures, con la lista de textos prohibidos de la norma 19.
+
+### T6-1. Nota V3 en el veredicto (implementa la fila «Tope visible», «Provisional», «Informes antiguos» y «Nota no disponible» de esta sección)
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D1, D3, D4, D5 y D6. Los literales se fijan en `public-audit-v2/copy/score-v3-copy.ts` con su apartado de origen y un test que exige cada literal exacto. Dato de origen: `scoreV3?` del DTO (`core/src/public-audit-published-score-v3-v2.ts`).
+
+#### 12.1 Alcance
 
 Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, worker ni `/app/` V1. Todos los textos son literales versionados, nunca generados.
 
-### 12.2 Comportamiento
+#### 12.2 Comportamiento
 
 | Caso | Se pinta |
 |---|---|
@@ -362,7 +381,7 @@ Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, work
 
 No se muestran `coverage` (porcentaje) ni `completeness`. Cobertura: «N de M comprobaciones resueltas.» (D1) solo cuando el DTO traiga `resolvedChecks` y `totalChecks` (campos de T6-0, aún no en main: no se inventan ni se pintan). Enlace «Consultar el hallazgo que determina este límite.» solo cuando exista `appliedCapFindingRef`, y sin anclas `href="#…"` (D-UI-4): la forma de enlazar (p. ej. botón con foco programático al hallazgo) queda por decidir antes de implementarlo.
 
-### 12.3 Decisiones del abogado que sustituyen a las previas (norma 32)
+#### 12.3 Decisiones del abogado que sustituyen a las previas (norma 32)
 
 Decidido por el abogado (dictamen 16), sustituye a la decisión previa:
 
@@ -371,10 +390,9 @@ Decidido por el abogado (dictamen 16), sustituye a la decisión previa:
 - El texto provisional 13.2 pasa al texto breve y ampliado D6.
 - «Verificación pendiente» ya no va junto a la nota (el ejemplo aprobado D6 no lo incluye).
 
-### 12.4 Criterios de aceptación
+#### 12.4 Criterios de aceptación
 
 1. Cada literal D3, D4, D5 y D6 coincide carácter a carácter con el dictamen (test sobre `score-v3-copy.ts` y sobre el DOM).
 2. Fixtures: V3 completa sin tope; V3 provisional con tope 39; V3 provisional sin tope; V3 sin nota (cada `unavailableReason`); V2 antiguo con y sin tope.
 3. Ni «Rúbrica anterior» ni `capsLegalSentence` quedan en uso; sin anclas en el veredicto.
 4. Capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior»; sin desborde horizontal ni peticiones externas.
-

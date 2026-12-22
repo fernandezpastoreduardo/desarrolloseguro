@@ -3,7 +3,7 @@
 Este documento explica qué hace cada pieza nueva del motor V2 de análisis
 públicos, cuáles están conectadas al procesador de producción, por qué algunas
 siguen apagadas y cómo ejecutar sus pruebas. Describe el estado de `origin/main`
-a fecha de 2026-12-21 (commit `04e6a91c`). Si el código cambia, este estado
+a fecha de 2026-12-22 (commit `114ed074`). Si el código cambia, este estado
 queda desactualizado.
 
 Para los límites operativos, la privacidad de las evidencias y las banderas,
@@ -24,9 +24,9 @@ mediciones produce hallazgos. Las piezas de este documento añaden tres cosas:
 - Clasificar las cookies que se instalan sin consentimiento y que no están
   exentas, para el hallazgo de ausencia de aviso.
 
-Hoy casi todas estas piezas son módulos que se pueden probar por separado. El
-procesador de producción no las usa todavía. La conexión está pendiente y se
-hará por fases.
+Casi todas estas piezas son módulos que se pueden probar por separado. El
+procesador de producción usa hoy dos de ellas: el catálogo de rastreadores y la
+medición sin cookies (C2a). El resto está pendiente de conectar por fases.
 
 ## Estado de cada pieza
 
@@ -37,31 +37,35 @@ hará por fases.
 | Dos cargas (T2b) | Observa dos cargas limpias con navegador nuevo y compara sus lecturas. Apagado por defecto: sin `enabled: true` no abre navegador. | Fusionado. No lo importa ningún flujo de producción. **No conectado.** |
 | Captura visual de Luna (LV2) | Toma tres JPEG del viewport de escritorio en instantes fijos de la carga. Apagada por defecto: sin la opción `lunaVisionCapture` no captura nada. | Fusionado. Solo la pasa la pieza de dos cargas. **No conectado.** |
 | Transporte y contrato de Luna | Construye la petición y lee la respuesta de Luna. Llama a la API de OpenAI (`/v1/responses`). | Fusionado. Nada lo importa. **No conectado.** Al conectarlo, las capturas saldrían del worker hacia un tercero. |
+| Enmascarado, retención y conservación excepcional de evidencias (LV5, LV5b, LV5c) | Enmascara datos personales evidentes en las evidencias de Luna, decide el borrado y la revisión semestral, y registra el levantamiento de la conservación excepcional. | Fusionado como módulos. Ningún flujo de producción los llama ni escribe en almacén alguno. **No conectado.** Ver la guía de operación. |
 | Combinador de ausencia | Combina el resultado visual de Luna con las evidencias deterministas y calcula el estado de ausencia y los topes de puntuación. | Fusionado. Lo usan el hallazgo T4 y su validador. **No conectado** al informe. |
 | Clasificador de cookies no exentas | Cuenta las cookies de la primera carga que el catálogo reconoce como analíticas o publicitarias. No devuelve nombres, valores ni dominios. | Fusionado. Lo usan la pieza de dos cargas y sus comprobaciones. **No conectado** al informe de producción. |
-| Catálogo de rastreadores | Dice si un host o una cookie pertenece a un proveedor conocido. | Fusionado y **activo** en el procesador con navegador (anotación de hosts y cookies). |
+| Catálogo de rastreadores | Dice si un host o una cookie pertenece a un proveedor conocido. Incluye 21 proveedores curados (con Pinterest y las redes sociales) y una semilla de dominios. | Fusionado y **activo** en el procesador con navegador (anotación de hosts y cookies). |
+| Medición sin cookies (C2a) | Mide los identificadores que se transmiten a proveedores antes de elegir y, si está activa la observación tras rechazar, después de rechazar. | Fusionado y **conectado** al procesador con navegador. Requiere `DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS_ENABLED=true`. |
 | Lector y localizador de la política (CP1 a CP2) | Localiza una página de política de cookies del sitio, la lee y extrae nombres de cookie declarados con categoría cerrada. Tiene límites de red y protección SSRF. | Fusionado. Sin conexión a flujos de producción. |
 | Lectura pasiva de la política (CP3) | Une el localizador con el lector. Apagada por defecto. | Fusionado. Nada lo importa. **No conectado** (la spec lo dice expresamente). |
 | Cruce política/observado (CP4) | Compara las cookies declaradas en la política con las observadas en la primera carga limpia. | Fusionado. Solo lo usan sus pruebas y fixtures. **No conectado.** |
-| Textos de la política (CP5) | Textos aprobados para el informe. | **No está en `main`.** Existe en la rama `feat/cookie-policy-texts-cp5`, con dos commits que aún no están fusionados. |
-| Agregador «no aplica» (NA1) | Decide la etapa de consentimiento «no aplica» a partir de las dos cargas ya reducidas. Función pura. | Fusionado. Nada lo importa. **No conectado.** |
-| Detector de controles (NA2a) | Detecta controles de aceptar, rechazar y configurar. | **No está en `main`.** Existe en la rama `feat/consent-controls-na2`, con un commit que aún no está fusionado. |
-| Hallazgo de ausencia sin aviso (T4) | Genera el hallazgo `no_notice_unexempt_cookies_before_choice`, con gravedad grave y referencia a la LSSI art. 22.2 (dictamen #10). | Fusionado. Su validador no tiene importadores. **No conectado** al informe. |
+| Textos de la política (CP5, CP5b y CP5c) | Textos aprobados por el abogado y tabla de cookies declaradas para el informe. | Fusionado en `public-audit-v2-cookie-policy-copy*.ts`. El informe de producción no los muestra: solo los usa un módulo de diferencias de catálogo. **No conectado.** |
+| Agregador «no aplica» (NA1) | Decide la etapa de consentimiento «no aplica» a partir de las dos cargas ya reducidas. Función pura. | Fusionado. Nada de producción lo importa. **No conectado.** |
+| Detector de controles de consentimiento (NA2a, NA2b y NA2c) | Detecta controles de aceptar, rechazar y configurar, con su vocabulario, sus clases y su contexto. | Fusionado (`public-audit-v2-consent-control-*.ts`). Lo usa la lectura de la etapa de consentimiento, que no está conectada. **No conectado.** |
+| Adaptador de consentimiento y nota V3 | Traduce la etapa de consentimiento y la ausencia de aviso a estados de la rúbrica V3 (`public-audit-v2-score-v3-*.ts`). | Fusionado. El esquema del informe publicado (`core`) acepta los campos opcionales `consentStage` y `scoreV3`, pero el ensamblador de informes no los rellena. **No conectado.** |
+| Hallazgo de ausencia sin aviso (T4) | Genera el hallazgo `no_notice_unexempt_cookies_before_choice`, con gravedad grave y referencia a la LSSI art. 22.2 (dictamen #10). | Fusionado. Su validador no tiene importadores de producción. **No conectado** al informe. |
 
-Resumen: lo único que llega hoy al informe de producción desde esta lista es el
-**catálogo de rastreadores** (y el procesador con navegador que lo usa). El resto
-es código probado pero aislado.
+Resumen: lo que llega hoy al informe de producción desde esta lista es el
+**catálogo de rastreadores** y la **medición sin cookies (C2a)**, ambos a través
+del procesador con navegador y con su bandera. El resto es código probado pero
+aislado, o tiene el esquema preparado sin que nadie produzca sus datos.
 
 ## Banderas
 
 Las piezas que hacen observaciones de navegador (dos cargas, captura de aviso,
 captura visual de Luna, lectura de política) están detrás de una opción de
 llamada apagada por defecto. Las funciones puras (detector, combinador, cruce,
-agregador NA1, hallazgo T4) no tienen bandera porque no hacen nada por sí
-mismas. Las banderas de entorno que ya existían controlan el procesador con
-navegador y la lectura y solicitud en la API. Un valor distinto de `true` o
-`false` aborta el arranque. La lista completa y su significado están en la guía
-de operación.
+agregador NA1, hallazgo T4, textos CP5) no tienen bandera porque no hacen nada
+por sí mismas. Las banderas de entorno controlan el procesador con navegador,
+la medición sin cookies, la lectura y la solicitud en la API. Un valor distinto
+de `true` o `false` aborta el arranque. La lista completa y su significado están
+en la guía de operación.
 
 **Atención:** en `compose.production.yaml`, varias de estas banderas tienen
 `true` como valor por defecto cuando el entorno no las define. Esto contradice
@@ -76,22 +80,30 @@ Todas las rutas son relativas a `apps/desarrollo-seguro/`.
 - `worker/src/public-audit-v2-browser-*.ts`, `public-audit-v2-processor-registry.ts`:
   procesador con navegador, coordinación con el proceso de captura y registro
   del procesador en el consumidor.
+- `worker/src/public-audit-v2-cookieless-*.ts`: medición sin cookies (C2a).
 - `worker/src/public-audit-v2-notice-*.ts`: detector de aviso (T1), captura del
   snapshot (T2a), dos cargas (T2b) y vocabulario de avisos.
 - `worker/src/public-audit-luna-vision-*-v1.ts`: captura visual (LV2), petición
   y lectura de la respuesta de Luna.
+- `worker/src/public-audit-luna-evidence-*-v1.ts`, `public-audit-luna-legal-hold-*-v1.ts`:
+  enmascarado, retención, borrado y conservación excepcional (LV5).
 - `worker/src/public-audit-v2-absence-*.ts`, `public-audit-v2-no-notice-*.ts`:
   combinador de ausencia, evidencias y topes, hallazgo T4 y su validador.
 - `worker/src/public-audit-v2-cookie-policy-*.ts`: localizador, lector,
-  comprobaciones de URL y dirección, lectura pasiva y cruce (CP1 a CP4).
+  comprobaciones de URL y dirección, lectura pasiva, cruce (CP1 a CP4) y textos
+  (CP5).
 - `worker/src/public-audit-non-exempt-cookies-classifier.ts`,
   `public-audit-non-exempt-cookie-categories.ts`: clasificación de cookies no
   exentas.
 - `worker/src/privacy-tracker-*.ts`, `public-audit-v2-tracker-recognition-annotator.ts`:
   catálogo de rastreadores y anotación de hosts y cookies.
-- `worker/src/public-audit-v2-consent-stage*.ts`: agregador «no aplica» (NA1).
+- `worker/src/public-audit-v2-consent-*.ts`: agregador «no aplica» (NA1),
+  detector de controles (NA2a) y lectura de la etapa de consentimiento.
+- `worker/src/public-audit-v2-score-v3-*.ts`: adaptador de la nota V3 y pesos.
 - `core/src/public-audit-luna-vision-*-v1.ts`: contratos, límites y formatos de
   Luna compartidos por worker y API.
+- `core/src/public-audit-published-*-v2.ts`: esquema del informe publicado, con
+  los campos opcionales de etapa de consentimiento y nota V3.
 - `api/src/public-audit-read-v2/`, `api/src/public-audit-admission-v2/`: lectura
   y solicitud de análisis V2, con sus banderas.
 
@@ -110,15 +122,14 @@ Las pruebas viven junto al código, en archivos `*.spec.ts`.
 - Núcleo compartido: `pnpm --filter @desarrolloseguro/core test`.
 
 Las piezas de este documento se prueban con fixtures sintéticos y funciones
-puras. Para comprobar un sitio real hace falta el procesador completo, que hoy
-no las incluye.
+puras. Para comprobar un sitio real hace falta el procesador completo.
 
 ## Límites conocidos
 
 - Reconocer un host o un nombre de cookie no prueba que se transmitieran datos
   ni a quién. Solo indica que figura en el catálogo.
-- Ninguna pieza nueva cambia la puntuación ni el informe público hasta que se
-  conecte de forma explícita y con su spec aprobada.
+- Ninguna pieza pendiente cambia la puntuación ni el informe público hasta que
+  se conecte de forma explícita y con su spec aprobada.
 - Las comprobaciones de URL y dirección de la lectura de políticas evitan
   destinos no públicos, pero no sustituyen a la revisión de seguridad del
   despliegue.
@@ -127,12 +138,13 @@ no las incluye.
 
 Por orden aproximado de dependencias, según las specs de cada pieza:
 
-1. Textos CP5 y detector NA2a: fusionar sus ramas.
-2. Pasar la captura de aviso y las dos cargas al procesador de producción, con su bandera.
-3. Conectar el clasificador de cookies no exentas y el agregador NA1 al consentimiento.
+1. Pasar la captura de aviso y las dos cargas al procesador de producción, con su bandera.
+2. Conectar el clasificador de cookies no exentas, el agregador NA1 y el detector de controles (NA2) a la etapa de consentimiento del informe.
+3. Hacer que el ensamblador de informes rellene `consentStage` y `scoreV3`. Hoy el esquema los acepta, pero ningún flujo los produce.
 4. Conectar el hallazgo T4 y el combinador de ausencia al informe.
-5. Conectar la lectura pasiva y el cruce de la política de cookies.
-6. Conectar Luna, con clave de pago, salida de red y decisión de privacidad sobre el envío de capturas.
+5. Conectar la lectura pasiva y el cruce de la política de cookies, y mostrar en el informe los textos CP5 correspondientes.
+6. Conectar Luna, con clave de pago, salida de red, decisión de privacidad sobre el envío de capturas y la retención de evidencias (LV5) en un flujo de producción.
 
-Las decisiones de retención y privacidad de las evidencias aún no están
-implementadas. Ver la guía de operación.
+Las decisiones de retención y privacidad de las evidencias tienen módulos
+fusionados, pero no están conectadas a ningún almacén ni proceso. Ver la guía de
+operación.

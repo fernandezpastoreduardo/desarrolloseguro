@@ -1,6 +1,6 @@
 /**
  * Textos de la nota V3 («Evaluación global») del veredicto. Literales versionados del dictamen n.º 16 del abogado
- * (2026-12-22), apartados D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
+ * (2026-12-22; agentic-guidelines/desarrollo-seguro/legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados D3, D4, D5 y D6. Se copian exactos: no se parafrasean ni se generan.
  * Decidido por el abogado (dictamen 16), sustituye a las decisiones previas (norma 32).
  */
 export const SCORE_V3_COPY = {

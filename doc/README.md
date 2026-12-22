@@ -2,7 +2,7 @@
 
 Esta carpeta reúne documentación técnica del proyecto independiente Desarrollo Seguro.
 
-> **Estado de esta documentación:** las páginas describen la Beta 0.1 y se actualizan con cada incremento TDD. El estado y cierre documental de la Beta están en [beta-closure.md](beta-closure.md).
+> **Estado de esta documentación:** las páginas de la Beta 0.1 se actualizan con cada incremento TDD; su estado y cierre están en [beta-closure.md](beta-closure.md). Los documentos del motor V2 indican la fecha y el commit de `origin/main` al que se refieren.
 
 ## Guías
 
@@ -31,6 +31,13 @@ Esta carpeta reúne documentación técnica del proyecto independiente Desarroll
 - [Persistencia del worker V2](public-audit-v2-worker-persistence.md): funciones y permisos con los que el worker reclama y publica informes V2.
 - [Consumidor de la cola V2](public-audit-v2-queue-consumer.md): cómo el worker recoge, publica o falla los análisis V2, su bandera y límites.
 - [Procesador determinista V2](public-audit-v2-deterministic-processor.md): mediciones de red que producen el informe incompleto de `/app/v2/`, límites y privacidad.
+- [Motor V2: piezas en curso](public-audit-v2-engine-overview.md): qué hace cada pieza nueva del motor, cuáles están conectadas al procesador de producción y cómo probarlas.
+- [Operación y privacidad del motor V2](public-audit-v2-operations-and-privacy.md): banderas de entorno, límites del lector de políticas de cookies, retención de evidencias y activación de piezas.
+- [Catálogo de rastreadores](public-audit-v2-tracker-catalog.md): proveedores reconocidos por host y cookie, fuentes, dictámenes aplicados y límites de atribución.
+- [Estado del navegador antes de elegir](public-audit-v2-browser-state-view.md): cómo leer el bloque del informe V2 sobre lo que guarda el navegador y con quién se conecta.
+- [Hallazgo legal de cookies de seguimiento](public-audit-v2-legal-tracker-findings.md): cuándo se presenta un hallazgo sobre cookies de seguimiento antes de elegir y qué no demuestra.
+- [Hechos de navegador antes de elegir](public-audit-v2-browser-before-choice-facts.md): qué mide el motor V2 antes de cualquier elección en el aviso de cookies.
+- [Consulta de análisis V2 públicos](public-audit-v2-read-only-entry.md): cómo consultar el historial de un dominio y abrir un informe V2 ya publicado.
 - [Baseline determinista de red](public-audit-deterministic-baseline-v1.md): alcance, estados, cuotas y límites del módulo interno de observaciones DNS/TLS/HTTP/cabeceras.
 - [Señal de disponibilidad de captura pública](public-audit-capture-ready-signal-v1.md): correlación entre Worker y coordinador, registro previo al runner y límites de este incremento.
 - [Registro temporal del rendezvous de captura pública](public-audit-capture-rendezvous-registry-v1.md): lifecycle en memoria, secuencias bridge, cancelación, expiración y límite de no estar conectado a producción.

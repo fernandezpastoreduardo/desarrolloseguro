@@ -76,3 +76,7 @@ Decisiones del abogado, sustituyen a las anteriores. Dictamen completo: [`agenti
 - **Pinterest.** `_pinterest_ct_ua` se reconoce solo en `ct.pinterest.com`; en `.pinterest.com` u otro dominio no clasifica.
 - **`_epik`, `_derived_epik` y `_pin_aem`.** Pendientes de fuente oficial verificada. Sin dominio fijado por la spec no se incorporan a la curación ni se les asigna proveedor. Al verificar la fuente, la entrada pasa a `PRIVACY_TRACKER_CURATED_V1` con `sourceUrl` y `sourceVerifiedAt`.
 - **`ttp` de TikTok.** Sigue sin reconocerse; `_ttp` no se extiende a `ttp`.
+
+## Dictamen #15: estado de `ttp`
+
+El dictamen n.º 15 (2026-12-22) confirma que `ttp` queda inerte hasta que se verifique documentalmente, de forma independiente, que TikTok la identifica como cookie. `_ttp` no cambia. Dictamen completo: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](../agentic-guidelines/desarrollo-seguro/legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado A.1.

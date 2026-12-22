@@ -541,3 +541,13 @@ Fuentes: dictamen n.º 15 y su anexo. Cada tarea se especifica antes de implemen
 | TXT-NC | Textos «no concluyente» (rechazo sin contexto, sección 18 de la spec de consentimiento) y «origen indeterminado» de acceso restringido (sección 18 de la spec de política de cookies). | NA2c | Penalización 0; completitud incompleta. |
 | TTP-1 | `ttp` inerte en el catálogo hasta verificar la fuente oficial (sección 8 de la spec de catálogo). | Verificación documental independiente | Mantener `_ttp` separado. |
 | LV5d | Userinfo de URL (analizador estructurado, eliminación o `[USERINFO ENMASCARADO]`, antes de persistir, registrar o enviar a Luna), DNI/NIE (`[DNI ENMASCARADO]`, `[NIE ENMASCARADO]`, letra no excluyente), fuga de correo en URL sin barra final. | LV5b | Sección 8.2 de la spec de Luna; pruebas de extremo a extremo. |
+
+## Dictamen #16 · cambios de copy y tareas derivadas
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas de la spec de interfaz (sección 12). Ninguna tarea de este apartado está implementada ni empezada. Su orden lo decide el agente según la norma 33 cuando se aborden.
+
+- **UI-10 (veredicto):** tope 39 y 50 con su literal y enlace; cobertura «N de M comprobaciones resueltas.»; «Provisional» con el texto breve; «Sin nota» con texto genérico. Sustituye «Severidad del informe (criterio interno)» en el tope visible y la reutilización de `capsLegalSentence`.
+- **UI-14b (cobertura):** cobertura en el veredicto; la lista medido/no medido queda como detalle.
+- **TXT-NC (textos «no concluyente»):** literales de la sección C del dictamen n.º 16 (spec de consentimiento, 19.3), que sustituyen los textos de la sección 18.2 de esa spec.
+- **UI-16b y F3:** «Metodología anterior» sustituye «rúbrica anterior»; «Sin nota» sustituye «Nota no disponible» y la frase «no se pudo comprobar lo suficiente» cuando no hay causa concreta.
+- **Pruebas:** literalidad de cada texto nuevo, mapa de etiquetas de 19.1 de la spec de consentimiento, y vocabulario prohibido sobre todas las fixtures. Capturas 390 y 1440 en claro y oscuro cuando se toque una vista.
