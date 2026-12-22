@@ -20,19 +20,36 @@ function syntheticJpeg(width: number, height: number): Buffer {
   ]);
 }
 
+/** JPEG sintético de tamaño exacto (en bruto), con segmentos COM de relleno. Para probar el tope de 512 KiB. */
+export function lunaVisionJpegOfSizeDataUrl(totalSize: number): string {
+  const full = syntheticJpeg(1024, 713);
+  const head = full.subarray(0, full.length - 2);
+  const eoi = full.subarray(full.length - 2);
+  const segments: Buffer[] = [];
+  let remaining = totalSize - head.length - eoi.length;
+  while (remaining > 0) {
+    let chunk = Math.min(remaining, 65_537);
+    if (remaining - chunk > 0 && remaining - chunk < 4) chunk = remaining - 4;
+    if (chunk < 4) throw new Error("fixture_padding_unreachable");
+    segments.push(Buffer.from([0xff, 0xfe, (chunk - 2) >> 8, (chunk - 2) & 0xff]), Buffer.alloc(chunk - 4, 0x41));
+    remaining -= chunk;
+  }
+  return `data:image/jpeg;base64,${Buffer.concat([head, ...segments, eoi]).toString("base64")}`;
+}
+
 export function lunaVisionJpegDataUrl(): string {
   return `data:image/jpeg;base64,${syntheticJpeg(1024, 713).toString("base64")}`;
 }
 
 /** Entrada válida de una carga: tres capturas ordenadas con sus JPEG sintéticos. */
-export function lunaVisionInputFor(load: PublicAuditLunaVisionLoadV1): Record<string, unknown> {
+export function lunaVisionInputFor(load: PublicAuditLunaVisionLoadV1, imageJpeg: string = lunaVisionJpegDataUrl()): Record<string, unknown> {
   return {
     schemaVersion: "luna-vision-input-v1",
     criteriaVersion: "v1",
     viewport: "desktop_1350x940",
     captures: INSTANTS.map((instant) => ({
       captureId: `${load}_${instant}`,
-      imageJpeg: lunaVisionJpegDataUrl(),
+      imageJpeg,
     })),
   };
 }
