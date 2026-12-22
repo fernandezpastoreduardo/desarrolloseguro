@@ -35,6 +35,8 @@ Muestra los siete pasos del análisis sobre una «pantalla» oscura (también en
 
 No hay porcentajes ni tiempos estimados: solo se indica la hora de inicio y el tiempo transcurrido. La página se actualiza sola.
 
+**La etapa en curso se mantiene a la vista.** Cuando el análisis pasa a otra etapa, la página se desplaza lo justo para que esa etapa quede visible (con movimiento suave, o de golpe si tienes activada la preferencia de reducir movimiento). Si ya se ve entera, no se mueve nada; si acabas de desplazarte tú (rueda, dedo o teclado) en los últimos 3 segundos, no te arrastra y vuelve a seguirla en el siguiente cambio. El foco del teclado nunca se mueve: así un lector de pantalla o quien navega con teclado no se ve interrumpido (el aviso de cada cambio ya lo da la región de estado). La etapa en curso lleva además un anillo que gira alrededor de su icono para que no parezca detenida; con reducir movimiento el anillo queda quieto, parcial y fijo.
+
 **Al terminar**, el informe se abre solo, sin recargar la página. El foco del teclado pasa al título del informe y un lector de pantalla oye «El análisis ha terminado. Se muestra el informe de <dominio>.». Si el análisis no se pudo terminar, no hay informe: se explica el motivo en lenguaje llano y se ofrecen **Solicitar de nuevo** y **Consultar historial**. El botón «Atrás» no vuelve a un análisis ya terminado.
 
 ## 3. El informe, bloque a bloque
@@ -45,7 +47,7 @@ El informe se lee de arriba abajo, en bloques, sin índice ni saltos internos. C
 
 Orden de los bloques:
 
-1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación ética: N de 100»), con el recuento de cuántos hechos hay en cada nivel.
+1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación ética: N de 100»), con el recuento de cuántos hechos hay en cada nivel. Justo debajo de la nota global aparece «Notas por partes»: Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad y Transparencia, cada una con un anillo discontinuo vacío y la etiqueta «Próximamente». Es un aviso fijo: todavía no calculamos esas partes por separado y la nota del informe no depende de ellas. No lleva números, no cuenta como «Comprobaciones sin medir» y se muestra igual con o sin nota global.
 2. **Incumplimientos legales acreditados.** Solo aparecen si la evidencia medida demuestra una conducta prohibida. Se muestran siempre desplegados y con su descargo: es un hecho medido, no una resolución sancionadora.
 3. **Normativa y procedimiento.** El texto legal común, tal cual, una sola vez.
 4. **Pendiente de confirmar y pistas de revisión.** Cosas que se vieron pero que no bastan para afirmar un incumplimiento.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
+import { E2E_HOST } from "./support/e2e-origin.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const HOST = "example.org";
@@ -67,7 +68,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
   await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
   await expect(page).toHaveURL(PROGRESS_URL);
   expect(job.calls()).toBeGreaterThanOrEqual(5);
-  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+  expect([...hosts]).toEqual([E2E_HOST]);
 });
 
 test("is reachable with the keyboard and respects reduced motion", async ({ page }) => {
@@ -129,5 +130,48 @@ test("opens the incomplete report automatically without a reload", async ({ page
   })).toBe(true);
   await page.goBack();
   await expect(page).toHaveURL("/app/v2/");
-  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+  expect([...hosts]).toEqual([E2E_HOST]);
+});
+
+test.describe("follows the active stage on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 } });
+
+  const inViewport = (page: Page, stage: string) => page.evaluate((name) => {
+    const rect = document.querySelector(`li[data-stage='${name}']`)?.getBoundingClientRect();
+    return rect !== undefined && rect.top >= -1 && rect.bottom <= window.innerHeight + 1;
+  }, stage);
+
+  test("keeps the active stage in view with a spinner and without moving the focus", async ({ page }) => {
+    await serveJob(page, [
+      running("capture", "started"),
+      running("consent", "started"),
+      running("deterministic_checks", "started"),
+      running("luna_analysis", "started"),
+      running("assembly", "started"),
+    ]);
+    await page.clock.install();
+    await page.goto(PROGRESS_URL);
+    const track = page.getByRole("list", { name: "Pasos del análisis" });
+    await expect(track.locator("li[data-stage='capture']")).toHaveAttribute("aria-current", "step");
+    const focusBefore = await page.evaluate(() => document.activeElement?.tagName);
+
+    for (const stage of ["consent", "deterministic_checks", "luna_analysis", "assembly"]) {
+      await page.clock.runFor(5_000);
+      await expect(track.locator(`li[data-stage='${stage}']`)).toHaveAttribute("aria-current", "step");
+      await expect.poll(() => inViewport(page, stage)).toBe(true);
+      await expect(track.locator(".ds-stage-track__spinner")).toHaveCount(1);
+      await expect(track.locator(`li[data-stage='${stage}'] .ds-stage-track__spinner`)).toHaveAttribute("aria-hidden", "true");
+      expect(await page.evaluate(() => document.activeElement?.tagName)).toBe(focusBefore);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
+  });
+
+  test("shows a static spinner with reduced motion", async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await serveJob(page, [running("capture", "started")]);
+    await page.goto(PROGRESS_URL);
+    const spinner = page.locator(".ds-stage-track__spinner");
+    await expect(spinner).toBeVisible();
+    expect(await spinner.evaluate((element) => getComputedStyle(element).animationName)).toBe("none");
+  });
 });

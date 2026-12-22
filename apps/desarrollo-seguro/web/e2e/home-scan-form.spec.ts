@@ -1,9 +1,10 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { E2E_ORIGIN } from "./support/e2e-origin.js";
 
 // Recorrido de la home estática: formulario → /app/?url=<valor> → el portal consulta ese dominio.
 // La home la publica el globalSetup (home-static-global-setup.mjs) en test-results/home-e2e;
 // Vite solo sirve /app/. Así la CSP real de la home (form-action 'self') se aplica en el recorrido.
-const ORIGIN = "http://127.0.0.1:4173";
+const ORIGIN = E2E_ORIGIN;
 const HOME_URL = `${ORIGIN}/desarrollo-seguro/`;
 const FIELD_NAME = "Dirección de la web a analizar";
 const FINAL_FIELD_NAME = "Dirección de tu web para escanearla";

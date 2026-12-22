@@ -10,6 +10,8 @@
     />
     <title>Desarrollo Seguro · Consulta de informes</title>
     <link rel="icon" href="/app/assets/desarrollo-seguro-logo-v1.svg" type="image/svg+xml" />
+    <!-- El isotipo de la cabecera y el pie se pide aquí, y no cuando el JS lo pinta: así no espera al paquete (UI-21). -->
+    <link rel="preload" href="/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg" as="image" type="image/svg+xml" />
     <!-- Sin defer: aplica el tema guardado antes del primer pintado (mismo script que las páginas estáticas). -->
     <script vite-ignore src="/desarrollo-seguro/theme.js"></script>
   </head>
