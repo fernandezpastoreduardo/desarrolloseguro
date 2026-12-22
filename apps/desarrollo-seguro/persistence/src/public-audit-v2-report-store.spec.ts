@@ -58,6 +58,34 @@ describe("PostgresPublicAuditV2ReportStore", () => {
     expect(storedReport).toContain("clave no reconocida #1");
   });
 
+  it("round-trips the optional consentStage and scoreV3 fields through the stored JSON aggregate", async () => {
+    const source = JSON.parse(readFileSync(BROWSER_AGGREGATE_URL, "utf8")) as { report: Record<string, unknown> };
+    const aggregate = {
+      ...source,
+      report: {
+        ...source.report,
+        consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+        scoreV3: {
+          score: 84,
+          unavailableReason: null,
+          appliedCap: null,
+          coverage: 100,
+          completeness: "complete",
+          provisional: false,
+        },
+      },
+    } as typeof source;
+    const pool = poolReturning([{ report_id: aggregate.report.reportId }]);
+    const store = new PostgresPublicAuditV2ReportStore(pool);
+
+    await expect(store.publishV2UnderLease(JOB_ID, LEASE_TOKEN, aggregate, requestedUrl404Context))
+      .resolves.toBe(aggregate.report.reportId);
+    const storedAggregate = pool.query.mock.calls[0]?.[1]?.[2] as string;
+    const storedReport = JSON.parse(storedAggregate).report as Record<string, unknown>;
+    expect(storedReport.consentStage).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
+    expect(storedReport.scoreV3).toEqual(aggregate.report.scoreV3);
+  });
+
   it("rejects malformed, mismatched, or oversized data before SQL", async () => {
     const pool = poolReturning([]);
     const store = new PostgresPublicAuditV2ReportStore(pool);

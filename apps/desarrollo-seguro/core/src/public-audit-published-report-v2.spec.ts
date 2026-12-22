@@ -444,6 +444,56 @@ describe("public audit published report v2", () => {
       visualRecognitionMeasurements: [{ ...rows[0], profile: "mobile" }],
     })).toThrow();
   });
+
+  it("keeps pre-MVP reports valid without consentStage or scoreV3 and keeps those keys absent", () => {
+    const { report, run } = validReport();
+    const historical = structuredClone(report);
+
+    expect(parsePublicAuditPublicReportV2(historical)).not.toHaveProperty("consentStage");
+    expect(parsePublicAuditPublicReportV2(historical)).not.toHaveProperty("scoreV3");
+    expect(parsePublicAuditPublishedReportV2(historical, context(run))).not.toHaveProperty("scoreV3");
+    expect(parsePublicAuditStoredReportV2(historical, { run, causalRuleRefs: [RULE] })).not.toHaveProperty("consentStage");
+  });
+
+  it("reads the optional consentStage and scoreV3 fields in every parser and returns them unchanged", () => {
+    const { report, run } = validReport();
+    const consentStage = { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" };
+    const scoreV3 = {
+      score: 84,
+      unavailableReason: null,
+      appliedCap: null,
+      coverage: 100,
+      completeness: "complete",
+      provisional: false,
+    };
+    const withFields = { ...structuredClone(report), consentStage, scoreV3 };
+
+    expect(parsePublicAuditPublicReportV2(withFields)).toMatchObject({ consentStage, scoreV3 });
+    expect(parsePublicAuditPublishedReportV2(withFields, context(run))).toMatchObject({ consentStage, scoreV3 });
+    expect(parsePublicAuditStoredReportV2(withFields, { run, causalRuleRefs: [RULE] })).toMatchObject({ consentStage, scoreV3 });
+    expect(parsePublicAuditPublicReportV2(withFields).score).toMatchObject({ state: "scored", value: 92 });
+  });
+
+  it("rejects invalid consentStage or scoreV3 values in the public and published parsers", () => {
+    const { report, run } = validReport();
+    const validScore = {
+      score: 84, unavailableReason: null, appliedCap: null, coverage: 100, completeness: "complete", provisional: false,
+    };
+    const invalidFields: Array<Record<string, unknown>> = [
+      { consentStage: { status: "disabled", motive: "consent_control_located" } },
+      { consentStage: { status: "applicable", motive: "texto libre" } },
+      { consentStage: { status: "applicable", motive: "consent_control_located", url: "https://example.test" } },
+      { scoreV3: { ...validScore, appliedCap: 40 } },
+      { scoreV3: { ...validScore, sealAllowed: true } },
+      { scoreV3: { ...validScore, score: 60, appliedCap: 39 } },
+    ];
+    for (const fields of invalidFields) {
+      const candidate = { ...structuredClone(report), ...fields };
+      expect(() => parsePublicAuditPublicReportV2(candidate)).toThrow();
+      expect(() => parsePublicAuditPublishedReportV2(candidate, context(run))).toThrow();
+      expect(() => parsePublicAuditStoredReportV2(candidate, { run, causalRuleRefs: [RULE] })).toThrow();
+    }
+  });
 });
 
 function parsePublishedWithRows(report: unknown, run: PublicAuditRunV2) {
