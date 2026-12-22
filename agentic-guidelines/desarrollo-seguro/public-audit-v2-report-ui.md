@@ -530,3 +530,22 @@ Decisiones:
 6. `aria-live` sin cambios; las animaciones no generan anuncios y el SVG sigue siendo decorativo (`aria-hidden`).
 
 Criterios de aceptación: una prueba por etapa con su glifo y su grupo animado; `is-animated` solo en la fase en curso y ninguno sin fase en curso; ausencia del anillo antiguo; e2e con `emulateMedia` que comprueba cero animaciones con `reduce` y la animación del glifo activo sin él; Lighthouse de `v2-progress` por encima de 96 en móvil y escritorio; capturas a 390 y 1440, claro, oscuro y movimiento reducido, sin desbordamiento horizontal ni peticiones externas.
+
+## 15. P-3. Orden canónico de las fases
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`, `public-audit-v2-admission-api.ts` solo en su lista de fases y los tipos que de ella dependen). No cambia los textos de las fases, estilos ni animaciones, ni el motor.
+
+Decisión del usuario (pregunta 1 de la espera, opción A): la interfaz sigue el orden real de ejecución del motor, que fija `PUBLIC_AUDIT_V2_PROGRESS_STAGES` en `core/src/public-audit-v2-progress.ts`:
+
+`target_resolution` → `navigation` → `deterministic_checks` → `capture` → `consent` → `luna_analysis` → `assembly`
+
+Pintadas: Localizar la web, Visitar la web, Hacer mediciones, Anotar qué ocurre, Probar el aviso de cookies, Revisar lo observado, Montar el informe.
+
+Reglas:
+
+1. Una única fuente: la web importa las fases y los códigos de progreso de `@desarrolloseguro/core/public-audit-v2-progress`. `PUBLIC_AUDIT_V2_STAGES` se conserva como reexportación del nombre en `public-audit-v2-admission-api.ts`; no hay lista propia.
+2. Excepción registrada (autorizada por el coordinador): para poder importar ese subpath se añade una única entrada `./public-audit-v2-progress` al `exports` de `core/package.json`, con el mismo formato que las demás. No cambia nada más de core.
+3. Todo lo que depende del índice (estados «Superado» de las fases anteriores, suelo monótono de P-1, número de paso del aviso `aria-live`) usa el orden canónico. Los glifos y pictogramas son por clave y no cambian.
+4. Ningún texto de fase cambia: ninguno hace referencia a otra fase.
+
+Criterios de aceptación: el orden pintado es exactamente el de core; la secuencia que emite el motor (`started` y resultado de cada fase, en orden) avanza fase a fase sin saltos ni retrocesos ni intervención del suelo; `deterministic_checks` completado ya no marca como superadas «Anotar qué ocurre» ni «Probar el aviso de cookies»; fixtures, specs y e2e con el orden canónico; capturas a 390 y 1440, claro y oscuro, con «Anotar qué ocurre» en curso, sin desbordamiento horizontal ni peticiones externas.
