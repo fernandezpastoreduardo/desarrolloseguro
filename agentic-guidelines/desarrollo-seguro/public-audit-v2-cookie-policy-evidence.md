@@ -435,7 +435,7 @@ Sustituye al marcador `[información concreta omitida]`. Vocabulario de diez ide
 Estados con penalización 0 y completitud «Incompleta»: `timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted` y `unsupported_format`.
 
 - Textos literales aprobados para `timeout`, `request_limit`, `document_too_large`, `network_error` y `access_restricted` (dictamen, apartado 1.b). Ninguno afirma incumplimiento.
-- «Acceso restringido por el sitio» solo se usa con evidencia de que la restricción procede del propio sitio o de su infraestructura. Sin esa evidencia, se usa el texto neutro.
+- «Acceso restringido por el sitio» solo se usa con evidencia de que la restricción procede del propio sitio o de su infraestructura. Sin esa evidencia, se usa el texto de origen indeterminado (sección 18.1; decidido por el abogado, dictamen #15, sustituye a la decisión previa de usar el texto neutro). Si solo se ha producido un error de comunicación, se usa el texto de error de red.
 - **PENDIENTE:** el dictamen fija penalización y completitud para `unsupported_format`, pero no aporta texto propio. No se publica un texto inventado; se consulta al abogado.
 
 ### 15.3 Atribución por fila y descargo general
@@ -684,3 +684,31 @@ Implementado en `apps/desarrollo-seguro/worker/src/public-audit-v2-cookie-policy
 - **17.2:** las atribuciones de la tabla llevan dos puntos y añaden las fuentes de privacidad y CMP (`cookie_policy`, `privacy_policy`, `consent_manager`, `other_document`).
 - **17.3:** las omisiones se componen como bloque de viñetas (`CookiePolicyCopyBlock`), no como párrafos. El cierre usa el literal del dictamen n.º 14 («…artículo 22.2 de la LSSI.»). Las dos frases de sanción del dictamen n.º 13 se mantienen, porque el dictamen n.º 14 no las retira expresamente.
 - **17.4:** `catalogDifferenceCopy` (`public-audit-v2-cookie-policy-copy-catalog-difference.ts`) devuelve `publishable`, `internal_only` o `not_admitted`. Siempre 0 puntos, sin tope y sin cuantía. Coincidencia solo por nombre: `not_admitted`. Coincidencia débil o genérica, fuente no verificable o finalidad declarada no inequívoca: `internal_only`. Solo `publishable` produce texto, con la categoría de referencia sustituida por su etiqueta cerrada.
+
+## 18. Dictamen #15 (dictamen n.º 15, 2026-12-22)
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartado A.2.a.
+
+### 18.1 Acceso restringido de origen indeterminado (decidido por el abogado, sustituye a la decisión previa)
+
+El texto neutro de `access_restricted` del dictamen n.º 13 (1.b) queda **sustituido**. Reglas:
+
+| Situación | Texto |
+|---|---|
+| Restricción atribuible al sitio o a su infraestructura (sección 13.4, tabla de evidencia) | Texto de restricción atribuible (sección 17.1, sin cambios) |
+| Evidencia de restricción sin posibilidad de atribuirla | Texto de origen indeterminado (abajo) |
+| Solo error de comunicación, sin evidencia de restricción | Texto de error de red |
+
+Texto de origen indeterminado, definitivo:
+
+> Se ha localizado una referencia a un documento potencialmente relacionado con la información sobre cookies del sitio web. Durante la auditoría no ha sido posible acceder a su contenido debido a una restricción cuyo origen no se ha podido determinar.
+>
+> La comprobación ha quedado incompleta. Este resultado no acredita por sí mismo un incumplimiento normativo.
+
+Severidad informativa; 0 puntos; completitud incompleta; cuantía sancionadora no procede.
+
+### 18.2 Criterios de aceptación
+
+- Con evidencia de restricción sin atribución, se muestra exactamente el texto de 18.1.
+- Sin evidencia de restricción, nunca se muestra el texto de origen indeterminado; se muestra el de error de red.
+- Ninguna de las tres ramas penaliza ni declara incumplimiento.
