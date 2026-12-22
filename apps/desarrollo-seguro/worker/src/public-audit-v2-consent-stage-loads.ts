@@ -59,7 +59,10 @@ export async function observeConsentStageLoads(
  * captura; si la captura falta o es un fallo de lectura, no hay snapshot y el adaptador lo trata como fallo de lectura.
  * `cleanProfile` y `passiveObservation` son ciertos por diseño: cada carga abre un contexto nuevo y no interactúa.
  * `viewport` es el de la carga (1350×940): la observación lo fija solo para las cargas de la etapa de consentimiento.
- * La marca de completitud de almacenamiento no viaja aún en el protocolo; se omite y el adaptador la trata como no completa.
+ * `storageReadComplete` (D4, decisión del agente principal, opción B): es `true` solo si la observación terminó `observed`
+ * (una lectura cortada por tiempo, presupuesto o aborto deja la observación `failed`, no hay lectura parcial observada)
+ * y no se descartó ninguna entrada de cookies ni de almacenamiento (`discardedEntries` = 0). Las cargas son las de
+ * consentimiento, así que la lectura es la de la carga inicial, antes de elegir.
  */
 export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation): ConsentStagePublicationLoad {
   const capture = observation.consentStageCapture;
@@ -70,6 +73,7 @@ export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation)
     controlNodes: readable?.controlNodes ?? [],
     cleanProfile: true,
     passiveObservation: true,
+    storageReadComplete: observation.status === "observed" && observation.discardedEntries === 0,
     viewport: CONSENT_STAGE_LOAD_VIEWPORT,
   };
 }

@@ -68,6 +68,14 @@ describe("consentStageLoadOf", () => {
     expect(load.viewport).toEqual({ width: 1350, height: 940 });
   });
 
+  it("marks the storage read complete only when observed and no entry was discarded (D4, option B)", () => {
+    expect(consentStageLoadOf(observation({ discardedEntries: 0 })).storageReadComplete).toBe(true);
+    expect(consentStageLoadOf(observation({ discardedEntries: 1 })).storageReadComplete).toBe(false);
+    expect(
+      consentStageLoadOf(observation({ status: "failed", failureCode: "navigation_timeout", discardedEntries: 0 })).storageReadComplete,
+    ).toBe(false);
+  });
+
   it("leaves the snapshot undefined when the capture is a read failure", () => {
     const load = consentStageLoadOf(observation({ consentStageCapture: { readFailure: "observation_read_failed" } }));
     expect(load.snapshot).toBeUndefined();
