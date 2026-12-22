@@ -92,11 +92,21 @@ assert.ok(
 );
 assert.match(deployJob, /^    needs: \[dependency-audit, fresh-vulnerability-rescan\]$/mu);
 assert.match(
+  deployJob,
+  /^    concurrency:\n      group: desarrollo-seguro-production-deploy\n      cancel-in-progress: false$/mu,
+  "the deploy job must keep its own non-cancelling concurrency group",
+);
+assert.match(
   workflow,
   /runs-on: ubuntu-24\.04/u,
   "deployment must run on an isolated GitHub-hosted runner",
 );
 assert.match(workflow, /^permissions:\n  contents: read$/mu);
+assert.match(
+  workflow,
+  /^concurrency:\n  group: \$\{\{ github\.workflow \}\}-\$\{\{ github\.event\.pull_request\.number \|\| github\.run_id \}\}\n  cancel-in-progress: \$\{\{ github\.event_name == 'pull_request' \}\}$/mu,
+  "workflow concurrency must cancel superseded pull request runs only, and keep push and dispatch runs unique per run",
+);
 assert.match(workflow, /persist-credentials: false/u);
 assert.match(workflow, /environment: desarrollo-seguro-production/u);
 assert.match(workflow, /run: pnpm ci:verify quality/u);
