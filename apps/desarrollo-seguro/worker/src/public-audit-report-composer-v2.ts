@@ -131,6 +131,7 @@ function scoreV3OptionFor(
   });
   return {
     enabled: true,
+    ...(option.publishDimensions === undefined ? {} : { publishDimensions: option.publishDimensions }),
     source: buildPublicAuditScoreV3PublicationSource({
       factGroups: input.factGroups,
       rubricGroups: rubric.groups,
