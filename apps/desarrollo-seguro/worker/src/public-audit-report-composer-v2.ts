@@ -15,13 +15,17 @@ import {
 } from "./public-audit-report-assembler-v2.js";
 import { performanceEvidenceOf } from "./public-audit-v2-performance-evidence.js";
 import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
+import {
+  resolvePublicAuditScoreV3ForReport,
+  type PublicAuditScoreV3PublicationOption,
+} from "./public-audit-v2-score-v3-publication.js";
 
 const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
   "diagnostics", "limitations", "summaryCode",
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "scoreV3"];
 
 export type PublicAuditReportComposerV2Input = {
   runComposition: PublicAuditRunComposerV2Result;
@@ -38,6 +42,8 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Nota V3 (T5b): ausente o apagada, el informe no lleva `scoreV3` y su nota vigente es la V2. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -58,6 +64,7 @@ export function composePublicAuditReportV2(
         ]) || input.runComposition.recipientObservationStatus !== "unknown" ||
         !Array.isArray(input.runComposition.dataFlows) || input.runComposition.dataFlows.length !== 0) invalid();
     const composition = input.runComposition;
+    const scoreV3 = resolvePublicAuditScoreV3ForReport(input.scoreV3, composition.run.coverage.essentialObservationStatus);
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
       run: composition.run,
@@ -77,6 +84,7 @@ export function composePublicAuditReportV2(
       facts: composition.captureFacts,
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+      ...(scoreV3 === undefined ? {} : { scoreV3 }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

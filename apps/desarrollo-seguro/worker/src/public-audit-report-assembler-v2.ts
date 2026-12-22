@@ -19,13 +19,14 @@ import {
   type PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
 import type { PublicAuditCausalValidationV1 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedScoreV3V2 } from "@desarrolloseguro/core/public-audit-published-score-v3-v2";
 
 const INPUT_KEYS = [
   "reportId", "run", "findings", "modelAdvisories", "factGroups", "sources", "evidence", "recipientObservationStatus",
   "dataFlows", "legalConsequences", "diagnostics", "limitations", "summaryCode", "facts",
 ];
 /** Campos opcionales de la entrada: su ausencia deja el informe exactamente igual que antes. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "scoreV3"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 
 export type PublicAuditReportAssemblerV2Input = {
@@ -45,6 +46,8 @@ export type PublicAuditReportAssemblerV2Input = {
   facts: unknown;
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Nota V3 ya calculada por el compositor (T5b). Ausente: el informe no lleva `scoreV3`. */
+  scoreV3?: PublicAuditPublishedScoreV3V2;
 };
 
 /** Builds and causally validates a public V2 report; it never creates identities or performs I/O. */
@@ -125,6 +128,7 @@ export function assemblePublicAuditReportV2(
       deterministicMeasurements: publishDeterministicMeasurementsV1(run.deterministicMeasurements),
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(performanceMeasurements === undefined ? {} : { performanceMeasurements }),
+      ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
     };
     const context: PublicAuditPublishedReportV2Context = {
       run,

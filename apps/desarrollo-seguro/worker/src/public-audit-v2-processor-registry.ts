@@ -12,6 +12,8 @@ import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
 } from "./public-audit-v2-browser-processor-from-coordinator.js";
 import type { PublicAuditV2BrowserCoordinatorSocketOptions } from "./public-audit-v2-browser-coordinator-exchange.js";
+import { resolvePublicAuditV2ScoreV3Enabled } from "./public-audit-v2-score-v3-config.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   createDefaultPublicAuditTrackerCatalogV2,
   type PublicAuditTrackerCatalogV2,
@@ -23,10 +25,14 @@ type ProcessorFactory = NonNullable<PublicAuditWorkerCompositionDependenciesV2["
  * Production V2 processor (V2-3): network measurements through the isolated transport run reached over
  * the runtime coordinator. The consumer itself stays off unless `DS_PUBLIC_AUDIT_V2_WORKER_ENABLED=true`.
  */
-export function createPublicAuditV2ProcessorFactory(runner: PublicAuditTransportRunnerV2): ProcessorFactory {
+export function createPublicAuditV2ProcessorFactory(
+  runner: PublicAuditTransportRunnerV2,
+  scoreV3: PublicAuditScoreV3PublicationOption,
+): ProcessorFactory {
   return (onProgress) => createPublicAuditV2TransportProcessor({
     runner,
     onProgress: (progress) => onProgress(progress),
+    scoreV3,
   });
 }
 
@@ -44,8 +50,10 @@ export function selectPublicAuditV2ProcessorFactory(
   environment: NodeJS.ProcessEnv,
   dependencies: PublicAuditV2ProcessorRegistryDependencies,
 ): ProcessorFactory {
+  // La nota V3 se resuelve aquí, con el resto de banderas, para que un valor inválido aborte el arranque (T5b).
+  const scoreV3: PublicAuditScoreV3PublicationOption = { enabled: resolvePublicAuditV2ScoreV3Enabled(environment) };
   if (!resolvePublicAuditV2BrowserEnabled(environment)) {
-    return createPublicAuditV2ProcessorFactory(dependencies.transportRunner);
+    return createPublicAuditV2ProcessorFactory(dependencies.transportRunner, scoreV3);
   }
   return createPublicAuditV2BrowserProcessorFactory(
     dependencies,
@@ -54,6 +62,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserLiOptionsEnabled(environment),
     resolvePublicAuditV2BrowserPerformanceEnabled(environment),
     resolvePublicAuditV2ConsentStageEnabled(environment),
+    scoreV3,
   );
 }
 
@@ -65,6 +74,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   legitimateInterestOptions: boolean,
   performance: boolean,
   consentStage: boolean,
+  scoreV3: PublicAuditScoreV3PublicationOption,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
   return (onProgress) => {
@@ -78,6 +88,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       legitimateInterestOptions,
       performance,
       consentStage,
+      scoreV3,
       onProgress: (progress) => onProgress(progress),
     });
   };
