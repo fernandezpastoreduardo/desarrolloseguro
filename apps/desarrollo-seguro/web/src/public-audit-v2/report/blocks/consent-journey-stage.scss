@@ -1,0 +1,31 @@
+@use "../../styles/report-tokens" as tk;
+
+.ds-consent-stage {
+  display: grid;
+  gap: tk.$space-xs;
+  justify-items: start;
+  padding: tk.$space-xs tk.$space-s - 2px;
+  border: 1px solid var(--ds-border);
+  border-radius: tk.$radius-control;
+  background: var(--ds-fill);
+
+  &__text {
+    max-width: 68ch;
+    margin: 0;
+  }
+
+  &__technical {
+    display: grid;
+    gap: tk.$space-2xs;
+    margin: 0;
+
+    dt {
+      font-weight: 600;
+    }
+
+    dd {
+      margin: 0;
+      overflow-wrap: anywhere;
+    }
+  }
+}
