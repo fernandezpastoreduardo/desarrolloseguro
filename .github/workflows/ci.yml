@@ -71,6 +71,8 @@ jobs:
         run: pnpm --filter @desarrolloseguro/web exec playwright install chromium
       - name: Run browser tests
         run: pnpm test:e2e
+        env:
+          DS_E2E_PORT: "4173"
       - name: Run privacy-preserving Lighthouse laboratory gate
         run: pnpm test:lighthouse
 
@@ -160,18 +162,15 @@ jobs:
         shell: bash
         env:
           IMAGE_REVISION: ${{ github.sha }}
-        run: |
-          set -euo pipefail
-          docker build --pull --target development-security-production --tag "desarrolloseguro-api:${IMAGE_REVISION}" .
-          docker build --pull --target development-security-web --tag "desarrolloseguro-web:${IMAGE_REVISION}" .
-          docker build --pull --build-arg "DS_RELEASE_REVISION=${IMAGE_REVISION}" --target development-security-worker --tag "desarrolloseguro-worker:${IMAGE_REVISION}" .
-          docker build --pull --target development-security-runtime-coordinator --tag "desarrolloseguro-runtime:${IMAGE_REVISION}" .
-          docker build --pull --target development-security-executor --tag "desarrolloseguro-executor:${IMAGE_REVISION}" .
-          docker build --pull --target development-security-egress-broker --tag "desarrolloseguro-egress-broker:${IMAGE_REVISION}" .
-          docker build --pull --target development-security-privacy-browser --tag "desarrolloseguro-privacy-browser:${IMAGE_REVISION}" .
-          docker build --pull --target development-security-privacy-egress --tag "desarrolloseguro-privacy-egress:${IMAGE_REVISION}" .
-          docker build --pull --file docker/postgres/Dockerfile --tag desarrolloseguro-postgres:pg19-candidate .
-          docker pull pgvector/pgvector:0.8.7-pg17-bookworm
+        run: bash scripts/build-production-images.sh
+      - name: Preserve image build logs
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desarrollo-seguro-image-build-logs-${{ github.sha }}
+          path: ${{ runner.temp }}/desarrollo-seguro-image-build-logs/*.log
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Smoke test production API image
         run: bash scripts/test-development-security-production-smoke.sh "desarrolloseguro-api:${GITHUB_SHA}"
       - name: Verify isolated production migrations and API startup

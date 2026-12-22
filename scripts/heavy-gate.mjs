@@ -2,8 +2,10 @@
 //
 // Cada worktree o agente que ejecuta typecheck/test/build a la vez satura los
 // núcleos del equipo. Este módulo limita cuántas suites corren simultáneamente
-// usando plazas (directorios creados con mkdir, que es atómico) bajo
-// ${TMPDIR:-/tmp}/ds-heavy-gate/slot-<n>. Una plaza se libera siempre: al
+// usando plazas (directorios creados con mkdir, que es atómico) bajo una raíz
+// fija y compartida por todos los worktrees (ver defaultGateRoot). La raíz no
+// depende de TMPDIR: procesos con TMPDIR distinto usan el mismo semáforo.
+// Una plaza se libera siempre: al
 // terminar la tarea, al lanzar una excepción, al recibir una señal o al salir
 // del proceso. Las plazas de procesos muertos o demasiado antiguas se recuperan.
 //
@@ -14,8 +16,8 @@ import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { mkdir, readFile, readdir, rename, rm, stat, writeFile } from "node:fs/promises";
 import { readFileSync, rmSync } from "node:fs";
-import { constants as osConstants } from "node:os";
-import { basename, join } from "node:path";
+import { homedir, constants as osConstants } from "node:os";
+import { basename, isAbsolute, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const DEFAULT_SLOTS = 3;
@@ -33,7 +35,22 @@ const TOMBSTONE_MARKER = ".stale-";
 export class HeavyGateConfigError extends Error {}
 export class HeavyGateTimeoutError extends Error {}
 
-export function resolveGateConfig(env = process.env) {
+// Raíz fija del semáforo. Sin TMPDIR: cada agente tiene el suyo y el semáforo dejaría de limitar la máquina.
+// Con DS_HEAVY_GATE_DIR se sustituye (uso explícito, p. ej. pruebas). Ver agentic-guidelines/desarrollo-seguro/git-hooks.md.
+export function defaultGateRoot({
+  env = process.env,
+  platform = process.platform,
+  home = homedir(),
+} = {}) {
+  const override = env.DS_HEAVY_GATE_DIR ?? "";
+  if (override !== "") return override;
+  if (platform === "darwin") return join(home, "Library", "Caches", GATE_DIRECTORY_NAME);
+  const cacheHome = env.XDG_CACHE_HOME ?? "";
+  const base = cacheHome !== "" && isAbsolute(cacheHome) ? cacheHome : join(home, ".cache");
+  return join(base, GATE_DIRECTORY_NAME);
+}
+
+export function resolveGateConfig(env = process.env, options = {}) {
   const disabledValue = env.DS_HEAVY_GATE_DISABLED ?? "";
   if (disabledValue !== "" && disabledValue !== "0" && disabledValue !== "1") {
     throw new HeavyGateConfigError(
@@ -48,7 +65,7 @@ export function resolveGateConfig(env = process.env) {
       "DS_HEAVY_GATE_TIMEOUT_MS",
       DEFAULT_WAIT_TIMEOUT_MS,
     ),
-    root: join(env.TMPDIR || "/tmp", GATE_DIRECTORY_NAME),
+    root: defaultGateRoot({ env, ...options }),
   };
 }
 

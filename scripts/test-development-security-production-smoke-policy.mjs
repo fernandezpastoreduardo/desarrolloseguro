@@ -4,9 +4,10 @@ import { readFile } from "node:fs/promises";
 const SMOKE_SCRIPT = "scripts/test-development-security-production-smoke.sh";
 const WORKFLOW = ".github/workflows/ci.yml";
 
-const [smokeScript, workflow] = await Promise.all([
+const [smokeScript, workflow, buildImagesScript] = await Promise.all([
   readFile(SMOKE_SCRIPT, "utf8"),
   readFile(WORKFLOW, "utf8"),
+  readFile("scripts/build-production-images.sh", "utf8"),
 ]);
 
 const databaseLaunch = smokeScript.match(
@@ -100,8 +101,13 @@ assert.match(
 );
 assert.match(
   workflow,
-  /Build production images[\s\S]*?--target development-security-production[\s\S]*?Smoke test production API image/u,
-  "the production image must be built before its isolated smoke run",
+  /Build production images\n\s+shell: bash\n\s+env:\n[\s\S]*?run: bash scripts\/build-production-images\.sh[\s\S]*?Smoke test production API image/u,
+  "the production images must be built by the parallel script before their isolated smoke run",
+);
+assert.match(
+  buildImagesScript,
+  /docker build --pull --target development-security-production \\\n\s+--tag "desarrolloseguro-api:\$\{IMAGE_REVISION\}" \./u,
+  "the API image must still be built from the production target with its revision tag",
 );
 assert.doesNotMatch(
   workflow.replace("Verify canonical www redirect and live Grumphya scan", ""),
