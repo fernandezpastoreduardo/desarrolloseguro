@@ -44,10 +44,12 @@ export type UnrecognizedKeyDeclaration = (typeof UNRECOGNIZED_KEY_DECLARATIONS)[
 
 /**
  * Estado de la política de cookies del sitio. `read`: localizada y leída. `located_unread`: localizada pero no leída por un
- * motivo cerrado (caso J). `not_located`: no localizada. Una política no localizada no impide «no aplica» (dictamen #11,
- * sección 1 y dictamen #12, sección 4.b): solo cambia la declaración con la que se clasifican las cookies no reconocidas.
+ * motivo cerrado (caso J). `not_located`: no localizada. `disabled`: lectura de la política apagada por bandera (sección 9,
+ * Q4 de la spec de integración MVP). Una política no localizada no impide «no aplica» (dictamen #11, sección 1 y dictamen
+ * #12, sección 4.b): solo cambia la declaración con la que se clasifican las cookies no reconocidas. Con `disabled`,
+ * `located_unread` o `not_located`, las cookies no reconocidas se tratan como no declaradas (Q6).
  */
-export const COOKIE_POLICY_STATES = ["read", "located_unread", "not_located"] as const;
+export const COOKIE_POLICY_STATES = ["read", "located_unread", "not_located", "disabled"] as const;
 export type CookiePolicyState = (typeof COOKIE_POLICY_STATES)[number];
 
 /** Una carga independiente (dos por análisis). Las listas vacías no bastan: la completitud se declara aparte (D4). */

@@ -130,6 +130,15 @@ Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es
 - **Criterios de aceptación:** T2a-AC1 una marca de completitud de almacenamiento ausente produce `storageReadComplete: false`, nunca `true` por defecto (D4). T2a-AC2 un truncado o un fallo de observación se traslada tal cual. T2a-AC3 los controles de consentimiento se pasan como `ConsentControlClass[]` sin nombres ni textos.
 - **Pruebas:** módulo con fixtures sintéticos de cada motivo de la sección 4 de la spec de consentimiento (casos A a J).
 - **Bandera:** ninguna (función pura, no se llama aún).
+- **Estado (2026-12-22): implementado y sin conectar.** Módulos en `worker/src/`: `public-audit-v2-consent-stage-observation-types.ts` (entradas del adaptador), `public-audit-v2-consent-stage-key-reading.ts` (D5 y D10 por carga), `public-audit-v2-consent-stage-control-reading.ts` (detector ya existente, solo clases y recuentos), `public-audit-v2-consent-stage-load-adapter.ts` (una carga a `ConsentStageLoadInput`), `public-audit-v2-consent-stage-input-adapter.ts` (dos cargas y política a `ConsentStageInput`, con `captureLocation` = `"EU"`), y `public-audit-v2-consent-stage-observation-fixtures.ts`. `disabled` se añade a `COOKIE_POLICY_STATES`.
+- **Reglas de traslado fijadas en T2a:**
+  - Una observación fallida traslada su `failureCode` (`observationFailure`) y la carga queda `pageLoad: "incomplete"`. Sin código, o con datos y sin `pageLoad`, es un error de contrato explícito, no un valor por defecto.
+  - Una observación con datos y sin snapshot del documento se traslada como `observation_read_failed`.
+  - `storageReadComplete` es `true` solo con marca explícita; ausente es `false` (D4).
+  - Con política distinta de `read` (`disabled`, `located_unread`, `not_located`), toda clave no reconocida se declara `undeclared` (Q6). Con `read`, la declaración la aporta el llamador.
+  - D5 reutiliza `countNonExemptInstallations` (cookies y claves de almacenamiento). Una clave que el catálogo reconoce como técnica no es no reconocida.
+- **Entrada no usada:** la observación posterior al rechazo (`afterReject`) no entra en el adaptador. `ConsentStageInput` no la admite y la etapa se decide con lo observado antes de elegir (D1, D4). Pendiente de confirmar en T3.
+- **Discrepancia con la lista de pruebas de T2a:** `decideConsentStage` da `applicable` (caso D, `unexempt_cookies_normal_flow`), no `indeterminate`, para una cookie no exenta antes de elegir. El «indeterminado» de la sección 9, Q3, corresponde a la etapa de ausencia de aviso, que no está en `decideConsentStage` y queda para T5. La prueba fija el comportamiento real del agregado.
 
 ### T2b. Cableado de captura: marca de almacenamiento y detector de controles
 

@@ -1,0 +1,58 @@
+/**
+ * Adaptador de una carga: convierte la observación previa a elegir de una carga en `ConsentStageLoadInput` (T2a).
+ * Función pura. Une las lecturas de claves (`public-audit-v2-consent-stage-key-reading.ts`) y de controles
+ * (`public-audit-v2-consent-stage-control-reading.ts`) con los datos de estado de la carga.
+ *
+ * Reglas de traslado (sin valores por defecto ocultos):
+ * - Una observación fallida traslada su código (`observationFailure`). Sin código, es un error de contrato.
+ * - Una observación con datos sin `pageLoad` es un error de contrato; nunca se asume `complete`.
+ * - Una observación con datos y sin snapshot del documento se traslada como `observation_read_failed`: sin captura no hay
+ *   lectura del documento que acredite el estado de carga (D9).
+ * - Sin marca de completitud de almacenamiento, `storageReadComplete` es `false` (D4).
+ * - El truncado se traslada tal cual lo reporta el snapshot (`tree`, `dom`, `budget` o `time`).
+ */
+import type { PublicAuditV2BrowserFailureCode } from "./public-audit-v2-browser-observation-types.js";
+import { readConsentStageControls } from "./public-audit-v2-consent-stage-control-reading.js";
+import { readConsentStageKeys } from "./public-audit-v2-consent-stage-key-reading.js";
+import type {
+  ConsentStageCookiePolicyObservation,
+  ConsentStageLoadObservation,
+} from "./public-audit-v2-consent-stage-observation-types.js";
+import type { ConsentStageLoadInput } from "./public-audit-v2-consent-stage-types.js";
+
+export function adaptConsentStageLoad(
+  observation: ConsentStageLoadObservation,
+  cookiePolicy: ConsentStageCookiePolicyObservation,
+): ConsentStageLoadInput {
+  const keys = readConsentStageKeys(observation.browser, cookiePolicy);
+  const controls = readConsentStageControls(observation);
+  return {
+    cleanProfile: observation.cleanProfile,
+    passiveObservation: observation.passiveObservation,
+    pageLoad: pageLoadOf(observation),
+    truncation: observation.snapshot?.truncation ?? null,
+    observationFailure: observationFailureOf(observation),
+    storageReadComplete: observation.storageReadComplete === true,
+    nonExempt: keys.nonExempt,
+    unrecognizedKeys: keys.unrecognizedKeys,
+    consentControls: controls.consentControls,
+    contextlessConsentControls: controls.contextlessConsentControls,
+    ambiguousCorroborated: observation.ambiguousCorroborated,
+  };
+}
+
+function observationFailureOf(observation: ConsentStageLoadObservation): PublicAuditV2BrowserFailureCode | null {
+  const browser = observation.browser;
+  if (browser.status === "failed") {
+    if (browser.failureCode === null) throw new Error("consent_stage_load_failed_without_failure_code");
+    return browser.failureCode;
+  }
+  return observation.snapshot === undefined ? "observation_read_failed" : null;
+}
+
+function pageLoadOf(observation: ConsentStageLoadObservation): "complete" | "incomplete" {
+  const browser = observation.browser;
+  if (browser.status === "failed") return "incomplete";
+  if (browser.pageLoad === null) throw new Error("consent_stage_load_observed_without_page_load");
+  return browser.pageLoad;
+}
