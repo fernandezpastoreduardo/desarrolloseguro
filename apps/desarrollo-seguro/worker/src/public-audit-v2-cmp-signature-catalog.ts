@@ -2,20 +2,34 @@
  * Catálogo propio y versionado de firmas de CMP para el detector negativo de aviso (V2, T1). Cada entrada cita una
  * fuente oficial. Ampliarlo exige cambiar `CMP_SIGNATURE_CATALOG_VERSION` y registrar la fuente en esta entrada.
  *
- * Los identificadores DOM provienen de la documentación ya citada en
- * `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md`. No se han añadido contenedores
- * de avisos sin verificar su fuente oficial.
+ * Controles (`domIds`): identificadores de botones documentados en `agentic-guidelines/desarrollo-seguro/public-audit-v2-consent-reject-observation.md`.
+ * Contenedores (`containers`): elementos que envuelven el banner o el diálogo, cada uno con su fuente, cita literal y fecha
+ * de verificación (`agentic-guidelines/desarrollo-seguro/public-audit-v2-cmp-containers.md`). Sin fuente verificada no se añade.
  */
 
-export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-21.1";
+export const CMP_SIGNATURE_CATALOG_VERSION = "2026-12-22.1";
+
+/** Contenedor de CMP con fuente oficial verificada. */
+export type CmpContainerEntry = {
+  /** Identificador DOM exacto (sin distinguir mayúsculas). */
+  domId: string;
+  /** URL https de la página oficial del proveedor. */
+  source: string;
+  /** Cita literal de la página que contiene el identificador. */
+  quote: string;
+  /** Fecha de verificación, formato AAAA-MM-DD. */
+  verifiedOn: string;
+};
 
 export type CmpSignatureEntry = {
   id: string;
   name: string;
   /** Fuente oficial del proveedor donde consta el identificador DOM. */
   source: string;
-  /** Identificadores DOM exactos (sin distinguir mayúsculas) que solo aparecen con el CMP desplegado. */
+  /** Identificadores DOM exactos (sin distinguir mayúsculas) de controles que solo aparecen con el CMP desplegado. */
   domIds: readonly string[];
+  /** Contenedores de banner o diálogo con fuente oficial verificada. */
+  containers: readonly CmpContainerEntry[];
 };
 
 export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
@@ -25,6 +39,22 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
     source:
       "https://docs.onetrust.com/en/consent--preferences/cookie-consent/third-party-integrations-and-blocking-guidance/cookie-consent-integration-with-adobe-launch",
     domIds: ["onetrust-reject-all-handler"],
+    containers: [
+      {
+        domId: "onetrust-consent-sdk",
+        source:
+          "https://docs.onetrust.com/en/consent--preferences/cookie-consent/interactive-advertising-bureau-iab/configuring-the-banner-and-preference-center-for-paywall-compatibility",
+        quote: "#onetrust-consent-sdk",
+        verifiedOn: "2026-12-22",
+      },
+      {
+        domId: "onetrust-banner-sdk",
+        source:
+          "https://docs.onetrust.com/en/consent--preferences/cookie-consent/interactive-advertising-bureau-iab/configuring-the-banner-and-preference-center-for-paywall-compatibility",
+        quote: "#onetrust-banner-sdk",
+        verifiedOn: "2026-12-22",
+      },
+    ],
   },
   {
     id: "cookiebot",
@@ -32,13 +62,38 @@ export const CMP_SIGNATURE_CATALOG: readonly CmpSignatureEntry[] = [
     source:
       "https://support.cookiebot.com/hc/en-us/articles/360003921454-Can-I-build-my-own-fully-customized-cookie-consent-banner-Cookiebot-Admin",
     domIds: ["CybotCookiebotDialogBodyButtonDecline"],
+    containers: [],
+  },
+  {
+    id: "iubenda",
+    name: "iubenda",
+    source: "https://www.iubenda.com/en/help/1205-how-to-configure-your-cookie-solution-advanced-guide-2/",
+    domIds: [],
+    containers: [
+      {
+        domId: "iubenda-cs-banner",
+        source: "https://www.iubenda.com/en/help/1205-how-to-configure-your-cookie-solution-advanced-guide-2/",
+        quote: "#iubenda-cs-banner + *",
+        verifiedOn: "2026-12-22",
+      },
+    ],
   },
 ];
 
-/** Devuelve los identificadores del catálogo cuyo DOM id coincide (sin distinguir mayúsculas). */
+/** Todos los identificadores DOM del catálogo (controles y contenedores) en minúsculas, para la captura del snapshot. */
+export function listCmpCatalogDomIds(): string[] {
+  return CMP_SIGNATURE_CATALOG.flatMap((entry) => [
+    ...entry.domIds,
+    ...entry.containers.map((container) => container.domId),
+  ]).map((domId) => domId.toLowerCase());
+}
+
+/** Devuelve los identificadores del catálogo cuyo DOM id (control o contenedor) coincide, sin distinguir mayúsculas. */
 export function findCmpIdsByDomId(domId: string): string[] {
   const normalized = domId.toLowerCase();
   return CMP_SIGNATURE_CATALOG.filter((entry) =>
-    entry.domIds.some((candidate) => candidate.toLowerCase() === normalized),
+    [...entry.domIds, ...entry.containers.map((container) => container.domId)].some(
+      (candidate) => candidate.toLowerCase() === normalized,
+    ),
   ).map((entry) => entry.id);
 }
