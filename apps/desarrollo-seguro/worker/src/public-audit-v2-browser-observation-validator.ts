@@ -52,6 +52,7 @@ export const OBSERVATION_ISSUE_CODES = [
   "observation_li_options_missing",
   "observation_li_options_unexpected",
   "li_options_invalid",
+  "observation_consent_stage_capture_missing",
   "observation_consent_stage_capture_unexpected",
   "consent_stage_capture_invalid",
   "consent_stage_capture_limit_exceeded",
@@ -107,6 +108,8 @@ export type ObservationValidationOptions = {
   cookielessRequested?: boolean;
   /** Se pidieron las opciones de interés legítimo: la lectura F0 (y la F1 con `afterReject`) debe estar presente. */
   legitimateInterestRequested?: boolean;
+  /** Se pidió la captura previa a elegir (tarea 2 de T2b): una observación observada debe traerla. */
+  consentStageRequested?: boolean;
 };
 
 /**
@@ -122,6 +125,7 @@ export function observationIssues(
   const afterRejectRequested = options?.afterRejectRequested ?? false;
   const cookielessRequested = options?.cookielessRequested ?? false;
   const legitimateInterestRequested = options?.legitimateInterestRequested ?? false;
+  const consentStageRequested = options?.consentStageRequested ?? false;
   if (!isRecord(value) || !hasOnlyKeys(value, OBSERVATION_KEYS, OBSERVATION_OPTIONAL_KEYS)) return ["observation_shape_invalid"];
 
   const {
@@ -141,7 +145,7 @@ export function observationIssues(
   checkAfterReject(value, status, afterRejectRequested, cookielessRequested, legitimateInterestRequested, issues);
   checkCookieless(value, status, cookielessRequested, issues);
   checkLegitimateInterest(value, status, legitimateInterestRequested, issues);
-  checkConsentStageCapture(value, status, issues);
+  checkConsentStageCapture(value, status, consentStageRequested, issues);
 
   checkList(cookies, MAX_COOKIES, "cookies", isCookie, issues);
   checkList(webStorage, MAX_STORAGE_KEYS, "web_storage", isStorageEntry, issues);
@@ -223,11 +227,19 @@ function checkLegitimateInterest(
 }
 
 /**
- * `consentStageCapture` (T2b, tarea 1) solo existe en observaciones observadas. Su forma y sus límites los valida el
- * contrato de transporte. En cualquier otro estado su presencia es un incumplimiento.
+ * `consentStageCapture` (T2b) solo existe en observaciones observadas. Pedida y observada exige la presencia (tarea 2).
+ * Su forma y sus límites los valida el contrato de transporte. En cualquier otro estado su presencia es un incumplimiento.
  */
-function checkConsentStageCapture(value: Record<string, unknown>, status: unknown, issues: Set<ObservationIssueCode>): void {
-  if (!Object.hasOwn(value, "consentStageCapture")) return;
+function checkConsentStageCapture(
+  value: Record<string, unknown>,
+  status: unknown,
+  requested: boolean,
+  issues: Set<ObservationIssueCode>,
+): void {
+  if (!Object.hasOwn(value, "consentStageCapture")) {
+    if (requested && status === "observed") issues.add("observation_consent_stage_capture_missing");
+    return;
+  }
   if (status !== "observed") {
     issues.add("observation_consent_stage_capture_unexpected");
     return;

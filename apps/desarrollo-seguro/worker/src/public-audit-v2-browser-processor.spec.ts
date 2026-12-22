@@ -58,6 +58,7 @@ function processor(options: {
   runnerFails?: boolean;
   afterReject?: boolean;
   legitimateInterestOptions?: boolean;
+  consentStage?: boolean;
   observe?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -71,6 +72,7 @@ function processor(options: {
     observeBeforeChoice: observe,
     afterReject: options.afterReject,
     legitimateInterestOptions: options.legitimateInterestOptions,
+    consentStage: options.consentStage,
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -488,5 +490,31 @@ describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
     const result = await instance.execute(CLAIM, signal());
 
     expect(result).not.toHaveProperty("browserDiagnostic");
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 2)", () => {
+  const CAPTURE = {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+    controlNodes: [{ role: "button" as const, text: "Aceptar", domId: null }],
+  };
+
+  it("with the flag off, the observation input is unchanged and the report has no consent capture", async () => {
+    const { instance, observe } = processor({ observe: async () => observed() });
+    await instance.execute(CLAIM, signal());
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+  });
+
+  it("with the flag on, asks the observation for the consent capture", async () => {
+    const { instance, observe } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
+    await instance.execute(CLAIM, signal());
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
+  });
+
+  it("with the flag on, the consent capture never reaches the published report (the stage is not published yet)", async () => {
+    const { instance } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
+    const report = (await instance.execute(CLAIM, signal()) as { report: unknown }).report;
+    expect(JSON.stringify(report)).not.toContain("consentStage");
+    expect(JSON.stringify(report)).not.toContain("Aceptar");
   });
 });

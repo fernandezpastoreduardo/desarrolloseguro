@@ -152,6 +152,48 @@ describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromiu
     expect(withoutFlag).not.toHaveProperty("legitimateInterestOptions");
   });
 
+  it("captures the notice snapshot and the control nodes before any choice only when the consent stage is requested, in real Chromium", { timeout: 90_000 }, async () => {
+    const CONSENT_PAGE = `<!doctype html><html lang="es"><head><meta charset="utf-8"><title>Fixture</title></head><body><main><h1>Portada de prueba</h1>
+<div id="ds-cookie-notice" role="dialog" aria-modal="true"><p>Usamos cookies para mejorar tu experiencia.</p><button>Rechazar</button><button>Configurar</button></div>
+</main></body></html>`;
+    const fixture = createServer((request, response) => {
+      if (request.url === "/") {
+        response.writeHead(200, { "content-type": "text/html; charset=utf-8" });
+        response.end(CONSENT_PAGE);
+        return;
+      }
+      response.writeHead(404);
+      response.end();
+    });
+    servers.push(fixture);
+    const fixturePort = await listen(fixture);
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, []));
+    proxy.on("connect", (_request, socket) => socket.destroy());
+    servers.push(proxy);
+    const proxyPort = await listen(proxy);
+    const common = {
+      targetUrl: `http://${FIXTURE_HOST}/`,
+      proxyUrl: `http://127.0.0.1:${proxyPort}`,
+      signal: new AbortController().signal,
+      launcher: (options: Parameters<BrowserLauncher>[0]) => chromium.launch(options),
+      timeoutMs: 30_000,
+    };
+
+    const withFlag = await observePublicAuditV2BeforeChoice({ ...common, consentStage: true });
+    expect(withFlag.status).toBe("observed");
+    expect(withFlag.consentStageCapture).toBeDefined();
+    const capture = withFlag.consentStageCapture;
+    if (capture === undefined || !("snapshot" in capture)) throw new Error("expected a consent stage capture");
+    expect(capture.snapshot.truncation).toBeNull();
+    expect(capture.controlNodes.map(({ role, text }) => ({ role, text })))
+      .toEqual(expect.arrayContaining([{ role: "button", text: "Rechazar" }, { role: "button", text: "Configurar" }]));
+    expect(capture.controlNodes.every(({ consentContainer }) => consentContainer === undefined)).toBe(true);
+
+    const withoutFlag = await observePublicAuditV2BeforeChoice(common);
+    expect(withoutFlag.status).toBe("observed");
+    expect(withoutFlag).not.toHaveProperty("consentStageCapture");
+  });
+
   it("fails with navigation_timeout when the proxy accepts the request and never answers, with a closed internal cause only", { timeout: 60_000 }, async () => {
     const silentProxy = createServer(() => undefined);
     servers.push(silentProxy);

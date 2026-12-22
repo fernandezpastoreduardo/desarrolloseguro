@@ -179,4 +179,14 @@ describe("consent stage capture transport contract (T2b, tarea 1)", () => {
     expect(consentStageCaptureIssues(badOpacity)).toEqual(["consent_stage_capture_invalid"]);
     expect(consentStageCaptureIssues(missingBox)).toEqual(["consent_stage_capture_invalid"]);
   });
+
+  it("accepts the closed read-failure form, which keeps the observation without a snapshot or controls", () => {
+    expect(consentStageCaptureIssues({ readFailure: "observation_read_failed" })).toEqual([]);
+  });
+
+  it("rejects a read failure with an unknown code, or with extra fields mixed into a capture", () => {
+    expect(consentStageCaptureIssues({ readFailure: "snapshot_missing" })).toEqual(["consent_stage_capture_invalid"]);
+    expect(consentStageCaptureIssues({ readFailure: "observation_read_failed", snapshot: capture().snapshot }))
+      .toEqual(["consent_stage_capture_invalid"]);
+  });
 });

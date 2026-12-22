@@ -23,6 +23,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   cookieless?: boolean;
   /** Pide las lecturas del panel de opciones LI (pieza A) a la observación del coordinador. Apagado por defecto. */
   legitimateInterestOptions?: boolean;
+  /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). Apagado por defecto. */
+  consentStage?: boolean;
   /** Pide la etapa de rendimiento (tarea 7b) como ejecución aparte del coordinador. Apagado por defecto. */
   performance?: boolean;
 };
@@ -40,6 +42,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     afterReject: options.afterReject,
     cookieless: options.cookieless,
     legitimateInterestOptions: options.legitimateInterestOptions,
+    consentStage: options.consentStage,
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
     // Sin la bandera no se entrega dependencia: el procesador no ejecuta la etapa ni abre ningún contexto de rendimiento.
     ...(options.performance === true ? { measurePerformance: (targetUrl: string, signal: AbortSignal) => client.measurePerformance(targetUrl, signal) } : {}),
