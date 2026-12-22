@@ -517,7 +517,15 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Archivos:** `copy/score-v3-copy.ts` (y su spec), `copy/verdict-copy.ts`, `report/blocks/verdict-*` (presentador, cabecera, bloque, scss, specs), fixtures de `report/public-audit-report-test-fixture.ts` y `e2e/`.
 - **Reglas:** spec §12. Sin tocar core, API, worker ni `/app/` V1; cobertura y enlace al hallazgo solo cuando existan `resolvedChecks`/`totalChecks`/`appliedCapFindingRef` en el DTO.
 - **Aceptación:** spec §12.4.
-- **Estado:** implementada (feat/v2-report-t6-1-score-v3): nota V3 con «Provisional», literales D3/D4/D5/D6 versionados, «Metodología anterior» y «Sin nota»; cobertura y enlace al hallazgo pendientes de T6-0.
+- **Estado:** implementada (feat/v2-report-t6-1-score-v3): nota V3 con «Provisional», literales D3/D4/D5/D6 versionados, «Metodología anterior» y «Sin nota»; cobertura y enlace al hallazgo en T6-1c.
+
+### T6-1c · Cobertura y enlace al hallazgo del tope
+
+- **Objetivo:** mostrar «N de M comprobaciones resueltas.» (D1) junto a la nota y el control «Consultar el hallazgo que determina este límite.» (D3) en el recuadro de límites.
+- **Archivos:** `copy/score-v3-copy.ts` (y spec), `report/blocks/verdict-*`, `report/focus-report-target.ts`, `ui/report-link-button.*`, `ui/fact-card.scss` (contorno de foco del título), `report/blocks/legal-findings-block.tsx`, fixtures y e2e.
+- **Reglas:** spec §12, T6-1c. Sin tocar core, API, worker, `progress/` ni `/app/` V1.
+- **Aceptación:** spec §12, T6-1c.
+- **Estado:** implementada (feat/v2-report-t6-1c-coverage-cap-link): cobertura en cifras y botón con foco programático al título del hallazgo que determina el tope.
 
 ### F1–F4 · Bloques futuros
 

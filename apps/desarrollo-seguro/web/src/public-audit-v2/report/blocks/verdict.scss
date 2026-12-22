@@ -80,7 +80,20 @@
   }
 
   &__score-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: tk.$space-2xs tk.$space-xs;
     margin: tk.$space-3xs 0 tk.$space-2xs;
+  }
+
+  &__coverage {
+    color: var(--ds-text);
+    font-weight: 600;
+  }
+
+  &__cap-link {
+    margin: 0 0 tk.$space-2xs;
   }
 
   &__score-note {

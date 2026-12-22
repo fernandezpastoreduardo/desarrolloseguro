@@ -5,6 +5,7 @@ import { ReportBlock } from "../../ui/report-block.js";
 import { LEGAL_FINDINGS_COPY } from "../../copy/legal-findings-copy.js";
 import { MeasurementNotes } from "./measurement-notes.js";
 import { SourceReferences } from "./source-references.js";
+import { legalFindingCardId } from "./legal-finding-card-id.js";
 import type { LegalFindingCardModel, LegalFindingsModel } from "./legal-findings-presenter.js";
 
 /**
@@ -32,7 +33,7 @@ export function LegalFindingsBlock({ model }: { model: LegalFindingsModel }) {
 
 function LegalFindingCard({ card }: { card: LegalFindingCardModel }) {
   return (
-    <FactCard id={`legal-finding-${card.findingId}`} level="legal-proven" heading={card.heading} phase={card.phaseLabel}>
+    <FactCard id={legalFindingCardId(card.findingId)} level="legal-proven" heading={card.heading} phase={card.phaseLabel}>
       <p className="ds-fact__text">{card.description}</p>
       <MeasurementNotes observedAt={card.observedAt} disclaimer />
       {card.conductLabel ? <p className="ds-fact__text"><b>Conducta:</b> {card.conductLabel}.</p> : null}

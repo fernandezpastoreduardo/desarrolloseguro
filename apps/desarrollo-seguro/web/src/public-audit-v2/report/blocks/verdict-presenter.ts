@@ -1,6 +1,7 @@
 import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
+import { legalFindingCardId } from "./legal-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 
@@ -29,6 +30,10 @@ export type VerdictModel = {
   readonly caps: readonly VerdictCap[];
   /** Tope de nota (39 o 50) que se explica con el literal D3; `null` si no hay tope. */
   readonly capValue: ScoreCapValue | null;
+  /** D1: «N de M comprobaciones resueltas.»; solo con `scoreV3` y nota numérica. */
+  readonly coverage: { readonly resolved: number; readonly total: number } | null;
+  /** Id de la tarjeta legal que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
+  readonly capFindingTargetId: string | null;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -82,6 +87,21 @@ function selectCapValue(report: PublicAuditReport, score: VerdictScore): ScoreCa
   return assertCapValue(Math.min(...report.score.severityCaps.map(({ maximum }) => maximum)));
 }
 
+function selectCoverage(report: PublicAuditReport, score: VerdictScore): VerdictModel["coverage"] {
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  if (scoreV3 === undefined || score.kind !== "scored") return null;
+  return { resolved: scoreV3.resolvedChecks, total: scoreV3.totalChecks };
+}
+
+/** El control del tope solo existe si el hallazgo referido se pinta como tarjeta de incumplimiento legal acreditado. */
+function selectCapFindingTargetId(report: PublicAuditReport, capValue: ScoreCapValue | null): string | null {
+  const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
+  const ref = scoreV3?.appliedCapFindingRef ?? null;
+  if (capValue === null || ref === null) return null;
+  const hasCard = report.findings.some(({ findingId, status, classification }) => findingId === ref && status === "accredited" && classification === "legal");
+  return hasCard ? legalFindingCardId(ref) : null;
+}
+
 /** Lista de límites por severidad: solo informes V2 sin `scoreV3` (con `scoreV3` el límite es `appliedCap`). */
 function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
   if (report.policyVersion !== "public-audit-published-report-v2" || report.scoreV3 !== undefined) return [];
@@ -100,6 +120,7 @@ function selectCaps(report: PublicAuditReport): readonly VerdictCap[] {
 export function selectVerdict(report: PublicAuditReport): VerdictModel {
   const modelAdvisories = "modelAdvisories" in report ? report.modelAdvisories.length : 0;
   const score = selectScore(report);
+  const capValue = selectCapValue(report, score);
   return {
     hostname: report.hostname,
     destination: selectDestination(report),
@@ -113,6 +134,8 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
       unmeasured: report.coverage.unobserved.length,
     },
     caps: selectCaps(report),
-    capValue: selectCapValue(report, score),
+    capValue,
+    coverage: selectCoverage(report, score),
+    capFindingTargetId: selectCapFindingTargetId(report, capValue),
   };
 }
