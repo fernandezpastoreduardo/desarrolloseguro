@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { PrivacyTrackerCookieClassification } from "./privacy-tracker-catalog-types.js";
 import { countNonExemptCookies, type NonExemptCookieObservation } from "./public-audit-non-exempt-cookies-classifier.js";
 import { nonExemptCategoryOf } from "./public-audit-non-exempt-cookie-categories.js";
+import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
 
 const SITE = "www.example-site.es";
 
@@ -26,13 +27,14 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
         { name: "_fbp", domain: `.${SITE}` },
       ],
       SITE,
+      INTEGRATED_TRACKER_COOKIE_RECOGNIZER,
     );
 
     expect(result).toEqual({ total: 3, byCategory: { ...ZERO, analytics: 2, advertising: 1 } });
   });
 
   it("cuenta cookies de mapa de calor reconocidas (Microsoft Clarity)", () => {
-    const result = countNonExemptCookies([{ name: "_clck", domain: SITE }], SITE);
+    const result = countNonExemptCookies([{ name: "_clck", domain: SITE }], SITE, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
 
     expect(result).toEqual({ total: 1, byCategory: { ...ZERO, heatmap: 1 } });
   });
@@ -44,6 +46,7 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
         { name: "_ga", domain: "tienda.example.org" },
       ],
       SITE,
+      INTEGRATED_TRACKER_COOKIE_RECOGNIZER,
     );
 
     expect(result).toEqual({ total: 0, byCategory: ZERO });
@@ -57,6 +60,7 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
         { name: "theme", domain: SITE },
       ],
       SITE,
+      INTEGRATED_TRACKER_COOKIE_RECOGNIZER,
     );
 
     expect(result).toEqual({ total: 0, byCategory: ZERO });
@@ -83,17 +87,17 @@ describe("countNonExemptCookies con el catálogo de rastreadores existente", () 
       { name: "vendor_pixel_x", domain: "tracker.example.net" },
     ];
 
-    const result = countNonExemptCookies(cookies, SITE);
+    const result = countNonExemptCookies(cookies, SITE, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
 
     expect(result).toEqual({ total: 3, byCategory: { ...ZERO, analytics: 1, advertising: 1, heatmap: 1 } });
   });
 
   it("devuelve recuentos a cero para una lista vacía", () => {
-    expect(countNonExemptCookies([], SITE)).toEqual({ total: 0, byCategory: ZERO });
+    expect(countNonExemptCookies([], SITE, INTEGRATED_TRACKER_COOKIE_RECOGNIZER)).toEqual({ total: 0, byCategory: ZERO });
   });
 
   it("solo expone las categorías cerradas, sin nombres ni dominios de cookies", () => {
-    const result = countNonExemptCookies([{ name: "_ga", domain: SITE }], SITE);
+    const result = countNonExemptCookies([{ name: "_ga", domain: SITE }], SITE, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
 
     expect(Object.keys(result)).toEqual(["total", "byCategory"]);
     expect(Object.keys(result.byCategory)).toEqual(["analytics", "advertising", "heatmap", "social"]);

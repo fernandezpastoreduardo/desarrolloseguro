@@ -1,4 +1,5 @@
-import { countNonExemptCookies, type NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
+import { countNonExemptCookies, type NonExemptCookieCount, type NonExemptCookieRecognizer } from "./public-audit-non-exempt-cookies-classifier.js";
+import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
 import { NON_EXEMPT_COOKIE_CATEGORIES } from "./public-audit-non-exempt-cookie-categories.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
 import { detectPublicAuditV2Notice } from "./public-audit-v2-notice-detector.js";
@@ -24,21 +25,27 @@ export function readNoticeLoad(observation: PublicAuditV2BrowserObservation, sna
       pageLoad: observation.pageLoad,
       truncation: snapshot.truncation,
       noticeState: detectPublicAuditV2Notice(snapshot).state,
-      nonExempt: countNonExemptInstallations(observation),
+      // La notice no recibe catálogo inyectado todavía: usa el integrado de forma explícita (deuda anotada en la spec, Q19).
+      nonExempt: countNonExemptInstallations(observation, INTEGRATED_TRACKER_COOKIE_RECOGNIZER),
     },
   };
 }
 
 /** Cookies y claves de almacenamiento de la observación previa a elegir, clasificadas con el catálogo (E4). */
-export function countNonExemptInstallations(observation: PublicAuditV2BrowserObservation): NonExemptCookieCount {
+export function countNonExemptInstallations(
+  observation: PublicAuditV2BrowserObservation,
+  recognizer: NonExemptCookieRecognizer,
+): NonExemptCookieCount {
   const site = observation.requestedHostname;
   const cookies = countNonExemptCookies(
     observation.cookies.map((cookie) => ({ name: cookie.name, domain: cookie.domain })),
     site,
+    recognizer,
   );
   const storage = countNonExemptCookies(
     observation.webStorage.map((entry) => ({ name: entry.keyName, domain: entry.hostname })),
     site,
+    recognizer,
   );
   const byCategory = {} as Record<(typeof NON_EXEMPT_COOKIE_CATEGORIES)[number], number>;
   for (const category of NON_EXEMPT_COOKIE_CATEGORIES) {

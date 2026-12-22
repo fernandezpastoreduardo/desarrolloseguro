@@ -10,6 +10,7 @@
  * Un error en cualquier etapa se publica como `indeterminate` con motivo `observation_failed` y diagnóstico de esa etapa.
  * No abre navegadores ni lee páginas, y no se conecta al procesador (eso es T3).
  */
+import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import { adaptConsentStageObservation } from "./public-audit-v2-consent-stage-input-adapter.js";
 import { nonExemptCookiesBeforeChoiceOf } from "./public-audit-v2-consent-stage-absence-signal.js";
 import { isAmbiguousCorroborated } from "./public-audit-v2-consent-stage-corroboration.js";
@@ -30,14 +31,18 @@ type StageOutcome<T> =
   | { readonly ok: true; readonly value: T }
   | { readonly ok: false; readonly diagnostic: ConsentStageDiagnostic };
 
-export function publishConsentStage(input: ConsentStagePublicationInput): ConsentStagePublication {
+/** `recognizer` es el catálogo del procesador, separado de los datos de entrada (Q19). */
+export function publishConsentStage(
+  input: ConsentStagePublicationInput,
+  recognizer: TrackerCookieRecognizer,
+): ConsentStagePublication {
   const validated = runStage("input", () => validateConsentStagePublicationInput(input));
   if (!validated.ok) return failed(validated.diagnostic);
 
   const observation = runStage("corroboration", () => withCorroboration(validated.value));
   if (!observation.ok) return failed(observation.diagnostic);
 
-  const stageInput = runStage("adapter", () => adaptConsentStageObservation(observation.value));
+  const stageInput = runStage("adapter", () => adaptConsentStageObservation(observation.value, recognizer));
   if (!stageInput.ok) return failed(stageInput.diagnostic);
 
   // La señal de ausencia se calcula antes de decidir: no depende de las salidas tempranas de la etapa.

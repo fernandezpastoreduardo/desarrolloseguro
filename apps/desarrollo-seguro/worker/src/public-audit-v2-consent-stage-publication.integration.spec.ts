@@ -21,6 +21,10 @@ import { publishConsentStage } from "./public-audit-v2-consent-stage-publication
 import { decideConsentStage } from "./public-audit-v2-consent-stage.js";
 import type { ConsentStageCookiePolicyObservation } from "./public-audit-v2-consent-stage-observation-types.js";
 import type { ConsentStageDecision } from "./public-audit-v2-consent-stage-types.js";
+import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
+
+const publish = (input: Parameters<typeof publishConsentStage>[0]) =>
+  publishConsentStage(input, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
 
 /** Nombre de cookie sintético que nunca debe aparecer en el resultado publicado ni en el diagnóstico. */
 const PROBE_COOKIE = "zz_probe_cookie_nombre";
@@ -37,7 +41,7 @@ function stageEvidence(observation: ConsentStageObservation) {
     ],
     cookiePolicy: observation.cookiePolicy,
   };
-  const stageInput = adaptConsentStageObservation(withCorroboration);
+  const stageInput = adaptConsentStageObservation(withCorroboration, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
   const detector = observation.loads.map((load) => analyzePublicAuditV2ConsentControls(load.controlNodes, load.viewport).classes);
   const decision: ConsentStageDecision = decideConsentStage(stageInput);
   return { corroborated, stageInput, detector, decision };
@@ -47,7 +51,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
   it("sin cookies no exentas ni controles: no aplica, con evidencia en cada etapa", () => {
     const observation = observationWith(POLICY_READ_UNDECLARED_ONLY);
     const evidence = stageEvidence(observation);
-    const result = publishConsentStage(publicationInputOf(observation));
+    const result = publish(publicationInputOf(observation));
 
     expect(evidence.corroborated).toEqual([true, true]);
     expect(evidence.stageInput.loads.map((load) => load.pageLoad)).toEqual(["complete", "complete"]);
@@ -65,7 +69,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
       cleanObservedLoad(),
     ]);
     const evidence = stageEvidence(observation);
-    const result = publishConsentStage(publicationInputOf(observation));
+    const result = publish(publicationInputOf(observation));
 
     expect(evidence.corroborated).toEqual([true, true]);
     expect(evidence.detector[0]).toEqual(["ambiguous", "configure"]);
@@ -77,7 +81,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
   it("ambiguo sin otro control en su mecanismo no cuenta: indeterminado por ambiguo", () => {
     const observation = observationWith(POLICY_READ_UNDECLARED_ONLY, [cleanObservedLoad({ controlNodes: [ambiguousControl()] }), cleanObservedLoad()]);
     const evidence = stageEvidence(observation);
-    const result = publishConsentStage(publicationInputOf(observation));
+    const result = publish(publicationInputOf(observation));
 
     expect(evidence.corroborated).toEqual([false, true]);
     expect(evidence.decision.motive).toBe("ambiguous_consent_control");
@@ -91,7 +95,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
       cleanObservedLoad(),
     ]);
     const evidence = stageEvidence(observation);
-    const result = publishConsentStage(publicationInputOf(observation));
+    const result = publish(publicationInputOf(observation));
 
     expect(evidence.corroborated).toEqual([false, true]);
     expect(evidence.detector[0]).toEqual(["ambiguous"]);
@@ -102,7 +106,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
   it("una observación fallida se publica con su código en el diagnóstico de la etapa", () => {
     const observation = observationWith(POLICY_READ_UNDECLARED_ONLY, [cleanObservedLoad({ browser: failedBrowser("navigation_timeout") }), cleanObservedLoad()]);
     const evidence = stageEvidence(observation);
-    const result = publishConsentStage(publicationInputOf(observation));
+    const result = publish(publicationInputOf(observation));
 
     expect(evidence.stageInput.loads[0].observationFailure).toBe("navigation_timeout");
     expect(evidence.decision).toEqual({ status: "indeterminate", motive: "observation_failed", detail: "navigation_timeout" });
@@ -127,7 +131,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
       }),
     ]);
     const evidence = stageEvidence(observation);
-    const result = publishConsentStage(publicationInputOf(observation));
+    const result = publish(publicationInputOf(observation));
 
     expect(evidence.decision.motive).toBe("unrecognized_declared_technical");
     expect(result.consentStage).toEqual({ status: "indeterminate", motive: "unrecognized_declared_technical" });
@@ -138,7 +142,7 @@ describe("recorrido glue → adaptador → detector → decisión (T2b-4)", () =
   it("la entrada mal formada se detiene en la etapa input y no llega al adaptador", () => {
     const observation = observationWith(POLICY_READ_UNDECLARED_ONLY);
     const input = { ...publicationInputOf(observation), cookiePolicy: { state: "desconocido" } };
-    const result = publishConsentStage(input as unknown as Parameters<typeof publishConsentStage>[0]);
+    const result = publish(input as unknown as Parameters<typeof publishConsentStage>[0]);
     expect(result).toMatchObject({
       consentStage: { status: "indeterminate", motive: "observation_failed" },
       diagnostic: { stage: "input", code: "consent_stage_input_invalid" },

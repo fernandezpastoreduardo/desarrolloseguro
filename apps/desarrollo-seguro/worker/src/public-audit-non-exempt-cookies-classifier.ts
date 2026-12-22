@@ -5,7 +5,7 @@
  * Las cookies técnicas o no reconocidas no cuentan. No observa nada: recibe nombre y dominio ya capturados.
  * Salida cerrada: total y recuento por categoría. Nunca devuelve nombres, valores ni dominios de cookies.
  */
-import { classifyTrackerCookie, type PrivacyTrackerCatalog } from "./privacy-tracker-catalog.js";
+import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import {
   NON_EXEMPT_COOKIE_CATEGORIES,
   nonExemptCategoryOf,
@@ -23,15 +23,13 @@ export type NonExemptCookieCount = {
   readonly byCategory: Readonly<Record<NonExemptCookieCategory, number>>;
 };
 
-/** Reconocedor del catálogo de rastreadores; se inyecta para poder probar el clasificador con catálogos sintéticos. */
-export type NonExemptCookieRecognizer = Pick<PrivacyTrackerCatalog, "classifyTrackerCookie">;
-
-const DEFAULT_RECOGNIZER: NonExemptCookieRecognizer = { classifyTrackerCookie };
+/** Reconocedor del catálogo de rastreadores. Es obligatorio: el llamador decide qué catálogo clasifica. */
+export type NonExemptCookieRecognizer = TrackerCookieRecognizer;
 
 export function countNonExemptCookies(
   cookies: readonly NonExemptCookieObservation[],
   siteHostname: string,
-  recognizer: NonExemptCookieRecognizer = DEFAULT_RECOGNIZER,
+  recognizer: NonExemptCookieRecognizer,
 ): NonExemptCookieCount {
   const byCategory = emptyCategoryCounts();
   let total = 0;

@@ -768,3 +768,31 @@ describe("createPublicAuditV2BrowserProcessor: progreso en curso (E-2)", () => {
     await expect(instance.execute(CLAIM, signal())).rejects.toBeInstanceOf(PublicAuditV2ProgressSequenceError);
   });
 });
+
+describe("createPublicAuditV2BrowserProcessor: la etapa de consentimiento usa el catálogo del procesador (Q19)", () => {
+  // El catálogo de este archivo reconoce `_sa` en stats.example.net; el integrado no. Si la etapa clasificara con el
+  // integrado, la cookie sería desconocida y la etapa no sería «aplicable».
+  const EMPTY_CAPTURE = {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document" as const, nodes: [] }] },
+    controlNodes: [],
+  };
+  const afterRejectClean = {
+    status: "applied" as const, observedAt: OBSERVED_AT, cookies: [], webStorage: [],
+    thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
+  };
+
+  it("clasifica las cookies de las cargas de consentimiento con el catálogo inyectado en el procesador", async () => {
+    const { instance } = processor({
+      afterReject: true,
+      consentStage: true,
+      readCookiePolicy: async () => ({ status: "not_read", reason: "not_found" }),
+      observe: async (_url, _signal, options) => options.consentStage === true
+        ? observed({ consentStageCapture: EMPTY_CAPTURE, cookies: [analyticsCookie] })
+        : observed({ afterReject: afterRejectClean }),
+    });
+
+    const result = await instance.execute(CLAIM, signal()) as { report: { consentStage?: unknown } };
+
+    expect(result.report.consentStage).toEqual({ status: "applicable", motive: "cookie_policy_not_located" });
+  });
+});
