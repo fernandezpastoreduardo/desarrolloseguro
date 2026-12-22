@@ -52,3 +52,43 @@ Cuando llega un push nuevo a una rama de pull request, cancelar la ejecución de
 ### Límite conocido
 
 Los pushes a ramas sin pull request (la rama `chore/ci-pr-concurrency` publicada sin PR) no se cancelan entre sí: su grupo es el `run_id`. Esto es intencionado para no tocar ejecuciones de `main` ni de dispatch.
+
+## Paralelización de los builds de imágenes de producción
+
+### Objetivo
+
+El job `build-and-scan-images` (check «Build and scan production images») es el camino crítico de CI: medido entre 5m14s y 9m17s, con el paso «Build production images» en ~5m52s por construir las imágenes en serie y sin caché entre ejecuciones. Reducir ese paso sin cambiar qué se construye, cómo se etiqueta, qué se escanea ni qué gates pasan, y sin acciones ni cachés externas.
+
+**Objetivo de tiempo:** el paso «Build production images» baja de ~5m52s a menos de 4 minutos en las dos primeras ejecuciones de CI de un PR que lo incluya. Es un objetivo de medición, no un gate: si no se alcanza, se documenta el dato real y se reevalúa el límite de paralelismo.
+
+### Análisis que sustenta la decisión
+
+- Ningún `docker build` usa otra imagen del proyecto como `FROM`. Las ocho imágenes de aplicación, la candidata PostgreSQL y el pull de `pgvector:0.8.7-pg17-bookworm` son independientes entre sí. Comparten etapas internas (`node-base`, `pnpm-base`, `development`, `development-security-build`, `node-runtime-base`) que BuildKit resuelve dentro del mismo daemon.
+- Los consumidores (smokes, LAB-01, construcción de imágenes de laboratorio, smoke del navegador de privacidad, LAB-04, comprobación de Docker CLI del coordinador, Trivy y upgrade de PostgreSQL) van después de los builds y no cambian.
+- El job `deploy` no lee artefactos de este job: exige con `gh run list` una ejecución de push con conclusión `success` para el SHA. Por tanto ningún cambio de este job altera el deploy.
+- Matriz por imagen descartada: exigiría transferir imágenes de varios GB entre jobs (`docker save`/`load` por artefactos) o publicar en un registro, lo que añade más tiempo del que ahorra y una publicación nueva.
+
+### Reglas
+
+1. El paso «Build production images» de `.github/workflows/ci.yml` solo ejecuta `bash scripts/build-production-images.sh` con `IMAGE_REVISION=${{ github.sha }}`. El nombre del paso, del job y del check no cambian.
+2. El script contiene la lista exacta de builds de hoy: mismos argumentos (`--pull`, `--target`, `--build-arg DS_RELEASE_REVISION` en el worker, `--file docker/postgres/Dockerfile` para la candidata, tags `desarrolloseguro-<componente>:<revisión>` y `desarrolloseguro-postgres:pg19-candidate`) y el pull de `pgvector:0.8.7-pg17-bookworm`.
+3. Cada build es un trabajo independiente. Como máximo `MAX_PARALLEL_BUILDS=4` trabajos simultáneos, por los 4 vCPU y 16 GB de `ubuntu-24.04`. Se usa `xargs -P`, no `wait -n`, para que el script sea ejecutable con bash 3.2 en macOS.
+4. Cada trabajo escribe su salida en `<LOG_DIR>/<trabajo>.log` y su resultado en `<LOG_DIR>/<trabajo>.status` (`ok` o `failed`, con duración). `LOG_DIR` cuelga de `RUNNER_TEMP`.
+5. El script espera a todos los trabajos aunque uno falle, para diagnosticar varias causas en una ejecución (norma 23). Un trabajo sin `.status` cuenta como fallido. Al final imprime el resumen por imagen y, para cada trabajo fallido, las últimas 300 líneas de su log dentro de un grupo de Actions. Termina con código distinto de cero si falla cualquier imagen.
+6. Si el job falla, el workflow sube el directorio de logs como artefacto `desarrollo-seguro-image-build-logs-<sha>` (`if: failure()`, 14 días de retención), con la misma acción de subida ya usada en el workflow.
+7. Los pasos posteriores al build, el deploy, sus comprobaciones y todos los gates de calidad, seguridad y privacidad no cambian ni se eliminan. No se añade ninguna acción de terceros ni caché externa.
+8. El script acepta, solo para pruebas locales, una lista de trabajos (`bash scripts/build-production-images.sh api web`). Sin argumentos construye todos, que es lo que hace CI; un nombre desconocido aborta antes de construir nada.
+
+### Criterios de aceptación
+
+1. `node scripts/test-development-security-deploy-workflow-policy.mjs` pasa y comprueba: el paso de build invoca el script con `IMAGE_REVISION`; el script contiene los nueve builds y el pull con sus argumentos; el límite de paralelismo es 4 o menos; el script termina con error si falla cualquier trabajo y escribe logs separados por imagen.
+2. Los tests de política que leían los `docker build` en `ci.yml` (producción smoke, compose) siguen pasando con el contrato nuevo, sin perder ninguna aserción.
+3. Localmente, `IMAGE_REVISION=<revisión de prueba> bash scripts/build-production-images.sh api web` construye las dos imágenes en paralelo, con log por imagen y resultado `ok`; un fallo de una de ellas hace que el script termine con código distinto de cero. Las imágenes y los contenedores de prueba se eliminan por etiqueta exacta al terminar.
+4. Localmente se mide la misma pareja de imágenes en serie y en paralelo con un builder aislado y vacío para cada medida, y se registra el resultado. Es evidencia, no gate.
+5. En GitHub, el tiempo real solo se mide en la primera ejecución de CI del PR que incluya este cambio. Hasta entonces el objetivo de tiempo queda pendiente.
+
+### Límite conocido
+
+- La caché de BuildKit solo se comparte dentro del mismo job, como hoy; la paralelización no añade caché entre ejecuciones.
+- El store de pnpm usa `sharing=locked`, así que los `pnpm install` de distintas imágenes se serializan entre sí al acceder al store. La ganancia viene del solape de descargas de imágenes base, de npm y de las etapas no dependientes, no de instalar en paralelo.
+- Con 4 trabajos en un runner de 4 vCPU, la CPU puede saturarse en las etapas de compilación. Por eso el límite es 4 y no 9.
