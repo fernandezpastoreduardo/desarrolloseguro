@@ -305,7 +305,19 @@ queda pendiente de un daemon local activo.
 
 ## Hooks de Git
 
-`pnpm install` activa los hooks de `.husky/` (`core.hooksPath`). Al hacer commit se ejecutan lint, typecheck, tests y build solo de los paquetes que has tocado y de los que dependen de ellos; si tocas scripts, Dockerfile, lockfile o workflows se ejecuta `pnpm quality:check` completo, y un commit solo de documentación no ejecuta nada. Al hacer push se ejecutan `pnpm migrations:check` y `pnpm quality:check` completos, así que todas las pruebas pasan antes de que el código salga de tu máquina. Para saltarte un hook en un caso excepcional puedes usar `--no-verify`, pero el CI sigue aplicando todos los gates.
+`pnpm install` activa los hooks de `.husky/` (`core.hooksPath`). Al hacer commit se ejecutan lint, typecheck, tests y build solo de los paquetes que has tocado y de los que dependen de ellos; si tocas scripts, Dockerfile, lockfile o workflows se ejecuta `pnpm quality:check` completo, y un commit solo de documentación no ejecuta nada. Al hacer push se ejecuta siempre `pnpm migrations:check`. Ejecuta `pnpm quality:check` completo salvo que el commit que empujas ya haya pasado ese gate completo al hacer commit (ver «Sello de gate» más abajo), así que las pruebas siguen pasando antes de que el código salga de tu máquina y no se repiten sin motivo. Para saltarte un hook en un caso excepcional puedes usar `--no-verify`, pero el CI sigue aplicando todos los gates.
+
+### Sello de gate: el push no repite quality:check
+
+Cuando un commit con cambios de código o configuración pasa `pnpm quality:check` completo en el pre-commit, el hook escribe un sello en la carpeta común de Git (`.git/ds-gate-stamps/`, compartida por tus worktrees y fuera del árbol de trabajo). Al hacer push, si cada commit que empujas tiene un sello válido, el hook omite `quality:check` y muestra `sello válido para el árbol …`. `pnpm migrations:check` siempre se ejecuta.
+
+- El sello vale para el **árbol** exacto del commit. Un amend que solo cambia el mensaje lo mantiene; un rebase que cambia el contenido, no.
+- El sello se escribe solo si el gate fue completo. Un commit que solo toca un paquete (alcance parcial), o solo documentación, no escribe sello, así que su push ejecuta el gate completo.
+- Se invalida si cambia el lockfile, un `package.json`, o cualquier fichero de los hooks y del gate, porque cambia la huella. También caduca a los 7 días.
+- Si el sello falta, está corrupto o no es válido, el push ejecuta `pnpm quality:check` como antes y te dice el motivo.
+- `--no-verify` no escribe sello, y el push ejecuta el gate completo.
+
+La especificación y los casos de borde están en [`agentic-guidelines/desarrollo-seguro/git-hooks.md`](../agentic-guidelines/desarrollo-seguro/git-hooks.md).
 
 ### Los hooks no instalan dependencias
 

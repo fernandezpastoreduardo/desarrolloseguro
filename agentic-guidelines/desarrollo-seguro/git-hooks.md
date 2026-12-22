@@ -11,7 +11,7 @@ Que Git ejecute realmente las comprobaciones locales sin repetir trabajo: pre-co
    - solo documentación (`doc/`, `agentic-guidelines/`, `*.md`): no ejecuta nada de paquetes;
    - solo ficheros de `apps/desarrollo-seguro/<paquete>/` (más documentación): ejecuta lint, typecheck, test y build de esos paquetes y de los que dependen de ellos (`--filter "...{./apps/desarrollo-seguro/<paquete>}"`);
    - cualquier otro fichero (scripts, Dockerfile, lockfile, workflows, hooks): `pnpm quality:check` completo.
-3. **pre-push** ejecuta `pnpm migrations:check` y `pnpm quality:check` completo una vez por push; un push que solo borra referencias omite `quality:check`.
+3. **pre-push** ejecuta siempre `pnpm migrations:check`. Ejecuta `pnpm quality:check` completo salvo que cada ref que se empuja tenga un sello de gate válido (ver «Sello de gate»); un push que solo borra referencias omite `quality:check`.
 4. Ninguna prueba se pierde: lo que el pre-commit acota se ejecuta completo en el pre-push y en CI.
 5. Limitación conocida: los hooks prueban el árbol de trabajo, no solo lo indexado.
 6. **Semáforo de suites pesadas.** La parte pesada de los hooks (typecheck, test, build y `quality:check`) se ejecuta dentro de una plaza de `scripts/heavy-gate.mjs`, que limita la concurrencia entre worktrees y agentes de la máquina:
@@ -34,3 +34,48 @@ Que Git ejecute realmente las comprobaciones locales sin repetir trabajo: pre-co
 2. Un commit real dispara el hook con el alcance esperado.
 3. Con `DS_HEAVY_GATE_SLOTS=1`, dos ejecuciones simultáneas de `scripts/heavy-gate.mjs` se serializan y la segunda muestra el mensaje de espera; con el tiempo máximo agotado falla sin ejecutar el comando.
 4. `scripts/hook-pnpm-environment.spec.mjs` demuestra que: (a) tras cargar el entorno de los hooks, `PNPM_CONFIG_VERIFY_DEPS_BEFORE_RUN` vale `error`; (b) ambos hooks lo cargan antes de su primer `pnpm`; (c) con un manifiesto que declara dependencias no instaladas, `pnpm run` con ese entorno sale con código distinto de cero, muestra el aviso de `pnpm install` y no crea ni modifica `node_modules`; La ruta sana (node_modules sincronizado) se comprueba con el hook real en el worktree, porque el test offline no puede construir ese estado.
+
+## Sello de gate: el pre-push no repite el gate completo
+
+Objetivo: que un push no vuelva a ejecutar `pnpm quality:check` cuando el árbol que se empuja ya pasó ese mismo gate completo en el pre-commit. El control no se reduce: el sello solo vale para el árbol exacto y para la misma huella de gate, y en cualquier otro caso el pre-push ejecuta el gate completo como hasta ahora.
+
+### Reglas del sello
+
+12. **Quién escribe.** Solo `scripts/run-pre-commit-quality.mjs` escribe sellos, y solo cuando ejecuta `pnpm quality:check` con alcance `full` (ver regla 15). Ningún otro proceso escribe sellos.
+13. **Contenido.** Un sello es un JSON con: `schema` (1), `gate` (`quality:check`), `scope` (`full`), `tree` (`git rev-parse <commit>^{tree}` del árbol validado), `fingerprint` (huella de los gates, regla 14), `nodeVersion` y `createdAt` (epoch en ms).
+14. **Huella de gate.** `fingerprint` es un SHA-256 de: la versión de Node, y el contenido en el árbol de trabajo de `pnpm-lock.yaml`, `pnpm-workspace.yaml`, cada `package.json` versionado, `.husky/pre-commit`, `.husky/pre-push`, `scripts/hook-pnpm-environment.sh`, `scripts/run-pre-commit-quality.mjs`, `scripts/heavy-gate.mjs`, `scripts/pre-commit-scope.mjs` y los módulos `scripts/gate-stamp-*.mjs` y `scripts/pre-push-*.mjs`. Un fichero ausente cuenta como «ausente», no como vacío. Cambiar cualquiera de ellos cambia la huella y deja sin valor los sellos anteriores.
+15. **Cuándo se escribe.** Un sello solo se escribe si se cumplen **todas** estas condiciones después de que `quality:check` pasa:
+    - el alcance decidido por `selectPreCommitScope` es `full`. Son alcance parcial (`packages`) o sin ejecución (`none`, solo documentación) no escriben sello;
+    - `git write-tree` después del gate coincide con el árbol calculado antes del gate (el índice no cambió durante el gate);
+    - no hay cambios sin preparar en ficheros versionados (`git diff --quiet`), porque el gate prueba el árbol de trabajo.
+    Si alguna falla, el commit continúa (el gate ya pasó), pero se imprime el motivo y no hay sello. Un fallo al escribir el sello también se imprime y no detiene el commit.
+16. **Ubicación.** `$(git rev-parse --path-format=absolute --git-common-dir)/ds-gate-stamps/<tree>-<huella[0:24]>.json`. Está fuera del árbol de trabajo, no se versiona, es compartido por todos los worktrees del mismo repositorio y nunca se escribe en `node_modules`. Se escribe de forma atómica (fichero temporal y renombrado).
+17. **Validez para el pre-push.** Un sello es válido si existe el fichero exacto para `(tree, huella actual)`, se parsea como JSON, sus campos coinciden con el nombre del fichero, `gate` es `quality:check`, `scope` es `full`, `schema` es 1, `createdAt` no tiene más de 7 días y no está más de 5 minutos en el futuro.
+18. **Qué comprueba el pre-push.** Para cada ref que se empuja (no borrados) se toma el árbol de su commit `localSha^{tree}` y se busca un sello válido. El gate completo se salta solo si **todos** los refs tienen sello válido. Si falta un sello, es inválido o no se puede calcular el árbol, se ejecuta `pnpm quality:check` completo, igual que hoy. Solo se comprueba la punta de cada ref, como el gate actual comprueba la punta de trabajo; el sello no certifica commits intermedios.
+19. **Lo que no se salta nunca.** `pnpm migrations:check` se ejecuta siempre en el pre-push. Un push que solo borra refs no ejecuta `quality:check`, como hoy.
+20. **Motivo siempre visible.** El pre-push informa cada decisión: `sello válido para el árbol <tree>, se omite quality:check` o el motivo del gate completo (sin sello, sello corrupto, sello caducado, huella distinta, árbol no disponible, sin git-common-dir).
+
+### Casos de borde
+
+- **Commit con alcance parcial** (`packages`): no escribe sello; el push ejecuta el gate completo.
+- **Commit solo de documentación** (`none`): no escribe sello. Un push que contenga ese commit como punta ejecuta el gate completo.
+- **Amend** que cambia solo el mensaje: el árbol no cambia, el sello del árbol anterior sigue valiendo. Un amend que cambia contenido escribe un sello nuevo (pre-commit lo ejecuta de nuevo) o no lo escribe si el alcance no es `full`.
+- **Rebase**: si los commits replicados producen árboles nuevos, no hay sello y se ejecuta el gate. Si el árbol no cambia, el sello vale.
+- **Merge commit**: si el pre-commit se ejecuta para el merge y el alcance es `full`, escribe sello para el árbol resultante; si no, no hay sello y el push ejecuta el gate.
+- **Push de varios commits**: se comprueba la punta de cada ref (regla 18). Un commit intermedio sin sello no bloquea el salto si la punta lo tiene; el gate actual tampoco comprueba commits intermedios, así que el nivel de control no baja.
+- **Sello caducado** (más de 7 días): se ignora, se informa y se ejecuta el gate.
+- **Sello corrupto** (JSON inválido, campos que no coinciden): se trata como inválido, se informa y se ejecuta el gate. No se borra automáticamente; el siguiente pre-commit de ese árbol lo reemplaza.
+- **Cambio de lockfile o de gate**: cambia la huella y el sello anterior no se encuentra; se ejecuta el gate.
+- **Ausencia de git-common-dir** (directorio que no es repositorio, o git no disponible): no se escribe ni se lee sello; el pre-push ejecuta el gate completo.
+- **Huella o árbol cambiados entre el commit y el push** (por ejemplo, un `package.json` modificado sin preparar): la huella del árbol de trabajo no coincide con el sello y se ejecuta el gate.
+- **`--no-verify`**: no ejecuta pre-commit, no escribe sello, y el push ejecuta el gate completo.
+
+### Criterios de aceptación
+
+1. `scripts/gate-stamp.spec.mjs` cubre las reglas 13 a 17 con casos unitarios: escritura atómica, validez, caducidad, sello futuro, corrupción, campos que no coinciden, huella distinta y cambio de lockfile que invalida la huella.
+2. `scripts/pre-push-gate.spec.mjs` cubre la decisión del pre-push (regla 18) y demuestra con un repositorio temporal real que: (a) con sello válido el pre-push no invoca `pnpm quality:check`, pero sí `pnpm migrations:check`; (b) sin sello, el pre-push sí lo invoca; (c) tras cambiar `pnpm-lock.yaml`, un sello antes válido deja de valer y el pre-push vuelve a invocarlo; (d) un push que solo borra refs no invoca `quality:check`.
+3. Un commit con alcance `full` en el repositorio temporal escribe sello; un commit con alcance `packages` o `none` no lo escribe; y un commit cuyo árbol cambia durante el gate no lo escribe.
+4. `scripts/ci-preflight.sh` ejecuta los tests nuevos.
+5. El pre-push real del worktree (`.husky/pre-push`) sigue ejecutando `pnpm migrations:check` antes de cualquier decisión.
+6. `doc/development.md` describe el comportamiento para personas en el mismo commit.
+7. No se usa `--no-verify`, no se instalan dependencias y el lockfile no cambia.

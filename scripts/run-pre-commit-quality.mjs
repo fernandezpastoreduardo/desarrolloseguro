@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { withHeavySlot } from "./heavy-gate.mjs";
 import { packageFilterArguments, selectPreCommitScope } from "./pre-commit-scope.mjs";
+import { captureTree, recordFullGateStamp } from "./gate-stamp-recorder.mjs";
 
 function run(command, args) {
   process.stdout.write(`pre-commit> ${command} ${args.join(" ")}\n`);
@@ -20,7 +21,15 @@ const scope = selectPreCommitScope(staged.stdout.split("\n").filter(Boolean));
 if (scope.kind === "none") {
   process.stdout.write("pre-commit: documentation only; the full gate runs on pre-push and in CI.\n");
 } else if (scope.kind === "full") {
+  const treeBefore = captureTree(process.cwd());
   await withHeavySlot(() => run("pnpm", ["quality:check"]), { label: "pre-commit quality:check" });
+  // El gate ha pasado: el sello solo se escribe si el alcance era completo y el árbol no cambió.
+  const stamp = recordFullGateStamp({ cwd: process.cwd(), scopeKind: scope.kind, treeBefore });
+  process.stdout.write(
+    stamp.recorded
+      ? `pre-commit: sello de gate escrito en ${stamp.path}\n`
+      : `pre-commit: sin sello de gate (${stamp.reason}); el push ejecutará quality:check completo.\n`,
+  );
 } else {
   const filters = packageFilterArguments(scope.packages);
   process.stdout.write(`pre-commit: packages ${scope.packages.join(", ")} and their dependents.\n`);
