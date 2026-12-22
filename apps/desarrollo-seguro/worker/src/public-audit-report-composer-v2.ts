@@ -10,6 +10,7 @@ import type {
   PublicAuditPublishedLegitimateInterestOptionsV2,
   PublicAuditPerformanceMeasurementV1,
 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   assemblePublicAuditReportV2,
 } from "./public-audit-report-assembler-v2.js";
@@ -21,7 +22,7 @@ const INPUT_KEYS = [
   "diagnostics", "limitations", "summaryCode",
 ];
 /** Campos opcionales de la entrada: ausentes, el informe no cambia. */
-const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements"];
+const OPTIONAL_INPUT_KEYS = ["legitimateInterestOptions", "performanceMeasurements", "consentStage"];
 
 export type PublicAuditReportComposerV2Input = {
   runComposition: PublicAuditRunComposerV2Result;
@@ -38,6 +39,8 @@ export type PublicAuditReportComposerV2Input = {
   legitimateInterestOptions?: PublicAuditPublishedLegitimateInterestOptionsV2;
   /** Filas de rendimiento (una por perfil). Ausentes, el informe y su evidencia no cambian. */
   performanceMeasurements?: PublicAuditPerformanceMeasurementV1[];
+  /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada: el informe no cambia. */
+  consentStage?: PublicAuditPublishedConsentStageV2;
 };
 
 export type PublicAuditReportComposerV2Result = {
@@ -77,6 +80,7 @@ export function composePublicAuditReportV2(
       facts: composition.captureFacts,
       ...(input.legitimateInterestOptions === undefined ? {} : { legitimateInterestOptions: input.legitimateInterestOptions }),
       ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+      ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     }, causalValidation, requestedUrl404Context);
     return { run: composition.run, report };
   } catch (error) {

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   parsePublicAuditPerformanceMeasurementsV1,
   type PublicAuditCaptureCaptureCauseV2,
@@ -102,23 +103,9 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       try {
         progress.emit("capture", "started");
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement);
-        // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Su resultado no cambia el informe (3a).
-        if (dependencies.consentStage === true) {
-          const consentLoads = await observeConsentStageLoads(
-            (url, stop, options) => dependencies.observeBeforeChoice(url, stop, options),
-            claim.targetUrl,
-            signal,
-          );
-          dependencies.onProgress({ stage: "consent_stage", code: consentLoads.ok ? "completed" : "failed" });
-          if (consentLoads.ok && dependencies.readCookiePolicy !== undefined) {
-            const decision = await decideConsentStageFromLoads({
-              loads: consentLoads.loads,
-              siteHostname: claim.hostname,
-              readCookiePolicy: dependencies.readCookiePolicy,
-            });
-            dependencies.onProgress({ stage: "consent_stage", code: decision });
-          }
-        }
+        // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Con la lectura de política, su valor
+        // publicable entra en el agregado (T5c, PR 1). Sin lectura o con la bandera apagada el informe no cambia.
+        const consentStage = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         progress.emit("capture", browser.progressCode);
@@ -136,6 +123,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          ...(consentStage === undefined ? {} : { consentStage }),
         });
         progress.emit("assembly", "completed");
         return result;
@@ -147,6 +135,33 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       }
     },
   };
+}
+
+/**
+ * Etapa de consentimiento de la bandera encendida: dos cargas y la lectura de la política. Unas cargas fallidas se
+ * publican como `indeterminate` con motivo `observation_failed` (causa concreta). Sin lectura de política no hay
+ * valor publicable y devuelve `undefined`. Nunca lanza: la progresión de la etapa es la misma de antes.
+ */
+async function observeConsentStage(
+  dependencies: PublicAuditV2BrowserProcessorDependencies,
+  claim: PublicAuditProcessorClaimV2,
+  signal: AbortSignal,
+): Promise<PublicAuditPublishedConsentStageV2 | undefined> {
+  const consentLoads = await observeConsentStageLoads(
+    (url, stop, options) => dependencies.observeBeforeChoice(url, stop, options),
+    claim.targetUrl,
+    signal,
+  );
+  dependencies.onProgress({ stage: "consent_stage", code: consentLoads.ok ? "completed" : "failed" });
+  if (!consentLoads.ok) return { status: "indeterminate", motive: "observation_failed" };
+  if (dependencies.readCookiePolicy === undefined) return undefined;
+  const decision = await decideConsentStageFromLoads({
+    loads: consentLoads.loads,
+    siteHostname: claim.hostname,
+    readCookiePolicy: dependencies.readCookiePolicy,
+  });
+  dependencies.onProgress({ stage: "consent_stage", code: decision.code });
+  return decision.consentStage;
 }
 
 /**

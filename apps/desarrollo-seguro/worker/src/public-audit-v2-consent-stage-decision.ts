@@ -7,6 +7,7 @@
  * - Si la lectura de la política lanza, se trata como «localizada sin leer» (`inaccessible`). El error no sale del módulo.
  * - El resultado es solo un código para el progreso. No se publica el valor de la etapa todavía (T3 y T5).
  */
+import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import type { PassiveCookiePolicyResult, PassiveCookiePolicyRecord } from "./public-audit-v2-cookie-policy-passive-record.js";
 import type { PolicyPageLink } from "./public-audit-v2-cookie-policy-link-selector.js";
 import type { PassiveCookiePolicyInput } from "./public-audit-v2-cookie-policy-passive-read.js";
@@ -16,13 +17,19 @@ import { publishConsentStage } from "./public-audit-v2-consent-stage-publication
 
 export type ConsentStageDecisionCode = "decided" | "indeterminate" | "policy_failed";
 
+/** Resultado de la decisión: el código para el progreso y el valor publicable de la etapa (T5c, PR 1). */
+export type ConsentStageDecisionResult = {
+  readonly code: ConsentStageDecisionCode;
+  readonly consentStage: PublicAuditPublishedConsentStageV2;
+};
+
 export type ReadCookiePolicy = (input: PassiveCookiePolicyInput) => Promise<PassiveCookiePolicyResult>;
 
 export async function decideConsentStageFromLoads(input: {
   loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad];
   siteHostname: string;
   readCookiePolicy: ReadCookiePolicy;
-}): Promise<ConsentStageDecisionCode> {
+}): Promise<ConsentStageDecisionResult> {
   const links = policyLinksOf(input.loads[0]);
   let policyFailed = false;
   let policy: PassiveCookiePolicyResult;
@@ -33,8 +40,10 @@ export async function decideConsentStageFromLoads(input: {
     policy = { status: "not_read", reason: "inaccessible" };
   }
   const publication = publishConsentStage({ loads: input.loads, cookiePolicy: consentStageCookiePolicyOf(policy) });
-  if (policyFailed) return "policy_failed";
-  return publication.diagnostic === null ? "decided" : "indeterminate";
+  const code: ConsentStageDecisionCode = policyFailed
+    ? "policy_failed"
+    : publication.diagnostic === null ? "decided" : "indeterminate";
+  return { code, consentStage: publication.consentStage };
 }
 
 /** Enlaces de la portada recogidos en la captura de la carga. Sin captura de enlaces, no hay candidatos. */
