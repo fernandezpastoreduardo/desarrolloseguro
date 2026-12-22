@@ -80,6 +80,8 @@ for (const { colorScheme, reducedMotion } of MODES) {
       region.setAttribute("data-journey-region", "1");
     });
     await page.clock.runFor(5_000);
+    await expect(page.getByRole("heading", { level: 2, name: "Informe listo" })).toBeVisible();
+    await page.clock.runFor(1_500);
     await expect(page).toHaveURL(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
     await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeFocused();
     const notice = page.locator(".ds-audit-v2__announcement[data-journey-region]");

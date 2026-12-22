@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { publicAuditV2AdmissionApi } from "../public-audit-v2-admission-api.js";
 import type { PublicAuditV2JobTarget } from "../public-audit-v2-routes.js";
 import { usePublicAuditV2Job, type PublicAuditV2JobLoader, type PublicAuditV2JobOptions } from "../use-public-audit-v2-job.js";
@@ -6,6 +6,7 @@ import { ProgressLinkError } from "./progress-link-error.js";
 import { presentProgress } from "./progress-presenter.js";
 import { ProgressSkeleton } from "./progress-skeleton.js";
 import { ProgressViewPanel } from "./progress-view.js";
+import { useReportOpening } from "./report-opening.js";
 import { useHeldJob } from "./use-held-job.js";
 
 const CLOCK_TICK_MS = 10_000;
@@ -32,19 +33,17 @@ export function PublicAuditV2ProgressPage({ target, ...rest }: PublicAuditV2Prog
 }
 
 function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, timeZone, onComplete }: Omit<PublicAuditV2ProgressPageProps, "target"> & { target: PublicAuditV2JobTarget }) {
-  const opened = useRef(false);
   const { tracked, resume } = usePublicAuditV2Job(api, target, options);
   const now = useClock(tracked.tracking === "active");
   const job = useHeldJob(tracked.job);
   const view = useMemo(() => (job === null ? null : presentProgress(job, now)), [job, now]);
 
-  useEffect(() => {
-    const report = view?.openReport;
-    if (!opened.current && onComplete && report) {
-      opened.current = true;
-      onComplete(report.reportId, target.hostname);
-    }
-  }, [view, onComplete, target.hostname]);
+  const openNow = useReportOpening({
+    jobId: target.jobId,
+    state: job?.state ?? null,
+    reportId: view?.openReport?.reportId ?? null,
+    onOpen: onComplete && ((reportId) => onComplete(reportId, target.hostname)),
+  });
 
   if (tracked.tracking === "error") {
     return (
@@ -58,7 +57,7 @@ function ProgressFollower({ target, api = publicAuditV2AdmissionApi, options, ti
   if (view === null) {
     return <ProgressSkeleton hostname={target.hostname} />;
   }
-  return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} timeZone={timeZone} />;
+  return <ProgressViewPanel view={view} tracking={tracked.tracking} onResume={resume} onOpenReport={openNow} timeZone={timeZone} />;
 }
 
 /** Reloj grueso para el tiempo transcurrido; solo corre mientras el seguimiento está activo. */

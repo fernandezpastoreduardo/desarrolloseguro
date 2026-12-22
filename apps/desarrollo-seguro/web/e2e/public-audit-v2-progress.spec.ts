@@ -152,6 +152,11 @@ test("opens the incomplete report automatically without a reload", async ({ page
     (window as Window & { liveRegion?: Element }).liveRegion = region;
   });
   await page.clock.runFor(5_000);
+  // P-3b: tras la transición en vivo se ve un momento el estado final antes de abrir el informe.
+  await expect(page.getByRole("heading", { level: 2, name: "Informe listo" })).toBeVisible();
+  await expect(page.getByText("Superado", { exact: true })).toHaveCount(7);
+  await expect(page).toHaveURL(PROGRESS_URL);
+  await page.clock.runFor(1_500);
   await expect(page).toHaveURL(`/app/v2/?audit-report=${reportId}&audit-host=${HOST}`);
   await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeFocused();
   await expect(page.getByText(`El análisis ha terminado. Se muestra el informe de ${HOST}.`)).toHaveCount(1);
