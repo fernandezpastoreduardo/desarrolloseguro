@@ -106,4 +106,5 @@ Escribe un dominio y pulsa **Buscar informes**: verás hasta 12 informes, del m�
 
 - El código vive en `apps/desarrollo-seguro/web/src/public-audit-v2/`: `ui/` (primitivas reutilizables), `copy/` (textos), `progress/` (vista de progreso) y `report/` (registro de bloques y un directorio `blocks/` con un presentador puro, un componente y su SCSS por bloque).
 - Añadir un bloque es añadir una definición en `report/report-block-registry.tsx`; el orden de lectura es el campo `order`.
+- La API devuelve la nota vigente de cada informe en `vigentScore` (`{ source: "v3" | "v2", value, ... }`). En el historial, `score` es la nota vigente, con `scoreSource` y `scoreProvisional`. Los informes sin `scoreV3` (antiguos o con la bandera apagada) son `source: "v2"`. La presentación todavía muestra la V2; el cambio de vista es una tarea aparte.
 - Las vistas se comprueban con pruebas unitarias, con el recorrido completo en Chromium (`e2e/public-audit-v2-journey.spec.ts`) y con Lighthouse en laboratorio (ver [ci-cd.md](ci-cd.md)).

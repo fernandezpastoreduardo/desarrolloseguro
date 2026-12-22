@@ -36,6 +36,17 @@ describe("published score V3 V2 field", () => {
     expect(parse({ ...SCORED, score: 0, coverage: 0 }).scoreV3).toMatchObject({ score: 0 });
   });
 
+  it("accepts the closed reason for a V3 input that the worker cannot build, without any numeric note", () => {
+    expect(parse({
+      score: null,
+      unavailableReason: "v3_input_unavailable",
+      appliedCap: null,
+      coverage: 0,
+      completeness: "partial",
+      provisional: false,
+    }).scoreV3).toMatchObject({ score: null, unavailableReason: "v3_input_unavailable", coverage: 0 });
+  });
+
   it("rejects values outside the closed vocabularies", () => {
     const bad = [
       { ...SCORED, appliedCap: 40 },

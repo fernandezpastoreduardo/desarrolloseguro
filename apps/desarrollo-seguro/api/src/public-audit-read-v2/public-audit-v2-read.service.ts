@@ -14,6 +14,10 @@ import {
   type PublicAuditPublishedReportV2,
 } from "@desarrolloseguro/core";
 import {
+  resolvePublicAuditVigentScoreV2,
+  type PublicAuditVigentScoreV2,
+} from "@desarrolloseguro/core/public-audit-vigent-score-v2";
+import {
   PUBLIC_AUDIT_V2_REPORT_READER,
   type PublicAuditV2ReportReader,
 } from "./public-audit-v2-read.tokens.js";
@@ -24,13 +28,22 @@ const STORAGE_UNAVAILABLE = "public_audit_v2_storage_unavailable";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
 const REPORT_V1 = "public-audit-published-report-v1";
 
+/**
+ * Entrada del historial. `score` es la nota vigente del informe (V3 si la tiene, V2 en otro caso); `scoreSource` dice cuál
+ * es y `scoreProvisional` si la V3 vigente es provisional. Los informes antiguos son siempre `scoreSource: "v2"`.
+ */
 export type PublicAuditV2HistoryEntry = {
   reportId: string;
   hostname: string;
   status: "complete" | "incomplete";
   completedAt: string;
   score: number | null;
+  scoreSource: "v3" | "v2";
+  scoreProvisional: boolean;
 };
+
+/** Informe publicado con su nota vigente explícita (`vigentScore`), además de `score` y `scoreV3` del DTO. */
+export type PublicAuditV2ReportResponse = PublicAuditPublishedReportV2 & { vigentScore: PublicAuditVigentScoreV2 };
 
 @Injectable()
 export class PublicAuditV2ReadService {
@@ -39,7 +52,7 @@ export class PublicAuditV2ReadService {
     private readonly reports: PublicAuditV2ReportReader,
   ) {}
 
-  async getReport(reportIdInput: unknown): Promise<PublicAuditPublishedReportV2> {
+  async getReport(reportIdInput: unknown): Promise<PublicAuditV2ReportResponse> {
     const reportId = normalizeReportId(reportIdInput);
     try {
       const stored = await this.reports.readReportAggregate(reportId);
@@ -47,7 +60,7 @@ export class PublicAuditV2ReadService {
       if (isV1Report(stored)) throw new NotFoundException(REPORT_NOT_FOUND);
       const report = parseStoredV2Report(stored);
       if (report.reportId !== reportId) throw new Error("public_audit_v2_report_identity_invalid");
-      return report;
+      return { ...report, vigentScore: resolvePublicAuditVigentScoreV2(report) };
     } catch (error) {
       if (error instanceof NotFoundException || error instanceof BadRequestException) throw error;
       throw new ServiceUnavailableException(STORAGE_UNAVAILABLE);
@@ -100,12 +113,15 @@ function getCausalRuleRefs(): readonly string[] {
 }
 
 function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2HistoryEntry {
+  const vigent = resolvePublicAuditVigentScoreV2(report);
   return {
     reportId: report.reportId,
     hostname: report.hostname,
     status: report.status,
     completedAt: report.completedAt,
-    score: report.score.value,
+    score: vigent.value,
+    scoreSource: vigent.source,
+    scoreProvisional: vigent.source === "v3" ? vigent.provisional : false,
   };
 }
 

@@ -27,6 +27,7 @@ import {
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import {
   annotateAfterRejectWithRecognition,
   annotateBrowserObservationWithRecognition,
@@ -58,6 +59,8 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * bandera está apagada: no se ejecuta nada y el informe no cambia. Sus fallos se convierten en filas `not_measured_failed`.
    */
   measurePerformance?(targetUrl: string, signal: AbortSignal): Promise<PublicAuditPerformanceMeasurementV1[]>;
+  /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
   catalog: PublicAuditTrackerCatalogV2;
   onProgress(progress: { stage: string; code: string }): void;
   now?: () => Date;
@@ -91,6 +94,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         const result = assembleIncompleteProcessorResultV2({
           measurement: runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance)), capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
+          ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
         });
         dependencies.onProgress({ stage: "assembly", code: "completed" });
         return result;

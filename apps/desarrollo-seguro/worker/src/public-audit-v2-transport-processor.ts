@@ -4,6 +4,7 @@ import {
   createPublicAuditV2NetworkStage,
   type PublicAuditTransportRunnerV2,
 } from "./public-audit-v2-network-stage.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 import type {
   PublicAuditProcessorClaimV2,
   PublicAuditProcessorResultV2,
@@ -16,6 +17,8 @@ export type PublicAuditV2TransportProcessorDependencies = {
   onProgress(progress: { stage: string; code: string }): void;
   now?: () => Date;
   createId?: () => string;
+  /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
 };
 
 /**
@@ -37,6 +40,7 @@ export function createPublicAuditV2TransportProcessor(dependencies: PublicAuditV
       try {
         const result = assembleIncompleteProcessorResultV2({
           measurement, capture: measurement.capture, targetUrl: claim.targetUrl, createId,
+          ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
         });
         dependencies.onProgress({ stage: "assembly", code: "completed" });
         return result;

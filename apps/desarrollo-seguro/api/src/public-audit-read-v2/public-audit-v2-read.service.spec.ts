@@ -38,6 +38,10 @@ describe("PublicAuditV2ReadService", () => {
       hostname: HOSTNAME,
       policyVersion: "public-audit-published-report-v2",
     });
+    // Informe antiguo sin scoreV3: la nota vigente es la V2, explícita en la respuesta.
+    await expect(service.getReport(REPORT_ID)).resolves.toMatchObject({
+      vigentScore: { source: "v2", value: 100 },
+    });
     expect(readReportAggregate).toHaveBeenCalledWith(REPORT_ID);
   });
 
@@ -75,8 +79,8 @@ describe("PublicAuditV2ReadService", () => {
     const service = new PublicAuditV2ReadService({ readReportAggregate: vi.fn(), readHistory });
 
     await expect(service.getHistory("EXAMPLE.ORG.")).resolves.toEqual([
-      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100 },
-      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100 },
+      { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, scoreSource: "v2", scoreProvisional: false },
+      { reportId: "123e4567-e89b-42d3-a456-426614174200", hostname: HOSTNAME, status: "complete", completedAt: "2026-12-11T10:01:00.000Z", score: 100, scoreSource: "v2", scoreProvisional: false },
     ]);
     expect(readHistory).toHaveBeenCalledWith(HOSTNAME, 12);
   });

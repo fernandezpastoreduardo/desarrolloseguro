@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest";
+import {
+  publishPublicAuditScoreV3,
+  resolvePublicAuditScoreV3ForReport,
+  type PublicAuditScoreV3PublicationSource,
+} from "./public-audit-v2-score-v3-publication.js";
+
+const scored = (score: number) => ({ status: "scored" as const, score });
+
+const COMPLETE_SOURCE: PublicAuditScoreV3PublicationSource = {
+  dimensions: { privacy: scored(50), legal: scored(100), performance: scored(70) },
+  consentStage: "not_applicable",
+  nonExemptCookiesBeforeChoice: false,
+  activeFindings: [],
+};
+
+describe("publishPublicAuditScoreV3", () => {
+  it("publishes the module note from a complete observation and a buildable input", () => {
+    expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: COMPLETE_SOURCE })).toEqual({
+      score: 74,
+      unavailableReason: null,
+      appliedCap: null,
+      coverage: 100,
+      completeness: "complete",
+      provisional: false,
+    });
+  });
+
+  it("publishes a provisional note without any seal field when the absence stage is pending", () => {
+    const published = publishPublicAuditScoreV3({
+      essentialObservation: "complete",
+      source: { ...COMPLETE_SOURCE, nonExemptCookiesBeforeChoice: true },
+    });
+    expect(published).toMatchObject({ score: 74, completeness: "partial", provisional: true });
+    expect(published).not.toHaveProperty("sealAllowed");
+  });
+
+  it("publishes the closed reason essential_observation_incomplete when the observation is not complete", () => {
+    for (const essentialObservation of ["incomplete", "failed"] as const) {
+      expect(publishPublicAuditScoreV3({ essentialObservation })).toEqual({
+        score: null,
+        unavailableReason: "essential_observation_incomplete",
+        appliedCap: null,
+        coverage: 0,
+        completeness: "partial",
+        provisional: false,
+      });
+      expect(publishPublicAuditScoreV3({ essentialObservation, source: COMPLETE_SOURCE }))
+        .toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
+    }
+  });
+
+  it("publishes v3_input_unavailable, with no numeric note, when a complete observation has no buildable input", () => {
+    expect(publishPublicAuditScoreV3({ essentialObservation: "complete" })).toEqual({
+      score: null,
+      unavailableReason: "v3_input_unavailable",
+      appliedCap: null,
+      coverage: 0,
+      completeness: "partial",
+      provisional: false,
+    });
+  });
+
+  it("turns an invalid input rejected by the scoring module into v3_input_unavailable", () => {
+    const invalid = { ...COMPLETE_SOURCE, dimensions: { privacy: scored(101), legal: scored(100), performance: scored(70) } };
+    expect(publishPublicAuditScoreV3({ essentialObservation: "complete", source: invalid }))
+      .toMatchObject({ score: null, unavailableReason: "v3_input_unavailable" });
+  });
+});
+
+describe("resolvePublicAuditScoreV3ForReport", () => {
+  it("returns nothing when the option is absent or the flag is off, so the report does not change", () => {
+    expect(resolvePublicAuditScoreV3ForReport(undefined, "complete")).toBeUndefined();
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: false }, "complete")).toBeUndefined();
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: false }, "incomplete")).toBeUndefined();
+  });
+
+  it("publishes the block when the flag is on, with or without a source", () => {
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: true, source: COMPLETE_SOURCE }, "complete"))
+      .toMatchObject({ score: 74 });
+    expect(resolvePublicAuditScoreV3ForReport({ enabled: true }, "incomplete"))
+      .toMatchObject({ score: null, unavailableReason: "essential_observation_incomplete" });
+  });
+});
