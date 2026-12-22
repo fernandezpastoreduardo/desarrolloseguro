@@ -65,7 +65,7 @@ describe("consentStageLoadOf", () => {
     expect(load.controlNodes).toEqual(CAPTURE.controlNodes);
     expect(load.cleanProfile).toBe(true);
     expect(load.passiveObservation).toBe(true);
-    expect(load.viewport).toBeNull();
+    expect(load.viewport).toEqual({ width: 1350, height: 940 });
   });
 
   it("leaves the snapshot undefined when the capture is a read failure", () => {
