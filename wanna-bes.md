@@ -481,3 +481,7 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 ## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
 
 Aplazado por decisión del desarrollador (2026-12-22). El catálogo `worker/src/public-audit-v2-cmp-signature-catalog.ts` no tiene contenedores de CMP con fuente oficial verificada (solo identificadores de controles). El criterio «información sobre cookies» (diálogo o región con vocabulario de cookies) cubre el MVP. Verificar las fuentes oficiales de los contenedores de Cookiebot y OneTrust (y de otros CMP del catálogo, p. ej. Iubenda) y añadirlos al catálogo con su `source`, subiendo `CMP_SIGNATURE_CATALOG_VERSION`. Su especificación vive en [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9, Q13.
+
+## Registro pasivo de la política con declaraciones técnicas o necesarias
+
+Aplazado por decisión del agente principal (2026-12-22, opción B, revisable). La lectura pasiva de la política de cookies (CP3) solo conserva las cinco categorías de R1. Una cookie no reconocida que la política declara técnica o necesaria se clasifica `undeclared`, no `declared_technical` (Q6 de [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md), sección 9). Opción A: ampliar el registro para conservar también esas declaraciones, con su cambio de spec y pruebas, y distinguir `declared_technical`.
