@@ -82,11 +82,24 @@ async function readOwner(slotDirectory) {
   }
 }
 
-async function isStale(slotDirectory, now) {
+// Devuelve null si la ruta ya no existe: otra ejecución la liberó entre la comprobación y el stat.
+async function statOrNull(path) {
+  try {
+    return await stat(path);
+  } catch (error) {
+    if (error.code === "ENOENT") return null;
+    throw error;
+  }
+}
+
+// Una plaza que desaparece mientras se evalúa ya está libre: no es obsoleta, y el bucle de
+// adquisición la volverá a intentar en la siguiente vuelta.
+export async function isStale(slotDirectory, now) {
   const owner = await readOwner(slotDirectory);
   if (owner === null) {
-    const { mtimeMs } = await stat(slotDirectory);
-    return now - mtimeMs > INITIALIZING_GRACE_MS;
+    const stats = await statOrNull(slotDirectory);
+    if (stats === null) return false;
+    return now - stats.mtimeMs > INITIALIZING_GRACE_MS;
   }
   if (!isProcessAlive(owner.pid)) return true;
   return now - owner.startedAt > STALE_OWNER_AGE_MS;
@@ -112,7 +125,9 @@ async function removeOrphanedTombstones(root, now) {
   for (const entry of await readdir(root)) {
     if (!entry.includes(TOMBSTONE_MARKER)) continue;
     const path = join(root, entry);
-    if (now - (await stat(path)).mtimeMs > INITIALIZING_GRACE_MS) {
+    const stats = await statOrNull(path);
+    if (stats === null) continue;
+    if (now - stats.mtimeMs > INITIALIZING_GRACE_MS) {
       await rm(path, { recursive: true, force: true });
     }
   }

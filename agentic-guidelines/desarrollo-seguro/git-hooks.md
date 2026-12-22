@@ -18,6 +18,7 @@ Que Git ejecute realmente las comprobaciones locales sin repetir trabajo: pre-co
    - plazas como directorios `${TMPDIR:-/tmp}/ds-heavy-gate/slot-<n>` creados con `mkdir`; por defecto 3, configurables con `DS_HEAVY_GATE_SLOTS` (entero positivo, si no es válido el hook falla);
    - espera con backoff y mensaje `esperando plaza de suite pesada (n/N)`; tiempo máximo `DS_HEAVY_GATE_TIMEOUT_MS` (por defecto 45 min), tras el cual falla sin ejecutar la suite;
    - la plaza se libera en cualquier salida (fin, error o señal); las plazas de procesos muertos o de más de 6 horas se recuperan;
+   - una plaza ajena que desaparece mientras se evalúa (otro proceso la libera entre el `mkdir` con `EEXIST` y la comprobación de obsolescencia) no es obsoleta ni provoca error: se considera libre y la adquisición la reintenta en la siguiente vuelta;
    - `DS_HEAVY_GATE_DISABLED=1` es la única forma de saltarlo, y debe ser explícita;
    - un agente no debe lanzar suites pesadas fuera del semáforo (por ejemplo, `vitest` o `pnpm test` directos en paralelo con otros agentes sin `heavy-gate`) cuando otros agentes puedan estar activos.
 
