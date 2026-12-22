@@ -69,6 +69,13 @@ import {
   buildPublicAuditTrackerIdentifierAfterRejectFindingV1,
   collectPublicAuditTrackerIdentifierAfterRejectGroupsV1,
 } from "./public-audit-tracker-identifier-after-reject-v1.js";
+import {
+  PUBLIC_AUDIT_NO_NOTICE_UNEXEMPT_COOKIES_FINDING_CODE_V1,
+  PUBLIC_AUDIT_NO_NOTICE_UNEXEMPT_COOKIES_RULE_V1,
+  PUBLIC_AUDIT_NO_NOTICE_UNEXEMPT_COOKIES_SEVERITY_V1,
+  collectPublicAuditNoNoticeEvidenceRefsV1,
+} from "./public-audit-no-notice-unexempt-cookies-v1.js";
+import { PUBLIC_AUDIT_TRACKER_STORAGE_LEGAL_SOURCE_REF_V1 } from "./public-audit-tracker-storage-legal-basis-v1.js";
 
 const REQUESTED_URL_UNAVAILABLE_404 = "requested_url_unavailable_404_v1";
 
@@ -155,9 +162,20 @@ function validateTrackerStorageBeforeChoiceGroup(
   const expected = buildPublicAuditTrackerStorageFindingV1(finding.findingId, provider.evidenceRefs);
   if (expected.severity !== finding.severity || !sameRefs(expected.sourceRefs, finding.sourceRefs) ||
       !sameRefs(expected.legalBasisRefs, finding.legalBasisRefs) || !sameRefs(provider.evidenceRefs, group.evidenceRefs)) return false;
+  return publishedStorageRowsMatchMeasured(provider.evidenceRefs, context);
+}
+
+/**
+ * Verifies that every cited cookie or web-storage row was published exactly as measured: same kind, phase, host and
+ * catalog recognition. Shared by the tracker-storage rules that cite before-choice rows.
+ */
+function publishedStorageRowsMatchMeasured(
+  evidenceRefs: readonly string[],
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
   const publishedEvidence = new Map(context.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
   const measured = new Map(context.run.deterministicMeasurements.evidence.map((evidence) => [evidence.evidenceRef, evidence]));
-  return provider.evidenceRefs.every((evidenceRef) => {
+  return evidenceRefs.every((evidenceRef) => {
     const published = publishedEvidence.get(evidenceRef);
     const measurement = measured.get(evidenceRef);
     return isRecord(published) && isRecord(measurement) &&
@@ -168,6 +186,28 @@ function validateTrackerStorageBeforeChoiceGroup(
       published.recognition.providerId === measurement.recognition.providerId &&
       published.recognition.category === measurement.recognition.category;
   });
+}
+
+/**
+ * Verifies the absence-of-notice finding: one accredited, confirmed, grave legal finding that cites exactly the
+ * before-choice unexempt-cookie rows of the measurement (all providers, no row twice), each published as measured.
+ * Core cannot see the visual state: that the absence was accredited (two loads, Luna) is checked by the worker.
+ */
+function validateNoNoticeUnexemptCookiesGroup(
+  group: PublicAuditFactGroupV2,
+  context: PublicAuditCausalGroupValidationContextV2,
+): boolean {
+  if (group.findingIds.length !== 1) return false;
+  const finding = context.findings.find(({ findingId }) => findingId === group.findingIds[0]);
+  if (!finding || finding.findingCode !== PUBLIC_AUDIT_NO_NOTICE_UNEXEMPT_COOKIES_FINDING_CODE_V1 ||
+      finding.status !== "accredited" || finding.classification !== "legal" ||
+      finding.certainty !== "confirmed" || finding.phase !== "before_consent" ||
+      finding.severity !== PUBLIC_AUDIT_NO_NOTICE_UNEXEMPT_COOKIES_SEVERITY_V1) return false;
+  const legalSource = [PUBLIC_AUDIT_TRACKER_STORAGE_LEGAL_SOURCE_REF_V1];
+  if (!sameRefs(legalSource, finding.sourceRefs) || !sameRefs(legalSource, finding.legalBasisRefs)) return false;
+  const expectedRefs = collectPublicAuditNoNoticeEvidenceRefsV1(context.run);
+  if (expectedRefs.length === 0 || !sameRefs(expectedRefs, finding.evidenceRefs) || !sameRefs(expectedRefs, group.evidenceRefs)) return false;
+  return publishedStorageRowsMatchMeasured(expectedRefs, context);
 }
 
 /**
@@ -415,6 +455,11 @@ export function validatePublicAuditCausalGroupV1(
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
         Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
       return validateTrackerStorageBeforeChoiceGroup(group, context);
+    }
+    if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_NO_NOTICE_UNEXEMPT_COOKIES_RULE_V1 &&
+        Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&
+        Array.isArray(context.findings) && Array.isArray(context.evidence) && isRecord(context.run)) {
+      return validateNoNoticeUnexemptCookiesGroup(group, context);
     }
     if (isRecord(group) && group.causalRuleRef === PUBLIC_AUDIT_TRACKER_REQUEST_AFTER_REJECT_RULE_V1 &&
         Array.isArray(group.findingIds) && Array.isArray(group.evidenceRefs) && isRecord(context) &&

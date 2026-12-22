@@ -17,6 +17,15 @@ describe("MetricTile", () => {
     expect(screen.getByText("0")).toBeInTheDocument();
   });
 
+  it("con texto de sustitución («Sin dato») lo muestra visible, sin cifra ni «—» y sin la coletilla «no medido»", () => {
+    const { container } = render(<MetricTile state="not-measured" label="Bloqueo (TBT)" placeholder="Sin dato" />);
+    expect(container.querySelector(".ds-metric-tile__figure")).not.toHaveAttribute("aria-hidden");
+    expect(container).toHaveTextContent("Sin dato");
+    expect(container).not.toHaveTextContent("—");
+    expect(container).not.toHaveTextContent("no medido");
+    expect(container.querySelector(".ds-metric-tile__unit")).toBeNull();
+  });
+
   it("no medido no muestra ninguna cifra: solo «—» oculto a lectores y «no medido» en texto", () => {
     const { container } = render(<MetricTile state="not-measured" label="Almacenamiento web" />);
     expect(container.querySelector(".ds-metric-tile__figure")).toHaveAttribute("aria-hidden", "true");

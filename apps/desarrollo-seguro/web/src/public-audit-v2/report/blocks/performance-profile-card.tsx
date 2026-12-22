@@ -1,4 +1,4 @@
-import { PERFORMANCE_COPY } from "../../copy/performance-copy.js";
+import { PERFORMANCE_APPROVED_COPY, PERFORMANCE_COPY } from "../../copy/performance-copy.js";
 import { REPORT_STATE_COPY } from "../../copy/report-state-copy.js";
 import { MetricTile } from "../../ui/metric-tile.js";
 import { StateBadge } from "../../ui/state-badge.js";
@@ -31,7 +31,7 @@ export function PerformanceProfileCard({ profile }: { profile: PerformanceProfil
           tile.state === "measured" ? (
             <MetricTile key={tile.key} role="listitem" state="measured" label={tile.label} value={tile.value} unit={tile.unit || undefined} />
           ) : (
-            <MetricTile key={tile.key} role="listitem" state="not-measured" label={tile.label} />
+            <MetricTile key={tile.key} role="listitem" state="not-measured" label={tile.label} placeholder={PERFORMANCE_APPROVED_COPY.noData} />
           ),
         )}
       </div>

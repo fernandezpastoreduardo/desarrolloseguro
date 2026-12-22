@@ -9,11 +9,16 @@ import { ConnectionSecurityBlock } from "./blocks/connection-security-block.js";
 import { ConsentJourneyBlock } from "./blocks/consent-journey-block.js";
 import { CoverageBlock } from "./blocks/coverage-block.js";
 import { selectCoverage } from "./blocks/coverage-model.js";
+import { AccessibilityBlock } from "./blocks/accessibility-block.js";
+import { ACCESSIBILITY_BLOCK_ORDER, selectAccessibility, type AccessibilityModel } from "./blocks/accessibility-presenter.js";
+import { ACCESSIBILITY_BLOCK_ID } from "../copy/accessibility-copy.js";
 import { DataFlowsBlock } from "./blocks/data-flows-block.js";
 import { MethodBlock } from "./blocks/method-block.js";
 import { selectMethod } from "./blocks/method-model.js";
 import { SourcesBlock } from "./blocks/sources-block.js";
 import { selectSources } from "./blocks/sources-model.js";
+import { PerformanceBlock } from "./blocks/performance-block.js";
+import { PERFORMANCE_BLOCK_ORDER, selectPerformance, type PerformanceModel } from "./blocks/performance-presenter.js";
 import { LegitimateInterestBlock } from "./blocks/legitimate-interest-block.js";
 import { selectLegitimateInterestOptions, type LegitimateInterestModel } from "./blocks/legitimate-interest-presenter.js";
 
@@ -71,6 +76,14 @@ export const REPORT_BLOCKS: readonly BoundReportBlock[] = [
   bindReportBlock<PublicAuditPublishedReportV2>({
     id: "measurements", order: 130, select: (report) => (isV2(report) ? report : null),
     Component: ({ model }) => <ConnectionSecurityBlock report={model} />,
+  }),
+  bindReportBlock<PerformanceModel>({
+    id: "performance", order: PERFORMANCE_BLOCK_ORDER, select: selectPerformance,
+    Component: ({ model }) => <PerformanceBlock model={model} />,
+  }),
+  bindReportBlock<AccessibilityModel>({
+    id: ACCESSIBILITY_BLOCK_ID, order: ACCESSIBILITY_BLOCK_ORDER, select: selectAccessibility,
+    Component: ({ model }) => <AccessibilityBlock model={model} />,
   }),
   bindReportBlock<EvidenceModel>({
     id: "browser-state", order: 60, select: selectBrowserEvidence,

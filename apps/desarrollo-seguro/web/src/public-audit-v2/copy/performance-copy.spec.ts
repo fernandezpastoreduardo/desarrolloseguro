@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { REPORT_STATE_COPY } from "./report-state-copy.js";
-import { PERFORMANCE_COPY, PERFORMANCE_PENDING_COPY } from "./performance-copy.js";
+import { PERFORMANCE_COPY, PERFORMANCE_APPROVED_COPY, PERFORMANCE_TECHNICAL_COPY } from "./performance-copy.js";
 
 // Este paquete no declara tipos de Node: se tipa a mano lo mínimo de node:fs. Vitest se ejecuta desde apps/desarrollo-seguro/web.
 interface NodeFs {
@@ -37,13 +37,34 @@ describe("copy del bloque de rendimiento", () => {
     expect(REPORT_STATE_COPY.incomplete.label).toBe("Incompleto");
   });
 
-  it("los ocho textos de la Consulta 13 B siguen pendientes de aprobación: el objeto existe y tiene exactamente ocho textos", () => {
-    expect(Object.keys(PERFORMANCE_PENDING_COPY)).toHaveLength(8);
-    for (const text of Object.values(PERFORMANCE_PENDING_COPY)) expect(text.trim()).not.toBe("");
+  it("los textos B1-B11 son los literales del dictamen n.º 18, más el texto global y «Sin dato»", () => {
+    expect(Object.keys(PERFORMANCE_APPROVED_COPY)).toHaveLength(14);
+    expect(PERFORMANCE_APPROVED_COPY).toMatchObject({
+      globalNote: "Mediciones realizadas en condiciones de prueba. Los resultados pueden variar según el dispositivo, la conexión y el contenido servido por la página.",
+      throttlingMobile: "Perfil móvil con condiciones simuladas de conexión y procesamiento.",
+      throttlingDesktop: "Sin limitaciones adicionales de conexión ni de procesamiento aplicadas por la prueba.",
+      causeBudget: "No se obtuvo una medición completa dentro del tiempo previsto para esta etapa.",
+      causeFailed: "No se pudo completar la medición en esta ocasión.",
+      ttfb: "Tiempo hasta recibir el primer byte (TTFB)",
+      scoreLabel: "Puntuación técnica de rendimiento del perfil (0–100)",
+      scoreNote: "Esta puntuación corresponde a la medición técnica de rendimiento del perfil y no equivale a la Evaluación global de DesarrolloSeguro.",
+      comparisonTitle: "Móvil y escritorio, lado a lado",
+      technicalSummary: "Detalle técnico: mediciones de rendimiento",
+      rawValuesTitle: "Valores numéricos por perfil",
+      unitsNote: "Tiempos en milisegundos (ms), CLS sin unidad, datos transferidos en bytes y puntuación en una escala de 0 a 100. Cuando un valor no está disponible, se indica como Sin dato.",
+      scaleNote: "Las barras solo permiten comparar móvil y escritorio dentro de una misma medición. No son comparables entre mediciones diferentes.",
+      noData: "Sin dato",
+    });
+    for (const text of Object.values(PERFORMANCE_APPROVED_COPY)) expect(text.trim()).not.toBe("");
+  });
+
+  it("ningún texto nombra campos del contrato", () => {
+    const all = [...Object.values(PERFORMANCE_APPROVED_COPY), ...Object.values(PERFORMANCE_TECHNICAL_COPY)].join(" ");
+    expect(all).not.toMatch(/transferBytes|fcpMs|lcpMs|tbtMs|ttfbMs|scoringVersion|observedAt|evidenceRef|\bnull\b|\bscore\b/u);
   });
 
   it("ningún texto usa vocabulario valorativo ni jurídico prohibido", () => {
-    const all = [...Object.values(PERFORMANCE_PENDING_COPY), PERFORMANCE_COPY.meaning, PERFORMANCE_COPY.title].join(" ");
+    const all = [...Object.values(PERFORMANCE_APPROVED_COPY), PERFORMANCE_COPY.meaning, PERFORMANCE_COPY.title].join(" ");
     expect(all).not.toMatch(/cumple|incumpl|infracci|riesgo|sanci|bueno|malo|rápid|lent[ao] (?!simulada)/iu);
   });
 });
