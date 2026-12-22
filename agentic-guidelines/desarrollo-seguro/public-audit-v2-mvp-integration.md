@@ -145,6 +145,13 @@ Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es
 - **Archivos:** captura de observación previa al consentimiento en el worker (`worker/src/public-audit-v2-browser-*.ts`), junto con el detector ya implementado (`public-audit-v2-consent-control-detector.ts`).
 - **Qué hace:** en la fase `before_consent`, checkpoint `initial`, marca la lectura de almacenamiento como completa o no, y ejecuta el detector de controles de consentimiento sobre el DOM renderizado, no solo el de rechazo. Dos cargas independientes con navegador nuevo, escritorio 1350×940, es-ES, salida UE (criterio 23 de consent-not-applicable).
 - **Criterios de aceptación:** T2b-AC1 dos cargas con perfil limpio, sin interacción (D1). T2b-AC2 el tiempo de las dos cargas en paralelo cabe en el presupuesto de observación; se mide y se registra. T2b-AC3 un control de consentimiento visible se detecta en la carga y se refleja en `consentControls`.
+- **Troceo (decidido por el desarrollador, 2026-12-22, sección 9, Q13 a Q15).** La tarea se divide en seis piezas que se implementan en orden:
+  1. Contrato de transporte de la captura previa a elegir (`consentStageCapture`: snapshot acotado y nodos de control) en `run-contract`, sin cambiar el ejecutor. **Estado (2026-12-22): implementada en `feat/v2-mvp-t2b-consent-wiring`.** Módulo `worker/src/public-audit-v2-consent-stage-transport.ts`, validado por `public-audit-v2-browser-observation-validator.ts` y, por tanto, por `parsePublicAuditV2BrowserRunOutput`. Solo puede aparecer en observaciones `observed`; su ausencia no cambia el contrato.
+  2. Captura en el ejecutor (snapshot y nodos de control antes de elegir) detrás de `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, con integración Chromium con fixture con y sin control.
+  3. Dos cargas independientes en el procesador, cada una con su presupuesto.
+  4. Glue puro: adaptador más `decideConsentStage`; cualquier error se convierte en `indeterminate` con `observation_failed` y detalle `observation_read_failed`.
+  5. Propagación de `consentStage` por capture, aggregate, composer y assembler, con regresión de bandera apagada.
+  6. Recorrido integrado en orden (E1 a E8, sección 7), flags en `compose.production.yaml`, documentación y limpieza de `wanna-bes.md`.
 - **Pruebas:** módulo del cableado; **integración con Chromium real** en loopback (fixture local con y sin control de consentimiento, con y sin cookie no exenta). Obligatorio ejecutar desde el primer intento con acceso elevado a loopback (norma operativa de hooks y loopback).
 - **Bandera:** `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, valor por defecto `false` en código.
 
@@ -216,6 +223,10 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
 - **Q10. Dictamen #15 y NA4.** Decidido por el orquestador/desarrollador: el dictamen #15 ya está en `main` (PR #346). NA4 queda desbloqueado por los dictámenes #11 y #15. Se corrige la spec de consentimiento en ese punto.
 - **Q11. Pesos de la V3.** Decidido por el desarrollador (2026-12-22, sustituye a la decisión anterior de 40/40/20): Privacidad 45, Cumplimiento legal 45, Rendimiento 10; con rendimiento menor de 80, Privacidad 40, Cumplimiento legal 40 y Rendimiento 20. Mismo umbral 80, sin segundo umbral. Un único parámetro versionado (`worker/src/public-audit-v2-score-v3-weights.ts`). Detalle en `public-audit-v2-scoring-dimensions.md`, «Nota final». La distribución latente queda fuera del MVP.
 - **Q12. Persistencia de V2 y V3.** Decidido por el orquestador/desarrollador: la V3 sustituye a la V2 en informes nuevos. Los informes antiguos conservan su nota V2. Los informes nuevos persisten ambas versiones (`score` y `scoreV3`); la vista muestra la V3 cuando existe.
+
+- **Q13. Contexto de consentimiento de un control (`consentContainer`, T2b).** Decidido por el desarrollador (2026-12-22): un control tiene contexto si está dentro de un contenedor de un CMP del catálogo (`public-audit-v2-cmp-signature-catalog.ts`) **o** dentro de un diálogo o región que contiene información sobre cookies. Basta con cualquiera de las dos condiciones. Aplica el dictamen #14, 14.1, en su parte de contexto obligatorio.
+- **Q14. Corroboración de `ambiguous` (T2b).** Decidido por el desarrollador (2026-12-22): un control `ambiguous` (p. ej. «OK», «De acuerdo») queda corroborado solo si, en el mismo mecanismo o contenedor, existe otro control con contexto de aceptar, rechazar o configurar. Si no, queda sin corroboración (dictamen #13, 2.a).
+- **Q15. Dos cargas y presupuesto (T2b).** Decidido por el desarrollador (2026-12-22): las dos cargas son independientes, cada una con navegador nuevo y **su propio presupuesto de observación**. No comparten presupuesto de la ejecución.
 
 ## 10. Relación con otras specs
 
