@@ -64,7 +64,7 @@ Salida: `PublicAuditV2BrowserObservation` con `status` (`observed` | `failed`), 
 - Con 401 peticiones de terceros, cookies o claves, el resultado es `failed` con `request_budget_exceeded`; con 400 es `observed`.
 - Sin `proxyUrl` válida, o con una `http://` con credenciales, ruta o consulta, el resultado es `invalid_proxy` y el lanzador no se invoca.
 - Una petición bloqueada por la puerta (POST, esquema o puerto no permitido, IP literal) no aparece en `thirdPartyRequests` y se cuenta en `discardedEntries`, con independencia del orden entre el evento `request` y el bloqueo.
-- La redirección interna de Chromium por HSTS (307 con `non-authoritative-reason: HSTS`) no aparece en `thirdPartyRequests` ni cuenta en `discardedEntries`; la petición `https` que la sustituye sí aparece. Una redirección 301 o 302 de red sigue registrándose como antes. Prueba unitaria del tracker con respuestas simuladas (el HSTS no es reproducible de forma determinista en Chromium con certificado autofirmado).
+- La redirección interna de Chromium por HSTS (307 con `non-authoritative-reason: HSTS`) no aparece en `thirdPartyRequests` ni cuenta en `discardedEntries`; la petición `https` que la sustituye sí aparece. Una redirección 301 o 302 de red sigue registrándose como antes. Prueba unitaria del tracker con respuestas simuladas (la prueba unitaria simula la respuesta; el laboratorio HTTPS con túnel de la sección siguiente reproduce el HSTS en Chromium real).
 - Superar 1000 peticiones por la puerta o 64 MiB recibidos produce `request_budget_exceeded`; superar el tiempo total produce `navigation_timeout`.
 - Un aborto antes de lanzar no crea navegador; un aborto durante la espera cierra navegador y contexto.
 - Los errores de lanzamiento, timeout y navegación se traducen al código correcto sin lanzar excepciones.
@@ -73,6 +73,24 @@ Salida: `PublicAuditV2BrowserObservation` con `status` (`observed` | `failed`), 
 ## Limitaciones conocidas
 
 - El test con Chromium real levanta un proxy HTTP loopback mínimo que reenvía al servidor de fixtures y registra los hostnames recibidos. Las URL usan el puerto implícito 80, porque la puerta solo admite 80/443. Verifica metadatos y que la salida pasa por el proxy, no tráfico de red real hacia terceros.
+- Las pruebas de Google Analytics por `http://` con Chromium real usan el laboratorio HTTPS de la sección siguiente. Son las únicas que negocian TLS con un certificado efímero autofirmado.
+
+## Laboratorio HTTPS para analítica por `http://` hacia dominios HSTS
+
+Alcance: solo el laboratorio de pruebas del worker (`public-audit-v2-browser-observation.chromium.integration.spec.ts`). No cambia el módulo de observación, la puerta de peticiones ni los argumentos de lanzamiento de producción.
+
+Reglas:
+- Un servidor TLS loopback sirve `www.google-analytics.com` con un certificado efímero autofirmado generado en el test (`createEphemeralHttpsFixture`, fuera del repositorio).
+- El proxy de prueba acepta `CONNECT` solo hacia `www.google-analytics.com:443`, lo tuneliza al servidor TLS y el servidor reenvía al servidor de fixtures. Cualquier otro `CONNECT` se destruye, como hasta ahora.
+- El lanzador de prueba añade `--ignore-certificate-errors` solo en estas pruebas. Producción no lo usa.
+- Los hostnames recibidos por el proxy incluyen `www.google-analytics.com` y se registran como el resto.
+
+Criterios de aceptación:
+- Las cuatro pruebas de Google Analytics por `http://` (sin saltar) pasan en Chromium real: prueba de la proof almacenada, de la escritura solo en recarga, de la proof repetida y de ambas proofs.
+- Chromium convierte la petición `http://` en una redirección interna por HSTS que no llega al proxy, y la petición `https://` sí llega al proxy por el túnel y aparece en `thirdPartyRequests` con `hasIdentifierParam: true`.
+- Ningún valor de identificador aparece en la salida serializada.
+- Si el ejecutable de Chromium no existe, las pruebas se saltan con el mismo motivo que el resto del archivo.
+
 - Un frame que no expone su almacenamiento (sandbox, desmontado) se ignora y cuenta en `discardedEntries`; no hace fallar la observación.
 - Duplicados: `(name, domain)` en cookies y `(storageKind, keyName, hostname)` en almacenamiento se conservan una vez, la primera. Las repeticiones cuentan en `discardedEntries`.
 - Redirección: las peticiones al host final de la portada no cuentan como terceros (se descartan y cuentan en `discardedEntries`). Las cookies de ese host no se atribuyen como primera parte. Solo producen falsos negativos, nunca acusaciones.

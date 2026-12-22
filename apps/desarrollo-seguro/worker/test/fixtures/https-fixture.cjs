@@ -6,8 +6,8 @@ const { join } = require("node:path");
 const fixtureHostname = "scan-fixture.example.net";
 const openSslExecutable = "/usr/bin/openssl";
 
-/** Creates test-only TLS material in a private temporary directory. */
-function createEphemeralHttpsFixture() {
+/** Creates test-only TLS material in a private temporary directory, for `hostname` (por defecto el fixture). */
+function createEphemeralHttpsFixture(hostname = fixtureHostname) {
   const directory = mkdtempSync(join(tmpdir(), "development-security-https-fixture-"));
   const certificatePath = join(directory, "fixture.crt");
   const privateKeyPath = join(directory, "fixture.key");
@@ -22,9 +22,9 @@ function createEphemeralHttpsFixture() {
       "-days",
       "1",
       "-subj",
-      `/CN=${fixtureHostname}`,
+      `/CN=${hostname}`,
       "-addext",
-      `subjectAltName=DNS:${fixtureHostname}`,
+      `subjectAltName=DNS:${hostname}`,
       "-addext",
       "basicConstraints=critical,CA:FALSE",
       "-keyout",
