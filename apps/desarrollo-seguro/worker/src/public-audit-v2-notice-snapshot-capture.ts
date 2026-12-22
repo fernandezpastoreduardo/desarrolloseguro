@@ -1,5 +1,5 @@
 import type { Frame, Page } from "playwright";
-import { CMP_SIGNATURE_CATALOG } from "./public-audit-v2-cmp-signature-catalog.js";
+import { listCmpCatalogDomIds } from "./public-audit-v2-cmp-signature-catalog.js";
 import { BrowserObservationError } from "./public-audit-v2-browser-state-readers.js";
 import {
   DEFAULT_NOTICE_SNAPSHOT_LIMITS,
@@ -148,7 +148,7 @@ function buildWalkVocabulary(): NoticeWalkVocabulary {
     genericContainerTags: [...NOTICE_GENERIC_CONTAINER_TAGS],
     controlTags: [...NOTICE_CONTROL_TAGS],
     controlRoles: [...NOTICE_CONTROL_ROLES],
-    catalogDomIds: CMP_SIGNATURE_CATALOG.flatMap((entry) => entry.domIds.map((domId) => domId.toLowerCase())),
+    catalogDomIds: listCmpCatalogDomIds(),
   };
 }
 

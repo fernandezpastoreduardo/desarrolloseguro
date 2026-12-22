@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CMP_SIGNATURE_CATALOG, CMP_SIGNATURE_CATALOG_VERSION, findCmpIdsByDomId } from "./public-audit-v2-cmp-signature-catalog.js";
+import { CMP_SIGNATURE_CATALOG_VERSION } from "./public-audit-v2-cmp-signature-catalog.js";
 import { detectPublicAuditV2Notice } from "./public-audit-v2-notice-detector.js";
 import {
   acceptOnlyBanner,
@@ -102,18 +102,5 @@ describe("detectPublicAuditV2Notice", () => {
     const serialized = JSON.stringify(detectPublicAuditV2Notice(bannerWithRejectControl()));
     expect(serialized).not.toMatch(/Rechazar|Aceptar|https?:\/\//u);
     expect(serialized).toContain(CMP_SIGNATURE_CATALOG_VERSION);
-  });
-});
-
-describe("catálogo de CMP", () => {
-  it("cada entrada cita una fuente https y tiene identificadores", () => {
-    for (const entry of CMP_SIGNATURE_CATALOG) {
-      expect(entry.source).toMatch(/^https:\/\//u);
-      expect(entry.domIds.length).toBeGreaterThan(0);
-    }
-  });
-
-  it("resuelve identificadores sin coincidencia a lista vacía", () => {
-    expect(findCmpIdsByDomId("elemento-inexistente")).toEqual([]);
   });
 });

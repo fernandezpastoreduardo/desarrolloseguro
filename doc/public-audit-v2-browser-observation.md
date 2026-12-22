@@ -138,6 +138,7 @@ Cómo encuentra el control de rechazo (sin IA, sin coincidencias parciales):
 
 - Por **nombre**: un botón o enlace cuyo texto coincide exactamente con una de las frases de rechazo previstas en seis idiomas (español, inglés, francés, alemán, italiano y portugués), ignorando mayúsculas, acentos y puntuación final. Por ejemplo «Rechazar todo», «Refuser tout» o «Alle ablehnen».
 - Por **identificador de la herramienta de consentimiento**: si el texto no coincide, se mira el identificador técnico del botón de los dos gestores de consentimiento conocidos (OneTrust y Cookiebot). Solo se usa para encontrar el botón; nunca aparece en el informe.
+- Los contenedores de aviso de OneTrust (`onetrust-banner-sdk`, `onetrust-consent-sdk`) e iubenda (`iubenda-cs-banner`) también identifican el CMP cuando aparecen en la página, para reconocer el aviso. No se usan para buscar el botón de rechazo. Cookiebot todavía no tiene contenedor en el catálogo, porque su documentación oficial no se pudo verificar.
 - Si el control encontrado no es único (por ejemplo, dos botones de rechazo distintos), el informe no publica la fase «tras rechazar».
 - Si la página tiene un botón de rechazo sin texto reconocible y sin un identificador conocido, no se encuentra y el informe no publica esa fase.
 - La lectura del árbol de accesibilidad para este paso solo recoge botones y enlaces (hasta 512) y no toma captura de pantalla. Así, un banner
