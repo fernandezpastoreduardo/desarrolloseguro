@@ -128,7 +128,7 @@ Además, el procesador conserva un diagnóstico interno con una lista cerrada de
 
 ## Estado
 
-Módulo aislado con pruebas unitarias y una prueba con Chromium real. El procesador con navegador está implementado y registrado en el worker detrás de un flag de configuración. Desde el 2026-12-17 ese flag está activado en producción (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose), así que su salida aparece en los informes V2 de producción.
+Módulo aislado con pruebas unitarias y pruebas con Chromium real. Las pruebas reales también cubren Google Analytics por `http://`, que Chromium convierte en `https://` por HSTS; el laboratorio sirve esa petición desde un servidor HTTPS de prueba con certificado efímero, que solo acepta el navegador de prueba. El procesador con navegador está implementado y registrado en el worker detrás de un flag de configuración. Desde el 2026-12-17 ese flag está activado en producción (`DS_PUBLIC_AUDIT_V2_BROWSER_ENABLED=true` por defecto en Compose), así que su salida aparece en los informes V2 de producción.
 
 Para el contrato técnico y las reglas de implementación, véase `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md` y `agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-load-complete.md`.
 

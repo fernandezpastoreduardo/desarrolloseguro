@@ -38,7 +38,18 @@ describe("transformación de fragmentos de evidencia de Luna", () => {
         { kind: "correo", placeholder: "[CORREO ENMASCARADO]", count: 1 },
         { kind: "telefono", placeholder: "[TELÉFONO ENMASCARADO]", count: 1 },
       ],
+      urlUserinfoRemovals: 0,
     });
+  });
+
+  it("registra en los metadatos las URL a las que se eliminó userinfo, sin etiqueta (LV5d)", () => {
+    const result = transformPublicAuditLunaEvidenceFragmentV1({
+      originalFragment: "Enlace https://usuario:clave@example.com/politica y https://ana@ejemplo.es",
+      transformedAt: TRANSFORMED_AT,
+    });
+    expect(result.redactedFragment).toBe("Enlace https://example.com/politica y https://ejemplo.es");
+    expect(result.transformation.urlUserinfoRemovals).toBe(2);
+    expect(result.transformation.omissions).toEqual([]);
   });
 
   it("la lista de omisiones solo incluye las categorías con al menos una omisión, en orden fijo", () => {

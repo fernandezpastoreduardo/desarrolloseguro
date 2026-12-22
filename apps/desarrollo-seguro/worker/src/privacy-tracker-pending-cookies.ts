@@ -30,10 +30,4 @@ export const PRIVACY_TRACKER_PENDING_COOKIES: readonly PrivacyTrackerPendingCook
     referencePurpose: "Identificación y coincidencia de usuarios",
     status: "pending_official_source",
   },
-  {
-    cookieName: "_pin_aem",
-    referenceCategory: "advertising",
-    referencePurpose: "Coincidencia mejorada mediante información de clientes sometida a hash",
-    status: "pending_official_source",
-  },
 ]);

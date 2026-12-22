@@ -10,6 +10,7 @@ import {
   LUNA_VISION_TEST_API_KEY,
   LUNA_VISION_TEST_START,
   lunaVisionInputFor,
+  lunaVisionJpegOfSizeDataUrl,
   lunaVisionModelTextFor,
   responsesEnvelope,
 } from "./public-audit-luna-vision-transport-fixtures.js";
@@ -218,6 +219,22 @@ describe("createPublicAuditLunaVisionTransportV1", () => {
     await expect(transport.analyze([broken, lunaVisionInputFor("load2")]))
       .rejects.toMatchObject({ code: "luna_vision_input_jpeg_format" });
     expect(calls).toHaveLength(0);
+  });
+
+  it("accepts the largest valid load (three 512 KiB JPEG) and keeps its body within the 2,5 MiB cap", async () => {
+    const maxJpeg = lunaVisionJpegOfSizeDataUrl(512 * 1024);
+    const maxInputs = [lunaVisionInputFor("load1", maxJpeg), lunaVisionInputFor("load2", maxJpeg)];
+    const { transport, calls } = makeTransport([ok("load1"), ok("load2")]);
+
+    const result = await transport.analyze(maxInputs);
+
+    expect(result.loads.every((load) => load.status === "classified")).toBe(true);
+    expect(calls).toHaveLength(2);
+    for (const call of calls) {
+      const bytes = new TextEncoder().encode(call.init.body as string).byteLength;
+      expect(bytes).toBeGreaterThan(2 * 1024 * 1024);
+      expect(bytes).toBeLessThanOrEqual(2.5 * 1024 * 1024);
+    }
   });
 
   it("refuses to start without an API key", () => {

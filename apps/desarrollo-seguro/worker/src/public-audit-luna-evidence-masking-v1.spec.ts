@@ -20,8 +20,8 @@ function counts(text: string): { maskedEmails: number; maskedPhones: number; mas
 }
 
 describe("versión del enmascarador", () => {
-  it("expone la versión 2.1.0, con etiquetas entre corchetes", () => {
-    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.1.0");
+  it("expone la versión 2.2.0 (userinfo de URL eliminado, LV5d)", () => {
+    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.2.0");
   });
 });
 
@@ -42,6 +42,7 @@ describe("enmascarado de correos", () => {
   it("cuenta cada correo enmascarado", () => {
     expect(maskPublicAuditLunaPersonalDataV1("a@b-c.es y d@e.org")).toEqual({
       text: `${EMAIL} y ${EMAIL}`,
+      urlUserinfoRemovals: 0,
       maskedEmails: 2,
       maskedPhones: 0,
       maskedNumericData: 0,
@@ -52,7 +53,6 @@ describe("enmascarado de correos", () => {
     ["TLD de una sola letra", "a@b.c"],
     ["sin punto en el dominio", "user@localhost"],
     ["sin parte local", "@usuario"],
-    ["userinfo de una URL", "https://usuario@host.com/ruta"],
     ["paquete con ámbito npm", "npm i @types/node"],
     ["versión npm con arroba", "paquete@1.2.3"],
     ["TLD con dígito pegado", "a@b.es1"],
@@ -60,6 +60,7 @@ describe("enmascarado de correos", () => {
   ])("no enmascara un falso correo: %s", (_label, input) => {
     expect(maskPublicAuditLunaPersonalDataV1(input)).toEqual({
       text: input,
+      urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 0,
       maskedNumericData: 0,
@@ -87,8 +88,8 @@ describe("correos: rendimiento con entradas largas sin arroba", () => {
     expect(maskedText("u@-x.es")).toBe("u@-x.es");
   });
 
-  it("no toma el userinfo de una URL como correo", () => {
-    expect(maskedText("https://usuario@ejemplo.es/ruta")).toBe("https://usuario@ejemplo.es/ruta");
+  it("no toma el correo de una URL con userinfo como correo suelto: el userinfo se elimina antes", () => {
+    expect(maskedText("https://usuario@ejemplo.es/ruta")).toBe("https://ejemplo.es/ruta");
   });
 });
 
@@ -138,6 +139,7 @@ describe("números de nueve cifras sin contexto (etiqueta [DATO NUMÉRICO ENMASC
   it("no enmascara un número de 9 cifras que no empieza por 6-9", () => {
     expect(maskPublicAuditLunaPersonalDataV1("512345678 y 123456789")).toEqual({
       text: "512345678 y 123456789",
+      urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 0,
       maskedNumericData: 0,
@@ -193,6 +195,7 @@ describe("teléfonos internacionales (etiqueta [TELÉFONO ENMASCARADO])", () => 
   it("cuenta los teléfonos internacionales en maskedPhones", () => {
     expect(maskPublicAuditLunaPersonalDataV1("+34 612345678")).toEqual({
       text: PHONE,
+      urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 1,
       maskedNumericData: 0,
@@ -230,6 +233,7 @@ describe("sin falsos positivos en URLs, identificadores y cifras", () => {
   ])("no altera %s", (_label, input) => {
     expect(maskPublicAuditLunaPersonalDataV1(input)).toEqual({
       text: input,
+      urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 0,
       maskedNumericData: 0,
@@ -245,6 +249,7 @@ describe("sin falsos positivos en URLs, identificadores y cifras", () => {
   it("la cadena vacía devuelve la cadena vacía", () => {
     expect(maskPublicAuditLunaPersonalDataV1("")).toEqual({
       text: "",
+      urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 0,
       maskedNumericData: 0,
@@ -259,6 +264,7 @@ describe("resultado combinado", () => {
     );
     expect(result).toEqual({
       text: `Contacto: ${EMAIL}, tel ${PHONE}, id ${NUMERIC}, web https://ejemplo.es/id/550e8400-e29b-41d4-a716-446655440000`,
+      urlUserinfoRemovals: 0,
       maskedEmails: 1,
       maskedPhones: 1,
       maskedNumericData: 1,
@@ -320,6 +326,7 @@ describe("números técnicos declarados como necesarios (LV5c, opción preserveT
   it("conserva el valor declarado tal cual aparece en el texto", () => {
     expect(maskPublicAuditLunaPersonalDataV1("Ref 612345678", { preserveTokens: ["612345678"] })).toEqual({
       text: "Ref 612345678",
+      urlUserinfoRemovals: 0,
       maskedEmails: 0,
       maskedPhones: 0,
       maskedNumericData: 0,
