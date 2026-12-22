@@ -48,6 +48,17 @@ describe("recorrido adaptador V3 → assessPublicAuditScoreV3", () => {
     });
   });
 
+  it("rendimiento bajo con legal no evaluada: nota 40/40/20 sobre medidas y cobertura 45/45/10 (55)", () => {
+    const evidence = run("low-performance-legal-not-evaluated", {
+      essentialObservation: "complete",
+      dimensions: { privacy: scored(50), legal: { status: "not_evaluated" }, performance: scored(70) },
+      consentStage: "not_applicable",
+      nonExemptCookiesBeforeChoice: false,
+      activeFindings: [],
+    });
+    expect(evidence.result).toMatchObject({ score: 57, coverage: 55, sealAllowed: false });
+  });
+
   it("cookies no exentas antes de elegir: etapa de ausencia indeterminada, nota provisional y sin sello", () => {
     const evidence = run("absence-pending", {
       essentialObservation: "complete",

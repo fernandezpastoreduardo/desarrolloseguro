@@ -49,11 +49,12 @@ export type ActiveFinding = {
 };
 
 export type ScoreWeightTable = {
+  /** Pesos base: los usa la cobertura siempre y la nota si el rendimiento no es bajo. */
   readonly base: Readonly<Record<DimensionKey, number>>;
-  /** Si la puntuación de rendimiento es menor que `threshold`, su peso pasa a `performanceWeight`. */
+  /** Si la puntuación de rendimiento es menor que `threshold`, la nota usa `weights` en lugar de `base`. */
   readonly lowPerformance: {
     readonly threshold: number;
-    readonly performanceWeight: number;
+    readonly weights: Readonly<Record<DimensionKey, number>>;
   };
 };
 
@@ -88,6 +89,7 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
 
   const appliedCap = lowestCap(input.activeFindings);
   const totalBaseWeight = sumWeights(input.weights.base);
+  const scoreWeights = effectiveWeights(input.dimensions.performance, input.weights);
   let evaluatedBaseWeight = 0;
   let scoredWeight = 0;
   let weightedSum = 0;
@@ -98,7 +100,7 @@ export function assessPublicAuditScoreV3(input: ScoreInput): ScoreResult {
       evaluatedBaseWeight += input.weights.base[key];
     } else if (dimension.status === "scored") {
       evaluatedBaseWeight += input.weights.base[key];
-      const weight = effectiveWeight(key, dimension.score, input.weights);
+      const weight = scoreWeights[key];
       scoredWeight += weight;
       weightedSum += weight * dimension.score;
     }
@@ -133,11 +135,16 @@ function resolveUnavailableReason(
   return null;
 }
 
-function effectiveWeight(key: DimensionKey, score: number, weights: ScoreWeightTable): number {
-  if (key === "performance" && score < weights.lowPerformance.threshold) {
-    return weights.lowPerformance.performanceWeight;
-  }
-  return weights.base[key];
+/**
+ * Pesos con los que las dimensiones entran en la nota. Con rendimiento puntuado y menor que el umbral se usa la tabla baja
+ * completa (privacidad y legal también bajan). La cobertura no usa esta función: usa siempre `base`.
+ */
+function effectiveWeights(
+  performance: DimensionState,
+  weights: ScoreWeightTable,
+): Readonly<Record<DimensionKey, number>> {
+  const low = performance.status === "scored" && performance.score < weights.lowPerformance.threshold;
+  return low ? weights.lowPerformance.weights : weights.base;
 }
 
 function lowestCap(findings: readonly ActiveFinding[]): number | null {
@@ -166,8 +173,9 @@ function validateInput(input: ScoreInput): void {
     }
   }
   const low = input.weights.lowPerformance;
-  if (!Number.isFinite(low.threshold) || !Number.isFinite(low.performanceWeight) || low.performanceWeight <= 0) {
-    throw new Error(INVALID);
+  if (!Number.isFinite(low.threshold)) throw new Error(INVALID);
+  for (const key of DIMENSION_KEYS) {
+    if (!Number.isFinite(low.weights[key]) || low.weights[key] <= 0) throw new Error(INVALID);
   }
   assertUnique(input.activeFindings.map((finding) => finding.findingRef));
   assertUnique(input.stages.map((stage) => stage.stageRef));

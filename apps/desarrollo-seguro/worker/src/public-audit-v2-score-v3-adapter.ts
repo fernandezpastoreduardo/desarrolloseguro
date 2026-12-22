@@ -69,7 +69,7 @@ export function buildPublicAuditV2ScoreV3Input(
       { stageRef: ABSENCE_NOTICE_STAGE_REF, state: absenceStageState(source.nonExemptCookiesBeforeChoice) },
     ],
     activeFindings: source.activeFindings,
-    weights: resolveScoreV3WeightTable(weights, source.dimensions.performance),
+    weights: resolveScoreV3WeightTable(weights),
   };
 }
 
