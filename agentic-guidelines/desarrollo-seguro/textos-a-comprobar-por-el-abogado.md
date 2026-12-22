@@ -12,3 +12,12 @@ Texto de la presentación en el informe del hallazgo `no_notice_unexempt_cookies
 | T5-2 | `web/src/public-audit-v2/copy/no-notice-copy.ts`, `NO_NOTICE_QUALIFIED_NOTE`; nota bajo la descripción de la tarjeta | Este hecho es una variante de «cookies de seguimiento antes de elegir»: además de la instalación previa, no se identificó ningún mecanismo visible de consentimiento. Las mismas cookies no se cuentan dos veces. | Explica la modalidad cualificada de la regla A y la no duplicación (R7) en lenguaje llano; el dictamen no da una frase para la tarjeta. |
 | T5-3 | `web/src/public-audit-v2/copy/no-notice-copy.ts`, `NO_NOTICE_DISCLAIMER_HEADING`; título del descargo específico en la tarjeta | Alcance de este resultado | El dictamen da el descargo pero no su rótulo. |
 | T5-4 | `web/src/public-audit-v2/copy/no-notice-copy.ts`, `NO_NOTICE_INCONCLUSIVE_TEXT`; nota «No concluyente» al final del bloque de incumplimientos legales cuando hay cookies de seguimiento antes de elegir y la ausencia de aviso no está acreditada | En esta observación no se ha acreditado la ausencia de un aviso de consentimiento, así que esta comprobación concreta no se valora. | R10 pide un texto propio («no evaluado: no se ha acreditado la ausencia de aviso»); el dictamen n.º 16 fija la etiqueta «No concluyente» pero no una frase para este caso. |
+
+## Luna, visión (LV6)
+
+Presentación en el informe de la línea de método y el descargo del reconocimiento visual. La línea de método «reconocimiento visual asistido por IA, criterios vN» es decisión del desarrollador (spec de Luna, sección 8) y el descargo es el literal del dictamen n.º 10; no figuran aquí. Se pintan solo cuando el informe publicado trae la fila `visualRecognitionMeasurements`.
+
+| Id | Ubicación (archivo y constante, y dónde se ve) | Texto provisional | Motivo |
+|---|---|---|---|
+| LV6-1 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_HEADING`; título dentro del plegable técnico de «Cómo se hizo» | Reconocimiento visual | La spec no da el rótulo del apartado. |
+| LV6-2 | `web/src/public-audit-v2/copy/luna-vision-copy.ts`, `LUNA_VISION_METHOD_LABEL`; etiqueta delante de la línea de método | Método: | La spec da la línea pero no la etiqueta que la introduce. |
