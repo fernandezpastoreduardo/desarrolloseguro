@@ -52,9 +52,18 @@ export const NOTICE_CONTROL_TAGS: ReadonlySet<string> = new Set(["button", "a"])
 
 export const NOTICE_CONTROL_ROLES: ReadonlySet<string> = new Set(["button", "link"]);
 
+const TRAILING_NOTICE_PUNCTUATION = ".!:";
+
 /** Normaliza una etiqueta: minúsculas, espacios colapsados y sin puntuación final. */
 export function normalizeNoticeLabel(label: string): string {
-  return label.trim().replace(/\s+/gu, " ").replace(/[.!:]+$/u, "").toLowerCase();
+  return removeTrailingNoticePunctuation(label.trim().replace(/\s+/gu, " ")).toLowerCase();
+}
+
+/** Quita los signos `.`, `!` y `:` del final. Recorre desde el final: una regex `[.!:]+$` retrocede en cadenas largas. */
+function removeTrailingNoticePunctuation(text: string): string {
+  let end = text.length;
+  while (end > 0 && TRAILING_NOTICE_PUNCTUATION.includes(text[end - 1])) end -= 1;
+  return text.slice(0, end);
 }
 
 function toNormalizedSet(names: readonly string[]): ReadonlySet<string> {

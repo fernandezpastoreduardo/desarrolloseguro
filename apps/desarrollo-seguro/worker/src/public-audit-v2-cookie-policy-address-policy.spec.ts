@@ -76,4 +76,20 @@ describe("direcciones no públicas", () => {
     expect(isNonPublicIpAddress("example.com")).toBe(true);
     expect(isNonPublicIpAddress("")).toBe(true);
   });
+
+  it("clasifica los límites de cada rango reservado", () => {
+    expect(isNonPublicIpv4("100.127.255.255")).toBe(true);
+    expect(isNonPublicIpv4("100.128.0.0")).toBe(false);
+    expect(isNonPublicIpv4("172.31.255.255")).toBe(true);
+    expect(isNonPublicIpv4("172.32.0.0")).toBe(false);
+    expect(isNonPublicIpv4("198.19.255.255")).toBe(true);
+    expect(isNonPublicIpv4("198.20.0.0")).toBe(false);
+    expect(isNonPublicIpv4("255.255.255.255")).toBe(true);
+  });
+
+  it("clasifica IPv4 embebidas en IPv6 con tramo decimal final", () => {
+    expect(isNonPublicIpv6("::ffff:10.0.0.1")).toBe(true);
+    expect(isNonPublicIpv6("::ffff:8.8.8.8")).toBe(false);
+    expect(isNonPublicIpv6("64:ff9b::8.8.8.8")).toBe(true);
+  });
 });
