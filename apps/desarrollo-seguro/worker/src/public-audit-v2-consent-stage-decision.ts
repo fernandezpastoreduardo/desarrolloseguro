@@ -1,0 +1,56 @@
+/**
+ * Decisión de la etapa de consentimiento a partir de las dos cargas y de la lectura pasiva de la política de cookies
+ * (T2b, tarea 3b-5b de `agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md`, sección 7).
+ *
+ * - Los enlaces de la portada son los de la captura de la primera carga (`policyLinks`). Si no se leyeron (campo ausente),
+ *   no hay candidatos: el lector devuelve «no encontrada» y la política queda `not_located` (decisión de esta pieza).
+ * - Si la lectura de la política lanza, se trata como «localizada sin leer» (`inaccessible`). El error no sale del módulo.
+ * - El resultado es solo un código para el progreso. No se publica el valor de la etapa todavía (T3 y T5).
+ */
+import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
+import type { PassiveCookiePolicyResult, PassiveCookiePolicyRecord } from "./public-audit-v2-cookie-policy-passive-record.js";
+import type { PolicyPageLink } from "./public-audit-v2-cookie-policy-link-selector.js";
+import type { PassiveCookiePolicyInput } from "./public-audit-v2-cookie-policy-passive-read.js";
+import { consentStageCookiePolicyOf } from "./public-audit-v2-consent-stage-cookie-policy.js";
+import type { ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
+import { publishConsentStage } from "./public-audit-v2-consent-stage-publication.js";
+
+export type ConsentStageDecisionCode = "decided" | "indeterminate" | "policy_failed";
+
+/** Resultado de la decisión: el código para el progreso y el valor publicable de la etapa (T5c, PR 1). */
+export type ConsentStageDecisionResult = {
+  readonly code: ConsentStageDecisionCode;
+  readonly consentStage: PublicAuditPublishedConsentStageV2;
+};
+
+export type ReadCookiePolicy = (input: PassiveCookiePolicyInput) => Promise<PassiveCookiePolicyResult>;
+
+export async function decideConsentStageFromLoads(input: {
+  loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad];
+  siteHostname: string;
+  readCookiePolicy: ReadCookiePolicy;
+}): Promise<ConsentStageDecisionResult> {
+  const links = policyLinksOf(input.loads[0]);
+  let policyFailed = false;
+  let policy: PassiveCookiePolicyResult;
+  try {
+    policy = await input.readCookiePolicy({ siteHostname: input.siteHostname, links });
+  } catch {
+    policyFailed = true;
+    policy = { status: "not_read", reason: "inaccessible" };
+  }
+  const publication = publishConsentStage({ loads: input.loads, cookiePolicy: consentStageCookiePolicyOf(policy) });
+  const code: ConsentStageDecisionCode = policyFailed
+    ? "policy_failed"
+    : publication.diagnostic === null ? "decided" : "indeterminate";
+  return { code, consentStage: publication.consentStage };
+}
+
+/** Enlaces de la portada recogidos en la captura de la carga. Sin captura de enlaces, no hay candidatos. */
+function policyLinksOf(load: ConsentStagePublicationLoad): PolicyPageLink[] {
+  const capture = load.browser.consentStageCapture;
+  if (capture === undefined || !("snapshot" in capture) || capture.policyLinks === undefined) return [];
+  return capture.policyLinks.map(({ href, text, location }) => ({ href, text, location }));
+}
+
+export type { PassiveCookiePolicyRecord };

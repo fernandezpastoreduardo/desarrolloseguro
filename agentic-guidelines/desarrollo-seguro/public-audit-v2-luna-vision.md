@@ -678,3 +678,32 @@ La tabla adapta la lista de 15.2 solo en cuanto al alcance del piloto; las condi
 
 - Evaluación contractual efectiva del proveedor de IA (condiciones reales de retención, entrenamiento y subencargados).
 - Evaluación de impacto: solo si el volumen previsto la hace exigible (15.5).
+
+## 17. Dictamen 17 (2026-12-22): requisitos previos a la activación de Luna
+
+Fuente: [`legal-dictamen-17-regimen-sancionador-consolidacion-luna.md`](legal-dictamen-17-regimen-sancionador-consolidacion-luna.md), apartados 3.1 a 3.5. Decidido por el abogado. No sustituye ninguna decisión del desarrollador. Luna sigue fuera del MVP y desactivada.
+
+### 17.1 Requisito interno de despliegue (3.5)
+
+> La funcionalidad de análisis visual mediante inteligencia artificial permanecerá desactivada hasta que se hayan identificado y documentado las bases jurídicas aplicables, completado las evaluaciones previas correspondientes, verificado las garantías del proveedor y validado las medidas de minimización, enmascarado y seguridad del tratamiento. Este requisito será aplicable desde el primer tratamiento efectivo de datos personales asociado a dicha funcionalidad, incluidos los realizados en entornos de prueba o piloto.
+
+### 17.2 Condiciones de activación (3.3)
+
+| Requisito | Momento exigido |
+|---|---|
+| Determinación de la base jurídica | Antes del primer tratamiento |
+| Evaluación de interés legítimo, si se invoca esa base | Antes del primer tratamiento |
+| Evaluación de necesidad de EIPD | Antes del primer tratamiento |
+| EIPD, cuando corresponda | Antes del primer tratamiento |
+| Evaluación contractual del proveedor | Antes de enviar datos |
+| Contrato de encargado, cuando corresponda | Antes de enviar datos |
+| Evaluación de transferencias internacionales | Antes de realizarlas |
+| Minimización y enmascarado local previo | Antes de enviar datos |
+| Política de conservación y eliminación | Antes del primer tratamiento |
+| Validación de las salvaguardas técnicas | Antes de la activación |
+
+Base normativa: arts. 5, 6, 24, 25, 28, 32, 35, 36 y 44 a 49 RGPD, según corresponda. La tabla complementa las secciones 10, 15 y 16 de esta spec; no las sustituye.
+
+### 17.3 Pruebas durante el desarrollo (3.4)
+
+Mientras Luna esté fuera del MVP, las pruebas solo pueden usar capturas sintéticas, páginas de prueba sin datos personales, capturas efectivamente anonimizadas o mocks de respuestas del proveedor. Si una prueba empieza a tratar datos personales, aunque sea en entorno privado, piloto o `noindex`, las obligaciones de esta sección y de la 17.2 se aplican desde ese momento. Las obligaciones ya vigentes del motor determinista no se aplazan.

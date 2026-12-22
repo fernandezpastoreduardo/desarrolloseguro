@@ -7,6 +7,7 @@ import {
   resolvePublicAuditV2BrowserPerformanceEnabled,
   resolvePublicAuditV2BrowserRejectEnabled,
   resolvePublicAuditV2ConsentStageEnabled,
+  resolvePublicAuditV2CookiePolicyReadEnabled,
 } from "./public-audit-v2-browser-config.js";
 import {
   createPublicAuditV2BrowserProcessorFromCoordinator,
@@ -62,6 +63,7 @@ export function selectPublicAuditV2ProcessorFactory(
     resolvePublicAuditV2BrowserLiOptionsEnabled(environment),
     resolvePublicAuditV2BrowserPerformanceEnabled(environment),
     resolvePublicAuditV2ConsentStageEnabled(environment),
+    resolvePublicAuditV2CookiePolicyReadEnabled(environment),
     scoreV3,
   );
 }
@@ -74,6 +76,7 @@ function createPublicAuditV2BrowserProcessorFactory(
   legitimateInterestOptions: boolean,
   performance: boolean,
   consentStage: boolean,
+  cookiePolicyRead: boolean,
   scoreV3: PublicAuditScoreV3PublicationOption,
 ): ProcessorFactory {
   let catalog: PublicAuditTrackerCatalogV2 | undefined;
@@ -88,6 +91,7 @@ function createPublicAuditV2BrowserProcessorFactory(
       legitimateInterestOptions,
       performance,
       consentStage,
+      cookiePolicyRead,
       scoreV3,
       onProgress: (progress) => onProgress(progress),
     });

@@ -171,3 +171,87 @@ describe("assemblePublicAuditBaselineAggregateV2 legal finding (regla A)", () =>
   });
 });
 
+/** Browser facts of one checkpoint with no cookies and a complete load (no finding source). */
+const CLEAN_BROWSER = { cookies: [], webStorage: [], thirdPartyRequests: [], browserLoadComplete: true } as const;
+
+describe("assemblePublicAuditBaselineAggregateV2 con etapa de consentimiento (T5c, PR 1)", () => {
+  function completeCapture(overrides: Partial<PublicAuditBaselineCaptureInputV2> = {}) {
+    return capture({
+      // Cabeceras completas: sin hallazgo técnico, el resumen debe ser el de auditoría completa.
+      headers: { state: "observed", evidence: { hsts: true, nosniff: true, frameProtection: true, referrerPolicy: true, csp: true } },
+      browser: { ...CLEAN_BROWSER },
+      browserAfterReject: { ...CLEAN_BROWSER, observedAt: T },
+      ...overrides,
+    } as Partial<PublicAuditBaselineCaptureInputV2>);
+  }
+
+  function withConsent(input: PublicAuditBaselineCaptureInputV2, consentStage: Parameters<typeof assemblePublicAuditBaselineAggregateV2>[0]["consentStage"]) {
+    return assemblePublicAuditBaselineAggregateV2({
+      capture: input, reportId: randomUUID(), startedAt: "2026-12-15T10:00:00.000Z",
+      completedAt: "2026-12-15T10:00:10.000Z", createId: randomUUID, consentStage,
+    });
+  }
+
+  it("has essential observation complete with transport, browser and a resolved consent stage, and a numeric score", () => {
+    const { run, report, captureFacts } = withConsent(completeCapture(), { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" });
+
+    // Luna fuera del MVP: el estado del run queda `incomplete`; la observación esencial es `complete`.
+    expect(run.status).toBe("incomplete");
+    expect(run.coverage).toMatchObject({ essentialObservationStatus: "complete", unobserved: [] });
+    // La captura completa exige aceptación y retirada, que el navegador no observa: la etapa sigue incompleta con su causa.
+    expect(run.stages.find(({ stage }) => stage === "capture")).toEqual({
+      stage: "capture", state: "incomplete", causeCode: "capture_observation_incomplete",
+    });
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({ stage: "consent", state: "complete" });
+    expect(captureFacts.captureComplete).toBe(false);
+    expect(report).toMatchObject({
+      status: "incomplete",
+      // El contrato solo admite `audit_complete` con estado `complete`, que exige Luna (decisión pendiente, ver informe).
+      summaryCode: "audit_incomplete",
+      consentStage: { status: "not_applicable", motive: "no_unexempt_cookies_two_loads" },
+      score: { state: "scored" },
+      coverage: { unobserved: [], essentialObservationStatus: "complete" },
+    });
+    expect(report.score.value).toEqual(expect.any(Number));
+  });
+
+  it("keeps the report incomplete with the concrete consent motive when the stage is indeterminate", () => {
+    const { run, report } = withConsent(completeCapture(), { status: "indeterminate", motive: "observation_failed" });
+
+    expect(run.status).toBe("incomplete");
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
+      stage: "consent", state: "incomplete", causeCode: "consent_observation_failed",
+    });
+    expect(run.coverage.unobserved).toEqual([{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: "consent_observation_failed" }]);
+    expect(report).toMatchObject({
+      status: "incomplete",
+      consentStage: { status: "indeterminate", motive: "observation_failed" },
+      score: { state: "not_evaluable", reasonCodes: ["essential_observation_incomplete"] },
+    });
+  });
+
+  it("publishes the browser capture cause in the consent stage when the browser did not complete", () => {
+    const { run, report } = withConsent(
+      completeCapture({ browserAfterReject: undefined }),
+      { status: "indeterminate", motive: "observation_failed" },
+    );
+
+    expect(run.stages.find(({ stage }) => stage === "capture")).toEqual({
+      stage: "capture", state: "incomplete", causeCode: "capture_observation_incomplete",
+    });
+    expect(run.coverage.unobserved).toEqual([
+      { controlId: "DS-CONSENT-01", stage: "consent", causeCode: "capture_observation_incomplete" },
+    ]);
+    expect(report.status).toBe("incomplete");
+  });
+
+  it("keeps the generic consent cause when no consent stage is supplied (flag off)", () => {
+    const { run, report } = aggregate(completeCapture());
+
+    expect(run.stages.find(({ stage }) => stage === "consent")).toEqual({
+      stage: "consent", state: "incomplete", causeCode: "capture_observation_incomplete",
+    });
+    expect(report).not.toHaveProperty("consentStage");
+    expect(report.status).toBe("incomplete");
+  });
+});

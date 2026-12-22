@@ -1,4 +1,5 @@
 import type { PublicAuditCaptureCaptureCauseV2 } from "@desarrolloseguro/core";
+import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import { assemblePublicAuditBaselineAggregateV2 } from "./public-audit-baseline-aggregate-v2.js";
 import type { PublicAuditBaselineCaptureInputV2 } from "./public-audit-baseline-capture-bundle-v2.js";
 import type { PublicAuditV2BrowserDiagnostic } from "./public-audit-v2-browser-diagnostic.js";
@@ -15,6 +16,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   /** Internal closed diagnosis of the browser observation. Travels with the result, never into the published report. */
   browserDiagnostic?: PublicAuditV2BrowserDiagnostic;
   createId: () => string;
+  /** Etapa de consentimiento publicable (T5c). Ausente con la bandera apagada. */
+  consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
 };
@@ -32,6 +35,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     completedAt: measurement.completedAt,
     createId: input.createId,
     captureCauseCode: input.captureCauseCode,
+    ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
   });
   return {

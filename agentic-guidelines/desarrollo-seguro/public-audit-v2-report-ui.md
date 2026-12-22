@@ -345,6 +345,8 @@ Tarea derivada: `UI-23` (sección «Dictamen #15» de la spec de tareas).
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a las decisiones previas señaladas en cada punto. Literales en el dictamen; esta sección fija dónde van en la interfaz.
 
+**Consolidación (dictamen 17 §2):** el dictamen n.º 16 prevalece en caso de divergencia textual con dictámenes anteriores sobre los mismos supuestos. No se retiran textos ni se recalculan informes por esta causa.
+
 | Elemento | Antes | Ahora |
 |---|---|---|
 | Etiquetas de la etapa de consentimiento | Sin mapa de etiquetas | Mapa de la spec de consentimiento, sección 19.1: «No aplica», «Evaluada», «No concluyente» (única para indeterminado) |

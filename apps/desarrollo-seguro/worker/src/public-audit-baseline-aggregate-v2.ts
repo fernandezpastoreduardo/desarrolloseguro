@@ -1,3 +1,4 @@
+import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/public-audit-published-consent-stage-v2";
 import {
   PUBLIC_AUDIT_DNS_NON_PUBLIC_RULE_V1,
   PUBLIC_AUDIT_HTTP_SERVER_ERROR_RULE_V1,
@@ -32,6 +33,11 @@ export type PublicAuditBaselineAggregateInputV2 = {
   createId(): string;
   /** Closed cause of the capture stage when a capture source (the browser) did not complete; defaults to unreached. */
   captureCauseCode?: PublicAuditCaptureCaptureCauseV2;
+  /**
+   * Valor publicable de la etapa de consentimiento (T5c, PR 1). Ausente = bandera apagada: el agregado es el de antes,
+   * incompleto, con la causa genérica. Presente: con transporte, navegador y etapa resuelta el agregado es COMPLETO.
+   */
+  consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
 };
@@ -49,11 +55,24 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
   });
   const baselineObserved = capture.http.state === "observed";
   const checksComplete = [capture.dns, capture.tls, capture.http, capture.headers].every(({ state }) => state === "observed");
+  const consent = input.consentStage;
+  // Navegador completo: la etapa de consentimiento se publicó, no hubo causa de captura y la carga inicial se observó.
+  const browserComplete = consent !== undefined && input.captureCauseCode === undefined && capture.browser !== undefined &&
+    capture.browserAfterReject !== undefined && baselineObserved;
+  const consentComplete = browserComplete && consent.status !== "indeterminate";
+  const essentialComplete = checksComplete && consentComplete;
+  // Sin etapa publicada la causa del consentimiento es la genérica de siempre; con etapa, la del navegador o la de la etapa.
+  const consentCause = consent === undefined ? UNREACHED
+    : browserComplete ? `consent_${consent.motive}` : (input.captureCauseCode ?? UNREACHED);
   const stages: PublicAuditRunV2["stages"] = [
     { stage: "target_resolution", state: "complete" },
     { stage: "navigation", state: "complete" },
+    // La captura completa incluye los checkpoints de aceptación y retirada, que el navegador no observa: la etapa queda
+    // incompleta con su causa real aunque la observación esencial sea completa.
     { stage: "capture", state: "incomplete", causeCode: input.captureCauseCode ?? UNREACHED },
-    { stage: "consent", state: "incomplete", causeCode: UNREACHED },
+    consentComplete
+      ? { stage: "consent", state: "complete" }
+      : { stage: "consent", state: "incomplete", causeCode: consentCause },
     checksComplete
       ? { stage: "deterministic_checks", state: "complete" }
       : { stage: "deterministic_checks", state: "incomplete", causeCode: "baseline_source_unavailable" },
@@ -67,6 +86,8 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     hostname: capture.requestedHostname,
     startedAt: input.startedAt,
     completedAt: input.completedAt,
+    // El contrato exige Luna completo para `status: "complete"`; con Luna fuera del MVP el estado queda `incomplete` y la
+    // observación esencial puede ser `complete` (lo que usa scoreV3).
     status: "incomplete",
     profileVersion: PROFILE_VERSION,
     deterministicRulesVersion: RULES_VERSION,
@@ -82,8 +103,8 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     observations: [],
     coverage: {
       observedControlIds: [],
-      unobserved: [{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: UNREACHED }],
-      essentialObservationStatus: "incomplete",
+      unobserved: consentComplete ? [] : [{ controlId: "DS-CONSENT-01", stage: "consent", causeCode: consentCause }],
+      essentialObservationStatus: essentialComplete ? "complete" : "incomplete",
     },
   });
   // Findings are derived only from the measured facts of the run itself; never from the capture input.
@@ -148,6 +169,7 @@ export function assemblePublicAuditBaselineAggregateV2(input: PublicAuditBaselin
     diagnostics: { policyVersion: "public-audit-diagnostics-v1", diagnostics: [], limitations: [] },
     limitations: [],
     summaryCode: summaryCodeFor(findings),
+    ...(consent === undefined ? {} : { consentStage: consent }),
   }, createPublicAuditCausalValidationV1());
   return { run, captureFacts: runComposition.captureFacts, report };
 }
