@@ -9,6 +9,10 @@ vi.mock("./report/public-audit-report.js", () => ({
   ),
 }));
 
+// Límite explícito para esperas asíncronas: la cadena de promesas simuladas tarda >1 s con la máquina saturada
+// (carga 60-116). No sube el timeout global; una condición que nunca se cumple sigue fallando.
+const ASYNC_WAIT = { timeout: 5000 };
+
 const REPORT_ID = "123e4567-e89b-42d3-a456-426614174200";
 const HISTORY = [{
   reportId: REPORT_ID,
@@ -35,7 +39,7 @@ describe("public audit V2 entry", () => {
     const api = createReadApi({ report: { reportId: REPORT_ID, hostname: "example.org" } });
     const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn().mockResolvedValue({ jobId, hostname: "example.org", state, reportId: REPORT_ID, queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: "2026-12-15T10:01:00.000Z", progress: null, errorCode: null }) };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
-    const heading = await screen.findByRole("heading", { name: "Informe V2: example.org" });
+    const heading = await screen.findByRole("heading", { name: "Informe V2: example.org" }, ASYNC_WAIT);
     expect(heading).toHaveFocus();
     expect(window.location.search).toBe(`?audit-report=${REPORT_ID}&audit-host=example.org`);
     expect(screen.getByText("El análisis ha terminado. Se muestra el informe de example.org.")).toBeInTheDocument();
@@ -52,7 +56,7 @@ describe("public audit V2 entry", () => {
     expect(region).toHaveAttribute("aria-live", "polite");
     expect(region).toBeEmptyDOMElement();
 
-    await screen.findByRole("heading", { name: "Informe V2: example.org" });
+    await screen.findByRole("heading", { name: "Informe V2: example.org" }, ASYNC_WAIT);
     expect(liveRegion()).toBe(region);
     expect(document.querySelectorAll(".ds-audit-v2__announcement")).toHaveLength(1);
     expect(region).toHaveTextContent("El análisis ha terminado. Se muestra el informe de example.org.");
@@ -65,7 +69,7 @@ describe("public audit V2 entry", () => {
     api.loadReport.mockRejectedValue(new PublicAuditV2ReadApiError("http_error", 404));
     const admissionApi = { requestAnalysis: vi.fn(), loadJob: vi.fn().mockResolvedValue({ jobId, hostname: "example.org", state: "incomplete", reportId: REPORT_ID, queuedAt: "2026-12-15T10:00:00.000Z", startedAt: null, finishedAt: "2026-12-15T10:01:00.000Z", progress: null, errorCode: null }) };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se encontró el informe solicitado.");
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se encontró el informe solicitado.");
     expect(screen.queryByText(/El análisis ha terminado/u)).not.toBeInTheDocument();
   });
 
@@ -107,7 +111,7 @@ describe("public audit V2 entry", () => {
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "EXAMPLE.ORG." } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByText(/Informe del 10 dic 2026, 13:00/u)).toBeInTheDocument();
+    expect(await screen.findByText(/Informe del 10 dic 2026, 13:00/u, undefined, ASYNC_WAIT)).toBeInTheDocument();
     expectSharedPublicShell();
     expect(api.loadHistory).toHaveBeenCalledWith("example.org");
     expect(screen.getByText("Sin nota · no se pudo comprobar lo suficiente")).toBeInTheDocument();
@@ -128,7 +132,7 @@ describe("public audit V2 entry", () => {
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Todavía no hay informes de example.org" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Todavía no hay informes de example.org" }, ASYNC_WAIT)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Solicitar análisis" })).toHaveAttribute("href", "/app/v2/");
     expectSharedPublicShell();
   });
@@ -141,7 +145,7 @@ describe("public audit V2 entry", () => {
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "example.org" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("No se pudo consultar el historial público.");
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("No se pudo consultar el historial público.");
     expect(screen.queryByText(/password|private/iu)).not.toBeInTheDocument();
     expectSharedPublicShell();
   });
@@ -174,7 +178,7 @@ describe("public audit V2 entry", () => {
     const api = createReadApi({ report });
     render(<PublicAuditV2Page api={api} />);
 
-    expect(await screen.findByText("Informe V2: example.org")).toBeInTheDocument();
+    expect(await screen.findByText("Informe V2: example.org", undefined, ASYNC_WAIT)).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Informe V2: example.org" })).not.toHaveFocus();
     expect(screen.queryByText(/El análisis ha terminado/u)).not.toBeInTheDocument();
     expect(liveRegion()).toBeEmptyDOMElement();
@@ -191,7 +195,7 @@ describe("public audit V2 entry", () => {
     const api = createReadApi({});
     render(<PublicAuditV2Page api={api} />);
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("El identificador del informe no es válido.");
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("El identificador del informe no es válido.");
     expectSharedPublicShell();
     expect(api.loadReport).not.toHaveBeenCalled();
   });
@@ -210,7 +214,7 @@ describe("public audit V2 entry", () => {
     };
     render(<PublicAuditV2Page api={api} admissionApi={admissionApi} />);
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Anotar qué ocurre" }, ASYNC_WAIT)).toBeInTheDocument();
     expect(screen.getByRole("list", { name: "Pasos del análisis" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { level: 1, name: "example.org" })).toBeInTheDocument();
     expectSharedPublicShell();
@@ -238,7 +242,7 @@ describe("public audit V2 entry", () => {
     fireEvent.change(screen.getByLabelText("Dominio"), { target: { value: "localhost" } });
     fireEvent.click(screen.getByRole("button", { name: "Buscar informes" }));
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Escribe un dominio público válido.");
+    expect(await screen.findByRole("alert", undefined, ASYNC_WAIT)).toHaveTextContent("Escribe un dominio público válido.");
     expect(api.loadHistory).not.toHaveBeenCalled();
   });
 });
