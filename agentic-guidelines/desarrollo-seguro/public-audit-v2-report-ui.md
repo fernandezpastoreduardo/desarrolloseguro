@@ -430,9 +430,24 @@ Problema verificado: el motor publica solo la última pareja `{stage, code}`. Co
 Reglas:
 
 1. «En cola / Esperando turno» se muestra solo con `state === "queued"`.
-2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy pendiente de aprobación del usuario.
-3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (copy pendiente de aprobación), nunca «En cola».
+2. Con `state === "running"` y sin paso en curso porque la etapa actual está en `completed`, el panel muestra la última fase completada: eyebrow «En marcha», título = nombre de esa fase, texto «Terminada esta fase. Seguimos con la siguiente; esta página se actualiza sola.» y el pictograma de la fase. No afirma que otra fase esté en curso. Copy aprobado por el usuario, modal 2026-12-22.
+3. Con `running` y sin ningún avance publicado todavía, el panel usa el eyebrow «En marcha» y el título «Empezando el análisis» (aprobado por el usuario, modal 2026-12-22), nunca «En cola».
 4. Durante la vida de la página, para un mismo `jobId`, el índice de etapa que alimenta al presentador nunca baja: un avance con índice menor que el máximo visto se sustituye por el máximo visto antes de calcular estados. Un avance del mismo índice sí actualiza el código. La memoria vive en un módulo puro y un hook, no en el presentador, y no se guarda nada en el navegador: una recarga parte de lo que diga el servidor.
 5. La región `aria-live` no añade anuncios por el estado «En marcha» y no anuncia retrocesos ni se repite.
 
 Criterios de aceptación: pruebas del presentador y de la tarjeta con `running`+`completed` (nunca «En cola»), `queued` («En cola»), `running` sin avance; pruebas del módulo de memoria (sube, no baja, mismo índice actualiza código, cambio de `jobId` reinicia); secuencia real del motor `navigation:started` → `deterministic_checks:completed` → `capture:completed` → `assembly:completed` sin retrocesos en la página; recarga que parte del servidor; e2e con la secuencia; capturas a 390 y 1440, claro y oscuro.
+
+## 14. P-2. Indicador animado por icono
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`, `stage-track`, `progress-glyph`, `progress-visuals`). No cambia el orden de las etapas ni los textos (P-3), ni el motor. Lámina aprobada por el usuario (opción A, 2026-12-22): `references/vista-espera-v2-p2.html` y `.scss`.
+
+Decisiones:
+
+1. Se quita el anillo de tres lados que gira alrededor del icono de la fase en curso. Cada glifo anima su propio dibujo: globo (meridianos en `scaleX`, 2 s), ventana (contenido que entra deslizándose y puntos que laten, 1,8 s), aguja de medidor (barrido ±40°, 1,8 s), traza (amplitud `scaleY`, 1,4 s), galleta (balanceo ±14° y migas escalonadas, 2 s), ojo (pupila y parpadeo, 2 s) y documento (líneas que se escriben, 1,8 s). Solo `transform` y `opacity`, sin layout.
+2. La animación se aplica solo al glifo de la fase en curso (`svg.is-animated`).
+3. Fondos aclarados, sin literales de color: contenedor de icono inactivo `color-mix(white 9%, transparent)` y fase en curso `color-mix(accent 80%, white)`, como variables locales de `.ds-stage-track`.
+4. Glifos por etapa (`STAGE_GLYPHS`): `target_resolution` globo, `navigation` ventana, `capture` traza, `consent` galleta, `deterministic_checks` medidor con aguja, `luna_analysis` ojo, `assembly` documento. Los trazos animados se separan en grupos `a-*` sin cambiar el dibujo.
+5. Con `prefers-reduced-motion: reduce` no hay ninguna animación. La fase en curso se distingue por borde, fondo y etiqueta, sin indicador fijo extra.
+6. `aria-live` sin cambios; las animaciones no generan anuncios y el SVG sigue siendo decorativo (`aria-hidden`).
+
+Criterios de aceptación: una prueba por etapa con su glifo y su grupo animado; `is-animated` solo en la fase en curso y ninguno sin fase en curso; ausencia del anillo antiguo; e2e con `emulateMedia` que comprueba cero animaciones con `reduce` y la animación del glifo activo sin él; Lighthouse de `v2-progress` por encima de 96 en móvil y escritorio; capturas a 390 y 1440, claro, oscuro y movimiento reducido, sin desbordamiento horizontal ni peticiones externas.
