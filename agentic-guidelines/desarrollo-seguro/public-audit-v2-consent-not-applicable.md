@@ -522,6 +522,8 @@ Penalización 0; completitud incompleta. Fundamento: art. 22.2 LSSI; arts. 4.11 
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), secciones A, B, C y D5; consulta de origen: [`legal-consulta-12-etapa-consentimiento-evaluacion-global.md`](legal-consulta-12-etapa-consentimiento-evaluacion-global.md). Los literales exactos viven en el dictamen; esta sección fija solo los cambios y el mapa de estados. Cobertura, completitud, provisionalidad, topes, matriz y criterios de aceptación generales: spec de dimensiones de puntuación, sección 16.
 
+**Consolidación (dictamen 17 §2):** el dictamen n.º 16 prevalece en caso de divergencia textual con dictámenes anteriores sobre los mismos supuestos. No se retiran textos ni se recalculan informes por esta causa.
+
 ### 19.1 Mapa de etiquetas públicas (sustituye la correspondencia implícita)
 
 | Estado interno | Etiqueta pública |

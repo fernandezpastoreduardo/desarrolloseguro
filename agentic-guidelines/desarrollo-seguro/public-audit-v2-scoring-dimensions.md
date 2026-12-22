@@ -354,6 +354,8 @@ El comportamiento del distintivo (fail closed, denominaciones de estado y textos
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), secciones D1 a D6 y 2 y 3; consulta: [`legal-consulta-12-etapa-consentimiento-evaluacion-global.md`](legal-consulta-12-etapa-consentimiento-evaluacion-global.md). Los literales exactos viven en el dictamen. Mapa de etiquetas de la etapa de consentimiento: spec de consentimiento, sección 19.
 
+**Consolidación (dictamen 17 §2):** el dictamen n.º 16 prevalece en caso de divergencia textual con dictámenes anteriores sobre los mismos supuestos. No se retiran textos ni se recalculan informes por esta causa.
+
 ### 16.1 Cobertura visible (sustituye la decisión de mostrar cobertura como porcentaje)
 
 - Texto junto a la nota: **«N de M comprobaciones resueltas.»** Literal D1.

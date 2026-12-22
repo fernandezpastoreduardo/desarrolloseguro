@@ -32,6 +32,7 @@ import {
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
 import { observeConsentStageLoads } from "./public-audit-v2-consent-stage-loads.js";
+import { decideConsentStageFromLoads, type ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import {
   annotateAfterRejectWithRecognition,
@@ -64,6 +65,11 @@ export type PublicAuditV2BrowserProcessorDependencies = {
    * independientes con captura previa a elegir (tarea 3a). Sus resultados aún no entran en el informe.
    */
   consentStage?: boolean;
+  /**
+   * Lectura pasiva de la política de cookies para la etapa de consentimiento (3b-5b). Ausente = bandera apagada: no se
+   * lee ninguna página. Solo tiene efecto con `consentStage`, porque los enlaces vienen de sus cargas.
+   */
+  readCookiePolicy?: ReadCookiePolicy;
   /**
    * Etapa de rendimiento (tarea 7b): ejecución aparte que devuelve dos filas `performance_measurement`. Ausente = la
    * bandera está apagada: no se ejecuta nada y el informe no cambia. Sus fallos se convierten en filas `not_measured_failed`.
@@ -104,6 +110,14 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
             signal,
           );
           dependencies.onProgress({ stage: "consent_stage", code: consentLoads.ok ? "completed" : "failed" });
+          if (consentLoads.ok && dependencies.readCookiePolicy !== undefined) {
+            const decision = await decideConsentStageFromLoads({
+              loads: consentLoads.loads,
+              siteHostname: claim.hostname,
+              readCookiePolicy: dependencies.readCookiePolicy,
+            });
+            dependencies.onProgress({ stage: "consent_stage", code: decision });
+          }
         }
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);

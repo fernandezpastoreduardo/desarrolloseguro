@@ -98,3 +98,11 @@ Solo con la medición sin cookies activa (`DS_PUBLIC_AUDIT_V2_BROWSER_COOKIELESS
 ## Estado
 
 Implementado en el núcleo y con pruebas, y conectado a la composición del informe V2 del worker. Solo puede aparecer cuando el informe incluye la observación del navegador antes de elegir. El hallazgo acreditado y el candidato de transmisión de identificador antes de elegir solo aparecen con la medición sin cookies activa, que está activada en producción desde el 2026-12-18. La variante tras rechazar aparece también con esa medición activa y con el rechazo verificado. El candidato nunca es un hallazgo acreditado. Las variantes tras rechazar solo aparecen con la lectura posterior al rechazo activada, que está activada en producción desde 2026-12-18. Aun así, el hallazgo solo aparece si el localizador determinista encuentra un control de rechazo claro (ver [procesador determinista](public-audit-v2-deterministic-processor.md)); si no lo encuentra, el informe no publica fase «tras rechazar».
+
+## Revisión jurídica de la regla de cookies (dictamen 17)
+
+La referencia normativa de este hallazgo (artículos 22.2, 38.4.g, 39.1.c y 43.1 de la LSSI) está contrastada por el abogado (dictamen 17). Para el hallazgo, esto significa:
+
+- La reincidencia no se deduce de que el mismo hallazgo aparezca en varios análisis, de cuántos rastreadores haya ni de cuánto dure el comportamiento. La calificación legal sigue siendo infracción leve.
+- La severidad `grave` del informe es un criterio interno de la metodología. No cambia la calificación legal ni los topes de nota.
+- El informe no publica nuevas cuantías sancionadoras. La cuantía que muestra hoy es el máximo legal con su descargo; su retirada o mantenimiento está pendiente de decisión del desarrollador.

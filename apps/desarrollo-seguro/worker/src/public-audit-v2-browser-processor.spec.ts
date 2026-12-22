@@ -59,6 +59,7 @@ function processor(options: {
   afterReject?: boolean;
   legitimateInterestOptions?: boolean;
   consentStage?: boolean;
+  readCookiePolicy?: (input: unknown) => Promise<unknown>;
   observe?: (targetUrl: string, signal: AbortSignal) => Promise<PublicAuditV2BrowserObservation>;
 }) {
   const onProgress = vi.fn();
@@ -73,6 +74,7 @@ function processor(options: {
     afterReject: options.afterReject,
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
+    ...(options.readCookiePolicy === undefined ? {} : { readCookiePolicy: options.readCookiePolicy as never }),
     catalog: CATALOG,
     onProgress,
     now: clock(),
@@ -575,5 +577,49 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
     const report = (await instance.execute(CLAIM, signal()) as { report: unknown }).report;
     expect(JSON.stringify(report)).not.toContain("consentStage");
     expect(JSON.stringify(report)).not.toContain("Aceptar");
+  });
+});
+
+describe("createPublicAuditV2BrowserProcessor cookie policy read (T2b, tarea 3b-5b)", () => {
+  const LINK_CAPTURE = {
+    snapshot: { truncation: null, tcfApiPresent: false, scopes: [{ kind: "document", nodes: [] }] },
+    controlNodes: [{ role: "button", text: "Rechazar" }],
+    policyLinks: [{ href: "https://example.org/politica-cookies", text: "Política", location: "footer" }],
+  } as const;
+
+  it("with the consent stage and the reader, reads the policy after the two loads and reports the decision as progress only", async () => {
+    const readCookiePolicy = vi.fn(async () => ({ status: "not_read", reason: "not_found" }));
+    const { instance, observe, onProgress } = processor({
+      consentStage: true,
+      readCookiePolicy,
+      observe: async () => observed({ consentStageCapture: LINK_CAPTURE }),
+    });
+    const result = await instance.execute(CLAIM, signal()) as { outcome?: string };
+    expect(observe).toHaveBeenCalledTimes(3);
+    expect(readCookiePolicy).toHaveBeenCalledTimes(1);
+    expect(readCookiePolicy).toHaveBeenCalledWith({ siteHostname: CLAIM.hostname, links: [{ href: "https://example.org/politica-cookies", text: "Política", location: "footer" }] });
+    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "decided" });
+    expect(JSON.stringify(result)).not.toContain("politica-cookies");
+  });
+
+  it("a failing reader does not change the report and is reported as policy_failed", async () => {
+    const { instance, onProgress } = processor({
+      consentStage: true,
+      readCookiePolicy: async () => { throw new Error("secret page detail"); },
+      observe: async () => observed({ consentStageCapture: LINK_CAPTURE }),
+    });
+    const withFailure = await instance.execute(CLAIM, signal()) as { outcome: string };
+    const { instance: plain } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: LINK_CAPTURE }) });
+    const withoutReader = await plain.execute(CLAIM, signal()) as { outcome: string };
+    expect(withFailure.outcome).toBe(withoutReader.outcome);
+    expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "policy_failed" });
+    expect(JSON.stringify(withFailure)).not.toContain("secret page detail");
+  });
+
+  it("without the reader (flag off), no policy page is read and no decision progress is emitted", async () => {
+    const { instance, onProgress } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: LINK_CAPTURE }) });
+    await instance.execute(CLAIM, signal());
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ code: "decided" }));
+    expect(onProgress).not.toHaveBeenCalledWith(expect.objectContaining({ code: "policy_failed" }));
   });
 });

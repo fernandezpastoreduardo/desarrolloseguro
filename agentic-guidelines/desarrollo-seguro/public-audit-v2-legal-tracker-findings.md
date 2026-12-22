@@ -168,3 +168,17 @@ Criterios de aceptación: (e) el bloque común aparece una vez y contiene cada c
 4. Sin `observedAt` localizable, el descargo indica que la fecha no está disponible.
 5. El modelo (detección, severidad, validación causal, rúbrica) no cambia; solo cambian textos y etiquetas.
 6. Los tests y fixtures que fijaban los textos anteriores se actualizan en la misma tarea.
+
+## Dictamen 17 (2026-12-22): contraste jurídico y reglas de redacción
+
+Fuente: [`legal-dictamen-17-regimen-sancionador-consolidacion-luna.md`](legal-dictamen-17-regimen-sancionador-consolidacion-luna.md), apartados 1.1 a 1.5 y 4. Decidido por el abogado. Ningún punto de esta sección sustituye una decisión del desarrollador.
+
+- **Estado de la referencia normativa.** Art. 22.2, 38.4.g, 39.1.c y 43.1 LSSI: «contrastado por el abogado, dictamen 17». La calificación (infracción leve) y el máximo (30.000 €) se confirman; no hay cambio de ponderaciones ni de topes 39 o 50.
+- **Regla 1.2 (no inferir reincidencia).** No se infiere la reincidencia del art. 38.3.i LSSI a partir de: la repetición de hallazgos en distintos análisis, el número de rastreadores, la persistencia del comportamiento durante varios meses o la existencia de varias reglas afectadas. Ninguna de estas circunstancias acredita por sí sola el presupuesto de reincidencia (resolución firme en los tres años anteriores).
+- **Regla 1.3 (gravedad metodológica distinta de la calificación legal).** La severidad interna (`grave`) es un criterio de la metodología y no modifica la tipificación. Una severidad grave puede convivir con una infracción leve. No se modifican las ponderaciones ni los topes 39 o 50 por esta causa.
+- **Texto aprobado para documentación interna (1.5).** Se usa solo en documentación interna, no como texto nuevo del informe:
+
+  > La utilización de tecnologías de almacenamiento o acceso a información del equipo terminal sin facilitar la información u obtener el consentimiento exigidos por el artículo 22.2 de la LSSI se encuentra ordinariamente tipificada como infracción leve en el artículo 38.4.g de dicha ley, con multa de hasta 30.000 euros conforme al artículo 39.1.c. La potestad sancionadora corresponde a la Agencia Española de Protección de Datos, de acuerdo con el artículo 43.1. La determinación de la responsabilidad, la calificación definitiva y la eventual sanción corresponde exclusivamente a la autoridad competente.
+
+- **Publicación de cuantías.** El dictamen no autoriza ninguna nueva publicación de cuantías sancionadoras en el producto. Pendiente de decisión del desarrollador: el informe actual sigue mostrando el máximo legal de 30.000 € con su descargo; el dictamen no ordena retirarlo ni lo autoriza como texto nuevo.
+- **Identificadores transmitidos por red (1.4).** Una petición de red a un proveedor no acredita por sí sola el acceso al terminal: se requiere evidencia de almacenamiento o acceso, finalidad no exenta y ausencia de consentimiento. Sin esa evidencia no se aplica la regla A.

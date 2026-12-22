@@ -1,4 +1,7 @@
 import type { PublicAuditTransportRunnerV2 } from "./public-audit-v2-network-stage.js";
+import { createCookiePolicyHttpsPort } from "./public-audit-v2-cookie-policy-https-port.js";
+import { readPassiveCookiePolicy } from "./public-audit-v2-cookie-policy-passive-read.js";
+import type { ReadCookiePolicy } from "./public-audit-v2-consent-stage-decision.js";
 import { createPublicAuditV2BrowserProcessor } from "./public-audit-v2-browser-processor.js";
 import {
   createPublicAuditV2BrowserCoordinatorClient,
@@ -27,6 +30,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   consentStage?: boolean;
   /** Pide la etapa de rendimiento (tarea 7b) como ejecución aparte del coordinador. Apagado por defecto. */
   performance?: boolean;
+  /** Lectura pasiva de la política de cookies dentro de la etapa de consentimiento (3b-5b). Apagado por defecto. */
+  cookiePolicyRead?: boolean;
 };
 
 /** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
@@ -46,5 +51,16 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
     // Sin la bandera no se entrega dependencia: el procesador no ejecuta la etapa ni abre ningún contexto de rendimiento.
     ...(options.performance === true ? { measurePerformance: (targetUrl: string, signal: AbortSignal) => client.measurePerformance(targetUrl, signal) } : {}),
+    // Sin la bandera no se entrega dependencia: no se abre ninguna conexión a la política de cookies.
+    ...(options.cookiePolicyRead === true ? { readCookiePolicy: productionCookiePolicyReader() } : {}),
   });
+}
+
+/**
+ * Lector de producción de la política de cookies (3b-5b): puerto HTTPS con resolución DNS pública, sin navegador. La
+ * lista de hosts permitidos la calcula el lector a partir del sitio y de los CMP reconocidos.
+ */
+function productionCookiePolicyReader(): ReadCookiePolicy {
+  const http = createCookiePolicyHttpsPort();
+  return (input) => readPassiveCookiePolicy(input, { http }, { enabled: true });
 }

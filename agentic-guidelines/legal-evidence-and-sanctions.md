@@ -67,3 +67,11 @@ La base legal concreta debe consultar la redacción consolidada vigente y los cr
 - [Guía de cookies de la AEPD](https://www.aepd.es/guias/guia-cookies.pdf).
 
 La presencia de varios preceptos o autoridades se registra de manera explícita. La atribución de competencia y la multa prevista se verifican artículo por artículo; la guía no sustituye esas cuantías por un rango genérico común a varias leyes.
+
+## Dictamen 17 (2026-12-22): reincidencia y gravedad
+
+Decidido por el abogado. Aplica a todo hallazgo legal de cookies o almacenamiento.
+
+- No se infiere reincidencia (art. 38.3.i y 39.1.b LSSI) a partir de la repetición de hallazgos, del número de rastreadores, de la persistencia del comportamiento ni del número de reglas afectadas.
+- La severidad metodológica (`grave`, criterio interno) y la calificación legal (infracción leve) son clasificaciones independientes. No se modifican ponderaciones ni topes 39 o 50 por esta diferencia.
+- Fuente: [`desarrollo-seguro/legal-dictamen-17-regimen-sancionador-consolidacion-luna.md`](desarrollo-seguro/legal-dictamen-17-regimen-sancionador-consolidacion-luna.md), apartados 1.2 y 1.3.

@@ -351,6 +351,8 @@ Sigue desactivada mientras dependa del envío de capturas con datos personales (
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados C y D3. Decidido por el abogado; sustituye a la decisión previa indicada en cada punto.
 
+**Consolidación (dictamen 17 §2):** el dictamen n.º 16 prevalece en caso de divergencia textual con dictámenes anteriores sobre los mismos supuestos. No se retiran textos ni se recalculan informes por esta causa.
+
 - **Texto visible del tope 39 (sección 5 de esta spec).** Literal D3: «La metodología de DesarrolloSeguro limita esta nota a un máximo de 39 sobre 100 por un hallazgo acreditado que se detalla en este informe.» Enlace: «Consultar el hallazgo que determina este límite.» Sustituye el texto que citaba «incumplimiento legal acreditado» junto a la nota.
 - **Texto visible del tope 50.** Mismo texto con 50 (literal D3, spec de dimensiones, 16.4).
 - **Concurrencia de topes.** Sin cambios en el cálculo (`Math.min` sobre los topes aplicables, sección 5); la tabla de concurrencia del dictamen figura en la spec de dimensiones, 16.5.
