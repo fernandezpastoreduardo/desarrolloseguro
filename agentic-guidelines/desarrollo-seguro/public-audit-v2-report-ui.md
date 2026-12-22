@@ -379,7 +379,7 @@ Solo el bloque de veredicto (`report/blocks/verdict-*`). No toca core, API, work
 | `score === null` | Chip «Sin nota»; causa concreta si hay texto aprobado (`essential_observation_incomplete`, el ya existente); si no (`no_evaluable_dimensions`), el respaldo D5: «No se dispone de resultados suficientes para calcular una nota mediante la metodología aplicable a este análisis.» |
 | Informe sin `scoreV3` con nota (antiguo) | Chip neutro «Metodología anterior» junto a la nota V2 y, debajo, el literal D4. |
 
-No se muestran `coverage` (porcentaje) ni `completeness`. Cobertura: «N de M comprobaciones resueltas.» (D1) solo cuando el DTO traiga `resolvedChecks` y `totalChecks` (campos de T6-0, aún no en main: no se inventan ni se pintan). Enlace «Consultar el hallazgo que determina este límite.» solo cuando exista `appliedCapFindingRef`, y sin anclas `href="#…"` (D-UI-4): la forma de enlazar (p. ej. botón con foco programático al hallazgo) queda por decidir antes de implementarlo.
+No se muestran `coverage` (porcentaje) ni `completeness`. Cobertura «N de M comprobaciones resueltas.» (D1) y enlace «Consultar el hallazgo que determina este límite.» (D3, botón con foco programático, sin anclas): ver T6-1c.
 
 #### 12.3 Decisiones del abogado que sustituyen a las previas (norma 32)
 
@@ -396,6 +396,30 @@ Decidido por el abogado (dictamen 16), sustituye a la decisión previa:
 2. Fixtures: V3 completa sin tope; V3 provisional con tope 39; V3 provisional sin tope; V3 sin nota (cada `unavailableReason`); V2 antiguo con y sin tope.
 3. Ni «Rúbrica anterior» ni `capsLegalSentence` quedan en uso; sin anclas en el veredicto.
 4. Capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior»; sin desborde horizontal ni peticiones externas.
+
+### T6-1c. Cobertura y enlace al hallazgo del tope (completa 12.2 una vez en main los campos de T6-0a)
+
+Fuente: dictamen n.º 16, D1 y D3. Decidido por el usuario (2026-12-22). Dato de origen: `scoreV3.resolvedChecks`, `scoreV3.totalChecks` y `scoreV3.appliedCapFindingRef`.
+
+#### Alcance
+
+Solo `report/blocks/verdict-*`, `copy/score-v3-copy.ts`, la primitiva `ui/report-link-button` y un módulo de foco `report/focus-report-target.ts`. No toca core, API, worker, `progress/` ni `/app/` V1.
+
+#### Decisiones
+
+1. **Cobertura.** Literal D1 «N de M comprobaciones resueltas.» (N = `resolvedChecks`, M = `totalChecks`, con punto final), en la misma fila que la etiqueta «Provisional» (si aplica) y antes del texto breve. Solo con `scoreV3` y nota numérica. Con «Sin nota» no se muestra; para ese caso queda **pendiente de confirmar** con el desarrollador si debe mostrarse la cobertura. Nunca como porcentaje: `coverage` sigue sin mostrarse.
+2. **Control del hallazgo (opción A).** `<button type="button">` nativo con aspecto de enlace de texto y una flecha ↓ final decorativa (`aria-hidden`), texto literal D3 «Consultar el hallazgo que determina este límite.», dentro del recuadro «Límites aplicados por hechos acreditados» y justo bajo el literal del tope. Sin `href`, sin hash, sin `pushState`: la URL y el historial no cambian (D-UI-4).
+3. **Acción.** Busca la tarjeta `legal-finding-<appliedCapFindingRef>`, hace `scrollIntoView({ block: "start" })` con `behavior: "smooth"` salvo con `prefers-reduced-motion: reduce` (`"auto"`) y lleva el foco al título de la tarjeta (`tabIndex = -1`, `focus({ preventScroll: true })`) con un contorno visible.
+4. **Cuándo se pinta.** Solo si `appliedCapFindingRef` no es null y corresponde a un hallazgo que el informe pinta como tarjeta legal acreditada (la comprobación se hace en el presentador, con el modelo, no con el DOM). Si no, el control no se pinta.
+5. **Módulo.** La lógica de foco y desplazamiento vive en `focus-report-target.ts` (función pura sobre `Document` y preferencia de movimiento), con pruebas propias.
+
+#### Criterios de aceptación
+
+1. Literales D1 y D3 fijados en `score-v3-copy.ts` con su fuente y un test que los exige exactos.
+2. Cobertura con y sin «Provisional»; ausente con «Sin nota», con informe sin `scoreV3` y nunca como porcentaje.
+3. Control presente con tope y hallazgo legal acreditado; ausente sin tope, con referencia null o con referencia a un hallazgo sin tarjeta legal.
+4. Al pulsarlo, el título de la tarjeta recibe el foco, se llama a `scrollIntoView` con `block: "start"` y el `behavior` correcto según `prefers-reduced-motion`, y `location` no cambia; sin `a[href^="#"]`.
+5. e2e con capturas 390x844 y 1440x900, claro y oscuro, del veredicto provisional con tope 39 y del estado tras pulsar el control; sin desborde horizontal ni peticiones externas.
 
 ## 13. P-1. Panel con trabajo en marcha y avance monótono
 
