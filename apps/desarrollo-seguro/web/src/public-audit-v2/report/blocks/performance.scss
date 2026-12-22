@@ -1,0 +1,199 @@
+@use "../../styles/report-tokens" as tk;
+
+// El bloque ocupa todo el ancho aunque el contenedor del informe sea una rejilla de dos columnas.
+.ds-report-block:has(> .ds-performance) {
+  grid-column: 1 / -1;
+}
+
+// Lámina F1: perfiles, fichas y comparativa. Solo var(--ds-*) para el color.
+.ds-performance {
+  display: grid;
+  gap: tk.$space-s;
+
+  &__sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  &__icon {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    color: var(--ds-accent);
+  }
+
+  &__state-note {
+    margin: 0;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note + 1px;
+  }
+
+  &__profiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: tk.$space-s - 2px;
+    align-items: start;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__profile {
+    display: grid;
+    gap: tk.$space-xs;
+    align-content: start;
+    padding: tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-card * 0.75;
+    background: var(--ds-surface-muted);
+
+    &[data-state="not-measured"] {
+      border-style: dashed;
+    }
+  }
+
+  &__profile-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: tk.$space-2xs tk.$space-xs;
+  }
+
+  &__profile-title {
+    display: flex;
+    align-items: center;
+    gap: tk.$space-xs - 2px;
+    margin: 0;
+    color: var(--ds-text);
+    font-size: tk.$type-h3;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+    line-height: 1.25;
+  }
+
+  &__throttling {
+    justify-self: start;
+    margin: 0;
+    padding: tk.$space-3xs tk.$space-xs;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-pill;
+    background: var(--ds-row);
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+    line-height: 1.4;
+  }
+
+  &__cause {
+    display: grid;
+    gap: tk.$space-3xs;
+    margin: 0;
+    padding: tk.$space-xs tk.$space-s - 2px;
+    border: 1px dashed var(--ds-border);
+    border-radius: tk.$radius-control + 2px;
+    background: var(--ds-row);
+    color: var(--ds-text);
+    font-size: tk.$type-note + 1.5px;
+  }
+
+  &__tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: tk.$space-xs - 2px;
+
+    // Una ficha de cifra ocupa su celda sin desbordar.
+    > * {
+      min-width: 0;
+    }
+  }
+
+  &__comparison {
+    display: grid;
+    gap: tk.$space-xs;
+    padding: tk.$space-s;
+    border: 1px solid var(--ds-border);
+    border-radius: tk.$radius-card * 0.75;
+    background: var(--ds-surface-muted);
+  }
+
+  &__comparison-title {
+    margin: 0;
+    color: var(--ds-text);
+    font-size: tk.$type-body;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+
+  &__comparison-list,
+  &__bars {
+    display: grid;
+    gap: tk.$space-2xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__comparison-list {
+    gap: tk.$space-xs;
+  }
+
+  &__comparison-row {
+    display: grid;
+    grid-template-columns: 170px minmax(0, 1fr);
+    gap: tk.$space-3xs tk.$space-s - 2px;
+    align-items: center;
+    color: var(--ds-text);
+    font-size: tk.$type-note + 1px;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  &__bar {
+    display: grid;
+    grid-template-columns: 22px minmax(0, 1fr) auto;
+    gap: tk.$space-2xs;
+    align-items: center;
+
+    .ds-performance__icon {
+      width: 18px;
+      height: 18px;
+      color: var(--ds-text-muted);
+    }
+
+    &[data-profile="desktop"] .ds-performance__bar-fill {
+      background: var(--ds-text-muted);
+      opacity: 0.75;
+    }
+  }
+
+  &__bar-track {
+    display: block;
+    height: 10px;
+    overflow: hidden;
+    border-radius: tk.$radius-pill;
+    background: var(--ds-fill);
+  }
+
+  &__bar-fill {
+    display: block;
+    height: 100%;
+    border-radius: tk.$radius-pill;
+    background: linear-gradient(90deg, var(--ds-bar-to), var(--ds-bar-from));
+  }
+
+  &__bar-value {
+    min-width: 64px;
+    color: var(--ds-text);
+    font-family: tk.$font-mono;
+    font-size: tk.$type-note;
+    font-weight: 600;
+    text-align: right;
+  }
+}
