@@ -48,7 +48,8 @@
     animation: ds-stage-now-pulse 1.6s ease-in-out infinite;
   }
 
-  &__action {
+  // `a.…` (0,2,1) para ganar a `.ds-audit-v2 a` (0,1,1), que pintaba el texto del botón del color del fondo.
+  a#{&}__action {
     justify-self: start;
     padding: tk.$space-xs tk.$space-s + 2px;
     border-radius: tk.$radius-control;

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from "@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PublicAuditV2AdmissionApiError, type PublicAuditV2Job } from "../public-audit-v2-admission-api.js";
 import { PublicAuditV2ProgressPage } from "./progress-page.js";
+import { FINAL_STATE_HOLD_MS } from "./report-opening.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const REPORT = "22222222-2222-4222-8222-222222222222";
@@ -28,6 +29,54 @@ describe("PublicAuditV2ProgressPage", () => {
     await tick(0);
     expect(onComplete).toHaveBeenCalledOnce();
     expect(onComplete).toHaveBeenCalledWith(REPORT, "example.org");
+  });
+
+  it("holds the final state for 1500 ms after a live running to complete transition, then opens once", async () => {
+    const onComplete = vi.fn();
+    const loadJob = vi.fn()
+      .mockResolvedValueOnce(running("assembly", "started"))
+      .mockResolvedValue(snap({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} onComplete={onComplete} />);
+    await tick(0);
+    await tick(1000);
+    expect(screen.getAllByText("Superado")).toHaveLength(7);
+    expect(screen.getByRole("heading", { level: 2, name: "Informe listo" })).toBeInTheDocument();
+    expect(onComplete).not.toHaveBeenCalled();
+    await tick(FINAL_STATE_HOLD_MS - 1);
+    expect(onComplete).not.toHaveBeenCalled();
+    await tick(1);
+    expect(onComplete).toHaveBeenCalledOnce();
+    expect(onComplete).toHaveBeenCalledWith(REPORT, "example.org");
+    await tick(5000);
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it("opens at once when the link is pressed during the hold and cancels the timer", async () => {
+    const onComplete = vi.fn();
+    const loadJob = vi.fn()
+      .mockResolvedValueOnce(running("assembly", "started"))
+      .mockResolvedValue(snap({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT }));
+    render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} onComplete={onComplete} />);
+    await tick(0);
+    await tick(1000);
+    await act(async () => { fireEvent.click(screen.getByRole("link", { name: "Abrir el informe" })); });
+    expect(onComplete).toHaveBeenCalledOnce();
+    await tick(FINAL_STATE_HOLD_MS * 2);
+    expect(onComplete).toHaveBeenCalledOnce();
+  });
+
+  it("leaves no pending opening timer when unmounted during the hold", async () => {
+    const onComplete = vi.fn();
+    const loadJob = vi.fn()
+      .mockResolvedValueOnce(running("assembly", "started"))
+      .mockResolvedValue(snap({ state: "complete", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", reportId: REPORT }));
+    const { unmount } = render(<PublicAuditV2ProgressPage target={target} api={{ loadJob }} options={OPTIONS} onComplete={onComplete} />);
+    await tick(0);
+    await tick(1000);
+    unmount();
+    expect(vi.getTimerCount()).toBe(0);
+    await tick(FINAL_STATE_HOLD_MS * 2);
+    expect(onComplete).not.toHaveBeenCalled();
   });
 
   it("rejects an invalid link without calling the API and offers to request an analysis", () => {
