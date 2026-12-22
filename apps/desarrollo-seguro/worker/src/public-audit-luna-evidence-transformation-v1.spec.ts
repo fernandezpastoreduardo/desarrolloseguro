@@ -12,7 +12,7 @@ const TRANSFORMED_AT = "2026-12-21T10:00:00.000Z";
 const DICTAMEN_ORIGINAL =
   "Para obtener información sobre nuestras cookies publicitarias puede contactar con privacidad@example.com o llamar al 900 000 000.";
 const DICTAMEN_REDACTED =
-  "Para obtener información sobre nuestras cookies publicitarias puede contactar con CORREO ENMASCARADO o llamar al TELÉFONO ENMASCARADO.";
+  "Para obtener información sobre nuestras cookies publicitarias puede contactar con [CORREO ENMASCARADO] o llamar al [TELÉFONO ENMASCARADO].";
 
 describe("transformación de fragmentos de evidencia de Luna", () => {
   it("devuelve el fragmento enmascarado y los hashes del original y del enmascarado", () => {
@@ -35,8 +35,8 @@ describe("transformación de fragmentos de evidencia de Luna", () => {
       maskerVersion: PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1,
       transformedAt: TRANSFORMED_AT,
       omissions: [
-        { kind: "correo", placeholder: "CORREO ENMASCARADO", count: 1 },
-        { kind: "telefono", placeholder: "TELÉFONO ENMASCARADO", count: 1 },
+        { kind: "correo", placeholder: "[CORREO ENMASCARADO]", count: 1 },
+        { kind: "telefono", placeholder: "[TELÉFONO ENMASCARADO]", count: 1 },
       ],
     });
   });
@@ -47,8 +47,8 @@ describe("transformación de fragmentos de evidencia de Luna", () => {
       transformedAt: TRANSFORMED_AT,
     });
     expect(result.transformation.omissions).toEqual([
-      { kind: "correo", placeholder: "CORREO ENMASCARADO", count: 2 },
-      { kind: "telefono", placeholder: "TELÉFONO ENMASCARADO", count: 1 },
+      { kind: "correo", placeholder: "[CORREO ENMASCARADO]", count: 2 },
+      { kind: "telefono", placeholder: "[TELÉFONO ENMASCARADO]", count: 1 },
     ]);
   });
 

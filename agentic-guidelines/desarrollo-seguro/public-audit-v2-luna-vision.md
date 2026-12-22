@@ -216,15 +216,15 @@ Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21; [`legal-dictam
 
 **Cómputo de meses.** Zona horaria UTC. El plazo se cuenta de fecha a fecha desde la fecha de origen, sumando directamente el total de meses; nunca se encadenan sumas mensuales. Si el día no existe en el mes de vencimiento, vence el último día de ese mes. Los cinco ejemplos del dictamen son pruebas del módulo de calendario.
 
-**Hashes y transformación.** Por cada fragmento se calculan `originalHash` (SHA-256 del texto original, en UTF-8) y `redactedHash` (SHA-256 del fragmento enmascarado). El original no se conserva: la salida contiene el fragmento enmascarado, los dos hashes y los metadatos de transformación (versión del enmascarador `2.0.0`, instante de la transformación y, por categoría con al menos una omisión, etiqueta y recuento). Un hash no es información anónima ni demuestra por sí solo la correspondencia con un original eliminado. El fragmento enmascarado no se presenta como copia íntegra.
+**Hashes y transformación.** Por cada fragmento se calculan `originalHash` (SHA-256 del texto original, en UTF-8) y `redactedHash` (SHA-256 del fragmento enmascarado). El original no se conserva: la salida contiene el fragmento enmascarado, los dos hashes y los metadatos de transformación (versión del enmascarador `2.1.0`, instante de la transformación y, por categoría con al menos una omisión, etiqueta y recuento). Un hash no es información anónima ni demuestra por sí solo la correspondencia con un original eliminado. El fragmento enmascarado no se presenta como copia íntegra.
 
 **Enmascarado.**
 
-- `CORREO ENMASCARADO`: correos electrónicos.
-- `TELÉFONO ENMASCARADO`: teléfonos con suficiente certeza, es decir, con prefijo internacional (`+CC` o `0034`) o con un número español de 9 cifras que empieza por 6-9 y aparece con contexto telefónico (`tel.`, `teléfono`, `móvil`, `llamar`, `WhatsApp`, `fax`).
-- `[DATO NUMÉRICO ENMASCARADO]`: número español de 9 cifras que empieza por 6-9 sin contexto telefónico. Es ambiguo y no se le atribuye la naturaleza de teléfono.
-- Pendiente de confirmar por el abogado: la etiqueta de `CORREO ENMASCARADO` y `TELÉFONO ENMASCARADO` va sin corchetes (como en el ejemplo del dictamen) y `[DATO NUMÉRICO ENMASCARADO]` con corchetes (como en el texto del dictamen §3.d). Se implementa tal cual.
-- Pendiente de confirmar por el abogado: el criterio de teléfono con contexto (prefijo `+CC`, `0034` o contexto telefónico en las 16 posiciones previas) frente a dato numérico ambiguo es una regla de implementación propia, no del dictamen. Un número de 9 cifras sin contexto se enmascara como dato numérico aunque sea un teléfono.
+- `[CORREO ENMASCARADO]`: correos electrónicos.
+- `[TELÉFONO ENMASCARADO]`: teléfonos con suficiente certeza, es decir, con prefijo internacional (`+CC` o `0034`) o con un número español de 9 cifras que empieza por 6-9 y aparece con contexto telefónico vinculado al número (`tel.`, `teléfono`, `móvil`, `mobile`, `llamar`, `phone`, `telephone`, `WhatsApp`, `fax`). El contexto debe estar justo antes del número (solo espacios, dos puntos o «al/a/es» entre ambos); una frase intermedia lo rompe.
+- `[DATO NUMÉRICO ENMASCARADO]`: número español de 9 cifras que empieza por 6-9 sin contexto telefónico vinculado. Es ambiguo y no se le atribuye la naturaleza de teléfono.
+- Etiquetas entre corchetes y criterio de nueve cifras: decididos por el abogado (dictamen #14 §4.a y §4.b; sustituyen la versión sin corchetes de esta sección). La regla de nueve cifras es una medida parcial de detección: no cubre todos los formatos telefónicos internacionales, prefijos, separadores o extensiones.
+- Números técnicos necesarios (dictamen #14 §4.b, LV5c): el llamante puede declarar con `preserveTokens` los valores exactos, tal como aparecen en el texto, que son identificadores técnicos inequívocos necesarios para la evidencia. Esos valores no se sustituyen. El enmascarador no juzga la necesidad probatoria.
 - Excepciones (no se enmascaran como dato numérico): referencias normativas (`art.`, `Ley`, `Real Decreto`, `Reglamento`, `Directiva`, `Sentencia`, `BOE`), duraciones (cifras seguidas de `días`, `meses`, `años`, `segundos`...) e identificadores técnicos de cookies (cifras en la misma cláusula que `cookie`, `_ga`, `_fbp`, `ttp`...).
 - Las cifras pegadas a letras, dígitos, `_`, `/`, `=`, `?`, `&`, `#`, `%`, `@`, `.`, `+` o `-` no se enmascaran (URLs, identificadores, UUID, hashes, fechas, IP).
 - Fuera de alcance: nombres propios y direcciones no se detectan en texto libre. El enmascarado reduce datos evidentes, no garantiza anonimización. Si el enmascarado de un número ambiguo afecta a la capacidad probatoria de la evidencia, debe revisarse antes de usarla como fundamento de un hallazgo acreditado.
@@ -242,7 +242,43 @@ Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21; [`legal-dictam
 5. Las etiquetas y excepciones de enmascarado de esta sección tienen pruebas, incluidos los falsos positivos de URLs, UUID, hashes y fechas.
 6. Borrado: con conservación activa o reclamación abierta no procede (art. 17.3.e RGPD); con conservación levantada y sin reclamación abierta, procede.
 
-### 8.2 Dictamen #15 anexo: userinfo y documentos identificativos (LV5d)
+### 8.2 Registros de levantamiento y de revisión semestral (LV5c, dictamen #14 §7)
+
+Decidido por el abogado (dictamen #14 §7.a y §7.b): basta una decisión interna documentada por una persona expresamente autorizada, sin abogado externo obligatorio; con procedimiento judicial o administrativo pendiente se recomienda revisión jurídica antes de levantar. La revisión semestral es un criterio interno que se registra en una anotación electrónica trazable. Módulos puros, sin base de datos ni cableado.
+
+**Registro del levantamiento** (`registerPublicAuditLunaLegalHoldLiftV1`, `public-audit-luna-legal-hold-lift-v1.ts`). Campos:
+
+- identificador del `legal_hold` y de la reclamación;
+- evidencias afectadas (lista no vacía, sin identificadores repetidos);
+- motivo de la conservación excepcional;
+- estado de la reclamación: `abierta` o `cerrada` (equivale al `claimOpen` del borrado);
+- motivo del levantamiento o, si no se levanta, de la decisión;
+- resultado: `mantener`, `levantar` o `revisar`;
+- persona autorizante, fecha y hora de la decisión;
+- fecha de revisión jurídica: obligatoria solo con `levantar`;
+- plazo ordinario restante: vencimiento del régimen ordinario y días completos que quedan en la decisión (0 si ya venció; `null` si no hay vencimiento fijo).
+
+Reglas: solo se decide sobre una conservación `active`. `levantar` aplica `liftPublicAuditLunaLegalHoldV1` y deja la conservación `lifted`. `mantener` y `revisar` la dejan como está. **El levantamiento no borra por sí mismo:** el registro no ejecuta ninguna eliminación; el borrado lo decide después `decidePublicAuditLunaEvidenceErasureV1`.
+
+**Registro de la revisión semestral** (`registerPublicAuditLunaLegalHoldReviewV1`, `public-audit-luna-legal-hold-review-v1.ts`). Campos: identificador del `legal_hold`; fecha y hora; persona revisora; estado de la reclamación; justificación de la conservación que resta; decisión (`mantener`, `levantar` o `revisar`); vencimiento de la revisión que atiende; próxima revisión. Una revisión actualiza la última revisión de la conservación y **no la levanta**. Mientras la decisión no sea `levantar`, la próxima revisión vence 6 meses después (de fecha a fecha, en UTC); con `levantar`, no hay próxima revisión.
+
+**Módulos de apoyo.** Las etiquetas están en `public-audit-luna-evidence-labels-v1.ts` (ocho etiquetas entre corchetes, en el orden de la tabla 4.a del dictamen #14). Los campos compartidos (estado de la reclamación y validación de texto no vacío) están en `public-audit-luna-legal-hold-record-fields-v1.ts`.
+
+**Límites de LV5c.** Ningún módulo escribe en base de datos, borra o agenda tareas. El enmascarado detecta solo correos, teléfonos y datos numéricos ambiguos; nombres, direcciones, identificadores, credenciales y otros datos personales tienen etiqueta, pero el texto libre no los detecta (sección 8.1).
+
+**Pendiente (no implementado).** `decidePublicAuditLunaEvidenceErasureV1` no comprueba el vencimiento de la retención. Un llamante debe comprobar `expiresAt` (`computePublicAuditLunaEvidenceRetentionV1`) antes de borrar tras un levantamiento; esa comprobación se añadirá al cablear el borrado.
+
+**Criterios de aceptación LV5c.**
+
+1. Las ocho etiquetas coinciden con la tabla 4.a del dictamen #14 y todas van entre corchetes.
+2. Nueve cifras con contexto telefónico vinculado (incluidos `phone`, `telephone` y `mobile`) se enmascaran como `[TELÉFONO ENMASCARADO]`; sin contexto vinculado, como `[DATO NUMÉRICO ENMASCARADO]`; una frase intermedia rompe el vínculo; «headphone» no cuenta como contexto.
+3. Un valor declarado en `preserveTokens` se conserva exactamente como aparece en el texto y no se cuenta como sustitución; un valor con otro formato no se conserva.
+4. El levantamiento exige motivo, persona autorizante, fecha de decisión posterior a la colocación y fecha de revisión jurídica solo con `levantar`.
+5. `mantener` y `revisar` no cambian la conservación; `levantar` la deja `lifted` y no elimina nada.
+6. La revisión fija la siguiente a 6 meses de fecha a fecha en UTC (incluido el día inexistente del mes de vencimiento) y no levanta la conservación.
+7. Un recorrido integrado (`public-audit-luna-legal-hold-integration-v1.spec.ts`) enmascara un fragmento, coloca la conservación, registra mantener, revisar y levantar, y comprueba en cada etapa el régimen de retención y la decisión de borrado.
+
+### 8.3 Dictamen #15 anexo: userinfo y documentos identificativos (LV5d)
 
 Fuente: [`legal-dictamen-15-anexo-enmascarado-userinfo-dni.md`](legal-dictamen-15-anexo-enmascarado-userinfo-dni.md) (cuestiones 7 y 8). Amplía el enmascarado de 8.1 y de la sección 15.6. Decidido por el abogado, sustituye a la decisión previa en los dos puntos siguientes: (i) cualquier lectura según la cual el correo dentro del componente userinfo de una URL podía quedar sin enmascarar; (ii) la consideración de DNI y NIE como fuera de alcance del enmascarado.
 
@@ -444,7 +480,7 @@ Decidido por el abogado, sustituye a la decisión previa: LV5 devolvía `null` m
 
 Decidido por el abogado, sustituye a la decisión previa: el enmascarado no se limita a correos y teléfonos. Secuencia: original → `originalHash` → enmascarado documentado → `redactedHash` → conservación minimizada (fragmento enmascarado, hashes y metadatos de transformación, con versión del enmascarador y fecha).
 
-- Textos de sustitución, entre corchetes (decidido por el abogado, sustituye a la decisión previa; dictamen #14, 4.a; tabla en la spec de política de cookies, 17.5): `[CORREO ENMASCARADO]`, `[TELÉFONO ENMASCARADO]` y, para números ambiguos sin contexto suficiente, `[DATO NUMÉRICO ENMASCARADO]`. Las etiquetas sin corchetes de esta sección quedan sin efecto.
+- Textos de sustitución, entre corchetes (decidido por el abogado, sustituye a la decisión previa; dictamen #14, 4.a; tabla en la spec de política de cookies, 17.5): `[CORREO ENMASCARADO]`, `[TELÉFONO ENMASCARADO]` y, para números ambiguos sin contexto suficiente, `[DATO NUMÉRICO ENMASCARADO]`. Las etiquetas sin corchetes de esta sección quedan sin efecto. Implementadas en LV5c (`public-audit-luna-evidence-labels-v1.ts`, con las ocho etiquetas de la tabla 4.a del dictamen #14; la regla de nueve cifras está en la sección 8.1).
 - Excepciones que no se enmascaran: referencias normativas, duraciones, identificadores técnicos de cookies y valores imprescindibles para interpretar la evidencia.
 - Si el enmascarado elimina información necesaria para acreditar el hallazgo, la evidencia se considera insuficiente, salvo conservación excepcional del original con acceso restringido y justificación específica.
 - Los datos personales de terceros (nombres, fotografías, direcciones, identificadores, datos de formularios, datos de menores y categorías especiales) se enmascaran o se evitan según la tabla 7.a del dictamen y la sección 15.6 de la spec de política.
@@ -594,7 +630,7 @@ Concreta lo previsto en la sección 14.3. Decidido por el abogado, sustituye a l
 
 ## 16. Dictamen #15 (dictamen n.º 15, 2026-12-22)
 
-Fuentes: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md) (apartado A.3) y el anexo de la sección 8.2. Adapta la sección 15 al piloto sin posponer las obligaciones previas al tratamiento.
+Fuentes: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md) (apartado A.3) y el anexo de la sección 8.3. Adapta la sección 15 al piloto sin posponer las obligaciones previas al tratamiento.
 
 ### 16.1 Principio
 
@@ -634,7 +670,7 @@ La tabla adapta la lista de 15.2 solo en cuanto al alcance del piloto; las condi
 
 ### 16.5 Criterios de aceptación
 
-- Ninguna modalidad B ni C envía una región antes de que existan el enmascarado de 8.2 y el bloqueo de capturas no minimizadas.
+- Ninguna modalidad B ni C envía una región antes de que existan el enmascarado de 8.3 y el bloqueo de capturas no minimizadas.
 - La modalidad C no se activa sin la evaluación de interés legítimo y el acuerdo de encargado firmados.
 - Las modalidades A y B tienen pruebas de extremo a extremo (entrada, envío minimizado, resultado final).
 
