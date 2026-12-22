@@ -7,6 +7,7 @@ import { E2E_HOST } from "./support/e2e-origin.js";
 // T6-1 y T6-1c: veredicto con la nota V3. La API se simula con page.route; solo se admiten peticiones al host local.
 // DS_E2E_SHOTS_DIR (opcional) guarda capturas del veredicto fuera del repositorio.
 const HOST = "example.org";
+const ISOTYPE_PATH = new URL("../../../../desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg", import.meta.url).pathname;
 const REPORT = "123e4567-e89b-42d3-a456-426614174200";
 const API = "**/api/desarrollo-seguro/v1/public-audit-v2";
 const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritorio", width: 1440, height: 900 }] as const;
@@ -54,13 +55,26 @@ for (const item of CASES) {
         const page = await context.newPage();
         const hosts = new Set<string>();
         page.on("request", (request) => hosts.add(new URL(request.url()).host));
+        const shotsDir = process.env.DS_E2E_SHOTS_DIR;
+        if (shotsDir) {
+          // Solo para capturas: vite en desarrollo no sirve los assets estáticos del sitio (logo) y la pradera fija
+          // (`.meadow`, decorativa) se repite en las capturas de página completa.
+          await page.route("**/desarrollo-seguro/assets/desarrollo-seguro-isotype-v1.svg", (route) => route.fulfill({ path: ISOTYPE_PATH }));
+          await page.addInitScript(() => {
+            document.addEventListener("DOMContentLoaded", () => {
+              const style = document.createElement("style");
+              style.textContent = ".meadow { display: none !important; }";
+              document.head.append(style);
+            });
+          });
+        }
         await page.route(`${API}/reports/${REPORT}`, (route) => route.fulfill({ json: item.report() }));
         await page.goto(`/app/v2/?audit-report=${REPORT}&audit-host=${HOST}`);
         await expect(page.getByRole("heading", { level: 1, name: HOST })).toBeVisible();
         await item.expectations(page);
         expect(await page.locator("a[href^='#']").count()).toBe(0);
         expect(await page.evaluate(() => document.documentElement.scrollWidth === window.innerWidth)).toBe(true);
-        const dir = process.env.DS_E2E_SHOTS_DIR;
+        const dir = shotsDir;
         if (dir) {
           const path = `${dir}/verdict-${item.id}-${name}-${colorScheme}.png`;
           if ("shot" in item) await page.screenshot({ path, animations: "disabled" });
