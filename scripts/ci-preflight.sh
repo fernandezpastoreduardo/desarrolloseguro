@@ -15,4 +15,5 @@ node --test scripts/lighthouse-static-server.spec.mjs
 node --test scripts/pre-commit-scope.spec.mjs
 node --test scripts/heavy-gate.spec.mjs
 node --test scripts/hook-pnpm-environment.spec.mjs
+node --test scripts/check-report-ui-tasks-split.spec.mjs
 node scripts/test-pre-push-hook.mjs
