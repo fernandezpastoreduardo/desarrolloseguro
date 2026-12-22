@@ -23,9 +23,21 @@ export const CONSENT_STAGE_LOAD_COUNT = 2;
 /** Opciones de cada carga: solo la captura previa a elegir. Sin observación tras rechazar ni otras lecturas. */
 export const CONSENT_STAGE_LOAD_OPTIONS: PublicAuditV2BrowserObserveOptions = { afterReject: false, consentStage: true };
 
+/**
+ * Resultado de las dos cargas. `durationsMs` mide cada carga por separado (T2b-AC2): su suma es el tiempo de la etapa.
+ * Se mide siempre, también si una carga falla. La publicación de estos tiempos llega con T3 y T5.
+ */
 export type ConsentStageLoadsOutcome =
-  | { readonly ok: true; readonly loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad] }
-  | { readonly ok: false; readonly diagnostics: readonly PublicAuditV2BrowserDiagnostic[] };
+  | {
+      readonly ok: true;
+      readonly loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad];
+      readonly durationsMs: readonly [number, number];
+    }
+  | {
+      readonly ok: false;
+      readonly diagnostics: readonly PublicAuditV2BrowserDiagnostic[];
+      readonly durationsMs: readonly [number, number];
+    };
 
 type Observe = (
   targetUrl: string,
@@ -45,13 +57,17 @@ export async function observeConsentStageLoads(
 ): Promise<ConsentStageLoadsOutcome> {
   const loads: ConsentStagePublicationLoad[] = [];
   const diagnostics: PublicAuditV2BrowserDiagnostic[] = [];
+  const durationsMs: number[] = [];
   for (let index = 0; index < CONSENT_STAGE_LOAD_COUNT; index += 1) {
+    const startedAt = performance.now();
     const attempt = await observeOne(observe, targetUrl, signal);
+    durationsMs.push(performance.now() - startedAt);
     if ("diagnostic" in attempt) diagnostics.push(attempt.diagnostic);
     else loads.push(consentStageLoadOf(attempt.observation));
   }
-  if (diagnostics.length > 0 || loads.length !== CONSENT_STAGE_LOAD_COUNT) return { ok: false, diagnostics };
-  return { ok: true, loads: [loads[0], loads[1]] };
+  const timing = [durationsMs[0], durationsMs[1]] as const;
+  if (diagnostics.length > 0 || loads.length !== CONSENT_STAGE_LOAD_COUNT) return { ok: false, diagnostics, durationsMs: timing };
+  return { ok: true, loads: [loads[0], loads[1]], durationsMs: timing };
 }
 
 /**
