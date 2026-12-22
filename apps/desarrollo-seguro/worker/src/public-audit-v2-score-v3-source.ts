@@ -68,7 +68,7 @@ function capFindings(
     if (group.causalRuleRef !== CAP_TRIGGER_CAUSAL_RULE_V3) continue;
     const rubricGroup = rubricByRef.get(group.factGroupRef);
     if (rubricGroup === undefined || (rubricGroup.severity !== "grave" && rubricGroup.severity !== "critical")) continue;
-    const findingRef = [...rubricGroup.findingIds].sort()[0];
+    const findingRef = [...rubricGroup.findingIds].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0))[0];
     if (findingRef === undefined) throw new Error("public_audit_score_v3_cap_finding_missing");
     findings.push({ findingRef, capReason: CAP_TRIGGER_REASON_V3 });
   }
