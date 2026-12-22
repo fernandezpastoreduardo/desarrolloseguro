@@ -45,9 +45,10 @@ describe.skipIf(!chromiumAvailable)("colector de rendimiento V2 con Chromium rea
     for (const server of servers.splice(0)) await closeServer(server);
   });
 
+  // El cierre de Chromium bajo carga de la suite completa supera el tiempo por defecto de un hook (10 s).
   afterAll(async () => {
     for (const browser of browsers.splice(0)) await browser.close().catch(() => undefined);
-  });
+  }, 60_000);
 
   async function startFixture(): Promise<number> {
     const fixture = createServer((request, response) => {
