@@ -517,3 +517,41 @@ Penalización 0; completitud incompleta. Fundamento: art. 22.2 LSSI; arts. 4.11 
 - Un control ambiguo con otras evidencias suficientes no deja la etapa incompleta.
 - Un control ambiguo sin otras evidencias produce el estado no concluyente y el texto de 18.2; nunca «no aplica» ni ausencia de mecanismo.
 - Pruebas de cada fila de la tabla de 18.1.
+
+## 19. Dictamen #16 — decidido por el abogado, sustituye a la decisión previa (dictamen n.º 16, 2026-12-22)
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), secciones A, B, C y D5; consulta de origen: [`legal-consulta-12-etapa-consentimiento-evaluacion-global.md`](legal-consulta-12-etapa-consentimiento-evaluacion-global.md). Los literales exactos viven en el dictamen; esta sección fija solo los cambios y el mapa de estados. Cobertura, completitud, provisionalidad, topes, matriz y criterios de aceptación generales: spec de dimensiones de puntuación, sección 16.
+
+### 19.1 Mapa de etiquetas públicas (sustituye la correspondencia implícita)
+
+| Estado interno | Etiqueta pública |
+|---|---|
+| `not_applicable` | No aplica |
+| `applicable`, evaluación completa | Evaluada |
+| `applicable`, evaluación incompleta | No concluyente |
+| `indeterminate` | No concluyente |
+
+- No hay correspondencia automática entre `applicable` y «Evaluada»: una comprobación puede ser aplicable sin poder completarse.
+- La etiqueta única para `indeterminate` es «No concluyente». Se descarta «Incompleta o no concluyente».
+- Sustituye la presentación de la completitud como etiqueta visible «Completa»/«Parcial» (sección 12.2): la completitud pasa a ser propiedad interna (sección 16 de la spec de dimensiones).
+
+### 19.2 Estados `not_applicable` y `applicable`
+
+- **`not_applicable` (A1, `no_unexempt_cookies_two_loads`).** Etiqueta «No aplica». Texto: redacción autónoma de A1 del dictamen, que sustituye el texto de la sección 11.3 en el informe. La 11.3 queda confirmada como base, con las condiciones de A1 (ambas cargas válidas, completas e independientes; resultados concordantes; sin tecnologías de finalidad indeterminada; sin evidencias contradictorias; sin control ambiguo pendiente). Sin penalización, sin tope; no impide la concesión del sello.
+- **`applicable`, B1 (`consent_control_located`).** Texto nuevo del dictamen (B1). Penalización 0; sin tope. No acredita por sí mismo una opción de rechazo efectiva. Etiqueta según 19.1.
+- **`applicable`, B2 (`unexempt_cookies_normal_flow`).** Texto nuevo del dictamen (B2). Sin penalización autónoma: se aplican las reglas acreditadas correspondientes (regla A y topes de la sección 7), con sus requisitos. Una identificación meramente nominal de la tecnología no basta.
+- **`applicable`, B3 (`cookie_policy_not_located`).** Etiqueta «Evaluada» cuando las comprobaciones se hayan completado. Redacción autónoma de B3 para el texto visible del hallazgo candidato «Información sobre cookies no localizada» (sección 11.2). Penalización 0; sin tope propio; no convierte el informe en provisional si la búsqueda se completó.
+
+### 19.3 Estado `indeterminate` (C)
+
+- **Etiqueta:** «No concluyente».
+- **Texto común (C).** Sustituye el texto publicable de la sección 18.2. Literal en el dictamen, sección C.
+- **Textos específicos C1–C14.** Literales en el dictamen, sección C. Sustituyen las frases propuestas en la consulta y los textos de la tabla de 18.1 que los tuvieran. Correcciones del abogado sobre la propuesta: C1, C4, C8, C12 y C14 («corregido»); C2, C3, C5, C6, C7, C9, C10, C11 y C13 aprobados tal como se propusieron.
+- **Efecto común (14 motivos):** penalización 0, bonificación 0, sin tope derivado del motivo, comprobación incompleta, nota provisional si hay base suficiente y sin sello. Que no haya penalización no significa 0/100 ni 100/100 para la etapa.
+- **Condiciones del bloque:** (1) pueden conservarse todos los motivos concurrentes y mostrarse el determinante; (2) la selección del motivo principal debe ser reproducible; (3) no se acumulan penalizaciones por varios motivos indeterminados; (4) un hallazgo independiente acreditado se publica y mantiene su penalización o tope; (5) una clasificación solo visual de Luna no resuelve por sí sola la finalidad efectiva de una tecnología.
+
+### 19.4 Criterios de aceptación de esta sección
+
+1. Ningún texto de la etapa se genera dinámicamente: todos son literales versionados del dictamen n.º 16.
+2. Un motivo `indeterminate` nunca genera por sí solo un hallazgo jurídico acreditado.
+3. Las comprobaciones no aplicables o no concluyentes no reciben puntuación favorable automática.

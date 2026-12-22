@@ -145,8 +145,33 @@ Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es
 - **Archivos:** captura de observación previa al consentimiento en el worker (`worker/src/public-audit-v2-browser-*.ts`), junto con el detector ya implementado (`public-audit-v2-consent-control-detector.ts`).
 - **Qué hace:** en la fase `before_consent`, checkpoint `initial`, marca la lectura de almacenamiento como completa o no, y ejecuta el detector de controles de consentimiento sobre el DOM renderizado, no solo el de rechazo. Dos cargas independientes con navegador nuevo, escritorio 1350×940, es-ES, salida UE (criterio 23 de consent-not-applicable).
 - **Criterios de aceptación:** T2b-AC1 dos cargas con perfil limpio, sin interacción (D1). T2b-AC2 el tiempo de las dos cargas en paralelo cabe en el presupuesto de observación; se mide y se registra. T2b-AC3 un control de consentimiento visible se detecta en la carga y se refleja en `consentControls`.
+- **Troceo (decidido por el desarrollador, 2026-12-22, sección 9, Q13 a Q15).** La tarea se divide en seis piezas que se implementan en orden:
+  1. Contrato de transporte de la captura previa a elegir (`consentStageCapture`: snapshot acotado y nodos de control) en `run-contract`, sin cambiar el ejecutor. **Estado (2026-12-22): implementada en `feat/v2-mvp-t2b-consent-wiring`.** Módulo `worker/src/public-audit-v2-consent-stage-transport.ts`, validado por `public-audit-v2-browser-observation-validator.ts` y, por tanto, por `parsePublicAuditV2BrowserRunOutput`. Solo puede aparecer en observaciones `observed`; su ausencia no cambia el contrato.
+  2. Captura en el ejecutor (snapshot y nodos de control antes de elegir) detrás de `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, con integración Chromium con fixture con y sin control.
+  3. Dos cargas independientes en el procesador, cada una con su presupuesto.
+  4. Glue puro: adaptador más `decideConsentStage`; cualquier error se convierte en `indeterminate` con `observation_failed` y detalle `observation_read_failed`.
+  5. Propagación de `consentStage` por capture, aggregate, composer y assembler, con regresión de bandera apagada.
+  6. Recorrido integrado en orden (E1 a E8, sección 7), flags en `compose.production.yaml`, documentación y limpieza de `wanna-bes.md`.
 - **Pruebas:** módulo del cableado; **integración con Chromium real** en loopback (fixture local con y sin control de consentimiento, con y sin cookie no exenta). Obligatorio ejecutar desde el primer intento con acceso elevado a loopback (norma operativa de hooks y loopback).
 - **Bandera:** `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, valor por defecto `false` en código.
+
+#### T2b-4. Glue puro: observación → `PublishedConsentStageV2` (2026-12-22)
+
+Módulo puro que une el adaptador T2a, el detector y `decideConsentStage` y devuelve el valor publicable del DTO (sección 6). No abre navegadores, no lee páginas y no se conecta al procesador (eso es T3).
+
+- **Entrada:** dos cargas previas a elegir y el estado de la política, en el formato de `ConsentStageObservation` de T2a, salvo `ambiguousCorroborated`, que el módulo deriva de los nodos de cada carga (regla 3).
+- **Salida:** `{ consentStage: { status, motive }, diagnostic }`. `consentStage` cumple el parser del DTO (`parseOptionalPublishedConsentStageV2`). `diagnostic` es `null` o un par `{ stage, code }` con códigos cerrados y sin textos, nombres de cookie ni valores de la página.
+- **Orden:** (1) validación de entrada (`input`); (2) derivación de corroboración por carga (`corroboration`); (3) `adaptConsentStageObservation` (`adapter`); (4) `decideConsentStage` (`stage`). Cada etapa se ejecuta una vez y su fallo corta el recorrido.
+
+Reglas:
+
+1. **Errores → `indeterminate`.** Cualquier excepción de una etapa se convierte en `indeterminate` con motivo `observation_failed` y `diagnostic` con la etapa y el código: `consent_stage_input_invalid` (entrada), `consent_stage_load_failed_without_failure_code` y `consent_stage_load_observed_without_page_load` (adaptador, contratos de T2a), o `unexpected_error` para cualquier otro error. Nunca se usa un valor por defecto que oculte el error.
+2. **`observation_read_failed` no se publica.** El adaptador y el procesador lo usan como código de fallo (`observation_read_failed` en `detail`), pero el vocabulario cerrado del DTO solo tiene `observation_failed`. Decisión de implementación de T2b-4: el motivo publicado es siempre `observation_failed` y el código `observation_read_failed` queda solo en `diagnostic`. Añadir un motivo al DTO requiere cambiar T1 y se decide aparte.
+3. **Corroboración de `ambiguous` (decisión del desarrollador, 2026-12-22).** Un control `ambiguous` cuenta para D8 solo si su mecanismo (`mechanismKey`; sin clave, el mecanismo por defecto) tiene otro control con contexto de las clases contadas (`accept`, `reject`, `configure`, `save_preferences`). `ambiguousCorroborated` de la carga es `true` solo si **todos** sus `ambiguous` están corroborados. Como `ConsentStageLoadInput` tiene un booleano por carga, con un `ambiguous` sin corroborar la carga queda sin corroborar; el resultado es conservador (nunca «no aplica» por un `ambiguous` sin contexto). Las dos cargas se corroboran por separado.
+4. **Contexto de consentimiento.** El módulo consume `consentContainer` tal como lo entrega la captura (contenedor de CMP del catálogo o diálogo con información de cookies). No lo deriva: la derivación pertenece a la captura (T2b, primera parte).
+5. **Sin contenido publicado.** Ningún campo de `consentStage` ni de `diagnostic` contiene nombres o valores de cookies, textos de control ni URLs.
+
+Criterios de aceptación de T2b-4: T2b4-AC1 un fallo de entrada, de adaptador o de etapa produce `indeterminate` y `observation_failed` con diagnóstico de la etapa que falló. T2b4-AC2 el resultado cumple el parser del DTO. T2b4-AC3 un `ambiguous` sin otro control con contexto en su mecanismo no cuenta; con él, sí. T2b4-AC4 el recorrido glue → adaptador → detector → `decideConsentStage` deja evidencia de cada etapa y el mismo resultado que las etapas por separado.
 
 ### T3. Conectar la etapa de consentimiento al procesador, al agregado y al compositor
 
@@ -217,6 +242,10 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
 - **Q11. Pesos de la V3.** Decidido por el desarrollador (2026-12-22, sustituye a la decisión anterior de 40/40/20): Privacidad 45, Cumplimiento legal 45, Rendimiento 10; con rendimiento menor de 80, Privacidad 40, Cumplimiento legal 40 y Rendimiento 20. Mismo umbral 80, sin segundo umbral. Un único parámetro versionado (`worker/src/public-audit-v2-score-v3-weights.ts`). Detalle en `public-audit-v2-scoring-dimensions.md`, «Nota final». La distribución latente queda fuera del MVP.
 - **Q12. Persistencia de V2 y V3.** Decidido por el orquestador/desarrollador: la V3 sustituye a la V2 en informes nuevos. Los informes antiguos conservan su nota V2. Los informes nuevos persisten ambas versiones (`score` y `scoreV3`); la vista muestra la V3 cuando existe.
 
+- **Q13. Contexto de consentimiento de un control (`consentContainer`, T2b).** Decidido por el desarrollador (2026-12-22): un control tiene contexto si está dentro de un contenedor de un CMP del catálogo (`public-audit-v2-cmp-signature-catalog.ts`) **o** dentro de un diálogo o región que contiene información sobre cookies. Basta con cualquiera de las dos condiciones. Aplica el dictamen #14, 14.1, en su parte de contexto obligatorio.
+- **Q14. Corroboración de `ambiguous` (T2b).** Decidido por el desarrollador (2026-12-22): un control `ambiguous` (p. ej. «OK», «De acuerdo») queda corroborado solo si, en el mismo mecanismo o contenedor, existe otro control con contexto de aceptar, rechazar o configurar. Si no, queda sin corroboración (dictamen #13, 2.a).
+- **Q15. Dos cargas y presupuesto (T2b).** Decidido por el desarrollador (2026-12-22): las dos cargas son independientes, cada una con navegador nuevo y **su propio presupuesto de observación**. No comparten presupuesto de la ejecución.
+
 ## 10. Relación con otras specs
 
 - **Consent-not-applicable:** esta spec implementa su sección 9 (NA1 ya hecho; NA2 a NA6 cubiertos por T2a, T2b, T3, T6 y T7). NA4 queda desbloqueado (sección 9, Q10). NA7 queda fuera del MVP (sección 9, Q2).
@@ -227,3 +256,15 @@ Decisiones del orquestador y del desarrollador del 2026-12-22, marcadas como «d
 ## 11. Siguiente paso
 
 Este documento es la especificación. Antes de implementar cualquier tarea, el desarrollador elige la tarea (norma 17). El abogado revisa los puntos que afectan a textos y a la nota antes de publicar.
+
+## 12. Dictamen #16 (dictamen n.º 16, 2026-12-22): sustituciones para el MVP
+
+Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md). Decidido por el abogado; sustituye a la decisión previa indicada en cada punto.
+
+- **Etiquetas de la etapa de consentimiento.** Mapa de la spec de consentimiento, sección 19.1. `indeterminate` se muestra como «No concluyente». Sustituye la idea de «incompleta» visible en D-4 y en T5: la completitud es interna (spec de dimensiones, 16.2).
+- **Texto de «No aplica» (T6).** Redacción autónoma A1 del dictamen n.º 16. Sustituye el texto de la sección 11.3 de la spec de consentimiento en el informe (ver su sección 19.2).
+- **Nota provisional (T6).** Texto breve «Nota calculada con las comprobaciones que se pudieron evaluar.» y texto ampliado del dictamen, sección D6. Sustituye el texto del dictamen n.º 13, apartado 13.2 (spec de dimensiones, 16.3).
+- **Etiqueta de informes antiguos (T6).** «Metodología anterior» sustituye «rúbrica anterior».
+- **T5-AC3.** Sin nota (`score: null`): etiqueta «Sin nota», con texto genérico cuando no hay causa concreta. Sustituye «Nota no disponible».
+- **Q8 (tope 50).** El texto visible del tope es el literal del dictamen n.º 16 con su enlace (spec de dimensiones, 16.4). No se reutiliza el texto del veredicto.
+- **Criterios de aceptación nuevos.** Los ocho requisitos del dictamen, sección 3 (spec de dimensiones, 16.9), se añaden a la aceptación del MVP. No cambian las pruebas de T5-AC1 a T5-AC6.
