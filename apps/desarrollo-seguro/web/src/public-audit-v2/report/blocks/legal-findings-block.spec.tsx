@@ -6,6 +6,7 @@ import {
 } from "../../legal-texts/approved-legal-texts.js";
 import {
   NO_NOTICE_CONDUCT_LABEL,
+  NO_NOTICE_ABSENCE_CHECK_PUBLISHED,
   NO_NOTICE_INCONCLUSIVE_LABEL,
   NO_NOTICE_INCONCLUSIVE_TEXT,
   NO_NOTICE_QUALIFIED_NOTE,
@@ -116,19 +117,19 @@ describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
   });
 });
 
-describe("estado «No concluyente» de la ausencia de aviso", () => {
+describe("estado «No concluyente» de la ausencia de aviso (oculto hasta T8)", () => {
   afterEach(cleanup);
 
-  it("con cookies de seguimiento antes de elegir y sin hallazgo de ausencia, lo dice sin afirmar que no haya aviso", () => {
+  it("con la regla A y sin la ausencia ejecutada no muestra la nota, ni su rótulo ni su texto", () => {
+    expect(NO_NOTICE_ABSENCE_CHECK_PUBLISHED).toBe(false);
     const model = selectLegalFindings(legalPresentationReport());
-    expect(model?.absenceNotice).toEqual({ label: NO_NOTICE_INCONCLUSIVE_LABEL, text: NO_NOTICE_INCONCLUSIVE_TEXT });
-    render(<LegalFindingsBlock model={model!} />);
-    const note = screen.getByText(NO_NOTICE_INCONCLUSIVE_TEXT, { exact: false }).closest("p");
-    expect(note).toHaveTextContent("No concluyente.");
-    expect(note?.textContent).not.toMatch(/sin aviso|no hay aviso|incumpl/iu);
+    expect(model?.absenceNotice).toBeNull();
+    const { container } = render(<LegalFindingsBlock model={model!} />);
+    expect(screen.queryByText(NO_NOTICE_INCONCLUSIVE_TEXT, { exact: false })).toBeNull();
+    expect(container.textContent).not.toContain(NO_NOTICE_INCONCLUSIVE_LABEL);
   });
 
-  it("no aparece junto a la tarjeta de la regla A en otras fases ni sin hallazgos de la regla A", () => {
+  it("tampoco aparece en otras fases ni sin hallazgos de la regla A", () => {
     const afterReject = selectLegalFindings(legalPresentationReport(undefined, {
       findingCode: "tracking_storage_persists_after_reject", phase: "rejected", conductCode: "tracker_storage_after_reject",
     }));

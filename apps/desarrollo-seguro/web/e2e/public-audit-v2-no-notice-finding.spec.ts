@@ -6,7 +6,7 @@ import {
 } from "../src/public-audit-v2/copy/no-notice-copy.js";
 import { E2E_HOST } from "./support/e2e-origin.js";
 
-// T5: hallazgo de ausencia de aviso con cookies no exentas y estado «No concluyente», montados aislados con un informe
+// T5: hallazgo de ausencia de aviso con cookies no exentas y regla A sola (sin nota «No concluyente»), montados aislados con un informe
 // de fixture. Solo se admiten peticiones al host local. DS_E2E_SHOTS_DIR (opcional) guarda capturas fuera del repositorio.
 const HARNESS = "/app/e2e/harness/legal-findings-no-notice.html";
 const VIEWPORTS = [{ name: "movil", width: 390, height: 844 }, { name: "escritorio", width: 1440, height: 900 }] as const;
@@ -30,7 +30,9 @@ for (const item of ["accredited", "inconclusive"] as const) {
           for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) await expect(legal.getByText(paragraph)).toBeVisible();
           await expect(legal.getByText(NO_NOTICE_INCONCLUSIVE_TEXT)).toHaveCount(0);
         } else {
-          await expect(legal.getByText(NO_NOTICE_INCONCLUSIVE_TEXT)).toBeVisible();
+          // R10 oculta hasta T8: la regla A sola no muestra la nota «No concluyente».
+          await expect(legal.getByText(NO_NOTICE_INCONCLUSIVE_TEXT)).toHaveCount(0);
+          await expect(legal.getByText("No concluyente")).toHaveCount(0);
           await expect(legal.getByText(TITLE)).toHaveCount(0);
         }
         await expect(legal.locator("details")).toHaveCount(0);

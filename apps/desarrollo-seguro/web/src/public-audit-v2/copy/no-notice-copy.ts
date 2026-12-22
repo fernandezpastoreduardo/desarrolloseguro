@@ -34,6 +34,13 @@ export const NO_NOTICE_QUALIFIED_NOTE =
 // PROVISIONAL: ver textos-a-comprobar-por-el-abogado.md (T5-3)
 export const NO_NOTICE_DISCLAIMER_HEADING = "Alcance de este resultado";
 
+/**
+ * La activa T8 cuando el informe publique la ejecución de la comprobación de ausencia. El DTO publicado no trae hoy
+ * ningún dato fiable de que se ejecutara (la etapa `absence_notice_rule` no se publica), así que, hasta entonces, la
+ * nota «No concluyente» (R10) no se muestra: afirmaría una comprobación que aún no existe.
+ */
+export const NO_NOTICE_ABSENCE_CHECK_PUBLISHED = false;
+
 /** Etiqueta del estado de la comprobación cuando no se acredita la ausencia (dictamen n.º 16, apartado C). */
 export const NO_NOTICE_INCONCLUSIVE_LABEL = "No concluyente";
 

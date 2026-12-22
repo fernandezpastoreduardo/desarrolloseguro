@@ -1,5 +1,6 @@
 import { removePublicAuditLegalConsequenceBlockV1, resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
 import {
+  NO_NOTICE_ABSENCE_CHECK_PUBLISHED,
   NO_NOTICE_DISCLAIMER_HEADING,
   NO_NOTICE_FINDING_CODE,
   NO_NOTICE_INCONCLUSIVE_LABEL,
@@ -113,7 +114,7 @@ export function selectLegalFindings(report: PublicAuditReport): LegalFindingsMod
   const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal");
   if (accredited.length === 0) return null;
   const hasCode = (code: string) => accredited.some(({ findingCode }) => findingCode === code);
-  const absenceNotice = hasCode(TRACKER_STORAGE_FINDING_CODE) && !hasCode(NO_NOTICE_FINDING_CODE)
+  const absenceNotice = NO_NOTICE_ABSENCE_CHECK_PUBLISHED && hasCode(TRACKER_STORAGE_FINDING_CODE) && !hasCode(NO_NOTICE_FINDING_CODE)
     ? { label: NO_NOTICE_INCONCLUSIVE_LABEL, text: NO_NOTICE_INCONCLUSIVE_TEXT }
     : null;
   return { cards: accredited.map((finding) => toCard(report, finding)), absenceNotice };
