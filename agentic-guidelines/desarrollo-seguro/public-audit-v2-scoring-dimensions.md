@@ -1,6 +1,6 @@
 # V2: puntuación por dimensiones y nota final
 
-Estado: **especificación, no implementada** (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
+Estado: **especificación.** Desde 2026-12-21 existe el módulo puro de cálculo T6a (`public-audit-rubric-v3-score.ts`), sin cablear al informe ni a la API; pesos aún sin aprobar (pregunta 2). Resto de la spec: no implementada (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
 
 Fuentes: entrevista de estructura de la puntuación del 2026-12-19 (cinco respuestas, una pregunta por turno, recogidas en «Decisiones del usuario») y decisiones posteriores del mismo día (recogidas en «Decisiones posteriores»). El valor de la dimensión de rendimiento lo entrega la spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md).
 
@@ -117,11 +117,34 @@ Pesos fijos y versionados:
 
 Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 45, 45 y 20 → (45·50 + 45·100 + 20·70) / 110 = 74,09 → **74**.
 
-Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión):
+Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión). Cada motivo tiene un valor fijo y su fuente:
 
-- Algún grupo `grave` de privacidad o legal (acreditado y confirmado): nota máxima 50.
-- Algún grupo `critical` de privacidad o legal: nota máxima 39.
-- Se aplica el tope más bajo. El tope del certificado TLS caducado (50) y los demás hallazgos técnicos solo se activan cuando el hallazgo esté implementado y medido (decisión 8).
+| Motivo (`ScoreCapReason`) | Tope | Fuente |
+|---|---:|---|
+| `no_notice_non_exempt_cookies` | 39 | Dictamen #10 §3: instalación previa de cookies no exentas sin mecanismo de consentimiento visible acreditado. |
+| `non_exempt_installation_visible_or_indeterminate` | 50 | Dictamen #10 §3: instalación previa con mecanismo visible o con resultado visual indeterminado (regla A). |
+| `informative_breach_accredited` | 50 | Dictamen #12 §2.b y §7: incumplimiento informativo acreditado. |
+| `tls_certificate_expired` | 50 | Decisión 8: solo cuando el hallazgo esté implementado y medido. |
+
+- **Decidido por el abogado (dictamen #10 §3), sustituye a la decisión previa:** la regla genérica «grave → 50, critical → 39» de versiones anteriores de esta spec queda retirada. El dictamen asigna 39 o 50 según el escenario, no según la gravedad interna.
+- Los hallazgos activos sin motivo de tope (candidatos, no localizada, indeterminados) no limitan la nota.
+- Se aplica el mínimo de los topes activos. Varios hallazgos sobre los mismos hechos no suman restricciones ni penalizaciones.
+- Implementación: módulo puro `apps/desarrollo-seguro/core/src/public-audit-rubric-v3-score.ts` (tarea T6a). Aún no está cableado al informe ni a la API.
+
+Reglas de estado de la nota (T6a):
+
+- **Nota no disponible:** si la observación esencial no está completa, la nota es `null` con motivo `essential_observation_incomplete`, como en la rúbrica vigente. Si ninguna dimensión es puntuada (todas «no evaluada» o «no aplica»), la nota es `null` con motivo `no_evaluable_dimensions`.
+- **Cobertura:** porcentaje del peso base de las dimensiones evaluadas sobre el peso base total. «No aplica» cuenta como evaluada; «no evaluada» no. Los pesos base de cobertura son los de la tabla, no los efectivos de rendimiento bajo.
+- **Completitud:** `parcial` si existe alguna etapa `indeterminate`; `completa` en otro caso. «No aplica» en una etapa no la vuelve parcial.
+- **Provisional:** nota existente con completitud parcial. Se rotula «provisional» y no admite sello. Un 100/100 con etapas indeterminadas no es una evaluación completa.
+- **Sello permitido:** solo si hay nota, completitud completa y todas las dimensiones evaluadas (cobertura 100).
+
+Decisiones de implementación de T6a pendientes de revisión del abogado (no aprobadas como definitivas; los pesos siguen sin aprobar):
+
+- 3a. La cobertura usa los pesos base, no los efectivos de rendimiento bajo.
+- 3b. El sello exige cobertura 100: una dimensión no medida impide el sello aunque la nota exista.
+- 3c. Sin dimensiones puntuadas la nota es `null` con motivo `no_evaluable_dimensions` (extensión de la regla de «Nota no disponible»).
+- 4. El tope `tls_certificate_expired` (50) está en el catálogo de topes del módulo; el llamador debe pasarlo solo cuando el hallazgo esté medido.
 
 ## Versionado y compatibilidad
 
@@ -137,7 +160,8 @@ Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión):
 3. Dimensión: sin grupos vale 100; un grupo `grave` vale 50; uno `critical` vale 39; `max(0, …)` evita valores negativos.
 4. Un hallazgo que aparece en dos grupos, o un grupo en dos dimensiones, se rechaza.
 5. Nota final: la media usa los pesos de la versión. Con rendimiento menor de 80 el peso de rendimiento es 20; con 80 o más, 10. Se verifica con el ejemplo de la sección.
-6. Topes: un grupo `grave` de legal o privacidad limita la nota final a 50; uno `critical`, a 39. Los topes no alteran la dimensión.
+6. Topes: cada motivo de la tabla de topes limita la nota final a su valor; con varios se aplica el mínimo. Los topes no alteran la dimensión. Un motivo sin tope no limita la nota.
+6 bis. Estados (T6a): «no aplica» se excluye de la media y cuenta como evaluada en la cobertura; «no evaluada» se excluye de ambas. 100/100 con etapas indeterminadas es `provisional`, completitud `parcial` y sin sello. Con todas las dimensiones «no aplica» la nota es `null`.
 7. Los informes con `rubric-v2` se leen igual, sin recálculo, y se muestran con la etiqueta «rúbrica anterior».
 8. Ningún campo ni texto del resultado contiene cuantías, importes o palabras de sanción. Una prueba de presentación lo verifica.
 9. Accesibilidad, seguridad y transparencia no entran en la nota final.
@@ -168,3 +192,154 @@ Preguntas reales. Cada una indica qué tarea bloquea.
 - Accesibilidad: dimensión futura con peso cero en V2 según el dictamen #9 (spec public-audit-v2-accessibility.md); no modifica la nota.
 - Seguridad y transparencia: entrevista propia cuando tengan medición.
 - Vista de las dimensiones en el informe: spec de presentación aparte.
+
+## Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a la puntuación. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 1.a, 1.b, 6 y 8.
+
+### Estados de comprobación no concluyente
+
+| Estado | Penalización | Completitud |
+|---|---|---|
+| `timeout`, `request_limit`, `document_too_large`, `network_error`, `access_restricted`, `unsupported_format` | 0 | Incompleta |
+
+Son resultados informativos. No acreditan incumplimiento. «Acceso restringido por el sitio» solo con evidencia de que la restricción procede del sitio o de su infraestructura; si no, texto neutro. `unsupported_format` no tiene texto propio aprobado (pendiente).
+
+### Topes y parámetros
+
+- Incumplimiento informativo acreditado: tope 50/100. La cuantía no se multiplica por el número de omisiones.
+- Instalación sin consentimiento con ausencia acreditada de mecanismo visible: tope 39/100.
+- Candidato a incumplimiento: 0 puntos.
+- Comprobación incompleta: sin penalización directa.
+- Sin acumulación automática por los mismos hechos.
+- Los incumplimientos acreditados conservan sus topes aunque otras comprobaciones sigan indeterminadas.
+
+### Provisionalidad y sello
+
+Decidido por el abogado, sustituye a la decisión previa: la puntuación con comprobaciones esenciales indeterminadas es **provisional** y no se concede sello.
+
+| Circunstancia | Puntuación | Sello |
+|---|---|---|
+| Comprobaciones esenciales completas | Definitiva | Según criterios de concesión |
+| Comprobaciones esenciales indeterminadas | Provisional | No |
+| Incumplimientos acreditados y otras comprobaciones indeterminadas | Provisional, manteniendo topes | No |
+| Error general que invalida la auditoría | No calculable | No |
+
+Texto breve junto a la puntuación: «Puntuación provisional calculada con las comprobaciones que se han podido evaluar. Existen comprobaciones no concluyentes que podrían modificar el resultado final.» El texto ampliado está en el dictamen, apartado 6.
+
+Sellos activos: si una nueva auditoría es indeterminada, se muestra el estado «Verificación pendiente» (texto literal en el dictamen). No se interpreta como nuevo incumplimiento y se diferencia de la retirada motivada por incumplimientos acreditados.
+
+### Pendiente no decidido
+
+- Duración de la suspensión, condiciones de reactivación y su inclusión en las condiciones de concesión y mantenimiento del sello. Fundamento citado por el abogado: arts. 5 y 7 de la Ley 3/1991, cuando resulte aplicable.
+
+## 14. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 sobre la gestión de sellos. Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), sección 8. Resuelve el pendiente de la sección «Dictamen #13» de esta spec: duración de la suspensión, condiciones de reactivación y su inclusión en las condiciones públicas.
+
+### 14.1 Régimen de estados
+
+Sello activo (última evaluación concluyente y requisitos satisfechos) → nueva auditoría esencial no concluyente → **Verificación pendiente** (suspensión inmediata del distintivo activo, máximo siete días naturales) → **Reactivado** (evaluación completa y requisitos satisfechos) o **Retirado** (incumplimiento incompatible con el sello, o vencimiento del plazo sin verificación).
+
+- El plazo de siete días es una decisión metodológica, no un plazo legal. Debe recogerse en las condiciones públicas de concesión y mantenimiento del sello.
+- Durante la suspensión el sello no se muestra como activo ni conserva una apariencia que induzca a pensar que la certificación sigue plenamente vigente.
+
+Texto, suspensión:
+
+> **Verificación pendiente**
+>
+> La última auditoría no ha permitido confirmar la totalidad de las condiciones necesarias para mantener el sello activo.
+>
+> El sello permanece temporalmente suspendido mientras se realizan comprobaciones adicionales. Esta circunstancia no acredita por sí misma la existencia de nuevos incumplimientos.
+
+### 14.2 Condiciones de retirada
+
+| Circunstancia | Decisión |
+|---|---|
+| Incumplimiento acreditado incompatible con los requisitos del sello | Retirada inmediata |
+| Puntuación inferior al mínimo exigido | Retirada inmediata |
+| Comprobación esencial indeterminada | Suspensión |
+| Siete días sin recuperar una evaluación concluyente | Retirada por imposibilidad de verificación |
+| Retirada de la autorización del titular | Desactivación conforme a las condiciones del servicio |
+| Error general del motor | Suspensión, sin atribuir incumplimientos al titular |
+
+Debe diferenciarse la retirada por incumplimiento acreditado de la retirada por imposibilidad de verificar el cumplimiento. Cada una tiene su texto.
+
+Texto, retirada por imposibilidad de verificación:
+
+> **Sello retirado por imposibilidad de verificación**
+>
+> No ha sido posible confirmar, dentro del plazo establecido, la totalidad de las condiciones necesarias para mantener el sello de DesarrolloSeguro.
+>
+> Por este motivo, el sello ha dejado de estar activo. Esta retirada no implica por sí misma que se haya acreditado un incumplimiento normativo.
+
+Texto, retirada por incumplimiento de requisitos:
+
+> **Sello retirado**
+>
+> Los resultados de la última auditoría acreditan circunstancias incompatibles con los requisitos establecidos para mantener el sello de DesarrolloSeguro.
+>
+> La retirada responde a los criterios de evaluación y concesión del distintivo y no constituye una resolución sancionadora de una autoridad administrativa.
+
+Fundamento de la retirada y de la transparencia sobre el alcance del distintivo: arts. 5 y 7 de la Ley 3/1991, de Competencia Desleal, cuando resulte aplicable, y principio general de transparencia.
+
+### 14.3 Condiciones de reactivación
+
+Reactivación automática admisible cuando se cumplan todas estas condiciones:
+
+1. Nueva auditoría válida y concluyente.
+2. Comprobaciones esenciales completadas.
+3. Puntuación mínima de concesión alcanzada.
+4. Ausencia de incumplimientos incompatibles con el sello.
+5. Autorización del titular vigente.
+6. Evidencias de la nueva auditoría disponibles.
+7. Actualización de la ficha pública.
+8. Registro de la fecha de reactivación.
+
+No se exigen dos auditorías consecutivas favorables como requisito general. Con resultados contradictorios o indicios de comportamiento intermitente, el estado no concluyente se mantiene hasta disponer de evidencias suficientes.
+
+Texto, reactivación:
+
+> **Sello activo**
+>
+> Una nueva auditoría ha permitido verificar las condiciones exigidas por la metodología de DesarrolloSeguro para mantener el sello activo.
+>
+> El distintivo ha sido reactivado conforme a los resultados y al alcance de la última evaluación concluyente.
+
+### 14.4 Efecto sobre la tabla de estados de la sección «Dictamen #13»
+
+La tabla de «Provisionalidad y sello» sigue vigente. Las filas con sello activo pasan, cuando la comprobación esencial sea indeterminada, a «Verificación pendiente» durante un máximo de siete días; transcurridos sin evaluación concluyente, pasan a retirada por imposibilidad de verificación.
+
+### 14.5 Tarea derivada
+
+Sellos (tarea de la sección 17.8 de la spec de política de cookies): textos de 14.1 a 14.3, estados, plazos y registro de la fecha de reactivación; y la actualización de las condiciones públicas de concesión y mantenimiento antes de activar el régimen. Condición previa: esa actualización aprobada.
+
+## 15. Dictamen #15 (dictamen n.º 15, 2026-12-22)
+
+Fuente: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md), apartados B.5 y B.6.
+
+### 15.1 Denominación de la nota global (decidido por el abogado, sustituye a la decisión previa)
+
+La puntuación agregada de las seis dimensiones se denomina **«Evaluación global»** (p. ej., «Evaluación global: N de 100»). Sustituye a «Evaluación ética», que el dictamen considera admisible solo con delimitación expresa y no recomienda para una nota que combina privacidad, seguridad, accesibilidad, transparencia y rendimiento. «Evaluación ética digital» queda reservada para una valoración específica y delimitada, si se decide crearla.
+
+Pie aprobado bajo la nota: «Resultado basado en las comprobaciones y criterios definidos en la metodología de DesarrolloSeguro.»
+
+Texto aprobado para la explicación de la nota:
+
+> La evaluación global de DesarrolloSeguro combina los resultados de las dimensiones analizadas conforme a los criterios y ponderaciones establecidos en su metodología.
+>
+> La puntuación refleja exclusivamente el alcance de las comprobaciones efectuadas y no constituye una acreditación general de cumplimiento normativo ni de ausencia de riesgos.
+
+Denominaciones desaconsejadas: «Certificación de cumplimiento legal», «Certificación ética». «Evaluación integral» se evita por exagerar el alcance.
+
+### 15.2 Sin compensación entre dimensiones
+
+Puntuaciones altas en rendimiento o accesibilidad no neutralizan incumplimientos graves acreditados en privacidad, seguridad o cumplimiento legal. Los topes de la sección 13 y de la tabla de la sección «Nota final» se mantienen y se aplican sobre la nota final, con independencia de los resultados favorables de otras dimensiones. Los criterios de exclusión del sello son independientes de la media ponderada. Los topes son decisiones metodológicas de DesarrolloSeguro, no umbrales legales.
+
+### 15.3 Notas por partes sin ceros ni barras
+
+Hasta que existan puntuaciones independientes por dimensión, no se muestran ceros, barras de progreso ni puntuaciones ficticias (dictamen #15, B.4). El texto de la interfaz se fija en [`public-audit-v2-report-ui.md`](public-audit-v2-report-ui.md), sección 11.
+
+### 15.4 Sello
+
+El comportamiento del distintivo (fail closed, denominaciones de estado y textos de ficha y panel) se regula en [`footer-verified-badge.md`](footer-verified-badge.md), sección «Dictamen #15». Esta spec mantiene «Verificación pendiente» para la suspensión y los estados de la sección 14.

@@ -1,6 +1,6 @@
 import type { PublicAuditPublishedReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
-import { parsePublicAuditPublicReportV2 } from "@desarrolloseguro/core/public-audit-published-report-v2";
+import { loadPublicAuditReportChunk } from "./report/load-report-chunk.js";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
@@ -77,7 +77,11 @@ export function createPublicAuditV2ReadApi(fetchImpl: typeof fetch = (...args) =
       const expectedHostname = expectedHostnameInput === undefined
         ? undefined
         : normalizeHostname(expectedHostnameInput);
-      const input = await getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}`, MAX_REPORT_BYTES);
+      // El validador vive en el paquete del informe: se pide a la vez que los datos.
+      const [input, { parsePublicAuditPublicReportV2 }] = await Promise.all([
+        getJson(`${API_ROOT}/reports/${encodeURIComponent(reportId)}`, MAX_REPORT_BYTES),
+        loadPublicAuditReportChunk(),
+      ]);
       try {
         const report = parsePublicAuditPublicReportV2(input);
         if (report.reportId !== reportId ||

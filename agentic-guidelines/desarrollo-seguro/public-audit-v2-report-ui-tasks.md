@@ -460,6 +460,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** criterios globales de la spec §9.
 - **Estado:** implementada (feat/v2-report-ui-17). e2e integrado `public-audit-v2-journey.spec.ts` (solicitar, progreso, apertura automática con foco y aviso, historial, informe; claro y oscuro; con y sin reduced-motion). Lighthouse: `v2-history` nuevo y bloqueante (100); CLS del informe corregido (79 a 96 en móvil) reservando el alto de pantalla durante la carga; `v2-progress` bloqueante en 96; `v2-report` sigue informativo (96, una ejecución de 95) porque el LCP lo fija la cadena HTML, JS y API (ver `lighthouse-laboratory.md`). Limpieza: SCSS huérfano de la página y del informe, seis secciones que solo delegaban (registradas ahora con los componentes de `blocks/`), el re-export del presentador del navegador y dos funciones de copy sin uso. Documentación: `doc/public-audit-v2-report-view.md` (nuevo) y actualizadas la de entrada de solo lectura, admisión y estado del navegador.
 
+### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
+
+- **Objetivo:** dar margen real al Rendimiento móvil de `v2-progress` y `v2-report` (LCP simulado de 2,7 s fijado por la descarga del paquete JS de 178 kB y por el SVG del isotipo que el JS pedía al arrancar, no por la API: diagnóstico de UI-19, #314), y pasar `v2-report` a bloqueante.
+- **Archivos:** `web/index.html` (precarga del isotipo); `web/src/app-root.tsx` (V1 en su propio paquete); `web/src/public-audit-v2/report/public-audit-report-chunk.ts` y `load-report-chunk.ts` (paquete del informe: vista y validador), `public-audit-v2-page.tsx` y `public-audit-v2-api.ts` (lo piden a la vez que los datos); `web/src/spa-boot/` (guion de arranque y plugin de Vite); `web/vite.config.ts`; `scripts/lighthouse-static-server.mjs` (envía la CSP generada) y su spec; `scripts/lighthouse-targets.mjs` y su spec; `lighthouse-laboratory.md`; `doc/ci-cd.md`.
+- **Reglas:** sin dependencias nuevas, mismo comportamiento y copy; V1 no empeora; cada cambio se mide en intercalado y se descarta el que empeore otra vista; la CSP generada no admite `'unsafe-inline'` ni `'self'` en scripts. Los paquetes diferidos no cargan bajo esa CSP si cuelgan de un `<script type="module">` del HTML (Chromium los considera insertados por el analizador): el guion de arranque crea el módulo de entrada y los diferidos de su ruta, con integridad, y así los admite `'strict-dynamic'`.
+- **Aceptación:** entrada de las vistas V2 sin informe de 178 a 89 kB (gzip); las 20 ejecuciones móviles de `v2-progress` y `v2-report` con al menos 96 en Rendimiento, Accesibilidad y Buenas prácticas; V1, `v2` y `v2-history` sin empeorar; el laboratorio envía la CSP y no hay errores de consola; pruebas del guion de arranque y del plugin; e2e de web en serie en verde.
+- **Estado:** implementada (perf/v2-report-ui-21). Entrada de 178 a 89 kB gzip; LCP móvil de `v2-progress` 2,72 s a 2,27 s (98) y de `v2-report` 2,72 s a 2,50 s (97); `v2-report` pasa a bloqueante y termina la excepción de 2026-12-19. Descubierto y resuelto: la CSP de producción bloquea los paquetes diferidos colgados de un módulo del HTML, y el laboratorio no la enviaba (ahora sí). Ver `lighthouse-laboratory.md`.
+
 ### UI-20 · Copy del paso 1 de «Solicitar análisis»
 
 - **Objetivo:** la casilla de autorización se retiró en #287; el texto del paso 1 («Confirmas que puedes pedirlo y empezamos.») quedó desfasado.
@@ -467,6 +475,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas:** el texto del paso 1 es literalmente «Indicas el dominio y empezamos» (aprobado por el usuario, sin punto final); el título «1. Nos dices el dominio» no cambia.
 - **Aceptación:** prueba de literalidad; e2e public-portal y journey en verde; capturas 390 y 1440 en claro y oscuro.
 - **Estado:** implementada (feat/v2-report-ui-20). Paso 1 con el literal aprobado; no había otra mención en `doc/` ni en tests previos.
+
+### UI-22 · Resumen «Notas por partes» con estado «Próximamente»
+
+- **Objetivo:** mostrar ya, bajo la nota global del veredicto, las notas por dimensión con un estado estático «Próximamente», para avanzar la maquetación sin datos reales.
+- **Archivos:** `report/blocks/dimension-summary-*` (modelo puro, componente, scss, spec), `copy/dimension-summary-copy.ts`, composición en `report/blocks/verdict-block.tsx`, specs del veredicto y del informe, la lámina `references/vista-informe-v2-v1.html/.scss` (copy marcado «copy aprobado 2026-12-21») y `doc/public-audit-v2-report-view.md`.
+- **Reglas:** decisiones P1-P4 del 2026-12-21 recogidas en la spec §6.2 («Resumen de notas por partes»): seis dimensiones en orden fijo, anillo discontinuo vacío y «Próximamente» neutro, nombre accesible «X: próximamente», título y frase literales, sin tocar cálculo, API ni DTO, sin sumar a «Comprobaciones sin medir» ni a la cobertura, se pinta siempre.
+- **Aceptación:** pruebas de orden, etiqueta, nombre accesible, ausencia de números, literales, con y sin nota, fichas intactas y vocabulario; capturas 390 y 1440 en claro y oscuro; Lighthouse de `v2-report` sin bajar respecto a main.
+- **Estado:** implementada (feat/v2-report-ui-22). `DimensionSummaryBlock` (modelo estático de seis dimensiones, copy literal, SCSS con tokens) compuesto en el veredicto tras el cuerpo con el anillo global; sin tocar DTO, cálculo ni API. Lámina y `doc/` actualizadas.
 
 ### F1–F4 · Bloques futuros
 
@@ -484,3 +500,16 @@ Cada brief se redacta cuando se aborde, copiando el preámbulo común.
 P1–P10 están resueltas por el desarrollador (spec §0, D-UI-1 a D-UI-10). Queda fuera de este plan la spec de resultados parciales durante el análisis (D-UI-1), que requiere API y worker. Cualquier duda nueva se plantea una por turno (normas 10 y 11).
 
 Nota de proceso: el plan se entrega en commits solo de documentación por petición expresa del orquestador (fase de planificación previa al código, norma 6). Es una excepción a la norma de no crear commits solo de documentación.
+
+## Dictamen #15 · tareas derivadas
+
+Fuentes: dictamen n.º 15 y su anexo. Cada tarea se especifica antes de implementarse (norma 6) y se ejecuta en PR propio.
+
+| Tarea | Contenido | Dependencias | Notas |
+|---|---|---|---|
+| UI-23 | Copy: «Previsto» para Seguridad y Transparencia (resto «Próximamente», pendiente de decisión), frase nueva de «Notas por partes», subtítulo, «Evaluación global» en `ScoreRing`, veredicto, historial y lámina; pruebas de literalidad y vocabulario; capturas 390 y 1440. | UI-22 | Planificador Opus y ejecución Sonnet, según indicación del coordinador. |
+| SEAL-1 | Widget fail closed, ficha «Estado del sello no verificable», panel privado y denominaciones (sección «Dictamen #15» de `footer-verified-badge.md`). | Verificación de token en servidor | Pruebas por estado; sin imagen alternativa. |
+| LUNA-P | Piloto de Luna: modalidades A (sintética) y B (regiones anónimas); evaluación de interés legítimo previa al primer tratamiento; tabla de condiciones (sección 16 de la spec de Luna). C no se activa. | LV5d, evaluación del proveedor | Recorrido integrado en modalidades A y B. |
+| TXT-NC | Textos «no concluyente» (rechazo sin contexto, sección 18 de la spec de consentimiento) y «origen indeterminado» de acceso restringido (sección 18 de la spec de política de cookies). | NA2c | Penalización 0; completitud incompleta. |
+| TTP-1 | `ttp` inerte en el catálogo hasta verificar la fuente oficial (sección 8 de la spec de catálogo). | Verificación documental independiente | Mantener `_ttp` separado. |
+| LV5d | Userinfo de URL (analizador estructurado, eliminación o `[USERINFO ENMASCARADO]`, antes de persistir, registrar o enviar a Luna), DNI/NIE (`[DNI ENMASCARADO]`, `[NIE ENMASCARADO]`, letra no excluyente), fuga de correo en URL sin barra final. | LV5b | Sección 8.2 de la spec de Luna; pruebas de extremo a extremo. |

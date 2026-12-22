@@ -1,8 +1,9 @@
 import { expect, test, type Browser, type Page } from "@playwright/test";
+import { E2E_ORIGIN } from "./support/e2e-origin.js";
 
 // Cinta de hallazgos y cinco lentes de la home estática (T6). La home la publica el globalSetup
 // (home-static-global-setup.mjs) en test-results/home-e2e; Vite solo sirve /app/.
-const ORIGIN = "http://127.0.0.1:4173";
+const ORIGIN = E2E_ORIGIN;
 const HOME_URL = `${ORIGIN}/desarrollo-seguro/`;
 const HOME_BUILD_DIRECTORY = "home-e2e";
 

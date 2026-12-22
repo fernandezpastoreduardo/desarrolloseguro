@@ -133,4 +133,17 @@ describe("classifyPublicPolicyHtml", () => {
     expect(sources.some((source) => source.sourceUrl === "https://www.ionos.es/ayuda/proteccion-de-datos/informacion-general-sobre-el-rgpd/contrato-de-tratamiento-de-datos/")).toBe(true);
     expect(JSON.stringify(sources)).not.toMatch(/html|cookie value|policy text/iu);
   });
+
+  it("procesa frases largas de entrada patológica dentro del límite de texto sin coste desproporcionado", () => {
+    const pathological = [
+      "<p>" + Array.from({ length: 15 }, () => "OpenAI " + "no envia el texto ".repeat(230) + "a OpenAI").join("</p><p>") + "</p>",
+      "<p>" + Array.from({ length: 15 }, () => "OpenAI " + "x ".repeat(2_000)).join("</p><p>") + "</p>",
+      "<p>nosotros " + "no ".repeat(1_200) + "envia </p>",
+    ];
+    for (const html of pathological) {
+      const started = performance.now();
+      classifyPublicPolicyHtml(html.slice(0, 64 * 1024));
+      expect(performance.now() - started).toBeLessThan(2_000);
+    }
+  });
 });

@@ -1,0 +1,81 @@
+@use "../../styles/report-tokens" as tk;
+
+// Lámina UI-0 (actualizada 2026-12-21): .parts, .part. Estado neutro: solo tokens de texto y borde, sin rojo ni ámbar.
+.ds-dimension-summary {
+  margin-top: tk.$space-m + 2px;
+
+  &__title {
+    margin: 0 0 tk.$space-3xs;
+    font-size: tk.$type-h3;
+  }
+
+  &__sentence {
+    margin: 0 0 tk.$space-s;
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+
+  &__list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: tk.$space-xs;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+
+    @media (max-width: tk.$breakpoint-mobile) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: tk.$space-xs - 2px;
+    }
+  }
+
+  &__item {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: tk.$space-2xs;
+    min-width: 0;
+    padding: tk.$space-s tk.$space-xs;
+    border: 1px dashed var(--ds-border);
+    border-radius: tk.$radius-card * 0.75;
+    background: var(--ds-surface);
+    text-align: center;
+  }
+
+  &__name {
+    color: var(--ds-text);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+  }
+
+  // Solo lectores de pantalla: une nombre y estado («Privacidad: próximamente»).
+  &__separator {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  &__ring {
+    display: block;
+    width: 64px;
+    height: 64px;
+
+    circle {
+      fill: none;
+      stroke: var(--ds-text-muted);
+      stroke-width: 4;
+      stroke-dasharray: 6 7;
+      stroke-linecap: round;
+    }
+  }
+
+  &__state {
+    color: var(--ds-text-muted);
+    font-size: tk.$type-note;
+  }
+}

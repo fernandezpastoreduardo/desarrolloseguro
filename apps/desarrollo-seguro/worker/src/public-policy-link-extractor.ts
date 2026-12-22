@@ -1,3 +1,4 @@
+import { isIP } from "node:net";
 import { parse } from "parse5";
 import type { DefaultTreeAdapterMap } from "parse5";
 import { normalizeHostname } from "@desarrolloseguro/core";
@@ -116,6 +117,12 @@ function normalizePolicyLink(
     url.password !== "" ||
     url.port !== ""
   ) {
+    return undefined;
+  }
+
+  // Solo nombres DNS con punto: las IP literales (incluida [::1]) y los nombres de una etiqueta se rechazan.
+  const rawHostname = url.hostname.replace(/^\[(.*)\]$/u, "$1");
+  if (isIP(rawHostname) !== 0 || !rawHostname.includes(".")) {
     return undefined;
   }
 
