@@ -15,13 +15,13 @@ describe("buildProgressAnnouncement", () => {
   it("names the state and the current step, and is identical between polls of the same step", () => {
     const first = buildProgressAnnouncement(presentProgress(job({}), NOW), "active");
     const later = buildProgressAnnouncement(presentProgress(job({}), new Date("2026-12-19T10:09:00.000Z")), "active");
-    expect(first).toBe("example.com: Analizando. Paso 4 de 7: Probar el aviso de cookies, en curso.");
+    expect(first).toBe("example.com: Analizando. Paso 5 de 7: Probar el aviso de cookies, en curso.");
     expect(later).toBe(first);
   });
 
   it("changes when the step or the state change", () => {
-    const next = buildProgressAnnouncement(presentProgress(job({ progress: { stage: "deterministic_checks", code: "started" } }), NOW), "active");
-    expect(next).toContain("Paso 5 de 7");
+    const next = buildProgressAnnouncement(presentProgress(job({ progress: { stage: "luna_analysis", code: "started" } }), NOW), "active");
+    expect(next).toContain("Paso 6 de 7");
     expect(buildProgressAnnouncement(presentProgress(job({ progress: null, state: "queued", startedAt: null }), NOW), "active"))
       .toBe("example.com: En cola.");
   });

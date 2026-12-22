@@ -486,6 +486,13 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas y aceptación:** spec §14 (P-2); lámina `references/vista-espera-v2-p2.html`.
 - **Estado:** implementada (feat/v2-progress-p2-icon-animation). Anillo eliminado; glifos con grupos `a-*` animados solo en la fase en curso (`svg.is-animated`), sin animación con movimiento reducido; fondos aclarados con `color-mix` sobre tokens.
 
+### P-3 · Pantalla de espera: orden canónico de las fases
+
+- **Objetivo:** que la pantalla de espera siga el orden real del motor (core) y use su lista como única fuente.
+- **Archivos:** `public-audit-v2-admission-api.ts` (lista de fases), `progress/*` (specs y fixtures), `e2e/public-audit-v2-progress.spec.ts`, `core/package.json` (una única entrada de `exports`, excepción registrada).
+- **Reglas y aceptación:** spec §15 (P-3).
+- **Estado:** implementada (feat/v2-progress-p3-canonical-order). Las fases se importan de `@desarrolloseguro/core/public-audit-v2-progress`; orden Localizar, Visitar, Mediciones, Anotar, Aviso de cookies, Revisar, Montar; sin cambios de copy.
+
 ### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
 
 - **Objetivo:** dar margen real al Rendimiento móvil de `v2-progress` y `v2-report` (LCP simulado de 2,7 s fijado por la descarga del paquete JS de 178 kB y por el SVG del isotipo que el JS pedía al arrancar, no por la API: diagnóstico de UI-19, #314), y pasar `v2-report` a bloqueante.

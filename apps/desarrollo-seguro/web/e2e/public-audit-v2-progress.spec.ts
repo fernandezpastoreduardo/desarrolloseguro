@@ -33,7 +33,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
     snapshot({}),
     running("capture", "started"),
     running("consent", "partial"),
-    running("deterministic_checks", "started"),
+    running("luna_analysis", "started"),
     snapshot({ state: "failed", startedAt: "2026-12-15T10:00:05.000Z", finishedAt: "2026-12-15T10:01:00.000Z", errorCode: "consent_incomplete" }),
   ]);
   await page.clock.install();
@@ -75,7 +75,7 @@ test("never shows the queue while running and never goes back across the real en
   await serveJob(page, [
     running("navigation", "started"),
     running("deterministic_checks", "completed"),
-    running("capture", "completed"),
+    running("capture", "started"),
     running("assembly", "completed"),
   ]);
   await page.clock.install();
@@ -88,10 +88,16 @@ test("never shows the queue while running and never goes back across the real en
   await expect(page.getByText("En marcha")).toBeVisible();
   await expect(page.getByText("Esperando turno")).toHaveCount(0);
 
+  // Orden canónico del motor: tras las mediciones no se da por superado «Anotar» ni «Probar el aviso».
+  await expect(track.locator("li[data-stage='capture']")).toContainText("Pendiente");
+  await expect(track.locator("li[data-stage='consent']")).toContainText("Pendiente");
+  await expect(track.getByText("Pendiente")).toHaveCount(4);
+
   await page.clock.runFor(5_000);
-  await expect(page.getByRole("heading", { level: 2, name: "Hacer mediciones" })).toBeVisible();
-  await expect(track.locator("li[data-stage='capture']")).toContainText("Superado");
-  await expect(track.getByText("Pendiente")).toHaveCount(2);
+  await expect(page.getByRole("heading", { level: 2, name: "Anotar qué ocurre" })).toBeVisible();
+  await expect(track.locator("li[data-stage='capture']")).toContainText("En curso");
+  await expect(track.locator("li[data-stage='deterministic_checks']")).toContainText("Superado");
+  await expect(track.getByText("Pendiente")).toHaveCount(3);
 
   await page.clock.runFor(5_000);
   await expect(page.getByRole("heading", { level: 2, name: "Montar el informe" })).toBeVisible();
@@ -172,7 +178,6 @@ test.describe("follows the active stage on a phone", () => {
     await serveJob(page, [
       running("capture", "started"),
       running("consent", "started"),
-      running("deterministic_checks", "started"),
       running("luna_analysis", "started"),
       running("assembly", "started"),
     ]);
@@ -182,7 +187,7 @@ test.describe("follows the active stage on a phone", () => {
     await expect(track.locator("li[data-stage='capture']")).toHaveAttribute("aria-current", "step");
     const focusBefore = await page.evaluate(() => document.activeElement?.tagName);
 
-    for (const stage of ["consent", "deterministic_checks", "luna_analysis", "assembly"]) {
+    for (const stage of ["consent", "luna_analysis", "assembly"]) {
       await page.clock.runFor(5_000);
       await expect(track.locator(`li[data-stage='${stage}']`)).toHaveAttribute("aria-current", "step");
       await expect.poll(() => inViewport(page, stage)).toBe(true);

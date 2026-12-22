@@ -1,4 +1,9 @@
 import { normalizePublicAuditHostname } from "@desarrolloseguro/core/public-audit-hostname";
+import {
+  PUBLIC_AUDIT_V2_PROGRESS_CODES,
+  PUBLIC_AUDIT_V2_PROGRESS_STAGES,
+  type PublicAuditV2Progress,
+} from "@desarrolloseguro/core/public-audit-v2-progress";
 import { readBoundedJson } from "./public-audit-v2-bounded-json.js";
 
 const API_ROOT = "/api/desarrollo-seguro/v1/public-audit-v2";
@@ -6,10 +11,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-
 const MAX_BYTES = 8 * 1024;
 
 export const PUBLIC_AUDIT_V2_JOB_STATES = ["queued", "running", "complete", "incomplete", "failed"] as const;
-export const PUBLIC_AUDIT_V2_STAGES = [
-  "target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "assembly",
-] as const;
-const PROGRESS_CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
+/** Fases en el orden real de ejecución del motor: una única fuente, la de core. */
+export const PUBLIC_AUDIT_V2_STAGES = PUBLIC_AUDIT_V2_PROGRESS_STAGES;
+const PROGRESS_CODES = PUBLIC_AUDIT_V2_PROGRESS_CODES;
 export const PUBLIC_AUDIT_V2_ERROR_CODES = [
   "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
   "report_validation_failed", "persistence_failed", "lease_expired",
@@ -23,7 +27,7 @@ export type PublicAuditV2Job = {
   queuedAt: string;
   startedAt: string | null;
   finishedAt: string | null;
-  progress: { stage: (typeof PUBLIC_AUDIT_V2_STAGES)[number]; code: (typeof PROGRESS_CODES)[number] } | null;
+  progress: PublicAuditV2Progress | null;
   errorCode: (typeof PUBLIC_AUDIT_V2_ERROR_CODES)[number] | null;
   reportId: string | null;
 };
