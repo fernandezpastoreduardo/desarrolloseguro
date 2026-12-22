@@ -209,6 +209,23 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     referenceDuration: "1 año",
   },
   {
+    // `_pin_aem`: cookie de primera parte que el píxel de Pinterest fija en ciertas regiones al activar la coincidencia
+    // mejorada automática; guarda información de clientes con hash (página oficial de parámetros y cookies, 2026-12-22)
+    // y persiste un año (página oficial de coincidencia mejorada automática). Sin host: no se reconoce en dominios de
+    // Pinterest, solo como primera parte del sitio auditado. `_epik` y `_derived_epik` siguen pendientes.
+    providerId: "pinterest-enhanced-match",
+    provider: "Pinterest Tag",
+    referenceProvider: "Pinterest",
+    category: "advertising",
+    hostnames: [],
+    cookieNames: ["_pin_aem"],
+    firstPartyNames: ["_pin_aem"],
+    sourceUrl: "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies",
+    sourceVerifiedAt: "2026-12-22",
+    referencePurpose: "advertising",
+    referenceDuration: "1 año",
+  },
+  {
     providerId: "criteo",
     provider: "Criteo",
     referenceProvider: "Criteo",
@@ -303,7 +320,7 @@ export const PRIVACY_TRACKER_CURATED_V1: readonly PrivacyTrackerCuratedEntry[] =
     hostnames: ["tiktok.com"],
     cookieNames: ["ttwid"],
     // `ttp` figura en la política oficial, pero no hay fuente que la identifique expresamente como cookie del mismo
-    // modo que `_ttp` (dictamen n.º 13, 5.b). Hasta verificarla no clasifica: no se usa en `cookieNames`.
+    // modo que `_ttp` (dictamen n.º 13, 5.b; dictamen n.º 15, 8.3). Hasta verificarla no clasifica: no se usa en `cookieNames`.
     pendingVerificationCookieNames: ["ttp"],
     firstPartyNames: [],
     sourceUrl: "https://www.tiktok.com/legal/page/global/cookie-policy/en",
