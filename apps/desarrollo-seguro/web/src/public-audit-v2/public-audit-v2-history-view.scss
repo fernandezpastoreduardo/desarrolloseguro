@@ -138,6 +138,18 @@
     font-size: tk.$type-note;
   }
 
+  &__score-cell {
+    display: flex;
+    flex-wrap: wrap;
+    gap: tk.$space-2xs tk.$space-xs;
+    align-items: center;
+    justify-content: flex-end;
+
+    @media (max-width: #{tk.$breakpoint-mobile}) {
+      justify-content: flex-start;
+    }
+  }
+
   &__score {
     font-weight: 700;
 

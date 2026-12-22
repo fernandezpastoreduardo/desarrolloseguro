@@ -1,3 +1,4 @@
+import { SCORE_V3_COPY } from "./copy/score-v3-copy.js";
 import { HISTORY_STATUS_LABEL, historyEntryTitle, historyNoScoreText, historyScoreText } from "./copy/history-view-copy.js";
 import type { PublicAuditV2HistoryEntry } from "./public-audit-v2-api.js";
 import { buildReportHref } from "./public-audit-v2-routes.js";
@@ -9,6 +10,8 @@ export type HistoryEntryView = {
   readonly statusLabel: string;
   readonly scoreText: string;
   readonly hasScore: boolean;
+  /** T6-1b: «Metodología anterior» solo con nota de una versión anterior; en cualquier otro caso, `null`. */
+  readonly methodologyChip: string | null;
 };
 
 const FORMAT = new Intl.DateTimeFormat("es-ES", {
@@ -36,5 +39,7 @@ export function presentHistoryEntry(entry: PublicAuditV2HistoryEntry): HistoryEn
     statusLabel: HISTORY_STATUS_LABEL[entry.status],
     scoreText: entry.score === null ? historyNoScoreText : historyScoreText(entry.score),
     hasScore,
+    // methodology «previous» sin nota: no se pinta (pendiente de confirmar, spec §12 T6-1b).
+    methodologyChip: hasScore && entry.methodology === "previous" ? SCORE_V3_COPY.previousMethodologyLabel : null,
   };
 }

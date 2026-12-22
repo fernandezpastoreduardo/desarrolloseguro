@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react";
 import { Pictogram } from "../ui/pictogram.js";
 import { buildReportHref } from "../public-audit-v2-routes.js";
 import { PROGRESS_RUNNING_PANEL_COPY } from "./progress-copy.js";
@@ -5,8 +6,15 @@ import { findCurrentStep, findLastCompletedStep, type ProgressView } from "./pro
 import { STAGE_PICTOGRAMS } from "./progress-visuals.js";
 import "./stage-now.scss";
 
+/** Clic principal sin modificadores: abre el informe sin recargar y cancela la espera; el resto sigue el enlace. */
+function openInPlace(event: MouseEvent<HTMLAnchorElement>, onOpenReport: (() => void) | undefined): void {
+  if (!onOpenReport || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+  event.preventDefault();
+  onOpenReport();
+}
+
 /** Tarjeta «Qué estamos comprobando»: explica en llano el paso actual o el estado final. */
-export function StageNow({ view }: { view: ProgressView }) {
+export function StageNow({ view, onOpenReport }: { view: ProgressView; onOpenReport?: () => void }) {
   const step = findCurrentStep(view.steps);
   if (view.state === "failed") {
     return (
@@ -25,7 +33,7 @@ export function StageNow({ view }: { view: ProgressView }) {
         <h2>Informe listo</h2>
         <Pictogram name="report" className="ds-stage-now__picture" />
         <p>Ya puedes abrir el informe.</p>
-        <a className="ds-stage-now__action" href={buildReportHref(view.openReport.reportId, view.hostname)}>Abrir el informe</a>
+        <a className="ds-stage-now__action" href={buildReportHref(view.openReport.reportId, view.hostname)} onClick={(event) => openInPlace(event, onOpenReport)}>Abrir el informe</a>
       </div>
     );
   }

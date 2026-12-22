@@ -181,6 +181,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### [P-3 · Pantalla de espera: orden canónico de las fases](public-audit-v2-report-ui-tasks/P-3.md)
 
+### [P-3b · Pantalla de espera: estado final antes de abrir el informe](public-audit-v2-report-ui-tasks/P-3b.md)
+
 ### [UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2](public-audit-v2-report-ui-tasks/UI-21.md)
 
 ### [UI-20 · Copy del paso 1 de «Solicitar análisis»](public-audit-v2-report-ui-tasks/UI-20.md)
@@ -197,7 +199,11 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### [T6-1e · Sin «Incumplimiento legal acreditado» junto a la nota](public-audit-v2-report-ui-tasks/T6-1e.md)
 
+### [T6-1b · Chip «Metodología anterior» en el historial](public-audit-v2-report-ui-tasks/T6-1b.md)
+
 ### [T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»](public-audit-v2-report-ui-tasks/T6-2.md)
+
+### [F1 · Bloque de rendimiento, sin registrar](public-audit-v2-report-ui-tasks/F1.md)
 
 ### [F2 · Bloque de accesibilidad, registrado](public-audit-v2-report-ui-tasks/F2.md)
 

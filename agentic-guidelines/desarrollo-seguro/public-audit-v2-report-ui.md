@@ -458,6 +458,24 @@ Decidido por el usuario (2026-12-22, opción A) con el fundamento del dictamen 1
 2. Con los demás `summaryCode` el `h3` y la frase se pintan.
 3. e2e con capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior con tope», sin desborde ni peticiones externas.
 
+### T6-1b. Chip «Metodología anterior» en el historial
+
+Decidido por el usuario (2026-12-22, pregunta 5 = A) con la etiqueta del dictamen 16, D4. Dato: `PublicAuditV2HistoryEntry.methodology: "current" | "previous"`; con `current`, `score` ya es la nota V3.
+
+#### Decisiones
+
+1. Cada entrada con `methodology === "previous"` y nota numérica lleva, junto a «Evaluación global: N de 100», un chip neutro con el texto visible «Metodología anterior»: `ReportChip` tono `na` (gris, ni turquesa ni rojo), la misma variante que el veredicto.
+2. El literal se reutiliza de `SCORE_V3_COPY.previousMethodologyLabel`; no se duplica.
+3. Con `current` no se pinta nada nuevo.
+4. Pendiente de confirmar con el usuario: con `previous` y `score === null` no se pinta el chip (por defecto, sin decidir).
+5. Pendiente de decisión del usuario: ubicación en el historial del texto largo D4 («Nota calculada con una versión anterior…»). No se añade al historial en esta tarea.
+
+#### Criterios de aceptación
+
+1. El presentador devuelve `methodologyChip` solo con `previous` y nota; `null` en los demás casos.
+2. Pruebas de presentador, de vista y de literal procedente de `SCORE_V3_COPY`; sin anclas.
+3. e2e con capturas del historial mixto 390x844 y 1440x900, claro y oscuro, sin desborde ni peticiones externas.
+
 ### T6-2. Etapa de consentimiento como cabecera de «Qué pasó antes y después de elegir»
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados A, B y C y matriz 2. Dato: `consentStage?: { status, motive }` (`core/src/public-audit-published-consent-stage-v2.ts`, 18 motivos cerrados). Decidido por el usuario (posición = cabecera del bloque, no del veredicto) y por el abogado (etiquetas y literales).
@@ -550,7 +568,44 @@ Reglas:
 
 Criterios de aceptación: el orden pintado es exactamente el de core; la secuencia que emite el motor (`started` y resultado de cada fase, en orden) avanza fase a fase sin saltos ni retrocesos ni intervención del suelo; `deterministic_checks` completado ya no marca como superadas «Anotar qué ocurre» ni «Probar el aviso de cookies»; fixtures, specs y e2e con el orden canónico; capturas a 390 y 1440, claro y oscuro, con «Anotar qué ocurre» en curso, sin desbordamiento horizontal ni peticiones externas.
 
-## 17. F2. Bloque de accesibilidad («Comprobaciones automáticas de accesibilidad»)
+## 16. P-3b. Estado final antes de abrir el informe
+
+Alcance: pantalla de espera V2 (`public-audit-v2/progress/`). No cambia el informe, la apertura con foco y aviso (UI-9b), el motor ni `failed`.
+
+Decisión del usuario (2026-12-22): cuando el trabajo termina con informe (`complete` o `incomplete` con `reportId`), la pantalla muestra un momento breve el estado final (7 fases «Superado» y el panel «Terminado / Informe listo») antes de abrir el informe automáticamente.
+
+Reglas:
+
+1. Duración: 1500 ms, constante `FINAL_STATE_HOLD_MS`. El usuario dijo «un momento breve» sin cifra: **1500 ms, valor por defecto pendiente de confirmar**.
+2. Con `prefers-reduced-motion` la espera es la misma: no es una animación y no se añaden animaciones.
+3. Solo se aplica a la transición en vivo: la página vio el trabajo en cola o en marcha y después terminado. Si el primer estado observado de ese trabajo ya es terminado (recarga o enlace antiguo), se abre en el acto, como antes.
+4. El enlace «Abrir el informe» sigue disponible durante la espera; un clic principal sin modificadores abre el informe en el acto (sin recargar) y cancela el temporizador. Con modificadores o clic medio sigue el enlace normal.
+5. No se añaden anuncios `aria-live`; el aviso «El análisis ha terminado…» sale una sola vez, al abrir.
+6. El temporizador se limpia al desmontar y al cambiar de trabajo; la apertura ocurre una sola vez por trabajo.
+7. `failed`: sin cambios.
+
+Criterios de aceptación: con temporizadores falsos, running a complete muestra 7 «Superado» y «Informe listo» y abre a los 1500 ms (no antes); pulsar el enlace abre en el acto y no hay segunda apertura; carga ya terminada abre de inmediato; al desmontar no queda temporizador; e2e de progreso y recorrido integrado esperan la espera; capturas del estado final a 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas.
+## 17. F1. Bloque de rendimiento («Cuánto tarda en cargar»)
+
+Alcance: bloque del informe V2 que pinta `performanceMeasurements` (`PublicAuditPerformanceMeasurementV1`, core). **Implementado y probado, pero sin registrar**: no está en `report-block-registry.tsx` y no se pinta en ningún informe hasta F1b, que lo registrará con los 8 textos de la Consulta 13 B aprobados. Posición prevista: orden 100 (§6.2). Código: `public-audit-v2/report/blocks/performance-*`, copy en `copy/performance-copy.ts`.
+
+Decisiones del usuario (2026-12-22):
+
+1. **Copy:** se reutiliza el del bloque 100 de la lámina UI-0 (título, «Qué significa», perfiles, FCP, LCP, CLS, TBT, «Peso transferido»). Eyebrow «Rendimiento».
+2. **Puntuación 0-100:** solo en el detalle técnico (`TechnicalDetails` cerrado); nunca como anillo ni cifra visible.
+3. **Unidades adaptativas** con formateador puro y coma decimal: ms si el valor redondeado es menor de 1000; s con un decimal desde 1 s; `transferBytes` en MB (1 MB = 1 000 000 bytes) con un decimal desde 1 MB y dos por debajo (evita «0,0 MB»); CLS sin unidad, dos decimales (tres si hace falta para no mostrar cero).
+4. **Sin umbrales** ni calificación de bueno o malo.
+5. **Estado del bloque:** «Medido» (los dos perfiles medidos), «Incompleto» (uno; con su explicación de §4.4), «No medido» (ninguno). Cada perfil es «Medido» o «No medido».
+6. **Comparativa** de barras móvil/escritorio solo con los dos perfiles medidos. Cada fila se escala a su propio máximo; la barra es decorativa (`aria-hidden`) y cada cifra va en texto con el nombre del perfil.
+7. Sin `performanceMeasurements` (o lista vacía) el presentador devuelve `null`: el bloque no se pinta. Una métrica `null` se muestra «—» sin cifra.
+
+Textos pendientes (Consulta 13 B, `PERFORMANCE_PENDING_COPY`, valor propuesto por la consulta): limitación móvil, sin limitación, causa de `not_measured_budget`, causa de `not_measured_failed`, nombre de TTFB, rótulo de la puntuación, título de la comparativa y título del plegable. Mientras exista ese objeto, una prueba fija que el bloque no está registrado.
+
+Detalle técnico: tabla de campos del contrato por perfil (`scoringVersion`, `observedAt`, `evidenceRef`, valores crudos en ms/bytes, `score`), cerrada por defecto, en lenguaje técnico.
+
+Criterios de aceptación: pruebas del formateador, del presentador (ambos, uno, ninguno, presupuesto, fallo, métricas `null`, ausente), del bloque, del copy contra la lámina UI-0 y de no registro; e2e aislado (`e2e/harness/performance-block.html`) en 390 y 1440, claro y oscuro, sin desbordamiento horizontal ni peticiones externas; los chunks de página no cambian (el bloque no entra en ningún bundle).
+
+## 18. F2. Bloque de accesibilidad («Comprobaciones automáticas de accesibilidad»)
 
 Alcance: bloque del informe V2 que pinta `accessibilityMeasurements` (`PublicAuditAccessibilityMeasurementV1`, core). **Registrado** con orden 110 (§6.2), entre el interés legítimo (80) y la seguridad de la conexión (130). Código: `public-audit-v2/report/blocks/accessibility-*`, copy en `copy/accessibility-copy.ts`. Peso cero (dictamen n.º 9): ningún anillo, número ni nota, y el resumen «Notas por partes» sigue mostrando «Próximamente».
 

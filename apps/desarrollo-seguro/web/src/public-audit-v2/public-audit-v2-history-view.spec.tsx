@@ -1,5 +1,6 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { SCORE_V3_COPY } from "./copy/score-v3-copy.js";
 import { PublicAuditV2HistoryView, type HistoryViewState } from "./public-audit-v2-history-view.js";
 
 const ID = "123e4567-e89b-42d3-a456-426614174200";
@@ -46,6 +47,25 @@ describe("PublicAuditV2HistoryView", () => {
     expect(items[1]).toHaveTextContent("Terminado con partes sin comprobar");
     expect(items[1]).toHaveTextContent("Sin nota · no se pudo comprobar lo suficiente");
     expect(items[1]).not.toHaveTextContent(/de 100/u);
+  });
+
+  it("T6-1b: marks only scored entries from a previous methodology with the neutral chip", () => {
+    renderView({
+      kind: "ready",
+      hostname: "example.org",
+      entries: [
+        { reportId: ID, hostname: "example.org", status: "complete", completedAt: "2026-12-02T17:10:00.000Z", score: 61, methodology: "current" },
+        { reportId: ID2, hostname: "example.org", status: "complete", completedAt: "2026-11-14T08:03:00.000Z", score: 48, methodology: "previous" },
+        { reportId: "123e4567-e89b-42d3-a456-426614174202", hostname: "example.org", status: "incomplete", completedAt: "2026-10-01T08:03:00.000Z", score: null, methodology: "previous" },
+      ],
+    }, "example.org");
+    const items = within(screen.getByRole("list", { name: "Informes de example.org" })).getAllByRole("listitem");
+    expect(items[0]).not.toHaveTextContent(SCORE_V3_COPY.previousMethodologyLabel);
+    expect(items[1]).toHaveTextContent(SCORE_V3_COPY.previousMethodologyLabel);
+    expect(items[1].querySelector(".ds-report-chip--na")).not.toBeNull();
+    expect(items[2]).not.toHaveTextContent(SCORE_V3_COPY.previousMethodologyLabel);
+    expect(document.body.textContent).not.toContain(SCORE_V3_COPY.previousMethodologyText);
+    expect(document.querySelectorAll(".ds-report-chip")).toHaveLength(1);
   });
 
   it("explains an empty history and links to the request view", () => {
