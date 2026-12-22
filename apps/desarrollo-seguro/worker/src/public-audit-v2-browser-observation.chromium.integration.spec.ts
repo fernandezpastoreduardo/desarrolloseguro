@@ -1,6 +1,8 @@
 import { existsSync } from "node:fs";
+import { createRequire } from "node:module";
 import { createServer, request as httpRequest, type IncomingMessage, type Server, type ServerResponse } from "node:http";
-import type { AddressInfo, Socket } from "node:net";
+import { createServer as createHttpsServer, type Server as HttpsServer } from "node:https";
+import type { AddressInfo, Server as NetServer, Socket } from "node:net";
 import { afterEach, describe, expect, it } from "vitest";
 import { chromium } from "playwright";
 import {
@@ -25,19 +27,51 @@ const SECRET_STORAGE = "ds-secret-storage-value-91bc";
 const SECRET_QUERY = "ds-secret-query-value-55";
 const ANALYTICS_HOST = "www.google-analytics.com";
 /**
- * Motivo de los casos de Google Analytics por http en Chromium real: `google-analytics.com` y `analytics.google.com` están
- * en la lista HSTS precargada. Chromium convierte la petición http en un 307 interno (que el tracker retira) y la
- * petición https que la sustituye no llega al tracker en este laboratorio, así que estas pruebas no pueden acreditar nada.
- * Cubierto por tests de módulo con páginas falsas (public-audit-v2-cookieless-repeat.spec.ts y
- * public-audit-v2-identifier-purpose-candidate.spec.ts). Pendiente de decisión: fixture HTTPS de laboratorio.
+ * Google Analytics por http en Chromium real: `www.google-analytics.com` está en la lista HSTS precargada. Chromium
+ * convierte la petición http en una redirección interna (307 con `non-authoritative-reason: HSTS`) que no sale a la red,
+ * y la petición https resultante llega al proxy por CONNECT. Ese CONNECT se tuneliza a un servidor TLS con certificado
+ * efímero autofirmado; el navegador acepta ese certificado solo en estas pruebas (`--ignore-certificate-errors`).
+ * Especificación: agentic-guidelines/desarrollo-seguro/public-audit-v2-browser-observation.md (laboratorio HTTPS).
  */
 const VISITOR_VALUE = "ds-visitor-id-30411";
 const chromiumAvailable = existsSync(chromium.executablePath());
+/** Certificado efímero autofirmado para el host de Google Analytics (laboratorio HTTPS, ver la especificación). */
+const { createEphemeralHttpsFixture } = createRequire(import.meta.url)(
+  "../test/fixtures/https-fixture.cjs",
+) as { createEphemeralHttpsFixture: (hostname?: string) => { certificate: string; privateKey: string } };
 
 describe.skipIf(!chromiumAvailable)("public audit V2 browser observation Chromium integration", () => {
-  const servers: Server[] = [];
+  const servers: NetServer[] = [];
   /** Conexiones que los proxies de prueba dejan abiertas a propósito: se destruyen antes de cerrar los servidores. */
   const openSockets: Socket[] = [];
+  /** Lanzador de las pruebas con el certificado efímero del laboratorio HTTPS: solo aquí se aceptan certificados autofirmados. */
+  const launchTrustingFixtureCertificate = (options: Parameters<BrowserLauncher>[0]) =>
+    chromium.launch({ ...options, args: [...options.args, "--ignore-certificate-errors"] });
+
+  /**
+   * Proxy de prueba para Google Analytics: `CONNECT` solo hacia `www.google-analytics.com:443`, tuneliza ese socket a un
+   * servidor TLS con certificado efímero que reenvía al servidor de fixtures. Cualquier otro `CONNECT` se destruye.
+   */
+  function startAnalyticsTunnelProxy(fixturePort: number, proxiedHostnames: string[]): NetServer {
+    const tls = createEphemeralHttpsFixture(ANALYTICS_HOST);
+    const tlsServer: HttpsServer = createHttpsServer({ key: tls.privateKey, cert: tls.certificate }, (request, response) =>
+      forwardThroughProxy(request, response, fixturePort, proxiedHostnames),
+    );
+    servers.push(tlsServer);
+    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
+    proxy.on("connect", (request, socket: Socket, head: Buffer) => {
+      if (request.url !== `${ANALYTICS_HOST}:443`) {
+        socket.destroy();
+        return;
+      }
+      openSockets.push(socket);
+      socket.write("HTTP/1.1 200 Connection Established\r\n\r\n");
+      if (head.length > 0) socket.unshift(head);
+      tlsServer.emit("connection", socket);
+    });
+    servers.push(proxy);
+    return proxy;
+  }
 
   afterEach(async () => {
     for (const socket of openSockets.splice(0)) socket.destroy();
@@ -352,9 +386,7 @@ ${body}</main></body></html>`);
     servers.push(fixture);
     const fixturePort = await listen(fixture);
     const proxiedHostnames: string[] = [];
-    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
-    proxy.on("connect", (_request, socket) => socket.destroy());
-    servers.push(proxy);
+    const proxy = startAnalyticsTunnelProxy(fixturePort, proxiedHostnames);
     const proxyPort = await listen(proxy);
     const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
 
@@ -362,7 +394,7 @@ ${body}</main></body></html>`);
       targetUrl: `http://${FIXTURE_HOST}/`,
       proxyUrl: `http://127.0.0.1:${proxyPort}`,
       signal: new AbortController().signal,
-      launcher: (launchOptions) => chromium.launch(launchOptions),
+      launcher: launchTrustingFixtureCertificate,
       timeoutMs: 30_000,
       ...(options.cookieless
         ? {
@@ -376,12 +408,13 @@ ${body}</main></body></html>`);
     return { result, diagnostics, proxiedHostnames };
   }
 
-  it.skip("measures, with the cookieless option, a completed provider request that sends a stored identifier, without leaking it", { timeout: 60_000 }, async () => {
+  it("measures, with the cookieless option, a completed provider request that sends a stored identifier, without leaking it", { timeout: 60_000 }, async () => {
     const { result, diagnostics, proxiedHostnames } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: true });
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
     expect(result.cookielessIdentifier).toEqual({
       status: "measured",
+      completedProofs: ["stored", "repeated"],
       providers: [{ providerId: "google-analytics", proof: "stored" }],
     });
     expect(result.thirdPartyRequests).toEqual([
@@ -394,7 +427,7 @@ ${body}</main></body></html>`);
     expect(serialized).not.toContain("uid");
   });
 
-  it.skip("does not prove storage for a value that only the reload writes and sends, because it was not stored before that request", { timeout: 60_000 }, async () => {
+  it("does not prove storage for a value that only the reload writes and sends, because it was not stored before that request", { timeout: 60_000 }, async () => {
     const { result, diagnostics } = await observeCookieless({ storedValue: VISITOR_VALUE, sentValue: VISITOR_VALUE, cookieless: true, writeOnlyOnReload: true });
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
@@ -435,9 +468,7 @@ ${body}</main></body></html>`);
     servers.push(fixture);
     const fixturePort = await listen(fixture);
     const proxiedHostnames: string[] = [];
-    const proxy = createServer((request, response) => forwardThroughProxy(request, response, fixturePort, proxiedHostnames));
-    proxy.on("connect", (_request, socket) => socket.destroy());
-    servers.push(proxy);
+    const proxy = startAnalyticsTunnelProxy(fixturePort, proxiedHostnames);
     const proxyPort = await listen(proxy);
     const diagnostics: PublicAuditV2CookielessDiagnostic[] = [];
 
@@ -445,7 +476,7 @@ ${body}</main></body></html>`);
       targetUrl: `http://${FIXTURE_HOST}/`,
       proxyUrl: `http://127.0.0.1:${proxyPort}`,
       signal: new AbortController().signal,
-      launcher: (launchOptions) => chromium.launch(launchOptions),
+      launcher: launchTrustingFixtureCertificate,
       timeoutMs: 30_000,
       cookieless: {
         catalog: createDefaultPublicAuditTrackerCatalogV2(),
@@ -475,7 +506,7 @@ ${body}</main></body></html>`);
     expect(JSON.stringify({ result, diagnostics })).not.toContain(VISITOR_VALUE);
   });
 
-  it.skip("publishes a repeated proof for an identifier the client keeps across reloads and that a clean context does not have", { timeout: 60_000 }, async () => {
+  it("publishes a repeated proof for an identifier the client keeps across reloads and that a clean context does not have", { timeout: 60_000 }, async () => {
     const { result, diagnostics } = await observeRepeatable(REPEATED_SCRIPT);
 
     expect(result).toMatchObject({ status: "observed", pageLoad: "complete" });
@@ -503,7 +534,7 @@ ${body}</main></body></html>`);
     expect(JSON.stringify({ result, diagnostics })).not.toContain("ds-site-fixed-0001");
   });
 
-  it.skip("publishes both proofs when the identifier is stored in localStorage and also repeats without being stored", { timeout: 60_000 }, async () => {
+  it("publishes both proofs when the identifier is stored in localStorage and also repeats without being stored", { timeout: 60_000 }, async () => {
     const { result, diagnostics } = await observeRepeatable(
       `var id = window.name.length >= 8 ? window.name : (window.name = "ds-both-" + Math.random().toString(36).slice(2)); localStorage.setItem("ds_visitor", id);`,
     );
@@ -636,7 +667,8 @@ function forwardThroughProxy(
   fixturePort: number,
   proxiedHostnames: string[],
 ): void {
-  const target = new URL(request.url ?? "");
+  // Absoluta en el proxy HTTP; relativa dentro de un túnel TLS, donde el host viene en la cabecera Host.
+  const target = new URL(request.url ?? "", `https://${request.headers.host ?? FIXTURE_HOST}`);
   proxiedHostnames.push(target.hostname);
   const upstream = httpRequest(
     {
@@ -658,20 +690,20 @@ function forwardThroughProxy(
   request.pipe(upstream);
 }
 
-function portOf(server: Server): number {
+function portOf(server: NetServer): number {
   const address = server.address();
   if (!address || typeof address === "string") throw new Error("fixture_listener_invalid");
   return (address as AddressInfo).port;
 }
 
-function listen(server: Server): Promise<number> {
+function listen(server: NetServer): Promise<number> {
   return new Promise((resolve, reject) => {
     server.once("error", reject);
     server.listen(0, "127.0.0.1", () => resolve(portOf(server)));
   });
 }
 
-function closeServer(server: Server): Promise<void> {
+function closeServer(server: NetServer): Promise<void> {
   return new Promise((resolve, reject) => {
     if (!server.listening) {
       resolve();

@@ -416,12 +416,6 @@ Aplazado por decisión del desarrollador (2026-12-18). La tabla `identifier-purp
 
 Pendientes de fuente oficial: Meta (Facebook Pixel), TikTok, Microsoft Ads (UET), HubSpot (por nombre y endpoint con lista cerrada; mientras tanto, todo HubSpot es `undetermined`), Hotjar, Adobe Analytics, Yandex Metrica, Criteo, Taboola y el resto del catálogo sin documentación revisada.
 
-## Analítica de Google por http:// hacia dominios HSTS precargados
-
-Aplazado (baja prioridad). Las peticiones de analítica de Google por `http://` hacia dominios de la lista HSTS precargada de Chromium (`google-analytics.com`, `analytics.google.com`) se convierten en una redirección interna del navegador. La petición `https://` posterior puede no llegar al tracker, así que el laboratorio no la ve. Hay 4 tests de Chromium en `skip` en `apps/desarrollo-seguro/worker/src/public-audit-v2-browser-observation.chromium.integration.spec.ts` con este motivo.
-
-Medido el 2026-12-18 en casarurallola.com y cubbe.es: la medición no pierde las peticiones a Google Analytics en esos dos sitios (el problema solo se da si una página referencia Google por `http://`). Probablemente los sitios que aún usan `http://` tengan más hallazgos. Solución futura: un fixture HTTPS de laboratorio con túnel CONNECT, para verificar en Chromium real los casos de Google Analytics por http.
-
 ## Accesibilidad V2: comprobaciones aplazadas más allá de la primera versión
 
 Aplazado por decisión del desarrollador (2026-12-19). La primera versión de
