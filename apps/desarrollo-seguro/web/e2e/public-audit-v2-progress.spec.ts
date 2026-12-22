@@ -199,7 +199,12 @@ test.describe("follows the active stage on a phone", () => {
     await serveJob(page, [running("capture", "started")]);
     await page.goto(PROGRESS_URL);
     await expect(page.locator("li[aria-current='step'] svg.is-animated")).toHaveCount(1);
-    await expect.poll(() => page.evaluate(() => document.getAnimations().map((a) => (a as CSSAnimation).animationName))).toEqual([]);
+    const names = await page.evaluate(() => document.getAnimations().map((a) => {
+      const target = (a.effect as KeyframeEffect | null)?.target as Element | null;
+      const anim = a as CSSAnimation & CSSTransition;
+      return `${anim.animationName ?? anim.transitionProperty ?? a.constructor.name} en ${target?.className ?? "?"}`;
+    }));
+    expect(names, `animaciones activas con movimiento reducido: ${names.join(", ")}`).toEqual([]);
   });
 
   test("animates only the active glyph without reduced motion", async ({ page }) => {
