@@ -6,7 +6,7 @@ pnpm migrations:check
 # The full gate runs once per push, and not when the push only deletes refs.
 while read -r local_ref _local_sha _remote_ref _remote_sha; do
   if [ "$local_ref" != "(delete)" ]; then
-    pnpm quality:check
+    node scripts/heavy-gate.mjs -- pnpm quality:check
     break
   fi
 done
