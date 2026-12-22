@@ -4,6 +4,13 @@ import {
   PUBLIC_AUDIT_BROWSER_MEASUREMENT_CONDITIONS_V1,
   PUBLIC_AUDIT_LEGAL_FINDING_DISCLAIMER_V1,
 } from "../../legal-texts/approved-legal-texts.js";
+import {
+  NO_NOTICE_CONDUCT_LABEL,
+  NO_NOTICE_INCONCLUSIVE_LABEL,
+  NO_NOTICE_INCONCLUSIVE_TEXT,
+  NO_NOTICE_QUALIFIED_NOTE,
+  NO_NOTICE_SPECIFIC_DISCLAIMER,
+} from "../../copy/no-notice-copy.js";
 import { legalPresentationReport } from "../../test-support/legal-report-fixture.js";
 import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.js";
 import { LegalFindingsBlock } from "./legal-findings-block.js";
@@ -23,7 +30,7 @@ describe("selectLegalFindings", () => {
   it("separa la descripción propia del bloque jurídico común", () => {
     const model = selectLegalFindings(legalPresentationReport());
     expect(model?.cards).toHaveLength(1);
-    expect(model?.cards[0]?.description).not.toMatch(/Calificación legal|no se acumula/u);
+    expect(model?.cards[0]?.descriptionParagraphs.join(" ")).not.toMatch(/Calificación legal|no se acumula/u);
     expect(model?.cards[0]?.heading).toBe("Incumplimiento legal acreditado: cookies de seguimiento antes de elegir");
   });
 });
@@ -61,5 +68,70 @@ describe("LegalFindingsBlock", () => {
   it("cita las fuentes con su título visible, sin enlazarlas", () => {
     renderLegal();
     expect(screen.getAllByText(/Fuentes:/u)[0]?.closest("p")).toHaveTextContent("Ley 34/2002 (texto consolidado)");
+  });
+});
+
+const NO_NOTICE_VARIANT = {
+  findingCode: "no_notice_unexempt_cookies_before_choice",
+  phase: "before_consent",
+  conductCode: "unexempt_cookies_without_visible_consent",
+} as const;
+
+describe("hallazgo de ausencia de aviso con cookies no exentas", () => {
+  afterEach(cleanup);
+
+  function renderNoNotice() {
+    const model = selectLegalFindings(legalPresentationReport(undefined, NO_NOTICE_VARIANT));
+    if (model === null) throw new Error("el fixture legal debe producir un modelo");
+    return { model, ...render(<LegalFindingsBlock model={model} />) };
+  }
+
+  it("pinta el título y los cinco párrafos literales del dictamen, siempre visibles", () => {
+    const { model, container } = renderNoNotice();
+    expect(model.cards[0]?.heading).toBe(
+      "Incumplimiento legal acreditado: Instalación de cookies no exentas sin mecanismo visible de consentimiento");
+    expect(model.cards[0]?.descriptionParagraphs).toHaveLength(5);
+    expect(container.querySelector("details")).toBeNull();
+    expect(screen.getByText(/artículo 38\.4\.g de la citada ley, sancionable con una multa de hasta 30\.000 euros/u)).toBeVisible();
+    expect(screen.getByText(/La Agencia Española de Protección de Datos es el organismo competente/u)).toBeVisible();
+  });
+
+  it("muestra el descargo específico literal y la relación con la regla A", () => {
+    renderNoNotice();
+    for (const paragraph of NO_NOTICE_SPECIFIC_DISCLAIMER) expect(screen.getByText(paragraph)).toBeVisible();
+    expect(screen.getByText(NO_NOTICE_QUALIFIED_NOTE)).toBeVisible();
+    expect(screen.getByText(NO_NOTICE_CONDUCT_LABEL, { exact: false })).toBeVisible();
+  });
+
+  it("no pinta la nota «No concluyente» cuando la ausencia está acreditada", () => {
+    const { model } = renderNoNotice();
+    expect(model.absenceNotice).toBeNull();
+    expect(screen.queryByText(NO_NOTICE_INCONCLUSIVE_TEXT)).toBeNull();
+  });
+
+  it("no añade anclas ni cifras fuera de los textos literales", () => {
+    const { container } = renderNoNotice();
+    expect(container.querySelectorAll("a")).toHaveLength(0);
+    expect(container.textContent).not.toContain("€");
+  });
+});
+
+describe("estado «No concluyente» de la ausencia de aviso", () => {
+  afterEach(cleanup);
+
+  it("con cookies de seguimiento antes de elegir y sin hallazgo de ausencia, lo dice sin afirmar que no haya aviso", () => {
+    const model = selectLegalFindings(legalPresentationReport());
+    expect(model?.absenceNotice).toEqual({ label: NO_NOTICE_INCONCLUSIVE_LABEL, text: NO_NOTICE_INCONCLUSIVE_TEXT });
+    render(<LegalFindingsBlock model={model!} />);
+    const note = screen.getByText(NO_NOTICE_INCONCLUSIVE_TEXT, { exact: false }).closest("p");
+    expect(note).toHaveTextContent("No concluyente.");
+    expect(note?.textContent).not.toMatch(/sin aviso|no hay aviso|incumpl/iu);
+  });
+
+  it("no aparece junto a la tarjeta de la regla A en otras fases ni sin hallazgos de la regla A", () => {
+    const afterReject = selectLegalFindings(legalPresentationReport(undefined, {
+      findingCode: "tracking_storage_persists_after_reject", phase: "rejected", conductCode: "tracker_storage_after_reject",
+    }));
+    expect(afterReject?.absenceNotice).toBeNull();
   });
 });
