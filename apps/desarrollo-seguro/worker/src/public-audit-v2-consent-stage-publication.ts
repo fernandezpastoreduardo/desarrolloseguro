@@ -1,0 +1,84 @@
+/**
+ * Glue puro de la etapa de consentimiento (T2b-4 de `agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md`,
+ * sección 7): observación de dos cargas y política de cookies → valor publicable `PublishedConsentStageV2`.
+ *
+ * Recorrido, en orden, con una ejecución por etapa:
+ *   1. `input`: validación de la forma de la entrada.
+ *   2. `corroboration`: `ambiguousCorroborated` de cada carga desde sus nodos (`isAmbiguousCorroborated`).
+ *   3. `adapter`: `adaptConsentStageObservation` (T2a), que usa el detector de controles por carga.
+ *   4. `stage`: `decideConsentStage`.
+ * Un error en cualquier etapa se publica como `indeterminate` con motivo `observation_failed` y diagnóstico de esa etapa.
+ * No abre navegadores ni lee páginas, y no se conecta al procesador (eso es T3).
+ */
+import { adaptConsentStageObservation } from "./public-audit-v2-consent-stage-input-adapter.js";
+import { isAmbiguousCorroborated } from "./public-audit-v2-consent-stage-corroboration.js";
+import { diagnoseConsentStageError } from "./public-audit-v2-consent-stage-failure-diagnostic.js";
+import type { ConsentStageObservation } from "./public-audit-v2-consent-stage-observation-types.js";
+import { validateConsentStagePublicationInput } from "./public-audit-v2-consent-stage-publication-input.js";
+import type {
+  ConsentStageDiagnostic,
+  ConsentStageDiagnosticStage,
+  ConsentStagePublication,
+  ConsentStagePublicationInput,
+  ConsentStagePublicationLoad,
+} from "./public-audit-v2-consent-stage-publication-types.js";
+import { decideConsentStage } from "./public-audit-v2-consent-stage.js";
+import type { ConsentStageDecision } from "./public-audit-v2-consent-stage-types.js";
+
+type StageOutcome<T> =
+  | { readonly ok: true; readonly value: T }
+  | { readonly ok: false; readonly diagnostic: ConsentStageDiagnostic };
+
+export function publishConsentStage(input: ConsentStagePublicationInput): ConsentStagePublication {
+  const validated = runStage("input", () => validateConsentStagePublicationInput(input));
+  if (!validated.ok) return failed(validated.diagnostic);
+
+  const observation = runStage("corroboration", () => withCorroboration(validated.value));
+  if (!observation.ok) return failed(observation.diagnostic);
+
+  const stageInput = runStage("adapter", () => adaptConsentStageObservation(observation.value));
+  if (!stageInput.ok) return failed(stageInput.diagnostic);
+
+  const decision = runStage("stage", () => decideConsentStage(stageInput.value));
+  if (!decision.ok) return failed(decision.diagnostic);
+
+  return publicationOf(decision.value);
+}
+
+
+function runStage<T>(stage: ConsentStageDiagnosticStage, run: () => T): StageOutcome<T> {
+  try {
+    return { ok: true, value: run() };
+  } catch (error) {
+    return { ok: false, diagnostic: diagnoseConsentStageError(stage, error) };
+  }
+}
+
+function withCorroboration(input: ConsentStagePublicationInput): ConsentStageObservation {
+  return {
+    loads: [withLoadCorroboration(input.loads[0]), withLoadCorroboration(input.loads[1])],
+    cookiePolicy: input.cookiePolicy,
+  };
+}
+
+function withLoadCorroboration(load: ConsentStagePublicationLoad): ConsentStageObservation["loads"][0] {
+  return { ...load, ambiguousCorroborated: isAmbiguousCorroborated(load.controlNodes, load.viewport) };
+}
+
+/** Un fallo de una etapa se publica como `observation_failed`; el código queda solo en el diagnóstico. */
+function failed(diagnostic: ConsentStageDiagnostic): ConsentStagePublication {
+  return Object.freeze({
+    consentStage: Object.freeze({ status: "indeterminate", motive: "observation_failed" }),
+    diagnostic,
+  });
+}
+
+/** Decisión de la etapa: el diagnóstico solo existe si la decisión lleva un código de fallo o de truncado. */
+function publicationOf(decision: ConsentStageDecision): ConsentStagePublication {
+  const diagnostic: ConsentStageDiagnostic | null =
+    decision.detail === null ? null : Object.freeze({ stage: "stage", code: decision.detail });
+  return Object.freeze({
+    consentStage: Object.freeze({ status: decision.status, motive: decision.motive }),
+    diagnostic,
+  });
+}

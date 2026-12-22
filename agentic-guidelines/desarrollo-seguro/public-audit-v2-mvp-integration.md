@@ -148,6 +148,24 @@ Orden elegido según la norma 33: cada tarea depende de la anterior. El orden es
 - **Pruebas:** módulo del cableado; **integración con Chromium real** en loopback (fixture local con y sin control de consentimiento, con y sin cookie no exenta). Obligatorio ejecutar desde el primer intento con acceso elevado a loopback (norma operativa de hooks y loopback).
 - **Bandera:** `DS_PUBLIC_AUDIT_V2_CONSENT_STAGE_ENABLED`, valor por defecto `false` en código.
 
+#### T2b-4. Glue puro: observación → `PublishedConsentStageV2` (2026-12-22)
+
+Módulo puro que une el adaptador T2a, el detector y `decideConsentStage` y devuelve el valor publicable del DTO (sección 6). No abre navegadores, no lee páginas y no se conecta al procesador (eso es T3).
+
+- **Entrada:** dos cargas previas a elegir y el estado de la política, en el formato de `ConsentStageObservation` de T2a, salvo `ambiguousCorroborated`, que el módulo deriva de los nodos de cada carga (regla 3).
+- **Salida:** `{ consentStage: { status, motive }, diagnostic }`. `consentStage` cumple el parser del DTO (`parseOptionalPublishedConsentStageV2`). `diagnostic` es `null` o un par `{ stage, code }` con códigos cerrados y sin textos, nombres de cookie ni valores de la página.
+- **Orden:** (1) validación de entrada (`input`); (2) derivación de corroboración por carga (`corroboration`); (3) `adaptConsentStageObservation` (`adapter`); (4) `decideConsentStage` (`stage`). Cada etapa se ejecuta una vez y su fallo corta el recorrido.
+
+Reglas:
+
+1. **Errores → `indeterminate`.** Cualquier excepción de una etapa se convierte en `indeterminate` con motivo `observation_failed` y `diagnostic` con la etapa y el código: `consent_stage_input_invalid` (entrada), `consent_stage_load_failed_without_failure_code` y `consent_stage_load_observed_without_page_load` (adaptador, contratos de T2a), o `unexpected_error` para cualquier otro error. Nunca se usa un valor por defecto que oculte el error.
+2. **`observation_read_failed` no se publica.** El adaptador y el procesador lo usan como código de fallo (`observation_read_failed` en `detail`), pero el vocabulario cerrado del DTO solo tiene `observation_failed`. Decisión de implementación de T2b-4: el motivo publicado es siempre `observation_failed` y el código `observation_read_failed` queda solo en `diagnostic`. Añadir un motivo al DTO requiere cambiar T1 y se decide aparte.
+3. **Corroboración de `ambiguous` (decisión del desarrollador, 2026-12-22).** Un control `ambiguous` cuenta para D8 solo si su mecanismo (`mechanismKey`; sin clave, el mecanismo por defecto) tiene otro control con contexto de las clases contadas (`accept`, `reject`, `configure`, `save_preferences`). `ambiguousCorroborated` de la carga es `true` solo si **todos** sus `ambiguous` están corroborados. Como `ConsentStageLoadInput` tiene un booleano por carga, con un `ambiguous` sin corroborar la carga queda sin corroborar; el resultado es conservador (nunca «no aplica» por un `ambiguous` sin contexto). Las dos cargas se corroboran por separado.
+4. **Contexto de consentimiento.** El módulo consume `consentContainer` tal como lo entrega la captura (contenedor de CMP del catálogo o diálogo con información de cookies). No lo deriva: la derivación pertenece a la captura (T2b, primera parte).
+5. **Sin contenido publicado.** Ningún campo de `consentStage` ni de `diagnostic` contiene nombres o valores de cookies, textos de control ni URLs.
+
+Criterios de aceptación de T2b-4: T2b4-AC1 un fallo de entrada, de adaptador o de etapa produce `indeterminate` y `observation_failed` con diagnóstico de la etapa que falló. T2b4-AC2 el resultado cumple el parser del DTO. T2b4-AC3 un `ambiguous` sin otro control con contexto en su mecanismo no cuenta; con él, sí. T2b4-AC4 el recorrido glue → adaptador → detector → `decideConsentStage` deja evidencia de cada etapa y el mismo resultado que las etapas por separado.
+
 ### T3. Conectar la etapa de consentimiento al procesador, al agregado y al compositor
 
 - **Archivos:** `worker/src/public-audit-baseline-aggregate-v2.ts`, `worker/src/public-audit-report-assembler-v2.ts`, `worker/src/public-audit-report-composer-v2.ts`, y los tests que expresan el contrato anterior (norma 31).
