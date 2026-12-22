@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import type { PublicAuditPerformanceMeasurementV1 } from "@desarrolloseguro/core/public-audit-performance-measurement-v1";
+import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
+
+const ID_A = "123e4567-e89b-42d3-a456-426614174901";
+const ID_B = "123e4567-e89b-42d3-a456-426614174900";
+const rubric = (factGroupRef: string, severity: "none" | "low" | "moderate" | "grave" | "critical", consequencePenalty: number, findingIds: string[]) =>
+  ({ factGroupRef, severity, consequencePenalty, distributionPenalty: 0, findingIds });
+
+describe("buildPublicAuditScoreV3PublicationSource", () => {
+  it("sin grupos: privacidad y legal valen 100, rendimiento no evaluado, etapa de consentimiento indeterminada y sin topes", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] })).toEqual({
+      dimensions: {
+        privacy: { status: "scored", score: 100 },
+        legal: { status: "scored", score: 100 },
+        performance: { status: "not_evaluated" },
+      },
+      consentStage: "indeterminate",
+      nonExemptCookiesBeforeChoice: null,
+      activeFindings: [],
+    });
+  });
+
+  it("reparte la penalización grave de almacenamiento antes de elegir a legal y activa el tope de 50 con su hallazgo", () => {
+    const source = buildPublicAuditScoreV3PublicationSource({
+      factGroups: [{ factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" }],
+      rubricGroups: [rubric("g-store", "grave", 50, [ID_A, ID_B])],
+    });
+    expect(source.dimensions.legal).toEqual({ status: "scored", score: 50 });
+    expect(source.dimensions.privacy).toEqual({ status: "scored", score: 100 });
+    expect(source.activeFindings).toEqual([{ findingRef: ID_B, capReason: "non_exempt_installation_visible_or_indeterminate" }]);
+  });
+
+  it("no activa tope con gravedad moderada o baja, ni con otras reglas", () => {
+    const source = buildPublicAuditScoreV3PublicationSource({
+      factGroups: [
+        { factGroupRef: "g-store", causalRuleRef: "tracker_storage_before_choice_v1" },
+        { factGroupRef: "g-req", causalRuleRef: "tracker_request_after_reject_v1" },
+      ],
+      rubricGroups: [rubric("g-store", "moderate", 8, [ID_A]), rubric("g-req", "grave", 50, [ID_B])],
+    });
+    expect(source.activeFindings).toEqual([]);
+    expect(source.dimensions.privacy).toEqual({ status: "scored", score: 50 });
+  });
+
+  it("pasa las filas de rendimiento a la dimensión de rendimiento", () => {
+    const metrics = { fcpMs: 1, lcpMs: 1, tbtMs: 1, cls: 0, ttfbMs: 1, transferBytes: 1 };
+    const rows: PublicAuditPerformanceMeasurementV1[] = [
+      { evidenceRef: "perf-m", profile: "mobile", throttling: "mobile_slow_4g_cpu4x", observedAt: "2026-12-22T10:00:00.000Z",
+        scoringVersion: "scan-performance-v1", status: "measured", metrics, score: 70 },
+      { evidenceRef: "perf-d", profile: "desktop", throttling: "none", observedAt: "2026-12-22T10:00:00.000Z",
+        scoringVersion: "scan-performance-v1", status: "measured", metrics, score: 91 },
+    ];
+    const source = buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [], performanceMeasurements: rows });
+    expect(source.dimensions.performance).toEqual({ status: "scored", score: 81 });
+  });
+});

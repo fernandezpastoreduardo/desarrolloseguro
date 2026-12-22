@@ -9,9 +9,11 @@ import type {
   PublicAuditPublishedReportV2,
   PublicAuditPublishedLegitimateInterestOptionsV2,
   PublicAuditPerformanceMeasurementV1,
+  PublicAuditPublishedEvidenceV1,
 } from "@desarrolloseguro/core";
 import {
   assemblePublicAuditReportV2,
+  deriveRubricV2,
 } from "./public-audit-report-assembler-v2.js";
 import { performanceEvidenceOf } from "./public-audit-v2-performance-evidence.js";
 import type { PublicAuditRunComposerV2Result } from "./public-audit-run-composer-v2.js";
@@ -19,6 +21,7 @@ import {
   resolvePublicAuditScoreV3ForReport,
   type PublicAuditScoreV3PublicationOption,
 } from "./public-audit-v2-score-v3-publication.js";
+import { buildPublicAuditScoreV3PublicationSource } from "./public-audit-v2-score-v3-source.js";
 
 const INPUT_KEYS = [
   "runComposition", "reportId", "findings", "modelAdvisories", "factGroups", "sources", "legalConsequences",
@@ -64,7 +67,13 @@ export function composePublicAuditReportV2(
         ]) || input.runComposition.recipientObservationStatus !== "unknown" ||
         !Array.isArray(input.runComposition.dataFlows) || input.runComposition.dataFlows.length !== 0) invalid();
     const composition = input.runComposition;
-    const scoreV3 = resolvePublicAuditScoreV3ForReport(input.scoreV3, composition.run.coverage.essentialObservationStatus);
+    const evidence = input.performanceMeasurements === undefined
+      ? composition.evidence
+      : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)];
+    const scoreV3 = resolvePublicAuditScoreV3ForReport(
+      scoreV3OptionFor(input, composition, evidence),
+      composition.run.coverage.essentialObservationStatus,
+    );
     const report = assemblePublicAuditReportV2({
       reportId: input.reportId,
       run: composition.run,
@@ -72,9 +81,7 @@ export function composePublicAuditReportV2(
       modelAdvisories: input.modelAdvisories,
       factGroups: input.factGroups,
       sources: input.sources,
-      evidence: input.performanceMeasurements === undefined
-        ? composition.evidence
-        : [...composition.evidence, ...performanceEvidenceOf(input.performanceMeasurements)],
+      evidence,
       recipientObservationStatus: composition.recipientObservationStatus,
       dataFlows: composition.dataFlows,
       legalConsequences: input.legalConsequences,
@@ -90,6 +97,38 @@ export function composePublicAuditReportV2(
   } catch (error) {
     throw new Error("public_audit_report_composer_v2_invalid", { cause: error });
   }
+}
+
+/**
+ * Opción V3 que recibe la publicación. Con la bandera encendida, observación completa y sin fuente explícita, la entrada
+ * se construye desde la rúbrica del propio informe (T5c). Con observación no completa la opción pasa tal cual: la
+ * publicación decide `essential_observation_incomplete` sin construir nada.
+ */
+function scoreV3OptionFor(
+  input: PublicAuditReportComposerV2Input,
+  composition: PublicAuditRunComposerV2Result,
+  evidence: PublicAuditPublishedEvidenceV1[],
+): PublicAuditScoreV3PublicationOption | undefined {
+  const option = input.scoreV3;
+  if (option === undefined || !option.enabled || option.source !== undefined ||
+      composition.run.coverage.essentialObservationStatus !== "complete") {
+    return option;
+  }
+  const rubric = deriveRubricV2({
+    run: composition.run,
+    findings: input.findings,
+    factGroups: input.factGroups,
+    evidence,
+    sources: input.sources,
+  });
+  return {
+    enabled: true,
+    source: buildPublicAuditScoreV3PublicationSource({
+      factGroups: input.factGroups,
+      rubricGroups: rubric.groups,
+      ...(input.performanceMeasurements === undefined ? {} : { performanceMeasurements: input.performanceMeasurements }),
+    }),
+  };
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

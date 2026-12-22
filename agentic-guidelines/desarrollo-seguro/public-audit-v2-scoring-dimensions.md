@@ -1,6 +1,6 @@
 # V2: puntuación por dimensiones y nota final
 
-Estado: **especificación.** Desde 2026-12-21 existe el módulo puro de cálculo T6a (`public-audit-rubric-v3-score.ts`); desde 2026-12-22 existe el adaptador puro T5a que produce su entrada (`worker/src/public-audit-v2-score-v3-adapter.ts`). T5b cablea la nota V3 al compositor, a la API y a la bandera `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`; la fuente de dimensiones privacidad y cumplimiento legal sigue sin implementar (ver `public-audit-v2-mvp-integration.md`, T5). Pesos decididos el 2026-12-22 (sección «Nota final»). Resto de la spec: no implementada (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
+Estado: **especificación.** Desde 2026-12-21 existe el módulo puro de cálculo T6a (`public-audit-rubric-v3-score.ts`); desde 2026-12-22 existe el adaptador puro T5a que produce su entrada (`worker/src/public-audit-v2-score-v3-adapter.ts`). T5b cablea la nota V3 al compositor, a la API y a la bandera `DS_PUBLIC_AUDIT_V2_SCORE_V3_ENABLED`; las dimensiones de privacidad, cumplimiento legal y rendimiento se implementan en T5c (`core/src/public-audit-dimension-scores-v3.ts`, `core/src/public-audit-performance-dimension-v3.ts`, `worker/src/public-audit-v2-score-v3-source.ts`); ver `public-audit-v2-mvp-integration.md`, T5. Pesos decididos el 2026-12-22 (sección «Nota final»). Resto de la spec: no implementada (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
 
 Fuentes: entrevista de estructura de la puntuación del 2026-12-19 (cinco respuestas, una pregunta por turno, recogidas en «Decisiones del usuario») y decisiones posteriores del mismo día (recogidas en «Decisiones posteriores»). El valor de la dimensión de rendimiento lo entrega la spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md).
 
@@ -65,9 +65,9 @@ Hechos verificados en el código antes de proponer la tabla:
 
 Cada dimensión tiene una puntuación 0-100 o `null` si no se puede evaluar.
 
-### Tabla cerrada grupo → dimensión (PROPUESTA, pendiente de aprobación)
+### Tabla cerrada grupo → dimensión (aprobada por el usuario el 2026-12-22 para el MVP)
 
-Reparto inicial a partir de los hallazgos existentes. Clave: `causalRuleRef`. La tabla es versionada junto a la rúbrica. El abogado puede revisarla antes de activarla.
+Aprobada por el desarrollador el 2026-12-22 para el MVP (T5c). Clave: `causalRuleRef`. Implementada en `core/src/public-audit-dimension-table-v3.ts` (versión `public-audit-dimension-table-v1`); un grupo sin entrada se rechaza. El abogado puede revisarla antes de activarla.
 
 | `causalRuleRef` | Hallazgos (`findingCode`) | Dimensión propuesta | Efecto |
 |---|---|---|---|
@@ -98,7 +98,7 @@ Reglas de la tabla:
 - Por cada grupo acreditado y confirmado de la dimensión: penalización por consecuencia según su gravedad más la penalización por distribución, si el grupo la tiene.
 - La dimensión es `max(0, 100 − suma)`. Si no hay grupos, vale 100.
 - Los topes no se aplican dentro de la dimensión. Se aplican sobre la nota final (ver «Nota final»).
-- **Rendimiento:** su valor es la puntuación de `scan-performance-v1` (0-100). No se le restan penalizaciones. Si no se mide, vale `null` y no entra en la nota (decisión 7).
+- **Rendimiento:** su valor es la media redondeada de las puntuaciones `scan-performance-v1` de móvil y escritorio, aprobada el 2026-12-22 (T5c). Exige que ambos perfiles estén medidos: si falta uno, la dimensión no se evalúa (`null`) y no se sustituye por el otro. No se le restan penalizaciones. No entra en la nota si no se mide (decisión 7).
 - Si la observación esencial no está completa, la nota final queda en `null` con el motivo, igual que hoy.
 
 ## Nota final
@@ -123,7 +123,7 @@ Decidido por el desarrollador (2026-12-22), sustituye a la propuesta anterior:
 
 Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 40, 40 y 20 → (40·50 + 40·100 + 20·70) / 100 = 74,00 → **74**.
 
-Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión). Cada motivo tiene un valor fijo y su fuente:
+Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión). Cada motivo tiene un valor fijo y su fuente. En el MVP (T5c) solo se activa el tope de 50 de `non_exempt_installation_visible_or_indeterminate` sobre grupos `tracker_storage_before_choice_v1` acreditados con gravedad grave o crítica, porque la etapa de consentimiento es indeterminada; el hallazgo que lo activa se publica por `appliedCapFindingRef`. El tope de 39 (ausencia de aviso) queda fuera del MVP:
 
 | Motivo (`ScoreCapReason`) | Tope | Fuente |
 |---|---:|---|
