@@ -8,6 +8,8 @@ import {
   PublicAuditV2BrowserRunFailedError,
 } from "./public-audit-v2-browser-run-contract.js";
 import type { PublicAuditV2BrowserObservation } from "./public-audit-v2-browser-observation-types.js";
+import type { PublicAuditV2BrowserObserveOptions } from "./public-audit-v2-browser-coordinator-client.js";
+import { PublicAuditV2ProgressSequenceError } from "./public-audit-v2-progress-sequence.js";
 import { createPublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
 import type { PublicAuditProcessorClaimV2 } from "./public-audit-worker-loop-v2.js";
 
@@ -93,7 +95,7 @@ describe("createPublicAuditV2BrowserProcessor", () => {
 
     const result = await instance.execute(CLAIM, signal());
 
-    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false }));
     expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
     if (result.outcome !== "incomplete") throw new Error("expected incomplete");
     const report = result.report as {
@@ -388,7 +390,7 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
 
     const result = await instance.execute(CLAIM, signal());
 
-    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: true });
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: true }));
     expect(result).toMatchObject({ outcome: "incomplete", analysisId: CLAIM.analysisId });
     const report = (result as unknown as { report: { consentStates: Record<string, string> } }).report;
     expect(report.consentStates.rejected).toBe("observed");
@@ -403,7 +405,7 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
     it("sin la bandera, la entrada no cambia y el informe no trae el hecho LI", async () => {
       const { instance, observe } = processor({ observe: async () => observed({ legitimateInterestOptions: ACTIVE_F0 }) });
       const result = await instance.execute(CLAIM, signal());
-      expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+      expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false }));
       expect(reportOf(result)).not.toHaveProperty("legitimateInterestOptions");
     });
 
@@ -413,7 +415,7 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
         observe: async () => observed({ legitimateInterestOptions: ACTIVE_F0 }),
       });
       const result = await instance.execute(CLAIM, signal());
-      expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, legitimateInterestOptions: true });
+      expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false, legitimateInterestOptions: true }));
       expect(reportOf(result).legitimateInterestOptions).toEqual({
         phase: "F0",
         blockTitle: "Opciones de interés legítimo activas tras rechazar el consentimiento",
@@ -534,16 +536,16 @@ describe("createPublicAuditV2BrowserProcessor consent stage request (T2b, tarea 
   it("with the flag off, the observation input is unchanged and the report has no consent capture", async () => {
     const { instance, observe } = processor({ observe: async () => observed() });
     await instance.execute(CLAIM, signal());
-    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
+    expect(observe).toHaveBeenCalledWith(CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false }));
   });
 
   it("with the flag on, runs the main observation unchanged and then two independent consent loads", async () => {
     const { instance, observe, onProgress } = processor({ consentStage: true, observe: async () => observed({ consentStageCapture: CAPTURE }) });
     await instance.execute(CLAIM, signal());
     expect(observe).toHaveBeenCalledTimes(3);
-    expect(observe).toHaveBeenNthCalledWith(1, CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false });
-    expect(observe).toHaveBeenNthCalledWith(2, CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
-    expect(observe).toHaveBeenNthCalledWith(3, CLAIM.targetUrl, expect.any(AbortSignal), { afterReject: false, consentStage: true });
+    expect(observe).toHaveBeenNthCalledWith(1, CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false }));
+    expect(observe).toHaveBeenNthCalledWith(2, CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false, consentStage: true }));
+    expect(observe).toHaveBeenNthCalledWith(3, CLAIM.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: false, consentStage: true }));
     expect(onProgress).toHaveBeenCalledWith({ stage: "consent_stage", code: "completed" });
   });
 
@@ -694,3 +696,74 @@ describe("createPublicAuditV2BrowserProcessor consent stage in the report (T5c, 
   });
 });
 
+describe("createPublicAuditV2BrowserProcessor: progreso en curso (E-2)", () => {
+  const APPLIED = {
+    status: "applied" as const, observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
+    thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
+  };
+
+  /** Procesador con un observador que informa sus fases en curso y registra el orden de todo lo que ocurre. */
+  function liveProcessor(
+    script: (options: PublicAuditV2BrowserObserveOptions, log: (entry: string) => void) => Promise<PublicAuditV2BrowserObservation>,
+  ) {
+    const log: string[] = [];
+    const instance = createPublicAuditV2BrowserProcessor({
+      runner: { execute: vi.fn(async () => ({ checks: GOOD })) } as never,
+      observeBeforeChoice: async (_targetUrl, _signal, options) => script(options, (entry) => log.push(entry)),
+      afterReject: true,
+      catalog: CATALOG,
+      onProgress: (event) => log.push(`sink:${event.stage}:${event.code}`),
+      now: clock(),
+      createId: randomUUID,
+    });
+    return { instance, log };
+  }
+
+  it("publishes capture completed and consent started while the observation is still running, then the final results", async () => {
+    const { instance, log } = liveProcessor(async (options, record) => {
+      record("observe:started");
+      options.onPhase?.({ stage: "capture", code: "completed" });
+      record("observe:between-phases");
+      options.onPhase?.({ stage: "consent", code: "started" });
+      record("observe:ended");
+      return observed({ afterReject: APPLIED });
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).toMatchObject({ outcome: "incomplete" });
+    const inCall = (marker: string) => log.indexOf(marker);
+    expect(log.indexOf("sink:capture:started")).toBeLessThan(inCall("observe:started"));
+    expect(log.indexOf("sink:capture:completed")).toBeGreaterThan(inCall("observe:started"));
+    expect(log.indexOf("sink:capture:completed")).toBeLessThan(inCall("observe:between-phases"));
+    expect(log.indexOf("sink:consent:started")).toBeGreaterThan(inCall("observe:between-phases"));
+    expect(log.indexOf("sink:consent:started")).toBeLessThan(inCall("observe:ended"));
+    expect(log.indexOf("sink:consent:completed")).toBeGreaterThan(inCall("observe:ended"));
+    expect(log.filter((entry) => entry.startsWith("sink:")).slice(0, 4)).toEqual([
+      "sink:target_resolution:started", "sink:target_resolution:completed", "sink:navigation:started", "sink:navigation:completed",
+    ]);
+  });
+
+  it("a browser run that fails after the capture was read closes consent as failed, and the sequence stays valid", async () => {
+    const { instance, log } = liveProcessor(async (options) => {
+      options.onPhase?.({ stage: "capture", code: "completed" });
+      return failedObservation;
+    });
+
+    const result = await instance.execute(CLAIM, signal());
+
+    expect(result).toMatchObject({ outcome: "incomplete" });
+    expect(log.filter((entry) => entry.startsWith("sink:consent") || entry.startsWith("sink:capture"))).toEqual([
+      "sink:capture:started", "sink:capture:completed", "sink:consent:started", "sink:consent:failed",
+    ]);
+  });
+
+  it("a phase that arrives out of order is a programming error: it is not converted into a report", async () => {
+    const { instance } = liveProcessor(async (options) => {
+      options.onPhase?.({ stage: "consent", code: "started" });
+      return observed();
+    });
+
+    await expect(instance.execute(CLAIM, signal())).rejects.toBeInstanceOf(PublicAuditV2ProgressSequenceError);
+  });
+});

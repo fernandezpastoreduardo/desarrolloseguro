@@ -386,3 +386,33 @@ describe("runPublicAuditV2BrowserObservation", () => {
     expect(removals()).toHaveLength(3);
   });
 });
+
+describe("runPublicAuditV2BrowserObservation: progreso en curso (E-2)", () => {
+  const progressLine = (requestId: string, stage: string, code: string) =>
+    `${JSON.stringify({ protocolVersion: 1, requestId, progress: { stage, code } })}\n`;
+
+  it("forwards the phase lines in order and returns only the final observation", async () => {
+    behavior.browserOutput = progressLine(REQUEST_ID, "capture", "completed")
+      + progressLine(REQUEST_ID, "consent", "started")
+      + `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation })}\n`;
+    const phases: unknown[] = [];
+
+    const result = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal, (event) => phases.push(event));
+
+    expect(phases).toEqual([{ stage: "capture", code: "completed" }, { stage: "consent", code: "started" }]);
+    expect(result).toEqual(observation);
+    expect(removals()).toHaveLength(3);
+  });
+
+  it("fails closed with browser_run_failed when a phase line belongs to another run, and removes every resource", async () => {
+    behavior.browserOutput = progressLine("123e4567-e89b-42d3-a456-426614174999", "capture", "completed")
+      + `${JSON.stringify({ protocolVersion: 1, requestId: REQUEST_ID, observation })}\n`;
+    const onPhase = vi.fn();
+
+    const error = await runPublicAuditV2BrowserObservation(OPTIONS, input(), new AbortController().signal, onPhase).catch((caught: unknown) => caught);
+
+    expect(onPhase).not.toHaveBeenCalled();
+    expect(error).toBeInstanceOf(PublicAuditV2BrowserRunFailedError);
+    expect(removals()).toHaveLength(3);
+  });
+});

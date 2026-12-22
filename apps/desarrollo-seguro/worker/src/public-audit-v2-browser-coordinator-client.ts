@@ -13,6 +13,10 @@ import {
   PERFORMANCE_BUDGET_DEFAULT_STAGE_MAX_REQUESTS,
 } from "./public-audit-v2-performance-budget-limits.js";
 import type { PublicAuditV2BrowserCoordinatorExchange } from "./public-audit-v2-browser-coordinator-exchange.js";
+import {
+  parsePublicAuditV2BrowserProgressLine,
+  type PublicAuditV2BrowserPhaseEvent,
+} from "./public-audit-v2-browser-progress-line.js";
 
 export type PublicAuditV2BrowserCoordinatorClientOptions = {
   exchange: PublicAuditV2BrowserCoordinatorExchange;
@@ -28,6 +32,8 @@ export type PublicAuditV2BrowserObserveOptions = {
   legitimateInterestOptions?: boolean;
   /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). `false` o ausente no cambia la entrada. */
   consentStage?: boolean;
+  /** Recibe el progreso en curso de la observación (E-2), ya validado frente a esta petición. Ausente = no se pide progreso. */
+  onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void;
 };
 
 /** Observación antes de elegir: la firma coincide con `observeBeforeChoice` del procesador V2. */
@@ -75,7 +81,11 @@ export function createPublicAuditV2BrowserCoordinatorClient(
         ...(legitimateInterestOptions ? { legitimateInterestOptions: true as const } : {}),
         ...(consentStage ? { consentStage: true as const } : {}),
       });
-      const text = await options.exchange(line, signal);
+      const onPhase = observeOptions?.onPhase;
+      const onProgressLine = onPhase === undefined
+        ? undefined
+        : (progressLine: string) => onPhase(parsePublicAuditV2BrowserProgressLine(progressLine, requestId));
+      const text = await options.exchange(line, signal, onProgressLine);
       const failureCodes = readPublicAuditV2BrowserRunFailureText(text);
       if (failureCodes !== null) throw new PublicAuditV2BrowserRunFailedError(failureCodes);
       return parsePublicAuditV2BrowserRunOutputText(text, {

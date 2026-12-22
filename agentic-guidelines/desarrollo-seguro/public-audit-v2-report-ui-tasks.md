@@ -534,6 +534,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** spec §12, T6-1c.
 - **Estado:** implementada (feat/v2-report-t6-1c-coverage-cap-link): cobertura en cifras y botón con foco programático al título del hallazgo que determina el tope.
 
+### T6-1d · El control del tope también lleva a hechos técnicos
+
+- **Objetivo:** que «Consultar el hallazgo que determina este límite.» se pinte y funcione también cuando el tope viene de un hecho técnico acreditado, abriendo antes el plegable técnico.
+- **Archivos:** `report/blocks/verdict-*`, `report/blocks/technical-finding-card-id.ts`, `technical-findings-details.tsx`, `report/focus-report-target.ts` (y specs), fixture `verdict-technical-cap-fixtures.ts` y e2e del veredicto.
+- **Reglas:** spec §12, T6-1d. Sin tocar `consent-journey-*`, core, API, worker, `progress/` ni `/app/` V1.
+- **Aceptación:** spec §12, T6-1d.
+- **Estado:** implementada (feat/v2-report-t6-1d-cap-link-technical): el presentador elige destino legal o técnico (pendiente o inexistente, ninguno) y el módulo de foco abre los `<details>` cerrados antes de enfocar el título.
+
 ### T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»
 
 - **Objetivo:** mostrar `consentStage` como cabecera del bloque del recorrido, con las etiquetas y literales del dictamen n.º 16 (A, B, C).

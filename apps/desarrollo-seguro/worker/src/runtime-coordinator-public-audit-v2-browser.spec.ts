@@ -178,3 +178,42 @@ describe("guardPublicAuditV2CookielessRequests: medición sin cookies (C2a)", ()
     expect(observe).toHaveBeenCalledOnce();
   });
 });
+
+describe("progreso en curso del coordinador V2 (E-2)", () => {
+  it("writes each phase line through the progress writer and returns the final line separately", async () => {
+    const written: string[] = [];
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async (_input, _signal, onPhase) => {
+      onPhase?.({ stage: "capture", code: "completed" });
+      onPhase?.({ stage: "consent", code: "started" });
+      return observation;
+    });
+
+    const line = await answerPublicAuditV2BrowserRequest(validInput(), observe, new AbortController().signal, (progress) => written.push(progress));
+
+    expect(written.map((progress) => JSON.parse(progress) as unknown)).toEqual([
+      { protocolVersion: 1, requestId: REQUEST_ID, progress: { stage: "capture", code: "completed" } },
+      { protocolVersion: 1, requestId: REQUEST_ID, progress: { stage: "consent", code: "started" } },
+    ]);
+    expect(JSON.parse(line)).toEqual({ protocolVersion: 1, requestId: REQUEST_ID, observation });
+  });
+
+  it("without a writer the observation gets no phase callback", async () => {
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async (_input, _signal, onPhase) => {
+      expect(onPhase).toBeUndefined();
+      return observation;
+    });
+
+    await answerPublicAuditV2BrowserRequest(validInput(), observe, new AbortController().signal);
+    expect(observe).toHaveBeenCalledOnce();
+  });
+
+  it("the guards pass the phase callback through unchanged", async () => {
+    const onPhase = vi.fn();
+    const observe = vi.fn<PublicAuditV2BrowserObserve>(async () => observation);
+
+    await guardPublicAuditV2AfterRejectRequests(observe, true)({ requestId: REQUEST_ID } as never, new AbortController().signal, onPhase);
+    await guardPublicAuditV2CookielessRequests(observe, true)({ requestId: REQUEST_ID } as never, new AbortController().signal, onPhase);
+
+    expect(observe.mock.calls.map((call) => call[2])).toEqual([onPhase, onPhase]);
+  });
+});

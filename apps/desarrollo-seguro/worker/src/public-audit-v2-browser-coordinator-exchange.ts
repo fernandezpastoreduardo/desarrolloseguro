@@ -1,14 +1,23 @@
 import { createConnection } from "node:net";
+import { StringDecoder } from "node:string_decoder";
 import { RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS } from "./runtime-coordinator-timeouts.js";
 import { readRuntimeCoordinatorSocketTrust, type RuntimeCoordinatorSocketIdentity } from "./runtime-coordinator-socket-trust.js";
 import { PUBLIC_AUDIT_V2_BROWSER_RUN_OUTPUT_MAX_BYTES } from "./public-audit-v2-browser-run-contract.js";
+import { isPublicAuditV2BrowserProgressLine } from "./public-audit-v2-browser-progress-line.js";
 
 export type PublicAuditV2BrowserCoordinatorSocketOptions = RuntimeCoordinatorSocketIdentity & {
   timeoutMs?: number;
 };
 
-/** Envía una línea JSON al coordinador y devuelve el texto completo de su respuesta (una línea o un fallo). */
-export type PublicAuditV2BrowserCoordinatorExchange = (line: string, signal: AbortSignal) => Promise<string>;
+/**
+ * Envía una línea JSON al coordinador y devuelve el texto de su respuesta final (una línea o un fallo). Las líneas de
+ * progreso (E-2) se entregan a `onProgressLine` en cuanto llegan y no forman parte de ese texto.
+ */
+export type PublicAuditV2BrowserCoordinatorExchange = (
+  line: string,
+  signal: AbortSignal,
+  onProgressLine?: (line: string) => void,
+) => Promise<string>;
 
 /**
  * Transporte worker -> coordinador para la observación V2: una petición por conexión, socket protegido
@@ -29,19 +38,27 @@ export function createPublicAuditV2BrowserCoordinatorSocketExchange(
   ) {
     throw new Error("public_audit_v2_browser_coordinator_config_invalid");
   }
-  return async (line, signal) => {
+  return async (line, signal, onProgressLine) => {
     if (signal.aborted) throw new Error("request_aborted");
     const trust = await readRuntimeCoordinatorSocketTrust(options);
     if (trust === "unavailable") throw new Error("coordinator_unavailable");
     if (trust === "untrusted") throw new Error("coordinator_socket_untrusted");
-    return exchangeLine(options.socketPath, line, signal, timeoutMs);
+    return exchangeLine(options.socketPath, line, signal, timeoutMs, onProgressLine);
   };
 }
 
-function exchangeLine(socketPath: string, line: string, signal: AbortSignal, timeoutMs: number): Promise<string> {
+function exchangeLine(
+  socketPath: string,
+  line: string,
+  signal: AbortSignal,
+  timeoutMs: number,
+  onProgressLine?: (line: string) => void,
+): Promise<string> {
   return new Promise((resolve, reject) => {
     const socket = createConnection(socketPath);
-    const chunks: Buffer[] = [];
+    const finalLines: string[] = [];
+    const decoder = new StringDecoder("utf8");
+    let pending = "";
     let receivedBytes = 0;
     let settled = false;
     const settle = (error: Error | null, text?: string): void => {
@@ -56,6 +73,18 @@ function exchangeLine(socketPath: string, line: string, signal: AbortSignal, tim
     const onAbort = (): void => settle(new Error("request_aborted"));
     const timer = setTimeout(() => settle(new Error("coordinator_unavailable")), timeoutMs);
     signal.addEventListener("abort", onAbort, { once: true });
+    /** Las líneas de progreso van al destino en cuanto llegan; el resto forma la respuesta final. Un fallo del destino cierra la petición. */
+    const routeLine = (text: string): void => {
+      if (onProgressLine !== undefined && isPublicAuditV2BrowserProgressLine(text)) {
+        try {
+          onProgressLine(text);
+        } catch (error) {
+          settle(error instanceof Error ? error : new Error("coordinator_response_invalid"));
+        }
+        return;
+      }
+      finalLines.push(`${text}\n`);
+    };
     socket.once("connect", () => socket.write(line));
     socket.on("data", (chunk: Buffer) => {
       receivedBytes += chunk.byteLength;
@@ -63,9 +92,19 @@ function exchangeLine(socketPath: string, line: string, signal: AbortSignal, tim
         settle(new Error("coordinator_response_too_large"));
         return;
       }
-      chunks.push(chunk);
+      pending += decoder.write(chunk);
+      let newline = pending.indexOf("\n");
+      while (newline >= 0 && !settled) {
+        routeLine(pending.slice(0, newline));
+        pending = pending.slice(newline + 1);
+        newline = pending.indexOf("\n");
+      }
     });
     socket.once("error", () => settle(new Error("coordinator_unavailable")));
-    socket.once("end", () => settle(null, Buffer.concat(chunks).toString("utf8")));
+    socket.once("end", () => {
+      pending += decoder.end();
+      if (pending.length > 0 && !settled) routeLine(pending);
+      settle(null, finalLines.join(""));
+    });
   });
 }

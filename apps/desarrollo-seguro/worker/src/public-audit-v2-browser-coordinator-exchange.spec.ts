@@ -126,3 +126,46 @@ describe("createPublicAuditV2BrowserCoordinatorSocketExchange", () => {
     })).toThrow("public_audit_v2_browser_coordinator_config_invalid");
   });
 });
+
+describe("createPublicAuditV2BrowserCoordinatorSocketExchange: líneas de progreso (E-2)", () => {
+  const PROGRESS_A = '{"protocolVersion":1,"requestId":"r","progress":{"stage":"capture","code":"completed"}}\n';
+  const PROGRESS_B = '{"protocolVersion":1,"requestId":"r","progress":{"stage":"consent","code":"started"}}\n';
+  const FINAL = '{"protocolVersion":1,"failure":{"codes":["runtime_failed"]}}\n';
+
+  it("delivers progress lines as they arrive, even when split across chunks, and keeps them out of the final text", async () => {
+    const coordinator = await fakeCoordinator((socket) => {
+      socket.once("data", () => {
+        socket.write(PROGRESS_A.slice(0, 20));
+        socket.write(PROGRESS_A.slice(20) + PROGRESS_B.slice(0, 10));
+        setTimeout(() => socket.end(PROGRESS_B.slice(10) + FINAL), 20);
+      });
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange(coordinator.options);
+    const delivered: string[] = [];
+
+    const text = await exchange("{}\n", new AbortController().signal, (line) => delivered.push(line));
+
+    expect(delivered).toEqual([PROGRESS_A.trimEnd(), PROGRESS_B.trimEnd()]);
+    expect(text).toBe(FINAL);
+  });
+
+  it("rejects with the callback's error when the progress receiver refuses a line, and closes the request", async () => {
+    const coordinator = await fakeCoordinator((socket) => {
+      socket.once("data", () => socket.write(PROGRESS_A));
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange(coordinator.options);
+
+    await expect(exchange("{}\n", new AbortController().signal, () => {
+      throw new Error("progress_refused");
+    })).rejects.toThrow("progress_refused");
+  });
+
+  it("without a receiver the progress lines are simply part of the text, as before E-2", async () => {
+    const coordinator = await fakeCoordinator((socket) => {
+      socket.once("data", () => socket.end(PROGRESS_A + FINAL));
+    });
+    const exchange = createPublicAuditV2BrowserCoordinatorSocketExchange(coordinator.options);
+
+    expect(await exchange("{}\n", new AbortController().signal)).toBe(PROGRESS_A + FINAL);
+  });
+});

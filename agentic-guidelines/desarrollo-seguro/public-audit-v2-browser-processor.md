@@ -61,13 +61,36 @@ Sin navegador (bandera apagada) el procesador de red emite `capture`, `consent` 
 
 Si una medición falla, el progreso se detiene en la fase fallida: no se emiten las posteriores.
 
-Desviaciones aceptadas: (1) `target_resolution` y `navigation` se emiten al terminar la ejecución aislada de red, porque el worker solo ve su final; (2) `capture` y `consent` se emiten tras la observación de navegador, que devuelve ambas en una sola llamada; `consent` se abre al terminar la observación, no en vivo; (3) la medición de rendimiento se cuenta dentro de `capture`; (4) `luna_analysis` es siempre `unavailable` mientras Luna esté apagada. Los hitos en vivo requerirían que el runner reporte progreso.
+Desviaciones vigentes tras E-2: (1) `target_resolution` y `navigation` siguen emitiéndose al terminar la ejecución aislada de red, porque el worker solo ve su final (ver «Progreso en curso (E-2)»); (2) la medición de rendimiento se cuenta dentro de `capture`; (3) `luna_analysis` es siempre `unavailable` mientras Luna esté apagada.
 
 Criterios de aceptación de progreso:
 - Recorrido completo: secuencia monótona que cubre las siete fases en el orden canónico (`public-audit-v2-browser-processor.spec.ts`, `public-audit-v2-browser-wiring.integration.spec.ts`).
 - Sin navegador: `capture`, `consent` y `luna_analysis` como `unavailable` (`public-audit-v2-transport-processor.spec.ts`).
 - Con la bandera de rechazo, `consent` es `completed` si la lectura entró en el informe y `partial` si se pidió y no entró.
 - Un error de orden lanza y no se publica como fallo del informe.
+
+## Progreso en curso (E-2)
+
+Alcance: `capture` y `consent` se publican mientras ocurre la observación de navegador, no al terminar. `target_resolution` y `navigation` no cambian en E-2.
+
+Contrato del canal (`public-audit-v2-browser-progress-line.ts`):
+- La observación emite dos eventos, y solo dos: `capture/completed` cuando la lectura previa a elegir está completa (antes del paso posterior al rechazo) y `consent/started` justo antes de ese paso. Solo se emiten si la observación los pide (`onPhase`); sin callback la salida no cambia.
+- Cada evento viaja como una línea `{"protocolVersion":1,"requestId":…,"progress":{"stage":…,"code":…}}` antes de la respuesta final, por el mismo canal del ejecutor de navegador, del coordinador y del socket. Nunca lleva datos observados, URLs ni valores.
+- El destino valida la línea frente a su petición: vocabulario cerrado, `requestId` propio y forma exacta. Una línea inválida hace fallar la observación de navegador con un código cerrado; nunca se ignora en silencio.
+- Las líneas de progreso no forman parte de la respuesta final y cuentan dentro del tope de bytes de la respuesta.
+- Cancelación: la señal del worker cierra el socket y el coordinador aborta la ejecución, como antes de E-2; ninguna línea de progreso llega tras la respuesta final.
+
+Reglas del procesador:
+- `capture` pasa a `completed` cuando llega `capture/completed` y la red tiene checkpoint; `partial` si no lo tiene. Si la observación falla antes, `capture` queda `failed` al terminar.
+- `consent` se abre con `consent/started` y cierra con el resultado de la lectura posterior al rechazo (`completed` o `partial`).
+- Si la observación falla después de la lectura previa, `capture` queda `completed` (se publicó en curso) y `consent` queda `failed`. El informe sigue siendo el que define el resultado final.
+- Un progreso fuera de orden lanza `public_audit_v2_progress_sequence_invalid` y no se convierte en fallo del informe.
+
+Criterios de aceptación E-2:
+- Módulo: serialización, validación y rechazo de líneas (`public-audit-v2-browser-progress-line.spec.ts`); fases emitidas por la observación en orden, y ninguna sin `onPhase` (`public-audit-v2-browser-observation.spec.ts`); ejecutor, coordinador, cliente, intercambio por socket y adaptador Docker reenvían y validan las líneas (`public-audit-v2-browser-executor-entrypoint.spec.ts`, `runtime-coordinator-public-audit-v2-browser.spec.ts`, `public-audit-v2-browser-coordinator-client.spec.ts`, `public-audit-v2-browser-coordinator-exchange.spec.ts`, `docker-runtime-coordinator-runner.public-audit-v2.spec.ts`).
+- Procesador: `capture` y `consent` llegan al sumidero antes de que la observación termine, y el fallo tras la lectura cierra `consent` como `failed` (`public-audit-v2-browser-processor.spec.ts`).
+- Recorrido integrado con Chromium: `capture:completed` y `consent:started` llegan antes de que el intercambio devuelva la respuesta final, y la secuencia completa es monótona (`public-audit-v2-browser-wiring.integration.spec.ts`).
+- Sin navegador: la secuencia del procesador de red no cambia (`public-audit-v2-browser-wiring.integration.spec.ts`).
 
 ## Límites
 

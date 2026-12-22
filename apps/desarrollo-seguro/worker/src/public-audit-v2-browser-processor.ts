@@ -29,7 +29,9 @@ import {
   createPublicAuditV2ProgressSequence,
   failOpenProgressPhase,
   PublicAuditV2ProgressSequenceError,
+  type PublicAuditV2ProgressSequence,
 } from "./public-audit-v2-progress-sequence.js";
+import type { PublicAuditV2BrowserPhaseEvent } from "./public-audit-v2-browser-progress-line.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
 import { observeConsentStageLoads } from "./public-audit-v2-consent-stage-loads.js";
@@ -105,20 +107,24 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       if ("outcome" in measurement) return measurement;
       try {
         progress.emit("capture", "started");
-        const browser = await withBrowserObservation(dependencies, claim, signal, measurement);
+        // E-2: la observación informa en curso de la captura terminada y del inicio del consentimiento.
+        const live: LivePhases = { captureDone: false, consentOpened: false };
+        const onPhase = (event: PublicAuditV2BrowserPhaseEvent): void => {
+          if (event.stage === "capture") {
+            progress.emit("capture", networkAttempted(measurement.capture) ? "completed" : "partial");
+            live.captureDone = true;
+          } else {
+            progress.emit("consent", "started");
+            live.consentOpened = true;
+          }
+        };
+        const browser = await withBrowserObservation(dependencies, claim, signal, measurement, onPhase);
         // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Con la lectura de política, su valor
         // publicable entra en el agregado (T5c, PR 1). Sin lectura o con la bandera apagada el informe no cambia.
         const consentStage = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
-        progress.emit("capture", browser.progressCode);
-        if (browser.consentCode === "unavailable") {
-          progress.emit("consent", "unavailable");
-        } else {
-          // El rechazo se hizo dentro de la observación; el worker solo lo ve al terminar, así que la fase se abre aquí.
-          progress.emit("consent", "started");
-          progress.emit("consent", browser.consentCode);
-        }
+        closeBrowserPhases(progress, live, browser);
         progress.emit("luna_analysis", "unavailable");
         const capture = performance === undefined ? browser.capture : { ...browser.capture, performanceMeasurements: performance };
         const assembled = runEndingAt(measurement, latestInstant(browser.lastObservedAt, performance));
@@ -218,6 +224,38 @@ type BrowserOutcome = {
   consentCode: "completed" | "partial" | "unavailable";
 };
 
+/** Fases de navegador ya publicadas durante la observación. */
+type LivePhases = { captureDone: boolean; consentOpened: boolean };
+
+/**
+ * Cierra las fases de navegador con el resultado final, sin repetir lo ya publicado en curso. Una observación que falla
+ * después de la lectura previa deja la captura terminada y el consentimiento en `failed`.
+ */
+function closeBrowserPhases(progress: PublicAuditV2ProgressSequence, live: LivePhases, browser: BrowserOutcome): void {
+  if (!live.captureDone) {
+    progress.emit("capture", browser.progressCode);
+    if (browser.consentCode === "unavailable") {
+      progress.emit("consent", "unavailable");
+      return;
+    }
+    // Sin la señal en curso, una lectura posterior al rechazo se publica al terminar, como antes de E-2.
+    progress.emit("consent", "started");
+    progress.emit("consent", browser.consentCode);
+    return;
+  }
+  if (browser.progressCode === "failed") {
+    if (!live.consentOpened) progress.emit("consent", "started");
+    progress.emit("consent", "failed");
+    return;
+  }
+  if (!live.consentOpened) {
+    progress.emit("consent", "unavailable");
+    return;
+  }
+  // Con el consentimiento abierto la lectura posterior al rechazo siempre tiene un resultado: si no entró, `partial`.
+  progress.emit("consent", browser.consentCode === "completed" ? "completed" : "partial");
+}
+
 type BrowserObservationAttempt =
   | { observation: PublicAuditV2BrowserObservation }
   | { diagnostic: PublicAuditV2BrowserDiagnostic };
@@ -244,8 +282,9 @@ async function withBrowserObservation(
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
   measurement: PublicAuditV2NetworkMeasurement,
+  onPhase: (event: PublicAuditV2BrowserPhaseEvent) => void,
 ): Promise<BrowserOutcome> {
-  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal);
+  const attempt = await observeBrowser(dependencies, claim.targetUrl, signal, onPhase);
   if ("diagnostic" in attempt) {
     return {
       capture: measurement.capture, progressCode: "failed", consentCode: "unavailable",
@@ -301,6 +340,7 @@ async function observeBrowser(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   targetUrl: string,
   signal: AbortSignal,
+  onPhase: (event: PublicAuditV2BrowserPhaseEvent) => void,
 ): Promise<BrowserObservationAttempt> {
   let observation: PublicAuditV2BrowserObservation;
   try {
@@ -308,8 +348,11 @@ async function observeBrowser(
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
+      onPhase,
     });
   } catch (error) {
+    // Un progreso fuera de orden es un error de programación: no se convierte en diagnóstico de la observación.
+    if (error instanceof PublicAuditV2ProgressSequenceError) throw error;
     return { diagnostic: diagnoseBrowserObservationError(error) };
   }
   if (observation?.status !== "observed" && observation?.status !== "failed") {

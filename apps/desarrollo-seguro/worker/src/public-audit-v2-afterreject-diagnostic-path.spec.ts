@@ -91,7 +91,7 @@ describe("diagnóstico del paso de rechazo: procesador → bucle → línea de l
     async (status, code) => {
       const { lines, publish, fail, observe } = await runJourney(observed({ afterReject: { status } }));
 
-      expect(observe).toHaveBeenCalledWith(claim.targetUrl, expect.any(AbortSignal), { afterReject: true });
+      expect(observe).toHaveBeenCalledWith(claim.targetUrl, expect.any(AbortSignal), expect.objectContaining({ afterReject: true }));
       expect(lines).toHaveLength(1);
       expect(JSON.parse(lines[0]!)).toEqual({
         type: "public_audit_v2_diagnostic", jobId: JOB_ID, stage: "processor",
