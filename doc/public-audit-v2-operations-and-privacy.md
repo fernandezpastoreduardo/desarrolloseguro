@@ -135,7 +135,10 @@ Notas:
   abierta sobre el hallazgo. **Pendiente:** no hay procedimiento técnico para
   el borrado a solicitud.
 - **Enmascarado de datos personales.** Existe el módulo de enmascarado
-  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.1.0`). Sustituye los
+  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.2.0`). Elimina el
+  userinfo de las URL (`usuario:clave@`, correos en el userinfo) sin dejar
+  etiqueta: `https://usuario:clave@example.com/politica` queda como
+  `https://example.com/politica`. Sustituye los
   correos por `[CORREO ENMASCARADO]`, los teléfonos por `[TELÉFONO ENMASCARADO]` y
   los números de nueve cifras sin contexto telefónico por
   `[DATO NUMÉRICO ENMASCARADO]`. Un número de nueve cifras solo se trata como

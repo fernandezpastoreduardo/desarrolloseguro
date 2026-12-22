@@ -36,6 +36,8 @@ export type PublicAuditLunaTransformationMetadataV1 = {
   transformedAt: string;
   /** Solo las categorías con al menos una omisión, en orden fijo. */
   omissions: PublicAuditLunaOmissionV1[];
+  /** URL a las que se eliminó userinfo (LV5d, sección 8.3); 0 si no hubo. Siempre presente. */
+  urlUserinfoRemovals: number;
 };
 
 export type PublicAuditLunaEvidenceTransformedV1 = {
@@ -82,6 +84,7 @@ export function transformPublicAuditLunaEvidenceFragmentV1(input: {
       maskerVersion: PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1,
       transformedAt: input.transformedAt,
       omissions: listOmissions(masked),
+      urlUserinfoRemovals: masked.urlUserinfoRemovals,
     },
   };
 }

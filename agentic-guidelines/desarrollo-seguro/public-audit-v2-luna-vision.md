@@ -282,14 +282,30 @@ Reglas: solo se decide sobre una conservación `active`. `levantar` aplica `lift
 
 Fuente: [`legal-dictamen-15-anexo-enmascarado-userinfo-dni.md`](legal-dictamen-15-anexo-enmascarado-userinfo-dni.md) (cuestiones 7 y 8). Amplía el enmascarado de 8.1 y de la sección 15.6. Decidido por el abogado, sustituye a la decisión previa en los dos puntos siguientes: (i) cualquier lectura según la cual el correo dentro del componente userinfo de una URL podía quedar sin enmascarar; (ii) la consideración de DNI y NIE como fuera de alcance del enmascarado.
 
-**Userinfo de URL.**
+**Userinfo de URL (LV5d, módulo puro `public-audit-luna-evidence-userinfo-v1.ts`).**
 
-- Tratamiento mediante analizador estructurado de URL, no solo con expresiones regulares. Cubre correos codificados con percent-encoding, nombres de usuario, contraseñas y userinfo de naturaleza desconocida.
-- Preferencia: eliminar el componente completo para que la URL siga siendo un enlace válido. Etiqueta `[USERINFO ENMASCARADO]` cuando haya que dejar constancia documental del enmascarado.
-- Se conservan dominio y puerto; ruta, parámetros y fragmento siguen las reglas generales de minimización.
-- Ejemplo: `https://usuario@example.com/politica` → `https://example.com/politica`.
-- El enmascarado se aplica **antes** de persistir, de registrar en logs, de publicar o de enviar a Luna. Incluye URL en mensajes de error, evidencias de red y cadenas de redirección.
-- Si la transformación puede afectar al significado probatorio, se registra en los metadatos de transformación (8.1) que la URL fue minimizada.
+- Alcance: toda URL con esquema y `//` (`esquema://…`) presente en el texto. Cubre el userinfo con correo (`usuario@host`), correo codificado (`usuario%40correo.es@host`), nombre de usuario, contraseña (`usuario:clave@host`) y userinfo de naturaleza desconocida.
+- Analizador: el candidato se extrae desde `esquema://` hasta el primer espacio o comilla, sin signos finales de puntuación (`.`, `,`, `;`, `:`, `!`, `?`, `)`, `]`, `}`, comillas y `»`). Se analiza con el analizador WHATWG `URL`. Solo se actúa si `username` o `password` no están vacíos. Un candidato que no se puede analizar se deja intacto.
+- Sustitución (decidido por el agente principal, pregunta 1 de LV5d, 2026-12-22, opción A): se **elimina** el componente userinfo junto con su `@`, sin etiqueta. Se conservan el resto de la URL, esquema, dominio, puerto, ruta, parámetros y fragmento, sin reescribir. No se usa `[USERINFO ENMASCARADO]`. Ejemplos:
+  - `https://usuario:clave@example.com/` → `https://example.com/`
+  - `https://usuario%40correo.es@example.com/` → `https://example.com/`
+  - `https://usuario@example.com/politica` → `https://example.com/politica`
+- Regla general: todo userinfo no vacío se elimina, también `https://ana@ejemplo.es`, que pasa a `https://ejemplo.es`. Esto cambia el comportamiento anterior, que dejaba ese caso sin tocar (la exclusión `isUrlUserinfo` deja de aplicarse al userinfo).
+- Orden: la eliminación del userinfo va **antes** del enmascarado de correos, para que el correo del userinfo no quede como correo suelto.
+- Correos en la ruta o en parámetros, incluido un correo en la ruta de una URL sin barra final (`https://example.com/ana@ejemplo.es` → `https://example.com/[CORREO ENMASCARADO]`), siguen la regla general de correos.
+- Metadatos (8.1): los metadatos de transformación incluyen `urlUserinfoRemovals`, número de URL a las que se eliminó userinfo (0 si no hubo). Es un campo siempre presente, separado de `omissions`, que solo lista etiquetas.
+- Límites de LV5d: el módulo no se integra todavía en los mensajes de error, las evidencias de red ni las cadenas de redirección. Ese cableado queda pendiente (8.1).
+- El enmascarado se aplica **antes** de persistir, registrar, publicar o enviar a Luna.
+
+**Criterios de aceptación LV5d (userinfo).**
+
+1. Las URL de los tres ejemplos anteriores, con y sin barra final, dan la salida indicada; la salida no contiene el userinfo ni el correo.
+2. Un correo en la ruta de una URL sin barra final se enmascara como correo.
+3. Un candidato que el analizador no puede leer se deja intacto, sin excepción.
+4. Las entradas ya cubiertas por 8.1 (correos, teléfonos, datos numéricos, excepciones) mantienen su salida exacta.
+5. Los metadatos registran `urlUserinfoRemovals`.
+
+**DNI y NIE: pendiente de decisión del desarrollador.** Las cuestiones de formato (separadores, contexto identificativo, `[IDENTIFICADOR ENMASCARADO]` y NIF de empresa) no están cerradas. No se implementan en LV5d. La descripción siguiente es el criterio del anexo del abogado y no está implementada.
 
 **DNI y NIE.**
 
