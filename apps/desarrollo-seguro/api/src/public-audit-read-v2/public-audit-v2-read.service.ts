@@ -29,7 +29,10 @@ export type PublicAuditV2HistoryEntry = {
   hostname: string;
   status: "complete" | "incomplete";
   completedAt: string;
+  /** Nota mostrada: `scoreV3.score` con `current`; la nota V2 con `previous`. */
   score: number | null;
+  /** `current` si el informe trae `scoreV3`; `previous` si solo tiene la nota V2 (informes anteriores). */
+  methodology: "current" | "previous";
 };
 
 @Injectable()
@@ -100,12 +103,14 @@ function getCausalRuleRefs(): readonly string[] {
 }
 
 function toHistoryEntry(report: PublicAuditPublishedReportV2): PublicAuditV2HistoryEntry {
+  const current = report.scoreV3 !== undefined;
   return {
     reportId: report.reportId,
     hostname: report.hostname,
     status: report.status,
     completedAt: report.completedAt,
-    score: report.score.value,
+    score: current ? report.scoreV3!.score : report.score.value,
+    methodology: current ? "current" : "previous",
   };
 }
 
