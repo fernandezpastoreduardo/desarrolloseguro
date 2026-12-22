@@ -69,7 +69,7 @@ Favorable a incorporarlas como tecnologías ordinariamente no exentas, sin perju
 Reglas de incorporación:
 
 - Cada entrada requiere `sourceUrl` oficial (https) y `reviewedAt`, como el resto de datos curados (regla 9). El dominio de cada entrada se fija con su fuente documental verificada; no se completa por inferencia.
-- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo.
+- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo. Estado (2026-12-22): `_epik`, `_derived_epik` y `_pin_aem` quedan en `src/privacy-tracker-pending-cookies.ts` como `pending_official_source`, sin entrada de curación porque la spec no fija su dominio ni su fuente. `_pinterest_ct_ua` ya estaba restringida a `ct.pinterest.com`. `ttp` sigue sin reconocerse.
 - `_pin_aem`: aplicar hash a información personal no implica anonimización. No se afirma que la cookie contenga información anónima ni que el sitio transmita correos, teléfonos o nombres por detectar su presencia; eso requiere evidencias técnicas específicas. No se conserva el valor íntegro de la cookie cuando su nombre, dominio, atributos y momento de instalación bastan. Fundamento: art. 22.2 LSSI; arts. 4.1, 4.5, 5 y 6 RGPD.
 
 ### 7.2 `_pinterest_ct_ua`: dominio restringido

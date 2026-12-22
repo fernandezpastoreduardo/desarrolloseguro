@@ -3,6 +3,7 @@ import { createPrivacyTrackerCatalog, classifyTrackerCookie, classifyTrackerHost
 import type { PrivacyTrackerCuratedEntry } from "./privacy-tracker-catalog-types.js";
 import { createPrivacyTrackerSeed, createPrivacyTrackerSeedV1, parseSeedDomains } from "./privacy-tracker-seed.js";
 import { PRIVACY_TRACKER_SEED_V1_DOMAINS } from "./privacy-tracker-seed-v1-data.js";
+import { PRIVACY_TRACKER_PENDING_COOKIES } from "./privacy-tracker-pending-cookies.js";
 
 const SYNTHETIC_CURATED: readonly PrivacyTrackerCuratedEntry[] = [
   {
@@ -355,5 +356,54 @@ describe("curated Pinterest cookies (2026-12-21)", () => {
       sourceUrl: "https://help.pinterest.com/en/business/article/pinterest-tag-parameters-and-cookies",
       sourceVerifiedAt: "2026-12-21",
     });
+  });
+});
+
+describe("pending advertising cookies without verified official source (dictamen 14, 7.1)", () => {
+  const PENDING_NAMES = ["_epik", "_derived_epik", "_pin_aem"];
+
+  it("lists _epik, _derived_epik and _pin_aem as pending, all advertising, without any value field", () => {
+    expect(PRIVACY_TRACKER_PENDING_COOKIES.map((item) => item.cookieName)).toEqual(PENDING_NAMES);
+    for (const item of PRIVACY_TRACKER_PENDING_COOKIES) {
+      expect(item).toMatchObject({ referenceCategory: "advertising", status: "pending_official_source" });
+      expect(Object.keys(item).sort()).toEqual(["cookieName", "referenceCategory", "referencePurpose", "status"]);
+    }
+  });
+
+  it("does not incorporate them into the curated catalog, so no entry carries their names or a verified source", () => {
+    for (const entry of PRIVACY_TRACKER_CURATED_V1) {
+      for (const name of PENDING_NAMES) {
+        expect(entry.cookieNames, `${entry.providerId} ${name}`).not.toContain(name);
+        expect(entry.firstPartyNames, `${entry.providerId} ${name}`).not.toContain(name);
+        expect(entry.pendingVerificationCookieNames ?? [], `${entry.providerId} ${name}`).not.toContain(name);
+      }
+    }
+  });
+
+  it("does not recognize them on any domain, including the Pinterest tag domain and the site itself", () => {
+    for (const name of PENDING_NAMES) {
+      for (const domain of [".ct.pinterest.com", ".pinterest.com", ".epik.com", "example.com"]) {
+        expect(classifyTrackerCookie(name, domain), `${name} ${domain}`).toMatchObject({ recognized: false });
+        expect(classifyTrackerCookie(name, domain, "example.com"), `${name} ${domain} site`).toMatchObject({ recognized: false });
+      }
+    }
+  });
+
+  it("does not treat a partial name as a match for a pending cookie", () => {
+    expect(classifyTrackerCookie("_epi", ".ct.pinterest.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("epik", ".ct.pinterest.com", "example.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_pin_aem_x", ".ct.pinterest.com")).toMatchObject({ recognized: false });
+  });
+
+  it("keeps _pinterest_ct_ua recognized only on ct.pinterest.com, as the dictamen 14 restriction requires", () => {
+    expect(classifyTrackerCookie("_pinterest_ct_ua", ".ct.pinterest.com")).toMatchObject({ recognized: true, basis: "provider_domain" });
+    expect(classifyTrackerCookie("_pinterest_ct_ua", ".pinterest.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_pinterest_ct_ua", "www.pinterest.com")).toMatchObject({ recognized: false });
+  });
+
+  it("keeps ttp unrecognized and does not extend _ttp to ttp (dictamen 14, 7.3)", () => {
+    expect(classifyTrackerCookie("ttp", ".tiktok.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("ttp", ".analytics.tiktok.com")).toMatchObject({ recognized: false });
+    expect(classifyTrackerCookie("_ttp", ".analytics.tiktok.com")).toMatchObject({ recognized: true });
   });
 });
