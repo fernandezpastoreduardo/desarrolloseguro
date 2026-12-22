@@ -72,6 +72,9 @@ describe("PostgresPublicAuditV2ReportStore", () => {
           coverage: 100,
           completeness: "complete",
           provisional: false,
+          resolvedChecks: 5,
+          totalChecks: 5,
+          appliedCapFindingRef: null,
         },
       },
     } as typeof source;
