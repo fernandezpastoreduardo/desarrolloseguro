@@ -17,6 +17,8 @@ const BLOCKING_SEVERITIES = new Set(["HIGH", "CRITICAL"]);
  * declarada corregida y no hay versión posterior; Trivy sigue señalándola por desfase de su base (issue
  * aquasecurity/trivy-db #726). El 2026-12-21 se volvió a verificar lo mismo. El 2026-12-22 también: sin parche
  * aplicable (ninguna versión de noble posterior a la instalada) y el issue #726 sin respuesta del mantenedor ni fix.
+ * El 2026-12-23 también: sin parche aplicable (noble sigue en 1:4.13+dfsg1-4ubuntu3.4) y el issue #726 abierto, sin
+ * comentarios ni eventos; NVD sin análisis.
  * Retirar cuando Trivy deje de señalarla o exista un parche aplicable.
  */
 export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
@@ -24,7 +26,7 @@ export const TRIVY_ACCEPTED_EXCEPTIONS = Object.freeze([
     vulnerabilityId: "CVE-2026-150246",
     imagePrefix: "desarrolloseguro-privacy-browser:",
     packages: Object.freeze(["login", "passwd"]),
-    expiresOn: "2026-12-23",
+    expiresOn: "2026-12-24",
   }),
 ]);
 
