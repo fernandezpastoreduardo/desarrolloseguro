@@ -4,10 +4,6 @@ set -eu
 . scripts/hook-pnpm-environment.sh
 pnpm migrations:check
 
-# The full gate runs once per push, and not when the push only deletes refs.
-while read -r local_ref _local_sha _remote_ref _remote_sha; do
-  if [ "$local_ref" != "(delete)" ]; then
-    node scripts/heavy-gate.mjs -- pnpm quality:check
-    break
-  fi
-done
+# quality:check completo salvo que cada ref que se empuja tenga sello de gate válido
+# (ver agentic-guidelines/desarrollo-seguro/git-hooks.md). Lee las líneas de Git por stdin.
+node scripts/pre-push-gate.mjs

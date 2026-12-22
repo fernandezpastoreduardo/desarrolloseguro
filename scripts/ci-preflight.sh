@@ -16,3 +16,5 @@ node --test scripts/pre-commit-scope.spec.mjs
 node --test scripts/heavy-gate.spec.mjs
 node --test scripts/hook-pnpm-environment.spec.mjs
 node scripts/test-pre-push-hook.mjs
+node --test scripts/gate-stamp.spec.mjs
+node --test scripts/pre-push-gate.spec.mjs
