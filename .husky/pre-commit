@@ -1,4 +1,5 @@
 #!/usr/bin/env sh
 set -eu
 
+. scripts/hook-pnpm-environment.sh
 node scripts/run-pre-commit-quality.mjs
