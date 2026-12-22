@@ -1,6 +1,6 @@
 # V2: puntuación por dimensiones y nota final
 
-Estado: **especificación.** Desde 2026-12-21 existe el módulo puro de cálculo T6a (`public-audit-rubric-v3-score.ts`), sin cablear al informe ni a la API; pesos aún sin aprobar (pregunta 2). Resto de la spec: no implementada (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
+Estado: **especificación.** Desde 2026-12-21 existe el módulo puro de cálculo T6a (`public-audit-rubric-v3-score.ts`); desde 2026-12-22 existe el adaptador puro T5a que produce su entrada (`worker/src/public-audit-v2-score-v3-adapter.ts`). Ninguno está cableado al informe ni a la API (T5b). Pesos decididos el 2026-12-22 (sección «Nota final»). Resto de la spec: no implementada (2026-12-19). Ninguna pieza de esta spec se implementa hasta que el desarrollador indique cuál abordar (norma 17 de `AGENTS.md`). Las propuestas marcadas como «PROPUESTA, pendiente de aprobación» no son decisiones. La tabla de reparto y los pesos deben someterse a revisión del abogado antes de activarse.
 
 Fuentes: entrevista de estructura de la puntuación del 2026-12-19 (cinco respuestas, una pregunta por turno, recogidas en «Decisiones del usuario») y decisiones posteriores del mismo día (recogidas en «Decisiones posteriores»). El valor de la dimensión de rendimiento lo entrega la spec [`public-audit-v2-performance-lab.md`](public-audit-v2-performance-lab.md).
 
@@ -109,13 +109,19 @@ Fórmula (PROPUESTA, pendiente de aprobación):
 
 Pesos fijos y versionados:
 
-| Dimensión | Peso base | Peso si rendimiento < 80 |
+Decidido por el desarrollador (2026-12-22), sustituye a la propuesta anterior:
+
+| Dimensión | Peso base (rendimiento ≥ 80 o no puntuado) | Peso si rendimiento < 80 |
 |---|---|---|
-| Privacidad | 45 | 45 |
-| Cumplimiento legal | 45 | 45 |
+| Privacidad | 45 | 40 |
+| Cumplimiento legal | 45 | 40 |
 | Rendimiento | 10 | 20 |
 
-Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 45, 45 y 20 → (45·50 + 45·100 + 20·70) / 110 = 74,09 → **74**.
+- **Umbral único.** La regla de rendimiento bajo usa el mismo 80 de la regla general (rendimiento estrictamente menor que 80). No hay segundo umbral para «excesivamente bajo».
+- **Parámetro versionado.** Los pesos viven en un único objeto versionado (`public-audit-score-v3-weights-v1`, `worker/src/public-audit-v2-score-v3-weights.ts`). El adaptador de T5a lo traduce a la tabla de `assessPublicAuditScoreV3`.
+- **Limitación de implementación (T5a).** El módulo central usa los mismos pesos para el cálculo y para la cobertura. Con rendimiento bajo, la cobertura se calcula con 40/40/20 y no con la tabla base 45/45/10 que pide la regla de cobertura. Pendiente de decisión del desarrollador: aceptar esta diferencia o separar los pesos de cobertura en el módulo.
+
+Ejemplo ilustrativo (no es un caso medido): privacidad 50, legal 100, rendimiento 70 → pesos 40, 40 y 20 → (40·50 + 40·100 + 20·70) / 100 = 74,00 → **74**.
 
 Topes, aplicados DESPUÉS de la media (no dentro de cada dimensión). Cada motivo tiene un valor fijo y su fuente:
 
@@ -159,7 +165,7 @@ Decisiones de implementación de T6a pendientes de revisión del abogado (no apr
 2. Un hallazgo técnico no implementado, o con error de nuestra aplicación, no modifica la nota (decisiones 6 y 8); la prueba comprueba esa salida explícita.
 3. Dimensión: sin grupos vale 100; un grupo `grave` vale 50; uno `critical` vale 39; `max(0, …)` evita valores negativos.
 4. Un hallazgo que aparece en dos grupos, o un grupo en dos dimensiones, se rechaza.
-5. Nota final: la media usa los pesos de la versión. Con rendimiento menor de 80 el peso de rendimiento es 20; con 80 o más, 10. Se verifica con el ejemplo de la sección.
+5. Nota final: la media usa los pesos de la versión. Con rendimiento menor de 80 el peso de rendimiento es 20 y privacidad y cumplimiento legal bajan a 40; con 80 o más, 45/45/10. Se verifica con el ejemplo de la sección.
 6. Topes: cada motivo de la tabla de topes limita la nota final a su valor; con varios se aplica el mínimo. Los topes no alteran la dimensión. Un motivo sin tope no limita la nota.
 6 bis. Estados (T6a): «no aplica» se excluye de la media y cuenta como evaluada en la cobertura; «no evaluada» se excluye de ambas. 100/100 con etapas indeterminadas es `provisional`, completitud `parcial` y sin sello. Con todas las dimensiones «no aplica» la nota es `null`.
 7. Los informes con `rubric-v2` se leen igual, sin recálculo, y se muestran con la etiqueta «rúbrica anterior».
@@ -183,9 +189,9 @@ Cada tarea es un cambio revisable por separado. Ninguna se implementa sin que el
 
 Preguntas reales. Cada una indica qué tarea bloquea.
 
-1. **Excesivamente bajo.** La decisión 5 de rendimiento dice que el peso sube si los valores son «excesivamente bajos», pero la decisión 6 fija el umbral en 80. ¿Son la misma regla o hay un umbral aparte para «excesivamente bajo»? Bloquea la tarea 3.
-2. **Pesos.** ¿Se aprueban 45, 45 y 10 (20 con rendimiento menor de 80), o se prefieren otros? Los pesos se calibrarán con dominios reales. Bloquea la tarea 3.
-3. **Distribución latente.** No hay productor de `verifiedOrganizations` ni de hallazgos de clase `privacy`. ¿La distribución entra en esta versión o se aplaza? Bloquea la tarea 6.
+1. **Excesivamente bajo.** Cerrada (decidido por el desarrollador, 2026-12-22): es la misma regla, con umbral 80 y sin segundo umbral. Ver «Nota final».
+2. **Pesos.** Cerrada (decidido por el desarrollador, 2026-12-22): 45/45/10 con rendimiento de 80 o más, y 40/40/20 con rendimiento menor de 80. Siguen calibrables con dominios reales cuando existan. Ver «Nota final».
+3. **Distribución latente.** Cerrada (decidido por el desarrollador, 2026-12-22): fuera del MVP. No hay productor de `verifiedOrganizations` ni de hallazgos de clase `privacy`; la distribución no se implementa en esta versión y queda en `wanna-bes.md`.
 
 ## Pendiente fuera de esta spec
 

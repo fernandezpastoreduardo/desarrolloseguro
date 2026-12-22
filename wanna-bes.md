@@ -461,3 +461,19 @@ Aplazado por decisión del desarrollador (2026-12-19), porque «no es una situac
 ## Alimentar la regla A con la política de cookies del sitio
 
 Aplazado por decisión del desarrollador (2026-12-21). La evidencia de la política de cookies del sitio alimenta solo la regla de ausencia de aviso (E4). Alimentar también la regla A (`tracker_storage_without_consent`, que hoy solo cualifica cookies de proveedores curados) queda pendiente de una medición previa: cuántas cookies de seguimiento declaradas por la política no reconoce el catálogo, sobre una muestra de sitios revisada antes de decidir. Su especificación vive en [`public-audit-v2-cookie-policy-evidence.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-cookie-policy-evidence.md), sección 4, R13.
+
+## Informe V2 integrado (MVP): aplazados
+
+Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integration.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-mvp-integration.md) (2026-12-22). Fuera del MVP; no se implementan ahora.
+
+- **Distribución de penalizaciones y clase `privacy` / `verifiedOrganizations`.** No hay productor de estos datos. Se aplaza la distribución (`scaleBasis`) de [`public-audit-v2-scoring-dimensions.md`](agentic-guidelines/desarrollo-seguro/public-audit-v2-scoring-dimensions.md), pregunta 3.
+- **Publicación de hallazgos de política de cookies.** Requiere conservar el fragmento, su URL y una retención definida (MVP, Q2).
+- **Disparador del tope 50 informativo en el MVP.** El tope `informative_breach_accredited` queda implementado y probado en el módulo de nota, pero no hay fuente de hallazgo que lo active en el MVP. Falta definir y verificar su disparador (MVP, Q8).
+- **Cobertura con rendimiento bajo.** El módulo de nota calcula la cobertura con los pesos efectivos 40/40/20 cuando el rendimiento es menor de 80, y la spec pide la tabla base 45/45/10. Decidir si se acepta o se separan los pesos de cobertura en el módulo (T5a, `public-audit-v2-scoring-dimensions.md`, «Nota final»).
+- **LV5d de Luna:** userinfo, DNI/NIE y correo en URL sin barra.
+- **Sellos.** Concesión, publicación y gestión de sellos (MVP, Q7; dictámenes #13 y #14).
+- **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
+- **Fuentes oficiales de `_epik`, `_derived_epik` y `_pin_aem`.** Catálogo de fuentes, sin fuente oficial verificada.
+- **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
+- **Borrado de evidencias sin comprobar vencimiento.** El borrado no comprueba aún la fecha de vencimiento de la evidencia.
+- **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
