@@ -121,6 +121,13 @@ Notas:
 - Existe un almacén de evidencias de la V1 con una función de purga
   (`purgeExpired`), pero ningún flujo de producción lo llama. No es un proceso de
   purga conectado para V2.
+- El purgado del almacén respeta el régimen de retención por evidencia
+  (`retention.json`, spec `public-audit-evidence-retention-v1.md`, sección
+  «Registro de retención por evidencia»). Una evidencia publicada sin retirar, o
+  con conservación excepcional activa, no se borra. Sin registro, el purgado usa
+  el plazo de 30 días de la captura (decisión del desarrollador, 2026-12-22). Las
+  operaciones que publican, retiran o colocan y levantan conservaciones escriben
+  ese registro, pero ningún flujo de producción las llama todavía.
 - Para V2 hay módulos puros de decisión (`public-audit-luna-evidence-retention-v1.ts`,
   `public-audit-luna-evidence-erasure-v1.ts`, `public-audit-luna-legal-hold-lift-v1.ts`
   y `public-audit-luna-legal-hold-review-v1.ts`). Sus pruebas los cubren, pero

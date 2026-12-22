@@ -475,7 +475,6 @@ Aplazados por decisión del desarrollador en la spec [`public-audit-v2-mvp-integ
 - **Luna.** Captura por regiones y evaluación de interés legítimo o EIPD.
 - **Fuentes oficiales de `_epik`, `_derived_epik` y `_pin_aem`.** Catálogo de fuentes, sin fuente oficial verificada.
 - **Verificación `ttp`.** Verificación de la cadena de confianza pendiente.
-- **Borrado de evidencias sin comprobar vencimiento.** El borrado no comprueba aún la fecha de vencimiento de la evidencia.
 - **Reparto de agentes en `AGENTS.md`.** La decisión Q9 de la spec (planificador Opus y ejecutores Sonnet para la presentación) no coincide con la norma de reparto de `AGENTS.md` (subagentes Haiku). Hay que alinear el texto antes de usarla.
 
 ## Etapa de consentimiento: fuentes oficiales de contenedores de CMP
