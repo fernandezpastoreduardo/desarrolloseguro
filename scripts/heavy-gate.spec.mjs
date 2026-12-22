@@ -11,6 +11,7 @@ import {
   HeavyGateTimeoutError,
   STALE_OWNER_AGE_MS,
   acquireSlot,
+  defaultGateRoot,
   isStale,
   resolveGateConfig,
   withHeavySlot,
@@ -38,13 +39,42 @@ async function writeOwner(root, slot, owner) {
   return directory;
 }
 
+test("H1: default root is a fixed user cache directory, independent of TMPDIR", () => {
+  const home = "/Users/agente";
+  assert.equal(
+    defaultGateRoot({ env: {}, platform: "darwin", home }),
+    "/Users/agente/Library/Caches/ds-heavy-gate",
+  );
+  assert.equal(defaultGateRoot({ env: {}, platform: "linux", home: "/home/agente" }), "/home/agente/.cache/ds-heavy-gate");
+  assert.equal(
+    defaultGateRoot({ env: { XDG_CACHE_HOME: "/srv/cache" }, platform: "linux", home: "/home/agente" }),
+    "/srv/cache/ds-heavy-gate",
+  );
+  assert.equal(
+    defaultGateRoot({ env: { XDG_CACHE_HOME: "relativo" }, platform: "linux", home: "/home/agente" }),
+    "/home/agente/.cache/ds-heavy-gate",
+    "XDG_CACHE_HOME relativo se ignora",
+  );
+  const withTmp = resolveGateConfig({ TMPDIR: "/var/x" }, { platform: "darwin", home });
+  const withOtherTmp = resolveGateConfig({ TMPDIR: "/var/y" }, { platform: "darwin", home });
+  assert.equal(withTmp.root, "/Users/agente/Library/Caches/ds-heavy-gate");
+  assert.equal(withTmp.root, withOtherTmp.root, "TMPDIR no cambia la raíz");
+});
+
+test("H2: DS_HEAVY_GATE_DIR overrides the root and an empty value means unset", () => {
+  assert.equal(resolveGateConfig({ DS_HEAVY_GATE_DIR: "/tmp/gate-x" }).root, "/tmp/gate-x");
+  assert.equal(
+    resolveGateConfig({ DS_HEAVY_GATE_DIR: "", TMPDIR: "/var/x" }, { platform: "darwin", home: "/Users/a" }).root,
+    "/Users/a/Library/Caches/ds-heavy-gate",
+  );
+});
+
 test("config defaults to 3 slots and 45 minutes and rejects invalid values", () => {
-  const defaults = resolveGateConfig({ TMPDIR: "/var/x" });
+  const defaults = resolveGateConfig({}, { platform: "darwin", home: "/Users/a" });
   assert.equal(defaults.slots, 3);
   assert.equal(defaults.disabled, false);
   assert.equal(defaults.timeoutMs, 45 * 60 * 1000);
-  assert.equal(defaults.root, "/var/x/ds-heavy-gate");
-  assert.equal(resolveGateConfig({}).root, "/tmp/ds-heavy-gate");
+  assert.equal(defaults.root, "/Users/a/Library/Caches/ds-heavy-gate");
   assert.equal(resolveGateConfig({ DS_HEAVY_GATE_SLOTS: "1" }).slots, 1);
   assert.equal(resolveGateConfig({ DS_HEAVY_GATE_DISABLED: "1" }).disabled, true);
   for (const value of ["0", "-1", "abc", "2.5", " 2"]) {
@@ -113,7 +143,7 @@ test("race: isStale treats a vanished slot as not stale instead of failing", asy
 
 test("release is guaranteed when the task throws and the slot is reusable afterwards", async () => {
   const { directory, root } = await temporaryRoot();
-  const env = { TMPDIR: directory, DS_HEAVY_GATE_SLOTS: "1" };
+  const env = { DS_HEAVY_GATE_DIR: root, DS_HEAVY_GATE_SLOTS: "1" };
   try {
     await assert.rejects(
       withHeavySlot(async () => {
@@ -204,7 +234,7 @@ test("timeout: fails with a clear message and never runs the task without a slot
           ran = true;
         },
         {
-          env: { TMPDIR: directory, DS_HEAVY_GATE_SLOTS: "1", DS_HEAVY_GATE_TIMEOUT_MS: "100" },
+          env: { DS_HEAVY_GATE_DIR: root, DS_HEAVY_GATE_SLOTS: "1", DS_HEAVY_GATE_TIMEOUT_MS: "100" },
           report: quietReport,
         },
       ),
@@ -225,7 +255,7 @@ test("DS_HEAVY_GATE_DISABLED=1 runs the task explicitly without a slot", async (
   const { directory, root } = await temporaryRoot();
   try {
     const result = await withHeavySlot(async () => 42, {
-      env: { TMPDIR: directory, DS_HEAVY_GATE_DISABLED: "1" },
+      env: { DS_HEAVY_GATE_DIR: root, DS_HEAVY_GATE_DISABLED: "1" },
       report: quietReport,
     });
     assert.equal(result, 42);
@@ -237,7 +267,7 @@ test("DS_HEAVY_GATE_DISABLED=1 runs the task explicitly without a slot", async (
 
 test("CLI forwards the exit code of the wrapped command and releases its slot", async () => {
   const { directory, root } = await temporaryRoot();
-  const env = { ...process.env, TMPDIR: directory, DS_HEAVY_GATE_SLOTS: "1" };
+  const env = { ...process.env, DS_HEAVY_GATE_DIR: root, DS_HEAVY_GATE_SLOTS: "1" };
   try {
     const failing = spawnSync(process.execPath, [GATE_SCRIPT, "--", process.execPath, "-e", "process.exit(7)"], {
       env,
@@ -256,8 +286,8 @@ test("CLI forwards the exit code of the wrapped command and releases its slot", 
 });
 
 test("two real processes with one slot: the second waits with a visible message", async () => {
-  const { directory } = await temporaryRoot();
-  const env = { ...process.env, TMPDIR: directory, DS_HEAVY_GATE_SLOTS: "1" };
+  const { directory, root } = await temporaryRoot();
+  const env = { ...process.env, DS_HEAVY_GATE_DIR: root, DS_HEAVY_GATE_SLOTS: "1" };
   const holdFor = 1500;
   const script = `setTimeout(() => {}, ${holdFor})`;
   try {
@@ -277,6 +307,43 @@ test("two real processes with one slot: the second waits with a visible message"
     assert.doesNotMatch(first.output, /esperando plaza/);
     assert.match(second.output, /esperando plaza de suite pesada \(1\/1\)/);
     assert.ok(elapsed >= holdFor, `la segunda suite debe esperar a la primera (${elapsed} ms)`);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
+});
+
+// H3: dos procesos con TMPDIR distinto y la misma raíz compartida se limitan entre sí.
+test("H3: two processes with different TMPDIR share the same slots", async () => {
+  const { directory } = await temporaryRoot();
+  const home = join(directory, "home");
+  const holdMs = 1500;
+  // Sin XDG_CACHE_HOME heredado: la raíz por defecto debe salir de HOME en cualquier plataforma.
+  const { XDG_CACHE_HOME: _ignored, ...inherited } = process.env;
+  const env = (tmp) => ({ ...inherited, HOME: home, TMPDIR: join(directory, tmp), DS_HEAVY_GATE_SLOTS: "1" });
+  await mkdir(join(directory, "tmp-a"), { recursive: true });
+  await mkdir(join(directory, "tmp-b"), { recursive: true });
+  const runGate = (tmp, script) =>
+    new Promise((resolve, reject) => {
+      let output = "";
+      const child = spawn(process.execPath, [GATE_SCRIPT, "--", process.execPath, "-e", script], { env: env(tmp) });
+      child.stdout.on("data", (chunk) => (output += chunk));
+      child.stderr.on("data", (chunk) => (output += chunk));
+      child.on("error", reject);
+      child.on("exit", (code) => resolve({ code, output }));
+    });
+  try {
+    const first = runGate("tmp-a", `setTimeout(() => {}, ${holdMs})`);
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    const startedSecond = Date.now();
+    const second = await runGate("tmp-b", "process.stdout.write('segundo')");
+    const waited = Date.now() - startedSecond;
+    const firstResult = await first;
+    assert.equal(firstResult.code, 0);
+    assert.equal(second.code, 0, second.output);
+    assert.match(second.output, /esperando plaza de suite pesada/);
+    assert.match(second.output, /segundo/);
+    assert.ok(waited >= holdMs - 500, `el segundo proceso debe esperar a la plaza compartida (esperó ${waited} ms)`);
+    assert.equal(existsSync(defaultGateRoot({ env: inherited, home })), true, "la raíz compartida vive bajo HOME");
   } finally {
     await rm(directory, { recursive: true, force: true });
   }

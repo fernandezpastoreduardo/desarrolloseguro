@@ -50,6 +50,16 @@ Las pruebas de políticas TLS generan certificados sintéticos temporales. No de
 | Cliente y servidor del supervisor de runtime | Pruebas con socket Unix local verifican protocolo correlacionado, hostname/perfil normalizado, propietario/grupo esperados, directorio privado, payloads, respuesta, cancelación y concurrencia. Las pruebas de configuración/entrypoint comprueban rutas, imágenes y composición con el runner Docker y socket local fijado. El runner verifica respuestas, errores seguros y limpieza idempotente: si un contenedor o volumen ya no existe, se considera retirado; los errores transitorios de borrado se reintentan tres veces con un límite de tres segundos por operación; cualquier otro error persistente falla cerrado. Los diagnósticos JSON Lines del coordinador indican fase, código categórico, causa Docker clasificada y, en limpieza, intento; si las sondas no generan evidencia, pueden añadir hasta cinco pares allowlisted operación/código. El protocolo y el sink rechazan operaciones duplicadas y texto arbitrario; nunca registran hostname, identificadores, rutas privadas, cabeceras ni stderr crudo de Docker. `pnpm sandbox:check` ejecuta el runtime Docker real en Linux con executor `network none`. El preflight valida que solo el broker obtiene red y que la política de host se limita a `br-ds-egress`; queda pendiente validar en VPS los destinos señuelo y ejecutar un informe real desde el frontend. |
 | Executor y runtime futuro | Separación de credenciales, bloqueo real de destinos privados/host/IPv6, DNS rebinding, límites globales y ausencia de tráfico a servicios señuelo en el runtime de despliegue. La prueba `network none` no cubre egress permitido ni firewall del host. |
 
+## Puerto de los e2e de web
+
+Criterios de `apps/desarrollo-seguro/web/e2e` (Playwright). Son la especificación del helper de puerto; se cubren en `apps/desarrollo-seguro/web/scripts/e2e-port.spec.mjs`, que corre con `pnpm test` del paquete web.
+
+- E1. Si `DS_E2E_PORT` está definido y no vacío, se usa ese valor. Debe ser un entero entre 1024 y 65535; si no, la configuración falla antes de arrancar nada y el mensaje nombra la variable.
+- E2. Si `DS_E2E_PORT` no está definido o está vacío, `playwright.config.ts` obtiene un puerto libre de `127.0.0.1` (asignado por el sistema con `listen(0)`), lo escribe en `DS_E2E_PORT` y lo usa para el servidor web (`--strictPort`, sin reutilizar servidores) y para el origen de las pruebas.
+- E3. El puerto se calcula una sola vez por ejecución de Playwright, en la configuración. Workers, origen de las pruebas (`e2e/support/e2e-origin.ts`) y servidor reciben el mismo valor.
+- E4. CI fija `DS_E2E_PORT=4173` en el paso de pruebas de navegador, así que su comportamiento no cambia.
+- E5. Los módulos que cargan el origen sin haber pasado por la configuración fallan con un mensaje claro si `DS_E2E_PORT` falta; no se usa un valor por defecto escondido.
+
 ## Límites
 
 CI no ejecuta análisis ni accede a sistemas externos. Las pruebas de UI simulan la admisión y verifican que no hay solicitudes de terceros; PostgreSQL verifica cuotas y alta transaccional. El flujo fixture comprueba persistencia sin egress. Antes de aceptar scans reales en producción se debe validar el firewall con servicios señuelo y revisar un informe producido por el runtime.
