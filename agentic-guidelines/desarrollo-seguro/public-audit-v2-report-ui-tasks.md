@@ -500,3 +500,16 @@ Cada brief se redacta cuando se aborde, copiando el preámbulo común.
 P1–P10 están resueltas por el desarrollador (spec §0, D-UI-1 a D-UI-10). Queda fuera de este plan la spec de resultados parciales durante el análisis (D-UI-1), que requiere API y worker. Cualquier duda nueva se plantea una por turno (normas 10 y 11).
 
 Nota de proceso: el plan se entrega en commits solo de documentación por petición expresa del orquestador (fase de planificación previa al código, norma 6). Es una excepción a la norma de no crear commits solo de documentación.
+
+## Dictamen #15 · tareas derivadas
+
+Fuentes: dictamen n.º 15 y su anexo. Cada tarea se especifica antes de implementarse (norma 6) y se ejecuta en PR propio.
+
+| Tarea | Contenido | Dependencias | Notas |
+|---|---|---|---|
+| UI-23 | Copy: «Previsto» para Seguridad y Transparencia (resto «Próximamente», pendiente de decisión), frase nueva de «Notas por partes», subtítulo, «Evaluación global» en `ScoreRing`, veredicto, historial y lámina; pruebas de literalidad y vocabulario; capturas 390 y 1440. | UI-22 | Planificador Opus y ejecución Sonnet, según indicación del coordinador. |
+| SEAL-1 | Widget fail closed, ficha «Estado del sello no verificable», panel privado y denominaciones (sección «Dictamen #15» de `footer-verified-badge.md`). | Verificación de token en servidor | Pruebas por estado; sin imagen alternativa. |
+| LUNA-P | Piloto de Luna: modalidades A (sintética) y B (regiones anónimas); evaluación de interés legítimo previa al primer tratamiento; tabla de condiciones (sección 16 de la spec de Luna). C no se activa. | LV5d, evaluación del proveedor | Recorrido integrado en modalidades A y B. |
+| TXT-NC | Textos «no concluyente» (rechazo sin contexto, sección 18 de la spec de consentimiento) y «origen indeterminado» de acceso restringido (sección 18 de la spec de política de cookies). | NA2c | Penalización 0; completitud incompleta. |
+| TTP-1 | `ttp` inerte en el catálogo hasta verificar la fuente oficial (sección 8 de la spec de catálogo). | Verificación documental independiente | Mantener `_ttp` separado. |
+| LV5d | Userinfo de URL (analizador estructurado, eliminación o `[USERINFO ENMASCARADO]`, antes de persistir, registrar o enviar a Luna), DNI/NIE (`[DNI ENMASCARADO]`, `[NIE ENMASCARADO]`, letra no excluyente), fuga de correo en URL sin barra final. | LV5b | Sección 8.2 de la spec de Luna; pruebas de extremo a extremo. |

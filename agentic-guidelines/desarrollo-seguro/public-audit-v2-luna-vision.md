@@ -278,6 +278,42 @@ Reglas: solo se decide sobre una conservación `active`. `levantar` aplica `lift
 6. La revisión fija la siguiente a 6 meses de fecha a fecha en UTC (incluido el día inexistente del mes de vencimiento) y no levanta la conservación.
 7. Un recorrido integrado (`public-audit-luna-legal-hold-integration-v1.spec.ts`) enmascara un fragmento, coloca la conservación, registra mantener, revisar y levantar, y comprueba en cada etapa el régimen de retención y la decisión de borrado.
 
+### 8.3 Dictamen #15 anexo: userinfo y documentos identificativos (LV5d)
+
+Fuente: [`legal-dictamen-15-anexo-enmascarado-userinfo-dni.md`](legal-dictamen-15-anexo-enmascarado-userinfo-dni.md) (cuestiones 7 y 8). Amplía el enmascarado de 8.1 y de la sección 15.6. Decidido por el abogado, sustituye a la decisión previa en los dos puntos siguientes: (i) cualquier lectura según la cual el correo dentro del componente userinfo de una URL podía quedar sin enmascarar; (ii) la consideración de DNI y NIE como fuera de alcance del enmascarado.
+
+**Userinfo de URL.**
+
+- Tratamiento mediante analizador estructurado de URL, no solo con expresiones regulares. Cubre correos codificados con percent-encoding, nombres de usuario, contraseñas y userinfo de naturaleza desconocida.
+- Preferencia: eliminar el componente completo para que la URL siga siendo un enlace válido. Etiqueta `[USERINFO ENMASCARADO]` cuando haya que dejar constancia documental del enmascarado.
+- Se conservan dominio y puerto; ruta, parámetros y fragmento siguen las reglas generales de minimización.
+- Ejemplo: `https://usuario@example.com/politica` → `https://example.com/politica`.
+- El enmascarado se aplica **antes** de persistir, de registrar en logs, de publicar o de enviar a Luna. Incluye URL en mensajes de error, evidencias de red y cadenas de redirección.
+- Si la transformación puede afectar al significado probatorio, se registra en los metadatos de transformación (8.1) que la URL fue minimizada.
+
+**DNI y NIE.**
+
+| Tipo | Etiqueta |
+|---|---|
+| DNI | `[DNI ENMASCARADO]` |
+| NIE (prefijos X, Y, Z) | `[NIE ENMASCARADO]` |
+| Identificador personal indeterminado | `[IDENTIFICADOR ENMASCARADO]` |
+
+- Ocho cifras con letra de control válida: enmascarar. NIE con siete cifras y letra válida: enmascarar.
+- Espacios, puntos o guiones: normalizar para detectar y enmascarar (`12.345.678-Z` → `[DNI ENMASCARADO]`).
+- La letra de control es recomendada pero **no excluyente**: con contexto inequívoco de DNI o NIE se enmascara aunque la letra no coincida.
+- Ocho cifras sin contexto identificativo **no se clasifican** automáticamente como DNI; se conservan si son necesarias y no hay indicios de identificación personal. Un identificador ambiguo potencialmente personal aplica el criterio conservador.
+- Alcance: fragmentos, URL y parámetros, cabeceras, registros, evidencias de red, capturas (ocultación visual cuando proceda), datos enviados a Luna (antes del envío) e informes. La detección textual no alcanza a documentos en imágenes.
+- Conservación íntegra solo por excepción con necesidad probatoria concreta, base jurídica y medidas reforzadas; nunca para publicación ni para proveedores externos.
+- Ninguna penalización del sitio auditado por la mera presencia de estos datos.
+
+**Pruebas de aceptación (LV5d).**
+
+1. URL con correo en userinfo, con correo codificado, con contraseña y con userinfo desconocido: el resultado no contiene el componente ni el correo, y aparece la transformación registrada.
+2. Un correo en la ruta de una URL sin barra final se enmascara igual que en el resto de la URL (fuga de correo en URL sin barra cubierta).
+3. DNI y NIE con y sin separadores, con letra incorrecta y con contexto, y 8 cifras sin contexto no clasificadas.
+4. Ninguna de las transformaciones se aplica después de persistir, de registrar o de enviar a Luna (orden verificado en el recorrido integrado).
+
 ## 9. Transporte, privacidad y seguridad (norma 9)
 
 Se reutiliza el transporte Responses de V1 con estas condiciones:
@@ -591,3 +627,54 @@ Concreta lo previsto en la sección 14.3. Decidido por el abogado, sustituye a l
 - Volumen previsto de auditorías y flujos de capturas, necesarios para resolver la exigibilidad de la EIPD (15.5).
 - Estado final de las funcionalidades de 14.5 tras cumplir las condiciones de 15.2.
 - Tareas derivadas LV5c (enmascarado y `legal_hold`) y regiones minimizadas: sección 17.8 de la spec de política de cookies.
+
+## 16. Dictamen #15 (dictamen n.º 15, 2026-12-22)
+
+Fuentes: [`legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md`](legal-dictamen-15-cierre-reservas-piloto-denominacion-sello.md) (apartado A.3) y el anexo de la sección 8.3. Adapta la sección 15 al piloto sin posponer las obligaciones previas al tratamiento.
+
+### 16.1 Principio
+
+El carácter de piloto (`noindex`, sin usuarios reales, dominios autorizados, volumen reducido, sin explotación comercial) reduce escala y riesgo, pero **no excluye el RGPD**: una página puede contener datos de empleados, profesionales, clientes u otros terceros, y `noindex` no es control de acceso. Las obligaciones previas al tratamiento se cumplen **antes** del primer tratamiento, aunque su extensión sea proporcionada.
+
+### 16.2 Modalidades del piloto
+
+| Modalidad | Descripción | Condición |
+|---|---|---|
+| A. Datos sintéticos | Páginas y capturas ficticias sin datos personales reales. | El RGPD no se aplica a esos datos. Puede empezar mientras se completa la evaluación contractual. |
+| B. Regiones efectivamente anónimas | Auditorías reales con envío exclusivo de regiones sin información personal identificable. | Evaluar el tratamiento local previo de las capturas originales; medidas para que una región «anónima» no contenga datos personales por inadvertencia. |
+| C. Capturas con datos personales | Envío al proveedor de IA de capturas con personas identificadas o identificables. | Requiere cumplir antes las obligaciones aplicables del RGPD. **No activada** hasta cumplirlas. |
+
+Recomendación del abogado: comenzar con A y B.
+
+### 16.3 Evaluación de interés legítimo previa al primer tratamiento
+
+- Debe realizarse **antes del primer tratamiento** de datos personales amparado en esa base. No es admisible iniciar el tratamiento y documentar la legitimación después.
+- En un piloto limitado puede ser breve y proporcionada, como documento interno con finalidad, necesidad, riesgos, alternativas, garantías y resultado de la ponderación (plantilla de la sección 15.3).
+
+### 16.4 Condiciones del piloto
+
+| Condición (dictamen n.º 14, lista de diez) | Exigencia durante el piloto |
+|---|---|
+| Base jurídica y evaluación de interés legítimo | Previa al tratamiento, cuando corresponda |
+| Evaluación de riesgos | Previa, proporcionada al piloto |
+| Evaluación de impacto completa | Solo si resulta legalmente exigible |
+| Acuerdo de encargado del tratamiento | Previo, si el proveedor trata datos personales por cuenta de DesarrolloSeguro |
+| Verificación de retención, entrenamiento y subencargados | Previa, cuando resulte aplicable |
+| Minimización de las regiones enviadas | Desde el primer análisis |
+| Bloqueo de capturas completas no minimizadas | Desde el primer análisis |
+| Validación determinista de resultados | Desde el primer uso con efectos sobre el informe |
+| Estado indeterminado ante evidencias insuficientes | Desde el primer uso con efectos sobre el informe |
+| Documentación de flujos, conservación y transparencia | Previa y proporcionada al tratamiento |
+
+La tabla adapta la lista de 15.2 solo en cuanto al alcance del piloto; las condiciones de producción no cambian.
+
+### 16.5 Criterios de aceptación
+
+- Ninguna modalidad B ni C envía una región antes de que existan el enmascarado de 8.3 y el bloqueo de capturas no minimizadas.
+- La modalidad C no se activa sin la evaluación de interés legítimo y el acuerdo de encargado firmados.
+- Las modalidades A y B tienen pruebas de extremo a extremo (entrada, envío minimizado, resultado final).
+
+### 16.6 Pendientes
+
+- Evaluación contractual efectiva del proveedor de IA (condiciones reales de retención, entrenamiento y subencargados).
+- Evaluación de impacto: solo si el volumen previsto la hace exigible (15.5).
