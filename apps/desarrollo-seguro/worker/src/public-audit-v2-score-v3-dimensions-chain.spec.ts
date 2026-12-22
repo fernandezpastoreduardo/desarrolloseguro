@@ -43,7 +43,9 @@ describe("recorrido integrado de las dimensiones de la nota V3 (T5c)", () => {
     });
 
     // Etapa 3: el parser público acepta el bloque con la referencia del tope entre los hallazgos del informe.
-    const parsed = parseOptionalPublishedScoreV3V2(JSON.parse(JSON.stringify({ scoreV3: published })), [FINDING_ID]);
+    const parsed = parseOptionalPublishedScoreV3V2(JSON.parse(JSON.stringify({ scoreV3: published })), [
+      { findingId: FINDING_ID, status: "accredited" },
+    ]);
     expect(parsed.scoreV3).toEqual(published);
     expect(parsed.scoreV3).not.toHaveProperty("sealAllowed");
   });
