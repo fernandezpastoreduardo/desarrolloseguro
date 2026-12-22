@@ -22,8 +22,9 @@
  *   `_pinterest`, `_tt_*` o `ttp`. Las cifras pegadas a `=`, `.`, `_` o letras ya quedan fuera por la regla de contorno.
  *
  * Criterios de contorno:
- * - Correos: `local@dominio.tld` con TLD de letras. No se enmascaran `user@host` sin punto (ni el userinfo de URLs,
- *   que va precedido de `/`), ni menciones `@usuario`.
+ * - Correos: `local@dominio.tld` con TLD de letras. No se enmascaran `user@host` sin punto, ni menciones `@usuario`.
+ * - URL (LV5d, sección 8.3): antes de los correos se elimina el userinfo de toda URL (`usuario:clave@`, correos en el
+ *   userinfo, correos codificados), sin etiqueta. El resto de la URL se conserva.
  * - Teléfonos: con separadores opcionales (espacios, puntos o guiones) entre cifras.
  * - No se enmascara una cifra pegada a letras, dígitos, `_`, `/`, `=`, `?`, `&`, `#`, `%`, `@`, `.`, `+` o `-`
  *   (URLs, ids, hashes, UUID, marcas de tiempo, fechas e IP quedan intactos).
@@ -40,12 +41,18 @@ import {
   PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1,
 } from "./public-audit-luna-evidence-labels-v1.js";
+import { removePublicAuditLunaUrlUserinfoV1 } from "./public-audit-luna-evidence-userinfo-v1.js";
 
-/** Versión 2.1.0: etiquetas entre corchetes (dictamen #14 §4.a) y contexto telefónico en inglés (LV5c). */
-export const PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1 = "2.1.0";
+/**
+ * Versión 2.2.0: userinfo de URL eliminado antes del enmascarado de correos (LV5d). Versión 2.1.0: etiquetas entre
+ * corchetes (dictamen #14 §4.a) y contexto telefónico en inglés (LV5c).
+ */
+export const PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1 = "2.2.0";
 
 export type PublicAuditLunaMaskedTextV1 = {
   text: string;
+  /** URL a las que se eliminó userinfo (LV5d). */
+  urlUserinfoRemovals: number;
   maskedEmails: number;
   maskedPhones: number;
   maskedNumericData: number;
@@ -63,19 +70,10 @@ export class PublicAuditLunaMaskingErrorV1 extends Error {
   }
 }
 
-// Sin lookbehind de longitud variable: el userinfo de una URL (`https://usuario@host`) se descarta en `isUrlUserinfo`.
+// El userinfo de las URL se elimina antes (módulo `public-audit-luna-evidence-userinfo-v1.ts`), así que aquí todo
+// correo que aparezca, también en la ruta o en parámetros, se enmascara.
 const EMAIL_PATTERN =
   /(?<![\p{L}\p{N}_%+.-])[\p{L}\p{N}_%+][\p{L}\p{N}._%+-]*(?<=[\p{L}\p{N}_%+])@(?:(?=[\p{L}\p{N}])[\p{L}\p{N}-]*(?<![-])\.)+\p{L}{2,}(?![\p{L}\p{N}_-])/giu;
-
-/**
- * Indica si el correo que empieza en `start` es en realidad el userinfo de una URL: va precedido de `//` y de
- * caracteres que no son espacio ni barra. Recorre hacia atrás una sola vez, en tiempo lineal.
- */
-function isUrlUserinfo(source: string, start: number): boolean {
-  let index = start;
-  while (index > 0 && !/[\s/]/u.test(source[index - 1])) index -= 1;
-  return index >= 2 && source[index - 1] === "/" && source[index - 2] === "/";
-}
 
 const PHONE_BEFORE = String.raw`(?<![\p{L}\p{N}_\/=?&#%@.+\-])`;
 const PHONE_AFTER = String.raw`(?![\p{L}\p{N}_\/=?&#%@\-]|\.[\p{L}\p{N}_\/=?&#%@\-])`;
@@ -130,10 +128,8 @@ export function maskPublicAuditLunaPersonalDataV1(
   let maskedPhones = 0;
   let maskedNumericData = 0;
 
-  const withoutEmails = text.replace(EMAIL_PATTERN, (match: string, offset: number, source: string) => {
-    if (isUrlUserinfo(source, offset)) {
-      return match;
-    }
+  const userinfo = removePublicAuditLunaUrlUserinfoV1(text);
+  const withoutEmails = userinfo.text.replace(EMAIL_PATTERN, () => {
     maskedEmails += 1;
     return PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1;
   });
@@ -163,7 +159,7 @@ export function maskPublicAuditLunaPersonalDataV1(
     return PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1;
   });
 
-  return { text: masked, maskedEmails, maskedPhones, maskedNumericData };
+  return { text: masked, urlUserinfoRemovals: userinfo.removals, maskedEmails, maskedPhones, maskedNumericData };
 }
 
 function normalizePreservedTokens(tokens: readonly string[] | undefined): ReadonlySet<string> {
