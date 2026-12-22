@@ -29,14 +29,16 @@ export const TECHNOLOGY_TABLE_GENERAL_NOTE: readonly string[] = [
 ];
 
 /**
- * Devuelve el texto de atribución admitido para la evidencia declarada, o `null` si no hay texto admitido
- * (p. ej. documentación oficial sin finalidad publicitaria: el dictamen no fija texto para ese caso).
+ * Devuelve el texto de atribución admitido para la evidencia declarada, o `null` si no hay texto admitido: documentación
+ * oficial sin finalidad publicitaria (el dictamen no fija texto para ese caso) o proveedor de referencia vacío o solo con
+ * espacios (una entrada del catálogo sin proveedor nombrado no produce atribución para ninguna evidencia).
  */
 export function buildProviderAttributionText(
   source: ProviderAttributionSource,
   evidence: ProviderAttributionEvidence,
 ): string | null {
   const provider = source.referenceProvider;
+  if (provider.trim().length === 0) return null;
   switch (evidence) {
     case "catalog_match":
       return `Tecnología asociada a ${provider} en el catálogo de referencia.`;

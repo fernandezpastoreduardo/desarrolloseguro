@@ -453,6 +453,10 @@ Vocabulario de guardar aprobado por el dictamen #14 (14.2): «Guardar preferenci
 
 Cada nodo puede llevar, aportados por el llamador: `consentContainer` (si el control está integrado en un gestor de consentimiento identificado, dictamen #14, 14.1) y `saveCategoryState`. Sin `consentContainer`, ningún control de consentimiento se clasifica: se recuenta como `contextlessConsentControls`. Un control de guardar sin estado con contexto se trata como `ambiguous`. La salida del detector es la lista de clases con contexto en orden DOM, más ese recuento; no contiene nombres ni textos.
 
+**Un nodo, una clase (precedencia texto/identificador, 2026-12-22).** Un nodo es un único control y recibe un único veredicto, aunque coincida con más de un vocabulario. Cuando el nombre visible y el identificador DOM apuntan a clases distintas, **prevalece el texto visible**: un botón «Aceptar» con identificador `onetrust-reject-all-handler` es `accept` (con contexto) o un control sin contexto (sin él), nunca `accept` y `reject` a la vez. El identificador DOM solo decide los nodos cuyo nombre no pertenece a ningún vocabulario de la sección 15.1 (p. ej. «Hmm» con identificador de rechazo es `reject`). Un nodo cuyo texto pertenece a un vocabulario sin clase, como «Entendido», no se reclasifica por su identificador. Por eso el recuento de controles sin contexto también cuenta cada nodo una vez.
+
+**Mecanismos (comportamiento actual, sin cambiar).** El detector no agrupa por `mechanismKey`: cuenta un control por nodo. Dos mecanismos con un «Rechazar» cada uno, más un tercer «Rechazar» con la clave del primero, dan tres clases `reject`. La decisión de la etapa solo depende de la presencia de un control, así que este recuento no altera el estado de NA1.
+
 ### 15.4 Efecto en la etapa (`decideConsentStage`)
 
 Orden de evaluación, sin cambiar las decisiones previas de NA1:
@@ -476,3 +480,4 @@ Orden de evaluación, sin cambiar las decisiones previas de NA1:
 - `ambiguous` sin corroboración, como único candidato, da `indeterminate`; con corroboración cuenta como control; con cookies no exentas, sigue el flujo normal.
 - Pruebas de módulo con fixtures sintéticos en `public-audit-v2-consent-control-detector.spec.ts`, `public-audit-v2-consent-control-normalize.spec.ts` y `public-audit-v2-consent-stage.spec.ts`. Prueba de integración detector → etapa en `public-audit-v2-consent-control-stage.integration.spec.ts`.
 - Vocabulario de 14.2 fijado en la prueba de la tabla (sinónimos, variantes con artículo y negativos como «No aceptar cookies»).
+- Un nodo con texto de aceptar y un identificador DOM de rechazo produce una sola clase (`accept`), y sin contexto cuenta un solo control sin contexto. Las pruebas de precedencia fallan con la versión anterior, que deduplicaba por vocabulario y no por nodo.

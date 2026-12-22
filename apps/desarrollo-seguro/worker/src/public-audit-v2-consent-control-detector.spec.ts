@@ -412,3 +412,47 @@ describe("vocabulario del dictamen #14 (14.2): sinónimos, normalización y nega
     }
   });
 });
+
+describe("un nodo, una clase: texto visible frente a identificador DOM (precedencia documentada en NA2)", () => {
+  const REJECT_DOM_ID = "onetrust-reject-all-handler";
+
+  it("«Aceptar» con identificador de rechazo en contexto produce una sola clase: accept", () => {
+    const node = inPanel("Aceptar", { domId: REJECT_DOM_ID });
+    expect(analyzePublicAuditV2ConsentControls([node], VIEWPORT)).toEqual({ classes: ["accept"], contextlessConsentControls: 0 });
+  });
+
+  it("«Aceptar» con identificador de rechazo sin contexto cuenta un solo control sin contexto", () => {
+    const node = button("Aceptar", { domId: REJECT_DOM_ID });
+    expect(analyzePublicAuditV2ConsentControls([node], VIEWPORT)).toEqual({ classes: [], contextlessConsentControls: 1 });
+  });
+
+  it("«Entendido» con identificador de rechazo sigue siendo informational: el texto prevalece también sobre un vocabulario sin clase", () => {
+    const node = inPanel("Entendido", { domId: REJECT_DOM_ID });
+    expect(analyzePublicAuditV2ConsentControls([node], VIEWPORT)).toEqual({ classes: ["informational"], contextlessConsentControls: 0 });
+  });
+
+  it("un texto que no pertenece a ningún vocabulario decide por su identificador de rechazo", () => {
+    expect(detectPublicAuditV2ConsentControls([inPanel("Hmm", { domId: REJECT_DOM_ID })], VIEWPORT)).toEqual(["reject"]);
+  });
+
+  it("dos nodos distintos, uno con texto de aceptar y otro con identificador de rechazo, cuentan cada uno una vez", () => {
+    const nodes = [inPanel("Aceptar", { domId: REJECT_DOM_ID }), inPanel("Hmm", { domId: REJECT_DOM_ID })];
+    expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["accept", "reject"]);
+  });
+});
+
+describe("mecanismos (documenta el comportamiento actual: un control por nodo, sin agrupar por mechanismKey)", () => {
+  it("dos mecanismos a y b con un «Rechazar» cada uno, y un tercer «Rechazar» con la clave a, dan tres rechazos", () => {
+    const nodes = [
+      inPanel("Rechazar", { mechanismKey: "a" }),
+      inPanel("Rechazar", { mechanismKey: "b" }),
+      inPanel("Rechazar", { mechanismKey: "a" }),
+    ];
+    expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["reject", "reject", "reject"]);
+  });
+
+  it("la clave de mecanismo no cambia la clase: el nodo sin clave se cuenta igual que el de clave a", () => {
+    const nodes = [inPanel("Rechazar"), inPanel("Rechazar", { mechanismKey: "a" })];
+    expect(detectPublicAuditV2ConsentControls(nodes, VIEWPORT)).toEqual(["reject", "reject"]);
+  });
+});

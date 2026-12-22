@@ -48,7 +48,10 @@ const CONTEXTLESS = "contextless";
 type RuleVerdict = ConsentControlClass | typeof CONTEXTLESS | null;
 
 type ClassificationRule = {
-  readonly matcher: PublicAuditV2ControlMatcher;
+  /** Coincidencia solo por nombre visible. Tiene precedencia sobre el identificador DOM (ver `analyzePublicAuditV2ConsentControls`). */
+  readonly textMatcher: PublicAuditV2ControlMatcher;
+  /** Coincidencia solo por identificador DOM exacto; solo decide los nodos cuyo nombre no pertenece a ningún vocabulario. */
+  readonly domIdMatcher: PublicAuditV2ControlMatcher;
   readonly classify: (node: PublicAuditV2ConsentControlNode) => RuleVerdict;
 };
 
@@ -63,31 +66,55 @@ const RULES: ReadonlyArray<ClassificationRule> = Object.freeze([
 ]);
 
 /**
- * Analiza los controles de una carga. Clases de los que tienen contexto y recuento de los que no lo tienen. Los vocabularios
- * son disjuntos, así que un nodo solo recibe un veredicto (cubierto por las pruebas).
+ * Analiza los controles de una carga. Clases de los que tienen contexto y recuento de los que no lo tienen.
+ *
+ * Un nodo es un solo control y recibe un solo veredicto, aunque coincida con varios vocabularios (p. ej. el texto «Aceptar»
+ * dentro de un botón con identificador DOM de rechazo). Precedencia: el texto visible prevalece sobre el identificador DOM.
+ * Primero se evalúan todos los nombres visibles; un identificador DOM solo decide los nodos cuyo nombre no está en ningún
+ * vocabulario, aunque ese nombre no dé clase (p. ej. «Entendido» con identificador de rechazo sigue siendo informational).
+ * Los vocabularios de nombres son disjuntos (cubierto por las pruebas).
  */
 export function analyzePublicAuditV2ConsentControls(
   nodes: ReadonlyArray<PublicAuditV2ConsentControlNode>,
   viewport: PublicAuditV2Viewport | null = null,
 ): PublicAuditV2ConsentControlAnalysis {
+  const verdictByNode = new Map<number, RuleVerdict | null>();
+  collectVerdicts(nodes, viewport, verdictByNode, (rule) => rule.textMatcher);
+  collectVerdicts(nodes, viewport, verdictByNode, (rule) => rule.domIdMatcher);
+
   const found: Array<{ nodeIndex: number; kind: ConsentControlClass }> = [];
   let contextless = 0;
-  for (const { matcher, classify } of RULES) {
-    for (const candidate of selectPublicAuditV2ConsentControlCandidates(nodes, matcher, viewport)) {
-      const verdict = classify(nodes[candidate.nodeIndex]);
-      if (verdict === null) continue;
-      if (verdict === CONTEXTLESS) {
-        contextless += 1;
-        continue;
-      }
-      found.push({ nodeIndex: candidate.nodeIndex, kind: verdict });
+  for (const [nodeIndex, verdict] of verdictByNode) {
+    if (verdict === null) continue;
+    if (verdict === CONTEXTLESS) {
+      contextless += 1;
+      continue;
     }
+    found.push({ nodeIndex, kind: verdict });
   }
   found.sort((left, right) => left.nodeIndex - right.nodeIndex);
   return Object.freeze({
     classes: Object.freeze(found.map(({ kind }) => kind)),
     contextlessConsentControls: contextless,
   });
+}
+
+/**
+ * Registra el veredicto de cada nodo candidato por la coincidencia indicada. Un nodo ya decidido (por el texto, en la pasada
+ * previa) no se vuelve a evaluar, incluso si su veredicto fue `null` (no es control).
+ */
+function collectVerdicts(
+  nodes: ReadonlyArray<PublicAuditV2ConsentControlNode>,
+  viewport: PublicAuditV2Viewport | null,
+  verdictByNode: Map<number, RuleVerdict | null>,
+  matcherOf: (rule: ClassificationRule) => PublicAuditV2ControlMatcher,
+): void {
+  for (const rule of RULES) {
+    for (const candidate of selectPublicAuditV2ConsentControlCandidates(nodes, matcherOf(rule), viewport)) {
+      if (verdictByNode.has(candidate.nodeIndex)) continue;
+      verdictByNode.set(candidate.nodeIndex, rule.classify(nodes[candidate.nodeIndex]));
+    }
+  }
 }
 
 /** Clases de los controles con contexto, en orden DOM. Atajo de `analyzePublicAuditV2ConsentControls`. */
@@ -133,7 +160,8 @@ function rule(
   classify: ClassificationRule["classify"],
 ): ClassificationRule {
   return Object.freeze({
-    matcher: createPublicAuditV2ControlMatcher(names, domIds, normalizePublicAuditV2ConsentControlName),
+    textMatcher: createPublicAuditV2ControlMatcher(names, [], normalizePublicAuditV2ConsentControlName),
+    domIdMatcher: createPublicAuditV2ControlMatcher([], domIds, normalizePublicAuditV2ConsentControlName),
     classify,
   });
 }

@@ -5,6 +5,7 @@ import type { UnrecognizedKeyDeclaration } from "./public-audit-v2-consent-stage
 import {
   cleanLoad,
   desarrolloseguroInput,
+  desarrolloseguroWithUndeclaredCookieInput,
   grumphyaInput,
   nonExemptWith,
   withLoads,
@@ -28,14 +29,34 @@ describe("etapa de consentimiento «no aplica» (NA1): escenarios de referencia"
   });
 
   it("desarrolloseguro.org con solo cookies propias técnicas exentas da no aplica", () => {
-    expect(decideConsentStage(desarrolloseguroInput()).status).toBe("not_applicable");
+    expect(decideConsentStage(desarrolloseguroInput())).toEqual({
+      status: "not_applicable",
+      motive: "no_unexempt_cookies_two_loads",
+      detail: null,
+    });
   });
 
-  it("criterio 13: una cookie que el catálogo reconoce como técnica no cuenta, aunque la política la declare de seguimiento", () => {
+  it("desarrolloseguro.org con una cookie propia no reconocida y no declarada da indeterminate, nunca no aplica", () => {
+    expect(decideConsentStage(desarrolloseguroWithUndeclaredCookieInput())).toEqual({
+      status: "indeterminate",
+      motive: "unrecognized_undeclared",
+      detail: null,
+    });
+  });
+
+  it("una cookie técnica propia que el clasificador no cuenta como no exenta no impide no aplicar", () => {
     const technical = countNonExemptCookies([{ name: "PHPSESSID", domain: SITE }], SITE);
     expect(technical.total).toBe(0);
     const result = decideConsentStage(withLoads(cleanLoad({ nonExempt: technical }), cleanLoad({ nonExempt: technical })));
     expect(result.status).toBe("not_applicable");
+  });
+
+  it("política no localizada con solo cookies no exentas (recuento vacío de D5) da no aplica", () => {
+    const technical = countNonExemptCookies([{ name: "PHPSESSID", domain: SITE }], SITE);
+    const result = decideConsentStage(
+      withLoads(cleanLoad({ nonExempt: technical }), cleanLoad({ nonExempt: technical }), { cookiePolicy: "not_located" }),
+    );
+    expect(result).toEqual({ status: "not_applicable", motive: "no_unexempt_cookies_two_loads", detail: null });
   });
 });
 

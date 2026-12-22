@@ -2,7 +2,7 @@
  * Fixtures sintéticas de la etapa de consentimiento «no aplica» (NA1). Sin red ni navegador: cada carga es ya la lectura
  * reducida que produciría el llamador. Los escenarios de referencia (grumphya.com, desarrolloseguro.org) son documentales.
  */
-import type { NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
+import { countNonExemptCookies, type NonExemptCookieCount } from "./public-audit-non-exempt-cookies-classifier.js";
 import type { ConsentStageInput, ConsentStageLoadInput } from "./public-audit-v2-consent-stage-types.js";
 
 export const NO_NON_EXEMPT: NonExemptCookieCount = Object.freeze({
@@ -46,12 +46,40 @@ export function grumphyaInput(): ConsentStageInput {
   };
 }
 
+/** Hostname del sitio propio de DesarrolloSeguro: sus cookies son de primera parte para el clasificador. */
+const DESARROLLOSEGURO_HOSTNAME = "www.desarrolloseguro.org";
+
+/** Cookies propias técnicas sintéticas: el catálogo no las reconoce, así que cuentan como no reconocidas para D5. */
+const DESARROLLOSEGURO_TECHNICAL_COOKIES = [
+  { name: "ds_session", domain: DESARROLLOSEGURO_HOSTNAME },
+  { name: "ds_locale", domain: DESARROLLOSEGURO_HOSTNAME },
+];
+
 /**
- * Escenario desarrolloseguro.org: solo cookies propias técnicas exentas, que el catálogo no reconoce como no exentas.
- * Si hubiera cookies propias no reconocidas, darían indeterminate (U2 resuelto, dictamen #12, 3.b).
+ * Escenario desarrolloseguro.org: solo cookies propias técnicas exentas. Su recuento D5 sale del clasificador real con el
+ * hostname propio, no de una copia del escenario de grumphya.com.
  */
 export function desarrolloseguroInput(): ConsentStageInput {
-  return grumphyaInput();
+  const nonExempt = countNonExemptCookies(DESARROLLOSEGURO_TECHNICAL_COOKIES, DESARROLLOSEGURO_HOSTNAME);
+  return {
+    captureLocation: "EU",
+    cookiePolicy: "read",
+    loads: [cleanLoad({ nonExempt }), cleanLoad({ nonExempt })],
+  };
+}
+
+/**
+ * Variante de desarrolloseguro.org con una cookie propia no reconocida por el catálogo y no declarada en la política
+ * (dictamen #12, 3.b): la etapa da indeterminate con `unrecognized_undeclared`.
+ */
+export function desarrolloseguroWithUndeclaredCookieInput(): ConsentStageInput {
+  const nonExempt = countNonExemptCookies(DESARROLLOSEGURO_TECHNICAL_COOKIES, DESARROLLOSEGURO_HOSTNAME);
+  const unrecognizedKeys = [{ declaration: "undeclared" as const }];
+  return {
+    captureLocation: "EU",
+    cookiePolicy: "read",
+    loads: [cleanLoad({ nonExempt, unrecognizedKeys }), cleanLoad({ nonExempt, unrecognizedKeys })],
+  };
 }
 
 export function withLoads(

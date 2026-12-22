@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { classifyTrackerHost } from "./privacy-tracker-catalog.js";
+import { PRIVACY_TRACKER_CURATED_V1 } from "./privacy-tracker-curated-v1.js";
 import {
   findDomainSuffixMatch,
   hostBelongsToDomain,
@@ -70,5 +72,22 @@ describe("hostBelongsToDomain", () => {
     expect(hostBelongsToDomain("clarity.ms", "clarity.ms")).toBe(true);
     expect(hostBelongsToDomain("c.clarity.ms", "clarity.ms")).toBe(true);
     expect(hostBelongsToDomain("noclarity.ms", "clarity.ms")).toBe(false);
+  });
+});
+
+describe("regresión: una IP no coincide con ningún dominio del catálogo real", () => {
+  const curatedDomains: ReadonlySet<string> = new Set(
+    PRIVACY_TRACKER_CURATED_V1.flatMap((entry) => entry.hostnames.map((host) => host.toLowerCase())),
+  );
+
+  it.each(["10.0.0.1", "0.0.1", "0.1", "1", "192.168.1.10"])(
+    "«%s» no coincide por sufijo con ningún dominio curado (sufijos numéricos incluidos)",
+    (ip) => {
+      expect(findDomainSuffixMatch(ip, curatedDomains)).toBeNull();
+    },
+  );
+
+  it.each(["10.0.0.1", "192.168.1.10"])("«%s» no se reconoce como rastreador por el catálogo", (ip) => {
+    expect(classifyTrackerHost(ip).recognized).toBe(false);
   });
 });

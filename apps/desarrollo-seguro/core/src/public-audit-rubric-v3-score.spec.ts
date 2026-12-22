@@ -349,3 +349,36 @@ describe("assessPublicAuditScoreV3 - validación de entrada", () => {
     expect(JSON.stringify(value)).toBe(snapshot);
   });
 });
+
+describe("completitud con una dimensión no evaluada (documenta el comportamiento actual; no se cambia)", () => {
+  // La completitud solo depende de las etapas: una dimensión «no evaluada» no la vuelve «partial». Lo que sí impide el sello
+  // es que no todas las dimensiones estén evaluadas (`sealAllowed`).
+  it("una dimensión no evaluada con etapas resueltas: completeness complete, sin sello y sin provisionalidad", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_EVALUATED },
+      stages: STAGES_COMPLETE,
+    }));
+    expect(result).toMatchObject({ score: 75, completeness: "complete", provisional: false, sealAllowed: false });
+  });
+
+  it("una dimensión no evaluada más una etapa indeterminada: completeness partial y nota provisional", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: scored(50), legal: scored(100), performance: NOT_EVALUATED },
+      stages: [{ stageRef: "consent-before", state: "indeterminate" }],
+    }));
+    expect(result).toMatchObject({ score: 75, completeness: "partial", provisional: true, sealAllowed: false });
+  });
+
+  it("todas las dimensiones no evaluadas: sin nota, completeness complete y sin sello (la falta de nota no la cambia)", () => {
+    const result = assessPublicAuditScoreV3(input({
+      dimensions: { privacy: NOT_EVALUATED, legal: NOT_EVALUATED, performance: NOT_EVALUATED },
+    }));
+    expect(result).toMatchObject({
+      score: null,
+      unavailableReason: "no_evaluable_dimensions",
+      completeness: "complete",
+      provisional: false,
+      sealAllowed: false,
+    });
+  });
+});
