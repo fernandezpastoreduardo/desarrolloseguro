@@ -18,6 +18,10 @@ import {
   observationWith,
   observedBrowser,
 } from "./public-audit-v2-consent-stage-observation-fixtures.js";
+import { INTEGRATED_TRACKER_COOKIE_RECOGNIZER } from "./privacy-tracker-catalog.js";
+
+const adaptObservation = (observation: Parameters<typeof adaptConsentStageObservation>[0]) =>
+  adaptConsentStageObservation(observation, INTEGRATED_TRACKER_COOKIE_RECOGNIZER);
 
 /** Nombre de cookie sintético que nunca debe aparecer en la decisión. */
 const PROBE_COOKIE = "zz_probe_cookie_nombre";
@@ -28,7 +32,7 @@ const NOT_READ: ConsentStageCookiePolicyObservation = { state: "not_located" };
 
 /** Ejecuta el recorrido completo y devuelve la evidencia de cada etapa. */
 function run(observation: ConsentStageObservation) {
-  const stageInput = adaptConsentStageObservation(observation);
+  const stageInput = adaptObservation(observation);
   const decision = decideConsentStage(stageInput);
   return { stageInput, decision };
 }

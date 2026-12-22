@@ -55,3 +55,29 @@ describe("buildPublicAuditScoreV3PublicationSource", () => {
     expect(source.dimensions.performance).toEqual({ status: "scored", score: 81 });
   });
 });
+
+describe("buildPublicAuditScoreV3PublicationSource: etapa de consentimiento publicada (T5c, PR 2)", () => {
+  it("pasa el estado publicado de la etapa de consentimiento a la nota sin traducción", () => {
+    for (const state of ["not_applicable", "applicable", "indeterminate"] as const) {
+      expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [], consentStage: state }).consentStage).toBe(state);
+    }
+  });
+
+  it("sin etapa publicada, la etapa de consentimiento sigue indeterminada", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] }).consentStage).toBe("indeterminate");
+  });
+});
+
+describe("buildPublicAuditScoreV3PublicationSource: señal de ausencia (T5c, «Señal interna»)", () => {
+  it("pasa true, false y null de la señal interna a la fuente", () => {
+    for (const value of [true, false, null] as const) {
+      expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [], nonExemptCookiesBeforeChoice: value })
+        .nonExemptCookiesBeforeChoice).toBe(value);
+    }
+  });
+
+  it("sin señal, la fuente la marca como no determinable (null)", () => {
+    expect(buildPublicAuditScoreV3PublicationSource({ factGroups: [], rubricGroups: [] }).nonExemptCookiesBeforeChoice).toBeNull();
+  });
+});
+

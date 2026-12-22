@@ -121,7 +121,7 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement, onPhase);
         // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Con la lectura de política, su valor
         // publicable entra en el agregado (T5c, PR 1). Sin lectura o con la bandera apagada el informe no cambia.
-        const consentStage = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
+        const consent = dependencies.consentStage === true ? await observeConsentStage(dependencies, claim, signal) : undefined;
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         closeBrowserPhases(progress, live, browser);
@@ -132,7 +132,8 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
         const result = assembleIncompleteProcessorResultV2({
           measurement: assembled, capture, targetUrl: claim.targetUrl, captureCauseCode: browser.captureCauseCode, createId,
           ...(browser.diagnostic === undefined ? {} : { browserDiagnostic: browser.diagnostic }),
-          ...(consentStage === undefined ? {} : { consentStage }),
+          ...(consent === undefined ? {} : { consentStage: consent.consentStage }),
+          ...(consent === undefined ? {} : { nonExemptCookiesBeforeChoice: consent.nonExemptCookiesBeforeChoice }),
           ...(dependencies.scoreV3 === undefined ? {} : { scoreV3: dependencies.scoreV3 }),
         });
         progress.emit("assembly", "completed");
@@ -147,6 +148,12 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
   };
 }
 
+/** Resultado interno de la etapa: el valor publicable y la señal de ausencia, que no se publica. */
+type ObservedConsentStage = {
+  readonly consentStage: PublicAuditPublishedConsentStageV2;
+  readonly nonExemptCookiesBeforeChoice: boolean | null;
+};
+
 /**
  * Etapa de consentimiento de la bandera encendida: dos cargas y la lectura de la política. Unas cargas fallidas se
  * publican como `indeterminate` con motivo `observation_failed` (causa concreta). Sin lectura de política no hay
@@ -156,22 +163,25 @@ async function observeConsentStage(
   dependencies: PublicAuditV2BrowserProcessorDependencies,
   claim: PublicAuditProcessorClaimV2,
   signal: AbortSignal,
-): Promise<PublicAuditPublishedConsentStageV2 | undefined> {
+): Promise<ObservedConsentStage | undefined> {
   const consentLoads = await observeConsentStageLoads(
     (url, stop, options) => dependencies.observeBeforeChoice(url, stop, options),
     claim.targetUrl,
     signal,
   );
   dependencies.onProgress({ stage: "consent_stage", code: consentLoads.ok ? "completed" : "failed" });
-  if (!consentLoads.ok) return { status: "indeterminate", motive: "observation_failed" };
+  if (!consentLoads.ok) {
+    return { consentStage: { status: "indeterminate", motive: "observation_failed" }, nonExemptCookiesBeforeChoice: null };
+  }
   if (dependencies.readCookiePolicy === undefined) return undefined;
   const decision = await decideConsentStageFromLoads({
     loads: consentLoads.loads,
     siteHostname: claim.hostname,
     readCookiePolicy: dependencies.readCookiePolicy,
+    recognizer: dependencies.catalog.classifier,
   });
   dependencies.onProgress({ stage: "consent_stage", code: decision.code });
-  return decision.consentStage;
+  return { consentStage: decision.consentStage, nonExemptCookiesBeforeChoice: decision.nonExemptCookiesBeforeChoice };
 }
 
 /**

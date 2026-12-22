@@ -11,6 +11,7 @@ import type { PublicAuditPublishedConsentStageV2 } from "@desarrolloseguro/core/
 import type { PassiveCookiePolicyResult, PassiveCookiePolicyRecord } from "./public-audit-v2-cookie-policy-passive-record.js";
 import type { PolicyPageLink } from "./public-audit-v2-cookie-policy-link-selector.js";
 import type { PassiveCookiePolicyInput } from "./public-audit-v2-cookie-policy-passive-read.js";
+import type { TrackerCookieRecognizer } from "./privacy-tracker-catalog.js";
 import { consentStageCookiePolicyOf } from "./public-audit-v2-consent-stage-cookie-policy.js";
 import type { ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
 import { publishConsentStage } from "./public-audit-v2-consent-stage-publication.js";
@@ -21,6 +22,8 @@ export type ConsentStageDecisionCode = "decided" | "indeterminate" | "policy_fai
 export type ConsentStageDecisionResult = {
   readonly code: ConsentStageDecisionCode;
   readonly consentStage: PublicAuditPublishedConsentStageV2;
+  /** Señal interna de la etapa de ausencia (no publicada). Spec T5c, «Señal interna». */
+  readonly nonExemptCookiesBeforeChoice: boolean | null;
 };
 
 export type ReadCookiePolicy = (input: PassiveCookiePolicyInput) => Promise<PassiveCookiePolicyResult>;
@@ -29,6 +32,8 @@ export async function decideConsentStageFromLoads(input: {
   loads: readonly [ConsentStagePublicationLoad, ConsentStagePublicationLoad];
   siteHostname: string;
   readCookiePolicy: ReadCookiePolicy;
+  /** Catálogo del procesador: clasifica las cookies de la etapa (Q19). */
+  recognizer: TrackerCookieRecognizer;
 }): Promise<ConsentStageDecisionResult> {
   const links = policyLinksOf(input.loads[0]);
   let policyFailed = false;
@@ -39,11 +44,14 @@ export async function decideConsentStageFromLoads(input: {
     policyFailed = true;
     policy = { status: "not_read", reason: "inaccessible" };
   }
-  const publication = publishConsentStage({ loads: input.loads, cookiePolicy: consentStageCookiePolicyOf(policy) });
+  const publication = publishConsentStage(
+    { loads: input.loads, cookiePolicy: consentStageCookiePolicyOf(policy) },
+    input.recognizer,
+  );
   const code: ConsentStageDecisionCode = policyFailed
     ? "policy_failed"
     : publication.diagnostic === null ? "decided" : "indeterminate";
-  return { code, consentStage: publication.consentStage };
+  return { code, consentStage: publication.consentStage, nonExemptCookiesBeforeChoice: publication.nonExemptCookiesBeforeChoice };
 }
 
 /** Enlaces de la portada recogidos en la captura de la carga. Sin captura de enlaces, no hay candidatos. */

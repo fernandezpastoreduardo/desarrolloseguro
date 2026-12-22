@@ -20,6 +20,8 @@ export type PublicAuditIncompleteResultInputV2 = {
   consentStage?: PublicAuditPublishedConsentStageV2;
   /** Nota V3 (T5b). Ausente o apagada, el resultado no cambia. */
   scoreV3?: PublicAuditScoreV3PublicationOption;
+  /** Señal interna de la etapa de ausencia (spec T5c). No se publica. */
+  nonExemptCookiesBeforeChoice?: boolean | null;
 };
 
 /**
@@ -37,6 +39,7 @@ export function assembleIncompleteProcessorResultV2(input: PublicAuditIncomplete
     captureCauseCode: input.captureCauseCode,
     ...(input.consentStage === undefined ? {} : { consentStage: input.consentStage }),
     ...(input.scoreV3 === undefined ? {} : { scoreV3: input.scoreV3 }),
+    ...(input.nonExemptCookiesBeforeChoice === undefined ? {} : { nonExemptCookiesBeforeChoice: input.nonExemptCookiesBeforeChoice }),
   });
   return {
     outcome: "incomplete",
