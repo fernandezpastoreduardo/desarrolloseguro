@@ -9,6 +9,7 @@ import {
   type PublicAuditV2BrowserCoordinatorSocketOptions,
 } from "./public-audit-v2-browser-coordinator-exchange.js";
 import type { PublicAuditTrackerCatalogV2 } from "./public-audit-v2-tracker-recognition-annotator.js";
+import type { PublicAuditScoreV3PublicationOption } from "./public-audit-v2-score-v3-publication.js";
 
 export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   runner: PublicAuditTransportRunnerV2;
@@ -27,6 +28,8 @@ export type CreatePublicAuditV2BrowserProcessorFromCoordinatorOptions = {
   consentStage?: boolean;
   /** Pide la etapa de rendimiento (tarea 7b) como ejecución aparte del coordinador. Apagado por defecto. */
   performance?: boolean;
+  /** Nota V3 (T5b). Ausente o apagada, el informe no cambia. */
+  scoreV3?: PublicAuditScoreV3PublicationOption;
 };
 
 /** Procesador V2 con navegador cuya observación previa a la elección la ejecuta el coordinador por su socket. */
@@ -43,6 +46,7 @@ export function createPublicAuditV2BrowserProcessorFromCoordinator(
     cookieless: options.cookieless,
     legitimateInterestOptions: options.legitimateInterestOptions,
     consentStage: options.consentStage,
+    ...(options.scoreV3 === undefined ? {} : { scoreV3: options.scoreV3 }),
     observeBeforeChoice: (targetUrl, signal, observeOptions) => client.observe(targetUrl, signal, observeOptions),
     // Sin la bandera no se entrega dependencia: el procesador no ejecuta la etapa ni abre ningún contexto de rendimiento.
     ...(options.performance === true ? { measurePerformance: (targetUrl: string, signal: AbortSignal) => client.measurePerformance(targetUrl, signal) } : {}),

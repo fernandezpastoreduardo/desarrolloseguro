@@ -307,3 +307,15 @@ queda pendiente de un daemon local activo.
 
 `pnpm install` activa los hooks de `.husky/` (`core.hooksPath`). Al hacer commit se ejecutan lint, typecheck, tests y build solo de los paquetes que has tocado y de los que dependen de ellos; si tocas scripts, Dockerfile, lockfile o workflows se ejecuta `pnpm quality:check` completo, y un commit solo de documentación no ejecuta nada. Al hacer push se ejecutan `pnpm migrations:check` y `pnpm quality:check` completos, así que todas las pruebas pasan antes de que el código salga de tu máquina. Para saltarte un hook en un caso excepcional puedes usar `--no-verify`, pero el CI sigue aplicando todos los gates.
 
+### Semáforo de suites pesadas
+
+Varios worktrees o agentes pueden lanzar hooks a la vez y saturar el equipo (vitest y Chromium compiten por los núcleos y las pruebas fallan por timeout). Para evitarlo, la parte pesada de ambos hooks (typecheck, test, build y `quality:check` completo) se ejecuta dentro de una plaza de un semáforo común a toda la máquina:
+
+- Las plazas son directorios en `${TMPDIR:-/tmp}/ds-heavy-gate/slot-<n>`. Por defecto hay **3** plazas.
+- Cambia el número con `DS_HEAVY_GATE_SLOTS`, por ejemplo `DS_HEAVY_GATE_SLOTS=2 git commit ...`.
+- Si todas las plazas están ocupadas, el hook muestra `esperando plaza de suite pesada (n/N)` y espera con backoff. El tiempo máximo de espera es de 45 minutos y se configura con `DS_HEAVY_GATE_TIMEOUT_MS` (milisegundos). Al agotarlo el hook falla con un mensaje claro y **no ejecuta la suite sin plaza**.
+- Una plaza se libera siempre al terminar el hook, aunque falle o se interrumpa. Las plazas de procesos muertos, o de más de 6 horas, se recuperan solas.
+- `DS_HEAVY_GATE_DISABLED=1` salta el semáforo de forma explícita; úsalo solo cuando sepas que no hay otras suites en marcha.
+
+El módulo es `scripts/heavy-gate.mjs`; puedes envolver cualquier comando con `node scripts/heavy-gate.mjs -- <comando> [argumentos]`.
+
