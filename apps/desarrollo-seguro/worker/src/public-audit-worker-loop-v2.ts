@@ -1,5 +1,6 @@
 import { normalizeHostname } from "@desarrolloseguro/core";
 import type { PublicAuditRequestedUrl404AdmissionContextV1 } from "@desarrolloseguro/core";
+import { PUBLIC_AUDIT_V2_PROGRESS_CODES, PUBLIC_AUDIT_V2_PROGRESS_STAGES } from "@desarrolloseguro/core";
 import type { PublicAuditFailureCodeV1 } from "@desarrolloseguro/persistence/public-audit-job-store";
 import {
   type PublicAuditV2BrowserDiagnosticCode,
@@ -17,10 +18,6 @@ const DEFAULT_IDLE_DELAY_MS = 1_000;
 const DEFAULT_ERROR_DELAY_MS = 5_000;
 const DEFAULT_CLEANUP_GRACE_MS = RUNTIME_COORDINATOR_CLIENT_TIMEOUT_MS - RUNTIME_COORDINATOR_EXECUTION_TIMEOUT_MS;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u;
-const PROGRESS_STAGES = [
-  "target_resolution", "navigation", "capture", "consent", "deterministic_checks", "luna_analysis", "assembly",
-] as const;
-const PROGRESS_CODES = ["started", "completed", "partial", "unavailable", "failed"] as const;
 const FAILURE_CODES: readonly PublicAuditFailureCodeV1[] = [
   "capture_failed", "consent_incomplete", "deterministic_check_failed", "luna_unavailable",
   "report_validation_failed", "persistence_failed", "lease_expired",
@@ -37,8 +34,8 @@ export type PublicAuditJobClaimV2 = {
 export type PublicAuditProcessorClaimV2 = PublicAuditJobClaimV2 & { analysisId: string };
 
 export type PublicAuditJobProgressV2 = {
-  stage: (typeof PROGRESS_STAGES)[number];
-  code: (typeof PROGRESS_CODES)[number];
+  stage: (typeof PUBLIC_AUDIT_V2_PROGRESS_STAGES)[number];
+  code: (typeof PUBLIC_AUDIT_V2_PROGRESS_CODES)[number];
 };
 
 export type PublicAuditProcessorSuccessV2 = {
@@ -502,7 +499,7 @@ function isRequestedUrl404Context(
 
 function parseProgress(input: unknown): PublicAuditJobProgressV2 {
   if (!isPlainRecord(input) || !exactKeys(input, ["stage", "code"]) ||
-      !isOneOf(PROGRESS_STAGES, input.stage) || !isOneOf(PROGRESS_CODES, input.code)) {
+      !isOneOf(PUBLIC_AUDIT_V2_PROGRESS_STAGES, input.stage) || !isOneOf(PUBLIC_AUDIT_V2_PROGRESS_CODES, input.code)) {
     throw new Error("invalid_public_audit_progress");
   }
   return { stage: input.stage, code: input.code };

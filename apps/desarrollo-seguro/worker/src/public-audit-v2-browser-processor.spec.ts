@@ -103,9 +103,17 @@ describe("createPublicAuditV2BrowserProcessor", () => {
     expect(report.legalConsequences).toHaveLength(1);
     expect(report.sources.map(({ sourceRef }) => sourceRef)).toEqual(["es-lssi"]);
     expect(onProgress.mock.calls.map(([event]) => event)).toEqual([
+      { stage: "target_resolution", code: "started" },
+      { stage: "target_resolution", code: "completed" },
       { stage: "navigation", code: "started" },
+      { stage: "navigation", code: "completed" },
+      { stage: "deterministic_checks", code: "started" },
       { stage: "deterministic_checks", code: "completed" },
+      { stage: "capture", code: "started" },
       { stage: "capture", code: "completed" },
+      { stage: "consent", code: "unavailable" },
+      { stage: "luna_analysis", code: "unavailable" },
+      { stage: "assembly", code: "started" },
       { stage: "assembly", code: "completed" },
     ]);
   });
@@ -438,6 +446,28 @@ describe("createPublicAuditV2BrowserProcessor edge cases", () => {
 });
 
 describe("createPublicAuditV2BrowserProcessor afterReject diagnosis", () => {
+  it("progress of consent: completed when the rejected reading entered the report, partial when it was requested and not applied", async () => {
+    const applied = {
+      status: "applied" as const, observedAt: OBSERVED_AT, cookies: [analyticsCookie], webStorage: [],
+      thirdPartyRequests: [], pageLoad: "complete" as const, pendingRequestCount: 0,
+    };
+    const appliedRun = processor({ afterReject: true, observe: async () => observed({ afterReject: applied }) });
+    await appliedRun.instance.execute(CLAIM, signal());
+    expect(appliedRun.onProgress.mock.calls.map(([event]) => event).slice(-7)).toEqual([
+      { stage: "capture", code: "started" },
+      { stage: "capture", code: "completed" },
+      { stage: "consent", code: "started" },
+      { stage: "consent", code: "completed" },
+      { stage: "luna_analysis", code: "unavailable" },
+      { stage: "assembly", code: "started" },
+      { stage: "assembly", code: "completed" },
+    ]);
+
+    const notApplied = processor({ afterReject: true, observe: async () => observed({ afterReject: { status: "control_not_found" } }) });
+    await notApplied.instance.execute(CLAIM, signal());
+    expect(notApplied.onProgress).toHaveBeenCalledWith({ stage: "consent", code: "partial" });
+  });
+
   it.each([
     ["control_not_found", "after_reject_control_not_found"],
     ["control_ambiguous", "after_reject_control_ambiguous"],
