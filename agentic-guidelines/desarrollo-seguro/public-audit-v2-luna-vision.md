@@ -196,11 +196,51 @@ Por cada llamada se guarda un registro interno:
 
 **Retención (Q5, actualizada).** La captura original se conserva con la custodia de las specs de evidencias ([`public-audit-evidence-custody-v1.md`](public-audit-evidence-custody-v1.md) y [`public-audit-evidence-retention-v1.md`](public-audit-evidence-retention-v1.md), a revisar para reutilizar). Pasado el plazo se borra la imagen y el registro mínimo permanece: hash, momento, versión de modelo, `criteriaVersion` y resultado.
 
-**Retención (decidido por el desarrollador, modales 2026-12-21; régimen del abogado).** Por defecto, 30 días para la captura original y el registro de la llamada. Si la captura o el registro sostienen un hallazgo publicado, se conservan mientras el hallazgo permanezca publicado y 12 meses adicionales (candidato) o 3 años adicionales (incumplimiento acreditado). En reclamación, hasta su resolución y la finalización de los plazos aplicables. **Privacidad (decidido por el desarrollador, modales 2026-12-21).** Acceso solo interno: las evidencias no se sirven por la API pública. Borrado a solicitud del titular, salvo reclamación abierta (art. 17.3.e RGPD). Al guardar, se enmascaran los datos personales evidentes (correos y teléfonos). **Cambio pendiente de implementación.** LV5 y esta sección se ajustan a este régimen; el código actual sigue con 30 días fijos hasta que se implemente LV5.
+**Retención (decidido por el desarrollador, modales 2026-12-21; régimen del abogado).** Por defecto, 30 días para la captura original y el registro de la llamada. Si la captura o el registro sostienen un hallazgo publicado, se conservan mientras el hallazgo permanezca publicado y 12 meses adicionales (candidato) o 3 años adicionales (incumplimiento acreditado). En conservación excepcional (`legal_hold`), según la sección 8.1 (decidido por el abogado, sustituye a la decisión previa «hasta su resolución»). **Privacidad (decidido por el desarrollador, modales 2026-12-21).** Acceso solo interno: las evidencias no se sirven por la API pública. Borrado a solicitud del titular, salvo reclamación abierta (art. 17.3.e RGPD). Al guardar, se enmascaran los datos personales evidentes (correos, teléfonos y datos numéricos ambiguos; sección 8.1). **Estado.** El cálculo del régimen por clase está en el módulo puro `public-audit-luna-evidence-retention-v1.ts` (LV5), con la decisión de borrado y el enmascarado en sus módulos hermanos. Sin cableado: el código de captura sigue con 30 días fijos hasta que LV5 se cablee.
 
 **No se guarda:** cuerpo de la petición o respuesta del proveedor, la clave, cabeceras de autorización ni datos de la página más allá de la captura original.
 
 **Publicación (Q8).** El informe público muestra una línea de método: «reconocimiento visual asistido por IA, criterios vN» (con la versión de `criteriaVersion`). No publica el prompt, el modelo exacto por captura ni los motivos internos. El descargo específico del dictamen §4 se incluye en el informe con su texto literal; cualquier adaptación para la línea de método la decide el abogado.
+
+### 8.1 Conservación excepcional, cómputo, hashes y enmascarado (LV5b, dictamen #13 §3)
+
+Decidido por el abogado (dictamen #13, §3.a a §3.d, 2026-12-21; [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md)). Sustituye, en lo que se indica, la decisión previa del desarrollador «en reclamación, hasta su resolución» y la clase `reclamacion` de LV5. Módulos puros, sin base de datos ni cableado.
+
+**Conservación excepcional (`legal_hold`).**
+
+- Una evidencia afectada por una reclamación o por una necesidad probatoria justificada queda en estado `active`. Mientras esté activa no tiene vencimiento fijo.
+- El estado no se levanta por el transcurso del plazo ordinario ni por el cierre de una incidencia del sistema. Solo lo levanta `liftPublicAuditLunaLegalHoldV1`, con motivo no vacío, instante de levantamiento y fecha de revisión jurídica.
+- Tras el levantamiento, la expiración es la posterior entre el vencimiento ordinario de la clase y la fecha de revisión jurídica. Si la evidencia sigue publicada, no tiene vencimiento fijo.
+- Revisión periódica: mientras esté activa, la siguiente revisión vence 6 meses después de la última revisión (de fecha a fecha, en UTC).
+- Régimen ordinario sin cambios: `sin_hallazgo` 30 días desde la captura; `candidato_publicado`, 12 meses tras la retirada; `acreditado_publicado`, 36 meses tras la retirada. No se fijan automáticamente 12 o 36 meses desde la resolución de una reclamación.
+
+**Cómputo de meses.** Zona horaria UTC. El plazo se cuenta de fecha a fecha desde la fecha de origen, sumando directamente el total de meses; nunca se encadenan sumas mensuales. Si el día no existe en el mes de vencimiento, vence el último día de ese mes. Los cinco ejemplos del dictamen son pruebas del módulo de calendario.
+
+**Hashes y transformación.** Por cada fragmento se calculan `originalHash` (SHA-256 del texto original, en UTF-8) y `redactedHash` (SHA-256 del fragmento enmascarado). El original no se conserva: la salida contiene el fragmento enmascarado, los dos hashes y los metadatos de transformación (versión del enmascarador `2.0.0`, instante de la transformación y, por categoría con al menos una omisión, etiqueta y recuento). Un hash no es información anónima ni demuestra por sí solo la correspondencia con un original eliminado. El fragmento enmascarado no se presenta como copia íntegra.
+
+**Enmascarado.**
+
+- `CORREO ENMASCARADO`: correos electrónicos.
+- `TELÉFONO ENMASCARADO`: teléfonos con suficiente certeza, es decir, con prefijo internacional (`+CC` o `0034`) o con un número español de 9 cifras que empieza por 6-9 y aparece con contexto telefónico (`tel.`, `teléfono`, `móvil`, `llamar`, `WhatsApp`, `fax`).
+- `[DATO NUMÉRICO ENMASCARADO]`: número español de 9 cifras que empieza por 6-9 sin contexto telefónico. Es ambiguo y no se le atribuye la naturaleza de teléfono.
+- Pendiente de confirmar por el abogado: la etiqueta de `CORREO ENMASCARADO` y `TELÉFONO ENMASCARADO` va sin corchetes (como en el ejemplo del dictamen) y `[DATO NUMÉRICO ENMASCARADO]` con corchetes (como en el texto del dictamen §3.d). Se implementa tal cual.
+- Pendiente de confirmar por el abogado: el criterio de teléfono con contexto (prefijo `+CC`, `0034` o contexto telefónico en las 16 posiciones previas) frente a dato numérico ambiguo es una regla de implementación propia, no del dictamen. Un número de 9 cifras sin contexto se enmascara como dato numérico aunque sea un teléfono.
+- Excepciones (no se enmascaran como dato numérico): referencias normativas (`art.`, `Ley`, `Real Decreto`, `Reglamento`, `Directiva`, `Sentencia`, `BOE`), duraciones (cifras seguidas de `días`, `meses`, `años`, `segundos`...) e identificadores técnicos de cookies (cifras en la misma cláusula que `cookie`, `_ga`, `_fbp`, `ttp`...).
+- Las cifras pegadas a letras, dígitos, `_`, `/`, `=`, `?`, `&`, `#`, `%`, `@`, `.`, `+` o `-` no se enmascaran (URLs, identificadores, UUID, hashes, fechas, IP).
+- Fuera de alcance: nombres propios y direcciones no se detectan en texto libre. El enmascarado reduce datos evidentes, no garantiza anonimización. Si el enmascarado de un número ambiguo afecta a la capacidad probatoria de la evidencia, debe revisarse antes de usarla como fundamento de un hallazgo acreditado.
+
+**Borrado (`public-audit-luna-evidence-erasure-v1.ts`).** Recibe `claimOpen` y `legalHold`. Con reclamación abierta o con conservación activa, rechaza con motivo art. 17.3.e RGPD (`open_claim` o `legal_hold_active`). Con conservación levantada y sin reclamación abierta, procede. Decidido por el abogado, dictamen #13 §3.a: una conservación activa bloquea el borrado; antes solo bloqueaba la reclamación abierta.
+
+**Límites de LV5b.** No borra nada, no consulta base de datos y no agenda revisiones. El cableado (pendiente) decidirá cuándo se coloca o se levanta una conservación.
+
+**Criterios de aceptación LV5b.**
+
+1. Los cinco ejemplos de cómputo del dictamen y la suma directa de meses (31/01 + 2 meses = 31/03) se comprueban en pruebas.
+2. Una conservación activa no caduca con el paso del tiempo ni con el cierre de la incidencia, y su revisión vence a los 6 meses.
+3. El levantamiento exige motivo y fecha de revisión jurídica; la expiración es la posterior entre el vencimiento ordinario y esa fecha.
+4. El original no aparece en la salida de la transformación; los hashes coinciden con SHA-256 del original y del enmascarado.
+5. Las etiquetas y excepciones de enmascarado de esta sección tienen pruebas, incluidos los falsos positivos de URLs, UUID, hashes y fechas.
+6. Borrado: con conservación activa o reclamación abierta no procede (art. 17.3.e RGPD); con conservación levantada y sin reclamación abierta, procede.
 
 ## 9. Transporte, privacidad y seguridad (norma 9)
 
@@ -262,7 +302,7 @@ Cada tarea tiene su prueba, es revisable por separado y se ejecuta en el orden q
   - Pendiente de revisión: el cambio de viewport durante la captura puede disparar eventos `resize` en la página; el tiempo de observación crece unos segundos por carga.
 - **LV3.** Cliente de transporte: Responses por carga, con reintento (salvo `refusal`), tiempos y secuencia de la sección 7, errores clasificados, clave inyectada, tope diario de análisis (ubicación propuesta, a confirmar). Depende de LV1. Pruebas con `fetch` simulado (aceptación 5, 7, 8, 14). Bloqueado para el tope de cuerpo y el conteo del tope diario hasta responder las preguntas 12.2 B y C.
 - **LV4. Implementada (2026-12-21).** Combinador puro en worker: agregación de la sección 5.2 (`public-audit-v2-luna-visual-aggregate.ts`), hechos E1-E7 (`public-audit-v2-absence-evidence.ts`), tabla de la sección 6 (`public-audit-v2-absence-combiner.ts`) y topes con `Math.min` (`public-audit-v2-absence-score-caps.ts`). Pruebas puras para cada fila de la tabla y aceptación 1-4. Ambigüedades registradas en el PR: motivo interno `deterministic_not_evaluable` para `not_evaluable` + `absent` (la tabla no lo nombra) y motivo del indeterminado cuando varias capturas tienen motivos distintos (se toma el primero). La semántica de «present con aviso» (12.2 D) no está implementada: el combinador trata todo `present` como mecanismo visible, sin distinguir el gestor no visible antes de la instalación.
-- **LV5.** Evidencia y retención: almacenamiento interno de capturas, registro mínimo, retención y privacidad de la sección 8 (decidido 2026-12-21: 30 días por defecto; 12 meses o 3 años tras publicar un candidato o un incumplimiento acreditado; acceso interno; borrado por solicitud salvo reclamación; enmascarado de correos y teléfonos). Pendiente de implementación. Depende de LV2 y de la custodia de evidencias. Pruebas de retención (aceptación 9).
+- **LV5.** Evidencia y retención: almacenamiento interno de capturas, registro mínimo, retención y privacidad de la sección 8. **Retención nueva (decidido 2026-12-21; sustituye el plazo fijo de 30 días para todas las evidencias):** el plazo depende de la clase de la evidencia. `sin_hallazgo`: 30 días desde la captura. `candidato_publicado`: mientras el hallazgo esté publicado y 12 meses después de su retirada. `acreditado_publicado`: mientras esté publicado y 36 meses después de su retirada. `legal_hold` (conservación excepcional, sección 8.1): sin vencimiento fijo mientras esté activa. Sin retirada, una evidencia publicada no tiene vencimiento fijo. Los meses se suman en UTC y el día que no existe cae en el último del mes. Registro de búsqueda de la regla de ausencia de aviso: mismos plazos. Acceso solo interno; borrado a solicitud del titular salvo reclamación abierta (art. 17.3.e RGPD); enmascarado de correos y teléfonos al guardar. Módulos puros, sin cableado ni base de datos: `public-audit-luna-evidence-retention-v1.ts` (expiración por clase), `public-audit-luna-evidence-erasure-v1.ts` (decisión de borrado) y `public-audit-luna-evidence-masking-v1.ts` (enmascarado). LV5b implementada como módulos puros (sección 8.1). Pendiente el almacenamiento y el cableado. Depende de LV2 y de la custodia de evidencias. Pruebas de retención (aceptación 9).
 - **LV6.** Textos y presentación: línea de método, descargo del dictamen y ajuste de informe. Actualiza tests y fixtures que expresan el contrato anterior (norma 31). Depende de LV4 y de T5 de la spec de ausencia de aviso.
 - **LV7.** Integración con la bandera: recorrido completo con transporte simulado, con la bandera apagada (aceptación 11) y con la configuración de producción (aceptación 16). Depende de LV2-LV6. Quién puede cambiar la bandera: pregunta 12.2 E.
 - **LV8.** Documentación para humanos en `doc/` tras verificar, y limpieza de `wanna-bes.md` si procede. Depende de LV7.
@@ -335,3 +375,183 @@ Decisiones del desarrollador del 2026-12-21 (cierran la sección 12):
 - **Severidad (P16, decidido por el abogado, dictamen #10, sustituye a la decisión previa):** el tope 39 es tope propio de `grave`.
 - **Spec de ausencia de aviso (P17, hecho):** actualizada con el dictamen #10.
 - **Transferencia (P18, decidido por el desarrollador 2026-12-21):** se activa en producción y se revisa después; el abogado puede revisar el envío de capturas sin bloquear la activación.
+
+## 14. Dictamen #13 — decidido por el abogado, sustituye a la decisión previa (dictamen #13, 2026-12-21)
+
+Resoluciones del dictamen n.º 13 que afectan a Luna, a la conservación de evidencias (LV5) y al tratamiento de capturas. Dictamen completo: [`legal-dictamen-texts-controls-evidence.md`](legal-dictamen-texts-controls-evidence.md), secciones 2, 3, 7 y 10.
+
+### 14.1 Vocabulario de controles y criterio de mecanismo
+
+- Luna clasifica el control por función, contexto y significado, no solo por su texto. Aceptaciones admitidas: «Aceptar», «Aceptar todo», «Aceptar y continuar», «I accept», «Accept all», «Allow all», «Permitir todas», «Consentir». «De acuerdo» y «OK» son ambiguos: Luna examina la información asociada al control y, si no resuelve la ambigüedad, devuelve `indeterminate`.
+- Luna no pulsa controles ambiguos para comprobar su efecto.
+- Un enlace solo a la política no cuenta como control de configuración. «Ajustes» de un elemento ajeno a cookies no cuenta.
+- Decidido por el abogado, sustituye a la decisión previa (P13): cuenta como mecanismo presente un control visible de selección y confirmación de preferencias (`save_preferences`), aunque no contenga literalmente «Aceptar», «Rechazar» ni «Configurar».
+
+### 14.2 Hashes y original
+
+- Decidido por el abogado, sustituye a la decisión previa (P14, complemento): se registran `originalHash` (SHA-256 del fragmento original, calculado durante el procesamiento) y `redactedHash` (SHA-256 del fragmento enmascarado).
+- El original no se conserva de forma permanente. Solo se conserva en casos excepcionales, justificados y con acceso restringido.
+- Un hash no es información anónima ni demuestra por sí solo la correspondencia exacta con el fragmento transformado. La evidencia enmascarada no se presenta como copia íntegra del original.
+
+### 14.3 Conservación cuando hay reclamación (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: LV5 devolvía `null` mientras hubiera una reclamación. Ahora la evidencia afectada pasa al estado `legal_hold`:
+
+- Suspende la eliminación ordinaria mientras subsista la necesidad probatoria.
+- No se levanta automáticamente por el paso del plazo ordinario ni por el cierre de una incidencia en el sistema.
+- Se revisa periódicamente (por ejemplo, cada seis meses).
+- Fecha de eliminación: la posterior entre el vencimiento ordinario y el vencimiento de la conservación excepcional justificada.
+- Cómputo de plazos de fecha a fecha. Si el mes de vencimiento no tiene el día equivalente, se usa su último día (p. ej., 31/01/2027 + 1 mes = 28/02/2027). Zona horaria documentada y coherente.
+- Plazos internos de referencia: evidencia sin hallazgo, 30 días; candidato publicado, mientras esté publicado y 12 meses más; incumplimiento acreditado publicado, mientras esté publicado y 36 meses más.
+
+### 14.4 Enmascarado de fragmentos (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: el enmascarado no se limita a correos y teléfonos. Secuencia: original → `originalHash` → enmascarado documentado → `redactedHash` → conservación minimizada (fragmento enmascarado, hashes y metadatos de transformación, con versión del enmascarador y fecha).
+
+- Textos de sustitución, entre corchetes (decidido por el abogado, sustituye a la decisión previa; dictamen #14, 4.a; tabla en la spec de política de cookies, 17.5): `[CORREO ENMASCARADO]`, `[TELÉFONO ENMASCARADO]` y, para números ambiguos sin contexto suficiente, `[DATO NUMÉRICO ENMASCARADO]`. Las etiquetas sin corchetes de esta sección quedan sin efecto.
+- Excepciones que no se enmascaran: referencias normativas, duraciones, identificadores técnicos de cookies y valores imprescindibles para interpretar la evidencia.
+- Si el enmascarado elimina información necesaria para acreditar el hallazgo, la evidencia se considera insuficiente, salvo conservación excepcional del original con acceso restringido y justificación específica.
+- Los datos personales de terceros (nombres, fotografías, direcciones, identificadores, datos de formularios, datos de menores y categorías especiales) se enmascaran o se evitan según la tabla 7.a del dictamen y la sección 15.6 de la spec de política.
+
+### 14.5 Funcionalidades desactivadas hasta cumplir la sección 10 del dictamen (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: las decisiones «se activa en producción y se revisa después» (P15 y P18) quedan sin efecto. Las siguientes funcionalidades permanecen **desactivadas** hasta cumplir las condiciones de la sección 10 del dictamen:
+
+1. Envío a Luna de capturas que puedan contener datos personales (transporte de visión, P18).
+2. Uso de Luna para verificar la regla de ausencia de aviso (`absent`) mientras dependa del envío de capturas con datos personales.
+3. Conservación de capturas originales en LV5 o en el proveedor de IA, salvo excepción justificada con acceso restringido.
+4. Activación en producción de Luna sin evaluación contractual del proveedor. La política del proveedor (P15) ya no «no bloquea»: su activación queda condicionada a esa evaluación.
+5. Publicación de capturas originales.
+
+Siguen permitidos: el detector determinista local y el envío de regiones minimizadas sin datos personales. **Decidido por el abogado, sustituye a la decisión previa (dictamen #14, 6.d):** el envío de capturas completas deja de estar permitido por defecto; queda desactivado hasta la excepción de la sección 15.1. Las capturas con datos personales innecesarios no se envían (desaconsejado).
+
+### 14.6 Pendientes no decididos
+
+- Base jurídica propia de DesarrolloSeguro para los tratamientos de datos personales de terceros.
+- Evaluación contractual del proveedor de IA (condición jurídica, conservación, subencargados, transferencias internacionales).
+- Evaluación de impacto (art. 35 RGPD), cuando proceda.
+- Estado final de las funcionalidades de la lista 14.5 tras cumplir la sección 10.
+
+## 15. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 que afectan a la activación de Luna, a sus garantías y a la conservación de evidencias (`legal_hold`). Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), secciones 6 y 7. Consulta de origen: [`legal-consulta-10-texts-catalog-luna.md`](legal-consulta-10-texts-catalog-luna.md).
+
+**Lectura general.** La desactivación del almacenamiento por el proveedor, la ausencia de herramientas externas y la prohibición de redirecciones son medidas favorables, pero no sustituyen las obligaciones del RGPD. Hay que distinguir el tratamiento local de las capturas de su comunicación posterior al proveedor de IA. La activación de Luna queda condicionada a lo siguiente.
+
+### 15.1 Modalidad de activación: regiones minimizadas (dictamen §6.d)
+
+- **Modalidad ordinaria:** envío exclusivo de regiones necesarias, recortadas y minimizadas en local. Es la única modalidad que se activa inicialmente.
+- **Captura completa:** bloqueada por defecto. Decidido por el abogado, sustituye a la decisión previa de la sección 14.5 (captura completa sin datos personales admisible). Solo se admite el envío excepcional de captura completa minimizada y justificada cuando exista un procedimiento de minimización fiable y una justificación específica de necesidad. Si no existe ese procedimiento, la modalidad permanece desactivada sin impedir el uso de Luna sobre regiones acotadas.
+- **Procedimiento aprobado:** comprobaciones deterministas locales (DOM, árbol de accesibilidad y geometría) → identificación de regiones relevantes (avisos, diálogos, controles y textos asociados) → recorte y minimización local → región apta: enviar a Luna; región no apta: enmascarar o no enviar.
+- **No se implementa un detector universal** de rostros, nombres, formularios o datos personales. La obligación consiste en limitar los datos tratados a lo necesario y aplicar medidas proporcionadas al riesgo.
+
+| Tipo de región | Requisito mínimo |
+|---|---|
+| Región del aviso sin datos personales | Envío admisible |
+| Región con correo o teléfono personal | Enmascarado previo si no resulta necesario |
+| Región con nombres personales innecesarios | Enmascarado previo |
+| Región con fotografías o rostros innecesarios | Exclusión o enmascarado |
+| Región con campos de formularios cumplimentados | Exclusión o enmascarado |
+| Región con datos de menores | Evitar el envío ordinario |
+| Región con categorías especiales de datos | Evitar el envío ordinario |
+| Captura completa | Justificación específica de necesidad y medidas de minimización adecuadas (excepción de 15.1) |
+
+**Ausencia de aviso.** Cuando no se localiza ningún aviso puede no existir una región que remitir; eso no autoriza el envío de la captura completa. Orden de comprobación:
+
+| Prioridad | Técnica |
+|---|---|
+| 1 | Inspección determinista del DOM y del árbol de accesibilidad |
+| 2 | Identificación local de elementos superpuestos, diálogos y regiones fijas |
+| 3 | Reconocimiento visual local, cuando esté disponible |
+| 4 | Envío de regiones candidatas previamente minimizadas |
+| 5 | Envío excepcional de captura completa minimizada y justificada (15.1) |
+| 6 | Resultado indeterminado si no puede realizarse una comprobación suficiente |
+
+La ausencia de regiones candidatas no es prueba autónoma de que no exista un mecanismo de consentimiento. Este punto se aplica también a la regla de ausencia de aviso (spec de ausencia de aviso, sección 10).
+
+### 15.2 Condiciones de activación en producción (dictamen §6, lista de diez)
+
+Luna no se activa en producción hasta que se cumplan las diez condiciones:
+
+1. Evaluación documentada del interés legítimo y de las bases jurídicas aplicables (15.3).
+2. Evaluación de riesgos y decisión motivada sobre la necesidad de EIPD (15.5).
+3. Acuerdo de tratamiento de datos aplicable al servicio y endpoint concretos, o acreditación de un flujo exclusivamente anónimo (15.4).
+4. Verificación de retención, entrenamiento, subencargados y ubicación del procesamiento (15.4).
+5. Envío ordinario limitado a regiones necesarias y minimizadas (15.1).
+6. Bloqueo de capturas completas cuando no puedan minimizarse adecuadamente (15.1).
+7. Validación estructurada de las respuestas de Luna mediante reglas deterministas.
+8. Resultado indeterminado ante evidencias insuficientes.
+9. Documentación del flujo de datos, controles de acceso y conservación.
+10. Información de privacidad actualizada y registro de actividades cuando resulte exigible.
+
+**Resolución.** Es jurídicamente viable activar Luna inicialmente en la modalidad restringida de regiones minimizadas, una vez cumplidas las condiciones. No se autoriza inicialmente el envío indiscriminado de capturas completas.
+
+### 15.3 Base jurídica y evaluación de interés legítimo (dictamen §6.a)
+
+- **Base jurídica.** Para la captación incidental de datos de terceros, interés legítimo del art. 6.1.f RGPD, previa evaluación documentada. Para los datos del cliente necesarios para ejecutar el servicio contratado, art. 6.1.b cuando el interesado sea parte del contrato. Para conservar evidencias frente a reclamaciones, art. 6.1.f. Para obligaciones legales concretas, art. 6.1.c. Las categorías especiales requieren además una excepción del art. 9.2 RGPD.
+- La autorización del titular del dominio fundamenta la relación con él, pero no autoriza a tratar datos de terceros.
+- **Plantilla de evaluación (documento interno, tarea derivada).** Campos obligatorios: finalidad (reconocimiento de controles y elementos informativos de la auditoría); interés legítimo (prestación del servicio y acreditación de resultados); necesidad (por qué las comprobaciones deterministas no bastan en ciertos casos); alternativas (DOM, árbol de accesibilidad, extracción textual y recortes locales); datos potencialmente tratados (información visible incidentalmente); personas afectadas (titulares, empleados, usuarios y otros terceros); riesgos (captación innecesaria, comunicación externa, conservación y errores de reconocimiento); garantías (minimización, enmascarado, acceso restringido y limitación de conservación); ponderación; conclusión (autorizado, condicionado o rechazado).
+- La evaluación debe examinar las obligaciones de información de los arts. 13 y 14 RGPD, incluida la posible aplicación justificada del art. 14.5. No se exige recabar el consentimiento individual de quienes aparezcan incidentalmente cuando exista otra base jurídica válida.
+
+### 15.4 Evaluación contractual del proveedor de IA (dictamen §6.b)
+
+Cuando el proveedor actúa como encargado, las condiciones públicas ordinarias no bastan: el art. 28.3 RGPD exige contrato u otro instrumento jurídico vinculante. Un acuerdo de tratamiento electrónico incorporado válidamente a las condiciones del servicio puede satisfacerlo.
+
+Requisitos contractuales mínimos (todos obligatorios): identificación de la entidad jurídica prestadora; condición de encargado o responsable; acuerdo de tratamiento conforme al art. 28 cuando actúe como encargado; tratamiento según instrucciones documentadas; confidencialidad; medidas de seguridad; regulación de subencargados; asistencia en el ejercicio de derechos; asistencia ante incidentes; eliminación o devolución de datos; información sobre transferencias internacionales; posibilidad de acreditar el cumplimiento. Fundamento: arts. 28, 29, 32 y 44 a 49 RGPD.
+
+| Medida actual | Valoración |
+|---|---|
+| Almacenamiento desactivado | Favorable, sujeto a verificación contractual |
+| Herramientas externas desactivadas | Favorable |
+| Redirecciones prohibidas | Favorable |
+| Ausencia de navegación autónoma del modelo | Favorable |
+| Ausencia de reutilización para entrenamiento | Debe verificarse |
+| Retención por motivos de seguridad o prevención de abusos | Debe verificarse |
+| Ubicación del procesamiento | Debe verificarse |
+| Acceso remoto desde terceros países | Debe verificarse |
+| Acuerdo de tratamiento de datos | Pendiente de comprobación |
+
+- Una opción de almacenamiento desactivado no acredita la ausencia de retención operativa, registro de seguridad o acceso del proveedor.
+- DesarrolloSeguro ha fijado como criterio propio el uso de infraestructura y servicios dentro del EEE. Debe comprobarse que el proveedor lo satisface. La existencia de mecanismos de transferencia internacional válidos no convierte en compatibles con esa política los tratamientos fuera del EEE.
+- Excepción: si se garantiza que la información remitida no contiene datos personales ni permite razonablemente identificar a personas físicas, el art. 28 no es exigible respecto de ese flujo. El tratamiento local previo de las capturas originales sigue sujeto al RGPD.
+- Resolución: antes de activar Luna debe verificarse el acuerdo aplicable al servicio y endpoint concretos, salvo que se acredite que el flujo remitido es exclusivamente anónimo.
+
+### 15.5 Evaluación de impacto (dictamen §6.c)
+
+No es automáticamente obligatoria por el uso de IA, pero sí se exige una evaluación previa documentada del riesgo que determine si procede la EIPD (art. 35 RGPD; criterios de la AEPD), con fundamentación de la decisión. Esa evaluación es la plantilla de tarea derivada de la sección 17.8 de la spec de política de cookies.
+
+| Escenario | Dictamen |
+|---|---|
+| Envío exclusivo de regiones sin datos personales | No se exige EIPD por ese envío; se evalúa el tratamiento local previo |
+| Captación incidental limitada y minimizada, sin alto riesgo probable | Puede bastar una evaluación documentada de riesgos y necesidad de EIPD |
+| Capturas completas remitidas sistemáticamente con datos personales | Evaluación reforzada; puede resultar obligatoria la EIPD |
+| Tratamiento a gran escala de categorías especiales | EIPD obligatoria (art. 35.3.b) |
+| Alto riesgo probable | EIPD obligatoria |
+| Alto riesgo residual no mitigable suficientemente | Consulta previa a la autoridad de control (art. 36) |
+
+Factores de riesgo a valorar: uso de IA; auditorías automatizadas de múltiples dominios (según escala y alcance); captación incidental de datos personales; tratamiento sistemático de datos de personas; captación de datos de menores o de categorías especiales (riesgo elevado); comunicación a un proveedor externo; elaboración de perfiles o decisiones automatizadas sobre personas físicas (pueden determinar la necesidad de EIPD). Factores favorables: evaluación de sitios web y no de personas; minimización local previa; envío exclusivo de regiones necesarias; conservación limitada.
+
+Para una conclusión definitiva faltan el volumen previsto de auditorías, el número y naturaleza de las capturas, los tipos de sitios admitidos y el flujo exacto remitido al proveedor.
+
+### 15.6 Enmascarado de capturas
+
+Las etiquetas entre corchetes y la regla de nueve cifras están en la spec de política de cookies, sección 17.5. Las capturas se enmascaran antes de cualquier envío a Luna y antes de conservarse; el enmascarado es opaco e irreversible.
+
+### 15.7 Conservación excepcional: `legal_hold` (dictamen §7)
+
+Concreta lo previsto en la sección 14.3. Decidido por el abogado, sustituye a la decisión previa de la sección 14.3 en lo referente a quién puede levantar el estado: no hace falta un abogado externo; el levantamiento es una decisión interna documentada por una persona expresamente autorizada.
+
+- **Quién decide.** Responsable de DesarrolloSeguro o persona delegada, que autoriza el levantamiento. El responsable técnico lo ejecuta. El asesor jurídico valora controversias y procedimientos complejos. El delegado de protección de datos, si existe, asesora y supervisa sin sustituir la decisión del responsable. El proceso automatizado ejecuta la eliminación una vez autorizada y vencidos los plazos. En una organización pequeña una misma persona puede asumir varias funciones si queda documentada su capacidad.
+- **Registro mínimo del levantamiento:** identificador de la reclamación; evidencias afectadas; motivo de la conservación excepcional; estado de la reclamación; motivo del levantamiento; plazo ordinario restante; persona autorizante; fecha y hora; resultado (mantener, levantar o revisar posteriormente).
+- Con procedimiento judicial o administrativo pendiente, obligación específica de conservación o controversia relevante, se recomienda revisión jurídica antes de levantar.
+- El levantamiento no implica eliminación inmediata: se comprueba si sigue vigente el plazo ordinario.
+- **Revisión semestral.** Anotación electrónica trazable; no se exige firma cualificada ni manuscrita. Registro mínimo: identificador del `legal_hold`; fecha y hora de la revisión; persona revisora; estado de la reclamación; justificación de la conservación restante; decisión adoptada; fecha de la próxima revisión si continúa activo. Se recomiendan registros protegidos frente a modificaciones no autorizadas y un historial de decisiones. La periodicidad semestral es un criterio interno; caben revisiones anticipadas por cambios relevantes. Fundamento: arts. 5.1.e, 5.2, 17.3.e, 24 y 32 RGPD.
+- Cómputo de plazos de fecha a fecha, como en 14.3.
+
+### 15.8 Pendientes no decididos
+
+- Base jurídica propia para los tratamientos de datos de terceros (15.3).
+- Acuerdo contractual aplicable al proveedor, retención, entrenamiento, subencargados y ubicación del procesamiento (15.4).
+- Volumen previsto de auditorías y flujos de capturas, necesarios para resolver la exigibilidad de la EIPD (15.5).
+- Estado final de las funcionalidades de 14.5 tras cumplir las condiciones de 15.2.
+- Tareas derivadas LV5c (enmascarado y `legal_hold`) y regiones minimizadas: sección 17.8 de la spec de política de cookies.

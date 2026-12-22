@@ -29,8 +29,10 @@ Fuera de alcance: decidir si una cookie o un host implica tratamiento de datos, 
    - el nombre está en `firstPartyNames`, el llamador indica el hostname del sitio y el dominio de la cookie es ese sitio o un ancestro con al menos dos etiquetas.
    - Matomo no define `firstPartyNames`: la versión autoalojada usa los mismos nombres y atribuiría cookies de sitios ajenos. Meta Pixel no incluye `www.facebook.com` entre sus hostnames.
 8. Un `cookieNames` vacío significa que no hay nombres verificados en la fuente oficial; no se inventan.
-9. Los datos curados deben tener `reviewedAt` y `sourceUrl` https.
-10. `classifyTrackerHost` devuelve `providerId`, categoría y dominio coincidente para hosts curados. Reconocer un host o un nombre de cookie no prueba transmisión de datos.
+9. Los datos curados deben tener `sourceUrl` https y `sourceVerifiedAt` (fecha de la última comprobación de la fuente). Los campos de referencia (`referenceProvider`, `referencePurpose`, `referenceDuration`) describen lo que dice la fuente y son distintos de lo observado en la sesión; no los rellena el clasificador.
+10. `pendingVerificationCookieNames` documenta nombres que aparecen en una fuente sin acreditar que sean cookies; no clasifican.
+11. La atribución publicable (`privacy-tracker-attribution.ts`) es una función pura que devuelve el texto admitido por el dictamen n.º 13, 5.c para la evidencia declarada por el llamador. No está conectada al informe.
+12. `classifyTrackerHost` devuelve `providerId`, categoría y dominio coincidente para hosts curados. Reconocer un host o un nombre de cookie no prueba transmisión de datos.
 
 ## Criterios de aceptación
 
@@ -47,4 +49,52 @@ Fuera de alcance: decidir si una cookie o un host implica tratamiento de datos, 
 - Nombres de cookie verificados en documentación oficial (2026-12-16): Meta `_fbp` (propia del sitio), TikTok `_ttp`, `ttcsid_*`, `ttclid` (propias del sitio) y Clarity `_clck`/`_clsk` (propias del sitio, confirmado en la página oficial). Google Analytics `_ga` y `_ga_<container-id>` (patrón `_ga_*`) se reconocen como propias del sitio: la ayuda oficial de GA4 ([Cookie usage on websites](https://support.google.com/analytics/answer/11397207)) declara que sus etiquetas usan cookies de primera parte. Las cookies adicionales de la vinculación con Google Ads no se nombran en esa página y no se registran; `_gid`, `_gat` y `_fbc` tampoco.
 - Hotjar (verificado en navegador el 2026-12-16): las cookies del Tracking Code (`_hjSessionUser_*`, `_hjSession_*`, `_hjHasCachedUserAttributes`, `_hjUserAttributesHash`, `_hjCookieTest`, `_hjLocalStorageTest`, `_hjSessionStorageTest`, `_hjTLDTest`, `_hjClosedSurveyInvites`, `_hjDonePolls`, `_hjMinimizedPolls`) se registran como primera parte porque la fuente lo declara literalmente; los hosts `hotjar.com` y `hotjar.io` proceden de su plantilla CSP oficial. Las claves de almacenamiento web (`web_storage`) se reconocen por host como cualquier petición; si el host no reconoce nada, se clasifican por su nombre con la regla de cookie (ver `public-audit-v2-browser-before-choice-facts.md`, «Reconocimiento de rastreador»). Así `_hjSessionStorageTest` en `sessionStorage` del propio sitio se reconoce como Hotjar (dictamen jurídico 2026-12-18: almacenamiento no necesario, genera hallazgo). El catálogo declara la categoría de Hotjar como `heatmap`.
 - X Pixel (verificado en navegador el 2026-12-16): hosts `ads-twitter.com`, `ads-api.twitter.com` y `analytics.twitter.com`, literales en la guía oficial de seguimiento de conversiones (script `static.ads-twitter.com/uwt.js` y nota CSP). No se incluyen `platform.twitter.com` ni `t.co`, que también sirven embeds y enlaces. La guía cita una «first-party cookie» para `twclid` sin nombre literal y la página oficial de cookies de X solo describe cookies en dominios de X, así que el píxel no tiene cookies registradas.
+- Pinterest (2026-12-21): `_pin_unauth` (primera parte) y `_pinterest_ct_ua` (tercera parte, sobre el dominio `ct.pinterest.com`) en la entrada `pinterest-tag`, según la página oficial "Parámetros de etiquetas y cookies de Pinterest" (categoría publicidad, un año de referencia). TikTok `ttp` pasa a `pendingVerificationCookieNames` hasta verificar una fuente que la identifique como cookie; `_ttp` sigue reconocida por el píxel.
 - Ampliación social (2026-12-21, categoría `social`, decisión del desarrollador): las cookies de redes sociales cuentan como seguimiento cuando se instalan en la primera carga limpia. Entradas: LinkedIn (`linkedin-social`: `bcookie`, `bscookie`, `lidc`; host `linkedin.com`), TikTok (`tiktok-social`: `ttwid`, `ttp`; host `tiktok.com`), YouTube (`youtube-embed`: `VISITOR_INFO1_LIVE`, `__Secure-YENID`, `__Secure-ROLLOUT_TOKEN`; host `youtube.com`) y ShareThis (`sharethis`: `_stid`, `_stidv`; host `sharethis.com`). Cada entrada tiene `reviewedAt: "2026-12-21"` y una `sourceUrl` oficial de la que se han extraído los nombres. Criterio de inclusión de nombres: solo los que la fuente oficial declara literalmente en ese proveedor; las cookies con finalidad declarada funcional, de seguridad o de servicio no se registran (TikTok `sid_tt`, `locale`, `default_lang`, `security_verification_ticket`; YouTube `PREF`, `YSC`, `__Secure-YEC`, `AEC`, `__Secure-YNID`). Quedan fuera por no verificarse en fuente oficial: Meta social plugins, X, Pinterest y AddThis. El clasificador T3 no cambia. La versión de curación sigue siendo `v1`, identificada por el nombre del fichero: no hay campo de versión que subir.
+
+## 7. Dictamen #14 — decidido por el abogado, sustituye a la decisión previa (dictamen #14, 2026-12-21)
+
+Resoluciones del dictamen n.º 14 sobre el catálogo de tecnologías. Dictamen completo: [`legal-dictamen-14-texts-catalog-luna.md`](legal-dictamen-14-texts-catalog-luna.md), sección 5. Resumen de la decisión en la spec de política de cookies, sección 17.6.
+
+### 7.1 Incorporación de `_epik`, `_derived_epik` y `_pin_aem`
+
+Favorable a incorporarlas como tecnologías ordinariamente no exentas, sin perjuicio de acreditar su utilización efectiva.
+
+| Cookie | Categoría principal | Finalidad de referencia |
+|---|---|---|
+| `_epik` | Publicidad | Identificación y atribución de tráfico publicitario |
+| `_derived_epik` | Publicidad | Identificación y coincidencia de usuarios |
+| `_pin_aem` | Publicidad | Coincidencia mejorada mediante información de clientes sometida a hash |
+
+Reglas de incorporación:
+
+- Cada entrada requiere `sourceUrl` oficial (https) y `reviewedAt`, como el resto de datos curados (regla 9). El dominio de cada entrada se fija con su fuente documental verificada; no se completa por inferencia.
+- Sin fuente oficial verificada para una entrada, esta no se incorpora y queda como pendiente de catálogo.
+- `_pin_aem`: aplicar hash a información personal no implica anonimización. No se afirma que la cookie contenga información anónima ni que el sitio transmita correos, teléfonos o nombres por detectar su presencia; eso requiere evidencias técnicas específicas. No se conserva el valor íntegro de la cookie cuando su nombre, dominio, atributos y momento de instalación bastan. Fundamento: art. 22.2 LSSI; arts. 4.1, 4.5, 5 y 6 RGPD.
+
+### 7.2 `_pinterest_ct_ua`: dominio restringido
+
+Decidido por el abogado: `_pinterest_ct_ua` se reconoce solo en `ct.pinterest.com`. Cualquier reconocimiento de esa cookie en otro dominio de Pinterest queda sin efecto, salvo evidencia reproducible posterior. La documentación oficial identifica la cookie como variante de terceros de `_pin_unauth` pero no especifica el dominio.
+
+| Configuración | Decisión |
+|---|---|
+| Reconocimiento limitado a `ct.pinterest.com` | Aceptable si existe evidencia técnica de esa asociación |
+| Ampliación a cualquier dominio de Pinterest | No, sin evidencia adicional |
+| Reconocimiento en cualquier dominio por nombre | No |
+| Registro interno de coincidencias fuera de `ct.pinterest.com` | Sí |
+| Ampliación posterior mediante evidencias reproducibles | Sí |
+
+Si no existe evidencia técnica de la asociación con `ct.pinterest.com`, la entrada se trata como hipótesis de reconocimiento y no como atribución verificada. Esta pérdida de cobertura no bloquea el despliegue.
+
+### 7.3 `ttp` de TikTok: pendiente de verificación literal (conflicto)
+
+Decidido por el abogado, sustituye a la decisión previa: la entrada `ttp` de la ampliación social del 2026-12-21 (`tiktok-social`, con `ttwid`) no se considera cookie reconocida hasta que se conserve el fragmento de la fuente que la identifique expresamente como cookie.
+
+- Fuente primaria admisible: la política general de cookies de TikTok (`https://www.tiktok.com/legal/page/global/cookie-policy/en`). El abogado no pudo acceder a su contenido literal; la comprobación independiente queda pendiente.
+- Requisitos para activar `ttp`: identificación literal de `ttp` como cookie; diferenciación respecto de `_ttp`; finalidad documentada (para asignar categoría); dominio o contexto de utilización documentado; URL oficial de origen; fecha de verificación; conservación del fragmento documental relevante.
+- No se extrapolan características de `_ttp` a `ttp`. El campo `ttp` de la API de eventos no es prueba de la existencia de una cookie con ese nombre.
+- Mientras no se cumplan los requisitos, `ttp` no genera reconocimiento, ni categoría, ni efecto en las reglas de ausencia de aviso. `_ttp` mantiene su entrada por la documentación oficial de relación con campañas publicitarias.
+
+### 7.4 Tarea derivada
+
+Catálogo (tarea de la sección 17.8 de la spec de política de cookies): incorporar `_epik`, `_derived_epik` y `_pin_aem` con fuente verificada; restringir `_pinterest_ct_ua` a `ct.pinterest.com`; retirar el reconocimiento de `ttp` hasta verificar su fuente. Criterio de aceptación: pruebas de cookies reconocidas y no reconocidas para cada una de estas entradas, incluidos los casos de dominio ajeno y de nombre parcial (`_ttp` no reconoce `ttp`).

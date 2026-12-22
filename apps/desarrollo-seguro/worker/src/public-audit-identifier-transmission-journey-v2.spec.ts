@@ -40,7 +40,7 @@ const CATALOG: PublicAuditTrackerCatalogV2 = createPublicAuditTrackerCatalogV2({
   curated: [{
     providerId: "synthetic-ads", provider: "Synthetic Ads", category: "advertising",
     hostnames: [THIRD_PARTY], cookieNames: ["_sad"], firstPartyNames: ["_sad"],
-    sourceUrl: "https://example.net/docs", reviewedAt: "2026-12-16",
+    sourceUrl: "https://example.net/docs", sourceVerifiedAt: "2026-12-16", referenceProvider: "Proveedor sintético", referencePurpose: null, referenceDuration: null,
   }],
   seed: createPrivacyTrackerSeed(new Set(["seed-tracker.example.com"])),
   catalogVersion: "synthetic-catalog-v1",

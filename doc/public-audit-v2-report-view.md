@@ -47,7 +47,7 @@ El informe se lee de arriba abajo, en bloques, sin índice ni saltos internos. C
 
 Orden de los bloques:
 
-1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación ética: N de 100»), con el recuento de cuántos hechos hay en cada nivel.
+1. **Cabecera y veredicto.** El dominio, el destino final observado, la fecha y la nota («Evaluación ética: N de 100»), con el recuento de cuántos hechos hay en cada nivel. Justo debajo de la nota global aparece «Notas por partes»: Privacidad, Cumplimiento legal, Rendimiento, Accesibilidad, Seguridad y Transparencia, cada una con un anillo discontinuo vacío y la etiqueta «Próximamente». Es un aviso fijo: todavía no calculamos esas partes por separado y la nota del informe no depende de ellas. No lleva números, no cuenta como «Comprobaciones sin medir» y se muestra igual con o sin nota global.
 2. **Incumplimientos legales acreditados.** Solo aparecen si la evidencia medida demuestra una conducta prohibida. Se muestran siempre desplegados y con su descargo: es un hecho medido, no una resolución sancionadora.
 3. **Normativa y procedimiento.** El texto legal común, tal cual, una sola vez.
 4. **Pendiente de confirmar y pistas de revisión.** Cosas que se vieron pero que no bastan para afirmar un incumplimiento.

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { publicAuditReportV2Fixture } from "../src/public-audit-v2/report/public-audit-report-test-fixture.js";
+import { E2E_HOST } from "./support/e2e-origin.js";
 
 const JOB = "11111111-1111-4111-8111-111111111111";
 const HOST = "example.org";
@@ -67,7 +68,7 @@ test("follows a job through its steps, resumes after a reload and ends failed wi
   await expect(page.getByRole("link", { name: "Abrir el informe" })).toHaveCount(0);
   await expect(page).toHaveURL(PROGRESS_URL);
   expect(job.calls()).toBeGreaterThanOrEqual(5);
-  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+  expect([...hosts]).toEqual([E2E_HOST]);
 });
 
 test("is reachable with the keyboard and respects reduced motion", async ({ page }) => {
@@ -129,7 +130,7 @@ test("opens the incomplete report automatically without a reload", async ({ page
   })).toBe(true);
   await page.goBack();
   await expect(page).toHaveURL("/app/v2/");
-  expect([...hosts]).toEqual(["127.0.0.1:4173"]);
+  expect([...hosts]).toEqual([E2E_HOST]);
 });
 
 test.describe("follows the active stage on a phone", () => {

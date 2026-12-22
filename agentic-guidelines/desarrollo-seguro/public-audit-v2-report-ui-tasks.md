@@ -472,6 +472,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Aceptación:** pruebas del hook (desplaza al cambiar, no tras scroll manual, `auto` con reduced-motion, no mueve el foco) y del spinner (solo en la activa, `aria-hidden`); e2e a 390x844 que avanza varias etapas y comprueba que la activa queda en el viewport y que el foco no se mueve; en reduced-motion el spinner no tiene animación; capturas a 390 y 1440 en claro y oscuro.
 - **Estado:** implementada (feat/v2-report-ui-18). Hook `useFollowActiveStage` aplicado en `StageTrack`, spinner con anillo de acento sobre el icono de la etapa activa y `scroll-margin-block` para no quedar bajo la cabecera fija. Pruebas unitarias y e2e en móvil; la guía de progreso de `doc/public-audit-v2-report-view.md` lo describe.
 
+### UI-21 · Reducir lo que se descarga antes del primer pintado en las vistas V2
+
+- **Objetivo:** dar margen real al Rendimiento móvil de `v2-progress` y `v2-report` (LCP simulado de 2,7 s fijado por la descarga del paquete JS de 178 kB y por el SVG del isotipo que el JS pedía al arrancar, no por la API: diagnóstico de UI-19, #314), y pasar `v2-report` a bloqueante.
+- **Archivos:** `web/index.html` (precarga del isotipo); `web/src/app-root.tsx` (V1 en su propio paquete); `web/src/public-audit-v2/report/public-audit-report-chunk.ts` y `load-report-chunk.ts` (paquete del informe: vista y validador), `public-audit-v2-page.tsx` y `public-audit-v2-api.ts` (lo piden a la vez que los datos); `web/src/spa-boot/` (guion de arranque y plugin de Vite); `web/vite.config.ts`; `scripts/lighthouse-static-server.mjs` (envía la CSP generada) y su spec; `scripts/lighthouse-targets.mjs` y su spec; `lighthouse-laboratory.md`; `doc/ci-cd.md`.
+- **Reglas:** sin dependencias nuevas, mismo comportamiento y copy; V1 no empeora; cada cambio se mide en intercalado y se descarta el que empeore otra vista; la CSP generada no admite `'unsafe-inline'` ni `'self'` en scripts. Los paquetes diferidos no cargan bajo esa CSP si cuelgan de un `<script type="module">` del HTML (Chromium los considera insertados por el analizador): el guion de arranque crea el módulo de entrada y los diferidos de su ruta, con integridad, y así los admite `'strict-dynamic'`.
+- **Aceptación:** entrada de las vistas V2 sin informe de 178 a 89 kB (gzip); las 20 ejecuciones móviles de `v2-progress` y `v2-report` con al menos 96 en Rendimiento, Accesibilidad y Buenas prácticas; V1, `v2` y `v2-history` sin empeorar; el laboratorio envía la CSP y no hay errores de consola; pruebas del guion de arranque y del plugin; e2e de web en serie en verde.
+- **Estado:** implementada (perf/v2-report-ui-21). Entrada de 178 a 89 kB gzip; LCP móvil de `v2-progress` 2,72 s a 2,27 s (98) y de `v2-report` 2,72 s a 2,50 s (97); `v2-report` pasa a bloqueante y termina la excepción de 2026-12-19. Descubierto y resuelto: la CSP de producción bloquea los paquetes diferidos colgados de un módulo del HTML, y el laboratorio no la enviaba (ahora sí). Ver `lighthouse-laboratory.md`.
+
 ### UI-20 · Copy del paso 1 de «Solicitar análisis»
 
 - **Objetivo:** la casilla de autorización se retiró en #287; el texto del paso 1 («Confirmas que puedes pedirlo y empezamos.») quedó desfasado.
@@ -479,6 +487,14 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 - **Reglas:** el texto del paso 1 es literalmente «Indicas el dominio y empezamos» (aprobado por el usuario, sin punto final); el título «1. Nos dices el dominio» no cambia.
 - **Aceptación:** prueba de literalidad; e2e public-portal y journey en verde; capturas 390 y 1440 en claro y oscuro.
 - **Estado:** implementada (feat/v2-report-ui-20). Paso 1 con el literal aprobado; no había otra mención en `doc/` ni en tests previos.
+
+### UI-22 · Resumen «Notas por partes» con estado «Próximamente»
+
+- **Objetivo:** mostrar ya, bajo la nota global del veredicto, las notas por dimensión con un estado estático «Próximamente», para avanzar la maquetación sin datos reales.
+- **Archivos:** `report/blocks/dimension-summary-*` (modelo puro, componente, scss, spec), `copy/dimension-summary-copy.ts`, composición en `report/blocks/verdict-block.tsx`, specs del veredicto y del informe, la lámina `references/vista-informe-v2-v1.html/.scss` (copy marcado «copy aprobado 2026-12-21») y `doc/public-audit-v2-report-view.md`.
+- **Reglas:** decisiones P1-P4 del 2026-12-21 recogidas en la spec §6.2 («Resumen de notas por partes»): seis dimensiones en orden fijo, anillo discontinuo vacío y «Próximamente» neutro, nombre accesible «X: próximamente», título y frase literales, sin tocar cálculo, API ni DTO, sin sumar a «Comprobaciones sin medir» ni a la cobertura, se pinta siempre.
+- **Aceptación:** pruebas de orden, etiqueta, nombre accesible, ausencia de números, literales, con y sin nota, fichas intactas y vocabulario; capturas 390 y 1440 en claro y oscuro; Lighthouse de `v2-report` sin bajar respecto a main.
+- **Estado:** implementada (feat/v2-report-ui-22). `DimensionSummaryBlock` (modelo estático de seis dimensiones, copy literal, SCSS con tokens) compuesto en el veredicto tras el cuerpo con el anillo global; sin tocar DTO, cálculo ni API. Lámina y `doc/` actualizadas.
 
 ### F1–F4 · Bloques futuros
 
