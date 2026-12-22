@@ -10,6 +10,10 @@ import {
   type PublicAuditV2BrowserRunInput,
   type PublicAuditV2BrowserRunResult,
 } from "./public-audit-v2-browser-run-contract.js";
+import {
+  serializePublicAuditV2BrowserProgressLine,
+  type PublicAuditV2BrowserPhaseEvent,
+} from "./public-audit-v2-browser-progress-line.js";
 
 /**
  * Operación V2 del coordinador (la ejecución Docker de W4). Nunca recibe entradas sin validar. Devuelve una observación
@@ -18,6 +22,7 @@ import {
 export type PublicAuditV2BrowserObserve = (
   input: PublicAuditV2BrowserRunInput,
   signal: AbortSignal,
+  onPhase?: (event: PublicAuditV2BrowserPhaseEvent) => void,
 ) => Promise<PublicAuditV2BrowserRunResult>;
 
 /**
@@ -42,9 +47,9 @@ export function guardPublicAuditV2AfterRejectRequests(
   observe: PublicAuditV2BrowserObserve,
   rejectEnabled: boolean,
 ): PublicAuditV2BrowserObserve {
-  return async (input, signal) => {
+  return async (input, signal, onPhase) => {
     if (input.afterReject === true && !rejectEnabled) throw new PublicAuditV2BrowserRunFailedError(["after_reject_disabled"]);
-    return observe(input, signal);
+    return observe(input, signal, onPhase);
   };
 }
 
@@ -56,9 +61,9 @@ export function guardPublicAuditV2CookielessRequests(
   observe: PublicAuditV2BrowserObserve,
   cookielessEnabled: boolean,
 ): PublicAuditV2BrowserObserve {
-  return async (input, signal) => {
+  return async (input, signal, onPhase) => {
     if (input.cookieless === true && !cookielessEnabled) throw new PublicAuditV2BrowserRunFailedError(["cookieless_disabled"]);
-    return observe(input, signal);
+    return observe(input, signal, onPhase);
   };
 }
 
@@ -70,6 +75,7 @@ export async function answerPublicAuditV2BrowserRequest(
   requestText: string,
   observe: PublicAuditV2BrowserObserve,
   signal: AbortSignal,
+  writeProgressLine?: (line: string) => void,
 ): Promise<string> {
   let input: PublicAuditV2BrowserRunInput;
   try {
@@ -78,7 +84,9 @@ export async function answerPublicAuditV2BrowserRequest(
     return serializePublicAuditV2BrowserRunFailure(failureCodesOf(error));
   }
   try {
-    const result = await observe(input, signal);
+    const onPhase = writeProgressLine === undefined ? undefined
+      : (event: PublicAuditV2BrowserPhaseEvent) => writeProgressLine(serializePublicAuditV2BrowserProgressLine(input.requestId, event));
+    const result = await observe(input, signal, onPhase);
     if (input.performance === true) {
       if (!Array.isArray(result)) throw new PublicAuditV2BrowserContractError("output", ["output_shape_invalid"]);
       return serializePublicAuditV2PerformanceRunOutput(
@@ -114,7 +122,10 @@ export function dispatchPublicAuditV2BrowserRequest(options: {
   onSettled: () => void;
 }): void {
   const timer = setTimeout(() => options.controller.abort(), options.executionTimeoutMs);
-  const task: Promise<void> = answerPublicAuditV2BrowserRequest(options.requestText, options.observe, options.controller.signal)
+  const writeProgressLine = (line: string): void => {
+    if (!options.socket.destroyed) options.socket.write(line);
+  };
+  const task: Promise<void> = answerPublicAuditV2BrowserRequest(options.requestText, options.observe, options.controller.signal, writeProgressLine)
     .then((line) => {
       clearTimeout(timer);
       if (!options.socket.destroyed) options.socket.end(line);

@@ -1,6 +1,7 @@
 import { spawn, type ChildProcessWithoutNullStreams } from "node:child_process";
 import type { PublicAuditProgressEvent } from "@desarrolloseguro/core";
 import { isBrowserProgressMessage } from "./browser-progress-message.js";
+import { isPublicAuditV2BrowserProgressLine } from "./public-audit-v2-browser-progress-line.js";
 import { parsePerformanceRuntimeDiagnostics, type PerformanceRuntimeDiagnostic } from "./performance-runtime-diagnostics.js";
 import { dockerCommandArguments } from "./runtime-container-arguments.js";
 
@@ -19,6 +20,8 @@ export type DockerProcessAdapterOptions = {
   timeoutMs: number;
   acceptNonZeroStderr?: RegExp;
   onProgress?: (event: PublicAuditProgressEvent) => void;
+  /** Recibe cada línea de progreso V2 completa, sin validar: el destino la valida y un fallo corta la ejecución. */
+  onPublicAuditV2Progress?: (line: string) => void;
   onRuntimeDiagnostic?: (event: PerformanceRuntimeDiagnostic) => void;
   classifyFailure: (stderr: string) => string;
   onCommandFailure?: (command: string | undefined, stderr: string) => void;
@@ -32,7 +35,7 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
     dockerBinary, dockerSocketPath, args, input, signal,
     maxOutputBytes = MAX_DOCKER_COMMAND_OUTPUT_BYTES,
     allowNonZeroExit = false, timeoutMs, acceptNonZeroStderr,
-    onProgress, onRuntimeDiagnostic, classifyFailure, onCommandFailure,
+    onProgress, onPublicAuditV2Progress, onRuntimeDiagnostic, classifyFailure, onCommandFailure,
     spawnProcess = spawn,
   } = options;
   if (signal?.aborted) throw new Error("request_aborted");
@@ -69,7 +72,7 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
         finish(new Error("docker_command_output_too_large"));
         return;
       }
-      if (!onProgress) {
+      if (!onProgress && !onPublicAuditV2Progress) {
         chunks.push(Buffer.from(chunk));
         return;
       }
@@ -78,13 +81,23 @@ export async function runDockerProcess(options: DockerProcessAdapterOptions): Pr
       while (newline >= 0) {
         const line = pendingStdout.slice(0, newline);
         pendingStdout = pendingStdout.slice(newline + 1);
-        let payload: unknown;
-        try { payload = JSON.parse(line) as unknown; } catch { chunks.push(Buffer.from(`${line}\n`)); newline = pendingStdout.indexOf("\n"); continue; }
-        if (isBrowserProgressMessage(payload)) onProgress(payload.progressEvent);
-        else chunks.push(Buffer.from(`${line}\n`));
+        if (!routeProgressLine(line)) chunks.push(Buffer.from(`${line}\n`));
         newline = pendingStdout.indexOf("\n");
       }
     });
+    /** Una línea de progreso V2 se entrega en curso y no forma parte de la salida; un fallo del destino corta la ejecución. */
+    const routeProgressLine = (line: string): boolean => {
+      if (onPublicAuditV2Progress && isPublicAuditV2BrowserProgressLine(line)) {
+        try { onPublicAuditV2Progress(line); } catch (error) { child.kill("SIGTERM"); finish(error instanceof Error ? error : new Error("docker_command_output_invalid")); }
+        return true;
+      }
+      if (!onProgress) return false;
+      let payload: unknown;
+      try { payload = JSON.parse(line) as unknown; } catch { return false; }
+      if (!isBrowserProgressMessage(payload)) return false;
+      onProgress(payload.progressEvent);
+      return true;
+    };
     child.stderr?.on("data", (chunk: Buffer) => {
       receivedErrorBytes += chunk.byteLength;
       if (receivedErrorBytes <= MAX_DOCKER_ERROR_OUTPUT_BYTES) errorChunks.push(Buffer.from(chunk));

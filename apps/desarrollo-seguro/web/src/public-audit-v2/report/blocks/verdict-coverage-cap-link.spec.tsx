@@ -5,6 +5,7 @@ import { publicAuditReportV2Fixture } from "../public-audit-report-test-fixture.
 import { SCORE_V3_COPY, scoreCoverageSentence } from "../../copy/score-v3-copy.js";
 import { selectVerdict } from "./verdict-presenter.js";
 import { legalCapReportWithScoreV3 } from "./verdict-legal-cap-fixtures.js";
+import { technicalCapReportWithScoreV3 } from "./verdict-technical-cap-fixtures.js";
 import { reportWithScoreV3 } from "./verdict-score-v3-fixtures.js";
 
 function mockMotionPreference(reduce: boolean): void {
@@ -59,7 +60,7 @@ describe("Control del hallazgo del tope D3 (T6-1c)", () => {
     expect(button).not.toHaveAttribute("href");
     expect(caps.querySelector(".ds-verdict__cap-sentence")?.nextElementSibling).toContainElement(button);
     expect(container.querySelector("a[href^='#']")).toBeNull();
-    expect(selectVerdict(legalCapReportWithScoreV3()).capFindingTargetId).toMatch(/^legal-finding-/u);
+    expect(selectVerdict(legalCapReportWithScoreV3()).capFindingTarget).toEqual({ kind: "legal", cardId: expect.stringMatching(/^legal-finding-/u) });
   });
 
   it("al pulsarlo lleva el foco al título de la tarjeta, desplaza con animación y no cambia la URL", () => {
@@ -88,16 +89,53 @@ describe("Control del hallazgo del tope D3 (T6-1c)", () => {
 
   it("no se pinta sin tope ni sin referencia ni si el hallazgo no tiene tarjeta legal", () => {
     // Sin tope.
-    expect(selectVerdict(reportWithScoreV3({ score: 81 })).capFindingTargetId).toBeNull();
-    // Tope sobre un hallazgo que no es incumplimiento legal acreditado: no hay tarjeta a la que ir.
-    const noCard = reportWithScoreV3({ score: 39, appliedCap: 39, provisional: true });
-    expect(selectVerdict(noCard).capFindingTargetId).toBeNull();
-    render(<PublicAuditReportView report={noCard} />);
-    expect(screen.getByText(SCORE_V3_COPY.capSentence39)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: SCORE_V3_COPY.capFindingLink })).not.toBeInTheDocument();
+    expect(selectVerdict(reportWithScoreV3({ score: 81 })).capFindingTarget).toBeNull();
+    // Tope sobre un hallazgo pendiente (candidato) o ausente: no es un hecho acreditado, no hay tarjeta a la que ir.
+    // El parser real ya rechaza esas referencias; el presentador, además, no las acepta como destino por sí mismo.
+    const base = reportWithScoreV3({ score: 39, appliedCap: 39, provisional: true });
+    const pending = { ...base, findings: base.findings.map((finding) => ({ ...finding, status: "candidate" as const })) };
+    expect(selectVerdict(pending as typeof base).capFindingTarget).toBeNull();
+    expect(selectVerdict({ ...base, findings: [] } as typeof base).capFindingTarget).toBeNull();
   });
 
   it("informe V2 sin scoreV3 con tope no pinta el control", () => {
-    expect(selectVerdict(publicAuditReportV2Fixture("critical-cap")).capFindingTargetId).toBeNull();
+    expect(selectVerdict(publicAuditReportV2Fixture("critical-cap")).capFindingTarget).toBeNull();
+  });
+});
+
+describe("Control del hallazgo del tope hacia un hecho técnico (T6-1d)", () => {
+  afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+
+  it("el presentador elige destino técnico con el id de la tarjeta técnica", () => {
+    const report = technicalCapReportWithScoreV3();
+    const ref = report.scoreV3?.appliedCapFindingRef;
+    expect(selectVerdict(report).capFindingTarget).toEqual({ kind: "technical", cardId: `technical-finding-${ref}` });
+  });
+
+  it("se pinta, el plegable técnico está cerrado y al pulsar se abre y el foco va al título", () => {
+    mockMotionPreference(false);
+    const { container } = render(<PublicAuditReportView report={technicalCapReportWithScoreV3()} />);
+    const title = document.querySelector("h3[id^='technical-finding-']") as HTMLElement;
+    const details = title.closest("details") as HTMLDetailsElement;
+    expect(details.open).toBe(false);
+    title.scrollIntoView = vi.fn();
+    const before = window.location.href;
+    const historyLength = window.history.length;
+    fireEvent.click(screen.getByRole("button", { name: SCORE_V3_COPY.capFindingLink }));
+    expect(details.open).toBe(true);
+    expect(document.activeElement).toBe(title);
+    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "smooth" });
+    expect(window.location.href).toBe(before);
+    expect(window.history.length).toBe(historyLength);
+    expect(container.querySelector("a[href^='#']")).toBeNull();
+  });
+
+  it("con prefers-reduced-motion usa desplazamiento sin animación", () => {
+    mockMotionPreference(true);
+    render(<PublicAuditReportView report={technicalCapReportWithScoreV3()} />);
+    const title = document.querySelector("h3[id^='technical-finding-']") as HTMLElement;
+    title.scrollIntoView = vi.fn();
+    fireEvent.click(screen.getByRole("button", { name: SCORE_V3_COPY.capFindingLink }));
+    expect(title.scrollIntoView).toHaveBeenCalledWith({ block: "start", behavior: "auto" });
   });
 });

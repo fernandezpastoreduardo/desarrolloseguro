@@ -2,6 +2,7 @@ import { resolvePublicAuditFindingCopyV1, resolvePublicAuditSummaryCopyV1 } from
 import { SCORE_V3_COPY, isScoreCapValue, type ScoreCapValue } from "../../copy/score-v3-copy.js";
 import { FINDING_SEVERITY_LABEL, formatAuditDate, getCauseLabel, getStageLabel } from "../public-audit-report-copy.js";
 import { legalFindingCardId } from "./legal-finding-card-id.js";
+import { technicalFindingCardId } from "./technical-finding-card-id.js";
 import { getScoreReasonLabel } from "../public-audit-report-score-reason.js";
 import type { PublicAuditReport } from "../report-block.js";
 
@@ -18,6 +19,9 @@ export type VerdictScore =
 
 export type VerdictCap = { readonly key: string; readonly label: string; readonly groupTitles: readonly string[] };
 
+/** Tarjeta del informe a la que lleva el control del tope: hallazgo legal acreditado o hecho técnico acreditado. */
+export type CapFindingTarget = { readonly kind: "legal" | "technical"; readonly cardId: string };
+
 export type VerdictModel = {
   readonly hostname: string;
   /** Destino final distinto del dominio solicitado, o `null` si no hay nada que añadir. */
@@ -32,8 +36,8 @@ export type VerdictModel = {
   readonly capValue: ScoreCapValue | null;
   /** D1: «N de M comprobaciones resueltas.»; solo con `scoreV3` y nota numérica. */
   readonly coverage: { readonly resolved: number; readonly total: number } | null;
-  /** Id de la tarjeta legal que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
-  readonly capFindingTargetId: string | null;
+  /** Tarjeta que origina el tope, solo si el informe la pinta; `null` si no hay control que mostrar. */
+  readonly capFindingTarget: CapFindingTarget | null;
 };
 
 function selectDestination(report: PublicAuditReport): VerdictModel["destination"] {
@@ -93,13 +97,19 @@ function selectCoverage(report: PublicAuditReport, score: VerdictScore): Verdict
   return { resolved: scoreV3.resolvedChecks, total: scoreV3.totalChecks };
 }
 
-/** El control del tope solo existe si el hallazgo referido se pinta como tarjeta de incumplimiento legal acreditado. */
-function selectCapFindingTargetId(report: PublicAuditReport, capValue: ScoreCapValue | null): string | null {
+/**
+ * El control del tope solo existe si el hallazgo referido se pinta como tarjeta: legal acreditado, o técnico acreditado
+ * (dentro del plegable de hechos técnicos). Un hallazgo pendiente o inexistente no es destino.
+ */
+function selectCapFindingTarget(report: PublicAuditReport, capValue: ScoreCapValue | null): CapFindingTarget | null {
   const scoreV3 = "scoreV3" in report ? report.scoreV3 : undefined;
   const ref = scoreV3?.appliedCapFindingRef ?? null;
   if (capValue === null || ref === null) return null;
-  const hasCard = report.findings.some(({ findingId, status, classification }) => findingId === ref && status === "accredited" && classification === "legal");
-  return hasCard ? legalFindingCardId(ref) : null;
+  const finding = report.findings.find(({ findingId, status }) => findingId === ref && status === "accredited");
+  if (finding === undefined) return null;
+  return finding.classification === "legal"
+    ? { kind: "legal", cardId: legalFindingCardId(ref) }
+    : { kind: "technical", cardId: technicalFindingCardId(ref) };
 }
 
 /** Lista de límites por severidad: solo informes V2 sin `scoreV3` (con `scoreV3` el límite es `appliedCap`). */
@@ -136,6 +146,6 @@ export function selectVerdict(report: PublicAuditReport): VerdictModel {
     caps: selectCaps(report),
     capValue,
     coverage: selectCoverage(report, score),
-    capFindingTargetId: selectCapFindingTargetId(report, capValue),
+    capFindingTarget: selectCapFindingTarget(report, capValue),
   };
 }
