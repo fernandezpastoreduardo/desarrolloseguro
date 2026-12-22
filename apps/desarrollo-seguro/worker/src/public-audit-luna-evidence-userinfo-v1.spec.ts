@@ -72,3 +72,30 @@ describe("rendimiento con entradas largas", () => {
     expect(performance.now() - started).toBeLessThan(2000);
   });
 });
+
+describe("entradas largas o adversarias con tiempo acotado (LV5d)", () => {
+  const cases: Array<[string, string]> = [
+    ["letras sin separador de esquema", "a".repeat(100000)],
+    ["separadores repetidos", "://".repeat(50000)],
+    ["esquemas encadenados sin espacio", "a://".repeat(40000)],
+    ["esquema seguido de muchos signos de puntuación", "https://u@h" + ")".repeat(100000)],
+    ["userinfo seguido de muchos dos puntos", "https://u:" + ":".repeat(100000) + "@h/"],
+    ["puntos y guiones de esquema", "a.-".repeat(50000) + "://u@h"],
+    ["arrobas sin fin de autoridad", "https://" + "@".repeat(100000)],
+    ["muchos candidatos rechazados", "http://[::".repeat(20000)],
+  ];
+
+  it.each(cases)("termina en tiempo acotado: %s", (_label, input) => {
+    const started = performance.now();
+    const result = removePublicAuditLunaUrlUserinfoV1(input);
+    expect(typeof result.text).toBe("string");
+    expect(performance.now() - started).toBeLessThan(2000);
+  });
+
+  it("sigue eliminando el userinfo de una URL dentro de un texto largo", () => {
+    const input = "x".repeat(50000) + " https://u:p@example.com/a " + "y".repeat(50000);
+    const result = removePublicAuditLunaUrlUserinfoV1(input);
+    expect(result.removals).toBe(1);
+    expect(result.text).toBe("x".repeat(50000) + " https://example.com/a " + "y".repeat(50000));
+  });
+});
