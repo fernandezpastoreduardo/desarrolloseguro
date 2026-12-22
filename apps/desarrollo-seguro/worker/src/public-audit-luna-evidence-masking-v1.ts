@@ -1,14 +1,18 @@
 /**
- * Enmascarado de datos personales evidentes en fragmentos de texto de evidencias de Luna (LV5b,
- * `public-audit-v2-luna-vision.md`, sección 8.1; dictamen #13 §3.c y §3.d). Módulo puro, sin estado.
+ * Enmascarado de datos personales evidentes en fragmentos de texto de evidencias de Luna (LV5b y LV5c,
+ * `public-audit-v2-luna-vision.md`, secciones 8.1 y 14.4; dictamen #13 §3.c y #14 §4). Módulo puro, sin estado.
  *
- * Etiquetas:
- * - `CORREO ENMASCARADO`: correos electrónicos.
- * - `TELÉFONO ENMASCARADO`: teléfonos identificados con suficiente certeza: prefijo internacional (`+CC` o `0034`) o
- *   número español de 9 cifras que empieza por 6-9 y aparece con contexto telefónico (`tel.`, `teléfono`, `móvil`,
- *   `llamar`, `WhatsApp`, `fax`) en las 16 posiciones anteriores.
+ * Etiquetas (constantes en `public-audit-luna-evidence-labels-v1.ts`, entre corchetes desde la versión 2.1.0):
+ * - `[CORREO ENMASCARADO]`: correos electrónicos.
+ * - `[TELÉFONO ENMASCARADO]`: teléfonos identificados con suficiente certeza: prefijo internacional (`+CC` o `0034`) o
+ *   número español de 9 cifras que empieza por 6-9 y aparece con contexto telefónico vinculado al número (`tel.`,
+ *   `teléfono`, `móvil`, `mobile`, `llamar`, `phone`, `telephone`, `WhatsApp`, `fax`).
  * - `[DATO NUMÉRICO ENMASCARADO]`: número español de 9 cifras que empieza por 6-9 sin contexto telefónico. Es ambiguo
  *   (puede ser un teléfono, un identificador u otra cifra), así que no se le atribuye la naturaleza de teléfono.
+ *
+ * Números técnicos necesarios: el llamante puede declarar, con `options.preserveTokens`, los valores exactos (tal como
+ * aparecen en el texto) que son identificadores técnicos inequívocos necesarios para la evidencia. Esos valores no se
+ * sustituyen. El enmascarador no juzga la necesidad probatoria; esa decisión corresponde al llamante.
  *
  * Excepciones (no se enmascaran, ni siquiera como dato numérico):
  * - Referencias normativas: 9 cifras precedidas de `art.`, `artículo`, `Ley`, `Real Decreto`, `Reglamento`, `Directiva`,
@@ -31,11 +35,14 @@
  * numérico ambiguo; si la evidencia depende de ese número, debe revisarse antes de usarla como fundamento.
  */
 
-export const PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1 = "2.0.0";
+import {
+  PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1,
+  PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1,
+  PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1,
+} from "./public-audit-luna-evidence-labels-v1.js";
 
-export const PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1 = "CORREO ENMASCARADO";
-export const PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1 = "TELÉFONO ENMASCARADO";
-export const PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1 = "[DATO NUMÉRICO ENMASCARADO]";
+/** Versión 2.1.0: etiquetas entre corchetes (dictamen #14 §4.a) y contexto telefónico en inglés (LV5c). */
+export const PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1 = "2.1.0";
 
 export type PublicAuditLunaMaskedTextV1 = {
   text: string;
@@ -44,9 +51,14 @@ export type PublicAuditLunaMaskedTextV1 = {
   maskedNumericData: number;
 };
 
+export type PublicAuditLunaMaskingOptionsV1 = {
+  /** Valores exactos, tal como aparecen en el texto, que son números técnicos necesarios para la evidencia. */
+  preserveTokens?: readonly string[];
+};
+
 export class PublicAuditLunaMaskingErrorV1 extends Error {
-  constructor() {
-    super("invalid_text");
+  constructor(code: "invalid_text" | "invalid_options" = "invalid_text") {
+    super(code);
     this.name = "PublicAuditLunaMaskingErrorV1";
   }
 }
@@ -76,7 +88,7 @@ const NINE_DIGIT_PATTERN = new RegExp(`${PHONE_BEFORE}[6-9](?:[ .\\-]?\\d){8}${P
 // Las palabras de contexto empiezan en límite de palabra (`(?<!\p{L})`) para no casar con «hotel» o «pelo».
 const WORD_START = String.raw`(?<![\p{L}\p{N}_])`;
 const PHONE_CONTEXT_BEFORE = new RegExp(
-  `${WORD_START}(?:tel(?:[ée]fono|f)?|tlf|m[óo]vil|llam\\w*|whatsapp|fax)\\.?(?:\\s|:|\\b(?:al|a|es)\\b)*$`,
+  `${WORD_START}(?:tel(?:[ée]fono|f|ephone)?|tlf|m[óo]vil|mobile|phone|llam\\w*|whatsapp|fax)\\.?(?:\\s|:|\\b(?:al|a|es)\\b)*$`,
   "iu",
 );
 const NORMATIVE_CONTEXT_BEFORE = new RegExp(
@@ -92,11 +104,18 @@ const DURATION_CONTEXT_AFTER =
 
 const CONTEXT_WINDOW = 24;
 
-/** Enmascara correos, teléfonos y datos numéricos ambiguos. Devuelve el texto y el número de sustituciones (sin contenido original). */
-export function maskPublicAuditLunaPersonalDataV1(text: string): PublicAuditLunaMaskedTextV1 {
+/**
+ * Enmascara correos, teléfonos y datos numéricos ambiguos. Devuelve el texto y el número de sustituciones (sin contenido
+ * original). Los valores de `options.preserveTokens` se conservan tal cual aparecen en el texto.
+ */
+export function maskPublicAuditLunaPersonalDataV1(
+  text: string,
+  options: PublicAuditLunaMaskingOptionsV1 = {},
+): PublicAuditLunaMaskedTextV1 {
   if (typeof text !== "string") {
-    throw new PublicAuditLunaMaskingErrorV1();
+    throw new PublicAuditLunaMaskingErrorV1("invalid_text");
   }
+  const preserved = normalizePreservedTokens(options.preserveTokens);
   let maskedEmails = 0;
   let maskedPhones = 0;
   let maskedNumericData = 0;
@@ -105,16 +124,22 @@ export function maskPublicAuditLunaPersonalDataV1(text: string): PublicAuditLuna
     maskedEmails += 1;
     return PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1;
   });
-  const withoutInternational = withoutEmails.replace(INTERNATIONAL_PHONE_PATTERN, () => {
+  const withoutInternational = withoutEmails.replace(INTERNATIONAL_PHONE_PATTERN, (match: string) => {
+    if (preserved.has(match)) {
+      return match;
+    }
     maskedPhones += 1;
     return PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1;
   });
-  const withoutPrefixed = withoutInternational.replace(PREFIXED_SPANISH_PHONE_PATTERN, () => {
+  const withoutPrefixed = withoutInternational.replace(PREFIXED_SPANISH_PHONE_PATTERN, (match: string) => {
+    if (preserved.has(match)) {
+      return match;
+    }
     maskedPhones += 1;
     return PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1;
   });
   const masked = withoutPrefixed.replace(NINE_DIGIT_PATTERN, (match: string, offset: number, whole: string) => {
-    if (isExcludedNumericToken(match, offset, whole)) {
+    if (preserved.has(match) || isExcludedNumericToken(match, offset, whole)) {
       return match;
     }
     if (PHONE_CONTEXT_BEFORE.test(whole.slice(Math.max(0, offset - CONTEXT_WINDOW), offset))) {
@@ -126,6 +151,16 @@ export function maskPublicAuditLunaPersonalDataV1(text: string): PublicAuditLuna
   });
 
   return { text: masked, maskedEmails, maskedPhones, maskedNumericData };
+}
+
+function normalizePreservedTokens(tokens: readonly string[] | undefined): ReadonlySet<string> {
+  if (tokens === undefined) {
+    return new Set();
+  }
+  if (!Array.isArray(tokens) || tokens.some((token) => typeof token !== "string" || token.length === 0)) {
+    throw new PublicAuditLunaMaskingErrorV1("invalid_options");
+  }
+  return new Set(tokens);
 }
 
 function isExcludedNumericToken(match: string, offset: number, whole: string): boolean {

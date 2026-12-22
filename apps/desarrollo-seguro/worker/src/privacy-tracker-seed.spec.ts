@@ -11,9 +11,11 @@ describe("privacy tracker seed v1 data", () => {
   });
 
   it("contains only normalized domains", () => {
-    for (const line of PRIVACY_TRACKER_SEED_V1_DOMAINS.split("\n").filter((value) => value.length > 0)) {
-      expect(line).toMatch(/^[a-z0-9-]+(\.[a-z0-9-]+)+$/);
-    }
+    // Una sola aserción sobre las líneas no válidas: una expect por cada una de ~144 000 líneas supera el timeout bajo carga.
+    const invalid = PRIVACY_TRACKER_SEED_V1_DOMAINS.split("\n").filter(
+      (value) => value.length > 0 && !/^[a-z0-9-]+(\.[a-z0-9-]+)+$/.test(value),
+    );
+    expect(invalid).toEqual([]);
   });
 });
 

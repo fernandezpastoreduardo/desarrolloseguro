@@ -3,14 +3,15 @@ import {
   maskPublicAuditLunaPersonalDataV1,
   PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1,
   PublicAuditLunaMaskingErrorV1,
+  type PublicAuditLunaMaskingOptionsV1,
 } from "./public-audit-luna-evidence-masking-v1.js";
 
-const EMAIL = "CORREO ENMASCARADO";
-const PHONE = "TELÉFONO ENMASCARADO";
+const EMAIL = "[CORREO ENMASCARADO]";
+const PHONE = "[TELÉFONO ENMASCARADO]";
 const NUMERIC = "[DATO NUMÉRICO ENMASCARADO]";
 
-function maskedText(text: string): string {
-  return maskPublicAuditLunaPersonalDataV1(text).text;
+function maskedText(text: string, options?: PublicAuditLunaMaskingOptionsV1): string {
+  return maskPublicAuditLunaPersonalDataV1(text, options).text;
 }
 
 function counts(text: string): { maskedEmails: number; maskedPhones: number; maskedNumericData: number } {
@@ -19,8 +20,8 @@ function counts(text: string): { maskedEmails: number; maskedPhones: number; mas
 }
 
 describe("versión del enmascarador", () => {
-  it("expone la versión 2.0.0 que documenta las etiquetas actuales", () => {
-    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.0.0");
+  it("expone la versión 2.1.0, con etiquetas entre corchetes", () => {
+    expect(PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1).toBe("2.1.0");
   });
 });
 
@@ -66,7 +67,7 @@ describe("enmascarado de correos", () => {
   });
 });
 
-describe("teléfonos con contexto telefónico o prefijo (etiqueta TELÉFONO ENMASCARADO)", () => {
+describe("teléfonos con contexto telefónico o prefijo (etiqueta [TELÉFONO ENMASCARADO])", () => {
   it.each([
     ["precedido de la palabra tel.", "tel. 612 345 678", `tel. ${PHONE}`],
     ["precedido de «teléfono»", "teléfono 612345678", `teléfono ${PHONE}`],
@@ -151,7 +152,7 @@ describe("excepciones: referencias normativas, duraciones e identificadores de c
   });
 });
 
-describe("teléfonos internacionales (etiqueta TELÉFONO ENMASCARADO)", () => {
+describe("teléfonos internacionales (etiqueta [TELÉFONO ENMASCARADO])", () => {
   it.each([
     ["+34 con espacios", "+34 612 345 678", PHONE],
     ["+34 pegado", "+34612345678", PHONE],
@@ -256,6 +257,69 @@ describe("resultado combinado", () => {
 
   it("rechaza una entrada que no es texto", () => {
     expect(() => maskPublicAuditLunaPersonalDataV1(612345678 as unknown as string)).toThrow(
+      PublicAuditLunaMaskingErrorV1,
+    );
+  });
+});
+
+describe("etiquetas definitivas entre corchetes (LV5c, dictamen #14 §4.a)", () => {
+  it("las etiquetas del enmascarador coinciden con la tabla del dictamen", () => {
+    expect([EMAIL, PHONE, NUMERIC]).toEqual([
+      "[CORREO ENMASCARADO]",
+      "[TELÉFONO ENMASCARADO]",
+      "[DATO NUMÉRICO ENMASCARADO]",
+    ]);
+  });
+});
+
+describe("contexto telefónico en inglés (LV5c, dictamen #14 §4.b)", () => {
+  it.each([
+    ["phone:", "phone: 612 345 678", `phone: ${PHONE}`],
+    ["Phone en mayúsculas", "Phone 612345678", `Phone ${PHONE}`],
+    ["telephone", "telephone 612345678", `telephone ${PHONE}`],
+    ["mobile", "mobile 612 345 678", `mobile ${PHONE}`],
+  ])("enmascara como teléfono con contexto %s", (_label, input, expected) => {
+    expect(maskedText(input)).toBe(expected);
+  });
+
+  it("una palabra inglesa que contiene «phone» no da contexto (headphone)", () => {
+    expect(maskedText("headphone 612 345 678")).toBe(`headphone ${NUMERIC}`);
+  });
+
+  it("el contexto debe estar vinculado al número: una frase intermedia lo rompe", () => {
+    expect(maskedText("phone number is listed below 612345678")).toBe(`phone number is listed below ${NUMERIC}`);
+  });
+});
+
+describe("números técnicos declarados como necesarios (LV5c, opción preserveTokens)", () => {
+  it("conserva el valor declarado tal cual aparece en el texto", () => {
+    expect(maskPublicAuditLunaPersonalDataV1("Ref 612345678", { preserveTokens: ["612345678"] })).toEqual({
+      text: "Ref 612345678",
+      maskedEmails: 0,
+      maskedPhones: 0,
+      maskedNumericData: 0,
+    });
+  });
+
+  it("conserva también un número con separadores si coincide exactamente", () => {
+    expect(maskedText("Ref 612 345 678", { preserveTokens: ["612 345 678"] })).toBe("Ref 612 345 678");
+  });
+
+  it("no conserva un número distinto aunque tenga los mismos dígitos con otro formato", () => {
+    expect(maskPublicAuditLunaPersonalDataV1("Ref 612 345 678", { preserveTokens: ["612345678"] }).text).toBe(
+      `Ref ${NUMERIC}`,
+    );
+  });
+
+  it("no conserva un teléfono con contexto si el valor no está declarado", () => {
+    expect(maskedText("tel. 612345678", { preserveTokens: ["999999999"] })).toBe(`tel. ${PHONE}`);
+  });
+
+  it("rechaza una lista con entradas vacías o no textuales", () => {
+    expect(() => maskPublicAuditLunaPersonalDataV1("x", { preserveTokens: [""] })).toThrow(
+      PublicAuditLunaMaskingErrorV1,
+    );
+    expect(() => maskPublicAuditLunaPersonalDataV1("x", { preserveTokens: [42 as unknown as string] })).toThrow(
       PublicAuditLunaMaskingErrorV1,
     );
   });

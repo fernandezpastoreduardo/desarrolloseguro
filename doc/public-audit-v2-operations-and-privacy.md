@@ -116,9 +116,24 @@ Notas:
 - **Borrado a solicitud.** Se borran a solicitud, salvo que haya una reclamación
   abierta sobre el hallazgo. **Pendiente:** no hay procedimiento técnico para
   el borrado a solicitud.
-- **Enmascarado de datos personales.** Los correos y los teléfonos se enmascaran
-  al guardar. **Pendiente:** no hay código de enmascarado para evidencias V2 en
-  `main`.
+- **Enmascarado de datos personales.** Existe el módulo de enmascarado
+  (`public-audit-luna-evidence-masking-v1.ts`, versión `2.1.0`). Sustituye los
+  correos por `[CORREO ENMASCARADO]`, los teléfonos por `[TELÉFONO ENMASCARADO]` y
+  los números de nueve cifras sin contexto telefónico por
+  `[DATO NUMÉRICO ENMASCARADO]`. Un número de nueve cifras solo se trata como
+  teléfono si va precedido de «tel.», «teléfono», «móvil», «mobile», «llamar»,
+  «phone», «telephone» o «WhatsApp» (o «fax») vinculado al número. Los números
+  técnicos que la evidencia necesita se declaran y no se sustituyen. Nombres,
+  direcciones y otros datos personales no se detectan en texto libre; el
+  enmascarado reduce datos evidentes y no garantiza anonimización. **Pendiente:**
+  el módulo todavía no está conectado al guardado de evidencias V2.
+- **Conservación excepcional.** Si una reclamación o una necesidad probatoria
+  justificada afecta a una evidencia, esta queda en conservación excepcional: no
+  caduca por el paso del plazo ordinario ni por cerrar una incidencia, y su
+  revisión vence cada seis meses. Solo una decisión autorizada la levanta, con
+  motivo y fecha de revisión jurídica. Los módulos registran la decisión de
+  levantar, mantener o revisar y cada revisión semestral, pero aún no escriben en
+  ningún almacén. El levantamiento no borra la evidencia por sí mismo.
 
 Mientras estos puntos estén pendientes, las piezas nuevas no deben conectarse
 a un flujo que guarde capturas o fragmentos en producción.

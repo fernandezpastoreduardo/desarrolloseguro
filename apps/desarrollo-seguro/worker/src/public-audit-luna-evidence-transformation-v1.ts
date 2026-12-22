@@ -11,11 +11,14 @@
 
 import { parseCanonicalUtcInstantV1 } from "./public-audit-luna-evidence-calendar-v1.js";
 import {
-  maskPublicAuditLunaPersonalDataV1,
   PUBLIC_AUDIT_LUNA_EMAIL_PLACEHOLDER_V1,
-  PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1,
   PUBLIC_AUDIT_LUNA_NUMERIC_DATA_PLACEHOLDER_V1,
   PUBLIC_AUDIT_LUNA_PHONE_PLACEHOLDER_V1,
+} from "./public-audit-luna-evidence-labels-v1.js";
+import {
+  maskPublicAuditLunaPersonalDataV1,
+  PUBLIC_AUDIT_LUNA_MASKER_VERSION_V1,
+  type PublicAuditLunaMaskingOptionsV1,
 } from "./public-audit-luna-evidence-masking-v1.js";
 import { sha256HexV1 } from "./public-audit-luna-evidence-hash-v1.js";
 
@@ -61,12 +64,14 @@ export class PublicAuditLunaTransformationErrorV1 extends Error {
 export function transformPublicAuditLunaEvidenceFragmentV1(input: {
   originalFragment: string;
   transformedAt: string;
+  /** Números técnicos necesarios para la evidencia que no se sustituyen (ver el enmascarador). */
+  preserveTokens?: PublicAuditLunaMaskingOptionsV1["preserveTokens"];
 }): PublicAuditLunaEvidenceTransformedV1 {
   if (parseCanonicalUtcInstantV1(input.transformedAt) === null) {
     throw new PublicAuditLunaTransformationErrorV1("invalid_instant");
   }
   const originalHash = sha256HexV1(input.originalFragment);
-  const masked = maskPublicAuditLunaPersonalDataV1(input.originalFragment);
+  const masked = maskPublicAuditLunaPersonalDataV1(input.originalFragment, { preserveTokens: input.preserveTokens });
   const redactedHash = sha256HexV1(masked.text);
 
   return {
