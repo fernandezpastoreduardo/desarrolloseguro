@@ -22,6 +22,8 @@ export type PublicAuditDimensionAssignmentV3 = DimensionKey | "candidate" | "out
 export const PUBLIC_AUDIT_DIMENSION_TABLE_V1 = Object.freeze({
   tracker_storage_before_choice_v1: "legal",
   tracker_storage_after_reject_v1: "legal",
+  // T5: entrada exigida por el catálogo. La no duplicación de penalización con la regla A (R7) la resuelve T6.
+  no_notice_unexempt_cookies_before_choice_v1: "legal",
   tracker_identifier_before_choice_v1: "privacy",
   tracker_identifier_after_reject_v1: "privacy",
   tracker_identifier_accredited_after_reject_v1: "privacy",

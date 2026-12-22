@@ -61,6 +61,7 @@ export * from "./public-audit-http-server-error-v1.js";
 export * from "./public-audit-dns-non-public-v1.js";
 export * from "./public-audit-browser-before-choice-facts-v2.js";
 export * from "./public-audit-tracker-recognition-v2.js";
+export * from "./public-audit-no-notice-unexempt-cookies-v1.js";
 export * from "./public-audit-tracker-storage-before-choice-v1.js";
 export * from "./public-audit-tracker-storage-legal-basis-v1.js";
 export * from "./public-audit-tracker-storage-after-reject-v1.js";

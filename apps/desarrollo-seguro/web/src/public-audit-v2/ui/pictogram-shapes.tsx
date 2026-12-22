@@ -98,6 +98,21 @@ export const PICTOGRAM_SHAPES = {
       <path d="M46 34l8 8 14-16" />
     </>
   ),
+  checks: (
+    <>
+      <rect x="8" y="6" width="68" height="58" rx="8" />
+      <path d="M8 18h68M16 12h.01M23 12h.01" />
+      <circle cx="20" cy="29" r="3" />
+      <path d="M29 29h36" />
+      <circle cx="20" cy="41" r="3" />
+      <path d="M29 41h28" />
+      <circle cx="20" cy="53" r="3" strokeDasharray="2 3" />
+      <path d="M29 53h32" strokeDasharray="4 4" />
+      <circle cx="86" cy="42" r="14" fill="currentColor" fillOpacity=".08" />
+      <path d="M96 52l12 12" />
+      <path d="M80 42h12M86 36v12" opacity=".5" />
+    </>
+  ),
   balance: (
     <>
       <path d="M56 8v52M36 60h40M20 20h72" />

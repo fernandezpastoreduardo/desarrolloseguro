@@ -1,4 +1,14 @@
 import { removePublicAuditLegalConsequenceBlockV1, resolvePublicAuditFindingCopyV1 } from "@desarrolloseguro/core/public-audit-published-copy-v1";
+import {
+  NO_NOTICE_ABSENCE_CHECK_PUBLISHED,
+  NO_NOTICE_DISCLAIMER_HEADING,
+  NO_NOTICE_FINDING_CODE,
+  NO_NOTICE_INCONCLUSIVE_LABEL,
+  NO_NOTICE_INCONCLUSIVE_TEXT,
+  NO_NOTICE_QUALIFIED_NOTE,
+  NO_NOTICE_SPECIFIC_DISCLAIMER,
+  TRACKER_STORAGE_FINDING_CODE,
+} from "../../copy/no-notice-copy.js";
 import type { PublicAuditReport } from "../report-block.js";
 import {
   formatAuditDate,
@@ -22,11 +32,20 @@ export type LegalProvisionModel = {
   sourceTitles: string[];
 };
 
+/** Complementos del hallazgo de ausencia de aviso (T5): su relación con la regla A y su descargo específico. */
+export type NoNoticeCardModel = {
+  qualifiedNote: string;
+  disclaimerHeading: string;
+  disclaimer: readonly string[];
+};
+
 export type LegalFindingCardModel = {
   findingId: string;
   heading: string;
-  /** Descripción propia del hallazgo, sin el bloque jurídico común. */
-  description: string;
+  /** Párrafos de la descripción propia del hallazgo, sin el bloque jurídico común. */
+  descriptionParagraphs: string[];
+  /** Solo el hallazgo de ausencia de aviso lo trae. */
+  noNotice: NoNoticeCardModel | null;
   severityLabel: string;
   certaintyLabel: string;
   phaseLabel: string;
@@ -37,7 +56,14 @@ export type LegalFindingCardModel = {
   sourceTitles: string[];
 };
 
-export type LegalFindingsModel = { cards: LegalFindingCardModel[] };
+/** Estado «No concluyente» de la comprobación de ausencia de aviso (R10); nunca dice que no haya aviso. */
+export type AbsenceNoticeModel = { label: string; text: string };
+
+export type LegalFindingsModel = {
+  cards: LegalFindingCardModel[];
+  /** Hay cookies de seguimiento antes de elegir (regla A) y la ausencia de aviso no está acreditada. */
+  absenceNotice: AbsenceNoticeModel | null;
+};
 
 const CONSEQUENCE_LABELS = {
   infringement: "infracción",
@@ -60,7 +86,10 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
   return {
     findingId: finding.findingId,
     heading: getFindingHeading(finding.classification, copy.title),
-    description: removePublicAuditLegalConsequenceBlockV1(copy.description),
+    descriptionParagraphs: removePublicAuditLegalConsequenceBlockV1(copy.description).split("\n\n"),
+    noNotice: finding.findingCode === NO_NOTICE_FINDING_CODE
+      ? { qualifiedNote: NO_NOTICE_QUALIFIED_NOTE, disclaimerHeading: NO_NOTICE_DISCLAIMER_HEADING, disclaimer: NO_NOTICE_SPECIFIC_DISCLAIMER }
+      : null,
     severityLabel: getFindingSeverityLabel(finding.severity),
     certaintyLabel: getCertaintyLabel(finding.certainty),
     phaseLabel: getPhaseLabel(finding.phase),
@@ -83,5 +112,10 @@ function toCard(report: PublicAuditReport, finding: ReportFinding): LegalFinding
 /** Hallazgos legales acreditados (nivel «Incumplimiento legal acreditado»). Sin ellos el bloque no se pinta. */
 export function selectLegalFindings(report: PublicAuditReport): LegalFindingsModel | null {
   const accredited = report.findings.filter(({ status, classification }) => status === "accredited" && classification === "legal");
-  return accredited.length === 0 ? null : { cards: accredited.map((finding) => toCard(report, finding)) };
+  if (accredited.length === 0) return null;
+  const hasCode = (code: string) => accredited.some(({ findingCode }) => findingCode === code);
+  const absenceNotice = NO_NOTICE_ABSENCE_CHECK_PUBLISHED && hasCode(TRACKER_STORAGE_FINDING_CODE) && !hasCode(NO_NOTICE_FINDING_CODE)
+    ? { label: NO_NOTICE_INCONCLUSIVE_LABEL, text: NO_NOTICE_INCONCLUSIVE_TEXT }
+    : null;
+  return { cards: accredited.map((finding) => toCard(report, finding)), absenceNotice };
 }

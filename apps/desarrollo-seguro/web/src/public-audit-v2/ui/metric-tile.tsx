@@ -15,7 +15,14 @@ export type MetricTileProps =
       /** `fail` solo para el recuento de una infracción acreditada. */
       readonly tone?: "default" | "fail";
     })
-  | (MetricTileBase & { readonly state: "not-measured"; readonly value?: never; readonly unit?: never; readonly tone?: never });
+  | (MetricTileBase & {
+      readonly state: "not-measured";
+      readonly value?: never;
+      readonly unit?: never;
+      readonly tone?: never;
+      /** Texto visible en lugar de «—» (p. ej. «Sin dato»); sin él, la ficha conserva «—» y «: no medido». */
+      readonly placeholder?: string;
+    });
 
 /**
  * Ficha de una cifra. Solo un resultado «Medido» muestra cifra; si no se midió, la ficha enseña «—» y lo dice en
@@ -23,25 +30,28 @@ export type MetricTileProps =
  */
 export function MetricTile(props: MetricTileProps) {
   const measured = props.state === "measured";
+  const placeholder = props.state === "not-measured" ? props.placeholder : undefined;
   const tone = props.state === "measured" ? (props.tone ?? "default") : "default";
   const classes = ["ds-metric-tile", measured ? null : "ds-metric-tile--not-measured", tone === "fail" ? "ds-metric-tile--fail" : null]
     .filter(Boolean)
     .join(" ");
   return (
     <div className={classes} role={props.role} data-state={props.state}>
-      <div className="ds-metric-tile__figure" aria-hidden={measured ? undefined : "true"}>
+      <div className="ds-metric-tile__figure" aria-hidden={measured || placeholder !== undefined ? undefined : "true"}>
         {props.state === "measured" ? (
           <>
             <span className="ds-metric-tile__value">{props.value}</span>
             {props.unit ? <span className="ds-metric-tile__unit">{props.unit}</span> : null}
           </>
         ) : (
-          <span className="ds-metric-tile__value">—</span>
+          <span className={placeholder === undefined ? "ds-metric-tile__value" : "ds-metric-tile__value ds-metric-tile__value--text"}>
+            {placeholder ?? "—"}
+          </span>
         )}
       </div>
       <div className="ds-metric-tile__label">
         {props.label}
-        {measured ? null : <span>: no medido</span>}
+        {measured || placeholder !== undefined ? null : <span>: no medido</span>}
       </div>
     </div>
   );
