@@ -26,6 +26,7 @@ import {
 } from "./public-audit-v2-network-stage.js";
 import type { PublicAuditProcessorClaimV2, PublicAuditProcessorResultV2 } from "./public-audit-worker-loop-v2.js";
 import { publishedLegitimateInterestFactOf } from "./public-audit-v2-li-options-published-fact.js";
+import { observeConsentStageLoads } from "./public-audit-v2-consent-stage-loads.js";
 import { notMeasuredPerformanceRows } from "./public-audit-v2-performance-run.js";
 import {
   annotateAfterRejectWithRecognition,
@@ -53,7 +54,10 @@ export type PublicAuditV2BrowserProcessorDependencies = {
   cookieless?: boolean;
   /** Pide las lecturas del panel de opciones LI (pieza A). Con `false` (defecto) la entrada no cambia. */
   legitimateInterestOptions?: boolean;
-  /** Pide la captura previa a elegir de la etapa de consentimiento (T2b, tarea 2). Apagado por defecto. */
+  /**
+   * Pide la etapa de consentimiento (T2b). Apagado por defecto. Con `true`, el procesador ejecuta dos cargas
+   * independientes con captura previa a elegir (tarea 3a). Sus resultados aún no entran en el informe.
+   */
   consentStage?: boolean;
   /**
    * Etapa de rendimiento (tarea 7b): ejecución aparte que devuelve dos filas `performance_measurement`. Ausente = la
@@ -86,6 +90,15 @@ export function createPublicAuditV2BrowserProcessor(dependencies: PublicAuditV2B
       if ("outcome" in measurement) return measurement;
       try {
         const browser = await withBrowserObservation(dependencies, claim, signal, measurement);
+        // Dos cargas de la etapa de consentimiento, solo con la bandera encendida. Su resultado no cambia el informe (3a).
+        if (dependencies.consentStage === true) {
+          const consentLoads = await observeConsentStageLoads(
+            (url, stop, options) => dependencies.observeBeforeChoice(url, stop, options),
+            claim.targetUrl,
+            signal,
+          );
+          dependencies.onProgress({ stage: "consent_stage", code: consentLoads.ok ? "completed" : "failed" });
+        }
         // La etapa de rendimiento es independiente: se ejecuta después de la observación y nunca cambia su resultado.
         const performance = await withPerformanceStage(dependencies, claim, signal, createId);
         dependencies.onProgress({ stage: "capture", code: browser.progressCode });
@@ -240,7 +253,6 @@ async function observeBrowser(
       afterReject: dependencies.afterReject === true,
       ...(dependencies.cookieless === true ? { cookieless: true } : {}),
       ...(dependencies.legitimateInterestOptions === true ? { legitimateInterestOptions: true } : {}),
-      ...(dependencies.consentStage === true ? { consentStage: true } : {}),
     });
   } catch (error) {
     return { diagnostic: diagnoseBrowserObservationError(error) };
