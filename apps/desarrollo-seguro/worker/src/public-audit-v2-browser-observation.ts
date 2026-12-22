@@ -15,7 +15,7 @@ import {
   type PublicAuditV2CookielessIdentifier,
 } from "./public-audit-v2-browser-observation-types.js";
 import { type DiscardCounter, ThirdPartyRequestTracker } from "./public-audit-v2-browser-request-tracker.js";
-import { createGatedObservationContext, closeNewPagesExcept } from "./public-audit-v2-browser-context.js";
+import { CONSENT_STAGE_LOAD_VIEWPORT, createGatedObservationContext, closeNewPagesExcept } from "./public-audit-v2-browser-context.js";
 import {
   CookielessIdentifierMeasurement,
   type PublicAuditV2CookielessOptions,
@@ -237,6 +237,8 @@ export async function observePublicAuditV2BeforeChoice(
     session.attachBrowser(browser);
     throwIfAborted(stop.signal);
     const context = await createGatedObservationContext(browser, {
+      // Solo las cargas de la etapa de consentimiento fijan el viewport 1350×940; la observación principal no cambia.
+      ...(options.consentStage === true ? { viewport: CONSENT_STAGE_LOAD_VIEWPORT } : {}),
       gate,
       ledger,
       onBlocked: (request: Request) => {

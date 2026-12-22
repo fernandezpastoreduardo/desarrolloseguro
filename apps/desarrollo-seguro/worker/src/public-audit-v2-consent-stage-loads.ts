@@ -15,6 +15,7 @@ import {
   type PublicAuditV2BrowserDiagnostic,
 } from "./public-audit-v2-browser-diagnostic.js";
 import type { ConsentStagePublicationLoad } from "./public-audit-v2-consent-stage-publication-types.js";
+import { CONSENT_STAGE_LOAD_VIEWPORT } from "./public-audit-v2-browser-context.js";
 
 /** Número de cargas independientes que necesita la etapa de consentimiento (dictamen y spec, sección 9, Q15). */
 export const CONSENT_STAGE_LOAD_COUNT = 2;
@@ -57,7 +58,7 @@ export async function observeConsentStageLoads(
  * Traduce una observación de carga a la entrada por carga del glue. El snapshot y los nodos de control salen de la
  * captura; si la captura falta o es un fallo de lectura, no hay snapshot y el adaptador lo trata como fallo de lectura.
  * `cleanProfile` y `passiveObservation` son ciertos por diseño: cada carga abre un contexto nuevo y no interactúa.
- * `viewport` es `null`: la observación no fija el viewport de 1350×940 de la spec, así que ningún control se da por visible.
+ * `viewport` es el de la carga (1350×940): la observación lo fija solo para las cargas de la etapa de consentimiento.
  * La marca de completitud de almacenamiento no viaja aún en el protocolo; se omite y el adaptador la trata como no completa.
  */
 export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation): ConsentStagePublicationLoad {
@@ -69,7 +70,7 @@ export function consentStageLoadOf(observation: PublicAuditV2BrowserObservation)
     controlNodes: readable?.controlNodes ?? [],
     cleanProfile: true,
     passiveObservation: true,
-    viewport: null,
+    viewport: CONSENT_STAGE_LOAD_VIEWPORT,
   };
 }
 
