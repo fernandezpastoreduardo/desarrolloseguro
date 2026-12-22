@@ -5,6 +5,21 @@ import {
   PUBLIC_AUDIT_EVIDENCE_MAX_ARTIFACT_BYTES,
   PUBLIC_AUDIT_EVIDENCE_ARTIFACT_POLICY_VERSION,
 } from "./public-audit-evidence-artifact-policy-v1.js";
+import {
+  applyEvidenceHoldLiftedV1,
+  applyEvidenceHoldPlacedV1,
+  applyEvidencePublicationV1,
+  applyEvidenceWithdrawalV1,
+  createEvidenceRetentionRecordV1,
+  effectiveEvidenceExpiryV1,
+  isEvidenceExpiredAtV1,
+  parseEvidenceRetentionRecordV1,
+  PUBLIC_AUDIT_EVIDENCE_RETENTION_RECORD_FILE_V1,
+  PublicAuditEvidenceRetentionRecordErrorV1,
+  serializeEvidenceRetentionRecordV1,
+  type PublicAuditEvidencePublicationV1,
+  type PublicAuditEvidenceRetentionRecordV1,
+} from "./public-audit-evidence-retention-record-v1.js";
 
 export const PUBLIC_AUDIT_EVIDENCE_OBJECT_VERSION = "public-audit-evidence-object-v1" as const;
 export const PUBLIC_AUDIT_EVIDENCE_MAX_RUN_BYTES = 16 * 1024 * 1024;
@@ -52,6 +67,27 @@ export type PublicAuditEvidencePurgeResultV1 =
 export type PublicAuditEvidenceFilesystemStoreResultV1 =
   | { status: "stored"; metadata: EvidenceObjectMetadata }
   | { status: "rejected"; reasonCode: StoreFailureCode | "candidate_invalid" };
+
+type RetentionReferenceV1 = { runId: string; evidenceRef: string };
+export type PublicAuditEvidenceRecordPublicationInputV1 = RetentionReferenceV1 & {
+  clase: PublicAuditEvidencePublicationV1["clase"];
+  publishedAt: string;
+};
+export type PublicAuditEvidenceRecordWithdrawalInputV1 = RetentionReferenceV1 & { withdrawnAt: string };
+export type PublicAuditEvidencePlaceLegalHoldInputV1 = RetentionReferenceV1 & { placedAt: string };
+export type PublicAuditEvidenceLiftLegalHoldInputV1 = RetentionReferenceV1 & {
+  liftedAt: string;
+  reason: string;
+  legalReviewDate: string;
+};
+export type PublicAuditEvidenceRetentionWriteResultV1 =
+  | { status: "recorded" }
+  | {
+      status: "rejected";
+      reasonCode: StoreFailureCode | "invalid_reference" | "evidence_not_found" | "storage_unavailable" | "invalid_transition"
+        | "already_published" | "not_published" | "already_withdrawn" | "hold_already_recorded" | "hold_not_active"
+        | "invalid_record";
+    };
 
 /** Local write-only adapter for the isolated custody process; it never returns bodies or paths. */
 export class PublicAuditEvidenceFilesystemStoreV1 {
@@ -119,7 +155,8 @@ export class PublicAuditEvidenceFilesystemStoreV1 {
           const runDirectory = join(this.rootDirectory, entry.name);
           await ensureDirectory(runDirectory, DIRECTORY_MODE);
           const inventory = await readRunInventory(runDirectory, entry.name);
-          let deletedInRun = 0;
+          // Primera pasada: decidir sobre todo el run sin borrar nada. Un registro corrupto aborta el run entero.
+          const expired: string[] = [];
           let retainedInRun = 0;
           for (const evidenceRef of inventory.artifactRefs) {
             const artifactDirectory = join(runDirectory, evidenceRef);
@@ -128,10 +165,18 @@ export class PublicAuditEvidenceFilesystemStoreV1 {
             if (!metadata || metadata.runId !== entry.name || metadata.evidenceRef !== evidenceRef) {
               throw new StoreFailure("storage_integrity_failed");
             }
-            if (Date.parse(metadata.expiresAt) > Date.parse(now)) {
+            const record = await readRetentionRecord(artifactDirectory, entry.name, evidenceRef, metadata.capturedAt);
+            const expiresAt = effectiveEvidenceExpiryV1({ sidecarExpiresAt: metadata.expiresAt, capturedAt: metadata.capturedAt, record });
+            if (!isEvidenceExpiredAtV1(expiresAt, now)) {
               retainedInRun += 1;
               continue;
             }
+            expired.push(evidenceRef);
+          }
+          // Segunda pasada: borrado solo de lo decidido.
+          let deletedInRun = 0;
+          for (const evidenceRef of expired) {
+            const artifactDirectory = join(runDirectory, evidenceRef);
             await rm(artifactDirectory, { recursive: true, force: false });
             if (await lstat(artifactDirectory).then(() => true).catch(() => false)) {
               throw new StoreFailure("storage_integrity_failed");
@@ -159,6 +204,66 @@ export class PublicAuditEvidenceFilesystemStoreV1 {
     } finally {
       release();
     }
+  }
+
+  /** Publica una evidencia y escribe su registro de retención de forma atómica. */
+  async recordPublication(input: PublicAuditEvidenceRecordPublicationInputV1): Promise<PublicAuditEvidenceRetentionWriteResultV1> {
+    return this.updateRetentionRecord(input, (current, capturedAt) =>
+      applyEvidencePublicationV1(current, capturedAt, { clase: input.clase, publishedAt: input.publishedAt }));
+  }
+
+  /** Retira la publicación vigente de una evidencia. */
+  async recordWithdrawal(input: PublicAuditEvidenceRecordWithdrawalInputV1): Promise<PublicAuditEvidenceRetentionWriteResultV1> {
+    return this.updateRetentionRecord(input, (current, capturedAt) =>
+      applyEvidenceWithdrawalV1(current, capturedAt, input.withdrawnAt));
+  }
+
+  /** Coloca una conservación excepcional sobre una evidencia. */
+  async placeLegalHold(input: PublicAuditEvidencePlaceLegalHoldInputV1): Promise<PublicAuditEvidenceRetentionWriteResultV1> {
+    return this.updateRetentionRecord(input, (current, capturedAt) =>
+      applyEvidenceHoldPlacedV1(current, capturedAt, input.placedAt));
+  }
+
+  /** Levanta una conservación activa con motivo y fecha de revisión jurídica. */
+  async liftLegalHold(input: PublicAuditEvidenceLiftLegalHoldInputV1): Promise<PublicAuditEvidenceRetentionWriteResultV1> {
+    return this.updateRetentionRecord(input, (current, capturedAt) => applyEvidenceHoldLiftedV1(current, capturedAt, {
+      liftedAt: input.liftedAt,
+      reason: input.reason,
+      legalReviewDate: input.legalReviewDate,
+    }));
+  }
+
+  private async updateRetentionRecord(
+    reference: { runId: string; evidenceRef: string },
+    transition: (current: PublicAuditEvidenceRetentionRecordV1, capturedAt: string) => PublicAuditEvidenceRetentionRecordV1,
+  ): Promise<PublicAuditEvidenceRetentionWriteResultV1> {
+    if (!isUuid(reference.runId) || !isUuid(reference.evidenceRef)) return { status: "rejected", reasonCode: "invalid_reference" };
+    return this.withRunLock(reference.runId, async () => {
+      try {
+        await this.assertRoot();
+        const runDirectory = join(this.rootDirectory, reference.runId);
+        const inventory = await readRunInventory(runDirectory, reference.runId).catch((error: unknown) => {
+          if (isMissingEntry(error)) return null;
+          throw error;
+        });
+        if (!inventory || !inventory.artifactRefs.has(reference.evidenceRef)) {
+          return { status: "rejected", reasonCode: "evidence_not_found" } as const;
+        }
+        const artifactDirectory = join(runDirectory, reference.evidenceRef);
+        const metadata = parseStoredMetadata(await readFileText(join(artifactDirectory, "metadata.json")));
+        if (!metadata || metadata.runId !== reference.runId || metadata.evidenceRef !== reference.evidenceRef) {
+          throw new StoreFailure("storage_integrity_failed");
+        }
+        const existing = await readRetentionRecord(artifactDirectory, reference.runId, reference.evidenceRef, metadata.capturedAt);
+        const next = transition(existing ?? createEvidenceRetentionRecordV1(reference.runId, reference.evidenceRef), metadata.capturedAt);
+        await writeRetentionRecord(artifactDirectory, next);
+        return { status: "recorded" } as const;
+      } catch (error) {
+        if (error instanceof StoreFailure) return { status: "rejected", reasonCode: error.reasonCode } as const;
+        if (error instanceof PublicAuditEvidenceRetentionRecordErrorV1) return { status: "rejected", reasonCode: error.code } as const;
+        return { status: "rejected", reasonCode: "storage_unavailable" } as const;
+      }
+    });
   }
 
   private async assertRoot(): Promise<void> {
@@ -271,7 +376,8 @@ async function readRunInventory(runDirectory: string, runId: string): Promise<{ 
     }
     const artifactDirectory = join(runDirectory, entry.name);
     const children = await readdir(artifactDirectory).catch(() => null);
-    if (!children || children.length !== 2 || !children.includes("body") || !children.includes("metadata.json")) {
+    if (!children || !children.includes("body") || !children.includes("metadata.json") ||
+        children.some((name) => name !== "body" && name !== "metadata.json" && name !== PUBLIC_AUDIT_EVIDENCE_RETENTION_RECORD_FILE_V1)) {
       throw new StoreFailure("storage_integrity_failed");
     }
     const metadataPath = join(artifactDirectory, "metadata.json");
@@ -381,6 +487,48 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
   return Object.keys(value).length === expected.length && expected.every((key) => Object.hasOwn(value, key));
+}
+
+function isUuid(value: unknown): value is string {
+  return typeof value === "string" && UUID.test(value);
+}
+
+function isMissingEntry(error: unknown): boolean {
+  return isRecord(error) && error.code === "ENOENT";
+}
+
+/** Lee `retention.json` de una evidencia. Ausente devuelve `null`; cualquier forma o permiso inválido es fallo de integridad. */
+async function readRetentionRecord(
+  artifactDirectory: string,
+  runId: string,
+  evidenceRef: string,
+  capturedAt: string,
+): Promise<PublicAuditEvidenceRetentionRecordV1 | null> {
+  const recordPath = join(artifactDirectory, PUBLIC_AUDIT_EVIDENCE_RETENTION_RECORD_FILE_V1);
+  const info = await lstat(recordPath).catch(() => null);
+  if (!info) return null;
+  if (!info.isFile() || info.isSymbolicLink() || (info.mode & 0o777) !== FILE_MODE) {
+    throw new StoreFailure("storage_integrity_failed");
+  }
+  try {
+    const record = parseEvidenceRetentionRecordV1(JSON.parse(await readFileText(recordPath)) as unknown, { runId, evidenceRef, capturedAt });
+    if (!record) throw new StoreFailure("storage_integrity_failed");
+    return record;
+  } catch {
+    throw new StoreFailure("storage_integrity_failed");
+  }
+}
+
+/** Escribe el registro en un temporal de la misma carpeta y lo publica con `rename`; un fallo deja el registro anterior intacto. */
+async function writeRetentionRecord(artifactDirectory: string, record: PublicAuditEvidenceRetentionRecordV1): Promise<void> {
+  const temporary = join(artifactDirectory, `${PUBLIC_AUDIT_EVIDENCE_RETENTION_RECORD_FILE_V1}.${randomUUID()}.tmp`);
+  try {
+    await writePrivateFile(temporary, Buffer.from(serializeEvidenceRetentionRecordV1(record), "utf8"));
+    await rename(temporary, join(artifactDirectory, PUBLIC_AUDIT_EVIDENCE_RETENTION_RECORD_FILE_V1));
+  } catch (error) {
+    await rm(temporary, { force: true }).catch(() => undefined);
+    throw error;
+  }
 }
 
 function isAlreadyExists(error: unknown): boolean {
