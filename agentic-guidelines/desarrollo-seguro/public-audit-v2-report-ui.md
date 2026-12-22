@@ -458,6 +458,24 @@ Decidido por el usuario (2026-12-22, opción A) con el fundamento del dictamen 1
 2. Con los demás `summaryCode` el `h3` y la frase se pintan.
 3. e2e con capturas 390x844 y 1440x900, claro y oscuro, de «provisional con tope 39» y «Metodología anterior con tope», sin desborde ni peticiones externas.
 
+### T6-1b. Chip «Metodología anterior» en el historial
+
+Decidido por el usuario (2026-12-22, pregunta 5 = A) con la etiqueta del dictamen 16, D4. Dato: `PublicAuditV2HistoryEntry.methodology: "current" | "previous"`; con `current`, `score` ya es la nota V3.
+
+#### Decisiones
+
+1. Cada entrada con `methodology === "previous"` y nota numérica lleva, junto a «Evaluación global: N de 100», un chip neutro con el texto visible «Metodología anterior»: `ReportChip` tono `na` (gris, ni turquesa ni rojo), la misma variante que el veredicto.
+2. El literal se reutiliza de `SCORE_V3_COPY.previousMethodologyLabel`; no se duplica.
+3. Con `current` no se pinta nada nuevo.
+4. Pendiente de confirmar con el usuario: con `previous` y `score === null` no se pinta el chip (por defecto, sin decidir).
+5. Pendiente de decisión del usuario: ubicación en el historial del texto largo D4 («Nota calculada con una versión anterior…»). No se añade al historial en esta tarea.
+
+#### Criterios de aceptación
+
+1. El presentador devuelve `methodologyChip` solo con `previous` y nota; `null` en los demás casos.
+2. Pruebas de presentador, de vista y de literal procedente de `SCORE_V3_COPY`; sin anclas.
+3. e2e con capturas del historial mixto 390x844 y 1440x900, claro y oscuro, sin desborde ni peticiones externas.
+
 ### T6-2. Etapa de consentimiento como cabecera de «Qué pasó antes y después de elegir»
 
 Fuente: [`legal-dictamen-16-etapa-consentimiento-evaluacion-global.md`](legal-dictamen-16-etapa-consentimiento-evaluacion-global.md), apartados A, B y C y matriz 2. Dato: `consentStage?: { status, motive }` (`core/src/public-audit-published-consent-stage-v2.ts`, 18 motivos cerrados). Decidido por el usuario (posición = cabecera del bloque, no del veredicto) y por el abogado (etiquetas y literales).

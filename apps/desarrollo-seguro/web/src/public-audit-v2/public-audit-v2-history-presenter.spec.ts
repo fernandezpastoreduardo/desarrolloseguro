@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { SCORE_V3_COPY } from "./copy/score-v3-copy.js";
 import { formatHistoryDate, presentHistoryEntry } from "./public-audit-v2-history-presenter.js";
 
 const ID = "123e4567-e89b-42d3-a456-426614174200";
@@ -18,6 +19,7 @@ describe("history presenter", () => {
       statusLabel: "Completado",
       scoreText: "Evaluación global: 61 de 100",
       hasScore: true,
+      methodologyChip: "Metodología anterior",
     });
   });
 
@@ -34,5 +36,18 @@ describe("history presenter", () => {
       scoreText: "Evaluación global: 0 de 100",
       hasScore: true,
     });
+  });
+
+  it("T6-1b: the chip appears only with a previous methodology and a numeric score, and its text comes from SCORE_V3_COPY", () => {
+    const previous = presentHistoryEntry({ ...base, status: "complete", score: 61 });
+    expect(previous.methodologyChip).toBe(SCORE_V3_COPY.previousMethodologyLabel);
+    expect(presentHistoryEntry({ ...base, methodology: "current", status: "complete", score: 61 }).methodologyChip).toBeNull();
+    expect(presentHistoryEntry({ ...base, status: "failed", score: 0 }).methodologyChip).toBe(SCORE_V3_COPY.previousMethodologyLabel);
+  });
+
+  // Pendiente de confirmar con el usuario (spec §12 T6-1b): por defecto no se pinta chip sin nota.
+  it("T6-1b: a previous methodology without a score paints no chip (pending confirmation)", () => {
+    expect(presentHistoryEntry({ ...base, status: "incomplete", score: null }).methodologyChip).toBeNull();
+    expect(presentHistoryEntry({ ...base, methodology: "current", status: "incomplete", score: null }).methodologyChip).toBeNull();
   });
 });

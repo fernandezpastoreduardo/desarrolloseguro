@@ -197,6 +197,8 @@ Tu worktree es aislado; usa rutas absolutas dentro de él. Antes de empezar:
 
 ### [T6-1e · Sin «Incumplimiento legal acreditado» junto a la nota](public-audit-v2-report-ui-tasks/T6-1e.md)
 
+### [T6-1b · Chip «Metodología anterior» en el historial](public-audit-v2-report-ui-tasks/T6-1b.md)
+
 ### [T6-2 · Etapa de consentimiento en «Qué pasó antes y después de elegir»](public-audit-v2-report-ui-tasks/T6-2.md)
 
 ### [F1–F4 · Bloques futuros](public-audit-v2-report-ui-tasks/F1-F4.md)
